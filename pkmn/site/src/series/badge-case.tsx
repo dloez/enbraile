@@ -159,8 +159,8 @@ function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; 
           >
             <span
               className={cn(
-                "grid size-8 place-items-center rounded-full shadow-[inset_0_2px_0_var(--ink)] transition-colors group-focus-visible:ring-3 group-focus-visible:ring-ring/50 sm:size-12",
-                picked ? "bg-primary/20 ring-2 ring-primary" : "bg-cell group-hover:ring-2 group-hover:ring-primary/50",
+                "grid size-8 place-items-center rounded-full shadow-[inset_0_2px_0_var(--ink)] ring-2 transition-colors group-focus-visible:ring-3 group-focus-visible:ring-ring/50 sm:size-12",
+                picked ? "bg-primary/20 ring-primary" : "bg-cell ring-faint group-hover:ring-primary/70",
               )}
             >
               {emblem}
@@ -172,7 +172,7 @@ function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; 
   );
 }
 
-export function BadgeHead({ stops, admin }: { stops: Stop[]; admin: boolean }) {
+export function BadgeHead({ stops, admin, milestone }: { stops: Stop[]; admin: boolean; milestone: string | null }) {
   const head = "font-heading text-xl leading-none text-subtle";
   return (
     <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", admin ? ADMIN_COLUMNS : COLUMNS)}>
@@ -183,7 +183,7 @@ export function BadgeHead({ stops, admin }: { stops: Stop[]; admin: boolean }) {
             <span
               className={cn(
                 "text-center font-heading text-lg leading-[0.85] text-balance",
-                stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
+                stop.name === milestone ? "text-primary underline decoration-2 underline-offset-4" : stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
               )}
             >
               {stop.mark === "tournament" ? <Trophy className="mx-auto size-6" /> : stop.name}
@@ -212,15 +212,15 @@ type Props = {
   stops: Stop[];
   you: boolean;
   last: boolean;
-  shown: string | undefined;
+  milestone: string | null;
   onPick: (milestone: string) => void;
   onUpload: () => void;
   onChanged: () => void;
 };
 
-export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, shown: picked, onPick, onUpload, onChanged }: Props) {
+export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, milestone, onPick, onUpload, onChanged }: Props) {
   const colour = playerColour(trainer.name);
-  const shown = trainer.snapshots.find((s) => s.milestone === picked) ?? trainer.snapshots.at(-1);
+  const shown = milestone ? trainer.snapshots.find((s) => s.milestone === milestone) : trainer.snapshots.at(-1);
   const [editing, setEditing] = useState(false);
   const number = String(seriesNumber);
 
@@ -281,7 +281,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
               )}
               <SnapshotDownload seriesNumber={seriesNumber} trainer={trainer} other className="min-h-10 px-3 text-xl" />
             </span>
-            <TrainerAdmin seriesNumber={seriesNumber} trainer={trainer} shown={shown} milestones={stops.map((m) => m.name)} onChanged={onChanged} onMoved={onPick} />
+            <TrainerAdmin seriesNumber={seriesNumber} trainer={trainer} shown={shown} milestones={stops.map((m) => m.name)} onChanged={onChanged} onMoved={(target) => target !== milestone && onPick(target)} />
           </div>
         </div>
       )}
