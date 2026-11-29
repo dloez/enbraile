@@ -245,7 +245,6 @@ export function RoundSection({ number, league, me }: { number: number; league: L
 function BattleCard({ number, battle, note }: { number: number; battle: Battle; note: string | null }) {
   const fighter = (side: Fighter) => (
     <span aria-hidden="true" className={cn("flex min-w-0 flex-col items-center gap-1.5", side.won === false && "opacity-50 grayscale")}>
-      <span className="grid h-6 place-items-end">{side.won && <PixelIcon name="cup" className="size-5 text-yellow" />}</span>
       {side.name ? (
         <PlayerBadge name={side.name} colour={playerColour(side.name)} size="lg" />
       ) : (
@@ -274,7 +273,7 @@ function BattleCard({ number, battle, note }: { number: number; battle: Battle; 
     );
   const label = battle.a.name && battle.b.name ? t.matchLabel(battle.a.name, battle.b.name, battle.score, battle.live) : (note ?? t.hidden);
   const frame = cn(
-    "relative grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 overflow-hidden rounded-[18px] border-3 bg-card px-3 pb-3 text-foreground",
+    "relative grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 overflow-hidden rounded-[18px] border-3 bg-card px-3 text-foreground",
     battle.score === null || battle.live ? "border-dashed" : "border-solid",
     battle.mine ? "border-trophy-rim bg-yellow/6" : "border-border",
   );
@@ -300,7 +299,7 @@ function BattleCard({ number, battle, note }: { number: number; battle: Battle; 
       aria-label={label}
       className={cn(
         frame,
-        "outline-none transition-[translate,border-color] duration-120 ease-[steps(2)] hover:-translate-y-0.5 hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        "outline-none hover:border-primary hover:bg-row-hi focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
       )}
     >
       {body}
