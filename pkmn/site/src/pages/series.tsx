@@ -18,8 +18,8 @@ import { lang, messages } from "../../shared/i18n";
 import { type SeriesPage as Series, seriesPage } from "../../shared/series";
 
 const t = messages({
-  en: { failed: "Something went wrong", download: "Download", trainers: "Trainers" },
-  es: { failed: "Algo ha fallado", download: "Descargar", trainers: "Entrenadores" },
+  en: { failed: "Something went wrong", download: "Download", trainers: "Trainers", upload: "Upload snapshot" },
+  es: { failed: "Algo ha fallado", download: "Descargar", trainers: "Entrenadores", upload: "Subir captura" },
 });
 
 function message(error: unknown): string {
@@ -138,15 +138,24 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
+  const mine = series.trainers.find((trainer) => trainer.id === me);
   let round = 0;
   const stops: Stop[] = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
   const ordered = [...series.trainers].sort((a, b) => stopOf(b, stops) - stopOf(a, stops) || a.name.localeCompare(b.name));
 
   return (
     <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
-      <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
-        {t.trainers}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
+          {t.trainers}
+        </h2>
+        {mine?.canUpload && (
+          <button type="button" aria-haspopup="dialog" onClick={() => setUploadFor(mine.id)} className={cn(buttonClass, "min-h-11 px-3.5 text-xl")}>
+            <PixelIcon name="upload" className="size-4 text-primary" />
+            {t.upload}
+          </button>
+        )}
+      </div>
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
           <div className="sm:min-w-288">

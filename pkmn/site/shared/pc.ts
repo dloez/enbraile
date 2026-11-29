@@ -12,6 +12,7 @@ export const pcPage = z.object({
   snapshotId: z.string().nullable(),
   pc: pcView.nullable(),
   missing: exportReport.nullable(),
+  zip: z.boolean(),
 });
 
 export type PcPage = z.infer<typeof pcPage>;

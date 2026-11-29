@@ -1,6 +1,8 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Segmented } from "@/components/controls";
+import { buttonClass, Segmented } from "@/components/controls";
+import { PixelIcon } from "@/components/pixel-icon";
+import { downloadSnapshotZip } from "@/lib/snapshot-zip";
 import { toolPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { api } from "@/lib/api";
@@ -26,6 +28,8 @@ const t = messages({
     pc: (name: string) => `${name}'s PC`,
     you: "You",
     snapshot: "Snapshot",
+    downloadZip: "Download zip",
+    downloadZipOf: (milestone: string) => `Download the ${milestone} zip`,
   },
   es: {
     failed: "Algo ha salido mal",
@@ -37,6 +41,8 @@ const t = messages({
     pc: (name: string) => `PC de ${name}`,
     you: "Tú",
     snapshot: "Captura",
+    downloadZip: "Descargar zip",
+    downloadZipOf: (milestone: string) => `Descargar el zip de ${milestone}`,
   },
 });
 
@@ -120,6 +126,17 @@ export function PcPage() {
 function PcHead({ page, onPick }: { page: Pc; onPick: (milestone: string) => void }) {
   const { data } = authClient.useSession();
   const you = data?.user.id === page.player.id;
+  const [zipError, setZipError] = useState<string | null>(null);
+
+  async function fetchZip(milestone: string) {
+    setZipError(null);
+    try {
+      await downloadSnapshotZip(page.series.number, page.player.id, milestone);
+    } catch (caught) {
+      setZipError(message(caught));
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
       <div className="flex min-w-0 flex-col gap-2">
@@ -160,6 +177,17 @@ function PcHead({ page, onPick }: { page: Pc; onPick: (milestone: string) => voi
           value={page.milestone ?? ""}
           onChange={onPick}
         />
+        {page.zip && page.milestone && (
+          <button type="button" aria-label={t.downloadZipOf(page.milestone)} onClick={() => void fetchZip(page.milestone!)} className={cn(buttonClass, "min-h-10 px-3 text-xl")}>
+            <PixelIcon name="zip" className="size-4" />
+            {t.downloadZip}
+          </button>
+        )}
+        {zipError && (
+          <p role="alert" className="m-0 text-sm text-destructive">
+            {zipError}
+          </p>
+        )}
       </div>
     </div>
   );

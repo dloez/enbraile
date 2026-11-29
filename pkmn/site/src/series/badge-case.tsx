@@ -1,17 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { buttonClass } from "@/components/controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { playTime } from "@/lib/records";
-import { downloadSnapshotZip } from "@/lib/snapshot-zip";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import type { Trainer } from "../../shared/series";
 
 const t = messages({
   en: {
-    failed: "Something went wrong",
     you: "You",
     trainer: "Trainer",
     start: "Start",
@@ -29,12 +28,10 @@ const t = messages({
     journeyOf: (name: string) => `${name}'s journey`,
     showAt: (name: string, milestone: string) => `Show ${name}'s snapshot at ${milestone}`,
     shownAt: (milestone: string) => `Snapshot: ${milestone}`,
-    downloadZipOf: (milestone: string) => `Download the ${milestone} zip`,
     uploadFor: (name: string) => `Upload a snapshot for ${name}`,
     edit: (name: string) => `Edit ${name}`,
   },
   es: {
-    failed: "Algo ha fallado",
     you: "Tú",
     trainer: "Entrenador",
     start: "Salida",
@@ -52,7 +49,6 @@ const t = messages({
     journeyOf: (name: string) => `Viaje de ${name}`,
     showAt: (name: string, milestone: string) => `Ver la captura de ${name} en ${milestone}`,
     shownAt: (milestone: string) => `Captura: ${milestone}`,
-    downloadZipOf: (milestone: string) => `Descargar el zip de ${milestone}`,
     uploadFor: (name: string) => `Subir una captura de ${name}`,
     edit: (name: string) => `Editar a ${name}`,
   },
@@ -73,7 +69,7 @@ function Trophy({ className }: { className?: string }) {
   );
 }
 
-const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_6.5rem]";
+const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
 
 export type BadgeSet = { dir: string; icons: Record<string, string> };
 
@@ -207,17 +203,8 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
   const colour = playerColour(trainer.name);
   const shown = trainer.snapshots.find((s) => s.milestone === picked) ?? trainer.snapshots.at(-1);
   const [editing, setEditing] = useState(false);
-  const [zipError, setZipError] = useState<string | null>(null);
   const number = String(seriesNumber);
 
-  async function fetchZip(milestone: string) {
-    setZipError(null);
-    try {
-      await downloadSnapshotZip(seriesNumber, trainer.id, milestone);
-    } catch (caught) {
-      setZipError(caught instanceof Error ? caught.message : t.failed);
-    }
-  }
 
   return (
     <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
@@ -249,29 +236,6 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
 
         <span className="col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1">
           {shown && <span className="mr-auto font-heading text-base text-muted-foreground sm:hidden">{t.shownAt(shown.milestone)}</span>}
-          {shown?.zip && (
-            <button
-              type="button"
-              aria-label={t.downloadZipOf(shown.milestone)}
-              title={t.downloadZipOf(shown.milestone)}
-              onClick={() => void fetchZip(shown.milestone)}
-              className={quiet}
-            >
-              <PixelIcon name="zip" className="size-4" />
-            </button>
-          )}
-          {trainer.canUpload && (
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={t.uploadFor(trainer.name)}
-              title={t.uploadFor(trainer.name)}
-              onClick={onUpload}
-              className={quiet}
-            >
-              <PixelIcon name="upload" className="size-4" />
-            </button>
-          )}
           {trainer.sources && (
             <button
               type="button"
@@ -286,14 +250,17 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
           )}
         </span>
       </div>
-      {zipError && (
-        <p role="alert" className="m-0 px-4 pb-2 text-sm text-destructive">
-          {zipError}
-        </p>
-      )}
       {editing && trainer.sources && (
         <div className="px-3 pb-3 sm:px-4">
-          <TrainerAdmin seriesNumber={seriesNumber} trainer={trainer} shown={shown} milestones={stops.map((m) => m.name)} onChanged={onChanged} onMoved={onPick} />
+          <div className="flex flex-col items-start gap-2">
+            {trainer.canUpload && (
+              <button type="button" aria-haspopup="dialog" onClick={onUpload} className={cn(buttonClass, "min-h-10 px-3 text-xl")}>
+                <PixelIcon name="upload" className="size-4 text-primary" />
+                {t.uploadFor(trainer.name)}
+              </button>
+            )}
+            <TrainerAdmin seriesNumber={seriesNumber} trainer={trainer} shown={shown} milestones={stops.map((m) => m.name)} onChanged={onChanged} onMoved={onPick} />
+          </div>
         </div>
       )}
     </div>
