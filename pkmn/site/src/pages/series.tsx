@@ -151,8 +151,9 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
 function Trainers({ series, onChanged }: { series: Series; onChanged: () => void }) {
   const { data } = authClient.useSession();
   const me = data?.user.id ?? null;
-  const [milestone, setMilestone] = useState<string | null>(null);
+  const [choice, setMilestone] = useState<string | null | undefined>(undefined);
   const saved = new Set(series.trainers.flatMap((trainer) => trainer.snapshots.map((s) => s.milestone)));
+  const milestone = choice === undefined ? (series.milestones.findLast((m) => saved.has(m.name))?.name ?? null) : choice;
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   const mine = series.trainers.find((trainer) => trainer.id === me);
@@ -194,7 +195,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
           <div className="sm:min-w-288">
-            <BadgeHead stops={stops} admin={admin} milestone={milestone} saved={saved} onPick={(next) => setMilestone((now) => (now === next ? null : next))} />
+            <BadgeHead stops={stops} admin={admin} milestone={milestone} saved={saved} onPick={(next) => setMilestone(next === milestone ? null : next)} />
             {ordered.map((trainer, index) => (
               <BadgeRow
                 key={trainer.id}
