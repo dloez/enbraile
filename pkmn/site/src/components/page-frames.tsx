@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
 import { AdminNav } from "@/components/admin-nav";
 import { listPage, toolPage, readPage } from "@/components/page";
 import { Placeholder } from "@/components/placeholder";
@@ -8,40 +7,14 @@ import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
-  en: { league: "League", fullLeague: "Full league", teams: "Teams", series: "Series", trainers: "Trainers", career: "Career", journey: "Journey" },
-  es: { league: "Liga", fullLeague: "Liga completa", teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
+  en: { league: "League", teams: "Teams", series: "Series", trainers: "Trainers", career: "Career", journey: "Journey" },
+  es: { league: "Liga", teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
 });
 
-export const LEAGUE_CARD = "h-80 rounded-[18px]";
+export const SCOREBOARD = "h-[9.25rem] lg:h-16";
 
-export function League({ number, children }: { number?: number; children?: ReactNode }) {
-  return (
-    <section aria-labelledby="league-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 id="league-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
-          {t.league}
-        </h2>
-        {number !== undefined && (
-          <Link
-            to="/series/$number/league"
-            params={{ number: String(number) }}
-            className="-my-2.5 flex min-h-11 items-center gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {t.fullLeague}
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        )}
-      </div>
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        {children ?? (
-          <>
-            <Placeholder className={LEAGUE_CARD} />
-            <Placeholder className={LEAGUE_CARD} />
-          </>
-        )}
-      </div>
-    </section>
-  );
+export function ScoreboardFrame() {
+  return <Placeholder className={cn(SCOREBOARD, "border-b-3")} />;
 }
 
 export function LeagueFrame() {
@@ -114,8 +87,8 @@ export function SeriesFrame() {
   return (
     <>
       <Placeholder className="h-55 sm:h-65" />
+      <ScoreboardFrame />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-        <League />
         <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}

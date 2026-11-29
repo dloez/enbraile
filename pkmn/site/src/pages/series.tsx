@@ -1,16 +1,16 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { buttonClass, Segmented } from "@/components/controls";
 import { readPage } from "@/components/page";
 import { Rules } from "@/components/rules";
 import { PixelIcon } from "@/components/pixel-icon";
-import { SeriesFrame } from "@/components/page-frames";
+import { ScoreboardFrame, SeriesFrame } from "@/components/page-frames";
 import { PLAYER_FILL, PLAYER_RING, PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { UploadDialog } from "@/components/upload-dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { LeagueSummary } from "@/league/summary";
+import { ScenePodium, Scoreboard, useLeague } from "@/league/summary";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { playTime } from "@/lib/records";
@@ -94,6 +94,10 @@ export function SeriesPage() {
     api(`/series/${encodeURIComponent(number)}`, seriesPage).then(setSeries, () => undefined);
   }
 
+  const { data: session } = authClient.useSession();
+  const me = session?.user.id ?? null;
+  const { league, gone } = useLeague(Number(number), series ? series.milestones.some((m) => m.mark === "round") : true);
+
   if (error) {
     return (
       <main className={cn(readPage, "py-7 sm:py-9")}>
@@ -107,9 +111,9 @@ export function SeriesPage() {
 
   return (
     <>
-      <SeriesHeader series={series} />
+      <SeriesHeader series={series} podium={league && <ScenePodium league={league} scene={series.scene} me={me} />} />
+      {league ? <Scoreboard number={series.number} league={league} me={me} /> : !gone && <ScoreboardFrame />}
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-        <LeagueSummary number={series.number} rounds={series.milestones.some((m) => m.mark === "round")} />
         <Trainers series={series} onChanged={reload} />
       </main>
       <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />
@@ -117,7 +121,7 @@ export function SeriesPage() {
   );
 }
 
-function SeriesHeader({ series }: { series: Series }) {
+function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode }) {
   const look = SCENE_LOOK[series.scene];
   const desktop = useMediaQuery("(min-width: 40rem)");
   const [download, setDownload] = useState<string | null>(null);
@@ -173,6 +177,7 @@ function SeriesHeader({ series }: { series: Series }) {
             {download}
           </p>
         )}
+        {podium}
       </div>
     </section>
   );
