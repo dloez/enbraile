@@ -27,7 +27,6 @@ const t = messages({
     openTeams: (name: string) => `Open ${name}'s teams`,
     fallenOf: (name: string) => `${name}'s fallen`,
     journeyOf: (name: string) => `${name}'s journey`,
-    showAt: (name: string, milestone: string) => `Show ${name}'s snapshot at ${milestone}`,
     shownAt: (milestone: string) => `Snapshot: ${milestone}`,
     uploadFor: (name: string) => `Upload a snapshot for ${name}`,
     edit: (name: string) => `Edit ${name}`,
@@ -48,7 +47,6 @@ const t = messages({
     openTeams: (name: string) => `Abrir los equipos de ${name}`,
     fallenOf: (name: string) => `Caídos de ${name}`,
     journeyOf: (name: string) => `Viaje de ${name}`,
-    showAt: (name: string, milestone: string) => `Ver la captura de ${name} en ${milestone}`,
     shownAt: (milestone: string) => `Captura: ${milestone}`,
     uploadFor: (name: string) => `Subir una captura de ${name}`,
     edit: (name: string) => `Editar a ${name}`,
@@ -127,72 +125,64 @@ function Emblem({ stop, set, reached, here }: { stop: Stop; set: BadgeSet | null
   );
 }
 
-function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; stops: Stop[]; set: BadgeSet | null; shown: string | undefined; onPick: (milestone: string) => void }) {
+function BadgeStrip({ trainer, stops, set, milestone }: { trainer: Trainer; stops: Stop[]; set: BadgeSet | null; milestone: string | null }) {
   const at = stopOf(trainer, stops);
-  const snaps = new Set(trainer.snapshots.map((s) => s.milestone));
   return (
     <span
       role="group"
       aria-label={t.race(trainer.name, trainer.progress ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)}
-      className="col-span-2 grid items-center gap-0.5 sm:col-span-1 sm:gap-1"
+      className="col-span-2 grid items-stretch sm:col-span-1 sm:self-stretch"
       style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}
     >
-      {stops.map((stop, index) => {
-        const emblem = <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />;
-        const cell = "grid h-10 place-items-center sm:h-13";
-        if (!snaps.has(stop.name))
-          return (
-            <span key={stop.name} title={stop.name} className={cell}>
-              {emblem}
-            </span>
-          );
-        const picked = stop.name === shown;
-        return (
-          <button
-            key={stop.name}
-            type="button"
-            title={stop.name}
-            aria-pressed={picked}
-            aria-label={t.showAt(trainer.name, stop.name)}
-            onClick={() => onPick(stop.name)}
-            className={cn(cell, "group cursor-pointer outline-none")}
-          >
-            <span
-              className={cn(
-                "grid size-8 place-items-center rounded-full shadow-[inset_0_2px_0_var(--ink)] ring-2 transition-colors group-focus-visible:ring-3 group-focus-visible:ring-ring/50 sm:size-12",
-                picked ? "bg-primary/20 ring-primary" : "bg-cell ring-faint group-hover:ring-primary/70",
-              )}
-            >
-              {emblem}
-            </span>
-          </button>
-        );
-      })}
+      {stops.map((stop, index) => (
+        <span
+          key={stop.name}
+          title={stop.name}
+          className={cn("grid h-10 place-items-center rounded-md sm:h-auto sm:min-h-13 sm:rounded-none", stop.name === milestone && "bg-primary/10")}
+        >
+          <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
+        </span>
+      ))}
     </span>
   );
 }
 
-export function BadgeHead({ stops, admin, milestone }: { stops: Stop[]; admin: boolean; milestone: string | null }) {
+export function BadgeHead({ stops, admin, milestone, saved, onPick }: { stops: Stop[]; admin: boolean; milestone: string | null; saved: Set<string>; onPick: (milestone: string) => void }) {
   const head = "font-heading text-xl leading-none text-subtle";
   return (
     <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", admin ? ADMIN_COLUMNS : COLUMNS)}>
       <span className={head}>{t.trainer}</span>
-      <span className="grid items-end" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
-        {stops.map((stop) => (
-          <span key={stop.name} className="flex flex-col items-center gap-1.5 px-0.5">
-            <span
-              className={cn(
-                "text-center font-heading text-lg leading-[0.85] text-balance",
-                stop.name === milestone ? "text-primary underline decoration-2 underline-offset-4" : stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
-              )}
-            >
-              {stop.mark === "tournament" ? <Trophy className="mx-auto size-6" /> : stop.name}
+      <span className="grid items-end self-stretch" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
+        {stops.map((stop) => {
+          const picked = stop.name === milestone;
+          const pickable = saved.has(stop.name);
+          const body = (
+            <>
+              <span
+                className={cn(
+                  "text-center font-heading text-lg leading-[0.85] text-balance decoration-2 underline-offset-4",
+                  picked ? "text-primary underline" : stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
+                  pickable && !picked && "underline decoration-faint decoration-dotted group-hover:text-primary group-hover:decoration-primary group-hover:decoration-solid",
+                )}
+              >
+                {stop.mark === "tournament" ? <Trophy className="mx-auto size-6" /> : stop.name}
+              </span>
+              <span className="flex h-5 items-center">
+                {stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-5 whitespace-nowrap text-white">{t.round(stop.round)}</span>}
+              </span>
+            </>
+          );
+          const cell = cn("-mt-3.5 -mb-3 flex flex-col items-center justify-end gap-1.5 self-stretch px-0.5 pt-3.5 pb-3", picked && "bg-primary/10");
+          return pickable ? (
+            <button key={stop.name} type="button" tabIndex={-1} onClick={() => onPick(stop.name)} className={cn(cell, "group cursor-pointer")}>
+              {body}
+            </button>
+          ) : (
+            <span key={stop.name} className={cell}>
+              {body}
             </span>
-            <span className="flex h-5 items-center">
-              {stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-5 whitespace-nowrap text-white">{t.round(stop.round)}</span>}
-            </span>
-          </span>
-        ))}
+          );
+        })}
       </span>
       {[t.pc, t.fainted, t.journey, t.teams].map((label) => (
         <span key={label} className={cn(head, "text-right")}>
@@ -244,7 +234,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
         </span>
         <span className={cn("font-heading text-xl sm:hidden", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
 
-        <BadgeStrip trainer={trainer} stops={stops} set={set} shown={shown?.milestone} onPick={onPick} />
+        <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone} />
 
         <span className="col-span-2 grid grid-cols-4 gap-2 sm:contents">
           <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />

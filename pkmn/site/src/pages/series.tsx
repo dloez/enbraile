@@ -8,6 +8,7 @@ import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
 import { SnapshotDownload } from "@/series/snapshot-download";
+import { SelectField } from "@/components/select-field";
 import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { RoundSection, ScenePodium, useLeague } from "@/league/summary";
@@ -24,16 +25,16 @@ const t = messages({
     download: "Download",
     trainers: "Trainers",
     upload: "Upload snapshot",
-    at: (milestone: string) => `At ${milestone}`,
-    latest: "Show the latest",
+    snapshots: "Snapshots",
+    latest: "Latest",
   },
   es: {
     failed: "Algo ha fallado",
     download: "Descargar",
     trainers: "Entrenadores",
     upload: "Subir captura",
-    at: (milestone: string) => `En ${milestone}`,
-    latest: "Ver la última",
+    snapshots: "Capturas",
+    latest: "Últimas",
   },
 });
 
@@ -151,6 +152,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const { data } = authClient.useSession();
   const me = data?.user.id ?? null;
   const [milestone, setMilestone] = useState<string | null>(null);
+  const saved = new Set(series.trainers.flatMap((trainer) => trainer.snapshots.map((s) => s.milestone)));
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   const mine = series.trainers.find((trainer) => trainer.id === me);
@@ -166,17 +168,15 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}
           </h2>
-          {milestone && (
-            <button
-              type="button"
-              aria-label={t.latest}
-              title={t.latest}
-              onClick={() => setMilestone(null)}
-              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary/15 px-2.5 font-heading text-xl text-primary outline-none hover:bg-primary/25 focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {t.at(milestone)}
-              <PixelIcon name="cross" className="size-3" />
-            </button>
+          {saved.size > 0 && (
+            <SelectField
+              label={t.snapshots}
+              size="sm"
+              value={milestone ?? ""}
+              onChange={(next) => setMilestone(next || null)}
+              all={t.latest}
+              options={series.milestones.filter((m) => saved.has(m.name)).map((m) => ({ value: m.name, label: m.name }))}
+            />
           )}
         </span>
         {mine && (
@@ -194,7 +194,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
           <div className="sm:min-w-288">
-            <BadgeHead stops={stops} admin={admin} milestone={milestone} />
+            <BadgeHead stops={stops} admin={admin} milestone={milestone} saved={saved} onPick={(next) => setMilestone((now) => (now === next ? null : next))} />
             {ordered.map((trainer, index) => (
               <BadgeRow
                 key={trainer.id}
@@ -206,7 +206,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
                 you={trainer.id === me}
                 last={index === ordered.length - 1}
                 milestone={milestone}
-                onPick={(next) => setMilestone((now) => (now === next ? null : next))}
+                onPick={setMilestone}
                 onUpload={() => setUploadFor(trainer.id)}
                 onChanged={onChanged}
               />
