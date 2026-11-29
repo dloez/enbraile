@@ -11,6 +11,8 @@ const t = messages({
   es: { league: "Liga", teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
 });
 
+export const ROUND_ROW = "h-36 sm:h-40";
+
 export function LeagueFrame() {
   return (
     <main className={cn(toolPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
@@ -82,6 +84,12 @@ export function SeriesFrame() {
     <>
       <Placeholder className="h-55 sm:h-65" />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
+        <section aria-labelledby="round-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
+          <h2 id="round-title" className="m-0 flex min-h-11 items-center font-heading text-[2.125rem] font-normal sm:text-4xl">
+            {t.league}
+          </h2>
+          <Placeholder className={cn(ROUND_ROW, "rounded-[18px]")} />
+        </section>
         <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}

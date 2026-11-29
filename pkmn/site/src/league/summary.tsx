@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PixelIcon } from "@/components/pixel-icon";
+import { ROUND_ROW } from "@/components/page-frames";
+import { Placeholder } from "@/components/placeholder";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK } from "@/components/scene";
 import { cupNow } from "@/league/cup";
@@ -25,7 +27,11 @@ const t = messages({
     cup: "Cup",
     done: "Done",
     champion: "Champion",
-    fullLeague: "Full league",
+    allRounds: "All rounds",
+    bracket: "Bracket",
+    league: "League",
+    playing: "Playing",
+    finalScore: "Final",
     lock: "Lock to see",
     upload: (milestone: string) => `Upload ${milestone}`,
     bye: "Bye",
@@ -46,7 +52,11 @@ const t = messages({
     cup: "Copa",
     done: "Terminada",
     champion: "Campeón",
-    fullLeague: "Liga completa",
+    allRounds: "Todas las rondas",
+    bracket: "Cuadro",
+    league: "Liga",
+    playing: "En juego",
+    finalScore: "Jugado",
     lock: "Bloquea para ver",
     upload: (milestone: string) => `Sube ${milestone}`,
     bye: "Descansa",
@@ -124,165 +134,176 @@ export function ScenePodium({ league, scene, me }: { league: League; scene: Scen
   );
 }
 
-export type RoundCell =
-  | { kind: "match"; opponent: string; score: string | null; won: boolean | null; live: boolean; match: string | null }
-  | { kind: "hidden"; note: string | null }
-  | { kind: "bye" }
-  | { kind: "champion" };
+type Fighter = { name: string | null; won: boolean | null };
 
-export type LeagueTable = {
-  cup: boolean;
-  tag: string;
-  sub: string;
-  left: number;
-  cells: Map<string, RoundCell>;
-  places: Map<string, { place: number; points: number }>;
-};
+type Battle = { key: string; a: Fighter; b: Fighter; score: string | null; live: boolean; match: string | null; mine: boolean };
 
-export function leagueTable(league: League, me: string | null): LeagueTable {
+type Round = { cup: boolean; number: number; total: number; tag: string; sub: string; left: number; champion: string | null; note: string | null; battles: Battle[] };
+
+function roundOf(league: League, me: string | null): Round | null {
   const { page, nameOf } = league;
-  const cells = new Map<string, RoundCell>();
-  const places = new Map(page.standings.map((row) => [row.player, { place: row.place, points: row.points }]));
-  const side = (self: string, other: string, winner: string | null, live: boolean, match: string | null, score: string | null) =>
-    cells.set(self, { kind: "match", opponent: nameOf(other), score, won: winner === null ? null : winner === self, live, match });
+  const fighters = (a: string, b: string, winner: string | null): [Fighter, Fighter] => [
+    { name: nameOf(a), won: winner === null ? null : winner === a },
+    { name: nameOf(b), won: winner === null ? null : winner === b },
+  ];
   if (page.cup) {
     const cup = page.cup;
     const stage = cupNow(cup);
-    for (const slot of stage.slots) {
-      if (!slot.a || !slot.b) continue;
+    const battles = stage.slots.flatMap((slot): Battle[] => {
+      if (!slot.a || !slot.b) return [];
       const done = slot.gamesA !== null;
       const winner = winnerOf({ a: slot.a, b: slot.b, gamesA: slot.gamesA, gamesB: slot.gamesB, faintedA: slot.faintedA, faintedB: slot.faintedB });
-      side(slot.a, slot.b, winner, !done, slot.match, done ? `${slot.gamesA}–${slot.gamesB}` : `${slot.wonA}–${slot.wonB}`);
-      side(slot.b, slot.a, winner, !done, slot.match, done ? `${slot.gamesB}–${slot.gamesA}` : `${slot.wonB}–${slot.wonA}`);
-    }
-    if (cup.champion) cells.set(cup.champion, { kind: "champion" });
-    return { cup: true, tag: t.cup, sub: stage.stage, left: stage.slots.filter((slot) => slot.a && slot.b && slot.gamesA === null).length, cells, places };
+      const [a, b] = fighters(slot.a, slot.b, winner);
+      return [{ key: slot.key, a, b, score: done ? `${slot.gamesA}–${slot.gamesB}` : `${slot.wonA}–${slot.wonB}`, live: !done, match: slot.match, mine: slot.a === me || slot.b === me }];
+    });
+    return {
+      cup: true,
+      number: 0,
+      total: page.roundMilestones.length,
+      tag: t.cup,
+      sub: stage.stage,
+      left: stage.slots.filter((slot) => slot.a && slot.b && slot.gamesA === null).length,
+      champion: cup.champion ? nameOf(cup.champion) : null,
+      note: null,
+      battles,
+    };
   }
   const round = page.rounds.at(-1);
-  if (!round) return { cup: false, tag: "", sub: "", left: 0, cells, places };
-  for (const match of round.matches) {
-    const done = played(match);
-    const winner = winnerOf(match);
-    side(match.a, match.b, winner, false, match.id, done ? `${match.gamesA}–${match.gamesB}` : null);
-    side(match.b, match.a, winner, false, match.id, done ? `${match.gamesB}–${match.gamesA}` : null);
+  if (!round) return null;
+  const battles: Battle[] = round.matches.map((match) => {
+    const [a, b] = fighters(match.a, match.b, winnerOf(match));
+    return { key: match.id, a, b, score: played(match) ? `${match.gamesA}–${match.gamesB}` : null, live: false, match: match.id, mine: match.a === me || match.b === me };
+  });
+  for (let index = 0; index < (round.hidden?.pairs ?? 0); index++) {
+    battles.push({ key: `hidden-${index}`, a: { name: null, won: null }, b: { name: null, won: null }, score: null, live: false, match: null, mine: false });
   }
-  if (round.bye) cells.set(round.bye, { kind: "bye" });
-  if (round.hidden) {
-    for (const player of page.players) {
-      if (cells.has(player.id)) continue;
-      const yours = player.id === me ? round.hidden.yours : null;
-      cells.set(player.id, { kind: "hidden", note: yours === "upload" ? t.upload(round.milestone) : yours === "lock" ? t.lock : null });
-    }
-  }
+  const yours = round.hidden?.yours;
   return {
     cup: false,
+    number: round.number,
+    total: page.roundMilestones.length,
     tag: t.round(round.number, page.roundMilestones.length),
     sub: round.milestone,
     left: round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0),
-    cells,
-    places,
+    champion: null,
+    note: yours === "upload" ? t.upload(round.milestone) : yours === "lock" ? t.lock : null,
+    battles,
   };
 }
 
-export function RoundHead({ table }: { table: LeagueTable | null }) {
+function status(round: Round): string {
+  return round.left ? t.toPlay(round.left) : round.cup ? t.done : t.allPlayed;
+}
+
+export function RoundSection({ number, league, me }: { number: number; league: League | null; me: string | null }) {
+  const round = league && roundOf(league, me);
   return (
-    <div className="flex flex-col items-center justify-end gap-1 bg-round/10 px-2 pt-3.5 pb-3">
-      {table && (
-        <>
-          <span className="flex items-baseline gap-2 font-heading text-xl leading-[0.9] whitespace-nowrap">
-            <span className="text-round-ink">{table.sub}</span>
-            <span className={table.left ? "text-warning" : "text-green"}>{table.left ? t.toPlay(table.left) : table.cup ? t.done : t.allPlayed}</span>
-          </span>
-          <span className={cn("flex h-5.5 items-center gap-1 rounded-sm px-2 font-heading text-lg leading-5.5 whitespace-nowrap", table.cup ? "bg-yellow text-ink" : "bg-round text-white")}>
-            {table.cup && <PixelIcon name="cup" className="size-3.5" />}
-            {table.tag}
-          </span>
-        </>
+    <section aria-labelledby="round-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
+      <div className="flex items-center gap-x-4">
+        <h2 id="round-title" className="m-0 flex min-h-11 min-w-0 items-center gap-x-3 font-heading text-[2.125rem] font-normal whitespace-nowrap sm:text-4xl">
+          {round ? (round.cup ? `${t.cup} · ${round.sub}` : t.round(round.number, round.total)) : t.league}
+          {round && (
+            <span className="flex items-baseline gap-2.5 self-center pt-1 text-xl max-sm:text-lg">
+              {!round.cup && <span className="text-muted-foreground">{round.sub}</span>}
+              <span className={round.left ? "text-warning" : "text-green"}>{status(round)}</span>
+            </span>
+          )}
+        </h2>
+        <Link
+          to="/series/$number/league"
+          params={{ number: String(number) }}
+          search={{ view: round?.cup ? "cup" : "rounds" }}
+          className="-my-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="max-sm:sr-only">{round?.cup ? t.bracket : t.allRounds}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+      {round ? (
+        <ol className={cn(ROUND_ROW, "m-0 grid list-none auto-cols-[16.5rem] grid-flow-col gap-3 overflow-x-auto p-0 sm:auto-cols-[minmax(17rem,1fr)] sm:gap-3.5")}>
+          {round.champion && (
+            <li className="flex flex-col items-center justify-center gap-1.5 rounded-[18px] border-3 border-cup-rim bg-cup-fill">
+              <PixelIcon name="cup" className="size-6 animate-track-bob text-yellow motion-reduce:animate-none" />
+              <PlayerBadge name={round.champion} colour={playerColour(round.champion)} size="lg" />
+              <span className="font-heading text-lg leading-none text-yellow">{t.champion}</span>
+              <span className="font-heading text-2xl leading-none">{round.champion}</span>
+            </li>
+          )}
+          {round.battles.map((battle) => (
+            <li key={battle.key} className="min-w-0">
+              <BattleCard number={number} battle={battle} note={battle.match === null && !round.cup ? round.note : null} />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Placeholder className={cn(ROUND_ROW, "rounded-[18px]")} />
       )}
-    </div>
+    </section>
   );
 }
 
-export function RoundChip({ number, cell, name, compact }: { number: number; cell: RoundCell | undefined; name: string; compact?: boolean }) {
-  if (!cell) return null;
-  if (cell.kind === "bye") return <span className="font-heading text-xl text-muted-foreground">{t.bye}</span>;
-  if (cell.kind === "champion")
-    return (
-      <span className="flex items-center gap-1.5 rounded-md border-3 border-cup-rim bg-cup-fill px-2 font-heading text-xl whitespace-nowrap text-yellow">
-        <PixelIcon name="cup" className="size-4" />
-        {!compact && t.champion}
-      </span>
-    );
-  if (cell.kind === "hidden")
-    return (
-      <span title={cell.note ?? t.hidden} className="flex min-w-0 items-center gap-1.5 font-heading text-xl whitespace-nowrap text-faint">
-        <span className="text-base">{t.vs}</span>
-        <span className="grid size-5.5 flex-none place-items-center rounded-[5px] border-2 border-dashed border-cell-hi text-base">?</span>
-        {cell.note && !compact && <span className="truncate text-lg text-subtle">{cell.note}</span>}
-      </span>
-    );
-  const body = (
-    <>
-      <span aria-hidden="true" className="text-base text-faint">
-        {t.vs}
-      </span>
-      <PlayerBadge name={cell.opponent} colour={playerColour(cell.opponent)} size="cell" />
-      {!compact && (
-        <span aria-hidden="true" className="min-w-0 truncate text-foreground">
-          {cell.opponent}
-        </span>
+function BattleCard({ number, battle, note }: { number: number; battle: Battle; note: string | null }) {
+  const fighter = (side: Fighter) => (
+    <span aria-hidden="true" className={cn("flex min-w-0 flex-col items-center gap-1.5", side.won === false && "opacity-50 grayscale")}>
+      <span className="grid h-6 place-items-end">{side.won && <PixelIcon name="cup" className="size-5 text-yellow" />}</span>
+      {side.name ? (
+        <PlayerBadge name={side.name} colour={playerColour(side.name)} size="lg" />
+      ) : (
+        <span className="grid size-12.5 place-items-center rounded-lg border-3 border-dashed border-cell-hi font-heading text-3xl text-faint">?</span>
       )}
+      <span className={cn("max-w-full truncate font-heading text-[1.375rem] leading-none sm:text-2xl", side.won ? "text-yellow" : side.name ? "text-foreground" : "text-faint")}>{side.name ?? "???"}</span>
+    </span>
+  );
+  const middle =
+    battle.score === null ? (
       <span
         aria-hidden="true"
         className={cn(
-          "ml-auto flex-none pl-1 tabular-nums",
-          cell.score === null ? "rounded-[3px] bg-round px-1 text-sm leading-5 text-white" : cell.live ? "text-warning" : cell.won ? "text-green" : cell.won === false ? "text-destructive" : "text-foreground",
+          "-skew-x-12 rounded-[4px] border-3 border-ink px-2 font-heading text-2xl leading-8",
+          battle.a.name ? "bg-round text-white" : "bg-cell text-faint",
+          battle.mine && "animate-track-bob motion-reduce:animate-none",
         )}
       >
-        {cell.score ?? t.vs}
+        {t.vs}
       </span>
+    ) : (
+      <span aria-hidden="true" className="flex flex-col items-center gap-1 leading-none">
+        <span className={cn("font-heading text-4xl whitespace-nowrap tabular-nums sm:text-[2.75rem]", battle.live && "text-warning")}>{battle.score}</span>
+        <span className={cn("font-heading text-base", battle.live ? "text-warning" : "text-faint")}>{battle.live ? t.playing : t.finalScore}</span>
+      </span>
+    );
+  const label = battle.a.name && battle.b.name ? t.matchLabel(battle.a.name, battle.b.name, battle.score, battle.live) : (note ?? t.hidden);
+  const frame = cn(
+    "relative grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 overflow-hidden rounded-[18px] border-3 bg-card px-3 pb-3 text-foreground",
+    battle.score === null || battle.live ? "border-dashed" : "border-solid",
+    battle.mine ? "border-trophy-rim bg-yellow/6" : "border-border",
+  );
+  const body = (
+    <>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-10 -translate-x-1/2 -skew-x-12 bg-box" />
+      <span className="relative min-w-0">{fighter(battle.a)}</span>
+      <span className="relative">{middle}</span>
+      <span className="relative min-w-0">{fighter(battle.b)}</span>
+      {note && <span className="absolute inset-x-0 bottom-1.5 truncate px-3 text-center font-heading text-base text-subtle">{note}</span>}
     </>
   );
-  const label = t.matchLabel(name, cell.opponent, cell.score, cell.live);
-  const frame = cn("flex min-h-10 min-w-0 items-center gap-1.5 rounded-md px-1.5 font-heading text-xl", !compact && "w-full");
-  if (!cell.match)
+  if (!battle.match)
     return (
-      <span role="group" aria-label={label} className={frame}>
+      <div role="group" aria-label={label} className={frame}>
         {body}
-      </span>
+      </div>
     );
   return (
     <Link
       to="/series/$number/league/matches/$id"
-      params={{ number: String(number), id: cell.match }}
+      params={{ number: String(number), id: battle.match }}
       aria-label={label}
-      className={cn(frame, "outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50")}
+      className={cn(
+        frame,
+        "outline-none transition-[translate,border-color] duration-120 ease-[steps(2)] hover:-translate-y-0.5 hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+      )}
     >
       {body}
-    </Link>
-  );
-}
-
-export function PlaceLine({ place }: { place: { place: number; points: number } | undefined }) {
-  const line = "h-4.5 font-heading text-lg leading-none whitespace-nowrap text-muted-foreground sm:h-5 sm:text-xl";
-  if (!place) return <span aria-hidden="true" className={line} />;
-  return (
-    <span className={line}>
-      <span className={place.place === 1 ? "text-yellow" : "text-subtle"}>{t.place(place.place)}</span> · {t.points(place.points)}
-    </span>
-  );
-}
-
-export function FullLeague({ number, cup }: { number: number; cup: boolean }) {
-  return (
-    <Link
-      to="/series/$number/league"
-      params={{ number: String(number) }}
-      search={cup ? { view: "cup" } : {}}
-      className="-my-2.5 flex min-h-11 items-center gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      {t.fullLeague}
-      <ArrowRight className="size-4" aria-hidden="true" />
     </Link>
   );
 }
