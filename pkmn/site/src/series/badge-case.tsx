@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
+import { SnapshotDownload } from "./snapshot-download";
 import { playTime } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
@@ -256,12 +257,15 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
       {editing && trainer.sources && (
         <div className="px-3 pb-3 sm:px-4">
           <div className="flex flex-col items-start gap-2">
-            {trainer.canUpload && (
-              <button type="button" aria-haspopup="dialog" onClick={onUpload} className={cn(buttonClass, "min-h-10 px-3 text-xl")}>
-                <PixelIcon name="upload" className="size-4 text-primary" />
-                {t.uploadFor(trainer.name)}
-              </button>
-            )}
+            <span className="flex flex-wrap gap-2">
+              {trainer.canUpload && (
+                <button type="button" aria-haspopup="dialog" onClick={onUpload} className={cn(buttonClass, "min-h-10 px-3 text-xl")}>
+                  <PixelIcon name="upload" className="size-4 text-primary" />
+                  {t.uploadFor(trainer.name)}
+                </button>
+              )}
+              <SnapshotDownload seriesNumber={seriesNumber} trainer={trainer} other className="min-h-10 px-3 text-xl" />
+            </span>
             <TrainerAdmin seriesNumber={seriesNumber} trainer={trainer} shown={shown} milestones={stops.map((m) => m.name)} onChanged={onChanged} onMoved={onPick} />
           </div>
         </div>

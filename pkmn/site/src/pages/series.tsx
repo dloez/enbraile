@@ -7,6 +7,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
+import { SnapshotDownload } from "@/series/snapshot-download";
 import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { RoundSection, ScenePodium, useLeague } from "@/league/summary";
@@ -150,11 +151,16 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
         <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
           {t.trainers}
         </h2>
-        {mine?.canUpload && (
-          <button type="button" aria-haspopup="dialog" onClick={() => setUploadFor(mine.id)} className={cn(buttonClass, "min-h-11 px-3.5 text-xl")}>
-            <PixelIcon name="upload" className="size-4 text-primary" />
-            {t.upload}
-          </button>
+        {mine && (
+          <span className="flex flex-wrap gap-2">
+            {mine.canUpload && (
+              <button type="button" aria-haspopup="dialog" onClick={() => setUploadFor(mine.id)} className={cn(buttonClass, "min-h-11 px-3.5 text-xl")}>
+                <PixelIcon name="upload" className="size-4 text-primary" />
+                {t.upload}
+              </button>
+            )}
+            <SnapshotDownload seriesNumber={series.number} trainer={mine} className="min-h-11 px-3.5 text-xl" />
+          </span>
         )}
       </div>
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
