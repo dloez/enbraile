@@ -212,7 +212,7 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
       <span className="font-heading text-sm leading-none text-muted-foreground sm:hidden">{label}</span>
       <span
         className={cn(
-          "font-heading text-[1.375rem] leading-none whitespace-nowrap tabular-nums sm:text-2xl",
+          "font-heading text-[1.375rem] leading-none whitespace-nowrap tabular-nums decoration-2 underline-offset-4 group-hover:text-primary group-hover:underline sm:text-2xl",
           value === undefined ? "text-faint" : alarm && typeof value === "number" && value > 0 ? "text-destructive" : "text-foreground",
         )}
       >
@@ -222,7 +222,7 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
   );
   const tile = "flex min-w-0 flex-col gap-1 rounded-md px-1 py-1 sm:items-end";
   if (!to) return <div className={tile}>{body}</div>;
-  const link = cn(tile, "outline-none decoration-2 underline-offset-4 hover:bg-cell hover:underline focus-visible:ring-3 focus-visible:ring-ring/50");
+  const link = cn(tile, "group outline-none focus-visible:ring-3 focus-visible:ring-ring/50");
   if ("teams" in to)
     return (
       <Link to="/teams" search={{ player: to.teams }} aria-label={to.label} className={link}>
