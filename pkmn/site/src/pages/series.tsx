@@ -139,6 +139,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   const mine = series.trainers.find((trainer) => trainer.id === me);
+  const admin = series.trainers.some((trainer) => trainer.sources);
   let round = 0;
   const stops: Stop[] = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
   const ordered = [...series.trainers].sort((a, b) => stopOf(b, stops) - stopOf(a, stops) || a.name.localeCompare(b.name));
@@ -159,11 +160,12 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
           <div className="sm:min-w-288">
-            <BadgeHead stops={stops} />
+            <BadgeHead stops={stops} admin={admin} />
             {ordered.map((trainer, index) => (
               <BadgeRow
                 key={trainer.id}
                 seriesNumber={series.number}
+                admin={admin}
                 set={badgeSet(series.game)}
                 trainer={trainer}
                 stops={stops}

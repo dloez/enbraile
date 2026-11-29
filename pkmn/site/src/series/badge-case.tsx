@@ -69,7 +69,9 @@ function Trophy({ className }: { className?: string }) {
   );
 }
 
-const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
+const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem]";
+
+const ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
 
 export type BadgeSet = { dir: string; icons: Record<string, string> };
 
@@ -154,10 +156,10 @@ function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; 
   );
 }
 
-export function BadgeHead({ stops }: { stops: Stop[] }) {
+export function BadgeHead({ stops, admin }: { stops: Stop[]; admin: boolean }) {
   const head = "font-heading text-xl leading-none text-subtle";
   return (
-    <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", COLUMNS)}>
+    <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", admin ? ADMIN_COLUMNS : COLUMNS)}>
       <span className={head}>{t.trainer}</span>
       <span className="grid items-end" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
         {stops.map((stop) => (
@@ -181,13 +183,14 @@ export function BadgeHead({ stops }: { stops: Stop[] }) {
           {label}
         </span>
       ))}
-      <span />
+      {admin && <span />}
     </div>
   );
 }
 
 type Props = {
   seriesNumber: number;
+  admin: boolean;
   set: BadgeSet | null;
   trainer: Trainer;
   stops: Stop[];
@@ -199,7 +202,7 @@ type Props = {
   onChanged: () => void;
 };
 
-export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: picked, onPick, onUpload, onChanged }: Props) {
+export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, shown: picked, onPick, onUpload, onChanged }: Props) {
   const colour = playerColour(trainer.name);
   const shown = trainer.snapshots.find((s) => s.milestone === picked) ?? trainer.snapshots.at(-1);
   const [editing, setEditing] = useState(false);
@@ -208,7 +211,7 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
 
   return (
     <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-3 sm:pl-4", COLUMNS)}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-4 sm:pl-4", admin ? ADMIN_COLUMNS : COLUMNS)}>
         <span className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/players/$player"
@@ -234,7 +237,7 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
           <Stat label={t.teams} value={trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
         </span>
 
-        <span className="col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1">
+        <span className={cn("col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1", !admin && "sm:hidden")}>
           {shown && <span className="mr-auto font-heading text-base text-muted-foreground sm:hidden">{t.shownAt(shown.milestone)}</span>}
           {trainer.sources && (
             <button
