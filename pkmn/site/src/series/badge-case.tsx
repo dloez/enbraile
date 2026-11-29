@@ -134,25 +134,40 @@ function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; 
     <span
       role="group"
       aria-label={t.race(trainer.name, trainer.progress ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)}
-      className="col-span-2 grid items-center pb-5 sm:col-span-1 sm:pb-0"
+      className="col-span-2 grid items-center gap-0.5 sm:col-span-1 sm:gap-1"
       style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}
     >
-      {stops.map((stop, index) => (
-        <span key={stop.name} title={stop.name} className="relative grid h-9 place-items-center sm:h-11">
-          <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
-          {snaps.has(stop.name) && (
-            <button
-              type="button"
-              aria-pressed={stop.name === shown}
-              aria-label={t.showAt(trainer.name, stop.name)}
-              onClick={() => onPick(stop.name)}
-              className="group absolute top-full left-1/2 grid size-5 -translate-x-1/2 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      {stops.map((stop, index) => {
+        const emblem = <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />;
+        const cell = "grid h-10 place-items-center sm:h-13";
+        if (!snaps.has(stop.name))
+          return (
+            <span key={stop.name} title={stop.name} className={cell}>
+              {emblem}
+            </span>
+          );
+        const picked = stop.name === shown;
+        return (
+          <button
+            key={stop.name}
+            type="button"
+            title={stop.name}
+            aria-pressed={picked}
+            aria-label={t.showAt(trainer.name, stop.name)}
+            onClick={() => onPick(stop.name)}
+            className={cn(cell, "group cursor-pointer outline-none")}
+          >
+            <span
+              className={cn(
+                "grid size-8 place-items-center rounded-full shadow-[inset_0_2px_0_var(--ink)] transition-colors group-focus-visible:ring-3 group-focus-visible:ring-ring/50 sm:size-12",
+                picked ? "bg-primary/20 ring-2 ring-primary" : "bg-cell group-hover:ring-2 group-hover:ring-primary/50",
+              )}
             >
-              <span className={cn("size-2.5 rounded-full", stop.name === shown ? "bg-primary ring-2 ring-primary/40" : "bg-muted-foreground group-hover:bg-primary")} />
-            </button>
-          )}
-        </span>
-      ))}
+              {emblem}
+            </span>
+          </button>
+        );
+      })}
     </span>
   );
 }
