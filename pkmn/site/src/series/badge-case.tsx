@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { buttonClass } from "@/components/controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
@@ -30,7 +31,7 @@ const t = messages({
     showAt: (name: string, milestone: string) => `Show ${name}'s snapshot at ${milestone}`,
     shownAt: (milestone: string) => `Snapshot: ${milestone}`,
     downloadZipOf: (milestone: string) => `Download the ${milestone} zip`,
-    uploadFor: (name: string) => `Upload a snapshot for ${name}`,
+    upload: "Upload",
     edit: (name: string) => `Edit ${name}`,
   },
   es: {
@@ -53,7 +54,7 @@ const t = messages({
     showAt: (name: string, milestone: string) => `Ver la captura de ${name} en ${milestone}`,
     shownAt: (milestone: string) => `Captura: ${milestone}`,
     downloadZipOf: (milestone: string) => `Descargar el zip de ${milestone}`,
-    uploadFor: (name: string) => `Subir una captura de ${name}`,
+    upload: "Subir",
     edit: (name: string) => `Editar a ${name}`,
   },
 });
@@ -213,7 +214,7 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
   }
 
   return (
-    <div className={cn("group/row", !last && "border-b-3", you && "bg-yellow/6")}>
+    <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-3 sm:pl-4", COLUMNS)}>
         <span className="flex min-w-0 items-center gap-2.5">
           <Link
@@ -240,7 +241,7 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
           <Stat label={t.teams} value={trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
         </span>
 
-        <span className="col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1">
+        <span className="col-span-2 flex items-center justify-end gap-1.5 sm:col-span-1">
           {shown && <span className="mr-auto font-heading text-base text-muted-foreground sm:hidden">{t.shownAt(shown.milestone)}</span>}
           {shown?.zip && (
             <button
@@ -248,21 +249,15 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
               aria-label={t.downloadZipOf(shown.milestone)}
               title={t.downloadZipOf(shown.milestone)}
               onClick={() => void fetchZip(shown.milestone)}
-              className={cn(quiet, reveal)}
+              className={cn(buttonClass, "size-9 min-h-9 px-0")}
             >
-              <PixelIcon name="zip" className="size-4" />
+              <PixelIcon name="zip" className="size-4 text-primary" />
             </button>
           )}
           {trainer.canUpload && (
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={t.uploadFor(trainer.name)}
-              title={t.uploadFor(trainer.name)}
-              onClick={onUpload}
-              className={cn(quiet, !you && reveal)}
-            >
-              <PixelIcon name="upload" className="size-4" />
+            <button type="button" aria-haspopup="dialog" onClick={onUpload} className={cn(buttonClass, "min-h-9 px-2.5 text-lg")}>
+              <PixelIcon name="upload" className="size-3.5 text-primary" />
+              {t.upload}
             </button>
           )}
           {trainer.sources && (
@@ -272,9 +267,9 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
               aria-label={t.edit(trainer.name)}
               title={t.edit(trainer.name)}
               onClick={() => setEditing(!editing)}
-              className={cn(quiet, !editing && reveal, editing && "bg-cell text-warning")}
+              className={cn(buttonClass, "size-9 min-h-9 px-0", editing && "border-warning")}
             >
-              <PixelIcon name="pencil" className="size-4" />
+              <PixelIcon name="pencil" className="size-3.5 text-warning" />
             </button>
           )}
         </span>
@@ -292,11 +287,6 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
     </div>
   );
 }
-
-const quiet =
-  "grid size-9 flex-none cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-cell hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50";
-
-const reveal = "sm:[@media(hover:hover)]:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100";
 
 type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot: string });
 
