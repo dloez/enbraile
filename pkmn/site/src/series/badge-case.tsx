@@ -240,7 +240,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
           <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />
           <Stat label={t.fainted} value={shown?.fainted} alarm to={{ player: trainer.id, number, hash: "fallen", label: t.fallenOf(trainer.name) }} />
           <Stat label={t.journey} value={shown ? playTime(shown.playTime) : undefined} to={{ player: trainer.id, number, hash: "journey", label: t.journeyOf(trainer.name) }} />
-          <Stat label={t.teams} value={trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
+          <Stat label={t.teams} value={milestone && !shown ? undefined : trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
         </span>
 
         <span className={cn("col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1", !admin && "sm:hidden")}>
@@ -299,7 +299,7 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
     </>
   );
   const tile = "flex min-w-0 flex-col gap-1 rounded-md px-1 py-1 sm:items-end";
-  if (!to) return <div className={tile}>{body}</div>;
+  if (!to || value === undefined) return <div className={tile}>{body}</div>;
   const link = cn(tile, "group outline-none focus-visible:ring-3 focus-visible:ring-ring/50");
   if ("teams" in to)
     return (
