@@ -27,7 +27,7 @@ const t = messages({
     cup: "Cup",
     done: "Done",
     champion: "Champion",
-    allRounds: "All rounds",
+    allRounds: "See the league",
     bracket: "Bracket",
     league: "League",
     playing: "Playing",
@@ -52,7 +52,7 @@ const t = messages({
     cup: "Copa",
     done: "Terminada",
     champion: "Campeón",
-    allRounds: "Todas las rondas",
+    allRounds: "Ver la liga",
     bracket: "Cuadro",
     league: "Liga",
     playing: "En juego",
@@ -94,43 +94,48 @@ const STEP = [
   { order: "order-3", block: "h-10" },
 ] as const;
 
-export function ScenePodium({ league, scene, me }: { league: League; scene: Scene; me: string | null }) {
+export function ScenePodium({ number, league, scene, me }: { number: number; league: League; scene: Scene; me: string | null }) {
   const { page, nameOf } = league;
   const look = SCENE_LOOK[scene];
+  const top = page.standings.slice(0, STEP.length);
+  const label = `${standingsLabel(page)}: ${top.map((row) => t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses)).join("; ")}`;
   return (
-    <ol
-      aria-label={standingsLabel(page)}
-      className="absolute right-8 bottom-0 m-0 hidden w-100 list-none animate-in items-end p-0 duration-300 fade-in motion-reduce:animate-none lg:flex"
+    <Link
+      to="/series/$number/league"
+      params={{ number: String(number) }}
+      aria-label={label}
+      className="group absolute right-8 bottom-0 hidden w-100 animate-in rounded-t-md outline-none duration-300 fade-in focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:animate-none lg:block"
     >
-      {page.standings.slice(0, STEP.length).map((row, index) => {
-        const name = nameOf(row.player);
-        const step = STEP[index]!;
-        const first = index === 0;
-        return (
-          <li key={row.player} aria-label={t.podium(row.place, name, row.points, row.wins, row.losses)} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
-            <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
-              {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
-              <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
-              <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7", look.chip)}>{name}</span>
-              <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
-                {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
-                {t.points(row.points)} · {row.wins}–{row.losses}
+      <ol aria-hidden="true" className="m-0 flex list-none items-end p-0">
+        {top.map((row, index) => {
+          const name = nameOf(row.player);
+          const step = STEP[index]!;
+          const first = index === 0;
+          return (
+            <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
+              <span className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
+                {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
+                <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
+                <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7 decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
+                <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
+                  {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
+                  {t.points(row.points)} · {row.wins}–{row.losses}
+                </span>
               </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid w-full place-items-start justify-center rounded-t-md border-3 border-b-0 pt-0.5 font-heading text-4xl shadow-[inset_0_5px_0_var(--face-hi)]",
-                !first && look.panel,
-                step.block,
-              )}
-            >
-              {row.place}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              <span
+                className={cn(
+                  "grid w-full place-items-start justify-center rounded-t-md border-3 border-b-0 pt-0.5 font-heading text-4xl shadow-[inset_0_5px_0_var(--face-hi)]",
+                  !first && look.panel,
+                  step.block,
+                )}
+              >
+                {row.place}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </Link>
   );
 }
 

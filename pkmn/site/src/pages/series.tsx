@@ -60,7 +60,7 @@ export function SeriesPage() {
   return (
     <>
       <SeriesHeader series={series} podium={
-          league && <ScenePodium league={league} scene={series.scene} me={me} />
+          league && <ScenePodium number={series.number} league={league} scene={series.scene} me={me} />
         } />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
