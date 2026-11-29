@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { readPage } from "@/components/page";
-import { SCOREBOARD } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK } from "@/components/scene";
-import { cupNow, seedOf } from "@/league/cup";
+import { cupNow } from "@/league/cup";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
@@ -28,10 +26,10 @@ const t = messages({
     done: "Done",
     champion: "Champion",
     fullLeague: "Full league",
-    bracket: "Bracket",
-    lockToSeeAll: "Lock your round team to see the pairs",
-    waiting: (milestone: string) => `Reach ${milestone} and upload it to get your team`,
-    hiddenPairs: (n: number) => (n === 1 ? "1 pair shows once both lock" : `${n} pairs show once both lock`),
+    lock: "Lock to see",
+    upload: (milestone: string) => `Upload ${milestone}`,
+    bye: "Bye",
+    place: (n: number) => `#${n}`,
     hidden: "Hidden pair",
     matchLabel: (a: string, b: string, score: string | null, live: boolean) => `${a} vs ${b}, ${score ?? "to play"}${live ? ", playing" : ""}`,
   },
@@ -49,10 +47,10 @@ const t = messages({
     done: "Terminada",
     champion: "Campeón",
     fullLeague: "Liga completa",
-    bracket: "Cuadro",
-    lockToSeeAll: "Bloquea tu equipo de ronda para ver las parejas",
-    waiting: (milestone: string) => `Llega a ${milestone} y súbela para tener tu equipo`,
-    hiddenPairs: (n: number) => (n === 1 ? "1 pareja se ve cuando ambos bloqueen" : `${n} parejas se ven cuando bloqueen`),
+    lock: "Bloquea para ver",
+    upload: (milestone: string) => `Sube ${milestone}`,
+    bye: "Descansa",
+    place: (n: number) => `#${n}`,
     hidden: "Pareja oculta",
     matchLabel: (a: string, b: string, score: string | null, live: boolean) => `${a} contra ${b}, ${score ?? "por jugar"}${live ? ", en juego" : ""}`,
   },
@@ -126,178 +124,165 @@ export function ScenePodium({ league, scene, me }: { league: League; scene: Scen
   );
 }
 
-const linkClass =
-  "flex min-h-11 flex-none items-center gap-1.5 font-heading text-[1.375rem] whitespace-nowrap text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
+export type RoundCell =
+  | { kind: "match"; opponent: string; score: string | null; won: boolean | null; live: boolean; match: string | null }
+  | { kind: "hidden"; note: string | null }
+  | { kind: "bye" }
+  | { kind: "champion" };
 
-const bout = "flex flex-none items-center border-l-3 px-3 first:border-l-0 first:pl-0";
+export type LeagueTable = {
+  cup: boolean;
+  tag: string;
+  sub: string;
+  left: number;
+  cells: Map<string, RoundCell>;
+  places: Map<string, { place: number; points: number }>;
+};
 
-export function Scoreboard({ number, league, me }: { number: number; league: League; me: string | null }) {
+export function leagueTable(league: League, me: string | null): LeagueTable {
   const { page, nameOf } = league;
+  const cells = new Map<string, RoundCell>();
+  const places = new Map(page.standings.map((row) => [row.player, { place: row.place, points: row.points }]));
+  const side = (self: string, other: string, winner: string | null, live: boolean, match: string | null, score: string | null) =>
+    cells.set(self, { kind: "match", opponent: nameOf(other), score, won: winner === null ? null : winner === self, live, match });
+  if (page.cup) {
+    const cup = page.cup;
+    const stage = cupNow(cup);
+    for (const slot of stage.slots) {
+      if (!slot.a || !slot.b) continue;
+      const done = slot.gamesA !== null;
+      const winner = winnerOf({ a: slot.a, b: slot.b, gamesA: slot.gamesA, gamesB: slot.gamesB, faintedA: slot.faintedA, faintedB: slot.faintedB });
+      side(slot.a, slot.b, winner, !done, slot.match, done ? `${slot.gamesA}–${slot.gamesB}` : `${slot.wonA}–${slot.wonB}`);
+      side(slot.b, slot.a, winner, !done, slot.match, done ? `${slot.gamesB}–${slot.gamesA}` : `${slot.wonB}–${slot.wonA}`);
+    }
+    if (cup.champion) cells.set(cup.champion, { kind: "champion" });
+    return { cup: true, tag: t.cup, sub: stage.stage, left: stage.slots.filter((slot) => slot.a && slot.b && slot.gamesA === null).length, cells, places };
+  }
   const round = page.rounds.at(-1);
-  const cup = page.cup;
-  const stage = cup ? cupNow(cup) : null;
-  const left = stage
-    ? stage.slots.filter((slot) => slot.gamesA === null).length
-    : round
-      ? round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0)
-      : 0;
-  const full = (
-    <Link to="/series/$number/league" params={{ number: String(number) }} search={cup ? { view: "cup" } : {}} className={linkClass}>
-      {cup ? t.bracket : t.fullLeague}
-      <ArrowRight className="size-4" aria-hidden="true" />
-    </Link>
-  );
-  const hiddenNote = round?.hidden
-    ? round.hidden.yours === "upload"
-      ? t.waiting(round.milestone)
-      : round.hidden.yours === "lock"
-        ? t.lockToSeeAll
-        : t.hiddenPairs(round.hidden.pairs)
-    : null;
+  if (!round) return { cup: false, tag: "", sub: "", left: 0, cells, places };
+  for (const match of round.matches) {
+    const done = played(match);
+    const winner = winnerOf(match);
+    side(match.a, match.b, winner, false, match.id, done ? `${match.gamesA}–${match.gamesB}` : null);
+    side(match.b, match.a, winner, false, match.id, done ? `${match.gamesB}–${match.gamesA}` : null);
+  }
+  if (round.bye) cells.set(round.bye, { kind: "bye" });
+  if (round.hidden) {
+    for (const player of page.players) {
+      if (cells.has(player.id)) continue;
+      const yours = player.id === me ? round.hidden.yours : null;
+      cells.set(player.id, { kind: "hidden", note: yours === "upload" ? t.upload(round.milestone) : yours === "lock" ? t.lock : null });
+    }
+  }
+  return {
+    cup: false,
+    tag: t.round(round.number, page.roundMilestones.length),
+    sub: round.milestone,
+    left: round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0),
+    cells,
+    places,
+  };
+}
 
+export function RoundHead({ table }: { table: LeagueTable | null }) {
   return (
-    <section aria-labelledby="league-title" className={cn(SCOREBOARD, "border-b-3 bg-ink")}>
-      <div className={cn(readPage, "h-full flex-none justify-center gap-0.5 lg:flex-row lg:items-center lg:gap-5")}>
-        <div className="flex min-w-0 items-center gap-3 lg:contents">
-          <h2 id="league-title" className="m-0 flex flex-none items-center gap-2.5 font-normal">
-            {cup ? (
-              <span className="flex items-center gap-1.5 rounded-sm bg-yellow px-2.5 font-heading text-2xl leading-9 text-ink">
-                <PixelIcon name="cup" className="size-4.5" />
-                {t.cup}
-              </span>
-            ) : (
-              round && <span className="rounded-sm bg-round px-2.5 font-heading text-2xl leading-9 text-white">{t.round(round.number, page.roundMilestones.length)}</span>
-            )}
-            <span className="font-heading text-xl text-muted-foreground">{stage ? stage.stage : round?.milestone}</span>
-          </h2>
-          {(round || cup) && (
-            <span className={cn("flex-none font-heading text-xl", left ? "text-warning" : "text-green")}>{left ? t.toPlay(left) : cup ? t.done : t.allPlayed}</span>
-          )}
-          <span className="ml-auto lg:hidden">{full}</span>
-        </div>
-        <ol className="m-0 flex min-h-11 min-w-0 list-none items-center overflow-x-auto p-0 lg:flex-1">
-          {cup?.champion && (
-            <li className={bout}>
-              <span className="flex items-center gap-2 rounded-md border-3 border-cup-rim bg-cup-fill px-2 py-0.5">
-                <PlayerBadge name={nameOf(cup.champion)} colour={playerColour(nameOf(cup.champion))} size="cell" />
-                <span className="font-heading text-lg text-yellow">{t.champion}</span>
-                <span className="font-heading text-xl whitespace-nowrap">{nameOf(cup.champion)}</span>
-              </span>
-            </li>
-          )}
-          {stage && cup
-            ? stage.slots.map((slot) => {
-                if (!slot.a || !slot.b) return null;
-                const done = slot.gamesA !== null;
-                const result = { a: slot.a, b: slot.b, gamesA: slot.gamesA, gamesB: slot.gamesB, faintedA: slot.faintedA, faintedB: slot.faintedB };
-                return (
-                  <Bout
-                    key={slot.key}
-                    number={number}
-                    match={slot.match}
-                    a={{ id: slot.a, name: nameOf(slot.a), seed: seedOf(cup, slot.a) }}
-                    b={{ id: slot.b, name: nameOf(slot.b), seed: seedOf(cup, slot.b) }}
-                    winner={winnerOf(result)}
-                    score={done ? `${slot.gamesA}–${slot.gamesB}` : `${slot.wonA}–${slot.wonB}`}
-                    live={!done}
-                    mine={slot.a === me || slot.b === me}
-                  />
-                );
-              })
-            : round?.matches.map((match) => (
-                <Bout
-                  key={match.id}
-                  number={number}
-                  match={match.id}
-                  a={{ id: match.a, name: nameOf(match.a) }}
-                  b={{ id: match.b, name: nameOf(match.b) }}
-                  winner={winnerOf(match)}
-                  score={played(match) ? `${match.gamesA}–${match.gamesB}` : null}
-                  live={false}
-                  mine={match.a === me || match.b === me}
-                />
-              ))}
-          {!stage && round?.hidden && (
-            <li role="group" aria-label={hiddenNote ?? t.hidden} className={cn(bout, "gap-3")}>
-              {Array.from({ length: round.hidden.pairs }, (_, index) => (
-                <span key={index} aria-hidden="true" className="flex items-center gap-1.5 font-heading text-xl whitespace-nowrap text-faint">
-                  ?<span className="rounded-[3px] border-2 border-dashed border-cell-hi px-1 text-sm leading-4">{t.vs}</span>?
-                </span>
-              ))}
-              <span aria-hidden="true" className="font-heading text-lg whitespace-nowrap text-subtle">
-                {hiddenNote}
-              </span>
-            </li>
-          )}
-        </ol>
-        <ol aria-label={standingsLabel(page)} className="m-0 flex min-h-9 list-none items-center gap-5 overflow-hidden p-0 lg:hidden">
-          {page.standings.slice(0, STEP.length).map((row, index) => {
-            const name = nameOf(row.player);
-            return (
-              <li key={row.player} aria-label={t.podium(row.place, name, row.points, row.wins, row.losses)} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-                <span aria-hidden="true" className={cn("font-heading text-xl", index === 0 ? "text-yellow" : "text-faint")}>
-                  {row.place}
-                </span>
-                <PlayerBadge name={name} colour={playerColour(name)} size="cell" />
-                <span aria-hidden="true" className={cn("truncate font-heading text-xl", index === 0 && "text-yellow")}>
-                  {name}
-                </span>
-                <span aria-hidden="true" className="font-heading text-xl text-muted-foreground">
-                  {row.points}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        <span className="hidden lg:block">{full}</span>
-      </div>
-    </section>
+    <div className="flex flex-col items-center justify-end gap-1 bg-round/10 px-2 pt-3.5 pb-3">
+      {table && (
+        <>
+          <span className="flex items-baseline gap-2 font-heading text-xl leading-[0.9] whitespace-nowrap">
+            <span className="text-round-ink">{table.sub}</span>
+            <span className={table.left ? "text-warning" : "text-green"}>{table.left ? t.toPlay(table.left) : table.cup ? t.done : t.allPlayed}</span>
+          </span>
+          <span className={cn("flex h-5.5 items-center gap-1 rounded-sm px-2 font-heading text-lg leading-5.5 whitespace-nowrap", table.cup ? "bg-yellow text-ink" : "bg-round text-white")}>
+            {table.cup && <PixelIcon name="cup" className="size-3.5" />}
+            {table.tag}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 
-type Side = { id: string; name: string; seed?: number | null };
-
-function Bout({ number, match, a, b, winner, score, live, mine }: { number: number; match: string | null; a: Side; b: Side; winner: string | null; score: string | null; live: boolean; mine: boolean }) {
-  const player = (side: Side, end: boolean) => (
-    <span aria-hidden="true" className={cn("flex items-center gap-1.5", end && "flex-row-reverse", winner && winner !== side.id && "opacity-50")}>
-      <PlayerBadge name={side.name} colour={playerColour(side.name)} size="cell" />
-      <span className={cn("font-heading text-xl whitespace-nowrap", winner === side.id && "text-yellow")}>{side.name}</span>
-      {side.seed != null && <span className="font-heading text-base text-faint">{side.seed}</span>}
-    </span>
-  );
+export function RoundChip({ number, cell, name, compact }: { number: number; cell: RoundCell | undefined; name: string; compact?: boolean }) {
+  if (!cell) return null;
+  if (cell.kind === "bye") return <span className="font-heading text-xl text-muted-foreground">{t.bye}</span>;
+  if (cell.kind === "champion")
+    return (
+      <span className="flex items-center gap-1.5 rounded-md border-3 border-cup-rim bg-cup-fill px-2 font-heading text-xl whitespace-nowrap text-yellow">
+        <PixelIcon name="cup" className="size-4" />
+        {!compact && t.champion}
+      </span>
+    );
+  if (cell.kind === "hidden")
+    return (
+      <span title={cell.note ?? t.hidden} className="flex min-w-0 items-center gap-1.5 font-heading text-xl whitespace-nowrap text-faint">
+        <span className="text-base">{t.vs}</span>
+        <span className="grid size-5.5 flex-none place-items-center rounded-[5px] border-2 border-dashed border-cell-hi text-base">?</span>
+        {cell.note && !compact && <span className="truncate text-lg text-subtle">{cell.note}</span>}
+      </span>
+    );
   const body = (
     <>
-      {player(a, false)}
-      {score === null ? (
-        <span aria-hidden="true" className="rounded-[3px] bg-round px-1 font-heading text-sm leading-5 text-white">
-          {t.vs}
-        </span>
-      ) : (
-        <span aria-hidden="true" className={cn("font-heading text-xl tabular-nums", live && "text-warning")}>
-          {score}
+      <span aria-hidden="true" className="text-base text-faint">
+        {t.vs}
+      </span>
+      <PlayerBadge name={cell.opponent} colour={playerColour(cell.opponent)} size="cell" />
+      {!compact && (
+        <span aria-hidden="true" className="min-w-0 truncate text-foreground">
+          {cell.opponent}
         </span>
       )}
-      {player(b, true)}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "ml-auto flex-none pl-1 tabular-nums",
+          cell.score === null ? "rounded-[3px] bg-round px-1 text-sm leading-5 text-white" : cell.live ? "text-warning" : cell.won ? "text-green" : cell.won === false ? "text-destructive" : "text-foreground",
+        )}
+      >
+        {cell.score ?? t.vs}
+      </span>
     </>
   );
-  const inner = cn("flex min-h-10 items-center gap-2.5 rounded-md px-1.5", mine && "bg-yellow/8");
-  const label = t.matchLabel(a.name, b.name, score, live);
+  const label = t.matchLabel(name, cell.opponent, cell.score, cell.live);
+  const frame = cn("flex min-h-10 min-w-0 items-center gap-1.5 rounded-md px-1.5 font-heading text-xl", !compact && "w-full");
+  if (!cell.match)
+    return (
+      <span role="group" aria-label={label} className={frame}>
+        {body}
+      </span>
+    );
   return (
-    <li className={bout}>
-      {match ? (
-        <Link
-          to="/series/$number/league/matches/$id"
-          params={{ number: String(number), id: match }}
-          aria-label={label}
-          className={cn(inner, "text-foreground outline-none hover:bg-row-hi focus-visible:ring-3 focus-visible:ring-ring/50")}
-        >
-          {body}
-        </Link>
-      ) : (
-        <span role="group" aria-label={label} className={inner}>
-          {body}
-        </span>
-      )}
-    </li>
+    <Link
+      to="/series/$number/league/matches/$id"
+      params={{ number: String(number), id: cell.match }}
+      aria-label={label}
+      className={cn(frame, "outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50")}
+    >
+      {body}
+    </Link>
+  );
+}
+
+export function PlaceLine({ place }: { place: { place: number; points: number } | undefined }) {
+  const line = "h-4.5 font-heading text-lg leading-none whitespace-nowrap text-muted-foreground sm:h-5 sm:text-xl";
+  if (!place) return <span aria-hidden="true" className={line} />;
+  return (
+    <span className={line}>
+      <span className={place.place === 1 ? "text-yellow" : "text-subtle"}>{t.place(place.place)}</span> · {t.points(place.points)}
+    </span>
+  );
+}
+
+export function FullLeague({ number, cup }: { number: number; cup: boolean }) {
+  return (
+    <Link
+      to="/series/$number/league"
+      params={{ number: String(number) }}
+      search={cup ? { view: "cup" } : {}}
+      className="-my-2.5 flex min-h-11 items-center gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {t.fullLeague}
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </Link>
   );
 }

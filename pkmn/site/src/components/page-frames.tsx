@@ -11,12 +11,6 @@ const t = messages({
   es: { league: "Liga", teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
 });
 
-export const SCOREBOARD = "h-[9.25rem] lg:h-16";
-
-export function ScoreboardFrame() {
-  return <Placeholder className={cn(SCOREBOARD, "border-b-3")} />;
-}
-
 export function LeagueFrame() {
   return (
     <main className={cn(toolPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
@@ -87,7 +81,6 @@ export function SeriesFrame() {
   return (
     <>
       <Placeholder className="h-55 sm:h-65" />
-      <ScoreboardFrame />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
         <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">

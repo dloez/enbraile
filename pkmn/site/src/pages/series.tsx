@@ -4,13 +4,13 @@ import { buttonClass, Segmented } from "@/components/controls";
 import { readPage } from "@/components/page";
 import { Rules } from "@/components/rules";
 import { PixelIcon } from "@/components/pixel-icon";
-import { ScoreboardFrame, SeriesFrame } from "@/components/page-frames";
+import { SeriesFrame } from "@/components/page-frames";
 import { PLAYER_FILL, PLAYER_RING, PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { UploadDialog } from "@/components/upload-dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { ScenePodium, Scoreboard, useLeague } from "@/league/summary";
+import { FullLeague, type LeagueTable, leagueTable, PlaceLine, RoundChip, RoundHead, ScenePodium, useLeague } from "@/league/summary";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { playTime } from "@/lib/records";
@@ -112,9 +112,8 @@ export function SeriesPage() {
   return (
     <>
       <SeriesHeader series={series} podium={league && <ScenePodium league={league} scene={series.scene} me={me} />} />
-      {league ? <Scoreboard number={series.number} league={league} me={me} /> : !gone && <ScoreboardFrame />}
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-        <Trainers series={series} onChanged={reload} />
+        <Trainers series={series} onChanged={reload} league={gone ? undefined : league ? leagueTable(league, me) : null} />
       </main>
       <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />
     </>
@@ -183,7 +182,7 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
   );
 }
 
-function Trainers({ series, onChanged }: { series: Series; onChanged: () => void }) {
+function Trainers({ series, onChanged, league }: { series: Series; onChanged: () => void; league: LeagueTable | null | undefined }) {
   const { data } = authClient.useSession();
   const [open, setOpen] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<string | null>(null);
@@ -191,6 +190,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const columns = `repeat(${Math.max(series.milestones.length, 1)}, minmax(0, 1fr))`;
   let round = 0;
   const heads = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
+  const grid = league === undefined ? "sm:grid-cols-[300px_minmax(0,1fr)_84px]" : "sm:grid-cols-[260px_minmax(0,1fr)_190px_84px]";
 
   return (
     <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
@@ -198,6 +198,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
         <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
           {t.trainers}
         </h2>
+        {league !== undefined && <FullLeague number={series.number} cup={league?.cup ?? false} />}
       </div>
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
@@ -215,7 +216,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
                 </span>
               ))}
             </div>
-            <div className="hidden grid-cols-[300px_minmax(0,1fr)_84px] items-stretch border-b-3 bg-box sm:grid">
+            <div className={cn("hidden items-stretch border-b-3 bg-box sm:grid", grid)}>
               <span />
               <div className="grid items-stretch" style={{ gridTemplateColumns: columns }}>
                 {heads.map((m) => (
@@ -239,6 +240,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
                   </div>
                 ))}
               </div>
+              {league !== undefined && <RoundHead table={league} />}
               <span />
             </div>
             {series.trainers.map((trainer, index) => (
@@ -255,6 +257,8 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
                 columns={columns}
                 onUpload={() => setUploadFor(trainer.id)}
                 onChanged={onChanged}
+                grid={grid}
+                league={league}
               />
             ))}
           </div>
@@ -302,6 +306,8 @@ function TrainerRow({
   columns,
   onUpload,
   onChanged,
+  grid,
+  league,
 }: {
   seriesNumber: number;
   trainer: Trainer;
@@ -314,6 +320,8 @@ function TrainerRow({
   columns: string;
   onUpload: () => void;
   onChanged: () => void;
+  grid: string;
+  league: LeagueTable | null | undefined;
 }) {
   const latest = trainer.snapshots.at(-1);
   const desktop = useMediaQuery("(min-width: 40rem)");
@@ -334,7 +342,8 @@ function TrainerRow({
     <div className={cn(!last && "border-b-3")}>
       <div
         className={cn(
-          "group grid grid-cols-1 items-center hover:bg-row-hi sm:min-h-24 sm:grid-cols-[300px_minmax(0,1fr)_84px]",
+          "group grid grid-cols-1 items-center hover:bg-row-hi sm:min-h-24",
+          grid,
           open ? "bg-row-hi" : you && "bg-yellow/6",
         )}
       >
@@ -345,9 +354,13 @@ function TrainerRow({
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg decoration-3 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-3.5"
           >
             <PlayerBadge name={trainer.name} colour={playerColour(trainer.name)} size="row" />
-            <span className="truncate font-heading text-[1.625rem] leading-none sm:text-3xl sm:leading-tight">{trainer.name}</span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate font-heading text-[1.625rem] leading-none sm:text-3xl sm:leading-tight">{trainer.name}</span>
+              {league !== undefined && <PlaceLine place={league?.places.get(trainer.id)} />}
+            </span>
           </Link>
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base text-ink sm:px-1.75 sm:text-lg">{t.you}</span>}
+          {!desktop && league && <RoundChip number={seriesNumber} cell={league.cells.get(trainer.id)} name={trainer.name} compact />}
           {!desktop && (
             <button
               type="button"
@@ -379,6 +392,11 @@ function TrainerRow({
             onOpen();
           }}
         />
+        {league !== undefined && (
+          <span className="hidden min-w-0 items-center self-stretch bg-round/10 px-2 sm:flex">
+            <RoundChip number={seriesNumber} cell={league?.cells.get(trainer.id)} name={trainer.name} />
+          </span>
+        )}
         <span className="hidden items-center justify-end pr-6 sm:flex">
           <button
             type="button"
