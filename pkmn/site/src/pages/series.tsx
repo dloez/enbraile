@@ -7,8 +7,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
-import { RouteMap, type Stop, stopOf } from "@/series/route-map";
-import { RosterHead, TrainerCard } from "@/series/trainer-card";
+import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { RoundSection, ScenePodium, useLeague } from "@/league/summary";
 import { api } from "@/lib/api";
@@ -136,56 +135,39 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
 function Trainers({ series, onChanged }: { series: Series; onChanged: () => void }) {
   const { data } = authClient.useSession();
   const me = data?.user.id ?? null;
-  const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   let round = 0;
   const stops: Stop[] = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
-  const selected = series.trainers.find((trainer) => trainer.id === (chosen ?? me)) ?? null;
   const ordered = [...series.trainers].sort((a, b) => stopOf(b, stops) - stopOf(a, stops) || a.name.localeCompare(b.name));
-  const pick = (id: string, milestone: string) => setPicked((now) => ({ ...now, [id]: milestone }));
-
-  function select(id: string) {
-    setChosen(id);
-    document.getElementById(`trainer-${id}`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }
 
   return (
     <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
       <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
         {t.trainers}
       </h2>
-      <RouteMap
-        stops={stops}
-        trainers={series.trainers}
-        me={me}
-        selected={selected}
-        shown={selected ? picked[selected.id] : undefined}
-        onSelect={select}
-        onPick={(milestone) => selected && pick(selected.id, milestone)}
-      />
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
-        <RosterHead />
-        {ordered.map((trainer, index) => (
-          <TrainerCard
-            key={trainer.id}
-            seriesNumber={series.number}
-            trainer={trainer}
-            stops={stops}
-            you={trainer.id === me}
-            selected={trainer.id === selected?.id}
-            last={index === ordered.length - 1}
-            shown={picked[trainer.id]}
-            onSelect={() => setChosen(trainer.id)}
-            onPick={(milestone) => {
-              setChosen(trainer.id);
-              pick(trainer.id, milestone);
-            }}
-            onUpload={() => setUploadFor(trainer.id)}
-            onChanged={onChanged}
-          />
-        ))}
+        <div className="sm:overflow-x-auto">
+          <div className="sm:min-w-240">
+            <BadgeHead stops={stops} />
+            {ordered.map((trainer, index) => (
+              <BadgeRow
+                key={trainer.id}
+                seriesNumber={series.number}
+                set={badgeSet(series.game)}
+                trainer={trainer}
+                stops={stops}
+                you={trainer.id === me}
+                last={index === ordered.length - 1}
+                shown={picked[trainer.id]}
+                onPick={(milestone) => setPicked((now) => ({ ...now, [trainer.id]: milestone }))}
+                onUpload={() => setUploadFor(trainer.id)}
+                onChanged={onChanged}
+              />
+            ))}
+          </div>
+        </div>
       </div>
       {uploading && (
         <UploadDialog

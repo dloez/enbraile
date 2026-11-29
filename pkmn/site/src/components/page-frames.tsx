@@ -94,7 +94,7 @@ export function SeriesFrame() {
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}
           </h2>
-          <Placeholder className="h-60 rounded-2xl" />
+          <Placeholder className="h-[60rem] rounded-2xl sm:h-[42rem]" />
         </section>
       </main>
     </>
