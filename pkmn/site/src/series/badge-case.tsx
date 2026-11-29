@@ -234,7 +234,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
         </span>
         <span className={cn("font-heading text-xl sm:hidden", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
 
-        <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone} />
+        <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
 
         <span className="col-span-2 grid grid-cols-4 gap-2 sm:contents">
           <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />
