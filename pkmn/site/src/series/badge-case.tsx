@@ -76,9 +76,13 @@ function Trophy({ className }: { className?: string }) {
 
 const COLUMNS = "sm:grid-cols-[minmax(12.5rem,1fr)_minmax(30rem,2.6fr)_4.5rem_4.5rem_5.5rem_4rem_8.5rem]";
 
-const BADGE_SETS: Record<string, string> = { "Pokémon Añil": "/badges/anil" };
+export type BadgeSet = { dir: string; icons: Record<string, string> };
 
-export function badgeSet(game: string | null): string | null {
+const BADGE_SETS: Record<string, BadgeSet> = {
+  "Pokémon Añil": { dir: "/badges/anil", icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
+};
+
+export function badgeSet(game: string | null): BadgeSet | null {
   return BADGE_SETS[(game ?? "").split(" + ")[0]!.trim()] ?? null;
 }
 
@@ -96,22 +100,21 @@ function shortOf(stop: Stop): string {
     .join("");
 }
 
-function Emblem({ stop, set, reached, here }: { stop: Stop; set: string | null; reached: boolean; here: boolean }) {
+function Emblem({ stop, set, reached, here }: { stop: Stop; set: BadgeSet | null; reached: boolean; here: boolean }) {
   const gym = gymOf(stop);
   const dim = !reached && "opacity-25 grayscale";
-  if (stop.mark === "tournament")
-    return (
-      <span className={cn("grid size-8 place-items-center rounded-full border-2 sm:size-9", reached ? "border-trophy-rim bg-trophy" : "border-cell-hi bg-cell", dim)}>
-        <Trophy className="size-4.5 sm:size-5" />
-      </span>
-    );
+  const bob = here && "animate-track-bob motion-reduce:animate-none";
+  if (stop.mark === "tournament") return <Trophy className={cn("size-6 drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim, bob)} />;
+  const icon = set?.icons[stop.name];
+  if (icon)
+    return <img src={`${set.dir}/${icon}`} alt="" draggable={false} className={cn("size-7 object-contain [image-rendering:pixelated] sm:size-10", dim, bob)} />;
   if (gym !== null && set)
     return (
       <img
-        src={`${set}/${gym}.png`}
+        src={`${set.dir}/${gym}.png`}
         alt=""
         draggable={false}
-        className={cn("size-7 object-contain drop-shadow-[0_2px_0_var(--ink)] sm:size-9", dim, here && "animate-track-bob motion-reduce:animate-none")}
+        className={cn("size-6 object-contain drop-shadow-[0_2px_0_var(--ink)] sm:size-9", dim, bob)}
       />
     );
   return (
@@ -126,33 +129,29 @@ function Emblem({ stop, set, reached, here }: { stop: Stop; set: string | null; 
   );
 }
 
-function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; stops: Stop[]; set: string | null; shown: string | undefined; onPick: (milestone: string) => void }) {
+function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; stops: Stop[]; set: BadgeSet | null; shown: string | undefined; onPick: (milestone: string) => void }) {
   const at = stopOf(trainer, stops);
   const snaps = new Set(trainer.snapshots.map((s) => s.milestone));
   return (
     <span
       role="group"
       aria-label={t.race(trainer.name, trainer.progress ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)}
-      className="col-span-2 grid items-start sm:col-span-1"
+      className="col-span-2 grid items-center pb-5 sm:col-span-1 sm:pb-0"
       style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}
     >
       {stops.map((stop, index) => (
-        <span key={stop.name} title={stop.name} className="flex flex-col items-center gap-1">
-          <span className={cn("grid h-9 place-items-center rounded-lg px-0.5 sm:h-11", stop.round > 0 && "bg-round/12 shadow-[inset_0_-3px_0_var(--round)]")}>
-            <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
-          </span>
-          {snaps.has(stop.name) ? (
+        <span key={stop.name} title={stop.name} className="relative grid h-9 place-items-center sm:h-11">
+          <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
+          {snaps.has(stop.name) && (
             <button
               type="button"
               aria-pressed={stop.name === shown}
               aria-label={t.showAt(trainer.name, stop.name)}
               onClick={() => onPick(stop.name)}
-              className="group grid size-6 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="group absolute top-full left-1/2 grid size-5 -translate-x-1/2 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <span className={cn("size-2.5 rounded-full", stop.name === shown ? "bg-primary ring-2 ring-primary/40" : "bg-muted-foreground group-hover:bg-primary")} />
             </button>
-          ) : (
-            <span className="size-6" />
           )}
         </span>
       ))}
@@ -187,7 +186,7 @@ export function BadgeHead({ stops }: { stops: Stop[] }) {
 
 type Props = {
   seriesNumber: number;
-  set: string | null;
+  set: BadgeSet | null;
   trainer: Trainer;
   stops: Stop[];
   you: boolean;
@@ -216,7 +215,7 @@ export function BadgeRow({ seriesNumber, set, trainer, stops, you, last, shown: 
 
   return (
     <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-19 sm:py-0 sm:pr-3 sm:pl-4", COLUMNS)}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-3 sm:pl-4", COLUMNS)}>
         <span className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/players/$player"
