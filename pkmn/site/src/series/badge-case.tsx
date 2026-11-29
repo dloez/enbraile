@@ -74,7 +74,7 @@ function Trophy({ className }: { className?: string }) {
   );
 }
 
-const COLUMNS = "sm:grid-cols-[minmax(12.5rem,1fr)_minmax(30rem,2.6fr)_4.5rem_4.5rem_5.5rem_4rem_8.5rem]";
+const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_8.5rem]";
 
 export type BadgeSet = { dir: string; icons: Record<string, string> };
 
@@ -160,17 +160,24 @@ function BadgeStrip({ trainer, stops, set, shown, onPick }: { trainer: Trainer; 
 }
 
 export function BadgeHead({ stops }: { stops: Stop[] }) {
-  const head = "font-heading text-lg text-muted-foreground";
+  const head = "font-heading text-xl leading-none text-subtle";
   return (
-    <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 py-2.5 sm:grid", COLUMNS)}>
+    <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", COLUMNS)}>
       <span className={head}>{t.trainer}</span>
       <span className="grid items-end" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
         {stops.map((stop) => (
-          <span key={stop.name} className="flex flex-col items-center gap-0.5">
-            <span className={cn("font-heading text-base leading-none whitespace-nowrap", stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-subtle")}>
-              {stop.mark === "tournament" ? <Trophy className="size-4" /> : (gymOf(stop) ?? shortOf(stop))}
+          <span key={stop.name} className="flex flex-col items-center gap-1.5 px-0.5">
+            <span
+              className={cn(
+                "text-center font-heading text-lg leading-[0.85] text-balance",
+                stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
+              )}
+            >
+              {stop.mark === "tournament" ? <Trophy className="mx-auto size-6" /> : stop.name}
             </span>
-            <span className="h-4.5">{stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-4.5 text-white">R{stop.round}</span>}</span>
+            <span className="flex h-5 items-center">
+              {stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-5 whitespace-nowrap text-white">{t.round(stop.round)}</span>}
+            </span>
           </span>
         ))}
       </span>

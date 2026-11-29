@@ -149,7 +149,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
       </h2>
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
-          <div className="sm:min-w-240">
+          <div className="sm:min-w-288">
             <BadgeHead stops={stops} />
             {ordered.map((trainer, index) => (
               <BadgeRow
