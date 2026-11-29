@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { toolPage } from "@/components/page";
 import { PcFrame } from "@/components/page-frames";
-import { PcBox, SummaryAside, SummarySheet } from "@/components/pc/pc-box";
+import { PcBox, SummaryAside, SummarySheet, summaryWidth } from "@/components/pc/pc-box";
 import { Placeholder } from "@/components/placeholder";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SelectField } from "@/components/select-field";
@@ -180,9 +180,9 @@ export function AbilitiesPage() {
           (summary ? (
             <SummaryAside mon={summary} tms={full?.tms ?? []} gaps={full?.gaps} series={series} footer={footer} />
           ) : selected ? (
-            <Placeholder className="w-95 flex-none rounded-[18px]" />
+            <Placeholder className={cn("sticky top-4 max-h-[calc(100svh-2rem)] flex-none self-start rounded-[18px] lg:self-stretch", summaryWidth)} />
           ) : (
-            <p className="m-0 grid w-95 flex-none place-items-center rounded-[18px] border-3 border-dashed border-cell-hi bg-box px-5 text-center font-heading text-3xl text-subtle">
+            <p className={cn("sticky top-4 m-0 grid max-h-[calc(100svh-2rem)] flex-none place-items-center self-start rounded-[18px] border-3 border-dashed border-cell-hi bg-box px-5 text-center font-heading text-3xl text-subtle lg:self-stretch", summaryWidth)}>
               {t.noPick}
             </p>
           ))}

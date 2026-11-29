@@ -408,7 +408,7 @@ function Stats({ mon }: { mon: Mon }) {
 }
 
 const knownGrid = "grid-cols-[56px_minmax(0,1fr)_62px_26px_28px] gap-x-1.5";
-const learnGrid = "grid-cols-[40px_56px_minmax(0,1fr)_62px_26px_28px] gap-x-1.5";
+const learnGrid = "grid-cols-[3.25rem_56px_minmax(0,1fr)_62px_26px_28px] gap-x-2";
 const headClass = "grid items-end pr-2.75 pb-1 pl-2.25 font-heading text-[1.1875rem] leading-none text-muted-foreground";
 
 function ColumnNames() {

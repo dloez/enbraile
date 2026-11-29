@@ -1,11 +1,12 @@
-import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
+import { useState } from "react";
 import { ItemIcon, MiniSeta, Mint } from "@/components/pc/bag";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { TypeTag } from "@/components/pc/summary";
-import { TypeDot, UnknownMark } from "@/components/marks";
+import { UnknownMark } from "@/components/marks";
 import { PLAYER_FILL } from "@/components/player-badge";
 import { cn } from "@/lib/utils";
-import { canLearn, currentAbility, displayName, type Mon } from "../../../shared/mon";
+import { canLearn, currentAbility, displayName, STAT_LABELS, type Mon } from "../../../shared/mon";
 import { describeItem, describeMove } from "../../../shared/describe";
 import { freePoolLabel, MOVE_RULE_LABELS, type FreePool, type MoveRule } from "../../../shared/pool";
 import { freeMoveAllowed, freeMoves, inFreePool } from "@/teams/dex";
@@ -31,9 +32,16 @@ const t = messages({
     set: "Set",
     takeOut: (name: string) => `Take ${name} out`,
     takeOutTitle: "Take out of the team",
+    added: "New",
+    confirm: "Remove?",
+    confirmOut: (name: string) => `Confirm taking ${name} out`,
     item: "Item",
     noItem: "No item",
     ability: "Ability: ",
+    abilityShort: "Ability",
+    natureShort: "Nature",
+    moves: "Moves",
+    stats: "Stats",
     costs: (setas: string) => `Costs ${setas}`,
     natureTitle: (nature: string) => `${nature} Nature`,
     nature: "Nature: ",
@@ -42,7 +50,8 @@ const t = messages({
     outside: (name: string, filter: string) => `${name} is outside the Any Pokémon filter: ${filter}`,
     notInTms: (move: string, filter: string) => `${move} is not a level-up move or a TM the Any Pokémon filter allows: ${filter}`,
     ruled: (move: string, rule: string) => `${move} is outside the team's moves (${rule})`,
-    empty: "Empty",
+    emptySlots: (n: number) => (n === 1 ? "1 empty slot" : `${n} empty slots`),
+    freeSlots: (n: number) => (n === 1 ? "1 slot free" : `${n} slots free`),
     add: "Add a Pokémon",
   },
   es: {
@@ -61,9 +70,16 @@ const t = messages({
     set: "Set",
     takeOut: (name: string) => `Sacar a ${name}`,
     takeOutTitle: "Sacar del equipo",
+    added: "Nuevo",
+    confirm: "¿Sacar?",
+    confirmOut: (name: string) => `Confirmar sacar a ${name}`,
     item: "Objeto",
     noItem: "Sin objeto",
     ability: "Habilidad: ",
+    abilityShort: "Hab.",
+    natureShort: "Nat.",
+    moves: "Movimientos",
+    stats: "Estadísticas",
     costs: (setas: string) => `Cuesta ${setas}`,
     natureTitle: (nature: string) => `Naturaleza ${nature}`,
     nature: "Naturaleza: ",
@@ -72,10 +88,26 @@ const t = messages({
     outside: (name: string, filter: string) => `${name} está fuera del filtro de Cualquier Pokémon: ${filter}`,
     notInTms: (move: string, filter: string) => `${move} no es un movimiento por nivel ni una MT que permita el filtro de Cualquier Pokémon: ${filter}`,
     ruled: (move: string, rule: string) => `${move} queda fuera de los movimientos del equipo (${rule})`,
-    empty: "Vacío",
+    emptySlots: (n: number) => (n === 1 ? "1 hueco vacío" : `${n} huecos vacíos`),
+    freeSlots: (n: number) => (n === 1 ? "1 hueco libre" : `${n} huecos libres`),
     add: "Añadir un Pokémon",
   },
 });
+
+export function moveProblem(mon: Mon, id: string | null, moveRule: MoveRule, freePool: FreePool, allowed: ReturnType<typeof freeMoves> | null): string | null {
+  if (id === null) return null;
+  const move = describeMove(id).name;
+  const name = displayName(mon);
+  if (mon.free === true && !freeMoveAllowed(allowed, id)) return t.notInTms(move, freePoolLabel(freePool));
+  if (canLearn(mon, id, "any") === "no") return t.unlearnable(name, move);
+  if (canLearn(mon, id, moveRule) === "no") return t.ruled(move, MOVE_RULE_LABELS[moveRule]);
+  return null;
+}
+
+export function useAllowedMoves(mon: Mon, freePool: FreePool) {
+  const learned = useLearnset(mon.free && freePool.tms !== "any" ? mon.species.id : null);
+  return learned ? freeMoves(learned, freePool) : null;
+}
 
 export type Focus = "look" | "item" | "ability" | "nature" | "set" | { move: number } | null;
 
@@ -121,14 +153,14 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
   const looking = focus === "look";
   const lit = focus !== null && !looking;
   const outside = mon.free === true && !inFreePool(mon.species.id, freePool);
-  const learned = useLearnset(mon.free && freePool.tms !== "any" ? mon.species.id : null);
-  const allowed = learned ? freeMoves(learned, freePool) : null;
+  const allowed = useAllowedMoves(mon, freePool);
+  const [confirming, setConfirming] = useState(false);
   return (
     <article
       aria-label={name}
       className={cn(
-        "relative flex min-w-0 flex-1 flex-col justify-between gap-2 rounded-[14px] border-3 bg-card pt-1.5 pr-3 pb-3 pl-1.5 short:gap-1.5 short:pb-2",
-        glow ? "border-yellow shadow-[0_0_0_3px_color-mix(in_srgb,var(--yellow)_35%,transparent)]" : lit ? "border-primary" : pick?.in ? "border-green" : "border-border",
+        "relative flex min-w-0 flex-1 flex-col gap-1.5 rounded-[14px] border-3 bg-card p-2",
+        lit ? "border-primary" : pick?.in ? "border-green" : "border-border",
         pick && !pick.in && "opacity-55",
       )}
     >
@@ -154,43 +186,46 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
           </span>
         </button>
       )}
-      <div className="flex min-h-15 items-center gap-2 short:min-h-13">
+      <div className="flex min-h-15 items-center gap-2">
         <button
           type="button"
           aria-pressed={looking}
           onClick={onLook}
           title={looking ? t.back : t.summary(name)}
           className={cn(
-            "flex min-h-15 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[10px] border-3 pr-3 text-left text-foreground outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 short:min-h-13",
+            "flex min-h-15 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[10px] border-3 py-1 pr-2.5 text-left text-foreground outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
             looking ? "border-primary bg-cell" : "border-cell bg-box",
           )}
         >
-          <span className="flex h-21 w-18 flex-none items-center justify-center overflow-hidden short:h-13 short:w-14">
+          <span className="flex size-16 flex-none items-center justify-center overflow-hidden">
             <MonSprite mon={mon} className="size-full object-contain" />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-            <span className="min-w-0 truncate font-heading text-[1.75rem] leading-[0.9]">{name}</span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate font-heading text-[1.75rem] leading-[0.9]">{name}</span>
+              {glow && <span className="flex-none rounded-[5px] bg-yellow px-1.5 font-heading text-base leading-5 text-ink">{t.added}</span>}
+              <span className="flex-1" />
+              {from ? (
+                <span className={cn("flex-none rounded-sm px-1.75 font-heading text-[1.0625rem] text-ink", PLAYER_FILL[from.colour % PLAYER_FILL.length])}>{t.pc(from.owner)}</span>
+              ) : (
+                <span
+                  title={outside ? t.outside(name, freePoolLabel(freePool)) : undefined}
+                  className={cn("flex-none rounded-sm border-2 border-dashed px-1.5 font-heading text-[1.0625rem]", outside ? "border-warning text-warning" : "border-faint text-subtle")}
+                >
+                  {t.free}
+                  {outside && <span className="sr-only">: {t.outside(name, freePoolLabel(freePool))}</span>}
+                </span>
+              )}
+            </span>
             <span className="flex min-w-0 items-center gap-1.25 overflow-hidden">
               {(mon.showdownTypes ?? mon.types).map((type) => (
                 <TypeTag key={type} type={type} className="flex-none px-2 text-[1.0625rem] leading-5.25" />
               ))}
-              <span className="ml-1 min-w-0 truncate font-heading text-[1.1875rem] text-muted-foreground">
+              <span className="ml-auto flex-none font-heading text-[1.1875rem] text-muted-foreground">
                 {t.lv} {mon.level ?? "?"}
               </span>
             </span>
           </span>
-          {from ? (
-            <span className={cn("flex-none rounded-sm px-1.75 font-heading text-[1.0625rem] text-ink", PLAYER_FILL[from.colour % PLAYER_FILL.length])}>{t.pc(from.owner)}</span>
-          ) : (
-            <span
-              title={outside ? t.outside(name, freePoolLabel(freePool)) : undefined}
-              className={cn("flex-none rounded-sm border-2 border-dashed px-1.5 font-heading text-[1.0625rem]", outside ? "border-warning text-warning" : "border-faint text-subtle")}
-            >
-              {t.free}
-              {outside && <span className="sr-only">: {t.outside(name, freePoolLabel(freePool))}</span>}
-            </span>
-          )}
-          <ChevronRight className={cn("size-5 flex-none", looking ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
         </button>
         {editable && !from && (
           <button
@@ -209,109 +244,140 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
         {editable && (
           <button
             type="button"
-            aria-label={t.takeOut(name)}
+            aria-label={confirming ? t.confirmOut(name) : t.takeOut(name)}
             title={t.takeOutTitle}
-            onClick={onRemove}
-            className="grid size-8.5 flex-none cursor-pointer place-items-center rounded-lg border-3 border-cell-hi bg-cell text-subtle outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
+            onClick={() => (confirming ? onRemove() : setConfirming(true))}
+            onBlur={() => setConfirming(false)}
+            className={cn(
+              "grid h-8.5 min-w-8.5 flex-none cursor-pointer place-items-center rounded-lg border-3 px-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              confirming ? "border-destructive bg-destructive font-heading text-lg text-white" : "border-cell-hi bg-cell text-subtle hover:border-primary hover:text-white",
+            )}
           >
-            <X className="size-4" aria-hidden="true" />
+            {confirming ? t.confirm : <X className="size-4" aria-hidden="true" />}
           </button>
         )}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(6rem,0.75fr)] gap-2">
+      <div className="flex flex-col gap-1.5">
         <button
           type="button"
           aria-pressed={focus === "item"}
           disabled={!editable}
           onClick={onItem}
           title={item?.desc}
-          className={cn(field(focus === "item"), "h-9.5 gap-1.5 pr-2 pl-1 short:h-8.5")}
+          className={cn(field(focus === "item"), "h-9 gap-1.5 pr-2 pl-1")}
         >
-          {item ? <ItemIcon item={item} /> : <span className="flex-none pl-1 font-heading text-lg text-muted-foreground">{t.item}</span>}
+          {item ? <ItemIcon item={item} /> : <span aria-hidden="true" className="w-7 flex-none text-center font-heading text-xl text-muted-foreground">@</span>}
           <span className={cn("min-w-0 flex-1 truncate text-sm font-extrabold", !item && "text-muted-foreground")}>
             {item ? item.name : t.noItem}
             {item?.marked && <UnknownMark />}
           </span>
         </button>
-        <button
-          type="button"
-          aria-pressed={focus === "ability"}
-          disabled={!editable}
-          onClick={onAbility}
-          title={ability?.desc}
-          className={cn(field(focus === "ability"), "h-9.5 gap-1.5 px-2 short:h-8.5")}
-        >
-          <span className="sr-only">{t.ability}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{ability?.name ?? "—"}</span>
-          {costs && (
-            <span title={t.costs(setasLabel(setaCost))} className="grid size-5 flex-none place-items-center">
-              <MiniSeta className="size-4" />
-              <span className="sr-only">{t.costs(setasLabel(setaCost))}</span>
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          aria-pressed={focus === "nature"}
-          disabled={!editable}
-          onClick={onNature}
-          title={mon.nature ? `${t.natureTitle(mon.nature.name)}${natureFrom ? `: ${mintTitle.toLowerCase()}` : ""}` : undefined}
-          className={cn(field(focus === "nature"), "h-9.5 gap-1 px-2 short:h-8.5")}
-        >
-          <span className="sr-only">{t.nature}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{mon.nature?.name ?? t.noNature}</span>
-          {natureFrom && (
-            <span title={mintTitle} className="flex flex-none items-center gap-0.5">
-              <Mint className="size-4" />
-              {natureFrom === "money" && <span className="font-heading text-base leading-none text-warning">$</span>}
-              <span className="sr-only">{mintTitle}</span>
-            </span>
-          )}
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            aria-pressed={focus === "ability"}
+            disabled={!editable}
+            onClick={onAbility}
+            title={ability?.desc}
+            className={cn(field(focus === "ability"), "h-9 gap-1.5 px-2")}
+          >
+            <span className="flex-none font-heading text-base text-muted-foreground">{t.abilityShort}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{ability?.name ?? "—"}</span>
+            {costs && (
+              <span title={t.costs(setasLabel(setaCost))} className="grid size-5 flex-none place-items-center">
+                <MiniSeta className="size-4" />
+                <span className="sr-only">{t.costs(setasLabel(setaCost))}</span>
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-pressed={focus === "nature"}
+            disabled={!editable}
+            onClick={onNature}
+            title={mon.nature ? `${t.natureTitle(mon.nature.name)}${natureFrom ? `: ${mintTitle.toLowerCase()}` : ""}` : undefined}
+            className={cn(field(focus === "nature"), "h-9 gap-1.5 px-2")}
+          >
+            <span className="flex-none font-heading text-base text-muted-foreground">{t.natureShort}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{mon.nature?.name ?? t.noNature}</span>
+            {natureFrom && (
+              <span title={mintTitle} className="flex flex-none items-center gap-0.5">
+                <Mint className="size-4" />
+                {natureFrom === "money" && <span className="font-heading text-base leading-none text-warning">$</span>}
+                <span className="sr-only">{mintTitle}</span>
+              </span>
+            )}
+          </button>
+        </div>
       </div>
-      <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2 short:gap-1">
+      <StatStrip mon={mon} />
+      <ol aria-label={t.moves} className="m-0 flex list-none flex-col gap-1 p-0">
         {member.moves.map((id, at) => {
           const move = id ? describeMove(id) : null;
-          const unlearnable = id !== null && canLearn(mon, id, "any") === "no";
-          const ruled = id !== null && !unlearnable && canLearn(mon, id, moveRule) === "no";
-          const barred = id !== null && mon.free === true && !freeMoveAllowed(allowed, id);
-          const wrong = unlearnable || ruled || barred;
+          const problem = moveProblem(mon, id, moveRule, freePool, allowed);
+          const wrong = problem !== null;
           const on = typeof focus === "object" && focus !== null && focus.move === at;
           return (
-            <button
-              key={at}
-              type="button"
-              aria-pressed={on}
-              disabled={!editable}
-              onClick={() => onMove(at)}
-              title={barred ? t.notInTms(move?.name ?? "", freePoolLabel(freePool)) : unlearnable ? t.unlearnable(name, move?.name ?? "") : ruled ? t.ruled(move?.name ?? "", MOVE_RULE_LABELS[moveRule]) : move?.desc}
-              className={cn(
-                field(on),
-                "grid min-h-9 grid-cols-[52px_minmax(0,1fr)_24px_23px] gap-x-1.5 pr-2 pl-1.25 short:min-h-7.5 lg:grid-cols-[20px_minmax(0,1fr)_24px]",
-                wrong && !on && "border-destructive bg-destructive-soft",
-              )}
-            >
-              <TypeTag type={move?.type ?? null} className="px-0 text-base leading-5.25 lg:sr-only" />
-              {move ? <TypeDot type={move.type} className="hidden size-5 lg:inline-grid" /> : <span aria-hidden="true" className="hidden size-5 rounded-full bg-faint lg:block" />}
-              <span className={cn("min-w-0 truncate text-sm font-extrabold", !move && "text-muted-foreground")}>
-                {move ? move.name : "—"}
-                {move?.marked && <UnknownMark />}
-              </span>
-              <span className="contents lg:flex lg:flex-col lg:items-end">
-                <span className="text-right font-heading text-xl text-subtle lg:text-base lg:leading-[0.8]">{move ? (move.power ?? "—") : ""}</span>
-                <span className="text-right font-heading text-sm text-muted-foreground lg:leading-[0.8]">{move ? (move.accuracy === null ? "—" : `${move.accuracy}%`) : ""}</span>
-              </span>
-            </button>
+            <li key={at} className="flex">
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={!editable}
+                onClick={() => onMove(at)}
+                title={problem ?? move?.desc}
+                className={cn(
+                  field(on),
+                  "grid h-8.5 flex-1 grid-cols-[4.25rem_minmax(0,1fr)_2rem_2.75rem] items-center gap-x-2 pr-2 pl-1",
+                  wrong && !on && "border-destructive bg-destructive-soft",
+                )}
+              >
+                <TypeTag type={move?.type ?? null} className="px-0 text-[0.9375rem] leading-5" />
+                <span className={cn("min-w-0 truncate text-sm font-extrabold", !move && "text-muted-foreground")}>
+                  {move ? move.name : "—"}
+                  {move?.marked && <UnknownMark />}
+                </span>
+                <span className="text-right font-heading text-lg leading-none text-subtle">{move ? (move.power ?? "—") : ""}</span>
+                <span className="text-right font-heading text-base leading-none text-muted-foreground">{move ? (move.accuracy === null ? "—" : `${move.accuracy}%`) : ""}</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </article>
   );
 }
 
-export function EmptyCard({ editable, on, onAdd }: { editable: boolean; on: boolean; onAdd: () => void }) {
+function StatStrip({ mon }: { mon: Mon }) {
+  const stats = mon.stats ?? [];
+  if (!stats.length) return null;
+  const known = stats.every((s) => s.current !== null);
+  const n = mon.nature;
+  return (
+    <dl aria-label={t.stats} className="m-0 grid grid-cols-6 rounded-[10px] border-3 border-cell bg-box py-1">
+      {stats.map((s) => {
+        const up = n?.plus === s.stat && n.minus !== s.stat;
+        const down = n?.minus === s.stat && n.plus !== s.stat;
+        return (
+          <div key={s.stat} className="flex flex-col items-center gap-0.5">
+            <dt className={cn("font-heading text-sm leading-none", up ? "text-stat-up" : down ? "text-stat-down" : "text-muted-foreground")}>
+              {STAT_LABELS[s.stat]}
+              {up ? "+" : down ? "−" : ""}
+            </dt>
+            <dd className="m-0 font-heading text-lg leading-none">{known ? s.current : s.base}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+export function EmptyCard({ editable, open, on, onAdd }: { editable: boolean; open: number; on: boolean; onAdd: () => void }) {
   if (!editable) {
-    return <span className="grid min-h-82.5 flex-1 place-items-center rounded-[14px] border-3 border-dashed font-heading text-2xl text-faint lg:min-h-0">{t.empty}</span>;
+    return (
+      <span className="grid min-h-82.5 flex-1 place-items-center rounded-[14px] border-3 border-dashed font-heading text-2xl text-faint lg:min-h-[9.9rem]">
+        {t.emptySlots(open)}
+      </span>
+    );
   }
   return (
     <button
@@ -319,12 +385,13 @@ export function EmptyCard({ editable, on, onAdd }: { editable: boolean; on: bool
       aria-pressed={on}
       onClick={onAdd}
       className={cn(
-        "flex min-h-82.5 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-3 border-dashed font-heading text-muted-foreground outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50 lg:min-h-0",
+        "flex min-h-82.5 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-3 border-dashed font-heading text-muted-foreground outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50 lg:min-h-[9.9rem]",
         on ? "border-primary bg-primary/10" : "border-cell-hi bg-transparent",
       )}
     >
       <Plus className="size-7" aria-hidden="true" />
       <span className="text-[1.625rem] leading-none">{t.add}</span>
+      <span className="text-lg leading-none text-faint">{t.freeSlots(open)}</span>
     </button>
   );
 }

@@ -183,7 +183,7 @@ function TeraToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => 
   );
 }
 
-export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool }: { slots: Slots; stocks: Stocks; name: string; pool: PoolFilters; onPool?: (filters: PoolFilters) => void }) {
+export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool, roomy = false }: { slots: Slots; stocks: Stocks; name: string; pool: PoolFilters; onPool?: (filters: PoolFilters) => void; roomy?: boolean }) {
   const [view, setView] = useState<View>("summary");
   const [full, setFull] = useState(false);
   const [tera, setTera] = useState(false);
@@ -203,7 +203,7 @@ export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool }: { 
       </div>
       <Tabs views={VIEWS} view={panelView} onView={setView} />
       <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
-        <Views view={panelView} {...shared} narrow />
+        <Views view={panelView} {...shared} narrow={!roomy} />
       </div>
       <Dialog open={full} onOpenChange={setFull}>
         <DialogContent

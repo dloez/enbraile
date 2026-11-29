@@ -36,6 +36,7 @@ import { locale, messages } from "../../shared/i18n";
 const t = messages({
   en: {
     failed: "Something went wrong",
+    filled: (n: number, size: number) => `${n} of ${size}`,
     changedOn: (when: string) => `Changed ${when}`,
     loggedOn: (when: string) => `Logged ${when}`,
     lockedOn: (when: string) => `Locked ${when}`,
@@ -87,6 +88,7 @@ const t = messages({
   },
   es: {
     failed: "Algo ha fallado",
+    filled: (n: number, size: number) => `${n} de ${size}`,
     changedOn: (when: string) => `Cambiado ${when}`,
     loggedOn: (when: string) => `Anotado ${when}`,
     lockedOn: (when: string) => `Bloqueado ${when}`,
@@ -539,9 +541,9 @@ function Group({
       {rows.length === 0 && lead.length > 0 ? null : rows.length === 0 ? (
         <p className="m-0 flex min-h-23 items-center rounded-[14px] border-3 border-dashed px-6 font-heading text-[1.75rem] text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {rows.map((team) => (
-            <li key={team.id}>
+        <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-[repeat(auto-fill,minmax(25rem,1fr))]">
+          {newestFirst(rows).map((team) => (
+            <li key={team.id} className="flex">
               <TeamLink team={team} showOwner={showOwner} mine={mine} pick={pick} />
             </li>
           ))}
@@ -551,8 +553,13 @@ function Group({
   );
 }
 
+function newestFirst(rows: readonly TeamRow[]): TeamRow[] {
+  const latest = (row: TeamRow) => (row.series.length ? Math.max(...row.series) : -1);
+  return [...rows].sort((a, b) => latest(b) - latest(a));
+}
+
 const rowClass =
-  "flex min-h-23 w-full flex-wrap items-center gap-x-5 gap-y-2 rounded-[14px] border-3 bg-card py-3 pr-6 pl-4 text-left text-foreground no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-nowrap sm:py-0";
+  "relative flex w-full flex-col gap-2.5 rounded-[14px] border-3 bg-card p-3 text-left text-foreground no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function TeamLink({ team, showOwner, mine, pick }: { team: TeamRow; showOwner: boolean; mine: boolean; pick: Picking | null }) {
   const filled = team.members.filter((m) => m !== null).length;
@@ -575,75 +582,64 @@ function TeamLink({ team, showOwner, mine, pick }: { team: TeamRow; showOwner: b
     >
       <span
         aria-hidden="true"
-        className={cn("grid size-8 flex-none place-items-center rounded-lg border-3 text-ink", on ? "border-primary bg-primary" : "border-cell-hi bg-ink")}
+        className={cn("absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-lg border-3 text-ink", on ? "border-primary bg-primary" : "border-cell-hi bg-ink")}
       >
         {on && <Check className="size-4.5" strokeWidth={3.5} />}
       </span>
-      <RowBody team={team} showOwner={showOwner} mine={mine} filled={filled} />
+      <RowBody team={team} showOwner={showOwner} mine={mine} filled={filled} picking />
     </button>
   );
 }
 
-function RowBody({ team, showOwner, mine, filled }: { team: TeamRow; showOwner: boolean; mine: boolean; filled: number }) {
+function RowBody({ team, showOwner, mine, filled, picking = false }: { team: TeamRow; showOwner: boolean; mine: boolean; filled: number; picking?: boolean }) {
   const size = team.members.length;
   const shown = mine && team.private && hasToggle(teamKind(team), team.lockedAt !== null);
-  const marked = team.league !== null || team.state !== "edit" || shown;
   const owner = showOwner ? `${team.owner.name} · ` : "";
   return (
     <>
-      <PlayerBadge name={team.owner.name} colour={playerColour(team.owner.name)} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-75 sm:flex-none">
-        <span className="truncate font-heading text-[2.125rem] leading-[0.9]">{team.name}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 sm:flex-col sm:flex-nowrap sm:items-start sm:gap-0.5">
-          {marked && (
-            <span className="contents sm:mt-0.5 sm:flex sm:items-center sm:gap-1.5">
-              {team.league && <KindChip league={team.league} />}
-              {team.state === "todo" && <Chip className="bg-round text-white">{t.states.todo}</Chip>}
-              {team.state === "locked" && (
-                <Chip className="border-2 border-cell-hi bg-ink text-subtle">
-                  <PixelIcon name="lock" className="size-3" />
-                  {t.states.locked}
-                </Chip>
-              )}
-              {shown && (
-                <Chip className="border-2 border-dashed border-cell-hi text-muted-foreground" title={t.privateTitle}>
-                  <PixelIcon name="hidden" className="size-3" />
-                  {t.private}
-                </Chip>
-              )}
-            </span>
-          )}
-          <span
-            title={owner + sourceLine(team, true)}
-            className="text-[0.8125rem] leading-[1.3] font-bold text-muted-foreground sm:w-full sm:truncate sm:text-sm sm:leading-normal"
-          >
-            {owner}
-            {sourceLine(team)}
+      <span className={cn("flex min-w-0 items-start gap-3", picking && "pr-10")}>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="truncate font-heading text-[2rem] leading-[0.9]">{team.name}</span>
+          <span className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden">
+            {team.league && <KindChip league={team.league} />}
+            {team.state === "todo" && <Chip className="bg-round text-white">{t.states.todo}</Chip>}
+            {team.state === "locked" && (
+              <Chip className="border-2 border-cell-hi bg-ink text-subtle">
+                <PixelIcon name="lock" className="size-3" />
+                {t.states.locked}
+              </Chip>
+            )}
+            {shown && (
+              <Chip className="border-2 border-dashed border-cell-hi text-muted-foreground" title={t.privateTitle}>
+                <PixelIcon name="hidden" className="size-3" />
+                {t.private}
+              </Chip>
+            )}
           </span>
         </span>
+        <span className="flex-none pt-1 text-[0.8125rem] whitespace-nowrap text-muted-foreground">{when(team)}</span>
       </span>
-      <span className="flex flex-none flex-col items-end gap-0.5 sm:order-last">
-        <span className={cn("font-heading text-[1.375rem]", filled === size ? "text-green" : "text-warning")}>
-          {filled}/{size}
-        </span>
-        <span className="text-[0.8125rem] whitespace-nowrap text-muted-foreground">{when(team)}</span>
-      </span>
-      <span className="flex w-full min-w-0 gap-1 sm:w-auto sm:flex-1">
+      <span className="flex min-h-20 w-full min-w-0 items-center justify-between rounded-[10px] bg-box px-1.5">
         {team.members.map((species, at) => {
           const sprite = species ? spriteOfName(species) : null;
           return (
-            <span
-              key={at}
-              className={cn(
-                "flex min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] border-2 sm:h-18 sm:max-w-20 sm:basis-20",
-                size > 6 ? "h-10" : "h-12",
-                species ? "border-solid bg-box" : "border-dashed",
+            <span key={at} className="flex h-18 max-w-20 min-w-0 flex-1 items-center justify-center">
+              {sprite ? (
+                <img src={sprite} alt="" className="block size-full object-contain [image-rendering:pixelated]" />
+              ) : (
+                <span aria-hidden="true" className="size-5 rounded-full border-2 border-dashed border-cell-hi" />
               )}
-            >
-              {sprite && <img src={sprite} alt="" className="block size-full object-contain [image-rendering:pixelated]" />}
             </span>
           );
         })}
+      </span>
+      <span className="flex min-w-0 items-center gap-2">
+        <PlayerBadge name={team.owner.name} colour={playerColour(team.owner.name)} size="xs" />
+        <span title={owner + sourceLine(team, true)} className="min-w-0 flex-1 truncate text-sm font-bold text-muted-foreground">
+          {owner}
+          {sourceLine(team)}
+        </span>
+        {filled < size && <span className="flex-none font-heading text-lg leading-none text-warning">{t.filled(filled, size)}</span>}
       </span>
     </>
   );

@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Lock, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Ellipsis, Lock, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { toolPage } from "@/components/page";
 import { MiniSeta } from "@/components/pc/bag";
@@ -20,6 +20,7 @@ import { AddDialog } from "@/teams/components/add-dialog";
 import { SetEditor } from "@/teams/components/free-member";
 import { AbilityEditor, ItemEditor, NatureEditor, segButton, segTrack } from "@/teams/components/editors";
 import { EmptyCard, MemberCard, type Focus } from "@/teams/components/member-card";
+import { MemberRow } from "@/teams/components/member-row";
 import { MoveEditor } from "@/teams/components/move-picker";
 import { PasteDialog } from "@/teams/components/paste-dialog";
 import { AnyMark, SnapshotMenu } from "@/teams/components/snapshot-menu";
@@ -53,6 +54,8 @@ const t = messages({
     onlyOwner: (owner: string) => `Only ${owner} can change this team`,
     viewOnly: "View only",
     paste: "Paste",
+    settings: "Settings",
+    more: "More",
     notSaved: (reason: string) => `Not saved: ${reason}`,
     teamView: "Team view",
     close: "Close",
@@ -113,6 +116,8 @@ const t = messages({
     onlyOwner: (owner: string) => `Solo ${owner} puede cambiar este equipo`,
     viewOnly: "Solo lectura",
     paste: "Pegar",
+    settings: "Ajustes",
+    more: "Más",
     notSaved: (reason: string) => `No se ha guardado: ${reason}`,
     teamView: "Vista del equipo",
     close: "Cerrar",
@@ -250,6 +255,8 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [pick, setPick] = useState<Pick>(() => loadPick(page.id));
   const [joining, setJoining] = useState(false);
+  const [more, setMore] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const editable = page.canEdit || page.canFix;
   const owned = page.canEdit;
@@ -351,19 +358,22 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
 
   const sourceCount = held.length + (anyPokemon ? 1 : 0);
 
+  const Member = wide ? MemberRow : MemberCard;
+  const shown = (slot: number) => {
+    const member = slots[slot];
+    return member !== null && memberMon(member, stocks) !== null && (stocks.has(ownOf(member)?.source ?? "") || isFree(member));
+  };
+  const open = slots.map((_, slot) => slot).filter((slot) => !shown(slot));
   const cards = (
-    <ol
-      aria-label={t.members}
-      style={{ "--rows": Math.ceil(slots.length / 2) } as CSSProperties}
-      className="m-0 grid min-h-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:flex-1 lg:grid-rows-[repeat(var(--rows),minmax(188px,246px))] lg:content-start lg:overflow-y-auto"
-    >
+    <ol aria-label={t.members} className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-1">
       {slots.map((member, slot) => {
         const mon = memberMon(member, stocks);
         const own = stocks.get(ownOf(member)?.source ?? "");
+        if (!shown(slot) && slot !== open[0]) return null;
         return (
-          <li key={slot} className="flex min-h-0 lg:[container:card/size]">
+          <li key={slot} className="flex">
             {member && mon && (own || isFree(member)) ? (
-              <MemberCard
+              <Member
                 member={member}
                 mon={mon}
                 from={own ? { owner: own.owner, colour: own.colour } : null}
@@ -399,7 +409,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 }}
               />
             ) : (
-              <EmptyCard editable={editable} on={adding === slot} onAdd={() => setAdding(slot)} />
+              <EmptyCard editable={editable} open={open.length} on={adding === slot} onAdd={() => setAdding(slot)} />
             )}
           </li>
         );
@@ -538,7 +548,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   );
 
   return (
-    <main className={cn(toolPage, "gap-4 pt-4.5 pb-6 lg:max-h-[calc(100svh-4rem)] lg:min-h-160 lg:pb-7")}>
+    <main className={cn(toolPage, "gap-4 pt-4.5 pb-8 lg:pb-10")}>
       <div className="flex flex-none flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-2">
           <TeamsBackLink />
@@ -563,7 +573,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               </span>
             )}
             {page.fix && (
-              <span title={t.fixTitle} className="font-heading text-xl text-muted-foreground">
+              <span title={t.fixTitle} className="font-heading text-lg text-muted-foreground">
                 {t.fixedBy(page.fix.by, setAt(page.fix.at))}
               </span>
             )}
@@ -578,18 +588,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           </div>
         </div>
         <div className="flex-1" />
-        <div className="flex flex-wrap items-center gap-3">
-          {page.mine && hasToggle(teamKind(page), page.lockedAt !== null) && <SeenSwitch hidden={hidden} onHidden={chooseHidden} />}
-          {owned && !fixed && <SizeSwitch size={size} least={lastFilled(slots)} onSize={(next) => save(resized(slots, next))} />}
-          {owned && <MovesSwitch rule={pool.moves} onRule={(moves) => choosePool({ ...pool, moves })} />}
-          {owned && !fixed && (
-            <button type="button" onClick={() => setPasting(true)} className={buttonVariants({ className: "min-h-12" })}>
-              {t.paste}
-            </button>
-          )}
-          {page.canUnlock && <UnlockButton id={page.id} onDone={onReload} />}
-          <CopyButton slots={slots} stocks={stocks} />
-          {page.canClone && <CloneButton id={page.id} />}
+        <div className="flex flex-wrap items-center gap-2.5">
           {page.canLock && (
             <LockButton
               id={page.id}
@@ -601,7 +600,58 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               onDone={onReload}
             />
           )}
-          {owned && !fixed && <DeleteButton id={page.id} name={name} />}
+          <CopyButton slots={slots} stocks={stocks} />
+          {page.canClone && <CloneButton id={page.id} />}
+          {owned && (
+            <Popover>
+              <PopoverTrigger className={buttonVariants({ className: "min-h-12" })}>
+                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                {t.settings}
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={8} aria-label={t.settings} className="w-auto items-end gap-2.5 p-3">
+                {page.mine && hasToggle(teamKind(page), page.lockedAt !== null) && <SeenSwitch hidden={hidden} onHidden={chooseHidden} />}
+                {!fixed && <SizeSwitch size={size} least={lastFilled(slots)} onSize={(next) => save(resized(slots, next))} />}
+                <MovesSwitch rule={pool.moves} onRule={(moves) => choosePool({ ...pool, moves })} />
+              </PopoverContent>
+            </Popover>
+          )}
+          {((owned && !fixed) || page.canUnlock) && (
+            <Popover open={more} onOpenChange={setMore}>
+              <PopoverTrigger aria-label={t.more} title={t.more} className={buttonVariants({ className: "min-h-12 px-3.5" })}>
+                <Ellipsis className="size-5" aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={8} aria-label={t.more} className="w-56 gap-1 p-1.5">
+                {owned && !fixed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMore(false);
+                      setPasting(true);
+                    }}
+                    className={menuItem}
+                  >
+                    <ClipboardCopy className="size-4" aria-hidden="true" />
+                    {t.paste}
+                  </button>
+                )}
+                {page.canUnlock && <UnlockButton id={page.id} onDone={onReload} />}
+                {owned && !fixed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMore(false);
+                      setDeleting(true);
+                    }}
+                    className={cn(menuItem, "text-destructive")}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    {t.delete}
+                  </button>
+                )}
+              </PopoverContent>
+            </Popover>
+          )}
+          {owned && !fixed && <DeleteButton id={page.id} name={name} open={deleting} onOpenChange={setDeleting} />}
         </div>
       </div>
       {page.canFix && <p className="m-0 font-heading text-xl text-subtle">{t.fixing}</p>}
@@ -611,19 +661,13 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
         </p>
       )}
       {wide ? (
-        <div className="flex min-h-0 flex-1 gap-6">
-          <div className="flex min-h-0 w-[min(896px,62%)] flex-none flex-col">{cards}</div>
-          <section
-            aria-label={panel.t === "ana" ? t.analysis : summary ? t.summary : t.editor}
-            className={cn(
-              "flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-[18px] border-3 bg-card",
-              panel.t === "ana" ? "border-border" : "border-primary",
-              summary ? "p-0" : "px-3.5 pt-3 pb-3.5",
-            )}
-          >
-            {editor ?? analysis}
+        <>
+          {cards}
+          <section aria-label={t.analysis} className="flex flex-col gap-2.5 rounded-[18px] border-3 bg-card px-4 pt-3 pb-4">
+            {size > TEAM_SIZE && <ScopeSwitch scope={pickMode ? "six" : "all"} filled={filledAt(slots).length} picked={picked.length} onScope={(scope) => choosePick({ ...pick, scope })} />}
+            <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} roomy />
           </section>
-        </div>
+        </>
       ) : (
         <>
           <div role="tablist" aria-label={t.teamView} className={cn(segTrack, "w-full")}>
@@ -645,26 +689,29 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               {analysis}
             </section>
           )}
-          <Dialog open={editor !== null} onOpenChange={(open) => !open && show({ t: "ana" })}>
-            <DialogContent
-              showCloseButton={false}
-              aria-describedby={undefined}
-              className="inset-0 top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-2.5 rounded-none border-0 bg-card p-0 ring-0 sm:max-w-none"
-            >
-              <DialogTitle className="sr-only">{summary ? t.summary : t.editor}</DialogTitle>
-              <div className={cn("flex min-h-0 flex-1 flex-col gap-2.5", !summary && "px-4 pt-4 pb-5")}>{editor}</div>
-              {summary && (
-                <DialogPrimitive.Close
-                  aria-label={t.close}
-                  className="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-[10px] border-3 border-cell-hi bg-cell text-subtle outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <X className="size-5" aria-hidden="true" />
-                </DialogPrimitive.Close>
-              )}
-            </DialogContent>
-          </Dialog>
         </>
       )}
+      <Dialog open={editor !== null} onOpenChange={(open) => !open && show({ t: "ana" })}>
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className={cn(
+            "top-0 flex h-svh max-w-none translate-y-0 flex-col gap-2.5 rounded-none bg-card p-0 ring-0 sm:max-w-none",
+            wide ? "right-0 left-auto w-[clamp(30rem,34vw,42rem)] translate-x-0 border-0 border-l-3 border-primary" : "inset-0 left-0 w-screen translate-x-0 border-0",
+          )}
+        >
+          <DialogTitle className="sr-only">{summary ? t.summary : t.editor}</DialogTitle>
+          <div className={cn("flex min-h-0 flex-1 flex-col gap-2.5", !summary && "px-4 pt-4 pb-5")}>{editor}</div>
+          {summary && (
+            <DialogPrimitive.Close
+              aria-label={t.close}
+              className="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-[10px] border-3 border-cell-hi bg-cell text-subtle outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </DialogPrimitive.Close>
+          )}
+        </DialogContent>
+      </Dialog>
       {editable && (
         <AddDialog
           slot={adding}
@@ -1140,7 +1187,7 @@ function UnlockButton({ id, onDone }: { id: string; onDone: () => void }) {
             setBusy(false);
           });
         }}
-        className={buttonVariants({ className: "min-h-12" })}
+        className={menuItem}
       >
         <PixelIcon name="unlock" className="size-3.5 text-yellow" />
         {t.unlock}
@@ -1154,15 +1201,14 @@ function UnlockButton({ id, onDone }: { id: string; onDone: () => void }) {
   );
 }
 
-function DeleteButton({ id, name }: { id: string; name: string }) {
+const menuItem =
+  "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-3 text-left font-heading text-xl text-foreground outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-45";
+
+function DeleteButton({ id, name, open, onOpenChange: setOpen }: { id: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "destructive", className: "min-h-12" })}>
-        {t.delete}
-      </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined} className="bg-card sm:max-w-sm">
           <DialogTitle className="font-heading text-2xl">{t.deleteName(name)}</DialogTitle>

@@ -1,4 +1,5 @@
-import { Check, CircleAlert, Info, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Info, X } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ARCHETYPES, FEATURES, type Analysis, type CheckLevel, type Features } from "@/analysis/team";
 import { Panel } from "@/components/controls";
@@ -12,6 +13,8 @@ const t = messages({
     team: "Team",
     prototype: (name: string) => `${name} prototype`,
     checklist: "Checklist",
+    passed: (n: number) => `${n} passed`,
+    hidePassed: "Hide passed",
     levels: { bad: "Problem", warn: "Warning", good: "Good", info: "Note" } as Record<CheckLevel, string>,
   },
   es: {
@@ -21,6 +24,8 @@ const t = messages({
     team: "Equipo",
     prototype: (name: string) => `Prototipo ${name}`,
     checklist: "Comprobaciones",
+    passed: (n: number) => `${n} superadas`,
+    hidePassed: "Ocultar superadas",
     levels: { bad: "Problema", warn: "Aviso", good: "Bien", info: "Nota" },
   },
 });
@@ -142,8 +147,12 @@ const LEVEL: Record<CheckLevel, { icon: typeof Check; box: string; mark: string;
 const ORDER: CheckLevel[] = ["bad", "warn", "good", "info"];
 
 export function Checklist({ analysis, limit }: { analysis: Analysis; limit?: number }) {
+  const [open, setOpen] = useState(false);
   const checks = [...analysis.checks].sort((a, b) => ORDER.indexOf(a.level) - ORDER.indexOf(b.level));
-  const shown = limit ? checks.slice(0, limit) : checks;
+  const all = limit ? checks.slice(0, limit) : checks;
+  const flagged = all.filter((c) => c.level === "bad" || c.level === "warn");
+  const passed = all.length - flagged.length;
+  const shown = open ? all : flagged;
   return (
     <Panel title={t.checklist}>
       <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 md:grid-cols-2">
@@ -160,6 +169,20 @@ export function Checklist({ analysis, limit }: { analysis: Analysis; limit?: num
           );
         })}
       </ul>
+      {passed > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex w-fit cursor-pointer items-center gap-2 rounded-lg border-none bg-transparent px-1.5 py-1 text-sm font-bold text-muted-foreground outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="grid size-4.5 place-items-center rounded-full bg-chart-2 text-background">
+            <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+          </span>
+          {open ? t.hidePassed : t.passed(passed)}
+          <ChevronDown className={cn("size-4", open && "rotate-180")} aria-hidden="true" />
+        </button>
+      )}
     </Panel>
   );
 }

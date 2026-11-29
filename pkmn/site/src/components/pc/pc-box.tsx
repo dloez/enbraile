@@ -275,11 +275,13 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
   );
 }
 
+export const summaryWidth = "w-95 lg:w-[clamp(23.75rem,28%,35rem)]";
+
 export function SummaryAside({ mon, tms, footer, gaps, series }: { mon: Mon; tms: readonly BagTm[]; footer?: ReactNode; gaps?: readonly ExportGap[]; series?: number }) {
   return (
     <aside
       aria-label={t.summary}
-      className="sticky top-4 flex max-h-[calc(100svh-2rem)] w-95 flex-none flex-col self-start overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0 lg:self-stretch"
+      className={cn("sticky top-4 flex max-h-[calc(100svh-2rem)] flex-none flex-col self-start overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0 lg:self-stretch", summaryWidth)}
     >
       <SummaryHead mon={mon} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
       <SummaryBody key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} />

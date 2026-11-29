@@ -9,11 +9,6 @@
 @import "@fontsource/nunito/800.css";
 
 @custom-variant dark (&:is(.dark *));
-@custom-variant short {
-    @container card (max-height: 245px) {
-        @slot;
-    }
-}
 
 @theme inline {
     --font-heading: 'Jersey 10', sans-serif;
@@ -358,6 +353,12 @@
 @keyframes nav-sweep {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
+}
+
+@media (width >= 64rem) and (height < 70rem) {
+    html {
+        font-size: 15px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

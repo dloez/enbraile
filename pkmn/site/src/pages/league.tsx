@@ -1,10 +1,11 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { listPage, toolPage } from "@/components/page";
+import { toolPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin, UnopenedCard } from "@/league/round-admin";
 import { CupView, cupStatus } from "@/league/cup";
+import { CurrentRound } from "@/league/current-round";
 import { EggsCell, EggsEditor, EggsLine, EggsPen } from "@/league/eggs";
 import { combatsLabel, Pips, Tries } from "@/league/tries";
 import { api } from "@/lib/api";
@@ -160,14 +161,14 @@ export function LeaguePage() {
 
   if (error) {
     return (
-      <main className={cn(listPage, "py-7 sm:py-9")}>
+      <main className={cn(toolPage, "py-7 sm:py-9")}>
         <p role="alert" className="m-0 text-destructive">
           {error}
         </p>
       </main>
     );
   }
-  if (!league) return <LeagueFrame wide={view === "rounds"} />;
+  if (!league) return <LeagueFrame />;
 
   const names = new Map(league.players.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? "?";
@@ -181,7 +182,7 @@ export function LeaguePage() {
   ];
 
   return (
-    <main className={cn(view === "rounds" ? toolPage : listPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
+    <main className={cn(toolPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
       <div className="flex flex-col gap-2.5 sm:gap-3.5">
         <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-[1.375rem]">
           <Link
@@ -235,10 +236,14 @@ export function LeaguePage() {
 type Named = { league: League; me: string | null; nameOf: (id: string) => string };
 
 function Overview({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
+  const current = league.rounds.at(-1);
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-5 2xl:grid-cols-[minmax(0,1fr)_480px]">
       <StandingsTable league={league} me={me} nameOf={nameOf} onChange={onChange} />
-      {me ? <Mine league={league} me={me} nameOf={nameOf} /> : <Latest league={league} nameOf={nameOf} />}
+      <div className="flex flex-col gap-3.5">
+        {!league.cup && current && <CurrentRound round={current} me={me} nameOf={nameOf} />}
+        {me ? <Mine league={league} me={me} nameOf={nameOf} /> : <Latest league={league} nameOf={nameOf} />}
+      </div>
     </div>
   );
 }

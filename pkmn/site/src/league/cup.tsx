@@ -120,8 +120,10 @@ export function CupView({ league, nameOf, onChange }: Named & { onChange: (leagu
   const geometry = bracketGeometry(cup);
   return (
     <>
-      <div className="hidden overflow-x-auto pb-2 lg:-mx-6 lg:block">
-        <Bracket league={league} cup={cup} geometry={geometry} nameOf={nameOf} />
+      <div className="hidden overflow-x-auto pb-2 lg:block">
+        <div className="mx-auto w-fit">
+          <Bracket league={league} cup={cup} geometry={geometry} nameOf={nameOf} />
+        </div>
       </div>
       <div className="flex flex-col gap-5 lg:hidden">
         <Flow league={league} cup={cup} nameOf={nameOf} />

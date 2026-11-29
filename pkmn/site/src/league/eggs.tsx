@@ -99,7 +99,6 @@ export function EggsCell({ won, eggs }: { won: number; eggs: HatchedEggs }) {
       <span className="text-xs font-bold">
         <Hatched eggs={eggs} />
       </span>
-      {eggs.set && <span className="mt-0.5 text-[0.6875rem] text-muted-foreground">{setter(eggs.set)}</span>}
     </span>
   );
 }

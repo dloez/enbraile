@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
@@ -77,6 +78,9 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
   const canLog = league.admin || me !== null;
   const order = league.standings.map((row) => row.player);
   const held = league.enrolled ? t.heldYou : t.heldAll;
+  const split = useMediaQuery("(min-width: 96rem)") && order.length > 1;
+  const half = Math.ceil(order.length / 2);
+  const columns = split ? [order.slice(0, half), order.slice(half)] : [order];
   return (
     <>
       {canLog && (
@@ -87,14 +91,16 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
           </Button>
         </div>
       )}
-      <section aria-label={t.tries} className="overflow-hidden rounded-[18px] border-3 bg-card">
-        {order.map((player, index) => {
+      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2 2xl:gap-5">
+      {columns.map((column, at) => (
+      <section key={at} aria-label={t.tries} className="overflow-hidden rounded-[18px] border-3 bg-card">
+        {column.map((player, index) => {
           const name = nameOf(player);
           const tries = league.tries.filter((one) => one.player === player);
           const best = tries.find((one) => one.best) ?? null;
           const shown = open === player && tries.length > 0;
           return (
-            <div key={player} className={cn(index < order.length - 1 && "border-b-3")}>
+            <div key={player} className={cn(index < column.length - 1 && "border-b-3")}>
               <div className={cn("flex min-h-17 items-center gap-2.5 py-1.5 pr-2.5 pl-3 sm:min-h-21 sm:gap-4 sm:px-5", player === me && "bg-yellow/6")}>
                 <PlayerBadge name={name} colour={playerColour(name)} size="sm" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[1.05] sm:flex-row sm:items-center sm:gap-4">
@@ -142,6 +148,8 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
           );
         })}
       </section>
+      ))}
+      </div>
       {editing && (
         <Suspense fallback={null}>
           <TryDialog
