@@ -525,7 +525,7 @@ function showdownLinks(matchId: string, ready: ReadyGame | null, players: { a: s
   return {
     game: ready.number,
     play: client && playing ? `${client}/` : null,
-    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number)}` : null,
+    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number, ready.mode)}` : null,
   };
 }
 

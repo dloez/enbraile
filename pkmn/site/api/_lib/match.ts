@@ -17,7 +17,7 @@ import {
 } from "../../shared/league.js";
 import { CupConflict, cupBuilding, lockCup, settleCup } from "./cup.js";
 import { db } from "./db.js";
-import { cup, gameSide, leagueGame, leagueMatch, team } from "./schema.js";
+import { cup, gameSide, leagueGame, leagueMatch, leagueRound, team } from "./schema.js";
 import { revealed } from "./series-data.js";
 
 export type Refusal =
@@ -149,7 +149,12 @@ export async function sidesOf(tx: Reader, matchId: string): Promise<SideRow[]> {
 
 export type ReadySix = { player: string; team: string; slots: number[] };
 
-export type ReadyGame = { number: number; sixes: [ReadySix, ReadySix] };
+export type ReadyGame = { number: number; mode: LeagueMode; sixes: [ReadySix, ReadySix] };
+
+async function roundModeOf(tx: Reader, matchId: string): Promise<LeagueMode | null> {
+  const [held] = await tx.select({ mode: leagueRound.mode }).from(leagueMatch).innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId)).where(eq(leagueMatch.id, matchId));
+  return held?.mode ?? null;
+}
 
 const filled = (slots: readonly (unknown | null)[]) => slots.flatMap((member, at) => (member === null ? [] : [at]));
 
@@ -161,14 +166,18 @@ export async function readyGame(tx: Reader, match: Pick<MatchRow, "id" | "cupId"
   const own = (player: string) => teams.find((one) => one.ownerId === player && one.lockedAt !== null);
   const [a, b] = [own(match.playerA), own(match.playerB)];
   if (!a || !b) return null;
-  if (!match.cupId) return { number, sixes: [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }] };
+  if (!match.cupId) {
+    const mode = await roundModeOf(tx, match.id);
+    if (!mode) return null;
+    return { number, mode, sixes: [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }] };
+  }
   const mode = await cupModeOf(tx, match);
   if (!mode || (await cupBuilding(tx, match.cupId)) || !started(match, mode, teams)) return null;
   const sides = (await sidesOf(tx, match.id)).filter((side) => side.number === number);
   const picks = (player: string) => sides.find((side) => side.playerId === player)?.picks ?? null;
   const [picksA, picksB] = [picks(match.playerA), picks(match.playerB)];
   if (!picksA || !picksB) return null;
-  return { number, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
+  return { number, mode, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
 }
 
 type Draft = { match: MatchRow; games: GameRow[]; mode: LeagueMode; teams: Awaited<ReturnType<typeof matchTeamsOf>>; sides: SideRow[]; other: string };

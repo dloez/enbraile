@@ -18,7 +18,7 @@ export async function startWhenReady(matchId: string): Promise<void> {
     if (!ready) return;
     const [player] = await db.select({ name: user.name }).from(user).where(eq(user.id, match.playerA));
     if (!player) return;
-    const room = showdownBattleRoom(match.id, ready.number);
+    const room = showdownBattleRoom(match.id, ready.number, ready.mode);
     const response = await fetch(`${base}/enbraile/battles/${room}/ready?${new URLSearchParams({ player: toID(showdownName(player.name)) })}`, {
       method: "POST",
       headers: { authorization: `Bearer ${secret}` },

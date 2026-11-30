@@ -17,7 +17,7 @@ import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, m
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
-import { SHOWDOWN_PRESET, showdownBattleRoom } from "../shared/showdown.js";
+import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
 import type { Snapshot } from "../shared/snapshot.js";
@@ -79,6 +79,7 @@ const seedLeague = [
 
 const seedReplay = {
   milestone: "Gym 1",
+  mode: "open" as const,
   game: 1,
   sides: {
     p1: ["Pikachu", "Charizard"],
@@ -88,7 +89,7 @@ const seedReplay = {
 
 function seedReplayLog(a: string, b: string): string {
   const { p1, p2 } = seedReplay.sides;
-  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${SHOWDOWN_PRESET}`, "|", "|t:|0", "|start"];
+  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${showdownPreset(seedReplay.mode)}`, "|", "|t:|0", "|start"];
   const out = (side: "p1" | "p2", species: string) => `|switch|${side}a: ${species}|${species}, L50|100/100`;
   let mine = 0;
   let turn = 1;
@@ -407,7 +408,7 @@ async function seedTheLeague(): Promise<string | null> {
   for (const [at, { matchId, games }] of played.entries()) {
     for (const [index, game] of games.entries()) {
       const replayed = seedLeague[at].milestone === seedReplay.milestone && index + 1 === seedReplay.game;
-      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game))) : null }, null);
+      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game, seedReplay.mode))) : null }, null);
       if (!moved.done) throw new Error(`The seed's game was refused: ${moved.refused}`);
     }
   }
@@ -426,7 +427,7 @@ async function seedTheReplay(): Promise<string | null> {
     .innerJoin(leagueGame, and(eq(leagueGame.matchId, leagueMatch.id), eq(leagueGame.number, seedReplay.game)))
     .where(and(eq(series.number, seedSeries.number), eq(milestone.name, seedReplay.milestone)));
   if (!row) return null;
-  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game));
+  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game, seedReplay.mode));
   const [held] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, id));
   if (held) return null;
   const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, [row.match.playerA, row.match.playerB]));

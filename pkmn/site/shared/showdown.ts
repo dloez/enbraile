@@ -10,6 +10,18 @@ export const SHOWDOWN_CLAUSES = {
 
 export const SHOWDOWN_PRESET = "[Gen 9] League Custom Game";
 
+export const SHOWDOWN_OPEN_PRESET = "[Gen 9] League Open Custom Game";
+
+export const SHOWDOWN_OPEN_RULE = "Force Open Team Sheets";
+
+export type ShowdownMode = "open" | "closed";
+
+export const SHOWDOWN_MODES: readonly ShowdownMode[] = ["closed", "open"];
+
+export function showdownPreset(mode: ShowdownMode): string {
+  return mode === "open" ? SHOWDOWN_OPEN_PRESET : SHOWDOWN_PRESET;
+}
+
 export const SHOWDOWN_SERVER_ID = "enbraile";
 
 export const SHOWDOWN_KEY_ALGORITHM = "RSA-SHA256";
@@ -26,8 +38,8 @@ export function showdownName(name: string): string {
   return name.replace(/[|,;]+/g, "").trim().slice(0, NAME_LENGTH).trim();
 }
 
-export function showdownBattleRoom(matchId: string, game: number): string {
-  const format = SHOWDOWN_PRESET.toLowerCase().replace(/[^a-z0-9]+/g, "");
+export function showdownBattleRoom(matchId: string, game: number, mode: ShowdownMode): string {
+  const format = toID(showdownPreset(mode));
   return `battle-${format}-${matchId.toLowerCase().replace(/[^a-z0-9]+/g, "")}g${game}`;
 }
 

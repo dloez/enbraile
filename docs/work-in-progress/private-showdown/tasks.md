@@ -1,23 +1,5 @@
 # Private Showdown — Tasks
 
-## Show open games' team sheets in Showdown
-
-In an open round or an open cup (`mode` `open`, `LEAGUE_MODES` in `pkmn/site/shared/league.ts`) each player may already see the other's team on the site, but in the battle Showdown's hover tooltip shows only what has been revealed. The owner wants the enemy team's whole set on hover in open games (owner, 2026-11-30). Showdown's own rule does it: "Force Open Team Sheets" (`forceopenteamsheets` in the pinned server's `data/rulesets.ts`) shows every Pokémon's species, item, ability and moves to both players at team preview, stats left out, and the client fills its tooltips from it (`showteam`). "Open Team Sheets" asks both players to accept, so the forced one fits a league rule.
-
-**Do:**
-- [ ] Add an open preset beside `SHOWDOWN_PRESET` in `pkmn/site/shared/showdown.ts` (the league preset's rules plus `Force Open Team Sheets`), registered in `pkmn/showdown/server/custom-formats.ts`.
-- [ ] Start a ready game in the open preset when its round's or cup's mode is `open`, and in the plain preset when `closed`: the site's ready answer (`pkmn/site/api/_lib/showdown.ts`) carries the format, and the battle's room id (`showdownBattleRoom`) and `gameOfRoom` must read both presets, so a finish is still recorded and the stored-battle rule still holds.
-- [ ] Write it into `docs/pkmn/series/1/reference/rules.md` (open games show both team sheets on Showdown) with its dated decision in `docs/pkmn/series/1/explanation/competition-format.md`, and update `docs/pkmn/showdown/explanation/showdown.md` and the match page's clauses line in `docs/pkmn/site/explanation/site.md` if it names the format.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; the server image builds and `Dex.formats.get` finds both presets, the open one with `forceopenteamsheets`; on a local stack an open round's game starts in the open preset and a closed round's in the plain one, and each finish records its game.
-- Human-run: in an open game, hovering an enemy Pokémon in Showdown shows its item, ability and moves from turn one.
-- Reuse: `SHOWDOWN_CLAUSES` and the existing preset; `readyGame` and `cupModeOf` for the mode.
-- Neighbors: the Terastal Clause change (one more rule on the preset).
-- Forbidden: revealing stats (EVs, IVs) to the opponent; a second room-id scheme that the finish route cannot map back to its game.
-
-**Touches:** `pkmn/site/shared/showdown.ts`, `pkmn/showdown/server/`, `pkmn/site/api/_lib/showdown.ts`, `pkmn/site/api/_lib/match.ts`, `docs/pkmn/series/1/`, `docs/pkmn/showdown/explanation/showdown.md`, `docs/pkmn/site/explanation/site.md`
-
 ## Keep a free battle's replay on Upload
 
 A player who presses Upload replay after a free battle gets it kept by the site ([Discovery → Product](discovery.md#product)). The server sends `addreplay` to the login server, and the site stores the log as it stores a league game's. Today the login-server route answers `addreplay`, like every act it does not know, with `actionerror` ("The site does not answer this Showdown request."), so Upload replay shows that error.
