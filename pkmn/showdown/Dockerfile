@@ -39,8 +39,9 @@ ARG CLIENT_HOST
 ARG SERVER_HOST
 ARG SERVER_PORT
 COPY pkmn/site/shared/showdown.ts /configure/showdown.ts
-COPY pkmn/showdown/client/configure.mjs pkmn/showdown/client/rehost.mjs /configure/
+COPY pkmn/showdown/client/configure.mjs pkmn/showdown/client/remote-teams.mjs pkmn/showdown/client/rehost.mjs /configure/
 RUN CLIENT_HOST="$CLIENT_HOST" SERVER_HOST="$SERVER_HOST" SERVER_PORT="$SERVER_PORT" node /configure/configure.mjs /client \
+ && node /configure/remote-teams.mjs /client \
  && node build full --no-update \
  && find play.pokemonshowdown.com -xtype l -delete \
  && cp -rL play.pokemonshowdown.com /out \
