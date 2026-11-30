@@ -10,22 +10,6 @@ When someone disconnects the bot from the call in Discord, the bot joins the sam
 
 ## Tasks
 
-### pkmn/site: the design system names the series page's phone labels as they read
-
-[Site Design System](../pkmn/site/reference/design-system.md)'s series page entry gives the phone strip's milestone labels as ("1"–"8", "L"), but series 1's milestones since 2026-10-29 end in Victory Road and Hall of Fame, and the strip reads 1–8, R, F and the cup ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "The series pages' phone build choices"). Found while validating the series page's milestone names, 2026-10-29.
-
-**Do:**
-- [ ] Correct the example labels in the design system's series page entry to what `shortName` (`src/pages/series.tsx`) gives series 1's milestones.
-
-**Acceptance:**
-- Claude-run: docs-only, no gate run; `grep` finds no `"L")` in the series page entry of `design-system.md`; the labels named match what `shortName` gives series 1's milestones.
-- Human-run: none.
-- Reuse: none.
-- Neighbors: The pkmn Site → Decisions, "The series pages' phone build choices".
-- Forbidden: changing `shortName`.
-
-**Touches:** `docs/pkmn/site/reference/design-system.md`
-
 ### pkmn/site: several series run at once
 
 The owner wants more than one series running at a time (2026-10-27). A partial unique index, `series_one_running_idx` in `api/_lib/schema.ts`, lets one run, and the site leans on that: `/` sends a player to the running series (`src/pages/home.tsx`), the header's PC section opens their PC in it (`src/components/site-nav.tsx`), the team builder takes the sources a player may start from and a new team's pool from it (`api/_lib/teams.ts`), the admin overview shows one running banner (`src/pages/admin.tsx`), and starting a series needs the running one finished (`startChecklist` in `shared/series.ts`, `otherRunning` in `api/_lib/series-data.ts`). Joining mid-series already handles several: the waiting page offers an upload per owed series ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)).
