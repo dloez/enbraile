@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { named } from "./mon.js";
 
-export const abilityHolder = z.object({
+export const searchHolder = z.object({
   index: z.int(),
   species: named,
   nickname: z.string().nullable(),
@@ -10,21 +10,23 @@ export const abilityHolder = z.object({
   filterTypes: z.array(z.string()),
   sprite: z.string().nullable(),
   abilities: z.array(z.object({ id: z.string(), name: z.string(), hidden: z.boolean(), current: z.boolean() })),
+  moves: z.object({ current: z.array(z.string()), relearner: z.array(z.string()), tms: z.array(z.string()), levels: z.record(z.string(), z.number()).nullable() }).nullable(),
 });
 
-export type AbilityHolder = z.infer<typeof abilityHolder>;
+export type SearchHolder = z.infer<typeof searchHolder>;
 
-export const abilityTrainer = z.object({
+export const searchTrainer = z.object({
   player: z.object({ id: z.string(), name: z.string() }),
   milestone: z.string(),
-  mons: z.array(abilityHolder),
+  mons: z.array(searchHolder),
 });
 
-export type AbilityTrainer = z.infer<typeof abilityTrainer>;
+export type SearchTrainer = z.infer<typeof searchTrainer>;
 
-export const abilitiesPage = z.object({
+export const searchPage = z.object({
   series: z.object({ number: z.int(), name: z.string(), gameId: z.string().nullable() }),
-  trainers: z.array(abilityTrainer),
+  moves: z.record(z.string(), z.string()),
+  trainers: z.array(searchTrainer),
 });
 
-export type AbilitiesPage = z.infer<typeof abilitiesPage>;
+export type SearchPage = z.infer<typeof searchPage>;

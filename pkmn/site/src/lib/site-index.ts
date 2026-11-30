@@ -4,20 +4,20 @@ import { lang, messages } from "../../shared/i18n";
 import { seriesBannerList, seriesPage } from "../../shared/series";
 import { teamList } from "../../shared/team";
 
-export type SiteKind = "series" | "page" | "trainer" | "team" | "who";
+export type SiteKind = "series" | "page" | "trainer" | "team" | "who" | "learns";
 
 export type SiteHit = { key: string; kind: SiteKind; name: string; alt: string | null; href: string; keys: string[] };
 
 export type SiteIndex = { hits: SiteHit[]; running: number | null };
 
 const t = messages({
-  en: { series: (n: number) => `Series ${n}`, league: "League", abilities: "Abilities", pc: "Your PC", teamOf: (name: string) => `${name}'s team`, trainerIn: (n: number) => `Trainer · Series ${n}` },
-  es: { series: (n: number) => `Serie ${n}`, league: "Liga", abilities: "Habilidades", pc: "Tu PC", teamOf: (name: string) => `Equipo de ${name}`, trainerIn: (n: number) => `Entrenador · Serie ${n}` },
+  en: { series: (n: number) => `Series ${n}`, league: "League", search: "Abilities & moves", pc: "Your PC", teamOf: (name: string) => `${name}'s team`, trainerIn: (n: number) => `Trainer · Series ${n}` },
+  es: { series: (n: number) => `Serie ${n}`, league: "Liga", search: "Habilidades y movimientos", pc: "Tu PC", teamOf: (name: string) => `Equipo de ${name}`, trainerIn: (n: number) => `Entrenador · Serie ${n}` },
 });
 
 const PAGE_WORDS = {
   league: ["league", "liga", "standings", "clasificacion", "matchday", "jornada", "cup", "copa"],
-  abilities: ["abilities", "habilidades", "ability search", "buscar habilidades"],
+  search: ["abilities", "habilidades", "ability search", "buscar habilidades", "moves", "movimientos", "move search", "buscar movimientos", "who learns", "quien aprende"],
   pc: ["pc", "your pc", "tu pc", "boxes", "cajas"],
 };
 
@@ -40,7 +40,7 @@ export async function loadSiteIndex(me: string | null): Promise<SiteIndex> {
   if (running !== null) {
     const page = await api(`/series/${running}`, seriesPage).catch(() => null);
     hits.push(hit("page:league", "page", t.league, t.series(running), `/series/${running}/league`, PAGE_WORDS.league));
-    hits.push(hit("page:abilities", "page", t.abilities, t.series(running), `/series/${running}/abilities`, PAGE_WORDS.abilities));
+    hits.push(hit("page:search", "page", t.search, t.series(running), `/series/${running}/search`, PAGE_WORDS.search));
     if (me) hits.push(hit("page:pc", "page", t.pc, t.series(running), `/players/${me}/series/${running}/pc`, PAGE_WORDS.pc));
     for (const trainer of page?.trainers ?? []) {
       hits.push(hit(`trainer:${trainer.id}`, "trainer", trainer.name, t.trainerIn(running), `/players/${trainer.id}`));
@@ -54,3 +54,6 @@ export async function loadSiteIndex(me: string | null): Promise<SiteIndex> {
 
 export const whoLabel = (ability: string, series: number) =>
   lang === "es" ? `Quién tiene ${ability} · Serie ${series}` : `Who has ${ability} · Series ${series}`;
+
+export const learnsLabel = (move: string, series: number) =>
+  lang === "es" ? `Quién aprende ${move} · Serie ${series}` : `Who learns ${move} · Series ${series}`;

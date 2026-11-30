@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import type { AbilitiesPage } from "../../shared/abilities.js";
+import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
@@ -123,7 +123,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   return c.json(page);
 });
 
-seriesRoutes.get("/:number/abilities", async (c) => {
+seriesRoutes.get("/:number/search", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number"), !!reader.admin);
@@ -145,9 +145,11 @@ seriesRoutes.get("/:number/abilities", async (c) => {
   const seen = await savesSeenBy(reader, [row.id]);
   const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
   const { describeHolders } = await import("../../shared/describe.js");
-  const page: AbilitiesPage = {
+  const moves: Record<string, string> = {};
+  const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
-    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, mons: describeHolders(t.pokemon) })),
+    moves,
+    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, mons: describeHolders(t.pokemon, moves) })),
   };
   return c.json(page);
 });

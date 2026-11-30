@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import type { Hit, HitKind } from "@/lib/dex-search";
 import { best } from "@/lib/search-rank";
-import { loadSiteIndex, type SiteIndex, type SiteKind, whoLabel } from "@/lib/site-index";
+import { loadSiteIndex, learnsLabel, type SiteIndex, type SiteKind, whoLabel } from "@/lib/site-index";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 
@@ -15,7 +15,7 @@ const t = messages({
     loading: "Loading…",
     onSite: "On the site",
     dex: "Pokédex",
-    kinds: { pokemon: "Pokémon", move: "Move", item: "Item", ability: "Ability", series: "Series", page: "Page", trainer: "Trainer", team: "Team", who: "Ability search" } as Record<HitKind | SiteKind, string>,
+    kinds: { pokemon: "Pokémon", move: "Move", item: "Item", ability: "Ability", series: "Series", page: "Page", trainer: "Trainer", team: "Team", who: "Ability search", learns: "Move search" } as Record<HitKind | SiteKind, string>,
   },
   es: {
     label: "Buscar en la web, Pokémon, movimientos, objetos y habilidades",
@@ -24,7 +24,7 @@ const t = messages({
     loading: "Cargando…",
     onSite: "En la web",
     dex: "Pokédex",
-    kinds: { pokemon: "Pokémon", move: "Movimiento", item: "Objeto", ability: "Habilidad", series: "Serie", page: "Página", trainer: "Entrenador", team: "Equipo", who: "Buscar habilidad" } as Record<HitKind | SiteKind, string>,
+    kinds: { pokemon: "Pokémon", move: "Movimiento", item: "Objeto", ability: "Habilidad", series: "Serie", page: "Página", trainer: "Entrenador", team: "Equipo", who: "Buscar habilidad", learns: "Buscar movimiento" } as Record<HitKind | SiteKind, string>,
   },
 });
 
@@ -38,6 +38,7 @@ const KIND_COLOUR: Record<HitKind | SiteKind, string> = {
   trainer: "bg-cyan",
   team: "bg-yellow",
   who: "bg-green",
+  learns: "bg-green",
 };
 
 type Search = (text: string, limit?: number) => Hit[];
@@ -58,7 +59,10 @@ function rowsFor(text: string, site: SiteIndex | null, dex: Search | null): Row[
   const siteRows: Row[] = site ? best(site.hits, text, 5).map((h) => ({ key: h.key, group: "site", kind: h.kind, name: h.name, alt: h.alt, href: h.href })) : [];
   if (site?.running != null) {
     for (const ability of dexHits.filter((h) => h.kind === "ability").slice(0, 2)) {
-      siteRows.push({ key: `who:${ability.id}`, group: "site", kind: "who", name: whoLabel(ability.name, site.running), alt: null, href: `/series/${site.running}/abilities?ability=${encodeURIComponent(ability.id)}` });
+      siteRows.push({ key: `who:${ability.id}`, group: "site", kind: "who", name: whoLabel(ability.name, site.running), alt: null, href: `/series/${site.running}/search?ability=${encodeURIComponent(ability.id)}` });
+    }
+    for (const move of dexHits.filter((h) => h.kind === "move").slice(0, 2)) {
+      siteRows.push({ key: `learns:${move.id}`, group: "site", kind: "learns", name: learnsLabel(move.name, site.running), alt: null, href: `/series/${site.running}/search?move=${encodeURIComponent(move.id)}` });
     }
   }
   return [...siteRows, ...dexHits.map((h): Row => ({ key: h.key, group: "dex", kind: h.kind, name: h.name, alt: h.alt, url: h.url, sprite: h.sprite }))];

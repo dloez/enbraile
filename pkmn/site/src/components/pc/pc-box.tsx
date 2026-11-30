@@ -11,7 +11,8 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../../shared/dex-text";
 import { messages } from "../../../shared/i18n";
-import { displayName, TYPES, type Ability, type BagItem, type BagTm, type Mon } from "../../../shared/mon";
+import { canLearn, displayName, TYPES, type Ability, type BagItem, type BagTm, type Mon } from "../../../shared/mon";
+import { MOVE_RULE_LABELS, MOVE_RULES, type MoveRule } from "../../../shared/pool";
 import type { ExportGap } from "../../../shared/snapshot";
 
 const t = messages({
@@ -36,6 +37,9 @@ const t = messages({
     showAll: "Show every Pokémon that can have it",
     showUsing: "Show only the Pokémon using it",
     inUse: "In use",
+    move: "Move",
+    allMoves: "All moves",
+    learns: "Learns it",
     nothing: "Nothing matches",
     summary: "Summary",
   },
@@ -60,26 +64,39 @@ const t = messages({
     showAll: "Mostrar todos los Pokémon que pueden tenerla",
     showUsing: "Mostrar solo los Pokémon que la usan",
     inUse: "En uso",
+    move: "Movimiento",
+    allMoves: "Todos los movimientos",
+    learns: "La aprende",
     nothing: "No hay coincidencias",
     summary: "Resumen",
   },
 });
 
+type MoveName = { id: string; name: string };
+
 export type BoxMon = Pick<Mon, "index" | "species" | "nickname" | "level" | "shiny" | "fainted" | "filterTypes" | "sprite"> & {
   abilities: readonly Pick<Ability, "id" | "name" | "current">[];
+  learnable: { current: readonly MoveName[]; relearner: readonly MoveName[]; tms: readonly MoveName[]; levels: Record<string, number> | null } | null;
 };
 
-function matches(mon: BoxMon, query: string, type: string, ability: string, inUse: boolean): boolean {
+export type MoveFilter = { move: string; rule: MoveRule };
+
+function matches(mon: BoxMon, query: string, type: string, ability: string, inUse: boolean, move: MoveFilter): boolean {
   const q = query.trim().toLowerCase();
   const named = !q || mon.species.name.toLowerCase().includes(q) || (mon.nickname ?? "").toLowerCase().includes(q);
   const held = mon.abilities.find((a) => a.id === ability);
-  return named && (!type || mon.filterTypes.includes(type)) && (!ability || (held !== undefined && (!inUse || held.current)));
+  return (
+    named &&
+    (!type || mon.filterTypes.includes(type)) &&
+    (!ability || (held !== undefined && (!inUse || held.current))) &&
+    (!move.move || canLearn(mon, move.move, move.rule) === "yes")
+  );
 }
 
-function abilityOptions(mons: readonly BoxMon[]): ComboOption[] {
+function options(mons: readonly BoxMon[], of: (mon: BoxMon) => readonly { id: string; name: string }[]): ComboOption[] {
   const found = new Map<string, ComboOption & { count: number }>();
   for (const mon of mons) {
-    for (const a of mon.abilities) {
+    for (const a of new Map(of(mon).map((x) => [x.id, x])).values()) {
       const entry = found.get(a.id) ?? { value: a.id, label: a.name, count: 0 };
       entry.count += 1;
       found.set(a.id, entry);
@@ -87,6 +104,8 @@ function abilityOptions(mons: readonly BoxMon[]): ComboOption[] {
   }
   return [...found.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
+
+const learnList = (mon: BoxMon) => (mon.learnable ? [...mon.learnable.current, ...mon.learnable.relearner, ...mon.learnable.tms] : []);
 
 function Cell({ mon, selected, taken, mark, onPick }: { mon: BoxMon; selected: boolean; taken: boolean; mark?: ReactNode; onPick: () => void }) {
   return (
@@ -183,7 +202,7 @@ export function BagButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filters, filter, mark, taken, ability: shownAbility, onAbility }: {
+export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filters, filter, mark, taken, ability: shownAbility, onAbility, move: shownMove, onMove }: {
   mons: readonly M[];
   selected: number | null;
   onPick: (index: number) => void;
@@ -194,6 +213,8 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
   taken?: ReadonlySet<number>;
   ability?: string;
   onAbility?: (ability: string) => void;
+  move?: MoveFilter;
+  onMove?: (move: MoveFilter) => void;
 }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
@@ -201,8 +222,12 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
   const [inUse, setInUse] = useState(false);
   const ability = shownAbility ?? ownAbility;
   const chooseAbility = onAbility ?? setOwnAbility;
-  const abilities = useMemo(() => abilityOptions(mons), [mons]);
-  const shown = mons.filter((mon) => matches(mon, query, type, ability, inUse) && (!filter || filter(mon)));
+  const [ownMove, setOwnMove] = useState<MoveFilter>({ move: "", rule: "any" });
+  const move = shownMove ?? ownMove;
+  const chooseMove = onMove ?? setOwnMove;
+  const abilities = useMemo(() => options(mons, (mon) => mon.abilities), [mons]);
+  const moves = useMemo(() => options(mons, learnList), [mons]);
+  const shown = mons.filter((mon) => matches(mon, query, type, ability, inUse, move) && (!filter || filter(mon)));
   const filtering = shown.length !== mons.length;
   const [edges, setEdges] = useState({ up: false, down: false });
   const list = useRef<HTMLDivElement>(null);
@@ -251,6 +276,17 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
           <Toggle pressed={inUse} onChange={setInUse} title={inUse ? t.showAll : t.showUsing}>
             {t.inUse}
           </Toggle>
+        )}
+        {moves.length > 0 && (
+          <ComboField label={t.move} value={move.move} onChange={(next) => chooseMove({ ...move, move: next })} all={t.allMoves} options={moves} className="max-w-55" />
+        )}
+        {move.move !== "" && (
+          <SelectField
+            label={t.learns}
+            value={move.rule}
+            onChange={(next) => chooseMove({ ...move, rule: next as MoveRule })}
+            options={MOVE_RULES.map((rule) => ({ value: rule, label: MOVE_RULE_LABELS[rule] }))}
+          />
         )}
         {filters}
         {actions}

@@ -3,7 +3,7 @@ import { Icons, Sprites } from "@pkmn/img";
 import { damageTaken } from "./chart.js";
 import { packPc, STATS, tmLabel, TYPES, typeName, type Ability, type BagItem, type BagTm, type Learnable, type Mon, type MoveInfo, type Named, type Nature, type PcView, type StatID } from "./mon.js";
 import { BERRY_POCKET, fightItems, setasOf } from "./items.js";
-import type { AbilityHolder } from "./abilities.js";
+import type { SearchHolder, SearchPage } from "./search.js";
 import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./snapshot.js";
 import { dexDesc, dexName, type DexKind } from "./dex-text.js";
 import { messages } from "./i18n.js";
@@ -42,8 +42,12 @@ export function localizePc(view: PcView): PcView {
   };
 }
 
-export function localizeHolders(holders: readonly AbilityHolder[]): AbilityHolder[] {
-  return holders.map((h) => ({ ...h, abilities: h.abilities.map((a) => ({ ...a, name: dexName("abilities", dexId(a.id), a.name) })) }));
+export function localizeSearch(page: SearchPage): SearchPage {
+  return {
+    ...page,
+    moves: Object.fromEntries(Object.entries(page.moves).map(([id, name]) => [id, dexName("moves", dexId(id), name)])),
+    trainers: page.trainers.map((t) => ({ ...t, mons: t.mons.map((h) => ({ ...h, abilities: h.abilities.map((a) => ({ ...a, name: dexName("abilities", dexId(a.id), a.name) })) })) })),
+  };
 }
 
 export function statAt(
@@ -154,7 +158,11 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
   };
 }
 
-export function describeHolders(pokemon: readonly SheetPokemon[]): AbilityHolder[] {
+export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<string, string>): SearchHolder[] {
+  const name = (id: string) => {
+    names[id] ??= gen.moves.get(id).exists ? gen.moves.get(id).name : id;
+    return id;
+  };
   return pokemon.map((p, index) => {
     const entry = gen.species.get(p.species);
     return {
@@ -166,6 +174,7 @@ export function describeHolders(pokemon: readonly SheetPokemon[]): AbilityHolder
       filterTypes: entry.exists ? [...entry.types] : p.types.map(typeName),
       sprite: entry.exists ? Sprites.getPokemon(entry.name, { gen: "gen5", shiny: p.shiny, gender: p.gender === "F" ? "F" : undefined }).url : null,
       abilities: abilities(p).map((a) => ({ id: a.id, name: a.name, hidden: a.hidden, current: a.current })),
+      moves: p.moves ? { current: p.moves.current.map(name), relearner: p.moves.relearner.map(name), tms: p.moves.tms.map(name), levels: p.moves.levels ?? null } : null,
     };
   });
 }

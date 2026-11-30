@@ -12,9 +12,11 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { abilitiesPage, type AbilitiesPage as Page, type AbilityHolder, type AbilityTrainer } from "../../shared/abilities";
+import { searchPage, type SearchPage as Page, type SearchHolder, type SearchTrainer } from "../../shared/search";
 import { unpackPc, type BagTm, type Mon } from "../../shared/mon";
-import { localizeHolders, localizePc } from "../../shared/describe";
+import type { MoveRule } from "../../shared/pool";
+import type { BoxMon, MoveFilter } from "@/components/pc/pc-box";
+import { localizePc, localizeSearch } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
 import { pcPage } from "../../shared/pc";
 import type { ExportGap } from "../../shared/snapshot";
@@ -25,7 +27,7 @@ const t = messages({
     pcAt: (name: string, milestone: string) => `${name}'s PC · ${milestone}`,
     breadcrumb: "Breadcrumb",
     series: (n: number) => `Series ${n}`,
-    title: "Abilities",
+    title: "Abilities & moves",
     trainer: "Trainer",
     allTrainers: "All trainers",
     noPick: "No Pokémon picked",
@@ -35,26 +37,34 @@ const t = messages({
     pcAt: (name: string, milestone: string) => `PC de ${name} · ${milestone}`,
     breadcrumb: "Ruta de navegación",
     series: (n: number) => `Serie ${n}`,
-    title: "Habilidades",
+    title: "Habilidades y movimientos",
     trainer: "Entrenador",
     allTrainers: "Todos los entrenadores",
     noPick: "Ningún Pokémon elegido",
   },
 });
 
-const FROM = "/series/$number/abilities";
+const FROM = "/series/$number/search";
 
-type SeriesMon = AbilityHolder & { fainted: boolean; own: number; trainer: AbilityTrainer };
+type SeriesMon = Omit<SearchHolder, "moves"> & BoxMon & { fainted: boolean; own: number; trainer: SearchTrainer };
 
 type Held = { mons: Mon[]; tms: BagTm[]; gaps: ExportGap[] };
+
+function clean(search: { ability?: string; move?: string; learns?: MoveRule }) {
+  return {
+    ...(search.ability ? { ability: search.ability } : {}),
+    ...(search.move ? { move: search.move } : {}),
+    ...(search.move && search.learns && search.learns !== "any" ? { learns: search.learns } : {}),
+  };
+}
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
 
-export function AbilitiesPage() {
+export function SearchPage() {
   const { number } = useParams({ from: FROM });
-  const { ability } = useSearch({ from: FROM });
+  const { ability, move, learns } = useSearch({ from: FROM });
   const navigate = useNavigate();
   const wide = useMediaQuery("(min-width: 64rem)");
   const { data } = authClient.useSession();
@@ -68,8 +78,8 @@ export function AbilitiesPage() {
   useEffect(() => {
     let live = true;
     setError(null);
-    api(`/series/${encodeURIComponent(number)}/abilities`, abilitiesPage).then(
-      (next) => live && setPage({ ...next, trainers: next.trainers.map((t) => ({ ...t, mons: localizeHolders(t.mons) })) }),
+    api(`/series/${encodeURIComponent(number)}/search`, searchPage).then(
+      (next) => live && setPage(localizeSearch(next)),
       (caught: unknown) => {
         if (!live) return;
         setPage(null);
@@ -85,7 +95,17 @@ export function AbilitiesPage() {
     if (!page) return [];
     const trainers = [...page.trainers].sort((a, b) => Number(b.player.id === you) - Number(a.player.id === you));
     let at = 0;
-    return trainers.flatMap((t) => t.mons.map((m) => ({ ...m, index: at++, own: m.index, fainted: false, trainer: t })));
+    const named = (ids: readonly string[]) => ids.map((id) => ({ id, name: page.moves[id] ?? id }));
+    return trainers.flatMap((t) =>
+      t.mons.map(({ moves, ...m }) => ({
+        ...m,
+        learnable: moves && { current: named(moves.current), relearner: named(moves.relearner), tms: named(moves.tms), levels: moves.levels },
+        index: at++,
+        own: m.index,
+        fainted: false,
+        trainer: t,
+      })),
+    );
   }, [page, you]);
 
   const selected = mons.find((m) => m.index === picked);
@@ -122,7 +142,9 @@ export function AbilitiesPage() {
   if (!page) return <PcFrame />;
 
   const series = page.series.number;
-  const chooseAbility = (next: string) => void navigate({ to: FROM, params: { number }, search: next ? { ability: next } : {}, replace: true });
+  const go = (next: { ability?: string; move?: string; learns?: MoveRule }) =>
+    void navigate({ to: FROM, params: { number }, search: (now) => clean({ ...now, ...next }), replace: true });
+  const moveFilter: MoveFilter = { move: move ?? "", rule: learns ?? "any" };
   const footer = selected && (
     <div className="flex-none border-t-3 px-4.5 py-3.5">
       <Link
@@ -163,7 +185,9 @@ export function AbilitiesPage() {
           selected={picked}
           onPick={setPicked}
           ability={ability ?? ""}
-          onAbility={chooseAbility}
+          onAbility={(next) => go({ ability: next })}
+          move={moveFilter}
+          onMove={(next) => go({ move: next.move, learns: next.rule })}
           filter={(mon) => !trainer || mon.trainer.player.id === trainer}
           mark={(mon) => <PlayerBadge name={mon.trainer.player.name} colour={playerColour(mon.trainer.player.name)} size="cell" />}
           filters={

@@ -1,9 +1,10 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { abilitiesPage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
+import { MOVE_RULES, type MoveRule } from "../shared/pool";
 import type { TeamKind, TeamState } from "../shared/team";
 
 const rootRoute = createRootRoute({ component: SiteShell });
@@ -96,18 +97,24 @@ const pcRoute = createRoute({
   component: pcPage.Page,
 });
 
-export type AbilitiesSearch = { ability?: string };
+export type SearchSearch = { ability?: string; move?: string; learns?: MoveRule };
 
-const abilitiesRoute = createRoute({
+const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
+
+const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/series/$number/abilities",
-  validateSearch: (search: Record<string, unknown>): AbilitiesSearch =>
-    typeof search.ability === "string" && search.ability !== "" ? { ability: search.ability } : {},
-  loader: ({ params }) => {
-    abilitiesPage.load();
-    prefetch(`/series/${encodeURIComponent(params.number)}/abilities`);
+  path: "/series/$number/search",
+  validateSearch: (search: Record<string, unknown>): SearchSearch => {
+    const ability = text(search.ability);
+    const move = text(search.move);
+    const learns = move ? MOVE_RULES.find((rule) => rule === search.learns) : undefined;
+    return { ...(ability && { ability }), ...(move && { move }), ...(learns && { learns }) };
   },
-  component: abilitiesPage.Page,
+  loader: ({ params }) => {
+    searchPage.load();
+    prefetch(`/series/${encodeURIComponent(params.number)}/search`);
+  },
+  component: searchPage.Page,
 });
 
 export type TeamsSearch = { player?: string; series?: number; kind?: TeamKind; state?: TeamState };
@@ -208,7 +215,7 @@ const routeTree = rootRoute.addChildren([
   playerProfileRoute,
   playerSeriesRoute,
   pcRoute,
-  abilitiesRoute,
+  searchRoute,
   teamsRoute,
   teamRoute,
   adminRoute,

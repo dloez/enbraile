@@ -187,7 +187,9 @@ export function tmLabels(tms: readonly { item: string; move: string }[]): Map<st
   return new Map(tms.map((t) => [t.move, tmLabel(t.item)]));
 }
 
-export function allowedMoves(mon: Mon, rule: MoveRule): Learnable | null {
+type LearnLists = { current: readonly { id: string }[]; relearner: readonly { id: string }[]; tms: readonly { id: string }[]; levels: Record<string, number> | null };
+
+export function allowedMoves<L extends LearnLists>(mon: { level: number | null; learnable: L | null }, rule: MoveRule): L | null {
   const l = mon.learnable;
   if (!l) return null;
   if (rule === "known") return { ...l, relearner: [], tms: [] };
@@ -197,7 +199,7 @@ export function allowedMoves(mon: Mon, rule: MoveRule): Learnable | null {
   return { ...l, relearner: l.relearner.filter((m) => levels[m.id] === undefined || levels[m.id] <= cap) };
 }
 
-export function canLearn(mon: Mon, move: string, rule: MoveRule): Learn | null {
+export function canLearn(mon: { level: number | null; learnable: LearnLists | null }, move: string, rule: MoveRule): Learn | null {
   const l = allowedMoves(mon, rule);
   if (!l) return null;
   return [l.current, l.relearner, l.tms].some((list) => list.some((m) => m.id === move)) ? "yes" : "no";

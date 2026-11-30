@@ -22,6 +22,7 @@ const t = messages({
     hidden: "Hidden",
     inUse: "In use",
     whoShares: (name: string) => `Who shares ${name}`,
+    whoLearns: (name: string) => `Who learns ${name}`,
     defenses: "Type defenses",
     base: "Base",
     lv: (level: number | string) => `Lv ${level}`,
@@ -66,6 +67,7 @@ const t = messages({
     hidden: "Oculta",
     inUse: "En uso",
     whoShares: (name: string) => `Quién más tiene ${name}`,
+    whoLearns: (name: string) => `Quién más aprende ${name}`,
     defenses: "Defensas por tipo",
     base: "Base",
     lv: (level: number | string) => `Nv ${level}`,
@@ -252,7 +254,7 @@ function Info({ mon, series }: { mon: Mon; series?: number }) {
             <p className="m-0 text-sm leading-relaxed text-subtle">{shown?.desc || "—"}</p>
             {series !== undefined && shown && (
               <Link
-                to="/series/$number/abilities"
+                to="/series/$number/search"
                 params={{ number: String(series) }}
                 search={{ ability: shown.id }}
                 className="-mx-1 flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-1 font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -484,7 +486,7 @@ interface MoveRow {
   label: string;
 }
 
-function Moves({ mon, tms, gaps }: { mon: Mon; tms: readonly BagTm[]; gaps: readonly ExportGap[] }) {
+function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; gaps: readonly ExportGap[]; series?: number }) {
   const labels = useMemo(() => new Map(tms.map((t) => [t.move.id, t.label])), [tms]);
   const learn = mon.learnable;
   const rows = useMemo<MoveRow[]>(() => {
@@ -583,6 +585,17 @@ function Moves({ mon, tms, gaps }: { mon: Mon; tms: readonly BagTm[]; gaps: read
             {selected.label && <span className="text-foreground">{selected.label}</span>}
           </span>
           <p className="m-0 text-sm leading-[1.4] text-prose">{selected.move.desc || "—"}</p>
+          {series !== undefined && (
+            <Link
+              to="/series/$number/search"
+              params={{ number: String(series) }}
+              search={{ move: selected.move.id }}
+              className="-mx-1 flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-1 font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t.whoLearns(selected.move.name)}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          )}
         </section>
       )}
     </>
@@ -658,7 +671,7 @@ export function SummaryBody({ mon, tms, gaps = [], series }: { mon: Mon; tms: re
           page === "moves" ? "overflow-hidden" : "overflow-y-auto",
         )}
       >
-        {page === "info" ? <Info mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} />}
+        {page === "info" ? <Info mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
       </div>
     </>
   );

@@ -22,7 +22,7 @@ export const leagueMatchPage = lazyPage(() => import("@/pages/league-match").the
 export const profilePage = lazyPage(() => import("@/pages/player-profile").then((m) => m.PlayerProfilePage), ProfileFrame);
 export const playerSeriesPage = lazyPage(() => import("@/pages/player-series").then((m) => m.PlayerSeriesPage), PlayerSeriesFrame);
 export const pcPage = lazyPage(() => import("@/pages/pc").then((m) => m.PcPage), PcFrame);
-export const abilitiesPage = lazyPage(() => import("@/pages/abilities").then((m) => m.AbilitiesPage), PcFrame);
+export const searchPage = lazyPage(() => import("@/pages/search").then((m) => m.SearchPage), PcFrame);
 export const teamsPage = lazyPage(() => import("@/pages/teams").then((m) => m.TeamsPage), TeamsFrame);
 export const teamPage = lazyPage(() => import("@/pages/team").then((m) => m.TeamBuilderPage), TeamFrame);
 export const adminHomePage = lazyPage(() => import("@/pages/admin").then((m) => m.AdminPage), AdminHomeFrame);
