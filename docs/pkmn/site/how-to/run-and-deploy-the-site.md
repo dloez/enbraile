@@ -108,7 +108,7 @@ Set the project's environment variables:
 | `SHOWDOWN_LOGIN_KEY` | the private Showdown's production private key ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
 | `SHOWDOWN_SECRET` | the server's shared secret ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
 | `SHOWDOWN_CLIENT_URL` | `https://showdown.enbraile.vip` | unset |
-| `SHOWDOWN_SERVER_URL` | the server's Funnel URL, `https://showdown.<tailnet>.ts.net` ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 9) | unset |
+| `SHOWDOWN_SERVER_URL` | the server's Funnel URL, `https://showdown.<tailnet>.ts.net` ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 8) | unset |
 
 Neon's connection strings carry `sslmode=require`, which `pg` already treats as `verify-full` and warns about on every connection; write `sslmode=verify-full` in every Neon string, in Vercel and in the shell, which keeps the same certificate checks and silences the warning.
 

@@ -2,30 +2,19 @@
 
 ## Put the private Showdown live
 
-The deploy landed built but not live (cf6d53f): its steps need accounts the repository does not hold, so they are the owner's, in [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md). The landed entry's human-run checks left the queue with it; this entry holds them until a game night can be played on the private Showdown ([Discovery → Goal](discovery.md#goal)).
-
-The owner's `dloez` repository moved past the how-to on 2026-11-30: it holds `homelab/apps/tom/showdown.yaml` and `homelab/clusters/tom/showdown-image-automation.yaml`, a Flux commit rolling out the image built from 568107d, and an external-dns install (`homelab/infrastructure/platform/config/external-dns.yaml`, `sources: crd`, `policy: upsert-only`, `domainFilters: enbraile.vip`) with a `DNSEndpoint` in `showdown.yaml` that makes `showdown.enbraile.vip`'s CNAME to Vercel. The how-to still has the record made by hand.
+The owner ran [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) through the `dloez` session on 2026-11-30, and the how-to now matches what `dloez` holds (external-dns writes the DNS record, the package is public). Checked then: the Funnel URL and `showdown.enbraile.vip` answer 200, sprites and cries load from the mirror, the signed-out `upkeep` and the replay rewrite answer as the how-to says, and with `SHOWDOWN_PROXY_IPS` set `/whois` on the admin account shows the global rank and a player's own address. What is left needs two players on production ([Discovery → Goal](discovery.md#goal)).
 
 **Needs the author:**
-- Have you run How to Deploy the Private Showdown, steps 1 to 10 (the production key pair and `SHOWDOWN_SECRET`, the Funnel tag and key, the 1Password item, the `dloez` manifests, the first image, the Vercel project, the DNS record, the sprite and sound mirror from [How to Mirror Showdown's Sprites and Sounds](../../pkmn/showdown/how-to/mirror-showdown-assets.md) with `SHOWDOWN_ASSETS_URL`, the repository variables, the site's redeploy, and `SHOWDOWN_PROXY_IPS`)? Say when, and which step failed if one did.
+- Play the two checks below on production with a second player, and say whether each passed, or what went wrong.
 
 **Do:**
-- [ ] Bring [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) in line with what `dloez` now holds; this needs no answer from the owner:
-  - Step 7's DNS record is no longer added by hand in Cloudflare: it is a `DNSEndpoint` in `homelab/apps/tom/showdown.yaml` (CNAME `showdown.enbraile.vip` to the target `npx vercel api /v6/domains/showdown.enbraile.vip/config` gives as `recommendedCNAME`), which the cluster's external-dns writes with its Cloudflare token. As `dloez` stands at 528e456, that token is the 1Password item `Cloudflare - Cert Manager Token` (reused, "reuse the cert-manager cloudflare token for external-dns"), needing Zone:Read and DNS:Edit on `enbraile.vip`. external-dns does not proxy a record unless asked, so the record stays DNS-only; never set its proxied property. Drop the Prerequisites' "Cloudflare `enbraile.vip` zone" in favour of the external-dns install.
-  - So the Vercel project (step 6) comes before the `dloez` push (step 4), since the `DNSEndpoint` needs its CNAME target. Renumber, and fix every reference to a step number: `showdown.md` (step 9, The Site's Reach into the Server), `run-and-deploy-the-site.md` (step 9, the env table) and the how-to's own cross-references.
-  - Step 4.2's file is `homelab/clusters/tom/showdown-image-automation.yaml`, and its update path is dj's directory-wide `homelab/apps/tom`, not the one file.
-  - Step 5: the `ghcr.io/dloez/enbraile-showdown` package is made public, like `enbraile-dj-bot` (neither manifest has a pull secret); the Troubleshooting row "The pod is stuck pulling its image" says the same.
-  - [The Private Showdown → What Is in `pkmn/showdown/`](../../pkmn/showdown/explanation/showdown.md#what-is-in-pkmnshowdown) says only the amd64 build has been run; the image workflow's arm64 build has now run and rolled out on `tom`.
-  - Write no tailnet name, address, CNAME target or other id into the repository.
-- [ ] Once the owner says so, run the how-to's Verification against production, and fix the how-to wherever a step did not match what the owner saw.
+- [ ] Fix the how-to, or queue the code fix, for anything the owner reports did not work.
 
 **Acceptance:**
-- Claude-run: the how-to's `curl` checks of the Funnel URL, `showdown.enbraile.vip` and its `/~~enbraile/action.php` answer as it says.
+- Claude-run: none.
 - Human-run:
-  - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip` and see your site name; as an admin, `/whois` shows the global rank.
-  - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
-  - On a league game whose sixes are in, both players press Play on our Showdown and the battle starts with no challenge.
-  - `/whois <a player>` shows their public address, or `SHOWDOWN_PROXY_IPS` is removed.
+  - Two players, each signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip` and finish a "[Gen 9] League Custom Game" challenge.
+  - On a league game whose sixes are in, both press Play on our Showdown on the match page: the battle starts with no challenge, and its end records the game with a Replay link.
 - Reuse: [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) as written.
 - Neighbors: the Enbraile bot's deploy ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)).
 - Forbidden: a secret, a tailnet name or a DNS target in the repository; a proxied (orange-cloud) DNS record.
