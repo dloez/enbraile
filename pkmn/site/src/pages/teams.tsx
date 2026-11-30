@@ -681,9 +681,9 @@ function KindChip({ league }: { league: TeamLeague }) {
   const chip = KIND_CHIP[league.kind];
   const label = kindLabel(league);
   return (
-    <Chip className={chip.className}>
-      <PixelIcon name={chip.icon} className="size-2.5 sm:size-2.75" />
-      {label}
+    <Chip className={cn("min-w-0 flex-initial", chip.className)} title={label}>
+      <PixelIcon name={chip.icon} className="size-2.5 flex-none sm:size-2.75" />
+      <span className="min-w-0 truncate">{label}</span>
     </Chip>
   );
 }

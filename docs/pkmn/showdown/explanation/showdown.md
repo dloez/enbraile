@@ -67,7 +67,7 @@ Besides the login server, `server/config.js` sets:
 - `watchconfig` off: the config only changes with the image.
 - `proxyip` from `SHOWDOWN_PROXY_IPS`, a comma-separated list of addresses or CIDRs whose `X-Forwarded-For` the server trusts; unset, it trusts none. Behind a proxy that does not send the header, setting it leaves every player's address empty.
 
-**The league preset.** `server/custom-formats.ts` adds "[Gen 9] League Custom Game" (`SHOWDOWN_PRESET`) in an "Enbraile" section: Gen 9, its rules those of `SHOWDOWN_FORMAT`, "[Gen 9] Custom Game", plus Showdown's rule for each of `SHOWDOWN_CLAUSES` (Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause). It is not in the ladder search; players challenge each other in it, and league battles start in it ([League Battles](#league-battles)). Every format the server ships stays available.
+**The league preset.** `server/custom-formats.ts` adds "[Gen 9] League Custom Game" (`SHOWDOWN_PRESET`) in an "Enbraile" section: Gen 9, its rules those of `SHOWDOWN_FORMAT`, "[Gen 9] Custom Game", plus Showdown's rule for each of `SHOWDOWN_CLAUSES` (Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause, Terastal Clause). It is not in the ladder search; players challenge each other in it, and league battles start in it ([League Battles](#league-battles)). Every format the server ships stays available.
 
 ## League Battles
 

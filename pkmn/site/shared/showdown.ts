@@ -5,6 +5,7 @@ export const SHOWDOWN_CLAUSES = {
   Sleep: "Sleep Clause Mod",
   OHKO: "OHKO Clause",
   "Evasion Moves": "Evasion Moves Clause",
+  Terastal: "Terastal Clause",
 } as const;
 
 export const SHOWDOWN_PRESET = "[Gen 9] League Custom Game";

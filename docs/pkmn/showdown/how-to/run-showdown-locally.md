@@ -62,7 +62,7 @@ Add `-v` to delete the site's data as well.
 ## Verification
 
 - Signed in as Red, `https://localhost` shows "Red" at the top right; signed in as Blue in another context, "Blue".
-- Red challenges Blue in "[Gen 9] League Custom Game", under Enbraile in the format list; the battle's first lines name the format and Species Clause, Sleep Clause Mod, OHKO Clause and Evasion Moves Clause, and it plays to "Red won the battle!" or Blue's.
+- Red challenges Blue in "[Gen 9] League Custom Game", under Enbraile in the format list; the battle's first lines name the format and Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause and Terastal Clause, and it plays to "Red won the battle!" or Blue's.
 - Signed in as `admin`, the client shows "admin", and `/whois admin` answers "Global Administrator (~)".
 - Signed in as Leaf, who waits for an admin, the name box says "An admin has not let you in on the site yet." Signed out, the client stays on "Choose name", and choosing one says "Sign in on the site first, then reload Showdown."
 - Signed in as Red, the client's Teambuilder lists "Seed team" and "Series 2 cup" (a box of eight) under `[gen9leaguecustomgame]`, and opening Seed team shows its three Pokémon with their nicknames, Level 50 and the league's 1 EVs; signed in as Blue, only Blue's own "Series 2 cup". Red challenges Blue in "[Gen 9] League Custom Game" with Seed team, Blue accepts with Series 2 cup, and the battle's team preview shows those Pokémon; after a reload, picking Seed team again fetches it with `getteam`.
