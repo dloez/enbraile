@@ -64,14 +64,19 @@ The [private Showdown](../../showdown/explanation/showdown.md)'s live state is r
 
 | Route | Does |
 |-------|------|
-| `GET /api/showdown/admin/users` | Who is connected with a name, their group, rooms and games, and how many connections have no name |
+| `GET /api/showdown/admin/users` | Who is connected with a name, their group, whether they are locked, rooms and games, and how many connections have no name |
 | `GET /api/showdown/admin/rooms` | Every room, and every battle with its format, players, turn and whether it is a league one |
 | `GET /api/showdown/admin/battles/:room` | One battle with its log so far |
 | `POST /api/showdown/admin/battles/:room/end` | Ends a battle with no result |
 | `POST /api/showdown/admin/battles/:room/start` | Starts a league game's battle again, once it has ended or was ended |
 | `POST /api/showdown/admin/battles/:room/resend` | Sends a finished league battle's result to the site again; a result already stored changes nothing |
+| `POST /api/showdown/admin/users/:user/kick` | Showdown's `/kick`, its warn, in a room or global |
+| `POST /api/showdown/admin/users/:user/lock` | `/lock`, or `/weeklock` |
+| `POST /api/showdown/admin/users/:user/unlock` | `/unlock` |
+| `POST /api/showdown/admin/rooms/:room/settings` | A room's `modchat`, `slowchat` or one of its filters |
+| `POST /api/showdown/admin/rooms/:room/announce` | `/announce` in a room |
 
-They need the site's `SHOWDOWN_SERVER_URL`, and answer 503 without it. The server's instructions name them, so a session finds them without listing every route.
+Each moderation route runs the server's own command as the calling admin, so what players see names them ([The Private Showdown → Moderation](../../showdown/explanation/showdown.md#moderation)). They need the site's `SHOWDOWN_SERVER_URL`, and answer 503 without it. The server's instructions name them, so a session finds them without listing every route.
 
 ## Decisions
 

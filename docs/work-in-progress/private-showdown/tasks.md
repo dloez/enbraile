@@ -46,24 +46,6 @@ A player who presses Upload replay after a free battle gets it kept by the site 
 **Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/drizzle/`, `pkmn/site/src/`, `docs/pkmn/site/`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
 **After:** Play replays without pokemonshowdown.com
 
-## Moderate the private Showdown from the site and its MCP
-
-This entry adds moderation to the admin endpoint and routes: kick, lock, room settings and announcements, for full admin reach ([Discovery → Product](discovery.md#product)).
-
-**Do:**
-- [ ] Add the moderation actions to the endpoint and the routes, each run as the calling admin's Showdown command so the server's own logs name them.
-- [ ] Update `docs/pkmn/site/explanation/mcp.md` and `docs/pkmn/showdown/`.
-
-**Acceptance:**
-- Claude-run: `npm run gate`, and the `pkmn/showdown` image builds; through `pkmn-site-local`, kick a connected test player, lock and unlock them, change a room's setting and post an announcement, each seen in the local client.
-- Human-run: none.
-- Reuse: the endpoint and routes from "Read the live server and act on league games from the site and its MCP", and `requireAdmin` (`pkmn/site/api/_lib/admin.ts`).
-- Neighbors: the server's own moderation commands (`server/chat-commands/moderation.ts`).
-- Forbidden: moderation that bypasses the server's commands.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `docs/pkmn/site/explanation/mcp.md`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-**After:** Read the live server and act on league games from the site and its MCP
-
 ## Choose a cloud host for the server
 
 The server runs on `tom` for now, but the owner wants it off their own hardware, so the group's Showdown does not depend on them ([Discovery → Product](discovery.md#product)). It needs an always-on process holding websockets, which Vercel cannot hold, and the Enbraile bot's move off Cloudflare (2026-11-07) shows what woke-on-demand hosts cost in latency and money.

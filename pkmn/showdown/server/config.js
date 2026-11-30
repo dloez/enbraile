@@ -209,7 +209,7 @@ function onlineUsers() {
 			guests++;
 			continue;
 		}
-		named.push({ id: user.id, name: user.name, group: user.tempGroup, rooms: [...user.inRooms], games: [...user.games] });
+		named.push({ id: user.id, name: user.name, group: user.tempGroup, locked: Boolean(user.locked), rooms: [...user.inRooms], games: [...user.games] });
 	}
 	return { users: named, guests };
 }
@@ -251,10 +251,116 @@ async function resend(roomid) {
 	return [response.status, { site: await response.json().catch(() => null) }];
 }
 
+const MODERATION_SETTINGS = enbraile.SHOWDOWN_SETTINGS;
+const REASON_MOST = enbraile.SHOWDOWN_REASON_MOST;
+const ANNOUNCE_MOST = enbraile.SHOWDOWN_ANNOUNCE_MOST;
+const NAME_MOST = 18;
+const CRASHED = 'Pokemon Showdown crashed!';
+
+function standIn(name, lines) {
+	const connection = {
+		id: 'enbraile-site',
+		socketid: '',
+		worker: null,
+		inRooms: new Set(),
+		ip: ADMIN_HOST,
+		protocol: 'site',
+		connectedAt: Date.now(),
+		user: null,
+		challenge: '',
+		autojoins: '',
+		lastRequestedPage: null,
+		lastActiveTime: Date.now(),
+		openPages: null,
+		connections: null,
+		send: (data) => lines.push(data),
+		sendTo: (room, data) => lines.push(data),
+		popup: (message) => lines.push(`|popup|${message}`),
+	};
+	const user = new Users.User(connection);
+	Users.delete(user);
+	Users.onlineCount--;
+	user.connected = false;
+	user.name = name;
+	user.id = toID(name);
+	user.named = true;
+	user.registered = true;
+	user.tempGroup = ADMIN_GROUP;
+	connection.user = user;
+	return user;
+}
+
+function refused(lines) {
+	for (const line of lines) {
+		for (const part of line.split('\n')) {
+			if (part.startsWith('|error|')) return part.slice('|error|'.length);
+			if (part.startsWith('|popup|') && part.includes('message-error')) return part.slice('|popup|'.length).replace(/^\|html\|/, '').replace(/<[^>]*>/g, '');
+		}
+	}
+	return null;
+}
+
+async function runAs(adminName, room, line) {
+	const lines = [];
+	const user = standIn(adminName, lines);
+	Monitor.notice(`Moderation from the site: ${user.name} runs ${line}${room ? ` in ${room.roomid}` : ''}`);
+	const context = new Chat.CommandContext({ message: line, user, connection: user.connections[0], room, bypassRoomCheck: true });
+	await context.parse();
+	const replies = lines.map((one) => one.replace(/^>[^\n]*\n/, ''));
+	if (replies.some((one) => one.includes(CRASHED))) return [500, { ran: line, error: 'The command crashed the server; its crash log has the details.', replies }];
+	const error = refused(replies);
+	if (error) return [409, { ran: line, error, replies }];
+	return [200, { ran: line, replies }];
+}
+
+function oneLine(text, most) {
+	const value = (text || '').trim();
+	return value.length <= most && !/[\r\n]/.test(value) ? value : null;
+}
+
+async function moderate(kind, id, action, query) {
+	const adminName = oneLine(query.get('as'), NAME_MOST);
+	if (!adminName || !toID(adminName)) return [400, { error: 'Name the admin the command runs as.' }];
+	if (kind === 'users') {
+		const target = toID(id);
+		if (!target) return [400, { error: 'Name the user.' }];
+		if (action === 'unlock') return runAs(adminName, null, `/unlock ${target}`);
+		const reason = oneLine(query.get('reason'), REASON_MOST);
+		if (reason === null) return [400, { error: `A reason is one line of at most ${REASON_MOST} characters.` }];
+		const tail = reason ? `, ${reason}` : '';
+		if (action === 'lock') return runAs(adminName, null, `/${query.get('week') === '1' ? 'weeklock' : 'lock'} ${target}${tail}`);
+		if (action === 'kick') {
+			const roomid = query.get('room');
+			const room = roomid ? Rooms.get(roomid) : null;
+			if (roomid && !room) return [404, { error: 'No such room.' }];
+			return runAs(adminName, room, `/kick ${target}${tail}`);
+		}
+		return [404, { error: 'No such route.' }];
+	}
+	const room = Rooms.get(id);
+	if (!room) return [404, { error: 'No such room.' }];
+	if (action === 'settings') {
+		const setting = query.get('setting') || '';
+		const value = (query.get('value') || '').trim().toLowerCase();
+		const allowed = Object.hasOwn(MODERATION_SETTINGS, setting) ? MODERATION_SETTINGS[setting] : null;
+		if (!allowed) return [400, { error: `A setting is one of ${Object.keys(MODERATION_SETTINGS).join(', ')}.` }];
+		if (!allowed.test(value)) return [400, { error: `That is not a value ${setting} takes.` }];
+		return runAs(adminName, room, `/${setting} ${value}`);
+	}
+	if (action === 'announce') {
+		const message = oneLine(query.get('message'), ANNOUNCE_MOST);
+		if (!message) return [400, { error: `An announcement is one line of at most ${ANNOUNCE_MOST} characters.` }];
+		return runAs(adminName, room, `/announce ${message}`);
+	}
+	return [404, { error: 'No such route.' }];
+}
+
 async function adminAnswer(method, url) {
 	const path = url.pathname.slice(ADMIN_PREFIX.length);
 	if (method === 'GET' && path === 'users') return [200, onlineUsers()];
 	if (method === 'GET' && path === 'rooms') return [200, { rooms: [...Rooms.rooms.values()].map(roomOf) }];
+	const moderation = /^(users|rooms)\/([^/]+)\/(kick|lock|unlock|settings|announce)$/.exec(path);
+	if (method === 'POST' && moderation && ROOM_ID.test(moderation[2])) return moderate(moderation[1], moderation[2], moderation[3], url.searchParams);
 	const found = /^battles\/([^/]+)(?:\/(end|start|ready|resend))?$/.exec(path);
 	if (!found || !ROOM_ID.test(found[1])) return [404, { error: 'No such route.' }];
 	const [, roomid, action] = found;

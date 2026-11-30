@@ -1,7 +1,10 @@
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { showdownName, toID } from "../../shared/showdown.js";
+import { announceInput, kickInput, lockInput, SHOWDOWN_ROOM_ID, settingInput } from "../../shared/showdown-moderation.js";
 import { requireAdmin } from "./admin.js";
+import { auth } from "./auth.js";
+import { body } from "./body.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { showdownBattle, user } from "./schema.js";
@@ -18,6 +21,10 @@ const t = says({
     badRoom: "That is not a battle room id.",
     noGame: "No league game has this battle.",
     stored: "This game's battle is already stored. Record the game through Edit on its match page.",
+    badChatRoom: "That is not a room id.",
+    badUser: "That is not a Showdown user.",
+    badBody: "The body does not fit this route.",
+    noName: "Your site name has nothing Showdown can use as a name.",
   },
   es: {
     noServer: "La web no tiene la URL del servidor de Showdown (SHOWDOWN_SERVER_URL).",
@@ -26,6 +33,10 @@ const t = says({
     badRoom: "Eso no es el id de una sala de batalla.",
     noGame: "Ninguna partida de la liga tiene esta batalla.",
     stored: "La batalla de esta partida ya está guardada. Registra la partida con Editar en su página.",
+    badChatRoom: "Eso no es el id de una sala.",
+    badUser: "Eso no es un usuario de Showdown.",
+    badBody: "El cuerpo no encaja con esta ruta.",
+    noName: "Tu nombre en la web no tiene nada que Showdown pueda usar como nombre.",
   },
 });
 
@@ -88,4 +99,61 @@ showdownAdmin.post("/battles/:room/start", async (c) => {
 showdownAdmin.post("/battles/:room/resend", async (c) => {
   const room = roomOf(c);
   return room ? askServer(c, "POST", `battles/${room}/resend`) : c.json({ error: t(c).badRoom }, 400);
+});
+
+async function adminName(c: Context): Promise<string | null> {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const name = session ? showdownName(session.user.name) : "";
+  return toID(name) ? name : null;
+}
+
+async function moderate(c: Context, kind: "users" | "rooms", id: string, action: string, query: Record<string, string>): Promise<Response> {
+  const as = await adminName(c);
+  if (!as) return c.json({ error: t(c).noName }, 400);
+  return askServer(c, "POST", `${kind}/${id}/${action}`, { as, ...query });
+}
+
+const targetOf = (c: Context) => toID(c.req.param("user") ?? "") || null;
+
+const chatRoomOf = (c: Context) => {
+  const room = c.req.param("room") ?? "";
+  return SHOWDOWN_ROOM_ID.test(room) ? room : null;
+};
+
+showdownAdmin.post("/users/:user/kick", async (c) => {
+  const target = targetOf(c);
+  if (!target) return c.json({ error: t(c).badUser }, 400);
+  const input = await body(c.req.raw, kickInput);
+  if (!input) return c.json({ error: t(c).badBody }, 400);
+  return moderate(c, "users", target, "kick", { ...(input.room ? { room: input.room } : {}), ...(input.reason ? { reason: input.reason } : {}) });
+});
+
+showdownAdmin.post("/users/:user/lock", async (c) => {
+  const target = targetOf(c);
+  if (!target) return c.json({ error: t(c).badUser }, 400);
+  const input = await body(c.req.raw, lockInput);
+  if (!input) return c.json({ error: t(c).badBody }, 400);
+  return moderate(c, "users", target, "lock", { ...(input.reason ? { reason: input.reason } : {}), ...(input.week ? { week: "1" } : {}) });
+});
+
+showdownAdmin.post("/users/:user/unlock", async (c) => {
+  const target = targetOf(c);
+  if (!target) return c.json({ error: t(c).badUser }, 400);
+  return moderate(c, "users", target, "unlock", {});
+});
+
+showdownAdmin.post("/rooms/:room/settings", async (c) => {
+  const room = chatRoomOf(c);
+  if (!room) return c.json({ error: t(c).badChatRoom }, 400);
+  const input = await body(c.req.raw, settingInput);
+  if (!input) return c.json({ error: t(c).badBody }, 400);
+  return moderate(c, "rooms", room, "settings", { setting: input.setting, value: input.value });
+});
+
+showdownAdmin.post("/rooms/:room/announce", async (c) => {
+  const room = chatRoomOf(c);
+  if (!room) return c.json({ error: t(c).badChatRoom }, 400);
+  const input = await body(c.req.raw, announceInput);
+  if (!input) return c.json({ error: t(c).badBody }, 400);
+  return moderate(c, "rooms", room, "announce", { message: input.message });
 });

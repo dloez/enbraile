@@ -29,3 +29,18 @@ export function showdownBattleRoom(matchId: string, game: number): string {
   const format = SHOWDOWN_PRESET.toLowerCase().replace(/[^a-z0-9]+/g, "");
   return `battle-${format}-${matchId.toLowerCase().replace(/[^a-z0-9]+/g, "")}g${game}`;
 }
+
+export const SHOWDOWN_SETTINGS = {
+  modchat: /^(off|autoconfirmed|trusted|[+%@*#~])$/,
+  slowchat: /^(off|[0-9]{1,2})$/,
+  capsfilter: /^(on|off)$/,
+  stretchfilter: /^(on|off)$/,
+  emojifilter: /^(on|off)$/,
+  linkfilter: /^(on|off)$/,
+} as const;
+
+export type ShowdownSetting = keyof typeof SHOWDOWN_SETTINGS;
+
+export const SHOWDOWN_REASON_MOST = 600;
+
+export const SHOWDOWN_ANNOUNCE_MOST = 1000;
