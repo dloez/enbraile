@@ -2,13 +2,15 @@ import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireAdmin } from "./admin.js";
 import { db } from "./db.js";
+import { readObject } from "./files.js";
 import { says } from "./i18n.js";
-import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
+import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
+import { replayUrl } from "./showdown.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 
 const t = says({
-  en: { noSeries: "No such series", noSnapshot: "No such snapshot" },
-  es: { noSeries: "Esa serie no existe", noSnapshot: "Esa captura no existe" },
+  en: { noSeries: "No such series", noSnapshot: "No such snapshot", noBattle: "No such stored battle" },
+  es: { noSeries: "Esa serie no existe", noSnapshot: "Esa captura no existe", noBattle: "Esa batalla guardada no existe" },
 });
 
 type Person = { id: string; name: string } | null;
@@ -145,13 +147,14 @@ adminReads.get("/league/:number", async (c) => {
   const homes = [...rounds.map((round) => eq(leagueMatch.roundId, round.id)), ...(theCup ? [eq(leagueMatch.cupId, theCup.id)] : [])];
   const matches = homes.length ? await db.select().from(leagueMatch).where(or(...homes)).orderBy(asc(leagueMatch.position)) : [];
   const matchIds = matches.map((match) => match.id);
-  const [games, sides, teams] = matchIds.length
+  const [games, sides, teams, battles] = matchIds.length
     ? await Promise.all([
         db.select().from(leagueGame).where(inArray(leagueGame.matchId, matchIds)).orderBy(asc(leagueGame.number)),
         db.select().from(gameSide).where(inArray(gameSide.matchId, matchIds)).orderBy(asc(gameSide.number)),
         db.select({ id: team.id, name: team.name, ownerId: team.ownerId, matchId: team.matchId, lockedAt: team.lockedAt, lockedBy: team.lockedBy }).from(team).where(inArray(team.matchId, matchIds)),
+        db.select().from(showdownBattle).where(inArray(showdownBattle.matchId, matchIds)).orderBy(asc(showdownBattle.number), asc(showdownBattle.endedAt)),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
   const cupTeams = theCup
     ? await db.select({ id: team.id, name: team.name, ownerId: team.ownerId, lockedAt: team.lockedAt, lockedBy: team.lockedBy, fixedBy: team.fixedBy, fixedAt: team.fixedAt }).from(team).where(eq(team.cupId, theCup.id))
     : [];
@@ -177,6 +180,17 @@ adminReads.get("/league/:number", async (c) => {
             .map((s) => ({ player: person(s.playerId), ban: s.ban, bannedAt: at(s.bannedAt), picks: s.picks, pickedAt: at(s.pickedAt) })),
         };
       }),
+    battles: battles
+      .filter((battle) => battle.matchId === match.id)
+      .map((battle) => ({
+        id: battle.id,
+        game: battle.number,
+        outcome: battle.outcome,
+        winner: person(battle.winnerId),
+        left: { a: battle.leftA, b: battle.leftB },
+        endedAt: battle.endedAt.toISOString(),
+        replayUrl: replayUrl(battle.id),
+      })),
   });
 
   const [saves, tries, enrolled] = await Promise.all([
@@ -229,4 +243,10 @@ adminReads.get("/league/:number", async (c) => {
       edited: row.editedAt ? { by: person(row.editedBy), at: at(row.editedAt) } : null,
     })),
   });
+});
+
+adminReads.get("/battles/:id/log", async (c) => {
+  const [battle] = await db.select({ logKey: showdownBattle.logKey }).from(showdownBattle).where(eq(showdownBattle.id, c.req.param("id")));
+  if (!battle) return c.json({ error: t(c).noBattle }, 404);
+  return c.text(Buffer.from(await readObject(battle.logKey)).toString("utf8"));
 });

@@ -47,14 +47,15 @@ Replies such as a PC, a league or a whole snapshot run to megabytes, so `site_ge
 
 ## Reads for Admins
 
-The pages read what a page shows. An audit on 2026-11-30 found site data that no route returned. Three admin-only reads in `api/_lib/admin-reads.ts` now return it, in the site's terms, with every person as `{ id, name }`:
+The pages read what a page shows. An audit on 2026-11-30 found site data that no route returned. Five admin-only reads in `api/_lib/admin-reads.ts` now return it, in the site's terms, with every person as `{ id, name }`:
 
 | Route | Returns |
 |-------|---------|
 | `GET /api/admin/users` | Every account: admins, players, people waiting, and people who signed in but never asked to join. Each comes with its role, username, when it asked, and each series it plays with whether it still owes a save |
 | `GET /api/admin/snapshots?series=<n>&player=<id>` | Snapshots, filters optional and drafts included. Each gives its series, player, milestone, when it was taken and who uploaded it, the file's name, size and save slot, whether a rolled zip exists, the Pokémon and fainted counts and lives (`{ left, start }`, null with the lives clause off) with any hand override or move, who made it and when |
 | `GET /api/admin/snapshots/:id` | The same details plus the whole snapshot: `data` (trainer, bag, Pokémon, records, pokedex, encounters, notices), `world` (the randomizer's tables, switches and variables), `missing` and `tmRolls`. That is about 1.2 MB for a full save, under the 4.5 MB a Vercel Function may return |
-| `GET /api/admin/league/:number` | The league's full record. It lists every enrolled player with whether they owe a save and their hatched eggs, and whether that count was imported or who set it. It also lists every round and cup match with its teams, and every game with its result, who recorded it and when, and both sides' bans and picks with their times, nothing held back. Last come the cup's opening and start, and every try with who logged and edited it |
+| `GET /api/admin/league/:number` | The league's full record. It lists every enrolled player with whether they owe a save and their hatched eggs, and whether that count was imported or who set it. It also lists every round and cup match with its teams, and every game with its result, who recorded it and when, and both sides' bans and picks with their times, nothing held back. Each match also lists its battles stored from the [private Showdown](../../showdown/explanation/showdown.md#finished-battles) (`battles`): battle id, game number, `outcome` (`recorded`, or why it was not: `tie`, `notNext`, `refused`; `pending` while it is being recorded), winner, Pokémon left for its players `a` and `b`, when it ended, and its replay link (`replayUrl`, null while `SHOWDOWN_CLIENT_URL` is unset), so a lost finish shows as a game without a stored battle. Last come the cup's opening and start, and every try with who logged and edited it |
+| `GET /api/admin/battles/:id/log` | A stored battle's whole log as plain text, as the server sent it; the replay page shows the same log as a viewer page |
 
 `GET /api/admin/routes` (`api/_lib/admin-routes.ts`) is the catalog behind `site_routes`. It is Hono's route list without middleware entries. A route counts as `admin` when `requireAdmin` guards it, on that route or on a `use` over its prefix.
 
@@ -81,6 +82,7 @@ Each moderation route runs the server's own command as the calling admin, so wha
 ## Decisions
 
 - **The live Showdown server is reached through site routes, never a tool of its own or a connection from the MCP to the server.** The owner set the MCP's reach to full admin, all of it through site routes ([private Showdown discovery](../../../work-in-progress/private-showdown/discovery.md)) _(owner, 2026-11-30)_.
+- **A stored battle's log is read through `GET /api/admin/battles/:id/log`, beside the admin league read that lists the battle ids.** The replay page answers HTML for the client's viewer, and the admin routes under `/api/showdown/admin/` ask the live server, while a stored battle's log is in the site's own file store; a read of the site's own data belongs with the other admin reads _(the agent's choice, 2026-11-30)_.
 - **The MCP goes through the API, never the database.** Every write passes the same validation and rules as the admin pages, and no database credentials are needed. The owner asked for it _(owner, 2026-11-30)_.
 - **The agent thinks in the site's terms, not its tables.** The first version had table and row tools over the schema. The owner rejected them as the database in disguise. They were replaced by admin reads shaped like the rest of the API, which close the gaps the audit found _(owner, 2026-11-30)_.
 - **The site hosts the MCP and signs clients in with MCP's OAuth.** The owner wanted Claude Code's authenticate badge, which only a hosted server with OAuth gets. This replaces, the same day, a local stdio MCP that signed in through a loopback page and kept its session in `~/.config` _(owner, 2026-11-30)_.

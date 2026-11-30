@@ -33,7 +33,8 @@ Claude picks the tools itself. These are the usual ways through them:
   - `admin/users`
   - `admin/snapshots` with `series` or `player`
   - `admin/snapshots/<id>` for one snapshot whole
-  - `admin/league/<series number>` for every ban, pick and result, and who did what
+  - `admin/league/<series number>` for every ban, pick and result, who did what, and each match's stored Showdown battles
+  - `admin/battles/<battle id>/log` for a stored battle's log as text
 - **Learn a reply's shape:** `site_get` with `view: "shape"`, then `select` to narrow it, as in `data.trainer` or `pc.mons.*.species.name`.
 - **Change something:** `site_write` with the same route and body the admin page sends, for example `PUT series/1/trainers/<player id>/hatched` with `{"count": 2}`. Then read it back.
 

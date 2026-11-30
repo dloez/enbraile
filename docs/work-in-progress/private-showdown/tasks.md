@@ -32,24 +32,6 @@ The owner's `dloez` repository moved past the how-to on 2026-11-30: it holds `ho
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
 
-## Show an admin the battles a finish left to them
-
-A finish stored as `tie`, `notNext` or `refused` is "left to an admin" ([The Private Showdown → Finished Battles](../../pkmn/showdown/explanation/showdown.md#finished-battles)), and the discovery's Observability counts on "a game without a stored battle" showing a lost finish. Nothing the site serves shows either: only the replay page reads `showdown_battle`, the admin league record (`GET /api/admin/league/:number`, `pkmn/site/api/_lib/admin-reads.ts`) has no stored battle, and the local how-to's troubleshooting sends an admin to the database row. The owner set the MCP's reach to cover the stored logs ([Discovery → Product](discovery.md#product)), and the MCP reaches the league through that admin read ([The Site's MCP Server → Reads for Admins](../../pkmn/site/explanation/mcp.md#reads-for-admins)).
-
-**Do:**
-- [ ] In `GET /api/admin/league/:number`, give each match its stored battles: battle id, game number, `outcome`, winner, each side's Pokémon left, when it ended, and its replay link (`replayUrl`), so a game played on the private Showdown and recorded shows its battle, and a stored battle that was not recorded shows why.
-- [ ] Let an admin read a stored battle's log as text (the replay page answers HTML), through an admin read beside it; choose and record where.
-- [ ] Update [The Site's MCP Server → Reads for Admins](../../pkmn/site/explanation/mcp.md#reads-for-admins), the server's instructions in `api/_lib/mcp.ts` if the read's summary there changes, [The Private Showdown → Finished Battles](../../pkmn/showdown/explanation/showdown.md#finished-battles) ("Or left to an admin" names where the admin finds it), and the local how-to's troubleshooting row that reads the `showdown_battle` row.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site` without the browser, as the admin, `GET /api/admin/league/1` shows the seeded Gym 1 game 1's stored battle as `recorded`, and a tie finish posted with the secret shows as `tie`; the log read gives the seeded stand-in log; as Red, both answer 403.
-- Human-run: none.
-- Reuse: the admin league read and its `person` and `at` helpers; `battleLogKey`, `replayUrl` and the file store's `readObject`.
-- Neighbors: the replay page (`GET /api/showdown/replays/:id`), unchanged.
-- Forbidden: a page or MCP tool of its own; showing a stored battle to a player through the admin read.
-
-**Touches:** `pkmn/site/api/_lib/admin-reads.ts`, `pkmn/site/api/_lib/showdown.ts`, `pkmn/site/api/_lib/mcp.ts`, `docs/pkmn/site/explanation/mcp.md`, `docs/pkmn/showdown/explanation/showdown.md`, `docs/pkmn/showdown/how-to/run-showdown-locally.md`
-
 ## Give the Showdown admin routes and client variables one owning doc each
 
 Two facts landed in two docs. The site's `/api/showdown/admin/…` routes are listed in full both in [The Private Showdown → The Site's Reach into the Server](../../pkmn/showdown/explanation/showdown.md#the-sites-reach-into-the-server) and in [The Site's MCP Server → The Live Showdown Server](../../pkmn/site/explanation/mcp.md#the-live-showdown-server), whose table already words them differently (start again "once it has ended or was ended", while the server also starts one that was never made) and says they need only `SHOWDOWN_SERVER_URL`, while they answer 503 without `SHOWDOWN_SECRET` too. And [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md) names the client workflow's repository variables as two, `SHOWDOWN_VERCEL_PROJECT_ID` and `SHOWDOWN_SERVER_HOST`, while the workflow now also fails without `SHOWDOWN_ASSETS_URL`, which [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production) owns.
