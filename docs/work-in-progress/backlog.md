@@ -10,22 +10,6 @@ When someone disconnects the bot from the call in Discord, the bot joins the sam
 
 ## Tasks
 
-### pkmn/site: the team page writes its pick of six as a digit
-
-The team page's member cards say "Leave out of the six" and "Put in the six" ("Dejar fuera de los seis", "Meter en los seis"; `src/teams/components/member-card.tsx`), as the frozen `team.dc.html` and `team-phone.dc.html` spell it, while the same page's switch and count read `PICK_SIZE` (`shared/team.ts`) as a digit. The owner settled it on 2026-10-29: the digit, from `PICK_SIZE`, as the league's labels write theirs (The pkmn Site → Decisions, "The league's labels write its rules' numbers as digits too").
-
-**Do:**
-- [ ] Build those labels from `PICK_SIZE`, in English and Spanish, with a dated decision in [Team Builder](../pkmn/site/explanation/team-builder.md) noting the frozen boards still say "six".
-
-**Acceptance:**
-- Claude-run: `npm run gate`; `grep` finds no "the six"/"los seis" in `member-card.tsx`; through `verify-site`, a team of eight's member card reads "Leave <name> out of the 6" and "Put in the 6", in English and Spanish.
-- Human-run: none.
-- Reuse: `PICK_SIZE` (`shared/team.ts`).
-- Neighbors: the league's labels (`src/pages/league-match.tsx`).
-- Forbidden: a pick size written into a label.
-
-**Touches:** `pkmn/site/src/teams/components/member-card.tsx`, `docs/pkmn/site/explanation/team-builder.md`
-
 ### pkmn/site: the series page's milestone names fit below 1440 wide too
 
 From `sm` up to 1440 wide the series page's Trainers head (`src/pages/series.tsx`) gives each of series 1's eleven milestones a column under 84px wide, and its names still run together there: at 1024×768 the columns are 51.8px, Tournament overlaps Hall of Fame by 11.9px and Victory Road sits 5.2px from Hall of Fame. From 1440 they wrap between their words with 20px or more between them ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "The Trainers head's milestone names wrap between their words"). Found while validating that entry, 2026-10-29.
