@@ -49,22 +49,6 @@ A locked round or cup team spends Mini Setas, mints and held items that the play
 **Touches:** `pkmn/site/src/teams/`, `pkmn/site/api/`, `docs/pkmn/site/`
 **Needs the author:** deduct, warn, or both, and for which spends.
 
-### pkmn/site: fix The pkmn Site's dead link to the admin pages
-
-The Accounts section of [The pkmn Site](../pkmn/site/explanation/site.md#accounts) links `[Admin pages](#admin-pages)` from its paragraph on the admin boards, but `#admin-pages` is no heading: "**Admin pages.**" is a bold lead-in in that same section, so the anchor goes nowhere. Belongs to no idea; found by the league's mid-run gardener, 2026-10-29.
-
-**Do:**
-- [ ] Point the link at `#accounts`, the section holding the paragraph, or drop it, since it points into its own section.
-
-**Acceptance:**
-- Claude-run: `grep -n '#admin-pages' docs/` finds nothing; every `#…` link in `site.md` names one of its headings.
-- Human-run: none.
-- Reuse: none.
-- Neighbors: the doc's other in-page links, such as `(#league)`.
-- Forbidden: a heading added only to give the link a target.
-
-**Touches:** `docs/pkmn/site/explanation/site.md`
-
 ### pkmn/site: one formatter for an override's date and time
 
 `setAt` in `src/lib/admin-format.ts:19-21`, added for the team page's "Fixed by" line (`813d7bd`), formats a time with `{ dateStyle: "medium", timeStyle: "short" }` in the site's locale, and two private copies do the same: `when` in `src/league/eggs.tsx:64-66`, for the Eggs cell's title and note, and `when` in `src/components/trainer-admin.tsx:59-61`, for the trainer panel's set-by-hand and moved-by lines. Belongs to no idea: one copy is the league's, one the site's; found by the league's end-of-run gardener, 2026-10-29.
