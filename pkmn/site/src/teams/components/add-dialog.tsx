@@ -60,7 +60,7 @@ export interface AddSource {
 
 export const ANY = "any";
 
-export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
+export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
   slot: number | null;
   slots: Slots;
   stocks: Stocks;
@@ -69,6 +69,7 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
   pool: PoolFilters;
   freePool: FreePool;
   sets: readonly SavedSet[];
+  homeSeries: number | null;
   onSetTags?: (set: SavedSet, tags: string[] | null) => void;
   onFreePool: (freePool: FreePool) => void;
   onClose: () => void;
@@ -93,6 +94,7 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
   );
   const selected = picked ?? (wide && mons.length > 0 ? 0 : null);
   const mon = selected === null ? undefined : mons[selected];
+  const sets = allSets.filter((one) => one.series === (free ? homeSeries : source?.series));
   const choice = useSetChoice(sets);
   const tags = useTags();
   const [tagFilter, setTagFilter] = useState<string[]>([]);

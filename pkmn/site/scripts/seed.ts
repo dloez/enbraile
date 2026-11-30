@@ -317,12 +317,12 @@ async function seedTheSet(): Promise<string | null> {
   const [held] = await db.select({ id: team.id, slots: team.slots }).from(team).where(and(eq(team.ownerId, player.id), eq(team.name, seedTeam.name)));
   const first = held?.slots[0];
   if (!held || !first || "free" in first) return null;
-  const [source] = await db.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, first.source));
+  const [source] = await db.select({ data: snapshot.data, seriesId: save.seriesId }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(snapshot.id, first.source));
   const mon = source?.data.pokemon[first.index];
-  if (!mon) return null;
+  if (!source || !mon) return null;
   const id = crypto.randomUUID();
   await db.transaction(async (tx) => {
-    await tx.insert(pokemonSet).values({ id, ownerId: player.id, species: first.species, ...seedSet, item: null, ability: mon.ability ?? null, nature: mon.nature ?? null, moves: first.moves });
+    await tx.insert(pokemonSet).values({ id, ownerId: player.id, seriesId: source.seriesId, species: first.species, ...seedSet, item: null, ability: mon.ability ?? null, nature: mon.nature ?? null, moves: first.moves });
     await tx
       .update(team)
       .set({ slots: held.slots.map((member, at) => (at === 0 && member ? { ...member, set: id } : member)) })

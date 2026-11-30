@@ -19,6 +19,7 @@ const t = messages({
   en: {
     title: "Saved sets",
     yours: (name: string) => `Your ${name} sets`,
+    noSeries: "A set belongs to a series, and this team has none to file it under",
     none: (name: string) => `No saved sets for ${name} yet`,
     linked: "This Pokémon has it",
     apply: "Apply",
@@ -53,6 +54,7 @@ const t = messages({
   es: {
     title: "Sets guardados",
     yours: (name: string) => `Tus sets de ${name}`,
+    noSeries: "Un set pertenece a una serie, y este equipo no tiene ninguna en la que guardarlo",
     none: (name: string) => `Aún no tienes sets guardados de ${name}`,
     linked: "Este Pokémon lo tiene",
     apply: "Aplicar",
@@ -94,11 +96,12 @@ const field = "w-full rounded-lg border-3 bg-ink px-2.5 py-1.5 text-[0.9375rem] 
 
 type Outcome = { team: SetTeam; state: "busy" } | { team: SetTeam; state: "done"; left: string[] } | { team: SetTeam; state: "failed"; reason: string };
 
-export function SavedSets({ mon, build, linked, sets, teamId, pokemonTags, forbidden, onTags, back, onBack, onApply, onSaved, onChanged }: {
+export function SavedSets({ mon, build, linked, sets, series, teamId, pokemonTags, forbidden, onTags, back, onBack, onApply, onSaved, onChanged }: {
   mon: Mon;
   build: SetBuild;
   linked: string | null;
   sets: readonly SavedSet[];
+  series: number | null;
   teamId: string;
   pokemonTags: readonly string[];
   forbidden: boolean;
@@ -129,10 +132,11 @@ export function SavedSets({ mon, build, linked, sets, teamId, pokemonTags, forbi
   }
 
   async function create(draft: { name: string; notes: string }) {
+    if (series === null) return;
     setError(null);
     try {
-      const made = await api("/sets", setMade, { body: { species: mon.species.id, ...draft, ...build } });
-      onSaved({ id: made.id, species: mon.species.id, ...draft, ...build, moves: [...build.moves], tags: null, teams: [], updatedAt: new Date().toISOString() });
+      const made = await api("/sets", setMade, { body: { series, species: mon.species.id, ...draft, ...build } });
+      onSaved({ id: made.id, series, species: mon.species.id, ...draft, ...build, moves: [...build.moves], tags: null, teams: [], updatedAt: new Date().toISOString() });
       onChanged();
     } catch (caught) {
       setError(message(caught));
@@ -171,7 +175,7 @@ export function SavedSets({ mon, build, linked, sets, teamId, pokemonTags, forbi
             />
           ))}
         </ul>
-        <NewSet names={sets.map((set) => set.name)} base={mon.species.name} onCreate={(draft) => void create(draft)} />
+        {series === null ? <p className="m-0 text-sm text-subtle">{t.noSeries}</p> : <NewSet names={sets.map((set) => set.name)} base={mon.species.name} onCreate={(draft) => void create(draft)} />}
       </div>
     </>
   );

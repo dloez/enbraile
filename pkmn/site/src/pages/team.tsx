@@ -283,7 +283,13 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
     return from ? pokemonKey(from.player, from.id, mon) : null;
   }
 
-  const linkedSet = (slot: number) => sets.find((set) => set.id === slots[slot]?.set) ?? null;
+  function seriesOf(slot: number): number | null {
+    const member = slots[slot];
+    if (!member) return null;
+    return isFree(member) ? page.homeSeries : (stocks.get(member.source)?.series ?? null);
+  }
+
+  const linkedSet = (slot: number) => sets.find((set) => set.id === slots[slot]?.set && set.series === seriesOf(slot)) ?? null;
 
   function tagsOf(slot: number): string[] {
     const key = tagKeyOf(slot);
@@ -473,7 +479,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 freePool={freePool}
                 onMove={(at) => show({ t: "move", slot, at, back: backOf(slot) })}
                 onSet={() => show({ t: "set", slot, back: backOf(slot) })}
-                saved={owned ? (sets.find((set) => set.id === member.set)?.name ?? null) : undefined}
+                saved={owned ? (linkedSet(slot)?.name ?? null) : undefined}
                 tagBar={tagBarOf(slot)}
                 onSaved={owned ? () => show({ t: "sets", slot, back: backOf(slot) }) : undefined}
                 onRemove={() => {
@@ -535,7 +541,8 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           mon={mon}
           build={buildOf(member, mon)}
           linked={sets.some((set) => set.id === member.set) ? (member.set ?? null) : null}
-          sets={sets.filter((set) => set.species === member.species)}
+          sets={sets.filter((set) => set.species === member.species && set.series === seriesOf(slot))}
+          series={seriesOf(slot)}
           teamId={page.id}
           pokemonTags={tags.stored(tagKeyOf(slot) ?? "")}
           forbidden={mon.forbidden}
@@ -844,6 +851,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           pool={pool}
           freePool={freePool}
           sets={owned ? sets : []}
+          homeSeries={page.homeSeries}
           onSetTags={owned ? setSetTags : undefined}
           onFreePool={owned ? chooseFreePool : setFreePool}
           onClose={() => setAdding(null)}

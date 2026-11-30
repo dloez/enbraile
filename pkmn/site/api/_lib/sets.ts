@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { newSetInput, type SavedSet, setInput, setsIn, type SetTeam } from "../../shared/set.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
-import { pokemonSet, team } from "./schema.js";
+import { pokemonSet, series, team } from "./schema.js";
 import { viewer } from "./series-data.js";
 import { says } from "./i18n.js";
 import { ownTags } from "./tags.js";
@@ -13,11 +13,13 @@ const t = says({
     signIn: "Sign in first",
     notSet: "Not a set",
     noSet: "No such set",
+    noSeries: "No such series",
   },
   es: {
     signIn: "Inicia sesión primero",
     notSet: "No es un set",
     noSet: "Ese set no existe",
+    noSeries: "Esa serie no existe",
   },
 });
 
@@ -38,14 +40,17 @@ sets.get("/", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const species = c.req.query("species");
+  const number = Number(c.req.query("series"));
   const rows = await db
-    .select()
+    .select({ set: pokemonSet, series: series.number })
     .from(pokemonSet)
-    .where(and(eq(pokemonSet.ownerId, reader.id), species ? eq(pokemonSet.species, species) : undefined))
-    .orderBy(asc(pokemonSet.species), asc(pokemonSet.name));
+    .innerJoin(series, eq(series.id, pokemonSet.seriesId))
+    .where(and(eq(pokemonSet.ownerId, reader.id), species ? eq(pokemonSet.species, species) : undefined, Number.isInteger(number) && number > 0 ? eq(series.number, number) : undefined))
+    .orderBy(asc(series.number), asc(pokemonSet.species), asc(pokemonSet.name));
   const held = await teamsWithSets(reader.id);
-  const list: SavedSet[] = rows.map((row) => ({
+  const list: SavedSet[] = rows.map(({ set: row, series: number }) => ({
     id: row.id,
+    series: number,
     species: row.species,
     name: row.name,
     notes: row.notes,
@@ -65,8 +70,11 @@ sets.post("/", async (c) => {
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const input = await body(c.req.raw, newSetInput);
   if (!input || !(await ownTags(reader.id, input.tags ?? []))) return c.json({ error: t(c).notSet }, 400);
+  const { series: number, ...set } = input;
+  const [home] = await db.select({ id: series.id }).from(series).where(and(eq(series.number, number), ne(series.state, "draft")));
+  if (!home) return c.json({ error: t(c).noSeries }, 400);
   const id = crypto.randomUUID();
-  await db.insert(pokemonSet).values({ id, ownerId: reader.id, ...input });
+  await db.insert(pokemonSet).values({ id, ownerId: reader.id, seriesId: home.id, ...set });
   return c.json({ id });
 });
 

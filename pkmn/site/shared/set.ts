@@ -19,7 +19,7 @@ export const setBuild = z.object({
   moves: z.array(id.nullable()).length(MOVE_SLOTS),
 });
 
-export const newSetInput = setBuild.extend({ species: id, name: setName, notes: setNotes.default(""), tags: tagList.nullable().default(null) });
+export const newSetInput = setBuild.extend({ series: z.int().positive(), species: id, name: setName, notes: setNotes.default(""), tags: tagList.nullable().default(null) });
 
 export const setInput = setBuild.partial().extend({ name: setName.optional(), notes: setNotes.optional(), tags: tagList.nullable().optional() });
 
@@ -27,6 +27,7 @@ export const setTeam = z.object({ id: z.string(), name: z.string() });
 
 export const savedSet = setBuild.extend({
   id: z.string(),
+  series: z.int(),
   species: id,
   name: z.string(),
   notes: z.string(),

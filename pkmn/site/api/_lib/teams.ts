@@ -622,6 +622,8 @@ teams.get("/:id", async (c) => {
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(teamSource.teamId, row.id))
     .orderBy(asc(teamSource.position));
+  const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(eq(series.state, "running")).orderBy(desc(series.number)).limit(1);
+  const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
   const spent = await spentSnapshots(sources, row.lockedAt, row.id);
   for (const s of sources) s.data = spent.get(s.id) ?? s.data;
   const seen = await savesSeenBy(reader, sources.map((s) => s.seriesId));
@@ -656,6 +658,7 @@ teams.get("/:id", async (c) => {
         spreadHidden: !shown,
       };
     }),
+    homeSeries,
     anyPokemon: row.anyPokemon,
     private: row.private,
     slots: seesSpreads(reader, row.ownerId) ? slots : slotsWithoutSpreads(slots),
