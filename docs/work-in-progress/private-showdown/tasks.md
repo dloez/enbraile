@@ -1,26 +1,5 @@
 # Private Showdown — Tasks
 
-## Put the private Showdown live
-
-The owner ran [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) through the `dloez` session on 2026-11-30, and the how-to now matches what `dloez` holds (external-dns writes the DNS record, the package is public). Checked then: the Funnel URL and `showdown.enbraile.vip` answer 200, sprites and cries load from the mirror, the signed-out `upkeep` and the replay rewrite answer as the how-to says, and with `SHOWDOWN_PROXY_IPS` set `/whois` on the admin account shows the global rank and a player's own address. What is left needs two players on production ([Discovery → Goal](discovery.md#goal)).
-
-**Needs the author:**
-- Play the two checks below on production with a second player, and say whether each passed, or what went wrong.
-
-**Do:**
-- [ ] Fix the how-to, or queue the code fix, for anything the owner reports did not work.
-
-**Acceptance:**
-- Claude-run: none.
-- Human-run:
-  - Two players, each signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip` and finish a "[Gen 9] League Custom Game" challenge.
-  - On a league game whose sixes are in, both press Play on Showdown on the match page: the battle starts with no challenge, and its end records the game with a Replay link.
-- Reuse: [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) as written.
-- Neighbors: the Enbraile bot's deploy ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)).
-- Forbidden: a secret, a tailnet name or a DNS target in the repository; a proxied (orange-cloud) DNS record.
-
-**Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
-
 ## Show open games' team sheets in Showdown
 
 In an open round or an open cup (`mode` `open`, `LEAGUE_MODES` in `pkmn/site/shared/league.ts`) each player may already see the other's team on the site, but in the battle Showdown's hover tooltip shows only what has been revealed. The owner wants the enemy team's whole set on hover in open games (owner, 2026-11-30). Showdown's own rule does it: "Force Open Team Sheets" (`forceopenteamsheets` in the pinned server's `data/rulesets.ts`) shows every Pokémon's species, item, ability and moves to both players at team preview, stats left out, and the client fills its tooltips from it (`showteam`). "Open Team Sheets" asks both players to accept, so the forced one fits a league rule.
@@ -43,12 +22,10 @@ In an open round or an open cup (`mode` `open`, `LEAGUE_MODES` in `pkmn/site/sha
 
 A player who presses Upload replay after a free battle gets it kept by the site ([Discovery → Product](discovery.md#product)). The server sends `addreplay` to the login server, and the site stores the log as it stores a league game's. Today the login-server route answers `addreplay`, like every act it does not know, with `actionerror` ("The site does not answer this Showdown request."), so Upload replay shows that error.
 
-**Needs the author:**
-- Where a free replay is listed: only the link the battle room gives, as on public Showdown (recommended), or also on the uploader's profile?
-- Who may open it: anyone signed in (recommended), or only its two players and admins.
+A free replay is listed nowhere but the link the battle room gives, and anyone signed in who reaches that link may open it ([Discovery → Product](discovery.md#product)).
 
 **Do:**
-- [ ] Per the answers: handle `addreplay` in the login-server route, store the replay with the league's stored battles, and serve it on the replay page.
+- [ ] Handle `addreplay` in the login-server route, store the replay with the league's stored battles, and serve it on the replay page to any signed-in, allowed reader.
 - [ ] `addreplay` comes from the server, not from a reader's browser, so the route's session read does not apply to it. Read upstream `server/loginserver.ts` for what the server sends with its own requests (its server id and `Config.servertoken`, or otherwise) and trust only that, with `SHOWDOWN_SECRET` as the token; check which host the server puts in the replay link it gives (`Config.routes`) so it lands on our replay page.
 - [ ] Upload replay on a league or cup battle sends `addreplay` too: answer it with that game's stored replay rather than storing a second copy.
 
@@ -79,4 +56,3 @@ The server runs on `tom` for now, but the owner wants it off their own hardware,
 - Forbidden: a host-specific build of the image.
 
 **Touches:** `pkmn/showdown/`, `.github/workflows/`, `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
-**After:** Put the private Showdown live
