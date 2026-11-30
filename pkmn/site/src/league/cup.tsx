@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
 import { Segmented } from "@/components/controls";
+import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
 import { modeName } from "@/league/round-admin";
@@ -31,7 +32,7 @@ const t = messages({
     w: "W",
     games: "Games",
     mons: "Mons",
-    notStarted: "The cup has not started yet",
+    teaserTitle: "The cup is coming",
     whoEnters: "Who enters",
     enters: (name: string) => `${name} enters the cup`,
     pts: (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`,
@@ -67,7 +68,7 @@ const t = messages({
     w: "V",
     games: "Partidas",
     mons: "Pokémon",
-    notStarted: "La copa aún no ha empezado",
+    teaserTitle: "Se acerca la copa",
     whoEnters: "Quién entra",
     enters: (name: string) => `${name} entra en la copa`,
     pts: (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`,
@@ -106,6 +107,57 @@ function message(error: unknown): string {
 
 const MATCH = "/series/$number/league/matches/$id";
 
+function emptyCup(entrants: number): LeagueCup {
+  return {
+    mode: "open",
+    seeds: Array.from({ length: entrants }, (_, at) => `seed-${at + 1}`),
+    slots: cupSlots(entrants).map((slot) => ({
+      key: slot.key,
+      kind: slot.kind,
+      left: slot.left,
+      match: null,
+      a: null,
+      b: null,
+      gamesA: null,
+      gamesB: null,
+      faintedA: null,
+      faintedB: null,
+      wonA: 0,
+      wonB: 0,
+    })),
+    group: [],
+    champion: null,
+    at: "",
+  };
+}
+
+function CupTeaser({ league, nameOf }: Named) {
+  const size = [CUP_MAX, 4, 2].find((n) => n <= league.standings.length) ?? 0;
+  const cup = size ? emptyCup(size) : null;
+  return (
+    <section aria-labelledby="cup-teaser" className="flex flex-col items-center gap-8 py-4 sm:gap-10 sm:py-6">
+      <div className="flex flex-col items-center gap-3">
+        <PixelIcon name="cup" className="size-20 animate-track-bob text-yellow drop-shadow-[0_5px_0_var(--ink)] motion-reduce:animate-none sm:size-24" />
+        <h2 id="cup-teaser" className="m-0 text-center font-heading text-[2.75rem] leading-none font-normal sm:text-6xl">
+          {t.teaserTitle}
+        </h2>
+      </div>
+      {cup && (
+        <>
+          <div className="hidden w-full overflow-x-auto pb-2 opacity-80 lg:block">
+            <div className="mx-auto w-fit">
+              <Bracket league={league} cup={cup} geometry={bracketGeometry(cup)} nameOf={nameOf} />
+            </div>
+          </div>
+          <div className="flex w-full flex-col gap-5 opacity-80 lg:hidden">
+            <Flow league={league} cup={cup} nameOf={nameOf} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 type Named = { league: League; nameOf: (id: string) => string };
 
 export function CupView({ league, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
@@ -113,7 +165,7 @@ export function CupView({ league, nameOf, onChange }: Named & { onChange: (leagu
     return league.admin ? (
       <CupStart league={league} nameOf={nameOf} onChange={onChange} />
     ) : (
-      <p className="m-0 rounded-[18px] border-3 border-dashed bg-box px-5 py-8 text-center font-heading text-2xl text-faint">{t.notStarted}</p>
+      <CupTeaser league={league} nameOf={nameOf} />
     );
   }
   const cup = league.cup;
@@ -471,7 +523,7 @@ function Bracket({ league, cup, geometry, nameOf }: Named & { cup: LeagueCup; ge
         <path d={geometry.open} fill="none" strokeWidth="3" strokeDasharray="8 6" className="stroke-cell-hi" />
       </svg>
       {geometry.heads.map((head) => (
-        <h2 key={head.x} className="absolute top-0 m-0 px-1 font-heading text-[1.75rem] font-normal text-subtle" style={{ left: head.x }}>
+        <h2 key={head.x} className="absolute top-0 m-0 text-center font-heading text-[1.75rem] font-normal text-subtle" style={{ left: head.x, width: BOX_W }}>
           {head.title}
         </h2>
       ))}

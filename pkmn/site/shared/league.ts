@@ -223,11 +223,13 @@ export const hatchedInput = z.object({ count: z.int().min(0).max(999) });
 export const leaguePage = z.object({
   number: z.int(),
   name: z.string(),
+  game: z.string().nullable(),
   roundMilestones: z.array(z.string()),
   players: z.array(leaguePlayer),
   rounds: z.array(leagueRound),
   next: z.object({ number: z.int(), milestone: z.string() }).nullable(),
   standings: z.array(standing),
+  after: z.array(z.array(standing)),
   tries: z.array(leagueTry),
   hatched: z.array(hatchedEggs),
   cup: leagueCup.nullable(),

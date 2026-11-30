@@ -99,53 +99,53 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
   const look = SCENE_LOOK[scene];
   const top = page.standings.slice(0, STEP.length);
   const label = `${standingsLabel(page)}: ${top.map((row) => t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses)).join("; ")}`;
+  const steps = (
+    <ol aria-hidden="true" className="m-0 flex list-none items-end p-0">
+      {top.map((row, index) => {
+        const name = nameOf(row.player);
+        const step = STEP[index]!;
+        const first = index === 0;
+        return (
+          <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
+            <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
+              {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
+              <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
+              <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7", "decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
+              <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
+                {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
+                {t.points(row.points)} · {row.wins}–{row.losses}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid w-full place-items-start justify-center rounded-t-md border-3 border-b-0 pt-0.5 font-heading text-4xl shadow-[inset_0_5px_0_var(--face-hi)]",
+                !first && look.panel,
+                step.block,
+              )}
+            >
+              {row.place}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+  const place = "absolute right-8 bottom-0 hidden w-100 animate-in duration-300 fade-in motion-reduce:animate-none lg:block";
   return (
-    <Link
-      to="/series/$number/league"
-      params={{ number: String(number) }}
-      aria-label={label}
-      className="group absolute right-8 bottom-0 hidden w-100 animate-in rounded-t-md outline-none duration-300 fade-in focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:animate-none lg:block"
-    >
-      <ol aria-hidden="true" className="m-0 flex list-none items-end p-0">
-        {top.map((row, index) => {
-          const name = nameOf(row.player);
-          const step = STEP[index]!;
-          const first = index === 0;
-          return (
-            <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
-              <span className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
-                {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
-                <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
-                <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7 decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
-                <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
-                  {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
-                  {t.points(row.points)} · {row.wins}–{row.losses}
-                </span>
-              </span>
-              <span
-                className={cn(
-                  "grid w-full place-items-start justify-center rounded-t-md border-3 border-b-0 pt-0.5 font-heading text-4xl shadow-[inset_0_5px_0_var(--face-hi)]",
-                  !first && look.panel,
-                  step.block,
-                )}
-              >
-                {row.place}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+    <Link to="/series/$number/league" params={{ number: String(number) }} aria-label={label} className={cn("group rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50", place)}>
+      {steps}
     </Link>
   );
 }
 
 type Fighter = { name: string | null; won: boolean | null };
 
-type Battle = { key: string; a: Fighter; b: Fighter; score: string | null; live: boolean; match: string | null; mine: boolean };
+export type Battle = { key: string; a: Fighter; b: Fighter; score: string | null; live: boolean; match: string | null; mine: boolean };
 
-type Round = { cup: boolean; number: number; total: number; tag: string; sub: string; left: number; champion: string | null; note: string | null; battles: Battle[] };
+export type Round = { cup: boolean; number: number; total: number; tag: string; sub: string; left: number; champion: string | null; note: string | null; battles: Battle[] };
 
-function roundOf(league: League, me: string | null): Round | null {
+export function roundOf(league: League, me: string | null): Round | null {
   const { page, nameOf } = league;
   const fighters = (a: string, b: string, winner: string | null): [Fighter, Fighter] => [
     { name: nameOf(a), won: winner === null ? null : winner === a },
@@ -196,7 +196,7 @@ function roundOf(league: League, me: string | null): Round | null {
   };
 }
 
-function status(round: Round): string {
+export function status(round: Round): string {
   return round.left ? t.toPlay(round.left) : round.cup ? t.done : t.allPlayed;
 }
 
@@ -217,7 +217,7 @@ export function RoundSection({ number, league, me }: { number: number; league: L
         <Link
           to="/series/$number/league"
           params={{ number: String(number) }}
-          search={{ view: round?.cup ? "cup" : "rounds" }}
+          search={round?.cup ? { view: "cup" } : {}}
           className="-my-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="max-sm:sr-only">{round?.cup ? t.bracket : t.allRounds}</span>
@@ -247,7 +247,7 @@ export function RoundSection({ number, league, me }: { number: number; league: L
   );
 }
 
-function BattleCard({ number, battle, note }: { number: number; battle: Battle; note: string | null }) {
+export function BattleCard({ number, battle, note }: { number: number; battle: Battle; note: string | null }) {
   const fighter = (side: Fighter) => (
     <span aria-hidden="true" className={cn("flex min-w-0 flex-col items-center gap-1.5", side.won === false && "opacity-50 grayscale")}>
       {side.name ? (

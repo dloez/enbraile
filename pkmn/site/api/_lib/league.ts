@@ -57,7 +57,7 @@ import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, type Move, pickSix, recordGame, type Refusal, sidesOf, started } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
-import { cup, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
@@ -301,9 +301,19 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
   const placed = roundMilestones.map((m, index) => ({ number: index + 1, milestone: m, round: rounds.find((r) => r.milestoneId === m.id) }));
   const ordered = placed.filter((r) => r.round !== undefined);
   const next = placed.find((r) => r.round === undefined);
+  const [onGame] = row.gameId ? await db.select({ name: game.name }).from(game).where(eq(game.id, row.gameId)) : [];
+  const combats = new Map([...best].map(([player, one]) => [player, one.combatsWon]));
+  const table = (results: typeof matches) =>
+    standings(
+      players.map((p) => p.id),
+      results.map((m) => ({ a: m.playerA, b: m.playerB, gamesA: m.gamesA, gamesB: m.gamesB, faintedA: m.faintedA, faintedB: m.faintedB })),
+      combats,
+      row.id,
+    );
   return {
     number: row.number,
     name: row.name,
+    game: onGame?.name ?? null,
     roundMilestones: roundMilestones.map((m) => m.name),
     players,
     rounds: ordered.map(({ number, milestone: m, round }) => {
@@ -347,12 +357,8 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
       };
     }),
     next: next ? { number: next.number, milestone: next.milestone.name } : null,
-    standings: standings(
-      players.map((p) => p.id),
-      matches.map((m) => ({ a: m.playerA, b: m.playerB, gamesA: m.gamesA, gamesB: m.gamesB, faintedA: m.faintedA, faintedB: m.faintedB })),
-      new Map([...best].map(([player, one]) => [player, one.combatsWon])),
-      row.id,
-    ),
+    standings: table(matches),
+    after: ordered.map((_, index) => table(matches.filter((m) => ordered.slice(0, index + 1).some(({ round }) => round!.id === m.roundId)))),
     tries: listed,
     hatched: await hatchedOf(row.id, players.map((p) => p.id)),
     cup: await cupOf(row.id),

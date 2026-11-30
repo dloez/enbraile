@@ -307,6 +307,7 @@
   html {
     @apply font-sans;
     font-synthesis: none;
+    scrollbar-gutter: stable;
   }
 }
 

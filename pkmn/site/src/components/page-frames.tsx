@@ -15,16 +15,22 @@ export const ROUND_ROW = "h-36 sm:h-40";
 
 export function LeagueFrame() {
   return (
-    <main className={cn(toolPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
-      <div className="flex flex-col gap-2.5 sm:gap-3.5">
-        <Placeholder className="h-6 w-24 rounded-md" />
-        <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal sm:text-6xl">{t.league}</h1>
+    <>
+      <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
+        <div className="flex flex-col gap-1.5">
+          <Placeholder className="h-7 w-24 rounded-md" />
+          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.league}</h1>
+        </div>
+        <Placeholder className="h-24 rounded-xl sm:h-11 sm:w-120" />
       </div>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-5 2xl:grid-cols-[minmax(0,1fr)_480px]">
-        <Placeholder className="h-110 rounded-[18px]" />
-        <Placeholder className="h-80 rounded-[18px]" />
-      </div>
-    </main>
+      <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
+        <div className="flex flex-col gap-3 sm:gap-3.5">
+          <Placeholder className="h-11 w-64 rounded-xl" />
+          <Placeholder className="h-18 rounded-2xl sm:h-21" />
+          <Placeholder className="h-18 rounded-2xl sm:h-21" />
+        </div>
+      </main>
+    </>
   );
 }
 

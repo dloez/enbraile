@@ -2,10 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { PixelIcon } from "@/components/pixel-icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { messages } from "../../shared/i18n";
+import { locale, messages } from "../../shared/i18n";
 import { LEAGUE_COMBATS, type LeaguePage, type LeagueTry } from "../../shared/league";
 
 const TryDialog = lazy(() => import("@/league/try-dialog").then((m) => ({ default: m.TryDialog })));
@@ -13,6 +13,12 @@ const TryDialog = lazy(() => import("@/league/try-dialog").then((m) => ({ defaul
 const t = messages({
   en: {
     log: "Log a try",
+    heading: "Pokémon League",
+    fame: "Hall of Fame",
+    entry: (n: number, attempt: number, at: string) => `Entry ${n} · try ${attempt} · ${at}`,
+    you: "You",
+    anilRooms: ["Lorelei", "Bruno", "Agatha", "Lance", "Blue"],
+    combat: (n: number) => `Combat ${n}`,
     of: (n: number) => `${n} of ${LEAGUE_COMBATS}`,
     combats: (n: number) => `${n} of ${LEAGUE_COMBATS} combats won`,
     none: "No tries",
@@ -31,6 +37,12 @@ const t = messages({
   },
   es: {
     log: "Anotar un intento",
+    heading: "Liga Pokémon",
+    fame: "Salón de la Fama",
+    entry: (n: number, attempt: number, at: string) => `Entrada ${n} · intento ${attempt} · ${at}`,
+    you: "Tú",
+    anilRooms: ["Lorelei", "Bruno", "Agatha", "Lance", "Azul"],
+    combat: (n: number) => `Combate ${n}`,
     of: (n: number) => `${n} de ${LEAGUE_COMBATS}`,
     combats: (n: number) => `${n} de ${LEAGUE_COMBATS} combates ganados`,
     none: "Sin intentos",
@@ -72,75 +84,162 @@ export function Pips({ won, size = "md" }: { won: number; size?: "sm" | "md" | "
 
 type Editing = { mode: "log" } | { mode: "edit"; one: LeagueTry };
 
+const ROOM_FILL = ["var(--type-ice)", "var(--type-fighting)", "var(--type-ghost)", "var(--type-dragon)", "var(--yellow)"];
+
+function roomNames(game: string | null): string[] {
+  return (game ?? "").startsWith("Pokémon Añil") ? t.anilRooms : Array.from({ length: LEAGUE_COMBATS }, (_, at) => t.combat(at + 1));
+}
+
+function when(at: string): string {
+  return new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
+const TRACK = "grid grid-cols-5 gap-1 sm:gap-1.5";
+
 export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me: string | null; nameOf: (id: string) => string; onChange: (page: LeaguePage) => void }) {
   const [open, setOpen] = useState<string | null>(me);
   const [editing, setEditing] = useState<Editing | null>(null);
   const canLog = league.admin || me !== null;
-  const order = league.standings.map((row) => row.player);
   const held = league.enrolled ? t.heldYou : t.heldAll;
-  const split = useMediaQuery("(min-width: 96rem)") && order.length > 1;
-  const half = Math.ceil(order.length / 2);
-  const columns = split ? [order.slice(0, half), order.slice(half)] : [order];
+  const rooms = roomNames(league.game);
+  const rows = league.standings
+    .map((row) => {
+      const tries = league.tries.filter((one) => one.player === row.player);
+      return { player: row.player, tries, best: tries.find((one) => one.best) ?? null };
+    })
+    .sort((x, y) => (y.best?.combatsWon ?? -1) - (x.best?.combatsWon ?? -1));
+  const fame = rows.filter((row) => row.best?.combatsWon === LEAGUE_COMBATS).sort((x, y) => x.best!.at.localeCompare(y.best!.at));
   return (
     <>
-      {canLog && (
-        <div className="flex">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <h2 className="m-0 font-heading text-[2.5rem] leading-none font-normal sm:text-5xl">{t.heading}</h2>
+        {canLog && (
           <Button variant="go" onClick={() => setEditing({ mode: "log" })} className="w-full pb-1 text-[1.5625rem] sm:ml-auto sm:min-h-13 sm:w-auto sm:px-5 sm:text-[1.625rem]">
             <Plus className="size-3.5" strokeWidth={4} />
             {t.log}
           </Button>
-        </div>
+        )}
+      </div>
+      {fame.length > 0 && (
+        <section aria-labelledby="fame-title" className="flex flex-col gap-3 sm:gap-4">
+          <h3 id="fame-title" className="m-0 flex items-center gap-2.5 font-heading text-3xl font-normal text-yellow sm:text-4xl">
+            <PixelIcon name="cup" className="size-6 animate-track-bob drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none sm:size-7" />
+            {t.fame}
+          </h3>
+          <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[30rem]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            {fame.map(({ player, best }, entry) => {
+              const name = nameOf(player);
+              return (
+                <li key={player} className="flex flex-col gap-3 rounded-2xl border-3 border-trophy-rim bg-yellow/6 p-3 sm:p-3.5">
+                  <span className="flex items-center gap-2.5">
+                    <PlayerBadge name={name} colour={playerColour(name)} size="sm" />
+                    <span className="flex min-w-0 flex-col leading-none">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate font-heading text-[1.75rem]">{name}</span>
+                        {player === me && <span className="rounded-sm bg-yellow px-1.5 font-heading text-sm text-ink">{t.you}</span>}
+                      </span>
+                      <span className="font-heading text-base text-muted-foreground">{t.entry(entry + 1, best!.number, when(best!.at))}</span>
+                    </span>
+                  </span>
+                  {best!.members === null ? (
+                    <p className="m-0 flex aspect-[3/2] items-center justify-center rounded-xl border-2 border-dashed border-trophy-rim px-3 text-center font-heading text-lg text-subtle">{held}</p>
+                  ) : (
+                    <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
+                      {best!.members.map((member, at) => (
+                        <li key={at} className="relative aspect-square overflow-hidden rounded-lg bg-ink/35">
+                          {member.sprite ? (
+                            <img
+                              src={member.sprite}
+                              alt={member.fell ? t.fellIn(member.name, member.fell) : member.name}
+                              width={96}
+                              height={96}
+                              className={cn("absolute inset-0 size-full object-contain [image-rendering:pixelated]", member.fell && "opacity-45 grayscale")}
+                            />
+                          ) : (
+                            <span className="absolute inset-0 grid place-items-center px-1 text-center text-xs font-bold text-muted-foreground">{member.name}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2 2xl:gap-5">
-      {columns.map((column, at) => (
-      <section key={at} aria-label={t.tries} className="overflow-hidden rounded-[18px] border-3 bg-card">
-        {column.map((player, index) => {
+      <section aria-labelledby="gauntlet-title" className="flex flex-col">
+        <h3 id="gauntlet-title" className="sr-only">
+          {t.tries}
+        </h3>
+        <div aria-hidden="true" className="hidden items-end gap-4 pb-2 sm:grid sm:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_7.5rem]">
+          <span />
+          <span className={TRACK}>
+            {rooms.map((room, at) => (
+              <span key={room} className="flex items-center gap-1.5 font-heading text-lg text-subtle">
+                <span className="size-3 rounded-[3px] border-2 border-ink" style={{ background: ROOM_FILL[at] }} />
+                {room}
+              </span>
+            ))}
+          </span>
+          <span />
+        </div>
+        {rows.map(({ player, tries, best }) => {
           const name = nameOf(player);
-          const tries = league.tries.filter((one) => one.player === player);
-          const best = tries.find((one) => one.best) ?? null;
+          const won = best?.combatsWon ?? 0;
           const shown = open === player && tries.length > 0;
           return (
-            <div key={player} className={cn(index < column.length - 1 && "border-b-3")}>
-              <div className={cn("flex min-h-17 items-center gap-2.5 py-1.5 pr-2.5 pl-3 sm:min-h-21 sm:gap-4 sm:px-5", player === me && "bg-yellow/6")}>
-                <PlayerBadge name={name} colour={playerColour(name)} size="sm" />
-                <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[1.05] sm:flex-row sm:items-center sm:gap-4">
-                  <span className="truncate font-heading text-[1.5625rem] sm:w-42.5 sm:flex-none sm:text-3xl">{name}</span>
-                  <span className="flex items-center gap-2 sm:gap-4">
-                    <span className="sm:hidden">
-                      <Pips won={best?.combatsWon ?? 0} size="sm" />
-                    </span>
-                    <span className="hidden sm:block">
-                      <Pips won={best?.combatsWon ?? 0} size="lg" />
-                    </span>
-                    <span className={cn("font-heading text-lg sm:text-[1.625rem]", best ? "text-white" : "text-faint")}>{best ? t.of(best.combatsWon) : t.none}</span>
-                  </span>
+            <div key={player} className={cn("border-t-2 border-border/60", player === me && "bg-yellow/6")}>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-1 py-3 sm:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_7.5rem] sm:gap-4 sm:py-3.5">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <PlayerBadge name={name} colour={playerColour(name)} size="sm" />
+                  <span className="truncate font-heading text-[1.625rem] leading-none sm:text-[1.75rem]">{name}</span>
+                  {player === me && <span className="rounded-sm bg-yellow px-1.5 font-heading text-sm text-ink sm:text-base">{t.you}</span>}
                 </span>
-                <span className="font-heading text-lg whitespace-nowrap text-muted-foreground sm:text-[1.375rem]">{t.count(tries.length)}</span>
-                {tries.length > 0 && (
-                  <button
-                    type="button"
-                    aria-expanded={shown}
-                    aria-label={shown ? t.close(name) : t.open(name)}
-                    onClick={() => setOpen(shown ? null : player)}
-                    className="grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-3 border-cell-hi bg-cell outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <svg width="16" height="12" viewBox="0 0 22 16" aria-hidden="true" className={cn("fill-primary", shown && "rotate-180")}>
-                      <path d="M2 3h18l-9 11z" />
-                    </svg>
-                  </button>
-                )}
+                <span className="col-span-2 row-start-2 flex flex-col gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                  <span className={TRACK}>
+                    {rooms.map((room, at) => {
+                      const cleared = at < won;
+                      const fell = best !== null && at === won;
+                      return (
+                        <span
+                          key={room}
+                          title={room}
+                          className={cn(
+                            "grid h-9 place-items-center rounded-md border-3 font-heading text-lg leading-none sm:h-11 sm:text-xl",
+                            cleared ? "border-ink text-white shadow-[inset_0_-5px_0_var(--edge)]" : fell ? "border-dashed border-destructive text-destructive" : "border-cell bg-ink/30 text-faint",
+                            cleared && at === LEAGUE_COMBATS - 1 && "text-ink",
+                          )}
+                          style={cleared ? { background: ROOM_FILL[at] } : undefined}
+                        >
+                          {cleared ? at === LEAGUE_COMBATS - 1 ? <PixelIcon name="cup" className="size-5 sm:size-6" /> : <Check /> : fell ? "✕" : ""}
+                        </span>
+                      );
+                    })}
+                  </span>
+                  <span className="sr-only">{best ? t.combats(won) : t.none}</span>
+                </span>
+                <span className="flex items-center justify-end gap-2.5">
+                  <span className="font-heading text-lg whitespace-nowrap text-muted-foreground sm:text-xl">{tries.length ? t.count(tries.length) : t.none}</span>
+                  {tries.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={shown}
+                      aria-label={shown ? t.close(name) : t.open(name)}
+                      onClick={() => setOpen(shown ? null : player)}
+                      className="grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] border-3 border-cell-hi bg-cell outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <svg width="16" height="12" viewBox="0 0 22 16" aria-hidden="true" className={cn("fill-primary", shown && "rotate-180")}>
+                        <path d="M2 3h18l-9 11z" />
+                      </svg>
+                    </button>
+                  )}
+                </span>
               </div>
               {shown && (
-                <div className="flex flex-col gap-2 border-t-3 border-dashed bg-box p-2.5 pb-3 sm:gap-2.5 sm:py-3.5 sm:pr-5 sm:pb-5 sm:pl-20.5">
+                <div className="flex flex-col gap-2 pb-4 sm:gap-2.5 sm:pl-[calc(min(14rem,100%)+1rem)]">
                   {tries.map((one) => (
-                    <TryCard
-                      key={one.id}
-                      one={one}
-                      name={name}
-                      held={held}
-                      canEdit={league.admin || one.player === me}
-                      onEdit={() => setEditing({ mode: "edit", one })}
-                    />
+                    <TryCard key={one.id} one={one} name={name} held={held} canEdit={league.admin || one.player === me} onEdit={() => setEditing({ mode: "edit", one })} />
                   ))}
                 </div>
               )}
@@ -148,15 +247,13 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
           );
         })}
       </section>
-      ))}
-      </div>
       {editing && (
         <Suspense fallback={null}>
           <TryDialog
             number={league.number}
             editing={editing.mode === "edit" ? { one: editing.one, name: nameOf(editing.one.player) } : null}
             me={me}
-            players={order.map((id) => ({ id, name: nameOf(id) }))}
+            players={league.standings.map((row) => ({ id: row.player, name: nameOf(row.player) }))}
             admin={league.admin}
             onClose={() => setEditing(null)}
             onSaved={(page) => {
@@ -167,6 +264,14 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
         </Suspense>
       )}
     </>
+  );
+}
+
+function Check() {
+  return (
+    <svg viewBox="0 0 8 8" aria-hidden="true" shapeRendering="crispEdges" className="size-4 fill-current drop-shadow-[0_2px_0_var(--ink)] sm:size-4.5">
+      <path d="M6 1h1v1H6zM5 2h1v1H5zM4 3h1v1H4zM0 4h1v1H0zM3 4h1v1H3zM1 5h1v1H1zM2 5h1v1H2zM2 6h1v1H2z" />
+    </svg>
   );
 }
 

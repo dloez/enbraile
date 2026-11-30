@@ -32,8 +32,6 @@ const t = messages({
     openRound: (n: number) => `Open round ${n}`,
     allOpen: "Every round is open",
     settingPairs: "Setting pairs",
-    notOpen: "Not open",
-    toBeDrawn: "To be drawn",
     player: (match: number, side: number) => `Match ${match}, player ${side}`,
     rests: "Rests",
     restsLabel: "Who rests",
@@ -57,8 +55,6 @@ const t = messages({
     openRound: (n: number) => `Abrir la ronda ${n}`,
     allOpen: "Todas las rondas están abiertas",
     settingPairs: "Poniendo parejas",
-    notOpen: "Sin abrir",
-    toBeDrawn: "Por sortear",
     player: (match: number, side: number) => `Combate ${match}, jugador ${side}`,
     rests: "Descansa",
     restsLabel: "Quién descansa",
@@ -264,30 +260,6 @@ export function PairsCard({
         </span>
       )}
       {missing.length > 0 && <span className="px-0.5 font-heading text-lg text-warning">{t.missing(missing.map(nameOf).join(", "))}</span>}
-    </section>
-  );
-}
-
-export function UnopenedCard({ number, milestone, matches }: { number: number; milestone: string; matches: number }) {
-  return (
-    <section aria-label={t.round(number)} className="hidden flex-col gap-2.5 rounded-[18px] border-3 border-dashed px-3.5 pt-3.5 pb-4 sm:flex">
-      <div className="flex flex-col gap-0.5 px-0.5">
-        <span className="flex items-baseline gap-2.5">
-          <h2 className="m-0 font-heading text-3xl font-normal text-muted-foreground">{t.round(number)}</h2>
-          <span className="font-heading text-xl text-muted-foreground">{milestone}</span>
-        </span>
-        <span className="font-heading text-xl text-faint">{t.notOpen}</span>
-      </div>
-      {Array.from({ length: matches }, (_, at) => (
-        <div key={at} aria-hidden="true" className="flex flex-col rounded-xl border-3 border-dashed">
-          {[0, 1].map((side) => (
-            <span key={side} className={cn("flex min-h-10 items-center gap-2.5 px-3", side === 1 && "border-t-2 border-dashed border-cell")}>
-              <span className="size-6.5 flex-none rounded-md bg-cell" />
-              <span className="font-heading text-[1.4375rem] text-faint">{t.toBeDrawn}</span>
-            </span>
-          ))}
-        </div>
-      ))}
     </section>
   );
 }

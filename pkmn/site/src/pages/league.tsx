@@ -1,12 +1,12 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { toolPage } from "@/components/page";
+import { PixelIcon, type PixelIconName } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { LeagueFrame } from "@/components/page-frames";
-import { modeName, PairsCard, RoundAdmin, UnopenedCard } from "@/league/round-admin";
+import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
 import { CupView, cupStatus } from "@/league/cup";
-import { CurrentRound } from "@/league/current-round";
-import { EggsCell, EggsEditor, EggsLine, EggsPen } from "@/league/eggs";
+import { EggsCell, EggsEdit, EggsEditor, EggsLine } from "@/league/eggs";
 import { combatsLabel, Pips, Tries } from "@/league/tries";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -14,9 +14,10 @@ import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import {
   type HatchedEggs,
+  POINTS_PER_WIN,
   type LeagueMatch,
-  type LeaguePage as League,
   type LeagueRound,
+  type LeaguePage as League,
   leaguePage,
   type PairsInput,
   played,
@@ -32,8 +33,21 @@ const t = messages({
     series: (n: number) => `Series ${n}`,
     title: "League",
     view: "View",
-    overview: "Overview",
-    rounds: "Rounds",
+    overview: "Matchday",
+    rounds: "Table",
+    season: "Season",
+    pickRound: "Round to show",
+    winner: "Winner",
+    faintedN: (n: number) => `${n} fainted`,
+    recapPlayed: "Played",
+    recapSweeps: "2–0 sweeps",
+    recapFainted: "Pokémon fainted",
+    recapMost: (n: number) => `Most fainted, ${n}`,
+    gainedIn: (n: number) => `won a point in round ${n}`,
+    wonIn: (n: number) => `Won in round ${n}`,
+    standingsAfter: (n: number) => `Standings after round ${n}`,
+    vsMark: "VS",
+    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} points, ${wins}–${losses}`,
     tries: "Pokémon League",
     cup: "Cup",
     status: (open: number, all: number, done: number, total: number) => `${open} of ${all} rounds · ${done} of ${total} played`,
@@ -46,17 +60,14 @@ const t = messages({
     games: "Games",
     fainted: "Fainted",
     pokemonLeague: "Pokémon League",
-    eggs: "Eggs",
+    eggs: "Eggs hatched",
     you: "You",
     beat: (names: string) => `Beat ${names}`,
     lostTo: (names: string) => `Lost to ${names}`,
     drawn: "Random draw",
-    youInLeague: "You in the league",
-    next: "Your next match",
-    yourRounds: "Your rounds",
-    now: "Now in the league",
-    latest: "Latest results",
-    noResults: "No results yet",
+    fromWins: "Wins",
+    fromCombats: "Pokémon League combats",
+    pointsFrom: (wins: number, combats: number) => `${wins} from wins, ${combats} from the Pokémon League`,
     round: (n: number) => `Round ${n}`,
     short: (n: number) => `R${n}`,
     stage: (n: number, milestone: string) => `Round ${n} · ${milestone}`,
@@ -64,17 +75,14 @@ const t = messages({
     allPlayed: "All played",
     toPlay: (n: number) => `${n} to play`,
     bye: (name: string) => `${name} rests`,
-    lockToSee: "Lock your round team to see who you meet",
     waiting: (milestone: string) => `Reach ${milestone} and upload its snapshot to get your team`,
     lockToSeeAll: "Lock your round team to see this round's pairs",
+    hiddenPair: "Hidden pair",
     hiddenPairs: (n: number) => (n === 1 ? "1 pair shows once both its players lock" : `${n} pairs show once both their players lock`),
-    won: "W",
-    lost: "L",
     matchLabel: (a: string, b: string, score: string | null) => `${a} vs ${b}, ${score ?? "to play"}`,
     roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} vs ${b}, round ${n}, ${score ?? "to play"}`,
     headToHead: "Head to head",
     noRounds: "No round has been opened yet",
-    roundTeams: "Round teams",
     teamStates: { locked: "Locked", building: "Building", save: "Needs the save" } satisfies Record<RoundTeamState, string>,
     teamsLabel: (a: string, stateA: string, b: string, stateB: string) => `${a}: ${stateA}, ${b}: ${stateB}`,
   },
@@ -84,8 +92,21 @@ const t = messages({
     series: (n: number) => `Serie ${n}`,
     title: "Liga",
     view: "Vista",
-    overview: "Resumen",
-    rounds: "Rondas",
+    overview: "Jornada",
+    rounds: "Tabla",
+    season: "Temporada",
+    pickRound: "Ronda a mostrar",
+    winner: "Ganador",
+    faintedN: (n: number) => `${n} debilitados`,
+    recapPlayed: "Jugados",
+    recapSweeps: "Victorias 2–0",
+    recapFainted: "Pokémon debilitados",
+    recapMost: (n: number) => `Más debilitados, ${n}`,
+    gainedIn: (n: number) => `ganó un punto en la ronda ${n}`,
+    wonIn: (n: number) => `Ganó en la ronda ${n}`,
+    standingsAfter: (n: number) => `Clasificación tras la ronda ${n}`,
+    vsMark: "VS",
+    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} puntos, ${wins}–${losses}`,
     tries: "Liga Pokémon",
     cup: "Copa",
     status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas · ${done} de ${total} jugados`,
@@ -98,17 +119,14 @@ const t = messages({
     games: "Partidas",
     fainted: "Debilitados",
     pokemonLeague: "Liga Pokémon",
-    eggs: "Huevos",
+    eggs: "Eclosionados",
     you: "Tú",
     beat: (names: string) => `Ganó a ${names}`,
     lostTo: (names: string) => `Perdió con ${names}`,
     drawn: "Sorteo",
-    youInLeague: "Tú en la liga",
-    next: "Tu próximo combate",
-    yourRounds: "Tus rondas",
-    now: "Ahora en la liga",
-    latest: "Últimos resultados",
-    noResults: "Aún no hay resultados",
+    fromWins: "Victorias",
+    fromCombats: "Combates de la Liga Pokémon",
+    pointsFrom: (wins: number, combats: number) => `${wins} por victorias, ${combats} por la Liga Pokémon`,
     round: (n: number) => `Ronda ${n}`,
     short: (n: number) => `R${n}`,
     stage: (n: number, milestone: string) => `Ronda ${n} · ${milestone}`,
@@ -116,17 +134,14 @@ const t = messages({
     allPlayed: "Todo jugado",
     toPlay: (n: number) => `${n} por jugar`,
     bye: (name: string) => `${name} descansa`,
-    lockToSee: "Bloquea tu equipo de ronda para ver contra quién juegas",
     waiting: (milestone: string) => `Llega a ${milestone} y sube su captura para tener tu equipo`,
     lockToSeeAll: "Bloquea tu equipo de ronda para ver las parejas de esta ronda",
+    hiddenPair: "Pareja oculta",
     hiddenPairs: (n: number) => (n === 1 ? "1 pareja se ve cuando sus dos jugadores bloqueen" : `${n} parejas se ven cuando sus dos jugadores bloqueen`),
-    won: "V",
-    lost: "D",
     matchLabel: (a: string, b: string, score: string | null) => `${a} contra ${b}, ${score ?? "por jugar"}`,
     roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} contra ${b}, ronda ${n}, ${score ?? "por jugar"}`,
     headToHead: "Cara a cara",
     noRounds: "Aún no se ha abierto ninguna ronda",
-    roundTeams: "Equipos de ronda",
     teamStates: { locked: "Bloqueado", building: "Montando", save: "Falta la captura" } satisfies Record<RoundTeamState, string>,
     teamsLabel: (a: string, stateA: string, b: string, stateB: string) => `${a}: ${stateA}, ${b}: ${stateB}`,
   },
@@ -174,79 +189,130 @@ export function LeaguePage() {
   const nameOf = (id: string) => names.get(id) ?? "?";
   const me = session?.user.id && names.has(session.user.id) ? session.user.id : null;
   const matches = league.rounds.flatMap((r) => r.matches);
-  const views: { value: LeagueView; label: string }[] = [
-    { value: "overview", label: t.overview },
-    { value: "rounds", label: t.rounds },
-    { value: "tries", label: t.tries },
-    { value: "cup", label: t.cup },
+  const views: ViewTab[] = [
+    { value: "overview", label: t.overview, icon: "ball" },
+    { value: "rounds", label: t.rounds, icon: "table" },
+    { value: "tries", label: t.tries, icon: "league" },
+    { value: "cup", label: t.cup, icon: "cup" },
   ];
 
   return (
-    <main className={cn(toolPage, "gap-4 pt-4 pb-8 sm:gap-5.5 sm:pt-5.5 sm:pb-10")}>
-      <div className="flex flex-col gap-2.5 sm:gap-3.5">
-        <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-[1.375rem]">
-          <Link
-            to="/series/$number"
-            params={{ number: String(league.number) }}
-            className="-my-2.5 flex min-h-11 items-center gap-2 text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <svg viewBox="0 0 14 18" aria-hidden="true" className="h-3 w-2 fill-current">
-              <path d="M12 2L2 9l10 7z" />
-            </svg>
-            {t.series(league.number)}
-          </Link>
-        </nav>
-        <div className="flex flex-wrap items-end gap-3 sm:gap-6">
-          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal sm:text-6xl">{t.title}</h1>
-          <span className="ml-auto flex min-h-9 items-center rounded-lg border-3 bg-ink px-2.5 font-heading text-lg whitespace-nowrap text-subtle sm:order-last sm:min-h-11 sm:rounded-[10px] sm:px-3.5 sm:text-[1.375rem]">
-            {view === "cup" && league.cup ? cupStatus(league.cup) : t.status(league.rounds.length, league.roundMilestones.length, matches.filter(played).length + hiddenPlayed(league), matches.length + hiddenPairs(league))}
-          </span>
-          <div role="radiogroup" aria-label={t.view} className="grid w-full grid-cols-2 gap-1 rounded-xl border-3 bg-ink p-1 sm:flex sm:w-auto">
-            {views.map((v) => (
-              <button
-                key={v.value}
-                type="button"
-                role="radio"
-                aria-checked={v.value === view}
-                onClick={() => void navigate({ to: FROM, params: { number }, search: v.value === "overview" ? {} : { view: v.value }, replace: true })}
-                className={cn(
-                  "min-h-11 cursor-pointer rounded-lg px-2 pb-0.5 font-heading text-[1.375rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-4.5 sm:text-2xl",
-                  v.value === view ? "bg-border text-white" : "text-muted-foreground hover:bg-cell hover:text-white",
-                )}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+    <>
+      <LeagueHero
+        league={league}
+        view={view}
+        views={views}
+        status={view === "cup" && league.cup ? cupStatus(league.cup) : t.status(league.rounds.length, league.roundMilestones.length, matches.filter(played).length + hiddenPlayed(league), matches.length + hiddenPairs(league))}
+        onView={(value) => void navigate({ to: FROM, params: { number }, search: value === "overview" ? {} : { view: value }, replace: true })}
+      />
+      <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
+        {view === "rounds" ? (
+          <TableView league={league} me={me} nameOf={nameOf} onChange={setLeague} />
+        ) : view === "tries" ? (
+          <Tries league={league} me={me} nameOf={nameOf} onChange={setLeague} />
+        ) : view === "cup" ? (
+          <CupView league={league} nameOf={nameOf} onChange={setLeague} />
+        ) : (
+          <Matchday league={league} me={me} nameOf={nameOf} onChange={setLeague} />
+        )}
+      </main>
+    </>
+  );
+}
+
+function LeagueHero({
+  league,
+  view,
+  views,
+  status,
+  onView,
+}: { league: League; view: LeagueView; views: ViewTab[]; status: string; onView: (view: LeagueView) => void }) {
+  return (
+    <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="flex flex-col gap-1.5">
+          <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-2xl">
+            <Link
+              to="/series/$number"
+              params={{ number: String(league.number) }}
+              className="-my-2 flex min-h-11 items-center gap-2 text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <svg viewBox="0 0 14 18" aria-hidden="true" className="h-3 w-2 fill-current">
+                <path d="M12 2L2 9l10 7z" />
+              </svg>
+              {t.series(league.number)}
+            </Link>
+          </nav>
+          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.title}</h1>
         </div>
+        <p className="m-0 flex flex-col font-heading leading-[1.05] sm:items-end">
+          <span className="text-base text-muted-foreground sm:text-lg">{t.season}</span>
+          <span className="text-xl sm:text-2xl">{status}</span>
+        </p>
       </div>
-      {view === "rounds" ? (
-        <Rounds league={league} me={me} nameOf={nameOf} onChange={setLeague} />
-      ) : view === "tries" ? (
-        <Tries league={league} me={me} nameOf={nameOf} onChange={setLeague} />
-      ) : view === "cup" ? (
-        <CupView league={league} nameOf={nameOf} onChange={setLeague} />
-      ) : (
-        <Overview league={league} me={me} nameOf={nameOf} onChange={setLeague} />
-      )}
-    </main>
+      <ViewSwitch views={views} view={view} onView={onView} />
+    </div>
+  );
+}
+
+type ViewTab = { value: LeagueView; label: string; icon: PixelIconName };
+
+function ViewSwitch({ views, view, onView }: { views: ViewTab[]; view: LeagueView; onView: (view: LeagueView) => void }) {
+  const at = Math.max(0, views.findIndex((v) => v.value === view));
+  const pick = (to: number) => {
+    const next = views[(to + views.length) % views.length]!;
+    onView(next.value);
+    requestAnimationFrame(() => document.getElementById(`league-view-${next.value}`)?.focus());
+  };
+  const keys: Record<string, number> = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: views.length - 1 };
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t.view}
+      onKeyDown={(event) => {
+        if (!(event.key in keys)) return;
+        event.preventDefault();
+        pick(keys[event.key]!);
+      }}
+      className="relative grid w-full grid-cols-4 rounded-[14px] border-3 border-ink bg-ink p-1 shadow-[0_3px_0_var(--edge)] sm:w-fit"
+    >
+      <span
+        aria-hidden="true"
+        style={{ "--at": at, "--n": views.length } as CSSProperties}
+        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/var(--n))] translate-x-[calc(var(--at)*100%)] rounded-[10px] bg-red shadow-[inset_0_-4px_0_var(--edge),inset_0_3px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] motion-reduce:transition-none"
+      />
+      {views.map((v, index) => {
+        const on = index === at;
+        return (
+          <button
+            key={v.value}
+            id={`league-view-${v.value}`}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onView(v.value)}
+            className={cn(
+              "group relative z-10 flex h-15 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 pb-0.5 font-heading text-base leading-[0.9] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-12 sm:flex-row sm:gap-2.5 sm:px-5 sm:text-2xl sm:whitespace-nowrap",
+              on ? "text-white" : "text-subtle hover:bg-card hover:text-white",
+            )}
+          >
+            <PixelIcon
+              name={v.icon}
+              className={cn(
+                "size-5 transition-transform duration-200 motion-reduce:transition-none sm:size-4.5",
+                on ? "-translate-y-px text-yellow drop-shadow-[0_2px_0_var(--ink)]" : "group-hover:-translate-y-0.5",
+              )}
+            />
+            <span className="text-center">{v.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
 type Named = { league: League; me: string | null; nameOf: (id: string) => string };
-
-function Overview({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
-  const current = league.rounds.at(-1);
-  return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-5 2xl:grid-cols-[minmax(0,1fr)_480px]">
-      <StandingsTable league={league} me={me} nameOf={nameOf} onChange={onChange} />
-      <div className="flex flex-col gap-3.5">
-        {!league.cup && current && <CurrentRound round={current} me={me} nameOf={nameOf} />}
-        {me ? <Mine league={league} me={me} nameOf={nameOf} /> : <Latest league={league} nameOf={nameOf} />}
-      </div>
-    </div>
-  );
-}
 
 function tieNote(row: Standing, nameOf: (id: string) => string): string | null {
   if (!row.tie) return null;
@@ -255,129 +321,123 @@ function tieNote(row: Standing, nameOf: (id: string) => string): string | null {
   return t.drawn;
 }
 
-const STANDING_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_56px] sm:grid-cols-[56px_minmax(0,1fr)_84px_72px_84px_84px_124px_88px]";
-
-const ADMIN_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_40px_44px] sm:grid-cols-[56px_minmax(0,1fr)_84px_72px_84px_84px_124px_120px]";
+const STANDING_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_52px] sm:grid-cols-[56px_minmax(10rem,1fr)_84px_72px_84px_84px_150px_112px]";
 
 function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const columns = league.admin ? ADMIN_COLUMNS : STANDING_COLUMNS;
+  const columns = STANDING_COLUMNS;
   const eggsOf = (player: string): HatchedEggs => league.hatched.find((h) => h.player === player) ?? { player, count: 0, saved: null, set: null };
   return (
-    <div role="table" aria-label={t.standings} className="overflow-hidden rounded-[18px] border-3 bg-card">
-      <div role="rowgroup" className="hidden sm:block">
-        <div role="row" className={cn("grid min-h-12 items-center border-b-3 bg-box font-heading text-xl text-muted-foreground", columns)}>
-          <span role="columnheader" className="text-center">
-            {t.place}
-          </span>
-          <span role="columnheader">{t.trainer}</span>
-          <span role="columnheader" className="text-center text-yellow">
-            {t.points}
-          </span>
-          <span role="columnheader" className="text-center">
-            {t.wl}
-          </span>
-          <span role="columnheader" className="text-center">
-            {t.games}
-          </span>
-          <span role="columnheader" className="text-center">
-            {t.fainted}
-          </span>
-          <span role="columnheader" className="text-center">
-            {t.pokemonLeague}
-          </span>
-          <span role="columnheader" className="text-center">
-            {t.eggs}
-          </span>
+    <section aria-labelledby="standings-title" className="flex flex-col gap-2">
+      <h2 id="standings-title" className="m-0 font-heading text-3xl font-normal sm:text-[2.125rem]">
+        {t.standings}
+      </h2>
+      <div role="table" aria-labelledby="standings-title">
+        <div role="rowgroup" className="hidden sm:block">
+          <div role="row" className={cn("grid min-h-10 items-center border-b-3 font-heading text-lg text-muted-foreground", columns)}>
+            <span role="columnheader" className="text-center">
+              {t.place}
+            </span>
+            <span role="columnheader">{t.trainer}</span>
+            <span role="columnheader" className="text-center text-yellow">
+              {t.points}
+            </span>
+            <span role="columnheader" className="text-center">
+              {t.wl}
+            </span>
+            <span role="columnheader" className="text-center">
+              {t.games}
+            </span>
+            <span role="columnheader" className="text-center">
+              {t.fainted}
+            </span>
+            <span role="columnheader" className="text-center">
+              {t.pokemonLeague}
+            </span>
+            <span role="columnheader" className="text-center">
+              {t.eggs}
+            </span>
+          </div>
         </div>
-      </div>
-      <div role="rowgroup">
-        {league.standings.map((row, index) => {
-          const name = nameOf(row.player);
-          const note = tieNote(row, nameOf);
-          const first = row.place === 1;
-          const eggs = eggsOf(row.player);
-          const open = league.admin && editing === row.player;
-          const toggle = () => setEditing(open ? null : row.player);
-          return (
-            <div key={row.player} className={cn(row.player === me && "bg-yellow/6", index < league.standings.length - 1 && "border-b-3")}>
-              <div
-                role="row"
-                className={cn("grid min-h-17 items-center gap-2.5 py-1.5 pr-3 pl-2 text-foreground hover:bg-row-hi sm:min-h-19 sm:gap-0 sm:p-0", columns)}
-              >
-                <span role="cell" className={cn("text-center font-heading text-[1.875rem] sm:text-4xl", first ? "text-yellow" : "text-faint")}>
-                  {row.place}
-                </span>
-                <span role="cell" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                  <PlayerBadge name={name} colour={playerColour(name)} size="sm" />
-                  <span className="flex min-w-0 flex-col gap-0.5 leading-[1.05]">
-                    <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                      <Link
-                        to="/players/$player"
-                        params={{ player: row.player }}
-                        className="truncate rounded-sm font-heading text-[1.5625rem] text-foreground outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-[1.75rem]"
-                      >
-                        {name}
-                      </Link>
-                      {row.player === me && <span className="rounded-sm bg-yellow px-1.5 font-heading text-sm text-ink sm:text-[0.9375rem]">{t.you}</span>}
-                    </span>
-                    <span className="flex items-center gap-2 sm:hidden">
-                      <Pips won={row.best ?? 0} size="sm" />
-                      <span className="sr-only">{combatsLabel(row.best)}</span>
-                      <span className="font-heading text-[1.0625rem] whitespace-nowrap text-muted-foreground">
-                        {row.wins}–{row.losses} · {row.gamesWon}–{row.gamesLost}
+        <div role="rowgroup">
+          {league.standings.map((row) => {
+            const name = nameOf(row.player);
+            const note = tieNote(row, nameOf);
+            const first = row.place === 1;
+            const eggs = eggsOf(row.player);
+            const open = league.admin && editing === row.player;
+            const toggle = () => setEditing(open ? null : row.player);
+            return (
+              <div key={row.player} className={cn("border-b-2 border-border/60", row.player === me && "bg-yellow/6")}>
+                <div role="row" className={cn("grid min-h-17 items-center gap-2.5 py-2 pr-2 pl-1 text-foreground hover:bg-row-hi/60 sm:min-h-20 sm:gap-0 sm:p-0", columns)}>
+                  <span role="cell" className={cn("text-center font-heading text-[2rem] sm:text-5xl", first ? "text-yellow" : "text-faint")}>
+                    {row.place}
+                  </span>
+                  <span role="cell" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                    <PlayerBadge name={name} colour={playerColour(name)} size="row" />
+                    <span className="flex min-w-0 flex-col gap-1 leading-[1.05]">
+                      <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                        <Link
+                          to="/players/$player"
+                          params={{ player: row.player }}
+                          className="truncate rounded-sm font-heading text-[1.625rem] text-foreground outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-3xl"
+                        >
+                          {name}
+                        </Link>
+                        {row.player === me && <span className="rounded-sm bg-yellow px-1.5 font-heading text-sm text-ink sm:text-[0.9375rem]">{t.you}</span>}
                       </span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                        <Pips won={row.best ?? 0} size="sm" />
+                        <span className="sr-only">{combatsLabel(row.best)}</span>
+                        <span className="font-heading text-[1.0625rem] whitespace-nowrap text-muted-foreground">
+                          {row.wins}–{row.losses} · {row.gamesWon}–{row.gamesLost}
+                        </span>
+                      </span>
+                      <span className="flex sm:hidden">
+                        {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} compact /> : <EggsLine won={row.eggsWon} eggs={eggs} />}
+                      </span>
+                      {note && <span className="text-xs font-bold text-muted-foreground sm:text-[0.8125rem]">{note}</span>}
                     </span>
-                    <span className="sm:hidden">
-                      <EggsLine won={row.eggsWon} eggs={eggs} />
-                    </span>
-                    {note && <span className="text-xs font-bold text-muted-foreground sm:text-[0.8125rem]">{note}</span>}
                   </span>
-                </span>
-                <span role="cell" className="flex flex-col items-end leading-[0.95] sm:items-center">
-                  <span className={cn("font-heading text-4xl sm:text-[2.5rem]", first ? "text-yellow" : "text-foreground")}>{row.points}</span>
-                  <span className="font-heading text-sm text-muted-foreground sm:hidden">{t.pts(row.points)}</span>
-                </span>
-                <span role="cell" className="hidden text-center font-heading text-[1.625rem] sm:block">
-                  {row.wins}–{row.losses}
-                </span>
-                <span role="cell" className="hidden text-center font-heading text-2xl text-muted-foreground sm:block">
-                  {row.gamesWon}–{row.gamesLost}
-                </span>
-                <span role="cell" className="hidden text-center font-heading text-2xl text-muted-foreground sm:block">
-                  {row.fainted}
-                </span>
-                <span role="cell" className="hidden justify-center sm:flex">
-                  <Pips won={row.best ?? 0} size="md" />
-                  <span className="sr-only">{combatsLabel(row.best)}</span>
-                </span>
-                <span role="cell" className="hidden items-center justify-center gap-1.5 sm:flex">
-                  <EggsCell won={row.eggsWon} eggs={eggs} />
-                  {league.admin && <EggsPen name={name} open={open} onClick={toggle} size="sm" />}
-                </span>
-                {league.admin && (
-                  <span role="cell" className="sm:hidden">
-                    <EggsPen name={name} open={open} onClick={toggle} size="lg" />
+                  <span role="cell" className="flex flex-col items-end leading-[0.95] sm:items-center">
+                    <span className={cn("font-heading text-4xl sm:text-[2.75rem]", first ? "text-yellow" : "text-foreground")}>{row.points}</span>
+                    <span className="font-heading text-sm text-muted-foreground sm:hidden">{t.pts(row.points)}</span>
                   </span>
+                  <span role="cell" className="hidden text-center font-heading text-[1.625rem] sm:block">
+                    {row.wins}–{row.losses}
+                  </span>
+                  <span role="cell" className="hidden text-center font-heading text-2xl text-muted-foreground sm:block">
+                    {row.gamesWon}–{row.gamesLost}
+                  </span>
+                  <span role="cell" className="hidden text-center font-heading text-2xl text-muted-foreground sm:block">
+                    {row.fainted}
+                  </span>
+                  <span role="cell" className="hidden items-center justify-center gap-2 sm:flex">
+                    <Pips won={row.best ?? 0} size="md" />
+                    <span className="sr-only">{combatsLabel(row.best)}</span>
+                  </span>
+                  <span role="cell" className="hidden items-center justify-center sm:flex">
+                    {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} /> : <EggsCell won={row.eggsWon} eggs={eggs} />}
+                  </span>
+                </div>
+                {open && (
+                  <EggsEditor
+                    key={`${row.player}:${eggs.count}:${eggs.set?.at ?? ""}`}
+                    number={league.number}
+                    player={row.player}
+                    name={name}
+                    won={row.eggsWon}
+                    eggs={eggs}
+                    onDone={onChange}
+                    onClose={() => setEditing(null)}
+                  />
                 )}
               </div>
-              {open && (
-                <EggsEditor
-                  key={`${row.player}:${eggs.count}:${eggs.set?.at ?? ""}`}
-                  number={league.number}
-                  player={row.player}
-                  name={name}
-                  won={row.eggsWon}
-                  eggs={eggs}
-                  onDone={onChange}
-                  onClose={() => setEditing(null)}
-                />
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -389,275 +449,293 @@ function hiddenPlayed(league: League): number {
   return league.rounds.reduce((sum, round) => sum + (round.hidden ? round.hidden.pairs - round.hidden.toPlay : 0), 0);
 }
 
-function Mine({ league, me, nameOf }: Named & { me: string }) {
-  const mine = league.rounds.flatMap((round) => round.matches.filter((m) => m.a === me || m.b === me).map((match) => ({ round, match })));
-  const next = mine.find(({ match }) => !played(match));
-  const held = league.rounds.find((round) => round.hidden?.yours);
-  return (
-    <aside aria-label={t.youInLeague} className="flex flex-col gap-3.5">
-      {next ? (
-        <NextMatch number={league.number} round={next.round} match={next.match} me={me} nameOf={nameOf} />
-      ) : (
-        held && <HeldBack number={league.number} round={held} />
-      )}
-      <section aria-labelledby="yours" className="flex flex-col gap-2 rounded-[18px] border-3 bg-card px-3.5 pt-3.5 pb-4 sm:px-4.5 sm:pt-4 sm:pb-4.5">
-        <h2 id="yours" className="m-0 mb-1 font-heading text-[1.625rem] font-normal">
-          {t.yourRounds}
-        </h2>
-        {mine.map(({ round, match }) => {
-          const home = match.a === me;
-          const done = played(match);
-          const won = winnerOf(match) === me;
-          return (
-            <Link
-              key={match.id}
-              to={MATCH}
-              params={{ number: String(league.number), id: match.id }}
-              className={cn(
-                "grid min-h-11.5 grid-cols-[34px_26px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[10px] border-3 bg-box px-3 text-foreground sm:grid-cols-[44px_30px_minmax(0,1fr)_auto]",
-                matchRow,
-              )}
-            >
-              <span className="font-heading text-lg text-muted-foreground">{t.short(round.number)}</span>
-              <span
-                className={cn(
-                  "grid size-6.5 place-items-center rounded-md font-heading text-lg text-ink",
-                  !done ? "bg-cell-hi" : won ? "bg-green" : "bg-coral",
-                )}
-              >
-                {!done ? "·" : won ? t.won : t.lost}
-              </span>
-              <span className="truncate font-heading text-[1.375rem] sm:text-[1.4375rem]">{t.vs(nameOf(home ? match.b : match.a))}</span>
-              <span className={cn("font-heading text-[1.4375rem] sm:text-2xl", won ? "text-yellow" : "text-foreground")}>
-                {score(match, home ? "a" : "b") ?? ""}
-              </span>
-            </Link>
-          );
-        })}
-      </section>
-    </aside>
-  );
-}
-
-function NextMatch({ number, round, match, me, nameOf }: { number: number; round: LeagueRound; match: LeagueMatch; me: string; nameOf: (id: string) => string }) {
-  const other = nameOf(match.a === me ? match.b : match.a);
-  return (
-    <Link
-      to={MATCH}
-      params={{ number: String(number), id: match.id }}
-      aria-labelledby="next"
-      aria-describedby="next-match"
-      className={cn("flex flex-col gap-3 rounded-[18px] border-3 border-primary bg-card px-3.5 pt-3.5 pb-4 text-foreground sm:px-4.5 sm:pt-4 sm:pb-4.5", matchRow)}
-    >
-      <span id="next" className="font-heading text-xl text-primary">
-        {t.next}
-      </span>
-      <span className="flex items-center gap-3">
-        <PlayerBadge name={other} colour={playerColour(other)} size="sm" />
-        <span id="next-match" className="flex min-w-0 flex-1 flex-col leading-[1.1]">
-          <span className="truncate font-heading text-[1.75rem] sm:text-3xl">{t.vs(other)}</span>
-          <span className="text-[0.8125rem] font-bold text-muted-foreground sm:text-sm">{t.stage(round.number, round.milestone)}</span>
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-function HeldBack({ number, round }: { number: number; round: LeagueRound }) {
-  const upload = round.hidden?.yours === "upload";
-  return (
-    <Link
-      to={upload ? "/series/$number" : "/teams"}
-      params={upload ? { number: String(number) } : undefined}
-      aria-labelledby="next"
-      aria-describedby="next-match"
-      className={cn("flex flex-col gap-3 rounded-[18px] border-3 border-primary bg-card px-3.5 pt-3.5 pb-4 text-foreground sm:px-4.5 sm:pt-4 sm:pb-4.5", matchRow)}
-    >
-      <span id="next" className="font-heading text-xl text-primary">
-        {t.next}
-      </span>
-      <span id="next-match" className="flex min-w-0 flex-col leading-[1.1]">
-        <span className="font-heading text-[1.75rem] sm:text-3xl">{upload ? t.waiting(round.milestone) : t.lockToSee}</span>
-        <span className="text-[0.8125rem] font-bold text-muted-foreground sm:text-sm">{t.stage(round.number, round.milestone)}</span>
-      </span>
-    </Link>
-  );
-}
-
-function Latest({ league, nameOf }: { league: League; nameOf: (id: string) => string }) {
-  const results = league.rounds
-    .flatMap((round) => round.matches.filter(played).map((match) => ({ round, match })))
-    .reverse()
-    .slice(0, 5);
-  return (
-    <aside aria-label={t.now} className="flex flex-col gap-3.5">
-      <section aria-labelledby="latest" className="flex flex-col gap-2 rounded-[18px] border-3 bg-card px-3.5 pt-3.5 pb-4 sm:px-4.5 sm:pt-4 sm:pb-4.5">
-        <h2 id="latest" className="m-0 mb-1 font-heading text-[1.625rem] font-normal">
-          {t.latest}
-        </h2>
-        {results.length === 0 && <p className="m-0 font-heading text-xl text-faint">{t.noResults}</p>}
-        {results.map(({ round, match }) => {
-          const winner = winnerOf(match);
-          return (
-            <Link
-              key={match.id}
-              to={MATCH}
-              params={{ number: String(league.number), id: match.id }}
-              className={cn(
-                "grid min-h-11.5 grid-cols-[44px_minmax(0,1fr)_56px_minmax(0,1fr)] items-center gap-2 rounded-[10px] border-3 bg-box px-3 font-heading text-foreground sm:grid-cols-[64px_minmax(0,1fr)_56px_minmax(0,1fr)]",
-                matchRow,
-              )}
-            >
-              <span className="text-[1.0625rem] text-muted-foreground">{t.short(round.number)}</span>
-              <span className={cn("truncate text-[1.375rem]", winner === match.a ? "text-yellow" : "text-muted-foreground")}>{nameOf(match.a)}</span>
-              <span className="text-center text-[1.375rem]">{score(match)}</span>
-              <span className={cn("truncate text-right text-[1.375rem]", winner === match.b ? "text-yellow" : "text-muted-foreground")}>{nameOf(match.b)}</span>
-            </Link>
-          );
-        })}
-      </section>
-    </aside>
-  );
-}
-
-function Rounds({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
-  const [draft, setDraft] = useState<PairsInput | null>(null);
-  const last = league.rounds.at(-1)?.number;
-  const unopened = league.admin
-    ? league.roundMilestones.map((milestone, index) => ({ number: index + 1, milestone })).filter((m) => !league.rounds.some((r) => r.number === m.number))
-    : [];
+function TableView({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   return (
     <>
-      {league.admin && <RoundAdmin league={league} draft={draft} onDraft={setDraft} onChange={onChange} />}
-      {league.rounds.length === 0 && (
-        <p className={cn("m-0 rounded-[18px] border-3 border-dashed bg-box px-5 py-8 text-center font-heading text-2xl text-faint", league.admin && "sm:hidden")}>{t.noRounds}</p>
-      )}
-      {(league.rounds.length > 0 || league.admin) && (
-        <div className="flex flex-col-reverse gap-3.5 sm:grid sm:grid-cols-2 lg:grid-cols-5">
-          {league.rounds.map((round) =>
-            draft && round.number === last ? (
-              <PairsCard key={round.number} league={league} round={round} draft={draft} onDraft={setDraft} nameOf={nameOf} />
-            ) : (
-              <RoundCard key={round.number} number={league.number} round={round} current={round.number === last} me={me} nameOf={nameOf} />
-            ),
-          )}
-          {unopened.map((m) => (
-            <UnopenedCard key={m.number} number={m.number} milestone={m.milestone} matches={Math.floor(league.players.length / 2)} />
-          ))}
-        </div>
-      )}
-      {league.rounds.at(-1)?.matches.some((m) => !played(m)) && !draft && <TeamStatesKey />}
+      <StandingsTable league={league} me={me} nameOf={nameOf} onChange={onChange} />
       {league.rounds.length > 0 && <HeadToHead league={league} me={me} nameOf={nameOf} />}
     </>
   );
 }
 
-function RoundCard({ number, round, current, me, nameOf }: { number: number; round: LeagueRound; current: boolean; me: string | null; nameOf: (id: string) => string }) {
-  const left = round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0);
+function Matchday({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
+  const [draft, setDraft] = useState<PairsInput | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const last = league.rounds.at(-1)?.number ?? null;
+  const round = league.rounds.find((r) => r.number === picked) ?? league.rounds.at(-1);
+  const left = round ? round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0) : 0;
+  const hidden = round?.hidden;
+  const table = round ? (league.after[league.rounds.indexOf(round)] ?? league.standings) : league.standings;
+  const placeOf = (id: string) => table.find((row) => row.player === id)?.place ?? null;
   return (
-    <section
-      aria-label={t.round(round.number)}
-      className={cn("flex flex-col gap-2 rounded-[18px] border-3 bg-card px-3 pt-3 pb-3.5 sm:gap-2.5 sm:px-3.5 sm:pt-3.5 sm:pb-4", current && "border-primary")}
-    >
-      <div className="flex flex-wrap items-baseline gap-x-2.5 px-0.5 sm:flex-col sm:gap-0.5">
-        <span className="flex items-baseline gap-2.5">
-          <h2 className="m-0 font-heading text-[1.75rem] font-normal sm:text-3xl">{t.round(round.number)}</h2>
-          <span className="font-heading text-[1.1875rem] text-muted-foreground sm:text-xl">{round.milestone}</span>
-          {round.mode === "closed" && <span className="rounded-sm bg-cell px-1.5 font-heading text-[0.9375rem] text-subtle">{modeName(round.mode)}</span>}
-        </span>
-        <span className="flex-1 sm:hidden" />
-        <span className={cn("font-heading text-[1.1875rem] sm:text-xl", left ? "text-warning" : "text-green")}>{left ? t.toPlay(left) : t.allPlayed}</span>
-      </div>
-      {round.matches.map((match) => (
-        <MatchBox key={match.id} number={number} match={match} mine={match.a === me || match.b === me} states={current && !played(match)} nameOf={nameOf} />
-      ))}
-      {round.hidden && (
-        <p className="m-0 rounded-xl border-3 border-dashed bg-box px-3 py-2.5 font-heading text-lg text-subtle">
-          {round.hidden.yours === "upload" ? t.waiting(round.milestone) : round.hidden.yours === "lock" ? t.lockToSeeAll : t.hiddenPairs(round.hidden.pairs)}
-        </p>
+    <>
+      {league.admin && <RoundAdmin league={league} draft={draft} onDraft={setDraft} onChange={onChange} />}
+      {!round ? (
+        <p className="m-0 py-10 text-center font-heading text-3xl text-faint">{t.noRounds}</p>
+      ) : (
+        <section aria-labelledby="round-title" className="flex flex-col gap-4 sm:gap-5">
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+            <h2 id="round-title" className="m-0 font-heading text-[2.5rem] leading-[0.85] font-normal sm:text-5xl">
+              {t.round(round.number)}
+            </h2>
+            <span className="font-heading text-xl text-muted-foreground sm:text-2xl">{round.milestone}</span>
+            {round.mode === "closed" && <span className="rounded-md bg-cell px-2 font-heading text-xl text-subtle">{modeName(round.mode)}</span>}
+            <span className={cn("font-heading text-xl sm:text-2xl", left ? "text-warning" : "text-green")}>{left ? t.toPlay(left) : t.allPlayed}</span>
+            <div role="radiogroup" aria-label={t.pickRound} className="flex w-full gap-1.5 sm:ml-auto sm:w-auto">
+              {league.roundMilestones.map((milestone, index) => {
+                const number = index + 1;
+                const opened = league.rounds.some((r) => r.number === number);
+                const on = number === round.number;
+                return (
+                  <button
+                    key={milestone}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={t.stage(number, milestone)}
+                    disabled={!opened}
+                    onClick={() => setPicked(number === last ? null : number)}
+                    className={cn(
+                      "h-10 flex-1 rounded-[9px] border-3 pb-0.5 font-heading text-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-12 sm:flex-none",
+                      on ? "border-primary bg-border text-white" : opened ? "cursor-pointer border-border text-muted-foreground hover:border-primary hover:text-white" : "border-dashed border-cell text-faint",
+                    )}
+                  >
+                    {t.short(number)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {draft && round.number === last ? (
+            <PairsCard league={league} round={round} draft={draft} onDraft={setDraft} nameOf={nameOf} />
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-3 p-0 sm:gap-3.5">
+              {round.matches.map((match) => (
+                <li key={match.id}>
+                  <FightBanner number={league.number} match={match} mine={match.a === me || match.b === me} states={round.number === last && !played(match)} nameOf={nameOf} placeOf={placeOf} />
+                </li>
+              ))}
+              {Array.from({ length: hidden?.pairs ?? 0 }, (_, at) => (
+                <li key={`hidden-${at}`}>
+                  <HiddenBanner />
+                </li>
+              ))}
+            </ol>
+          )}
+          {hidden && (
+            <p className="m-0 font-heading text-xl text-subtle sm:text-2xl">
+              {hidden.yours === "upload" ? t.waiting(round.milestone) : hidden.yours === "lock" ? t.lockToSeeAll : t.hiddenPairs(hidden.pairs)}
+            </p>
+          )}
+          {round.bye && <p className="m-0 font-heading text-xl text-muted-foreground sm:text-2xl">{t.bye(nameOf(round.bye))}</p>}
+          <RoundRecap round={round} nameOf={nameOf} />
+        </section>
       )}
-      {round.bye && <span className="px-0.5 font-heading text-lg text-muted-foreground">{t.bye(nameOf(round.bye))}</span>}
-    </section>
+      {league.standings.length > 0 && <Skyline league={league} me={me} nameOf={nameOf} round={round ?? null} />}
+    </>
   );
 }
 
 const MATCH = "/series/$number/league/matches/$id";
 
-const matchRow = "outline-none hover:border-primary hover:bg-row-hi focus-visible:ring-3 focus-visible:ring-ring/50";
-
 const TEAM_TONE: Record<RoundTeamState, string> = { locked: "text-green", building: "text-warning", save: "text-faint" };
 
-function TeamStatesKey() {
-  return (
-    <p className="m-0 flex flex-wrap items-center gap-x-5.5 gap-y-1 rounded-[14px] border-3 bg-box px-5 py-3.5 font-heading text-xl text-subtle">
-      <span className="text-muted-foreground">{t.roundTeams}</span>
-      {(Object.keys(TEAM_TONE) as RoundTeamState[]).map((state) => (
-        <span key={state} className={TEAM_TONE[state]}>
-          {t.teamStates[state]}
-        </span>
-      ))}
-    </p>
-  );
+const BANNER = "grid h-18 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center overflow-hidden rounded-2xl bg-box sm:h-21";
+
+function tint(a: string, b: string): CSSProperties {
+  const fill = (name: string) => `color-mix(in srgb, var(--player-${playerColour(name) + 1}) 30%, var(--box))`;
+  return { backgroundImage: `linear-gradient(90deg, ${fill(a)} 0%, var(--box) 44%, var(--box) 56%, ${fill(b)} 100%)` };
 }
 
-function TeamState({ state, className }: { state: RoundTeamState; className?: string }) {
-  return <span className={cn("font-heading text-[1.0625rem] whitespace-nowrap", TEAM_TONE[state], className)}>{t.teamStates[state]}</span>;
-}
-
-function MatchBox({ number, match, mine, states, nameOf }: { number: number; match: LeagueMatch; mine: boolean; states: boolean; nameOf: (id: string) => string }) {
+function FightBanner({
+  number,
+  match,
+  mine,
+  states,
+  nameOf,
+  placeOf,
+}: {
+  number: number;
+  match: LeagueMatch;
+  mine: boolean;
+  states: boolean;
+  nameOf: (id: string) => string;
+  placeOf: (id: string) => number | null;
+}) {
   const done = played(match);
   const winner = winnerOf(match);
-  const sides = [
-    { id: match.a, games: match.gamesA, team: match.teamA },
-    { id: match.b, games: match.gamesB, team: match.teamB },
-  ];
   const label = t.matchLabel(nameOf(match.a), nameOf(match.b), score(match));
-  const border = cn("rounded-xl border-3 bg-box group-hover:border-primary group-hover:bg-row-hi", done ? "border-solid" : "border-dashed", mine ? "border-trophy-rim" : "border-border");
+  const side = (id: string, team: RoundTeamState, fainted: number | null, right: boolean) => {
+    const name = nameOf(id);
+    const place = placeOf(id);
+    const facts = [place === null ? null : `#${place}`, winner === id ? t.winner : null, done && fainted !== null ? t.faintedN(fainted) : null].filter(Boolean).join(" · ");
+    return (
+      <span aria-hidden="true" className={cn("flex min-w-0 items-center gap-2.5 sm:gap-5", right ? "flex-row-reverse pr-3 sm:pr-8" : "pl-3 sm:pl-8", winner && winner !== id && "opacity-50 grayscale")}>
+        <PlayerBadge name={name} colour={playerColour(name)} size="row" />
+        <span className={cn("flex h-8.5 min-w-0 flex-col justify-center gap-0.5 leading-none sm:h-12.5", right && "items-end")}>
+          <span className={cn("max-w-full flex-none truncate font-heading text-2xl leading-none sm:text-[2rem]", winner === id ? "text-yellow" : "text-white")}>{name}</span>
+          <span className={cn("max-w-full flex-none truncate font-heading text-sm sm:text-lg", states ? TEAM_TONE[team] : "text-muted-foreground")}>
+            {states ? t.teamStates[team] : facts || "\u00a0"}
+          </span>
+        </span>
+      </span>
+    );
+  };
   return (
     <Link
       to={MATCH}
       params={{ number: String(number), id: match.id }}
       aria-label={states ? `${label}; ${t.teamsLabel(nameOf(match.a), t.teamStates[match.teamA], nameOf(match.b), t.teamStates[match.teamB])}` : label}
-      className="group rounded-xl text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      style={tint(nameOf(match.a), nameOf(match.b))}
+      className={cn(BANNER, "text-foreground outline-3 outline-offset-0 hover:outline-primary focus-visible:outline-primary", mine ? "outline-trophy-rim" : "outline-transparent")}
     >
-      <div aria-hidden="true" className={cn(border, "grid min-h-12 grid-cols-[minmax(0,1fr)_54px_minmax(0,1fr)] items-center gap-1.5 px-2.5 sm:hidden", states && "py-1.5")}>
-        {sides.map((side, index) => {
-          const name = nameOf(side.id);
-          return (
-            <span
-              key={side.id}
-              className={cn("flex min-w-0 items-center gap-2", index === 1 && "order-last flex-row-reverse", winner && winner !== side.id && "opacity-55")}
-            >
-              <PlayerBadge name={name} colour={playerColour(name)} size="cell" />
-              <span className={cn("flex min-w-0 flex-col", index === 1 && "items-end")}>
-                <span className={cn("truncate font-heading text-[1.375rem]", winner === side.id ? "text-yellow" : "text-foreground")}>{name}</span>
-                {states && <TeamState state={side.team} className="-mt-1 leading-none" />}
-              </span>
-            </span>
-          );
-        })}
-        <span className={cn("text-center font-heading text-2xl", done ? "text-foreground" : "text-faint")}>{score(match) ?? "–"}</span>
-      </div>
-      <div aria-hidden="true" className={cn(border, "hidden flex-col overflow-hidden sm:flex")}>
-        {sides.map((side, index) => {
-          const name = nameOf(side.id);
-          return (
-            <span
-              key={side.id}
-              className={cn("flex min-h-10 items-center gap-2.5 px-3", index === 1 && "border-t-2 border-cell", winner && winner !== side.id && "opacity-55")}
-            >
-              <PlayerBadge name={name} colour={playerColour(name)} size="cell" />
-              <span className={cn("min-w-0 flex-1 truncate font-heading text-[1.4375rem]", winner === side.id ? "text-yellow" : "text-foreground")}>{name}</span>
-              {states ? (
-                <TeamState state={side.team} />
-              ) : (
-                <span className={cn("font-heading text-[1.625rem]", winner === side.id ? "text-yellow" : "text-foreground")}>{side.games ?? ""}</span>
-              )}
-            </span>
-          );
-        })}
-      </div>
+      {side(match.a, match.teamA, match.faintedA, false)}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mx-1 grid h-11 w-18 -skew-x-12 place-items-center rounded-lg border-3 border-ink sm:mx-3 sm:h-14 sm:w-32",
+          done ? "bg-ink" : "bg-round",
+          !done && mine && "animate-track-bob motion-reduce:animate-none",
+        )}
+      >
+        <span className="skew-x-12 font-heading text-3xl leading-none whitespace-nowrap text-white tabular-nums sm:text-[2.75rem]">{score(match) ?? t.vsMark}</span>
+      </span>
+      {side(match.b, match.teamB, match.faintedB, true)}
     </Link>
+  );
+}
+
+function HiddenBanner() {
+  const unknown = (right: boolean) => (
+    <span aria-hidden="true" className={cn("flex items-center gap-2.5 sm:gap-5", right ? "flex-row-reverse pr-3 sm:pr-8" : "pl-3 sm:pl-8")}>
+      <span className="grid size-8.5 place-items-center rounded-lg border-3 border-dashed border-cell-hi font-heading text-2xl text-faint sm:size-10 sm:text-[1.625rem]">?</span>
+      <span className="font-heading text-2xl text-faint sm:text-[2.125rem]">???</span>
+    </span>
+  );
+  return (
+    <div role="group" aria-label={t.hiddenPair} className={cn(BANNER, "border-3 border-dashed border-cell")}>
+      {unknown(false)}
+      <span aria-hidden="true" className="mx-1 grid h-11 w-18 -skew-x-12 place-items-center rounded-lg border-3 border-ink bg-cell sm:mx-3 sm:h-14 sm:w-32">
+        <span className="skew-x-12 font-heading text-3xl leading-none text-faint sm:text-[2.75rem]">{t.vsMark}</span>
+      </span>
+      {unknown(true)}
+    </div>
+  );
+}
+
+function RoundRecap({ round, nameOf }: { round: LeagueRound; nameOf: (id: string) => string }) {
+  const done = round.matches.filter(played);
+  if (done.length === 0) return null;
+  const total = round.matches.length + (round.hidden?.pairs ?? 0);
+  const sweeps = done.filter((m) => Math.min(m.gamesA ?? 0, m.gamesB ?? 0) === 0).length;
+  const sides = done.flatMap((m) => [
+    { id: m.a, fainted: m.faintedA ?? 0 },
+    { id: m.b, fainted: m.faintedB ?? 0 },
+  ]);
+  const fainted = sides.reduce((sum, side) => sum + side.fainted, 0);
+  const worst = sides.reduce((top, side) => (side.fainted > top.fainted ? side : top), sides[0]!);
+  const stats = [
+    { value: `${done.length}/${total}`, label: t.recapPlayed },
+    { value: String(sweeps), label: t.recapSweeps },
+    { value: String(fainted), label: t.recapFainted },
+    { value: nameOf(worst.id), label: t.recapMost(worst.fainted) },
+  ];
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-y-4 border-y-2 border-border/60 py-4 sm:grid-cols-4 sm:py-5">
+      {stats.map((stat, at) => (
+        <div key={stat.label} className={cn("flex flex-col-reverse items-center gap-0.5 px-2", at % 2 === 1 && "border-l-2 border-border/60", at === 2 && "sm:border-l-2")}>
+          <dt className="text-center font-heading text-base text-muted-foreground sm:text-lg">{stat.label}</dt>
+          <dd className="m-0 max-w-full truncate font-heading text-[2rem] leading-none sm:text-[2.5rem]">{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Skyline({ league, me, nameOf, round }: Named & { round: LeagueRound | null }) {
+  const gained = new Set((round?.matches ?? []).map(winnerOf).filter((id): id is string => id !== null));
+  const at = round ? league.rounds.findIndex((r) => r.number === round.number) : -1;
+  const back = at >= 0 && at < league.rounds.length - 1;
+  const rows = back ? (league.after[at] ?? league.standings) : league.standings;
+  const columns = { gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` };
+  const segment = "relative grid w-full place-items-center border-3 border-ink font-heading text-lg leading-none text-ink shadow-[inset_0_-4px_0_var(--edge)] sm:text-2xl";
+  const blocks = { backgroundImage: "repeating-linear-gradient(to top, transparent 0 calc(var(--unit) - 2px), var(--edge) calc(var(--unit) - 2px) var(--unit))" };
+  return (
+    <section aria-labelledby="sky-title" className="flex flex-col gap-4 sm:gap-5">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <h2 id="sky-title" className="m-0 font-heading text-[2.25rem] leading-none font-normal sm:text-[2.5rem]">
+          {back && round ? t.standingsAfter(round.number) : t.standings}
+        </h2>
+        <span aria-hidden="true" className="flex flex-wrap items-center gap-x-4 gap-y-1 font-heading text-lg text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-3.5 rounded-[4px] border-2 border-ink bg-cyan" />
+            {t.fromWins}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-3.5 rounded-[4px] border-2 border-ink bg-yellow" />
+            {t.fromCombats}
+          </span>
+          {round && gained.size > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="rounded-sm bg-green px-1.5 text-sm leading-5 text-ink sm:text-base">+{POINTS_PER_WIN}</span>
+              {t.wonIn(round.number)}
+            </span>
+          )}
+        </span>
+      </div>
+      <ol className="m-0 grid list-none items-end gap-2 border-b-3 border-border p-0 [--unit:0.875rem] sm:gap-8 sm:px-10 sm:[--unit:1.375rem]" style={columns}>
+        {rows.map((row) => {
+          const name = nameOf(row.player);
+          const wins = row.wins * POINTS_PER_WIN;
+          const combats = row.points - wins;
+          const fresh = gained.has(row.player);
+          return (
+            <li key={row.player} className="min-w-0">
+              <Link
+                to="/players/$player"
+                params={{ player: row.player }}
+                aria-label={`${t.skyLabel(row.place, name, row.points, row.wins, row.losses)}; ${t.pointsFrom(wins, combats)}${fresh && round ? `; ${t.gainedIn(round.number)}` : ""}`}
+                className="group flex flex-col items-center gap-2 rounded-t-lg pt-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
+              >
+                <span aria-hidden="true" className="flex items-center gap-1.5">
+                  <span className={cn("font-heading text-[1.75rem] leading-none sm:text-[2.75rem]", row.place === 1 ? "text-yellow" : "text-white")}>{row.points}</span>
+                  {fresh && <span className="rounded-sm bg-green px-1 font-heading text-sm leading-5 text-ink sm:px-1.5 sm:text-base">+{POINTS_PER_WIN}</span>}
+                </span>
+                <span aria-hidden="true" className="transition-transform group-hover:-translate-y-1 motion-reduce:transition-none">
+                  <PlayerBadge name={name} colour={playerColour(name)} size="row" />
+                </span>
+                <span aria-hidden="true" className="flex w-full flex-col-reverse">
+                  {wins > 0 && (
+                    <span className={cn(segment, "bg-cyan", combats === 0 && "rounded-t-md")} style={{ ...blocks, height: `calc(${wins} * var(--unit))` }}>
+                      {wins}
+                    </span>
+                  )}
+                  {combats > 0 && (
+                    <span className={cn(segment, "rounded-t-md bg-yellow", wins > 0 && "border-b-0")} style={{ ...blocks, height: `calc(${combats} * var(--unit))` }}>
+                      {combats}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <div aria-hidden="true" className="grid gap-2 sm:gap-8 sm:px-10" style={columns}>
+        {rows.map((row) => (
+          <span key={row.player} className="flex min-w-0 flex-col items-center gap-0.5 font-heading leading-none">
+            <span className="flex max-w-full items-baseline gap-1.5">
+              <span className={cn("text-base sm:text-xl", row.place === 1 ? "text-yellow" : "text-muted-foreground")}>#{row.place}</span>
+              <span className="truncate text-lg sm:text-[1.625rem]">{nameOf(row.player)}</span>
+            </span>
+            <span className="text-sm text-muted-foreground sm:text-lg">
+              {row.wins}–{row.losses}
+            </span>
+            {row.player === me && <span className="mt-1 rounded-sm bg-yellow px-1.5 text-sm text-ink sm:text-base">{t.you}</span>}
+          </span>
+        ))}
+      </div>
+    </section>
   );
 }
 

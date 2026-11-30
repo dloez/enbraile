@@ -10,20 +10,20 @@ import { overrideDone } from "../../shared/series";
 const t = messages({
   en: {
     failed: "Something went wrong",
-    eggs: (n: number) => `${n} ${n === 1 ? "egg" : "eggs"}`,
-    hatched: (n: number) => `${n} hatched`,
-    by: (name: string) => `by ${name}`,
-    fromApp: "from the app",
+    imported: "imported",
+    setBy: (name: string) => `set by ${name}`,
+    hatchedWord: "hatched",
+    eggsLabel: "Eggs",
     setTitle: (by: string, at: string, saved: number | null) => `Set by ${by}, ${at}. ${saved === null ? "No save yet." : `The save counts ${saved}.`}`,
     importTitle: (at: string, saved: number | null) =>
-      `Brought from the app, ${at}; a save uploaded after it takes over. ${saved === null ? "No save yet." : `The save counts ${saved}.`}`,
+      `Imported with the league, ${at}; a save uploaded after it takes over. ${saved === null ? "No save yet." : `The save counts ${saved}.`}`,
     fromSave: "Counted from the latest save",
     noSave: "No save yet",
     pen: "Set hatched eggs",
     penLabel: (name: string) => `Set ${name}'s hatched eggs`,
     title: (name: string) => `Hatched eggs · ${name}`,
     setNote: (by: string, at: string, saved: number | null) => `Set by ${by}, ${at} · ${saved === null ? "no save yet" : `the save counts ${saved}`}`,
-    importNote: (at: string, saved: number | null) => `Brought from the app, ${at} · ${saved === null ? "no save yet" : `the save counts ${saved}`}`,
+    importNote: (at: string, saved: number | null) => `Imported with the league, ${at} · ${saved === null ? "no save yet" : `the save counts ${saved}`}`,
     saveNote: (n: number) => `Counted from the latest save: ${n}`,
     fewer: "One fewer",
     more: "One more",
@@ -35,21 +35,21 @@ const t = messages({
   },
   es: {
     failed: "Algo ha fallado",
-    eggs: (n: number) => `${n} ${n === 1 ? "huevo" : "huevos"}`,
-    hatched: (n: number) => `${n} ${n === 1 ? "eclosionado" : "eclosionados"}`,
-    by: (name: string) => `por ${name}`,
-    fromApp: "de la app",
+    imported: "importado",
+    setBy: (name: string) => `puesto por ${name}`,
+    hatchedWord: "eclosionados",
+    eggsLabel: "Huevos",
     setTitle: (by: string, at: string, saved: number | null) =>
       `Puesto por ${by}, ${at}. ${saved === null ? "Aún sin partida." : `La partida cuenta ${saved}.`}`,
     importTitle: (at: string, saved: number | null) =>
-      `Traído de la app, ${at}; una partida subida después lo sustituye. ${saved === null ? "Aún sin partida." : `La partida cuenta ${saved}.`}`,
+      `Importado con la liga, ${at}; una partida subida después lo sustituye. ${saved === null ? "Aún sin partida." : `La partida cuenta ${saved}.`}`,
     fromSave: "Contados de la última partida",
     noSave: "Aún sin partida",
     pen: "Poner huevos eclosionados",
     penLabel: (name: string) => `Poner los huevos eclosionados de ${name}`,
     title: (name: string) => `Huevos eclosionados · ${name}`,
     setNote: (by: string, at: string, saved: number | null) => `Puesto por ${by}, ${at} · ${saved === null ? "aún sin partida" : `la partida cuenta ${saved}`}`,
-    importNote: (at: string, saved: number | null) => `Traído de la app, ${at} · ${saved === null ? "aún sin partida" : `la partida cuenta ${saved}`}`,
+    importNote: (at: string, saved: number | null) => `Importado con la liga, ${at} · ${saved === null ? "aún sin partida" : `la partida cuenta ${saved}`}`,
     saveNote: (n: number) => `Contados de la última partida: ${n}`,
     fewer: "Uno menos",
     more: "Uno más",
@@ -79,41 +79,38 @@ function note(eggs: HatchedEggs): string {
   return eggs.saved === null ? t.noSave : t.saveNote(eggs.saved);
 }
 
-function setter(set: NonNullable<HatchedEggs["set"]>): string {
-  return set.by === null ? t.fromApp : t.by(set.by);
+function source(eggs: HatchedEggs, admin: boolean): string | null {
+  if (!admin || !eggs.set) return null;
+  return eggs.set.by === null ? t.imported : t.setBy(eggs.set.by);
 }
 
-function Hatched({ eggs }: { eggs: HatchedEggs }) {
+export function EggsCell({ won, eggs, admin = false }: { won: number; eggs: HatchedEggs; admin?: boolean }) {
+  const from = source(eggs, admin);
   return (
-    <span className={cn("flex items-center gap-0.75", eggs.set ? "text-warning" : "text-muted-foreground")}>
-      {eggs.set && <PixelIcon name="pencil" className="size-2.25" />}
-      {t.hatched(eggs.count)}
-    </span>
-  );
-}
-
-export function EggsCell({ won, eggs }: { won: number; eggs: HatchedEggs }) {
-  return (
-    <span title={title(eggs)} className="flex flex-col items-center leading-none">
-      <span className="font-heading text-[1.625rem]">{won}</span>
-      <span className="text-xs font-bold">
-        <Hatched eggs={eggs} />
+    <span title={admin ? title(eggs) : undefined} className="flex flex-col items-center gap-0.5 leading-none">
+      <span className="font-heading text-[1.625rem]">
+        {eggs.count}
+        <span className="text-lg text-muted-foreground">/{won}</span>
       </span>
+      <span className={cn("text-xs font-bold whitespace-nowrap", from ? "text-warning" : "text-muted-foreground")}>{from ?? t.hatchedWord}</span>
+      <span className="sr-only">{t.ofWon(won)}</span>
     </span>
   );
 }
 
-export function EggsLine({ won, eggs }: { won: number; eggs: HatchedEggs }) {
+export function EggsLine({ won, eggs, admin = false }: { won: number; eggs: HatchedEggs; admin?: boolean }) {
+  const from = source(eggs, admin);
   return (
-    <span title={title(eggs)} className="flex items-center gap-1 font-heading text-[1.0625rem] whitespace-nowrap text-muted-foreground">
-      {t.eggs(won)} ·
-      <Hatched eggs={eggs} />
-      {eggs.set && <span className="font-sans text-[0.6875rem] font-bold">{setter(eggs.set)}</span>}
+    <span title={admin ? title(eggs) : undefined} className="flex flex-wrap items-baseline gap-x-1.5 font-heading text-[1.0625rem] whitespace-nowrap text-muted-foreground">
+      <span>
+        {t.eggsLabel} <span className="text-foreground">{eggs.count}</span>/{won}
+      </span>
+      <span className={from ? "text-warning" : undefined}>{from ?? t.hatchedWord}</span>
     </span>
   );
 }
 
-export function EggsPen({ name, open, onClick, size }: { name: string; open: boolean; onClick: () => void; size: "sm" | "lg" }) {
+export function EggsEdit({ won, eggs, name, open, onClick, compact }: { won: number; eggs: HatchedEggs; name: string; open: boolean; onClick: () => void; compact?: boolean }) {
   return (
     <button
       type="button"
@@ -122,12 +119,13 @@ export function EggsPen({ name, open, onClick, size }: { name: string; open: boo
       aria-expanded={open}
       title={t.pen}
       className={cn(
-        "grid flex-none cursor-pointer place-items-center border-2 p-0 text-subtle outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50",
-        size === "sm" ? "size-8 rounded-[7px]" : "size-11 rounded-lg",
-        open ? "border-primary bg-row-hi" : "border-cell-hi bg-transparent",
+        "group relative flex cursor-pointer items-center rounded-lg border-2 text-foreground outline-none hover:border-primary hover:bg-row-hi focus-visible:ring-3 focus-visible:ring-ring/50",
+        compact ? "min-h-8 gap-1.5 px-2" : "min-h-12 gap-2 py-1 pr-2 pl-2.5",
+        open ? "border-solid border-primary bg-row-hi" : "border-dashed border-cell-hi bg-transparent",
       )}
     >
-      <PixelIcon name="pencil" className={size === "sm" ? "size-3.5" : "size-4"} />
+      {compact ? <EggsLine won={won} eggs={eggs} admin /> : <EggsCell won={won} eggs={eggs} admin />}
+      <PixelIcon name="pencil" className="size-3.5 flex-none text-subtle group-hover:text-primary" />
     </button>
   );
 }
