@@ -1,5 +1,5 @@
 {
-  "id": "d9de8f28-144e-4138-b79f-a86e9e65d3e5",
+  "id": "ef9c8f8c-6b38-4862-9456-0d7f84dfe7ea",
   "prevId": "d0409b2e-74d5-4fa0-9053-5cf1f7ffa50b",
   "version": "7",
   "dialect": "postgresql",
@@ -1254,129 +1254,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.pokemon_set": {
-      "name": "pokemon_set",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "species": {
-          "name": "species",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "item": {
-          "name": "item",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ability": {
-          "name": "ability",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nature": {
-          "name": "nature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "moves": {
-          "name": "moves",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "pokemon_set_owner_species_idx": {
-          "name": "pokemon_set_owner_species_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "species",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "pokemon_set_owner_id_user_id_fk": {
-          "name": "pokemon_set_owner_id_user_id_fk",
-          "tableFrom": "pokemon_set",
-          "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "pokemon_set_moves": {
-          "name": "pokemon_set_moves",
-          "value": "jsonb_array_length(\"pokemon_set\".\"moves\") = 4"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.save": {
       "name": "save",
       "schema": "",
@@ -1987,6 +1864,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lives_set": {
+          "name": "lives_set",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lives_set_by": {
+          "name": "lives_set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lives_set_at": {
+          "name": "lives_set_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "moved_by": {
           "name": "moved_by",
           "type": "text",
@@ -2070,6 +1965,19 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
+        "snapshot_lives_set_by_user_id_fk": {
+          "name": "snapshot_lives_set_by_user_id_fk",
+          "tableFrom": "snapshot",
+          "tableTo": "user",
+          "columnsFrom": [
+            "lives_set_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "snapshot_moved_by_user_id_fk": {
           "name": "snapshot_moved_by_user_id_fk",
           "tableFrom": "snapshot",
@@ -2113,6 +2021,10 @@
         "snapshot_fainted_source": {
           "name": "snapshot_fainted_source",
           "value": "\"snapshot\".\"fainted_set\" IS NULL OR (\"snapshot\".\"fainted_set_by\" IS NOT NULL AND \"snapshot\".\"fainted_set_at\" IS NOT NULL)"
+        },
+        "snapshot_lives_source": {
+          "name": "snapshot_lives_source",
+          "value": "\"snapshot\".\"lives_set\" IS NULL OR (\"snapshot\".\"lives_set_by\" IS NOT NULL AND \"snapshot\".\"lives_set_at\" IS NOT NULL)"
         },
         "snapshot_moved_source": {
           "name": "snapshot_moved_source",

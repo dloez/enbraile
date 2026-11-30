@@ -14,15 +14,16 @@ import { useLearnset } from "@/teams/components/move-picker";
 import { setasLabel } from "@/teams/components/editors";
 import type { Member } from "@/teams/team";
 import { messages } from "../../../shared/i18n";
+import { PICK_SIZE } from "../../../shared/team";
 
 const t = messages({
   en: {
     mintBag: "A mint from the bag",
     mintMoney: "A mint bought with money",
-    leaveOut: (name: string) => `Leave ${name} out of the six`,
-    putIn: (name: string) => `Put ${name} in the six`,
-    leaveOutTitle: "Leave out of the six",
-    putInTitle: "Put in the six",
+    leaveOut: (name: string) => `Leave ${name} out of the ${PICK_SIZE}`,
+    putIn: (name: string) => `Put ${name} in the ${PICK_SIZE}`,
+    leaveOutTitle: `Leave out of the ${PICK_SIZE}`,
+    putInTitle: `Put in the ${PICK_SIZE}`,
     back: "Back to the analysis",
     summary: (name: string) => `Summary of ${name}`,
     lv: "Lv.",
@@ -59,10 +60,10 @@ const t = messages({
   es: {
     mintBag: "Una menta de la mochila",
     mintMoney: "Una menta comprada con dinero",
-    leaveOut: (name: string) => `Dejar a ${name} fuera de los seis`,
-    putIn: (name: string) => `Meter a ${name} en los seis`,
-    leaveOutTitle: "Dejar fuera de los seis",
-    putInTitle: "Meter en los seis",
+    leaveOut: (name: string) => `Dejar a ${name} fuera de los ${PICK_SIZE}`,
+    putIn: (name: string) => `Meter a ${name} en los ${PICK_SIZE}`,
+    leaveOutTitle: `Dejar fuera de los ${PICK_SIZE}`,
+    putInTitle: `Meter en los ${PICK_SIZE}`,
     back: "Volver al análisis",
     summary: (name: string) => `Resumen de ${name}`,
     lv: "Nv.",

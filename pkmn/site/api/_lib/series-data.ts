@@ -271,6 +271,11 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
       faintedSet: snapshot.faintedSet,
       faintedSetBy: snapshot.faintedSetBy,
       faintedSetAt: snapshot.faintedSetAt,
+      livesLeft: sql<number | null>`(${snapshot.data}->'lives'->>'left')::int`,
+      livesStart: sql<number | null>`(${snapshot.data}->'lives'->>'start')::int`,
+      livesSet: snapshot.livesSet,
+      livesSetBy: snapshot.livesSetBy,
+      livesSetAt: snapshot.livesSetAt,
       movedBy: snapshot.movedBy,
       movedAt: snapshot.movedAt,
       playTime: sql<number | null>`(${snapshot.data}->>'playTime')::float8`,
@@ -291,7 +296,7 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
         .groupBy(team.ownerId)
     : [];
   const names = reader.admin
-    ? await namesOf([...saves.map((s) => s.progressSetBy), ...taken.flatMap((t) => [t.faintedSetBy, t.movedBy])])
+    ? await namesOf([...saves.map((s) => s.progressSetBy), ...taken.flatMap((t) => [t.faintedSetBy, t.livesSetBy, t.movedBy])])
     : new Map<string, string>();
   const byHand = (by: string | null, at: Date | null) => (by && at ? { by: names.get(by) ?? by, at: at.toISOString() } : null);
   return players.map((player) => {
@@ -303,10 +308,11 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
         pokemon: row.pokemon,
         fainted: row.faintedSet ?? row.fainted,
         playTime: row.playTime,
+        lives: row.livesLeft === null ? null : { left: row.livesSet ?? row.livesLeft, start: row.livesStart },
         zip: row.rolledKey !== null && (!!reader.admin || reader.id === player.id),
         missing: row.missing,
         ...(reader.admin
-          ? { sources: { savedFainted: row.fainted, fainted: row.faintedSet === null ? null : byHand(row.faintedSetBy, row.faintedSetAt), moved: byHand(row.movedBy, row.movedAt) } }
+          ? { sources: { savedFainted: row.fainted, fainted: row.faintedSet === null ? null : byHand(row.faintedSetBy, row.faintedSetAt), savedLives: row.livesLeft, lives: row.livesSet === null ? null : byHand(row.livesSetBy, row.livesSetAt), moved: byHand(row.movedBy, row.movedAt) } }
           : {}),
       }));
     const handProgress = own?.progress ?? null;
@@ -362,6 +368,7 @@ export async function adminView(row: SeriesRow, text: (typeof CHECKLIST_TEXT)["e
     gameId: row.gameId,
     scene: row.scene,
     ingestion: row.ingestion,
+    siteSpends: row.siteSpends,
     rules: row.rules,
     rulesEs: row.rulesEs,
     pool: row.pool,

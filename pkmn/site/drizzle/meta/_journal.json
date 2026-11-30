@@ -250,15 +250,22 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1796040107282,
-      "tag": "0035_pokemon_sets",
+      "when": 1796041183895,
+      "tag": "0035_snapshot_lives",
       "breakpoints": true
     },
     {
       "idx": 36,
       "version": "7",
-      "when": 1796043356051,
-      "tag": "0036_tags",
+      "when": 1796042564366,
+      "tag": "0036_series_site_spends",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796051394640,
+      "tag": "0037_sets_and_tags",
       "breakpoints": true
     }
   ]

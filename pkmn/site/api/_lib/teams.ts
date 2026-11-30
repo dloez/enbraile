@@ -32,6 +32,7 @@ import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, snapshot, team, teamSource, user } from "./schema.js";
 import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
+import { spentSnapshots } from "./spends.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -621,6 +622,8 @@ teams.get("/:id", async (c) => {
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(teamSource.teamId, row.id))
     .orderBy(asc(teamSource.position));
+  const spent = await spentSnapshots(sources, row.lockedAt, row.id);
+  for (const s of sources) s.data = spent.get(s.id) ?? s.data;
   const seen = await savesSeenBy(reader, sources.map((s) => s.seriesId));
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
   const mine = reader.id === row.ownerId;
@@ -679,6 +682,7 @@ function membersOf(slots: TeamSlots, source: string, data: Snapshot): { data: Sn
       bag: [],
       trainer: { name: null, id: null, publicId: null, money: null, badges: [] },
       playTime: null,
+      lives: null,
       pokedex: { seen: null, owned: null },
       records: { trainerBattlesWon: null, trainerBattlesLost: null, wildBattlesWon: null, wildBattlesLost: null, blackouts: null },
       hallOfFame: null,

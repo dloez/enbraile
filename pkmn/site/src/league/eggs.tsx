@@ -3,7 +3,8 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { locale, messages } from "../../shared/i18n";
+import { setAt } from "@/lib/admin-format";
+import { messages } from "../../shared/i18n";
 import { type HatchedEggs, type LeaguePage, leaguePage } from "../../shared/league";
 import { overrideDone } from "../../shared/series";
 
@@ -61,21 +62,17 @@ const t = messages({
   },
 });
 
-function when(at: string): string {
-  return new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-}
-
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
 
 function title(eggs: HatchedEggs): string {
-  if (eggs.set) return eggs.set.by === null ? t.importTitle(when(eggs.set.at), eggs.saved) : t.setTitle(eggs.set.by, when(eggs.set.at), eggs.saved);
+  if (eggs.set) return eggs.set.by === null ? t.importTitle(setAt(eggs.set.at), eggs.saved) : t.setTitle(eggs.set.by, setAt(eggs.set.at), eggs.saved);
   return eggs.saved === null ? t.noSave : t.fromSave;
 }
 
 function note(eggs: HatchedEggs): string {
-  if (eggs.set) return eggs.set.by === null ? t.importNote(when(eggs.set.at), eggs.saved) : t.setNote(eggs.set.by, when(eggs.set.at), eggs.saved);
+  if (eggs.set) return eggs.set.by === null ? t.importNote(setAt(eggs.set.at), eggs.saved) : t.setNote(eggs.set.by, setAt(eggs.set.at), eggs.saved);
   return eggs.saved === null ? t.noSave : t.saveNote(eggs.saved);
 }
 

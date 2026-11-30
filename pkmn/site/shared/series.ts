@@ -43,6 +43,7 @@ export const seriesInput = z.object({
   gameId: z.string().min(1).nullable(),
   scene,
   ingestion,
+  siteSpends: z.boolean(),
   rules: z.string().max(100_000),
   rulesEs: z.string().max(100_000),
   pool: teamPool,
@@ -69,6 +70,7 @@ export const adminSeries = z.object({
   gameId: z.string().nullable(),
   scene,
   ingestion,
+  siteSpends: z.boolean(),
   rules: z.string(),
   rulesEs: z.string(),
   pool: teamPool,
@@ -100,13 +102,14 @@ export const owedSeriesList = z.array(owedSeries);
 
 export const setByHand = z.object({ by: z.string(), at: z.string() });
 
-export const snapshotSources = z.object({ savedFainted: z.number().int(), fainted: setByHand.nullable(), moved: setByHand.nullable() });
+export const snapshotSources = z.object({ savedFainted: z.number().int(), fainted: setByHand.nullable(), savedLives: z.int().nullable(), lives: setByHand.nullable(), moved: setByHand.nullable() });
 
 export const trainerSnapshot = z.object({
   milestone: z.string(),
   pokemon: z.number().int(),
   fainted: z.number().int(),
   playTime: z.number().nullable(),
+  lives: z.object({ left: z.int(), start: z.int().nullable() }).nullable(),
   zip: z.boolean(),
   missing: exportReport.nullable(),
   sources: snapshotSources.optional(),
@@ -127,6 +130,8 @@ export const trainer = z.object({
 export const progressInput = z.object({ milestone: z.string().min(1) });
 
 export const faintedInput = z.object({ count: z.number().int().min(0).max(999) });
+
+export const livesInput = z.object({ count: z.int().min(0).max(99) });
 
 export const moveInput = z.object({ milestone: z.string().min(1) });
 

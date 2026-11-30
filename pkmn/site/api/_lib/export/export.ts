@@ -777,6 +777,7 @@ export function exportSave(save: Save, side: Uint8Array | null, sideLabel: strin
   const pokedex = object(trainer.get("pokedex"));
   const encounters = metadata.get("challenge_encs");
   const playTime = stats?.get("play_time");
+  const livesLeft = intOrNull(metadata.get("challenge_lives"));
   const snapshot: Snapshot = {
     pokemon: exported,
     items,
@@ -791,6 +792,7 @@ export function exportSave(save: Save, side: Uint8Array | null, sideLabel: strin
       badges: list(trainer.get("badges")).map((badge) => badge === true),
     },
     playTime: typeof playTime === "number" && Number.isFinite(playTime) ? playTime : null,
+    lives: livesLeft !== null && livesLeft >= 0 ? { left: livesLeft, start: intOrNull(metadata.get("permalocke_max_shields")) } : null,
     pokedex: { seen: countTrue(pokedex?.get("seen")), owned: countTrue(pokedex?.get("owned")) },
     records: {
       trainerBattlesWon: stat(stats, "trainer_battles_won"),

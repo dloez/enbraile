@@ -158,6 +158,7 @@ export const snapshotSchema = sheetSchema.extend({
     badges: z.array(z.boolean()),
   }),
   playTime: z.number().nullable(),
+  lives: z.object({ left: z.int().min(0), start: z.int().nullable() }).nullable(),
   pokedex: z.object({ seen: z.int().nullable(), owned: z.int().nullable() }),
   records: z.object({
     trainerBattlesWon: z.int().nullable(),

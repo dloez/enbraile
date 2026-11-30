@@ -50,6 +50,7 @@ function fromExport(sheet: Sheet): Snapshot {
     bag: [],
     trainer: { name: null, id: null, publicId: null, money: null, badges: [] },
     playTime: null,
+    lives: null,
     pokedex: { seen: null, owned: null },
     records: { trainerBattlesWon: null, trainerBattlesLost: null, wildBattlesWon: null, wildBattlesLost: null, blackouts: null },
     hallOfFame: null,

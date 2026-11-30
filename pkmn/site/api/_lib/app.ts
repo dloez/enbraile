@@ -9,6 +9,8 @@ import { db } from "./db.js";
 import { games } from "./games.js";
 import { itemIconRoutes } from "./item-icons.js";
 import { league } from "./league.js";
+import { mcpEndpoint } from "./mcp.js";
+import { authorizationServer, oauth, protectedResource } from "./oauth.js";
 import { overrides } from "./overrides.js";
 import { players } from "./players.js";
 import { profiles } from "./profiles.js";
@@ -48,3 +50,13 @@ app.route("/tags", tags);
 app.route("/cron", cron);
 app.route("/admin", adminReads);
 app.route("/admin/routes", adminRoutes(() => app.routes));
+app.route("/oauth", oauth);
+app.on(["GET", "POST", "DELETE"], "/mcp", mcpEndpoint((request) => app.fetch(request)));
+
+export const site = new Hono();
+
+site.get("/.well-known/oauth-protected-resource", protectedResource);
+site.get("/.well-known/oauth-protected-resource/*", protectedResource);
+site.get("/.well-known/oauth-authorization-server", authorizationServer);
+site.get("/.well-known/oauth-authorization-server/*", authorizationServer);
+site.route("/", app);

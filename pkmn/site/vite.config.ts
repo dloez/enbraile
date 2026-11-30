@@ -38,6 +38,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": `http://localhost:${apiPort}`,
+      "/.well-known": `http://localhost:${apiPort}`,
     },
   },
   resolve: {
