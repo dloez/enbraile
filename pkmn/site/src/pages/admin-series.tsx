@@ -37,6 +37,12 @@ const t = messages({
     marks: { none: "Checkpoint", round: "Round", league: "League", tournament: "Tournament" },
     ingestion: { manual: "Manual", automatic: "Automatic" },
     ingestionNotes: { manual: "Players upload their own saves from the series page.", automatic: "Saves are read in without an upload." },
+    spends: "League teams' spending",
+    spendModes: { site: "Kept by the site", game: "Spent in game" },
+    spendNotes: {
+      site: "A locked league team's Mini Setas, mints and money come off its player's snapshots from its milestone on, and what it bought stays bought; nothing is spent in game.",
+      game: "Players spend in game what their locked league teams use, and the next snapshot shows it.",
+    },
     failed: "Something went wrong",
     edit: (name: string) => `Edit ${name}`,
     series: "Series",
@@ -93,6 +99,12 @@ const t = messages({
     marks: { none: "Control", round: "Ronda", league: "Liga", tournament: "Torneo" },
     ingestion: { manual: "Manual", automatic: "Automática" },
     ingestionNotes: { manual: "Los jugadores suben sus partidas desde la página de la serie.", automatic: "Las partidas se leen sin subirlas." },
+    spends: "Gasto de los equipos de liga",
+    spendModes: { site: "Lo lleva la web", game: "Se gasta en el juego" },
+    spendNotes: {
+      site: "Las Mini Setas, mentas y dinero de un equipo de liga cerrado se descuentan de las capturas de su jugador desde su hito, y lo comprado queda comprado; no se gasta nada en el juego.",
+      game: "Los jugadores gastan en el juego lo que usan sus equipos de liga cerrados, y la siguiente captura lo muestra.",
+    },
     failed: "Algo ha fallado",
     edit: (name: string) => `Editar ${name}`,
     series: "Serie",
@@ -163,6 +175,12 @@ const headingClass = "m-0 font-heading text-[1.75rem] leading-none font-normal s
 
 type Draft = Omit<SeriesInput, "number">;
 
+const SPEND_MODES = ["site", "game"] as const;
+
+function spendMode(draft: Draft): (typeof SPEND_MODES)[number] {
+  return draft.siteSpends ? "site" : "game";
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
@@ -173,6 +191,7 @@ function draftOf(series: AdminSeries): Draft {
     gameId: series.gameId,
     scene: series.scene,
     ingestion: series.ingestion,
+    siteSpends: series.siteSpends,
     rules: series.rules,
     rulesEs: series.rulesEs,
     pool: series.pool,
@@ -334,6 +353,22 @@ function SeriesForm({ series: first, games, players, others }: Loaded) {
                   className="self-stretch sm:self-start"
                 />
                 <span className="text-[0.8125rem] text-muted-foreground">{INGESTION_NOTES[draft.ingestion]}</span>
+                {draft.ingestion === "manual" && (
+                  <>
+                    <span id="spends-label" className="mt-2 font-heading text-xl text-muted-foreground">
+                      {t.spends}
+                    </span>
+                    <Segmented
+                      labelledBy="spends-label"
+                      size="lg"
+                      options={SPEND_MODES.map((mode) => ({ value: mode, label: t.spendModes[mode], disabled: !editable && mode !== spendMode(draft) }))}
+                      value={spendMode(draft)}
+                      onChange={(mode) => editable && change({ siteSpends: mode === "site" })}
+                      className="self-stretch sm:self-start"
+                    />
+                    <span className="text-[0.8125rem] text-muted-foreground">{t.spendNotes[spendMode(draft)]}</span>
+                  </>
+                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <span id="scene-label" className="font-heading text-xl text-muted-foreground">

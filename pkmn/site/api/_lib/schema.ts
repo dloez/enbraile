@@ -120,6 +120,7 @@ export const series = pgTable(
     gameId: text("game_id").references(() => game.id, { onDelete: "restrict" }),
     scene: sceneEnum("scene").notNull().default("night"),
     ingestion: ingestionEnum("ingestion").notNull().default("manual"),
+    siteSpends: boolean("site_spends").notNull().default(true),
     rules: text("rules").notNull().default(""),
     rulesEs: text("rules_es").notNull().default(""),
     pool: jsonb("pool").$type<TeamPool>().notNull().default(DEFAULT_POOL),

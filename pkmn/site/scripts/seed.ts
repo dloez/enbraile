@@ -176,6 +176,7 @@ async function seedTheSeries() {
       gameId: seeded.id,
       scene: "route",
       ingestion: "manual",
+      siteSpends: false,
       rules,
       pool: DEFAULT_POOL,
       state: "running",
@@ -435,8 +436,8 @@ async function seedTheCup(): Promise<string | null> {
         index,
         species: p.species,
         item: null,
-        ability: null,
-        nature: null,
+        ability: index === 0 ? ([...(p.abilities?.base ?? []), ...(p.abilities?.hidden ?? [])].find((a) => a !== p.ability) ?? null) : null,
+        nature: index === 0 ? (p.nature === "adamant" ? "modest" : "adamant") : null,
         moves: Array.from({ length: MOVE_SLOTS }, (_, at) => p.moves?.current[at] ?? null),
       }));
       const slots = [...picked, ...Array.from({ length: CUP_TEAM_SIZE - picked.length }, () => null)];
@@ -445,7 +446,7 @@ async function seedTheCup(): Promise<string | null> {
   });
   const started = await startCup(row.id, null);
   if (!started.done) throw new Error(`The seed's cup start was refused: ${started.refused}`);
-  return `each player's ${finishedSeries.milestone} snapshot, its cup opened, each team filled with its snapshot's first ${CUP_TEAM_SIZE} and locked, and started with ${finishedSeries.players.join(" and ")}, their final to play`;
+  return `each player's ${finishedSeries.milestone} snapshot, its cup opened, each team filled with its snapshot's first ${CUP_TEAM_SIZE}, the first given another ability and nature, and locked, and started with ${finishedSeries.players.join(" and ")}, their final to play`;
 }
 
 async function seedTheCupGame(): Promise<string | null> {

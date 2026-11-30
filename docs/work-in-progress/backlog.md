@@ -32,23 +32,6 @@ The owner wants more than one series running at a time (2026-10-27). A partial u
 - How the admin overview shows several running series.
 - Whether starting a series still asks for anything about the ones running.
 
-### pkmn/site: track what a locked league team spends in a manual series
-
-A locked round or cup team spends Mini Setas, mints and held items that the player must spend in the game too, and the site only sees that at the next snapshot. Series 1 does nothing about it ([Team Builder → Decisions](../pkmn/site/explanation/team-builder.md#decisions)). A later series may deduct a locked team's spending from the bag the player's other teams see, or flag a next snapshot that does not show it spent, within manual series' trust stance ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions)). _(owner, 2026-10-27)_
-
-**Do:**
-- [ ] Per the author's answers.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, the chosen behaviour on a locked team.
-- Human-run: none until a series uses it.
-- Reuse: the team builder's per-snapshot limits (`src/teams/`).
-- Neighbors: none.
-- Forbidden: blocking an upload or a team.
-
-**Touches:** `pkmn/site/src/teams/`, `pkmn/site/api/`, `docs/pkmn/site/`
-**Needs the author:** deduct, warn, or both, and for which spends.
-
 ## Ideas
 
 ### pkmn/site: a private Showdown tied to the site
