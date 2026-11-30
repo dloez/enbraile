@@ -275,6 +275,9 @@ export const pokemonSet = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    seriesId: text("series_id")
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
     species: text("species").notNull(),
     name: text("name").notNull(),
     notes: text("notes").notNull().default(""),
@@ -289,7 +292,7 @@ export const pokemonSet = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index("pokemon_set_owner_species_idx").on(table.ownerId, table.species), check("pokemon_set_moves", sql`jsonb_array_length(${table.moves}) = 4`)],
+  (table) => [index("pokemon_set_owner_series_species_idx").on(table.ownerId, table.seriesId, table.species), check("pokemon_set_moves", sql`jsonb_array_length(${table.moves}) = 4`)],
 );
 
 export const playerTag = pgTable(

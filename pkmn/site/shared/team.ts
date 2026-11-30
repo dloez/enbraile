@@ -156,6 +156,7 @@ export const teamPage = z.object({
   canFix: z.boolean(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   sources: z.array(teamSource),
+  homeSeries: z.int().nullable(),
   anyPokemon: z.boolean(),
   private: z.boolean(),
   slots: shownSlots,

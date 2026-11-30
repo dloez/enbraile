@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Bookmark, X } from "lucide-react";
+import { Toggle } from "@/components/controls";
+import { SetEntries, type SetEntry } from "@/teams/components/set-entries";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +17,7 @@ import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker"
 import { previewSet } from "@/teams/sets";
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
-import { pokemonKey } from "../../../shared/tags";
+import { pokemonKey, withForbidden } from "../../../shared/tags";
 import type { SavedSet } from "../../../shared/set";
 import { allowedMoves, displayName, type BagTm, type Mon } from "../../../shared/mon";
 import { memberMon } from "@/teams/dex";
@@ -34,6 +36,8 @@ const t = messages({
     team: "Team",
     empty: "Empty",
     close: "Close",
+    onlySets: "Saved sets only",
+    onlySetsTitle: "List one entry per saved set and the Pokémon it can go on",
   },
   es: {
     any: "Cualquier Pokémon",
@@ -44,6 +48,8 @@ const t = messages({
     team: "Equipo",
     empty: "Vacío",
     close: "Cerrar",
+    onlySets: "Solo sets guardados",
+    onlySetsTitle: "Muestra una entrada por set guardado y el Pokémon al que puede ir",
   },
 });
 
@@ -60,7 +66,7 @@ export interface AddSource {
 
 export const ANY = "any";
 
-export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
+export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
   slot: number | null;
   slots: Slots;
   stocks: Stocks;
@@ -69,6 +75,7 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
   pool: PoolFilters;
   freePool: FreePool;
   sets: readonly SavedSet[];
+  homeSeries: number | null;
   onSetTags?: (set: SavedSet, tags: string[] | null) => void;
   onFreePool: (freePool: FreePool) => void;
   onClose: () => void;
@@ -91,15 +98,25 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
       return own && own.source === source?.id ? [own.index] : [];
     }),
   );
-  const selected = picked ?? (wide && mons.length > 0 ? 0 : null);
-  const mon = selected === null ? undefined : mons[selected];
+  const sets = allSets.filter((one) => one.series === (free ? homeSeries : source?.series));
   const choice = useSetChoice(sets);
   const tags = useTags();
   const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [onlySets, setOnlySets] = useState(false);
   const keyOf = (target: Mon) => pokemonKey(source?.player ?? "", source?.id ?? "", target);
+  const entries: SetEntry[] = onlySets
+    ? mons.flatMap((target) =>
+        sets
+          .filter((one) => one.species === target.species.id && tagMatch(tagFilter, target.species.id, one.tags ?? tags.stored(keyOf(target)), target.forbidden, []) !== null)
+          .map((one) => ({ mon: target, set: one, tags: withForbidden(one.tags ?? tags.stored(keyOf(target)), target.forbidden) })),
+      )
+    : [];
+  const selected = picked ?? (onlySets ? (wide ? (entries[0]?.mon.index ?? null) : null) : wide && mons.length > 0 ? 0 : null);
+  const mon = selected === null ? undefined : mons[selected];
   const setKey = mon && `${source?.id ?? ""}:${mon.index}`;
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, sets);
-  const set = mon && setKey ? choice.of(setKey, mon.species.id, matchOf(mon)?.set ?? null) : null;
+  const listed = onlySets && mon ? (entries.find((entry) => entry.mon.index === mon.index)?.set ?? null) : null;
+  const set = mon && setKey ? choice.of(setKey, mon.species.id, listed ?? matchOf(mon)?.set ?? null) : null;
   const shown = mon && previewSet({ ...mon, learnable: allowedMoves(mon, pool.moves) }, set);
   const top =
     mon && setKey ? (
@@ -169,6 +186,12 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
               </button>
             ))}
           </div>
+          {!free && (
+            <Toggle pressed={onlySets} onChange={setOnlySets} title={t.onlySetsTitle}>
+              <Bookmark aria-hidden="true" />
+              {t.onlySets}
+            </Toggle>
+          )}
           <div className="flex-1" />
           <span className="font-heading text-xl text-muted-foreground max-sm:hidden">{t.team}</span>
           <div className="flex gap-1 max-sm:hidden">
@@ -201,19 +224,32 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
             <FreePicker slot={slot} wide={wide} freePool={freePool} sets={sets} onSetTags={onSetTags} onFreePool={onFreePool} onPut={(member) => onPutFree(slot, member)} />
           ) : (
             <>
-              <PcBox
-                key={source?.id}
-                mons={mons}
-                selected={selected}
-                onPick={setPicked}
-                taken={taken}
-                filters={<TagFilter value={tagFilter} onChange={setTagFilter} />}
-                filter={(target) => matchOf(target) !== null}
-                mark={(target) => {
-                  const matched = matchOf(target)?.set;
-                  return matched ? <SetMark set={matched} /> : null;
-                }}
-              />
+              {onlySets ? (
+                <SetEntries
+                  entries={entries}
+                  filters={<TagFilter value={tagFilter} onChange={setTagFilter} />}
+                  selected={mon && set ? { index: mon.index, set: set.id } : null}
+                  taken={taken}
+                  onPick={(entry) => {
+                    setPicked(entry.mon.index);
+                    choice.choose(`${source?.id ?? ""}:${entry.mon.index}`, entry.set.id);
+                  }}
+                />
+              ) : (
+                <PcBox
+                  key={source?.id}
+                  mons={mons}
+                  selected={selected}
+                  onPick={setPicked}
+                  taken={taken}
+                  filters={<TagFilter value={tagFilter} onChange={setTagFilter} />}
+                  filter={(target) => matchOf(target) !== null}
+                  mark={(target) => {
+                    const matched = matchOf(target)?.set;
+                    return matched ? <SetMark set={matched} /> : null;
+                  }}
+                />
+              )}
               {wide && mon && shown && sheet && <SummaryAside mon={shown} tms={source.tms} gaps={gaps} series={source.series} top={top} footer={put(mon)} />}
             </>
           )}

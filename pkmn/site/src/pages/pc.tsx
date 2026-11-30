@@ -61,7 +61,8 @@ export function PcPage() {
   const mine = data?.user && !data.user.admin && data.user.id === player ? player : null;
   const teams = useOwnTeams(mine, page?.snapshotId ?? null);
   const saved = useSavedSets(data?.user !== undefined);
-  const choice = useSetChoice(saved.sets);
+  const seriesSets = saved.sets.filter((set) => set.series === page?.series.number);
+  const choice = useSetChoice(seriesSets);
   const tags = useTags(data?.user !== undefined);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const mons = useMemo(() => (page?.pc ? unpackPc(page.pc) : null), [page]);
@@ -96,7 +97,7 @@ export function PcPage() {
   const builds = mine ? page.snapshotId : null;
   const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? "", target);
   const choiceKey = (target: Mon) => `${page.milestone}:${target.index}`;
-  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, saved.sets);
+  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, seriesSets);
   const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);
 
   function pick(milestone: string) {

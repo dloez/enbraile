@@ -82,7 +82,7 @@ export function SearchPage() {
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const saved = useSavedSets(true);
   const matchOf = (mon: SeriesMon) =>
-    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.snapshot, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets);
+    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.snapshot, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets.filter((set) => set.series === page?.series.number));
   const [held, setHeld] = useState<Record<string, Held>>({});
 
   useEffect(() => {
