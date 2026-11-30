@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireAllowed } from "./access.js";
+import { adminData } from "./admin-data.js";
 import { adminSeries } from "./admin-series.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
@@ -40,3 +41,4 @@ app.route("/series", league);
 app.route("/admin/series", adminSeries);
 app.route("/teams", teams);
 app.route("/cron", cron);
+app.route("/admin/data", adminData(() => app.routes));

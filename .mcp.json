@@ -6,6 +6,14 @@
       "env": {
         "WAYLAND_DISPLAY": ""
       }
+    },
+    "pkmn-site-local": {
+      "command": "pkmn/site/node_modules/.bin/tsx",
+      "args": ["pkmn/site/mcp/server.ts", "--target", "local"]
+    },
+    "pkmn-site-production": {
+      "command": "pkmn/site/node_modules/.bin/tsx",
+      "args": ["pkmn/site/mcp/server.ts", "--target", "production"]
     }
   }
 }

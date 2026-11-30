@@ -20,5 +20,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["api", "scripts", "shared"]
+  "include": ["api", "mcp", "scripts", "shared"]
 }

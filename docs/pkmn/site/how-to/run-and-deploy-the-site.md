@@ -44,6 +44,7 @@ Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack;
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`: the Discord application's OAuth2 client (step 6). Left empty, Discord sign-in is not registered and its button answers "Sign-in failed"; the local stack signs players in with the test sign-in instead.
 - `CRON_SECRET`: the secret the bucket's daily sweep answers to ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Left empty, `/api/cron/sweep-files` refuses every call; set it to try the sweep locally.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
+- `MCP_SITE_URL`, `MCP_ADMIN_USERNAME`, `MCP_ADMIN_PASSWORD`: optional, for the site's MCP server; left empty, it calls `BETTER_AUTH_URL` as the seed's `admin` ([How to Use the Site's MCP Server](use-the-mcp.md)).
 
 Then apply the migrations and seed the known state:
 
