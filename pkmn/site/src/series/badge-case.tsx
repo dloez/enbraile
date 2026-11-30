@@ -59,15 +59,6 @@ export function stopOf(trainer: Trainer, stops: Stop[]): number {
   return trainer.progress ? stops.findIndex((s) => s.name === trainer.progress) : -1;
 }
 
-function Trophy({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("fill-yellow", className)}>
-      <path d="M7 3h10v5a5 5 0 0 1-10 0z" />
-      <path d="M10 13h4v4h3v4H7v-4h3z" />
-    </svg>
-  );
-}
-
 const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem]";
 
 const ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
@@ -100,7 +91,7 @@ function Emblem({ stop, set, reached, here }: { stop: Stop; set: BadgeSet | null
   const gym = gymOf(stop);
   const dim = !reached && "opacity-25 grayscale";
   const bob = here && "animate-track-bob motion-reduce:animate-none";
-  if (stop.mark === "tournament") return <Trophy className={cn("size-6 drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim, bob)} />;
+  if (stop.mark === "tournament") return <PixelIcon name="cup" className={cn("size-6 text-yellow drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim, bob)} />;
   const icon = set?.icons[stop.name];
   if (icon)
     return <img src={`${set.dir}/${icon}`} alt="" draggable={false} className={cn("size-7 object-contain [image-rendering:pixelated] sm:size-10", dim, bob)} />;
@@ -165,7 +156,7 @@ export function BadgeHead({ stops, admin, milestone, saved, onPick }: { stops: S
                   pickable && !picked && "underline decoration-faint decoration-dotted group-hover:text-primary group-hover:decoration-primary group-hover:decoration-solid",
                 )}
               >
-                {stop.mark === "tournament" ? <Trophy className="mx-auto size-6" /> : stop.name}
+                {stop.mark === "tournament" ? <PixelIcon name="cup" className="mx-auto size-6 text-yellow" /> : stop.name}
               </span>
               <span className="flex h-5 items-center">
                 {stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-5 whitespace-nowrap text-white">{t.round(stop.round)}</span>}

@@ -366,20 +366,10 @@ function GroupBox({ league, cup, nameOf, className, style, titled = false }: Nam
   );
 }
 
-function Trophy({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path d="M7 3h10v5a5 5 0 0 1-10 0z" className="fill-yellow" />
-      <path d="M10 13h4v4h3v4H7v-4h3z" className="fill-yellow" />
-      <path d="M4 4h3v3H5v1H4zM17 4h3v4h-1V7h-2z" className="fill-trophy-rim" />
-    </svg>
-  );
-}
-
 function ChampionBox({ cup, nameOf, className, style }: Placed & { cup: LeagueCup; nameOf: (id: string) => string }) {
   return (
     <div className={cn("flex items-center justify-center gap-2 rounded-[14px] border-3 border-trophy-rim bg-trophy p-3", className)} style={style}>
-      <Trophy className="size-11 flex-none lg:size-14" />
+      <PixelIcon name="cup" className="size-11 text-yellow lg:size-14" />
       <span className="flex flex-col items-center leading-[1.05]">
         <span className="font-heading text-[1.75rem] text-yellow lg:text-[1.625rem]">{t.champion}</span>
         {cup.champion && <span className="font-heading text-2xl text-foreground">{nameOf(cup.champion)}</span>}

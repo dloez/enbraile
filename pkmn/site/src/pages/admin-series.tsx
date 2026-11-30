@@ -187,15 +187,6 @@ function shortName(name: string): string {
   return (name.split(/[\s-]+/).at(-1) ?? name).charAt(0).toUpperCase();
 }
 
-function Trophy({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("fill-yellow", className)}>
-      <path d="M7 3h10v5a5 5 0 0 1-10 0z" />
-      <path d="M10 13h4v4h3v4H7v-4h3z" />
-    </svg>
-  );
-}
-
 type Loaded = { series: AdminSeries; games: Game[]; players: Player[]; others: AdminSeries[] };
 
 export function AdminSeriesPage() {
@@ -597,13 +588,13 @@ function Milestones({ milestones, locked, onChange }: { milestones: Draft["miles
           {heads.map((m, index) => (
             <span key={m.id ?? `new-${index}`} className={cn("flex flex-col items-center gap-2 pt-2.5 pb-3", m.round > 0 && "bg-round/12")}>
               <span className={cn("flex h-5 items-center font-heading text-lg leading-none whitespace-nowrap sm:text-[1.1875rem]", m.round > 0 ? "text-round-ink" : "text-muted-foreground")}>
-                {m.mark === "tournament" ? <Trophy className="size-4" /> : shortName(m.name)}
+                {m.mark === "tournament" ? <PixelIcon name="cup" className="size-4 text-yellow" /> : shortName(m.name)}
               </span>
               <span className="relative grid h-6.5 w-full place-items-center max-sm:hidden">
                 <span className={cn("absolute inset-x-0 top-2.75 h-1 bg-cell-hi", index === 0 && "left-1/2", index === heads.length - 1 && "right-1/2")} />
                 {m.mark === "tournament" ? (
                   <span className="relative grid size-6.5 place-items-center rounded-full border-2 border-trophy-rim bg-trophy">
-                    <Trophy className="size-3.5" />
+                    <PixelIcon name="cup" className="size-3.5 text-yellow" />
                   </span>
                 ) : (
                   <span className={cn("relative rounded-full bg-cell", m.round > 0 ? "size-4.5 ring-3 ring-round" : "size-3 ring-3 ring-cell-hi")} />
