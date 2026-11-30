@@ -11,7 +11,7 @@ import { spriteOf } from "@/analysis/sprite";
 import { analyze, type Analysis } from "@/analysis/team";
 import { buttonClass } from "@/components/controls";
 import { SelectField } from "@/components/select-field";
-import { PLAYER_FILL, playerColour } from "@/components/player-badge";
+import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
@@ -236,12 +236,7 @@ function Comparison({ ids, wide }: { ids: readonly string[]; wide: boolean }) {
 function OwnerMark({ owner, className }: { owner: Compared["owner"]; className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
-      <span
-        aria-hidden="true"
-        className={cn("grid size-5 flex-none place-items-center rounded-[5px] font-heading text-base leading-none text-ink", PLAYER_FILL[playerColour(owner.name)])}
-      >
-        {owner.name.charAt(0).toUpperCase()}
-      </span>
+      <PlayerBadge name={owner.name} colour={playerColour(owner.name)} size="cell" />
       <span className="truncate text-[0.8125rem] font-bold text-muted-foreground">{owner.name}</span>
     </span>
   );

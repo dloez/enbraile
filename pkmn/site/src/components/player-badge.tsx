@@ -1,3 +1,5 @@
+import { Avatar, Style } from "@dicebear/core";
+import gaze from "@dicebear/styles/gaze.json";
 import { cn } from "@/lib/utils";
 
 export const PLAYER_FILL = [
@@ -31,13 +33,25 @@ export const PLAYER_RING = [
 ] as const;
 
 const SIZES = {
-  cell: "size-5.5 rounded-[5px] border-2 ring-2 text-base",
-  xs: "size-8 rounded-[7px] ring-2 text-[1.375rem]",
-  sm: "size-9 rounded-md ring-2 text-2xl",
-  lg: "size-12.5 rounded-lg ring-3 text-3xl",
-  xl: "size-16 rounded-xl border-4 ring-3 text-[2.75rem] sm:size-21 sm:rounded-[14px] sm:ring-4 sm:text-[3.5rem]",
+  cell: "size-5.5 rounded-[5px] border-2 ring-2",
+  xs: "size-8 rounded-[7px] ring-2",
+  sm: "size-9 rounded-md ring-2",
+  lg: "size-12.5 rounded-lg ring-3",
+  xl: "size-16 rounded-xl border-4 ring-3 sm:size-21 sm:rounded-[14px] sm:ring-4",
   row: "size-8.5 rounded-lg ring-2 text-[1.375rem] sm:size-12.5 sm:ring-3 sm:text-3xl",
 } as const;
+
+const OUTLINE = {
+  cell: "[--edge-w:1px]",
+  xs: "[--edge-w:1.5px]",
+  sm: "[--edge-w:1.5px]",
+  lg: "[--edge-w:2px]",
+  xl: "[--edge-w:2.5px] sm:[--edge-w:3px]",
+  row: "[--edge-w:1.5px] sm:[--edge-w:2px]",
+} as const;
+
+const outline =
+  "[filter:drop-shadow(var(--edge-w)_0_0_var(--ink))_drop-shadow(calc(var(--edge-w)*-1)_0_0_var(--ink))_drop-shadow(0_var(--edge-w)_0_var(--ink))_drop-shadow(0_calc(var(--edge-w)*-1)_0_var(--ink))]";
 
 export function playerColour(name: string): number {
   let hash = 0;
@@ -45,19 +59,32 @@ export function playerColour(name: string): number {
   return hash % PLAYER_FILL.length;
 }
 
-export function PlayerBadge({ name, colour, size = "sm" }: { name: string; colour: number; size?: keyof typeof SIZES }) {
+const cache = new Map<string, string>();
+
+const gazeStyle = new Style(gaze as object);
+
+function avatarOf(name: string): string {
+  let uri = cache.get(name);
+  if (!uri) {
+    uri = new Avatar(gazeStyle, { seed: name }).toDataUri();
+    cache.set(name, uri);
+  }
+  return uri;
+}
+
+export function PlayerBadge({ name, colour, size = "sm", className }: { name: string; colour: number; size?: keyof typeof SIZES; className?: string }) {
   return (
     <span
-      aria-hidden="true"
+      title={name}
       className={cn(
-        "grid flex-none place-items-center border-3 border-ink font-heading text-ink",
+        "grid flex-none place-items-center overflow-hidden border-3 border-ink",
         SIZES[size],
         PLAYER_FILL[colour % PLAYER_FILL.length],
         PLAYER_RING[colour % PLAYER_RING.length],
-        "leading-none [text-box:trim-both_cap_alphabetic]",
+        className,
       )}
     >
-      {name.charAt(0).toUpperCase()}
+      <img src={avatarOf(name)} alt="" draggable={false} className={cn("size-full", OUTLINE[size], outline)} />
     </span>
   );
 }

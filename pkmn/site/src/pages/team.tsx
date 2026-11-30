@@ -8,7 +8,7 @@ import { SummaryBody, SummaryHead } from "@/components/pc/summary";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PLAYER_FILL, playerColour } from "@/components/player-badge";
+import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { setAt } from "@/lib/admin-format";
@@ -766,9 +766,7 @@ function SourcesFold({ held, anyPokemon, over, children }: { held: readonly Held
       >
         <span aria-hidden="true" className="flex">
           {held.map((h, at) => (
-            <span key={h.id} className={cn("grid size-5 place-items-center rounded-[5px] text-base text-ink shadow-[0_0_0_2px_var(--ink)]", PLAYER_FILL[h.colour % PLAYER_FILL.length], at > 0 && "-ml-1.5")}>
-              {h.owner.charAt(0).toUpperCase()}
-            </span>
+            <PlayerBadge key={h.id} name={h.owner} colour={h.colour} size="cell" className={cn(at > 0 && "-ml-1.5")} />
           ))}
           {anyPokemon && (
             <span className={cn("grid size-5 place-items-center rounded-[5px] border-2 border-dashed border-faint bg-ink shadow-[0_0_0_2px_var(--ink)]", held.length > 0 && "-ml-1.5")}>
@@ -794,9 +792,7 @@ function SourcesFold({ held, anyPokemon, over, children }: { held: readonly Held
 function SourceChip({ held, setas, money, onRemove }: { held: Held; setas: number; money: number | null; onRemove?: () => void }) {
   return (
     <span className={cn("flex min-h-8.5 items-center gap-2 rounded-lg border-3 bg-ink pl-1.5 font-heading text-xl", onRemove ? "pr-1" : "pr-3")}>
-      <span aria-hidden="true" className={cn("grid size-5 place-items-center rounded-[5px] text-base text-ink", PLAYER_FILL[held.colour % PLAYER_FILL.length])}>
-        {held.owner.charAt(0).toUpperCase()}
-      </span>
+      <PlayerBadge name={held.owner} colour={held.colour} size="cell" />
       {held.label}
       <span title={t.setasLeft} className={cn("ml-0.5 flex items-center gap-0.75", setas < 0 ? "text-coral" : "text-subtle")}>
         <MiniSeta className="size-4" />
