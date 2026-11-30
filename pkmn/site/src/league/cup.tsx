@@ -96,11 +96,6 @@ export function stageName({ kind, left, group }: Stage, one = false): string {
   return t.roundOf(2 ** (left + 1));
 }
 
-export function cupStage(league: { slot: string; entrants: number }): string {
-  const slot = cupSlots(league.entrants).find((one) => one.key === league.slot);
-  return slot ? stageName({ kind: slot.kind, left: slot.left, group: cupShape(league.entrants).half }, true) : t.cup;
-}
-
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }

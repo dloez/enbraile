@@ -1,22 +1,5 @@
 # Cup Phases — Tasks
 
-## One cup team per entrant for the whole cup
-
-Each entrant builds one team of eight that serves every cup match they play ([discovery](discovery.md#teams)), in place of one team per match. The cup still starts in one move here.
-
-**Do:**
-- [ ] A `cup_id` on `team` (unique per cup and owner) with its migration; `giveCupTeams` gives each entrant one team on their Tournament snapshot; bans, picks, reveal, the team list's marks, the match page and a snapshot's move or delete read a cup team through its cup and owner.
-- [ ] The seed's Series 2 cup and the rulebook's "Eight Pokémon" rule follow.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; reset and `npm run seed`; through `verify-site`, Series 2's final reads both players' one cup team, its bans and picks work, and Red's team list shows one cup team.
-- Human-run: none.
-- Reuse: `insertTeam` (`api/_lib/teams.ts`), `tournamentSheets` (`api/_lib/cup.ts`).
-- Neighbors: round teams (`api/_lib/rounds.ts`).
-- Forbidden: a cup team per match.
-
-**Touches:** `pkmn/site/api/`, `pkmn/site/drizzle/`, `pkmn/site/shared/`, `pkmn/site/src/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/`
-
 ## The cup opens team building, then starts
 
 The three states ([discovery](discovery.md#the-cups-states)): Open team building, with its requirements, draws the bracket and gives the teams; players may lock early; Start the cup locks every team and makes the matches playable; an open cup reveals the teams at the start.
@@ -32,7 +15,6 @@ The three states ([discovery](discovery.md#the-cups-states)): Open team building
 - Forbidden: a game recorded before the cup starts.
 
 **Touches:** `pkmn/site/api/`, `pkmn/site/drizzle/`, `pkmn/site/shared/`, `pkmn/site/src/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/`
-**After:** One cup team per entrant for the whole cup
 
 ## A short or empty cup team still plays
 

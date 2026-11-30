@@ -232,6 +232,13 @@
       "when": 1794011815504,
       "tag": "0032_user_pkmn_requested",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796035929544,
+      "tag": "0033_team_cup",
+      "breakpoints": true
     }
   ]
 }

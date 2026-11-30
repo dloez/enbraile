@@ -433,7 +433,7 @@ async function seedTheCupGame(): Promise<string | null> {
       await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId });
     }
     await giveCupTeams(tx, row.id);
-    const made = await tx.select({ id: team.id, source: teamSource.snapshotId }).from(team).innerJoin(teamSource, eq(teamSource.teamId, team.id)).where(eq(team.matchId, match.id));
+    const made = await tx.select({ id: team.id, source: teamSource.snapshotId }).from(team).innerJoin(teamSource, eq(teamSource.teamId, team.id)).where(eq(team.cupId, final.league_cup.id));
     for (const one of made) {
       const [sheet] = await tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source));
       const slots = sheet!.data.pokemon.slice(0, CUP_TEAM_SIZE).map((p, index) => ({
@@ -474,8 +474,7 @@ async function seedTheFix(): Promise<string | null> {
   const [held] = await db
     .select({ id: team.id, name: team.name, fixedAt: team.fixedAt })
     .from(team)
-    .innerJoin(leagueMatch, eq(leagueMatch.id, team.matchId))
-    .innerJoin(cup, eq(cup.id, leagueMatch.cupId))
+    .innerJoin(cup, eq(cup.id, team.cupId))
     .where(and(eq(cup.seriesId, row.id), eq(team.ownerId, player.id), isNotNull(team.lockedAt)));
   if (!held || held.fixedAt) return null;
   await db.update(team).set({ fixedBy: fixer.id, fixedAt: new Date() }).where(eq(team.id, held.id));

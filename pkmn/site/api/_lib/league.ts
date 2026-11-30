@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
@@ -55,10 +55,10 @@ import { body } from "./body.js";
 import { type CupRefusal, cupState, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { banIn, fixGame, matchTeamsOf, type Move, pickSix, recordGame, type Refusal, sidesOf, started } from "./match.js";
+import { banIn, fixGame, matchTeamsOf, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
-import { findShown, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -407,6 +407,11 @@ function matchMember(member: TeamMember | null, sheets: ReadonlyMap<string, Snap
   };
 }
 
+async function cupIdOf(matchId: string): Promise<string | null> {
+  const [row] = await db.select({ cupId: leagueMatch.cupId }).from(leagueMatch).where(eq(leagueMatch.id, matchId));
+  return row?.cupId ?? null;
+}
+
 async function matchTeams(
   row: SeriesRow,
   matchId: string,
@@ -420,7 +425,7 @@ async function matchTeams(
   const held = await db
     .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})` : sql<boolean>`true` })
     .from(team)
-    .where(eq(team.matchId, matchId));
+    .where(teamsOn({ id: matchId, cupId: inCup ? await cupIdOf(matchId) : null, playerA: players.a, playerB: players.b }));
   const shownIds = held.filter((one) => one.seen).map((one) => one.id);
   const sheetRows = shownIds.length
     ? await db
@@ -498,7 +503,7 @@ async function draftOf(
   const next = nextGame(match, games);
   const number = next ?? games.at(-1)?.number ?? null;
   if (number === null) return null;
-  const held = await matchTeamsOf(db, matchId);
+  const held = await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b });
   const sides = await sidesOf(db, matchId);
   const at = (player: string, n: number) => sides.find((side) => side.playerId === player && side.number === n);
   const bans = cupBans(mode);
@@ -673,7 +678,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<{ slots: TeamSlots } | Response> {
   let slots: TeamSlots;
   if ("id" in picked) {
-    const [held] = await db.select({ slots: team.slots }).from(team).where(and(eq(team.id, picked.id), eq(team.ownerId, player), isNull(team.matchId)));
+    const [held] = await db.select({ slots: team.slots }).from(team).where(and(eq(team.id, picked.id), eq(team.ownerId, player), freeTeam()));
     if (!held) return c.json({ error: t(c).noTeam }, 404);
     slots = held.slots;
   } else {

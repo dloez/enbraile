@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { CUP_TEAM_SIZE, type CupMatch, cupDraw, type CupProblem, cupProblem, type LeagueMode } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { db } from "./db.js";
-import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, milestone, save, series, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
 import { insertTeam } from "./teams.js";
 
 export type CupRefusal = "started" | CupProblem;
@@ -66,48 +66,38 @@ export async function tournamentSheets(tx: Tx | typeof db, seriesId: string): Pr
 export async function giveCupTeams(tx: Tx, seriesId: string): Promise<void> {
   const [held] = await tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId)).for("update");
   if (!held) return;
-  const matches = await tx.select({ id: leagueMatch.id, a: leagueMatch.playerA, b: leagueMatch.playerB }).from(leagueMatch).where(eq(leagueMatch.cupId, held.id));
-  const made = matches.length
-    ? await tx
-        .select({
-          id: team.id,
-          matchId: team.matchId,
-          ownerId: team.ownerId,
-          sources: sql<number>`(select count(*) from ${teamSource} where ${teamSource.teamId} = ${team.id})`.mapWith(Number),
-        })
-        .from(team)
-        .where(inArray(team.matchId, matches.map((m) => m.id)))
-    : [];
-  const stale = made.filter((one) => !matches.some((m) => m.id === one.matchId && (m.a === one.ownerId || m.b === one.ownerId)));
+  const entrants = (await tx.select({ player: cupEntrant.playerId }).from(cupEntrant).where(eq(cupEntrant.cupId, held.id))).map((one) => one.player);
+  const made = await tx
+    .select({
+      id: team.id,
+      ownerId: team.ownerId,
+      sources: sql<number>`(select count(*) from ${teamSource} where ${teamSource.teamId} = ${team.id})`.mapWith(Number),
+    })
+    .from(team)
+    .where(eq(team.cupId, held.id));
+  const stale = made.filter((one) => !entrants.includes(one.ownerId));
   if (stale.length > 0) await tx.delete(team).where(inArray(team.id, stale.map((one) => one.id)));
   const sheets = await tournamentSheets(tx, seriesId);
   if (sheets.size === 0) return;
-  const [row] = await tx.select({ pool: series.pool }).from(series).where(eq(series.id, seriesId));
-  const players = [...new Set(matches.flatMap((m) => [m.a, m.b]))];
-  const names = new Map(players.length ? (await tx.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, players))).map((p) => [p.id, p.name]) : []);
-  for (const match of matches) {
-    for (const [owner, other] of [
-      [match.a, match.b],
-      [match.b, match.a],
-    ] as const) {
-      const sheet = sheets.get(owner);
-      if (!sheet) continue;
-      const have = made.find((one) => one.matchId === match.id && one.ownerId === owner);
-      if (have) {
-        if (have.sources === 0) await tx.insert(teamSource).values({ teamId: have.id, snapshotId: sheet, position: 0 });
-        continue;
-      }
-      await insertTeam(tx, {
-        id: crypto.randomUUID(),
-        ownerId: owner,
-        name: `Cup v ${names.get(other) ?? "?"}`,
-        anyPokemon: false,
-        slots: emptySlots(CUP_TEAM_SIZE),
-        pool: row!.pool,
-        sources: [sheet],
-        matchId: match.id,
-      });
+  const [row] = await tx.select({ pool: series.pool, number: series.number }).from(series).where(eq(series.id, seriesId));
+  for (const owner of entrants) {
+    const sheet = sheets.get(owner);
+    if (!sheet) continue;
+    const have = made.find((one) => one.ownerId === owner);
+    if (have) {
+      if (have.sources === 0) await tx.insert(teamSource).values({ teamId: have.id, snapshotId: sheet, position: 0 });
+      continue;
     }
+    await insertTeam(tx, {
+      id: crypto.randomUUID(),
+      ownerId: owner,
+      name: `Series ${row!.number} cup`,
+      anyPokemon: false,
+      slots: emptySlots(CUP_TEAM_SIZE),
+      pool: row!.pool,
+      sources: [sheet],
+      cupId: held.id,
+    });
   }
 }
 

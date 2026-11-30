@@ -47,3 +47,4 @@ Players who finished the story and never lost the challenge, whether or not they
 - **No exploiting:** no reloading a save or restarting the game to change an outcome, and no bugs or glitches that give an advantage. **Why:** the owner's addition to the player guide. _(settled 2026-10-02)_
 - **PvP medium:** Pokémon Showdown, "[Gen 9] Custom Game" with Species, Sleep, OHKO and Evasion Moves clauses and team preview, for league matches and the tournament. **Why:** the owner's choice; Custom Game accepts the export's Level 50 Gen 1–5 teams. _(settled 2026-10-02)_
 - **A player who joins mid-league is drawn from the next round, with no catch-up matches.** **Why:** the owner's choice; it keeps the table to matches actually played and needs no matches outside a round. _(settled 2026-11-30)_
+- **One cup team of eight for the whole cup,** used in every match a player plays in it, in place of a team per match. **Why:** the owner. _(settled 2026-11-30)_

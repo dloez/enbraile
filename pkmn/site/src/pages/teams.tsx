@@ -14,7 +14,6 @@ import { SelectField } from "@/components/select-field";
 import { TwoBlocks } from "@/components/page-frames";
 import { spriteOfName } from "@/analysis/sprite";
 import { SnapshotMenu } from "@/teams/components/snapshot-menu";
-import { cupStage } from "@/league/cup";
 import { profilePage } from "../../shared/profile";
 import {
   MAX_COMPARED,
@@ -77,7 +76,6 @@ const t = messages({
     kinds: { free: "Free", round: "Round", cup: "Cup", try: "League try" } satisfies Record<TeamKind, string>,
     states: { todo: "To build", locked: "Locked", edit: "Editable" } satisfies Record<TeamState, string>,
     leagueTry: (n: number) => `League try ${n}`,
-    cupMatch: (stage: string, opponent: string) => `Cup · ${stage} v ${opponent}`,
     roundMatch: (round: number, opponent: string | null) => (opponent ? `Round ${round} v ${opponent}` : `Round ${round}`),
     waiting: (milestone: string) => `Reach ${milestone} and upload its snapshot to get your team`,
     toSeries: "Upload it on the series page",
@@ -129,7 +127,6 @@ const t = messages({
     kinds: { free: "Libre", round: "Ronda", cup: "Copa", try: "Intento de liga" } satisfies Record<TeamKind, string>,
     states: { todo: "Por montar", locked: "Bloqueado", edit: "Editable" } satisfies Record<TeamState, string>,
     leagueTry: (n: number) => `Intento de liga ${n}`,
-    cupMatch: (stage: string, opponent: string) => `Copa · ${stage} contra ${opponent}`,
     roundMatch: (round: number, opponent: string | null) => (opponent ? `Ronda ${round} contra ${opponent}` : `Ronda ${round}`),
     waiting: (milestone: string) => `Llega a ${milestone} y sube su captura para tener tu equipo`,
     toSeries: "Súbela en la página de la serie",
@@ -677,7 +674,7 @@ const KIND_CHIP: { [K in TeamLeague["kind"]]: { className: string; icon: PixelIc
 function kindLabel(league: TeamLeague): string {
   if (league.kind === "try") return t.leagueTry(league.number);
   if (league.kind === "round") return t.roundMatch(league.round, league.opponent);
-  return t.cupMatch(cupStage(league), league.opponent);
+  return t.kinds.cup;
 }
 
 function KindChip({ league }: { league: TeamLeague }) {

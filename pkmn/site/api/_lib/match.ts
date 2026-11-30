@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import {
   barredBan,
   covers,
@@ -79,7 +79,7 @@ async function move(matchId: string, input: GameInput, by: string | null, place:
       const sum = tally(sides, after.map(played));
       const result = decided(sum.gamesA, sum.gamesB) ? sum : { gamesA: null, gamesB: null, faintedA: null, faintedB: null };
       await tx.update(leagueMatch).set(result).where(eq(leagueMatch.id, matchId));
-      if (match.gamesA === null && result.gamesA !== null) await tx.update(team).set({ lockedAt: new Date() }).where(and(eq(team.matchId, matchId), isNull(team.lockedAt)));
+      if (match.gamesA === null && result.gamesA !== null) await tx.update(team).set({ lockedAt: new Date() }).where(and(teamsOn(match), isNull(team.lockedAt)));
     }
     if (match.cupId) await settleCup(tx, match.cupId);
     return { done: true };
@@ -120,11 +120,15 @@ export async function cupModeOf(tx: Reader, match: Pick<MatchRow, "cupId">): Pro
   return held?.mode ?? null;
 }
 
-export async function matchTeamsOf(tx: Reader, matchId: string) {
+export function teamsOn(match: Pick<MatchRow, "id" | "cupId" | "playerA" | "playerB">): SQL {
+  return match.cupId ? and(eq(team.cupId, match.cupId), inArray(team.ownerId, [match.playerA, match.playerB]))! : eq(team.matchId, match.id);
+}
+
+export async function matchTeamsOf(tx: Reader, match: Pick<MatchRow, "id" | "cupId" | "playerA" | "playerB">) {
   return tx
     .select({ ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, revealed: sql<boolean>`(${revealed()})` })
     .from(team)
-    .where(eq(team.matchId, matchId));
+    .where(teamsOn(match));
 }
 
 export function started(match: Pick<MatchRow, "playerA" | "playerB">, mode: LeagueMode, teams: Awaited<ReturnType<typeof matchTeamsOf>>): boolean {
@@ -148,7 +152,7 @@ async function draftMove(matchId: string, number: number, player: string, by: st
     if (!mode) return { done: false, refused: "noDraft" };
     const games = await tx.select().from(leagueGame).where(eq(leagueGame.matchId, matchId)).orderBy(asc(leagueGame.number));
     const next = nextGame({ a: match.playerA, b: match.playerB, gamesA: match.gamesA, gamesB: match.gamesB }, games.map(played));
-    const teams = await matchTeamsOf(tx, matchId);
+    const teams = await matchTeamsOf(tx, match);
     if (next !== number || !started(match, mode, teams)) return { done: false, refused: "notOpen" };
     const sides = (await sidesOf(tx, matchId)).filter((side) => side.number === number);
     const refused = await make(tx, { match, games, mode, teams, sides, other: player === match.playerA ? match.playerB : match.playerA });

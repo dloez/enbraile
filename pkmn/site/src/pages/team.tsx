@@ -33,7 +33,6 @@ import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, ty
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
 import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
-import { cupStage } from "@/league/cup";
 import { speciesTags } from "../../shared/dex";
 import { lockNeeds } from "../../shared/league";
 import { MOVE_RULE_LABELS, MOVE_RULES, type FreePool, type MoveRule, type TeamPool } from "../../shared/pool";
@@ -91,6 +90,7 @@ const t = messages({
     cancel: "Cancel",
     locked: "Locked",
     lockedTo: (to: string) => `Locked · ${to}`,
+    cup: "Cup",
     lockIn: "Lock in",
     lockName: (name: string) => `Lock in ${name}?`,
     lockNote: "Once locked, nothing in it can change; only an admin can unlock it.",
@@ -153,6 +153,7 @@ const t = messages({
     cancel: "Cancelar",
     locked: "Bloqueado",
     lockedTo: (to: string) => `Bloqueado · ${to}`,
+    cup: "Copa",
     lockIn: "Bloquear",
     lockName: (name: string) => `¿Bloquear ${name}?`,
     lockNote: "Una vez bloqueado no se puede cambiar nada; solo un administrador puede desbloquearlo.",
@@ -569,7 +570,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
             {page.lockedAt && (
               <span className="flex min-h-8.5 items-center gap-2 rounded-lg border-3 border-trophy-rim bg-trophy pr-3 pl-2.5 font-heading text-xl text-yellow">
                 <PixelIcon name="lock" className="size-3.5" />
-                {page.league?.kind === "cup" ? t.lockedTo(cupStage(page.league)) : page.league?.kind === "round" ? t.lockedTo(t.round(page.league.round)) : t.locked}
+                {page.league?.kind === "cup" ? t.lockedTo(t.cup) : page.league?.kind === "round" ? t.lockedTo(t.round(page.league.round)) : t.locked}
               </span>
             )}
             {page.fix && (

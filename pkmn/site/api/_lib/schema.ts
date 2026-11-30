@@ -244,6 +244,7 @@ export const team = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
     matchId: text("match_id").references((): AnyPgColumn => leagueMatch.id, { onDelete: "cascade" }),
+    cupId: text("cup_id").references((): AnyPgColumn => cup.id, { onDelete: "cascade" }),
     lockedAt: timestamp("locked_at"),
     lockedBy: text("locked_by").references(() => user.id, { onDelete: "set null" }),
     fixedBy: text("fixed_by").references(() => user.id, { onDelete: "set null" }),
@@ -252,6 +253,8 @@ export const team = pgTable(
   (table) => [
     index("team_owner_id_idx").on(table.ownerId),
     unique("team_match_owner_unique").on(table.matchId, table.ownerId),
+    unique("team_cup_owner_unique").on(table.cupId, table.ownerId),
+    check("team_one_league", sql`${table.matchId} IS NULL OR ${table.cupId} IS NULL`),
     check("team_size", sql`${table.size} BETWEEN 6 AND 8`),
     check("team_slots_size", sql`jsonb_array_length(${table.slots}) = ${table.size}`),
     check("team_locked_by", sql`${table.lockedBy} IS NULL OR ${table.lockedAt} IS NOT NULL`),

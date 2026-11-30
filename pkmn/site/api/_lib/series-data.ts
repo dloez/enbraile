@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnyPgTable } from "drizzle-orm/pg-core";
-import { type CupMatch, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
+import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist } from "../../shared/series.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
@@ -15,7 +15,6 @@ const aliased = <T extends AnyPgTable>(table: T, name: string) => ({ as: sql`${t
 const shownMatch = aliased(leagueMatch, "shown_match");
 const shownCup = aliased(cup, "shown_cup");
 const shownRound = aliased(leagueRound, "shown_round");
-const fellowMatch = aliased(leagueMatch, "fellow_match");
 const lockedTeam = aliased(team, "locked_team");
 
 function lockedOn(match: typeof shownMatch.columns): SQL {
@@ -23,16 +22,50 @@ function lockedOn(match: typeof shownMatch.columns): SQL {
   return sql`(select count(*) from ${lockedTeam.as} where ${locked.matchId} = ${match.id} and ${locked.lockedAt} is not null)`;
 }
 
+export const leagueTeam = (): SQL => or(isNotNull(team.matchId), isNotNull(team.cupId))!;
+
+export const freeTeam = (): SQL => and(isNull(team.matchId), isNull(team.cupId))!;
+
 export function revealed(): SQL {
-  const [m, c, r, f] = [shownMatch.columns, shownCup.columns, shownRound.columns, fellowMatch.columns];
-  return sql`exists (select 1 from ${shownMatch.as}
-    left join ${shownCup.as} on ${c.id} = ${m.cupId}
+  const [m, r, c] = [shownMatch.columns, shownRound.columns, shownCup.columns];
+  const e = cupEntrant;
+  const locked = lockedTeam.columns;
+  return sql`(exists (select 1 from ${shownMatch.as}
     left join ${shownRound.as} on ${r.id} = ${m.roundId}
-    where ${m.id} = ${team.matchId} and (
-      ${m.gamesA} is not null
-      or (${r.mode} = 'open' and ${lockedOn(m)} = 2)
-      or (${c.mode} = 'open' and not exists (select 1 from ${fellowMatch.as}
-        where ${f.cupId} = ${m.cupId} and ${f.createdAt} <= ${m.createdAt} and ${f.gamesA} is null and ${lockedOn(f)} < 2))))`;
+    where ${m.id} = ${team.matchId} and (${m.gamesA} is not null or (${r.mode} = 'open' and ${lockedOn(m)} = 2)))
+  or exists (select 1 from ${shownCup.as}
+    where ${c.id} = ${team.cupId} and ${c.mode} = 'open' and not exists (select 1 from ${e}
+      where ${e.cupId} = ${c.id} and not exists (select 1 from ${lockedTeam.as}
+        where ${locked.cupId} = ${e.cupId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`;
+}
+
+async function closedCupTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
+  const cups = await db.select({ id: cup.id }).from(cup).where(eq(cup.mode, "closed"));
+  if (cups.length === 0) return undefined;
+  const ids = cups.map((one) => one.id);
+  const entrants = await db.select({ cupId: cupEntrant.cupId, player: cupEntrant.playerId }).from(cupEntrant).where(inArray(cupEntrant.cupId, ids)).orderBy(asc(cupEntrant.seed));
+  const matches = await db
+    .select({
+      cupId: leagueMatch.cupId,
+      slot: leagueMatch.slot,
+      a: leagueMatch.playerA,
+      b: leagueMatch.playerB,
+      gamesA: leagueMatch.gamesA,
+      gamesB: leagueMatch.gamesB,
+      faintedA: leagueMatch.faintedA,
+      faintedB: leagueMatch.faintedB,
+    })
+    .from(leagueMatch)
+    .where(inArray(leagueMatch.cupId, ids));
+  const shown = ids.flatMap((id) => {
+    const seeds = entrants.filter((one) => one.cupId === id).map((one) => one.player);
+    const mine = matches.filter((one) => one.cupId === id);
+    const running = cupRunning(seeds, new Map(mine.filter((one) => one.slot !== null).map(({ cupId: _cup, slot, ...match }) => [slot!, match satisfies CupMatch])));
+    const met = mine.filter((one) => one.gamesA !== null && (one.a === reader.id || one.b === reader.id)).map((one) => (one.a === reader.id ? one.b : one.a));
+    const owners = [...new Set([...seeds.filter((player) => !running.has(player)), ...met])];
+    return owners.length ? [and(eq(team.cupId, id), inArray(team.ownerId, owners))] : [];
+  });
+  return shown.length ? or(...shown) : undefined;
 }
 
 export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
@@ -48,7 +81,7 @@ export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
           .where(and(eq(leagueTry.teamId, team.id), inArray(leagueTry.seriesId, held))),
       )
     : undefined;
-  return or(eq(team.ownerId, reader.id), and(isNull(team.matchId), eq(team.private, false), tryShown), revealed());
+  return or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false), tryShown), revealed(), await closedCupTeamsSeen(reader));
 }
 
 export async function hiddenPairs(reader: Viewer, matchIds: readonly string[]): Promise<Set<string>> {

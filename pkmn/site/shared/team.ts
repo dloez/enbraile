@@ -109,7 +109,7 @@ export const teamSourceRow = z.object({
 export const teamLeague = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("try"), series: z.int(), number: z.int(), at: z.string() }),
   z.object({ kind: z.literal("round"), series: z.int(), match: z.string().nullable(), round: z.int(), milestone: z.string(), opponent: z.string().nullable() }),
-  z.object({ kind: z.literal("cup"), series: z.int(), match: z.string(), slot: z.string(), entrants: z.int(), opponent: z.string() }),
+  z.object({ kind: z.literal("cup"), series: z.int() }),
 ]);
 
 export const teamRow = z.object({
