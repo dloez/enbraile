@@ -6,7 +6,6 @@ pkmn/site/saves/
 .playwright-mcp/
 .env
 .env.local
-.env.*.local
 __pycache__/
 pkmn/games/anil/game/
 .wrangler/

@@ -6,6 +6,7 @@ import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { MOVE_RULES, type MoveRule } from "../shared/pool";
 import type { TeamKind, TeamState } from "../shared/team";
+import { AdminMcpPage, validateMcpSearch } from "@/pages/admin-mcp";
 
 const rootRoute = createRootRoute({ component: SiteShell });
 
@@ -206,7 +207,17 @@ const adminSeriesRoute = createRoute({
   component: adminSeriesPage.Page,
 });
 
+const adminMcpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/mcp",
+  validateSearch: validateMcpSearch,
+  component: function AdminMcpRoute() {
+    return <AdminMcpPage search={adminMcpRoute.useSearch()} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
+  adminMcpRoute,
   homeRoute,
   seriesListRoute,
   seriesRoute,
