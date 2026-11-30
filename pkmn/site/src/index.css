@@ -106,6 +106,12 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-compare-1: var(--compare-1);
+    --color-compare-2: var(--compare-2);
+    --color-compare-3: var(--compare-3);
+    --color-compare-4: var(--compare-4);
+    --color-compare-5: var(--compare-5);
+    --color-compare-6: var(--compare-6);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -177,6 +183,12 @@
     --chart-2: var(--green);
     --chart-3: var(--subtle);
     --chart-4: var(--destructive);
+    --compare-1: var(--cyan);
+    --compare-2: var(--orange);
+    --compare-3: var(--player-5);
+    --compare-4: var(--green);
+    --compare-5: var(--coral);
+    --compare-6: var(--yellow);
     --radius: 0.625rem;
     --box: #1b2232;
     --cell: #2c3549;

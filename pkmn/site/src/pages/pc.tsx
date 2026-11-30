@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { PcFrame } from "@/components/page-frames";
 import { SnapshotPc } from "@/components/pc/pc-box";
 import { AddToTeam, useOwnTeams } from "@/teams/components/add-to-team";
+import { boxKey, CompareStatsButton } from "@/teams/components/stats-compare-button";
 import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
 import { previewSet, useSavedSets } from "@/teams/sets";
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
@@ -46,6 +47,8 @@ const t = messages({
 });
 
 const FROM = "/players/$player/series/$number/pc";
+
+const SHOWDOWN_GEN = 9;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
@@ -95,6 +98,7 @@ export function PcPage() {
   }
   if (!page) return <PcFrame />;
   const builds = mine ? page.snapshotId : null;
+  const box = page.snapshotId ?? page.milestone ?? "pc";
   const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? "", target);
   const choiceKey = (target: Mon) => `${page.milestone}:${target.index}`;
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, seriesSets);
@@ -140,7 +144,19 @@ export function PcPage() {
               </>
             )}
             view={(mon) => previewSet(mon, setOf(mon))}
-            footer={builds ? (mon) => (mon.fainted ? null : <AddToTeam mon={mon} snapshot={builds} teams={teams} set={setOf(mon)} className="px-4.5 py-3.5" />) : undefined}
+            footer={(target) =>
+              target.fainted ? null : (
+                <div className="flex flex-none gap-2 border-t-3 px-4.5 py-3.5">
+                  <CompareStatsButton
+                    gen={SHOWDOWN_GEN}
+                    sources={[{ kind: "box", id: box, name: t.pc(page.player.name), mons: mons.map((m) => (m.index === target.index ? previewSet(m, setOf(m)) : m)) }]}
+                    start={[boxKey(box, target.index)]}
+                    className="min-h-13 rounded-[10px]"
+                  />
+                  {builds && <AddToTeam mon={target} snapshot={builds} teams={teams} set={setOf(target)} className="min-w-0 flex-1 border-t-0" />}
+                </div>
+              )
+            }
           />
         </GameIconsProvider>
       ) : (

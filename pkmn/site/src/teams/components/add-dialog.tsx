@@ -22,6 +22,7 @@ import type { SavedSet } from "../../../shared/set";
 import { allowedMoves, displayName, type BagTm, type Mon } from "../../../shared/mon";
 import { memberMon } from "@/teams/dex";
 import { ownOf, type FreeMember, type Slots, type Stocks } from "@/teams/team";
+import { boxKey, CompareStatsButton, slotKey } from "@/teams/components/stats-compare-button";
 import type { Sheet } from "@/teams/schema";
 import type { ExportGap } from "../../../shared/snapshot";
 import { messages } from "../../../shared/i18n";
@@ -66,7 +67,8 @@ export interface AddSource {
 
 export const ANY = "any";
 
-export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
+export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
+  team: { id: string; name: string };
   slot: number | null;
   slots: Slots;
   stocks: Stocks;
@@ -142,8 +144,17 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
 
   const put = (target: Mon) => {
     const blocked = taken.has(target.index);
+    const box = source ? { kind: "box" as const, id: source.id, name: source.label, mons: mons.map((m) => (m.index === target.index && shown ? shown : m)) } : null;
     return (
-      <div className="flex-none border-t-3 px-4.5 py-3.5">
+      <div className="flex flex-none flex-wrap gap-2 border-t-3 px-4.5 py-3.5">
+        {box && (
+          <CompareStatsButton
+            gen={pool.gen}
+            sources={[box, { kind: "team", id: team.id, name: team.name, slots, stocks }]}
+            start={[boxKey(box.id, target.index), ...slots.flatMap((m, at) => (m ? [slotKey(team.id, at)] : []))]}
+            className="min-h-13 rounded-[10px]"
+          />
+        )}
         <button
           type="button"
           disabled={blocked || slot === null}
@@ -152,7 +163,7 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
             setPicked(null);
             onPut(slot, target, source.id, set);
           }}
-          className={buttonVariants({ variant: "go", className: "min-h-13 w-full rounded-[10px] text-[1.625rem]" })}
+          className={buttonVariants({ variant: "go", className: "min-h-13 flex-1 rounded-[10px] text-[1.625rem]" })}
         >
           {blocked ? t.inTeam : t.putIn((slot ?? 0) + 1)}
         </button>

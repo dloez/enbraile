@@ -17,6 +17,7 @@ import { GameIconsProvider } from "@/lib/item-icons";
 import { cn } from "@/lib/utils";
 import { TeamFrame, TeamsBackLink } from "@/components/page-frames";
 import { AddDialog } from "@/teams/components/add-dialog";
+import { CompareStatsButton } from "@/teams/components/stats-compare-button";
 import { SetEditor } from "@/teams/components/free-member";
 import { AbilityEditor, ItemEditor, NatureEditor, segButton, segTrack } from "@/teams/components/editors";
 import { EmptyCard, MemberCard, type Focus } from "@/teams/components/member-card";
@@ -712,6 +713,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
             />
           )}
           <CopyButton slots={slots} stocks={stocks} />
+          <CompareStatsButton gen={pool.gen} sources={[{ kind: "team", id: page.id, name, slots, stocks }]} start="all" disabled={filledAt(slots).length === 0} />
           {page.canClone && <CloneButton id={page.id} />}
           {owned && (
             <Popover>
@@ -843,6 +845,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
       </Dialog>
       {editable && (
         <AddDialog
+          team={{ id: page.id, name }}
           slot={adding}
           slots={slots}
           stocks={stocks}
