@@ -36,6 +36,7 @@ const t = says({
     noReplay: "No such replay",
     replayOf: (a: string, b: string) => `${a} vs. ${b}: replay`,
     noTeam: "This team is not on the site, or not yours. Reload Showdown.",
+    badReplay: "The replay does not read.",
   },
   es: {
     signIn: "Inicia sesión primero en la web y vuelve a cargar Showdown.",
@@ -54,6 +55,7 @@ const t = says({
     noReplay: "No existe esa repetición",
     replayOf: (a: string, b: string) => `${a} vs. ${b}: repetición`,
     noTeam: "Este equipo no está en la web o no es tuyo. Vuelve a cargar Showdown.",
+    badReplay: "La repetición no se puede leer.",
   },
 });
 
@@ -176,8 +178,50 @@ async function packedTeam(who: Reader, teamid: number): Promise<string | undefin
 
 export const showdown = new Hono();
 
+const serverAsking = (query: Record<string, string>) => query.serverid === SHOWDOWN_SERVER_ID && matchesSecret(query.servertoken ?? "");
+
+const replayInput = z.object({
+  id: z.string().max(200),
+  log: z.string().min(1).max(5_000_000),
+  players: z.string().max(200),
+  format: z.string().min(1).max(100),
+});
+
+const FREE_REPLAY = /^([a-z0-9]+)-[0-9]+$/;
+
+async function addReplay(c: Context, asked: unknown, trusted: boolean, ip: string): Promise<object> {
+  if (!trusted) return { errorip: ip };
+  const read = replayInput.safeParse(asked);
+  if (!read.success) return { actionerror: t(c).badReplay };
+  const { id, log, players, format } = read.data;
+  if (await gameOfRoom(`${BATTLE_PREFIX}${id}`)) return { replayid: id };
+  const names = players.split(",");
+  if (FREE_REPLAY.exec(id)?.[1] !== toID(format) || names.length < 2 || names.some((name) => !name || name.length > 18)) return { actionerror: t(c).badReplay };
+  const logKey = battleLogKey(id);
+  await putObject(logKey, Buffer.from(log), "text/plain; charset=utf-8");
+  await db
+    .insert(showdownBattle)
+    .values({ id, logKey, players: names, format })
+    .onConflictDoUpdate({ target: showdownBattle.id, set: { players: names, format, endedAt: new Date() }, setWhere: isNull(showdownBattle.matchId) });
+  return { replayid: id };
+}
+
 showdown.on(["GET", "POST"], "/action.php", async (c) => {
   const query = await params(c);
+  if (query.json !== undefined && !query.act) {
+    const asked = await Promise.resolve()
+      .then((): unknown => JSON.parse(query.json))
+      .catch(() => null);
+    if (!Array.isArray(asked)) return c.text(dispatch({ actionerror: t(c).unknown }));
+    const trusted = serverAsking(query);
+    const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "?";
+    const answers = [];
+    for (const one of asked) {
+      const act = typeof one === "object" && one !== null && "act" in one ? one.act : undefined;
+      answers.push(act === "addreplay" ? await addReplay(c, one, trusted, ip) : { actionerror: t(c).unknown });
+    }
+    return c.text(dispatch(answers));
+  }
   const who = await reader(c);
   if (query.act === "upkeep") {
     if (!who) return c.text(dispatch({ loggedin: false, username: "", assertion: "" }));
@@ -195,13 +239,15 @@ showdown.on(["GET", "POST"], "/action.php", async (c) => {
   return c.text(dispatch({ actionerror: t(c).unknown }));
 });
 
-function fromServer(c: Context): boolean {
+function matchesSecret(given: string, prefix = ""): boolean {
   const secret = process.env.SHOWDOWN_SECRET;
   if (!secret) return false;
-  const want = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(c.req.header("authorization") ?? "");
-  return want.length === given.length && timingSafeEqual(want, given);
+  const want = Buffer.from(`${prefix}${secret}`);
+  const sent = Buffer.from(given);
+  return want.length === sent.length && timingSafeEqual(want, sent);
 }
+
+const fromServer = (c: Context) => matchesSecret(c.req.header("authorization") ?? "", "Bearer ");
 
 type Allowed = { id: string; name: string; admin: boolean };
 
@@ -377,18 +423,23 @@ async function seriesOfMatch(matchId: string): Promise<SeriesRow | undefined> {
   return found?.row;
 }
 
+async function leagueSides(matchId: string, reader: { id: string; admin?: boolean | null }): Promise<string[] | null> {
+  const row = await seriesOfMatch(matchId);
+  if (!row || (row.state === "draft" && !reader.admin)) return null;
+  const page = await matchOf(row, matchId, { id: reader.id, admin: Boolean(reader.admin) });
+  return page ? [page.a.name, page.b.name] : null;
+}
+
 showdown.get("/replays/:id", async (c) => {
   const reader = await viewer(c.req.raw);
   const missing = () => c.text(t(c).noReplay, 404);
   if (!reader) return missing();
   const [battle] = await db.select().from(showdownBattle).where(eq(showdownBattle.id, c.req.param("id")));
   if (!battle) return missing();
-  const row = await seriesOfMatch(battle.matchId);
-  if (!row || (row.state === "draft" && !reader.admin)) return missing();
-  const page = await matchOf(row, battle.matchId, { id: reader.id, admin: Boolean(reader.admin) });
-  if (!page) return missing();
+  const sides = battle.matchId === null ? battle.players : await leagueSides(battle.matchId, reader);
+  if (!sides) return missing();
   const log = Buffer.from(await readObject(battle.logKey)).toString("utf8");
-  const title = escapeHtml(t(c).replayOf(page.a.name, page.b.name));
+  const title = escapeHtml(t(c).replayOf(sides[0] ?? "", sides[1] ?? ""));
   return c.html(`<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
 <body><input type="hidden" name="replayid" value="${escapeHtml(battle.id)}">

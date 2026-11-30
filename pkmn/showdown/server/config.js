@@ -19,6 +19,7 @@ const enbraile = require('../dist/config/enbraile');
 exports.loginserverpublickeyid = Number(enbraile.SHOWDOWN_KEY_ID);
 exports.loginserverpublickey = required('SHOWDOWN_LOGIN_PUBLIC_KEY').replace(/\\n/g, '\n');
 exports.serverid = 'enbraile';
+exports.routes = { replays: `${process.env.SHOWDOWN_CLIENT_HOST || 'showdown.enbraile.vip'}/replays` };
 exports.proxyip = process.env.SHOWDOWN_PROXY_IPS ? process.env.SHOWDOWN_PROXY_IPS.split(',').map((ip) => ip.trim()) : false;
 
 exports.noguestsecurity = false;
@@ -56,6 +57,7 @@ exports.loginfilter = (user, oldUser, userType) => {
 };
 
 const SITE_SECRET = process.env.SHOWDOWN_SECRET;
+exports.servertoken = SITE_SECRET;
 const SITE_SETTER = '~site';
 const WATCHER_GROUP = '+';
 const made = new Set();
@@ -396,6 +398,7 @@ function answerAdmin(request, response) {
 }
 
 exports.startuphook = () => {
+	Rooms.global.lastBattle = Math.max(Rooms.global.lastBattle, Math.floor(Date.now() / 1000));
 	http.createServer(answerAdmin).listen(adminPort(), ADMIN_HOST);
 };
 

@@ -107,6 +107,8 @@ function seedReplayLog(a: string, b: string): string {
   return `${lines.join("\n")}\n`;
 }
 
+const seedFreeReplay = { id: "gen9leaguecustomgame-1", format: "[Gen 9] League Custom Game", players: ["Blue", "Red"] };
+
 const seedCupGame = { winner: "Red", faintedA: 3, faintedB: 6, bans: { Red: 0, Blue: 1 } };
 
 const seedFix = { player: "Red" };
@@ -442,6 +444,16 @@ async function seedTheReplay(): Promise<string | null> {
   return `a stored Showdown battle for its ${seedReplay.milestone} game ${seedReplay.game}, ${nameOf(a)} beating ${nameOf(b)}${row.game.replay ? ", its replay linked from the game" : ", its replay unlinked since SHOWDOWN_CLIENT_URL was unset when the league was seeded"}`;
 }
 
+async function seedTheFreeReplay(): Promise<string | null> {
+  const [held] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, seedFreeReplay.id));
+  if (held) return null;
+  const [a, b] = seedFreeReplay.players;
+  const logKey = battleLogKey(seedFreeReplay.id);
+  await putObject(logKey, Buffer.from(seedReplayLog(a, b).replace(`|tier|${showdownPreset(seedReplay.mode)}`, `|tier|${seedFreeReplay.format}`)), "text/plain; charset=utf-8");
+  await db.insert(showdownBattle).values({ id: seedFreeReplay.id, logKey, players: seedFreeReplay.players, format: seedFreeReplay.format });
+  return `a free battle's uploaded replay, ${a} beating ${b}, at /replays/${seedFreeReplay.id}`;
+}
+
 async function seedTheTry(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
   const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedTry.player.toLowerCase()));
@@ -622,13 +634,14 @@ async function main() {
   const seededTags = await seedTheTags();
   const seededLeague = await seedTheLeague();
   const seededReplay = await seedTheReplay();
+  const seededFreeReplay = await seedTheFreeReplay();
   const seededTry = await seedTheTry();
   const seededFinished = await seedTheFinishedSeries();
   const seededCup = await seedTheCup();
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   console.log(
-    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}`,
+    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}`,
   );
 }
 

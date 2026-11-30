@@ -281,6 +281,13 @@
       "when": 1796054787125,
       "tag": "0039_showdown_battles",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796065477590,
+      "tag": "0040_showdown_free_replays",
+      "breakpoints": true
     }
   ]
 }

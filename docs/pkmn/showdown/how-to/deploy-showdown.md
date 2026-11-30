@@ -58,7 +58,7 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
    - the secret to the `showdown-enbraile` item, with its three fields;
    - the image to `ghcr.io/dloez/enbraile-showdown`, under the same image policy marker as dj's;
    - the container port to `8000`, with readiness and liveness probes on `GET /` at that port;
-   - the environment to `SHOWDOWN_LOGIN_SERVER=https://pkmn.enbraile.vip/api/showdown/`, `SHOWDOWN_LOGIN_KEY_ALGO=RSA-SHA256`, `SHOWDOWN_LOGIN_PUBLIC_KEY` from the secret's `login-public-key` and `SHOWDOWN_SECRET` from its `site-secret`;
+   - the environment to `SHOWDOWN_LOGIN_SERVER=https://pkmn.enbraile.vip/api/showdown/`, `SHOWDOWN_LOGIN_KEY_ALGO=RSA-SHA256`, `SHOWDOWN_LOGIN_PUBLIC_KEY` from the secret's `login-public-key` and `SHOWDOWN_SECRET` from its `site-secret`; `SHOWDOWN_CLIENT_HOST`, the host an uploaded replay's link names, is `showdown.enbraile.vip` when unset, so it is set only for a client elsewhere;
    - no volume: the server keeps nothing it cannot rebuild ([The Private Showdown → In Production](../explanation/showdown.md#in-production));
    - resources: the server idled at 293 MiB on amd64 on 2026-11-30, so a 384 Mi request and a 1 Gi limit are a starting point to adjust after a game night;
    - the Funnel pod's hostname to `showdown`, funnelling to the server's Service on port 8000; its `tag:showdown` comes from step 2's auth key.
@@ -118,5 +118,6 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 | A ready league game's battle never starts, and the pod's log reads "League game for <id>: the site answered 401" | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: set both to one value, restart the pod and redeploy the site. |
 | The name box says "Sign in on the site first" while signed in on the site | The rewrite is not carrying the cookie, or the site's `AUTH_COOKIE_DOMAIN` is not `enbraile.vip`: check the second `curl` above. |
 | The name box says "The site has no Showdown login key." | Step 8 was skipped. |
+| Upload and share replay pops up "This server's request IP … is not a registered server." | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: the site trusts an upload only with that secret as its `servertoken` ([Free Replays](../explanation/showdown.md#free-replays)). |
 | `showdown/admin/…` answers 503 naming `SHOWDOWN_SERVER_URL`, or 502 "The Showdown server did not answer" | Step 8's variable is unset or not the Funnel address, or the site was not redeployed after it. A 401 from the server inside the answer means the two `SHOWDOWN_SECRET`s differ. |
 | The pod is stuck pulling its image | The `enbraile-showdown` package is not public (step 6). |

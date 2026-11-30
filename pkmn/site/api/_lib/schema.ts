@@ -482,21 +482,25 @@ export const showdownBattle = pgTable(
   "showdown_battle",
   {
     id: text("id").primaryKey(),
-    matchId: text("match_id")
-      .notNull()
-      .references(() => leagueMatch.id, { onDelete: "cascade" }),
-    number: integer("number").notNull(),
+    matchId: text("match_id").references(() => leagueMatch.id, { onDelete: "cascade" }),
+    number: integer("number"),
     winnerId: text("winner_id").references(() => user.id, { onDelete: "set null" }),
-    leftA: integer("left_a").notNull(),
-    leftB: integer("left_b").notNull(),
+    leftA: integer("left_a"),
+    leftB: integer("left_b"),
     logKey: text("log_key").notNull(),
-    outcome: showdownOutcome("outcome").notNull(),
+    outcome: showdownOutcome("outcome"),
+    players: jsonb("players").$type<string[]>(),
+    format: text("format"),
     endedAt: timestamp("ended_at").notNull().defaultNow(),
   },
   (table) => [
     index("showdown_battle_match_id_idx").on(table.matchId),
     check("showdown_battle_number", sql`${table.number} BETWEEN 1 AND ${sql.raw(String(MATCH_GAMES))}`),
     check("showdown_battle_left", sql`${table.leftA} >= 0 AND ${table.leftB} >= 0`),
+    check(
+      "showdown_battle_kind",
+      sql`CASE WHEN ${table.matchId} IS NULL THEN ${table.number} IS NULL AND ${table.winnerId} IS NULL AND ${table.leftA} IS NULL AND ${table.leftB} IS NULL AND ${table.outcome} IS NULL AND ${table.players} IS NOT NULL AND ${table.format} IS NOT NULL ELSE ${table.number} IS NOT NULL AND ${table.leftA} IS NOT NULL AND ${table.leftB} IS NOT NULL AND ${table.outcome} IS NOT NULL AND ${table.players} IS NULL AND ${table.format} IS NULL END`,
+    ),
   ],
 );
 
