@@ -7,13 +7,13 @@
         "WAYLAND_DISPLAY": ""
       }
     },
-    "pkmn-site-local": {
-      "command": "pkmn/site/node_modules/.bin/tsx",
-      "args": ["pkmn/site/mcp/server.ts", "--target", "local"]
+    "pkmn-site": {
+      "type": "http",
+      "url": "https://pkmn.enbraile.vip/api/mcp"
     },
-    "pkmn-site-production": {
-      "command": "pkmn/site/node_modules/.bin/tsx",
-      "args": ["pkmn/site/mcp/server.ts", "--target", "production"]
+    "pkmn-site-local": {
+      "type": "http",
+      "url": "http://localhost:5173/api/mcp"
     }
   }
 }

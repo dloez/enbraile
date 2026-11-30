@@ -1,11 +1,11 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { bearer } from "better-auth/plugins/bearer";
 import { username } from "better-auth/plugins/username";
 import { eq } from "drizzle-orm";
 import { db } from "./db.js";
 import { devSignIn } from "./dev-sign-in.js";
-import { mcpSignIn } from "./mcp-sign-in.js";
 import { requireEnv } from "./env.js";
 import * as schema from "./schema.js";
 
@@ -39,5 +39,5 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [username(), mcpSignIn(), ...(process.env.DEV_SIGN_IN === "1" ? [devSignIn()] : [])],
+  plugins: [username(), bearer(), ...(process.env.DEV_SIGN_IN === "1" ? [devSignIn()] : [])],
 });
