@@ -32,23 +32,6 @@ The owner's `dloez` repository moved past the how-to on 2026-11-30: it holds `ho
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
 
-## Leave a game whose battle is stored out of the server's league answer
-
-A finish the site stores but does not record (`tie`, `refused`, or `pending` mid-record; [The Private Showdown → Finished Battles](../../pkmn/showdown/explanation/showdown.md#finished-battles)) leaves its game ready, and the rules leave it to an admin ([Rules → The League](../../pkmn/series/1/reference/rules.md#the-league)). Yet `GET /api/showdown/players/<id>` (`playable` and the route in `pkmn/site/api/_lib/showdown.ts`) still lists that game, since it filters only on `readyGame` and a match without a result. The server's `made` set keeps it from being made again only until the server restarts ([The Private Showdown → Decisions](../../pkmn/showdown/explanation/showdown.md#decisions), "A battle the server made is not made again until it restarts"), and every new image Flux rolls out is a restart. After one, the players' next connection starts a second battle under the same room id, and its finish is answered `{"ok":true,"stored":false}` and dropped: a whole game played with no result and no log kept. The site already refuses an admin's start again for a stored battle (`showdown-admin.ts`, "This game's battle is already stored"); the league answer must follow the same rule.
-
-**Do:**
-- [ ] In the `players/<id>` answer, leave out of `games` and `watch` a game whose battle id (`battleId(showdownBattleRoom(match, number))`) has a `showdown_battle` row, so the server neither makes nor lets anyone watch a battle the site would swallow. The site's ask after a move (`startWhenReady`) then gets the server's 404 (`notReady`) for it, as it already handles.
-- [ ] Update [The Private Showdown](../../pkmn/showdown/explanation/showdown.md): League Battles' `games` bullet, the "One battle per game" rule, and the Decisions line on a made battle, so a restart no longer reads as lifting the rule for a stored battle.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site` without the browser, on the local stack, post a tie finish for a ready seeded game to `POST /api/showdown/battles` with the secret, then `GET /api/showdown/players/red` with the secret no longer lists that game; restart the `showdown` service, connect Red and Blue, and no battle opens for it; an admin's record through Edit then makes the next game ready, and it starts.
-- Human-run: none.
-- Reuse: the stored-battle check of `showdownAdmin`'s start route; `battleId` and `gameOfRoom` in `api/_lib/showdown.ts`.
-- Neighbors: `onBattleEnd` and `startLeagueGame` in `pkmn/showdown/server/config.js`, unchanged.
-- Forbidden: persisting the server's `made` set; recording a tie.
-
-**Touches:** `pkmn/site/api/_lib/showdown.ts`, `docs/pkmn/showdown/explanation/showdown.md`
-
 ## Show an admin the battles a finish left to them
 
 A finish stored as `tie`, `notNext` or `refused` is "left to an admin" ([The Private Showdown → Finished Battles](../../pkmn/showdown/explanation/showdown.md#finished-battles)), and the discovery's Observability counts on "a game without a stored battle" showing a lost finish. Nothing the site serves shows either: only the replay page reads `showdown_battle`, the admin league record (`GET /api/admin/league/:number`, `pkmn/site/api/_lib/admin-reads.ts`) has no stored battle, and the local how-to's troubleshooting sends an admin to the database row. The owner set the MCP's reach to cover the stored logs ([Discovery → Product](discovery.md#product)), and the MCP reaches the league through that admin read ([The Site's MCP Server → Reads for Admins](../../pkmn/site/explanation/mcp.md#reads-for-admins)).

@@ -225,7 +225,10 @@ async function playable(): Promise<Playable[]> {
     const ready = await readyGame(db, match);
     if (ready) games.push({ match, row, ready });
   }
-  return games;
+  const ids = games.map((game) => battleId(showdownBattleRoom(game.match.id, game.ready.number)));
+  if (!ids.length) return games;
+  const stored = new Set((await db.select({ id: showdownBattle.id }).from(showdownBattle).where(inArray(showdownBattle.id, ids))).map((one) => one.id));
+  return games.filter((_, at) => !stored.has(ids[at]));
 }
 
 const sixText = (six: ReadySix, owner: Viewer) => teamText(six.team, owner, (at) => six.slots.includes(at));
