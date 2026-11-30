@@ -4,13 +4,14 @@ import { type Context, Hono } from "hono";
 import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
 import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom } from "../../shared/showdown.js";
+import { TEAM_SIZE } from "../../shared/team.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
 import { putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
 import { readyGame, type ReadyGame, type ReadySix, recordGame } from "./match.js";
-import { cup, leagueMatch, leagueRound, series, showdownBattle, user } from "./schema.js";
+import { cup, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
 import { type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { teamPageOf } from "./teams.js";
 
@@ -35,6 +36,7 @@ const t = says({
     notPlayers: "The battle's players are not its match's.",
     noReplay: "No such replay",
     replayOf: (a: string, b: string) => `${a} vs. ${b}: replay`,
+    noTeam: "This team is not on the site, or not yours. Reload Showdown.",
   },
   es: {
     signIn: "Inicia sesión primero en la web y vuelve a cargar Showdown.",
@@ -52,6 +54,7 @@ const t = says({
     notPlayers: "Los jugadores de la batalla no son los de su partida.",
     noReplay: "No existe esa repetición",
     replayOf: (a: string, b: string) => `${a} vs. ${b}: repetición`,
+    noTeam: "Este equipo no está en la web o no es tuyo. Vuelve a cargar Showdown.",
   },
 });
 
@@ -125,6 +128,61 @@ async function params(c: Context): Promise<Record<string, string>> {
 
 const dispatch = (response: object) => `]${JSON.stringify(response)}`;
 
+const may = (who: Reader | undefined): who is Reader => Boolean(who && (who.admin || who.allowed));
+
+const TEAM_FORMAT = toID(SHOWDOWN_PRESET);
+const BOX = 24;
+
+const showdownTeamId = (id: string) => Number.parseInt(id.replace(/-/g, "").slice(0, 13), 16) + 1;
+
+async function teamText(teamId: string, owner: Viewer, keep: (at: number) => boolean = () => true): Promise<string> {
+  const page = await teamPageOf(teamId, owner);
+  if (!page) return "";
+  const { liveSlots, stockOf } = await import("../../shared/member-mon.js");
+  const { showdownTeam } = await import("../../shared/showdown-team.js");
+  const stocks = new Map(page.sources.map((source) => [source.id, stockOf(source)]));
+  return showdownTeam(
+    liveSlots(page.slots, stocks).map((member, at) => (keep(at) ? member : null)),
+    stocks,
+  );
+}
+
+async function importTeam(teamId: string, owner: Reader) {
+  const text = await teamText(teamId, { id: owner.id, admin: owner.admin });
+  if (!text) return undefined;
+  const { Team } = await import("@pkmn/sets");
+  return Team.import(text);
+}
+
+const ownedTeams = (who: Reader) => db.select({ id: team.id, name: team.name, private: team.private }).from(team).where(eq(team.ownerId, who.id)).orderBy(sql`${team.updatedAt} desc`);
+
+const teamName = (name: string) => name.replace(/[|\\/\r\n]+/g, " ").trim();
+
+async function teamsOf(who: Reader) {
+  const listed = [];
+  for (const row of await ownedTeams(who)) {
+    const imported = await importTeam(row.id, who);
+    if (!imported?.team.length) continue;
+    listed.push({
+      teamid: showdownTeamId(row.id),
+      name: teamName(row.name),
+      format: TEAM_FORMAT,
+      capacity: imported.team.length > TEAM_SIZE ? BOX : TEAM_SIZE,
+      team: imported.team.map((set) => set.species ?? set.name ?? "").join(","),
+      private: row.private,
+    });
+  }
+  return listed;
+}
+
+async function packedTeam(who: Reader, teamid: number): Promise<string | undefined> {
+  if (!Number.isSafeInteger(teamid)) return undefined;
+  const row = (await ownedTeams(who)).find((one) => showdownTeamId(one.id) === teamid);
+  if (!row) return undefined;
+  const imported = await importTeam(row.id, who);
+  return imported?.team.length ? imported.pack() : undefined;
+}
+
 export const showdown = new Hono();
 
 showdown.on(["GET", "POST"], "/action.php", async (c) => {
@@ -138,7 +196,11 @@ showdown.on(["GET", "POST"], "/action.php", async (c) => {
   if (query.act === "getassertion") {
     return c.text(await assertion(c, who, query.challstr ?? query.challenge ?? "", toID(query.userid ?? "")));
   }
-  if (query.act === "getteams") return c.text(dispatch({ teams: [] }));
+  if (query.act === "getteams") return c.text(dispatch({ teams: may(who) ? await teamsOf(who) : [] }));
+  if (query.act === "getteam") {
+    const packed = may(who) ? await packedTeam(who, Number(query.teamid)) : undefined;
+    return c.text(dispatch(packed ? { team: packed } : { actionerror: t(c).noTeam }));
+  }
   return c.text(dispatch({ actionerror: t(c).unknown }));
 });
 
@@ -175,17 +237,7 @@ async function playable(): Promise<Playable[]> {
   return games;
 }
 
-async function sixText(six: ReadySix, owner: Viewer): Promise<string> {
-  const page = await teamPageOf(six.team, owner);
-  if (!page) return "";
-  const { liveSlots, stockOf } = await import("../../shared/member-mon.js");
-  const { showdownTeam } = await import("../../shared/showdown-team.js");
-  const stocks = new Map(page.sources.map((source) => [source.id, stockOf(source)]));
-  return showdownTeam(
-    liveSlots(page.slots, stocks).map((member, at) => (six.slots.includes(at) ? member : null)),
-    stocks,
-  );
-}
+const sixText = (six: ReadySix, owner: Viewer) => teamText(six.team, owner, (at) => six.slots.includes(at));
 
 async function battleOf(game: Playable, everyone: (Allowed & { showdown: string })[]) {
   const owners = await db.select({ id: user.id, name: user.name, admin: user.admin }).from(user).where(inArray(user.id, game.ready.sixes.map((six) => six.player)));

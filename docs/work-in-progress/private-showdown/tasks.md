@@ -23,24 +23,6 @@ The deploy landed built but not live (cf6d53f): its steps need accounts the repo
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/index.md`
 
-## Show a player's site teams in Showdown's teambuilder
-
-After sign-in, the client asks the login server for `getteams` and `getteam`. The site answers with every team the reader owns, locked league teams included, read-only ([Discovery → Product](discovery.md#product)). The reader can load one into a free battle or copy it, and edits made in Showdown stay there. Today the login-server route (`/api/showdown/action.php`, `pkmn/site/api/_lib/showdown.ts`) answers `getteams` with an empty list, a dated decision in [The Private Showdown → Decisions](../../pkmn/showdown/explanation/showdown.md#decisions), and anything else, `getteam` included, with `actionerror`.
-
-**Do:**
-- [ ] Add `getteams` (`{teams: [{teamid, name, format, team: "Species,…", private}]}`) and `getteam` (`{team: packed}`) to the login-server route, in place of the empty list. Write each team as the league battles do (`sixText` in `api/_lib/showdown.ts`: `teamPageOf` with `showdownTeam` from `shared/showdown-team.ts`). The site has no packer of its own: the server packs the league's sixes itself with `Teams.pack(Teams.import(text))`, and the site depends only on `@pkmn/dex`, so packing on the site needs a pinned package or a packer of its own.
-- [ ] The served client is the old one (`index-old.html`, [The Private Showdown → The Client](../../pkmn/showdown/explanation/showdown.md#the-client)), while the discovery read these acts in the new client's `src/client-main.ts`. Confirm in the pinned client's `src/oldclient/` which acts the old teambuilder sends and in what shape before building on them.
-- [ ] Update `docs/pkmn/site/explanation/team-builder.md` and `docs/pkmn/showdown/`, rewriting the `getteams` decision. In `showdown.md`'s Signing In, also put "The route reads the reader … answers three acts:" back directly above its list; the key-id paragraph sits between them.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, a test player sees their seeded teams in the local client's teambuilder, loads one into a challenge and battles with it; another player's teams never appear.
-- Human-run: none.
-- Reuse: the team routes' ownership and EV/IV rules (`pkmn/site/api/_lib/teams.ts`, `spreads.ts`), and the team page's Showdown text (`showdownTeam`).
-- Neighbors: the old client's teambuilder in `src/oldclient/`.
-- Forbidden: writing back to the site from Showdown.
-
-**Touches:** `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/package.json`, `pkmn/site/package-lock.json`, `docs/pkmn/site/explanation/team-builder.md`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-
 ## Keep a free battle's replay on Upload
 
 A player who presses Upload replay after a free battle gets it kept by the site ([Discovery → Product](discovery.md#product)). The server sends `addreplay` to the login server, and the site stores the log as it stores a league game's. Today the login-server route answers `addreplay`, like every act it does not know, with `actionerror` ("The site does not answer this Showdown request."), so Upload replay shows that error.
