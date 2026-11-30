@@ -21,6 +21,23 @@ The owner ran [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/de
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
 
+## Ship the client's mini Pokédex
+
+The client build never makes `data/pokedex-mini.js` and `data/pokedex-mini-bw.js`, which the client page and the replay viewer load first: locally and on `showdown.enbraile.vip` both answer the client's `index.html` (checked 2026-11-30, `text/html`, 6–7 KB), so the viewer logs a script error and draws still `gen5` sprites rather than animated ones ([The Private Showdown](../../pkmn/showdown/explanation/showdown.md), the replay paragraph), and until the full `pokedex.js` arrives the client has no species data. Upstream makes them with `build-tools/build-minidex` (it writes both files from the server's data), which `node build full --no-update` in `pkmn/showdown/Dockerfile` does not run.
+
+**Do:**
+- [ ] Run the client's own minidex step in the `client-build` stage, from the pinned server's data the image already fetches, so both files are built; fail the build if either is missing.
+- [ ] Update the replay paragraph and the client's build description in `docs/pkmn/showdown/explanation/showdown.md`.
+
+**Acceptance:**
+- Claude-run: the `client` and `client-local` targets build; `curl -sk https://localhost/data/pokedex-mini.js` answers JavaScript, not HTML; a stored replay opened on the local stack logs no script error and draws animated sprites.
+- Human-run: after the client deploy, a replay on `showdown.enbraile.vip` shows animated sprites.
+- Reuse: upstream `build-tools/build-minidex`; the existing `client-build` stage.
+- Neighbors: `client/remote-teams.mjs`, the other build-time step.
+- Forbidden: committing generated data files; a hand-written stand-in for the minidex.
+
+**Touches:** `pkmn/showdown/Dockerfile`, `docs/pkmn/showdown/explanation/showdown.md`
+
 ## Keep a free battle's replay on Upload
 
 A player who presses Upload replay after a free battle gets it kept by the site ([Discovery → Product](discovery.md#product)). The server sends `addreplay` to the login server, and the site stores the log as it stores a league game's. Today the login-server route answers `addreplay`, like every act it does not know, with `actionerror` ("The site does not answer this Showdown request."), so Upload replay shows that error.
