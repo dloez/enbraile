@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type CSSProperties, useEffect, useState } from "react";
+import { Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
-import { PixelIcon, type PixelIconName } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
@@ -189,12 +189,12 @@ export function LeaguePage() {
   const nameOf = (id: string) => names.get(id) ?? "?";
   const me = session?.user.id && names.has(session.user.id) ? session.user.id : null;
   const matches = league.rounds.flatMap((r) => r.matches);
-  const views: ViewTab[] = [
-    { value: "overview", label: t.overview, icon: "ball" },
-    { value: "rounds", label: t.rounds, icon: "table" },
-    { value: "tries", label: t.tries, icon: "league" },
-    { value: "cup", label: t.cup, icon: "cup" },
-  ];
+  const views = [
+    { value: "overview", label: t.overview },
+    { value: "rounds", label: t.rounds },
+    { value: "tries", label: t.tries },
+    { value: "cup", label: t.cup },
+  ] as const;
 
   return (
     <>
@@ -226,11 +226,11 @@ function LeagueHero({
   views,
   status,
   onView,
-}: { league: League; view: LeagueView; views: ViewTab[]; status: string; onView: (view: LeagueView) => void }) {
+}: { league: League; view: LeagueView; views: readonly { value: LeagueView; label: string }[]; status: string; onView: (view: LeagueView) => void }) {
   return (
     <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
           <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-2xl">
             <Link
               to="/series/$number"
@@ -243,71 +243,23 @@ function LeagueHero({
               {t.series(league.number)}
             </Link>
           </nav>
-          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.title}</h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.title}</h1>
+            <Segmented
+              label={t.view}
+              size="lg"
+              options={views}
+              value={view}
+              onChange={onView}
+              className="w-full sm:w-auto max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-lg/none max-sm:[&>button]:whitespace-normal"
+            />
+          </div>
         </div>
         <p className="m-0 flex flex-col font-heading leading-[1.05] sm:items-end">
           <span className="text-base text-muted-foreground sm:text-lg">{t.season}</span>
           <span className="text-xl sm:text-2xl">{status}</span>
         </p>
       </div>
-      <ViewSwitch views={views} view={view} onView={onView} />
-    </div>
-  );
-}
-
-type ViewTab = { value: LeagueView; label: string; icon: PixelIconName };
-
-function ViewSwitch({ views, view, onView }: { views: ViewTab[]; view: LeagueView; onView: (view: LeagueView) => void }) {
-  const at = Math.max(0, views.findIndex((v) => v.value === view));
-  const pick = (to: number) => {
-    const next = views[(to + views.length) % views.length]!;
-    onView(next.value);
-    requestAnimationFrame(() => document.getElementById(`league-view-${next.value}`)?.focus());
-  };
-  const keys: Record<string, number> = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: views.length - 1 };
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t.view}
-      onKeyDown={(event) => {
-        if (!(event.key in keys)) return;
-        event.preventDefault();
-        pick(keys[event.key]!);
-      }}
-      className="relative grid w-full grid-cols-4 rounded-[14px] border-3 border-ink bg-ink p-1 shadow-[0_3px_0_var(--edge)] sm:w-fit"
-    >
-      <span
-        aria-hidden="true"
-        style={{ "--at": at, "--n": views.length } as CSSProperties}
-        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/var(--n))] translate-x-[calc(var(--at)*100%)] rounded-[10px] bg-red shadow-[inset_0_-4px_0_var(--edge),inset_0_3px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] motion-reduce:transition-none"
-      />
-      {views.map((v, index) => {
-        const on = index === at;
-        return (
-          <button
-            key={v.value}
-            id={`league-view-${v.value}`}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onView(v.value)}
-            className={cn(
-              "group relative z-10 flex h-15 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 pb-0.5 font-heading text-base leading-[0.9] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-12 sm:flex-row sm:gap-2.5 sm:px-5 sm:text-2xl sm:whitespace-nowrap",
-              on ? "text-white" : "text-subtle hover:bg-card hover:text-white",
-            )}
-          >
-            <PixelIcon
-              name={v.icon}
-              className={cn(
-                "size-5 transition-transform duration-200 motion-reduce:transition-none sm:size-4.5",
-                on ? "-translate-y-px text-yellow drop-shadow-[0_2px_0_var(--ink)]" : "group-hover:-translate-y-0.5",
-              )}
-            />
-            <span className="text-center">{v.label}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

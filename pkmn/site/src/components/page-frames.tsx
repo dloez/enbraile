@@ -17,11 +17,13 @@ export function LeagueFrame() {
   return (
     <>
       <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
           <Placeholder className="h-7 w-24 rounded-md" />
-          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.league}</h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.league}</h1>
+            <Placeholder className="h-14.5 rounded-xl sm:w-120" />
+          </div>
         </div>
-        <Placeholder className="h-24 rounded-xl sm:h-11 sm:w-120" />
       </div>
       <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
         <div className="flex flex-col gap-3 sm:gap-3.5">
