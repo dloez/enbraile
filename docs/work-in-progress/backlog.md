@@ -54,6 +54,24 @@ On a locked league team's page the head's badge reads "Locked · Cup" or "Locked
 
 **Touches:** `pkmn/site/src/pages/team.tsx`, `pkmn/site/src/pages/teams.tsx`, `docs/pkmn/site/explanation/team-builder.md`
 
+### pkmn/site: open a recorded cup game's bans and picks from its card
+
+On a cup match's page, each recorded game's card shows its winner, each side's fainted and a Replay link ([The pkmn Site → League](../pkmn/site/explanation/site.md#league), "The match page"); the game's bans and picks (`league_game_side`) show only while the game is being drafted. The owner wants a click on the card, anywhere but the Replay link, to open that game's summary: both teams of eight with each side's ban greyed and tagged and its six marked, the same view the page draws while the game is drafted (owner, 2026-11-30).
+
+**Do:**
+- [ ] Make a recorded cup game's card select it, showing the two teams' columns in that game's draft state (ban, six, not brought) from its `league_game_side` rows; the Replay link keeps opening the replay, and an admin's Edit keeps its form.
+- [ ] A round game has no bans or picks: its card stays as now, or shows the two locked sixes; follow the match boards and say which in the doc.
+- [ ] Update "The match page" in `docs/pkmn/site/explanation/site.md`.
+
+**Acceptance:**
+- Claude-run: `npm run gate`; through `verify-site`, on the seeded cup final with a recorded game, clicking its card shows that game's bans and picks, the Replay link still opens the replay, and a hidden match stays hidden.
+- Human-run: none.
+- Reuse: the draft marks the match page already draws (`markOf`, the `banned`, `brought` and `dim` tones in `pkmn/site/src/pages/league-match.tsx`) and the match read's `sides`.
+- Neighbors: the game cards' Edit, which already turns the panel into one game's view.
+- Forbidden: a second rendering of the team columns.
+
+**Touches:** `pkmn/site/src/pages/league-match.tsx`, `pkmn/site/api/_lib/league.ts`, `pkmn/site/shared/league.ts`, `docs/pkmn/site/explanation/site.md`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building
