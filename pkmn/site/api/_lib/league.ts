@@ -55,7 +55,7 @@ import { describeMember, itemName, speciesTypes } from "../../shared/species.js"
 import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from "../../shared/team.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { type CupRefusal, cupState, openCup, startCup } from "./cup.js";
+import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
@@ -694,6 +694,16 @@ league.post("/:number/league/cup", requireAdmin, async (c) => {
   if (!input) return c.json({ error: t(c).badCup }, 400);
   const page = await leagueOf(row, reader);
   const moved = await openCup(row.id, page.standings.map((s) => s.player), input.players, input.mode, reader.id);
+  if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
+  return c.json(await leagueOf(row, reader));
+});
+
+league.delete("/:number/league/cup", requireAdmin, async (c) => {
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const row = await findShown(c.req.param("number"), true);
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const moved = await cancelCup(row.id);
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
   return c.json(await leagueOf(row, reader));
 });

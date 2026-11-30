@@ -50,6 +50,8 @@ const t = messages({
     stillBuilding: "Building",
     lockedCount: (n: number, of: number) => `${n} of ${of} locked`,
     confirmStart: "Start and lock every team",
+    cancel: "Cancel team building",
+    confirmCancel: "Cancel and delete every cup team",
     mode: "Mode",
     modeLabel: "The cup's mode",
     matchLabel: (a: string, b: string, score: string | null) => `${a} vs ${b}, ${score ?? "to play"}`,
@@ -93,6 +95,8 @@ const t = messages({
     stillBuilding: "Creando",
     lockedCount: (n: number, of: number) => `${n} de ${of} bloqueados`,
     confirmStart: "Empezar y bloquear todos los equipos",
+    cancel: "Cancelar la creación de equipos",
+    confirmCancel: "Cancelar y borrar todos los equipos de la copa",
     mode: "Modo",
     modeLabel: "Modo de la copa",
     matchLabel: (a: string, b: string, score: string | null) => `${a} contra ${b}, ${score ?? "por jugar"}`,
@@ -540,23 +544,24 @@ function Bracket({ league, cup, geometry, nameOf }: Named & { cup: LeagueCup; ge
 }
 
 function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup; onChange: (league: League) => void }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"start" | "cancel" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const start = async () => {
-    if (!confirming) {
-      setConfirming(true);
+  const move = async (which: "start" | "cancel") => {
+    if (confirming !== which) {
+      setConfirming(which);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      onChange(await api(`/series/${league.number}/league/cup/start`, leaguePage, { method: "POST" }));
+      const path = `/series/${league.number}/league/cup`;
+      onChange(await api(which === "start" ? `${path}/start` : path, leaguePage, { method: which === "start" ? "POST" : "DELETE" }));
     } catch (caught) {
       setError(message(caught));
-      setConfirming(false);
     }
+    setConfirming(null);
     setBusy(false);
   };
 
@@ -589,9 +594,14 @@ function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup
         </p>
       )}
       {league.admin && (
-        <Button type="button" variant="go" disabled={busy} onClick={() => void start()} className="min-h-14 self-start px-6 text-[1.625rem]">
-          {confirming ? t.confirmStart : t.start}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button type="button" variant="go" disabled={busy} onClick={() => void move("start")} className="min-h-14 px-6 text-[1.625rem]">
+            {confirming === "start" ? t.confirmStart : t.start}
+          </Button>
+          <Button type="button" variant={confirming === "cancel" ? "destructive" : "default"} disabled={busy} onClick={() => void move("cancel")} className="min-h-14 px-5 text-[1.375rem]">
+            {confirming === "cancel" ? t.confirmCancel : t.cancel}
+          </Button>
+        </div>
       )}
     </section>
   );

@@ -168,6 +168,17 @@ export function startCup(seriesId: string, by: string | null): Promise<CupMove> 
   });
 }
 
+export function cancelCup(seriesId: string): Promise<CupMove> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: series.id }).from(series).where(eq(series.id, seriesId)).for("update");
+    const [held] = await tx.select({ id: cup.id, state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).for("update");
+    if (!held) return { done: false, refused: "noCup" };
+    if (held.state !== "building") return { done: false, refused: "started" };
+    await tx.delete(cup).where(eq(cup.id, held.id));
+    return { done: true };
+  });
+}
+
 export async function cupBuilding(tx: Tx | typeof db, cupId: string | null): Promise<boolean> {
   if (!cupId) return false;
   const [held] = await tx.select({ state: cup.state }).from(cup).where(eq(cup.id, cupId));
