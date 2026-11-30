@@ -249,13 +249,13 @@ export function RoundSection({ number, league, me }: { number: number; league: L
 
 export function BattleCard({ number, battle, note }: { number: number; battle: Battle; note: string | null }) {
   const fighter = (side: Fighter) => (
-    <span aria-hidden="true" className={cn("flex min-w-0 flex-col items-center gap-1.5", side.won === false && "opacity-50 grayscale")}>
+    <span aria-hidden="true" className="flex min-w-0 flex-col items-center gap-1.5">
       {side.name ? (
         <PlayerBadge name={side.name} colour={playerColour(side.name)} size="lg" />
       ) : (
         <span className="grid size-12.5 place-items-center rounded-lg border-3 border-dashed border-cell-hi font-heading text-3xl text-faint">?</span>
       )}
-      <span className={cn("max-w-full truncate font-heading text-[1.375rem] leading-none sm:text-2xl", side.won ? "text-yellow" : side.name ? "text-foreground" : "text-faint")}>{side.name ?? "???"}</span>
+      <span className={cn("max-w-full truncate font-heading text-[1.375rem] leading-none sm:text-2xl", side.won ? "text-yellow" : side.won === false ? "text-muted-foreground" : side.name ? "text-foreground" : "text-faint")}>{side.name ?? "???"}</span>
     </span>
   );
   const middle =
