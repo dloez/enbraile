@@ -4,7 +4,8 @@ import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { locale, messages } from "../../shared/i18n";
+import { setAt } from "@/lib/admin-format";
+import { messages } from "../../shared/i18n";
 import { overrideDone, type SetByHand, type Trainer, type TrainerSnapshot } from "../../shared/series";
 
 const t = messages({
@@ -56,14 +57,10 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
 
-function when(at: string): string {
-  return new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-}
-
 function Source({ hand, save }: { hand: SetByHand | null; save: string }) {
   return (
     <span className={cn("text-sm", hand ? "text-warning" : "text-muted-foreground")}>
-      {hand ? t.setByHand(hand.by, when(hand.at), save) : t.fromSave}
+      {hand ? t.setByHand(hand.by, setAt(hand.at), save) : t.fromSave}
     </span>
   );
 }
@@ -176,7 +173,7 @@ export function TrainerAdmin({
             source={
               shown.sources.moved && (
                 <span className="text-sm text-warning">
-                  {t.movedBy(shown.sources.moved.by, when(shown.sources.moved.at))}
+                  {t.movedBy(shown.sources.moved.by, setAt(shown.sources.moved.at))}
                 </span>
               )
             }
