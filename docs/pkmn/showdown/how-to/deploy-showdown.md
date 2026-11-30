@@ -100,6 +100,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.<tailnet>.ts.net/` prints `200`. The first request after the pod starts is slow while it gets its certificate.
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.enbraile.vip/` prints `200`, and the page is Showdown's client.
 - `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc'` prints `]{"loggedin":false,"username":"","assertion":""}`. Sent again with your session cookie, the cookie whose name ends in `enbraile.session_token`, copied from the browser on `pkmn.enbraile.vip`, as `-H 'Cookie: <name>=<value>'`, it prints `"loggedin":true` and your site name. That second answer is the rewrite carrying the cookie to the site.
+- `curl -s https://showdown.enbraile.vip/replays/none` prints the site's `{"error":…}` answer for a signed-out reader, not the client's page: the replay rewrite reaches the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and as an admin `/whois <you>` answers "Global Administrator (~)".
 - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
 - On a league game whose sixes are in, each player presses Play on our Showdown on the match page, and the battle starts with no challenge, each side's Pokémon those of its six.

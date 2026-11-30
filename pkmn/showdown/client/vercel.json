@@ -3,6 +3,7 @@
   "git": { "deploymentEnabled": false },
   "rewrites": [
     { "source": "/~~enbraile/action.php", "destination": "https://pkmn.enbraile.vip/api/showdown/action.php" },
+    { "source": "/replays/:id", "destination": "https://pkmn.enbraile.vip/api/showdown/replays/:id" },
     { "source": "/sprites/:path*", "destination": "https://play.pokemonshowdown.com/sprites/:path*" },
     { "source": "/audio/:path*", "destination": "https://play.pokemonshowdown.com/audio/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }

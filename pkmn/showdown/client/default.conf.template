@@ -10,6 +10,11 @@ server {
         proxy_pass ${SITE_API_URL};
     }
 
+    location ~ ^/replays/([a-z0-9-]+)$ {
+        rewrite ^/replays/(.*)$ /api/showdown/replays/$1 break;
+        proxy_pass ${SITE_API_URL};
+    }
+
     location /sprites/ {
         proxy_pass https://play.pokemonshowdown.com;
         proxy_ssl_server_name on;

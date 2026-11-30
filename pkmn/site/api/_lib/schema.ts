@@ -474,6 +474,32 @@ export const gameSide = pgTable(
   ],
 );
 
+export const SHOWDOWN_OUTCOMES = ["pending", "recorded", "tie", "notNext", "refused"] as const;
+
+export const showdownOutcome = pgEnum("showdown_outcome", SHOWDOWN_OUTCOMES);
+
+export const showdownBattle = pgTable(
+  "showdown_battle",
+  {
+    id: text("id").primaryKey(),
+    matchId: text("match_id")
+      .notNull()
+      .references(() => leagueMatch.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    winnerId: text("winner_id").references(() => user.id, { onDelete: "set null" }),
+    leftA: integer("left_a").notNull(),
+    leftB: integer("left_b").notNull(),
+    logKey: text("log_key").notNull(),
+    outcome: showdownOutcome("outcome").notNull(),
+    endedAt: timestamp("ended_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("showdown_battle_match_id_idx").on(table.matchId),
+    check("showdown_battle_number", sql`${table.number} BETWEEN 1 AND ${sql.raw(String(MATCH_GAMES))}`),
+    check("showdown_battle_left", sql`${table.leftA} >= 0 AND ${table.leftB} >= 0`),
+  ],
+);
+
 export const leagueTry = pgTable(
   "league_try",
   {

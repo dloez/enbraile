@@ -1,30 +1,5 @@
 # Private Showdown — Tasks
 
-## Record a finished league battle and keep its log
-
-When a league or cup battle ends, the server posts its battle id, winner, each side's Pokémon left and its full log to the site. The site stores the log in B2, records the game through `recordGame` as the admin's editor does, and sets the game's replay link (`leagueGame.replay` in `pkmn/site/api/_lib/schema.ts`) to the site's own replay page ([Discovery → Product](discovery.md#product)). The replay page renders the stored log with the client's viewer, and its visibility follows the match page. In this entry the page still borrows sprites from pokemonshowdown.com; the next entry mirrors them. Since how a match is played changes, the rulebook changes in the same change: the landed "start a league game's battle" (d6e1e86) already moved league games onto the private Showdown without touching `docs/pkmn/series/1/`, which `pkmn/CLAUDE.md` asks for, so this entry's rulebook update covers both.
-
-**Do:**
-- [ ] In the plugin (`handlers` in `pkmn/showdown/server/config.js`, beside `onRename`), add `handlers.onBattleEnd` for battles the site created: those whose room id is a site one (`showdownBattleRoom` in `pkmn/site/shared/showdown.ts`, also in the plugin's `made` set until a restart). It posts the battle id, the winner, `logData.score` and `room.getLog(-1)` to a route under `SHOWDOWN_LOGIN_SERVER`, with `Authorization: Bearer <SHOWDOWN_SECRET>` as `players/<id>` does, and retries until the site acknowledges. Once it does, it asks the site again for both players (as `onRename` does), so a round match's next game, ready at once, starts with no reload.
-- [ ] On the site, add the finish route in `pkmn/site/api/_lib/showdown.ts` behind `fromServer`, exempted from `requireAllowed` in `access.ts` as `/api/showdown/players/` is. Add a stored-battle table keyed by Showdown's battle id, with its migration and seed rows, and the log in B2. The room id carries the match id without its dashes and the game number, so the site finds the game from it. A repeated post is a no-op. Fainted per side is the number that side brought (its six's `slots` in `readyGame`, fewer than six for a short cup team after a ban, `bringCount`) minus the Pokémon left; a tie is stored and not recorded, left for the admin.
-- [ ] Add the replay page at `showdown.enbraile.vip/replays/<id>`, reading the log from a site route with the match page's visibility. The client project sends every unknown path to `index.html` (`pkmn/showdown/client/vercel.json`, and `location /` in `client/default.conf.template` locally), so the page needs its own rule in both, ahead of that catch-all, and its log read needs a same-origin path to the site that carries the cookie, as `/~~enbraile/action.php` does. Point the game's replay link at it.
-- [ ] Update `docs/pkmn/series/1/reference/rules.md` (league games on the group's Showdown, public Showdown as the fallback, the result recorded from the battle, Showdown's winner standing on a forfeit, timer or disconnect), with the dated decision in `docs/pkmn/series/1/explanation/competition-format.md`. Also update `docs/pkmn/site/explanation/site.md`'s match page (its "Playing on the private Showdown" paragraph) and its 2026-10-27 "game by game" decision.
-- [ ] While in those docs, fix what the landed battle start left: `site.md`'s "Playing on the private Showdown" restates the ready rule and the early-Watch fact that [The Private Showdown → League Battles](../../pkmn/showdown/explanation/showdown.md#league-battles) and its Decisions own, so keep one and link from the other; and the `pkmn/site/shared/showdown.ts` row of `showdown.md`'s file table leaves out the key id (`SHOWDOWN_KEY_ID`) and the room id (`showdownBattleRoom`) the file also holds.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate`, and the `pkmn/showdown` image builds (its gate).
-  - Through `verify-site`, play a seeded round game to its end. Its card shows the winner, each side's fainted (checked against the log's `|faint|` lines) and a Replay link that opens and plays the battle. The round match's next game then starts in both clients with no reload.
-  - Forfeit a second game, and see the forfeiter lose with only the Pokémon that actually fainted counted.
-  - Post the same finish again by hand, and see nothing change.
-  - As a player outside a closed round's hidden pair, see the replay answer 404.
-- Human-run: a real game night; every game is recorded with no admin step.
-- Reuse: `recordGame` and `readyGame` in `pkmn/site/api/_lib/match.ts`, `fromServer` in `pkmn/site/api/_lib/showdown.ts`, `pkmn/site/api/_lib/files.ts`, and the import's `|win|`/`|faint|` reading of a log.
-- Neighbors: the series-1 replay import ([The pkmn Site → League](../../pkmn/site/explanation/site.md#league)).
-- Forbidden: a second path that writes a game other than `recordGame`; a replay stored only on the Showdown server.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `pkmn/site/src/`, `docs/pkmn/series/1/`, `docs/pkmn/site/`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-
 ## Put the private Showdown live
 
 The deploy landed built but not live (cf6d53f): its steps need accounts the repository does not hold, so they are the owner's, in [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md). The landed entry's human-run checks left the queue with it; this entry holds them until a game night can be played on the private Showdown ([Discovery → Goal](discovery.md#goal)).

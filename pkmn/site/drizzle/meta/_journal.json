@@ -274,6 +274,13 @@
       "when": 1796051814307,
       "tag": "0038_set_series",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796054787125,
+      "tag": "0039_showdown_battles",
+      "breakpoints": true
     }
   ]
 }

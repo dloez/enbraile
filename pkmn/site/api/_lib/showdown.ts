@@ -1,14 +1,17 @@
 import { createPrivateKey, type KeyObject, sign, timingSafeEqual } from "node:crypto";
-import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
+import * as z from "zod";
+import { FAINTED_PER_GAME } from "../../shared/league.js";
 import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom } from "../../shared/showdown.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
+import { putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
-import { readyGame, type ReadyGame, type ReadySix } from "./match.js";
-import { cup, leagueMatch, leagueRound, series, user } from "./schema.js";
-import type { SeriesRow, Viewer } from "./series-data.js";
+import { readyGame, type ReadyGame, type ReadySix, recordGame } from "./match.js";
+import { cup, leagueMatch, leagueRound, series, showdownBattle, user } from "./schema.js";
+import { type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { teamPageOf } from "./teams.js";
 
 const NAME_LENGTH = 18;
@@ -27,6 +30,11 @@ const t = says({
     noKey: "The site has no Showdown login key.",
     unknown: "The site does not answer this Showdown request.",
     notServer: "Only the Showdown server may ask this.",
+    badFinish: "The battle's finish does not read.",
+    noGame: "No league game has this battle.",
+    notPlayers: "The battle's players are not its match's.",
+    noReplay: "No such replay",
+    replayOf: (a: string, b: string) => `${a} vs. ${b}: replay`,
   },
   es: {
     signIn: "Inicia sesión primero en la web y vuelve a cargar Showdown.",
@@ -39,6 +47,11 @@ const t = says({
     noKey: "La web no tiene clave de inicio de sesión de Showdown.",
     unknown: "La web no responde a esta petición de Showdown.",
     notServer: "Solo el servidor de Showdown puede preguntar esto.",
+    badFinish: "El final de la batalla no se puede leer.",
+    noGame: "Ninguna partida de la liga tiene esta batalla.",
+    notPlayers: "Los jugadores de la batalla no son los de su partida.",
+    noReplay: "No existe esa repetición",
+    replayOf: (a: string, b: string) => `${a} vs. ${b}: repetición`,
   },
 });
 
@@ -210,4 +223,128 @@ showdown.get("/players/:userid", async (c) => {
     } else if (await matchOf(game.row, game.match.id, asker)) watch.push(showdownBattleRoom(game.match.id, game.ready.number));
   }
   return c.json({ games: battles, watch });
+});
+
+const finish = z.object({
+  room: z.string().max(200),
+  winner: z.string().max(50),
+  players: z.tuple([z.string().max(50), z.string().max(50)]),
+  score: z.tuple([z.int().min(0), z.int().min(0)]),
+  log: z.string().min(1).max(5_000_000),
+});
+
+const BATTLE_PREFIX = "battle-";
+
+export const battleId = (room: string) => room.slice(BATTLE_PREFIX.length);
+
+export const battleLogKey = (id: string) => `showdown/battles/${id}.log`;
+
+export function replayUrl(id: string): string | null {
+  const client = process.env.SHOWDOWN_CLIENT_URL?.replace(/\/+$/, "");
+  return client ? `${client}/replays/${id}` : null;
+}
+
+async function gameOfRoom(room: string) {
+  const preset = showdownBattleRoom("", 1).slice(0, -"g1".length);
+  const found = room.startsWith(preset) ? /^([a-z0-9]+)g([0-9]+)$/.exec(room.slice(preset.length)) : null;
+  if (!found) return null;
+  const [match] = await db
+    .select()
+    .from(leagueMatch)
+    .where(sql`regexp_replace(lower(${leagueMatch.id}), '[^a-z0-9]+', '', 'g') = ${found[1]}`);
+  const number = Number(found[2]);
+  return match && showdownBattleRoom(match.id, number) === room ? { match, number } : null;
+}
+
+const clampFainted = (brought: number, left: number) => Math.max(0, Math.min(FAINTED_PER_GAME, brought - left));
+
+showdown.post("/battles", async (c) => {
+  if (!fromServer(c)) return c.json({ error: t(c).notServer }, 401);
+  const read = finish.safeParse(await c.req.json().catch(() => null));
+  if (!read.success) return c.json({ error: t(c).badFinish }, 400);
+  const body = read.data;
+  const id = battleId(body.room);
+  const [held] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, id));
+  if (held) return c.json({ ok: true, stored: false });
+  const found = await gameOfRoom(body.room);
+  if (!found) return c.json({ error: t(c).noGame }, 404);
+  const { match, number } = found;
+  const everyone = await allowedUsers();
+  const siteOf = (showdownId: string) => everyone.find((one) => one.showdown === showdownId)?.id;
+  const sides = body.players.map(siteOf);
+  const atA = sides.indexOf(match.playerA);
+  const atB = sides.indexOf(match.playerB);
+  if (atA < 0 || atB < 0 || atA === atB) return c.json({ error: t(c).notPlayers }, 409);
+  const winnerId = body.winner === "" ? null : siteOf(body.winner);
+  if (winnerId !== null && winnerId !== match.playerA && winnerId !== match.playerB) return c.json({ error: t(c).notPlayers }, 409);
+  const logKey = battleLogKey(id);
+  await putObject(logKey, Buffer.from(body.log), "text/plain; charset=utf-8");
+  const [claimed] = await db
+    .insert(showdownBattle)
+    .values({ id, matchId: match.id, number, winnerId, leftA: body.score[atA], leftB: body.score[atB], logKey, outcome: "pending" })
+    .onConflictDoNothing()
+    .returning({ id: showdownBattle.id });
+  if (!claimed) return c.json({ ok: true, stored: false });
+  const settle = (outcome: (typeof showdownBattle.$inferInsert)["outcome"]) => db.update(showdownBattle).set({ outcome }).where(eq(showdownBattle.id, id));
+  try {
+    if (winnerId === null) {
+      await settle("tie");
+      return c.json({ ok: true, stored: true, outcome: "tie" });
+    }
+    const ready = await readyGame(db, match);
+    if (!ready || ready.number !== number) {
+      await settle("notNext");
+      return c.json({ ok: true, stored: true, outcome: "notNext" });
+    }
+    const brought = (player: string) => ready.sixes.find((six) => six.player === player)?.slots.length ?? 0;
+    const moved = await recordGame(
+      match.id,
+      {
+        winner: winnerId,
+        faintedA: clampFainted(brought(match.playerA), body.score[atA]),
+        faintedB: clampFainted(brought(match.playerB), body.score[atB]),
+        replay: replayUrl(id),
+      },
+      null,
+    );
+    const outcome = moved.done ? "recorded" : "refused";
+    await settle(outcome);
+    return c.json({ ok: true, stored: true, outcome, ...(moved.done ? {} : { refused: moved.refused }) });
+  } catch (error) {
+    await db.delete(showdownBattle).where(eq(showdownBattle.id, id));
+    throw error;
+  }
+});
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+async function seriesOfMatch(matchId: string): Promise<SeriesRow | undefined> {
+  const [found] = await db
+    .select({ row: series })
+    .from(leagueMatch)
+    .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .where(eq(leagueMatch.id, matchId));
+  return found?.row;
+}
+
+showdown.get("/replays/:id", async (c) => {
+  const reader = await viewer(c.req.raw);
+  const missing = () => c.text(t(c).noReplay, 404);
+  if (!reader) return missing();
+  const [battle] = await db.select().from(showdownBattle).where(eq(showdownBattle.id, c.req.param("id")));
+  if (!battle) return missing();
+  const row = await seriesOfMatch(battle.matchId);
+  if (!row || (row.state === "draft" && !reader.admin)) return missing();
+  const page = await matchOf(row, battle.matchId, { id: reader.id, admin: Boolean(reader.admin) });
+  if (!page) return missing();
+  const log = Buffer.from(await readObject(battle.logKey)).toString("utf8");
+  const title = escapeHtml(t(c).replayOf(page.a.name, page.b.name));
+  return c.html(`<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
+<body><input type="hidden" name="replayid" value="${escapeHtml(battle.id)}">
+<script type="text/plain" class="battle-log-data">${log.replace(/\//g, "\\/")}</script>
+<script src="/js/replay-embed.js"></script></body></html>
+`);
 });

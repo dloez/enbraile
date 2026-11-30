@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { db } from "./db.js";
 import { deleteObject, objectsUnder } from "./files.js";
 import { iconKey } from "./item-icons.js";
-import { game, snapshot } from "./schema.js";
+import { game, showdownBattle, snapshot } from "./schema.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -19,9 +19,11 @@ const staleMs = 24 * 60 * 60 * 1000;
 async function namedKeys(): Promise<Set<string>> {
   const games = await db.select({ id: game.id, fileKey: game.fileKey, itemIcons: game.itemIcons }).from(game);
   const snapshots = await db.select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey }).from(snapshot);
+  const battles = await db.select({ logKey: showdownBattle.logKey }).from(showdownBattle);
   const keys = [
     ...games.flatMap((row) => [row.fileKey, row.itemIcons ? iconKey(row.id, row.itemIcons.version) : null]),
     ...snapshots.flatMap((row) => [row.fileKey, row.rolledKey]),
+    ...battles.map((row) => row.logKey),
   ];
   return new Set(keys.filter((key): key is string => key !== null));
 }

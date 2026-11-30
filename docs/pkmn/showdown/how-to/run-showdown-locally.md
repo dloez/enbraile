@@ -64,6 +64,7 @@ Add `-v` to delete the site's data as well.
 - Signed in as `admin`, the client shows "admin", and `/whois admin` answers "Global Administrator (~)".
 - Signed in as Leaf, who waits for an admin, the name box says "An admin has not let you in on the site yet." Signed out, the client stays on "Choose name", and choosing one says "Sign in on the site first, then reload Showdown."
 - With a seeded league game whose sixes are in (the seeded cup final's game 2 after both players ban and pick on its match page), Red and Blue each press Play on our Showdown there: once both are connected the battle opens in both clients, no challenge sent, each side's Pokémon those of its six, and a reload of either tab rejoins that battle rather than starting another. A third allowed player's Watch on our Showdown opens it too, except on a closed round's pair hidden from them, where the client answers that the room is invite-only.
+- Played to its end, a seeded round game's card on the match page shows its winner, each side's fainted (as many as the battle's `|faint|` lines for that side) and a Replay link, which opens `https://localhost/replays/<battle id>` and plays the battle; a round match's next game then opens in both clients with no reload. A player who forfeits loses, with only the Pokémon that fainted counted. Signed in as Red, the seeded Gym 1 game 1's Replay opens the seed's stand-in battle, Red beating Blue.
 - `curl -sk -X POST https://localhost/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc'` prints `]{"loggedin":false,"username":"","assertion":""}`.
 
 ## Troubleshooting
@@ -76,4 +77,5 @@ Add `-v` to delete the site's data as well.
 | The name box says "The site has no Showdown login key." | `SHOWDOWN_LOGIN_KEY` was added after `npm run dev` started; restart it. |
 | Sign-in calls answer 502 | The site's API is not running on `API_PORT`, or `.env.local`'s `API_PORT` differs from the one the stack was started with. |
 | A ready league game's battle never starts, and `docker compose logs showdown` reads "League game for <id>: the site answered 401" | `SHOWDOWN_SECRET` was added after the server or `npm run dev` started: `up -d` again and restart `npm run dev`. |
+| A battle ended but its game was not recorded, and `docker compose logs showdown` reads "League battle <room>: …" | The site's API is not running, or it refused the finish: the log line names its status. A tie or a game an admin recorded first is stored and not recorded; its row in `showdown_battle` says which (`outcome`). |
 | Sprites and sounds are missing | They come from `play.pokemonshowdown.com` through the client's proxy; the machine needs internet access. |
