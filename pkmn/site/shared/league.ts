@@ -305,6 +305,8 @@ export const matchTeam = z.discriminatedUnion("state", [
 const cupSlotAt = z.int().min(0).max(CUP_TEAM_SIZE - 1);
 
 export const gameSide = z.object({
+  bans: z.boolean(),
+  brings: z.int(),
   banned: z.boolean(),
   ban: cupSlotAt.nullable(),
   barred: cupSlotAt.nullable(),
@@ -322,7 +324,7 @@ export const gameDraft = z.object({
 
 export const banInput = z.object({ player: z.string().min(1), slot: cupSlotAt });
 
-export const pickInput = z.object({ player: z.string().min(1), slots: z.array(cupSlotAt).length(CUP_BROUGHT) });
+export const pickInput = z.object({ player: z.string().min(1), slots: z.array(cupSlotAt).min(1).max(CUP_BROUGHT) });
 
 export const matchPage = z.object({
   id: z.string(),
@@ -462,8 +464,18 @@ export function lockNeeds(kind: "round" | "cup", size: number, living: readonly 
   return kind === "cup" || living === null ? size : Math.max(1, Math.min(size, living.filter(fieldable).length));
 }
 
-export function pickProblem(size: number, slots: readonly number[], banned: number | null): boolean {
-  return slots.length !== CUP_BROUGHT || new Set(slots).size !== slots.length || slots.some((at) => at < 0 || at >= size || at === banned);
+export const BAN_MIN_MEMBERS = 2;
+
+export function canBan(members: number): boolean {
+  return members >= BAN_MIN_MEMBERS;
+}
+
+export function bringCount(members: number, banned: boolean): number {
+  return Math.max(0, Math.min(CUP_BROUGHT, members - (banned ? 1 : 0)));
+}
+
+export function pickProblem(size: number, slots: readonly number[], banned: number | null, count: number): boolean {
+  return slots.length !== count || new Set(slots).size !== slots.length || slots.some((at) => at < 0 || at >= size || at === banned);
 }
 
 export function lastCombat(combatsWon: number): number {

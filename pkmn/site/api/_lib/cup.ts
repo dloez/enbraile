@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { CUP_TEAM_SIZE, type CupMatch, cupDraw, type CupProblem, cupProblem, type LeagueMode } from "../../shared/league.js";
+import { CUP_TEAM_SIZE, type CupMatch, GAMES_TO_WIN, cupDraw, type CupProblem, cupProblem, type LeagueMode } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { db } from "./db.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
@@ -43,8 +43,32 @@ export async function settleCup(tx: Tx, cupId: string): Promise<void> {
       await tx.delete(leagueMatch).where(eq(leagueMatch.id, row.id));
     }
   }
-  const [home] = await tx.select({ seriesId: cup.seriesId }).from(cup).where(eq(cup.id, cupId));
-  if (home) await giveCupTeams(tx, home.seriesId);
+  const [home] = await tx.select({ seriesId: cup.seriesId, state: cup.state }).from(cup).where(eq(cup.id, cupId));
+  if (!home) return;
+  await giveCupTeams(tx, home.seriesId);
+  if (home.state === "started" && (await walkOvers(tx, cupId))) await settleCup(tx, cupId);
+}
+
+async function walkOvers(tx: Tx, cupId: string): Promise<boolean> {
+  const { seeds, rows } = await cupState(tx, cupId);
+  const open = rows.filter((row) => row.gamesA === null);
+  if (open.length === 0) return false;
+  const played = new Set((await tx.selectDistinct({ matchId: leagueGame.matchId }).from(leagueGame).where(inArray(leagueGame.matchId, open.map((row) => row.id)))).map((g) => g.matchId));
+  const teams = await tx.select({ ownerId: team.ownerId, slots: team.slots }).from(team).where(eq(team.cupId, cupId));
+  const empty = (player: string) => (teams.find((one) => one.ownerId === player)?.slots ?? []).every((member) => member === null);
+  let walked = false;
+  for (const row of open) {
+    if (played.has(row.id)) continue;
+    const [aEmpty, bEmpty] = [empty(row.playerA), empty(row.playerB)];
+    if (!aEmpty && !bEmpty) continue;
+    const aWins = aEmpty && bEmpty ? seeds.indexOf(row.playerA) < seeds.indexOf(row.playerB) : bEmpty;
+    await tx
+      .update(leagueMatch)
+      .set({ gamesA: aWins ? GAMES_TO_WIN : 0, gamesB: aWins ? 0 : GAMES_TO_WIN, faintedA: 0, faintedB: 0 })
+      .where(eq(leagueMatch.id, row.id));
+    walked = true;
+  }
+  return walked;
 }
 
 export async function tournamentSheets(tx: Tx | typeof db, seriesId: string): Promise<Map<string, string>> {

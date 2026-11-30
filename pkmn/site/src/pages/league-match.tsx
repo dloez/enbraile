@@ -103,6 +103,7 @@ const t = messages({
     pickingSub: `Picking ${CUP_BROUGHT}`,
     playingSub: "Playing",
     choosing: "Choosing",
+    noBan: "No ban",
     banned: "Banned",
     sixIn: `${CUP_BROUGHT} in`,
     yourBan: "Your ban",
@@ -111,7 +112,7 @@ const t = messages({
     barred: (n: number) => `Your game ${n} ban`,
     waitingOn: (name: string) => `Waiting for ${name}`,
     picked: (n: number, of: number) => `${n} of ${of} in`,
-    confirmSix: `Confirm these ${CUP_BROUGHT}`,
+    confirmSix: (n: number) => `Confirm these ${n}`,
     notBrought: "Not brought",
     onShowdown: "On Showdown",
     clauses: (clauses: readonly string[]) => [...clauses, "team preview"].join(" · "),
@@ -184,6 +185,7 @@ const t = messages({
     pickingSub: `Eligiendo ${CUP_BROUGHT}`,
     playingSub: "Jugando",
     choosing: "Eligiendo",
+    noBan: "Sin veto",
     banned: "Vetado",
     sixIn: `${CUP_BROUGHT} elegidos`,
     yourBan: "Tu veto",
@@ -192,7 +194,7 @@ const t = messages({
     barred: (n: number) => `Tu veto de la partida ${n}`,
     waitingOn: (name: string) => `Esperando a ${name}`,
     picked: (n: number, of: number) => `${n} de ${of} elegidos`,
-    confirmSix: `Confirmar estos ${CUP_BROUGHT}`,
+    confirmSix: (n: number) => `Confirmar estos ${n}`,
     notBrought: "No va",
     onShowdown: "En Showdown",
     clauses: (clauses: readonly string[]) => [...clauses, "vista previa de equipos"].join(" · "),
@@ -231,7 +233,7 @@ function phaseOf(match: MatchPage): Phase | null {
   const draft = match.draft;
   if (!draft) return null;
   if (!draft.open) return match.games.some((g) => g.number === draft.number) ? "done" : null;
-  if (draft.bans && !(draft.a.banned && draft.b.banned)) return "ban";
+  if (draft.bans && !(["a", "b"] as const).every((side) => !draft[side].bans || draft[side].banned)) return "ban";
   if (!(draft.a.picked && draft.b.picked)) return "pick";
   return "play";
 }
@@ -316,10 +318,10 @@ export function LeagueMatchPage() {
   const mine: SideKey | null = me === match.a.id ? "a" : me === match.b.id ? "b" : null;
   const theirs = mine && otherSide(mine);
   const key = draft ? `${draft.number}:${phase}` : "";
-  const banning = phase === "ban" && !!draft && !!mine && !draft[mine].banned && match.teams[theirs!].state === "shown";
+  const banning = phase === "ban" && !!draft && !!mine && draft[mine].bans && !draft[mine].banned && match.teams[theirs!].state === "shown";
   const picking = phase === "pick" && !!draft && !!mine && !draft[mine].picked && match.teams[mine].state === "shown";
   const banChoice = choice.key === key ? choice.ban : null;
-  const defaultSix = mine && draft ? filledOf(match.teams[mine]).filter((at) => at !== draft[theirs!].ban).slice(0, CUP_BROUGHT) : [];
+  const defaultSix = mine && draft ? filledOf(match.teams[mine]).filter((at) => at !== draft[theirs!].ban).slice(0, draft[mine].brings) : [];
   const sixChoice = choice.key === key && choice.six ? choice.six : defaultSix;
 
   const markOf = (side: SideKey) => {
@@ -346,7 +348,7 @@ export function LeagueMatchPage() {
       if (draft[other].ban === at) return { tone: "banned", tag: { text: t.banned, tone: "red" } };
       if (picking && side === mine) {
         const on = sixChoice.includes(at);
-        const full = sixChoice.length >= CUP_BROUGHT;
+        const full = sixChoice.length >= draft[mine!].brings;
         return {
           tone: on ? "picked" : "unpicked",
           check: on,
@@ -791,12 +793,13 @@ function draftRows(match: MatchPage, draft: GameDraft, phase: "ban" | "pick" | "
     const own = draft[key];
     const base = { id: side.id, name: side.name, sprite: null, line: "border-border" };
     if (phase === "ban") {
+      if (!own.bans) return { ...base, state: t.noBan, ink: "text-muted-foreground", icon: null };
       return own.banned
         ? { ...base, state: t.banned, ink: "text-green", line: "border-mult-2", icon: "check" }
         : { ...base, state: t.choosing, ink: "text-warning", icon: "wait" };
     }
     if (phase === "pick" && !own.picked) {
-      return draft.bans
+      return draft.bans && own.bans
         ? { ...base, state: t.banned, ink: "text-coral", icon: null, sprite: memberSprite(match.teams[otherSide(key)], own.ban) }
         : { ...base, state: t.choosing, ink: "text-warning", icon: "wait" };
     }
@@ -900,7 +903,7 @@ function ResultPanel({
           </div>
         ))}
       </div>
-      {drafting === "ban" && draft && mine && other && !editGame && (
+      {drafting === "ban" && draft && mine && other && draft[mine].bans && !editGame && (
         <BanBox key={draft.number} match={match} draft={draft} mine={mine} choice={banChoice} other={other.name} onMoved={onMoved} />
       )}
       {drafting === "pick" && draft && mine && other && !editGame && (
@@ -1018,12 +1021,13 @@ function PickBox({
 }) {
   const move = useMove(onMoved);
   const done = draft[mine].picked;
-  const count = done ? (draft[mine].picks?.length ?? CUP_BROUGHT) : six.length;
-  const ready = !done && six.length === CUP_BROUGHT && !move.busy;
+  const brings = draft[mine].brings;
+  const count = done ? (draft[mine].picks?.length ?? brings) : six.length;
+  const ready = !done && six.length === brings && !move.busy;
   return (
     <div className="mt-auto flex flex-col gap-3">
-      <span role="status" className={cn("font-heading text-[1.625rem]", count === CUP_BROUGHT ? "text-green" : "text-warning")}>
-        {t.picked(count, CUP_BROUGHT)}
+      <span role="status" className={cn("font-heading text-[1.625rem]", count === brings ? "text-green" : "text-warning")}>
+        {t.picked(count, brings)}
       </span>
       <MoveError error={move.error} />
       <Button
@@ -1033,7 +1037,7 @@ function PickBox({
         onClick={() => void move.send(draftPath(match, draft.number, "pick"), { player: match[mine].id, slots: six })}
         className="min-h-14 text-[1.75rem]"
       >
-        {done ? t.waitingOn(other) : t.confirmSix}
+        {done ? t.waitingOn(other) : t.confirmSix(brings)}
       </Button>
     </div>
   );

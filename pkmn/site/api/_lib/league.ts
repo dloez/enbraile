@@ -4,7 +4,10 @@ import { type Context, Hono } from "hono";
 import type * as z from "zod";
 import {
   banInput,
+  BAN_MIN_MEMBERS,
   barredBan,
+  bringCount,
+  canBan,
   bestTries,
   covers,
   CUP_BROUGHT,
@@ -55,7 +58,7 @@ import { body } from "./body.js";
 import { type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { banIn, fixGame, matchTeamsOf, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
+import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
@@ -105,6 +108,7 @@ const t = says({
     roundsOpen: "Every league match needs its result before the cup opens",
     noSheet: "Every entrant needs a Tournament snapshot before the cup opens",
     building: "The cup has not started yet",
+    unbannable: `A team of fewer than ${BAN_MIN_MEMBERS} Pokémon cannot be banned`,
     cupSize: `The cup needs an even number of players, from ${CUP_MIN} to ${CUP_MAX}`,
     badCup: "The players who enter the cup and its mode, open or closed",
     badBan: `The player who bans and one of the other's ${CUP_TEAM_SIZE}`,
@@ -161,6 +165,7 @@ const t = says({
     roundsOpen: "Todos los combates de la liga necesitan su resultado antes de abrir la copa",
     noSheet: "Cada participante necesita una instantánea de Torneo antes de abrir la copa",
     building: "La copa aún no ha empezado",
+    unbannable: `No se puede vetar a un equipo de menos de ${BAN_MIN_MEMBERS} Pokémon`,
     cupSize: `La copa necesita un número par de jugadores, de ${CUP_MIN} a ${CUP_MAX}`,
     badCup: "Los jugadores que entran en la copa y su modo, abierta o cerrada",
     badBan: `El jugador que veta y uno de los ${CUP_TEAM_SIZE} del otro`,
@@ -520,12 +525,17 @@ async function draftOf(
   const sides = await sidesOf(db, matchId);
   const at = (player: string, n: number) => sides.find((side) => side.playerId === player && side.number === n);
   const bans = cupBans(mode);
-  const bothBanned = [match.a, match.b].every((player) => at(player, number)?.ban != null);
+  const size = (player: string) => members(held.find((one) => one.ownerId === player)?.slots ?? []);
+  const owes = (player: string) => bans && canBan(size(player === match.a ? match.b : match.a));
+  const bothBanned = [match.a, match.b].every((player) => !owes(player) || at(player, number)?.ban != null);
   const bothPicked = [match.a, match.b].every((player) => at(player, number)?.picks != null);
   const side = (player: string, shown: boolean): GameSide => {
     const mine = at(player, number);
     const own = reader.id === player;
+    const other = player === match.a ? match.b : match.a;
     return {
+      bans: owes(player),
+      brings: bringCount(size(player), owes(other) && at(other, number)?.ban != null),
       banned: mine?.ban != null,
       ban: own || bothBanned ? (mine?.ban ?? null) : null,
       barred: own && bans ? barredBan(player, number, games, (n) => at(player, n)?.ban ?? null) : null,
@@ -566,6 +576,7 @@ const refusalStatus: Record<Refusal, 400 | 403 | 404 | 409> = {
   noBans: 409,
   notOpen: 409,
   building: 409,
+  unbannable: 409,
   banned: 409,
   barred: 409,
   slot: 400,

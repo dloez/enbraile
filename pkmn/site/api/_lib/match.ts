@@ -1,6 +1,8 @@
 import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import {
   barredBan,
+  bringCount,
+  canBan,
   covers,
   cupBans,
   decided,
@@ -31,6 +33,7 @@ export type Refusal =
   | "noDraft"
   | "noBans"
   | "notOpen"
+  | "unbannable"
   | "building"
   | "banned"
   | "barred"
@@ -40,6 +43,8 @@ export type Refusal =
   | "pick";
 
 export type Move = { done: true } | { done: false; refused: Refusal };
+
+export const members = (slots: readonly (unknown | null)[]): number => slots.filter((member) => member !== null).length;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -176,7 +181,8 @@ export function banIn(matchId: string, number: number, player: string, slot: num
     const mine = sides.find((side) => side.playerId === player);
     if (mine?.ban !== null && mine?.ban !== undefined) return "banned";
     const theirs = teams.find((one) => one.ownerId === other);
-    if (!theirs || slot >= theirs.slots.length || theirs.slots[slot] === null) return "slot";
+    if (!theirs || !canBan(members(theirs.slots))) return "unbannable";
+    if (slot >= theirs.slots.length || theirs.slots[slot] === null) return "slot";
     const before = await tx
       .select({ ban: gameSide.ban })
       .from(gameSide)
@@ -191,10 +197,14 @@ export function pickSix(matchId: string, number: number, player: string, slots: 
   return draftMove(matchId, number, player, by, async (tx, { mode, teams, sides, other }) => {
     const mine = sides.find((side) => side.playerId === player);
     const theirs = sides.find((side) => side.playerId === other);
-    if (cupBans(mode) && (mine?.ban == null || theirs?.ban == null)) return "bansFirst";
-    if (mine?.picks) return "picked";
     const own = teams.find((one) => one.ownerId === player);
-    if (!own || pickProblem(own.slots.length, slots, cupBans(mode) ? (theirs?.ban ?? null) : null) || slots.some((at) => own.slots[at] === null)) return "pick";
+    const against = teams.find((one) => one.ownerId === other);
+    const mineOwes = cupBans(mode) && canBan(members(against?.slots ?? []));
+    const theirsOwe = cupBans(mode) && canBan(members(own?.slots ?? []));
+    if ((mineOwes && mine?.ban == null) || (theirsOwe && theirs?.ban == null)) return "bansFirst";
+    if (mine?.picks) return "picked";
+    const banned = theirsOwe ? (theirs?.ban ?? null) : null;
+    if (!own || pickProblem(own.slots.length, slots, banned, bringCount(members(own.slots), banned !== null)) || slots.some((at) => own.slots[at] === null)) return "pick";
     await writeSide(tx, matchId, number, player, { picks: [...slots], pickedAt: new Date() });
     return null;
   });
