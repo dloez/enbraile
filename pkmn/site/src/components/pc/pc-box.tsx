@@ -313,12 +313,13 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
 
 export const summaryWidth = "w-95 lg:w-[clamp(23.75rem,28%,35rem)]";
 
-export function SummaryAside({ mon, tms, footer, gaps, series }: { mon: Mon; tms: readonly BagTm[]; footer?: ReactNode; gaps?: readonly ExportGap[]; series?: number }) {
+export function SummaryAside({ mon, tms, top, footer, gaps, series }: { mon: Mon; tms: readonly BagTm[]; top?: ReactNode; footer?: ReactNode; gaps?: readonly ExportGap[]; series?: number }) {
   return (
     <aside
       aria-label={t.summary}
       className={cn("sticky top-4 flex max-h-[calc(100svh-2rem)] flex-none flex-col self-start overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0 lg:self-stretch", summaryWidth)}
     >
+      {top}
       <SummaryHead mon={mon} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
       <SummaryBody key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} />
       {footer}
@@ -326,8 +327,9 @@ export function SummaryAside({ mon, tms, footer, gaps, series }: { mon: Mon; tms
   );
 }
 
-export function SummarySheet({ mon, tms, open, onClose, footer, gaps, series }: {
+export function SummarySheet({ mon, tms, open, onClose, top, footer, gaps, series }: {
   mon: Mon | undefined;
+  top?: ReactNode;
   tms: readonly BagTm[];
   gaps?: readonly ExportGap[];
   series?: number;
@@ -340,6 +342,7 @@ export function SummarySheet({ mon, tms, open, onClose, footer, gaps, series }: 
       <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90svh] gap-0 overflow-hidden rounded-t-2xl bg-card">
         {mon && (
           <>
+            {top && <div className="pr-12">{top}</div>}
             <SummaryHead
               mon={mon}
               closeRoom
@@ -354,7 +357,7 @@ export function SummarySheet({ mon, tms, open, onClose, footer, gaps, series }: 
   );
 }
 
-export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], footer, series, initial }: {
+export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters, filter, mark, top, view = (mon) => mon, footer, series, initial }: {
   mons: readonly Mon[];
   series?: number;
   initial?: number;
@@ -363,6 +366,11 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], footer, 
   setas: number | null;
   money: number | null;
   gaps?: readonly ExportGap[];
+  filters?: ReactNode;
+  filter?: (mon: Mon) => boolean;
+  mark?: (mon: Mon) => ReactNode;
+  top?: (mon: Mon) => ReactNode;
+  view?: (mon: Mon) => Mon;
   footer?: (mon: Mon, done: () => void) => ReactNode;
 }) {
   const wide = useMediaQuery("(min-width: 64rem)");
@@ -381,6 +389,9 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], footer, 
           mons={shown}
           selected={selected}
           onPick={setPicked}
+          filters={filters}
+          filter={filter}
+          mark={mark}
           actions={
             <>
               {faintedCount > 0 && <FaintedToggle count={faintedCount} shown={showFainted} onChange={setShowFainted} />}
@@ -388,14 +399,15 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], footer, 
             </>
           }
         />
-        {wide && selectedMon && <SummaryAside mon={selectedMon} tms={tms} gaps={gaps} series={series} footer={footer?.(selectedMon, () => undefined)} />}
+        {wide && selectedMon && <SummaryAside mon={view(selectedMon)} tms={tms} gaps={gaps} series={series} top={top?.(selectedMon)} footer={footer?.(selectedMon, () => undefined)} />}
       </div>
       {!wide && (
         <SummarySheet
-          mon={selectedMon}
+          mon={selectedMon && view(selectedMon)}
           tms={tms}
           gaps={gaps}
           series={series}
+          top={selectedMon && top?.(selectedMon)}
           open={selectedMon !== undefined}
           onClose={() => setPicked(null)}
           footer={selectedMon && footer?.(selectedMon, () => setPicked(null))}

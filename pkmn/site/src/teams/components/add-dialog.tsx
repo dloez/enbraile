@@ -11,6 +11,12 @@ import { segButton, segTrack } from "@/teams/components/editors";
 import type { PoolFilters } from "@/analysis/pool";
 import type { FreePool } from "../../../shared/pool";
 import { FreePicker } from "@/teams/components/free-member";
+import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
+import { previewSet } from "@/teams/sets";
+import { MonTagBar, TagFilter } from "@/teams/components/tags";
+import { tagMatch, useTags } from "@/teams/tags";
+import { pokemonKey } from "../../../shared/tags";
+import type { SavedSet } from "../../../shared/set";
 import { allowedMoves, displayName, type BagTm, type Mon } from "../../../shared/mon";
 import { memberMon } from "@/teams/dex";
 import { ownOf, type FreeMember, type Slots, type Stocks } from "@/teams/team";
@@ -43,6 +49,7 @@ const t = messages({
 
 export interface AddSource {
   id: string;
+  player: string;
   label: string;
   series: number;
   sheet: Sheet;
@@ -53,7 +60,7 @@ export interface AddSource {
 
 export const ANY = "any";
 
-export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, onFreePool, onClose, onPut, onPutFree }: {
+export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, freePool, sets, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
   slot: number | null;
   slots: Slots;
   stocks: Stocks;
@@ -61,9 +68,11 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
   anyPokemon: boolean;
   pool: PoolFilters;
   freePool: FreePool;
+  sets: readonly SavedSet[];
+  onSetTags?: (set: SavedSet, tags: string[] | null) => void;
   onFreePool: (freePool: FreePool) => void;
   onClose: () => void;
-  onPut: (slot: number, mon: Mon, source: string) => void;
+  onPut: (slot: number, mon: Mon, source: string, set: SavedSet | null) => void;
   onPutFree: (slot: number, member: FreeMember) => void;
 }) {
   const wide = useMediaQuery("(min-width: 64rem)");
@@ -84,7 +93,29 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
   );
   const selected = picked ?? (wide && mons.length > 0 ? 0 : null);
   const mon = selected === null ? undefined : mons[selected];
-  const shown = mon && { ...mon, learnable: allowedMoves(mon, pool.moves) };
+  const choice = useSetChoice(sets);
+  const tags = useTags();
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const keyOf = (target: Mon) => pokemonKey(source?.player ?? "", source?.id ?? "", target);
+  const setKey = mon && `${source?.id ?? ""}:${mon.index}`;
+  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, sets);
+  const set = mon && setKey ? choice.of(setKey, mon.species.id, matchOf(mon)?.set ?? null) : null;
+  const shown = mon && previewSet({ ...mon, learnable: allowedMoves(mon, pool.moves) }, set);
+  const top =
+    mon && setKey ? (
+      <>
+        <SetPicker
+          sets={sets}
+          species={mon.species.id}
+          value={set}
+          onChange={(id) => choice.choose(setKey, id)}
+          pokemonTags={tags.stored(keyOf(mon))}
+          forbidden={mon.forbidden}
+          onTags={onSetTags}
+        />
+        <MonTagBar tagKey={keyOf(mon)} forbidden={mon.forbidden} />
+      </>
+    ) : undefined;
   const open = slot !== null && tab !== undefined;
 
   function close() {
@@ -102,7 +133,7 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
           onClick={() => {
             if (slot === null || !source) return;
             setPicked(null);
-            onPut(slot, target, source.id);
+            onPut(slot, target, source.id, set);
           }}
           className={buttonVariants({ variant: "go", className: "min-h-13 w-full rounded-[10px] text-[1.625rem]" })}
         >
@@ -167,15 +198,27 @@ export function AddDialog({ slot, slots, stocks, sources, anyPokemon, pool, free
         </div>
         <div className="flex min-h-0 flex-1 gap-6 px-4 pt-5 pb-4 sm:px-10 sm:pb-8">
           {free && slot !== null ? (
-            <FreePicker slot={slot} wide={wide} freePool={freePool} onFreePool={onFreePool} onPut={(member) => onPutFree(slot, member)} />
+            <FreePicker slot={slot} wide={wide} freePool={freePool} sets={sets} onSetTags={onSetTags} onFreePool={onFreePool} onPut={(member) => onPutFree(slot, member)} />
           ) : (
             <>
-              <PcBox key={source?.id} mons={mons} selected={selected} onPick={setPicked} taken={taken} />
-              {wide && mon && shown && sheet && <SummaryAside mon={shown} tms={source.tms} gaps={gaps} series={source.series} footer={put(mon)} />}
+              <PcBox
+                key={source?.id}
+                mons={mons}
+                selected={selected}
+                onPick={setPicked}
+                taken={taken}
+                filters={<TagFilter value={tagFilter} onChange={setTagFilter} />}
+                filter={(target) => matchOf(target) !== null}
+                mark={(target) => {
+                  const matched = matchOf(target)?.set;
+                  return matched ? <SetMark set={matched} /> : null;
+                }}
+              />
+              {wide && mon && shown && sheet && <SummaryAside mon={shown} tms={source.tms} gaps={gaps} series={source.series} top={top} footer={put(mon)} />}
             </>
           )}
         </div>
-        {!wide && !free && sheet && <SummarySheet mon={shown} tms={source.tms} gaps={gaps} series={source.series} open={open && mon !== undefined} onClose={() => setPicked(null)} footer={mon && put(mon)} />}
+        {!wide && !free && sheet && <SummarySheet mon={shown} tms={source.tms} gaps={gaps} series={source.series} top={top} open={open && mon !== undefined} onClose={() => setPicked(null)} footer={mon && put(mon)} />}
       </DialogContent>
     </Dialog>
   );

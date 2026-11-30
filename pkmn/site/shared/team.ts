@@ -48,6 +48,7 @@ export const ownMember = z.object({
   ability: id.nullable(),
   nature: id.nullable().default(null),
   moves,
+  set: id.optional(),
 });
 
 export const freeMember = z.object({
@@ -60,6 +61,7 @@ export const freeMember = z.object({
   evs: statTable(MAX_EV),
   ivs: statTable(MAX_IV),
   moves,
+  set: id.optional(),
 });
 
 export const teamMember = z.union([freeMember, ownMember]);

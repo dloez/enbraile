@@ -16,6 +16,8 @@ import { saveUploads } from "./save-uploads.js";
 import { user } from "./schema.js";
 import { seriesRoutes } from "./series.js";
 import { cron } from "./sweep.js";
+import { sets } from "./sets.js";
+import { tags } from "./tags.js";
 import { teams } from "./teams.js";
 
 export const app = new Hono().basePath("/api");
@@ -41,6 +43,8 @@ app.route("/series", overrides);
 app.route("/series", league);
 app.route("/admin/series", adminSeries);
 app.route("/teams", teams);
+app.route("/sets", sets);
+app.route("/tags", tags);
 app.route("/cron", cron);
 app.route("/admin", adminReads);
 app.route("/admin/routes", adminRoutes(() => app.routes));

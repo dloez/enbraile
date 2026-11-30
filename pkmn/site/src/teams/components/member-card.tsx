@@ -1,5 +1,5 @@
-import { Check, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { Bookmark, BookmarkCheck, Check, Plus, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { ItemIcon, MiniSeta, Mint } from "@/components/pc/bag";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { TypeTag } from "@/components/pc/summary";
@@ -30,6 +30,8 @@ const t = messages({
     free: "Free",
     setTitle: "Level, nature, EVs and IVs",
     set: "Set",
+    saved: "Saved sets",
+    savedAs: (name: string) => `Saved set: ${name}`,
     takeOut: (name: string) => `Take ${name} out`,
     takeOutTitle: "Take out of the team",
     added: "New",
@@ -68,6 +70,8 @@ const t = messages({
     free: "Libre",
     setTitle: "Nivel, naturaleza, EVs e IVs",
     set: "Set",
+    saved: "Sets guardados",
+    savedAs: (name: string) => `Set guardado: ${name}`,
     takeOut: (name: string) => `Sacar a ${name}`,
     takeOutTitle: "Sacar del equipo",
     added: "Nuevo",
@@ -109,7 +113,7 @@ export function useAllowedMoves(mon: Mon, freePool: FreePool) {
   return learned ? freeMoves(learned, freePool) : null;
 }
 
-export type Focus = "look" | "item" | "ability" | "nature" | "set" | { move: number } | null;
+export type Focus = "look" | "item" | "ability" | "nature" | "set" | "sets" | { move: number } | null;
 
 const field = (on: boolean) =>
   cn(
@@ -123,7 +127,7 @@ export interface PickToggle {
   onToggle: () => void;
 }
 
-export function MemberCard({ member, mon, from, focus, glow, editable, pick, natureFrom, setaCost, moveRule, freePool, onLook, onItem, onAbility, onNature, onMove, onSet, onRemove }: {
+export function MemberCard({ member, mon, from, focus, glow, editable, pick, natureFrom, setaCost, moveRule, freePool, saved, tagBar, onLook, onItem, onAbility, onNature, onMove, onSet, onSaved, onRemove }: {
   member: Member;
   mon: Mon;
   from: { owner: string; colour: number } | null;
@@ -135,12 +139,15 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
   setaCost: number;
   moveRule: MoveRule;
   freePool: FreePool;
+  saved?: string | null;
+  tagBar?: ReactNode;
   onLook: () => void;
   onItem: () => void;
   onAbility: () => void;
   onNature: () => void;
   onMove: (at: number) => void;
   onSet: () => void;
+  onSaved?: () => void;
   onRemove: () => void;
 }) {
   const name = displayName(mon);
@@ -241,6 +248,22 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
             {t.set}
           </button>
         )}
+        {onSaved && (
+          <button
+            type="button"
+            aria-pressed={focus === "sets"}
+            aria-label={saved ? t.savedAs(saved) : t.saved}
+            title={saved ? t.savedAs(saved) : t.saved}
+            onClick={onSaved}
+            className={cn(
+              "grid size-8.5 flex-none cursor-pointer place-items-center rounded-lg border-3 bg-cell outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+              focus === "sets" ? "border-primary" : "border-cell-hi",
+              saved ? "text-primary" : "text-subtle",
+            )}
+          >
+            {saved ? <BookmarkCheck className="size-4" aria-hidden="true" /> : <Bookmark className="size-4" aria-hidden="true" />}
+          </button>
+        )}
         {editable && (
           <button
             type="button"
@@ -257,6 +280,7 @@ export function MemberCard({ member, mon, from, focus, glow, editable, pick, nat
           </button>
         )}
       </div>
+      {tagBar && <div className="px-1">{tagBar}</div>}
       <div className="flex flex-col gap-1.5">
         <button
           type="button"

@@ -9,7 +9,7 @@ import { db } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, gameOf, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
-import { seesSpreads, withoutSpreads } from "./spreads.js";
+import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -117,7 +117,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     milestones: taken.map((m) => ({ name: m.milestone, taken: m.snapshotId !== null })),
     milestone: held ? (chosen?.milestone ?? null) : null,
     snapshotId: held ? (chosen?.snapshotId ?? null) : null,
-    pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutSpreads(held.data), !shown) : null,
+    pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutBuild(withoutSpreads(held.data)), !shown) : null,
     missing: held?.missing ?? null,
   };
   return c.json(page);
@@ -132,6 +132,7 @@ seriesRoutes.get("/:number/search", async (c) => {
     .select({
       player: { id: user.id, name: user.name },
       milestoneId: snapshot.milestoneId,
+      snapshotId: snapshot.id,
       milestone: milestone.name,
       pokemon: sql<Snapshot["pokemon"]>`${snapshot.data}->'pokemon'`,
     })
@@ -149,7 +150,7 @@ seriesRoutes.get("/:number/search", async (c) => {
   const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
     moves,
-    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, mons: describeHolders(t.pokemon, moves) })),
+    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, mons: describeHolders(seesSpreads(reader, t.player.id) ? t.pokemon : t.pokemon.map(unbuilt), moves) })),
   };
   return c.json(page);
 });

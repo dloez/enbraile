@@ -246,6 +246,20 @@
       "when": 1796036349833,
       "tag": "0034_cup_state",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796040107282,
+      "tag": "0035_pokemon_sets",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796043356051,
+      "tag": "0036_tags",
+      "breakpoints": true
     }
   ]
 }

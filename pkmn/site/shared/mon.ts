@@ -102,6 +102,8 @@ const monFields = {
   free: z.boolean(),
   fainted: z.boolean(),
   spreadHidden: z.boolean(),
+  personalId: z.int().nullable(),
+  forbidden: z.boolean(),
 };
 
 export const mon = z.object({ ...monFields, learnable: learnable.nullable() });

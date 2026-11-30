@@ -8,6 +8,12 @@ import { SummaryHead, tint } from "@/components/pc/summary";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet as BottomSheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
+import { MonTagBar, TagFilter } from "@/teams/components/tags";
+import { tagMatch, useTags } from "@/teams/tags";
+import { speciesKey } from "../../../shared/tags";
+import { describeItem } from "../../../shared/describe";
+import type { SavedSet } from "../../../shared/set";
 import { EditorHead, editorScroll } from "@/teams/components/editors";
 import { displayName, type Mon, STAT_LABELS, STATS, TYPES } from "../../../shared/mon";
 import { freeMon, freeSpecies, NATURES, speciesAbilities } from "@/teams/dex";
@@ -170,6 +176,12 @@ export function SetEditor({ member, back, onBack, onChange }: { member: FreeMemb
   );
 }
 
+function withSaved(member: FreeMember, saved: SavedSet): FreeMember {
+  const item = saved.item ? describeItem({ item: saved.item, quantity: 1 }) : null;
+  const built = { ...member, item: item?.known ? item.id : null, ability: saved.ability ?? member.ability, moves: [...saved.moves] };
+  return saved.nature === null || saved.nature === member.nature ? { ...built, set: saved.id } : built;
+}
+
 function draftOf(species: string, set: FreeSet): FreeMember {
   const abilities = speciesAbilities(species);
   return newFreeMember(species, abilities.base[0] ?? abilities.hidden[0] ?? null, set);
@@ -186,10 +198,11 @@ function spriteMon(species: string): Mon {
   return mon;
 }
 
-function Aside({ member, onChange, footer }: { member: FreeMember; onChange: (set: Partial<FreeSet>) => void; footer: ReactNode }) {
+function Aside({ member, top, onChange, footer }: { member: FreeMember; top?: ReactNode; onChange: (set: Partial<FreeSet>) => void; footer: ReactNode }) {
   const mon = freeMon(member);
   return (
     <>
+      {top}
       <SummaryHead mon={mon} title={(text) => <h2 className="m-0 truncate font-heading text-[2.25rem] leading-[0.85] font-normal">{text}</h2>} />
       <p className="m-0 flex-none px-4 pt-2 font-heading text-[1.1875rem] text-subtle">{t.freeMember}</p>
       <div className={cn(editorScroll, "mr-0 px-4 py-2.5")}>
@@ -200,17 +213,44 @@ function Aside({ member, onChange, footer }: { member: FreeMember; onChange: (se
   );
 }
 
-export function FreePicker({ slot, wide, freePool, onFreePool, onPut }: { slot: number; wide: boolean; freePool: FreePool; onFreePool: (freePool: FreePool) => void; onPut: (member: FreeMember) => void }) {
+export function FreePicker({ slot, wide, freePool, sets, onSetTags, onFreePool, onPut }: {
+  slot: number;
+  wide: boolean;
+  freePool: FreePool;
+  sets: readonly SavedSet[];
+  onSetTags?: (set: SavedSet, tags: string[] | null) => void;
+  onFreePool: (freePool: FreePool) => void;
+  onPut: (member: FreeMember) => void;
+}) {
   const species = freeSpecies(freePool);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [set, setSet] = useState<FreeSet>(() => freeSet());
   const [filtering, setFiltering] = useState(false);
+  const tags = useTags();
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const q = useDeferredValue(query).trim().toLowerCase();
-  const shown = species.filter((s) => (!q || s.name.toLowerCase().includes(q)) && (!type || s.types.includes(type)));
+  const matchOf = (id: string) => tagMatch(tagFilter, id, tags.stored(speciesKey(id)), spriteMon(id).forbidden, sets);
+  const shown = species.filter(
+    (s) => (!q || s.name.toLowerCase().includes(q)) && (!type || s.types.includes(type)) && matchOf(s.id) !== null,
+  );
   const chosen = picked ?? (wide ? (shown[0] ?? species[0])?.id ?? null : null);
-  const draft = chosen ? draftOf(chosen, set) : null;
+  const choice = useSetChoice(sets);
+  const saved = chosen ? choice.of(chosen, chosen, matchOf(chosen)?.set ?? null) : null;
+  const fromMatch = chosen !== null && saved !== null && saved !== choice.of(chosen, chosen);
+  const plain = chosen ? draftOf(chosen, fromMatch && saved.nature && set.nature === freeSet().nature ? { ...set, nature: saved.nature } : set) : null;
+  const draft = plain && saved ? withSaved(plain, saved) : plain;
+  const top = chosen ? (
+    <>
+      <SetPicker sets={sets} species={chosen} value={saved} onChange={(id) => {
+        choice.choose(chosen, id);
+        const nature = sets.find((one) => one.id === id)?.nature;
+        if (nature) setSet((now) => ({ ...now, nature }));
+      }} pokemonTags={tags.stored(speciesKey(chosen))} forbidden={spriteMon(chosen).forbidden} onTags={onSetTags} />
+      <MonTagBar tagKey={speciesKey(chosen)} forbidden={spriteMon(chosen).forbidden} />
+    </>
+  ) : undefined;
   const change = (next: Partial<FreeSet>) => setSet({ ...set, ...next });
 
   const footer = draft && (
@@ -244,6 +284,7 @@ export function FreePicker({ slot, wide, freePool, onFreePool, onPut }: { slot: 
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} className="min-w-0 flex-1 bg-transparent outline-none" />
           </label>
           <SelectField label={t.type} value={type} onChange={setType} all={t.allTypes} options={TYPES.map((value) => ({ value, label: typeLabel(value) }))} />
+          <TagFilter value={tagFilter} onChange={setTagFilter} />
           <Toggle pressed={filtering} onChange={setFiltering}>
             <SlidersHorizontal aria-hidden="true" />
             {t.filter}
@@ -264,11 +305,16 @@ export function FreePicker({ slot, wide, freePool, onFreePool, onPut }: { slot: 
                   title={s.name}
                   onClick={() => setPicked(s.id)}
                   className={cn(
-                    "grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-xl border-none p-0 outline-none hover:shadow-[inset_0_0_0_3px_var(--cyan)] focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "relative grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-xl border-none p-0 outline-none hover:shadow-[inset_0_0_0_3px_var(--cyan)] focus-visible:ring-3 focus-visible:ring-ring/50",
                     on ? "bg-pc-cell-on shadow-[inset_0_0_0_3px_var(--cyan)]" : "bg-pc-cell",
                   )}
                 >
                   <MonSprite mon={mon} className="pointer-events-none w-[92%] sm:size-24" />
+                  {matchOf(s.id)?.set && (
+                    <span className="absolute bottom-1.5 left-1.5 flex">
+                      <SetMark set={matchOf(s.id)!.set!} />
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -278,14 +324,14 @@ export function FreePicker({ slot, wide, freePool, onFreePool, onPut }: { slot: 
       </section>
       {wide && draft && (
         <aside aria-label={t.newFree} className="flex w-95 flex-none flex-col overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0">
-          <Aside member={draft} onChange={change} footer={footer} />
+          <Aside member={draft} top={top} onChange={change} footer={footer} />
         </aside>
       )}
       {!wide && (
         <BottomSheet open={draft !== null} onOpenChange={(next) => !next && setPicked(null)}>
           <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[90svh] gap-0 overflow-hidden rounded-t-2xl bg-card">
             <SheetTitle className="sr-only">{t.newFree}</SheetTitle>
-            {draft && <Aside member={draft} onChange={change} footer={footer} />}
+            {draft && <Aside member={draft} top={top} onChange={change} footer={footer} />}
           </SheetContent>
         </BottomSheet>
       )}

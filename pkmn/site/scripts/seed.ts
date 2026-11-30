@@ -13,13 +13,14 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, game, gameSide, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, game, gameSide, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
 import type { Snapshot } from "../shared/snapshot.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
+import { pokemonKey } from "../shared/tags.js";
 import { partSizeFor, uploadParts } from "../shared/upload.js";
 import { createAdmin, createTestPlayer, usernameTaken } from "./accounts.js";
 import { localOrPreview } from "./target.js";
@@ -55,6 +56,10 @@ const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], 
 const seedSnapshot = { player: "Red", saves: new URL("../saves/", import.meta.url), fallback: "Hall of Fame" };
 
 const seedTeam = { name: "Seed team", members: 3 };
+
+const seedTag = { name: "Seed tag", defaults: ["lead", "hazard-setter"] };
+
+const seedSet = { name: "Seed set", notes: "The seed's saved set, on the Seed team's first member" };
 
 const seedLeague = [
   {
@@ -303,6 +308,48 @@ async function seedTheTeam(): Promise<string | null> {
   return `${seedSnapshot.player}'s ${seedTeam.name} of ${Math.min(seedTeam.members, latest.data.pokemon.length)} on their ${latest.milestone} snapshot`;
 }
 
+async function seedTheSet(): Promise<string | null> {
+  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  if (!player) throw new Error(`${seedSnapshot.player} is missing`);
+  const [made] = await db.select({ id: pokemonSet.id }).from(pokemonSet).where(eq(pokemonSet.ownerId, player.id));
+  if (made) return null;
+  const [held] = await db.select({ id: team.id, slots: team.slots }).from(team).where(and(eq(team.ownerId, player.id), eq(team.name, seedTeam.name)));
+  const first = held?.slots[0];
+  if (!held || !first || "free" in first) return null;
+  const [source] = await db.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, first.source));
+  const mon = source?.data.pokemon[first.index];
+  if (!mon) return null;
+  const id = crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    await tx.insert(pokemonSet).values({ id, ownerId: player.id, species: first.species, ...seedSet, item: null, ability: mon.ability ?? null, nature: mon.nature ?? null, moves: first.moves });
+    await tx
+      .update(team)
+      .set({ slots: held.slots.map((member, at) => (at === 0 && member ? { ...member, set: id } : member)) })
+      .where(eq(team.id, held.id));
+  });
+  return `${seedSnapshot.player}'s ${seedSet.name} for ${first.species}, on the ${seedTeam.name}'s first member`;
+}
+
+async function seedTheTags(): Promise<string | null> {
+  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  if (!player) throw new Error(`${seedSnapshot.player} is missing`);
+  const [made] = await db.select({ id: playerTag.id }).from(playerTag).where(eq(playerTag.ownerId, player.id));
+  if (made) return null;
+  const [held] = await db.select({ slots: team.slots }).from(team).where(and(eq(team.ownerId, player.id), eq(team.name, seedTeam.name)));
+  const first = held?.slots[0];
+  if (!first || "free" in first) return null;
+  const [source] = await db.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, first.source));
+  const mon = source?.data.pokemon[first.index];
+  if (!mon) return null;
+  const [owner] = await db.select({ userId: save.userId }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(snapshot.id, first.source));
+  const id = crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    await tx.insert(playerTag).values({ id, ownerId: player.id, name: seedTag.name });
+    await tx.insert(pokemonTag).values({ ownerId: player.id, key: pokemonKey(owner?.userId ?? player.id, first.source, { personalId: mon.personalId ?? null, index: first.index }), tags: [...seedTag.defaults, id] });
+  });
+  return `${seedSnapshot.player}'s "${seedTag.name}" with ${seedTag.defaults.join(" and ")} on the ${seedTeam.name}'s first member`;
+}
+
 async function seedTheLeague(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
   if (!row) throw new Error(`${seedSeries.name} is missing`);
@@ -511,6 +558,8 @@ async function main() {
   await seedTheSeries();
   const seededSnapshot = await seedTheSnapshot();
   const seededTeam = await seedTheTeam();
+  const seededSet = await seedTheSet();
+  const seededTags = await seedTheTags();
   const seededLeague = await seedTheLeague();
   const seededTry = await seedTheTry();
   const seededFinished = await seedTheFinishedSeries();
@@ -518,7 +567,7 @@ async function main() {
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   console.log(
-    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}`,
+    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}`,
   );
 }
 

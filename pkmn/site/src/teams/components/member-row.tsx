@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, ChevronRight, Trash2 } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ItemIcon, MiniSeta, Mint } from "@/components/pc/bag";
 import { MonSprite } from "@/components/pc/mon-sprite";
@@ -34,6 +34,9 @@ const t = messages({
     setTitle: "Level, nature, EVs and IVs",
     set: "Set",
     noEvs: "No EVs",
+    saved: "Saved",
+    savedTitle: "Saved sets: apply one or save this Pokémon as one",
+    noSaved: "None",
     remove: "Remove",
     added: "New",
     confirm: "Confirm remove",
@@ -62,6 +65,9 @@ const t = messages({
     setTitle: "Nivel, naturaleza, EVs e IVs",
     set: "Set",
     noEvs: "Sin EVs",
+    saved: "Guardado",
+    savedTitle: "Sets guardados: aplica uno o guarda este Pokémon como uno",
+    noSaved: "Ninguno",
     remove: "Sacar",
     added: "Nuevo",
     confirm: "Confirmar",
@@ -100,7 +106,7 @@ function Line({ label, on, editable, title, onClick, children }: { label: string
   );
 }
 
-export function MemberRow({ member, mon, from, focus, glow, editable, pick, natureFrom, setaCost, moveRule, freePool, onLook, onItem, onAbility, onNature, onMove, onSet, onRemove }: {
+export function MemberRow({ member, mon, from, focus, glow, editable, pick, natureFrom, setaCost, moveRule, freePool, saved, tagBar, onLook, onItem, onAbility, onNature, onMove, onSet, onSaved, onRemove }: {
   member: Member;
   mon: Mon;
   from: { owner: string; colour: number } | null;
@@ -112,12 +118,15 @@ export function MemberRow({ member, mon, from, focus, glow, editable, pick, natu
   setaCost: number;
   moveRule: MoveRule;
   freePool: FreePool;
+  saved?: string | null;
+  tagBar?: ReactNode;
   onLook: () => void;
   onItem: () => void;
   onAbility: () => void;
   onNature: () => void;
   onMove: (at: number) => void;
   onSet: () => void;
+  onSaved?: () => void;
   onRemove: () => void;
 }) {
   const name = displayName(mon);
@@ -242,6 +251,13 @@ export function MemberRow({ member, mon, from, focus, glow, editable, pick, natu
         {editable && isFree(member) && (
           <Line label={t.set} on={focus === "set"} editable={editable} title={t.setTitle} onClick={onSet}>
             <span className={cn("min-w-0 truncate text-sm font-extrabold", value)}>{evLine(member.evs)}</span>
+          </Line>
+        )}
+        {tagBar && <div className="px-2 pt-0.5">{tagBar}</div>}
+        {onSaved && (
+          <Line label={t.saved} on={focus === "sets"} editable title={t.savedTitle} onClick={onSaved}>
+            {saved ? <BookmarkCheck className="size-4 flex-none text-primary" aria-hidden="true" /> : <Bookmark className="size-4 flex-none text-faint" aria-hidden="true" />}
+            <span className={cn("min-w-0 truncate text-sm font-extrabold", value, !saved && "text-muted-foreground")}>{saved ?? t.noSaved}</span>
           </Line>
         )}
       </div>

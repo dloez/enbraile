@@ -113,10 +113,11 @@ interface ViewsProps {
   teras: Teras;
   onTera: (species: string, type: string) => void;
   onPool?: (filters: PoolFilters) => void;
+  tagsOf?: (slot: number) => readonly string[];
   narrow: boolean;
 }
 
-function Views({ view, slots, stocks, filters, useTera, teras, onTera, onPool, narrow }: ViewsProps) {
+function Views({ view, slots, stocks, filters, useTera, teras, onTera, onPool, tagsOf, narrow }: ViewsProps) {
   const { pool, team, analysis } = useAnalysis(slots, stocks, filters, useTera, teras);
   if (view === "pool") {
     return (
@@ -136,7 +137,7 @@ function Views({ view, slots, stocks, filters, useTera, teras, onTera, onPool, n
             <ArchetypeCard analysis={analysis} />
             <Checklist analysis={analysis} />
           </div>
-          <TeamAnalysis slots={slots} stocks={stocks} stacked={narrow} />
+          <TeamAnalysis slots={slots} stocks={stocks} tagsOf={tagsOf} stacked={narrow} />
         </>
       )}
       {view === "graph" && <TeamGraph team={team} analysis={analysis} height={narrow ? 420 : 520} fill />}
@@ -183,7 +184,7 @@ function TeraToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => 
   );
 }
 
-export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool, roomy = false }: { slots: Slots; stocks: Stocks; name: string; pool: PoolFilters; onPool?: (filters: PoolFilters) => void; roomy?: boolean }) {
+export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool, tagsOf, roomy = false }: { slots: Slots; stocks: Stocks; name: string; pool: PoolFilters; onPool?: (filters: PoolFilters) => void; tagsOf?: (slot: number) => readonly string[]; roomy?: boolean }) {
   const [view, setView] = useState<View>("summary");
   const [full, setFull] = useState(false);
   const [tera, setTera] = useState(false);
@@ -191,7 +192,7 @@ export function SheetAnalysis({ slots, stocks, name, pool: filters, onPool, room
   const teraAllowed = filters.gen >= 9;
   const useTera = tera && teraAllowed;
   const panelView = VIEWS.some((v) => v.value === view) ? view : "summary";
-  const shared = { slots, stocks, filters, useTera, teras, onPool, onTera: (species: string, type: string) => setTeras((now) => ({ ...now, [species]: type })) };
+  const shared = { slots, stocks, filters, useTera, teras, onPool, tagsOf, onTera: (species: string, type: string) => setTeras((now) => ({ ...now, [species]: type })) };
   return (
     <>
       <div className="flex flex-none items-center gap-2.5">
