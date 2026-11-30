@@ -202,6 +202,7 @@
     --face: rgba(255, 255, 255, 0.1);
     --face-hi: rgba(255, 255, 255, 0.18);
     --edge: rgba(0, 0, 0, 0.35);
+    --nav: 4.6875rem;
     --drop: #0a0d14;
     --scrim: rgba(0, 0, 0, 0.6);
     --player-1: var(--yellow);

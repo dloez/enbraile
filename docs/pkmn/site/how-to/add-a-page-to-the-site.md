@@ -35,7 +35,7 @@ loader: ({ params }) => {
 component: myToolPage.Page,
 ```
 
-The header's tabs are the site's sections, each a `Tab` in `src/components/site-header.tsx` with a label, a [pixel icon](../reference/design-system.md#imagery-and-icons), the route it opens and the paths it is open on, put in the reader's tabs in `SiteHeader`; a page joins them only when it is a section of its own.
+The header's sections are the site's sections, each a `Section` in `src/components/site-nav.tsx` with a label, the route it opens and the paths it is open on, put in the reader's sections in `SiteNav`; a page joins them only when it is a section of its own.
 
 ### 2. Write the page
 

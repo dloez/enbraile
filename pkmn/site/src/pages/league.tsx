@@ -35,7 +35,9 @@ const t = messages({
     view: "View",
     overview: "Matchday",
     rounds: "Table",
-    season: "Season",
+    roundsLabel: "Rounds open",
+    playedLabel: "Matches played",
+    cupLabel: "Cup stage",
     pickRound: "Round to show",
     winner: "Winner",
     faintedN: (n: number) => `${n} fainted`,
@@ -50,7 +52,7 @@ const t = messages({
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} points, ${wins}–${losses}`,
     tries: "Pokémon League",
     cup: "Cup",
-    status: (open: number, all: number, done: number, total: number) => `${open} of ${all} rounds · ${done} of ${total} played`,
+    of: (done: number, all: number) => `${done} of ${all}`,
     standings: "Standings",
     place: "#",
     trainer: "Trainer",
@@ -94,7 +96,9 @@ const t = messages({
     view: "Vista",
     overview: "Jornada",
     rounds: "Tabla",
-    season: "Temporada",
+    roundsLabel: "Rondas abiertas",
+    playedLabel: "Combates jugados",
+    cupLabel: "Fase de la copa",
     pickRound: "Ronda a mostrar",
     winner: "Ganador",
     faintedN: (n: number) => `${n} debilitados`,
@@ -109,7 +113,7 @@ const t = messages({
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} puntos, ${wins}–${losses}`,
     tries: "Liga Pokémon",
     cup: "Copa",
-    status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas · ${done} de ${total} jugados`,
+    of: (done: number, all: number) => `${done} de ${all}`,
     standings: "Clasificación",
     place: "#",
     trainer: "Entrenador",
@@ -202,7 +206,17 @@ export function LeaguePage() {
         league={league}
         view={view}
         views={views}
-        status={view === "cup" && league.cup ? cupStatus(league.cup) : t.status(league.rounds.length, league.roundMilestones.length, matches.filter(played).length + hiddenPlayed(league), matches.length + hiddenPairs(league))}
+        season={
+          view === "cup" && league.cup
+            ? { kind: "cup", stage: cupStatus(league.cup) }
+            : {
+                kind: "rounds",
+                open: league.rounds.length,
+                all: league.roundMilestones.length,
+                played: matches.filter(played).length + hiddenPlayed(league),
+                total: matches.length + hiddenPairs(league),
+              }
+        }
         onView={(value) => void navigate({ to: FROM, params: { number }, search: value === "overview" ? {} : { view: value }, replace: true })}
       />
       <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
@@ -220,44 +234,87 @@ export function LeaguePage() {
   );
 }
 
+type Season = { kind: "cup"; stage: string } | { kind: "rounds"; open: number; all: number; played: number; total: number };
+
 function LeagueHero({
   league,
   view,
   views,
-  status,
+  season,
   onView,
-}: { league: League; view: LeagueView; views: ViewTab[]; status: string; onView: (view: LeagueView) => void }) {
+}: { league: League; view: LeagueView; views: ViewTab[]; season: Season; onView: (view: LeagueView) => void }) {
   return (
-    <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="flex flex-col gap-1.5">
-          <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-2xl">
-            <Link
-              to="/series/$number"
-              params={{ number: String(league.number) }}
-              className="-my-2 flex min-h-11 items-center gap-2 text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <svg viewBox="0 0 14 18" aria-hidden="true" className="h-3 w-2 fill-current">
-                <path d="M12 2L2 9l10 7z" />
-              </svg>
-              {t.series(league.number)}
-            </Link>
-          </nav>
-          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.title}</h1>
+    <div className="relative flex-none overflow-hidden border-b-4 border-ink bg-box">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_22px,var(--face)_22px_24px)] opacity-40" />
+      <PixelIcon name="league" className="pointer-events-none absolute -top-10 -right-14 size-72 rotate-12 text-white/4 sm:-top-16 sm:right-[6%] sm:size-[26rem]" />
+      <div className={cn(toolPage, "relative gap-5 pt-4 sm:gap-7 sm:pt-6")}>
+        <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-2xl">
+          <Link
+            to="/series/$number"
+            params={{ number: String(league.number) }}
+            className="-my-2 flex min-h-11 items-center gap-2 text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <svg viewBox="0 0 14 18" aria-hidden="true" className="h-3 w-2 fill-current">
+              <path d="M12 2L2 9l10 7z" />
+            </svg>
+            {t.series(league.number)}
+          </Link>
+        </nav>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <span className="grid size-18 flex-none -rotate-6 place-items-center rounded-2xl border-4 border-ink bg-red shadow-[inset_0_-6px_0_var(--edge),inset_0_4px_0_rgba(255,255,255,0.22),0_5px_0_var(--ink)] sm:size-26">
+              <PixelIcon name="league" className="size-10 text-yellow drop-shadow-[0_3px_0_var(--ink)] sm:size-15" />
+            </span>
+            <h1 className="m-0 font-heading text-7xl leading-[0.8] font-normal text-white [text-shadow:0_5px_0_var(--ink)] sm:text-[7.5rem]">{t.title}</h1>
+          </div>
+          <SeasonStats season={season} />
         </div>
-        <p className="m-0 flex flex-col font-heading leading-[1.05] sm:items-end">
-          <span className="text-base text-muted-foreground sm:text-lg">{t.season}</span>
-          <span className="text-xl sm:text-2xl">{status}</span>
-        </p>
+        <ViewTabs views={views} view={view} onView={onView} />
       </div>
-      <ViewSwitch views={views} view={view} onView={onView} />
+    </div>
+  );
+}
+
+function SeasonStats({ season }: { season: Season }) {
+  if (season.kind === "cup") {
+    return (
+      <div className="flex flex-col gap-1 rounded-2xl border-3 border-ink bg-ink/70 px-5 py-3 sm:min-w-64 sm:items-end">
+        <span className="font-heading text-base text-muted-foreground sm:text-lg">{t.cupLabel}</span>
+        <span className="flex items-center gap-2.5 font-heading text-3xl leading-none text-yellow sm:text-4xl">
+          <PixelIcon name="cup" className="size-6" />
+          {season.stage}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
+      <Stat label={t.roundsLabel} done={season.open} all={season.all} fill="var(--cyan)" />
+      <Stat label={t.playedLabel} done={season.played} all={season.total} fill="var(--yellow)" />
+    </div>
+  );
+}
+
+function Stat({ label, done, all, fill }: { label: string; done: number; all: number; fill: string }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border-3 border-ink bg-ink/70 px-4 pt-2.5 pb-3.5 sm:min-w-56 sm:px-5">
+      <span className="font-heading text-base leading-none text-muted-foreground sm:text-lg">{label}</span>
+      <span aria-label={t.of(done, all)} className="flex items-baseline gap-1.5 font-heading leading-none tabular-nums">
+        <span className="text-4xl text-white sm:text-5xl">{done}</span>
+        <span className="text-xl text-muted-foreground sm:text-2xl">/ {all}</span>
+      </span>
+      <span aria-hidden="true" className="flex h-2.5 gap-0.75">
+        {Array.from({ length: Math.max(all, 1) }, (_, at) => (
+          <span key={at} className="flex-1 rounded-[2px]" style={{ background: at < done ? fill : "var(--cell)" }} />
+        ))}
+      </span>
     </div>
   );
 }
 
 type ViewTab = { value: LeagueView; label: string; icon: PixelIconName };
 
-function ViewSwitch({ views, view, onView }: { views: ViewTab[]; view: LeagueView; onView: (view: LeagueView) => void }) {
+function ViewTabs({ views, view, onView }: { views: ViewTab[]; view: LeagueView; onView: (view: LeagueView) => void }) {
   const at = Math.max(0, views.findIndex((v) => v.value === view));
   const pick = (to: number) => {
     const next = views[(to + views.length) % views.length]!;
@@ -274,13 +331,8 @@ function ViewSwitch({ views, view, onView }: { views: ViewTab[]; view: LeagueVie
         event.preventDefault();
         pick(keys[event.key]!);
       }}
-      className="relative grid w-full grid-cols-4 rounded-[14px] border-3 border-ink bg-ink p-1 shadow-[0_3px_0_var(--edge)] sm:w-fit"
+      className="-mb-1 grid w-full grid-cols-4 items-end gap-1.5 sm:gap-2.5"
     >
-      <span
-        aria-hidden="true"
-        style={{ "--at": at, "--n": views.length } as CSSProperties}
-        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/var(--n))] translate-x-[calc(var(--at)*100%)] rounded-[10px] bg-red shadow-[inset_0_-4px_0_var(--edge),inset_0_3px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] motion-reduce:transition-none"
-      />
       {views.map((v, index) => {
         const on = index === at;
         return (
@@ -293,18 +345,22 @@ function ViewSwitch({ views, view, onView }: { views: ViewTab[]; view: LeagueVie
             tabIndex={on ? 0 : -1}
             onClick={() => onView(v.value)}
             className={cn(
-              "group relative z-10 flex h-15 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 pb-0.5 font-heading text-base leading-[0.9] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-12 sm:flex-row sm:gap-2.5 sm:px-5 sm:text-2xl sm:whitespace-nowrap",
-              on ? "text-white" : "text-subtle hover:bg-card hover:text-white",
+              "group relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-t-2xl border-4 border-b-0 px-1 pb-1 font-heading leading-[0.9] outline-none transition-[height,background-color,color] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none sm:flex-row sm:gap-3.5 sm:px-4 sm:whitespace-nowrap",
+              on
+                ? "h-22 border-ink bg-background text-white sm:h-21"
+                : "h-19 border-transparent bg-ink/55 text-subtle hover:bg-ink/80 hover:text-white sm:h-16 sm:hover:h-18",
             )}
           >
-            <PixelIcon
-              name={v.icon}
+            {on && <span aria-hidden="true" className="absolute inset-x-4 -top-1 h-1.5 rounded-b-sm bg-red sm:inset-x-8" />}
+            <span
               className={cn(
-                "size-5 transition-transform duration-200 motion-reduce:transition-none sm:size-4.5",
-                on ? "-translate-y-px text-yellow drop-shadow-[0_2px_0_var(--ink)]" : "group-hover:-translate-y-0.5",
+                "grid size-8 flex-none place-items-center rounded-lg border-3 sm:size-11 sm:rounded-xl",
+                on ? "border-ink bg-red shadow-[inset_0_-3px_0_var(--edge)]" : "border-border bg-card group-hover:border-cell-hi",
               )}
-            />
-            <span className="text-center">{v.label}</span>
+            >
+              <PixelIcon name={v.icon} className={cn("size-4 sm:size-5.5", on ? "text-yellow drop-shadow-[0_2px_0_var(--ink)]" : "")} />
+            </span>
+            <span className="text-center text-sm sm:text-[1.75rem]">{v.label}</span>
           </button>
         );
       })}

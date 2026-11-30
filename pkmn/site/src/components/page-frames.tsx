@@ -16,12 +16,18 @@ export const ROUND_ROW = "h-36 sm:h-40";
 export function LeagueFrame() {
   return (
     <>
-      <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
-        <div className="flex flex-col gap-1.5">
+      <div className="flex-none border-b-4 border-ink bg-box">
+        <div className={cn(toolPage, "gap-5 pt-4 sm:gap-7 sm:pt-6")}>
           <Placeholder className="h-7 w-24 rounded-md" />
-          <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.league}</h1>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
+            <div className="flex items-center gap-4 sm:gap-6">
+              <Placeholder className="size-18 flex-none rounded-2xl sm:size-26" />
+              <h1 className="m-0 font-heading text-7xl leading-[0.8] font-normal text-white [text-shadow:0_5px_0_var(--ink)] sm:text-[7.5rem]">{t.league}</h1>
+            </div>
+            <Placeholder className="h-26 rounded-2xl sm:h-28 sm:w-115" />
+          </div>
+          <Placeholder className="h-19 rounded-t-2xl rounded-b-none sm:h-16" />
         </div>
-        <Placeholder className="h-24 rounded-xl sm:h-11 sm:w-120" />
       </div>
       <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
         <div className="flex flex-col gap-3 sm:gap-3.5">
@@ -144,7 +150,7 @@ export function PlayerSeriesFrame() {
 
 export function PcFrame() {
   return (
-    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-4rem)] lg:min-h-144")}>
+    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
       <Placeholder className="h-23 w-full max-w-74 rounded-xl" />
       <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0">
         <Placeholder className="min-h-120 flex-1 rounded-[18px]" />

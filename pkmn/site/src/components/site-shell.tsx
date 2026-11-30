@@ -1,7 +1,7 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingBar } from "@/components/loading-bar";
-import { SiteHeader } from "@/components/site-header";
+import { SiteNav } from "@/components/site-nav";
 import { ApiError, api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { AdminSignInPage } from "@/pages/admin-sign-in";
@@ -61,7 +61,7 @@ export function SiteShell() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <SiteHeader />
+      <SiteNav />
       <Outlet />
     </div>
   );
