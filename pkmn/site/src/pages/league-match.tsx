@@ -324,8 +324,7 @@ export function LeagueMatchPage() {
   const banning = phase === "ban" && !!draft && !!mine && draft[mine].bans && !draft[mine].banned && match.teams[theirs!].state === "shown";
   const picking = phase === "pick" && !!draft && !!mine && !draft[mine].picked && match.teams[mine].state === "shown";
   const banChoice = choice.key === key ? choice.ban : null;
-  const defaultSix = mine && draft ? filledOf(match.teams[mine]).filter((at) => at !== draft[theirs!].ban).slice(0, draft[mine].brings) : [];
-  const sixChoice = choice.key === key && choice.six ? choice.six : defaultSix;
+  const sixChoice = choice.key === key && choice.six ? choice.six : [];
 
   const markOf = (side: SideKey) => {
     if (!draft || !phase) return undefined;
