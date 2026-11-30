@@ -1,5 +1,6 @@
 import { Avatar, Style } from "@dicebear/core";
 import gaze from "@dicebear/styles/gaze.json";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export const PLAYER_FILL = [
@@ -74,17 +75,25 @@ function avatarOf(name: string): string {
 
 export function PlayerBadge({ name, colour, size = "sm", className }: { name: string; colour: number; size?: keyof typeof SIZES; className?: string }) {
   return (
-    <span
-      title={name}
-      className={cn(
-        "grid flex-none place-items-center overflow-hidden border-3 border-ink",
-        SIZES[size],
-        PLAYER_FILL[colour % PLAYER_FILL.length],
-        PLAYER_RING[colour % PLAYER_RING.length],
-        className,
-      )}
-    >
-      <img src={avatarOf(name)} alt="" draggable={false} className={cn("size-full", OUTLINE[size], outline)} />
-    </span>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            className={cn(
+              "grid flex-none place-items-center overflow-hidden border-3 border-ink",
+              SIZES[size],
+              PLAYER_FILL[colour % PLAYER_FILL.length],
+              PLAYER_RING[colour % PLAYER_RING.length],
+              className,
+            )}
+          >
+            <img src={avatarOf(name)} alt="" draggable={false} className={cn("size-full", OUTLINE[size], outline)} />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent sideOffset={6} className="rounded-lg border-3 border-cell-hi bg-ink px-2.5 pt-1 pb-1.5 font-heading text-2xl leading-none text-white">
+          {name}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
