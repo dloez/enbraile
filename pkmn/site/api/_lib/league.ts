@@ -34,6 +34,7 @@ import {
   type MatchTeam,
   type RoundTeamState,
   type GameDraft,
+  type GameSummary,
   type GameSide,
   type LeagueGame,
   LEAGUE_COMBATS,
@@ -59,7 +60,7 @@ import { body } from "./body.js";
 import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
+import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
@@ -491,6 +492,10 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
   };
   const whole = covers(match, played);
   const teams = await matchTeams(row, matchId, match, round ? { milestone: round.milestone, unplayed: match.gamesA === null } : null, mode, reader);
+  const drafted = !round && page.cup?.state !== "building";
+  const sides = drafted ? await sidesOf(db, matchId) : [];
+  const held = drafted ? await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b }) : [];
+  const owes = owesBan(match, mode, held);
   return {
     id: match.id,
     number: page.number,
@@ -507,7 +512,8 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
     games: played,
     unrecorded: whole ? { a: 0, b: 0 } : { a: (match.gamesA ?? 0) - won.gamesA, b: (match.gamesB ?? 0) - won.gamesB },
     next: nextGame(match, played),
-    draft: round || page.cup?.state === "building" ? null : await draftOf(matchId, match, played, mode, teams, reader),
+    draft: drafted ? draftOf(match, played, mode, teams, sides, held, owes, reader) : null,
+    summaries: drafted ? summariesOf(match, played, teams, sides, owes, reader) : [],
     showdown: showdownLinks(
       matchId,
       await readyGame(db, { id: matchId, cupId: round ? null : await cupIdOf(matchId), playerA: match.a, playerB: match.b, gamesA: match.gamesA, gamesB: match.gamesB }),
@@ -529,23 +535,31 @@ function showdownLinks(matchId: string, ready: ReadyGame | null, players: { a: s
   };
 }
 
-async function draftOf(
-  matchId: string,
+type TeamsHeld = Awaited<ReturnType<typeof matchTeamsOf>>;
+
+function sizeOf(held: TeamsHeld, player: string): number {
+  return members(held.find((one) => one.ownerId === player)?.slots ?? []);
+}
+
+function owesBan(match: { a: string; b: string }, mode: LeagueMode, held: TeamsHeld): (player: string) => boolean {
+  return (player) => cupBans(mode) && canBan(sizeOf(held, player === match.a ? match.b : match.a));
+}
+
+function draftOf(
   match: { a: string; b: string; gamesA: number | null; gamesB: number | null },
   games: LeagueGame[],
   mode: LeagueMode,
   teams: { a: MatchTeam; b: MatchTeam },
+  sides: SideRow[],
+  held: TeamsHeld,
+  owes: (player: string) => boolean,
   reader: Viewer,
-): Promise<GameDraft | null> {
+): GameDraft | null {
   const next = nextGame(match, games);
   const number = next ?? games.at(-1)?.number ?? null;
   if (number === null) return null;
-  const held = await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b });
-  const sides = await sidesOf(db, matchId);
   const at = (player: string, n: number) => sides.find((side) => side.playerId === player && side.number === n);
   const bans = cupBans(mode);
-  const size = (player: string) => members(held.find((one) => one.ownerId === player)?.slots ?? []);
-  const owes = (player: string) => bans && canBan(size(player === match.a ? match.b : match.a));
   const bothBanned = [match.a, match.b].every((player) => !owes(player) || at(player, number)?.ban != null);
   const bothPicked = [match.a, match.b].every((player) => at(player, number)?.picks != null);
   const side = (player: string, shown: boolean): GameSide => {
@@ -554,7 +568,7 @@ async function draftOf(
     const other = player === match.a ? match.b : match.a;
     return {
       bans: owes(player),
-      brings: bringCount(size(player), owes(other) && at(other, number)?.ban != null),
+      brings: bringCount(sizeOf(held, player), owes(other) && at(other, number)?.ban != null),
       banned: mine?.ban != null,
       ban: own || bothBanned ? (mine?.ban ?? null) : null,
       barred: own && bans ? barredBan(player, number, games, (n) => at(player, n)?.ban ?? null) : null,
@@ -569,6 +583,27 @@ async function draftOf(
     a: side(match.a, teams.a.state === "shown"),
     b: side(match.b, teams.b.state === "shown"),
   };
+}
+
+function summariesOf(
+  match: { a: string; b: string },
+  games: LeagueGame[],
+  teams: { a: MatchTeam; b: MatchTeam },
+  sides: SideRow[],
+  owes: (player: string) => boolean,
+  reader: Viewer,
+): GameSummary[] {
+  return games.map(({ number }) => {
+    const at = (player: string) => sides.find((side) => side.playerId === player && side.number === number);
+    const [a, b] = [at(match.a), at(match.b)];
+    const bothBanned = (!owes(match.a) || a?.ban != null) && (!owes(match.b) || b?.ban != null);
+    const bothPicked = a?.picks != null && b?.picks != null;
+    const side = (player: string, own: SideRow | undefined, team: MatchTeam, facing: MatchTeam) => ({
+      ban: facing.state === "shown" && (reader.id === player || bothBanned) ? (own?.ban ?? null) : null,
+      picks: team.state === "shown" && (reader.id === player || bothPicked) ? (own?.picks ?? null) : null,
+    });
+    return { number, a: side(match.a, a, teams.a, teams.b), b: side(match.b, b, teams.b, teams.a) };
+  });
 }
 
 league.get("/:number/league/matches/:id", async (c) => {

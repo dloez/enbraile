@@ -318,6 +318,10 @@ export const gameDraft = z.object({
   b: gameSide,
 });
 
+const summarySide = z.object({ ban: cupSlotAt.nullable(), picks: z.array(cupSlotAt).nullable() });
+
+export const gameSummary = z.object({ number: z.int(), a: summarySide, b: summarySide });
+
 export const banInput = z.object({ player: z.string().min(1), slot: cupSlotAt });
 
 export const pickInput = z.object({ player: z.string().min(1), slots: z.array(cupSlotAt).min(1).max(CUP_BROUGHT) });
@@ -339,6 +343,7 @@ export const matchPage = z.object({
   unrecorded: z.object({ a: z.int(), b: z.int() }),
   next: z.int().nullable(),
   draft: gameDraft.nullable(),
+  summaries: z.array(gameSummary),
   showdown: z.object({ game: z.int(), play: z.string().nullable(), watch: z.string().nullable() }).nullable(),
   admin: z.boolean(),
 });
@@ -374,6 +379,7 @@ export type TeamReveal = z.infer<typeof teamReveal>;
 export type MatchMember = z.infer<typeof matchMember>;
 export type GameSide = z.infer<typeof gameSide>;
 export type GameDraft = z.infer<typeof gameDraft>;
+export type GameSummary = z.infer<typeof gameSummary>;
 export type BanInput = z.infer<typeof banInput>;
 export type PickInput = z.infer<typeof pickInput>;
 export type TryMember = z.infer<typeof tryMember>;

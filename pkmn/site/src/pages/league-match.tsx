@@ -24,6 +24,7 @@ import {
   FAINTED_PER_GAME,
   type GameDraft,
   type GameInput,
+  type GameSummary,
   MATCH_GAMES,
   type MatchMember,
   type MatchPage,
@@ -81,6 +82,7 @@ const t = messages({
     replay: "Replay",
     edit: "Edit",
     editGame: (n: number | null) => (n === null ? "Edit game" : `Edit game ${n}`),
+    viewGame: (n: number | null) => (n === null ? "Game's bans and picks" : `Game ${n}'s bans and picks`),
     result: "Result",
     faintedTotal: (n: number) => `${n} fainted`,
     wins: (name: string) => `${name} wins`,
@@ -165,6 +167,7 @@ const t = messages({
     replay: "Repetición",
     edit: "Editar",
     editGame: (n: number | null) => (n === null ? "Editar la partida" : `Editar la partida ${n}`),
+    viewGame: (n: number | null) => (n === null ? "Vetos y elecciones de la partida" : `Vetos y elecciones de la partida ${n}`),
     result: "Resultado",
     faintedTotal: (n: number) => `${n} debilitados`,
     wins: (name: string) => `${name} gana`,
@@ -254,6 +257,16 @@ type Mark = {
 
 type Choice = { key: string; ban: number | null; six: number[] | null };
 
+function shows(summary: GameSummary): boolean {
+  return [summary.a, summary.b].some((side) => side.ban !== null || side.picks !== null);
+}
+
+function settledMark(ban: number | null, picks: number[] | null, at: number): Mark | undefined {
+  if (ban === at) return { tone: "banned", tag: { text: t.banned, tone: "red" } };
+  if (!picks) return undefined;
+  return picks.includes(at) ? { tone: "brought" } : { tone: "dim", tag: { text: t.notBrought, tone: "muted" } };
+}
+
 function filledOf(team: MatchTeam): number[] {
   return team.state === "shown" ? team.members.flatMap((member, at) => (member ? [at] : [])) : [];
 }
@@ -274,6 +287,7 @@ export function LeagueMatchPage() {
   const [match, setMatch] = useState<MatchPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [choice, setChoice] = useState<Choice>({ key: "", ban: null, six: null });
   const path = `/series/${encodeURIComponent(number)}/league/matches/${encodeURIComponent(id)}`;
   const live = (match?.draft?.open ?? false) || (match?.showdown ?? null) !== null;
@@ -282,6 +296,7 @@ export function LeagueMatchPage() {
     setMatch(null);
     setError(null);
     setEditing(null);
+    setViewing(null);
     api(path, matchPage).then(setMatch, (caught: unknown) => setError(message(caught)));
   }, [path]);
 
@@ -318,15 +333,17 @@ export function LeagueMatchPage() {
 
   const draft = match.draft;
   const phase = phaseOf(match);
+  const viewed = match.summaries.find((summary) => summary.number === viewing && shows(summary)) ?? null;
   const mine: SideKey | null = me === match.a.id ? "a" : me === match.b.id ? "b" : null;
   const theirs = mine && otherSide(mine);
   const key = draft ? `${draft.number}:${phase}` : "";
-  const banning = phase === "ban" && !!draft && !!mine && draft[mine].bans && !draft[mine].banned && match.teams[theirs!].state === "shown";
-  const picking = phase === "pick" && !!draft && !!mine && !draft[mine].picked && match.teams[mine].state === "shown";
+  const banning = !viewed && phase === "ban" && !!draft && !!mine && draft[mine].bans && !draft[mine].banned && match.teams[theirs!].state === "shown";
+  const picking = !viewed && phase === "pick" && !!draft && !!mine && !draft[mine].picked && match.teams[mine].state === "shown";
   const banChoice = choice.key === key ? choice.ban : null;
   const sixChoice = choice.key === key && choice.six ? choice.six : [];
 
   const markOf = (side: SideKey) => {
+    if (viewed) return (at: number) => settledMark(viewed[otherSide(side)].ban, viewed[side].picks, at);
     if (!draft || !phase) return undefined;
     const other = otherSide(side);
     const team = match.teams[side];
@@ -347,7 +364,7 @@ export function LeagueMatchPage() {
         if (mine && side === theirs && draft[mine].ban === at) return { tone: "chosen", tag: { text: t.yourBan, tone: "red" } };
         return undefined;
       }
-      if (draft[other].ban === at) return { tone: "banned", tag: { text: t.banned, tone: "red" } };
+      if (draft[other].ban === at) return settledMark(draft[other].ban, null, at);
       if (picking && side === mine) {
         const on = sixChoice.includes(at);
         const full = sixChoice.length >= draft[mine!].brings;
@@ -359,9 +376,7 @@ export function LeagueMatchPage() {
           label: name,
         };
       }
-      const picks = draft[side].picks;
-      if (!picks) return undefined;
-      return picks.includes(at) ? { tone: "brought" } : { tone: "dim", tag: { text: t.notBrought, tone: "muted" } };
+      return settledMark(null, draft[side].picks, at);
     };
   };
 
@@ -409,6 +424,8 @@ export function LeagueMatchPage() {
           sixChoice={sixChoice}
           editing={editing}
           onEdit={setEditing}
+          viewing={viewed?.number ?? null}
+          onView={(n) => setViewing(viewed?.number === n ? null : n)}
           onCancel={() => setEditing(null)}
           onSaved={saved}
           onMoved={setMatch}
@@ -728,6 +745,8 @@ function GameSlots({
   phase,
   editing,
   onEdit,
+  viewing,
+  onView,
   nameOf,
 }: {
   match: MatchPage;
@@ -735,22 +754,37 @@ function GameSlots({
   phase: Phase | null;
   editing: number | null;
   onEdit: (n: number) => void;
+  viewing: number | null;
+  onView: (n: number) => void;
   nameOf: (id: string) => string;
 }) {
   return (
     <ol aria-label={t.games} className="m-0 flex list-none flex-col gap-2 p-0">
       {slotsOf(match, decided, phase, nameOf).map((slot) => {
         const open = slot.game !== undefined && slot.game.number === editing;
+        const summary = slot.game && match.summaries.find((one) => one.number === slot.game!.number);
+        const viewable = !!summary && shows(summary);
+        const viewed = viewable && slot.game!.number === viewing;
         return (
           <li
             key={slot.key}
             className={cn(
-              "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-3 px-3 py-1.5 sm:px-3.5 2xl:min-h-15 2xl:gap-x-4 2xl:px-4",
-              slot.kind === "played" && (open ? "border-primary bg-primary/10" : "bg-box"),
+              "relative flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-3 px-3 py-1.5 sm:px-3.5 2xl:min-h-15 2xl:gap-x-4 2xl:px-4",
+              slot.kind === "played" && (open || viewed ? "border-primary bg-primary/10" : "bg-box"),
+              viewable && !open && !viewed && "hover:border-primary",
               slot.kind === "unrecorded" && "border-dashed bg-box",
               slot.kind === "next" && "border-primary bg-primary/10",
             )}
           >
+            {viewable && (
+              <button
+                type="button"
+                aria-pressed={viewed}
+                aria-label={t.viewGame(numbered(match, slot.game!.number))}
+                onClick={() => onView(slot.game!.number)}
+                className="absolute -inset-0.75 cursor-pointer rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              />
+            )}
             <span className={cn("font-heading text-xl whitespace-nowrap sm:text-[1.375rem] 2xl:text-[1.75rem]", slot.kind === "unrecorded" ? "text-faint" : "text-white")}>{slot.title}</span>
             <span
               className={cn(
@@ -765,7 +799,7 @@ function GameSlots({
                 href={slot.game.replay}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-md bg-cell px-2 font-heading text-base font-normal text-subtle no-underline outline-none hover:bg-primary hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 2xl:px-2.5 2xl:text-lg"
+                className="relative rounded-md bg-cell px-2 font-heading text-base font-normal text-subtle no-underline outline-none hover:bg-primary hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 2xl:px-2.5 2xl:text-lg"
               >
                 {t.replay}
               </a>
@@ -775,7 +809,7 @@ function GameSlots({
                 type="button"
                 aria-label={t.editGame(numbered(match, slot.game.number))}
                 onClick={() => onEdit(slot.game!.number)}
-                className="min-h-6.5 cursor-pointer rounded-md bg-cell px-2 font-heading text-base text-subtle outline-none hover:bg-primary hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 2xl:min-h-8 2xl:px-2.5 2xl:text-lg"
+                className="relative min-h-6.5 cursor-pointer rounded-md bg-cell px-2 font-heading text-base text-subtle outline-none hover:bg-primary hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 2xl:min-h-8 2xl:px-2.5 2xl:text-lg"
               >
                 {t.edit}
               </button>
@@ -819,6 +853,8 @@ function ResultPanel({
   sixChoice,
   editing,
   onEdit,
+  viewing,
+  onView,
   onCancel,
   onSaved,
   onMoved,
@@ -834,6 +870,8 @@ function ResultPanel({
   sixChoice: number[];
   editing: number | null;
   onEdit: (n: number) => void;
+  viewing: number | null;
+  onView: (n: number) => void;
   onCancel: () => void;
   onSaved: (next: MatchPage) => void;
   onMoved: (next: MatchPage) => void;
@@ -891,7 +929,7 @@ function ResultPanel({
       <h2 id="result-title" className="m-0 font-heading text-[1.75rem] leading-none font-normal sm:text-[2.125rem]">
         {title}
       </h2>
-      <GameSlots match={match} decided={decided} phase={phase} editing={editing} onEdit={onEdit} nameOf={nameOf} />
+      <GameSlots match={match} decided={decided} phase={phase} editing={editing} onEdit={onEdit} viewing={viewing} onView={onView} nameOf={nameOf} />
       <hr className="m-0 border-0 border-t-3 border-cell" />
       <div className="flex flex-col gap-2">
         {rows.map((row) => (
