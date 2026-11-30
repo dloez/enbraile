@@ -36,24 +36,6 @@ The owner wants more than one series running at a time (2026-10-27). A partial u
 - How the admin overview shows several running series.
 - Whether starting a series still asks for anything about the ones running.
 
-### pkmn/site: a locked league team's badge opens its cup or round
-
-On a locked league team's page the head's badge reads "Locked · Cup" or "Locked · Round <n>" (`lockedTo` in `pkmn/site/src/pages/team.tsx`, around line 684) and leads nowhere. The owner wants it to open what the team was locked for: a cup team's badge the league page's cup, a round team's its match page (owner, 2026-11-30).
-
-**Do:**
-- [ ] Make the badge a link: a round team's to its match page (`/series/<n>/league/matches/<id>`, the match the team's `league` already names), a cup team's to the league page's cup (`/series/<n>/league`), keeping its look and adding the hover the design system gives links; a reader who may not open that page (a closed round's hidden pair) gets the plain badge, as now.
-- [ ] Check the team list's kind chip (`KindChip` in `pkmn/site/src/pages/teams.tsx`): it sits inside the card's own link, so it stays plain there unless the design system has a pattern for a link inside a card.
-- [ ] Update the team page's head in `docs/pkmn/site/explanation/team-builder.md`.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, a locked round team's badge opens its match page and a locked cup team's opens the league page's cup, in English and Spanish.
-- Human-run: none.
-- Reuse: the team page's `league` data; `Link` from the router.
-- Neighbors: the team list's waiting note, whose Round chip sits beside a link to the series page.
-- Forbidden: a link to a page the reader is refused.
-
-**Touches:** `pkmn/site/src/pages/team.tsx`, `pkmn/site/src/pages/teams.tsx`, `docs/pkmn/site/explanation/team-builder.md`
-
 ### pkmn/site: open a recorded cup game's bans and picks from its card
 
 On a cup match's page, each recorded game's card shows its winner, each side's fainted and a Replay link ([The pkmn Site → League](../pkmn/site/explanation/site.md#league), "The match page"); the game's bans and picks (`league_game_side`) show only while the game is being drafted. The owner wants a click on the card, anywhere but the Replay link, to open that game's summary: both teams of eight with each side's ban greyed and tagged and its six marked, the same view the page draws while the game is drafted (owner, 2026-11-30).

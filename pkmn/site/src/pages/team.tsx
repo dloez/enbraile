@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Ellipsis, Lock, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -38,7 +38,7 @@ import { asSet, holding, type Held } from "@/teams/summary";
 import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, ownOf, putFree, putMember, removeMember, resized, setAbility, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
 import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, type Pick, type Scope } from "@/teams/pick";
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
-import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
+import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
 import { speciesTags } from "../../shared/dex";
 import { lockNeeds } from "../../shared/league";
@@ -678,12 +678,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 {t.viewOnly}
               </span>
             )}
-            {page.lockedAt && (
-              <span className="flex min-h-8.5 items-center gap-2 rounded-lg border-3 border-trophy-rim bg-trophy pr-3 pl-2.5 font-heading text-xl text-yellow">
-                <PixelIcon name="lock" className="size-3.5" />
-                {page.league?.kind === "cup" ? t.lockedTo(t.cup) : page.league?.kind === "round" ? t.lockedTo(t.round(page.league.round)) : t.locked}
-              </span>
-            )}
+            {page.lockedAt && <LockedBadge league={page.league} />}
             {page.fix && (
               <span title={t.fixTitle} className="font-heading text-lg text-muted-foreground">
                 {t.fixedBy(page.fix.by, setAt(page.fix.at))}
@@ -887,6 +882,34 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
       )}
     </main>
   );
+}
+
+const LOCKED_BADGE = "flex min-h-8.5 items-center gap-2 rounded-lg border-3 border-trophy-rim bg-trophy pr-3 pl-2.5 font-heading text-xl text-yellow";
+
+const LOCKED_LINK = "outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function LockedBadge({ league }: { league: TeamLeague | null }) {
+  const label = league?.kind === "cup" ? t.lockedTo(t.cup) : league?.kind === "round" ? t.lockedTo(t.round(league.round)) : t.locked;
+  const body = (
+    <>
+      <PixelIcon name="lock" className="size-3.5" />
+      {label}
+    </>
+  );
+  const className = cn(LOCKED_BADGE, LOCKED_LINK);
+  if (league?.kind === "round" && league.match)
+    return (
+      <Link to="/series/$number/league/matches/$id" params={{ number: String(league.series), id: league.match }} className={className}>
+        {body}
+      </Link>
+    );
+  if (league?.kind === "cup")
+    return (
+      <Link to="/series/$number/league" params={{ number: String(league.series) }} search={{ view: "cup" }} className={className}>
+        {body}
+      </Link>
+    );
+  return <span className={LOCKED_BADGE}>{body}</span>;
 }
 
 const FOLD_AFTER = 3;
