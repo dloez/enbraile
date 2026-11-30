@@ -14,7 +14,7 @@ The owner ran [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/de
 - Claude-run: none.
 - Human-run:
   - Two players, each signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip` and finish a "[Gen 9] League Custom Game" challenge.
-  - On a league game whose sixes are in, both press Play on our Showdown on the match page: the battle starts with no challenge, and its end records the game with a Replay link.
+  - On a league game whose sixes are in, both press Play on Showdown on the match page: the battle starts with no challenge, and its end records the game with a Replay link.
 - Reuse: [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) as written.
 - Neighbors: the Enbraile bot's deploy ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)).
 - Forbidden: a secret, a tailnet name or a DNS target in the repository; a proxied (orange-cloud) DNS record.

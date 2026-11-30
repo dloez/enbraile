@@ -107,7 +107,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 - `curl -s https://showdown.enbraile.vip/replays/none` prints the site's `{"error":…}` answer for a signed-out reader, not the client's page: the replay rewrite reaches the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and on the site's admin account `/whois <you>` answers "Global Administrator (~)".
 - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
-- On a league game whose sixes are in, each player presses Play on our Showdown on the match page, and the battle starts with no challenge, each side's Pokémon those of its six.
+- On a league game whose sixes are in, each player presses Play on Showdown on the match page, and the battle starts with no challenge, each side's Pokémon those of its six.
 
 ## Troubleshooting
 
