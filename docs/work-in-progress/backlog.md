@@ -10,22 +10,6 @@ When someone disconnects the bot from the call in Discord, the bot joins the sam
 
 ## Tasks
 
-### pkmn/site: the series page's milestone names fit below 1440 wide too
-
-From `sm` up to 1440 wide the series page's Trainers head (`src/pages/series.tsx`) gives each of series 1's eleven milestones a column under 84px wide, and its names still run together there: at 1024×768 the columns are 51.8px, Tournament overlaps Hall of Fame by 11.9px and Victory Road sits 5.2px from Hall of Fame. From 1440 they wrap between their words with 20px or more between them ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "The Trainers head's milestone names wrap between their words"). Found while validating that entry, 2026-10-29.
-
-**Do:**
-- [ ] The head's names readable and apart from `sm` (640) to 1440 wide, in the layout `series.dc.html` draws, with any build choice recorded as a dated decision in [The pkmn Site](../pkmn/site/explanation/site.md#decisions).
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, series 1 of the seed at 1024×768 and 800 wide, every milestone name in the track's head readable with space between them, the nodes under their names; 1440×900 and 390×844 unchanged.
-- Human-run: none.
-- Reuse: `Track` and `shortName` (`src/pages/series.tsx`).
-- Neighbors: the phone's short labels below `sm`.
-- Forbidden: renaming a milestone; editing a board in `pkmn/site/design/`.
-
-**Touches:** `pkmn/site/src/pages/series.tsx`, `docs/pkmn/site/explanation/site.md`, `docs/pkmn/site/how-to/verify-the-site.md`
-
 ### pkmn/site: the design system names the series page's phone labels as they read
 
 [Site Design System](../pkmn/site/reference/design-system.md)'s series page entry gives the phone strip's milestone labels as ("1"–"8", "L"), but series 1's milestones since 2026-10-29 end in Victory Road and Hall of Fame, and the strip reads 1–8, R, F and the cup ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "The series pages' phone build choices"). Found while validating the series page's milestone names, 2026-10-29.
