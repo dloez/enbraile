@@ -1,3 +1,4 @@
+import { statsWithNature } from "./describe.js";
 import type { GameCosts } from "./games.js";
 import { MINI_SETA } from "./items.js";
 import type { Snapshot } from "./snapshot.js";
@@ -45,7 +46,9 @@ function spentAt(data: Snapshot, position: number, spends: readonly Spend[]): Sn
     trainer: { ...data.trainer, money: data.trainer.money === null ? null : Math.max(0, data.trainer.money - money) },
     pokemon: data.pokemon.map((mon) => {
       const change = mon.personalId == null ? undefined : bought.get(mon.personalId);
-      return change ? { ...mon, ability: change.ability ?? mon.ability, nature: change.nature ?? mon.nature } : mon;
+      if (!change) return mon;
+      const nature = change.nature ?? mon.nature;
+      return { ...mon, ability: change.ability ?? mon.ability, nature, stats: change.nature ? statsWithNature(mon, change.nature) : mon.stats };
     }),
   };
 }

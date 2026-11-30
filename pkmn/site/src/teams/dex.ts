@@ -2,7 +2,7 @@ import { Dex, type Species } from "@pkmn/dex";
 import { selectable } from "@/analysis/pool";
 import { available, GENS } from "../../shared/dex";
 import { MAX_BST, type FreePool } from "../../shared/pool";
-import { describeAbility, describeItem, describeMove, describeNature, describePokemon, statAt } from "../../shared/describe";
+import { describeAbility, describeItem, describeMove, describeNature, describePokemon, rawStat, renatured, statAt } from "../../shared/describe";
 import { STATS, type Ability, type BagItem, type Mon, type MoveInfo, type Nature } from "../../shared/mon";
 import { isFree, spreadShown, type ShownFreeMember } from "../../shared/team";
 import { ownMon, type Member, type Slots, type Stocks } from "@/teams/team";
@@ -127,7 +127,7 @@ export function withNature(mon: Mon, id: string): Mon {
     nature: nat,
     stats: mon.stats.map((line) => ({
       ...line,
-      current: line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, entry, line.iv, nat, mon.level, line.ev) : line.current,
+      current: line.current !== null ? renatured(line.stat, line.current, mon.nature, nat, line.iv !== null && line.ev !== null && mon.level !== null ? rawStat(line.stat, entry, line.iv, mon.level, line.ev) : null) : line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, entry, line.iv, nat, mon.level, line.ev) : null,
       fight: line.iv !== null ? statAt(line.stat, entry, line.iv, nat) : null,
       low: statAt(line.stat, entry, 0, nat),
       high: statAt(line.stat, entry, 31, nat),
