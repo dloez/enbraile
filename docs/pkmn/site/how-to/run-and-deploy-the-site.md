@@ -102,13 +102,12 @@ Set the project's environment variables:
 
 Neon's connection strings carry `sslmode=require`, which `pg` already treats as `verify-full` and warns about on every connection; write `sslmode=verify-full` in every Neon string, in Vercel and in the shell, which keeps the same certificate checks and silences the warning.
 
-`API_PORT` stays unset in Vercel, and `DEV_SIGN_IN` is `1` in Preview alone, where Vercel's Deployment Protection (Vercel Authentication, on every deployment but the custom domain) keeps the previews to the team; without it, in Production, the test sign-in does not exist. Each branch is migrated by its environment's next deploy (step 7). Then make the admins with that branch's direct connection string (the one without `-pooler`) and its environment's `BETTER_AUTH_SECRET` set in the shell, since `admin:create` loads the site's auth setup, which refuses to start without one:
+`API_PORT` stays unset in Vercel, and `DEV_SIGN_IN` is `1` in Preview alone, where Vercel's Deployment Protection (Vercel Authentication, on every deployment but the custom domain) keeps the previews to the team; without it, in Production, the test sign-in does not exist. Each branch is migrated by its environment's next deploy (step 7). Then make the admins from `pkmn/site/` with that branch's direct connection string: in the Neon console, the branch's Connect with connection pooling off, so the host has no `-pooler`, ending in `sslmode=verify-full`. Vercel keeps `DATABASE_URL` and `BETTER_AUTH_SECRET` as Sensitive, so `vercel env pull` only writes placeholders for them; never source its file. Only the connection string comes from the environment: `admin:create` hashes the password with scrypt and a random salt, which the auth secret plays no part in, and takes every other variable, the secret included, from `.env.local`. `read -rs` (zsh) takes the string without echoing it or keeping it in the shell's history, and `admin:create` then asks for the password twice:
 
 ```sh
-export DATABASE_URL='<the branch's direct connection string>'
-export BETTER_AUTH_SECRET='<that environment's secret>'
+read -rs "DATABASE_URL?DATABASE_URL: "; echo; export DATABASE_URL
 npm run admin:create <name>
-unset DATABASE_URL BETTER_AUTH_SECRET
+unset DATABASE_URL
 ```
 
 ### 7. Deploy
