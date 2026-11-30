@@ -388,6 +388,7 @@ async function seedTheFinishedSeries(): Promise<string | null> {
     await tx.insert(save).values({ id: saveId, seriesId: id, userId: player.id });
     const data = structuredClone(latest.snapshot.data);
     data.playTime = data.playTime === null ? null : data.playTime + finishedSeries.extraPlayTime;
+    data.lives = { left: 2, start: 3 };
     const { id: _id, saveId: _save, milestoneId: _milestone, takenAt: _takenAt, ...kept } = latest.snapshot;
     await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId, milestoneId: chosen.id, data: data satisfies Snapshot });
   });

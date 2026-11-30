@@ -17,6 +17,7 @@ const t = messages({
     start: "Start",
     round: (n: number) => `Round ${n}`,
     notStarted: "Not started",
+    lives: (left: number, start: number | null) => (start === null ? `Lives · ${left}` : `Lives · ${left} of ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} at ${at}; snapshots: ${snapshots}`,
     none: "none",
     pc: "Pokémon",
@@ -37,6 +38,7 @@ const t = messages({
     start: "Salida",
     round: (n: number) => `Ronda ${n}`,
     notStarted: "Sin empezar",
+    lives: (left: number, start: number | null) => (start === null ? `Vidas · ${left}` : `Vidas · ${left} de ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} en ${at}; capturas: ${snapshots}`,
     none: "ninguna",
     pc: "Pokémon",
@@ -219,11 +221,15 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate font-heading text-[1.625rem] leading-none sm:text-[1.75rem]">{trainer.name}</span>
               <span className={cn("hidden truncate font-heading text-lg leading-none sm:block", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
+              {shown?.lives && <Lives lives={shown.lives} className="hidden truncate text-lg leading-none sm:block" />}
             </span>
           </Link>
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base leading-5.5 text-ink">{t.you}</span>}
         </span>
-        <span className={cn("font-heading text-xl sm:hidden", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
+        <span className="flex flex-col items-end gap-0.5 sm:hidden">
+          <span className={cn("font-heading text-xl", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
+          {shown?.lives && <Lives lives={shown.lives} className="text-lg leading-none" />}
+        </span>
 
         <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
 
@@ -274,6 +280,10 @@ const quiet =
   "grid size-9 flex-none cursor-pointer place-items-center rounded-lg text-faint outline-none hover:bg-cell hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50";
 
 type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot: string });
+
+function Lives({ lives, className }: { lives: { left: number; start: number | null }; className?: string }) {
+  return <span className={cn("font-heading", lives.left === 0 ? "text-destructive" : "text-muted-foreground", className)}>{t.lives(lives.left, lives.start)}</span>;
+}
 
 function Stat({ label, value, alarm, to }: { label: string; value?: number | string; alarm?: boolean; to?: StatLink }) {
   const body = (

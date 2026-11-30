@@ -246,6 +246,13 @@
       "when": 1796036349833,
       "tag": "0034_cup_state",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796041183895,
+      "tag": "0035_snapshot_lives",
+      "breakpoints": true
     }
   ]
 }

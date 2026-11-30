@@ -20,6 +20,8 @@ const t = messages({
     progressOf: (name: string) => `${name}'s progress`,
     faintedAt: (milestone: string) => `Fainted at ${milestone}`,
     faintedCount: (name: string, milestone: string) => `${name}'s fainted count at ${milestone}`,
+    livesAt: (milestone: string) => `Lives left at ${milestone}`,
+    livesCount: (name: string, milestone: string) => `${name}'s lives left at ${milestone}`,
     set: "Set",
     clear: "Clear",
     snapshot: (milestone: string) => `${milestone} snapshot`,
@@ -40,6 +42,8 @@ const t = messages({
     progressOf: (name: string) => `Progreso de ${name}`,
     faintedAt: (milestone: string) => `Debilitados en ${milestone}`,
     faintedCount: (name: string, milestone: string) => `Debilitados de ${name} en ${milestone}`,
+    livesAt: (milestone: string) => `Vidas restantes en ${milestone}`,
+    livesCount: (name: string, milestone: string) => `Vidas restantes de ${name} en ${milestone}`,
     set: "Poner",
     clear: "Quitar",
     snapshot: (milestone: string) => `Captura de ${milestone}`,
@@ -96,6 +100,7 @@ export function TrainerAdmin({
   const fromSave = trainer.snapshots.at(-1)?.milestone ?? t.none;
   const free = milestones.filter((m) => !trainer.snapshots.some((s) => s.milestone === m));
   const [fainted, setFainted] = useState(String(shown?.fainted ?? 0));
+  const [lives, setLives] = useState(String(shown?.lives?.left ?? 0));
   const [target, setTarget] = useState(free[0] ?? "");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -103,8 +108,9 @@ export function TrainerAdmin({
 
   useEffect(() => {
     setFainted(String(shown?.fainted ?? 0));
+    setLives(String(shown?.lives?.left ?? 0));
     setConfirming(false);
-  }, [shown?.milestone, shown?.fainted]);
+  }, [shown?.milestone, shown?.fainted, shown?.lives?.left]);
 
   useEffect(() => {
     if (!free.includes(target)) setTarget(free[0] ?? "");
@@ -125,6 +131,8 @@ export function TrainerAdmin({
 
   const count = Number(fainted);
   const validCount = fainted.trim() !== "" && Number.isInteger(count) && count >= 0 && count <= 999;
+  const left = Number(lives);
+  const validLives = lives.trim() !== "" && Number.isInteger(left) && left >= 0 && left <= 99;
 
   return (
     <div className="col-span-2 flex flex-[1_0_100%] flex-col gap-3 rounded-xl border-3 border-dashed border-warning/60 bg-card px-4 py-3">
@@ -168,6 +176,27 @@ export function TrainerAdmin({
               </button>
             )}
           </Row>
+          {shown.lives && shown.sources.savedLives !== null && (
+            <Row label={t.livesAt(shown.milestone)} source={<Source hand={shown.sources.lives} save={String(shown.sources.savedLives)} />}>
+              <input
+                type="number"
+                min={0}
+                max={99}
+                aria-label={t.livesCount(trainer.name, shown.milestone)}
+                value={lives}
+                onChange={(event) => setLives(event.target.value)}
+                className={cn(fieldClass, focus, "w-24 text-base")}
+              />
+              <button type="button" disabled={busy || !validLives} onClick={() => void run(`${at}/lives`, "PUT", { count: left })} className={buttonClass}>
+                {t.set}
+              </button>
+              {shown.sources.lives && (
+                <button type="button" disabled={busy} onClick={() => void run(`${at}/lives`, "DELETE")} className={buttonClass}>
+                  {t.clear}
+                </button>
+              )}
+            </Row>
+          )}
           <Row
             label={t.snapshot(shown.milestone)}
             source={

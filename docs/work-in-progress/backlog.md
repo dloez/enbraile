@@ -49,22 +49,6 @@ A locked round or cup team spends Mini Setas, mints and held items that the play
 **Touches:** `pkmn/site/src/teams/`, `pkmn/site/api/`, `docs/pkmn/site/`
 **Needs the author:** deduct, warn, or both, and for which spends.
 
-### pkmn/site: show a trainer's lives from their save
-
-The owner settled where lives come from on 2026-11-30 ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "A trainer's lives come from their save"): Añil's save holds lives left in `$PokemonGlobal.challenge_lives` (-1 with the clause off; `plugins/Challenge Modes/002_Rule Select.rb`) and the starting count in `permalocke_max_shields` (`007_Permalocke.rb`). `series.dc.html` draws "Lives · <left> of <max>" in the trainer panel.
-
-**Do:**
-- [ ] Export both values into the snapshot ([Snapshot Format](../pkmn/site/reference/snapshot.md)), store them on `snapshot`, show the panel's lives line only for a save with the clause on, and add an admin override for lives left beside the fainted count.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, a seeded snapshot with the clause on shows "Lives · N of M", series 1's show no lives line, and an admin's set count wins over the save's.
-- Human-run: none.
-- Reuse: the fainted override (`api/_lib/overrides.ts`, `TrainerAdmin`).
-- Neighbors: the Fainted tile.
-- Forbidden: a lives setting on the series.
-
-**Touches:** `pkmn/site/api/_lib/export/`, `pkmn/site/api/_lib/schema.ts`, `pkmn/site/drizzle/`, `pkmn/site/src/`, `docs/pkmn/site/`
-
 ### pkmn/site: draw a player who joins mid-league from the next round
 
 Settled 2026-11-30 ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "A player added to a series whose league has started"): a late joiner is drawn from the next round, with no catch-up. Today `leagueOf` (`api/_lib/rounds.ts:20-37`) takes the league's players from those already in a round once one is open, so a player added afterwards is never drawn, and `pairsProblem` would refuse hand-set pairs that place them.

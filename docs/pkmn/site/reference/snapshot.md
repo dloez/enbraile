@@ -32,6 +32,7 @@ What a snapshot holds: the JSON object the site's export (`pkmn/site/api/_lib/ex
   "bag": [{"pocket": 1, "items": [{"item": "LEFTOVERS", "showdown": "leftovers", "quantity": 1}]}],
   "trainer": {"name": "MIRAMEEE", "id": 2550780501, "publicId": 53845, "money": 1168806, "badges": [true, true, false, false, false, false, false, false]},
   "playTime": 134379.17,
+  "lives": {"left": 2, "start": 3},
   "pokedex": {"seen": 463, "owned": 132},
   "records": {"trainerBattlesWon": 229, "trainerBattlesLost": 2, "wildBattlesWon": 122, "wildBattlesLost": 287, "blackouts": 1},
   "hallOfFame": 0,
@@ -56,6 +57,7 @@ The values above are illustrative; `bag` always holds all eight pockets.
 | `bag` | array of objects | The bag's eight pockets in order, every item in each |
 | `trainer` | object | The trainer's name, ID, money and badges |
 | `playTime` | number or null | `GameStats@play_time`, in seconds; null when the save has none |
+| `lives` | object or null | The lives clause: `left`, `PokemonGlobalMetadata@challenge_lives`, and `start`, `PokemonGlobalMetadata@permalocke_max_shields` (null when the save has none); null when `challenge_lives` is missing or below 0, the clause off. Snapshots stored before it read null |
 | `pokedex` | object | `seen` and `owned`: how many species the Pokédex marks as seen and as owned, counted as the game counts them; each null in an old export's snapshot |
 | `records` | object | `GameStats`' battle counts: `trainerBattlesWon`, `trainerBattlesLost`, `wildBattlesWon`, `wildBattlesLost` (fleeing included) and `blackouts` (`@blacked_out_count`), each an integer or null |
 | `hallOfFame` | integer or null | How many teams `$PokemonGlobal@hallOfFame` holds; 0 before the League is won; null in an old export's snapshot |
@@ -198,7 +200,7 @@ An old export's snapshot has no `world`.
 
 The upload also takes the `.json` a Python export wrote ([The pkmn Site → Snapshots](../explanation/site.md#snapshots)), and reads it as far as it goes rather than refusing it for a gap (`readExport` in `pkmn/site/shared/snapshot.ts`). Its `pokemon` and `tms` are read with the same `pokemonSchema` and `tmSchema` as a save zip's snapshot, and its `items`, Showdown IDs with a quantity, are turned into `items[]` entries through the site's data, the game ID and pocket of the first game item with that Showdown ID (`itemFromShowdown`): in `pokemon[]` every key but `species` reads as absent when it is missing or not of its type (null, `shiny` false, `types` empty, `moves` left out), and an entry of any of the three lists that still fails, a Pokémon without a non-empty `species` among them, is skipped and counted. A list that is missing reads as empty. Only a file that is not JSON ("This file is not JSON"), not an object ("This file is not an export"), or with no entry read in any of the three lists ("Nothing in this export can be read") is refused.
 
-The rest of the snapshot, which no export ever held, reads as absent: `details` and each Pokémon's `details` left out, `fainted`, `bag`, `usedEncounters` and `notices` empty, `trainer`'s values null and its `badges` empty, `playTime`, `pokedex`'s counts, every `records` count, `hallOfFame`, `saveSlot` and `randomlockeVersion` null. Its fainted count is 0 until an admin sets it by hand.
+The rest of the snapshot, which no export ever held, reads as absent: `details` and each Pokémon's `details` left out, `fainted`, `bag`, `usedEncounters` and `notices` empty, `trainer`'s values null and its `badges` empty, `playTime`, `lives`, `pokedex`'s counts, every `records` count, `hallOfFame`, `saveSlot` and `randomlockeVersion` null. Its fainted count is 0 until an admin sets it by hand.
 
 Beside `data`, the snapshot row keeps the export's missing-field report (`missing`, `exportReport` in `shared/snapshot.ts`; null for a save zip's snapshot): `missing`, the gaps found in the order below, and `skipped`, how many entries were skipped.
 

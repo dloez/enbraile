@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireAdmin } from "./admin.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
+import type { Snapshot } from "../../shared/snapshot.js";
 
 const t = says({
   en: { noSeries: "No such series", noSnapshot: "No such snapshot" },
@@ -45,6 +46,10 @@ const snapshotDetails = {
   faintedSet: snapshot.faintedSet,
   faintedSetBy: snapshot.faintedSetBy,
   faintedSetAt: snapshot.faintedSetAt,
+  lives: sql<Snapshot["lives"]>`${snapshot.data}->'lives'`,
+  livesSet: snapshot.livesSet,
+  livesSetBy: snapshot.livesSetBy,
+  livesSetAt: snapshot.livesSetAt,
   movedBy: snapshot.movedBy,
   movedAt: snapshot.movedAt,
 };
@@ -67,6 +72,8 @@ function snapshotView(row: SnapshotRow, person: (id: string | null) => Person) {
     pokemon: row.pokemon,
     fainted: row.fainted,
     faintedOverride: row.faintedSet === null ? null : { count: row.faintedSet, by: person(row.faintedSetBy), at: at(row.faintedSetAt) },
+    lives: row.lives,
+    livesOverride: row.livesSet === null ? null : { count: row.livesSet, by: person(row.livesSetBy), at: at(row.livesSetAt) },
     moved: row.movedAt === null ? null : { by: person(row.movedBy), at: at(row.movedAt) },
   };
 }

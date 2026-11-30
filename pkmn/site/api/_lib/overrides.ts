@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { hatchedInput } from "../../shared/league.js";
-import { faintedInput, moveInput, progressInput } from "../../shared/series.js";
+import { faintedInput, livesInput, moveInput, progressInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
@@ -23,6 +23,8 @@ const t = says({
     pickMilestone: "Pick a milestone",
     noMilestone: "No such milestone",
     count: "A count from 0 to 999",
+    livesCount: "A count from 0 to 99",
+    livesOff: "This snapshot's save has the lives clause off",
     noSnapAtMilestone: "No snapshot at this milestone",
     alreadyThere: "The snapshot is already there",
     underWay: "A league team built on this snapshot is on a match with a game, a ban or a six in",
@@ -37,6 +39,8 @@ const t = says({
     pickMilestone: "Elige un hito",
     noMilestone: "Ese hito no existe",
     count: "Un número de 0 a 999",
+    livesCount: "Un número de 0 a 99",
+    livesOff: "La partida de esta captura no tiene la regla de vidas",
     noSnapAtMilestone: "No hay captura en este hito",
     alreadyThere: "La captura ya está ahí",
     underWay: "Un equipo de liga hecho con esta captura está en un combate que ya tiene una partida, un veto o una elección",
@@ -67,7 +71,7 @@ async function milestoneNamed(seriesId: string, name: string) {
 
 async function snapshotAt(found: Target, name: string) {
   const [row] = await db
-    .select({ id: snapshot.id, saveId: snapshot.saveId, milestoneId: snapshot.milestoneId, fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
+    .select({ id: snapshot.id, saveId: snapshot.saveId, milestoneId: snapshot.milestoneId, fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey, livesOn: sql<boolean>`jsonb_typeof(${snapshot.data}->'lives') = 'object'` })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
@@ -141,6 +145,27 @@ overrides.delete("/:number/trainers/:player/snapshots/:milestone/fainted", requi
   const held = await snapshotAt(found, c.req.param("milestone"));
   if (!held) return c.json({ error: t(c).noSnapAtMilestone }, 404);
   await db.update(snapshot).set({ faintedSet: null, faintedSetBy: null, faintedSetAt: null }).where(eq(snapshot.id, held.id));
+  return c.json({});
+});
+
+overrides.put("/:number/trainers/:player/snapshots/:milestone/lives", requireAdmin, async (c) => {
+  const found = await target(c);
+  if (found instanceof Response) return found;
+  const input = await body(c.req.raw, livesInput);
+  if (!input) return c.json({ error: t(c).livesCount }, 400);
+  const held = await snapshotAt(found, c.req.param("milestone"));
+  if (!held) return c.json({ error: t(c).noSnapAtMilestone }, 404);
+  if (!held.livesOn) return c.json({ error: t(c).livesOff }, 409);
+  await db.update(snapshot).set({ livesSet: input.count, livesSetBy: found.adminId, livesSetAt: new Date() }).where(eq(snapshot.id, held.id));
+  return c.json({});
+});
+
+overrides.delete("/:number/trainers/:player/snapshots/:milestone/lives", requireAdmin, async (c) => {
+  const found = await target(c);
+  if (found instanceof Response) return found;
+  const held = await snapshotAt(found, c.req.param("milestone"));
+  if (!held) return c.json({ error: t(c).noSnapAtMilestone }, 404);
+  await db.update(snapshot).set({ livesSet: null, livesSetBy: null, livesSetAt: null }).where(eq(snapshot.id, held.id));
   return c.json({});
 });
 

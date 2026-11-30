@@ -213,6 +213,9 @@ export const snapshot = pgTable(
     faintedSet: integer("fainted_set"),
     faintedSetBy: text("fainted_set_by").references(() => user.id, { onDelete: "restrict" }),
     faintedSetAt: timestamp("fainted_set_at"),
+    livesSet: integer("lives_set"),
+    livesSetBy: text("lives_set_by").references(() => user.id, { onDelete: "restrict" }),
+    livesSetAt: timestamp("lives_set_at"),
     movedBy: text("moved_by").references(() => user.id, { onDelete: "restrict" }),
     movedAt: timestamp("moved_at"),
     uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
@@ -222,6 +225,7 @@ export const snapshot = pgTable(
     unique("snapshot_save_milestone_unique").on(table.saveId, table.milestoneId),
     index("snapshot_milestone_id_idx").on(table.milestoneId),
     check("snapshot_fainted_source", sql`${table.faintedSet} IS NULL OR (${table.faintedSetBy} IS NOT NULL AND ${table.faintedSetAt} IS NOT NULL)`),
+    check("snapshot_lives_source", sql`${table.livesSet} IS NULL OR (${table.livesSetBy} IS NOT NULL AND ${table.livesSetAt} IS NOT NULL)`),
     check("snapshot_moved_source", sql`(${table.movedBy} IS NULL) = (${table.movedAt} IS NULL)`),
   ],
 );
