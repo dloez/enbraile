@@ -635,6 +635,7 @@ league.put("/:number/league/matches/:id/games/:game", requireAdmin, async (c) =>
 const roundStatus: Record<RoundRefusal, 400 | 404 | 409> = {
   noRound: 404,
   allOpen: 409,
+  cupOpen: 409,
   noDraw: 409,
   notNewest: 409,
   started: 409,

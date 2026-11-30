@@ -54,8 +54,11 @@ async function walkOvers(tx: Tx, cupId: string): Promise<boolean> {
   const open = rows.filter((row) => row.gamesA === null);
   if (open.length === 0) return false;
   const played = new Set((await tx.selectDistinct({ matchId: leagueGame.matchId }).from(leagueGame).where(inArray(leagueGame.matchId, open.map((row) => row.id)))).map((g) => g.matchId));
-  const teams = await tx.select({ ownerId: team.ownerId, slots: team.slots }).from(team).where(eq(team.cupId, cupId));
-  const empty = (player: string) => (teams.find((one) => one.ownerId === player)?.slots ?? []).every((member) => member === null);
+  const teams = await tx.select({ ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt }).from(team).where(eq(team.cupId, cupId));
+  const empty = (player: string) => {
+    const held = teams.find((one) => one.ownerId === player);
+    return held !== undefined && held.lockedAt !== null && held.slots.every((member) => member === null);
+  };
   let walked = false;
   for (const row of open) {
     if (played.has(row.id)) continue;

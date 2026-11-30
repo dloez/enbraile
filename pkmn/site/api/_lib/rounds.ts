@@ -2,10 +2,10 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drawRound, type LeagueMode, metIn, type Pair, type PairsInput, pairsProblem, type PairsProblem, ROUND_TEAM_SIZE } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { db } from "./db.js";
-import { leagueGame, leagueMatch, leagueRound, milestone, save, series, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
+import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, series, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
 import { insertTeam } from "./teams.js";
 
-export type RoundRefusal = "noRound" | "allOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
+export type RoundRefusal = "noRound" | "allOpen" | "cupOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
 
 export type RoundMove = { done: true } | { done: false; refused: RoundRefusal };
 
@@ -125,6 +125,8 @@ export function openRound(seriesId: string, mode: LeagueMode): Promise<RoundMove
     const league = await leagueOf(tx, seriesId);
     const [next] = league.unopened;
     if (!next) return { done: false, refused: "allOpen" };
+    const [held] = await tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId));
+    if (held) return { done: false, refused: "cupOpen" };
     const { met, rested } = before(league, null);
     const drawn = drawRound(league.players, new Set(met.keys()), rested, league.unopened.length, random);
     if (!drawn) return { done: false, refused: "noDraw" };

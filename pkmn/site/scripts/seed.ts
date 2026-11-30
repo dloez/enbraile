@@ -11,7 +11,7 @@ import { readEntry, zipEntries } from "../api/_lib/export/zip.js";
 import { abortUpload, completeUpload, partUrl, startUpload } from "../api/_lib/files.js";
 import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
-import { giveCupTeams, openCup, startCup } from "../api/_lib/cup.js";
+import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { cup, game, gameSide, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
@@ -420,9 +420,31 @@ async function seedTheCup(): Promise<string | null> {
   const order = standings(players.map((p) => p.id), [], new Map(), row.id).map((s) => s.player);
   const opened = await openCup(row.id, order, order, "open", null);
   if (!opened.done) throw new Error(`The seed's cup was refused: ${opened.refused}`);
+  await db.transaction(async (tx) => {
+    const made = await tx
+      .select({ id: team.id, source: teamSource.snapshotId })
+      .from(team)
+      .innerJoin(teamSource, eq(teamSource.teamId, team.id))
+      .innerJoin(cup, eq(cup.id, team.cupId))
+      .where(eq(cup.seriesId, row.id));
+    for (const one of made) {
+      const [held] = await tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source));
+      const picked = held!.data.pokemon.slice(0, CUP_TEAM_SIZE).map((p, index) => ({
+        source: one.source,
+        index,
+        species: p.species,
+        item: null,
+        ability: null,
+        nature: null,
+        moves: Array.from({ length: MOVE_SLOTS }, (_, at) => p.moves?.current[at] ?? null),
+      }));
+      const slots = [...picked, ...Array.from({ length: CUP_TEAM_SIZE - picked.length }, () => null)];
+      await tx.update(team).set({ slots, lockedAt: new Date() }).where(eq(team.id, one.id));
+    }
+  });
   const started = await startCup(row.id, null);
   if (!started.done) throw new Error(`The seed's cup start was refused: ${started.refused}`);
-  return `each player's ${finishedSeries.milestone} snapshot, its cup opened and started with ${finishedSeries.players.join(" and ")}, their final to play`;
+  return `each player's ${finishedSeries.milestone} snapshot, its cup opened, each team filled with its snapshot's first ${CUP_TEAM_SIZE} and locked, and started with ${finishedSeries.players.join(" and ")}, their final to play`;
 }
 
 async function seedTheCupGame(): Promise<string | null> {
@@ -431,6 +453,7 @@ async function seedTheCupGame(): Promise<string | null> {
   const [final] = await db.select().from(leagueMatch).innerJoin(cup, eq(cup.id, leagueMatch.cupId)).where(eq(cup.seriesId, row.id));
   if (!final) return null;
   const match = final.league_match;
+  if (match.gamesA !== null) return null;
   const [sided] = await db.select({ number: gameSide.number }).from(gameSide).where(eq(gameSide.matchId, match.id)).limit(1);
   if (sided) return null;
   const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, [match.playerA, match.playerB]));
@@ -443,30 +466,6 @@ async function seedTheCupGame(): Promise<string | null> {
     .where(and(eq(save.seriesId, row.id), eq(milestone.name, finishedSeries.milestone)));
   const [held] = sheets;
   if (!held || held.snapshot.data.pokemon.length < CUP_TEAM_SIZE) return null;
-  await db.transaction(async (tx) => {
-    for (const player of [match.playerA, match.playerB]) {
-      if (sheets.some((sheet) => sheet.owner === player)) continue;
-      const saveId = crypto.randomUUID();
-      await tx.insert(save).values({ id: saveId, seriesId: row.id, userId: player });
-      const { id: _id, saveId: _save, takenAt: _takenAt, ...kept } = held.snapshot;
-      await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId });
-    }
-    await giveCupTeams(tx, row.id);
-    const made = await tx.select({ id: team.id, source: teamSource.snapshotId }).from(team).innerJoin(teamSource, eq(teamSource.teamId, team.id)).where(eq(team.cupId, final.league_cup.id));
-    for (const one of made) {
-      const [sheet] = await tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source));
-      const slots = sheet!.data.pokemon.slice(0, CUP_TEAM_SIZE).map((p, index) => ({
-        source: one.source,
-        index,
-        species: p.species,
-        item: null,
-        ability: null,
-        nature: null,
-        moves: Array.from({ length: MOVE_SLOTS }, (_, at) => p.moves?.current[at] ?? null),
-      }));
-      await tx.update(team).set({ slots, lockedAt: new Date() }).where(eq(team.id, one.id));
-    }
-  });
   const red = idOf(seedCupGame.winner);
   const sides = players.map((p) => ({ ...p, ban: seedCupGame.bans[p.name as keyof typeof seedCupGame.bans] }));
   if (!red || sides.some((side) => side.ban === undefined)) throw new Error(`${finishedSeries.name}'s final is not ${finishedSeries.players.join(" v ")}`);
@@ -482,7 +481,7 @@ async function seedTheCupGame(): Promise<string | null> {
   }
   const recorded = await recordGame(match.id, { winner: red, faintedA: seedCupGame.faintedA, faintedB: seedCupGame.faintedB, replay: null }, null);
   if (!recorded.done) throw new Error(`The seed's cup game was refused: ${recorded.refused}`);
-  return `the final's teams of eight locked, game 1 banned, picked and won by ${seedCupGame.winner}, game 2's bans open`;
+  return `game 1 banned, picked and won by ${seedCupGame.winner}, game 2's bans open`;
 }
 
 async function seedTheFix(): Promise<string | null> {

@@ -34,7 +34,7 @@ export function revealed(): SQL {
     left join ${shownRound.as} on ${r.id} = ${m.roundId}
     where ${m.id} = ${team.matchId} and (${m.gamesA} is not null or (${r.mode} = 'open' and ${lockedOn(m)} = 2)))
   or exists (select 1 from ${shownCup.as}
-    where ${c.id} = ${team.cupId} and ${c.mode} = 'open' and not exists (select 1 from ${e}
+    where ${c.id} = ${team.cupId} and ${c.mode} = 'open' and ${c.state} = 'started' and not exists (select 1 from ${e}
       where ${e.cupId} = ${c.id} and not exists (select 1 from ${lockedTeam.as}
         where ${locked.cupId} = ${e.cupId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`;
 }
