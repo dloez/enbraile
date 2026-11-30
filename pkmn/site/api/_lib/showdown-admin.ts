@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
+import { showdownName, toID } from "../../shared/showdown.js";
 import { requireAdmin } from "./admin.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { showdownBattle, user } from "./schema.js";
-import { battleId, gameOfRoom, showdownName, toID } from "./showdown.js";
+import { battleId, gameOfRoom } from "./showdown.js";
 
 const SERVER_TIMEOUT_MS = 35 * 1000;
 const ROOM_ID = /^battle-[a-z0-9-]+$/;

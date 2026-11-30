@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
-import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom } from "../../shared/showdown.js";
+import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownName, toID } from "../../shared/showdown.js";
 import { TEAM_SIZE } from "../../shared/team.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
@@ -15,7 +15,6 @@ import { cup, leagueMatch, leagueRound, series, showdownBattle, team, user } fro
 import { type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { teamPageOf } from "./teams.js";
 
-const NAME_LENGTH = 18;
 const PLAYER = "2";
 const ADMIN = "3";
 
@@ -65,14 +64,6 @@ function key(): KeyObject | undefined {
   if (!pem) return undefined;
   loginKey ??= createPrivateKey(pem.replace(/\\n/g, "\n"));
   return loginKey;
-}
-
-export function toID(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
-}
-
-export function showdownName(name: string): string {
-  return name.replace(/[|,;]+/g, "").trim().slice(0, NAME_LENGTH).trim();
 }
 
 function challengeOf(challstr: string): string | undefined {

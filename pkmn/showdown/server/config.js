@@ -214,15 +214,28 @@ function onlineUsers() {
 	return { users: named, guests };
 }
 
+async function readyFor(roomid, player) {
+	const answer = await leagueFor(player);
+	return answer.games.find((one) => one.room === roomid);
+}
+
 async function startAgain(roomid, player) {
 	const running = Rooms.get(roomid);
 	if (running && running.battle && !running.battle.ended) return [409, { started: false, reason: 'running' }];
-	const answer = await leagueFor(player);
-	const game = answer.games.find((one) => one.room === roomid);
+	const game = await readyFor(roomid, player);
 	if (!game) return [404, { started: false, reason: 'notReady' }];
 	if (running) running.expire();
 	made.delete(roomid);
 	startLeagueGame(game);
+	return Rooms.get(roomid) ? [200, { started: true }] : [200, { started: false, reason: 'notConnected' }];
+}
+
+async function startReady(roomid, player) {
+	const game = await readyFor(roomid, player);
+	if (!game) return [404, { started: false, reason: 'notReady' }];
+	const before = Boolean(Rooms.get(roomid)) || made.has(roomid);
+	startLeagueGame(game);
+	if (before) return [200, { started: false, reason: 'made' }];
 	return Rooms.get(roomid) ? [200, { started: true }] : [200, { started: false, reason: 'notConnected' }];
 }
 
@@ -242,14 +255,14 @@ async function adminAnswer(method, url) {
 	const path = url.pathname.slice(ADMIN_PREFIX.length);
 	if (method === 'GET' && path === 'users') return [200, onlineUsers()];
 	if (method === 'GET' && path === 'rooms') return [200, { rooms: [...Rooms.rooms.values()].map(roomOf) }];
-	const found = /^battles\/([^/]+)(?:\/(end|start|resend))?$/.exec(path);
+	const found = /^battles\/([^/]+)(?:\/(end|start|ready|resend))?$/.exec(path);
 	if (!found || !ROOM_ID.test(found[1])) return [404, { error: 'No such route.' }];
 	const [, roomid, action] = found;
 	if (method === 'POST' && action === 'resend') return resend(roomid);
-	if (method === 'POST' && action === 'start') {
+	if (method === 'POST' && (action === 'start' || action === 'ready')) {
 		const player = toID(url.searchParams.get('player') || '');
 		if (!player) return [400, { error: 'Name the player whose league answer holds the game.' }];
-		return startAgain(roomid, player);
+		return action === 'start' ? startAgain(roomid, player) : startReady(roomid, player);
 	}
 	const room = Rooms.get(roomid);
 	if (!room || !room.battle) return [404, { error: 'No such battle.' }];

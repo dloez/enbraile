@@ -33,6 +33,7 @@ import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, m
 import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { spentSnapshots } from "./spends.js";
+import { startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -834,6 +835,7 @@ teams.post("/:id/lock", async (c) => {
     .where(and(eq(team.id, id), isNull(team.lockedAt)))
     .returning({ id: team.id });
   if (!done) return c.json({ error: t(c).locked }, 409);
+  if (held.matchId) await startWhenReady(held.matchId);
   return c.json({});
 });
 

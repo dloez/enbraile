@@ -46,24 +46,6 @@ A player who presses Upload replay after a free battle gets it kept by the site 
 **Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/drizzle/`, `pkmn/site/src/`, `docs/pkmn/site/`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
 **After:** Play replays without pokemonshowdown.com
 
-## Start a game's battle when it becomes ready with both players connected
-
-The server starts a league battle only when a player takes their name (`handlers.onRename` in `pkmn/showdown/server/config.js`), so a game that becomes ready while both players are already connected starts nothing until one of them opens Play again ([The Private Showdown → League Battles](../../pkmn/showdown/explanation/showdown.md#league-battles)). That is every cup game after the first, whose bans and picks happen on the match page after the game before is recorded, and a round game whose last team is locked while both players wait in the client. The Goal wants the battle to start as soon as both players are connected ([Discovery → Goal](discovery.md#goal)). With the site able to reach the server, the site tells the server when a game becomes ready.
-
-**Do:**
-- [ ] After each move that can make a game ready (a round team locked, a cup game's last pick), have the site ask the server's admin endpoint to start that game, with the same answer `players/<id>` gives; the plugin starts it if both players are connected, as `startLeagueGame` does. A server that does not answer leaves the move as it is; the player's next connection still starts it. A recorded game's successor is already started by the plugin's re-ask after a finish ("Record a finished league battle and keep its log"), so a recorded game is not a trigger here; an admin's manual record through Edit is, since no finish reached the plugin.
-- [ ] Update `docs/pkmn/showdown/` (League Battles, its "starts on a player's sign-in" decision) and `docs/pkmn/site/explanation/site.md`'s match page.
-
-**Acceptance:**
-- Claude-run: `npm run gate`, and the `pkmn/showdown` image builds; through `verify-site`, with both players of the seeded cup final connected to the local client first, ban and pick its game 2 on the match page, and see the battle open in both clients with no reload; with the local server stopped, the pick still saves.
-- Human-run: none.
-- Reuse: the endpoint from "Read the live server and act on league games from the site and its MCP", `readyGame`, and the `players/<id>` answer's shape.
-- Neighbors: the match moves in `pkmn/site/api/_lib/match.ts`.
-- Forbidden: a move that fails because the server is down; a second rule for when a game is ready.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `docs/pkmn/showdown/`, `docs/pkmn/site/explanation/site.md`, `docs/pkmn/index.md`
-**After:** Read the live server and act on league games from the site and its MCP
-
 ## Moderate the private Showdown from the site and its MCP
 
 This entry adds moderation to the admin endpoint and routes: kick, lock, room settings and announcements, for full admin reach ([Discovery → Product](discovery.md#product)).

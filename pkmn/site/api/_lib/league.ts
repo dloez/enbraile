@@ -63,6 +63,7 @@ import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, t
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { startWhenReady } from "./showdown-ready.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -619,6 +620,7 @@ async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: 
   if (!input) return c.json({ error: t(c).badGame }, 400);
   const moved = await make(matchId, input, reader.id);
   if (!moved.done) return c.json({ error: refusalText(c, moved.refused) }, refusalStatus[moved.refused]);
+  await startWhenReady(matchId);
   return c.json(await matchOf(row, matchId, reader));
 }
 
@@ -639,7 +641,11 @@ async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: string, 
 league.post("/:number/league/matches/:id/games/:game/ban", (c) => draftOn(c, banInput, t(c).badBan, (matchId, number, input, by) => banIn(matchId, number, input.player, input.slot, by)));
 
 league.post("/:number/league/matches/:id/games/:game/pick", (c) =>
-  draftOn(c, pickInput, t(c).badPick(CUP_BROUGHT), (matchId, number, input, by) => pickSix(matchId, number, input.player, input.slots, by)),
+  draftOn(c, pickInput, t(c).badPick(CUP_BROUGHT), async (matchId, number, input, by) => {
+    const moved = await pickSix(matchId, number, input.player, input.slots, by);
+    if (moved.done) await startWhenReady(matchId);
+    return moved;
+  }),
 );
 
 league.post("/:number/league/matches/:id/games", requireAdmin, (c) => moveOn(c, recordGame));
