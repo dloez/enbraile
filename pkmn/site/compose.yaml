@@ -40,6 +40,49 @@ services:
     entrypoint: ["sh", "-c", "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/pkmn-site"]
     restart: "no"
 
+  showdown:
+    profiles: [showdown]
+    build:
+      context: ../..
+      dockerfile: pkmn/showdown/Dockerfile
+      target: server
+    environment:
+      PORT: 8000
+      SHOWDOWN_LOGIN_SERVER: http://host.docker.internal:${API_PORT:-8787}/api/showdown/
+      SHOWDOWN_LOGIN_KEY_ALGO: RSA-SHA256
+      SHOWDOWN_LOGIN_PUBLIC_KEY: ${SHOWDOWN_LOGIN_PUBLIC_KEY:?set SHOWDOWN_LOGIN_PUBLIC_KEY in .env.local and pass --env-file .env.local}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "${SHOWDOWN_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  showdown-client:
+    profiles: [showdown]
+    build:
+      context: ../..
+      dockerfile: pkmn/showdown/Dockerfile
+      target: client-local
+      args:
+        CLIENT_HOST: localhost
+        SERVER_HOST: localhost
+        SERVER_PORT: ${SHOWDOWN_PORT:-8000}
+    environment:
+      SITE_API_URL: http://host.docker.internal:${API_PORT:-8787}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "443:443"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1/"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   postgres:
   minio:

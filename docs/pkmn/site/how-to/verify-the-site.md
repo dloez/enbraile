@@ -20,7 +20,7 @@ Check a change to `pkmn/site/` end to end on the local stack: drive the real sit
 - **As a test player:** open `http://localhost:5173/api/auth/dev/sign-in?username=<name>` with `red`, `blue` or `leaf`. It starts a session for that player and redirects to `/`. Red and Blue are allowed and land on the seeded Series 1, whose players they are; Leaf is not, and lands on the waiting page until an admin allows them at `/admin/players`. It refuses an admin or an unknown name with 404, and does not exist at all unless `DEV_SIGN_IN` is `1`.
 - **Signed out:** every page but `/admin` shows the sign-in page. Discord sign-in works only with the `DISCORD_*` variables set and `localhost:5173` registered in the Discord application, so locally a player signs in with the test sign-in.
 
-Each sign-in replaces the browser's session cookie, so one browser is one user at a time. The browser's profile lives in memory and starts empty whenever the MCP server restarts.
+Each sign-in replaces the browser's session cookie, so one browser is one user at a time. For two users at once, such as two players on the [private Showdown](../../showdown/how-to/run-showdown-locally.md), open a second context with `browser_run_code_unsafe` (`page.context().browser().newContext({ ignoreHTTPSErrors: true })`, which also accepts the local client's certificate), and sign each one in. The browser's profile lives in memory and starts empty whenever the MCP server restarts.
 
 ### 2. Drive the flow
 

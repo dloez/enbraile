@@ -32,6 +32,8 @@ docker compose up -d --wait
 
 `docker compose down -v` stops it and deletes its data; step 3's commands then bring back a known state.
 
+The private Showdown's server and client are in the same file, in its `showdown` profile, which a plain `docker compose up` leaves out; [How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) starts them, with `--env-file .env.local` and the profile on every `docker compose` command, and `SHOWDOWN_PORT` among a second stack's ports.
+
 ### 3. Set up the database
 
 Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack; fill in `BETTER_AUTH_SECRET`:
@@ -44,6 +46,7 @@ Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack;
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`: the Discord application's OAuth2 client (step 6). Left empty, Discord sign-in is not registered and its button answers "Sign-in failed"; the local stack signs players in with the test sign-in instead.
 - `CRON_SECRET`: the secret the bucket's daily sweep answers to ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Left empty, `/api/cron/sweep-files` refuses every call; set it to try the sweep locally.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
+- `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
 
 Then apply the migrations and seed the known state:
 

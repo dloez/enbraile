@@ -1,34 +1,5 @@
 # Private Showdown — Tasks
 
-## Sign in to a local private Showdown with the site account
-
-This entry stands up the thinnest whole Showdown: the pinned server and client run in the site's local stack, and the pkmn site acts as their login server ([Discovery → Architecture](discovery.md#architecture)). Opening the client signed in to the site names the reader by their site name. A site admin is a Showdown global admin, and a reader who is not allowed, or is signed out, cannot take a name. Two players can then challenge each other in any shipped format, or in the "[Gen 9] Custom Game" preset with the league's clauses.
-
-**Do:**
-- [ ] Create `pkmn/showdown/`:
-  - The `smogon/pokemon-showdown` and `smogon/pokemon-showdown-client` versions pinned.
-  - Our `config.js`, with config from environment variables: the login server, its public key and algorithm, no guest names, `subprocesses` kept low, and the league preset format.
-  - A Dockerfile that builds for arm64 and amd64.
-  - A build of the client with our `routes.json` and `Config.defaultserver`.
-- [ ] Add the server to `pkmn/site/compose.yaml`, and serve the built client locally. The client's `/~~<id>/action.php` must reach the site's API with the site's cookie.
-- [ ] In `pkmn/site/api/_lib/`, add the login-server routes (`upkeep`, `getassertion`). They sign `challenge,userid,usertype,time,host` with `SHOWDOWN_LOGIN_KEY` in the format the client repo's reference `api/src/user.ts` uses, and refuse anyone not allowed. The user type marks a site admin.
-- [ ] Generate a local key pair, name every new variable in `.env.example`, and record each choice as dated decisions.
-- [ ] Write `docs/pkmn/showdown/`: an explanation, and a how-to for running it locally. Add its rows to `docs/pkmn/index.md`, and add the stack to `docs/pkmn/site/how-to/run-and-deploy-the-site.md` and `verify-the-site.md`.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site`.
-  - The compose stack comes up healthy.
-  - Through `verify-site`, sign in as two test players in two browser contexts, open the local client in each, see each named by their site name, and play a Custom Game challenge with the league preset to its end.
-  - Signed in as the seeded admin, see the admin's global rank.
-  - Signed out, and as a player not on the allowlist, see that no name can be taken.
-- Human-run: none.
-- Reuse: Better Auth's session read and `requireAdmin` from `pkmn/site/api/_lib/auth.ts` and `access.ts`; `SHOWDOWN_FORMAT` and `SHOWDOWN_CLAUSES` from `pkmn/site/shared/league.ts`, fed into the server's preset rather than restated.
-- Neighbors: `home/bot/Dockerfile`, and the bot's ticket handoff (`home/bot/src/ticket.ts`).
-- Forbidden: a fork of the upstream server or client sources; `Config.noguestsecurity`; a secret or private key in the repository; tests.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/compose.yaml`, `pkmn/site/.env.example`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`, `docs/pkmn/site/how-to/`
-
 ## Run the private Showdown at showdown.enbraile.vip
 
 This entry puts the first entry live: the server on `tom` behind Tailscale Funnel, and the client as its own Vercel project at `showdown.enbraile.vip` ([Discovery → Architecture](discovery.md#architecture)). The production site signs its players in there.

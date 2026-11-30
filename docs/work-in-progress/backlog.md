@@ -8,6 +8,10 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### pkmn/showdown: may an unnamed connection read the lobby?
+
+The private Showdown never signs a name for anyone who is not an allowed site player or an admin, so nobody else can chat, challenge or battle ([The Private Showdown → Open](../pkmn/showdown/explanation/showdown.md#open)). A connection that has not taken a name still joins public rooms as an unnamed guest and can read them. Should "no guests" (owner, 2026-11-30) also hide the lobby and other rooms from such a connection, for example by making them private to named users? Or is reading without a name acceptable? Recommended: acceptable for now, since the server is only reachable through the group's links and nothing can be said or played unnamed.
+
 ## Tasks
 
 ### pkmn/site: several series run at once

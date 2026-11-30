@@ -30,10 +30,9 @@ import {
   matchPage,
   type MatchTeam,
   POINTS_PER_WIN,
-  SHOWDOWN_CLAUSES,
-  SHOWDOWN_FORMAT,
   tally,
 } from "../../shared/league";
+import { SHOWDOWN_CLAUSES, SHOWDOWN_FORMAT } from "../../shared/showdown";
 import { teamPage, type TeamPage } from "../../shared/team";
 import { liveSlots } from "@/teams/dex";
 import { analysedSlots } from "@/teams/pick";
@@ -1049,7 +1048,7 @@ function PlayBox({ draft, team, picks }: { draft: GameDraft; team: MatchTeam | n
       <div className="flex flex-col gap-1 rounded-xl border-3 bg-box px-4 py-3">
         <span className="font-heading text-xl text-muted-foreground">{t.onShowdown}</span>
         <span className="font-heading text-2xl">{SHOWDOWN_FORMAT}</span>
-        <span className="text-sm font-bold text-subtle">{t.clauses(SHOWDOWN_CLAUSES)}</span>
+        <span className="text-sm font-bold text-subtle">{t.clauses(Object.keys(SHOWDOWN_CLAUSES))}</span>
       </div>
       {team?.state === "shown" && picks && <CopySix key={`${draft.number}:${team.id}`} teamId={team.id} picks={picks} />}
     </div>

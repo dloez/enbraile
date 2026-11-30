@@ -22,10 +22,6 @@ export const CUP_TEAM_SIZE = 8;
 
 export const CUP_BROUGHT = 6;
 
-export const SHOWDOWN_FORMAT = "[Gen 9] Custom Game";
-
-export const SHOWDOWN_CLAUSES = ["Species", "Sleep", "OHKO", "Evasion Moves"] as const;
-
 export const EGGS_PER_WIN = 1;
 
 export const EGGS_PER_COMBAT = 1;
