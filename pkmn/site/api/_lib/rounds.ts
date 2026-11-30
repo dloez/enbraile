@@ -30,10 +30,7 @@ async function leagueOf(tx: Tx, seriesId: string) {
     const row = rows.find((r) => r.milestoneId === m.id);
     return row ? [{ number: index + 1, row, matches: matches.filter((match) => match.roundId === row.id).map((match) => ({ a: match.playerA, b: match.playerB })) }] : [];
   });
-  const paired = new Set([...matches.flatMap((m) => [m.playerA, m.playerB]), ...rows.flatMap((r) => (r.byeId ? [r.byeId] : []))]);
-  const players = rows.length
-    ? [...paired]
-    : (await tx.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, seriesId))).map((p) => p.id);
+  const players = (await tx.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, seriesId))).map((p) => p.id);
   return { milestones, rounds, players: players.sort(), unopened: milestones.filter((m) => !rows.some((r) => r.milestoneId === m.id)) };
 }
 

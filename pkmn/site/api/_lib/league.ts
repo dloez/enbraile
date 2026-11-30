@@ -298,7 +298,7 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
   const paired = new Set([...matches.flatMap((m) => [m.playerA, m.playerB]), ...rounds.flatMap((r) => (r.byeId ? [r.byeId] : []))]);
   const missing = [...paired].filter((id) => !enrolled.some((p) => p.id === id));
   const outside = missing.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, missing)) : [];
-  const players = rounds.length ? [...enrolled.filter((p) => paired.has(p.id)), ...outside] : enrolled;
+  const players = [...enrolled, ...outside];
   players.sort((x, y) => x.name.localeCompare(y.name));
   const known = new Set(players.map((p) => p.id));
   const logged = await db.select().from(leagueTry).where(eq(leagueTry.seriesId, row.id)).orderBy(asc(leagueTry.loggedAt), asc(leagueTry.id));

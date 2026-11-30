@@ -49,22 +49,6 @@ A locked round or cup team spends Mini Setas, mints and held items that the play
 **Touches:** `pkmn/site/src/teams/`, `pkmn/site/api/`, `docs/pkmn/site/`
 **Needs the author:** deduct, warn, or both, and for which spends.
 
-### pkmn/site: draw a player who joins mid-league from the next round
-
-Settled 2026-11-30 ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "A player added to a series whose league has started"): a late joiner is drawn from the next round, with no catch-up. Today `leagueOf` (`api/_lib/rounds.ts:20-37`) takes the league's players from those already in a round once one is open, so a player added afterwards is never drawn, and `pairsProblem` would refuse hand-set pairs that place them.
-
-**Do:**
-- [ ] Take the league's players from `series_player` for each new draw, redraw and hand-set pairs, and check the standings, profile record and cup's "Who enters" show the joiner.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, add a seventh player to the seeded Series 1 after its rounds opened, open the next round and see them drawn (or resting), the draw repeating no pair; Set pairs places them; the Table lists them on their points.
-- Human-run: none.
-- Reuse: `drawRound`, `pairsProblem` (`shared/league.ts`).
-- Neighbors: joining mid-series's `needs_save` ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)).
-- Forbidden: catch-up matches.
-
-**Touches:** `pkmn/site/api/_lib/rounds.ts`, `pkmn/site/api/_lib/league.ts`, `docs/pkmn/site/explanation/site.md`
-
 ## Ideas
 
 ### pkmn/site: a private Showdown tied to the site
