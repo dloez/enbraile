@@ -10,7 +10,12 @@ import { cn } from "@/lib/utils";
 import { PcFrame } from "@/components/page-frames";
 import { SnapshotPc } from "@/components/pc/pc-box";
 import { AddToTeam, useOwnTeams } from "@/teams/components/add-to-team";
-import { unpackPc } from "../../shared/mon";
+import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
+import { previewSet, useSavedSets } from "@/teams/sets";
+import { MonTagBar, TagFilter } from "@/teams/components/tags";
+import { tagMatch, useTags } from "@/teams/tags";
+import { pokemonKey } from "../../shared/tags";
+import { unpackPc, type Mon } from "../../shared/mon";
 import { localizePc } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
 import { type PcPage as Pc, pcPage } from "../../shared/pc";
@@ -55,6 +60,10 @@ export function PcPage() {
   const [error, setError] = useState<string | null>(null);
   const mine = data?.user && !data.user.admin && data.user.id === player ? player : null;
   const teams = useOwnTeams(mine, page?.snapshotId ?? null);
+  const saved = useSavedSets(data?.user !== undefined);
+  const choice = useSetChoice(saved.sets);
+  const tags = useTags(data?.user !== undefined);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const mons = useMemo(() => (page?.pc ? unpackPc(page.pc) : null), [page]);
 
   useEffect(() => {
@@ -85,6 +94,10 @@ export function PcPage() {
   }
   if (!page) return <PcFrame />;
   const builds = mine ? page.snapshotId : null;
+  const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? "", target);
+  const choiceKey = (target: Mon) => `${page.milestone}:${target.index}`;
+  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, saved.sets);
+  const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);
 
   function pick(milestone: string) {
     void navigate({ to: FROM, params: { player, number }, search: { snapshot: milestone } });
@@ -105,7 +118,28 @@ export function PcPage() {
             money={page.pc.money}
             tms={page.pc.tms}
             gaps={page.missing?.missing ?? []}
-            footer={builds ? (mon) => (mon.fainted ? null : <AddToTeam mon={mon} snapshot={builds} teams={teams} className="px-4.5 py-3.5" />) : undefined}
+            filters={<TagFilter value={tagFilter} onChange={setTagFilter} />}
+            filter={(mon) => matchOf(mon) !== null}
+            mark={(mon) => {
+              const set = matchOf(mon)?.set;
+              return set ? <SetMark set={set} /> : null;
+            }}
+            top={(mon) => (
+              <>
+                <SetPicker
+                  sets={choice.sets}
+                  species={mon.species.id}
+                  value={setOf(mon)}
+                  onChange={(id) => choice.choose(choiceKey(mon), id)}
+                  pokemonTags={tags.stored(keyOf(mon))}
+                  forbidden={mon.forbidden}
+                  onTags={saved.tag}
+                />
+                <MonTagBar tagKey={keyOf(mon)} forbidden={mon.forbidden} />
+              </>
+            )}
+            view={(mon) => previewSet(mon, setOf(mon))}
+            footer={builds ? (mon) => (mon.fainted ? null : <AddToTeam mon={mon} snapshot={builds} teams={teams} set={setOf(mon)} className="px-4.5 py-3.5" />) : undefined}
           />
         </GameIconsProvider>
       ) : (

@@ -29,6 +29,7 @@ export interface Held extends Stock, AddSource {
 export function holding(sources: readonly TeamSource[]): Held[] {
   return sources.map((source) => ({
     id: source.id,
+    player: source.player.id,
     source,
     label: sourceLabel(source),
     series: source.series.number,

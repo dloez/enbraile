@@ -19,6 +19,11 @@ import type { BoxMon, MoveFilter } from "@/components/pc/pc-box";
 import { localizePc, localizeSearch } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
 import { pcPage } from "../../shared/pc";
+import { MonTagBar, TagFilter } from "@/teams/components/tags";
+import { tagMatch, useTags } from "@/teams/tags";
+import { useSavedSets } from "@/teams/sets";
+import { SetMark } from "@/teams/components/set-picker";
+import { pokemonKey } from "../../shared/tags";
 import type { ExportGap } from "../../shared/snapshot";
 
 const t = messages({
@@ -73,6 +78,11 @@ export function SearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [trainer, setTrainer] = useState("");
   const [picked, setPicked] = useState<number | null>(null);
+  const tags = useTags();
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const saved = useSavedSets(true);
+  const matchOf = (mon: SeriesMon) =>
+    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.snapshot, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets);
   const [held, setHeld] = useState<Record<string, Held>>({});
 
   useEffect(() => {
@@ -109,6 +119,9 @@ export function SearchPage() {
   }, [page, you]);
 
   const selected = mons.find((m) => m.index === picked);
+  const tagBar = selected && (
+    <MonTagBar tagKey={pokemonKey(selected.trainer.player.id, selected.trainer.snapshot, { personalId: selected.personalId, index: selected.own })} forbidden={selected.forbidden} />
+  );
   const owner = selected?.trainer;
   const full = owner && held[owner.player.id];
   const summary = selected && full ? full.mons[selected.own] : undefined;
@@ -188,21 +201,32 @@ export function SearchPage() {
           onAbility={(next) => go({ ability: next })}
           move={moveFilter}
           onMove={(next) => go({ move: next.move, learns: next.rule })}
-          filter={(mon) => !trainer || mon.trainer.player.id === trainer}
-          mark={(mon) => <PlayerBadge name={mon.trainer.player.name} colour={playerColour(mon.trainer.player.name)} size="cell" />}
+          filter={(mon) => (!trainer || mon.trainer.player.id === trainer) && matchOf(mon) !== null}
+          mark={(mon) => {
+            const set = matchOf(mon)?.set;
+            return (
+              <span className="flex gap-0.5">
+                <PlayerBadge name={mon.trainer.player.name} colour={playerColour(mon.trainer.player.name)} size="cell" />
+                {set && <SetMark set={set} />}
+              </span>
+            );
+          }}
           filters={
-            <SelectField
-              label={t.trainer}
-              value={trainer}
-              onChange={setTrainer}
-              all={t.allTrainers}
-              options={page.trainers.map((t) => ({ value: t.player.id, label: t.player.name }))}
-            />
+            <>
+              <SelectField
+                label={t.trainer}
+                value={trainer}
+                onChange={setTrainer}
+                all={t.allTrainers}
+                options={page.trainers.map((t) => ({ value: t.player.id, label: t.player.name }))}
+              />
+              <TagFilter value={tagFilter} onChange={setTagFilter} />
+            </>
           }
         />
         {wide &&
           (summary ? (
-            <SummaryAside mon={summary} tms={full?.tms ?? []} gaps={full?.gaps} series={series} footer={footer} />
+            <SummaryAside mon={summary} tms={full?.tms ?? []} gaps={full?.gaps} series={series} top={tagBar} footer={footer} />
           ) : selected ? (
             <Placeholder className={cn("sticky top-4 max-h-[calc(100svh-2rem)] flex-none self-start rounded-[18px] lg:self-stretch", summaryWidth)} />
           ) : (
@@ -211,7 +235,7 @@ export function SearchPage() {
             </p>
           ))}
       </div>
-      {!wide && <SummarySheet mon={summary} tms={full?.tms ?? []} gaps={full?.gaps} series={series} open={summary !== undefined} onClose={() => setPicked(null)} footer={footer} />}
+      {!wide && <SummarySheet mon={summary} tms={full?.tms ?? []} gaps={full?.gaps} series={series} top={tagBar} open={summary !== undefined} onClose={() => setPicked(null)} footer={footer} />}
     </main>
   );
 }

@@ -7,6 +7,7 @@ import type { SearchHolder, SearchPage } from "./search.js";
 import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./snapshot.js";
 import { dexDesc, dexName, type DexKind } from "./dex-text.js";
 import { messages } from "./i18n.js";
+import { UNFIELDABLE_TAGS } from "./league.js";
 
 const gen = Dex.forGen(9);
 
@@ -184,7 +185,13 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     free: false,
     fainted,
     spreadHidden,
+    personalId: p.personalId ?? null,
+    forbidden: isForbidden(entry),
   };
+}
+
+export function isForbidden(entry: { exists: boolean; tags: readonly string[] }): boolean {
+  return entry.exists && entry.tags.some((tag) => UNFIELDABLE_TAGS.includes(tag));
 }
 
 export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<string, string>): SearchHolder[] {
@@ -200,6 +207,8 @@ export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<
       nickname: p.nickname,
       level: p.level,
       shiny: p.shiny,
+      personalId: p.personalId ?? null,
+      forbidden: isForbidden(entry),
       filterTypes: entry.exists ? [...entry.types] : p.types.map(typeName),
       sprite: entry.exists ? Sprites.getPokemon(entry.name, { gen: "gen5", shiny: p.shiny, gender: p.gender === "F" ? "F" : undefined }).url : null,
       abilities: abilities(p).map((a) => ({ id: a.id, name: a.name, hidden: a.hidden, current: a.current })),

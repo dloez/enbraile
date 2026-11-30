@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { displayName, type Mon } from "../../../shared/mon";
 import { addMember, isFree, newMember } from "@/teams/team";
 import { emptySlots, teamDone, teamList, teamMade, teamPage, type TeamRow } from "../../../shared/team";
+import type { SavedSet } from "../../../shared/set";
+import { applySetAt } from "@/teams/sets";
 import { messages } from "../../../shared/i18n";
 
 const STRIP_SPRITES = 3;
@@ -50,7 +52,7 @@ export function useOwnTeams(owner: string | null, snapshot: string | null): Team
   return teams;
 }
 
-export function AddToTeam({ mon, snapshot, teams, className }: { mon: Mon; snapshot: string; teams: readonly TeamRow[]; className?: string }) {
+export function AddToTeam({ mon, snapshot, teams, set = null, className }: { mon: Mon; snapshot: string; teams: readonly TeamRow[]; set?: SavedSet | null; className?: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +74,9 @@ export function AddToTeam({ mon, snapshot, teams, className }: { mon: Mon; snaps
     run(async () => {
       const slots = emptySlots();
       slots[0] = newMember(mon, snapshot);
-      return (await api("/teams", teamMade, { body: { sources: [snapshot], slots } })).id;
+      const made = (await api("/teams", teamMade, { body: { sources: [snapshot], slots } })).id;
+      if (set) await applySetAt(made, 0, set);
+      return made;
     });
 
   const into = (id: string) =>
@@ -82,6 +86,8 @@ export function AddToTeam({ mon, snapshot, teams, className }: { mon: Mon; snaps
       const slots = addMember(team.slots, mon, snapshot);
       if (!slots) throw new Error(t.full(team.name));
       await api(`/teams/${encodeURIComponent(id)}`, teamDone, { method: "PUT", body: { slots } });
+      const at = slots.findIndex((m) => m !== null && !isFree(m) && m.source === snapshot && m.index === mon.index);
+      if (set && at >= 0) await applySetAt(id, at, set);
       return id;
     });
 

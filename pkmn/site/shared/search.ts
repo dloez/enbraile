@@ -7,6 +7,8 @@ export const searchHolder = z.object({
   nickname: z.string().nullable(),
   level: z.number().nullable(),
   shiny: z.boolean(),
+  personalId: z.int().nullable(),
+  forbidden: z.boolean(),
   filterTypes: z.array(z.string()),
   sprite: z.string().nullable(),
   abilities: z.array(z.object({ id: z.string(), name: z.string(), hidden: z.boolean(), current: z.boolean() })),
@@ -18,6 +20,7 @@ export type SearchHolder = z.infer<typeof searchHolder>;
 export const searchTrainer = z.object({
   player: z.object({ id: z.string(), name: z.string() }),
   milestone: z.string(),
+  snapshot: z.string(),
   mons: z.array(searchHolder),
 });
 

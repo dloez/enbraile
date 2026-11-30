@@ -89,7 +89,8 @@ export function setFree(slots: Slots, slot: number, set: Partial<FreeSet>): Slot
   const member = slots[slot];
   if (!member || !isFree(member)) return slots;
   const next = [...slots];
-  next[slot] = { ...member, ...set };
+  const { set: _, ...rest } = member;
+  next[slot] = set.nature !== undefined && set.nature !== member.nature ? { ...rest, ...set } : { ...member, ...set };
   return next;
 }
 
@@ -127,7 +128,8 @@ function change(slots: Slots, slot: number, edit: (member: Member) => Member): S
   const member = slots[slot];
   if (!member) return slots;
   const next = [...slots];
-  next[slot] = edit(member);
+  const { set: _, ...edited } = edit(member);
+  next[slot] = edited as Member;
   return next;
 }
 

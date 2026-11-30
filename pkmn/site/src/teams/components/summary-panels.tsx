@@ -7,6 +7,9 @@ import { TypeDot } from "@/components/marks";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { typeLabel } from "../../../shared/dex-text";
 import { messages } from "../../../shared/i18n";
+import { FORBIDDEN, tagLabel } from "../../../shared/tags";
+import { TagChips } from "@/teams/components/tags";
+import { useTags } from "@/teams/tags";
 
 const t = messages({
   en: {
@@ -23,6 +26,14 @@ const t = messages({
     stab: "STAB",
     covered: "Every type is hit super-effectively.",
     uncovered: (types: string) => `Uncovered: ${types}.`,
+    tags: "Tags",
+    untagged: "No member is tagged yet.",
+    on: (n: number) => `${n}×`,
+    forbiddenOn: (n: number) => (n === 1 ? "Forbidden on 1 member" : `Forbidden on ${n} members`),
+    uselessOn: (n: number) => (n === 1 ? "Useless on 1 member" : `Useless on ${n} members`),
+    missing: (tag: string) => `No ${tag.toLowerCase()}`,
+    noSweeper: "No sweeper, physical or special",
+    noWall: "No wall, physical or special",
   },
   es: {
     speed: "Orden de velocidad",
@@ -38,6 +49,14 @@ const t = messages({
     stab: "STAB",
     covered: "Todos los tipos reciben algún golpe supereficaz.",
     uncovered: (types: string) => `Sin cubrir: ${types}.`,
+    tags: "Etiquetas",
+    untagged: "Aún no hay ningún miembro etiquetado.",
+    on: (n: number) => `${n}×`,
+    forbiddenOn: (n: number) => (n === 1 ? "Prohibido en 1 miembro" : `Prohibido en ${n} miembros`),
+    uselessOn: (n: number) => (n === 1 ? "Inútil en 1 miembro" : `Inútil en ${n} miembros`),
+    missing: (tag: string) => `Sin ${tag.toLowerCase()}`,
+    noSweeper: "Sin barredor, físico ni especial",
+    noWall: "Sin muro, físico ni especial",
   },
 });
 
@@ -45,7 +64,7 @@ function Count({ value, className }: { value: number; className: string }) {
   return <span className={cn("tabular-nums text-xs", value === 0 ? "text-muted-foreground/40" : className)}>{value}</span>;
 }
 
-export function TeamAnalysis({ slots, stocks, stacked = false }: { slots: Slots; stocks: Stocks; stacked?: boolean }) {
+export function TeamAnalysis({ slots, stocks, tagsOf, stacked = false }: { slots: Slots; stocks: Stocks; tagsOf?: (slot: number) => readonly string[]; stacked?: boolean }) {
   const team = analysed(slots, stocks);
   if (team.length === 0) return null;
   const speed = speedOrder(team);
@@ -146,6 +165,54 @@ export function TeamAnalysis({ slots, stocks, stacked = false }: { slots: Slots;
             : t.uncovered(uncovered.map((r) => typeLabel(r.type)).join(", "))}
         </p>
       </Panel>
+      {tagsOf && <TagsPanel team={team} tagsOf={tagsOf} />}
     </div>
+  );
+}
+
+function TagsPanel({ team, tagsOf }: { team: ReturnType<typeof analysed>; tagsOf: (slot: number) => readonly string[] }) {
+  const tags = useTags();
+  const counts = new Map<string, typeof team>();
+  for (const entry of team) for (const tag of tagsOf(entry.slot)) counts.set(tag, [...(counts.get(tag) ?? []), entry]);
+  const has = (tag: string) => (counts.get(tag)?.length ?? 0) > 0;
+  const name = (tag: string) => tagLabel(tag, tags.custom) ?? tag;
+  const problems = [
+    has(FORBIDDEN) && t.forbiddenOn(counts.get(FORBIDDEN)!.length),
+    has("useless") && t.uselessOn(counts.get("useless")!.length),
+    !has("hazard-removal") && t.missing(name("hazard-removal")),
+    !has("hazard-setter") && t.missing(name("hazard-setter")),
+    !has("physical-sweeper") && !has("special-sweeper") && t.noSweeper,
+    !has("physical-wall") && !has("special-wall") && t.noWall,
+  ].filter((line): line is string => typeof line === "string");
+  const rows = [...counts].sort((a, b) => b[1].length - a[1].length || name(a[0]).localeCompare(name(b[0])));
+  return (
+    <Panel title={t.tags}>
+      {rows.length === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">{t.untagged}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {rows.map(([tag, members]) => (
+            <li key={tag} className="flex items-center gap-2.5 rounded-lg bg-muted px-2.5 py-1.5 text-sm">
+              <TagChips ids={[tag]} custom={tags.custom} className="min-w-0 flex-1" />
+              <span className="flex flex-none">
+                {members.map((entry) => (
+                  <span key={entry.slot} title={displayName(entry.mon)}>
+                    <MonSprite mon={entry.mon} className="size-7" />
+                  </span>
+                ))}
+              </span>
+              <span className="w-6 flex-none text-right tabular-nums text-xs">{t.on(members.length)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problems.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-warning">
+          {problems.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

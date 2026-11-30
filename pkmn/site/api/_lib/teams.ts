@@ -31,7 +31,7 @@ import { db } from "./db.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, snapshot, team, teamSource, user } from "./schema.js";
 import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
-import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
+import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { spentSnapshots } from "./spends.js";
 import { says } from "./i18n.js";
 
@@ -646,10 +646,11 @@ teams.get("/:id", async (c) => {
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
       const data = cut.get(s.id)?.data ?? s.data;
+      const members = new Set(row.ownerId === s.playerId ? slots.flatMap((member) => (member && !isFree(member) && member.source === s.id ? [member.index] : [])) : []);
       return {
         ...sourceOf(s),
         gameId: s.gameId,
-        snapshot: shown ? data : withoutSpreads(data),
+        snapshot: shown ? data : withoutBuild(withoutSpreads(data), members),
         missing: s.missing,
         costs: s.abilitySetas === null || s.mintPrice === null ? DEFAULT_COSTS : { abilitySetas: s.abilitySetas, mintPrice: s.mintPrice },
         spreadHidden: !shown,

@@ -23,6 +23,12 @@ import { EmptyCard, MemberCard, type Focus } from "@/teams/components/member-car
 import { MemberRow } from "@/teams/components/member-row";
 import { MoveEditor } from "@/teams/components/move-picker";
 import { PasteDialog } from "@/teams/components/paste-dialog";
+import { SavedSets } from "@/teams/components/saved-sets";
+import { applyEverywhere, applySet, buildOf } from "@/teams/sets";
+import { savedSets, type SavedSet } from "../../shared/set";
+import { MonTagBar, TagRow } from "@/teams/components/tags";
+import { useTags } from "@/teams/tags";
+import { pokemonKey, speciesKey, withForbidden } from "../../shared/tags";
 import { AnyMark, SnapshotMenu } from "@/teams/components/snapshot-menu";
 import { preloadGraph, SheetAnalysis } from "@/teams/components/sheet-analysis";
 import { currentAbility } from "../../shared/mon";
@@ -102,6 +108,7 @@ const t = messages({
     fixedBy: (by: string | null, at: string) => (by ? `Fixed by ${by} · ${at}` : `Fixed · ${at}`),
     fixTitle: "An admin's change to its members while it stays locked",
     fixing: "Your changes to its members fix it in place; it stays locked",
+    leftOut: (set: string) => `Left out of ${set}`,
   },
   es: {
     failed: "Algo ha fallado",
@@ -165,6 +172,7 @@ const t = messages({
     fixedBy: (by: string | null, at: string) => (by ? `Corregido por ${by} · ${at}` : `Corregido · ${at}`),
     fixTitle: "Un cambio de un administrador en sus miembros sin desbloquearlo",
     fixing: "Tus cambios en sus miembros lo corrigen tal cual; sigue bloqueado",
+    leftOut: (set: string) => `Se queda fuera de ${set}`,
   },
 });
 
@@ -183,7 +191,8 @@ type Panel =
   | { t: "ability"; slot: number; back: Back }
   | { t: "nature"; slot: number; back: Back }
   | { t: "move"; slot: number; at: number; back: Back }
-  | { t: "set"; slot: number; back: Back };
+  | { t: "set"; slot: number; back: Back }
+  | { t: "sets"; slot: number; back: Back };
 
 export function TeamBuilderPage() {
   const { id } = useParams({ from: FROM });
@@ -261,6 +270,67 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const editable = page.canEdit || page.canFix;
   const owned = page.canEdit;
+  const [sets, setSets] = useState<readonly SavedSet[]>([]);
+  const [leftOut, setLeftOut] = useState<{ set: string; lines: string[] } | null>(null);
+  const tags = useTags();
+
+  function tagKeyOf(slot: number): string | null {
+    const member = slots[slot];
+    const mon = memberMon(member ?? null, stocks);
+    if (!member || !mon) return null;
+    if (isFree(member)) return speciesKey(member.species);
+    const from = stocks.get(member.source);
+    return from ? pokemonKey(from.player, from.id, mon) : null;
+  }
+
+  const linkedSet = (slot: number) => sets.find((set) => set.id === slots[slot]?.set) ?? null;
+
+  function tagsOf(slot: number): string[] {
+    const key = tagKeyOf(slot);
+    const mon = memberMon(slots[slot] ?? null, stocks);
+    if (!key || !mon) return [];
+    return withForbidden(linkedSet(slot)?.tags ?? tags.stored(key), mon.forbidden);
+  }
+
+  function setSetTags(set: SavedSet, next: string[] | null) {
+    setSets((now) => now.map((one) => (one.id === set.id ? { ...one, tags: next } : one)));
+    api(`/sets/${encodeURIComponent(set.id)}`, teamDone, { method: "PUT", body: { tags: next } }).catch((caught: unknown) => {
+      setFailed(message(caught));
+      setSetLoads((n) => n + 1);
+    });
+  }
+
+  function tagBarOf(slot: number) {
+    const key = tagKeyOf(slot);
+    const mon = memberMon(slots[slot] ?? null, stocks);
+    if (!key || !mon) return null;
+    const set = linkedSet(slot);
+    const stored = set?.tags ?? tags.stored(key);
+    return (
+      <TagRow
+        label={set ? set.name : undefined}
+        ids={withForbidden(stored, mon.forbidden)}
+        stored={stored}
+        forbidden={mon.forbidden}
+        onChange={(next) => (set ? setSetTags(set, next) : void tags.put(key, next).catch(() => undefined))}
+      />
+    );
+  }
+  const [setLoads, setSetLoads] = useState(0);
+
+  useEffect(() => {
+    if (!owned) return;
+    let live = true;
+    void writes.current.then(() =>
+      api("/sets", savedSets).then(
+        (next) => live && setSets(next),
+        () => undefined,
+      ),
+    );
+    return () => {
+      live = false;
+    };
+  }, [owned, setLoads]);
   const fixed = page.league?.kind === "cup" || page.league?.kind === "round";
   const size = slots.length;
   const pickMode = size > TEAM_SIZE && pick.scope === "six";
@@ -403,6 +473,9 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 freePool={freePool}
                 onMove={(at) => show({ t: "move", slot, at, back: backOf(slot) })}
                 onSet={() => show({ t: "set", slot, back: backOf(slot) })}
+                saved={owned ? (sets.find((set) => set.id === member.set)?.name ?? null) : undefined}
+                tagBar={tagBarOf(slot)}
+                onSaved={owned ? () => show({ t: "sets", slot, back: backOf(slot) }) : undefined}
                 onRemove={() => {
                   show({ t: "ana" });
                   if (pick.slots?.includes(slot)) choosePick({ ...pick, slots: pick.slots.filter((at) => at !== slot) });
@@ -422,7 +495,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   const analysis = (
     <>
       {size > TEAM_SIZE && <ScopeSwitch scope={pickMode ? "six" : "all"} filled={filledAt(slots).length} picked={picked.length} onScope={(scope) => choosePick({ ...pick, scope })} />}
-      <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} />
+      <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} tagsOf={tagsOf} />
     </>
   );
 
@@ -448,11 +521,41 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
             </button>
           </div>
           <SummaryHead mon={shown} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
+          {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} forbidden={mon.forbidden} />}
           <SummaryBody key={`${panel.slot}:${ownOf(member)?.source ?? "free"}:${mon.index}`} mon={shown} tms={own?.tms ?? []} gaps={own?.gaps ?? []} series={own?.series} />
         </>
       );
     }
     const back = () => show(done(panel));
+    if (panel.t === "sets") {
+      const slot = panel.slot;
+      return (
+        <SavedSets
+          key={slot}
+          mon={mon}
+          build={buildOf(member, mon)}
+          linked={sets.some((set) => set.id === member.set) ? (member.set ?? null) : null}
+          sets={sets.filter((set) => set.species === member.species)}
+          teamId={page.id}
+          pokemonTags={tags.stored(tagKeyOf(slot) ?? "")}
+          forbidden={mon.forbidden}
+          onTags={setSetTags}
+          back={backLabel(panel)}
+          onBack={back}
+          onApply={(set) => {
+            const applied = applySet(slots, stocks, slot, set);
+            save(applied.slots);
+            return applied.left;
+          }}
+          onSaved={(set) => {
+            const linked = slots.map((one, at) => (at === slot && one ? { ...one, set: set.id } : one));
+            setSets((now) => [...now.filter((one) => one.id !== set.id), set]);
+            save(applyEverywhere(linked, stocks, set).slots);
+          }}
+          onChanged={() => setSetLoads((n) => n + 1)}
+        />
+      );
+    }
     if (panel.t === "set") {
       if (!isFree(member) || !spreadShown(member)) return null;
       return <SetEditor key={panel.slot} member={member} back={backLabel(panel)} onBack={back} onChange={(set) => save(setFree(slots, panel.slot, set))} />;
@@ -661,12 +764,30 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           {t.notSaved(failed)}
         </p>
       )}
+      {leftOut && (
+        <div role="status" className="flex items-start gap-3 rounded-xl border-2 border-warning bg-warning-soft px-3.5 py-2 text-sm text-warning-ink">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="font-heading text-lg">{t.leftOut(leftOut.set)}</span>
+            {leftOut.lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => setLeftOut(null)}
+            className="grid size-7 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent text-warning-ink outline-none hover:bg-warning/20 focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {wide ? (
         <>
           {cards}
           <section aria-label={t.analysis} className="flex flex-col gap-2.5 rounded-[18px] border-3 bg-card px-4 pt-3 pb-4">
             {size > TEAM_SIZE && <ScopeSwitch scope={pickMode ? "six" : "all"} filled={filledAt(slots).length} picked={picked.length} onScope={(scope) => choosePick({ ...pick, scope })} />}
-            <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} roomy />
+            <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} tagsOf={tagsOf} roomy />
           </section>
         </>
       ) : (
@@ -722,10 +843,15 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           anyPokemon={anyPokemon}
           pool={pool}
           freePool={freePool}
+          sets={owned ? sets : []}
+          onSetTags={owned ? setSetTags : undefined}
           onFreePool={owned ? chooseFreePool : setFreePool}
           onClose={() => setAdding(null)}
-          onPut={(slot, mon, source) => {
-            save(putMember(slots, slot, mon, source));
+          onPut={(slot, mon, source, set) => {
+            const put = putMember(slots, slot, mon, source);
+            const applied = set ? applySet(put, stocks, slot, set) : { slots: put, left: [] };
+            setLeftOut(set && applied.left.length > 0 ? { set: set.name, lines: applied.left } : null);
+            save(applied.slots);
             setAdding(null);
             setPanel({ t: "ana" });
             setGlow(slot);

@@ -268,6 +268,59 @@ export const team = pgTable(
   ],
 );
 
+export const pokemonSet = pgTable(
+  "pokemon_set",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    species: text("species").notNull(),
+    name: text("name").notNull(),
+    notes: text("notes").notNull().default(""),
+    item: text("item"),
+    ability: text("ability"),
+    nature: text("nature"),
+    moves: jsonb("moves").$type<(string | null)[]>().notNull(),
+    tags: jsonb("tags").$type<string[]>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [index("pokemon_set_owner_species_idx").on(table.ownerId, table.species), check("pokemon_set_moves", sql`jsonb_array_length(${table.moves}) = 4`)],
+);
+
+export const playerTag = pgTable(
+  "player_tag",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("player_tag_owner_id_idx").on(table.ownerId)],
+);
+
+export const pokemonTag = pgTable(
+  "pokemon_tag",
+  {
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    tags: jsonb("tags").$type<string[]>().notNull(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.key] })],
+);
+
 export const teamSource = pgTable(
   "team_source",
   {
