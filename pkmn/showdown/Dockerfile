@@ -35,6 +35,8 @@ COPY --from=sources /src/client ./
 COPY --from=sources /src/server ./caches/pokemon-showdown
 RUN npm ci --ignore-scripts --no-audit --no-fund \
  && npm ci --ignore-scripts --no-audit --no-fund --prefix caches/pokemon-showdown
+COPY pkmn/showdown/client/sprite-headers.mjs /configure/
+RUN node /configure/sprite-headers.mjs /client
 ARG CLIENT_HOST
 ARG SERVER_HOST
 ARG SERVER_PORT
@@ -43,6 +45,9 @@ COPY pkmn/showdown/client/configure.mjs pkmn/showdown/client/remote-teams.mjs pk
 RUN CLIENT_HOST="$CLIENT_HOST" SERVER_HOST="$SERVER_HOST" SERVER_PORT="$SERVER_PORT" node /configure/configure.mjs /client \
  && node /configure/remote-teams.mjs /client \
  && node build full --no-update \
+ && grep -q 'pikachu:{num:25,front:{w:' play.pokemonshowdown.com/data/pokedex-mini.js \
+ && grep -q 'pikachu:{num:25,front:{w:' play.pokemonshowdown.com/data/pokedex-mini-bw.js \
+ && rm -rf play.pokemonshowdown.com/sprites/ani play.pokemonshowdown.com/sprites/ani-back play.pokemonshowdown.com/sprites/gen5ani play.pokemonshowdown.com/sprites/gen5ani-back \
  && find play.pokemonshowdown.com -xtype l -delete \
  && cp -rL play.pokemonshowdown.com /out \
  && cp play.pokemonshowdown.com/caches/index-old.html /out/index.html \

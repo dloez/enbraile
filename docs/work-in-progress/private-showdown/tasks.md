@@ -21,23 +21,6 @@ The owner ran [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/de
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
 
-## Ship the client's mini Pokédex
-
-The client build never makes `data/pokedex-mini.js` and `data/pokedex-mini-bw.js`, which the client page and the replay viewer load first: locally and on `showdown.enbraile.vip` both answer the client's `index.html` (checked 2026-11-30, `text/html`, 6–7 KB), so the viewer logs a script error and draws still `gen5` sprites rather than animated ones ([The Private Showdown](../../pkmn/showdown/explanation/showdown.md), the replay paragraph), and until the full `pokedex.js` arrives the client has no species data. Upstream makes them with `build-tools/build-minidex` (it writes both files from the server's data), which `node build full --no-update` in `pkmn/showdown/Dockerfile` does not run.
-
-**Do:**
-- [ ] Run the client's own minidex step in the `client-build` stage, from the pinned server's data the image already fetches, so both files are built; fail the build if either is missing.
-- [ ] Update the replay paragraph and the client's build description in `docs/pkmn/showdown/explanation/showdown.md`.
-
-**Acceptance:**
-- Claude-run: the `client` and `client-local` targets build; `curl -sk https://localhost/data/pokedex-mini.js` answers JavaScript, not HTML; a stored replay opened on the local stack logs no script error and draws animated sprites.
-- Human-run: after the client deploy, a replay on `showdown.enbraile.vip` shows animated sprites.
-- Reuse: upstream `build-tools/build-minidex`; the existing `client-build` stage.
-- Neighbors: `client/remote-teams.mjs`, the other build-time step.
-- Forbidden: committing generated data files; a hand-written stand-in for the minidex.
-
-**Touches:** `pkmn/showdown/Dockerfile`, `docs/pkmn/showdown/explanation/showdown.md`
-
 ## Show open games' team sheets in Showdown
 
 In an open round or an open cup (`mode` `open`, `LEAGUE_MODES` in `pkmn/site/shared/league.ts`) each player may already see the other's team on the site, but in the battle Showdown's hover tooltip shows only what has been revealed. The owner wants the enemy team's whole set on hover in open games (owner, 2026-11-30). Showdown's own rule does it: "Force Open Team Sheets" (`forceopenteamsheets` in the pinned server's `data/rulesets.ts`) shows every Pokémon's species, item, ability and moves to both players at team preview, stats left out, and the client fills its tooltips from it (`showteam`). "Open Team Sheets" asks both players to accept, so the forced one fits a league rule.
@@ -55,7 +38,6 @@ In an open round or an open cup (`mode` `open`, `LEAGUE_MODES` in `pkmn/site/sha
 - Forbidden: revealing stats (EVs, IVs) to the opponent; a second room-id scheme that the finish route cannot map back to its game.
 
 **Touches:** `pkmn/site/shared/showdown.ts`, `pkmn/showdown/server/`, `pkmn/site/api/_lib/showdown.ts`, `pkmn/site/api/_lib/match.ts`, `docs/pkmn/series/1/`, `docs/pkmn/showdown/explanation/showdown.md`, `docs/pkmn/site/explanation/site.md`
-**After:** Ship the client's mini Pokédex
 
 ## Keep a free battle's replay on Upload
 
