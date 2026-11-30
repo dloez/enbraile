@@ -10,6 +10,7 @@ import { api, ApiError } from "@/lib/api";
 import { teamPage } from "@/lib/lazy-pages";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { SelectField } from "@/components/select-field";
 import { TwoBlocks } from "@/components/page-frames";
 import { spriteOfName } from "@/analysis/sprite";
 import { SnapshotMenu } from "@/teams/components/snapshot-menu";
@@ -176,12 +177,14 @@ export function sourceLine(team: Pick<TeamRow, "owner" | "series" | "sources" | 
 
 type Search = TeamsSearch;
 
-function kept(team: TeamRow, search: Search): boolean {
+const EVERYONE = "all";
+
+function kept(team: TeamRow, search: Search, owner: string | undefined): boolean {
   return (
     (search.series === undefined || team.series.includes(search.series)) &&
     (search.kind === undefined || teamKind(team) === search.kind) &&
     (search.state === undefined || team.state === search.state) &&
-    (search.player === undefined || team.owner.id === search.player)
+    (owner === undefined || team.owner.id === owner)
   );
 }
 
@@ -194,7 +197,8 @@ export function TeamsPage() {
   const me = data?.user;
   const navigate = useNavigate();
   const search = useSearch({ from: "/teams" });
-  const filter = search.player;
+  const playing = me !== undefined && !me.admin;
+  const filter = search.player === EVERYONE ? undefined : (search.player ?? (playing ? me.id : undefined));
   const [list, setList] = useState<TeamRow[] | null>(null);
   const [named, setNamed] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -207,7 +211,6 @@ export function TeamsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [waits, setWaits] = useState<TeamWait[]>([]);
   const listed = list !== null && list.length > 0;
-  const playing = me !== undefined && !me.admin;
 
   useEffect(() => {
     if (!playing) return;
@@ -265,7 +268,7 @@ export function TeamsPage() {
   }
 
   const player = me && !me.admin ? me : null;
-  const shown = (list ?? []).filter((team) => kept(team, search));
+  const shown = (list ?? []).filter((team) => kept(team, search, filter));
   const yours = player ? shown.filter((team) => team.owner.id === player.id) : [];
   const others = shown.filter((team) => team.owner.id !== player?.id);
   const filtered = Object.values(search).some((value) => value !== undefined);
@@ -274,7 +277,7 @@ export function TeamsPage() {
   if (named && named.id === unlisted) owners.set(named.id, named.name);
   if (player) owners.delete(player.id);
   const ownerOptions = [
-    { value: "", label: t.everyone },
+    { value: EVERYONE, label: t.everyone },
     ...(player ? [{ value: player.id, label: t.you(player.name) }] : []),
     ...[...owners].sort(([, a], [, b]) => a.localeCompare(b)).map(([value, label]) => ({ value, label })),
   ];
@@ -398,23 +401,19 @@ export function TeamsPage() {
               value={search.state ?? ""}
               onPick={(value) => refine({ state: value === "" ? undefined : (value as TeamState) })}
             />
-            <label className="flex flex-col gap-1.5 sm:min-h-13.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:border-3 sm:bg-ink sm:pr-1.5 sm:pl-3.5">
-              <span className="font-heading text-xl text-muted-foreground">{t.ownerFilter}</span>
-              <select
-                value={filter ?? ""}
-                onChange={(event) => refine({ player: event.target.value || undefined })}
+            <div className="flex flex-col gap-1.5 sm:min-h-13.5 sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-xl sm:border-3 sm:bg-ink sm:pr-1.5 sm:pl-3.5">
+              <span aria-hidden="true" className="font-heading text-xl text-muted-foreground">{t.ownerFilter}</span>
+              <SelectField
+                label={t.ownerFilter}
+                value={filter ?? EVERYONE}
+                onChange={(picked) => refine({ player: picked === (player?.id ?? EVERYONE) ? undefined : picked })}
+                options={ownerOptions}
                 className={cn(
-                  "min-h-12 cursor-pointer rounded-lg border-2 bg-card px-2.5 font-heading text-[1.375rem] text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10 sm:border-0",
-                  filter ? "sm:bg-border" : "sm:bg-transparent",
+                  "h-12! justify-between rounded-lg border-2 bg-card px-2.5 font-heading text-[1.375rem] font-normal text-white sm:h-10! sm:border-0",
+                  search.player !== undefined ? "sm:bg-border" : "sm:bg-transparent sm:hover:bg-cell",
                 )}
-              >
-                {ownerOptions.map((option) => (
-                  <option key={option.value} value={option.value} className="bg-ink">
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
           </div>
           <span role="status" className="font-heading text-[1.375rem] text-muted-foreground max-sm:flex-1 sm:flex-none">
             {t.shown(shown.length)}

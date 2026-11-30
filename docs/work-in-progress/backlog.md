@@ -4,18 +4,6 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 ## Questions
 
-### pkmn/site: where do a trainer's lives come from?
-
-The series page's trainer panel wants a trainer's lives, for a series that plays with a lives clause (series 1 plays without one), and nothing gives them yet. The rest of what the panel wants now comes from the snapshot, fainted Pokémon included, through a per-series ingestion mode ([The pkmn Site → Snapshots](../pkmn/site/explanation/site.md#snapshots), 2026-10-23). Raised in the site v2 design pass. _(owner, 2026-10-22)_
-
-### pkmn/site: what does the league do with a player who joins mid-league?
-
-A running series takes new players, and the [league](../pkmn/site/explanation/site.md#league) draws each round among the series' players. Open: whether a player added mid-league joins the draw from the next round, gets catch-up matches against those they missed, or stays out until the next series; and how the standings and the cup treat them. A player added to a running manual series now uploads their save before they reach the site, so they arrive with their snapshot ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)); the league still has to place them. Left open while scoping the league. _(owner, 2026-10-27)_
-
-### pkmn/site: fit the PC summary's "Add to team" strip?
-
-The "Add to team" menu in a PC summary shows each team as a strip of sprites that overlap and are trimmed about 4px top and bottom, with about three of six shown, as the frozen `pc.dc.html` draws it (`margin: -4px -9px 0 0` in a 76×24 strip). Every other sprite tile was fitted whole on 2026-10-29 at the owner's request, this one left as the exception ([Site Design System → Patterns](../pkmn/site/reference/design-system.md#patterns)). Fit it too, which changes its look, or keep the board's? _(raised 2026-10-29)_
-
 ### dj/bot: should disconnecting the bot by hand end the session?
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
@@ -140,6 +128,38 @@ The Accounts section of [The pkmn Site](../pkmn/site/explanation/site.md#account
 - Forbidden: a fourth formatter.
 
 **Touches:** `pkmn/site/src/league/eggs.tsx`, `pkmn/site/src/components/trainer-admin.tsx`
+
+### pkmn/site: show a trainer's lives from their save
+
+The owner settled where lives come from on 2026-11-30 ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "A trainer's lives come from their save"): Añil's save holds lives left in `$PokemonGlobal.challenge_lives` (-1 with the clause off; `plugins/Challenge Modes/002_Rule Select.rb`) and the starting count in `permalocke_max_shields` (`007_Permalocke.rb`). `series.dc.html` draws "Lives · <left> of <max>" in the trainer panel.
+
+**Do:**
+- [ ] Export both values into the snapshot ([Snapshot Format](../pkmn/site/reference/snapshot.md)), store them on `snapshot`, show the panel's lives line only for a save with the clause on, and add an admin override for lives left beside the fainted count.
+
+**Acceptance:**
+- Claude-run: `npm run gate`; through `verify-site`, a seeded snapshot with the clause on shows "Lives · N of M", series 1's show no lives line, and an admin's set count wins over the save's.
+- Human-run: none.
+- Reuse: the fainted override (`api/_lib/overrides.ts`, `TrainerAdmin`).
+- Neighbors: the Fainted tile.
+- Forbidden: a lives setting on the series.
+
+**Touches:** `pkmn/site/api/_lib/export/`, `pkmn/site/api/_lib/schema.ts`, `pkmn/site/drizzle/`, `pkmn/site/src/`, `docs/pkmn/site/`
+
+### pkmn/site: draw a player who joins mid-league from the next round
+
+Settled 2026-11-30 ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions), "A player added to a series whose league has started"): a late joiner is drawn from the next round, with no catch-up. Today `leagueOf` (`api/_lib/rounds.ts:20-37`) takes the league's players from those already in a round once one is open, so a player added afterwards is never drawn, and `pairsProblem` would refuse hand-set pairs that place them.
+
+**Do:**
+- [ ] Take the league's players from `series_player` for each new draw, redraw and hand-set pairs, and check the standings, profile record and cup's "Who enters" show the joiner.
+
+**Acceptance:**
+- Claude-run: `npm run gate`; through `verify-site`, add a seventh player to the seeded Series 1 after its rounds opened, open the next round and see them drawn (or resting), the draw repeating no pair; Set pairs places them; the Table lists them on their points.
+- Human-run: none.
+- Reuse: `drawRound`, `pairsProblem` (`shared/league.ts`).
+- Neighbors: joining mid-series's `needs_save` ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)).
+- Forbidden: catch-up matches.
+
+**Touches:** `pkmn/site/api/_lib/rounds.ts`, `pkmn/site/api/_lib/league.ts`, `docs/pkmn/site/explanation/site.md`
 
 ## Ideas
 

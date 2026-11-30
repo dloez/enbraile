@@ -9,6 +9,8 @@ import { addMember, isFree, newMember } from "@/teams/team";
 import { emptySlots, teamDone, teamList, teamMade, teamPage, type TeamRow } from "../../../shared/team";
 import { messages } from "../../../shared/i18n";
 
+const STRIP_SPRITES = 3;
+
 const t = messages({
   en: {
     failed: "Something went wrong",
@@ -93,6 +95,10 @@ export function AddToTeam({ mon, snapshot, teams, className }: { mon: Mon; snaps
             {teams.map((team) => {
               const filled = team.members.filter((m) => m !== null).length;
               const full = filled >= team.members.length;
+              const sprites = team.members.flatMap((species) => {
+                const sprite = species ? knownSpriteOfName(species) : null;
+                return sprite ? [sprite] : [];
+              });
               const off = full || busy;
               return (
                 <button
@@ -103,11 +109,13 @@ export function AddToTeam({ mon, snapshot, teams, className }: { mon: Mon; snaps
                   onClick={() => void into(team.id)}
                   className="flex min-h-13 cursor-pointer items-center gap-2.5 rounded-[9px] border-none bg-transparent px-2.5 text-left text-white outline-none enabled:hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:text-faint"
                 >
-                  <span className="flex h-6 w-19 flex-none overflow-hidden">
-                    {team.members.flatMap((species, at) => {
-                      const sprite = species ? knownSpriteOfName(species) : null;
-                      return sprite ? [<img key={at} src={sprite} alt="" className="-mt-1 mr-[-9px] size-8 flex-none [image-rendering:pixelated]" />] : [];
-                    })}
+                  <span className="flex h-6 w-24 flex-none items-center">
+                    {sprites.slice(0, STRIP_SPRITES).map((sprite, at) => (
+                      <img key={at} src={sprite} alt="" className="size-6 flex-none object-contain [image-rendering:pixelated]" />
+                    ))}
+                    {sprites.length > STRIP_SPRITES && (
+                      <span className="ml-0.5 font-heading text-lg leading-none text-muted-foreground">+{sprites.length - STRIP_SPRITES}</span>
+                    )}
                   </span>
                   <span className="min-w-0 flex-1 truncate font-heading text-2xl leading-none">{team.name}</span>
                   <span className="flex-none font-heading text-[1.1875rem] text-muted-foreground">{full ? t.fullMark : `${filled}/${team.members.length}`}</span>

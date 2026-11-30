@@ -197,6 +197,7 @@ Its last sentence, an optional weekly fight against an AI for an egg or the next
 ### The League
 
 - **Five league rounds, after gyms 1, 2, 3, 5 and 7,** among the 6 players. Gyms 4, 6 and 8 open no round. _(owner, 2026-10-22; replaces one round per gym, 8 in all)_ Pairings are announced on Fridays, and in every round each player meets an opponent they have not fought yet, so the 5 rounds cover every opponent once.
+- **A player who joins mid-league plays from the next round drawn,** with no catch-up matches against those they missed; the table ranks them on the points they earn, and they may enter the final tournament like anyone. _(owner, 2026-11-30)_
 - **Every match is a Bo3 on Pokémon Showdown,** "[Gen 9] Custom Game", with Species Clause, Sleep Clause, OHKO Clause and Evasion Moves Clause, and team preview on. Custom Game accepts the export's Level 50 Gen 1–5 teams.
 - **The two players may agree to change their match's rules.** The format and clauses above are the default; a pair may play their league match under other rules only if both agree. _(owner, 2026-10-22)_
 - **Before a match each player knows the other's box sheet, not their team:** every species they own, each one's possible abilities (base and hidden, not which one it has), their item bag and their TMs. Moves, the chosen ability and which 6 they bring are seen only in battle and at team preview. _(owner, 2026-10-17)_

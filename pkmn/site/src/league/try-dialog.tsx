@@ -360,25 +360,23 @@ export function TryDialog({
                     ) : (
                       <span className="grid h-15 place-items-center text-center text-xs font-bold text-muted-foreground">{member.name}</span>
                     )}
-                    <select
-                      aria-label={t.whereFell(member.name)}
-                      value={combat ?? 0}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
+                    <SelectField
+                      label={t.whereFell(member.name)}
+                      value={String(combat ?? 0)}
+                      onChange={(picked) => {
+                        const value = Number(picked);
                         setFell((now) => now.map((c, i) => (i === at ? (value > 0 ? value : null) : c)));
                       }}
+                      options={[
+                        { value: "0", label: t.stood },
+                        ...Array.from({ length: last }, (_, i) => i + 1).map((c) => ({ value: String(c), label: t.fellIn(c) })),
+                      ]}
+                      size="sm"
                       className={cn(
-                        "min-h-9 w-full cursor-pointer rounded-lg border-2 border-cell-hi bg-ink text-center font-heading text-lg outline-none focus-visible:border-primary",
+                        "h-9! w-full justify-center gap-1 rounded-lg border-2 border-cell-hi px-1.5 font-heading text-lg font-normal",
                         combat ? "text-coral" : "text-green",
                       )}
-                    >
-                      <option value={0}>{t.stood}</option>
-                      {Array.from({ length: last }, (_, i) => i + 1).map((c) => (
-                        <option key={c} value={c}>
-                          {t.fellIn(c)}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                 );
               })}

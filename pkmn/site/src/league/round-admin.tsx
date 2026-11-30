@@ -4,6 +4,7 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { SelectField } from "@/components/select-field";
 import { messages } from "../../shared/i18n";
 import {
   type LeagueMode,
@@ -210,18 +211,14 @@ export function PairsCard({
     return at === undefined ? null : t.met(at);
   };
   const pick = (value: string, onPick: (id: string) => void, label: string) => (
-    <select
-      aria-label={label}
+    <SelectField
+      label={label}
       value={value}
-      onChange={(event) => onPick(event.target.value)}
-      className="min-h-8 min-w-0 flex-1 cursor-pointer rounded-lg border-2 border-cell-hi bg-ink px-1 font-heading text-xl text-foreground outline-none focus-visible:border-primary"
-    >
-      {players.map((id) => (
-        <option key={id} value={id}>
-          {nameOf(id)}
-        </option>
-      ))}
-    </select>
+      onChange={onPick}
+      options={players.map((id) => ({ value: id, label: nameOf(id) }))}
+      size="sm"
+      className="h-8! min-w-0 flex-1 justify-between rounded-lg border-2 border-cell-hi px-1.5 font-heading text-xl font-normal"
+    />
   );
   return (
     <section aria-label={t.round(round.number)} className="flex flex-col gap-2 rounded-[18px] border-3 border-primary bg-card px-3 pt-3 pb-3.5 sm:gap-2.5 sm:px-3.5 sm:pt-3.5 sm:pb-4">
