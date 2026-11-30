@@ -276,7 +276,7 @@ export function LeagueMatchPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [choice, setChoice] = useState<Choice>({ key: "", ban: null, six: null });
   const path = `/series/${encodeURIComponent(number)}/league/matches/${encodeURIComponent(id)}`;
-  const live = match?.draft?.open ?? false;
+  const live = (match?.draft?.open ?? false) || (match?.showdown ?? null) !== null;
 
   useEffect(() => {
     setMatch(null);
