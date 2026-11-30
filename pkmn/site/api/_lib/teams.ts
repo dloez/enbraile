@@ -655,6 +655,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         missing: s.missing,
         costs: s.abilitySetas === null || s.mintPrice === null ? DEFAULT_COSTS : { abilitySetas: s.abilitySetas, mintPrice: s.mintPrice },
         spreadHidden: !shown,
+        buildsShown: shown ? null : [...members],
       };
     }),
     homeSeries,

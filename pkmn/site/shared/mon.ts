@@ -102,6 +102,7 @@ const monFields = {
   free: z.boolean(),
   fainted: z.boolean(),
   spreadHidden: z.boolean(),
+  buildHidden: z.boolean(),
   personalId: z.int().nullable(),
   forbidden: z.boolean(),
 };

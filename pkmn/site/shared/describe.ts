@@ -141,7 +141,7 @@ export function defensesOf(types: readonly string[], abilities: readonly Ability
   return Object.fromEntries(TYPES.map((attack) => [attack, damageTaken(9, attack, types, current?.id ?? null)]));
 }
 
-export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false): Mon {
+export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false, buildHidden = false): Mon {
   const entry = gen.species.get(p.species);
   const types = p.types.map(typeName);
   const showdownTypes = entry.exists ? [...entry.types] : null;
@@ -185,6 +185,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     free: false,
     fainted,
     spreadHidden,
+    buildHidden,
     personalId: p.personalId ?? null,
     forbidden: isForbidden(entry),
   };
@@ -261,14 +262,14 @@ export function describeMove(id: string): MoveInfo {
   };
 }
 
-function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHidden: boolean): Mon[] {
-  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden)]));
+function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHidden: boolean, buildHidden: boolean): Mon[] {
+  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden, buildHidden)]));
 }
 
-export function describePc(sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] }, spreadHidden = false): PcView {
-  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden));
+export function describePc(sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] }, spreadHidden = false, buildHidden = false): PcView {
+  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden, buildHidden));
   return packPc(
-    [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden)],
+    [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden, buildHidden)],
     fightItems(sheet.items).map(describeItem),
     sheet.tms.map(describeTm),
     setasOf(sheet.items),

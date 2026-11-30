@@ -117,7 +117,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     milestones: taken.map((m) => ({ name: m.milestone, taken: m.snapshotId !== null })),
     milestone: held ? (chosen?.milestone ?? null) : null,
     snapshotId: held ? (chosen?.snapshotId ?? null) : null,
-    pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutBuild(withoutSpreads(held.data)), !shown) : null,
+    pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutBuild(withoutSpreads(held.data)), !shown, !shown) : null,
     missing: held?.missing ?? null,
   };
   return c.json(page);

@@ -140,6 +140,7 @@ export const teamSource = teamSourceRow.extend({
   missing: exportReport.nullable(),
   costs: gameCosts,
   spreadHidden: z.boolean(),
+  buildsShown: z.array(z.int()).nullable(),
 });
 
 export const teamPage = z.object({
