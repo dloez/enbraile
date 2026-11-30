@@ -131,7 +131,7 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
       })}
     </ol>
   );
-  const place = "absolute right-8 bottom-0 hidden w-100 animate-in duration-300 fade-in motion-reduce:animate-none lg:block";
+  const place = "absolute right-8 bottom-0 hidden w-100 lg:block";
   return (
     <Link to="/series/$number/league" params={{ number: String(number) }} aria-label={label} className={cn("group rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50", place)}>
       {steps}
