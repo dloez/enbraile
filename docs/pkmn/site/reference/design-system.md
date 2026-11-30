@@ -75,6 +75,7 @@ All in `src/index.css`'s `:root`; Tailwind sees each as `--color-<name>` through
 | `chart-2` | `var(--green)` | The "good for us" side: resistances, super-effective coverage, a nature's lowered stat, speed bars, series 2 |
 | `chart-3` | `var(--subtle)` | Neutral: ordinary bars, coverage lines, tag text, series 3 |
 | `chart-4` | `var(--destructive)` | Series 4 |
+| `compare-1` to `compare-6` | cyan, orange, `var(--player-5)`, green, coral, yellow | One Pokémon each in Compare stats, in that order, each bar led by its sprite since green and coral are close for deuteranopes |
 
 Scales of one hue are built with opacity on the token (`bg-chart-2/10`, `/15`, `/25`, `/35`, `/40`; `bg-destructive/45`) or, for a continuous value, `color-mix(in oklch, var(--chart-2) N%, transparent)`.
 
