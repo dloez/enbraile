@@ -37,7 +37,9 @@ docker compose --env-file .env.local --profile showdown up -d --wait --build
 The first build fetches both upstream repositories at their pinned commits and builds the client's dex data, a few minutes; later builds reuse the cache. It starts the site's Postgres and MinIO too, and adds:
 
 - `showdown`, the server, on `SHOWDOWN_PORT` (8000), checking assertions against the site's key;
-- `showdown-client`, the client at `https://localhost`, on port 443, whose `/~~enbraile/action.php` goes to the site's `/api/showdown/action.php` on `API_PORT` (8787) on the host.
+- `showdown-client`, the client at `https://localhost`, on port 443, whose `/~~enbraile/action.php` goes to the site's `/api/showdown/action.php` on `API_PORT` (8787) on the host, and whose `/sprites/` and `/audio/` go to MinIO's `showdown-assets` bucket.
+
+The bucket starts empty. Fill it once per stack with [How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md) step 2; until then battles and replays play without sprites or sound. Deleting the stack's data with `down -v` empties it again.
 
 `--env-file .env.local` hands Compose the public key, and the ports when `.env.local` sets them: for a second stack, put `COMPOSE_PROJECT_NAME`, `POSTGRES_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` and `SHOWDOWN_PORT` in `.env.local`. The client is built for its server's port, so changing `SHOWDOWN_PORT` needs `--build`. The client has to stay on port 443 ([why](../explanation/showdown.md#the-client)).
 
@@ -78,4 +80,4 @@ Add `-v` to delete the site's data as well.
 | Sign-in calls answer 502 | The site's API is not running on `API_PORT`, or `.env.local`'s `API_PORT` differs from the one the stack was started with. |
 | A ready league game's battle never starts, and `docker compose logs showdown` reads "League game for <id>: the site answered 401" | `SHOWDOWN_SECRET` was added after the server or `npm run dev` started: `up -d` again and restart `npm run dev`. |
 | A battle ended but its game was not recorded, and `docker compose logs showdown` reads "League battle <room>: …" | The site's API is not running, or it refused the finish: the log line names its status. A tie or a game an admin recorded first is stored and not recorded; its row in `showdown_battle` says which (`outcome`). |
-| Sprites and sounds are missing | They come from `play.pokemonshowdown.com` through the client's proxy; the machine needs internet access. |
+| Sprites and sounds are missing, and `/sprites/…` answers `404` | The local mirror is empty: run [How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md) step 2. |

@@ -39,14 +39,15 @@ ARG CLIENT_HOST
 ARG SERVER_HOST
 ARG SERVER_PORT
 COPY pkmn/site/shared/showdown.ts /configure/showdown.ts
-COPY pkmn/showdown/client/configure.mjs /configure/configure.mjs
+COPY pkmn/showdown/client/configure.mjs pkmn/showdown/client/rehost.mjs /configure/
 RUN CLIENT_HOST="$CLIENT_HOST" SERVER_HOST="$SERVER_HOST" SERVER_PORT="$SERVER_PORT" node /configure/configure.mjs /client \
  && node build full --no-update \
  && find play.pokemonshowdown.com -xtype l -delete \
  && cp -rL play.pokemonshowdown.com /out \
  && cp play.pokemonshowdown.com/caches/index-old.html /out/index.html \
  && cp play.pokemonshowdown.com/caches/crossprotocol.html /out/crossprotocol.html \
- && rm -rf /out/caches /out/src
+ && rm -rf /out/caches /out/src \
+ && node /configure/rehost.mjs /out "$CLIENT_HOST"
 
 FROM scratch AS client
 COPY --from=client-build /out /

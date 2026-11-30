@@ -37,7 +37,7 @@ services:
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint: ["sh", "-c", "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/pkmn-site"]
+    entrypoint: ["sh", "-c", "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/pkmn-site && mc mb --ignore-existing local/showdown-assets && mc anonymous set download local/showdown-assets"]
     restart: "no"
 
   showdown:
@@ -74,6 +74,10 @@ services:
         SERVER_PORT: ${SHOWDOWN_PORT:-8000}
     environment:
       SITE_API_URL: http://host.docker.internal:${API_PORT:-8787}
+      SHOWDOWN_ASSETS_URL: http://minio:9000/showdown-assets
+    depends_on:
+      bucket:
+        condition: service_completed_successfully
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:

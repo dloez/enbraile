@@ -5,7 +5,7 @@
 The deploy landed built but not live (cf6d53f): its steps need accounts the repository does not hold, so they are the owner's, in [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md). The landed entry's human-run checks left the queue with it; this entry holds them until a game night can be played on the private Showdown ([Discovery → Goal](discovery.md#goal)).
 
 **Needs the author:**
-- Have you run How to Deploy the Private Showdown, steps 1 to 10 (the production key pair and `SHOWDOWN_SECRET`, the Funnel tag and key, the 1Password item, the `dloez` manifests, the first image, the Vercel project, the DNS record, the repository variables, the site's redeploy, and `SHOWDOWN_PROXY_IPS`)? Say when, and which step failed if one did.
+- Have you run How to Deploy the Private Showdown, steps 1 to 10 (the production key pair and `SHOWDOWN_SECRET`, the Funnel tag and key, the 1Password item, the `dloez` manifests, the first image, the Vercel project, the DNS record, the sprite and sound mirror from [How to Mirror Showdown's Sprites and Sounds](../../pkmn/showdown/how-to/mirror-showdown-assets.md) with `SHOWDOWN_ASSETS_URL`, the repository variables, the site's redeploy, and `SHOWDOWN_PROXY_IPS`)? Say when, and which step failed if one did.
 
 **Do:**
 - [ ] Once the owner says so, run the how-to's Verification against production, and fix the how-to wherever a step did not match what the owner saw.
@@ -22,25 +22,6 @@ The deploy landed built but not live (cf6d53f): its steps need accounts the repo
 - Forbidden: a secret or a tailnet name in the repository; a proxied (orange-cloud) DNS record.
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-
-## Play replays without pokemonshowdown.com
-
-This entry makes replays permanent ([Discovery → Product](discovery.md#product)). The client project serves the viewer's scripts, `/sprites` and `/audio` from our own copy: the scripts from the client build, and the sprites and sounds, which are not in the client repository, from a mirror in B2. A replay then loads nothing from `pokemonshowdown.com`. Today both `/sprites/` and `/audio/` are proxied to `play.pokemonshowdown.com`: by a rewrite in `pkmn/showdown/client/vercel.json` in production, and by `location` blocks in `client/default.conf.template` locally.
-
-**Do:**
-- [ ] Mirror Showdown's `sprites/` (what the viewer asks for) and `audio/` into a B2 bucket with a one-off script in `pkmn/showdown/scripts/` that can be run again. Measure the size and record it. The site's B2 store hands out only signed URLs (`downloadUrl` in `pkmn/site/api/_lib/files.ts`), and a Vercel rewrite cannot sign, so whatever the rewrites point at must be readable without signing: a publicly readable bucket or prefix, or a route that redirects to a signed URL, chosen in this entry.
-- [ ] Point the `/sprites/*` and `/audio/*` rewrites in `client/vercel.json` and the two `location` blocks in `client/default.conf.template` at the mirror, and make sure the build (`client/configure.mjs`) rewrites every `pokemonshowdown.com` host in the viewer.
-- [ ] Document the mirror and how to refresh it in `docs/pkmn/showdown/`, replacing what `showdown.md` (The Client, In Production) and `run-showdown-locally.md` (the sprites row of Troubleshooting) say about `play.pokemonshowdown.com`.
-
-**Acceptance:**
-- Claude-run: the `pkmn/showdown` image builds; open a stored replay in the Playwright browser with every request to `*.pokemonshowdown.com` blocked, and see it play with sprites, backgrounds and sound; the network log shows no request there.
-- Human-run: none.
-- Reuse: the B2 store's credentials and conventions (`pkmn/site/api/_lib/files.ts`, [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage)).
-- Neighbors: the game zips served from B2.
-- Forbidden: sprites committed to git; hotlinks left to `pokemonshowdown.com`.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/compose.yaml`, `.github/workflows/pkmn-showdown-client.yml`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-**After:** Record a finished league battle and keep its log
 
 ## Show a player's site teams in Showdown's teambuilder
 

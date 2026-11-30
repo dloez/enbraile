@@ -80,7 +80,7 @@ gh variable set SHOWDOWN_SERVER_HOST --body showdown.<tailnet>.ts.net
 gh workflow run pkmn-showdown-client.yml
 ```
 
-`SHOWDOWN_SERVER_HOST` is the Funnel address from step 4, which the client is built to connect to on port 443. Neither value is secret, but both are only known once the project and the pod exist. The `showdown client deploy` workflow fails at once, naming the variable, while either is unset. Changing the server's address takes setting the variable again and rerunning the workflow.
+Before running the workflow, make the sprite and sound mirror ([How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md), steps 1 and 2) and set the third variable the workflow needs, `SHOWDOWN_ASSETS_URL`, as its step 3 says; its workflow run is then this step's. `SHOWDOWN_SERVER_HOST` is the Funnel address from step 4, which the client is built to connect to on port 443. None of the three is secret, but each is only known once the project, the pod or the bucket exists. The `showdown client deploy` workflow fails at once, naming the variable, while any of the three is unset. Changing the server's address takes setting the variable again and rerunning the workflow.
 
 ### 9. Redeploy the site
 
@@ -100,6 +100,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.<tailnet>.ts.net/` prints `200`. The first request after the pod starts is slow while it gets its certificate.
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.enbraile.vip/` prints `200`, and the page is Showdown's client.
 - `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc'` prints `]{"loggedin":false,"username":"","assertion":""}`. Sent again with your session cookie, the cookie whose name ends in `enbraile.session_token`, copied from the browser on `pkmn.enbraile.vip`, as `-H 'Cookie: <name>=<value>'`, it prints `"loggedin":true` and your site name. That second answer is the rewrite carrying the cookie to the site.
+- `curl -sI https://showdown.enbraile.vip/sprites/ani/pikachu.gif` answers `200` with `Content-Type: image/gif`, served from the mirror.
 - `curl -s https://showdown.enbraile.vip/replays/none` prints the site's `{"error":…}` answer for a signed-out reader, not the client's page: the replay rewrite reaches the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and as an admin `/whois <you>` answers "Global Administrator (~)".
 - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.

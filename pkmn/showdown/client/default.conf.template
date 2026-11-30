@@ -16,15 +16,11 @@ server {
     }
 
     location /sprites/ {
-        proxy_pass https://play.pokemonshowdown.com;
-        proxy_ssl_server_name on;
-        proxy_set_header Host play.pokemonshowdown.com;
+        proxy_pass ${SHOWDOWN_ASSETS_URL}/sprites/;
     }
 
     location /audio/ {
-        proxy_pass https://play.pokemonshowdown.com;
-        proxy_ssl_server_name on;
-        proxy_set_header Host play.pokemonshowdown.com;
+        proxy_pass ${SHOWDOWN_ASSETS_URL}/audio/;
     }
 
     location / {

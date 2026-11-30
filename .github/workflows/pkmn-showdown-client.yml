@@ -20,6 +20,7 @@ env:
   VERCEL_ORG_ID: team_EkfgysYGBTjvtgAarbJ8H6JU
   VERCEL_PROJECT_ID: ${{ vars.SHOWDOWN_VERCEL_PROJECT_ID }}
   SERVER_HOST: ${{ vars.SHOWDOWN_SERVER_HOST }}
+  SHOWDOWN_ASSETS_URL: ${{ vars.SHOWDOWN_ASSETS_URL }}
 
 jobs:
   deploy:
@@ -29,6 +30,7 @@ jobs:
       - run: |
           test -n "$VERCEL_PROJECT_ID" || { echo "::error::set the repository variable SHOWDOWN_VERCEL_PROJECT_ID"; exit 1; }
           test -n "$SERVER_HOST" || { echo "::error::set the repository variable SHOWDOWN_SERVER_HOST"; exit 1; }
+          test -n "$SHOWDOWN_ASSETS_URL" || { echo "::error::set the repository variable SHOWDOWN_ASSETS_URL"; exit 1; }
       - run: >-
           docker buildx build
           --file pkmn/showdown/Dockerfile
@@ -38,7 +40,7 @@ jobs:
           --build-arg SERVER_PORT=443
           --output type=local,dest="$RUNNER_TEMP/client"
           .
-      - run: cp pkmn/showdown/client/vercel.json "$RUNNER_TEMP/client/vercel.json"
+      - run: envsubst '$SHOWDOWN_ASSETS_URL' < pkmn/showdown/client/vercel.json > "$RUNNER_TEMP/client/vercel.json"
       - uses: actions/setup-node@v5
         with:
           node-version: 24

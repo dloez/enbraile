@@ -28,7 +28,7 @@ From `pkmn/site/`:
 docker compose up -d --wait
 ```
 
-`compose.yaml` runs Postgres (database `pkmn`, user and password `postgres`) on port 5432 and MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket and exits. `--wait` returns once both are healthy. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `POSTGRES_PORT`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command, and match `DATABASE_URL` in step 3.
+`compose.yaml` runs Postgres (database `pkmn`, user and password `postgres`) on port 5432 and MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket, and the private Showdown's public `showdown-assets` sprite mirror ([The Private Showdown → Sprites and Sounds](../../showdown/explanation/showdown.md#sprites-and-sounds)), and exits. `--wait` returns once both are healthy. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `POSTGRES_PORT`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command, and match `DATABASE_URL` in step 3.
 
 `docker compose down -v` stops it and deletes its data; step 3's commands then bring back a known state.
 
