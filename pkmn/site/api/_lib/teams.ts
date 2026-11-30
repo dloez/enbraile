@@ -581,9 +581,7 @@ teams.get("/to-build", async (c) => {
   return c.json({ count });
 });
 
-teams.get("/:id", async (c) => {
-  const reader = await viewer(c.req.raw);
-  if (!reader) return c.json({ error: t(c).signIn }, 401);
+export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage | null> {
   const [row] = await db
     .select({
       id: team.id,
@@ -602,8 +600,8 @@ teams.get("/:id", async (c) => {
     })
     .from(team)
     .innerJoin(user, eq(user.id, team.ownerId))
-    .where(and(eq(team.id, c.req.param("id")), await teamsSeenBy(reader)));
-  if (!row) return c.json({ error: t(c).noTeam }, 404);
+    .where(and(eq(team.id, id), await teamsSeenBy(reader)));
+  if (!row) return null;
   const sources = await db
     .select({
       ...sourceColumns,
@@ -666,6 +664,14 @@ teams.get("/:id", async (c) => {
     freePool: row.freePool,
     updatedAt: row.updatedAt.toISOString(),
   };
+  return page;
+}
+
+teams.get("/:id", async (c) => {
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const page = await teamPageOf(c.req.param("id"), reader);
+  if (!page) return c.json({ error: t(c).noTeam }, 404);
   return c.json(page);
 });
 

@@ -51,6 +51,7 @@ services:
       SHOWDOWN_LOGIN_SERVER: http://host.docker.internal:${API_PORT:-8787}/api/showdown/
       SHOWDOWN_LOGIN_KEY_ALGO: RSA-SHA256
       SHOWDOWN_LOGIN_PUBLIC_KEY: ${SHOWDOWN_LOGIN_PUBLIC_KEY:?set SHOWDOWN_LOGIN_PUBLIC_KEY in .env.local and pass --env-file .env.local}
+      SHOWDOWN_SECRET: ${SHOWDOWN_SECRET:-}
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:

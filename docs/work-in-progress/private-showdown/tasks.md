@@ -1,30 +1,5 @@
 # Private Showdown — Tasks
 
-## Start a league game's battle from the match page
-
-Once a game's sixes are in (a round match's locked round team, or a cup game's picks after the bans), the match page's "Game <n> · Play" panel gives each player a Play link to the private Showdown. As soon as both players are connected, the server creates the battle with their sixes ([Discovery → Product](discovery.md#product)), and no challenge is sent. The link to watch, and the battle room itself, follow the match page's visibility: a hidden pair's battle is hidden, and admins always see it. "Copy my 6 for Showdown" stays as the public Showdown fallback.
-
-**Do:**
-- [ ] Add a site route behind `SHOWDOWN_SECRET`. It answers a connected user's ready game (its battle format, both players and both sixes' Showdown text) and who may watch it.
-- [ ] In the server's plugin, on a user's connect or rename, ask the site for that user's ready game. Once both of its players are connected, create the battle with `Rooms.createBattle`, its teams packed from the text, and make it `hidden` for a hidden pair. Never create a second battle for a game that already has one running.
-- [ ] Add the Play and watch links to the match page's play panel. Its look comes from the match boards' `MatchPlay`, extended in the design system's terms.
-- [ ] Update `docs/pkmn/site/explanation/site.md`'s match page and `docs/pkmn/showdown/`.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate`.
-  - Through `verify-site`, on a seeded round match with both teams locked, open Play as both players and see the battle start with exactly each locked six.
-  - On a seeded open cup game, after the bans and picks, see that its battle has the picked sixes.
-  - A third player can watch an open round's battle but not a closed round's hidden pair.
-  - Reloading a player's tab does not start a second battle.
-- Human-run: none until the next game night.
-- Reuse: `matchOf` and the match page's read, `pairsHidden`, the sixes' Showdown text from the team page's export, and `SHOWDOWN_FORMAT`/`SHOWDOWN_CLAUSES`.
-- Neighbors: Showdown's tournaments, which create their battles the same way (server `server/tournaments/index.ts`).
-- Forbidden: a second rule for who sees a match; Showdown's `Best Of = 3`; teams typed or pasted by the player.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/src/`, `docs/pkmn/site/`, `docs/pkmn/showdown/`, `docs/pkmn/site/reference/design-system.md`
-**After:** Run the private Showdown at showdown.enbraile.vip
-
 ## Record a finished league battle and keep its log
 
 When a league or cup battle ends, the server posts its battle id, winner, each side's Pokémon left and its full log to the site. The site stores the log in B2, records the game through `recordGame` as the admin's editor does, and sets the game's replay link to the site's own replay page ([Discovery → Product](discovery.md#product)). The replay page renders the stored log with the client's viewer, and its visibility follows the match page. In this entry the page still borrows sprites from pokemonshowdown.com; the next entry mirrors them. Since how a match is played changes, the rulebook changes in the same change.

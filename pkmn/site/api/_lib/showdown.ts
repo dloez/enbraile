@@ -1,11 +1,15 @@
-import { createPrivateKey, type KeyObject, sign } from "node:crypto";
-import { or, eq } from "drizzle-orm";
+import { createPrivateKey, type KeyObject, sign, timingSafeEqual } from "node:crypto";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_SERVER_ID } from "../../shared/showdown.js";
+import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom } from "../../shared/showdown.js";
 import { auth } from "./auth.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { user } from "./schema.js";
+import { matchOf } from "./league.js";
+import { readyGame, type ReadyGame, type ReadySix } from "./match.js";
+import { cup, leagueMatch, leagueRound, series, user } from "./schema.js";
+import type { SeriesRow, Viewer } from "./series-data.js";
+import { teamPageOf } from "./teams.js";
 
 const NAME_LENGTH = 18;
 const PLAYER = "2";
@@ -22,6 +26,7 @@ const t = says({
     badChallenge: "The Showdown server sent a broken challenge. Reload the page.",
     noKey: "The site has no Showdown login key.",
     unknown: "The site does not answer this Showdown request.",
+    notServer: "Only the Showdown server may ask this.",
   },
   es: {
     signIn: "Inicia sesión primero en la web y vuelve a cargar Showdown.",
@@ -33,6 +38,7 @@ const t = says({
     badChallenge: "El servidor de Showdown envió un reto roto. Vuelve a cargar la página.",
     noKey: "La web no tiene clave de inicio de sesión de Showdown.",
     unknown: "La web no responde a esta petición de Showdown.",
+    notServer: "Solo el servidor de Showdown puede preguntar esto.",
   },
 });
 
@@ -121,4 +127,87 @@ showdown.on(["GET", "POST"], "/action.php", async (c) => {
   }
   if (query.act === "getteams") return c.text(dispatch({ teams: [] }));
   return c.text(dispatch({ actionerror: t(c).unknown }));
+});
+
+function fromServer(c: Context): boolean {
+  const secret = process.env.SHOWDOWN_SECRET;
+  if (!secret) return false;
+  const want = Buffer.from(`Bearer ${secret}`);
+  const given = Buffer.from(c.req.header("authorization") ?? "");
+  return want.length === given.length && timingSafeEqual(want, given);
+}
+
+type Allowed = { id: string; name: string; admin: boolean };
+
+async function allowedUsers(): Promise<(Allowed & { showdown: string })[]> {
+  const rows = await db.select({ id: user.id, name: user.name, admin: user.admin }).from(user).where(or(eq(user.admin, true), eq(user.allowed, true)));
+  return rows.map((row) => ({ id: row.id, name: row.name, admin: Boolean(row.admin), showdown: toID(showdownName(row.name)) }));
+}
+
+type Playable = { match: typeof leagueMatch.$inferSelect; row: SeriesRow; ready: ReadyGame };
+
+async function playable(): Promise<Playable[]> {
+  const rows = await db
+    .select({ match: leagueMatch, row: series })
+    .from(leagueMatch)
+    .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .where(and(isNull(leagueMatch.gamesA), ne(series.state, "draft")));
+  const games: Playable[] = [];
+  for (const { match, row } of rows) {
+    const ready = await readyGame(db, match);
+    if (ready) games.push({ match, row, ready });
+  }
+  return games;
+}
+
+async function sixText(six: ReadySix, owner: Viewer): Promise<string> {
+  const page = await teamPageOf(six.team, owner);
+  if (!page) return "";
+  const { liveSlots, stockOf } = await import("../../shared/member-mon.js");
+  const { showdownTeam } = await import("../../shared/showdown-team.js");
+  const stocks = new Map(page.sources.map((source) => [source.id, stockOf(source)]));
+  return showdownTeam(
+    liveSlots(page.slots, stocks).map((member, at) => (six.slots.includes(at) ? member : null)),
+    stocks,
+  );
+}
+
+async function battleOf(game: Playable, everyone: (Allowed & { showdown: string })[]) {
+  const owners = await db.select({ id: user.id, name: user.name, admin: user.admin }).from(user).where(inArray(user.id, game.ready.sixes.map((six) => six.player)));
+  const players = [];
+  for (const six of game.ready.sixes) {
+    const owner = owners.find((one) => one.id === six.player);
+    if (!owner) return null;
+    const team = await sixText(six, { id: owner.id, admin: owner.admin });
+    if (!team) return null;
+    players.push({ id: toID(showdownName(owner.name)), team });
+  }
+  const readers = everyone.filter((one) => !one.admin);
+  const seen = [];
+  for (const one of readers) if (await matchOf(game.row, game.match.id, one)) seen.push(one.showdown);
+  return {
+    room: showdownBattleRoom(game.match.id, game.ready.number),
+    format: SHOWDOWN_PRESET,
+    players,
+    watchers: seen.length === readers.length ? null : seen,
+  };
+}
+
+showdown.get("/players/:userid", async (c) => {
+  if (!fromServer(c)) return c.json({ error: t(c).notServer }, 401);
+  const everyone = await allowedUsers();
+  const asked = everyone.filter((one) => one.showdown === c.req.param("userid"));
+  if (asked.length !== 1) return c.json({ games: [], watch: [] });
+  const [asker] = asked;
+  const battles = [];
+  const watch = [];
+  for (const game of await playable()) {
+    if (game.match.playerA === asker.id || game.match.playerB === asker.id) {
+      const battle = await battleOf(game, everyone);
+      if (battle) battles.push(battle);
+    } else if (await matchOf(game.row, game.match.id, asker)) watch.push(showdownBattleRoom(game.match.id, game.ready.number));
+  }
+  return c.json({ games: battles, watch });
 });

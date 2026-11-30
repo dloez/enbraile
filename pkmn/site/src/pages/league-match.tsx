@@ -5,7 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { listPage, toolPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { MatchFrame } from "@/components/page-frames";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Placeholder } from "@/components/placeholder";
 import { SummaryBody, SummaryHead } from "@/components/pc/summary";
@@ -115,6 +115,8 @@ const t = messages({
     notBrought: "Not brought",
     onShowdown: "On Showdown",
     clauses: (clauses: readonly string[]) => [...clauses, "team preview"].join(" · "),
+    play: "Play on our Showdown",
+    watch: "Watch on our Showdown",
     copySix: `Copy my ${CUP_BROUGHT} for Showdown`,
     copied: "Copied",
     copyFailed: "Copy failed",
@@ -197,6 +199,8 @@ const t = messages({
     notBrought: "No va",
     onShowdown: "En Showdown",
     clauses: (clauses: readonly string[]) => [...clauses, "vista previa de equipos"].join(" · "),
+    play: "Jugar en nuestro Showdown",
+    watch: "Ver en nuestro Showdown",
     copySix: `Copiar mis ${CUP_BROUGHT} para Showdown`,
     copied: "Copiado",
     copyFailed: "No se pudo copiar",
@@ -841,6 +845,7 @@ function ResultPanel({
   const drafting = draft && (phase === "ban" || phase === "pick" || phase === "play") ? phase : null;
   const editGame = editing === null ? undefined : match.games.find((g) => g.number === editing);
   const formFor = editGame?.number ?? (match.admin && !match.cup?.building && drafting !== "ban" && drafting !== "pick" ? match.next : null);
+  const playing = !editGame && (drafting === "play" || (!drafting && match.showdown !== null));
   const winner = decided ? (match.gamesA! > match.gamesB! ? match.a : match.b) : null;
   const rows: Row[] =
     drafting && draft && !editGame
@@ -869,7 +874,9 @@ function ResultPanel({
             ? t.yourSix(draft.number)
             : t.pickingSix(draft.number)
           : t.playTitle(draft.number)
-      : decided || match.next === null
+      : playing && match.showdown
+        ? t.playTitle(match.showdown.game)
+        : decided || match.next === null
         ? t.result
         : t.games;
   const other = mine ? match[otherSide(mine)] : null;
@@ -908,7 +915,14 @@ function ResultPanel({
       {drafting === "pick" && draft && mine && other && !editGame && (
         <PickBox key={draft.number} match={match} draft={draft} mine={mine} six={sixChoice} other={other.name} onMoved={onMoved} />
       )}
-      {drafting === "play" && draft && !editGame && <PlayBox draft={draft} team={mine ? match.teams[mine] : null} picks={mine ? draft[mine].picks : null} />}
+      {playing && (
+        <PlayBox
+          game={draft?.number ?? match.showdown?.game ?? 0}
+          showdown={match.showdown}
+          team={mine ? match.teams[mine] : null}
+          picks={mine ? (draft ? draft[mine].picks : filledOf(match.teams[mine])) : null}
+        />
+      )}
       {formFor !== null && formFor !== undefined ? (
         <GameForm key={`${formFor}-${editGame ? "edit" : "new"}`} match={match} number={formFor} game={editGame} onCancel={editGame ? onCancel : undefined} onSaved={onSaved} nameOf={nameOf} />
       ) : (
@@ -1042,15 +1056,25 @@ function PickBox({
   );
 }
 
-function PlayBox({ draft, team, picks }: { draft: GameDraft; team: MatchTeam | null; picks: number[] | null }) {
+function PlayBox({ game, showdown, team, picks }: { game: number; showdown: MatchPage["showdown"]; team: MatchTeam | null; picks: number[] | null }) {
   return (
     <div className="mt-auto flex flex-col gap-3">
+      {showdown?.play && (
+        <a href={showdown.play} target="_blank" rel="noopener" className={cn(buttonVariants({ variant: "go" }), "min-h-14 text-[1.75rem]")}>
+          {t.play}
+        </a>
+      )}
+      {showdown?.watch && (
+        <a href={showdown.watch} target="_blank" rel="noopener" className={cn(buttonVariants(), "min-h-14 text-[1.625rem]")}>
+          {t.watch}
+        </a>
+      )}
       <div className="flex flex-col gap-1 rounded-xl border-3 bg-box px-4 py-3">
         <span className="font-heading text-xl text-muted-foreground">{t.onShowdown}</span>
         <span className="font-heading text-2xl">{SHOWDOWN_FORMAT}</span>
         <span className="text-sm font-bold text-subtle">{t.clauses(Object.keys(SHOWDOWN_CLAUSES))}</span>
       </div>
-      {team?.state === "shown" && picks && <CopySix key={`${draft.number}:${team.id}`} teamId={team.id} picks={picks} />}
+      {team?.state === "shown" && picks && <CopySix key={`${game}:${team.id}`} teamId={team.id} picks={picks} />}
     </div>
   );
 }

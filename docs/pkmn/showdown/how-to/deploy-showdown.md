@@ -21,9 +21,11 @@ v=$(awk '{printf "%s\\n", $0}' /tmp/showdown-login.pem)
 printf %s "$v" | npx vercel env add SHOWDOWN_LOGIN_KEY --environment production --sensitive
 unset v
 awk '{printf "%s\\n", $0}' /tmp/showdown-login.pub
+openssl rand -hex 32 | tee /tmp/showdown-secret | tr -d '\n' | npx vercel env add SHOWDOWN_SECRET --environment production --sensitive
+printf %s https://showdown.enbraile.vip | npx vercel env add SHOWDOWN_CLIENT_URL --environment production
 ```
 
-The private key goes to the `enbraile-pkmn` project's Production variables, piped in so it never reaches a command line, as one line with its newlines written as `\n`. Run it from `pkmn/site/`, which is linked to that project. Keep the last command's output, the public key on one line, for step 3, then `rm /tmp/showdown-login.pem /tmp/showdown-login.pub`. The pair is production's own, never the one in a local `.env.local`.
+The private key goes to the `enbraile-pkmn` project's Production variables, piped in so it never reaches a command line, as one line with its newlines written as `\n`. Run it from `pkmn/site/`, which is linked to that project. Keep the public key line `awk` prints, and the shared secret in `/tmp/showdown-secret`, which the site and the server both hold ([The Private Showdown → League Battles](../explanation/showdown.md#league-battles)), for step 3, then `rm /tmp/showdown-login.pem /tmp/showdown-login.pub /tmp/showdown-secret`. `SHOWDOWN_CLIENT_URL` gives the match page its Play and Watch links. The pair is production's own, never the one in a local `.env.local`.
 
 ### 2. Let the Funnel pod in
 
@@ -34,7 +36,7 @@ In the Tailscale admin console:
 
 ### 3. Store the server's secrets
 
-In 1Password, vault `Homelab - Tom`, create an item `showdown-enbraile` with the fields `login-public-key` (step 1's public key line) and `ts-authkey` (step 2's key).
+In 1Password, vault `Homelab - Tom`, create an item `showdown-enbraile` with the fields `login-public-key` (step 1's public key line), `site-secret` (step 1's shared secret) and `ts-authkey` (step 2's key).
 
 ### 4. Add the manifests to `dloez`
 
@@ -42,10 +44,10 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
 
 1. Copy `homelab/apps/tom/dj.yaml` to `homelab/apps/tom/showdown.yaml` and change:
    - the namespace to `showdown`, and every `dj` name to `showdown`;
-   - the secret to the `showdown-enbraile` item, with its two fields;
+   - the secret to the `showdown-enbraile` item, with its three fields;
    - the image to `ghcr.io/dloez/enbraile-showdown`, under the same image policy marker as dj's;
    - the container port to `8000`, with readiness and liveness probes on `GET /` at that port;
-   - the environment to `SHOWDOWN_LOGIN_SERVER=https://pkmn.enbraile.vip/api/showdown/`, `SHOWDOWN_LOGIN_KEY_ALGO=RSA-SHA256` and `SHOWDOWN_LOGIN_PUBLIC_KEY` from the secret's `login-public-key`;
+   - the environment to `SHOWDOWN_LOGIN_SERVER=https://pkmn.enbraile.vip/api/showdown/`, `SHOWDOWN_LOGIN_KEY_ALGO=RSA-SHA256`, `SHOWDOWN_LOGIN_PUBLIC_KEY` from the secret's `login-public-key` and `SHOWDOWN_SECRET` from its `site-secret`;
    - no volume: the server keeps nothing it cannot rebuild ([The Private Showdown → In Production](../explanation/showdown.md#in-production));
    - resources: the server idled at 293 MiB on amd64 on 2026-11-30, so a 384 Mi request and a 1 Gi limit are a starting point to adjust after a game night;
    - the Funnel pod's hostname to `showdown`, its tag to `tag:showdown`, and what it funnels to the server's Service on port 8000.
@@ -82,7 +84,7 @@ gh workflow run pkmn-showdown-client.yml
 
 ### 9. Redeploy the site
 
-Push `main` touching `pkmn/site/`, or run `gh workflow run pkmn-site.yml`, so production reads step 1's `SHOWDOWN_LOGIN_KEY`.
+Push `main` touching `pkmn/site/`, or run `gh workflow run pkmn-site.yml`, so production reads step 1's `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_SECRET` and `SHOWDOWN_CLIENT_URL`.
 
 ### 10. Give the server the players' addresses
 
@@ -100,6 +102,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 - `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc'` prints `]{"loggedin":false,"username":"","assertion":""}`. Sent again with your session cookie, the cookie whose name ends in `enbraile.session_token`, copied from the browser on `pkmn.enbraile.vip`, as `-H 'Cookie: <name>=<value>'`, it prints `"loggedin":true` and your site name. That second answer is the rewrite carrying the cookie to the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and as an admin `/whois <you>` answers "Global Administrator (~)".
 - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
+- On a league game whose sixes are in, each player presses Play on our Showdown on the match page, and the battle starts with no challenge, each side's Pokémon those of its six.
 
 ## Troubleshooting
 
@@ -107,6 +110,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 |---------|-----|
 | The client stays on "Loading..." or keeps trying to connect | `SHOWDOWN_SERVER_HOST` is wrong or the server pod is down: check `curl` on the Funnel URL, then set the variable and rerun the client workflow. |
 | Every name answers "Your verification signature was invalid." | The server's `login-public-key` is not the pair of the site's `SHOWDOWN_LOGIN_KEY`: redo step 1 and step 3, then restart the pod and redeploy the site. |
+| A ready league game's battle never starts, and the pod's log reads "League game for <id>: the site answered 401" | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: set both to one value, restart the pod and redeploy the site. |
 | The name box says "Sign in on the site first" while signed in on the site | The rewrite is not carrying the cookie, or the site's `AUTH_COOKIE_DOMAIN` is not `enbraile.vip`: check the second `curl` above. |
 | The name box says "The site has no Showdown login key." | Step 9 was skipped. |
 | The pod is stuck pulling its image | `tom` has no pull access to `enbraile-showdown` (step 5). |

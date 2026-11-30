@@ -1,56 +1,21 @@
 import type { Mon } from "../../shared/mon";
 import { locale } from "../../shared/i18n";
-import { describePokemon } from "../../shared/describe";
-import { DEFAULT_COSTS, type GameCosts } from "../../shared/games";
 import { fightItems, setasOf } from "../../shared/items";
 import type { Sheet } from "@/teams/schema";
-import { FREE_LEVEL, FREE_NATURE, isFree, MAX_IV, MOVE_SLOTS, type FreeMember, type OwnMember, type ShownMember, type ShownSlots, type TeamSource } from "../../shared/team";
+import { FREE_LEVEL, FREE_NATURE, isFree, MAX_IV, MOVE_SLOTS, type FreeMember, type OwnMember, type ShownMember, type ShownSlots } from "../../shared/team";
+import { ownMon, type Stocks } from "../../shared/member-mon";
 
 export { emptySlots, isFree, lastFilled, spreadShown, MAX_TEAM_SIZE, MOVE_SLOTS, nextTeamName, PICK_SIZE, resized, TEAM_SIZE, TEAM_SIZES } from "../../shared/team";
 
 export type { FreeMember, OwnMember, ShownFreeMember } from "../../shared/team";
 
+export { ownMon, stockOf, type Stock, type Stocks } from "../../shared/member-mon";
+
 export type Member = ShownMember;
 
 export type Slots = ShownSlots;
 
-export interface Stock {
-  sheet: Sheet;
-  mons: readonly Mon[];
-  money: number | null;
-  mints: ReadonlyMap<string, number>;
-  costs: GameCosts;
-}
-
-export type Stocks = ReadonlyMap<string, Stock>;
-
 export const EMPTY_SHEET: Sheet = { pokemon: [], items: [], tms: [] };
-
-const MINT = /^([a-z]+)mint$/;
-
-function mintsOf(source: TeamSource): Map<string, number> {
-  const mints = new Map<string, number>();
-  for (const entry of source.snapshot.items) {
-    const nature = MINT.exec(entry.item.toLowerCase())?.[1];
-    if (nature) mints.set(nature, (mints.get(nature) ?? 0) + entry.quantity);
-  }
-  return mints;
-}
-
-export function stockOf(source: TeamSource): Stock {
-  return {
-    sheet: source.snapshot,
-    mons: source.snapshot.pokemon.map((p, index) => describePokemon(p, index, false, source.spreadHidden)),
-    money: source.snapshot.trainer.money,
-    mints: mintsOf(source),
-    costs: source.costs ?? DEFAULT_COSTS,
-  };
-}
-
-export function ownMon(member: OwnMember, stocks: Stocks): Mon | undefined {
-  const mon = stocks.get(member.source)?.mons[member.index];
-  return mon && mon.species.id === member.species ? mon : undefined;
-}
 
 export function ownOf(member: Member | null): OwnMember | null {
   return member && !isFree(member) ? member : null;

@@ -47,6 +47,8 @@ Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack;
 - `CRON_SECRET`: the secret the bucket's daily sweep answers to ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Left empty, `/api/cron/sweep-files` refuses every call; set it to try the sweep locally.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
 - `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
+- `SHOWDOWN_SECRET`: the secret the Showdown server sends when it asks the site for a player's league game (`/api/showdown/players/<id>`), the same value as the server's. Left empty, the site refuses every such ask and no league battle starts; locally, any random string, e.g. from `openssl rand -hex 24`, in the `.env.local` both read.
+- `SHOWDOWN_CLIENT_URL`: the private Showdown's client, which the match page's Play and Watch links open (`https://localhost` locally). Left empty, the match page shows neither.
 
 Then apply the migrations and seed the known state:
 
@@ -103,6 +105,8 @@ Set the project's environment variables:
 | `AUTH_COOKIE_DOMAIN`, `VITE_ROOT_URL` | `enbraile.vip` and `https://enbraile.vip`, with `BETTER_AUTH_SECRET` the [root site](../../../home/site/how-to/deploy-the-site.md)'s | unset |
 | `CRON_SECRET` | a random secret of at least 16 characters, e.g. from `openssl rand -hex 32` | unset |
 | `SHOWDOWN_LOGIN_KEY` | the private Showdown's production private key ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
+| `SHOWDOWN_SECRET` | the server's shared secret ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
+| `SHOWDOWN_CLIENT_URL` | `https://showdown.enbraile.vip` | unset |
 
 Neon's connection strings carry `sslmode=require`, which `pg` already treats as `verify-full` and warns about on every connection; write `sslmode=verify-full` in every Neon string, in Vercel and in the shell, which keeps the same certificate checks and silences the warning.
 

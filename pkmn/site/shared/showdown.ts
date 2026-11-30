@@ -14,3 +14,8 @@ export const SHOWDOWN_SERVER_ID = "enbraile";
 export const SHOWDOWN_KEY_ALGORITHM = "RSA-SHA256";
 
 export const SHOWDOWN_KEY_ID = "1";
+
+export function showdownBattleRoom(matchId: string, game: number): string {
+  const format = SHOWDOWN_PRESET.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return `battle-${format}-${matchId.toLowerCase().replace(/[^a-z0-9]+/g, "")}g${game}`;
+}

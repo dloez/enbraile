@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
+import { showdownBattleRoom } from "../../shared/showdown.js";
 import {
   banInput,
   BAN_MIN_MEMBERS,
@@ -58,7 +59,7 @@ import { body } from "./body.js";
 import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
+import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
@@ -471,7 +472,7 @@ async function matchTeams(
   return { a: side(players.a), b: side(players.b) };
 }
 
-async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): Promise<MatchPage | null> {
+export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): Promise<MatchPage | null> {
   const page = await leagueOf(row, reader);
   const round = page.rounds.find((r) => r.matches.some((m) => m.id === matchId));
   const slot = page.cup?.slots.find((s) => s.match === matchId);
@@ -506,7 +507,24 @@ async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): Promise
     unrecorded: whole ? { a: 0, b: 0 } : { a: (match.gamesA ?? 0) - won.gamesA, b: (match.gamesB ?? 0) - won.gamesB },
     next: nextGame(match, played),
     draft: round || page.cup?.state === "building" ? null : await draftOf(matchId, match, played, mode, teams, reader),
+    showdown: showdownLinks(
+      matchId,
+      await readyGame(db, { id: matchId, cupId: round ? null : await cupIdOf(matchId), playerA: match.a, playerB: match.b, gamesA: match.gamesA, gamesB: match.gamesB }),
+      match,
+      reader,
+    ),
     admin: !!reader.admin,
+  };
+}
+
+function showdownLinks(matchId: string, ready: ReadyGame | null, players: { a: string; b: string }, reader: Viewer): MatchPage["showdown"] {
+  const client = process.env.SHOWDOWN_CLIENT_URL?.replace(/\/+$/, "");
+  if (!ready) return null;
+  const playing = reader.id === players.a || reader.id === players.b;
+  return {
+    game: ready.number,
+    play: client && playing ? `${client}/` : null,
+    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number)}` : null,
   };
 }
 

@@ -339,6 +339,7 @@ export const matchPage = z.object({
   unrecorded: z.object({ a: z.int(), b: z.int() }),
   next: z.int().nullable(),
   draft: gameDraft.nullable(),
+  showdown: z.object({ game: z.int(), play: z.string().nullable(), watch: z.string().nullable() }).nullable(),
   admin: z.boolean(),
 });
 

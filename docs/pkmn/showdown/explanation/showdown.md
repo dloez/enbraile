@@ -1,6 +1,6 @@
 # The Private Showdown
 
-The group's own Pokémon Showdown: the pinned upstream server and client, built in `pkmn/showdown/`, with the [pkmn site](../../site/explanation/site.md) as their login server. A reader signed in to the site opens the client and is named by their site name; nobody else can take a name. It runs on the local stack, and its production deploy is built but goes live only once the owner has done [How to Deploy the Private Showdown](../how-to/deploy-showdown.md). League battles, stored replays and the site's reach into it are the [private Showdown queue](../../../work-in-progress/private-showdown/tasks.md) ([discovery](../../../work-in-progress/private-showdown/discovery.md)).
+The group's own Pokémon Showdown: the pinned upstream server and client, built in `pkmn/showdown/`, with the [pkmn site](../../site/explanation/site.md) as their login server. A reader signed in to the site opens the client and is named by their site name; nobody else can take a name. It runs on the local stack, and its production deploy is built but goes live only once the owner has done [How to Deploy the Private Showdown](../how-to/deploy-showdown.md). A league or cup game's battle starts on it by itself ([League Battles](#league-battles)). Recording a finished battle, stored replays and the site's reach into the server are the [private Showdown queue](../../../work-in-progress/private-showdown/tasks.md) ([discovery](../../../work-in-progress/private-showdown/discovery.md)).
 
 ## What Is in `pkmn/showdown/`
 
@@ -8,7 +8,7 @@ Nothing upstream is forked or copied into the repository. The `Dockerfile` fetch
 
 | File | Becomes | Holds |
 |------|---------|-------|
-| `server/config.js` | the server's `config/config.js` | Settings read from the environment, and the login filter that gives site admins their rank |
+| `server/config.js` | the server's `config/config.js` | Settings read from the environment, the login filter that gives site admins their rank, and the handler that starts league battles |
 | `server/custom-formats.ts` | the server's `config/custom-formats.ts` | The league preset |
 | `pkmn/site/shared/showdown.ts` | the server's `config/enbraile.ts`, and the client build's input | The league's format and clauses, the preset's name, the server id and the signing algorithm |
 | `client/configure.mjs` | run before the client build | Writes the client's `config/config.js` (`Config.defaultserver`) and its `config/routes.json` (`client` host) from build arguments |
@@ -52,7 +52,24 @@ Besides the login server, `server/config.js` sets:
 - `watchconfig` off: the config only changes with the image.
 - `proxyip` from `SHOWDOWN_PROXY_IPS`, a comma-separated list of addresses or CIDRs whose `X-Forwarded-For` the server trusts; unset, it trusts none. Behind a proxy that does not send the header, setting it leaves every player's address empty.
 
-**The league preset.** `server/custom-formats.ts` adds "[Gen 9] League Custom Game" (`SHOWDOWN_PRESET`) in an "Enbraile" section: Gen 9, its rules those of `SHOWDOWN_FORMAT`, "[Gen 9] Custom Game", plus Showdown's rule for each of `SHOWDOWN_CLAUSES` (Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause). It is not in the ladder search; players challenge each other in it. Every format the server ships stays available.
+**The league preset.** `server/custom-formats.ts` adds "[Gen 9] League Custom Game" (`SHOWDOWN_PRESET`) in an "Enbraile" section: Gen 9, its rules those of `SHOWDOWN_FORMAT`, "[Gen 9] Custom Game", plus Showdown's rule for each of `SHOWDOWN_CLAUSES` (Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause). It is not in the ladder search; players challenge each other in it, and league battles start in it ([League Battles](#league-battles)). Every format the server ships stays available.
+
+## League Battles
+
+A league or cup game is played on the server with no challenge: once its sixes are in and both its players are connected, the server starts the battle with them ([The pkmn Site → League](../../site/explanation/site.md#league), the match page's Playing on the private Showdown).
+
+**The site's side.** `GET /api/showdown/players/<user id>` (`pkmn/site/api/_lib/showdown.ts`) answers the server alone: it takes `Authorization: Bearer <SHOWDOWN_SECRET>`, refuses everything with 401 while the site has no `SHOWDOWN_SECRET`, and sits outside the site's allowlist check as the login route does. The user id is a Showdown one, matched to the allowed player or admin whose Showdown name it is ([Signing In](#signing-in)). It answers:
+
+- `games`: each match of the player's without a result whose next game is ready (`readyGame` in `pkmn/site/api/_lib/match.ts`: both round teams locked, or both of a cup game's sixes picked), each holding the battle's room id, `battle-<preset id>-<match id>g<game>` (`showdownBattleRoom` in `pkmn/site/shared/showdown.ts`), its format, the preset's name (`SHOWDOWN_PRESET`), each player's Showdown id and six as Showdown text, and `watchers`. The text is the team page's own Showdown export of the six, read through the team's page as its owner reads it (`teamPageOf` in `api/_lib/teams.ts`, `showdownTeam` in `shared/showdown-team.ts`), so it is exactly what Copy my 6 for Showdown gives the player. `watchers` is `null` when every allowed player may open the match page (`matchOf` in `api/_lib/league.ts`), and otherwise the Showdown ids of those who may.
+- `watch`: the room ids of every other ready game whose match page the player may open.
+
+**The server's side.** Showdown has no hook for a connection; a reader takes their name by an assertion, which renames the connection, on every load of the client. So `handlers.onRename` in `server/config.js` asks the site about the new name with `SHOWDOWN_LOGIN_SERVER` + `players/<id>`. For each game whose two players are both connected, it creates the battle in the answer's format, "[Gen 9] League Custom Game", with `Rooms.createBattle`, under the site's room id, unrated, each team `Teams.pack(Teams.import(text))`. A player who was already connected when the last six went in starts it by opening Play, which connects again. Then:
+
+- **One battle per game.** A room that already has the id is never made again, nor one the server has made since it started, so a reload, a second tab or both players arriving together start one battle. The next game has its own id once its predecessor's result is recorded.
+- **Who watches.** A game with `watchers` (a closed round's hidden pair) is created hidden, out of the battle list, with `modjoin` at `%`, so only its players, the global admins and those given a rank in the room may join; each watcher gets the room's `+`, as Showdown's own `/invite` gives. Its privacy and invite-only setter is `~site`, which no user can be, so the players cannot make it public or lift the invite. A reader who may open the match page later, such as a player who locks their own round team after the battle starts, is given the `+` when they next connect, from `watch`; opening Watch is such a connection, and on 2026-11-30 its first press joined the battle. A join sent before the site's answer lands is refused as invite-only, and joining again works.
+- **Failures.** A site that does not answer or refuses the secret is logged as "League game for <id>: …", and a game whose team Showdown cannot read as "League game <room>: …"; either leaves the server as it was and starts no battle. A game whose six the site cannot write, its text empty, is left out of the site's answer and starts nothing, unlogged.
+
+The server reads `SHOWDOWN_SECRET` from its environment; without it, the handler does nothing.
 
 ## The Client
 
@@ -91,6 +108,14 @@ The production key pair is its own: the private key is the `enbraile-pkmn` proje
 - **The Vercel project's ID and the server's Funnel host are repository variables (`SHOWDOWN_VERCEL_PROJECT_ID`, `SHOWDOWN_SERVER_HOST`),** not written in the workflow as the other projects' IDs are. Neither exists until the owner creates it, and the tailnet's name is not kept in the repository. The workflow fails, naming the variable, while either is unset. _(the agent's choice, 2026-11-30)_
 - **The server trusts `X-Forwarded-For` only from the addresses in `SHOWDOWN_PROXY_IPS`, unset by default.** Behind the Funnel pod every player arrives from one address, which Showdown's per-address limits and its locks would treat as one person. Whether Funnel sends the header is unverified, so the owner sets the variable and checks it with `/whois`. _(the agent's choice, 2026-11-30)_
 - **The image is `ghcr.io/dloez/enbraile-showdown`, tagged `main-<UTC timestamp>-<short sha>` like the bot's,** so Flux's image automation for it is a copy of the bot's. _(the agent's choice, 2026-11-30)_
+- **A league battle starts on a player's sign-in to the server, not by the site calling the server.** Showdown has no connect hook, and the site has no way to reach the server yet; the assertion's rename runs on every load, so a player opening Play is a connection. _(the agent's choice, 2026-11-30)_
+- **The battle's room id is chosen by the site, one per game,** so the match page can link to the battle without hearing back from the server, and the server refuses a second battle for the same game by the id alone. _(the agent's choice, 2026-11-30)_
+- **Watch shows as soon as a game is ready,** before the battle may exist, since the site does not learn when it starts; the client then says the room does not exist. _(the agent's choice, 2026-11-30)_
+- **A hidden pair's battle is created hidden with `modjoin` `%`, and its watchers are given the room's `+`,** rather than made hidden by `setPrivate`, which renames a battle's room to a password id the site cannot link to, and rather than hidden alone, which keeps nobody out of a room whose id is known. _(evidence, 2026-11-30)_
+- **Who may watch is decided at the battle's creation and again at each watcher's connection,** from the match page's own read, never by a second rule. A reader who gains the right later is let in on their next connection, which opening Watch makes. _(the agent's choice, 2026-11-30)_
+- **A battle the server made is not made again until it restarts,** even once it ends with no result recorded, so a finished game cannot restart on a reload; recording the result moves the game on. _(the agent's choice, 2026-11-30)_
+- **The battles use the "[Gen 9] League Custom Game" preset** rather than the discovery's `gen9customgame@@@<clauses>`, since the preset already carries the clauses; the site names it in its answer, as the entry's route asked. _(the agent's choice, 2026-11-30)_
+- **The team page's Showdown export moved to `shared/`:** `shared/member-mon.ts` (a team's stock and members as Pokémon) and `shared/showdown-team.ts` (the export), re-exported from `src/teams/`, so the API writes a six exactly as the page copies it. _(the agent's choice, 2026-11-30)_
 
 ## Open
 
