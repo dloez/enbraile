@@ -32,23 +32,6 @@ The owner's `dloez` repository moved past the how-to on 2026-11-30: it holds `ho
 
 **Touches:** `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
 
-## Give the Showdown admin routes and client variables one owning doc each
-
-Two facts landed in two docs. The site's `/api/showdown/admin/…` routes are listed in full both in [The Private Showdown → The Site's Reach into the Server](../../pkmn/showdown/explanation/showdown.md#the-sites-reach-into-the-server) and in [The Site's MCP Server → The Live Showdown Server](../../pkmn/site/explanation/mcp.md#the-live-showdown-server), whose table already words them differently (start again "once it has ended or was ended", while the server also starts one that was never made) and says they need only `SHOWDOWN_SERVER_URL`, while they answer 503 without `SHOWDOWN_SECRET` too. And [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md) names the client workflow's repository variables as two, `SHOWDOWN_VERCEL_PROJECT_ID` and `SHOWDOWN_SERVER_HOST`, while the workflow now also fails without `SHOWDOWN_ASSETS_URL`, which [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production) owns.
-
-**Do:**
-- [ ] Keep the route table in `showdown.md`, and cut `mcp.md`'s section to what the MCP needs: that the live server is reached through those admin routes, with the link, and the decision line it already has.
-- [ ] In `deploy-vercel-projects.md`, link the variables' owning section rather than naming a partial list.
-
-**Acceptance:**
-- Claude-run: `grep -rn 'showdown/admin' docs/` finds the full list in `showdown.md` alone; every link and anchor touched resolves.
-- Human-run: none.
-- Reuse: [How to Write Documentation](../../general/how-to/write-documentation.md)'s one-owner rule.
-- Neighbors: the MCP server's instructions in `pkmn/site/api/_lib/mcp.ts`, which are code and stay.
-- Forbidden: changing what any route does.
-
-**Touches:** `docs/pkmn/site/explanation/mcp.md`, `docs/pkmn/showdown/explanation/showdown.md`, `docs/general/how-to/deploy-vercel-projects.md`
-
 ## Keep a free battle's replay on Upload
 
 A player who presses Upload replay after a free battle gets it kept by the site ([Discovery → Product](discovery.md#product)). The server sends `addreplay` to the login server, and the site stores the log as it stores a league game's. Today the login-server route answers `addreplay`, like every act it does not know, with `actionerror` ("The site does not answer this Showdown request."), so Upload replay shows that error.
