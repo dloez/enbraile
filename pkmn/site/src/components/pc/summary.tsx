@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type StatID } from "../../../shared/mon";
 import { UnknownMark } from "@/components/marks";
@@ -38,6 +38,8 @@ const t = messages({
     noMoves: "No moves in this export",
     moves: "Moves",
     canLearn: "Can learn",
+    sortBy: (name: string) => `Sort by ${name}`,
+    accuracy: "Accuracy",
     category: "Category",
     pow: "Pow",
     acc: "Acc",
@@ -80,6 +82,8 @@ const t = messages({
     noMoves: "No hay movimientos en esta exportación",
     moves: "Movimientos",
     canLearn: "Puede aprender",
+    sortBy: (name: string) => `Ordenar por ${name}`,
+    accuracy: "Precisión",
     category: "Categoría",
     pow: "Pot",
     acc: "Prec",
@@ -407,16 +411,68 @@ function Stats({ mon }: { mon: Mon }) {
   );
 }
 
-const knownGrid = "grid-cols-[56px_minmax(0,1fr)_62px_26px_28px] gap-x-1.5";
-const learnGrid = "grid-cols-[3.25rem_56px_minmax(0,1fr)_62px_26px_28px] gap-x-2";
-const headClass = "grid items-end pr-2.75 pb-1 pl-2.25 font-heading text-[1.1875rem] leading-none text-muted-foreground";
+const moveGrid = "grid-cols-[56px_minmax(0,1fr)_72px_38px_38px] gap-x-1";
+const headClass = "grid items-end pr-2.75 pb-1 pl-2.25 font-heading leading-none text-muted-foreground";
 
-function ColumnNames() {
+type SortKey = "category" | "power" | "accuracy";
+type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
+
+const CATEGORY_ORDER: Record<string, number> = { Physical: 0, Special: 1, Status: 2 };
+const FIRST_DIR: Record<SortKey, "asc" | "desc"> = { category: "asc", power: "desc", accuracy: "desc" };
+
+function sortValue(move: MoveInfo, key: SortKey): number | null {
+  if (key === "category") return move.category ? (CATEGORY_ORDER[move.category] ?? 3) : null;
+  if (key === "power") return move.power;
+  return move.type ? (move.accuracy ?? 101) : null;
+}
+
+function sortRows<T extends { move: MoveInfo }>(rows: readonly T[], sort: Sort): T[] {
+  if (!sort) return [...rows];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = sortValue(a.move, sort.key);
+    const y = sortValue(b.move, sort.key);
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return (x - y) * sign;
+  });
+}
+
+function nextSort(sort: Sort, key: SortKey): Sort {
+  if (sort?.key !== key) return { key, dir: FIRST_DIR[key] };
+  if (sort.dir === FIRST_DIR[key]) return { key, dir: sort.dir === "asc" ? "desc" : "asc" };
+  return null;
+}
+
+function ColumnNames({ sort, onSort }: { sort: Sort; onSort: (key: SortKey) => void }) {
+  const columns: [SortKey, string, string][] = [
+    ["category", t.category, t.category],
+    ["power", t.pow, t.power],
+    ["accuracy", t.acc, t.accuracy],
+  ];
   return (
     <>
-      <span className="text-center whitespace-nowrap">{t.category}</span>
-      <span className="text-right">{t.pow}</span>
-      <span className="text-right">{t.acc}</span>
+      {columns.map(([key, short, full]) => {
+        const on = sort?.key === key;
+        const Arrow = sort?.dir === "asc" ? ArrowUp : ArrowDown;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-label={t.sortBy(full)}
+            aria-pressed={on}
+            onClick={() => onSort(key)}
+            className={cn(
+              "flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-md border-none px-0.5 pt-1 pb-0.5 font-heading text-[1.3125rem] leading-none whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              on ? "bg-face text-primary" : "bg-transparent text-muted-foreground hover:bg-face hover:text-foreground",
+            )}
+          >
+            {short}
+            <Arrow aria-hidden="true" className={cn("size-3 flex-none", !on && "invisible")} strokeWidth={3} />
+          </button>
+        );
+      })}
     </>
   );
 }
@@ -440,6 +496,8 @@ function Moves({ mon, tms, gaps }: { mon: Mon; tms: readonly BagTm[]; gaps: read
     ];
   }, [learn, labels]);
   const [picked, setPicked] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>(null);
+  const onSort = (key: SortKey) => setSort((current) => nextSort(current, key));
   if (!learn) return <GapWarning>{t.noMoves}</GapWarning>;
   const selected = rows.find((r) => r.key === picked) ?? rows[0];
   const row = (r: MoveRow, withLabel: boolean) => {
@@ -455,45 +513,47 @@ function Moves({ mon, tms, gaps }: { mon: Mon; tms: readonly BagTm[]; gaps: read
           onClick={() => setPicked(r.key)}
           className={cn(
             "grid w-full cursor-pointer items-center rounded-[7px] border-none bg-transparent pr-2 pl-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            withLabel ? "min-h-9" : "min-h-10",
-            withLabel ? learnGrid : knownGrid,
+            "min-h-10 py-1",
+            moveGrid,
             !on && "hover:bg-face",
           )}
         >
-          {withLabel && <span className="text-right font-heading text-[1.1875rem] text-subtle">{r.label}</span>}
           <TypeTag type={r.move.type} className="px-0 text-[1.0625rem] leading-5.5" />
-          <span className={cn("min-w-0 truncate font-extrabold", withLabel ? "text-sm" : "text-[0.9375rem]")}>
-            {r.move.name}
-            {r.move.marked && <UnknownMark />}
+          <span className="flex min-w-0 flex-col">
+            <span className="min-w-0 truncate text-[0.9375rem] font-extrabold">
+              {r.move.name}
+              {r.move.marked && <UnknownMark />}
+            </span>
+            {withLabel && r.label && <span className="truncate font-heading text-base leading-4 text-subtle">{r.label}</span>}
           </span>
           <CategoryTag category={r.move.category} className="justify-self-center" />
-          <span className="text-right font-heading text-[1.3125rem] text-white">{r.move.power ?? "—"}</span>
-          <span className="text-right font-heading text-[1.3125rem] text-white">{r.move.accuracy ?? "—"}</span>
+          <span className="text-center font-heading text-[1.3125rem] text-white">{r.move.power ?? "—"}</span>
+          <span className="text-center font-heading text-[1.3125rem] text-white">{r.move.accuracy ?? "—"}</span>
         </button>
       </div>
     );
   };
-  const learnRows = rows.filter((r) => !r.known);
+  const knownRows = sortRows(rows.filter((r) => r.known), sort);
+  const learnRows = sortRows(rows.filter((r) => !r.known), sort);
   return (
     <>
       <div className="-mr-3.5 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
         <section aria-labelledby="sum-moves" className="flex flex-col gap-1">
-          <div className={cn(headClass, knownGrid)}>
+          <div className={cn(headClass, moveGrid)}>
             <h3 id="sum-moves" className="col-span-2 m-0 text-xl font-normal">
               {t.moves}
             </h3>
-            <ColumnNames />
+            <ColumnNames sort={sort} onSort={onSort} />
           </div>
-          {rows.filter((r) => r.known).map((r) => row(r, false))}
+          {knownRows.map((r) => row(r, false))}
         </section>
         {learnRows.length > 0 && (
           <section aria-labelledby="sum-learn" className="flex flex-col gap-0.5">
-            <div className={cn(headClass, learnGrid)}>
-              <span />
+            <div className={cn(headClass, moveGrid)}>
               <h3 id="sum-learn" className="col-span-2 m-0 text-xl font-normal">
                 {t.canLearn} <span className="text-faint">{learnCount(learn) - learn.current.length}</span>
               </h3>
-              <ColumnNames />
+              <ColumnNames sort={sort} onSort={onSort} />
             </div>
             {learn.relearner.length > 0 && learn.levels === null && (
               <div className="mb-1">

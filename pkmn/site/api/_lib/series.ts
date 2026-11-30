@@ -109,7 +109,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   const asked = c.req.query("snapshot");
   const chosen = asked === undefined ? taken.findLast((m) => m.snapshotId !== null) : taken.find((m) => m.milestone === asked);
   if (asked !== undefined && !chosen?.snapshotId) return c.json({ error: t(c).noSnapshotAt(asked) }, 404);
-  const [held] = chosen?.snapshotId ? await db.select({ data: snapshot.data, missing: snapshot.missing, rolledKey: snapshot.rolledKey }).from(snapshot).where(eq(snapshot.id, chosen.snapshotId)) : [];
+  const [held] = chosen?.snapshotId ? await db.select({ data: snapshot.data, missing: snapshot.missing }).from(snapshot).where(eq(snapshot.id, chosen.snapshotId)) : [];
   const shown = seesSpreads(reader, playerId);
   const page: PcPage = {
     player,
@@ -119,7 +119,6 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     snapshotId: held ? (chosen?.snapshotId ?? null) : null,
     pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutSpreads(held.data), !shown) : null,
     missing: held?.missing ?? null,
-    zip: !!held?.rolledKey && (!!reader.admin || reader.id === playerId),
   };
   return c.json(page);
 });
