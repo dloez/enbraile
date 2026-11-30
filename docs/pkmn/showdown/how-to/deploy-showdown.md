@@ -82,9 +82,15 @@ gh workflow run pkmn-showdown-client.yml
 
 Before running the workflow, make the sprite and sound mirror ([How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md), steps 1 and 2) and set the third variable the workflow needs, `SHOWDOWN_ASSETS_URL`, as its step 3 says; its workflow run is then this step's. `SHOWDOWN_SERVER_HOST` is the Funnel address from step 4, which the client is built to connect to on port 443. None of the three is secret, but each is only known once the project, the pod or the bucket exists. The `showdown client deploy` workflow fails at once, naming the variable, while any of the three is unset. Changing the server's address takes setting the variable again and rerunning the workflow.
 
-### 9. Redeploy the site
+### 9. Point the site at the server and redeploy it
 
-Push `main` touching `pkmn/site/`, or run `gh workflow run pkmn-site.yml`, so production reads step 1's `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_SECRET` and `SHOWDOWN_CLIENT_URL`.
+From `pkmn/site/`:
+
+```sh
+printf %s https://showdown.<tailnet>.ts.net | npx vercel env add SHOWDOWN_SERVER_URL --environment production
+```
+
+`SHOWDOWN_SERVER_URL` is the Funnel address from step 4 with `https://`, which the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)). Then push `main` touching `pkmn/site/`, or run `gh workflow run pkmn-site.yml`, so production reads step 1's `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_SECRET` and `SHOWDOWN_CLIENT_URL` and this `SHOWDOWN_SERVER_URL`.
 
 ### 10. Give the server the players' addresses
 
@@ -101,6 +107,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.enbraile.vip/` prints `200`, and the page is Showdown's client.
 - `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc'` prints `]{"loggedin":false,"username":"","assertion":""}`. Sent again with your session cookie, the cookie whose name ends in `enbraile.session_token`, copied from the browser on `pkmn.enbraile.vip`, as `-H 'Cookie: <name>=<value>'`, it prints `"loggedin":true` and your site name. That second answer is the rewrite carrying the cookie to the site.
 - `curl -sI https://showdown.enbraile.vip/sprites/ani/pikachu.gif` answers `200` with `Content-Type: image/gif`, served from the mirror.
+- `curl -s https://showdown.<tailnet>.ts.net/enbraile/users` prints `{"error":"Only the site may ask this."}`, and with `-H "Authorization: Bearer $(cat /tmp/showdown-secret)"`, or the secret from 1Password, the connected users. Through the `pkmn-site` MCP, `site_get` of `showdown/admin/users` gives the same list: the site reaches the server.
 - `curl -s https://showdown.enbraile.vip/replays/none` prints the site's `{"error":…}` answer for a signed-out reader, not the client's page: the replay rewrite reaches the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and as an admin `/whois <you>` answers "Global Administrator (~)".
 - A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
@@ -115,4 +122,5 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 | A ready league game's battle never starts, and the pod's log reads "League game for <id>: the site answered 401" | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: set both to one value, restart the pod and redeploy the site. |
 | The name box says "Sign in on the site first" while signed in on the site | The rewrite is not carrying the cookie, or the site's `AUTH_COOKIE_DOMAIN` is not `enbraile.vip`: check the second `curl` above. |
 | The name box says "The site has no Showdown login key." | Step 9 was skipped. |
+| `showdown/admin/…` answers 503 naming `SHOWDOWN_SERVER_URL`, or 502 "The Showdown server did not answer" | Step 9's variable is unset or not the Funnel address, or the site was not redeployed after it. A 401 from the server inside the answer means the two `SHOWDOWN_SECRET`s differ. |
 | The pod is stuck pulling its image | `tom` has no pull access to `enbraile-showdown` (step 5). |

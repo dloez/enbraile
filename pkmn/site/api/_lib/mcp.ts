@@ -50,6 +50,7 @@ function serverFor(call: (method: string, path: string, query?: Record<string, s
         `The pkmn site at ${origin}, called as the admin ${admin}, so every route answers as it would to that admin in the browser, and every change is recorded under them.`,
         "Think in the site's terms (series, players, snapshots, teams, the league), never its database: site_routes lists every route, site_get reads one, site_write changes data through the same routes the admin pages use, with their checks.",
         "Admin-only reads fill what the pages leave out: admin/users (every account), admin/snapshots (a series' or player's snapshots with upload details), admin/snapshots/<id> (one snapshot whole: data, world, tmRolls) and admin/league/<series number> (the league's full record: every game's bans and picks, who recorded or logged what and when).",
+        "The private Showdown's live server answers under showdown/admin/: users (who is online), rooms (every room and running battle), battles/<room> (one battle with its log so far), and site_write POST battles/<room>/end, battles/<room>/start (start a league game's battle again) and battles/<room>/resend (send a finished league battle's result to the site again).",
         'Big replies (a PC, a league, a snapshot) read best with view "shape" first, then select narrowing to the part needed.',
         "Route bodies are the zod schemas in pkmn/site/shared/ and the handlers in pkmn/site/api/_lib/.",
       ].join("\n"),

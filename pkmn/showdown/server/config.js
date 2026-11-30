@@ -1,5 +1,8 @@
 'use strict';
 
+const http = require('http');
+const { timingSafeEqual } = require('crypto');
+
 function required(name) {
 	const value = process.env[name];
 	if (!value) throw new Error(`${name} is not set`);
@@ -155,6 +158,145 @@ function tellSite(finish, attempt) {
 		});
 }
 
+const KEPT_FINISHES = 100;
+const finishes = new Map();
+
+function keepFinish(finish) {
+	finishes.delete(finish.room);
+	finishes.set(finish.room, finish);
+	if (finishes.size > KEPT_FINISHES) finishes.delete(finishes.keys().next().value);
+}
+
+const ADMIN_PREFIX = '/enbraile/';
+const ADMIN_HOST = '127.0.0.1';
+const adminPort = () => Number(Config.port) + 1;
+const ROOM_ID = /^[a-z0-9-]+$/;
+
+function fromSite(request) {
+	if (!SITE_SECRET) return false;
+	const want = Buffer.from(`Bearer ${SITE_SECRET}`);
+	const given = Buffer.from(request.headers.authorization || '');
+	return want.length === given.length && timingSafeEqual(want, given);
+}
+
+function battleOf(room) {
+	const battle = room.battle;
+	return {
+		room: room.roomid,
+		title: room.title,
+		format: battle.format,
+		players: battle.players.map((player) => player.id),
+		started: battle.started,
+		ended: battle.ended,
+		turn: battle.turn,
+		league: made.has(room.roomid) || SITE_ROOM.test(room.roomid),
+		hidden: Boolean(room.settings.isPrivate),
+		watchers: room.userCount,
+	};
+}
+
+function roomOf(room) {
+	if (room.battle) return { type: 'battle', ...battleOf(room) };
+	return { type: room.type, room: room.roomid, title: room.title, privacy: room.settings.isPrivate || false, users: room.userCount };
+}
+
+function onlineUsers() {
+	const named = [];
+	let guests = 0;
+	for (const user of Users.users.values()) {
+		if (!user.connected) continue;
+		if (!user.named) {
+			guests++;
+			continue;
+		}
+		named.push({ id: user.id, name: user.name, group: user.tempGroup, rooms: [...user.inRooms], games: [...user.games] });
+	}
+	return { users: named, guests };
+}
+
+async function startAgain(roomid, player) {
+	const running = Rooms.get(roomid);
+	if (running && running.battle && !running.battle.ended) return [409, { started: false, reason: 'running' }];
+	const answer = await leagueFor(player);
+	const game = answer.games.find((one) => one.room === roomid);
+	if (!game) return [404, { started: false, reason: 'notReady' }];
+	if (running) running.expire();
+	made.delete(roomid);
+	startLeagueGame(game);
+	return Rooms.get(roomid) ? [200, { started: true }] : [200, { started: false, reason: 'notConnected' }];
+}
+
+async function resend(roomid) {
+	const finish = finishes.get(roomid);
+	if (!finish) return [404, { error: 'This server holds no finish for that battle.' }];
+	const response = await fetch(`${exports.loginserver}battles`, {
+		method: 'POST',
+		headers: { authorization: `Bearer ${SITE_SECRET}`, 'content-type': 'application/json' },
+		body: JSON.stringify(finish),
+		signal: AbortSignal.timeout(FINISH_TIMEOUT_MS),
+	});
+	return [response.status, { site: await response.json().catch(() => null) }];
+}
+
+async function adminAnswer(method, url) {
+	const path = url.pathname.slice(ADMIN_PREFIX.length);
+	if (method === 'GET' && path === 'users') return [200, onlineUsers()];
+	if (method === 'GET' && path === 'rooms') return [200, { rooms: [...Rooms.rooms.values()].map(roomOf) }];
+	const found = /^battles\/([^/]+)(?:\/(end|start|resend))?$/.exec(path);
+	if (!found || !ROOM_ID.test(found[1])) return [404, { error: 'No such route.' }];
+	const [, roomid, action] = found;
+	if (method === 'POST' && action === 'resend') return resend(roomid);
+	if (method === 'POST' && action === 'start') {
+		const player = toID(url.searchParams.get('player') || '');
+		if (!player) return [400, { error: 'Name the player whose league answer holds the game.' }];
+		return startAgain(roomid, player);
+	}
+	const room = Rooms.get(roomid);
+	if (!room || !room.battle) return [404, { error: 'No such battle.' }];
+	if (method === 'GET' && !action) return [200, { ...battleOf(room), log: room.getLog(-1) }];
+	if (method === 'POST' && action === 'end') {
+		const wasRunning = !room.battle.ended;
+		room.expire();
+		return [200, { ended: true, wasRunning }];
+	}
+	return [404, { error: 'No such route.' }];
+}
+
+function answerAdmin(request, response) {
+	const reply = (status, body) => {
+		response.writeHead(status, { 'content-type': 'application/json' });
+		response.end(JSON.stringify(body));
+	};
+	if (!fromSite(request)) return reply(401, { error: 'Only the site may ask this.' });
+	adminAnswer(request.method, new URL(request.url, 'http://localhost'))
+		.then(([status, body]) => reply(status, body))
+		.catch((error) => {
+			Monitor.warn(`Admin ${request.method} ${request.url}: ${error.message}`);
+			reply(502, { error: error.message });
+		});
+}
+
+exports.startuphook = () => {
+	http.createServer(answerAdmin).listen(adminPort(), ADMIN_HOST);
+};
+
+exports.customhttpresponse = (request, response) => {
+	if (!request.url || !request.url.startsWith(ADMIN_PREFIX)) return false;
+	const forward = http.request(
+		{ host: ADMIN_HOST, port: adminPort(), method: request.method, path: request.url, headers: { authorization: request.headers.authorization || '' } },
+		(answer) => {
+			response.writeHead(answer.statusCode || 502, { 'content-type': answer.headers['content-type'] || 'application/json' });
+			answer.pipe(response);
+		},
+	);
+	forward.on('error', (error) => {
+		response.writeHead(502, { 'content-type': 'application/json' });
+		response.end(JSON.stringify({ error: error.message }));
+	});
+	forward.end();
+	return true;
+};
+
 exports.handlers = {
 	onRename(user, oldid, userid) {
 		askSite(userid);
@@ -167,6 +309,8 @@ exports.handlers = {
 			Monitor.warn(`League battle ${room.roomid}: it ended with no score`);
 			return;
 		}
-		tellSite({ room: room.roomid, winner: winner || '', players: [...players], score: score.slice(0, 2), log: room.getLog(-1) }, 0);
+		const finish = { room: room.roomid, winner: winner || '', players: [...players], score: score.slice(0, 2), log: room.getLog(-1) };
+		keepFinish(finish);
+		tellSite(finish, 0);
 	},
 };

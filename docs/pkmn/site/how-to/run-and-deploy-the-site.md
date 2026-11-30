@@ -49,6 +49,7 @@ Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack;
 - `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
 - `SHOWDOWN_SECRET`: the secret the Showdown server sends when it asks the site for a player's league game (`/api/showdown/players/<id>`), the same value as the server's. Left empty, the site refuses every such ask and no league battle starts; locally, any random string, e.g. from `openssl rand -hex 24`, in the `.env.local` both read.
 - `SHOWDOWN_CLIENT_URL`: the private Showdown's client, which the match page's Play and Watch links open (`https://localhost` locally). Left empty, the match page shows neither.
+- `SHOWDOWN_SERVER_URL`: the private Showdown's server, which the admin routes under `/api/showdown/admin/` ask with `SHOWDOWN_SECRET` (`http://localhost:8000` locally, or the stack's `SHOWDOWN_PORT`; [The Private Showdown → The Site's Reach into the Server](../../showdown/explanation/showdown.md#the-sites-reach-into-the-server)). Left empty, those routes answer 503.
 
 Then apply the migrations and seed the known state:
 
@@ -107,6 +108,7 @@ Set the project's environment variables:
 | `SHOWDOWN_LOGIN_KEY` | the private Showdown's production private key ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
 | `SHOWDOWN_SECRET` | the server's shared secret ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 1) | unset |
 | `SHOWDOWN_CLIENT_URL` | `https://showdown.enbraile.vip` | unset |
+| `SHOWDOWN_SERVER_URL` | the server's Funnel URL, `https://showdown.<tailnet>.ts.net` ([How to Deploy the Private Showdown](../../showdown/how-to/deploy-showdown.md) step 9) | unset |
 
 Neon's connection strings carry `sslmode=require`, which `pg` already treats as `verify-full` and warns about on every connection; write `sslmode=verify-full` in every Neon string, in Vercel and in the shell, which keeps the same certificate checks and silences the warning.
 

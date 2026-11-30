@@ -67,7 +67,7 @@ function key(): KeyObject | undefined {
   return loginKey;
 }
 
-function toID(text: string): string {
+export function toID(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
@@ -296,7 +296,7 @@ export function replayUrl(id: string): string | null {
   return client ? `${client}/replays/${id}` : null;
 }
 
-async function gameOfRoom(room: string) {
+export async function gameOfRoom(room: string) {
   const preset = showdownBattleRoom("", 1).slice(0, -"g1".length);
   const found = room.startsWith(preset) ? /^([a-z0-9]+)g([0-9]+)$/.exec(room.slice(preset.length)) : null;
   if (!found) return null;

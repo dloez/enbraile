@@ -53,7 +53,7 @@ The owner confirmed this shape on 2026-11-30. Every fact behind it was read from
 - **Dependencies & ordering:** sign-in on the local stack → deploy → a league battle from the match page → its finish recorded with its log → replays from mirrored assets → teams in the teambuilder → free replays → the MCP's reach → a cloud host.
 - **Data, secrets & config:**
   - The site's RSA private key (`SHOWDOWN_LOGIN_KEY`) and the server's matching public key.
-  - A shared secret both ways (`SHOWDOWN_SECRET`, landed for the server asking the site), the client's URL on the site (`SHOWDOWN_CLIENT_URL`, landed), plus the server's public URL on the site (not yet).
+  - A shared secret both ways (`SHOWDOWN_SECRET`, landed for the server asking the site), the client's URL on the site (`SHOWDOWN_CLIENT_URL`, landed), plus the server's public URL on the site (`SHOWDOWN_SERVER_URL`, landed).
   - Every variable is named in `.env.example`.
   - A table of stored battles. Its migration is forward only, and the seed adds known rows.
 - **Interfaces:** `showdown.enbraile.vip`, a DNS-only CNAME in the Cloudflare `enbraile.vip` zone like the other apps; `wss://showdown.<tailnet>.ts.net/showdown/websocket`; the site's `/api/showdown/…` routes (landed: `action.php` and `players/<id>`).

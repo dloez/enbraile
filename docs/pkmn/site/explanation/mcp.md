@@ -58,8 +58,24 @@ The pages read what a page shows. An audit on 2026-11-30 found site data that no
 
 `GET /api/admin/routes` (`api/_lib/admin-routes.ts`) is the catalog behind `site_routes`. It is Hono's route list without middleware entries. A route counts as `admin` when `requireAdmin` guards it, on that route or on a `use` over its prefix.
 
+## The Live Showdown Server
+
+The [private Showdown](../../showdown/explanation/showdown.md)'s live state is reached the same way, through admin routes under `/api/showdown/admin/` (`api/_lib/showdown-admin.ts`) that ask the server's admin endpoint, never through a tool of its own and never by the MCP reaching the server itself ([The Private Showdown → The Site's Reach into the Server](../../showdown/explanation/showdown.md#the-sites-reach-into-the-server)):
+
+| Route | Does |
+|-------|------|
+| `GET /api/showdown/admin/users` | Who is connected with a name, their group, rooms and games, and how many connections have no name |
+| `GET /api/showdown/admin/rooms` | Every room, and every battle with its format, players, turn and whether it is a league one |
+| `GET /api/showdown/admin/battles/:room` | One battle with its log so far |
+| `POST /api/showdown/admin/battles/:room/end` | Ends a battle with no result |
+| `POST /api/showdown/admin/battles/:room/start` | Starts a league game's battle again, once it has ended or was ended |
+| `POST /api/showdown/admin/battles/:room/resend` | Sends a finished league battle's result to the site again; a result already stored changes nothing |
+
+They need the site's `SHOWDOWN_SERVER_URL`, and answer 503 without it. The server's instructions name them, so a session finds them without listing every route.
+
 ## Decisions
 
+- **The live Showdown server is reached through site routes, never a tool of its own or a connection from the MCP to the server.** The owner set the MCP's reach to full admin, all of it through site routes ([private Showdown discovery](../../../work-in-progress/private-showdown/discovery.md)) _(owner, 2026-11-30)_.
 - **The MCP goes through the API, never the database.** Every write passes the same validation and rules as the admin pages, and no database credentials are needed. The owner asked for it _(owner, 2026-11-30)_.
 - **The agent thinks in the site's terms, not its tables.** The first version had table and row tools over the schema. The owner rejected them as the database in disguise. They were replaced by admin reads shaped like the rest of the API, which close the gaps the audit found _(owner, 2026-11-30)_.
 - **The site hosts the MCP and signs clients in with MCP's OAuth.** The owner wanted Claude Code's authenticate badge, which only a hosted server with OAuth gets. This replaces, the same day, a local stdio MCP that signed in through a loopback page and kept its session in `~/.config` _(owner, 2026-11-30)_.

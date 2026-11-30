@@ -46,25 +46,6 @@ A player who presses Upload replay after a free battle gets it kept by the site 
 **Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/drizzle/`, `pkmn/site/src/`, `docs/pkmn/site/`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
 **After:** Play replays without pokemonshowdown.com
 
-## Read the live server and act on league games from the site and its MCP
-
-The server gets an admin HTTP endpoint behind `SHOWDOWN_SECRET`, and the site adds admin routes that forward to it ([Discovery → Product](discovery.md#product)). These cover who is online, the rooms, the running battles with their logs so far, and the league actions: start a game's battle again, end one, and send a finished battle's result again. The MCP reaches them as it reaches every route. Today nothing on the site reaches the server: the server asks the site (`players/<id>`), never the other way ([The Private Showdown → Decisions](../../pkmn/showdown/explanation/showdown.md#decisions)).
-
-**Do:**
-- [ ] Add the endpoint in the plugin and the `/api/showdown/admin/…` routes behind `requireAdmin` (`pkmn/site/api/_lib/admin.ts`), applied with `.use` as `admin-reads.ts` does, so `admin-routes.ts` marks them `admin` in the listing the MCP's `site_routes` reads. The site needs the server's URL, a new variable named in `.env.example` and both how-tos.
-- [ ] "Start a game's battle again" has to drop the room id from the plugin's `made` set, which otherwise keeps a battle from being made twice until the server restarts.
-- [ ] Update `docs/pkmn/site/explanation/mcp.md` and `docs/pkmn/showdown/`, including the "site has no way to reach the server yet" decision.
-
-**Acceptance:**
-- Claude-run: `npm run gate`, and the `pkmn/showdown` image builds; through `pkmn-site-local`'s `site_routes` and `site_get`/`site_write`, list the online users and a running battle's log, end it, start the game's battle again, and resend a finished one's result with no change to the game; as a player, each route answers 403.
-- Human-run: the owner sets the server's URL in the `enbraile-pkmn` project's Production variables.
-- Reuse: the MCP's in-process routing (`pkmn/site/api/_lib/mcp.ts`), `requireAdmin` (`pkmn/site/api/_lib/admin.ts`), and `fromServer`'s secret check in `pkmn/site/api/_lib/showdown.ts`.
-- Neighbors: the admin reads in `pkmn/site/api/_lib/admin-reads.ts`.
-- Forbidden: an MCP tool of its own for Showdown; the MCP reaching the server directly.
-
-**Touches:** `pkmn/showdown/`, `pkmn/site/api/`, `pkmn/site/shared/`, `pkmn/site/.env.example`, `pkmn/site/compose.yaml`, `docs/pkmn/site/explanation/mcp.md`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
-**After:** Record a finished league battle and keep its log
-
 ## Start a game's battle when it becomes ready with both players connected
 
 The server starts a league battle only when a player takes their name (`handlers.onRename` in `pkmn/showdown/server/config.js`), so a game that becomes ready while both players are already connected starts nothing until one of them opens Play again ([The Private Showdown → League Battles](../../pkmn/showdown/explanation/showdown.md#league-battles)). That is every cup game after the first, whose bans and picks happen on the match page after the game before is recorded, and a round game whose last team is locked while both players wait in the client. The Goal wants the battle to start as soon as both players are connected ([Discovery → Goal](discovery.md#goal)). With the site able to reach the server, the site tells the server when a game becomes ready.
