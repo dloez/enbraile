@@ -43,6 +43,13 @@ const t = messages({
     firstRound: "The cup's first round",
     vs: "vs",
     start: "Start the cup",
+    open: "Open team building",
+    building: "Team building",
+    buildingNote: "Each entrant builds one team of eight from their Tournament snapshot. When an admin starts the cup, every team locks as it stands and the matches open.",
+    locked: "Locked",
+    stillBuilding: "Building",
+    lockedCount: (n: number, of: number) => `${n} of ${of} locked`,
+    confirmStart: "Start and lock every team",
     mode: "Mode",
     modeLabel: "The cup's mode",
     matchLabel: (a: string, b: string, score: string | null) => `${a} vs ${b}, ${score ?? "to play"}`,
@@ -79,6 +86,13 @@ const t = messages({
     firstRound: "Primera ronda de la copa",
     vs: "vs",
     start: "Empezar la copa",
+    open: "Abrir la creación de equipos",
+    building: "Creación de equipos",
+    buildingNote: "Cada participante crea un equipo de ocho con su instantánea de Torneo. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.",
+    locked: "Bloqueado",
+    stillBuilding: "Creando",
+    lockedCount: (n: number, of: number) => `${n} de ${of} bloqueados`,
+    confirmStart: "Empezar y bloquear todos los equipos",
     mode: "Modo",
     modeLabel: "Modo de la copa",
     matchLabel: (a: string, b: string, score: string | null) => `${a} contra ${b}, ${score ?? "por jugar"}`,
@@ -105,6 +119,8 @@ const MATCH = "/series/$number/league/matches/$id";
 function emptyCup(entrants: number): LeagueCup {
   return {
     mode: "open",
+    state: "started",
+    locked: [],
     seeds: Array.from({ length: entrants }, (_, at) => `seed-${at + 1}`),
     slots: cupSlots(entrants).map((slot) => ({
       key: slot.key,
@@ -167,6 +183,7 @@ export function CupView({ league, nameOf, onChange }: Named & { onChange: (leagu
   const geometry = bracketGeometry(cup);
   return (
     <>
+      {cup.state === "building" && <CupBuilding league={league} cup={cup} nameOf={nameOf} onChange={onChange} />}
       <div className="hidden overflow-x-auto pb-2 lg:block">
         <div className="mx-auto w-fit">
           <Bracket league={league} cup={cup} geometry={geometry} nameOf={nameOf} />
@@ -188,6 +205,7 @@ function stageKey(slot: CupSlotView): string {
 }
 
 export function cupStatus(cup: LeagueCup): string {
+  if (cup.state === "building") return t.building;
   const group = cupShape(cup.seeds.length).half;
   const open = openSlot(cup);
   if (cup.champion || !open) return t.champion;
@@ -198,7 +216,7 @@ export function cupNow(cup: LeagueCup): { stage: string; slots: CupSlotView[] } 
   const at = openSlot(cup) ?? cup.slots.at(-1)!;
   const key = stageKey(at);
   return {
-    stage: stageName({ kind: at.kind, left: at.left, group: cupShape(cup.seeds.length).half }),
+    stage: cup.state === "building" ? t.building : stageName({ kind: at.kind, left: at.left, group: cupShape(cup.seeds.length).half }),
     slots: cup.slots.filter((slot) => stageKey(slot) === key),
   };
 }
@@ -521,6 +539,64 @@ function Bracket({ league, cup, geometry, nameOf }: Named & { cup: LeagueCup; ge
   );
 }
 
+function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup; onChange: (league: League) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api(`/series/${league.number}/league/cup/start`, leaguePage, { method: "POST" }));
+    } catch (caught) {
+      setError(message(caught));
+      setConfirming(false);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section aria-labelledby="cup-building" className="mb-5 flex flex-col gap-3 rounded-[18px] border-3 bg-card px-3.5 pt-3.5 pb-4 sm:px-5 sm:pt-4.5 sm:pb-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="cup-building" className="m-0 font-heading text-[1.875rem] font-normal">
+          {t.building}
+        </h2>
+        <span className="font-heading text-xl text-muted-foreground">{t.lockedCount(cup.locked.length, cup.seeds.length)}</span>
+      </div>
+      <p className="m-0 text-sm text-muted-foreground">{t.buildingNote}</p>
+      <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {cup.seeds.map((player, at) => {
+          const name = nameOf(player);
+          const locked = cup.locked.includes(player);
+          return (
+            <li key={player} className="flex min-h-13 items-center gap-2.5 rounded-xl border-3 bg-box px-3">
+              <span className="w-4 flex-none font-heading text-lg text-faint">{at + 1}</span>
+              <PlayerBadge name={name} colour={playerColour(name)} size="cell" />
+              <span className="min-w-0 flex-1 truncate font-heading text-[1.4375rem]">{name}</span>
+              <span className={cn("font-heading text-xl", locked ? "text-green" : "text-warning")}>{locked ? t.locked : t.stillBuilding}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p role="alert" className="m-0 text-sm font-bold text-destructive">
+          {error}
+        </p>
+      )}
+      {league.admin && (
+        <Button type="button" variant="go" disabled={busy} onClick={() => void start()} className="min-h-14 self-start px-6 text-[1.625rem]">
+          {confirming ? t.confirmStart : t.start}
+        </Button>
+      )}
+    </section>
+  );
+}
+
 function CupStart({ league, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   const [out, setOut] = useState<string[]>([]);
   const [mode, setMode] = useState<LeagueMode | "">(league.rounds.at(-1)?.mode ?? "");
@@ -633,7 +709,7 @@ function CupStart({ league, nameOf, onChange }: Named & { onChange: (league: Lea
           </p>
         )}
         <Button type="button" variant="go" disabled={busy || !startable || mode === ""} onClick={() => void start()} className="min-h-14 text-[1.625rem]">
-          {t.start}
+          {t.open}
         </Button>
       </aside>
     </div>

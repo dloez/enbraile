@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, boolean, check, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE } from "../../shared/games.js";
-import { CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
+import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
 import type { ItemIcons } from "../../shared/items.js";
@@ -108,6 +108,8 @@ export const seriesStateEnum = pgEnum("series_state", SERIES_STATES);
 export const milestoneMarkEnum = pgEnum("milestone_mark", MILESTONE_MARKS);
 
 export const leagueModeEnum = pgEnum("league_mode", LEAGUE_MODES);
+
+export const cupStateEnum = pgEnum("cup_state", CUP_STATES);
 
 export const series = pgTable(
   "series",
@@ -299,8 +301,11 @@ export const cup = pgTable("league_cup", {
     .unique("league_cup_series_unique")
     .references(() => series.id, { onDelete: "cascade" }),
   mode: leagueModeEnum("mode").notNull(),
+  state: cupStateEnum("state").notNull(),
+  openedBy: text("opened_by").references(() => user.id, { onDelete: "set null" }),
+  openedAt: timestamp("opened_at").notNull().defaultNow(),
   startedBy: text("started_by").references(() => user.id, { onDelete: "set null" }),
-  startedAt: timestamp("started_at").notNull().defaultNow(),
+  startedAt: timestamp("started_at"),
 });
 
 export const cupEntrant = pgTable(

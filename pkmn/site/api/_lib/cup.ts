@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { CUP_TEAM_SIZE, type CupMatch, cupDraw, type CupProblem, cupProblem, type LeagueMode } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { db } from "./db.js";
-import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
+import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
 import { insertTeam } from "./teams.js";
 
-export type CupRefusal = "started" | CupProblem;
+export type CupRefusal = "exists" | "started" | "noCup" | "roundsOpen" | "noSheet" | CupProblem;
 
 export type CupMove = { done: true } | { done: false; refused: CupRefusal };
 
@@ -105,18 +105,47 @@ export async function lockCup(tx: Tx, cupId: string): Promise<void> {
   await tx.select({ id: cup.id }).from(cup).where(eq(cup.id, cupId)).for("update");
 }
 
-export function startCup(seriesId: string, standings: readonly string[], entrants: readonly string[], mode: LeagueMode, by: string | null): Promise<CupMove> {
+export function openCup(seriesId: string, standings: readonly string[], entrants: readonly string[], mode: LeagueMode, by: string | null): Promise<CupMove> {
   return db.transaction(async (tx) => {
     await tx.select({ id: series.id }).from(series).where(eq(series.id, seriesId)).for("update");
     const [held] = await tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId));
-    if (held) return { done: false, refused: "started" };
+    if (held) return { done: false, refused: "exists" };
     const problem = cupProblem(standings, entrants);
     if (problem) return { done: false, refused: problem };
+    const [unplayed] = await tx
+      .select({ id: leagueMatch.id })
+      .from(leagueMatch)
+      .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+      .where(and(eq(leagueRound.seriesId, seriesId), isNull(leagueMatch.gamesA)))
+      .limit(1);
+    if (unplayed) return { done: false, refused: "roundsOpen" };
+    const sheets = await tournamentSheets(tx, seriesId);
+    if (entrants.some((player) => !sheets.has(player))) return { done: false, refused: "noSheet" };
     const seeds = standings.filter((player) => entrants.includes(player));
     const id = crypto.randomUUID();
-    await tx.insert(cup).values({ id, seriesId, mode, startedBy: by });
+    await tx.insert(cup).values({ id, seriesId, mode, state: "building", openedBy: by });
     await tx.insert(cupEntrant).values(seeds.map((playerId, at) => ({ cupId: id, playerId, seed: at + 1 })));
     await settleCup(tx, id);
     return { done: true };
   });
+}
+
+export function startCup(seriesId: string, by: string | null): Promise<CupMove> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: series.id }).from(series).where(eq(series.id, seriesId)).for("update");
+    const [held] = await tx.select({ id: cup.id, state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).for("update");
+    if (!held) return { done: false, refused: "noCup" };
+    if (held.state !== "building") return { done: false, refused: "started" };
+    const now = new Date();
+    await tx.update(cup).set({ state: "started", startedBy: by, startedAt: now }).where(eq(cup.id, held.id));
+    await tx.update(team).set({ lockedAt: now }).where(and(eq(team.cupId, held.id), isNull(team.lockedAt)));
+    await settleCup(tx, held.id);
+    return { done: true };
+  });
+}
+
+export async function cupBuilding(tx: Tx | typeof db, cupId: string | null): Promise<boolean> {
+  if (!cupId) return false;
+  const [held] = await tx.select({ state: cup.state }).from(cup).where(eq(cup.id, cupId));
+  return held?.state === "building";
 }

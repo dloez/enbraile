@@ -11,7 +11,7 @@ import { readEntry, zipEntries } from "../api/_lib/export/zip.js";
 import { abortUpload, completeUpload, partUrl, startUpload } from "../api/_lib/files.js";
 import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
-import { giveCupTeams, startCup } from "../api/_lib/cup.js";
+import { giveCupTeams, openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { cup, game, gameSide, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
@@ -400,10 +400,29 @@ async function seedTheCup(): Promise<string | null> {
   const [held] = await db.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, row.id));
   if (held) return null;
   const players = await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
+  const sheets = await db
+    .select({ owner: save.userId, snapshot })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
+    .where(and(eq(save.seriesId, row.id), eq(milestone.name, finishedSeries.milestone)));
+  const [sheet] = sheets;
+  if (!sheet) return null;
+  await db.transaction(async (tx) => {
+    for (const player of players) {
+      if (sheets.some((one) => one.owner === player.id)) continue;
+      const saveId = crypto.randomUUID();
+      await tx.insert(save).values({ id: saveId, seriesId: row.id, userId: player.id });
+      const { id: _id, saveId: _save, takenAt: _takenAt, ...kept } = sheet.snapshot;
+      await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId });
+    }
+  });
   const order = standings(players.map((p) => p.id), [], new Map(), row.id).map((s) => s.player);
-  const started = await startCup(row.id, order, order, "open", null);
-  if (!started.done) throw new Error(`The seed's cup was refused: ${started.refused}`);
-  return `its cup started with ${finishedSeries.players.join(" and ")}, their final to play`;
+  const opened = await openCup(row.id, order, order, "open", null);
+  if (!opened.done) throw new Error(`The seed's cup was refused: ${opened.refused}`);
+  const started = await startCup(row.id, null);
+  if (!started.done) throw new Error(`The seed's cup start was refused: ${started.refused}`);
+  return `each player's ${finishedSeries.milestone} snapshot, its cup opened and started with ${finishedSeries.players.join(" and ")}, their final to play`;
 }
 
 async function seedTheCupGame(): Promise<string | null> {

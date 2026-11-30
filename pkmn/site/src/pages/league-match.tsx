@@ -78,6 +78,7 @@ const t = messages({
     gameSub: (name: string, a: number, b: number) => `${name} won · ${a}–${b} fainted`,
     noReplay: "No replay",
     toPlay: "To play",
+    afterStart: "Once the cup starts",
     replay: "Replay",
     edit: "Edit",
     editGame: (n: number | null) => (n === null ? "Edit game" : `Edit game ${n}`),
@@ -158,6 +159,7 @@ const t = messages({
     gameSub: (name: string, a: number, b: number) => `Ganó ${name} · ${a}–${b} debilitados`,
     noReplay: "Sin repetición",
     toPlay: "Por jugar",
+    afterStart: "Cuando empiece la copa",
     replay: "Repetición",
     edit: "Editar",
     editGame: (n: number | null) => (n === null ? "Editar la partida" : `Editar la partida ${n}`),
@@ -711,7 +713,7 @@ function slotsOf(match: MatchPage, decided: boolean, phase: Phase | null, nameOf
     for (let i = 0; i < count; i++) slots.push({ key: `u${player}${i}`, title: t.noReplay, sub: t.won(nameOf(player)), kind: "unrecorded" });
   }
   if (!decided && match.next !== null) {
-    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: phase && phase !== "done" ? NOW_SUB[phase] : t.toPlay, kind: "next" });
+    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: match.cup?.building ? t.afterStart : phase && phase !== "done" ? NOW_SUB[phase] : t.toPlay, kind: "next" });
   }
   return slots;
 }
@@ -836,7 +838,7 @@ function ResultPanel({
   const draft = match.draft;
   const drafting = draft && (phase === "ban" || phase === "pick" || phase === "play") ? phase : null;
   const editGame = editing === null ? undefined : match.games.find((g) => g.number === editing);
-  const formFor = editGame?.number ?? (match.admin && drafting !== "ban" && drafting !== "pick" ? match.next : null);
+  const formFor = editGame?.number ?? (match.admin && !match.cup?.building && drafting !== "ban" && drafting !== "pick" ? match.next : null);
   const winner = decided ? (match.gamesA! > match.gamesB! ? match.a : match.b) : null;
   const rows: Row[] =
     drafting && draft && !editGame

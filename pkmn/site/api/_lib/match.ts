@@ -13,7 +13,7 @@ import {
   pickProblem,
   tally,
 } from "../../shared/league.js";
-import { CupConflict, lockCup, settleCup } from "./cup.js";
+import { CupConflict, cupBuilding, lockCup, settleCup } from "./cup.js";
 import { db } from "./db.js";
 import { cup, gameSide, leagueGame, leagueMatch, team } from "./schema.js";
 import { revealed } from "./series-data.js";
@@ -31,6 +31,7 @@ export type Refusal =
   | "noDraft"
   | "noBans"
   | "notOpen"
+  | "building"
   | "banned"
   | "barred"
   | "slot"
@@ -61,6 +62,7 @@ async function move(matchId: string, input: GameInput, by: string | null, place:
     if (home?.cupId) await lockCup(tx, home.cupId);
     const [match] = await tx.select().from(leagueMatch).where(eq(leagueMatch.id, matchId)).for("update");
     if (!match) return { done: false, refused: "noMatch" };
+    if (await cupBuilding(tx, match.cupId)) return { done: false, refused: "building" };
     if (input.winner !== match.playerA && input.winner !== match.playerB) return { done: false, refused: "winner" };
     const games = await tx.select().from(leagueGame).where(eq(leagueGame.matchId, matchId)).orderBy(asc(leagueGame.number));
     const number = place(match, games);
@@ -150,6 +152,7 @@ async function draftMove(matchId: string, number: number, player: string, by: st
     if (player !== by || (player !== match.playerA && player !== match.playerB)) return { done: false, refused: "notSide" };
     const mode = await cupModeOf(tx, match);
     if (!mode) return { done: false, refused: "noDraft" };
+    if (await cupBuilding(tx, match.cupId)) return { done: false, refused: "building" };
     const games = await tx.select().from(leagueGame).where(eq(leagueGame.matchId, matchId)).orderBy(asc(leagueGame.number));
     const next = nextGame({ a: match.playerA, b: match.playerB, gamesA: match.gamesA, gamesB: match.gamesB }, games.map(played));
     const teams = await matchTeamsOf(tx, match);

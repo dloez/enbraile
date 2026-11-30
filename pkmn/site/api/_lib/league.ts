@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
@@ -52,7 +52,7 @@ import { describeMember, itemName, speciesTypes } from "../../shared/species.js"
 import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from "../../shared/team.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { type CupRefusal, cupState, startCup } from "./cup.js";
+import { type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, type Move, pickSix, recordGame, type Refusal, sidesOf, started, teamsOn } from "./match.js";
@@ -100,6 +100,11 @@ const t = says({
     met: "Two of them have already met",
     later: "A later cup match already has a game; fix that one first",
     cupStarted: "The cup has already started",
+    cupOpen: "The cup is already open",
+    noCup: "The cup has not been opened yet",
+    roundsOpen: "Every league match needs its result before the cup opens",
+    noSheet: "Every entrant needs a Tournament snapshot before the cup opens",
+    building: "The cup has not started yet",
     cupSize: `The cup needs an even number of players, from ${CUP_MIN} to ${CUP_MAX}`,
     badCup: "The players who enter the cup and its mode, open or closed",
     badBan: `The player who bans and one of the other's ${CUP_TEAM_SIZE}`,
@@ -151,6 +156,11 @@ const t = says({
     met: "Dos de ellos ya se han enfrentado",
     later: "Un combate posterior de la copa ya tiene una partida; corrige ese antes",
     cupStarted: "La copa ya ha empezado",
+    cupOpen: "La copa ya está abierta",
+    noCup: "La copa aún no se ha abierto",
+    roundsOpen: "Todos los combates de la liga necesitan su resultado antes de abrir la copa",
+    noSheet: "Cada participante necesita una instantánea de Torneo antes de abrir la copa",
+    building: "La copa aún no ha empezado",
     cupSize: `La copa necesita un número par de jugadores, de ${CUP_MIN} a ${CUP_MAX}`,
     badCup: "Los jugadores que entran en la copa y su modo, abierta o cerrada",
     badBan: `El jugador que veta y uno de los ${CUP_TEAM_SIZE} del otro`,
@@ -214,8 +224,11 @@ async function cupOf(seriesId: string): Promise<LeagueCup | null> {
     ? await db.select({ matchId: leagueGame.matchId, winner: leagueGame.winnerId }).from(leagueGame).where(inArray(leagueGame.matchId, rows.map((r) => r.id)))
     : [];
   const won = (match: string | undefined, player: string | null) => games.filter((g) => g.matchId === match && g.winner === player).length;
+  const locked = (await db.select({ ownerId: team.ownerId }).from(team).where(and(eq(team.cupId, held.id), isNotNull(team.lockedAt)))).map((one) => one.ownerId);
   return {
     mode: held.mode,
+    state: held.state,
+    locked: seeds.filter((player) => locked.includes(player)),
     seeds,
     slots: draw.slots.map((slot) => {
       const row = rows.find((r) => r.slot === slot.key && r.playerA === slot.a && r.playerB === slot.b);
@@ -236,7 +249,7 @@ async function cupOf(seriesId: string): Promise<LeagueCup | null> {
     }),
     group: draw.group,
     champion: draw.champion,
-    at: held.startedAt.toISOString(),
+    at: (held.startedAt ?? held.openedAt).toISOString(),
   };
 }
 
@@ -385,7 +398,7 @@ function cupPlace(page: LeaguePage, matchId: string): MatchCup | null {
   const winner = at.gamesA !== null && at.gamesB !== null ? (at.gamesA > at.gamesB ? at.a : at.b) : null;
   const other = drawn && winner ? (drawn.a === winner ? drawn.b : drawn.b === winner ? drawn.a : null) : null;
   const opponent = other ? (page.players.find((p) => p.id === other)?.name ?? null) : null;
-  return { kind: at.kind, left: at.left, group: cupShape(held.seeds.length).half, onward: next ? { left: next.left ?? 0, opponent } : null };
+  return { kind: at.kind, left: at.left, group: cupShape(held.seeds.length).half, onward: next ? { left: next.left ?? 0, opponent } : null, building: held.state === "building" };
 }
 
 function matchMember(member: TeamMember | null, sheets: ReadonlyMap<string, Snapshot>): MatchMember | null {
@@ -487,7 +500,7 @@ async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): Promise
     games: played,
     unrecorded: whole ? { a: 0, b: 0 } : { a: (match.gamesA ?? 0) - won.gamesA, b: (match.gamesB ?? 0) - won.gamesB },
     next: nextGame(match, played),
-    draft: round ? null : await draftOf(matchId, match, played, mode, teams, reader),
+    draft: round || page.cup?.state === "building" ? null : await draftOf(matchId, match, played, mode, teams, reader),
     admin: !!reader.admin,
   };
 }
@@ -552,6 +565,7 @@ const refusalStatus: Record<Refusal, 400 | 403 | 404 | 409> = {
   noDraft: 409,
   noBans: 409,
   notOpen: 409,
+  building: 409,
   banned: 409,
   barred: 409,
   slot: 400,
@@ -649,8 +663,12 @@ league.put("/:number/league/rounds/:round/pairs", requireAdmin, (c) =>
   }),
 );
 
-const cupRefusal: Record<CupRefusal, { status: 400 | 409; say: "cupStarted" | "cupSize" | "player" | "twice" }> = {
+const cupRefusal: Record<CupRefusal, { status: 400 | 404 | 409; say: "cupStarted" | "cupOpen" | "noCup" | "roundsOpen" | "noSheet" | "cupSize" | "player" | "twice" }> = {
+  exists: { status: 409, say: "cupOpen" },
   started: { status: 409, say: "cupStarted" },
+  noCup: { status: 404, say: "noCup" },
+  roundsOpen: { status: 409, say: "roundsOpen" },
+  noSheet: { status: 409, say: "noSheet" },
   size: { status: 400, say: "cupSize" },
   player: { status: 400, say: "player" },
   twice: { status: 400, say: "twice" },
@@ -664,7 +682,17 @@ league.post("/:number/league/cup", requireAdmin, async (c) => {
   const input = await body(c.req.raw, cupInput);
   if (!input) return c.json({ error: t(c).badCup }, 400);
   const page = await leagueOf(row, reader);
-  const moved = await startCup(row.id, page.standings.map((s) => s.player), input.players, input.mode, reader.id);
+  const moved = await openCup(row.id, page.standings.map((s) => s.player), input.players, input.mode, reader.id);
+  if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
+  return c.json(await leagueOf(row, reader));
+});
+
+league.post("/:number/league/cup/start", requireAdmin, async (c) => {
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const row = await findShown(c.req.param("number"), true);
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const moved = await startCup(row.id, reader.id);
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
   return c.json(await leagueOf(row, reader));
 });

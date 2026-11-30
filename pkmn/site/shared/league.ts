@@ -34,6 +34,12 @@ export const LEAGUE_MODES = ["open", "closed"] as const;
 
 export const leagueMode = z.enum(LEAGUE_MODES);
 
+export const CUP_STATES = ["building", "started"] as const;
+
+export const cupState = z.enum(CUP_STATES);
+
+export type CupState = z.infer<typeof cupState>;
+
 export const leaguePlayer = z.object({ id: z.string(), name: z.string() });
 
 export const ROUND_TEAM_STATES = ["locked", "building", "save"] as const;
@@ -177,6 +183,8 @@ export const groupRow = z.object({
 
 export const leagueCup = z.object({
   mode: leagueMode,
+  state: cupState,
+  locked: z.array(z.string()),
   seeds: z.array(z.string()),
   slots: z.array(cupSlot),
   group: z.array(groupRow),
@@ -272,6 +280,7 @@ export const matchCup = z.object({
   left: z.int().nullable(),
   group: z.int(),
   onward: z.object({ left: z.int(), opponent: z.string().nullable() }).nullable(),
+  building: z.boolean(),
 });
 
 export const matchMember = z.object({
