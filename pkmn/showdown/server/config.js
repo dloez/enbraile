@@ -14,6 +14,7 @@ exports.loginserverkeyalgo = required('SHOWDOWN_LOGIN_KEY_ALGO');
 exports.loginserverpublickeyid = Number(require('../dist/config/enbraile').SHOWDOWN_KEY_ID);
 exports.loginserverpublickey = required('SHOWDOWN_LOGIN_PUBLIC_KEY').replace(/\\n/g, '\n');
 exports.serverid = 'enbraile';
+exports.proxyip = process.env.SHOWDOWN_PROXY_IPS ? process.env.SHOWDOWN_PROXY_IPS.split(',').map((ip) => ip.trim()) : false;
 
 exports.noguestsecurity = false;
 exports.backdoor = false;

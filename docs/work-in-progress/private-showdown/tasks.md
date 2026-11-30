@@ -1,32 +1,5 @@
 # Private Showdown — Tasks
 
-## Run the private Showdown at showdown.enbraile.vip
-
-This entry puts the first entry live: the server on `tom` behind Tailscale Funnel, and the client as its own Vercel project at `showdown.enbraile.vip` ([Discovery → Architecture](discovery.md#architecture)). The production site signs its players in there.
-
-**Do:**
-- [ ] Add a GitHub Actions workflow that runs `pkmn/showdown`'s gate and pushes an arm64 image to `ghcr.io` on each push to `main` that touches it, mirroring `.github/workflows/home-bot.yml`.
-- [ ] Add a workflow that deploys the client to its Vercel project, mirroring the other projects' deploys ([How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md)). The rewrite to the pkmn site's login-server route must carry the cookie; check that it does.
-- [ ] Write the steps the owner runs, in `docs/pkmn/showdown/how-to/`:
-  - the `dloez` manifests (the `showdown` namespace, the Deployment, the Funnel pod, Flux image automation);
-  - the Vercel project;
-  - the DNS-only CNAME;
-  - the production key pair and secrets.
-- [ ] Update `docs/general/how-to/deploy-vercel-projects.md` and `docs/index.md`.
-
-**Acceptance:**
-- Claude-run: both workflows pass on a push; `curl` of `https://showdown.enbraile.vip` serves the client; `curl` of the server's Funnel URL answers.
-- Human-run:
-  - The owner applies the `dloez` manifests and sets the secrets.
-  - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip` and see your site name.
-  - A second player does the same, and the two finish a Custom Game challenge.
-- Reuse: `.github/workflows/home-bot.yml`, and the deploy workflow of an existing Vercel project.
-- Neighbors: the Enbraile bot's deploy ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)).
-- Forbidden: anything `tom`-specific baked into the image; a proxied (orange-cloud) DNS record; secrets in the repository.
-
-**Touches:** `.github/workflows/`, `pkmn/showdown/`, `docs/pkmn/showdown/`, `docs/general/how-to/deploy-vercel-projects.md`, `docs/index.md`
-**After:** Sign in to a local private Showdown with the site account
-
 ## Start a league game's battle from the match page
 
 Once a game's sixes are in (a round match's locked round team, or a cup game's picks after the bans), the match page's "Game <n> · Play" panel gives each player a Play link to the private Showdown. As soon as both players are connected, the server creates the battle with their sixes ([Discovery → Product](discovery.md#product)), and no challenge is sent. The link to watch, and the battle room itself, follow the match page's visibility: a hidden pair's battle is hidden, and admins always see it. "Copy my 6 for Showdown" stays as the public Showdown fallback.

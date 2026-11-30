@@ -1,6 +1,6 @@
 # The Private Showdown
 
-The group's own Pokémon Showdown: the pinned upstream server and client, built in `pkmn/showdown/`, with the [pkmn site](../../site/explanation/site.md) as their login server. A reader signed in to the site opens the client and is named by their site name; nobody else can take a name. It runs on the local stack today; production, league battles, stored replays and the site's reach into it are the [private Showdown queue](../../../work-in-progress/private-showdown/tasks.md) ([discovery](../../../work-in-progress/private-showdown/discovery.md)).
+The group's own Pokémon Showdown: the pinned upstream server and client, built in `pkmn/showdown/`, with the [pkmn site](../../site/explanation/site.md) as their login server. A reader signed in to the site opens the client and is named by their site name; nobody else can take a name. It runs on the local stack, and its production deploy is built but goes live only once the owner has done [How to Deploy the Private Showdown](../how-to/deploy-showdown.md). League battles, stored replays and the site's reach into it are the [private Showdown queue](../../../work-in-progress/private-showdown/tasks.md) ([discovery](../../../work-in-progress/private-showdown/discovery.md)).
 
 ## What Is in `pkmn/showdown/`
 
@@ -13,11 +13,12 @@ Nothing upstream is forked or copied into the repository. The `Dockerfile` fetch
 | `pkmn/site/shared/showdown.ts` | the server's `config/enbraile.ts`, and the client build's input | The league's format and clauses, the preset's name, the server id and the signing algorithm |
 | `client/configure.mjs` | run before the client build | Writes the client's `config/config.js` (`Config.defaultserver`) and its `config/routes.json` (`client` host) from build arguments |
 | `client/default.conf.template`, `client/local-cert.sh` | the local client's nginx | The local client over HTTPS, and its proxy to the site |
+| `client/vercel.json` | the deployed client's `vercel.json` | The production client's rewrites |
 | `Dockerfile.dockerignore` | | Sends only these files and `shared/showdown.ts` to the build |
 
 The build context is the repository root, since the image needs `pkmn/site/shared/showdown.ts`. The Dockerfile's targets:
 
-- `server`: the server, on Node 24, started with `node pokemon-showdown start --skip-build` on `PORT` (8000). It is meant to build for amd64 and arm64 alike: `npm ci --ignore-scripts` installs the optional native SQLite packages without building them, which the server only loads when its config turns SQLite on and ours does not, and esbuild ships a binary per platform. Only the amd64 build has been run so far.
+- `server`: the server, on Node 24, started with `node pokemon-showdown start --skip-build` on `PORT` (8000). It is meant to build for amd64 and arm64 alike: `npm ci --ignore-scripts` installs the optional native SQLite packages without building them, which the server only loads when its config turns SQLite on and ours does not, and esbuild ships a binary per platform. Only the amd64 build has been run so far; the arm64 one first runs in the image workflow ([In Production](#in-production)).
 - `client`: the built client's static files alone (`FROM scratch`), for a host that serves files. Built with `CLIENT_HOST`, `SERVER_HOST` and `SERVER_PORT`.
 - `client-local`: the same files behind nginx, for the local stack.
 
@@ -49,6 +50,7 @@ Besides the login server, `server/config.js` sets:
 - `backdoor` off and `consoleips` empty: Showdown's own staff have no access, and nobody runs the `>>` console.
 - `subprocesses`: one network, simulator, validator and verifier process, and none for the rest, which then run in the main process.
 - `watchconfig` off: the config only changes with the image.
+- `proxyip` from `SHOWDOWN_PROXY_IPS`, a comma-separated list of addresses or CIDRs whose `X-Forwarded-For` the server trusts; unset, it trusts none. Behind a proxy that does not send the header, setting it leaves every player's address empty.
 
 **The league preset.** `server/custom-formats.ts` adds "[Gen 9] League Custom Game" (`SHOWDOWN_PRESET`) in an "Enbraile" section: Gen 9, its rules those of `SHOWDOWN_FORMAT`, "[Gen 9] Custom Game", plus Showdown's rule for each of `SHOWDOWN_CLAUSES` (Species Clause, Sleep Clause Mod, OHKO Clause, Evasion Moves Clause). It is not in the ladder search; players challenge each other in it. Every format the server ships stays available.
 
@@ -59,6 +61,17 @@ The client is the one `play.pokemonshowdown.com` serves, `index-old.html`; the r
 The client assumes it is served at `https://<routes.client>/` with no port: it loads its scripts from `//<routes.client>/…`, and only treats itself as the main client when the page's scheme and host are `https://<routes.client>` (upstream `src/oldclient/storage.js`). Elsewhere it waits on a cross-domain frame that never answers. So the local client is served over HTTPS on port 443 of `localhost`, with a certificate made by the container at start.
 
 **Locally**, the `showdown` and `showdown-client` services of `pkmn/site/compose.yaml`, in its `showdown` profile, run the server on `SHOWDOWN_PORT` (8000) and the client at `https://localhost`, on port 443. nginx sends `/~~<id>/action.php` to the site's API on the host (`SITE_API_URL`, port `API_PORT`), and `/sprites/` and `/audio/`, which are not in the client repository, to `play.pokemonshowdown.com`. The site at `http://localhost:5173` and the client at `https://localhost` share the `localhost` cookie, since cookies are not split by port or scheme. The client reaches a server on `localhost` by a plain WebSocket. [How to Run the Private Showdown Locally](../how-to/run-showdown-locally.md) has the steps.
+
+## In Production
+
+Two GitHub Actions workflows deploy it, both on a push to `main` touching `pkmn/showdown/` or `pkmn/site/shared/showdown.ts`, or by hand:
+
+- **`pkmn-showdown.yml` ("showdown image")** builds the `server` target on GitHub's arm64 runner and pushes `ghcr.io/dloez/enbraile-showdown:main-<UTC timestamp>-<short sha>`. The build is the project's gate. Flux on `tom` picks the newest tag and rolls the pod in the `showdown` namespace, as it does for the [Enbraile bot](../../../home/bot/explanation/bot.md#deploying). A Tailscale Funnel pod publishes the server at `https://showdown.<tailnet>.ts.net`, over an outbound connection. The server keeps no volume: admin ranks come back at each admin's sign-in, and logs go to the pod's output and its own disk. Its manifests live in the owner's `dloez` repository.
+- **`pkmn-showdown-client.yml` ("showdown client deploy")** builds the `client` target with `CLIENT_HOST=showdown.enbraile.vip`, `SERVER_HOST` from the repository variable `SHOWDOWN_SERVER_HOST` (the Funnel address) and `SERVER_PORT=443`, exported as files. It adds `client/vercel.json` and runs `vercel deploy` on that folder to production in the Vercel project named by the repository variable `SHOWDOWN_VERCEL_PROJECT_ID`. Vercel serves the files as they are. The build was 57 MB in 379 files on 2026-11-30, inside the Hobby plan's 100 MB and 15,000 files for a CLI upload.
+
+`client/vercel.json` does on Vercel what nginx does locally. A file that exists is served first. Otherwise, `/~~enbraile/action.php` goes to `https://pkmn.enbraile.vip/api/showdown/action.php`, and whatever under `/sprites/` and `/audio/` the build does not ship goes to `play.pokemonshowdown.com`. Every other path gets `index.html`. A rewrite to another origin is a reverse proxy: Vercel forwards the request and adds the visitor's address in `X-Forwarded-For`. Vercel's rewrites page (read 2026-11-30) lists the headers it adds but does not name `Cookie`, so the deploy how-to's second `curl` checks that the cookie arrives. The site's session cookie is set for `enbraile.vip` in Production (`AUTH_COOKIE_DOMAIN`), so the browser sends it to `showdown.enbraile.vip` too, and the site reads the reader from it as it would on its own domain. `showdown.enbraile.vip` has a DNS-only CNAME to Vercel, for the reason every app's has ([The pkmn Site → Decisions](../../site/explanation/site.md#decisions)).
+
+The production key pair is its own: the private key is the `enbraile-pkmn` project's Production `SHOWDOWN_LOGIN_KEY`, and the public key is in the server's secret. [How to Deploy the Private Showdown](../how-to/deploy-showdown.md) has the owner's steps.
 
 ## Decisions
 
@@ -73,6 +86,11 @@ The client assumes it is served at `https://<routes.client>/` with no port: it l
 - **The Showdown services sit in a `showdown` compose profile and read the public key through `--env-file .env.local`,** so the site's own stack starts as before without building the images or holding a key. _(the agent's choice, 2026-11-30)_
 - **`getteams` answers an empty list** until the site serves its teams there, so the client does not show an error on every load. _(the agent's choice, 2026-11-30)_
 - **`pkmn/showdown`'s gate is building its image;** its only TypeScript, `custom-formats.ts`, is compiled by the server's own build. _(the agent's choice, 2026-11-30)_
+- **The client is built in GitHub Actions and uploaded to Vercel as finished files,** not built by Vercel from the repository as the other projects are. Vercel's build has no Docker, and the client build is the Dockerfile's `client` target, with the server's pinned source. _(the agent's choice, 2026-11-30)_
+- **The client deploys from `main` only, with no previews.** The client only works at the host it was built for, `routes.client`, so a preview URL would never connect ([The Client](#the-client)). _(evidence, 2026-11-30)_
+- **The Vercel project's ID and the server's Funnel host are repository variables (`SHOWDOWN_VERCEL_PROJECT_ID`, `SHOWDOWN_SERVER_HOST`),** not written in the workflow as the other projects' IDs are. Neither exists until the owner creates it, and the tailnet's name is not kept in the repository. The workflow fails, naming the variable, while either is unset. _(the agent's choice, 2026-11-30)_
+- **The server trusts `X-Forwarded-For` only from the addresses in `SHOWDOWN_PROXY_IPS`, unset by default.** Behind the Funnel pod every player arrives from one address, which Showdown's per-address limits and its locks would treat as one person. Whether Funnel sends the header is unverified, so the owner sets the variable and checks it with `/whois`. _(the agent's choice, 2026-11-30)_
+- **The image is `ghcr.io/dloez/enbraile-showdown`, tagged `main-<UTC timestamp>-<short sha>` like the bot's,** so Flux's image automation for it is a copy of the bot's. _(the agent's choice, 2026-11-30)_
 
 ## Open
 
