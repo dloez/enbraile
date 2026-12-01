@@ -1,14 +1,28 @@
+import { createHash } from "node:crypto";
+import { hearing } from "../../../home/bot/src/sdk.ts";
+import { db } from "./db.ts";
 import { musicLyrics } from "./music.ts";
 import type { Track } from "./session.ts";
 
 export type LyricLine = { ms: number | null; text: string };
-export type Lyrics = { synced: boolean; lines: LyricLine[]; source: string };
+export type Lyrics = { synced: boolean; lines: LyricLine[]; source: string; byEar?: boolean; timing?: boolean };
+type Timing = { times: string; aligner: number; matched: number; anchored: number };
 
 type LrcLib = { trackName: string; artistName: string; duration: number; instrumental: boolean; plainLyrics: string | null; syncedLyrics: string | null };
 
 const CACHE_SIZE = 300;
 const DURATION_SLACK_S = 8;
+const ALIGN_MAX_MS = 12 * 60_000;
+const GOOD_MATCHED = 0.6;
+const GOOD_ANCHORED = 0.6;
 const cache = new Map<string, Promise<Lyrics | null>>();
+const timing = new Set<string>();
+const unheard = new Map<string, { track: Track; plain: Lyrics }>();
+const watchers = new Set<(query: string, lyrics: Lyrics | null) => void>();
+
+db.exec("CREATE TABLE IF NOT EXISTS lyric_timing (video_id TEXT NOT NULL, lyrics_hash TEXT NOT NULL, times TEXT NOT NULL, aligner INTEGER NOT NULL, matched REAL NOT NULL, anchored REAL NOT NULL, timed_at INTEGER NOT NULL, PRIMARY KEY (video_id, lyrics_hash))");
+const readTiming = db.prepare("SELECT times, aligner, matched, anchored FROM lyric_timing WHERE video_id = ? AND lyrics_hash = ?");
+const writeTiming = db.prepare("INSERT OR REPLACE INTO lyric_timing (video_id, lyrics_hash, times, aligner, matched, anchored, timed_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
 
 const NOISE = /\s*[([](?:official|lyric|lyrics|audio|video|visualizer|music video|hd|hq|4k|remaster(?:ed)?)[^)\]]*[)\]]/gi;
 
@@ -75,14 +89,78 @@ async function find(track: Track): Promise<[Lyrics | null, boolean]> {
   return [plain ? { synced: false, lines: plainLines(plain.text), source: plain.source } : synced, failed];
 }
 
+export function watchLyrics(watcher: (query: string, lyrics: Lyrics | null) => void): () => void {
+  watchers.add(watcher);
+  return () => watchers.delete(watcher);
+}
+
+function settle(query: string, lyrics: Lyrics | null): void {
+  cache.set(query, Promise.resolve(lyrics));
+  for (const watcher of watchers) watcher(query, lyrics);
+}
+
+const good = (row: Timing) => row.matched >= GOOD_MATCHED && row.anchored >= GOOD_ANCHORED;
+
+function timed(plain: Lyrics, row: Timing): Lyrics {
+  const times = JSON.parse(row.times) as (number | null)[];
+  return { synced: true, byEar: true, source: plain.source, lines: plain.lines.map((line, index) => ({ text: line.text, ms: line.text ? (times[index] ?? null) : null })) };
+}
+
+function timeByEar(track: Track, plain: Lyrics): Lyrics {
+  const video = (track.url ?? track.query).match(/[?&]v=([\w-]{11})/)?.[1];
+  if (!video || track.durationMs <= 0 || track.durationMs > ALIGN_MAX_MS) return plain;
+  const texts = plain.lines.map((line) => line.text);
+  const hash = createHash("sha1").update(texts.join("\n")).digest("hex");
+  const row = readTiming.get(video, hash) as Timing | undefined;
+  const current = hearing.alignerVersion();
+  const stale = !row || (current !== null && row.aligner < current);
+  const answer = row && good(row) ? timed(plain, row) : plain;
+  const deaf = current === null || hearing.busy();
+  if (stale && deaf) unheard.set(track.query, { track, plain });
+  if (!stale || deaf || timing.has(track.query)) return { ...answer, timing: timing.has(track.query) && !answer.synced };
+  timing.add(track.query);
+  const started = Date.now();
+  hearing.align(video, texts).then(
+    (result) => {
+      const stored = { times: JSON.stringify(result.times), aligner: result.aligner, matched: result.matched, anchored: result.anchored };
+      writeTiming.run(video, hash, stored.times, stored.aligner, stored.matched, stored.anchored, Date.now());
+      console.log("lyrics timed", video, Date.now() - started, "ms", JSON.stringify({ matched: result.matched, anchored: result.anchored, used: good(stored) }));
+      timing.delete(track.query);
+      settle(track.query, good(stored) ? timed(plain, stored) : plain);
+    },
+    (error: Error) => {
+      console.error("lyrics timing", video, error.message);
+      timing.delete(track.query);
+      if (!hearing.available() || hearing.busy()) unheard.set(track.query, { track, plain });
+      settle(track.query, answer);
+    },
+  );
+  return { ...answer, timing: !answer.synced };
+}
+
+export function prepareLyrics(track: Track): void {
+  lyricsOf(track).catch((error: Error) => console.error("lyrics", track.query, error.message));
+}
+
 export function lyricsOf(track: Track): Promise<Lyrics | null> {
+  const waiting = unheard.get(track.query);
+  if (waiting && hearing.alignerVersion() !== null && !hearing.busy()) {
+    unheard.delete(track.query);
+    const retried = Promise.resolve(timeByEar(waiting.track, waiting.plain));
+    cache.set(track.query, retried);
+    return retried;
+  }
   const known = cache.get(track.query);
   if (known) return known;
   const pending = find(track).then(([lyrics, failed]) => {
     if (failed) cache.delete(track.query);
-    return lyrics;
+    return lyrics && !lyrics.synced ? timeByEar(track, lyrics) : lyrics;
   });
   cache.set(track.query, pending);
-  if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
+  if (cache.size > CACHE_SIZE) {
+    const oldest = cache.keys().next().value!;
+    cache.delete(oldest);
+    unheard.delete(oldest);
+  }
   return pending;
 }

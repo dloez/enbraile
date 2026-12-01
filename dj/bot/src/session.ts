@@ -1,5 +1,6 @@
 import { getValue, type Member, requester, type Requester, setValue, voice } from "../../../home/bot/src/sdk.ts";
 import { db } from "./db.ts";
+import { prepareLyrics } from "./lyrics.ts";
 import { type ArtistRef, artistNames, type Seed, sessionRadio, type Song } from "./music.ts";
 import * as player from "./player.ts";
 
@@ -171,6 +172,7 @@ function livePosition(): number {
 function prepareAhead(): void {
   if (!playing() || state.loading) return;
   for (const track of state.tracks.slice(Math.max(0, state.current - 1), state.current + 1 + PREPARED_AHEAD)) player.prepare(track.query);
+  for (const track of state.tracks.slice(state.current, state.current + 1 + PREPARED_AHEAD)) prepareLyrics(track);
   const room = state.current + 1 + PREPARED_AHEAD - state.tracks.length;
   if (state.autoplay && room > 0) for (const pick of state.autoplayUpcoming.slice(0, room)) if (!pick.replacing) void verify(pick);
 }

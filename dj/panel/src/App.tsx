@@ -257,9 +257,10 @@ function useView(boot: Me | null): { view: Synced | null; live: boolean; refresh
         };
         live.onmessage = (event) => {
           heardAt = performance.now();
-          const message = JSON.parse(String(event.data)) as { type: "view"; view: View } | { type: "reply"; id: number; status: number; body: unknown } | { type: "beat" } | { type: "voice"; voice: Voice };
+          const message = JSON.parse(String(event.data)) as { type: "view"; view: View } | { type: "reply"; id: number; status: number; body: unknown } | { type: "beat" } | { type: "voice"; voice: Voice } | { type: "lyrics"; query: string; lyrics: Lyrics | null };
           if (message.type === "view") setView(stamp(message.view));
           else if (message.type === "voice") remember("voice", { voice: message.voice });
+          else if (message.type === "lyrics") remember(`lyrics?query=${encodeURIComponent(message.query)}`, { lyrics: message.lyrics });
           else if (message.type === "reply") handleReply(message);
         };
         live.onclose = lost;
@@ -966,7 +967,14 @@ function useLyrics(query: string): Lyrics | null {
     setLyrics(cached<{ lyrics: Lyrics | null }>(path)?.lyrics ?? null);
     if (!query) return;
     load<{ lyrics: Lyrics | null }>(path).then((reply) => { if (live) setLyrics(reply.lyrics); }, () => undefined);
-    return () => { live = false; };
+    const unwatch = onCache(() => {
+      const fresh = cached<{ lyrics: Lyrics | null }>(path);
+      if (live && fresh) setLyrics(fresh.lyrics);
+    });
+    return () => {
+      live = false;
+      unwatch();
+    };
   }, [path, query]);
   return lyrics?.lines.some((line) => line.text) ? lyrics : null;
 }
@@ -1022,7 +1030,7 @@ function LyricsSheet({ lyrics, position, duration, onSeek }: { lyrics: Lyrics; p
             );
           })}
         </ol>
-        <p className="lyrics-source">{lyrics.synced ? t.lyricsFrom(lyrics.source) : `${t.lyricsUnsynced} · ${t.lyricsFrom(lyrics.source)}`}</p>
+        <p className="lyrics-source">{lyrics.byEar ? t.lyricsByEar(lyrics.source) : lyrics.synced ? t.lyricsFrom(lyrics.source) : `${lyrics.timing ? t.lyricsTiming : t.lyricsUnsynced} · ${t.lyricsFrom(lyrics.source)}`}</p>
       </div>
     </div>
   );
