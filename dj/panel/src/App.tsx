@@ -941,6 +941,7 @@ function Cover({ src, children }: { src: string | null; children?: ReactNode }) 
 const LYRICS_KEY = "dj.lyrics";
 const LYRICS_EVENT = "dj-lyrics";
 const LYRICS_HOLD_MS = 3_500;
+const LYRICS_LEAD_MS = 12_000;
 
 function toggleLyrics(): void {
   localStorage.setItem(LYRICS_KEY, localStorage.getItem(LYRICS_KEY) === "on" ? "off" : "on");
@@ -970,7 +971,7 @@ function useLyrics(query: string): Lyrics | null {
   return lyrics?.lines.some((line) => line.text) ? lyrics : null;
 }
 
-function LyricsSheet({ lyrics, position, onSeek }: { lyrics: Lyrics; position: number; onSeek: (ms: number) => void }) {
+function LyricsSheet({ lyrics, position, duration, onSeek }: { lyrics: Lyrics; position: number; duration: number; onSeek: (ms: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState(false);
   const [height, setHeight] = useState(0);
@@ -978,7 +979,17 @@ function LyricsSheet({ lyrics, position, onSeek }: { lyrics: Lyrics; position: n
   const active = lyrics.synced ? lyrics.lines.findLastIndex((line) => line.ms !== null && line.ms <= position) : -1;
   useEffect(() => {
     const scroller = box.current;
-    if (!scroller || held) return;
+    const list = scroller?.firstElementChild as HTMLElement | null;
+    if (lyrics.synced || !scroller || !list || held || duration <= 0) return;
+    const lead = Math.min(LYRICS_LEAD_MS, duration * 0.08);
+    const progress = Math.min(1, Math.max(0, (position - lead) / (duration * 0.95 - lead)));
+    const target = progress * Math.max(0, list.offsetTop + list.offsetHeight - scroller.clientHeight * 0.6);
+    const gap = target - scroller.scrollTop;
+    scroller.scrollTop += Math.abs(gap) < 1 || Math.abs(gap) > scroller.clientHeight / 2 ? gap : gap * 0.12;
+  }, [lyrics, position, duration, held]);
+  useEffect(() => {
+    const scroller = box.current;
+    if (!lyrics.synced || !scroller || held) return;
     const row = scroller.querySelectorAll<HTMLElement>(".lyric")[Math.max(active, 0)];
     if (!row) return;
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -993,7 +1004,6 @@ function LyricsSheet({ lyrics, position, onSeek }: { lyrics: Lyrics; position: n
   }, []);
   useEffect(() => () => clearTimeout(release.current), []);
   const hold = () => {
-    if (!lyrics.synced) return;
     setHeld(true);
     clearTimeout(release.current);
     release.current = setTimeout(() => setHeld(false), LYRICS_HOLD_MS);
@@ -1171,7 +1181,7 @@ function NowPlaying({ view, track, command, onArtist, onAlbum }: { view: Synced 
           </button>
         </span>
       </div>
-      {showLyrics && lyrics && <LyricsSheet key={track.query} lyrics={lyrics} position={position} onSeek={(ms) => void command({ action: "seek", positionMs: ms })} />}
+      {showLyrics && lyrics && <LyricsSheet key={track.query} lyrics={lyrics} position={position} duration={duration} onSeek={(ms) => void command({ action: "seek", positionMs: ms })} />}
       <div className="now-foot">
         <Listeners count={view.listeners} people={view.people ?? []} />
         <button className="pill danger" title={t.disconnectHelp} onClick={() => void command({ action: "stop" })}>{t.disconnect}</button>
