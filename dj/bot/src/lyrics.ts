@@ -24,7 +24,7 @@ db.exec("CREATE TABLE IF NOT EXISTS lyric_timing (video_id TEXT NOT NULL, lyrics
 const readTiming = db.prepare("SELECT times, aligner, matched, anchored FROM lyric_timing WHERE video_id = ? AND lyrics_hash = ?");
 const writeTiming = db.prepare("INSERT OR REPLACE INTO lyric_timing (video_id, lyrics_hash, times, aligner, matched, anchored, timed_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
 
-const NOISE = /\s*[([](?:official|lyric|lyrics|audio|video|visualizer|music video|hd|hq|4k|remaster(?:ed)?)[^)\]]*[)\]]/gi;
+const NOISE = /\s*[([](?:official|lyric|lyrics|audio|video|visualizer|music video|hd|hq|4k|remaster(?:ed)?|feat\.?|ft\.?|featuring|con|with|prod\.?)\b[^)\]]*[)\]]/gi;
 
 function cleanTitle(title: string, artist: string | null): string {
   const bare = title.replace(NOISE, "").trim();
