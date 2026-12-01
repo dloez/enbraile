@@ -28,6 +28,7 @@ dependencies = [
   "pyarrow==26.0.1",
   "pyworld==0.3.5",
   "num2words==0.5.14",
+  "yt-dlp==2026.11.23",
 ]
 
 [tool.uv]

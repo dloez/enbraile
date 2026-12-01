@@ -10,7 +10,7 @@ Each message on the socket is JSON text or a binary frame: a 4-byte big-endian h
 
 | From | Message | Meaning |
 |------|---------|---------|
-| Worker | `{"type": "voices", "voices": [names], "default": name, "loaded": [names]}` | The voices it may load, the one it speaks with when none is named, and the ones loaded now; sent on connect and after every load and unload |
+| Worker | `{"type": "voices", "voices": [names], "default": name, "loaded": [names], "aligner": version}` | The voices it may load, the one it speaks with when none is named, and the ones loaded now, with the version of its lyric timing (`ALIGNER`); sent on connect and after every load and unload |
 | Bot | `{"type": "triggers", "words": [{"word": …, "ack": true | false | {"voice": …, "lines": […]}}]}` | The trigger words modules registered; sent on connect and on every change |
 | Bot | `{"type": "want", "voices": [names]}` | The voices modules hold; sent on connect and on every change |
 | Bot | binary `{"type": "clip", "user": id, "at": ms}` + Ogg Opus | One person's speech, up to a pause of 0.5 s, and when it started |
@@ -19,7 +19,9 @@ Each message on the socket is JSON text or a binary frame: a 4-byte big-endian h
 | Worker | `{"type": "trigger", "word": …, "user": id, "text": …}` | A trigger word and the words after it |
 | Bot | `{"type": "say", "id": n, "text": …, "voice": name}` | Say this, in that voice (`voice` optional: the default) |
 | Worker | binary `{"type": "audio", "id": n}` + Ogg Opus | The spoken text |
-| Worker | `{"type": "failed", "id": n, "error": …}` | It could not say it: no voice is loaded, or the voice failed |
+| Worker | `{"type": "failed", "id": n, "error": …}` | It could not say it: no voice is loaded, or the voice failed; or it could not time the lyrics of `align` `n` |
+| Bot | `{"type": "align", "id": n, "video": id, "lines": […]}` | Time these lyrics, one entry per line, blank lines included, to the YouTube video's audio |
+| Worker | `{"type": "aligned", "id": n, "times": [ms or null], "matched": share, "anchored": share, "aligner": version}` | When each line starts, null for a blank line or one it could not place; the share of lyric words it heard and of lines it anchored on them |
 
 Clips go into a queue that one task transcribes in order, apart from the loop that reads the bot's messages, so a `say` is never stuck behind clips waiting to be transcribed. While a `say` is under way or waiting, the next clip waits until none is, up to 4 s (below the bot's 5 s wait for a wake word's follow-up), and a clip from someone who said a wake word in the last 30 s never waits, since Whisper on the same card at the same time made Richtofen almost three times slower ([Measurements](#measurements)). A clip is transcribed in Spanish with voice activity filtering, the trigger words as hotwords. Every transcript goes back to the bot, an empty one too. A trigger word is found anywhere in the transcript, by comparing each word lowercased, without accents or punctuation, and by sound: k is read as c, y as i, "th" as t and doubled letters as one, so Whisper's "Bebe" is «bebé» and "Richthofen" is «richtofen»; a trigger of six letters or more also allows one letter off (two from nine), while a shorter one must match exactly, so "bebo" never wakes «bebé». The request is everything after it. A word alone, or with less than two letters after it, waits: that person's next clip within 8 s is the request. The worker has no trigger word of its own, and with none registered nothing triggers. It keeps nothing and logs triggers and what happens to its voices ([run how-to](../how-to/run-the-voice-worker.md)).
 
@@ -56,7 +58,24 @@ Chatterbox and Richtofen speak a reply one sentence at a time, split after `.`, 
 
 Everything runs in one uv environment on Python 3.13: torch and torchaudio 2.11 as CUDA 12.8 builds (the RTX 5090 needs at least that), `chatterbox-tts` with its own torch pin overridden, CosyVoice's dependencies (HyperPyYAML, openai-whisper, x-transformers, modelscope, hydra-core, lightning, pyworld and the rest its modules import, each pinned), num2words, and torchcodec from PyTorch's CPU index. Its ONNX models (the speaker encoder and the speech tokenizer, used once per load for the prompt) run on the CPU through the `onnxruntime` Piper brings. Torch's cuBLAS and cuDNN wheels also serve CTranslate2, which the worker preloads, skipping `libnvblas`.
 
+### Timing Lyrics
+
+For the [DJ](../../../dj/bot/explanation/bot.md#decisions), the worker times lyrics that come without timings to the song itself. An `align` job goes into its own queue, one at a time: yt-dlp (pinned in `pyproject.toml`, so a YouTube change that breaks downloads needs a version bump; a failure is logged as `align <video> failed` and answered `failed`) downloads the video's audio into a temporary folder, refusing a video over 12 minutes, and Whisper transcribes it with word timestamps, in Spanish or English by which language's common words the lyrics hold more of, the lyrics' first 800 characters as its prompt. The lyric words and the heard words are then matched in order, a word scoring when equal or within a quarter of its letters (Needleman–Wunsch). A line is anchored when at least 40% of its words were heard, at the median of the start its first three heard words imply, taking 0.3 s a word, plus 0.25 s, since every song scored came out early by that much; anchors that would run backwards are dropped (the longest rising run is kept), and lines between anchors are spread evenly between them. The worker logs `aligned <video> in <s>: <matched> of words heard, <anchored> of lines anchored`.
+
+Timing shares Whisper with the call, so it waits for a quiet GPU before each of Whisper's 30 s windows: no clip waiting or being transcribed, no `say` under way, and no clip or `say` in the last 10 s. The bot also sends no job while hearing is listening to a call ([Measurements](#measurements)).
+
 ## Measurements
+
+On 2026-12-02, timing lyrics against the LRCLIB timings of four songs (three by Arce, one by The Weeknd), and a test clip sent while a job ran:
+
+| Fact | Measurement |
+|------|-------------|
+| One song, download included | 13–18 s |
+| Lines within 1 s of LRCLIB's | 85–98% (median shift −0.23 to +0.07 s after the 0.25 s nudge) |
+| Lyric words heard / lines anchored | 73–100% / 75–100% |
+| A 4 s clip, idle | about 0.5 s |
+| The same clip during a job, pausing only between windows | 2.7–4.2 s |
+| The same clip during a job, waiting out 10 s of quiet too | 3.0 s for the first, then about 0.5 s |
 
 From `bench.py` on 2026-11-19 (five fixed sentences in Richtofen's voice, the second of two rounds timed, the live worker idle beside it, no game running):
 
@@ -151,3 +170,4 @@ The research before the build, by another session on 2026-11-15/16: in a call th
 - **A module picks a voice with `hearing.say(text, { voice })`, the worker's default when it names none, and the worker announces its voices on connect and after every load and unload:** the smallest change to `say`; through `say`, a name outside `VOICES` fails at once, while a voice in `VOICES` that is not loaded is spoken in a loaded one ([Voices](#voices)); the worker itself treats an unknown name as its default, and a `say` sent before the worker's `voices` message arrives, just after it connects, is rejected. _(the agent's choice, 2026-11-16)_
 - **One environment on Python 3.13 for every voice:** `chatterbox-tts` 0.1.7 resolves once torch is overridden to 2.11.0+cu128 (Chatterbox pins 2.6.0, which has no CUDA 12.8 build for the RTX 5090), and transformers stays at Chatterbox's 5.2.0, which CosyVoice runs on with the changes in [Voices](#voices). _(the agent's choice after the probe, 2026-11-16; CosyVoice 2026-11-17)_
 - **The CUDA libraries from Python wheels, now torch's `nvidia-cublas-cu12` and `nvidia-cudnn-cu12`,** loaded by the worker before CTranslate2, so the PC needs only the NVIDIA driver (the agent's choice, 2026-11-15). torch 2.11+cu128 pins `nvidia-cudnn-cu12` 9.19, which conflicts with the 9.28 the worker pinned for CTranslate2, and CTranslate2 runs on torch's. `libnvblas` is not preloaded: with it, the worker crashed (exit 139) while loading the TTS models, right after NVBLAS announced itself, and the same run without it passed. torchcodec comes from PyTorch's CPU index because the PyPI build wants CUDA 13's `libnvrtc.so.13`. _(forced by the versions, 2026-11-16)_
+- **Lyrics timed by Whisper here, not by another lyrics service:** LRCLIB lacks most of the group's Spanish songs, YouTube Music's own timed lyrics came back only on some tries, and Musixmatch's timings need its desktop app's private token. Whisper large-v3 already runs on this GPU and placed 85–98% of lines within a second. The bot keeps each result, so a song is timed once. _(owner asked for better timings than an even scroll, 2026-12-02; the mechanism the agent's choice)_
