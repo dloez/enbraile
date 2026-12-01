@@ -63,7 +63,7 @@ function song(item: ListItem): Song | null {
   };
 }
 
-async function youtubeMusic<T>(endpoint: "search" | "browse", body: Record<string, unknown>): Promise<T> {
+async function youtubeMusic<T>(endpoint: "search" | "browse" | "next", body: Record<string, unknown>): Promise<T> {
   const response = await fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
     method: "POST",
     headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0", origin: "https://music.youtube.com" },
@@ -265,7 +265,7 @@ export async function albumOf(videoId: string | null, name: string | null, artis
 }
 
 type PanelVideo = { videoId?: string; title?: { runs?: Run[] }; longBylineText?: { runs?: Run[] }; lengthText?: { runs?: Run[] }; thumbnail?: { thumbnails?: { url: string }[] } };
-type NextResponse = { contents?: { singleColumnMusicWatchNextResultsRenderer?: { tabbedRenderer?: { watchNextTabbedResultsRenderer?: { tabs?: { tabRenderer?: { content?: { musicQueueRenderer?: { content?: { playlistPanelRenderer?: { contents?: { playlistPanelVideoRenderer?: PanelVideo }[] } } } } } }[] } } } } };
+type NextResponse = { contents?: { singleColumnMusicWatchNextResultsRenderer?: { tabbedRenderer?: { watchNextTabbedResultsRenderer?: { tabs?: { tabRenderer?: { endpoint?: { browseEndpoint?: { browseId?: string } }; content?: { musicQueueRenderer?: { content?: { playlistPanelRenderer?: { contents?: { playlistPanelVideoRenderer?: PanelVideo }[] } } } } } }[] } } } } };
 
 export type Seed = { videoId: string; weight: number };
 
@@ -337,4 +337,18 @@ export async function sessionRadio(seeds: Seed[], played: Set<string>, avoidArti
   const ranked = [...scored.values()].sort((a, b) => b.score - a.score).map((entry) => entry.song);
   const fresh = ranked.filter((song) => !artistNames(song.artist).some((name) => avoid.has(name)));
   return fresh.length ? fresh : ranked;
+}
+
+type LyricsResponse = { contents?: { sectionListRenderer?: { contents?: { musicDescriptionShelfRenderer?: { description?: { runs?: Run[] }; footer?: { runs?: Run[] } } }[] } } };
+
+export async function musicLyrics(videoId: string): Promise<{ text: string; source: string } | null> {
+  const next = await youtubeMusic<NextResponse>("next", { videoId, isAudioOnly: true });
+  const tabs = next.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer?.watchNextTabbedResultsRenderer?.tabs ?? [];
+  const browseId = tabs.map((tab) => tab.tabRenderer?.endpoint?.browseEndpoint?.browseId).find((id) => id?.startsWith("MPLY"));
+  if (!browseId) return null;
+  const page = await youtubeMusic<LyricsResponse>("browse", { browseId });
+  const shelf = page.contents?.sectionListRenderer?.contents?.find((entry) => entry.musicDescriptionShelfRenderer)?.musicDescriptionShelfRenderer;
+  const text = runsText(shelf?.description?.runs).trim();
+  if (!text) return null;
+  return { text, source: runsText(shelf?.footer?.runs).replace(/^Source:\s*/i, "").trim() || "YouTube Music" };
 }

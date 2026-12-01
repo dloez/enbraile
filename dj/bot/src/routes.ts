@@ -1,6 +1,7 @@
 import { guild, type Route, ticketFor } from "../../../home/bot/src/sdk.ts";
 import { accessOf, enqueueInput, voiceChannel, voiceOf } from "./discord.ts";
 import { resolveInput } from "./input.ts";
+import { lyricsOf } from "./lyrics.ts";
 import { album, albumOf, artistByName, artistPage, searchArtists, searchSongs } from "./music.ts";
 import { warm } from "./player.ts";
 import * as session from "./session.ts";
@@ -82,6 +83,12 @@ export const route: Route = async (method, path, params, input, userId) => {
         console.error("album", albumId || video || name, (error as Error).message);
         return [{ error: "artistFailed" }, 502];
       }
+    }
+    case "lyrics": {
+      const query = params.get("query") ?? "";
+      const track = session.view().tracks.find((entry) => entry.query === query);
+      if (!track) return [{ error: "notFound" }, 404];
+      return [{ lyrics: await lyricsOf(track) }];
     }
     case "warm": {
       const query = String(input.query ?? "");

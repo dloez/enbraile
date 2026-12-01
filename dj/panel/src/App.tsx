@@ -1,5 +1,5 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { type Album, ApiError, type Artist, type ArtistPage, type ArtistRef, type AutoplayMode, cached, get, type Listener, handleReply, type HistoryEntry, load, onCache, prefetch, remember, type Requester, type Ticket, type Loop, type Me, type Playlist, type PlaylistTrack, post, type SessionSummary, type SessionTrack, setOwnerName, type SettingsData, type Song, type Track, attachSocket, type View, type Visibility, type Voice } from "./api";
+import { type Album, ApiError, type Artist, type ArtistPage, type ArtistRef, type AutoplayMode, cached, get, type Listener, handleReply, type HistoryEntry, load, onCache, prefetch, remember, type Requester, type Ticket, type Loop, type Lyrics, type Me, type Playlist, type PlaylistTrack, post, type SessionSummary, type SessionTrack, setOwnerName, type SettingsData, type Song, type Track, attachSocket, type View, type Visibility, type Voice } from "./api";
 import { lang, switchLang, t } from "./i18n";
 import * as Icon from "./icons";
 import { Ambient, useAccent } from "./ambient";
@@ -916,7 +916,7 @@ type Stage = "idle" | "loading" | "paused" | "playing";
 const waiting = (view: Synced): boolean => Boolean(view.loading || view.stalled || view.stale);
 const stageOf = (view: Synced | null, track: Track | undefined): Stage => (!track || !view ? "idle" : waiting(view) ? "loading" : view.paused ? "paused" : "playing");
 
-function Cover({ src }: { src: string | null }) {
+function Cover({ src, children }: { src: string | null; children?: ReactNode }) {
   const [layers, setLayers] = useState<{ src: string; ready: boolean; broken: boolean }[]>([]);
   useEffect(() => {
     if (!src) return setLayers([]);
@@ -932,6 +932,87 @@ function Cover({ src }: { src: string | null }) {
       <div className="art art-hero">
         <Icon.Note size={64} />
         {layers.map((layer) => !layer.broken && <img key={layer.src} className={layer.ready ? "ready" : ""} src={layer.src} alt="" referrerPolicy="no-referrer" onLoad={() => mark(layer.src, false)} onError={() => mark(layer.src, true)} />)}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const LYRICS_KEY = "dj.lyrics";
+const LYRICS_EVENT = "dj-lyrics";
+const LYRICS_HOLD_MS = 3_500;
+
+function toggleLyrics(): void {
+  localStorage.setItem(LYRICS_KEY, localStorage.getItem(LYRICS_KEY) === "on" ? "off" : "on");
+  window.dispatchEvent(new Event(LYRICS_EVENT));
+}
+
+function useLyricsOpen(): boolean {
+  const [open, setOpen] = useState(() => localStorage.getItem(LYRICS_KEY) === "on");
+  useEffect(() => {
+    const sync = () => setOpen(localStorage.getItem(LYRICS_KEY) === "on");
+    window.addEventListener(LYRICS_EVENT, sync);
+    return () => window.removeEventListener(LYRICS_EVENT, sync);
+  }, []);
+  return open;
+}
+
+function useLyrics(query: string): Lyrics | null {
+  const path = `lyrics?query=${encodeURIComponent(query)}`;
+  const [lyrics, setLyrics] = useState(() => cached<{ lyrics: Lyrics | null }>(path)?.lyrics ?? null);
+  useEffect(() => {
+    let live = true;
+    setLyrics(cached<{ lyrics: Lyrics | null }>(path)?.lyrics ?? null);
+    if (!query) return;
+    load<{ lyrics: Lyrics | null }>(path).then((reply) => { if (live) setLyrics(reply.lyrics); }, () => undefined);
+    return () => { live = false; };
+  }, [path, query]);
+  return lyrics?.lines.some((line) => line.text) ? lyrics : null;
+}
+
+function LyricsSheet({ lyrics, position, onSeek }: { lyrics: Lyrics; position: number; onSeek: (ms: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [held, setHeld] = useState(false);
+  const [height, setHeight] = useState(0);
+  const release = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const active = lyrics.synced ? lyrics.lines.findLastIndex((line) => line.ms !== null && line.ms <= position) : -1;
+  useEffect(() => {
+    const scroller = box.current;
+    if (!scroller || held) return;
+    const row = scroller.querySelectorAll<HTMLElement>(".lyric")[Math.max(active, 0)];
+    if (!row) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollTo({ top: active < 0 ? 0 : row.offsetTop - scroller.clientHeight * 0.4 + row.offsetHeight / 2, behavior: smooth ? "smooth" : "auto" });
+  }, [active, held, lyrics, height]);
+  useEffect(() => {
+    const scroller = box.current;
+    if (!scroller) return;
+    const observer = new ResizeObserver(() => setHeight(scroller.clientHeight));
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => () => clearTimeout(release.current), []);
+  const hold = () => {
+    if (!lyrics.synced) return;
+    setHeld(true);
+    clearTimeout(release.current);
+    release.current = setTimeout(() => setHeld(false), LYRICS_HOLD_MS);
+  };
+  return (
+    <div className="lyrics" data-synced={lyrics.synced}>
+      <div className="lyrics-scroll" ref={box} onWheel={hold} onTouchMove={hold}>
+        <ol className="lyrics-lines">
+          {lyrics.lines.map((line, index) => {
+            const state = index === active ? "on" : index < active ? "past" : "";
+            const text = line.text || "♪";
+            return (
+              <li key={index} className={`lyric ${state} ${line.text ? "" : "gap"}`}>
+                {line.ms !== null ? <button onClick={() => { setHeld(false); onSeek(line.ms!); }}>{text}</button> : <span>{line.text || "\u00a0"}</span>}
+              </li>
+            );
+          })}
+        </ol>
+        <p className="lyrics-source">{lyrics.synced ? t.lyricsFrom(lyrics.source) : `${t.lyricsUnsynced} · ${t.lyricsFrom(lyrics.source)}`}</p>
       </div>
     </div>
   );
@@ -1029,6 +1110,8 @@ function Face({ person }: { person: Listener }) {
 function NowPlaying({ view, track, command, onArtist, onAlbum }: { view: Synced | null; track: Track | undefined; command: (body: Command) => Promise<void>; onArtist: OpenArtist; onAlbum: (target: AlbumTarget) => void }) {
   const now = useNow(stageOf(view, track) === "playing");
   const [seek, setSeek] = useState<number | null>(null);
+  const lyricsOpen = useLyricsOpen();
+  const lyrics = useLyrics(track?.query ?? "");
   if (!track || !view) {
     return (
       <section className="now" data-stage="idle" aria-label={t.tabs.player}>
@@ -1045,9 +1128,12 @@ function NowPlaying({ view, track, command, onArtist, onAlbum }: { view: Synced 
   const loopIndex = LOOP_ORDER.indexOf(view.loop);
   const loopNames: Record<Loop, string> = { off: t.loopOff, track: t.loopTrack, queue: t.loopQueue };
   const cover = artwork(track, 544);
+  const showLyrics = Boolean(lyrics && lyricsOpen);
   return (
-    <section className="now" data-stage={stageOf(view, track)} aria-label={t.tabs.player}>
-      <Cover src={cover} />
+    <section className="now" data-stage={stageOf(view, track)} data-lyrics={showLyrics} aria-label={t.tabs.player}>
+      <Cover src={cover}>
+        {lyrics && <button className="lyrics-toggle" aria-pressed={showLyrics} aria-keyshortcuts="L" title={`${showLyrics ? t.showCover : t.showLyrics} (L)`} aria-label={showLyrics ? t.showCover : t.showLyrics} onClick={toggleLyrics}><Icon.Lyrics /></button>}
+      </Cover>
       <div className="now-text">
         <p className="eyebrow"><Equalizer />{view.stale ? t.lostBot : view.loading ? t.starting : view.stalled ? t.buffering : view.paused ? t.paused : t.nowPlaying}</p>
         <div className="swap" key={track.query}>
@@ -1085,6 +1171,7 @@ function NowPlaying({ view, track, command, onArtist, onAlbum }: { view: Synced 
           </button>
         </span>
       </div>
+      {showLyrics && lyrics && <LyricsSheet key={track.query} lyrics={lyrics} position={position} onSeek={(ms) => void command({ action: "seek", positionMs: ms })} />}
       <div className="now-foot">
         <Listeners count={view.listeners} people={view.people ?? []} />
         <button className="pill danger" title={t.disconnectHelp} onClick={() => void command({ action: "stop" })}>{t.disconnect}</button>
@@ -1311,6 +1398,9 @@ function PlayerTab({ me, view, setView, refresh, live, onOpenList }: { me: Me; v
       } else if (current?.active && key === "p") {
         event.preventDefault();
         void send({ action: "previous" });
+      } else if (playing && key === "l") {
+        event.preventDefault();
+        toggleLyrics();
       }
     };
     window.addEventListener("keydown", onKey);
