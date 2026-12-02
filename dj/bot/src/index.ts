@@ -4,11 +4,13 @@ import { watchVoice } from "./discord.ts";
 import { watchLyrics } from "./lyrics.ts";
 import { route } from "./routes.ts";
 import * as session from "./session.ts";
+import { accept } from "./timer.ts";
 
 export const dj: Module = {
   name: "dj",
   commands,
   route,
+  connect: accept,
   live: (userId, send) => {
     const unwatch = session.watch((view) => send({ type: "view", view }));
     const unvoice = watchVoice(userId, (voice) => send({ type: "voice", voice }));
