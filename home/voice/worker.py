@@ -12,7 +12,6 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
 import time
 import unicodedata
 import warnings
@@ -35,7 +34,6 @@ import soundfile as sf  # noqa: E402
 from num2words import num2words  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
 from websockets.asyncio.client import connect  # noqa: E402
-from yt_dlp import YoutubeDL  # noqa: E402
 from websockets.exceptions import ConnectionClosed  # noqa: E402
 
 BOT_URL = os.environ["BOT_URL"].rstrip("/").replace("https://", "wss://").replace("http://", "ws://")
@@ -71,19 +69,6 @@ FADE_OUT_S = 0.02
 EDGE_PAD_S = 0.03
 SHORT_CLIP_S = 0.3
 SPEAK_TRIES = 3
-ALIGNER = 1
-ALIGN_MAX_S = 12 * 60
-ALIGN_SHIFT_S = 0.25
-ALIGN_WORD_S = 0.3
-ALIGN_ANCHOR_SHARE = 0.4
-ALIGN_GAP = -0.6
-ALIGN_PROMPT_CHARS = 800
-ALIGN_QUIET_S = 10
-VIDEO_ID = re.compile(r"^[\w-]{11}$")
-STOPWORDS = {
-    "es": {"que", "de", "la", "el", "y", "en", "los", "se", "no", "me", "mi", "con", "por", "una", "lo", "pero", "si", "yo", "tu", "te", "las", "es", "para", "del", "como"},
-    "en": {"the", "and", "you", "i", "to", "a", "me", "my", "it", "in", "of", "that", "on", "your", "is", "be", "for", "with", "can", "dont", "im", "just", "all", "so", "but"},
-}
 
 
 def log(*parts):
@@ -106,118 +91,6 @@ def distance(a, b):
         for j, y in enumerate(b, 1):
             prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
     return row[-1]
-
-
-def token(word):
-    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", word.lower()).encode("ascii", "ignore").decode())
-
-
-def lyrics_language(lines):
-    words = [token(word) for line in lines for word in line.split()]
-    counts = {code: sum(word in stop for word in words) for code, stop in STOPWORDS.items()}
-    return max(counts, key=counts.get)
-
-
-def word_score(a, b):
-    if a == b:
-        return 2.0
-    return 1.0 if 1 - distance(a, b) / max(len(a), len(b)) >= 0.75 else -1.0
-
-
-def match_words(lyric, heard):
-    n, m = len(lyric), len(heard)
-    score = [[0.0] * (m + 1) for _ in range(n + 1)]
-    move = [[2] * (m + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        score[i][0] = i * ALIGN_GAP
-        move[i][0] = 1
-    for i in range(1, n + 1):
-        word, row, prev = lyric[i - 1][0], score[i], score[i - 1]
-        skip = ALIGN_GAP if i < n else 0.0
-        for j in range(1, m + 1):
-            best, step = prev[j - 1] + word_score(word, heard[j - 1][0]), 0
-            if prev[j] + ALIGN_GAP > best:
-                best, step = prev[j] + ALIGN_GAP, 1
-            if row[j - 1] + skip > best:
-                best, step = row[j - 1] + skip, 2
-            row[j], move[i][j] = best, step
-    pairs = {}
-    i, j = n, max(range(m + 1), key=lambda k: score[n][k])
-    while i > 0 and j > 0:
-        step = move[i][j]
-        if step == 0:
-            if word_score(lyric[i - 1][0], heard[j - 1][0]) > 0:
-                pairs[i - 1] = heard[j - 1][1]
-            i, j = i - 1, j - 1
-        elif step == 1:
-            i -= 1
-        else:
-            j -= 1
-    return pairs
-
-
-def rising(anchors):
-    tails, back = [], {}
-    for k, (_, at) in enumerate(anchors):
-        lo, hi = 0, len(tails)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if anchors[tails[mid]][1] < at:
-                lo = mid + 1
-            else:
-                hi = mid
-        back[k] = tails[lo - 1] if lo else None
-        if lo == len(tails):
-            tails.append(k)
-        else:
-            tails[lo] = k
-    kept, k = [], tails[-1] if tails else None
-    while k is not None:
-        kept.append(anchors[k])
-        k = back[k]
-    return kept[::-1]
-
-
-def line_times(lines, heard):
-    lyric = [(token(word), index) for index, line in enumerate(lines) for word in line.split() if token(word)]
-    pairs = match_words(lyric, heard)
-    per_line = {}
-    for k, (_, line) in enumerate(lyric):
-        entry = per_line.setdefault(line, [0, []])
-        if k in pairs:
-            entry[1].append((entry[0], pairs[k]))
-        entry[0] += 1
-    anchors = []
-    for line in sorted(per_line):
-        total, hits = per_line[line]
-        if hits and len(hits) >= max(1, ALIGN_ANCHOR_SHARE * total):
-            starts = sorted(at - index * ALIGN_WORD_S for index, at in hits[:3])
-            anchors.append((line, max(0.0, starts[len(starts) // 2] + ALIGN_SHIFT_S)))
-    anchors = rising(anchors)
-    known = dict(anchors)
-    sung = [index for index, line in enumerate(lines) if line.strip()]
-    rank = {line: position for position, line in enumerate(sung)}
-    times = [None] * len(lines)
-    for index in sung:
-        if index in known:
-            times[index] = known[index]
-            continue
-        before = [(k, at) for k, at in anchors if k < index]
-        after = [(k, at) for k, at in anchors if k > index]
-        if before and after:
-            (a, ta), (b, tb) = before[-1], after[0]
-            times[index] = ta + (tb - ta) * (rank[index] - rank[a]) / (rank[b] - rank[a])
-    return times, len(pairs) / max(1, len(lyric)), len(anchors) / max(1, len(sung))
-
-
-def song_audio(video, folder):
-    options = {"format": "bestaudio/best", "outtmpl": f"{folder}/song.%(ext)s", "quiet": True, "no_warnings": True, "noplaylist": True, "noprogress": True}
-    with YoutubeDL(options) as ydl:
-        info = ydl.extract_info(f"https://www.youtube.com/watch?v={video}", download=False)
-        if (info.get("duration") or 0) > ALIGN_MAX_S:
-            raise ValueError(f"longer than {ALIGN_MAX_S // 60} min")
-        ydl.process_info(info)
-        return ydl.prepare_filename(info)
 
 
 def wake(spoken, triggers):
@@ -500,8 +373,6 @@ class Worker:
         self.prepared = asyncio.Event()
         self.changed = asyncio.Condition()
         self.wake = asyncio.Event()
-        self.to_align = asyncio.Queue()
-        self.transcribing = 0
         log(f"ready: {WHISPER_MODEL}, voices {', '.join(VOICES)} (default {DEFAULT_VOICE}), loaded {', '.join(self.loaded()) or 'none'} in {time.time() - started:.1f}s")
 
     @staticmethod
@@ -606,7 +477,7 @@ class Worker:
         self.prepared.set()
         if self.socket:
             try:
-                await self.socket.send(json.dumps({"type": "voices", "voices": VOICES, "default": DEFAULT_VOICE, "loaded": self.loaded(), "aligner": ALIGNER}))
+                await self.socket.send(json.dumps({"type": "voices", "voices": VOICES, "default": DEFAULT_VOICE, "loaded": self.loaded()}))
             except ConnectionClosed:
                 pass
         async with self.changed:
@@ -827,49 +698,10 @@ class Worker:
             except Exception as error:
                 log(f"clip failed: {error}")
 
-    async def gpu_free(self):
-        while not self.heard.empty() or self.transcribing or self.saying or self.turn.locked() or time.time() - max(self.last_clip, self.last_say) < ALIGN_QUIET_S:
-            await asyncio.sleep(0.5)
-
-    async def time_lyrics(self, video, lines):
-        lyrics = [line.strip() for line in lines]
-        prompt = " ".join(line for line in lyrics if line)[:ALIGN_PROMPT_CHARS]
-        with tempfile.TemporaryDirectory(prefix="align-") as folder:
-            path = await asyncio.to_thread(song_audio, video, folder)
-            segments, _ = await asyncio.to_thread(self.whisper.transcribe, path, language=lyrics_language(lyrics), word_timestamps=True, initial_prompt=prompt, condition_on_previous_text=False)
-            heard = []
-            while True:
-                await self.gpu_free()
-                segment = await asyncio.to_thread(next, segments, None)
-                if segment is None:
-                    break
-                heard.extend((token(word.word), word.start) for word in segment.words or [] if token(word.word))
-        return line_times(lyrics, heard)
-
-    async def align(self):
-        while True:
-            socket, id, video, lines = await self.to_align.get()
-            started = time.time()
-            try:
-                if not VIDEO_ID.match(video) or not lines:
-                    raise ValueError("needs a video ID and lyrics")
-                times, matched, anchored = await self.time_lyrics(video, lines)
-                log(f"aligned {video} in {time.time() - started:.1f}s: {matched:.0%} of words heard, {anchored:.0%} of lines anchored")
-                await socket.send(json.dumps({"type": "aligned", "id": id, "times": [None if at is None else round(at * 1000) for at in times], "matched": round(matched, 3), "anchored": round(anchored, 3), "aligner": ALIGNER}))
-            except ConnectionClosed:
-                pass
-            except Exception as error:
-                log(f"align {video} failed: {error}")
-                try:
-                    await socket.send(json.dumps({"type": "failed", "id": id, "error": str(error)[:200]}))
-                except ConnectionClosed:
-                    pass
-
     async def serve(self):
         asyncio.create_task(self.reconcile())
         asyncio.create_task(self.listen())
         asyncio.create_task(self.prepare())
-        asyncio.create_task(self.align())
         async for socket in connect(f"{BOT_URL}/voice/connect", additional_headers={"Authorization": f"Bearer {SECRET}"}, max_size=None):
             log("connected to", BOT_URL)
             self.socket = socket
@@ -893,8 +725,6 @@ class Worker:
                             if data.get("voice") in VOICES:
                                 self.to_prepare[data["voice"]] = [line for line in data.get("lines", []) if isinstance(line, str) and line.strip()]
                                 self.prepared.set()
-                        elif data.get("type") == "align":
-                            self.to_align.put_nowait((socket, data.get("id"), str(data.get("video", "")), [str(line) for line in data.get("lines", [])]))
                         elif data.get("type") == "say":
                             asyncio.create_task(self.on_say(socket, data["id"], data["text"], data.get("voice")))
             except ConnectionClosed:
@@ -902,11 +732,7 @@ class Worker:
 
     async def on_clip(self, socket, user, clip, spoken_at):
         started = time.time()
-        self.transcribing += 1
-        try:
-            text, duration = await asyncio.to_thread(self.transcribe, clip)
-        finally:
-            self.transcribing -= 1
+        text, duration = await asyncio.to_thread(self.transcribe, clip)
         await socket.send(json.dumps({"type": "transcript", "user": user, "text": text, "at": spoken_at, "ms": round(duration * 1000)}))
         if not text:
             return

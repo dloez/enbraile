@@ -1,0 +1,14 @@
+[project]
+name = "enbraile-lyrics-timer"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+  "av==16.1.0",
+  "ctranslate2==4.9.0",
+  "faster-whisper==1.2.1",
+  "websockets==17.4",
+  "yt-dlp==2026.11.23",
+]
+
+[tool.uv]
+package = false

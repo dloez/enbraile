@@ -11,7 +11,6 @@ export type Ack = boolean | { voice: string; lines: string[] };
 export type TriggerOptions = { ack?: Ack };
 export type SayOptions = { voice?: string };
 export type Voices = { voices: string[]; loaded: string[]; default: string | null };
-export type Alignment = { times: (number | null)[]; matched: number; anchored: number; aligner: number };
 type Registration = { word: string; ack: Ack; handler: (trigger: Trigger) => void };
 type Follow = { word: string; parts: string[]; since: number; received: number; timer: ReturnType<typeof setTimeout> | null };
 type Speaker = { open: boolean; closedAt: number; sent: number[]; heardAt: number; follow: Follow | null };
@@ -24,7 +23,6 @@ const STATEMENT_MS = 500;
 const STATEMENT_WORDS = 3;
 const FOLLOW_WAIT_MS = 5_000;
 const FOLLOW_MAX_MS = 30_000;
-const ALIGN_TIMEOUT_MS = 10 * 60_000;
 
 const registrations = new Set<Registration>();
 const holds = new Map<string, Set<string>>();
@@ -32,17 +30,13 @@ const speakers = new Map<string, Speaker>();
 const listeners = new Set<(line: TranscriptLine) => void>();
 const streams = new Map<number, PassThrough>();
 const waiting = new Map<number, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-const aligning = new Map<number, { resolve: (alignment: Alignment) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 let worker: WebSocket | null = null;
-let aligner: number | null = null;
 let said = 0;
 let offered: Voices = { voices: [], loaded: [], default: null };
 
 const plain = (word: string) => word.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 
 export const available = () => worker !== null;
-
-export const alignerVersion = () => aligner;
 
 export const voices = (): Voices => ({ voices: [...offered.voices], loaded: [...offered.loaded], default: offered.default });
 
@@ -136,24 +130,6 @@ export function say(text: string, { voice }: SayOptions = {}): Promise<void> {
       reject(new Error("the voice worker did not answer"));
     }, SAY_TIMEOUT_MS);
     waiting.set(id, { resolve, reject, timer });
-  });
-}
-
-const listening = () => worker !== null && voice.listening() && (registrations.size > 0 || transcripts.active() || (transcripts.kept() && listeners.size > 0));
-
-export const busy = () => listening();
-
-export function align(video: string, lines: string[]): Promise<Alignment> {
-  if (!worker || aligner === null) return Promise.reject(new Error("no voice worker that times lyrics is connected"));
-  if (listening()) return Promise.reject(new Error("hearing is in use"));
-  const id = ++said;
-  worker.send(JSON.stringify({ type: "align", id, video, lines }));
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      aligning.delete(id);
-      reject(new Error("the voice worker did not time the lyrics"));
-    }, ALIGN_TIMEOUT_MS);
-    aligning.set(id, { resolve, reject, timer });
   });
 }
 
@@ -256,30 +232,14 @@ function received(data: Buffer, binary: boolean): void {
     entry.resolve();
     return;
   }
-  const message = JSON.parse(String(data)) as { type: string; id?: number; error?: string; word?: string; user?: string; text?: string; at?: number; ms?: number; voices?: string[]; loaded?: string[]; default?: string; aligner?: number; times?: (number | null)[]; matched?: number; anchored?: number };
-  if (message.type === "aligned" && typeof message.id === "number") {
-    const entry = aligning.get(message.id);
-    if (!entry) return;
-    clearTimeout(entry.timer);
-    aligning.delete(message.id);
-    entry.resolve({ times: message.times ?? [], matched: message.matched ?? 0, anchored: message.anchored ?? 0, aligner: message.aligner ?? 0 });
-    return;
-  }
+  const message = JSON.parse(String(data)) as { type: string; id?: number; error?: string; word?: string; user?: string; text?: string; at?: number; ms?: number; voices?: string[]; loaded?: string[]; default?: string };
   if (message.type === "voices" && Array.isArray(message.voices)) {
     offered = { voices: message.voices, loaded: message.loaded ?? [], default: message.default ?? null };
-    aligner = typeof message.aligner === "number" ? message.aligner : null;
     console.log("voices", offered.voices.join(", "), "loaded", offered.loaded.join(", ") || "none", "default", offered.default);
     for (const voice of prepared.keys()) sendPrepared(voice);
     return;
   }
   if (message.type === "failed" && typeof message.id === "number") {
-    const timing = aligning.get(message.id);
-    if (timing) {
-      clearTimeout(timing.timer);
-      aligning.delete(message.id);
-      timing.reject(new Error(message.error ?? "the voice worker could not time the lyrics"));
-      return;
-    }
     streams.get(message.id)?.end();
     streams.delete(message.id);
     const entry = waiting.get(message.id);
@@ -326,12 +286,6 @@ function accept(socket: WebSocket): void {
     if (worker !== socket) return;
     worker = null;
     offered = { voices: [], loaded: [], default: null };
-    aligner = null;
-    for (const [id, entry] of aligning) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error("the voice worker disconnected"));
-      aligning.delete(id);
-    }
     for (const [userId, state] of speakers) {
       state.sent = [];
       finish(userId);
@@ -360,6 +314,9 @@ export const hearing: Module = {
   name: "voice",
   connect: accept,
   start: async () =>
-    listen({ opened, closed }, listening),
+    listen(
+      { opened, closed },
+      () => worker !== null && voice.listening() && (registrations.size > 0 || transcripts.active() || (transcripts.kept() && listeners.size > 0)),
+    ),
   stop: () => transcripts.flush(),
 };
