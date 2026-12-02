@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { dexFor, typesIn } from "../../../shared/dex";
 import { MOVE_TAGS, STATS, type Member, type MoveTag } from "@/analysis/member";
 import type { Pool } from "@/analysis/pool";
-import { defValue, offValue, type Analysis } from "@/analysis/team";
+import { defValue, offValue, type Analysis, type DefenceRow, type OffenceRow } from "@/analysis/team";
 import { TypeDot } from "@/components/marks";
 import { Panel, Segmented } from "@/components/controls";
 import { SelectField } from "@/components/select-field";
@@ -55,6 +55,9 @@ const t = messages({
     resistRow: "Resist",
     weakTitle: (n: number, type: string, unresisted: boolean) => `${n} weak to ${type}${unresisted ? ", nobody resists it" : ""}`,
     weakNote: "The Weak row turns red when three or more members are weak to a type, or when nobody resists it.",
+    weakTitleWeighted: (n: number, type: string, noAnswer: boolean) => `${n} below D 1.00 against ${type}${noAnswer ? ", nobody reaches 1.00" : ""}`,
+    resistTitleWeighted: (n: number, type: string) => `${n} at D 1.50 or more against ${type}`,
+    weakNoteWeighted: "Weighted, Weak counts members below D 1.00 and Resist those at 1.50 or more; Weak turns red when three or more are below 1.00, or when nobody reaches it.",
     coverage: "Coverage",
     offMult: "best multiplier of each member's damaging moves against each defending type",
     offWeighted: "best hit O against each defending type: 1.00 = a neutral 100 BP hit from an average pool attacker",
@@ -64,6 +67,9 @@ const t = messages({
     hitRow: "Hit SE",
     hitTitle: (n: number, type: string) => `${n} member${n === 1 ? "" : "s"} hit${n === 1 ? "s" : ""} ${type} super-effectively`,
     hitNote: "The Hit SE row turns red for a type nobody hits super-effectively.",
+    hitRowWeighted: "Hit hard",
+    hitTitleWeighted: (n: number, type: string) => `${n} member${n === 1 ? "" : "s"} hit${n === 1 ? "s" : ""} ${type} at O 1.50 or more`,
+    hitNoteWeighted: "Weighted, Hit hard counts members at O 1.50 or more, and turns red for a type nobody hits at 1.00.",
   },
   es: {
     stats: { hp: "PS", atk: "Atq", def: "Def", spa: "AtE", spd: "DfE", spe: "Vel" },
@@ -107,6 +113,9 @@ const t = messages({
     resistRow: "Resisten",
     weakTitle: (n: number, type: string, unresisted: boolean) => `${n} débil${n === 1 ? "" : "es"} a ${type}${unresisted ? ", nadie lo resiste" : ""}`,
     weakNote: "La fila Débiles se pone roja cuando tres o más miembros son débiles a un tipo, o cuando nadie lo resiste.",
+    weakTitleWeighted: (n: number, type: string, noAnswer: boolean) => `${n} por debajo de D 1.00 contra ${type}${noAnswer ? ", nadie llega a 1.00" : ""}`,
+    resistTitleWeighted: (n: number, type: string) => `${n} con D 1.50 o más contra ${type}`,
+    weakNoteWeighted: "Ponderado, Débiles cuenta los miembros por debajo de D 1.00 y Resisten los de 1.50 o más; Débiles se pone roja cuando tres o más están por debajo de 1.00, o cuando nadie llega.",
     coverage: "Cobertura",
     offMult: "mejor multiplicador de los movimientos de daño de cada miembro contra cada tipo defensor",
     offWeighted: "mejor golpe O contra cada tipo defensor: 1.00 = un golpe neutro de 100 de potencia de un atacante medio de la reserva",
@@ -116,6 +125,9 @@ const t = messages({
     hitRow: "Golpe SE",
     hitTitle: (n: number, type: string) => `${n} miembro${n === 1 ? "" : "s"} golpea${n === 1 ? "" : "n"} a ${type} de forma supereficaz`,
     hitNote: "La fila Golpe SE se pone roja en un tipo al que nadie golpea de forma supereficaz.",
+    hitRowWeighted: "Golpe fuerte",
+    hitTitleWeighted: (n: number, type: string) => `${n} miembro${n === 1 ? "" : "s"} golpea${n === 1 ? "" : "n"} a ${type} con O 1.50 o más`,
+    hitNoteWeighted: "Ponderado, Golpe fuerte cuenta los miembros con O 1.50 o más, y se pone roja en un tipo al que nadie golpea con 1.00.",
   },
 });
 
@@ -268,6 +280,23 @@ function weightCell(v: number): string {
   return "bg-destructive/45 text-foreground";
 }
 
+const WEAK_BELOW = 1;
+const STRONG_FROM = 1.5;
+
+function defSummary(r: DefenceRow, mode: MatrixMode) {
+  if (mode === "mult") return { weak: r.weak, resist: r.resist, alarm: r.weak >= 3 || (r.unresisted && r.weak > 0), title: t.weakTitle(r.weak, typeLabel(r.type), r.unresisted && r.weak > 0), resistTitle: undefined };
+  const weak = r.ds.filter((d) => d < WEAK_BELOW).length;
+  const resist = r.ds.filter((d) => d >= STRONG_FROM).length;
+  const noAnswer = r.best.D < WEAK_BELOW;
+  return { weak, resist, alarm: weak >= 3 || noAnswer, title: t.weakTitleWeighted(weak, typeLabel(r.type), noAnswer), resistTitle: t.resistTitleWeighted(resist, typeLabel(r.type)) };
+}
+
+function offSummary(r: OffenceRow, mode: MatrixMode) {
+  if (mode === "mult") return { hits: r.se, alarm: r.se === 0, title: t.hitTitle(r.se, typeLabel(r.type)) };
+  const hits = r.os.filter((o) => o.O >= STRONG_FROM).length;
+  return { hits, alarm: r.bestO.O < WEAK_BELOW, title: t.hitTitleWeighted(hits, typeLabel(r.type)) };
+}
+
 const f2 = (v: number) => (v >= 10 ? v.toFixed(1) : v.toFixed(2));
 
 const CELL = "h-9 min-w-13 rounded-md text-center tabular-nums text-sm";
@@ -383,33 +412,31 @@ export function Matrices({ team, analysis, pool }: { team: readonly Member[]; an
               ))}
               <tr>
                 <SummaryHead label={t.weakRow} />
-                {analysis.tDef.map((r) => (
-                  <td
-                    key={r.type}
-                    title={t.weakTitle(r.weak, typeLabel(r.type), r.unresisted && r.weak > 0)}
-                    className={cn(
-                      CELL,
-                      "border-t",
-                      r.weak >= 3 || (r.unresisted && r.weak > 0) ? "bg-destructive/45 text-foreground" : "text-destructive",
-                    )}
-                  >
-                    {r.weak || "·"}
-                  </td>
-                ))}
+                {analysis.tDef.map((r) => {
+                  const s = defSummary(r, mode);
+                  return (
+                    <td key={r.type} title={s.title} className={cn(CELL, "border-t", s.alarm ? "bg-destructive/45 text-foreground" : "text-destructive")}>
+                      {s.weak || "·"}
+                    </td>
+                  );
+                })}
               </tr>
               <tr>
                 <SummaryHead label={t.resistRow} />
-                {analysis.tDef.map((r) => (
-                  <td key={r.type} className={cn(CELL, "text-chart-2")}>
-                    {r.resist || "·"}
-                  </td>
-                ))}
+                {analysis.tDef.map((r) => {
+                  const s = defSummary(r, mode);
+                  return (
+                    <td key={r.type} title={s.resistTitle} className={cn(CELL, "text-chart-2")}>
+                      {s.resist || "·"}
+                    </td>
+                  );
+                })}
               </tr>
             </tbody>
           </table>
         </div>
         <Legend items={mode === "mult" ? DEF_LEGEND : WEIGHT_LEGEND} />
-        <span className="text-xs text-muted-foreground">{t.weakNote}</span>
+        <span className="text-xs text-muted-foreground">{mode === "mult" ? t.weakNote : t.weakNoteWeighted}</span>
       </Panel>
       <Panel
         title={t.coverage}
@@ -456,22 +483,21 @@ export function Matrices({ team, analysis, pool }: { team: readonly Member[]; an
                 </tr>
               ))}
               <tr>
-                <SummaryHead label={t.hitRow} />
-                {analysis.tOff.map((r) => (
-                  <td
-                    key={r.type}
-                    title={t.hitTitle(r.se, typeLabel(r.type))}
-                    className={cn(CELL, "border-t", r.se === 0 ? "bg-destructive/45 text-foreground" : "text-chart-2")}
-                  >
-                    {r.se}
-                  </td>
-                ))}
+                <SummaryHead label={mode === "mult" ? t.hitRow : t.hitRowWeighted} />
+                {analysis.tOff.map((r) => {
+                  const s = offSummary(r, mode);
+                  return (
+                    <td key={r.type} title={s.title} className={cn(CELL, "border-t", s.alarm ? "bg-destructive/45 text-foreground" : "text-chart-2")}>
+                      {s.hits}
+                    </td>
+                  );
+                })}
               </tr>
             </tbody>
           </table>
         </div>
         <Legend items={mode === "mult" ? OFF_LEGEND : WEIGHT_LEGEND} />
-        <span className="text-xs text-muted-foreground">{t.hitNote}</span>
+        <span className="text-xs text-muted-foreground">{mode === "mult" ? t.hitNote : t.hitNoteWeighted}</span>
       </Panel>
     </div>
   );
