@@ -298,6 +298,37 @@ export const matchTeam = z.discriminatedUnion("state", [
   z.object({ state: z.literal("shown"), id: z.string(), name: z.string(), locked: z.boolean(), members: z.array(matchMember.nullable()) }),
 ]);
 
+export const cupMember = matchMember.extend({
+  ability: z.object({ id: z.string(), name: z.string(), desc: z.string() }).nullable(),
+  moves: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      type: z.string().nullable(),
+      category: z.string().nullable(),
+      power: z.number().nullable(),
+      accuracy: z.number().nullable(),
+      pp: z.number().nullable(),
+      priority: z.number(),
+      desc: z.string(),
+    }),
+  ),
+});
+
+export const cupTeam = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("none") }),
+  z.object({ state: z.literal("hidden"), locked: z.boolean(), reveal: teamReveal }),
+  z.object({ state: z.literal("shown"), id: z.string(), name: z.string(), locked: z.boolean(), members: z.array(cupMember.nullable()) }),
+]);
+
+export const cupTeams = z.object({ teams: z.array(z.object({ player: z.string(), team: cupTeam })) });
+
+export type CupMember = z.infer<typeof cupMember>;
+
+export type CupTeam = z.infer<typeof cupTeam>;
+
+export type CupTeams = z.infer<typeof cupTeams>;
+
 const cupSlotAt = z.int().min(0).max(CUP_TEAM_SIZE - 1);
 
 export const gameSide = z.object({

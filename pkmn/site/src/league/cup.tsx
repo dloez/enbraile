@@ -4,6 +4,7 @@ import { Segmented } from "@/components/controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
+import { CupReveal } from "@/league/cup-reveal";
 import { modeName } from "@/league/round-admin";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -188,6 +189,11 @@ export function CupView({ league, nameOf, onChange }: Named & { onChange: (leagu
   return (
     <>
       {cup.state === "building" && <CupBuilding league={league} cup={cup} nameOf={nameOf} onChange={onChange} />}
+      {cup.state === "started" && (
+        <div className="mb-4 flex justify-end">
+          <CupReveal number={league.number} name={league.name} cup={cup} nameOf={nameOf} />
+        </div>
+      )}
       <div className="hidden overflow-x-auto pb-2 lg:block">
         <div className="mx-auto w-fit">
           <Bracket league={league} cup={cup} geometry={geometry} nameOf={nameOf} />

@@ -130,7 +130,7 @@ const segClass = (on: boolean) =>
 
 const trackClass = "flex gap-1 rounded-xl border-3 bg-ink p-1";
 
-function typeStyle(type: string | null) {
+export function typeStyle(type: string | null) {
   return { background: type ? `var(--type-${type.toLowerCase()}, var(--faint))` : "var(--faint)" };
 }
 
