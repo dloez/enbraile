@@ -1,5 +1,5 @@
 import { Dex } from "@pkmn/dex";
-import { describeNature, describePokemon, rawStat, renatured, statAt } from "./describe.js";
+import { describeNature, describePokemon, statAt } from "./describe.js";
 import { DEFAULT_COSTS, type GameCosts } from "./games.js";
 import { STATS, type Mon } from "./mon.js";
 import type { Sheet } from "./snapshot.js";
@@ -107,7 +107,7 @@ export function withNature(mon: Mon, id: string): Mon {
     nature: nat,
     stats: mon.stats.map((line) => ({
       ...line,
-      current: line.current !== null ? renatured(line.stat, line.current, mon.nature, nat, line.iv !== null && line.ev !== null && mon.level !== null ? rawStat(line.stat, entry, line.iv, mon.level, line.ev) : null) : line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, entry, line.iv, nat, mon.level, line.ev) : null,
+      current: line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, entry, line.iv, nat, mon.level, line.ev) : null,
       fight: line.iv !== null ? statAt(line.stat, entry, line.iv, nat) : null,
       low: statAt(line.stat, entry, 0, nat),
       high: statAt(line.stat, entry, 31, nat),

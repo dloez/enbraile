@@ -9,7 +9,7 @@ import type { ExportGap } from "../../../shared/snapshot";
 import { categoryLabel, typeLabel } from "../../../shared/dex-text";
 import { messages } from "../../../shared/i18n";
 
-type Lack = "ivs" | "evs" | "stats";
+type Lack = "ivs" | "evs";
 
 const t = messages({
   en: {
@@ -27,7 +27,7 @@ const t = messages({
     base: "Base",
     lv: (level: number | string) => `Lv ${level}`,
     lacking: (lacks: Lack[], range: boolean) => {
-      const names = lacks.map((l) => (l === "ivs" ? "IVs" : l === "evs" ? "EVs" : "stats"));
+      const names = lacks.map((l) => (l === "ivs" ? "IVs" : "EVs"));
       return `No ${names.join(", ").replace(/, ([^,]*)$/, " or $1")} in this export${range ? ": Lv 50 shows the range over IVs 0–31" : ""}`;
     },
     spreadHidden: (range: boolean) => `Only its trainer and admins see its IVs, EVs and stats${range ? ": Lv 50 shows the range over IVs 0–31" : ""}`,
@@ -72,7 +72,7 @@ const t = messages({
     base: "Base",
     lv: (level: number | string) => `Nv ${level}`,
     lacking: (lacks: Lack[], range: boolean) => {
-      const names = lacks.map((l) => (l === "ivs" ? "IVs" : l === "evs" ? "EVs" : "estadísticas"));
+      const names = lacks.map((l) => (l === "ivs" ? "IVs" : "EVs"));
       return `No hay ${names.join(", ").replace(/, ([^,]*)$/, " ni $1")} en esta exportación${range ? ": Nv 50 muestra el rango con IVs de 0 a 31" : ""}`;
     },
     spreadHidden: (range: boolean) => `Solo su entrenador y los administradores ven sus IVs, EVs y estadísticas${range ? ": Nv 50 muestra el rango con IVs de 0 a 31" : ""}`,
@@ -298,7 +298,6 @@ function Info({ mon, series }: { mon: Mon; series?: number }) {
 
 function Stats({ mon }: { mon: Mon }) {
   const n = mon.nature;
-  const known = mon.stats?.some((s) => s.current !== null) ?? false;
   const [mode, setMode] = useState<StatMode>("base");
   const stats = mon.stats ?? [];
   const modes: [StatMode, string][] = [
@@ -337,7 +336,6 @@ function Stats({ mon }: { mon: Mon }) {
   const lacks = [
     stats.some((s) => s.iv === null) && "ivs",
     stats.some((s) => s.ev === null) && "evs",
-    !known && "stats",
   ].filter((x): x is Lack => typeof x === "string");
   return (
     <>

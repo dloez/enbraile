@@ -68,35 +68,6 @@ export function statAt(
   return value;
 }
 
-function natureMultiplier(stat: StatID, nature: Nature | null): number {
-  return nature?.plus === stat ? 110 : nature?.minus === stat ? 90 : 100;
-}
-
-export function renatured(stat: StatID, value: number, from: Nature | null, to: Nature | null, likely: number | null = null): number {
-  const was = natureMultiplier(stat, from);
-  const now = natureMultiplier(stat, to);
-  if (was === now) return value;
-  let raw = Math.ceil((value * 100) / was);
-  while (Math.floor((raw * was) / 100) < value) raw++;
-  if (likely !== null && likely !== raw && Math.floor((likely * was) / 100) === value) raw = likely;
-  return Math.floor((raw * now) / 100);
-}
-
-export function rawStat(stat: StatID, species: Pick<Species, "baseStats" | "maxHP">, iv: number, level: number, ev: number): number {
-  return statAt(stat, species, iv, null, level, ev);
-}
-
-export function statsWithNature(p: SheetPokemon, nature: string): SheetPokemon["stats"] {
-  const stats = p.stats;
-  if (!stats) return stats;
-  const from = describeNature(p.nature);
-  const to = describeNature(nature);
-  const entry = gen.species.get(p.species);
-  const { ivs, evs, level } = p;
-  const likely = (stat: StatID) => (entry.exists && ivs && evs && level !== null ? rawStat(stat, entry, ivs[stat], level, evs[stat]) : null);
-  return Object.fromEntries(STATS.map((stat) => [stat, renatured(stat, stats[stat], from, to, likely(stat))])) as NonNullable<SheetPokemon["stats"]>;
-}
-
 export function describeNature(id: string | null): Nature | null {
   if (id === null) return null;
   const entry = gen.natures.get(id);
@@ -168,7 +139,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
           base: entry.baseStats[stat],
           iv: p.ivs?.[stat] ?? null,
           ev: p.evs?.[stat] ?? null,
-          current: p.stats?.[stat] ?? null,
+          current: p.ivs && p.evs && p.level !== null ? statAt(stat, entry, p.ivs[stat], nat, p.level, p.evs[stat]) : null,
           fight: p.ivs ? statAt(stat, entry, p.ivs[stat], nat) : null,
           low: statAt(stat, entry, 0, nat),
           high: statAt(stat, entry, 31, nat),
