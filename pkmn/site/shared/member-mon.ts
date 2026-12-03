@@ -115,14 +115,19 @@ export function withNature(mon: Mon, id: string): Mon {
   };
 }
 
+function named(mon: Mon, member: ShownMember): Mon {
+  return member.nickname ? { ...mon, nickname: member.nickname } : mon;
+}
+
 export function memberMon(member: ShownMember | null, stocks: Stocks): Mon | undefined {
   if (!member) return undefined;
   if (isFree(member)) {
     const mon = freeMon(member);
-    return mon.species.known ? mon : undefined;
+    return mon.species.known ? named(mon, member) : undefined;
   }
   const mon = ownMon(member, stocks);
-  return mon && member.nature !== null ? withNature(mon, member.nature) : mon;
+  if (!mon) return undefined;
+  return named(member.nature !== null ? withNature(mon, member.nature) : mon, member);
 }
 
 export function liveSlots(slots: ShownSlots, stocks: Stocks): ShownSlots {

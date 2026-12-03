@@ -5,7 +5,7 @@ import { describeItem, describeMove } from "../../shared/describe";
 import { ANY_ABILITIES, ANY_SPECIES_IDS, NATURES, speciesAbilities } from "@/teams/dex";
 import { emptySlots, freeSet, itemsLeft, MAX_TEAM_SIZE, naturePrice, TEAM_SIZE, MOVE_SLOTS, type FreeMember, type Member, type OwnMember, type Stocks } from "@/teams/team";
 import { describeMember } from "../../shared/species";
-import { EV_TOTAL, MAX_EV, MAX_IV, MAX_LEVEL, type TeamSlots } from "../../shared/team";
+import { EV_TOTAL, MAX_EV, MAX_IV, MAX_LEVEL, memberNickname, type TeamSlots } from "../../shared/team";
 import type { StatsTable } from "@pkmn/dex";
 import { messages } from "../../shared/i18n";
 
@@ -89,6 +89,8 @@ function freeFromSet(set: PokemonSet, species: string, name: string, left: strin
     moves: Array.from({ length: MOVE_SLOTS }, () => null),
   };
   for (const stat of STATS) member.ivs[stat] = clamp(member.ivs[stat], 0, MAX_IV);
+  const nickname = memberNickname.safeParse(set.nickname);
+  if (nickname.success && nickname.data !== name) member.nickname = nickname.data;
   if (!nature) left.push(t.unknownNature(name, set.nature));
   if (set.item) {
     const item = describeItem({ item: toID(set.item), quantity: 1 });
@@ -180,6 +182,8 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
     }
 
     readMoves(set, member, name, left);
+    const nickname = memberNickname.safeParse(set.nickname);
+    if (nickname.success && nickname.data !== mon.nickname && nickname.data !== mon.species.name) member.nickname = nickname.data;
 
     slots[added] = member;
     added += 1;

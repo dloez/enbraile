@@ -37,6 +37,10 @@ export const FREE_NATURE = "serious";
 
 const moves = z.array(id.nullable()).length(MOVE_SLOTS);
 
+export const NICKNAME_MAX = 18;
+
+export const memberNickname = z.string().trim().min(1).max(NICKNAME_MAX);
+
 const statTable = (max: number) =>
   z.object({ hp: z.int().min(0).max(max), atk: z.int().min(0).max(max), def: z.int().min(0).max(max), spa: z.int().min(0).max(max), spd: z.int().min(0).max(max), spe: z.int().min(0).max(max) });
 
@@ -49,6 +53,7 @@ export const ownMember = z.object({
   nature: id.nullable().default(null),
   moves,
   set: id.optional(),
+  nickname: memberNickname.optional(),
 });
 
 export const freeMember = z.object({
@@ -62,6 +67,7 @@ export const freeMember = z.object({
   ivs: statTable(MAX_IV),
   moves,
   set: id.optional(),
+  nickname: memberNickname.optional(),
 });
 
 export const teamMember = z.union([freeMember, ownMember]);

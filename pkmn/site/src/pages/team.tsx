@@ -35,10 +35,10 @@ import { preloadGraph, SheetAnalysis } from "@/teams/components/sheet-analysis";
 import { currentAbility } from "../../shared/mon";
 import { liveSlots, memberMon } from "@/teams/dex";
 import { asSet, holding, type Held } from "@/teams/summary";
-import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, ownOf, putFree, putMember, removeMember, resized, setAbility, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
+import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, ownMon, ownOf, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
 import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, type Pick, type Scope } from "@/teams/pick";
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
-import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
+import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
 import { speciesTags } from "../../shared/dex";
 import { lockNeeds } from "../../shared/league";
@@ -88,6 +88,9 @@ const t = messages({
     pickN: (n: number) => `Pick ${n}`,
     pickedOf: (picked: number, of: number) => `${picked} of ${of} in`,
     rename: "Rename the team",
+    renameMember: "Rename",
+    nickname: "Nickname",
+    nicknameHint: (original: string) => `Empty for ${original}`,
     teamName: "Team name",
     copied: "Copied",
     copyFailed: "Copy failed",
@@ -152,6 +155,9 @@ const t = messages({
     pickN: (n: number) => `Elegir ${n}`,
     pickedOf: (picked: number, of: number) => `${picked} de ${of} dentro`,
     rename: "Renombrar el equipo",
+    renameMember: "Cambiar el mote",
+    nickname: "Mote",
+    nicknameHint: (original: string) => `Vacío para ${original}`,
     teamName: "Nombre del equipo",
     copied: "Copiado",
     copyFailed: "No se pudo copiar",
@@ -527,7 +533,21 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               {t.analysis}
             </button>
           </div>
-          <SummaryHead mon={shown} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
+          <SummaryHead
+            mon={shown}
+            title={(text) => {
+              const original = isFree(member) ? null : (ownMon(member, stocks)?.nickname ?? null);
+              return (
+                <MemberTitle
+                  key={panel.slot}
+                  name={text}
+                  original={original ?? mon.species.name}
+                  editable={editable}
+                  onRename={(next) => save(setNickname(slots, panel.slot, next, original))}
+                />
+              );
+            }}
+          />
           {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} forbidden={mon.forbidden} />}
           <SummaryBody key={`${panel.slot}:${ownOf(member)?.source ?? "free"}:${mon.index}`} mon={shown} tms={own?.tms ?? []} gaps={own?.gaps ?? []} series={own?.series} />
         </>
@@ -1190,6 +1210,48 @@ function Title({ name, editable, onRename }: { name: string; editable: boolean; 
         if (event.key === "Escape") setDraft(null);
       }}
       className="h-13 w-[min(28rem,100%)] rounded-lg border-3 bg-ink px-2.5 font-heading text-[2.5rem] text-foreground outline-none focus-visible:border-primary"
+    />
+  );
+}
+
+function MemberTitle({ name, original, editable, onRename }: { name: string; original: string; editable: boolean; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const heading = "m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal";
+  if (!editable) return <h2 className={heading}>{name}</h2>;
+  if (draft === null) {
+    return (
+      <h2 className={heading}>
+        <button
+          type="button"
+          title={t.renameMember}
+          onClick={() => setDraft(name)}
+          className="max-w-full cursor-text truncate rounded-md border-none bg-transparent p-0 text-left font-[inherit] text-[length:inherit] leading-[inherit] text-foreground outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {name}
+        </button>
+      </h2>
+    );
+  }
+  function commit() {
+    const next = (draft ?? "").trim();
+    setDraft(null);
+    if (next !== name) onRename(next);
+  }
+  return (
+    <input
+      autoFocus
+      aria-label={t.nickname}
+      placeholder={t.nicknameHint(original)}
+      value={draft}
+      maxLength={NICKNAME_MAX}
+      onChange={(event) => setDraft(event.target.value)}
+      onFocus={(event) => event.target.select()}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+        if (event.key === "Escape") setDraft(null);
+      }}
+      className="h-11 w-full min-w-0 rounded-lg border-3 bg-ink px-2.5 font-heading text-[2rem] text-foreground outline-none focus-visible:border-primary"
     />
   );
 }

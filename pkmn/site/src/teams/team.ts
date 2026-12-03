@@ -117,6 +117,16 @@ export function giveItem(sheet: Sheet, slots: Slots, slot: number, item: string)
   return change(slots, slot, (member) => ({ ...member, item }));
 }
 
+export function setNickname(slots: Slots, slot: number, nickname: string, original: string | null): Slots {
+  const member = slots[slot];
+  if (!member) return slots;
+  const next = [...slots];
+  const { nickname: _, ...rest } = member;
+  const name = nickname.trim();
+  next[slot] = (name === "" || name === original ? rest : { ...rest, nickname: name }) as Member;
+  return next;
+}
+
 export function takeItem(slots: Slots, slot: number): Slots {
   return change(slots, slot, (member) => ({ ...member, item: null }));
 }
