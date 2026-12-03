@@ -21,7 +21,6 @@ import {
   cupSlots,
   type LeagueCup,
   type MatchCup,
-  type CupTeams,
   FAINTED_PER_GAME,
   fellProblem,
   type GameInput,
@@ -777,33 +776,6 @@ league.post("/:number/league/cup/start", requireAdmin, async (c) => {
   const moved = await startCup(row.id, reader.id);
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
   return c.json(await leagueOf(row, reader));
-});
-
-league.get("/:number/league/cup/teams", async (c) => {
-  const reader = await viewer(c.req.raw);
-  if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
-  if (!row) return c.json({ error: t(c).noSeries }, 404);
-  const [held] = await db.select({ id: cup.id, mode: cup.mode }).from(cup).where(eq(cup.seriesId, row.id));
-  if (!held) return c.json({ error: t(c).noCup }, 404);
-  const { seeds } = await cupState(db, held.id);
-  const seen = await teamsSeenBy(reader);
-  const owned = await db
-    .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})` : sql<boolean>`true` })
-    .from(team)
-    .where(eq(team.cupId, held.id));
-  const shownIds = owned.filter((one) => one.seen).map((one) => one.id);
-  const sheetRows = shownIds.length
-    ? await db.select({ id: snapshot.id, data: snapshot.data }).from(teamSource).innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId)).where(inArray(teamSource.teamId, shownIds))
-    : [];
-  const sheets = new Map(sheetRows.map((one) => [one.id, one.data]));
-  const teams: CupTeams["teams"] = seeds.map((player) => {
-    const one = owned.find((h) => h.ownerId === player);
-    if (!one) return { player, team: { state: "none" } };
-    if (!one.seen) return { player, team: { state: "hidden", locked: one.lockedAt !== null, reveal: held.mode === "closed" ? "result" : "all" } };
-    return { player, team: { state: "shown", id: one.id, name: one.name, locked: one.lockedAt !== null, members: one.slots.map((member) => matchMember(member, sheets)) } };
-  });
-  return c.json({ teams } satisfies CupTeams);
 });
 
 const filled = (slots: TeamSlots) => slots.filter((member) => member !== null);
