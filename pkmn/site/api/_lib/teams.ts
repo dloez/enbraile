@@ -13,7 +13,9 @@ import {
   MAX_LEVEL,
   newTeamInput,
   nextTeamName,
+  onlyRenamed,
   teamInput,
+  type TeamInput,
   teamKind,
   type TeamLeague,
   type TeamPage,
@@ -643,6 +645,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     canUnlock: !!reader.admin && locked,
     canClone: locked && (mine || !!reader.admin),
     canFix: !!reader.admin && locked && league !== null && cut.size === 0,
+    canRename: mine && cut.size === 0,
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
@@ -734,7 +737,7 @@ teams.put("/:id", async (c) => {
   if (!held) return reader.admin ? fixTeam(c, reader, id) : c.json({ error: t(c).ownerChanges }, 403);
   const input = await body(c.req.raw, teamInput);
   if (!input) return c.json({ error: t(c).notTeam }, 400);
-  if (held.lockedAt) return c.json({ error: t(c).locked }, 409);
+  if (held.lockedAt) return renameLocked(c, id, input);
   if (held.league && (input.sources !== undefined || input.anyPokemon !== undefined || input.private !== undefined || (input.slots && input.slots.length !== held.slots.length))) {
     return c.json({ error: t(c).leagueSet }, 400);
   }
@@ -770,6 +773,18 @@ teams.put("/:id", async (c) => {
   if (!written) return c.json({ error: t(c).locked }, 409);
   return c.json({});
 });
+
+async function renameLocked(c: Context, id: string, input: TeamInput) {
+  const { slots, ...rest } = input;
+  if (!slots || Object.values(rest).some((value) => value !== undefined)) return c.json({ error: t(c).locked }, 409);
+  const renamed = await db.transaction(async (tx) => {
+    const [held] = await tx.select({ lockedAt: team.lockedAt, slots: team.slots }).from(team).where(eq(team.id, id)).for("update");
+    if (!held?.lockedAt || !onlyRenamed(held.slots, slots)) return false;
+    await tx.update(team).set({ slots, updatedAt: new Date() }).where(eq(team.id, id));
+    return true;
+  });
+  return renamed ? c.json({}) : c.json({ error: t(c).locked }, 409);
+}
 
 async function fixTeam(c: Context, reader: Viewer, id: string) {
   const input = await body(c.req.raw, teamInput);

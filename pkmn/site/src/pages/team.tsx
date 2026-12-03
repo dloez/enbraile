@@ -542,7 +542,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                   key={panel.slot}
                   name={text}
                   original={original ?? mon.species.name}
-                  editable={editable}
+                  editable={editable || page.canRename}
                   onRename={(next) => save(setNickname(slots, panel.slot, next, original))}
                 />
               );

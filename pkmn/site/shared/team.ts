@@ -74,6 +74,17 @@ export const teamMember = z.union([freeMember, ownMember]);
 
 export const teamSlots = z.array(teamMember.nullable()).min(TEAM_SIZE).max(MAX_TEAM_SIZE);
 
+function unnamed(slots: TeamSlots): string {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "nickname").sort(([a], [b]) => a.localeCompare(b)).map(([key, one]) => [key, sorted(one)])) : value;
+  return JSON.stringify(sorted(slots));
+}
+
+export function onlyRenamed(stored: unknown, next: TeamSlots): boolean {
+  const was = teamSlots.safeParse(stored);
+  return was.success && unnamed(was.data) === unnamed(next);
+}
+
 export const shownFreeMember = freeMember.extend({ evs: statTable(MAX_EV).nullable(), ivs: statTable(MAX_IV).nullable() });
 
 export const shownMember = z.union([shownFreeMember, ownMember]);
@@ -161,6 +172,7 @@ export const teamPage = z.object({
   canUnlock: z.boolean(),
   canClone: z.boolean(),
   canFix: z.boolean(),
+  canRename: z.boolean(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   sources: z.array(teamSource),
   homeSeries: z.int().nullable(),
@@ -189,6 +201,7 @@ export type OwnMember = z.infer<typeof ownMember>;
 export type FreeMember = z.infer<typeof freeMember>;
 
 export type TeamSlots = z.infer<typeof teamSlots>;
+export type TeamInput = z.infer<typeof teamInput>;
 
 export type ShownMember = z.infer<typeof shownMember>;
 
