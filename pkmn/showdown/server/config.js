@@ -44,8 +44,13 @@ exports.subprocesses = {
 
 const ADMIN_USER_TYPE = '3';
 const ADMIN_GROUP = '~';
+const DEFAULT_LANGUAGE = 'spanish';
 
 exports.loginfilter = (user, oldUser, userType) => {
+	if (!user.language) {
+		user.language = DEFAULT_LANGUAGE;
+		user.update();
+	}
 	const admin = userType === ADMIN_USER_TYPE;
 	const group = Users.globalAuth.get(user.id);
 	if (admin && group !== ADMIN_GROUP) Users.globalAuth.set(user.id, ADMIN_GROUP, user.name);
