@@ -804,6 +804,7 @@ export function cupDraw(seeds: readonly string[], played: ReadonlyMap<string, Cu
     return at?.winner ? (at.winner === at.a ? at.b : at.a) : null;
   };
   let group: GroupRow[] = [];
+  let grouped = false;
   const feed = (from: CupFeed): string | null => {
     if ("seed" in from) return seeds[from.seed - 1] ?? null;
     if ("winner" in from) return drawn.get(from.winner)?.winner ?? null;
@@ -813,12 +814,12 @@ export function cupDraw(seeds: readonly string[], played: ReadonlyMap<string, Cu
   };
   const slots = cupSlots(seeds.length);
   for (const slot of slots) {
-    if (slot.kind === "bracket" && qualifiers > 0 && group.length === 0) {
+    if (slot.kind === "bracket" && qualifiers > 0 && !grouped) {
+      grouped = true;
       const losers = slots.filter((s) => s.kind === "first").map((s) => loserOf(s.key));
-      if (losers.every((player) => player !== null)) {
-        const results = [...drawn.values()].flatMap((s) => (s.kind === "group" && s.winner ? [played.get(s.key)!] : []));
-        group = groupTable(seeds, losers as string[], results, qualifiers);
-      }
+      const known = losers.filter((player): player is string => player !== null);
+      const results = [...drawn.values()].flatMap((s) => (s.kind === "group" && s.winner ? [played.get(s.key)!] : []));
+      group = groupTable(seeds, known, results, known.length === losers.length ? qualifiers : 0);
     }
     const a = feed(slot.a);
     const b = feed(slot.b);
