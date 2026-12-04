@@ -14,6 +14,10 @@ export const SHOWDOWN_OPEN_PRESET = "[Gen 9] League Open Custom Game";
 
 export const SHOWDOWN_OPEN_RULE = "Force Open Team Sheets";
 
+export const SHOWDOWN_FRIENDLY_PRESET = "[Gen 9] League Friendly";
+
+export const SHOWDOWN_FRIENDLY_RULES = ["!! Max Team Size = 8", "Picked Team Size = 6"] as const;
+
 export type ShowdownMode = "open" | "closed";
 
 export const SHOWDOWN_MODES: readonly ShowdownMode[] = ["closed", "open"];
