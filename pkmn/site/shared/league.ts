@@ -357,6 +357,10 @@ export const banInput = z.object({ player: z.string().min(1), slot: cupSlotAt })
 
 export const pickInput = z.object({ player: z.string().min(1), slots: z.array(cupSlotAt).min(1).max(CUP_BROUGHT) });
 
+export const leagueClock = z.object({ clock: z.string() });
+
+export type LeagueClock = z.infer<typeof leagueClock>;
+
 export const matchPage = z.object({
   id: z.string(),
   number: z.int(),

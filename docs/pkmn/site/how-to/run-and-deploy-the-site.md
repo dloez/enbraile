@@ -80,7 +80,7 @@ It runs `tsc -b`, and must pass before a change is done; the site has no tests, 
 
 ### 6. Set up production (once)
 
-In the Vercel dashboard, add Neon from the Vercel Marketplace (free tier) to the project, named `pkmn-site`, in the region `aws-eu-central-1` (Frankfurt), where `vercel.json` runs the function (`fra1`); in Neon keep a production branch and a `dev` branch. The integration may add its own `DATABASE_URL` and branch per preview: keep the variables as in the table below.
+In the Vercel dashboard, add Neon from the Vercel Marketplace (Launch plan, [The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)) to the project, named `pkmn-site`, in the region `aws-eu-central-1` (Frankfurt), where `vercel.json` runs the function (`fra1`); in Neon keep a production branch and a `dev` branch. The integration may add its own `DATABASE_URL` and branch per preview: keep the variables as in the table below.
 
 In Backblaze B2, make two private buckets in the same account, `pkmn-site-enbraile` for production and `pkmn-site-preview-enbraile` for previews, and for each an application key limited to that bucket, with read and write access. Give each bucket a CORS rule so browsers can upload to it and download from it straight: operations `s3_put`, `s3_get` and `s3_head`, headers `*`, exposed header `ETag`, max age 3600, allowed origin `https://pkmn.enbraile.vip` on the production bucket and `https://*.vercel.app` on the preview one, and nothing else. B2's web UI cannot save a custom origin, so set the rule with the CLI, signed in (`uvx b2 account authorize`) with that bucket's key:
 

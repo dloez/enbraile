@@ -288,6 +288,20 @@
       "when": 1796065477590,
       "tag": "0040_showdown_free_replays",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796428285292,
+      "tag": "0041_league_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796428286324,
+      "tag": "0042_league_clock_triggers",
+      "breakpoints": true
     }
   ]
 }

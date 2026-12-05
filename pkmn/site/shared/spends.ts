@@ -1,15 +1,19 @@
 import type { GameCosts } from "./games.js";
 import { MINI_SETA } from "./items.js";
-import type { Snapshot } from "./snapshot.js";
+import type { SheetPokemon, Snapshot } from "./snapshot.js";
 import { isFree, type TeamSlots } from "./team.js";
 
-export type LedgerSnapshot = { id: string; position: number; data: Snapshot };
+export type LedgerPokemon = Pick<SheetPokemon, "species" | "ability" | "nature" | "personalId">;
+
+export type Ledger = { items: Snapshot["items"]; money: number | null; pokemon: LedgerPokemon[] };
+
+export type LedgerSnapshot = { id: string; position: number; data: Ledger };
 
 export type LedgerTeam = { id: string; lockedAt: Date; slots: TeamSlots };
 
 type Bought = { ability?: string; nature?: string };
 
-type Spend = { position: number; setas: number; mints: Map<string, number>; money: number; bought: Map<number, Bought> };
+export type Spend = { position: number; setas: number; mints: Map<string, number>; money: number; bought: Map<number, Bought> };
 
 const MINT = /^([a-z]+)mint$/;
 
@@ -27,27 +31,48 @@ function take(items: Snapshot["items"], matches: (item: string) => boolean, coun
   });
 }
 
-function spentAt(data: Snapshot, position: number, spends: readonly Spend[]): Snapshot {
-  const counted = spends.filter((spend) => spend.position <= position);
-  if (counted.length === 0) return data;
-  let items = data.items;
+function countedAt(position: number, spends: readonly Spend[]): Spend[] {
+  return spends.filter((spend) => spend.position <= position);
+}
+
+function spentItems(items: Snapshot["items"], counted: readonly Spend[]): Snapshot["items"] {
+  let left = items;
   const setas = counted.reduce((sum, spend) => sum + spend.setas, 0);
-  if (setas > 0) items = take(items, (item) => item === MINI_SETA, setas);
+  if (setas > 0) left = take(left, (item) => item === MINI_SETA, setas);
   const mints = new Map<string, number>();
   for (const spend of counted) for (const [nature, count] of spend.mints) mints.set(nature, (mints.get(nature) ?? 0) + count);
-  for (const [nature, count] of mints) items = take(items, (item) => mintNature(item) === nature, count);
-  const money = counted.reduce((sum, spend) => sum + spend.money, 0);
+  for (const [nature, count] of mints) left = take(left, (item) => mintNature(item) === nature, count);
+  return left;
+}
+
+function spentMoney(money: number | null, counted: readonly Spend[]): number | null {
+  return money === null ? null : Math.max(0, money - counted.reduce((sum, spend) => sum + spend.money, 0));
+}
+
+function withBought<M extends LedgerPokemon>(pokemon: readonly M[], counted: readonly Spend[]): M[] {
   const bought = new Map<number, Bought>();
   for (const spend of counted) for (const [id, change] of spend.bought) bought.set(id, { ...bought.get(id), ...change });
+  return pokemon.map((mon) => {
+    const change = mon.personalId == null ? undefined : bought.get(mon.personalId);
+    if (!change) return mon;
+    return { ...mon, ability: change.ability ?? mon.ability, nature: change.nature ?? mon.nature };
+  });
+}
+
+function ledgerAt(data: Ledger, position: number, spends: readonly Spend[]): Ledger {
+  const counted = countedAt(position, spends);
+  if (counted.length === 0) return data;
+  return { items: spentItems(data.items, counted), money: spentMoney(data.money, counted), pokemon: withBought(data.pokemon, counted) };
+}
+
+export function spentAt(data: Snapshot, position: number, spends: readonly Spend[]): Snapshot {
+  const counted = countedAt(position, spends);
+  if (counted.length === 0) return data;
   return {
     ...data,
-    items,
-    trainer: { ...data.trainer, money: data.trainer.money === null ? null : Math.max(0, data.trainer.money - money) },
-    pokemon: data.pokemon.map((mon) => {
-      const change = mon.personalId == null ? undefined : bought.get(mon.personalId);
-      if (!change) return mon;
-      return { ...mon, ability: change.ability ?? mon.ability, nature: change.nature ?? mon.nature };
-    }),
+    items: spentItems(data.items, counted),
+    trainer: { ...data.trainer, money: spentMoney(data.trainer.money, counted) },
+    pokemon: withBought(data.pokemon, counted),
   };
 }
 
@@ -55,7 +80,7 @@ function spendOf(team: LedgerTeam, snapshots: readonly LedgerSnapshot[], spends:
   return snapshots.flatMap((source) => {
     const members = team.slots.flatMap((member) => (member && !isFree(member) && member.source === source.id ? [member] : []));
     if (members.length === 0) return [];
-    const view = spentAt(source.data, source.position, spends);
+    const view = ledgerAt(source.data, source.position, spends);
     const mintsLeft = new Map<string, number>();
     for (const entry of view.items) {
       const nature = mintNature(entry.item);
@@ -84,9 +109,9 @@ function spendOf(team: LedgerTeam, snapshots: readonly LedgerSnapshot[], spends:
   });
 }
 
-export function afterSpends(snapshots: readonly LedgerSnapshot[], teams: readonly LedgerTeam[], costs: GameCosts): Map<string, Snapshot> {
+export function ledgerSpends(snapshots: readonly LedgerSnapshot[], teams: readonly LedgerTeam[], costs: GameCosts): Spend[] {
   const ordered = [...snapshots].sort((a, b) => a.position - b.position);
   const spends: Spend[] = [];
   for (const team of [...teams].sort((a, b) => a.lockedAt.getTime() - b.lockedAt.getTime())) spends.push(...spendOf(team, ordered, spends, costs));
-  return new Map(ordered.map((snapshot) => [snapshot.id, spentAt(snapshot.data, snapshot.position, spends)]));
+  return spends;
 }

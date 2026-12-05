@@ -53,8 +53,9 @@ import {
   type TryInput,
   tryInput,
   wins,
+  type LeagueClock,
 } from "../../shared/league.js";
-import type { Snapshot } from "../../shared/snapshot.js";
+import type { SheetPokemon } from "../../shared/snapshot.js";
 import { abilityLook, describeMember, itemName, moveLook, speciesTypes } from "../../shared/species.js";
 import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from "../../shared/team.js";
 import { requireAdmin } from "./admin.js";
@@ -67,6 +68,7 @@ import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } f
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { startWhenReady } from "./showdown-ready.js";
+import { pokemonFields } from "./snapshot-parts.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -411,11 +413,15 @@ function cupPlace(page: LeaguePage, matchId: string): MatchCup | null {
   return { kind: at.kind, left: at.left, group: cupShape(held.seeds.length).half, onward: next ? { left: next.left ?? 0, opponent } : null, building: held.state === "building" };
 }
 
-function matchMember(member: TeamMember | null, sheets: ReadonlyMap<string, Snapshot>): MatchMember | null {
+type Sheets = ReadonlyMap<string, readonly Pick<SheetPokemon, "species" | "nickname" | "ability">[]>;
+
+const sheetPokemon = pokemonFields("species", "nickname", "ability");
+
+function matchMember(member: TeamMember | null, sheets: Sheets): MatchMember | null {
   if (!member) return null;
   let nickname: string | null = member.nickname ?? null;
   if (!isFree(member)) {
-    const mon = sheets.get(member.source)?.pokemon[member.index];
+    const mon = sheets.get(member.source)?.[member.index];
     if (!mon || mon.species !== member.species) return null;
     nickname ??= mon.nickname;
   }
@@ -452,12 +458,12 @@ async function matchTeams(
   const shownIds = held.filter((one) => one.seen).map((one) => one.id);
   const sheetRows = shownIds.length
     ? await db
-        .select({ id: snapshot.id, data: snapshot.data })
+        .select({ id: snapshot.id, pokemon: sheetPokemon })
         .from(teamSource)
         .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
         .where(inArray(teamSource.teamId, shownIds))
     : [];
-  const sheets = new Map(sheetRows.map((one) => [one.id, one.data]));
+  const sheets = new Map(sheetRows.map((one) => [one.id, one.pokemon]));
   const [tournament] = inCup
     ? await db
         .select({ name: milestone.name })
@@ -607,6 +613,13 @@ function summariesOf(
     return { number, a: side(match.a, a, teams.a, teams.b), b: side(match.b, b, teams.b, teams.a) };
   });
 }
+
+league.get("/:number/league/clock", async (c) => {
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const [held] = await db.execute<{ clock: string }>(sql`select last_value::text || case when is_called then '' else '-' end as clock from league_clock`).then((result) => result.rows);
+  return c.json({ clock: held?.clock ?? "" } satisfies LeagueClock);
+});
 
 league.get("/:number/league/matches/:id", async (c) => {
   const reader = await viewer(c.req.raw);
@@ -780,10 +793,10 @@ league.post("/:number/league/cup/start", requireAdmin, async (c) => {
   return c.json(await leagueOf(row, reader));
 });
 
-function cupMember(member: TeamMember | null, sheets: ReadonlyMap<string, Snapshot>): CupMember | null {
+function cupMember(member: TeamMember | null, sheets: Sheets): CupMember | null {
   const look = matchMember(member, sheets);
   if (!member || !look) return null;
-  const ability = member.ability ?? (isFree(member) ? null : (sheets.get(member.source)?.pokemon[member.index]?.ability ?? null));
+  const ability = member.ability ?? (isFree(member) ? null : (sheets.get(member.source)?.[member.index]?.ability ?? null));
   const named = ability ? abilityLook(ability) : null;
   return {
     ...look,
@@ -807,9 +820,9 @@ league.get("/:number/league/cup/teams", async (c) => {
     .where(eq(team.cupId, held.id));
   const shownIds = owned.filter((one) => one.seen).map((one) => one.id);
   const sheetRows = shownIds.length
-    ? await db.select({ id: snapshot.id, data: snapshot.data }).from(teamSource).innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId)).where(inArray(teamSource.teamId, shownIds))
+    ? await db.select({ id: snapshot.id, pokemon: sheetPokemon }).from(teamSource).innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId)).where(inArray(teamSource.teamId, shownIds))
     : [];
-  const sheets = new Map(sheetRows.map((one) => [one.id, one.data]));
+  const sheets = new Map(sheetRows.map((one) => [one.id, one.pokemon]));
   const teams: CupTeams["teams"] = seeds.map((player) => {
     const one = owned.find((h) => h.ownerId === player);
     if (!one) return { player, team: { state: "none" } };

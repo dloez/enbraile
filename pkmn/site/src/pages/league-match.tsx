@@ -25,6 +25,7 @@ import {
   type GameDraft,
   type GameInput,
   type GameSummary,
+  leagueClock,
   MATCH_GAMES,
   type MatchMember,
   type MatchPage,
@@ -228,6 +229,8 @@ function message(error: unknown): string {
 }
 
 const REFRESH_MS = 5000;
+const REFRESH_MAX_MS = 20000;
+const REFRESH_IDLE_MS = 15 * 60 * 1000;
 
 type SideKey = "a" | "b";
 
@@ -290,7 +293,7 @@ export function LeagueMatchPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [choice, setChoice] = useState<Choice>({ key: "", ban: null, six: null });
   const path = `/series/${encodeURIComponent(number)}/league/matches/${encodeURIComponent(id)}`;
-  const live = (match?.draft?.open ?? false) || (match?.showdown ?? null) !== null;
+  const live = (match?.next ?? null) !== null && ((match?.draft?.open ?? false) || (match?.showdown ?? null) !== null);
 
   useEffect(() => {
     setMatch(null);
@@ -302,12 +305,60 @@ export function LeagueMatchPage() {
 
   useEffect(() => {
     if (!live) return;
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let wait = REFRESH_MS;
+    let changedAt = Date.now();
+    let askedAt = Date.now();
+    let clock: string | null = null;
+    let settled = false;
+    let stopped = false;
+    const clockPath = `/series/${encodeURIComponent(number)}/league/clock`;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (stopped || document.visibilityState !== "visible" || Date.now() - changedAt > REFRESH_IDLE_MS) return;
+      timer = setTimeout(refresh, wait);
+    };
+    const refresh = () => {
+      askedAt = Date.now();
+      api(clockPath, leagueClock)
+        .then(async ({ clock: now }) => {
+          if (stopped) return;
+          if (now === clock && settled) {
+            wait = Math.min(wait * 2, REFRESH_MAX_MS);
+            return;
+          }
+          const next = await api(path, matchPage);
+          if (stopped) return;
+          settled = now === clock;
+          clock = now;
+          if (!settled) {
+            wait = REFRESH_MS;
+            changedAt = Date.now();
+          }
+          setMatch(next);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!stopped) schedule();
+        });
+    };
+    const wake = () => {
       if (document.visibilityState !== "visible") return;
-      api(path, matchPage).then(setMatch, () => undefined);
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [live, path]);
+      wait = REFRESH_MS;
+      changedAt = Date.now();
+      if (Date.now() - askedAt < REFRESH_MS) schedule();
+      else refresh();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    schedule();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+    };
+  }, [live, path, number]);
 
   if (error) {
     return (

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, eq, getTableColumns, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnyPgTable } from "drizzle-orm/pg-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist } from "../../shared/series.js";
@@ -6,7 +6,13 @@ import { auth } from "./auth.js";
 import { db } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
 
-export type SeriesRow = typeof series.$inferSelect;
+export type FullSeriesRow = typeof series.$inferSelect;
+
+export type SeriesRow = Omit<FullSeriesRow, "rules" | "rulesEs">;
+
+const { rules: _rules, rulesEs: _rulesEs, ...seriesColumns } = getTableColumns(series);
+
+export { seriesColumns };
 
 export type Viewer = { id: string; admin?: boolean | null };
 
@@ -230,7 +236,7 @@ export async function viewer(request: Request) {
 export async function findShown(param: string, admin: boolean): Promise<SeriesRow | undefined> {
   const number = Number(param);
   if (!Number.isInteger(number)) return undefined;
-  const [row] = await db.select().from(series).where(eq(series.number, number));
+  const [row] = await db.select(seriesColumns).from(series).where(eq(series.number, number));
   if (!row || (row.state === "draft" && !admin)) return undefined;
   return row;
 }
@@ -343,7 +349,7 @@ export async function plays(seriesId: string, userId: string): Promise<boolean> 
 
 export async function gameOf(row: SeriesRow) {
   if (!row.gameId) return undefined;
-  const [found] = await db.select().from(game).where(eq(game.id, row.gameId));
+  const [found] = await db.select({ name: game.name, fileKey: game.fileKey, fileName: game.fileName }).from(game).where(eq(game.id, row.gameId));
   return found;
 }
 
@@ -355,7 +361,7 @@ async function otherRunning(row: SeriesRow): Promise<string | null> {
   return running?.name ?? null;
 }
 
-export async function adminView(row: SeriesRow, text: (typeof CHECKLIST_TEXT)["en"] = CHECKLIST_TEXT.en): Promise<AdminSeries> {
+export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT)["en"] = CHECKLIST_TEXT.en): Promise<AdminSeries> {
   const players = await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
   const milestones = await milestonesOf(row.id);
   const chosen = await gameOf(row);

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { PNG } from "pngjs";
 import type { ItemIcons } from "../../shared/items.js";
@@ -123,8 +123,8 @@ itemIconRoutes.get("/:game", async (c) => {
 
 itemIconRoutes.get("/:game/:version", async (c) => {
   const version = c.req.param("version").replace(/\.png$/, "");
-  const [row] = await db.select({ itemIcons: game.itemIcons }).from(game).where(eq(game.id, c.req.param("game")));
-  if (!row?.itemIcons || row.itemIcons.version !== version) return c.json({ error: t(c).noIcons }, 404);
+  const [row] = await db.select({ version: sql<string | null>`${game.itemIcons}->>'version'` }).from(game).where(eq(game.id, c.req.param("game")));
+  if (!row?.version || row.version !== version) return c.json({ error: t(c).noIcons }, 404);
   const sheet = await readObject(iconKey(c.req.param("game"), version));
   return c.body(new Uint8Array(sheet), 200, { "Content-Type": "image/png", "Cache-Control": "private, max-age=31536000, immutable" });
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
@@ -9,6 +9,7 @@ import { db } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, gameOf, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 
@@ -62,6 +63,7 @@ seriesRoutes.get("/:number", async (c) => {
   const row = await findShown(c.req.param("number"), !!user.admin);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const chosen = await gameOf(row);
+  const [{ rules, rulesEs }] = await db.select({ rules: series.rules, rulesEs: series.rulesEs }).from(series).where(eq(series.id, row.id));
   const page: SeriesPage = {
     number: row.number,
     name: row.name,
@@ -69,8 +71,8 @@ seriesRoutes.get("/:number", async (c) => {
     state: row.state,
     game: chosen?.name ?? null,
     ingestion: row.ingestion,
-    rules: row.rules,
-    rulesEs: row.rulesEs,
+    rules,
+    rulesEs,
     milestones: await milestonesOf(row.id),
     trainers: (await trainersOf(row.id, user)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
@@ -134,7 +136,6 @@ seriesRoutes.get("/:number/search", async (c) => {
       milestoneId: snapshot.milestoneId,
       snapshotId: snapshot.id,
       milestone: milestone.name,
-      pokemon: sql<Snapshot["pokemon"]>`${snapshot.data}->'pokemon'`,
     })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
@@ -145,12 +146,19 @@ seriesRoutes.get("/:number/search", async (c) => {
     .orderBy(asc(user.name), asc(milestone.position));
   const seen = await savesSeenBy(reader, [row.id]);
   const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
+  const boxes = latest.size
+    ? await db
+        .select({ id: snapshot.id, pokemon: sql<Snapshot["pokemon"]>`${snapshot.data}->'pokemon'` })
+        .from(snapshot)
+        .where(inArray(snapshot.id, [...latest.values()].map((t) => t.snapshotId)))
+    : [];
+  const pokemonOf = (id: string) => boxes.find((box) => box.id === id)?.pokemon ?? [];
   const { describeHolders } = await import("../../shared/describe.js");
   const moves: Record<string, string> = {};
   const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
     moves,
-    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, mons: describeHolders(seesSpreads(reader, t.player.id) ? t.pokemon : t.pokemon.map(unbuilt), moves) })),
+    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, mons: describeHolders(seesSpreads(reader, t.player.id) ? pokemonOf(t.snapshotId) : pokemonOf(t.snapshotId).map(unbuilt), moves) })),
   };
   return c.json(page);
 });
@@ -177,7 +185,7 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
       trainer: sql<Snapshot["trainer"]>`${snapshot.data}->'trainer'`,
       pokedex: sql<Snapshot["pokedex"]>`${snapshot.data}->'pokedex'`,
       records: sql<Snapshot["records"]>`${snapshot.data}->'records'`,
-      fainted: sql<Snapshot["fainted"]>`${snapshot.data}->'fainted'`,
+      fainted: listFields("fainted", "species", "gameSpecies", "nickname", "level", "personalId"),
       faintedSet: snapshot.faintedSet,
     })
     .from(snapshot)

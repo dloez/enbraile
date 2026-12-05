@@ -5,7 +5,7 @@ import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
 import { game, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { adminView, type SeriesRow } from "./series-data.js";
+import { adminView, type FullSeriesRow } from "./series-data.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -61,7 +61,7 @@ const t = says({
   },
 });
 
-async function findSeries(id: string): Promise<SeriesRow | undefined> {
+async function findSeries(id: string): Promise<FullSeriesRow | undefined> {
   const [row] = await db.select().from(series).where(eq(series.id, id));
   return row;
 }

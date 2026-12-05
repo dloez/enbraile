@@ -12,7 +12,7 @@ import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
 import { readyGame, type ReadyGame, type ReadySix, recordGame } from "./match.js";
 import { cup, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
-import { type SeriesRow, type Viewer, viewer } from "./series-data.js";
+import { type SeriesRow, seriesColumns, type Viewer, viewer } from "./series-data.js";
 import { teamPageOf } from "./teams.js";
 
 const PLAYER = "2";
@@ -260,7 +260,7 @@ type Playable = { match: typeof leagueMatch.$inferSelect; row: SeriesRow; ready:
 
 async function playable(): Promise<Playable[]> {
   const rows = await db
-    .select({ match: leagueMatch, row: series })
+    .select({ match: leagueMatch, row: seriesColumns })
     .from(leagueMatch)
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
@@ -414,7 +414,7 @@ const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "
 
 async function seriesOfMatch(matchId: string): Promise<SeriesRow | undefined> {
   const [found] = await db
-    .select({ row: series })
+    .select({ row: seriesColumns })
     .from(leagueMatch)
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .leftJoin(cup, eq(cup.id, leagueMatch.cupId))

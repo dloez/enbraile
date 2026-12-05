@@ -7,7 +7,7 @@ import { db } from "./db.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
-import { savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { savesSeenBy, seriesColumns, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -123,7 +123,7 @@ profiles.get("/:player", async (c) => {
 
 async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise<ProfileLeague[]> {
   if (ids.length === 0) return [];
-  const held = await db.select().from(series).where(inArray(series.id, ids)).orderBy(desc(series.number));
+  const held = await db.select(seriesColumns).from(series).where(inArray(series.id, ids)).orderBy(desc(series.number));
   const pages = await Promise.all(held.map((row) => leagueOf(row, reader)));
   return pages.flatMap((page, at) => {
     const row = held[at]!;
