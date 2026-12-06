@@ -57,7 +57,3 @@ The shared sign-in (`home/site`) runs Better Auth over pkmn's `user`, `session`,
 ### zombies: the site as the hub of the group's runs
 
 The zombies site becomes where the group's runs live: a history of every run, how many easter eggs the group has beaten, and each run open to review afterwards. Runs already stay open and are never closed for now, a map's view lists every attempt on it, and an attempt is marked beaten once every required step is done ([The Zombies Site → Decisions](../zombies/site/explanation/site.md#decisions)). Unscoped: whether the agent's reading of beaten is the one the group wants, what a history across maps shows, and what review adds over reading the run. _(owner, 2026-11-15)_
-
-### pkmn: the next series' rules
-
-The live quiz's quick vote asks the group how to set up the next series ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)); its answers, read from the quiz's final screen or `quiz_vote`, feed that series' rulebook when it is written. Already decided by the owner (2026-12-06), to carry into it: the shiny limit stays at 6, and the rule that a player with a living shiny always has one in the party goes.
