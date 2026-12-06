@@ -302,6 +302,13 @@
       "when": 1796428286324,
       "tag": "0042_league_clock_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796562894352,
+      "tag": "0043_quiz",
+      "breakpoints": true
     }
   ]
 }

@@ -125,7 +125,7 @@ export async function hiddenPairs(reader: Viewer, matchIds: readonly string[]): 
 
 export type SeenSave = (seriesId: string, owner: string, milestoneId: string) => boolean;
 
-async function seriesSaves(ids: readonly string[]): Promise<Map<string, SeriesSaves>> {
+export async function seriesSaves(ids: readonly string[]): Promise<Map<string, SeriesSaves>> {
   const marks = await db
     .select({ seriesId: milestone.seriesId, id: milestone.id, mark: milestone.mark })
     .from(milestone)

@@ -126,7 +126,7 @@ function analysisOf(page: TeamPage): Analysis | null {
 
 const CUP_HUE = { "--hue": "var(--yellow)" } as CSSProperties;
 
-const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
+export const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 export function CupReveal({ number, name, cup, nameOf }: { number: number; name: string; cup: LeagueCup; nameOf: (id: string) => string }) {
   const [open, setOpen] = useState(false);
@@ -385,7 +385,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
   );
 }
 
-function Backdrop() {
+export function Backdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <span className="absolute -top-1/4 -left-1/5 size-[70vmax] animate-reveal-drift rounded-full bg-(--hue) opacity-25 blur-[120px]" />
@@ -396,7 +396,7 @@ function Backdrop() {
   );
 }
 
-function Rise({ children, wait, className }: { children: ReactNode; wait: number; className?: string }) {
+export function Rise({ children, wait, className }: { children: ReactNode; wait: number; className?: string }) {
   return (
     <span className={cn("block overflow-hidden pb-[0.08em]", className)}>
       <span className="block animate-reveal-rise" style={delay(wait)}>
@@ -406,7 +406,7 @@ function Rise({ children, wait, className }: { children: ReactNode; wait: number
   );
 }
 
-function Headline({ eyebrow, lines, note, hint, icon }: { eyebrow: string; lines: readonly string[]; note: string; hint?: string; icon: ReactNode }) {
+export function Headline({ eyebrow, lines, note, hint, icon }: { eyebrow: string; lines: readonly string[]; note: string; hint?: string; icon: ReactNode }) {
   return (
     <div className="m-auto flex flex-col items-center gap-5 py-6 text-center sm:gap-7">
       <span className="animate-reveal-pop" style={delay(0)}>
@@ -415,7 +415,7 @@ function Headline({ eyebrow, lines, note, hint, icon }: { eyebrow: string; lines
       <Rise wait={120} className="font-heading text-2xl tracking-[0.2em] text-(--hue) uppercase sm:text-3xl">
         {eyebrow}
       </Rise>
-      <span className="flex flex-col font-heading text-[clamp(4rem,14vw,10rem)] leading-[0.82]">
+      <span className="flex flex-col font-heading text-[clamp(3rem,min(14vw,15vh),10rem)] leading-[0.82]">
         {lines.map((line, index) => (
           <Rise key={line} wait={260 + index * 140}>
             {line}
@@ -479,7 +479,7 @@ function Outro({ count }: { count: number }) {
   );
 }
 
-function Confetti() {
+export function Confetti() {
   return (
     <span aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
       {Array.from({ length: 56 }, (_, index) => (

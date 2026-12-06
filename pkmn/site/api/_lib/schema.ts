@@ -8,6 +8,7 @@ import type { TeamSlots } from "../../shared/team.js";
 import type { ItemIcons } from "../../shared/items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
+import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -532,3 +533,91 @@ export const leagueTry = pgTable(
 );
 
 export const leagueClock = pgSequence("league_clock");
+
+export const quizPhaseEnum = pgEnum("quiz_phase", QUIZ_PHASES);
+
+export const quizSession = pgTable(
+  "quiz_session",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id")
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
+    hostId: text("host_id").references(() => user.id, { onDelete: "set null" }),
+    phase: quizPhaseEnum("phase").notNull().default("lobby"),
+    step: integer("step").notNull().default(-1),
+    closed: boolean("closed").notNull().default(false),
+    version: integer("version").notNull().default(0),
+    openedAt: timestamp("opened_at"),
+    script: jsonb("script").$type<QuizStep[]>().notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (table) => [
+    index("quiz_session_series_id_idx").on(table.seriesId),
+    uniqueIndex("quiz_session_one_open").on(table.seriesId).where(sql`${table.phase} <> 'final'`),
+  ],
+);
+
+export const quizPlayer = pgTable(
+  "quiz_player",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => quizSession.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.userId] })],
+);
+
+export const quizAnswer = pgTable(
+  "quiz_answer",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => quizSession.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    step: integer("step").notNull(),
+    choice: integer("choice").notNull(),
+    points: integer("points").notNull(),
+    answeredAt: timestamp("answered_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.userId, table.step] })],
+);
+
+export const quizBet = pgTable(
+  "quiz_bet",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => quizSession.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gamesA: integer("games_a").notNull(),
+    gamesB: integer("games_b").notNull(),
+    placedAt: timestamp("placed_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.userId] })],
+);
+
+export const quizVote = pgTable(
+  "quiz_vote",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => quizSession.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    poll: text("poll").notNull(),
+    choice: integer("choice").notNull(),
+    votedAt: timestamp("voted_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.userId, table.poll] })],
+);

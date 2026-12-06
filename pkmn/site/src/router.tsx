@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { MOVE_RULES, type MoveRule } from "../shared/pool";
@@ -33,6 +33,7 @@ const seriesRoute = createRoute({
     seriesPage.load();
     prefetch(`/series/${encodeURIComponent(params.number)}`);
     prefetch(`/series/${encodeURIComponent(params.number)}/league`);
+    prefetch(`/series/${encodeURIComponent(params.number)}/quiz`);
   },
   component: seriesPage.Page,
 });
@@ -101,6 +102,16 @@ const pcRoute = createRoute({
 export type SearchSearch = { ability?: string; move?: string; learns?: MoveRule };
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
+
+const quizRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/series/$number/quiz",
+  loader: ({ params }) => {
+    quizPage.load();
+    prefetch(`/series/${encodeURIComponent(params.number)}/quiz`);
+  },
+  component: quizPage.Page,
+});
 
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -227,6 +238,7 @@ const routeTree = rootRoute.addChildren([
   playerSeriesRoute,
   pcRoute,
   searchRoute,
+  quizRoute,
   teamsRoute,
   teamRoute,
   adminRoute,

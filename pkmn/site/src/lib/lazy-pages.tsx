@@ -22,6 +22,11 @@ export const leagueMatchPage = lazyPage(() => import("@/pages/league-match").the
 export const profilePage = lazyPage(() => import("@/pages/player-profile").then((m) => m.PlayerProfilePage), ProfileFrame);
 export const playerSeriesPage = lazyPage(() => import("@/pages/player-series").then((m) => m.PlayerSeriesPage), PlayerSeriesFrame);
 export const pcPage = lazyPage(() => import("@/pages/pc").then((m) => m.PcPage), PcFrame);
+function QuizShell() {
+  return <div className="fixed inset-0 z-50 bg-ink" />;
+}
+
+export const quizPage = lazyPage(() => import("@/pages/quiz").then((m) => m.QuizPage), QuizShell);
 export const searchPage = lazyPage(() => import("@/pages/search").then((m) => m.SearchPage), PcFrame);
 export const teamsPage = lazyPage(() => import("@/pages/teams").then((m) => m.TeamsPage), TeamsFrame);
 export const teamPage = lazyPage(() => import("@/pages/team").then((m) => m.TeamBuilderPage), TeamFrame);

@@ -13,7 +13,7 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, game, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
@@ -24,6 +24,8 @@ import type { Snapshot } from "../shared/snapshot.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
 import { pokemonKey } from "../shared/tags.js";
 import { partSizeFor, uploadParts } from "../shared/upload.js";
+import { ballLabel, factsOf } from "../api/_lib/wrapped.js";
+import { scoreOf, scriptOf } from "../shared/wrapped.js";
 import { createAdmin, createTestPlayer, usernameTaken } from "./accounts.js";
 import { localOrPreview } from "./target.js";
 
@@ -57,6 +59,7 @@ const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], 
 
 const seedSnapshot = { player: "Red", saves: new URL("../saves/", import.meta.url), fallback: "Hall of Fame" };
 
+const wrappedSeed = { players: ["Ethan", "Lyra", "Kris"], milestones: ["Gym 2", "Gym 5", "Gym 7", "Victory Road", "Hall of Fame", "Tournament"], balls: ["POKEBALL", "GREATBALL", "ULTRABALL", "DIVEBALL", "QUICKBALL", "POKEBALL"] };
 const seedTeam = { name: "Seed team", members: 3 };
 
 const seedTag = { name: "Seed tag", defaults: ["lead", "hazard-setter"] };
@@ -618,6 +621,95 @@ async function seedTheFix(): Promise<string | null> {
   return `${seedFix.player}'s "${held.name}" marked fixed by ${admin.name}`;
 }
 
+function rotate<T>(items: readonly T[], by: number): T[] {
+  if (items.length === 0) return [];
+  const at = by % items.length;
+  return [...items.slice(at), ...items.slice(0, at)];
+}
+
+function wrappedSnapshot(base: Snapshot, player: number, stop: number, stops: number): Snapshot {
+  const share = (stop + 1) / stops;
+  const data = structuredClone(base);
+  const grow = (value: number | null, rate: number) => (value === null ? null : Math.round(value * share * rate));
+  data.playTime = base.playTime === null ? null : Math.round(base.playTime * share * (0.7 + 0.17 * player));
+  data.records = {
+    trainerBattlesWon: grow(base.records.trainerBattlesWon, 0.8 + 0.09 * ((player * 3) % 5)),
+    trainerBattlesLost: grow(base.records.trainerBattlesLost, 1 + player),
+    wildBattlesWon: grow(base.records.wildBattlesWon ?? 300, 1.4 - 0.13 * player),
+    wildBattlesLost: base.records.wildBattlesLost,
+    blackouts: base.records.blackouts === null ? null : (player * 2 + stop) % 5,
+  };
+  data.pokedex = { seen: grow(base.pokedex.seen, 0.9 + 0.04 * player), owned: grow(base.pokedex.owned, 0.75 + 0.07 * ((player * 2) % 5)) };
+  const badges = Math.max(0, Math.round(base.trainer.badges.length * share) - (player % 2 && stop < stops - 1 ? 1 : 0));
+  data.trainer = { ...base.trainer, money: grow(base.trainer.money, 0.4 + 0.35 * player), badges: base.trainer.badges.map((_, index) => index < badges) };
+  const fallen = Math.round(base.fainted.length * share * (0.35 + 0.2 * ((player * 2) % 5)));
+  data.fainted = rotate(base.fainted, player * 3).slice(0, fallen);
+  data.pokemon = rotate(base.pokemon, player * 7).map((mon, index) => {
+    if (!mon.details) return mon;
+    const details = structuredClone(mon.details);
+    details.happiness = index % (3 + player) === 0 ? 255 : (index * 37 + player * 11) % 250;
+    details.ball = wrappedSeed.balls[(index + player * index) % wrappedSeed.balls.length]!;
+    details.mintedFrom = index % (4 + player * 2) === 0 ? "hardy" : null;
+    details.obtained = { ...details.obtained, at: (details.obtained.at ?? 1_790_000_000) + player * 977 + index * 31, level: Math.max(2, (mon.level ?? 50) - 10 - ((index * 13 + player * 7) % 45)) };
+    return { ...mon, details };
+  });
+  data.bag = base.bag.map((pocket) => ({ ...pocket, items: pocket.items.map((item, index) => ({ ...item, quantity: Math.max(1, (item.quantity * (player + 1) + index) % 23) })) }));
+  return data;
+}
+
+async function seedTheWrapped(): Promise<string | null> {
+  const [finished] = await db.select().from(series).where(eq(series.number, finishedSeries.number));
+  if (!finished) return null;
+  const [held] = await db.select({ id: quizSession.id }).from(quizSession).where(eq(quizSession.seriesId, finished.id));
+  if (held) return null;
+  const [first] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
+  const [source] = first
+    ? await db
+        .select({ snapshot })
+        .from(snapshot)
+        .innerJoin(save, eq(save.id, snapshot.saveId))
+        .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
+        .innerJoin(user, eq(user.id, save.userId))
+        .where(and(eq(save.seriesId, first.id), eq(user.username, seedSnapshot.player.toLowerCase())))
+        .orderBy(desc(milestone.position))
+        .limit(1)
+    : [];
+  if (!source) return null;
+  for (const name of wrappedSeed.players) if (!(await usernameTaken(name.toLowerCase()))) await createTestPlayer(name, true);
+  const names = [...finishedSeries.players, ...wrappedSeed.players];
+  const players = await db.select({ id: user.id, username: user.username }).from(user).where(inArray(user.username, names.map((name) => name.toLowerCase())));
+  const ordered = names.map((name) => players.find((p) => p.username === name.toLowerCase())!);
+  const stops = await db.select().from(milestone).where(and(eq(milestone.seriesId, finished.id), inArray(milestone.name, wrappedSeed.milestones))).orderBy(asc(milestone.position));
+  await db.insert(seriesPlayer).values(ordered.map((p) => ({ seriesId: finished.id, userId: p.id }))).onConflictDoNothing();
+  const { id: _id, saveId: _save, milestoneId: _milestone, takenAt: _takenAt, faintedSet: _set, faintedSetBy: _by, faintedSetAt: _at, ...kept } = source.snapshot;
+  for (const [index, player] of ordered.entries()) {
+    await db.insert(save).values({ id: crypto.randomUUID(), seriesId: finished.id, userId: player.id }).onConflictDoNothing();
+    const [own] = await db.select({ id: save.id }).from(save).where(and(eq(save.seriesId, finished.id), eq(save.userId, player.id)));
+    const taken = new Set((await db.select({ milestoneId: snapshot.milestoneId }).from(snapshot).where(eq(snapshot.saveId, own!.id))).map((s) => s.milestoneId));
+    for (const [stop, at] of stops.entries()) {
+      if (taken.has(at.id)) continue;
+      const data = wrappedSnapshot(source.snapshot.data, index, stop, stops.length);
+      await db.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId: own!.id, milestoneId: at.id, data, pokemon: data.pokemon.length, fainted: data.fainted.length });
+    }
+  }
+  const sessionId = crypto.randomUUID();
+  const species = await import("../shared/species.js");
+  const script = scriptOf(await factsOf({ ...finished }), sessionId, { ball: ballLabel(species), item: (label) => label });
+  const [host] = await db.select({ id: user.id }).from(user).where(eq(user.username, admin.name));
+  await db.insert(quizSession).values({ id: sessionId, seriesId: finished.id, hostId: host?.id ?? null, phase: "final", step: script.length - 1, script, finishedAt: new Date() });
+  await db.insert(quizPlayer).values(ordered.map((p) => ({ sessionId, userId: p.id })));
+  const answers = script.flatMap((step, at) =>
+    step.kind === "question"
+      ? ordered.map((p, index) => {
+          const choice = (at + index) % 3 === 0 ? step.answer : (step.answer + 1 + index) % step.question.options.length;
+          return { sessionId, userId: p.id, step: at, choice, points: scoreOf(choice === step.answer, 2000 + index * 2500) };
+        })
+      : [],
+  );
+  if (answers.length) await db.insert(quizAnswer).values(answers);
+  return `${wrappedSeed.players.join(", ")} added to ${finishedSeries.name} with ${names.join(", ")}'s snapshots at ${wrappedSeed.milestones.join(", ")} varied from ${seedSnapshot.player}'s, and a finished live quiz of ${script.filter((s) => s.kind === "question").length} questions with its saved rank, which opens ${finishedSeries.name}'s Wrapped`;
+}
+
 async function main() {
   const preview = localOrPreview("SEED_TARGET", "seed");
   const adminPassword = preview ? requireEnv("SEED_ADMIN_PASSWORD") : admin.password;
@@ -640,8 +732,9 @@ async function main() {
   const seededCup = await seedTheCup();
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
+  const seededWrapped = await seedTheWrapped();
   console.log(
-    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}`,
+    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
   );
 }
 

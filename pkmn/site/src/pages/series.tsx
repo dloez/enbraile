@@ -8,6 +8,7 @@ import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
 import { SnapshotDownload } from "@/series/snapshot-download";
+import { WrappedEntry } from "@/series/wrapped-entry";
 import { SelectField } from "@/components/select-field";
 import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -71,6 +72,7 @@ export function SeriesPage() {
     );
   }
   if (!series) return <SeriesFrame />;
+  const entry = <WrappedEntry series={series} open={series.state === "finished" || league?.page.cup?.state === "started"} pending={series.state !== "finished" && !league && !gone} />;
 
   return (
     <>
@@ -78,6 +80,7 @@ export function SeriesPage() {
           league && <ScenePodium number={series.number} league={league} scene={series.scene} me={me} />
         } />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
+        {entry}
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
         <Trainers series={series} onChanged={reload} />
       </main>
