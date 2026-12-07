@@ -22,28 +22,11 @@ Pangolin 1.27.2 has no per-resource rate limit, so the API's own per-user limit 
 
 **Touches:** `pkmn/site/api/_lib/`, `docs/pkmn/site/explanation/site.md`
 
-## Decide what the load check must cover
-
-The load check proves staging stands a game night before production moves. It needs a profile the owner agrees to. The question of whether Vercel or B2 came near a limit during the cup no longer decides anything: the API moves either way and the files stay on B2 through the cutover, so it was dropped on 2026-12-07.
-
-**Needs the author:**
-- What load should staging stand? Recommended: the cup's busiest hour: every player on the match page, asking the league clock ([The pkmn Site → League](../../pkmn/site/explanation/site.md#league)), plus the quiz with every player answering each second. Repeat it for 10 minutes against staging. The alternative: a lighter check, one match page per player for a few minutes, trusting the spike's timings for the rest.
-
-**Do:**
-- [ ] Record the profile, dated, in [Discovery → Anchor Areas](discovery.md#anchor-areas) (Verification), and put it into the next entry.
-
-**Acceptance:**
-- Claude-run: none.
-- Human-run: the owner answers.
-- Reuse: none.
-- Neighbors: [The pkmn Site → Performance](../../pkmn/site/explanation/site.md#performance), whose measuring passes the load check mirrors.
-- Forbidden: a load profile no one agreed to.
-
-**Touches:** `docs/work-in-progress/tom-migration/discovery.md`
-
 ## Run the load check against pkmn's staging API
 
 Staging runs the agreed profile, on `tom` through `casper`, with test players.
+
+The profile the owner agreed to (2026-12-07): a league night. Six players at once for 10 minutes, each with a match page open asking the league clock at the page's own pace and reloading it when the clock moves, while games are recorded; one save upload during it. The agent adds the quiz with every player answering, the busiest thing the site does, as a second pass, since a heavier check costs nothing ([Discovery → Anchor Areas](discovery.md#anchor-areas)).
 
 **Do:**
 - [ ] Test players added to the copied series on freshly converted files: their identities made at home (its `DEV_SIGN_IN` test route is off on staging, so a home script run on home's converted file, written here if none fits) and their pkmn rows beside them, which are then loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). They sign in through home's staging test sign-in, turned on (`DEV_SIGN_IN=1`) for the run only.
@@ -61,7 +44,7 @@ Staging runs the agreed profile, on `tom` through `casper`, with test players.
 - Forbidden: the test sign-in left on; running it against production.
 
 **Touches:** `docs/general/explanation/hosting.md`
-**After:** Decide what the load check must cover; Limit each reader's requests to pkmn's API
+**After:** Limit each reader's requests to pkmn's API
 
 ## Cut home and pkmn over to tom
 

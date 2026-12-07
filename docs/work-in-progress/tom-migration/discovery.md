@@ -220,6 +220,7 @@ These findings narrow or contradict parts of the conversation.
   - On `tom`: the pods' stdout through `kubectl logs`, and Pangolin's and CrowdSec's own views on `casper`.
   - Logs, alerts and an outside uptime check are the owner's parallel work outside this queue ([The Cutover and Monitoring](#the-cutover-and-monitoring)).
 - **Verification:**
+  - The load check's profile is a league night: six players at once for 10 minutes, each on a match page asking the league clock, games recorded meanwhile, and one save upload; the quiz with every player answering is run as a second pass. _(owner, 2026-12-07; the quiz pass the agent's addition)_
   - The gates stay as they are: `npm run gate` per project, and each image build.
   - The pkmn flows run through `verify-site`, on the local stack and against the staging hostname.
   - A load check covers the pages that hurt during the cup, against staging, with timings against Postgres from the spike.
