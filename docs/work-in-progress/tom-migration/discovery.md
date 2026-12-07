@@ -68,11 +68,11 @@ The comparison is [Storage, Postgres and Files on tom](storage.md). It recommend
   - **Given up:** `psql`-style access through a port-forward (ad hoc SQL runs in the pod or on a restored copy), more than one API replica per app, and Vercel previews for the API.
   - **Scripts never run against a live database from a laptop.** `admin:create`, `createTestPlayer` and the other scripts that write the database run on a converted file before it is loaded onto a volume (the conversion is repeatable, so adding a user means converting and loading again), or inside the pod. _(the agent's choice, 2026-12-07, since no second process may open the file)_
 - **Q: One database or several?** **A:** One per app: home, pkmn and zombies each have their own. The DJ panel has none. _(owner, 2026-12-07)_ It also follows from SQLite: a file is opened by one process, so two apps could not share one. _(the agent's reading, 2026-12-07)_
-- **Q: Does the data live as one copy on `worker1`?** **A:** Yes, until `worker1` gets a better drive or a second worker joins Longhorn: every volume names `longhorn-single-replica`, and Longhorn's backups to B2 are the second copy. The cluster offers nothing else today ([Cluster Facts](#cluster-facts)). _(the agent's reading, forced by the cluster, 2026-12-07)_
+- **Q: Does the data live as one copy on `worker1`?** **A:** Yes, until `worker1` gets a better drive or a second worker joins Longhorn: every volume has one replica (the default class `longhorn-encrypted` since 2026-12-07), and Longhorn's backups to B2 are the second copy. The cluster offers nothing else today ([Cluster Facts](#cluster-facts)). _(the agent's reading, forced by the cluster, 2026-12-07)_
 
 ### Backups
 
-- **Q: How is the data backed up?** **A:** One mechanism for everything stateful on `tom`: Longhorn recurring backups of the volumes to Backblaze B2. No app-level dumps. How much can be lost is set by the backup frequency. A backup counts once a restore is tested: restore to a spare volume, open the database, run an integrity check. The owner builds it in `dloez` in another session. _(owner, 2026-12-07)_
+- **Q: How is the data backed up?** **A:** One mechanism for everything stateful on `tom`: Longhorn recurring backups of the volumes to Backblaze B2. No app-level dumps. How much can be lost is set by the backup frequency. A backup counts once a restore is tested: restore to a spare volume, open the database, run an integrity check. The owner built it in `dloez` in another session the same day: a nightly backup at 05:00 UTC keeping 14, of every volume that carries no recurring-job label of its own, and a restore of the bot's `dj-data` that opened with `PRAGMA integrity_check` answering ok. New volumes use the cluster's default class, `longhorn-encrypted` (one replica, encrypted), and add no backup labels, or they leave the backed-up group. _(owner, 2026-12-07; as reported by the session that built it)_
 - **Q: When must it exist?** **A:** Before production data lands on `tom`: the backups run and one restore has been tested before the cutover. It is a human-run prerequisite of [tasks → Cut home and pkmn over to tom](tasks.md#cut-home-and-pkmn-over-to-tom), not an entry of this queue. _(owner, 2026-12-07)_ The staging copies before it do not count as production data landing: Neon stays the source of truth while they exist, so losing one loses nothing. _(the agent's reading, 2026-12-07; the owner can overrule it)_
 - **Q: Does it cover what is already on `tom`?** **A:** Yes, being one mechanism for every volume, it covers the bot's `dj-data` too, which nothing backs up today ([Cluster Facts](#cluster-facts)). _(follows from the owner's decision, 2026-12-07)_
 
@@ -147,7 +147,7 @@ The table leads to these decisions:
 
 Read off the cluster on 2026-12-07 ([storage → The Cluster as Measured](storage.md#the-cluster-as-measured)):
 
-- `worker1` is the only node that takes workloads and the only Longhorn node; `controlplane1` is tainted. So every volume has one copy, and every manifest names `longhorn-single-replica`: the cluster's default class, `longhorn`, asks for three replicas.
+- `worker1` is the only node that takes workloads and the only Longhorn node; `controlplane1` is tainted. So every volume has one copy. When this was read the default class, `longhorn`, asked for three replicas; since later that day the default is `longhorn-encrypted`, one replica and encrypted, and new volumes use it ([Backups](#backups)).
 - `worker1`'s drive is a DRAM-less QLC NVMe that stalls under sustained writes, which can take every Longhorn volume read-only at once.
 - Nothing on `tom` was backed up: Longhorn's backup target had no URL and no recurring jobs ran.
 - Capacity is ample: about 11.5 GiB of memory free on `worker1` and 877 GB on its Longhorn data disk.
@@ -182,7 +182,7 @@ These findings narrow or contradict parts of the conversation.
     - `pkmn/site/CLAUDE.md`, whose API rule names the one Vercel Function;
     - `.claude/skills/verify-site/`, whose local stack changes;
     - the docs listed in each entry.
-  - In `dloez`, by the owner: per API a namespace, a `longhorn-single-replica` volume, the secret from 1Password, the Deployment and its image automation; a blueprint entry per hostname and its DNS line; Longhorn's recurring backups to B2; the bucket store later.
+  - In `dloez`, by the owner: per API a namespace, a `longhorn-encrypted` volume, the secret from 1Password, the Deployment and its image automation; a blueprint entry per hostname and its DNS line; Longhorn's recurring backups to B2; the bucket store later.
 - **Dependencies & ordering:** the order is the one in [tasks](tasks.md).
   - Everything after the spike follows its findings on the driver, transactions and migrations.
   - Home's staging API comes before pkmn's port, because pkmn learns its reader from home.

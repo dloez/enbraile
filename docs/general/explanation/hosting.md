@@ -41,7 +41,7 @@ An application-level flood large enough to exhaust `casper` is an accepted risk:
 
 ## Storage and Backups
 
-- **Each app has its own SQLite file,** on its own `longhorn-single-replica` volume, opened by that app's one process. Each app migrates its file at start. Scripts that write a database run on a converted file before it is loaded, or in the pod, never against a live file from a laptop. The [SQLite spike](../../work-in-progress/tom-migration/sqlite-spike.md) settled the driver, the transaction model and the migration procedure.
+- **Each app has its own SQLite file,** on its own `longhorn-encrypted` volume, opened by that app's one process. Each app migrates its file at start. Scripts that write a database run on a converted file before it is loaded, or in the pod, never against a live file from a laptop. The [SQLite spike](../../work-in-progress/tom-migration/sqlite-spike.md) settled the driver, the transaction model and the migration procedure.
 - **One copy on `worker1`:** it is the only node that takes workloads and the only Longhorn node, and its drive stalls under sustained writes. Longhorn's recurring backups to B2 are the second copy.
 - **Backups are Longhorn's recurring backups of every volume to B2,** with no dumps by the apps. The backup frequency sets how much can be lost, and a backup counts once a restore has been tested. Production data lands on `tom` only after that.
 - **Staging copies are not production data:** Neon stays the source of truth while they exist.
@@ -55,7 +55,7 @@ An application-level flood large enough to exhaust `casper` is an accepted risk:
 - **Pangolin on `casper` is the front door,** a self-hosted tunnelled reverse proxy with CrowdSec. _(owner, 2026-12-07)_
 - **No Cloudflare and no Funnel in front of an API,** for the LaLiga blocks and the cookie's domain. _(owner, 2026-12-07)_
 - **SQLite, one file per app:** with one node and one process per app there is no database server or operator to run, and the porting cost does not weigh for the owner. _(owner, 2026-12-07)_
-- **Every volume is `longhorn-single-replica`,** the only honest setting with one Longhorn node. _(forced by the cluster, 2026-12-07)_
+- **Every volume has one replica,** the only honest setting with one Longhorn node, on the cluster's default class `longhorn-encrypted`, which a nightly Longhorn backup to Backblaze B2 covers without any label on the volume. _(forced by the cluster, 2026-12-07; the class and the backup as `dloez` set them the same day)_
 - **Longhorn's recurring backups to B2 back up every stateful volume, the bot's included,** and must run, with one restore tested, before production data lands on `tom`. _(owner, 2026-12-07)_
 - **No rollback to Vercel at the cutover:** a bad cutover is fixed forward on `tom` or by restoring a volume. _(owner, 2026-12-07)_
 - **Each app's port lands on `main` with its Vercel deploys frozen** until its cutover. _(owner, 2026-12-07)_
