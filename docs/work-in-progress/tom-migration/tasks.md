@@ -2,29 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. A name that moves from Vercel already exists. It is replaced in place by Cloudflare's batch request, the blueprint entry follows once the name points at `casper`, and the name is imported into `dns.tf` once its rollback is over ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
-## Run the load check against pkmn's staging API
-
-Staging runs the agreed profile, on `tom` through `casper`, with test players.
-
-The profile the owner agreed to (2026-12-07): a league night. Six players at once for 10 minutes, each with a match page open asking the league clock at the page's own pace and reloading it when the clock moves, while games are recorded; one save upload during it. The agent adds the quiz with every player answering, the busiest thing the site does, as a second pass, since a heavier check costs nothing ([Discovery → Anchor Areas](discovery.md#anchor-areas)).
-
-**Do:**
-- [ ] Test players added to the copied series on freshly converted files: their identities made at home (its `DEV_SIGN_IN` test route is off on staging, so a home script run on home's converted file, written here if none fits) and their pkmn rows beside them, which are then loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). They sign in through home's staging test sign-in, turned on (`DEV_SIGN_IN=1`) for the run only.
-- [ ] Run the profile, then turn the test sign-in off again.
-- [ ] Record medians, failures and each pod's memory and CPU in the hosting doc, beside the spike's timings against Postgres.
-
-**Acceptance:**
-- Claude-run:
-  - The run's medians and failure count, per route.
-  - Each pod's memory and CPU from the kubelet's `/stats/summary` (the Metrics API is not installed, so `kubectl top` fails).
-  - After the run, the test sign-in answers `404` on staging.
-- Human-run: the owner turns the test sign-in on and off in staging's secret, and reads `casper`'s load during the run.
-- Reuse: `scripts/accounts.ts`; the profile from the entry before.
-- Neighbors: [The pkmn Site → Performance](../../pkmn/site/explanation/site.md#performance).
-- Forbidden: the test sign-in left on; running it against production.
-
-**Touches:** `docs/general/explanation/hosting.md`
-
 ## Build the same-origin frontend images for home and pkmn
 
 Production serves each page from `tom`, on its app's own name and the API's origin ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). This entry builds what the cutover deploys, and proves it on the local stack and at home's staging name. pkmn's frontend is staging's image built for its own origin. Home's page comes from home's API container, never from an nginx in front of it, so Better Auth's limiter keeps seeing one address.
@@ -148,7 +125,7 @@ Production moves in one window. Home's and pkmn's APIs and their data move to `t
   - a secret copied out of Vercel.
 
 **Touches:** `pkmn/site/`, `home/site/`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-**After:** Run the load check against pkmn's staging API; Build the same-origin frontend images for home and pkmn
+**After:** Build the same-origin frontend images for home and pkmn
 
 ## Serve the Showdown client from tom
 
