@@ -185,7 +185,7 @@ const light = {
   openedAt: quizSession.openedAt,
   steps: sql<number>`json_array_length(${quizSession.script})`,
   questionSteps: sql<number[]>`coalesce((select json_group_array(e.key order by e.key) from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'question'), '[]')`.mapWith((value: string) => JSON.parse(value)),
-  current: sql<QuizStep | null>`${quizSession.script} -> ('$[' || ${quizSession.step} || ']')`.mapWith((value: string) => JSON.parse(value)),
+  current: sql<QuizStep | null>`${quizSession.script} -> (case when ${quizSession.step} < 0 then '$[#' else '$[' end || ${quizSession.step} || ']')`.mapWith((value: string) => JSON.parse(value)),
   betAt: sql<number | null>`(select e.key from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'bet' order by e.key limit 1)`,
   bet: sql<Extract<QuizStep, { kind: "bet" }> | null>`(select json(e.value) from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'bet' order by e.key limit 1)`.mapWith((value: string) => JSON.parse(value)),
 };
