@@ -48,6 +48,10 @@ export function forget(key: string) {
   held.delete(key);
 }
 
+export function forgetUser(id: string) {
+  for (const [key, entry] of held) if (entry.value?.id === id || key === `id:${id}`) held.delete(key);
+}
+
 async function call(url: string, init: RequestInit): Promise<Response> {
   try {
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -117,7 +121,6 @@ export async function deleteAtHome(id: string): Promise<"deleted" | "missing"> {
   const response = await internal("DELETE", `/users/${encodeURIComponent(id)}`);
   if (response.status === 404) return "missing";
   if (!response.ok) throw new HomeUnavailable(`home refused the delete: ${response.status} ${await response.text()}`);
-  held.delete(`id:${id}`);
   return "deleted";
 }
 

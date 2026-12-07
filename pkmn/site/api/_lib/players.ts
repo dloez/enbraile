@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { allowedChange, invite, type Player } from "../../shared/players.js";
 import { requireAdmin } from "./admin.js";
 import { db, violates } from "./db.js";
-import { deleteAtHome, identitiesBy, inviteAtHome } from "./home.js";
+import { deleteAtHome, forgetUser, identitiesBy, inviteAtHome } from "./home.js";
 import { abortUploadsUnder, deleteObject, objectsUnder } from "./files.js";
 import { savePrefix } from "./ingest.js";
 import { save, seriesPlayer, user } from "./schema.js";
@@ -103,8 +103,10 @@ players.delete("/:id", async (c) => {
     await abortUploadsUnder(prefix).catch(() => undefined);
     for (const object of await objectsUnder(prefix).catch(() => [])) await deleteObject(object.key).catch(() => undefined);
   }
+  forgetUser(row.id);
   try {
     await deleteAtHome(row.id);
+    forgetUser(row.id);
   } catch (error) {
     console.error(`player ${row.id} deleted here, but home kept their sign-in: ${error instanceof Error ? error.message : error}`);
     return c.json({ error: t(c).homeKept, id: row.id }, 502);

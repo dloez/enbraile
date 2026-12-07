@@ -37,7 +37,7 @@ export function SignInPage() {
   async function signIn() {
     setBusy(true);
     setFailed(false);
-    const back = window.location.pathname;
+    const back = new URL(window.location.pathname, window.location.origin).href;
     const result = await authClient.signIn.social({ provider: "discord", callbackURL: back, errorCallbackURL: back });
     if (result.error) {
       setFailed(true);
