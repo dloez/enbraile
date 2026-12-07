@@ -5,7 +5,7 @@ import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
 import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_MODES, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownName, showdownPreset, type ShowdownMode, toID } from "../../shared/showdown.js";
 import { TEAM_SIZE } from "../../shared/team.js";
-import { auth } from "./auth.js";
+import { readerOf } from "./reader.js";
 import { db } from "./db.js";
 import { putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
@@ -79,10 +79,10 @@ function challengeOf(challstr: string): string | undefined {
 type Reader = { id: string; name: string; admin: boolean; allowed: boolean };
 
 async function reader(c: Context): Promise<Reader | undefined> {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return undefined;
-  const { id, name, admin, allowed } = session.user;
-  return { id, name, admin: Boolean(admin), allowed: Boolean(allowed) };
+  const found = await readerOf(c.req.raw);
+  if (!found) return undefined;
+  const { id, name, admin, allowed } = found;
+  return { id, name, admin, allowed };
 }
 
 async function nameRefusal(c: Context, who: Reader, userid: string): Promise<string | undefined> {

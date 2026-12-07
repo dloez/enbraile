@@ -4,7 +4,7 @@ import { lang } from "../shared/i18n";
 
 document.documentElement.lang = lang;
 
-prefetch("/auth/get-session");
+prefetch("/me");
 prefetch("/series");
 prefetch("/series/owed");
 

@@ -3,7 +3,7 @@ import { type Context, Hono } from "hono";
 import { showdownName, toID } from "../../shared/showdown.js";
 import { announceInput, kickInput, lockInput, SHOWDOWN_ROOM_ID, settingInput } from "../../shared/showdown-moderation.js";
 import { requireAdmin } from "./admin.js";
-import { auth } from "./auth.js";
+import { readerOf } from "./reader.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
@@ -102,8 +102,8 @@ showdownAdmin.post("/battles/:room/resend", async (c) => {
 });
 
 async function adminName(c: Context): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  const name = session ? showdownName(session.user.name) : "";
+  const reader = await readerOf(c.req.raw);
+  const name = reader ? showdownName(reader.name) : "";
   return toID(name) ? name : null;
 }
 

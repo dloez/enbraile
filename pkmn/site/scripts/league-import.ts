@@ -4,14 +4,15 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as z from "zod";
 import { client, db, write } from "../api/_lib/db.js";
 import { importMatch } from "../api/_lib/match.js";
-import { account, leagueRound, leagueTry, milestone, save, series, seriesPlayer, team, user } from "../api/_lib/schema.js";
+import { leagueRound, leagueTry, milestone, save, series, seriesPlayer, team, user } from "../api/_lib/schema.js";
 import { insertTeam } from "../api/_lib/teams.js";
 import { giveRoundTeams } from "../api/_lib/rounds.js";
 import { bestTries, FAINTED_PER_GAME, fellProblem, PARTY_SIZE, played, standings, tally } from "../shared/league.js";
 import { invite } from "../shared/players.js";
 import type { TeamSlots } from "../shared/team.js";
 import { EVERY_SPECIES, readShowdownTeam } from "../src/teams/showdown.js";
-import { createTestPlayer, usernameTaken } from "./accounts.js";
+import { identitiesBy } from "../api/_lib/home.js";
+import { testPlayer, userIds } from "./accounts.js";
 import { localOrPreview } from "./target.js";
 
 const dump = new URL("../saves/league-export/", import.meta.url);
@@ -37,16 +38,16 @@ async function testAccounts(players: readonly Player[]): Promise<Map<string, str
   for (const player of players) {
     const username = userMap[player.name];
     if (!username) throw new Error(`The user map has no site account for ${player.name}`);
-    if (await usernameTaken(username)) continue;
+    if ((await userIds([username])).has(username)) continue;
     if (username !== player.name.toLowerCase()) throw new Error(`No site account ${username} for ${player.name}`);
-    await createTestPlayer(player.name, true);
+    await testPlayer(player.name, true);
   }
-  const accounts = await db.select({ id: user.id, username: user.username }).from(user).where(inArray(user.username, Object.values(userMap)));
+  const accounts = await userIds(Object.values(userMap));
   return new Map(
     players.map((player) => {
-      const found = accounts.find((a) => a.username === userMap[player.name]);
+      const found = accounts.get(userMap[player.name]!);
       if (!found) throw new Error(`No site account ${userMap[player.name]} for ${player.name}`);
-      return [player.id, found.id];
+      return [player.id, found];
     }),
   );
 }
@@ -59,15 +60,13 @@ async function mappedAccounts(players: readonly Player[]): Promise<Map<string, s
     return discordId;
   });
   if (new Set(discordIds).size < discordIds.length) throw new Error(`The production map gives two players the same Discord user`);
-  const found = await db
-    .select({ userId: account.userId, discordId: account.accountId })
-    .from(account)
-    .where(and(eq(account.providerId, "discord"), inArray(account.accountId, discordIds)));
+  const found = await identitiesBy({ discordIds });
+  const local = new Set(db.select({ id: user.id }).from(user).where(inArray(user.id, found.map((one) => one.id))).all().map((row) => row.id));
   return new Map(
     players.map((player, at) => {
-      const owner = found.find((one) => one.discordId === discordIds[at]);
+      const owner = found.find((one) => one.discordId === discordIds[at] && local.has(one.id));
       if (!owner) throw new Error(`No site account has the Discord user ${discordIds[at]} for ${player.name}; invite them at /admin/players and run the import again`);
-      return [player.id, owner.userId];
+      return [player.id, owner.id];
     }),
   );
 }

@@ -8,6 +8,20 @@
       "when": 1796660329937,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796669093336,
+      "tag": "0001_sign-in-at-home",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796669101305,
+      "tag": "0002_mcp-oauth-tables",
+      "breakpoints": true
     }
   ]
 }

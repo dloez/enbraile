@@ -1,16 +1,19 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { eq, lt } from "drizzle-orm";
 import * as z from "zod";
-import { auth } from "./auth.js";
+import { db, write } from "./db.js";
 import { requireEnv } from "./env.js";
+import { identityById } from "./home.js";
+import { readerOf, tokenExpiry, tokenHash } from "./reader.js";
+import { oauthCode, oauthToken } from "./schema.js";
 
 const CODE_TTL_MS = 2 * 60 * 1000;
-export const MCP_AGENT = "pkmn-site MCP";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export function siteOrigin(c: Context): string {
-  return (process.env.BETTER_AUTH_URL || new URL(c.req.url).origin).replace(/\/+$/, "");
+  return (process.env.SITE_URL || new URL(c.req.url).origin).replace(/\/+$/, "");
 }
 
 export function mcpResource(c: Context): string {
@@ -41,7 +44,7 @@ const clientShape = z.object({ n: z.string().max(200), r: z.array(z.string()).mi
 type Client = { id: string; name: string; redirects: string[] };
 
 function sign(payload: string): string {
-  return createHmac("sha256", requireEnv("BETTER_AUTH_SECRET")).update(`oauth-client:${payload}`).digest("base64url");
+  return createHmac("sha256", requireEnv("OAUTH_CLIENT_SECRET")).update(`oauth-client:${payload}`).digest("base64url");
 }
 
 function clientOf(id: string | undefined): Client | null {
@@ -149,19 +152,16 @@ oauth.get("/authorize", (c) => {
 
 oauth.post("/consent", async (c) => {
   if (c.req.header("origin") !== siteOrigin(c)) return c.json({ error: "Wrong origin" }, 403);
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session?.user.admin) return c.json({ error: "Admins only" }, 403);
+  const reader = await readerOf(c.req.raw);
+  if (!reader?.admin) return c.json({ error: "Admins only" }, 403);
   const body = z.object({ request: z.string(), allow: z.boolean() }).safeParse(await c.req.json().catch(() => undefined));
   const request = body.success ? decodeRequest(body.data.request) : null;
   if (!body.success || !request) return c.json({ error: "This sign-in request is broken; start it again from Claude Code" }, 400);
   if (!body.data.allow) return c.json({ redirect: withParams(request.redirect, { error: "access_denied", state: request.state }) });
   const code = randomBytes(32).toString("base64url");
-  const context = await auth.$context;
-  await context.internalAdapter.createVerificationValue({
-    identifier: `oauth-code:${code}`,
-    value: JSON.stringify({ userId: session.user.id, client: request.client, redirect: request.redirect, challenge: request.challenge }),
-    expiresAt: new Date(Date.now() + CODE_TTL_MS),
-  });
+  db.insert(oauthCode)
+    .values({ codeHash: tokenHash(code), userId: reader.id, client: request.client, redirect: request.redirect, challenge: request.challenge, expiresAt: new Date(Date.now() + CODE_TTL_MS) })
+    .run();
   return c.json({ redirect: withParams(request.redirect, { code, state: request.state }) });
 });
 
@@ -172,14 +172,22 @@ oauth.post("/token", async (c) => {
     .safeParse(form);
   c.header("Cache-Control", "no-store");
   if (!body.success) return c.json({ error: "invalid_request", error_description: body.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ") }, 400);
-  const context = await auth.$context;
-  const row = await context.internalAdapter.consumeVerificationValue(`oauth-code:${body.data.code}`);
-  if (!row) return c.json({ error: "invalid_grant", error_description: "The code is used, expired or unknown" }, 400);
-  const grant = z.object({ userId: z.string(), client: z.string(), redirect: z.string(), challenge: z.string() }).safeParse(JSON.parse(row.value));
-  if (!grant.success || grant.data.client !== body.data.client_id || grant.data.redirect !== body.data.redirect_uri) return c.json({ error: "invalid_grant" }, 400);
-  if (createHash("sha256").update(body.data.code_verifier).digest("base64url") !== grant.data.challenge) return c.json({ error: "invalid_grant", error_description: "The code verifier does not match" }, 400);
-  const user = (await context.internalAdapter.findUserById(grant.data.userId)) as { id: string; admin?: boolean } | null;
-  if (!user?.admin) return c.json({ error: "invalid_grant" }, 400);
-  const session = await context.internalAdapter.createSession(user.id, false, { userAgent: MCP_AGENT });
-  return c.json({ access_token: session.token, token_type: "Bearer", scope: "admin" });
+  const hash = tokenHash(body.data.code);
+  const grant = write((tx) => {
+    const row = tx.select().from(oauthCode).where(eq(oauthCode.codeHash, hash)).get();
+    tx.delete(oauthCode).where(eq(oauthCode.codeHash, hash)).run();
+    return row;
+  });
+  if (!grant || grant.expiresAt.getTime() <= Date.now()) return c.json({ error: "invalid_grant", error_description: "The code is used, expired or unknown" }, 400);
+  if (grant.client !== body.data.client_id || grant.redirect !== body.data.redirect_uri) return c.json({ error: "invalid_grant" }, 400);
+  if (createHash("sha256").update(body.data.code_verifier).digest("base64url") !== grant.challenge) return c.json({ error: "invalid_grant", error_description: "The code verifier does not match" }, 400);
+  const identity = await identityById(grant.userId);
+  if (!identity?.admin) return c.json({ error: "invalid_grant" }, 400);
+  const token = randomBytes(32).toString("base64url");
+  write((tx) => {
+    tx.delete(oauthCode).where(lt(oauthCode.expiresAt, new Date())).run();
+    tx.delete(oauthToken).where(lt(oauthToken.expiresAt, new Date())).run();
+    tx.insert(oauthToken).values({ tokenHash: tokenHash(token), userId: identity.id, expiresAt: tokenExpiry() }).run();
+  });
+  return c.json({ access_token: token, token_type: "Bearer", scope: "admin" });
 });

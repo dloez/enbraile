@@ -8,6 +8,7 @@ import { says } from "./i18n.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
 import { replayUrl } from "./showdown.js";
 import type { Snapshot } from "../../shared/snapshot.js";
+import { identitiesBy } from "./home.js";
 
 const t = says({
   en: { noSeries: "No such series", noSnapshot: "No such snapshot", noBattle: "No such stored battle" },
@@ -87,7 +88,7 @@ adminReads.use(requireAdmin);
 
 adminReads.get("/users", async (c) => {
   const rows = await db
-    .select({ id: user.id, name: user.name, username: user.username, image: user.image, admin: user.admin, allowed: user.allowed, requestedAt: user.pkmnRequestedAt, createdAt: user.createdAt })
+    .select({ id: user.id, name: user.name, image: user.image, admin: user.admin, allowed: user.allowed, requestedAt: user.pkmnRequestedAt, createdAt: user.createdAt })
     .from(user)
     .orderBy(asc(user.createdAt));
   const memberships = await db
@@ -95,11 +96,13 @@ adminReads.get("/users", async (c) => {
     .from(seriesPlayer)
     .innerJoin(series, eq(series.id, seriesPlayer.seriesId))
     .orderBy(asc(series.number));
+  const home = new Map((await identitiesBy({ ids: rows.map((row) => row.id) })).map((identity) => [identity.id, identity]));
   return c.json(
     rows.map((row) => ({
       id: row.id,
       name: row.name,
-      username: row.username,
+      username: home.get(row.id)?.username ?? null,
+      discordId: home.get(row.id)?.discordId ?? null,
       image: row.image,
       role: row.admin ? "admin" : row.allowed ? "player" : row.requestedAt ? "waiting" : "signedInOnly",
       requestedAt: at(row.requestedAt),

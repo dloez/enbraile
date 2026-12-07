@@ -1,19 +1,88 @@
-import { inferAdditionalFields, usernameClient } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
+import { useSyncExternalStore } from "react";
 import { forgetEarly, takeEarly } from "@/lib/api";
 
-function early(input: string | URL | Request, init?: RequestInit): Promise<Response> | undefined {
-  if ((init?.method ?? "GET").toUpperCase() !== "GET") {
-    forgetEarly();
-    return undefined;
-  }
-  if (input instanceof Request) return undefined;
-  const url = new URL(input, location.origin);
-  return url.origin === location.origin ? takeEarly(url.pathname + url.search) : undefined;
+export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean };
+
+type Session = { user: SessionUser } | null;
+
+type State = { data: Session; isPending: boolean; error: boolean };
+
+let state: State = { data: null, isPending: true, error: false };
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function set(next: State) {
+  state = next;
+  for (const listener of listeners) listener();
 }
 
-export const authClient = createAuthClient({
-  basePath: "/api/auth",
-  fetchOptions: { customFetchImpl: (input, init) => early(input, init) ?? fetch(input, init) },
-  plugins: [usernameClient(), inferAdditionalFields({ user: { admin: { type: "boolean", required: false }, allowed: { type: "boolean", required: false } } })],
-});
+function load(): Promise<void> {
+  loading ??= (async () => {
+    try {
+      const response = await (takeEarly("/api/me") ?? fetch("/api/me"));
+      if (!response.ok) throw new Error(String(response.status));
+      set({ data: (await response.json()) as Session, isPending: false, error: false });
+    } catch {
+      if (state.isPending) setTimeout(refresh, 3000);
+      else set({ ...state, error: true });
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    if (state.isPending) void load();
+    addEventListener("focus", refresh);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) removeEventListener("focus", refresh);
+  };
+}
+
+function refresh() {
+  void load();
+}
+
+type Failure = { error: { status: number; message?: string } | null };
+
+async function post(path: string, body: unknown): Promise<Response> {
+  forgetEarly();
+  return fetch(`/api/auth${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
+
+async function failure(response: Response): Promise<Failure> {
+  if (response.ok) return { error: null };
+  const json = (await response.json().catch(() => null)) as { message?: string; error?: string } | null;
+  return { error: { status: response.status, message: json?.message ?? json?.error } };
+}
+
+export const authClient = {
+  useSession(): State {
+    return useSyncExternalStore(subscribe, () => state);
+  },
+  signIn: {
+    async username(credentials: { username: string; password: string }): Promise<Failure> {
+      const response = await post("/sign-in/username", credentials);
+      if (response.ok) await load();
+      return failure(response);
+    },
+    async social(options: { provider: "discord"; callbackURL: string; errorCallbackURL: string }): Promise<Failure> {
+      const response = await post("/sign-in/social", options);
+      const json = (await response.clone().json().catch(() => null)) as { url?: string } | null;
+      if (response.ok && json?.url) {
+        location.href = json.url;
+        return { error: null };
+      }
+      return failure(response.ok ? new Response(null, { status: 500 }) : response);
+    },
+  },
+  async signOut(): Promise<void> {
+    await post("/sign-out", {});
+    set({ data: null, isPending: false, error: false });
+  },
+};

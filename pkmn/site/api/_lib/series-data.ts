@@ -2,9 +2,9 @@ import { and, asc, count, eq, getTableColumns, inArray, isNotNull, isNull, ne, n
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist } from "../../shared/series.js";
-import { auth } from "./auth.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
+import { readerOf } from "./reader.js";
 
 export type FullSeriesRow = typeof series.$inferSelect;
 
@@ -229,8 +229,7 @@ export async function leaguesSeenBy(reader: Viewer, seriesIds: readonly string[]
 }
 
 export async function viewer(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  return session?.user;
+  return (await readerOf(request)) ?? undefined;
 }
 
 export async function findShown(param: string, admin: boolean): Promise<SeriesRow | undefined> {

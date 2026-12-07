@@ -1,6 +1,6 @@
 import { createMiddleware } from "hono/factory";
-import { auth } from "./auth.js";
 import { says } from "./i18n.js";
+import { readerOf } from "./reader.js";
 
 const t = says({
   en: {
@@ -14,8 +14,8 @@ const t = says({
 });
 
 export const requireAdmin = createMiddleware(async (c, next) => {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return c.json({ error: t(c).signIn }, 401);
-  if (!session.user.admin) return c.json({ error: t(c).adminsOnly }, 403);
+  const reader = await readerOf(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  if (!reader.admin) return c.json({ error: t(c).adminsOnly }, 403);
   await next();
 });

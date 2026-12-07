@@ -4,9 +4,9 @@ import { requireAllowed } from "./access.js";
 import { adminReads } from "./admin-reads.js";
 import { adminRoutes } from "./admin-routes.js";
 import { adminSeries } from "./admin-series.js";
-import { auth } from "./auth.js";
 import { db } from "./db.js";
 import { games } from "./games.js";
+import { HomeUnavailable } from "./home.js";
 import { itemIconRoutes } from "./item-icons.js";
 import { league } from "./league.js";
 import { wrapped } from "./wrapped.js";
@@ -15,11 +15,13 @@ import { authorizationServer, oauth, protectedResource } from "./oauth.js";
 import { overrides } from "./overrides.js";
 import { players } from "./players.js";
 import { profiles } from "./profiles.js";
+import { readerOf } from "./reader.js";
 import { saveUploads } from "./save-uploads.js";
 import { user } from "./schema.js";
 import { seriesRoutes } from "./series.js";
 import { showdown } from "./showdown.js";
 import { showdownAdmin } from "./showdown-admin.js";
+import { signIn } from "./sign-in.js";
 import { cron } from "./sweep.js";
 import { sets } from "./sets.js";
 import { tags } from "./tags.js";
@@ -27,14 +29,26 @@ import { teams } from "./teams.js";
 
 export const app = new Hono().basePath("/api");
 
+app.onError((error, c) => {
+  if (!(error instanceof HomeUnavailable)) throw error;
+  console.error(`home unavailable: ${error.message}`);
+  return c.json({ error: "Sign-in is unavailable; try again in a moment" }, 503);
+});
+
 app.use(requireAllowed);
 
-app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+app.route("/auth", signIn);
+
+app.get("/me", async (c) => {
+  c.header("cache-control", "private, no-store");
+  const reader = await readerOf(c.req.raw);
+  return c.json(reader ? { user: { id: reader.id, name: reader.name, image: reader.image, admin: reader.admin, allowed: reader.allowed } } : null);
+});
 
 app.post("/join", async (c) => {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return c.json({ error: "signIn" }, 401);
-  await db.update(user).set({ pkmnRequestedAt: new Date() }).where(and(eq(user.id, session.user.id), isNull(user.pkmnRequestedAt)));
+  const reader = await readerOf(c.req.raw);
+  if (!reader) return c.json({ error: "signIn" }, 401);
+  await db.update(user).set({ pkmnRequestedAt: new Date() }).where(and(eq(user.id, reader.id), isNull(user.pkmnRequestedAt)));
   return c.json({ ok: true });
 });
 

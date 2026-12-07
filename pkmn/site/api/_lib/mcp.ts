@@ -2,9 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Context } from "hono";
 import * as z from "zod";
-import { auth } from "./auth.js";
 import { render, select } from "./mcp-view.js";
 import { resourceMetadataUrl, siteOrigin } from "./oauth.js";
+import { readerOf } from "./reader.js";
 
 type Reply = { status: number; ok: boolean; body: unknown; location?: string };
 type Fetch = (request: Request) => Response | Promise<Response>;
@@ -119,11 +119,11 @@ export function mcpEndpoint(fetch: Fetch) {
   return async (c: Context) => {
     const authorization = c.req.header("authorization");
     if (!authorization?.toLowerCase().startsWith("bearer ")) return unauthorized(c);
-    const session = await auth.api.getSession({ headers: new Headers({ authorization }) });
-    if (!session?.user.admin) return unauthorized(c, "invalid_token");
+    const reader = await readerOf(c.req.raw);
+    if (!reader?.admin) return unauthorized(c, "invalid_token");
     if (c.req.method !== "POST") return c.json({ error: "Method not allowed" }, 405);
     const origin = siteOrigin(c);
-    const server = serverFor((method, path, query, body) => callApi(fetch, origin, authorization, method, path, query, body), origin, session.user.name);
+    const server = serverFor((method, path, query, body) => callApi(fetch, origin, authorization, method, path, query, body), origin, reader.name);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(c.req.raw);

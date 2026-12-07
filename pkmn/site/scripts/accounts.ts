@@ -1,46 +1,23 @@
-import { eq } from "drizzle-orm";
-import { auth } from "../api/_lib/auth.js";
-import { db, write } from "../api/_lib/db.js";
-import { account, user } from "../api/_lib/schema.js";
+import { inArray } from "drizzle-orm";
+import { db } from "../api/_lib/db.js";
+import { identitiesBy, testUserAtHome } from "../api/_lib/home.js";
+import { user } from "../api/_lib/schema.js";
 
-export async function usernameTaken(username: string): Promise<boolean> {
-  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.username, username));
-  return existing !== undefined;
+export async function testPlayer(name: string, allowed: boolean): Promise<string> {
+  const identity = await testUserAtHome(name, false);
+  db.insert(user).values({ id: identity.id, name: identity.name, allowed }).onConflictDoNothing().run();
+  return identity.id;
 }
 
-export async function createAdmin(name: string, password: string): Promise<void> {
-  const username = name.toLowerCase();
-  const context = await auth.$context;
-  const hash = await context.password.hash(password);
-  write((tx) => {
-    const id = context.generateId({ model: "user" }) || crypto.randomUUID();
-    tx.insert(user).values({
-      id,
-      name,
-      email: `${username}@admin.invalid`,
-      username,
-      displayUsername: name,
-      admin: true,
-    }).run();
-    tx.insert(account).values({
-      id: context.generateId({ model: "account" }) || crypto.randomUUID(),
-      accountId: id,
-      providerId: "credential",
-      userId: id,
-      password: hash,
-    }).run();
-  });
+export async function testAdmin(name: string, password: string): Promise<string> {
+  const identity = await testUserAtHome(name, true, password);
+  db.insert(user).values({ id: identity.id, name: identity.name, admin: true }).onConflictDoNothing().run();
+  return identity.id;
 }
 
-export async function createTestPlayer(name: string, allowed: boolean): Promise<void> {
-  const username = name.toLowerCase();
-  const context = await auth.$context;
-  await db.insert(user).values({
-    id: context.generateId({ model: "user" }) || crypto.randomUUID(),
-    name,
-    email: `${username}@test.invalid`,
-    username,
-    displayUsername: name,
-    allowed,
-  });
+export async function userIds(usernames: readonly string[]): Promise<Map<string, string>> {
+  const lower = usernames.map((name) => name.toLowerCase());
+  const found = await identitiesBy({ usernames: lower });
+  const local = new Set(found.length === 0 ? [] : db.select({ id: user.id }).from(user).where(inArray(user.id, found.map((identity) => identity.id))).all().map((row) => row.id));
+  return new Map(found.filter((identity) => identity.username !== null && local.has(identity.id)).map((identity) => [identity.username!, identity.id]));
 }

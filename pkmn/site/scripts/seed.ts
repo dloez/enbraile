@@ -26,10 +26,21 @@ import { pokemonKey } from "../shared/tags.js";
 import { partSizeFor, uploadParts } from "../shared/upload.js";
 import { ballLabel, factsOf } from "../api/_lib/wrapped.js";
 import { scoreOf, scriptOf } from "../shared/wrapped.js";
-import { createAdmin, createTestPlayer, usernameTaken } from "./accounts.js";
+import { testAdmin, testPlayer } from "./accounts.js";
 import { localOrPreview } from "./target.js";
 
 const admin = { name: "admin", password: "admin-password" };
+
+const known = new Map<string, string>();
+
+function idOf(name: string): string | undefined {
+  return known.get(name.toLowerCase());
+}
+
+function rowsOf(names: readonly string[]): { id: string; name: string }[] {
+  const ids = names.flatMap((name) => idOf(name) ?? []);
+  return ids.length === 0 ? [] : db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, ids)).all();
+}
 const testPlayers = [
   { name: "Red", allowed: true },
   { name: "Blue", allowed: true },
@@ -207,7 +218,7 @@ async function seedTheSeries() {
   if (existing) return;
   const [seeded] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedGame.name));
   if (!seeded) throw new Error(`The game ${seedGame.name} is missing`);
-  const players = await db.select({ id: user.id }).from(user).where(inArray(user.username, seedSeries.players.map((name) => name.toLowerCase())));
+  const players = rowsOf(seedSeries.players);
   const rules = await readFile(seedSeries.rules, "utf8");
   const id = crypto.randomUUID();
   write((tx) => {
@@ -247,7 +258,7 @@ async function seedTheSnapshot(): Promise<string | null> {
   const zips = (await readdir(seedSnapshot.saves).catch(() => [])).filter((name) => name.toLowerCase().endsWith(".zip")).sort();
   if (zips.length === 0) return null;
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  const [player] = rowsOf([seedSnapshot.player]);
   if (!row || !player) throw new Error(`${seedSeries.name} or ${seedSnapshot.player} is missing`);
   const [taken] = await db
     .select({ id: snapshot.id })
@@ -304,7 +315,7 @@ async function seedTheEarlierSnapshot(seriesId: string, userId: string, laterId:
 
 async function seedTheTeam(): Promise<string | null> {
   const [row] = await db.select({ id: series.id, pool: series.pool }).from(series).where(eq(series.number, seedSeries.number));
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  const [player] = rowsOf([seedSnapshot.player]);
   if (!row || !player) throw new Error(`${seedSeries.name} or ${seedSnapshot.player} is missing`);
   const [made] = await db.select({ id: team.id }).from(team).where(eq(team.ownerId, player.id));
   if (made) return null;
@@ -347,7 +358,7 @@ async function seedTheTeam(): Promise<string | null> {
 }
 
 async function seedTheSet(): Promise<string | null> {
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  const [player] = rowsOf([seedSnapshot.player]);
   if (!player) throw new Error(`${seedSnapshot.player} is missing`);
   const [made] = await db.select({ id: pokemonSet.id }).from(pokemonSet).where(eq(pokemonSet.ownerId, player.id));
   if (made) return null;
@@ -369,7 +380,7 @@ async function seedTheSet(): Promise<string | null> {
 }
 
 async function seedTheTags(): Promise<string | null> {
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  const [player] = rowsOf([seedSnapshot.player]);
   if (!player) throw new Error(`${seedSnapshot.player} is missing`);
   const [made] = await db.select({ id: playerTag.id }).from(playerTag).where(eq(playerTag.ownerId, player.id));
   if (made) return null;
@@ -394,7 +405,7 @@ async function seedTheLeague(): Promise<string | null> {
   const [opened] = await db.select({ id: leagueRound.id }).from(leagueRound).where(eq(leagueRound.seriesId, row.id));
   if (opened) return null;
   const milestones = await db.select({ id: milestone.id, name: milestone.name }).from(milestone).where(eq(milestone.seriesId, row.id));
-  const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.username, seedSeries.players.map((name) => name.toLowerCase())));
+  const players = rowsOf(seedSeries.players);
   const idOf = (name: string) => players.find((p) => p.name === name)?.id;
   const played: { matchId: string; games: { winner: string; faintedA: number; faintedB: number }[] }[] = [];
   write((tx) => {
@@ -459,7 +470,7 @@ async function seedTheFreeReplay(): Promise<string | null> {
 
 async function seedTheTry(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedTry.player.toLowerCase()));
+  const [player] = rowsOf([seedTry.player]);
   if (!row || !player) throw new Error(`${seedSeries.name} or ${seedTry.player} is missing`);
   const [logged] = await db.select({ id: leagueTry.id }).from(leagueTry).where(and(eq(leagueTry.seriesId, row.id), eq(leagueTry.playerId, player.id)));
   if (logged) return null;
@@ -472,7 +483,7 @@ async function seedTheFinishedSeries(): Promise<string | null> {
   const [existing] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
   if (existing) return null;
   const [first] = await db.select().from(series).where(eq(series.number, seedSeries.number));
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedSnapshot.player.toLowerCase()));
+  const [player] = rowsOf([seedSnapshot.player]);
   if (!first || !player) throw new Error(`${seedSeries.name} or ${seedSnapshot.player} is missing`);
   const [latest] = await db
     .select({ snapshot })
@@ -482,7 +493,7 @@ async function seedTheFinishedSeries(): Promise<string | null> {
     .where(and(eq(save.seriesId, first.id), eq(save.userId, player.id)))
     .orderBy(desc(milestone.position))
     .limit(1);
-  const players = await db.select({ id: user.id }).from(user).where(inArray(user.username, finishedSeries.players.map((name) => name.toLowerCase())));
+  const players = rowsOf(finishedSeries.players);
   const id = crypto.randomUUID();
   const milestones = seedSeries.milestones.map(([name, mark], position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }));
   const chosen = milestones.find((m) => m.name === finishedSeries.milestone)!;
@@ -608,8 +619,8 @@ async function seedTheCupGame(): Promise<string | null> {
 
 async function seedTheFix(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
-  const [fixer] = await db.select({ id: user.id }).from(user).where(eq(user.username, admin.name));
-  const [player] = await db.select({ id: user.id }).from(user).where(eq(user.username, seedFix.player.toLowerCase()));
+  const [fixer] = rowsOf([admin.name]);
+  const [player] = rowsOf([seedFix.player]);
   if (!row || !fixer || !player) throw new Error(`${finishedSeries.name}, ${admin.name} or ${seedFix.player} is missing`);
   const [held] = await db
     .select({ id: team.id, name: team.name, fixedAt: team.fixedAt })
@@ -669,16 +680,14 @@ async function seedTheWrapped(): Promise<string | null> {
         .from(snapshot)
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-        .innerJoin(user, eq(user.id, save.userId))
-        .where(and(eq(save.seriesId, first.id), eq(user.username, seedSnapshot.player.toLowerCase())))
+        .where(and(eq(save.seriesId, first.id), eq(save.userId, idOf(seedSnapshot.player) ?? "")))
         .orderBy(desc(milestone.position))
         .limit(1)
     : [];
   if (!source) return null;
-  for (const name of wrappedSeed.players) if (!(await usernameTaken(name.toLowerCase()))) await createTestPlayer(name, true);
+  for (const name of wrappedSeed.players) known.set(name.toLowerCase(), await testPlayer(name, true));
   const names = [...finishedSeries.players, ...wrappedSeed.players];
-  const players = await db.select({ id: user.id, username: user.username }).from(user).where(inArray(user.username, names.map((name) => name.toLowerCase())));
-  const ordered = names.map((name) => players.find((p) => p.username === name.toLowerCase())!);
+  const ordered = names.map((name) => ({ id: idOf(name)! }));
   const stops = await db.select().from(milestone).where(and(eq(milestone.seriesId, finished.id), inArray(milestone.name, wrappedSeed.milestones))).orderBy(asc(milestone.position));
   await db.insert(seriesPlayer).values(ordered.map((p) => ({ seriesId: finished.id, userId: p.id }))).onConflictDoNothing();
   const { id: _id, saveId: _save, milestoneId: _milestone, takenAt: _takenAt, faintedSet: _set, faintedSetBy: _by, faintedSetAt: _at, ...kept } = source.snapshot;
@@ -695,7 +704,7 @@ async function seedTheWrapped(): Promise<string | null> {
   const sessionId = crypto.randomUUID();
   const species = await import("../shared/species.js");
   const script = scriptOf(await factsOf({ ...finished }), sessionId, { ball: ballLabel(species), item: (label) => label });
-  const [host] = await db.select({ id: user.id }).from(user).where(eq(user.username, admin.name));
+  const [host] = rowsOf([admin.name]);
   await db.insert(quizSession).values({ id: sessionId, seriesId: finished.id, hostId: host?.id ?? null, phase: "final", step: script.length - 1, script, finishedAt: new Date() });
   await db.insert(quizPlayer).values(ordered.map((p) => ({ sessionId, userId: p.id })));
   const answers = script.flatMap((step, at) =>
@@ -714,10 +723,8 @@ async function main() {
   const preview = localOrPreview("SEED_TARGET", "seed");
   const adminPassword = preview ? requireEnv("SEED_ADMIN_PASSWORD") : admin.password;
 
-  if (!(await usernameTaken(admin.name))) await createAdmin(admin.name, adminPassword);
-  for (const { name, allowed } of testPlayers) {
-    if (!(await usernameTaken(name.toLowerCase()))) await createTestPlayer(name, allowed);
-  }
+  known.set(admin.name, await testAdmin(admin.name, adminPassword));
+  for (const { name, allowed } of testPlayers) known.set(name.toLowerCase(), await testPlayer(name, allowed));
   await seedTheGame();
   await seedTheSeries();
   const seededSnapshot = await seedTheSnapshot();

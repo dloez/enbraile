@@ -36,11 +36,7 @@ const n = (value: number): SQL => sql.raw(String(value));
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: flag("email_verified").notNull().default(false),
   image: text("image"),
-  username: text("username").unique(),
-  displayUsername: text("display_username"),
   admin: flag("admin").notNull().default(false),
   allowed: flag("allowed").notNull().default(false),
   pkmnRequestedAt: stamp("pkmn_requested_at"),
@@ -51,63 +47,28 @@ export const user = sqliteTable("user", {
     .$onUpdate(() => new Date()),
 });
 
-export const session = sqliteTable(
-  "session",
+export const oauthCode = sqliteTable("oauth_code", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  client: text("client").notNull(),
+  redirect: text("redirect").notNull(),
+  challenge: text("challenge").notNull(),
+  expiresAt: stamp("expires_at").notNull(),
+});
+
+export const oauthToken = sqliteTable(
+  "oauth_token",
   {
-    id: text("id").primaryKey(),
-    expiresAt: stamp("expires_at").notNull(),
-    token: text("token").notNull().unique(),
-    ipAddress: text("ip_address"),
-    userAgent: text("user_agent"),
+    tokenHash: text("token_hash").primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     createdAt: stamp("created_at").notNull().default(now),
-    updatedAt: stamp("updated_at")
-      .notNull()
-      .$onUpdate(() => new Date()),
-  },
-  (table) => [index("session_user_id_idx").on(table.userId)],
-);
-
-export const account = sqliteTable(
-  "account",
-  {
-    id: text("id").primaryKey(),
-    accountId: text("account_id").notNull(),
-    providerId: text("provider_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accessToken: text("access_token"),
-    refreshToken: text("refresh_token"),
-    idToken: text("id_token"),
-    accessTokenExpiresAt: stamp("access_token_expires_at"),
-    refreshTokenExpiresAt: stamp("refresh_token_expires_at"),
-    scope: text("scope"),
-    password: text("password"),
-    createdAt: stamp("created_at").notNull().default(now),
-    updatedAt: stamp("updated_at")
-      .notNull()
-      .$onUpdate(() => new Date()),
-  },
-  (table) => [index("account_user_id_idx").on(table.userId)],
-);
-
-export const verification = sqliteTable(
-  "verification",
-  {
-    id: text("id").primaryKey(),
-    identifier: text("identifier").notNull(),
-    value: text("value").notNull(),
     expiresAt: stamp("expires_at").notNull(),
-    createdAt: stamp("created_at").notNull().default(now),
-    updatedAt: stamp("updated_at")
-      .notNull()
-      .default(now)
-      .$onUpdate(() => new Date()),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
+  (table) => [index("oauth_token_user_id_idx").on(table.userId)],
 );
 
 export const game = sqliteTable("game", {
