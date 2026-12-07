@@ -275,6 +275,8 @@ The graph's chunk starts as the team page shows. On desktop that start still fal
 
 What stays: the team page's `@pkmn/dex` at 4.5 s on a phone, and the Select on the series page for readers who are not admins.
 
+**On `tom`, under the load check (2026-12-07).** Its figures come from staging, not the local stack: Chromium unthrottled on the owner's home network, every request through `casper` in Madrid and back, signed in as a test player while six others ran a league night ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check)). Each API request costs about 140 ms there before the server does anything, so the waves count more than the reads: the PC (9 requests in 3 waves) shows its last answer at 0.72 s warm and 1.5 to 1.8 s cold, the team page (8 in 3, or 4 cold) at 0.69 s warm and 1.9 to 2.5 s cold, 0.07 to 0.10 s of each warm load spent between waves and the rest in them. The PC's own read takes 357 to 482 ms and a team's 330 to 502 ms, against 2.5 to 18 ms for any route on the local stack.
+
 ### Click Feedback
 
 After the four passes, the owner found navigating unresponsive: a click on a header tab changed nothing visible, then the new page appeared (owner, 2026-10-25). Click feedback is measured on the same server, seeded data and two profiles, from a click on a warm page: when anything on the screen first changes, when the URL changes, when the target page's own content shows (its ready mark), and how many frames the page's `<main>` is blank in between, three runs each, median kept. The flows are the header's Teams, PC and Series tabs, a team list row opening the team and a trainer row on the series page opening the player's profile.

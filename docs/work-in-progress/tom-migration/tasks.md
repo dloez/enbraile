@@ -9,16 +9,16 @@ Staging runs the agreed profile, on `tom` through `casper`, with test players.
 The profile the owner agreed to (2026-12-07): a league night. Six players at once for 10 minutes, each with a match page open asking the league clock at the page's own pace and reloading it when the clock moves, while games are recorded; one save upload during it. The agent adds the quiz with every player answering, the busiest thing the site does, as a second pass, since a heavier check costs nothing ([Discovery → Anchor Areas](discovery.md#anchor-areas)).
 
 **Do:**
-- [ ] Test players added to the copied series on freshly converted files: their identities made at home (its `DEV_SIGN_IN` test route is off on staging, so a home script run on home's converted file, written here if none fits) and their pkmn rows beside them, which are then loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). They sign in through home's staging test sign-in, turned on (`DEV_SIGN_IN=1`) for the run only.
-- [ ] Run the profile, then turn the test sign-in off again.
-- [ ] Record medians, failures and each pod's memory and CPU in the hosting doc, beside the spike's timings against Postgres.
+- [x] Test players added to a copy of series 1 on copies of staging's files: their identities made at home by `npm run player:create` with passwords, their pkmn rows beside them, loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage)). They signed in with their passwords, so the test sign-in was never turned on ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
+- [x] Run the profile (2026-12-07), then load staging's files from before back.
+- [x] Record medians, failures and each pod's memory and CPU in the hosting doc, beside the spike's timings against Postgres ([Hosting → The Load Check](../../general/explanation/hosting.md#the-load-check)).
 
 **Acceptance:**
 - Claude-run:
   - The run's medians and failure count, per route.
   - Each pod's memory and CPU from the kubelet's `/stats/summary` (the Metrics API is not installed, so `kubectl top` fails).
   - After the run, the test sign-in answers `404` on staging.
-- Human-run: the owner turns the test sign-in on and off in staging's secret, and reads `casper`'s load during the run.
+- Human-run: the owner reads `casper`'s load during a run. Still open: the run of 2026-12-07 was not watched from `casper`; `load.mjs` and `clone.cjs` from it are not kept, so a second run copies the files and makes the players as [Hosting → The Load Check](../../general/explanation/hosting.md#the-load-check) describes. The test sign-in needs no change: it answered `404` on staging before and after.
 - Reuse: `scripts/accounts.ts`; the profile from the entry before.
 - Neighbors: [The pkmn Site → Performance](../../pkmn/site/explanation/site.md#performance).
 - Forbidden: the test sign-in left on; running it against production.

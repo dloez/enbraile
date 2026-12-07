@@ -56,8 +56,57 @@ An application-level flood large enough to exhaust `casper` is an accepted risk:
 - **Staging copies are not production data:** Neon stays the source of truth while they exist. A staging API's files are a scratch copy too, in a bucket of its own made in `dloez` (pkmn's is `dloez-tom-pkmn-staging`), and staging never holds a production bucket's key.
 - **Discovery's Storage section** ([tom Migration → Discovery](../../work-in-progress/tom-migration/discovery.md#storage)) holds the comparison with Postgres and the risks that remain.
 
+## The Load Check
+
+Run on 2026-12-07 against staging on `tom`, through `casper`, from a machine on the owner's home network, the network `tom` sits on, so every request went out to Madrid and back through the tunnel as a player's does. It ran the profile the owner agreed ([tom Migration → Tasks](../../work-in-progress/tom-migration/tasks.md)): a league night of six players on match pages for 10 minutes while an admin recorded games and one save was uploaded, then the quiz hosted by the admin with all six answering to its final rank.
+
+**The data.** Staging's two files were copied out (Deployment at 0, a one-off pod, `kubectl cp`), and on the copies, never the live files: home's file got six test players, `load1` to `load6`, from `npm run player:create` ([The Root Site → Sign-in](../../home/site/explanation/site.md#sign-in)), each with a random password; pkmn's file got their `user` rows, allowed, and series 2, "Load check", a copy of series 1 with every row of it (milestones, saves, snapshots with their data, teams with their sources, the five rounds, the cup, games, sides, battles, tries, sets, tags and the finished quiz) given new IDs and the six real players replaced one for one by the test players. Series 1 and its players were left as they were. Series 2 is `finished`, since only one series may run, and its last round's three matches were emptied of games, each side holding a locked team, so their match pages poll as a live match does. The files passed `foreign_key_check` and `integrity_check` and were loaded with no `-wal` or `-shm` beside them. Afterwards the files from before were loaded back: staging holds no test player.
+
+**The method.** A Node script drove the API at the pages' own rates, read from `src/`: each player loaded the match page's shell reads (`/me`, `/series`, `/series/owed`) and their match, then asked the league clock at the page's pace (5 s, doubling to 20 s while nothing moves, the match read again when the clock moves); the admin sat on a match page too and recorded one game every 60 s (nine games, so each match stayed live until the last minute); at 2 minutes the admin uploaded a real 2.1 MB save zip for `load1` through the presigned multipart flow to `dloez-tom-pkmn-staging` and read its slots back (`/file`), without making a snapshot, since series 2 is finished and only an admin uploads to it. The quiz pass polled the quiz clock every second per player, read the state whenever the clock moved, joined, answered every question 1 to 8 s after it opened, and voted every survey poll, the admin advancing as the host does; the quiz offered no bet, the copy's final having been played. All seven sessions came from one address, harsher than seven homes. Home's sign-in limit, Better Auth's default for `/sign-in/*` of 3 per address until 10 s pass without one, refused the fourth of the script's sign-ins while a second copy of it ran by mistake; spaced 11 s apart they all passed. Six players behind one address, signing in with Discord within seconds of each other, would meet the same refusal. The players signed in at `POST /api/auth/sign-in/username` through the staging frontend, so home's test sign-in stayed off throughout ([Decisions](#decisions)). The kubelet's `/stats/summary` was read every 10 s and `ls -l /data` in both pods every 30 s. The scripts are in the session's scratchpad, not kept: `load.mjs`, `clone.cjs`, `monitor.sh` and `report.mjs`.
+
+**Answers, as seen from the home network** (no `429`, no `5xx`, no network error in either pass; times are milliseconds to the first byte, which for these small answers is also the whole answer):
+
+| Pass | Route | Requests | p50 | p95 | max |
+|------|-------|----------|-----|-----|-----|
+| League night, 546 s | `GET …/league/clock` | 280 | 318 | 383 | 427 |
+| | `GET …/league/matches/:id` (850 B brotli, 3 kB plain) | 133 | 317 | 466 | 607 |
+| | `POST …/matches/:id/games` | 9 | 206 | 222 | 222 |
+| | save upload: ticket, part ticket, `PUT` to B2 (2.1 MB), `/file` | 1 each | 567, 316, 1301, 1417 | | |
+| Quiz, 226 s | `GET …/quiz/clock` | 1,232 | 142 | 177 | 357 |
+| | `GET …/quiz` (680 B brotli, 1.6 kB plain) | 872 | 198 | 249 | 392 |
+| | `POST …/quiz/answer`, `vote` | 48, 90 | 145 | 195–210 | 282–354 |
+| | `POST …/quiz/advance` | 34 | 176 | 211 | 321 |
+| | `GET /series/2` (15.8 kB brotli) | 7 | 164 | 187 | 187 |
+
+A request on an open connection costs about 140 ms however small its answer: `ping` to `casper` is 64 ms from the home network, and each request crosses that link twice, once from the reader to `casper` and once from `casper` through the tunnel to `tom` and back. A new connection adds about 135 ms for TCP and TLS. The league pass's 318 ms median for a 15-byte clock is that handshake again: the script's HTTP client closes a connection idle 4 s and the clock is asked every 5 to 20 s, while a browser keeps it open and pays the 140 ms. So the server's own time is what sits above 140 ms on the quiz's warm connections: about 0 for a clock, about 55 ms for the quiz state, 30 to 60 ms for an answer or an advance. On the local stack the same quiz pass's routes answered in 3 to 12 ms (p50), and the spike measured the match page at 16.3 ms on SQLite against 47.4 ms on Postgres ([SQLite Spike → Measurements](../../work-in-progress/tom-migration/sqlite-spike.md#measurements)); on the Pi the match page's read is lost inside the round trip, within 80 ms of the clock's at p95.
+
+**The request limits.** No session went below 113 of its 120 in either pass (`RateLimit-Remaining`). A match page's reader made at most 11 requests in any minute, the admin 13; in the quiz a player made at most 115 and the host 94, about 1.9 a second against a refill of 5.
+
+**The pods** (working set and CPU from the kubelet; the pkmn API has no CPU limit and a 512 MiB memory limit, home's 256 MiB):
+
+| Phase | pkmn API CPU, average / peak | pkmn API memory | home API | pkmn's WAL, largest |
+|-------|------------------------------|-----------------|----------|---------------------|
+| Idle, before | 1–12 m | 83–85 MiB | 34 MiB, about 1 m | 0 |
+| League night | 22 m / 155 m | 102–138 MiB | 34–37 MiB, 2 m / 12 m | 140 kB |
+| Quiz | 169 m / 279 m | 139–155 MiB | 37–38 MiB, 3 m / 9 m | 2.4 MB |
+
+The file stayed at 12.1 MB with the copy (6.2 MB without); the WAL grew with the quiz's writes, as the spike expected, under SQLite's 4 MB auto-checkpoint. `worker1` peaked at 0.72 cores and 4.5 GiB in use. The connector used 8 m on average and 46 m at its peak. By a mistake two copies of the league pass overlapped for about seven minutes before the measured run, twelve player sessions and two admins: the API peaked at 182 m and 219 MiB, 272 MB resident, with no error. No pod outside the two staging namespaces restarted or moved; the API logs held nothing but their start lines; the connector's only warnings were its health checks failing while a staging Deployment was at 0 to load a file.
+
+**In a browser** (Chromium through Playwright, from the same network, signed in as `load1`, during the league pass; times to the page's last `/api/` answer): the PC made 9 requests in 3 waves, the team page 8 in 3 warm or 4 cold, since the item icons' sheet is a request of its own when not cached.
+
+| Page | Cold | Warm | Waiting between waves, cold / warm | Its own read |
+|------|------|------|------------------------------------|--------------|
+| PC | 1.50–1.82 s | 0.72–0.73 s | 0.19–0.25 / 0.10 s | 357–482 ms |
+| Team page | 1.93–2.53 s | 0.69 s | 0.21–0.29 / 0.07–0.08 s | 330–502 ms |
+| Both, staging idle, as the admin | PC 1.37 s, team 2.29 s | 0.56–0.67 s | | 316–436 ms |
+
+Warm, a page is its waves of 140 ms round trips plus its one large read; cold, it also waits for its scripts (the PC's 695 kB and the team page's 894 kB, done at 1.2 and 1.6 to 1.7 s), served here by staging's nginx through the tunnel, and the team page for the 0.8 to 0.9 s item icons' sheet. In production the frontend stays on Vercel, so the scripts' cost does not carry over; the API's waves do. The load added about 0.1 s to a warm page.
+
+**What it shows.** Staging stands a league night and the quiz with wide headroom: the quiz, the busiest thing the site does, used a sixth of one of the Pi's four cores and under a third of the API's memory limit, and no reader came near the request limit. What a player feels is the round trips, not the server: 140 ms a request from the home network, so a page of three waves takes about 0.45 s before its largest read even starts, and a phone further away pays its own distance to Madrid on top of the 64 ms leg from `casper` to `tom`. The slowest thing measured is the cold team page, about 2 s, where the item icons' sheet and the scripts come last. `casper`'s own load during the run is the owner's to read.
+
 ## Decisions
 
+- **A staging load check's test players sign in with a username and password made on the copied file (`npm run player:create`), not through home's test sign-in.** **Why:** turning `DEV_SIGN_IN` on at staging is a change to its secret that only the owner makes, and must be turned off again; a password account on the copy needs no change to staging at all, signs in through the same relayed route as an admin, and goes when the files from before are loaded back. _(the agent's choice from the code, 2026-12-07)_
 - **The APIs and their databases move to `tom`; the static frontends stay on Vercel; pkmn's files move later, to a bucket store on `tom`.** Traffic grows in the API and the data, not in the frontends. _(owner, 2026-12-07)_
 - **One piece at a time, each tested before the next:** the front door, the SQLite spike, home's API at a staging name, pkmn's port and staging, a load check, then home and pkmn cut over together; zombies and the DJ panel's API after. _(owner, 2026-12-07)_
 - **UpCloud in Madrid for `casper`, Backblaze B2 for objects:** Hetzner's cost-optimised servers could not be ordered and its next size cost about €20 a month against UpCloud's €6, and Madrid is close to the players and to `tom`; B2 bills only what is stored. _(owner, 2026-12-07)_
