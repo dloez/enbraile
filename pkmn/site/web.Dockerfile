@@ -8,6 +8,7 @@ COPY pkmn/site/shared ./shared
 COPY pkmn/site/src ./src
 ARG VITE_API_URL
 RUN test -n "$VITE_API_URL" && npx vite build
+RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.txt' \) -size +1k -exec gzip -9 -k {} +
 
 FROM nginxinc/nginx-unprivileged:1.29.8-alpine
 COPY pkmn/site/nginx.conf /etc/nginx/conf.d/default.conf

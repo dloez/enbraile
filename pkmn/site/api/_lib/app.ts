@@ -5,6 +5,7 @@ import { requireAllowed } from "./access.js";
 import { adminReads } from "./admin-reads.js";
 import { adminRoutes } from "./admin-routes.js";
 import { adminSeries } from "./admin-series.js";
+import { compressAnswers } from "./compress.js";
 import { db } from "./db.js";
 import { games } from "./games.js";
 import { HomeUnavailable } from "./home.js";
@@ -81,6 +82,8 @@ app.route("/oauth", oauth);
 app.on(["GET", "POST", "DELETE"], "/mcp", mcpEndpoint((request) => app.fetch(request)));
 
 export const site = new Hono();
+
+site.use(compressAnswers);
 
 const frontend = process.env.SITE_URL?.replace(/\/+$/, "");
 

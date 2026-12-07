@@ -24,6 +24,8 @@ Calls between the apps stay in the cluster: pkmn's staging API asks home's stagi
 
 Each API is one pod over its SQLite file, so a Deployment rolls out with `Recreate`: the old pod closes the file before the new one opens it. For those seconds, and until the front door's health check sees the new pod, its name answers `503`; home's staging met it on its first restart. A deploy, a restart and loading a converted file (scale to 0, copy the file in from a one-off pod, scale to 1) all look like that. Each API runs its migrations at start, answers `/api/health` without credentials for the readiness probe and the front door, and closes its file on `SIGTERM`.
 
+Vercel compressed every answer at its edge; nothing between `tom` and the reader does, since Pangolin passes bytes through and every one of them crosses the owner's home uplink and the tunnel. So an API that sends large answers compresses them itself: pkmn's does, brotli or gzip by `Accept-Encoding` ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)), and so does the nginx that serves a staging frontend from `tom`. Home's answers are a few hundred bytes, under any threshold worth compressing, so it does not.
+
 ## The Front Door
 
 `casper` runs Pangolin 1.27.2 Community Edition with Gerbil, Traefik and CrowdSec, on 1 CPU and 2 GB. Pangolin's connector runs on `tom` and dials out to it over WireGuard, so nothing at home is exposed. A public name is one blueprint entry in the connector's configuration plus one DNS line in `casper`'s OpenTofu, both in `dloez`. Each name gets its own Let's Encrypt certificate; WebSockets pass. A first request from the owner's home took about 0.28 s, a fresh TLS handshake included.
