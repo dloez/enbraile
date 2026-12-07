@@ -242,58 +242,31 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 **Touches:** `*`
 **After:** Cut home and pkmn over to tom
 
-## Run zombies on SQLite on the local stack
+## Remove zombies
 
-Zombies moves to its own SQLite file, the same port as pkmn's ([Discovery → Storage](discovery.md#storage)). With one process, its six `pg_advisory_xact_lock` sites (`maps.ts`, `runs.ts`, `coach.ts`) and the coach's lease row (`acquire` and `release` in `coach.ts`) become in-process locks keyed the same way. Map images move from `bytea` to blobs.
+The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Until this entry runs, zombies keeps running where it is, on Vercel with its own Neon project, signing in through home, which is why home's production `TRUSTED_ORIGINS` still names `https://zombies.enbraile.vip` at the cutover.
+
+**Needs the author:**
+- How far does "dropping zombies" go? Recommended: everything that only zombies uses, with git history as the record.
+  - Code and docs: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
+  - The bot: the zombies module leaves the `Enbraile` bot (`home/bot` hosts it), with its wake words, its `POST /zombies/say` route and its transcripts request. Hearing and speech in `home/` stay only if another module uses them; say which do, and ask before removing shared pieces.
+  - Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, its secrets in 1Password, Vercel and GitHub, the Anthropic API key if only zombies used it, and the voice worker if nothing else needs it.
+  - Then `https://zombies.enbraile.vip` leaves home's `TRUSTED_ORIGINS` in `dloez`, and the link to zombies leaves home's page, if it has one.
+- Is anything kept: the published maps and hint ladders, the recorded runs, or the calibration notes, exported somewhere before the database is deleted?
 
 **Do:**
-- [ ] In the same change as the first ported commit, stop zombies's Vercel deployments: take the `push` trigger out of `.github/workflows/zombies-site.yml`, keeping `workflow_dispatch`, and make `zombies/site/vercel.json`'s build command refuse, as home's does. Production keeps its last Vercel build until the cutover; the workflow is never resumed and goes with the project ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-- [ ] `api/_lib/db.ts` and `schema.ts` on the spike's driver, with a new migration baseline run at process start; the 12 transactions, the `for("update")` in `runs.ts`, the identity keys and the raw SQL (`runs.ts`'s `jsonb` unions) ported.
-- [ ] One in-process lock per key in place of each advisory lock and of the lease; a reply still waits at most as long as today ([The Zombies Site → Decisions](../../zombies/site/explanation/site.md#decisions)).
-- [ ] `compose.yaml` drops Postgres; the scripts keep going through the API.
-- [ ] Update [The Zombies Site](../../zombies/site/explanation/site.md) where it names Postgres, advisory locks or the lease.
+- [ ] Per the answers: list what goes, with where each piece lives, before deleting anything; remove the code, docs, skills and workflow in one change whose gate is every remaining project's gate; hand the owner the list of what only their accounts reach.
+- [ ] Take zombies out of this plan's remaining text: the clean-up entries, "Retire Neon" (zombies' project is deleted here, not converted), [Discovery](discovery.md) (one database per app, the callers of home, the steps), [Hosting](../../general/explanation/hosting.md) and the cutover runbook's caller table.
 
 **Acceptance:**
-- Claude-run: `npm run gate` in `zombies/site/`; on the local stack with `DEV_USER_ID`, the maps page and a run's page load, two members asking at once get one reply each in turn, and an import of a map replaces its images.
-- Human-run: none; nothing is deployed.
-- Reuse: pkmn's port and `sqlite-spike.md`.
-- Neighbors: `pkmn/site/api/_lib/db.ts` after its port.
-- Forbidden: a lock kept in the database; a change to production on Vercel.
+- Claude-run: every remaining project's gate; `grep -rn -i zombies` over the repository finds only history-neutral mentions the owner agreed to keep (a dated decision that it was dropped); the bot still builds and its remaining modules load; home's page and sign-in work without the zombies origin.
+- Human-run: the owner deletes the Vercel project, the Neon project, the DNS record and the secrets, and confirms each; the bot is redeployed and the DJ still plays.
+- Reuse: none.
+- Neighbors: "Clean up after pkmn's cutover", which removes things the same way: list first, then delete with the owner's yes.
+- Forbidden: deleting anything before the list is approved; removing a shared piece of the bot or of `home/voice` without asking; touching the DJ.
 
-**Touches:** `zombies/site/`, `.github/workflows/zombies-site.yml`, `docs/zombies/site/`
+**Touches:** `*`
 **After:** Cut home and pkmn over to tom
-
-## Move zombies to tom and cut it over
-
-Zombies runs on `tom`, staging first, then a cutover with the same freeze as pkmn's. Its frontend moves with its API to `zombies.enbraile.vip` on `casper`, same-origin, as pkmn's did ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)).
-
-**Do:**
-- [ ] A container for the API with the entry point pattern of home and pkmn, and a frontend image like pkmn's: nginx with pre-compressed files, passing `/api/` to the API's Service, built without an API host. Both are built by `.github/workflows/zombies-api.yml`.
-- [ ] Manifests in `dloez`, prepared as pull requests with what they touch announced:
-  - a `longhorn-encrypted` volume with no backup label, `Recreate`, a 1Password item titled `Enbraile - Zombies API` with descriptive fields;
-  - a staging name first, a new name added as the how-to says;
-  - then production, where `zombies.enbraile.vip` moves from Vercel. As at pkmn's cutover: TTL lowered beforehand, Cloudflare's batch request, the blueprint entry only once the name answers `casper`, and the import into `dns.tf` once the rollback is over.
-- [ ] `zombies/site/scripts/from-postgres.ts`, as pkmn's, `bytea` to blobs.
-- [ ] `ROOT_URL` stays `https://enbraile.vip`, now home on `tom`, or the in-cluster `http://home-api.home.svc.cluster.local:8080`, as pkmn's `HOME_API_URL` is. Point the bot's URL in-cluster too. Check that the `waitUntil` fallback lets the bot request finish on Node ([The Zombies Site → Decisions](../../zombies/site/explanation/site.md#decisions)).
-- [ ] `GET /api/images/<sha-256>` loses Vercel's CDN. Read the route first: today it asks for no reader and answers `public, max-age=31536000, s-maxage=31536000, immutable` (`images.get` in `api/_lib/app.ts`), so a shared cache may keep it. If the port changed that, it stays out of the cache. Add zombies' `/assets/` and `/api/images/` to the cache on `casper` ([Cache the immutable files on casper](#cache-the-immutable-files-on-casper)). Check that a second load is a `HIT`, and measure a map page's first load against today's figures ([The Zombies Site → Load Time](../../zombies/site/explanation/site.md#load-time)).
-- [ ] The cutover: freeze zombies' Neon role read-only and end its open connections as pkmn's runbook does, convert the final dump, load it, then move the name. Zombies' Vercel project stays as it is, a rollback by DNS while writes on `tom` are few, until the last clean-up deletes it.
-- [ ] Update [The Zombies Site → Hosting](../../zombies/site/explanation/site.md#hosting) and every other part of it that names Vercel Functions or Neon, `delete-run`'s note on Neon's restore included, and [How to Run and Deploy the Site](../../zombies/site/how-to/run-and-deploy-the-site.md)'s domain step.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `zombies/site/`.
-  - After the freeze, a write through the live site fails.
-  - `dig +short zombies.enbraile.vip` answers `casper`.
-  - The maps page and a run's page load through the browser against production, every `/api/` call on the page's own origin.
-  - `npm run runs` lists the attempts, and row counts match the final dump.
-  - A map image's second request answers `x-casper-cache: HIT`.
-- Human-run: the owner plays a coached run on production and hears the coach's spoken lines.
-- Reuse: pkmn's workflow, manifests, frontend image, conversion script and runbook.
-- Neighbors: `pkmn/site`'s containers.
-- Forbidden: deleting the Neon project or the Vercel project in this entry; a separate API hostname in production; the blueprint entry before the name points at `casper`.
-
-**Touches:** `zombies/site/`, `.github/workflows/zombies-api.yml`, `docs/zombies/site/`, `docs/general/explanation/hosting.md`
-**After:** Run zombies on SQLite on the local stack; Cache the immutable files on casper
 
 ## Serve pkmn's files from a bucket store on tom
 
@@ -339,7 +312,7 @@ After two quiet weeks on `tom` for every app that used it, Neon goes. The migrat
 - Forbidden: retiring before two quiet weeks; deleting a B2 bucket.
 
 **Touches:** `*`
-**After:** Cut home and pkmn over to tom; Move zombies to tom and cut it over
+**After:** Cut home and pkmn over to tom; Remove zombies
 
 ## Move the DJ panel to tom
 
