@@ -1,0 +1,7 @@
+**
+!home/site/package.json
+!home/site/package-lock.json
+!home/site/tsconfig.json
+!home/site/api
+!home/site/scripts
+!home/site/drizzle
