@@ -16,4 +16,4 @@
 
 To switch pkmn on, set its Production `AUTH_COOKIE_DOMAIN=enbraile.vip`, `VITE_ROOT_URL=https://enbraile.vip` and the root site's `BETTER_AUTH_SECRET`, then deploy it; everyone signs in once more. To roll back, unset both and redeploy; the rows never moved.
 
-After the first deploy, the `home-site.yml` workflow deploys every push to `main` that touches `home/site/` to production, and another branch's push gets a preview ([How to Deploy the Vercel Projects](../../../general/how-to/deploy-vercel-projects.md)).
+After the first deploy, the `home-site.yml` workflow deployed every push to `main` that touched `home/site/`. Since the SQLite port it runs only by hand and the build refuses, so production keeps its last Vercel build until the cutover to `tom` ([The Root Site → Where It Runs](../explanation/site.md#where-it-runs)). The ported API runs as in [How to Run the API on tom](run-the-api-on-tom.md).

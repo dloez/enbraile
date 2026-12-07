@@ -17,6 +17,7 @@ Decisions live, dated, in the `## Decisions` section of the owning explanation d
 | Document | Type | Description |
 |----------|------|-------------|
 | [Repository Layout](general/explanation/repository-layout.md) | Explanation | Categories, projects, and where their code and docs live |
+| [Hosting](general/explanation/hosting.md) | Explanation | What runs where (Vercel, `tom`, the front door `casper`), the protection layers, and the storage and backup decisions |
 | [Write Documentation](general/how-to/write-documentation.md) | How-to | How to maintain this documentation system |
 | [Deploy the Vercel Projects](general/how-to/deploy-vercel-projects.md) | How-to | How the dj panel, pkmn site, root site, zombies site and Showdown client deploy from GitHub Actions |
 
