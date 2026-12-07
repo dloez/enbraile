@@ -2,95 +2,18 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing any hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists.
 
-## Run home's API on SQLite on tom at a staging hostname
-
-Home is the smallest app and the one every other app's sign-in depends on, so it moves first ([Discovery → The Sign-in Split](discovery.md#the-sign-in-split)). Its Better Auth gets a SQLite database of its own with the four sign-in tables, and runs as a container on `tom` at a staging name, with a copy of production's identities. Production sign-in stays on Vercel and Neon.
-
-**Do:**
-- [ ] In the same change as the first ported commit, stop home's Vercel deployments by taking the `push` trigger out of `.github/workflows/home-site.yml` (keeping `workflow_dispatch`), so production keeps its last Vercel build until the cutover ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-- [ ] Port `home/site/` to SQLite with the driver and transaction model of `sqlite-spike.md`: `api/_lib/schema.ts` owns `user` (identity columns and the shared `admin` flag), `session`, `account` and `verification`, with a migration baseline of its own (home has none today; pkmn's migrations made its tables). Better Auth's adapter runs with `provider: "sqlite"`. Admins as [Discovery → pkmn's Own Sign-in Paths](discovery.md#pkmns-own-sign-in-paths) decided: home's Better Auth gains `emailAndPassword` (sign-up off) and `username`, `user` keeps the shared `admin` flag, `/api/me` says whether the reader is an admin, and the admin hook in `api/_lib/auth.ts` stays as home's; `allowed` is pkmn's and leaves home's schema.
-- [ ] Make what differs on staging configurable, production's values unchanged: Better Auth's `baseURL`, the cookie prefix and domain, and `trustedOrigins` (all fixed in `api/_lib/auth.ts` today).
-- [ ] A server entry point that runs the migrations, then serves `app.fetch` with `@hono/node-server`, plus `GET /api/health`. A `home/site/Dockerfile` for `linux/arm64` and `.github/workflows/home-api.yml` mirroring `home-bot.yml` (gate, then `ghcr.io/dloez/enbraile-home-api:main-<UTC timestamp>-<short sha>`, package public).
-- [ ] `home/site/scripts/from-postgres.ts`: reads the four tables from any Postgres (`SOURCE_DATABASE_URL`) and writes a fresh SQLite file with the same IDs. A flag leaves out `session` and `verification`, for staging copies. It is repeatable from a `pg_dump` of pkmn's Neon database restored into a throwaway local Postgres.
-- [ ] Manifests (owner, in `dloez`): a namespace, a `longhorn-encrypted` volume, the secret from 1Password, a Deployment with the `Recreate` strategy, resource limits, readiness on the health route, and the image automation. A staging name such as `api-staging.enbraile.vip`.
-- [ ] Staging's sign-in stays apart from production's: a `BETTER_AUTH_SECRET` of its own, and a cookie prefix of its own on `enbraile.vip` (for example `enbraile-staging`), so pkmn's staging hosts later receive it and production's `enbraile` cookie is never read or written. Discord sign-in on staging uses a redirect URL the owner adds to the Discord application.
-- [ ] Load the converted copy: scale the Deployment to 0, copy the file onto the volume from a one-off pod, scale back to 1.
-- [ ] Apply the [Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code) answer to `home-site.yml`.
-- [ ] Create `docs/general/explanation/hosting.md`, listed in `docs/index.md`: what runs where (`casper`, the connector, each API on `tom`), the protection layers, the storage and backup decisions, with dates, from [Discovery → Decisions](discovery.md#decisions). Name `dloez` in prose and link nothing in it by path. The front door's entry left this undone.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `home/site/`; the image builds in the workflow.
-  - `curl -sS https://api-staging.enbraile.vip/api/health` answers `200`.
-  - Row counts per table in the converted file match the source Postgres for `user` and `account`.
-  - Every link in the hosting doc resolves.
-- Human-run:
-  - The owner applies the manifests and the hostname, and adds the staging redirect to the Discord application.
-  - In a browser on `https://api-staging.enbraile.vip/api/me`, the owner runs in the console `fetch('/api/auth/sign-in/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:'discord',callbackURL:'https://api-staging.enbraile.vip/api/me'})}).then(r=>r.json()).then(j=>location=j.url)`, signs in with Discord, and `/api/me` answers their own user ID and Discord ID, the same ID as in production.
-  - The browser's production `enbraile` cookie is unchanged afterwards, and `enbraile.vip` still signs them in.
-- Reuse: `home/site/api/_lib/app.ts` as the one app; `home/bot/Dockerfile` and `.github/workflows/home-bot.yml`; `home/bot/src/db.ts`'s WAL setup.
-- Neighbors: `home/site/scripts/build-api.ts` for bundling the Hono app.
-- Forbidden: production's `BETTER_AUTH_SECRET` or cookie prefix on staging; the staging API reading Neon; copied sessions on staging; a volume on another class than `longhorn-encrypted`, or one carrying `recurring-job` labels; a Funnel address.
-
-**Touches:** `home/site/`, `.github/workflows/home-api.yml`, `.github/workflows/home-site.yml`, `docs/general/explanation/hosting.md`, `docs/index.md`, `docs/home/site/`
-
-## Run pkmn's API on SQLite on the local stack
-
-pkmn moves from Postgres to SQLite, still with its own Better Auth over its own sign-in tables, and every flow keeps working on the local stack. The split follows in the next entry. The port follows `sqlite-spike.md` for each point it settled.
-
-**Do:**
-- [ ] In the same change as the first ported commit, stop pkmn's Vercel deployments by taking the `push` trigger out of `.github/workflows/pkmn-site.yml` (keeping `workflow_dispatch`), so production keeps its last Vercel build until the cutover ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-- [ ] `api/_lib/db.ts` opens a SQLite file through the spike's driver; `api/_lib/schema.ts` in `sqlite-core`, with a new migration baseline in `drizzle/` replacing the 44 Postgres migrations, run at process start.
-- [ ] Port the transactions, locks, raw SQL (`snapshot-parts.ts`, `series-data.ts`, `spends.ts`, `league.ts`, `overrides.ts`, `item-icons.ts`, `wrapped.ts`, `teams.ts`, `showdown.ts`), the enums and the league clock as the spike settled them.
-- [ ] Before porting, capture the Postgres answers the byte-for-byte check compares against: on the local stack as it stands, after `npm run seed`, save the match page's, the team list's and the spending ledger's API answers to files outside the repo.
-- [ ] `compose.yaml` keeps MinIO and drops Postgres; `npm run seed`, `admin:create`, `league-import` and `wipe-imports` write the SQLite file (`scripts/target.ts` keeps its guard).
-- [ ] Apply the [Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code) answer to `pkmn-site.yml`.
-- [ ] Update `pkmn/site/CLAUDE.md`'s API rule, [The pkmn Site](../../pkmn/site/explanation/site.md) (Stack, Data and Storage, League, and the league clock decision of 2026-12-05), [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md) and the `verify-site` skill.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/`.
-  - `grep -rn 'pgTable\|pgEnum\|drizzle-orm/node-postgres\|for("update")' pkmn/site/api pkmn/site/scripts` finds nothing.
-  - Through `verify-site` on the local stack: Red, Blue and Leaf sign in, Leaf waits and is let in; an admin invites and deletes a player; a save upload and a game download; a league match played through ban, pick and result while a second page's clock moves; the quiz; the MCP signs in and `site_get` of `series` answers.
-  - The match page's, team list's and spending ledger's answers match the captured Postgres answers byte for byte, for the same seed.
-- Human-run: none; nothing is deployed.
-- Reuse: `sqlite-spike.md`'s patterns; `scripts/accounts.ts`; `home/bot/src/db.ts`'s WAL setup.
-- Neighbors: the home entry before, the same driver and migration setup.
-- Forbidden: a second copy of a route for SQLite; Postgres-only SQL left behind; a migration that rebuilds a parent table without the guard the spike names; a change to production on Vercel.
-
-**Touches:** `pkmn/site/`, `.github/workflows/pkmn-site.yml`, `.claude/skills/verify-site/`, `docs/pkmn/site/`
-
-## Learn pkmn's reader from home and keep pkmn's own user table
-
-The sign-in tables leave pkmn's database ([Discovery → The Sign-in Split](discovery.md#the-sign-in-split)). pkmn keeps its own `user` rows with the same IDs, so its 32 remaining foreign keys do not change, and learns the reader from home's `/api/me`.
-
-**Do:**
-- [ ] pkmn's `user` keeps `id`, its own fields (`admin`, `allowed`, `pkmn_requested_at`) and a copy of `name` and `image`; `session`, `account` and `verification` leave pkmn's schema.
-- [ ] pkmn reads the reader from home's `/api/me`, as `zombies/site/api/_lib/viewer.ts` does, at a home URL from a variable (in-cluster on `tom`). It makes its local row on first sight, and refreshes the name and image when they differ. This replaces every `getSession` call (`access.ts`, `admin.ts`, `series-data.ts`, `app.ts`, `showdown.ts`, `showdown-admin.ts`), and the page's session read (`src/lib/auth-client.ts`).
-- [ ] A small internal home route behind a shared secret, called by pkmn in-cluster, for what pkmn writes into identity:
-  - an invite, which makes the `user` and `discord` `account` with the same ID as pkmn's row;
-  - "Invited", which comes from the account's missing token;
-  - deleting a player (`pkmn/site/api/_lib/players.ts`).
-- [ ] Admin sign-in and the MCP as decided in [Discovery → pkmn's Own Sign-in Paths](discovery.md#pkmns-own-sign-in-paths): admins sign in against home, whose `/api/me` carries the admin flag; pkmn drops Better Auth and keeps the MCP's codes and tokens in two small tables of its own.
-- [ ] Keep the local stack and `verify-site` working: home's API beside pkmn's in `npm run dev` or `compose.yaml`, the test sign-in moved to home behind `DEV_SIGN_IN`, and `npm run seed`, `admin:create` and `league-import` making their users where they now live.
-- [ ] Update [The pkmn Site → Accounts](../../pkmn/site/explanation/site.md#accounts) and Data and Storage, [The Root Site](../../home/site/explanation/site.md), [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md), [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md) and the `verify-site` skill.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/` and `home/site/`.
-  - `grep -rn 'better-auth' pkmn/site/api` matches only what the admin decision allows.
-  - Through `verify-site` on the local stack: Red, Blue and Leaf sign in, Leaf waits and is let in, an admin invites and deletes a player and the deleted player's identity is gone from home's file, the MCP signs in, and `/~~enbraile/action.php` with a session cookie answers `"loggedin":true`.
-- Human-run: none; nothing is deployed.
-- Reuse: zombies' `viewerOf`; home's `/api/me`; `pkmn/site/api/_lib/dev-sign-in.ts`, moved rather than rewritten.
-- Neighbors: `zombies/site/api/_lib/viewer.ts`.
-- Forbidden: pkmn opening home's file; changing any foreign key of pkmn's other tables; an internal route reachable from outside the cluster.
-
-**Touches:** `pkmn/site/`, `home/site/`, `.claude/skills/verify-site/`, `docs/pkmn/site/`, `docs/home/site/`
-**After:** Run pkmn's API on SQLite on the local stack; Run home's API on SQLite on tom at a staging hostname
-
 ## Run pkmn's API on tom at a staging hostname against converted production data
 
 The ported API runs on Node in a container on `tom`, at a staging name, against a converted copy of production data and a scratch copy of the files, and reads its reader from home's staging API in-cluster. Production stays on Vercel and Neon.
+
+What the earlier entries left for this one, found while they ran (2026-12-07):
+
+- **Neon's dump does not restore into plain Postgres as it is.** `pg_restore` of the custom-format dump failed on 14 of pkmn's tables with `unrecognized parameter "pg_attver"`, a Neon storage parameter in their `CREATE TABLE`, and on everything that depends on them. Home's conversion did not need those tables; this one does. Restore through SQL with the parameter taken out (`pg_restore -f -` piped through a filter into `psql`), or dump with a plain Postgres client in a way that leaves it out, and prove every table arrives with its row count.
+- **Home is already on staging** at `https://api-staging.enbraile.vip`, namespace `home-staging` in `dloez` (`homelab/apps/tom/home-api-staging.yaml`), cookie prefix `enbraile-staging`, 1Password item `Enbraile - Home API Staging`, with 9 identities loaded and Discord sign-in checked by the owner. The split has landed since: home's manifest still needs the internal listener (`INTERNAL_PORT` 8081 on the Service, never in the blueprint), an `internal-secret` field in its item, and pkmn's staging origin in `TRUSTED_ORIGINS`; home's file needs reloading from a full identities conversion only if the split changed what it holds.
+- **pkmn's variables after the split:** `SITE_URL`, `OAUTH_CLIENT_SECRET`, `HOME_API_URL`, `HOME_INTERNAL_URL`, `HOME_INTERNAL_SECRET`; no `BETTER_AUTH_*`, `DISCORD_*` or `AUTH_COOKIE_DOMAIN`. Sign-in is relayed by pkmn's API to home, so the frontend calls only pkmn's API.
+- **Admins live at home:** the staging-only admin is made with home's `admin:create` (`home/site/scripts/admin-create.ts`) on home's converted file before it is loaded.
+- **Naming and storage:** 1Password items are titled `<Service> - <Purpose>` (for example `Enbraile - Pkmn API Staging`); volumes use `longhorn-encrypted` with no recurring-job labels; changes to `dloez` go through pull requests, DNS first, and another session works in that repository, so say what is touched before opening one.
+- **A restart leaves the proxy answering 503 for a few seconds** until its health check sees the new pod; the home entry met it. Record it in the hosting doc as what a deploy looks like with one pod.
 
 **Do:**
 - [ ] A container for the API in `pkmn/site/`: a server entry point that runs the migrations, starts the daily sweep timer and serves `site.fetch` with `@hono/node-server`, plus `GET /api/health`. The timer calls `sweepFiles()` (`api/_lib/sweep.ts`) at 04:00 UTC; the `/api/cron` route and `CRON_SECRET` go ([Discovery → Jobs](discovery.md#jobs)).
@@ -123,7 +46,6 @@ The ported API runs on Node in a container on `tom`, at a staging name, against 
   - a second copy of the API's routes for the container.
 
 **Touches:** `pkmn/site/`, `.github/workflows/pkmn-api.yml`, `docs/general/explanation/hosting.md`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`
-**After:** Learn pkmn's reader from home and keep pkmn's own user table
 
 ## Limit each reader's requests to pkmn's API
 
@@ -170,7 +92,7 @@ The load check proves staging stands a game night before production moves. It ne
 Staging runs the agreed profile, on `tom` through `casper`, with test players.
 
 **Do:**
-- [ ] Test players added to the copied series with `scripts/accounts.ts`'s `createTestPlayer` on freshly converted files, which are then loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). They sign in through home's staging test sign-in, turned on (`DEV_SIGN_IN=1`) for the run only.
+- [ ] Test players added to the copied series on freshly converted files: their identities made at home (its `DEV_SIGN_IN` test route is off on staging, so a home script run on home's converted file, written here if none fits) and their pkmn rows beside them, which are then loaded onto staging's volumes as before ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). They sign in through home's staging test sign-in, turned on (`DEV_SIGN_IN=1`) for the run only.
 - [ ] Run the profile, then turn the test sign-in off again.
 - [ ] Record medians, failures and each pod's memory and CPU in the hosting doc, beside the spike's timings against Postgres.
 

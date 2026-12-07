@@ -109,7 +109,7 @@ curl -sS -w ' %{http_code}\n' https://api-staging.enbraile.vip/api/health
 
 answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080` and `home internal api listening on 8081`. `curl -sS -X POST -w ' %{http_code}\n' https://api-staging.enbraile.vip/internal/identities` answers 404: the internal API is not behind the front door. After the first sign-in the log must not say `Rate limiting could not determine a client IP`: Better Auth's limiter keys on a single address in `X-Forwarded-For`, and if the front door sends a chain instead, every reader shares one bucket until `advanced.ipAddress` is set in `api/_lib/auth.ts`.
 
-Then, in a browser on `https://api-staging.enbraile.vip/api/me` (which answers `{"user":null}` signed out), run in the console:
+Then, in a browser on `https://api-staging.enbraile.vip/start`, a plain `404 Not Found` page of the same origin, run in the console (not on `/api/me` itself: Firefox shows JSON in its own viewer, whose page blocks every request made from its console):
 
 ```js
 fetch('/api/auth/sign-in/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:'discord',callbackURL:'https://api-staging.enbraile.vip/api/me'})}).then(r=>r.json()).then(j=>location=j.url)
