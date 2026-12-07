@@ -145,44 +145,6 @@ Zombies' API runs on `tom`, staging first, then a cutover with the same freeze a
 **Touches:** `zombies/site/`, `.github/workflows/zombies-api.yml`, `docs/zombies/site/`
 **After:** Run zombies on SQLite on the local stack
 
-## Decide whether the DJ panel's API moves to tom
-
-The panel's function forwards calls to the bot and reads `/api/me` ([The DJ Panel](../../dj/panel/explanation/panel.md)); it holds no data, so nothing forces it to move.
-
-**Needs the author:**
-- Does the DJ panel's API move to `tom`, after zombies? Recommended: yes. Both of its calls would stay in the cluster instead of going out to Vercel and back, and it frees its share of Vercel's function calls. The alternative: leave it on Vercel, pointed at home's new name.
-
-**Do:**
-- [ ] Record the answer, dated, in [Discovery → Where Things Run](discovery.md#where-things-run); drop the next entry if the answer is no.
-
-**Acceptance:**
-- Claude-run: none.
-- Human-run: the owner answers.
-- Reuse: none.
-- Neighbors: none.
-- Forbidden: none.
-
-**Touches:** `docs/work-in-progress/tom-migration/discovery.md`
-
-## Move the DJ panel's API to tom
-
-The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
-
-**Do:**
-- [ ] A container for `dj/panel`'s API, a workflow, manifests in `dloez`, and a name behind Pangolin. `BOT_URL` and `ROOT_URL` point in-cluster.
-- [ ] The frontend calls the API host.
-- [ ] Update [The DJ Panel](../../dj/panel/explanation/panel.md): how it runs, and the decision that names Vercel Hobby's limits.
-
-**Acceptance:**
-- Claude-run: the gate in `dj/panel/`; the panel loads through the browser and `/api/me` answers.
-- Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
-- Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other APIs' container and workflow.
-- Neighbors: the zombies entry before.
-- Forbidden: moving the bot or its Funnel in this entry.
-
-**Touches:** `dj/panel/`, `.github/workflows/`, `docs/dj/panel/`
-**After:** Decide whether the DJ panel's API moves to tom; Cut home and pkmn over to tom
-
 ## Serve pkmn's files from a bucket store on tom
 
 pkmn's files move from B2 to a bucket store on `tom`, with B2 as their backup through Longhorn's backups of the store's volume ([Discovery → Files](discovery.md#files)). Nothing before this entry depends on it, so it runs whenever the owner wants it after the cutover. Browsers keep uploading and downloading straight from the bucket with presigned URLs, and the code keeps its `S3_*` variables.
@@ -259,3 +221,24 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 
 **Touches:** `*`
 **After:** Retire Neon; Serve pkmn's files from a bucket store on tom
+
+## Move the DJ panel's API to tom
+
+The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and the clean-up is fully done, its renames included. So this entry comes last, and whatever it leaves behind is cleaned up in it.
+
+The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
+
+**Do:**
+- [ ] A container for `dj/panel`'s API, a workflow, manifests in `dloez`, and a name behind Pangolin. `BOT_URL` and `ROOT_URL` point in-cluster.
+- [ ] The frontend calls the API host.
+- [ ] Update [The DJ Panel](../../dj/panel/explanation/panel.md): how it runs, and the decision that names Vercel Hobby's limits.
+
+**Acceptance:**
+- Claude-run: the gate in `dj/panel/`; the panel loads through the browser and `/api/me` answers.
+- Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
+- Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other APIs' container and workflow.
+- Neighbors: the zombies entry before.
+- Forbidden: moving the bot or its Funnel in this entry.
+
+**Touches:** `dj/panel/`, `.github/workflows/`, `docs/dj/panel/`
+**After:** Clean up what the migration left behind
