@@ -41,7 +41,7 @@ From the outside in:
 3. CrowdSec on `casper` bans abusive addresses.
 4. The tunnel reaches only the resources the blueprint names, and Pangolin's own login is off for the APIs, which do their own sign-in.
 5. Nearly every route needs a signed-in reader, and pkmn's an allowed player.
-6. Per-user rate limits in each API, still to build: Pangolin 1.27.2 has no per-resource rate limit or request size cap, so beyond Better Auth's limiter on `/api/auth/*` they are the only limit a single signed-in reader meets.
+6. Per-user rate limits in each API: Pangolin 1.27.2 has no per-resource rate limit or request size cap, so beyond Better Auth's limiter on `/api/auth/*` they are the only limit a single signed-in reader meets. pkmn's are built ([The pkmn Site → Accounts](../../pkmn/site/explanation/site.md#accounts), Request limits).
 7. Each API pod has a memory limit.
 
 An application-level flood large enough to exhaust `casper` is an accepted risk: the worst case is downtime, and nothing at home is hurt.

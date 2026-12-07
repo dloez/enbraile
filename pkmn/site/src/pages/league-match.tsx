@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Placeholder } from "@/components/placeholder";
 import { SummaryBody, SummaryHead } from "@/components/pc/summary";
 import { GameIconsProvider } from "@/lib/item-icons";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { ordinal } from "@/lib/records";
 import { stageName } from "@/league/cup";
@@ -337,7 +337,9 @@ export function LeagueMatchPage() {
           }
           setMatch(next);
         })
-        .catch(() => undefined)
+        .catch((caught: unknown) => {
+          if (caught instanceof ApiError) wait = Math.max(wait, caught.retryAfterMs);
+        })
         .finally(() => {
           if (!stopped) schedule();
         });

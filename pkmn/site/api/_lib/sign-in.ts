@@ -1,10 +1,11 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { forget, HomeUnavailable, homeUrl, sessionCookies } from "./home.js";
+import { clientAddress } from "./limits.js";
 
 const RELAYED = new Set(["POST /sign-in/social", "POST /sign-in/username", "POST /sign-out", "GET /dev/sign-in"]);
 
-const FORWARDED = ["cookie", "origin", "referer", "content-type", "accept", "accept-language", "user-agent", "x-forwarded-for", "x-real-ip"];
+const FORWARDED = ["cookie", "origin", "referer", "content-type", "accept", "accept-language", "user-agent"];
 
 async function relay(c: Context): Promise<Response> {
   const url = new URL(c.req.url);
@@ -15,6 +16,8 @@ async function relay(c: Context): Promise<Response> {
     const value = c.req.header(name);
     if (value) headers.set(name, value);
   }
+  const address = clientAddress(c);
+  if (address) headers.set("x-forwarded-for", address);
   let response: Response;
   try {
     response = await fetch(homeUrl(`/api/auth${path}${url.search}`), {

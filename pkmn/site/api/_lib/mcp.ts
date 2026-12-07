@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Context } from "hono";
 import * as z from "zod";
+import { mcpToolRequest } from "./limits.js";
 import { render, select } from "./mcp-view.js";
 import { resourceMetadataUrl, siteOrigin } from "./oauth.js";
 import { readerOf } from "./reader.js";
@@ -18,7 +19,7 @@ async function callApi(fetch: Fetch, origin: string, authorization: string, meth
   const search = query && Object.keys(query).length > 0 ? `?${new URLSearchParams(query)}` : "";
   const headers: Record<string, string> = { authorization, accept: "application/json", "accept-language": "en" };
   if (body !== undefined) headers["content-type"] = "application/json";
-  const response = await fetch(new Request(`${origin}${apiPath(path)}${search}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" }));
+  const response = await fetch(mcpToolRequest(new Request(`${origin}${apiPath(path)}${search}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" })));
   const location = response.headers.get("location") ?? undefined;
   const type = response.headers.get("content-type") ?? "";
   let parsed: unknown;

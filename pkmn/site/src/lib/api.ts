@@ -20,10 +20,12 @@ const t = messages({
 
 export class ApiError extends Error {
   status: number | undefined;
+  retryAfterMs: number;
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
+    this.retryAfterMs = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : 0;
   }
 }
 
@@ -69,7 +71,7 @@ export async function api<T extends z.ZodType>(path: string, schema: T, init?: {
   const json: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const message = typeof json === "object" && json !== null && "error" in json ? String(json.error) : response.statusText;
-    throw new ApiError(message || t.failed(response.status), response.status);
+    throw new ApiError(message || t.failed(response.status), response.status, Number(response.headers.get("retry-after")));
   }
   return schema.parse(json);
 }

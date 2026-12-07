@@ -44,6 +44,10 @@ async function cached(key: string, load: () => Promise<Identity | null>): Promis
   return pending;
 }
 
+export function knowsCookies(cookies: string): boolean {
+  return (held.get(`cookie:${cookies}`)?.value ?? null) !== null;
+}
+
 export function forget(key: string) {
   held.delete(key);
 }

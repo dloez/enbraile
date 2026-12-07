@@ -249,6 +249,12 @@ function matchesSecret(given: string, prefix = ""): boolean {
 
 const fromServer = (c: Context) => matchesSecret(c.req.header("authorization") ?? "", "Bearer ");
 
+export async function fromShowdownServer(c: Context): Promise<boolean> {
+  if (!c.req.path.startsWith("/api/showdown/")) return false;
+  if (fromServer(c)) return true;
+  return c.req.path === "/api/showdown/action.php" && serverAsking(await params(c));
+}
+
 type Allowed = { id: string; name: string; admin: boolean };
 
 async function allowedUsers(): Promise<(Allowed & { showdown: string })[]> {

@@ -7,7 +7,7 @@ import { TypeTag } from "@/components/pc/summary";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
 import { Backdrop, Confetti, delay, Rise } from "@/league/cup-reveal";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { GOLD, hueOf, hueOfSlide, Podium, SlideView, SoundToggle, Spinner } from "@/series/wrapped";
 import { sfx } from "@/series/wrapped-sound";
@@ -215,16 +215,34 @@ export function QuizPage() {
   useEffect(() => {
     let live = true;
     api(`/series/${encodeURIComponent(number)}`, seriesPage).then((got) => live && setName(got.name), () => undefined);
-    const refresh = () => read().catch((caught: unknown) => live && setError(caught instanceof Error ? caught.message : t.lost));
+    let pausedUntil = 0;
+    let readFailed = false;
+    const hold = (caught: unknown): boolean => {
+      if (!(caught instanceof ApiError) || caught.retryAfterMs <= 0) return false;
+      pausedUntil = Date.now() + caught.retryAfterMs;
+      return true;
+    };
+    const refresh = () =>
+      read().then(
+        () => {
+          if (readFailed && live) setError(null);
+          readFailed = false;
+        },
+        (caught: unknown) => {
+          if (hold(caught)) clock.current = null;
+          readFailed = true;
+          if (live) setError(caught instanceof Error ? caught.message : t.lost);
+        },
+      );
     let tick = 0;
     const poll = () => {
       tick++;
-      if (document.hidden || (clock.current?.endsWith(":final") && tick % 5 !== 0)) return;
+      if (document.hidden || Date.now() < pausedUntil || (clock.current?.endsWith(":final") && tick % 5 !== 0)) return;
       api(`${path}/clock`, quizClock).then((got) => {
         if (!live || got.clock === clock.current) return;
         clock.current = got.clock;
         void refresh();
-      }, () => undefined);
+      }, hold);
     };
     void refresh();
     const timer = window.setInterval(poll, 1000);

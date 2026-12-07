@@ -52,7 +52,7 @@ Built and verified by the owner on 2026-12-07, in `dloez`; facts, not decisions:
   - CrowdSec on `casper` bans abusive addresses.
   - The tunnel reaches only the resources the blueprint names.
   - Nearly every route already needs an allowed, signed-in player (`pkmn/site/api/_lib/access.ts`).
-  - Per-user rate limits in each API. These are new work: the site has none today, only Better Auth's built-in limiter on `/api/auth/*`. With no per-resource limit at the proxy, they are the only limit a single signed-in reader meets, so they matter more than the plan first assumed.
+  - Per-user rate limits in each API, besides Better Auth's built-in limiter on `/api/auth/*`. pkmn's are built ([The pkmn Site → Accounts](../../pkmn/site/explanation/site.md#accounts), Request limits). With no per-resource limit at the proxy, they are the only limit a single signed-in reader meets, so they matter more than the plan first assumed.
   - The API pods have resource limits.
 
   The plan first put per-resource rate limits and size caps at the proxy; Pangolin 1.27.2 has neither ([The Front Door as Built](#the-front-door-as-built)), and a global limit on `casper` is the owner's open question in `dloez`. _(owner, 2026-12-07; the proxy's missing limits found when the front door was built, 2026-12-07; the rate limits' absence in the code found by the agent, 2026-12-07)_

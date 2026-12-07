@@ -10,6 +10,7 @@ import { games } from "./games.js";
 import { HomeUnavailable } from "./home.js";
 import { itemIconRoutes } from "./item-icons.js";
 import { league } from "./league.js";
+import { limitRequests } from "./limits.js";
 import { wrapped } from "./wrapped.js";
 import { mcpEndpoint } from "./mcp.js";
 import { authorizationServer, oauth, protectedResource } from "./oauth.js";
@@ -35,6 +36,7 @@ app.onError((error, c) => {
   return c.json({ error: "Sign-in is unavailable; try again in a moment" }, 503);
 });
 
+app.use(limitRequests);
 app.use(requireAllowed);
 
 app.get("/health", (c) => {
@@ -82,7 +84,7 @@ export const site = new Hono();
 
 const frontend = process.env.SITE_URL?.replace(/\/+$/, "");
 
-if (frontend) site.use(cors({ origin: (origin) => (origin === frontend ? origin : null), credentials: true, maxAge: 600 }));
+if (frontend) site.use(cors({ origin: (origin) => (origin === frontend ? origin : null), credentials: true, maxAge: 600, exposeHeaders: ["Retry-After"] }));
 
 site.get("/.well-known/oauth-protected-resource", protectedResource);
 site.get("/.well-known/oauth-protected-resource/*", protectedResource);
