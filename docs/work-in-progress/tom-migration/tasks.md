@@ -2,30 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. A name that moves from Vercel already exists. It is replaced in place by Cloudflare's batch request, the blueprint entry follows once the name points at `casper`, and the name is imported into `dns.tf` once its rollback is over ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
-## Build the same-origin frontend images for home and pkmn
-
-Production serves each page from `tom`, on its app's own name and the API's origin ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). This entry builds what the cutover deploys, and proves it on the local stack and at home's staging name. pkmn's frontend is staging's image built for its own origin. Home's page comes from home's API container, never from an nginx in front of it, so Better Auth's limiter keeps seeing one address.
-
-**Do:**
-- [ ] `pkmn/site/web.Dockerfile`: drop the `test -n "$VITE_API_URL"` guard, so a build without it calls its own origin (`apiUrl` in `src/lib/api.ts`), and take `ARG VITE_ROOT_URL` beside it. Production's signed-out reader is then sent to `https://enbraile.vip` as on Vercel (`RootRedirect` in `src/components/site-shell.tsx`); the image passes no such argument today. `pkmn/site/nginx.conf` stays as it is: it already passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080`, a Service production's namespace names the same.
-- [ ] `.github/workflows/pkmn-api.yml` builds a third image with the same tag, `ghcr.io/dloez/enbraile-pkmn-web`, from `web.Dockerfile` with `VITE_ROOT_URL=https://enbraile.vip` and no `VITE_API_URL`. The staging image stays until staging goes ([Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover)).
-- [ ] Home's API serves its page. `home/site/api/_lib/server.ts` answers `GET` and `HEAD /` with `home/site/public/index.html`, read once at start, as `text/html; charset=utf-8` with `Cache-Control: no-cache`. It sits outside the app's `/api` base path, and every other path outside `/api` answers 404 as today. `home/site/Dockerfile` copies `home/site/public`, and `home/site/Dockerfile.dockerignore` lets it in (`!home/site/public`); today it lets in only `api`, `scripts`, `drizzle` and the package files. `npm start` serves the page locally too.
-- [ ] Update [The Root Site](../../home/site/explanation/site.md) and [How to Run the Root Site's API on tom](../../home/site/how-to/run-the-api-on-tom.md) (the page on `/`), [How to Run the Site's API on tom](../../pkmn/site/how-to/run-the-api-on-tom.md) steps 1 and 4 (the production web image, built without `VITE_API_URL`), and [Hosting](../../general/explanation/hosting.md) where it says which images a workflow builds.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/` and `home/site/`.
-  - Both images built for `linux/arm64` (`docker buildx build --platform linux/arm64`).
-  - Locally, both run with home's container on one Docker network as step 1 of the pkmn how-to says, pkmn's frontend built with `VITE_ROOT_URL=http://localhost:<home's port>` and no `VITE_API_URL`. `curl -sI` of home's `/` answers `200` with `text/html` and `cache-control: no-cache`; `grep -r api-staging` over the built `dist/` finds nothing.
-  - Driven through `verify-site`'s browser against pkmn's container, every `/api/` call goes to the page's own origin, and a signed-out load lands on home's page with `?return=`.
-  - After the push, `pkmn-api.yml` pushes three images and `home-api.yml` one. On staging, once Flux rolls home's image, `curl -sI https://api-staging.enbraile.vip/` answers `200` with the page.
-- Human-run: the owner opens `https://api-staging.enbraile.vip/`, signs in with Discord, and lands back on that page greeted by name with the app links (staging's Discord redirect is registered).
-- Reuse: `pkmn/site/web.Dockerfile` and `nginx.conf`; the build steps already in `pkmn-api.yml`; `@hono/node-server` as `server.ts` uses it.
-- Neighbors: staging's web image (`ghcr.io/dloez/enbraile-pkmn-web-staging`).
-- Forbidden: an nginx in front of home's API; `VITE_API_URL` in the production build; a second API hostname for production.
-
-**Touches:** `pkmn/site/web.Dockerfile`, `home/site/api/_lib/server.ts`, `home/site/Dockerfile`, `home/site/Dockerfile.dockerignore`, `.github/workflows/pkmn-api.yml`, `docs/home/site/`, `docs/pkmn/site/how-to/run-the-api-on-tom.md`, `docs/general/explanation/hosting.md`
-
 ## Cut home and pkmn over to tom
 
 Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
@@ -125,7 +101,6 @@ Production moves in one window. Home's and pkmn's APIs and their data move to `t
   - a secret copied out of Vercel.
 
 **Touches:** `pkmn/site/`, `home/site/`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-**After:** Build the same-origin frontend images for home and pkmn
 
 ## Serve the Showdown client from tom
 
