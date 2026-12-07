@@ -57,7 +57,7 @@ It prints `{ v: '3.54.1' }`. An error loading `linux-arm64.node` means the prebu
 
 ### 4. Store staging's secrets
 
-In the `Homelab - Tom` vault, create the item `home-api-staging-enbraile` with three fields:
+In the `Homelab - Tom` vault, create the item `Enbraile - Home API Staging` with three fields:
 
 | Field | Value |
 |-------|-------|

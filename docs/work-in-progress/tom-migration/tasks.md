@@ -401,6 +401,7 @@ The last entry: everything made for the migration, or made obsolete by it, that 
   - Hetzner: the project `casper` and its API token, left from the first choice of provider, with their 1Password item.
   - `tom`: staging namespaces and their volumes, test pods, copies of production data made for the staging runs.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
+- [ ] Give every 1Password item a normal title, `<Service> - <Purpose>` as `dloez`'s conventions name them, in place of the hyphenated ones (owner, 2026-12-07: do it at the end of the migration, or whenever one is touched before then, even if it costs a commit that only renames). Known today in `Homelab - Tom`: `discord-bot-enbraile` and `showdown-enbraile`; any item this migration adds is created with a normal title from the start (`Enbraile - Home API Staging` was). A rename is one change in two places at once: the item's title in 1Password and the `remoteRef` keys that read it in `dloez`'s manifests, then the docs here that name it ([How to Run and Deploy the Bot](../../home/bot/how-to/run-and-deploy-the-bot.md), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
 - [ ] Say what was kept and why, in the owning docs.
 
 Not ours: the test resource's certificate left on `casper` is a task in `dloez`'s backlog.
