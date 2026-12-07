@@ -50,10 +50,6 @@ Any game can be created and downloaded, but the save upload reads Añil saves on
 
 Explore seeds autoplay from the songs each listener asked for, weighted by how often ([The DJ Bot → Decisions](../dj/bot/explanation/bot.md#decisions)), and history saves a song when it starts, with no record of a skip. A song its requester, or the call, skipped quickly could weigh less as a seed, or be kept out of picks. Unscoped: what counts as a quick skip, whose skip counts, and whether it applies to Session too. Left out when Explore was built. _(owner, 2026-11-07)_
 
-### home: take the sign-in tables out of pkmn's database
-
-The shared sign-in (`home/site`) runs Better Auth over pkmn's `user`, `session`, `account` and `verification` tables, which pkmn's migrations own ([The Root Site](../home/site/explanation/site.md)), so every app's sign-in depends on pkmn's Neon project. The owner wants them decoupled (2026-11-15, scoping zombies-coach). About twenty pkmn tables reference `user` with foreign keys, and `admin`/`allowed` are pkmn's flags. Unscoped: a home Neon project owning the auth tables, and whether pkmn keeps a mirror of users for its foreign keys or drops them. Apps that sign in through `enbraile.vip/api/me` (DJ, zombies) need no change. _(owner, 2026-11-15)_
-
 ### zombies: the site as the hub of the group's runs
 
 The zombies site becomes where the group's runs live: a history of every run, how many easter eggs the group has beaten, and each run open to review afterwards. Runs already stay open and are never closed for now, a map's view lists every attempt on it, and an attempt is marked beaten once every required step is done ([The Zombies Site → Decisions](../zombies/site/explanation/site.md#decisions)). Unscoped: whether the agent's reading of beaten is the one the group wants, what a history across maps shows, and what review adds over reading the run. _(owner, 2026-11-15)_
