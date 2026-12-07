@@ -53,7 +53,7 @@ Production moves in one window: home's and pkmn's APIs and data move to `tom` to
 **Before it, outside this queue (owner, in `dloez`):** Longhorn's recurring backups of `tom`'s volumes to B2 run, and one restore has been tested: restored to a spare volume, the database opened, its integrity check passed ([Discovery → Backups](discovery.md#backups)). Production data must not land on `tom` before that.
 
 **Do:**
-- [ ] Production's 1Password items are created with normal titles (`<Service> - <Purpose>`) and descriptive fields, Backblaze values as `b2-…` ([Clean up what the migration left behind](#clean-up-what-the-migration-left-behind)), and the manifests read them under those names from the start.
+- [ ] Production's 1Password items are created with normal titles (`<Service> - <Purpose>`) and descriptive fields, Backblaze values as `b2-…` ([Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover)), and the manifests read them under those names from the start.
 - [ ] Before the window, inventory every caller of `pkmn.enbraile.vip/api` and `/.well-known` and decide each one, per [Discovery → Calling the API](discovery.md#calling-the-api):
   - the page;
   - the Showdown client's two rewrites (`pkmn/showdown/client/vercel.json`);
@@ -99,6 +99,37 @@ Production moves in one window: home's and pkmn's APIs and data move to `tom` to
 
 **Touches:** `pkmn/site/`, `home/site/`, `pkmn/showdown/client/vercel.json`, `.mcp.json`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
 **After:** Run the load check against pkmn's staging API
+
+## Clean up after pkmn's cutover
+
+What home's and pkmn's move made obsolete, removed straight after their cutover rather than at the end of the migration, so staging and the oddly named secrets do not linger while zombies is ported (the agent's split, left to it by the owner, 2026-12-07). Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+
+**Do:**
+- [ ] List, then remove with the owner's yes:
+  - Vercel: the environment variables of home's and pkmn's moved APIs (`DATABASE_URL`, `S3_*`, `CRON_SECRET`, `BETTER_AUTH_*`, `DISCORD_*` and the like) and their functions' leftovers; the projects stay, serving the frontends.
+  - GitHub: repository secrets, variables and workflow steps that only home's and pkmn's Vercel Functions used, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`.
+  - DNS records under `enbraile.vip` that pointed at Vercel for home's and pkmn's APIs, if any remain.
+  - UpCloud and Pangolin: test resources, throwaway servers or backups, firewall rules opened for a test.
+  - Hetzner: the project `casper` and its API token, left from the first choice of provider, with their 1Password item.
+  - `tom`: test pods and copies of production data made for the staging runs.
+  - 1Password: staging secrets, and tokens made for one-off copies, in the `Homelab - Tom` and `Homelab - Casper` vaults and the owner's own.
+- [ ] Take staging down, since nothing keeps it after the cutover (owner, 2026-12-07: localhost and production are enough): in `dloez`, the namespaces `home-staging` and `pkmn-staging` with their volumes and image automation, their blueprint entries, their three hostnames in casper's `dns.tf`, the scratch bucket `dloez-tom-pkmn-staging` (emptied first) and its key, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`; the certificates Traefik holds for those hostnames, as `dloez`'s how-to for removing a hostname says; the 1Password items `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`.
+- [ ] Discord, in the `Enbraile` application's OAuth2 redirects: remove every redirect nothing signs in through any more (owner, 2026-12-07). After the cutover that is staging's `https://api-staging.enbraile.vip/api/auth/callback/discord` once staging is taken down, and any older callback still listed beside production's; list what is registered first and keep the one production uses. With them go the copies of the client secret and of `BETTER_AUTH_SECRET` left in Vercel's environment variables and in the untracked `home/site/.env.production.local`, and staging's own 1Password item when staging goes.
+- [ ] Give every 1Password item a normal title, `<Service> - <Purpose>` as `dloez`'s conventions name them, in place of the hyphenated ones (owner, 2026-12-07: do it at the end of the migration, or whenever one is touched before then, even if it costs a commit that only renames). Known today in `Homelab - Tom`: `discord-bot-enbraile` and `showdown-enbraile`; any item this migration adds is created with a normal title from the start (`Enbraile - Home API Staging` was). A rename is one change in two places at once: the item's title in 1Password and the `remoteRef` keys that read it in `dloez`'s manifests, then the docs here that name it ([How to Run and Deploy the Bot](../../home/bot/how-to/run-and-deploy-the-bot.md), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
+- [ ] Name secret fields for what they are, as the items are (owner, 2026-12-07): a field holding a Backblaze value is `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-region`), as the bot's item already names them, never a bare `key-id` or `application-key`, which could be anything in an item that is not about Backblaze. New items and fields follow this from now on. Existing ones are renamed here, after the unused secrets are cleared, or earlier whenever one is touched during the migration: today `key-id`, `application-key` and `region` in `Enbraile - Pkmn API Staging` (staging's item goes with staging, so only if it outlives it), and any other field found the same way. A rename changes the field in 1Password and the `remoteRef` that reads it in `dloez` in the same moment.
+- [ ] Say what was kept and why, in the owning docs.
+
+Not ours: the test resource's certificate left on `casper` is a task in `dloez`'s backlog.
+
+**Acceptance:**
+- Claude-run: the list written before any removal; after it, every hostname the docs name resolves and answers, `grep -rn` over the docs of both repositories finds no name that was removed, and no manifest in `dloez` reads a hyphenated item title or a bare Backblaze field name.
+- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, UpCloud, Hetzner, Backblaze, Vercel, Discord) and confirms each; after each rename, the cluster's ExternalSecrets still read `SecretSynced`.
+- Reuse: `dloez`'s how-to for removing a hostname.
+- Neighbors: "Cut home and pkmn over to tom".
+- Forbidden: deleting anything not on the list the owner approved; taking staging down before production has run on `tom` for the days the cutover entry asks; removing a backup bucket, the state bucket or their keys; Neon, which zombies still uses.
+
+**Touches:** `*`
+**After:** Cut home and pkmn over to tom
 
 ## Run zombies on SQLite on the local stack
 
@@ -189,32 +220,24 @@ After two quiet weeks on `tom` for every app that used it, Neon goes. The migrat
 **Touches:** `*`
 **After:** Cut home and pkmn over to tom; Move zombies' API to tom and cut it over
 
-## Clean up what the migration left behind
+## Clean up what the rest of the migration left behind
 
-The last entry: everything made for the migration, or made obsolete by it, that no step above removes (owner, 2026-12-07). Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+The last clean-up: what zombies' move, the files' move and Neon's retirement leave, after [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) took everything of home's and pkmn's (owner, 2026-12-07). Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
-  - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files have lived two quiet weeks on `tom`, the staging scratch bucket, and their keys.
-  - DNS records under `enbraile.vip` nothing serves any more: staging names, records pointing at Vercel for APIs that moved, and their external-dns TXT records.
-  - 1Password items and the keys behind them that nothing reads: Neon and B2 keys of retired buckets, staging secrets, tokens made for one-off copies, in the `Homelab - Tom` and `Homelab - Casper` vaults and the owner's own.
-  - Vercel: environment variables of moved APIs (`DATABASE_URL`, `S3_*`, `CRON_SECRET` and the like), unused projects and tokens.
+  - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files have lived two quiet weeks on `tom`, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
+  - DNS records under `enbraile.vip` nothing serves any more, zombies' included, and their external-dns TXT records.
+  - 1Password items and the keys behind them that nothing reads: Neon's, the retired buckets' keys, zombies' staging secrets if it had any.
+  - Vercel: zombies' environment variables and anything else of a moved API; unused projects and tokens.
   - GitHub: repository secrets, variables and workflows that only the Vercel Functions or Neon used.
-  - UpCloud and Pangolin: test resources, throwaway servers or backups, firewall rules opened for a test.
-  - Hetzner: the project `casper` and its API token, left from the first choice of provider, with their 1Password item.
-  - `tom`: staging namespaces and their volumes, test pods, copies of production data made for the staging runs.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
-- [ ] Take staging down, since nothing keeps it after the cutover (owner, 2026-12-07: localhost and production are enough): in `dloez`, the namespaces `home-staging` and `pkmn-staging` with their volumes and image automation, their blueprint entries, their three hostnames in casper's `dns.tf`, the scratch bucket `dloez-tom-pkmn-staging` (emptied first) and its key, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`; the certificates Traefik holds for those hostnames, as `dloez`'s how-to for removing a hostname says; the 1Password items `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`.
-- [ ] Discord, in the `Enbraile` application's OAuth2 redirects: remove every redirect nothing signs in through any more (owner, 2026-12-07). After the cutover that is staging's `https://api-staging.enbraile.vip/api/auth/callback/discord` once staging is taken down, and any older callback still listed beside production's; list what is registered first and keep the one production uses. With them go the copies of the client secret and of `BETTER_AUTH_SECRET` left in Vercel's environment variables and in the untracked `home/site/.env.production.local`, and staging's own 1Password item when staging goes.
-- [ ] Give every 1Password item a normal title, `<Service> - <Purpose>` as `dloez`'s conventions name them, in place of the hyphenated ones (owner, 2026-12-07: do it at the end of the migration, or whenever one is touched before then, even if it costs a commit that only renames). Known today in `Homelab - Tom`: `discord-bot-enbraile` and `showdown-enbraile`; any item this migration adds is created with a normal title from the start (`Enbraile - Home API Staging` was). A rename is one change in two places at once: the item's title in 1Password and the `remoteRef` keys that read it in `dloez`'s manifests, then the docs here that name it ([How to Run and Deploy the Bot](../../home/bot/how-to/run-and-deploy-the-bot.md), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
-- [ ] Name secret fields for what they are, as the items are (owner, 2026-12-07): a field holding a Backblaze value is `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-region`), as the bot's item already names them, never a bare `key-id` or `application-key`, which could be anything in an item that is not about Backblaze. New items and fields follow this from now on. Existing ones are renamed here, after the unused secrets are cleared, or earlier whenever one is touched during the migration: today `key-id`, `application-key` and `region` in `Enbraile - Pkmn API Staging` (staging's item goes with staging, so only if it outlives it), and any other field found the same way. A rename changes the field in 1Password and the `remoteRef` that reads it in `dloez` in the same moment.
+- [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not.
 - [ ] Say what was kept and why, in the owning docs.
-
-Not ours: the test resource's certificate left on `casper` is a task in `dloez`'s backlog.
 
 **Acceptance:**
 - Claude-run: the list written before any removal; after it, every hostname the docs name resolves and answers, and `grep -rn` over the docs finds no name that was removed.
-- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, UpCloud, Hetzner, Backblaze, Vercel) and confirms each.
+- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, Backblaze, Vercel) and confirms each.
 - Reuse: none.
 - Neighbors: "Retire Neon".
 - Forbidden: deleting anything not on the list the owner approved; removing a backup bucket, the state bucket or their keys.
@@ -224,7 +247,7 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 
 ## Move the DJ panel's API to tom
 
-The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and the clean-up is fully done, its renames included. So this entry comes last, and whatever it leaves behind is cleaned up in it.
+The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and its clean-up is fully done, renames included ([Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover)). It is the last entry by priority, and whatever it leaves behind is cleaned up in it.
 
 The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
 
@@ -241,4 +264,4 @@ The live socket keeps going from the browser to the bot through Funnel, so this 
 - Forbidden: moving the bot or its Funnel in this entry.
 
 **Touches:** `dj/panel/`, `.github/workflows/`, `docs/dj/panel/`
-**After:** Clean up what the migration left behind
+**After:** Clean up after pkmn's cutover
