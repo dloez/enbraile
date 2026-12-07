@@ -27,32 +27,41 @@ export class ApiError extends Error {
   }
 }
 
+const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/+$/, "");
+
+export function apiUrl(path: string): string {
+  return `${API_URL}/api${path}`;
+}
+
+export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(apiUrl(path), { ...init, credentials: "include" });
+}
+
 const earlyMs = 10_000;
 
 const early = new Map<string, { at: number; response: Promise<Response> }>();
 
 export function prefetch(path: string) {
-  const url = `/api${path}`;
-  const held = early.get(url);
+  const held = early.get(path);
   if (held && Date.now() - held.at < earlyMs) return;
-  early.set(url, { at: Date.now(), response: fetch(url) });
+  early.set(path, { at: Date.now(), response: apiFetch(path) });
 }
 
 export function forgetEarly() {
   early.clear();
 }
 
-export function takeEarly(url: string): Promise<Response> | undefined {
-  const held = early.get(url);
-  early.delete(url);
+export function takeEarly(path: string): Promise<Response> | undefined {
+  const held = early.get(path);
+  early.delete(path);
   return held && Date.now() - held.at < earlyMs ? held.response : undefined;
 }
 
 export async function api<T extends z.ZodType>(path: string, schema: T, init?: { method?: string; body?: unknown }): Promise<z.infer<T>> {
   const method = init?.method ?? (init?.body === undefined ? "GET" : "POST");
   if (method !== "GET") forgetEarly();
-  const response = await ((method === "GET" ? takeEarly(`/api${path}`) : undefined) ??
-    fetch(`/api${path}`, {
+  const response = await ((method === "GET" ? takeEarly(path) : undefined) ??
+    apiFetch(path, {
       method,
       headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),

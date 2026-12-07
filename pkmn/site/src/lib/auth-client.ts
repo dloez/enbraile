@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { forgetEarly, takeEarly } from "@/lib/api";
+import { apiFetch, forgetEarly, takeEarly } from "@/lib/api";
 
 export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean };
 
@@ -19,7 +19,7 @@ function set(next: State) {
 function load(): Promise<void> {
   loading ??= (async () => {
     try {
-      const response = await (takeEarly("/api/me") ?? fetch("/api/me"));
+      const response = await (takeEarly("/me") ?? apiFetch("/me"));
       if (!response.ok) throw new Error(String(response.status));
       set({ data: (await response.json()) as Session, isPending: false, error: false });
     } catch {
@@ -52,7 +52,7 @@ type Failure = { error: { status: number; message?: string } | null };
 
 async function post(path: string, body: unknown): Promise<Response> {
   forgetEarly();
-  return fetch(`/api/auth${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return apiFetch(`/auth${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
 async function failure(response: Response): Promise<Failure> {

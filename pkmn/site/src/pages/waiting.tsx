@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/controls";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SignOutIcon, useSignOut } from "@/components/sign-out";
 import { buttonVariants } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import type { OwedSeries } from "../../shared/series";
@@ -36,7 +37,7 @@ export function WaitingPage({ player, owed = [], onUploaded }: { player: { id: s
   const [uploading, setUploading] = useState<OwedSeries | null>(null);
   const held = owed.length > 0;
   useEffect(() => {
-    if (!held) void fetch("/api/join", { method: "POST" });
+    if (!held) void apiFetch("/join", { method: "POST" });
   }, [held]);
   return (
     <BallSplit title={<span className={ballTitleClass}>pkmn</span>} className="px-6 pb-9 sm:pb-12">

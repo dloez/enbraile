@@ -17,7 +17,7 @@ dialect.buildSelection = function (this: Selection, fields: unknown) {
   return buildSelection.call(this, fields, { isSingleTable: false });
 };
 
-const migrations = fileURLToPath(new URL("../../drizzle", import.meta.url));
+const migrations = process.env.MIGRATIONS_PATH ?? fileURLToPath(new URL("../../drizzle", import.meta.url));
 
 function open(path: string) {
   mkdirSync(dirname(path), { recursive: true });

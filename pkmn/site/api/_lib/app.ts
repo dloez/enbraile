@@ -1,5 +1,6 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { requireAllowed } from "./access.js";
 import { adminReads } from "./admin-reads.js";
 import { adminRoutes } from "./admin-routes.js";
@@ -22,7 +23,6 @@ import { seriesRoutes } from "./series.js";
 import { showdown } from "./showdown.js";
 import { showdownAdmin } from "./showdown-admin.js";
 import { signIn } from "./sign-in.js";
-import { cron } from "./sweep.js";
 import { sets } from "./sets.js";
 import { tags } from "./tags.js";
 import { teams } from "./teams.js";
@@ -36,6 +36,12 @@ app.onError((error, c) => {
 });
 
 app.use(requireAllowed);
+
+app.get("/health", (c) => {
+  c.header("cache-control", "no-store");
+  db.get(sql`select 1`);
+  return c.json({ ok: true });
+});
 
 app.route("/auth", signIn);
 
@@ -67,13 +73,16 @@ app.route("/sets", sets);
 app.route("/tags", tags);
 app.route("/showdown/admin", showdownAdmin);
 app.route("/showdown", showdown);
-app.route("/cron", cron);
 app.route("/admin", adminReads);
 app.route("/admin/routes", adminRoutes(() => app.routes));
 app.route("/oauth", oauth);
 app.on(["GET", "POST", "DELETE"], "/mcp", mcpEndpoint((request) => app.fetch(request)));
 
 export const site = new Hono();
+
+const frontend = process.env.SITE_URL?.replace(/\/+$/, "");
+
+if (frontend) site.use(cors({ origin: (origin) => (origin === frontend ? origin : null), credentials: true, maxAge: 600 }));
 
 site.get("/.well-known/oauth-protected-resource", protectedResource);
 site.get("/.well-known/oauth-protected-resource/*", protectedResource);

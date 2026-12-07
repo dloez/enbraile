@@ -1,18 +1,7 @@
-import { Hono } from "hono";
 import { db } from "./db.js";
 import { deleteObject, objectsUnder } from "./files.js";
 import { iconKey } from "./item-icons.js";
 import { game, showdownBattle, snapshot } from "./schema.js";
-import { says } from "./i18n.js";
-
-const t = says({
-  en: {
-    notAllowed: "Not allowed",
-  },
-  es: {
-    notAllowed: "No permitido",
-  },
-});
 
 const staleMs = 24 * 60 * 60 * 1000;
 
@@ -41,13 +30,3 @@ export async function sweepFiles(): Promise<{ deleted: string[]; kept: number }>
   }
   return { deleted, kept: objects.length - deleted.length };
 }
-
-export const cron = new Hono();
-
-cron.use(async (c, next) => {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || c.req.header("authorization") !== `Bearer ${secret}`) return c.json({ error: t(c).notAllowed }, 401);
-  await next();
-});
-
-cron.get("/sweep-files", async (c) => c.json(await sweepFiles()));

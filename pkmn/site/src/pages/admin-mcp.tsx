@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Panel } from "@/components/controls";
 import { adminPage } from "@/components/page-frames";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { messages } from "../../shared/i18n";
 
@@ -51,7 +52,7 @@ export function AdminMcpPage({ search }: { search: McpSearch }) {
   async function answer(allow: boolean) {
     setBusy(true);
     setError(null);
-    const response = await fetch("/api/oauth/consent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request: search.request, allow }) }).catch(() => null);
+    const response = await apiFetch("/oauth/consent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request: search.request, allow }) }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { redirect?: string; error?: string } | null;
     if (!response?.ok || !body?.redirect) {
       setBusy(false);

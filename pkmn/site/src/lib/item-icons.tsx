@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api } from "@/lib/api";
+import { api, apiUrl } from "@/lib/api";
 import { itemIcons, type ItemIcons } from "../../shared/items";
 
 export type GameIcons = ItemIcons & { url: string };
@@ -12,7 +12,7 @@ function load(game: string): Promise<GameIcons | null> {
   let held = loaded.get(game);
   if (!held) {
     held = api(`/item-icons/${encodeURIComponent(game)}`, itemIcons.nullable()).then(
-      (icons) => icons && { ...icons, url: `/api/item-icons/${encodeURIComponent(game)}/${icons.version}.png` },
+      (icons) => icons && { ...icons, url: apiUrl(`/item-icons/${encodeURIComponent(game)}/${icons.version}.png`) },
       () => {
         loaded.delete(game);
         return null;

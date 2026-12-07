@@ -15,7 +15,7 @@ const t = says({
 
 export const requireAllowed = createMiddleware(async (c, next) => {
   if (c.req.path.startsWith("/api/auth/")) return next();
-  if (c.req.path.startsWith("/api/cron/")) return next();
+  if (c.req.path === "/api/health") return next();
   if (c.req.path === "/api/join" || c.req.path === "/api/me") return next();
   if (c.req.path === "/api/showdown/action.php") return next();
   if (c.req.path.startsWith("/api/showdown/players/")) return next();

@@ -1,0 +1,16 @@
+FROM --platform=$BUILDPLATFORM node:24-slim AS build
+WORKDIR /app
+COPY pkmn/site/package.json pkmn/site/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY pkmn/site/index.html pkmn/site/vite.config.ts pkmn/site/tsconfig.json pkmn/site/tsconfig.app.json pkmn/site/tsconfig.node.json pkmn/site/tsconfig.api.json ./
+COPY pkmn/site/public ./public
+COPY pkmn/site/shared ./shared
+COPY pkmn/site/src ./src
+ARG VITE_API_URL
+RUN test -n "$VITE_API_URL" && npx vite build
+
+FROM nginxinc/nginx-unprivileged:1.29.8-alpine
+COPY pkmn/site/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+CMD ["nginx", "-g", "daemon off;"]
