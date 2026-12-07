@@ -1,5 +1,5 @@
 const HANDLES = new Set(["db", "tx"]);
-const RUNS = new Set(["run", "all", "get", "values", "then"]);
+const RUNS = new Set(["run", "all", "get", "then"]);
 
 function base(node) {
   let at = node;

@@ -55,11 +55,14 @@ export function write<T>(fn: (tx: Tx) => Sync<T>): T {
   return opened.transaction(fn, { behavior: "immediate" }) as T;
 }
 
-const CODES = { unique: "SQLITE_CONSTRAINT_UNIQUE", foreignKey: "SQLITE_CONSTRAINT_FOREIGNKEY" } as const;
+const CODES = { unique: ["SQLITE_CONSTRAINT_UNIQUE"], foreignKey: ["SQLITE_CONSTRAINT_FOREIGNKEY", "SQLITE_CONSTRAINT_TRIGGER"] } as const;
+
+const MESSAGES = { unique: "UNIQUE constraint failed", foreignKey: "FOREIGN KEY constraint failed" } as const;
 
 export function violates(error: unknown, kind: keyof typeof CODES, columns?: string): boolean {
   const cause = error instanceof Error && "cause" in error ? error.cause : error;
-  if (!(cause instanceof Database.SqliteError) || cause.code !== CODES[kind]) return false;
+  if (!(cause instanceof Database.SqliteError) || !(CODES[kind] as readonly string[]).includes(cause.code)) return false;
+  if (!cause.message.startsWith(MESSAGES[kind])) return false;
   return columns === undefined || cause.message.endsWith(`: ${columns}`);
 }
 
