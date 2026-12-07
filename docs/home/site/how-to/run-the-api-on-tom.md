@@ -93,7 +93,7 @@ The old `-wal` and `-shm` files must go with the old file: SQLite would otherwis
 curl -sS -w ' %{http_code}\n' https://api-staging.enbraile.vip/api/health
 ```
 
-answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080`.
+answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080`. After the first sign-in the log must not say `Rate limiting could not determine a client IP`: Better Auth's limiter keys on a single address in `X-Forwarded-For`, and if the front door sends a chain instead, every reader shares one bucket until `advanced.ipAddress` is set in `api/_lib/auth.ts`.
 
 Then, in a browser on `https://api-staging.enbraile.vip/api/me` (which answers `{"user":null}` signed out), run in the console:
 
