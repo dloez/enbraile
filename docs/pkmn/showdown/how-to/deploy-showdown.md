@@ -88,7 +88,7 @@ From `pkmn/site/`:
 printf %s https://showdown.<tailnet>.ts.net | npx vercel env add SHOWDOWN_SERVER_URL --environment production
 ```
 
-`SHOWDOWN_SERVER_URL` is the Funnel address from step 5 with `https://`, which the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)). Then push `main` touching `pkmn/site/`, or run `gh workflow run pkmn-site.yml`, so production reads step 1's `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_SECRET` and `SHOWDOWN_CLIENT_URL` and this `SHOWDOWN_SERVER_URL`.
+`SHOWDOWN_SERVER_URL` is the Funnel address from step 5 with `https://`, which the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)). Production reads step 1's `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_SECRET` and `SHOWDOWN_CLIENT_URL` and this `SHOWDOWN_SERVER_URL` at its next deploy. Since 2026-12-07 the site's deploys are frozen until its API moves to `tom` ([The pkmn Site → Hosting and Deploys](../../site/explanation/site.md#hosting-and-deploys)), so a change to them waits for that; before, a push to `main` touching `pkmn/site/`, or `gh workflow run pkmn-site.yml`, redeployed.
 
 ### 9. Give the server the players' addresses
 
