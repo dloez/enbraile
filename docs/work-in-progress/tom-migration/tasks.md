@@ -2,42 +2,13 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing any hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists.
 
-## Decide where admin sign-in and the MCP's tokens live after the split
-
-The split moves `user`, `session`, `account` and `verification` into home's own database. pkmn's admin sign-in and the MCP's OAuth both use those tables through Better Auth features home does not run ([Discovery → pkmn's Own Sign-in Paths](discovery.md#pkmns-own-sign-in-paths)):
-
-- Admin sign-in uses `emailAndPassword` and the `username` plugin, with `credential` accounts.
-- The MCP keeps codes in `verification`, makes its access tokens as sessions, and reads them with the `bearer` plugin.
-
-The Showdown login server and the player routes only read the reader, so they follow the plan as written. The answer shapes home's port (whether it gains password sign-in, and what becomes of its admin hook) as well as pkmn's.
-
-**Needs the author:**
-- Where do admins sign in, and where do the MCP's tokens live? Recommended: home holds every identity, and pkmn drops Better Auth.
-  - Home's Better Auth gains `emailAndPassword` (sign-up off) and `username`, and the admins' `credential` accounts move there.
-  - pkmn's `/admin` form signs in against home.
-  - The MCP keeps its codes and tokens in two small pkmn tables of its own, checked against pkmn's `admin` flag.
-
-  This matches today, where an admin's cookie is already a home-shaped session. The alternative: pkmn keeps a small Better Auth of its own for admins and the MCP, with its own session table and a cookie of its own on the API's host. Players still come from home. Less code moves, but pkmn ends up with two ways to know a reader.
-
-**Do:**
-- [ ] Record the answer, dated, in [Discovery → The Sign-in Split](discovery.md#the-sign-in-split), and update the Do of the home and pkmn entries below to match.
-
-**Acceptance:**
-- Claude-run: none.
-- Human-run: the owner answers.
-- Reuse: none.
-- Neighbors: [The Root Site → Decisions](../../home/site/explanation/site.md#decisions) (a shared cookie, not an OAuth provider of our own).
-- Forbidden: none.
-
-**Touches:** `docs/work-in-progress/tom-migration/discovery.md`
-
 ## Run home's API on SQLite on tom at a staging hostname
 
 Home is the smallest app and the one every other app's sign-in depends on, so it moves first ([Discovery → The Sign-in Split](discovery.md#the-sign-in-split)). Its Better Auth gets a SQLite database of its own with the four sign-in tables, and runs as a container on `tom` at a staging name, with a copy of production's identities. Production sign-in stays on Vercel and Neon.
 
 **Do:**
 - [ ] In the same change as the first ported commit, stop home's Vercel deployments by taking the `push` trigger out of `.github/workflows/home-site.yml` (keeping `workflow_dispatch`), so production keeps its last Vercel build until the cutover ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-- [ ] Port `home/site/` to SQLite with the driver and transaction model of `sqlite-spike.md`: `api/_lib/schema.ts` owns `user` (identity columns only), `session`, `account` and `verification`, with a migration baseline of its own (home has none today; pkmn's migrations made its tables). Better Auth's adapter runs with `provider: "sqlite"`. Admin sign-in as the decision above says; the `admin` and `allowed` fields and the admin hook in `api/_lib/auth.ts` go or change with it.
+- [ ] Port `home/site/` to SQLite with the driver and transaction model of `sqlite-spike.md`: `api/_lib/schema.ts` owns `user` (identity columns and the shared `admin` flag), `session`, `account` and `verification`, with a migration baseline of its own (home has none today; pkmn's migrations made its tables). Better Auth's adapter runs with `provider: "sqlite"`. Admins as [Discovery → pkmn's Own Sign-in Paths](discovery.md#pkmns-own-sign-in-paths) decided: home's Better Auth gains `emailAndPassword` (sign-up off) and `username`, `user` keeps the shared `admin` flag, `/api/me` says whether the reader is an admin, and the admin hook in `api/_lib/auth.ts` stays as home's; `allowed` is pkmn's and leaves home's schema.
 - [ ] Make what differs on staging configurable, production's values unchanged: Better Auth's `baseURL`, the cookie prefix and domain, and `trustedOrigins` (all fixed in `api/_lib/auth.ts` today).
 - [ ] A server entry point that runs the migrations, then serves `app.fetch` with `@hono/node-server`, plus `GET /api/health`. A `home/site/Dockerfile` for `linux/arm64` and `.github/workflows/home-api.yml` mirroring `home-bot.yml` (gate, then `ghcr.io/dloez/enbraile-home-api:main-<UTC timestamp>-<short sha>`, package public).
 - [ ] `home/site/scripts/from-postgres.ts`: reads the four tables from any Postgres (`SOURCE_DATABASE_URL`) and writes a fresh SQLite file with the same IDs. A flag leaves out `session` and `verification`, for staging copies. It is repeatable from a `pg_dump` of pkmn's Neon database restored into a throwaway local Postgres.
@@ -62,7 +33,6 @@ Home is the smallest app and the one every other app's sign-in depends on, so it
 - Forbidden: production's `BETTER_AUTH_SECRET` or cookie prefix on staging; the staging API reading Neon; copied sessions on staging; a volume without `longhorn-single-replica`; a Funnel address.
 
 **Touches:** `home/site/`, `.github/workflows/home-api.yml`, `.github/workflows/home-site.yml`, `docs/general/explanation/hosting.md`, `docs/index.md`, `docs/home/site/`
-**After:** Decide where admin sign-in and the MCP's tokens live after the split
 
 ## Run pkmn's API on SQLite on the local stack
 
@@ -101,7 +71,7 @@ The sign-in tables leave pkmn's database ([Discovery → The Sign-in Split](disc
   - an invite, which makes the `user` and `discord` `account` with the same ID as pkmn's row;
   - "Invited", which comes from the account's missing token;
   - deleting a player (`pkmn/site/api/_lib/players.ts`).
-- [ ] Admin sign-in and the MCP as [Decide where admin sign-in and the MCP's tokens live after the split](#decide-where-admin-sign-in-and-the-mcps-tokens-live-after-the-split) settled.
+- [ ] Admin sign-in and the MCP as decided in [Discovery → pkmn's Own Sign-in Paths](discovery.md#pkmns-own-sign-in-paths): admins sign in against home, whose `/api/me` carries the admin flag; pkmn drops Better Auth and keeps the MCP's codes and tokens in two small tables of its own.
 - [ ] Keep the local stack and `verify-site` working: home's API beside pkmn's in `npm run dev` or `compose.yaml`, the test sign-in moved to home behind `DEV_SIGN_IN`, and `npm run seed`, `admin:create` and `league-import` making their users where they now live.
 - [ ] Update [The pkmn Site → Accounts](../../pkmn/site/explanation/site.md#accounts) and Data and Storage, [The Root Site](../../home/site/explanation/site.md), [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md), [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md) and the `verify-site` skill.
 
@@ -116,7 +86,7 @@ The sign-in tables leave pkmn's database ([Discovery → The Sign-in Split](disc
 - Forbidden: pkmn opening home's file; changing any foreign key of pkmn's other tables; an internal route reachable from outside the cluster.
 
 **Touches:** `pkmn/site/`, `home/site/`, `.claude/skills/verify-site/`, `docs/pkmn/site/`, `docs/home/site/`
-**After:** Run pkmn's API on SQLite on the local stack; Run home's API on SQLite on tom at a staging hostname; Decide where admin sign-in and the MCP's tokens live after the split
+**After:** Run pkmn's API on SQLite on the local stack; Run home's API on SQLite on tom at a staging hostname
 
 ## Run pkmn's API on tom at a staging hostname against converted production data
 
