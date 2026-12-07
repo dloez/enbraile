@@ -5,8 +5,8 @@ Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why
 ## Prerequisites
 
 - Node.js with npm.
-- Docker with Compose, for the local Postgres and MinIO.
-- For deploying, migrating production and rolling back: access to the owner's Vercel project and its Neon database.
+- Docker with Compose, for the local MinIO.
+- For production, which keeps its last Vercel build over Neon until the API moves to `tom` ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)): access to the owner's Vercel project and its Neon database.
 
 ## Steps
 
@@ -25,12 +25,12 @@ npm install
 From `pkmn/site/`:
 
 ```sh
-docker compose up -d --wait
+SHOWDOWN_LOGIN_PUBLIC_KEY=x docker compose up -d --wait minio bucket
 ```
 
-`compose.yaml` runs Postgres (database `pkmn`, user and password `postgres`) on port 5432 and MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket, and the private Showdown's public `showdown-assets` sprite mirror ([The Private Showdown → Sprites and Sounds](../../showdown/explanation/showdown.md#sprites-and-sounds)), and exits. `--wait` returns once both are healthy. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `POSTGRES_PORT`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command, and match `DATABASE_URL` in step 3.
+`compose.yaml` runs MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket, and the private Showdown's public `showdown-assets` sprite mirror ([The Private Showdown → Sprites and Sounds](../../showdown/explanation/showdown.md#sprites-and-sounds)), and exits. `--wait` returns once MinIO is healthy. Compose reads the whole file, the Showdown services' variables included, so a plain run without `--env-file .env.local` needs `SHOWDOWN_LOGIN_PUBLIC_KEY` set to anything. The database is not a service: it is the SQLite file at `SQLITE_PATH` (step 3), which the API makes and migrates when it starts. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command.
 
-`docker compose down -v` stops it and deletes its data; step 3's commands then bring back a known state.
+`docker compose down -v` stops it and deletes the bucket's files; deleting the SQLite file (step 3) clears the database.
 
 The private Showdown's server and client are in the same file, in its `showdown` profile, which a plain `docker compose up` leaves out; [How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) starts them, with `--env-file .env.local` and the profile on every `docker compose` command, and `SHOWDOWN_PORT` among a second stack's ports.
 
@@ -38,7 +38,7 @@ The private Showdown's server and client are in the same file, in its `showdown`
 
 Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack; fill in `BETTER_AUTH_SECRET`:
 
-- `DATABASE_URL`: the Postgres connection string; the example's points at the local stack, or use the Neon `dev` branch's.
+- `SQLITE_PATH`: the database file, `data/pkmn.db` (ignored by git); the API and every script make and migrate it when they open it.
 - `BETTER_AUTH_SECRET`: a random secret of at least 32 characters, e.g. from `openssl rand -base64 32`.
 - `BETTER_AUTH_URL`: `http://localhost:5173`, the Vite dev URL.
 - `API_PORT`: the port the API listens on behind Vite, 8787.
@@ -51,16 +51,15 @@ Copy `.env.example` to `.env.local` (untracked). Its values fit the local stack;
 - `SHOWDOWN_CLIENT_URL`: the private Showdown's client, which the match page's Play and Watch links open (`https://localhost` locally). Left empty, the match page shows neither.
 - `SHOWDOWN_SERVER_URL`: the private Showdown's server, which the admin routes under `/api/showdown/admin/` ask with `SHOWDOWN_SECRET` (`http://localhost:8000` locally, or the stack's `SHOWDOWN_PORT`; [The Private Showdown → The Site's Reach into the Server](../../showdown/explanation/showdown.md#the-sites-reach-into-the-server)). Left empty, those routes answer 503.
 
-Then apply the migrations and seed the known state:
+Then seed the known state:
 
 ```sh
-npm run db:migrate
 npm run seed
 ```
 
-`seed` makes the admin `admin` with the password `admin-password`, the test players Red and Blue, allowed, and Leaf, waiting for an admin, the game "Pokémon Añil + Randomlocke" with a small stand-in zip put in the bucket, holding the game's item icons from `pkmn/games/anil/game/base/es-v4.14/Graphics/Items/` when [`anil install`](../../games/anil/how-to/install-the-game.md) has fetched the game, so its icon sheet is built as an upload's is, Series 1 running on it, on the daytime route, with Red and Blue as its players, eleven milestones, the rules of `docs/pkmn/series/1/reference/rules.md` and two league rounds, Red beating Blue 2–1 at Gym 1, its three games recorded through the match module, game 1 with a stored Showdown battle: a small stand-in log of Red beating Blue in the bucket, its `showdown_battle` row, and the game's replay link to it when `SHOWDOWN_CLIENT_URL` is set (the row and log are skipped when that battle is stored), and an uploaded free replay, `gen9leaguecustomgame-1`, a stand-in log of Blue beating Red with its row and no match (skipped when stored), and Blue against Red to play at Gym 2 (skipped when series 1 has a round), a Pokémon League try of Red's with 2 combats won (skipped when Red has a try in series 1), on three fixed species with no team, and, when `pkmn/site/saves/` (gitignored) holds a save zip, a snapshot for Red from the first one, at the milestone its save suggests or else Hall of Fame, through the same pipeline as an upload, and beside it, at the milestone before, a copy of that snapshot with its last permafainted Pokémon alive again and an hour less play time, so Red's series page shows a Pokémon fallen between two milestones; it skips both when Red already has a snapshot. Then Series 2, finished, on the night sky, with Red and Blue as its players and the same milestones and rules, holding, when Red has a Series 1 snapshot, a copy of the latest at its Tournament with two hours more play time and the lives clause on at 2 of 3 lives, so Red's profile sums two series, and, when Red has that Tournament snapshot, its cup: Blue gets a copy of the snapshot at Tournament, the cup is opened with Red and Blue, each player's "Series 2 cup" is filled with their snapshot's first eight Pokémon (fewer when it holds fewer), the first given another of its abilities and the Adamant nature (Modest when it is Adamant), and locked, so the spending Series 2 keeps on the site (Series 1 keeps it in the game) shows, and the cup is started, their final to play; it skips Series 2 when it exists, and its cup when it has one. When that Tournament snapshot holds eight Pokémon or more, it also plays the final to game 2's bans: in game 1 Red bans the first of Blue's eight and Blue the second of Red's, each brings the first six left, and Red wins it through the match module, so game 2's bans are open with Red barred from banning Blue's first again; it skips this when the final has a ban or a six. Red's locked cup team is then marked fixed by `admin` at the seed's time, so a team page shows an admin's fix; it skips this when that team is already marked. When Red has a Series 1 snapshot and no team, it also makes Red a "Seed team" of that snapshot's Pokémon that were the save's first three party members (the export shuffles them, so the seed reads the party from the zip). With the Seed team and no set of Red's, it gives Red a "Seed set" for that team's first member, its current ability, in-game nature and moves, and links the member to it, and, with no custom tag of Red's, a "Seed tag" that it puts with Lead and Hazard setter on that member. When Red has a Series 1 snapshot and Series 2 has no live quiz yet, it also adds Ethan, Lyra and Kris, allowed test players, to Series 2, gives Red, Blue, Ethan, Lyra and Kris snapshots at Gym 2, Gym 5, Gym 7, Victory Road, Hall of Fame and Tournament made from Red's with play time, battles, Pokédex, badges, money, fallen, friendship, balls, mints, catch levels and bag varied per player (keeping any that exist), and plays Series 2 a finished live quiz from them with every player answering, so its Wrapped is open, its series page names a quiz champion, and a new quiz can be hosted on varied data. The seed refuses a `DATABASE_URL` or `S3_ENDPOINT` whose host is not `localhost` or `127.0.0.1`. To make a real admin instead, `npm run admin:create <name>` asks for the password twice; it refuses a name already taken and a password under 8 characters. Every script reads `.env.local`; a variable already set in the shell wins over it.
+`seed` makes the admin `admin` with the password `admin-password`, the test players Red and Blue, allowed, and Leaf, waiting for an admin, the game "Pokémon Añil + Randomlocke" with a small stand-in zip put in the bucket, holding the game's item icons from `pkmn/games/anil/game/base/es-v4.14/Graphics/Items/` when [`anil install`](../../games/anil/how-to/install-the-game.md) has fetched the game, so its icon sheet is built as an upload's is, Series 1 running on it, on the daytime route, with Red and Blue as its players, eleven milestones, the rules of `docs/pkmn/series/1/reference/rules.md` and two league rounds, Red beating Blue 2–1 at Gym 1, its three games recorded through the match module, game 1 with a stored Showdown battle: a small stand-in log of Red beating Blue in the bucket, its `showdown_battle` row, and the game's replay link to it when `SHOWDOWN_CLIENT_URL` is set (the row and log are skipped when that battle is stored), and an uploaded free replay, `gen9leaguecustomgame-1`, a stand-in log of Blue beating Red with its row and no match (skipped when stored), and Blue against Red to play at Gym 2 (skipped when series 1 has a round), a Pokémon League try of Red's with 2 combats won (skipped when Red has a try in series 1), on three fixed species with no team, and, when `pkmn/site/saves/` (gitignored) holds a save zip, a snapshot for Red from the first one, at the milestone its save suggests or else Hall of Fame, through the same pipeline as an upload, and beside it, at the milestone before, a copy of that snapshot with its last permafainted Pokémon alive again and an hour less play time, so Red's series page shows a Pokémon fallen between two milestones; it skips both when Red already has a snapshot. Then Series 2, finished, on the night sky, with Red and Blue as its players and the same milestones and rules, holding, when Red has a Series 1 snapshot, a copy of the latest at its Tournament with two hours more play time and the lives clause on at 2 of 3 lives, so Red's profile sums two series, and, when Red has that Tournament snapshot, its cup: Blue gets a copy of the snapshot at Tournament, the cup is opened with Red and Blue, each player's "Series 2 cup" is filled with their snapshot's first eight Pokémon (fewer when it holds fewer), the first given another of its abilities and the Adamant nature (Modest when it is Adamant), and locked, so the spending Series 2 keeps on the site (Series 1 keeps it in the game) shows, and the cup is started, their final to play; it skips Series 2 when it exists, and its cup when it has one. When that Tournament snapshot holds eight Pokémon or more, it also plays the final to game 2's bans: in game 1 Red bans the first of Blue's eight and Blue the second of Red's, each brings the first six left, and Red wins it through the match module, so game 2's bans are open with Red barred from banning Blue's first again; it skips this when the final has a ban or a six. Red's locked cup team is then marked fixed by `admin` at the seed's time, so a team page shows an admin's fix; it skips this when that team is already marked. When Red has a Series 1 snapshot and no team, it also makes Red a "Seed team" of that snapshot's Pokémon that were the save's first three party members (the export shuffles them, so the seed reads the party from the zip). With the Seed team and no set of Red's, it gives Red a "Seed set" for that team's first member, its current ability, in-game nature and moves, and links the member to it, and, with no custom tag of Red's, a "Seed tag" that it puts with Lead and Hazard setter on that member. When Red has a Series 1 snapshot and Series 2 has no live quiz yet, it also adds Ethan, Lyra and Kris, allowed test players, to Series 2, gives Red, Blue, Ethan, Lyra and Kris snapshots at Gym 2, Gym 5, Gym 7, Victory Road, Hall of Fame and Tournament made from Red's with play time, battles, Pokédex, badges, money, fallen, friendship, balls, mints, catch levels and bag varied per player (keeping any that exist), and plays Series 2 a finished live quiz from them with every player answering, so its Wrapped is open, its series page names a quiz champion, and a new quiz can be hosted on varied data. The seed refuses an `S3_ENDPOINT` whose host is not `localhost` or `127.0.0.1`. To make a real admin instead, `npm run admin:create <name>` asks for the password twice; it refuses a name already taken and a password under 8 characters. Every script reads `.env.local`; a variable already set in the shell wins over it.
 
-After changing `api/_lib/schema.ts`, write the next migration with `npm run db:generate`, check the migrations with `npx drizzle-kit check`, and commit the new files in `drizzle/`. A migration only goes forward: to undo a change, generate another.
+After changing `api/_lib/schema.ts`, write the next migration with `npm run db:generate`, check the migrations with `npx drizzle-kit check`, read the new SQL, and commit the new files in `drizzle/`. A migration holding `__new_` rebuilds a table: read it for what its rebuild drops (its triggers, which the API recreates at start for the league clock) and for child rows. The API applies new migrations to its file when it starts, with foreign keys off, and refuses to start if one leaves a broken foreign key. Never run `drizzle-kit migrate` or `drizzle-kit push` against a real file: they rebuild with foreign keys on and delete child rows ([The pkmn Site → Decisions](../explanation/site.md#decisions)). A migration only goes forward: to undo a change, generate another.
 
 ### 4. Run it locally
 
@@ -76,9 +75,11 @@ Vite starts the API itself (`scripts/dev-api.ts` under `tsx watch`, on `API_PORT
 npm run gate
 ```
 
-It runs `tsc -b`, and must pass before a change is done; the site has no tests, so check a change by running it (step 4), driving it in a browser as [How to Verify the Site](verify-the-site.md) says.
+It runs `tsc -b` and then oxlint over `api/`, `scripts/` and `shared/` (`.oxlintrc.json`), which refuses a database query that is never run, and must pass before a change is done; the site has no tests, so check a change by running it (step 4), driving it in a browser as [How to Verify the Site](verify-the-site.md) says.
 
 ### 6. Set up production (once)
+
+This and the steps after it describe production as it runs until the API moves to `tom`: the last Vercel build, over Neon. The code on `main` no longer runs there, and the deploy workflow runs only by hand ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)).
 
 In the Vercel dashboard, add Neon from the Vercel Marketplace (Launch plan, [The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)) to the project, named `pkmn-site`, in the region `aws-eu-central-1` (Frankfurt), where `vercel.json` runs the function (`fra1`); in Neon keep a production branch and a `dev` branch. The integration may add its own `DATABASE_URL` and branch per preview: keep the variables as in the table below.
 
@@ -122,7 +123,7 @@ unset DATABASE_URL
 
 ### 7. Deploy
 
-Push to `main`. Vercel's build runs `npm run build` and then `npm run db:migrate` (`buildCommand` in `vercel.json`) against that environment's `DATABASE_URL`, so a deploy migrates its own branch, production or `dev`, before it goes live, and a build that fails migrates nothing. A migration that drops or renames something the live code still reads goes out in two deploys: first the code that no longer reads it, then the migration. The `pkmn-site.yml` workflow deploys every push to `main` that touches `pkmn/site/` to production, and another branch's push gets a preview URL, shown at the end of the workflow's run and in the Vercel dashboard; it can also be run by hand from the Actions tab ([How to Deploy the Vercel Projects](../../../general/how-to/deploy-vercel-projects.md)).
+Pushes no longer deploy: since 2026-12-07 `pkmn-site.yml` runs only by hand, and a run would fail, since the build's `npm run db:migrate` is gone with Postgres. Until then, a push to `main` deployed: Vercel's build ran `npm run build` and then `npm run db:migrate` (`buildCommand` in `vercel.json`) against that environment's `DATABASE_URL`, so a deploy migrates its own branch, production or `dev`, before it goes live, and a build that fails migrates nothing. A migration that drops or renames something the live code still reads goes out in two deploys: first the code that no longer reads it, then the migration. The `pkmn-site.yml` workflow deploys every push to `main` that touches `pkmn/site/` to production, and another branch's push gets a preview URL, shown at the end of the workflow's run and in the Vercel dashboard; it can also be run by hand from the Actions tab ([How to Deploy the Vercel Projects](../../../general/how-to/deploy-vercel-projects.md)).
 
 ### Seed the preview
 
@@ -191,7 +192,7 @@ Neither CLI is installed: run both through `npx` from `pkmn/site/`, where `.verc
 
 ### Rebuild a game's item icons
 
-A game's item icon sheet is built when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games)). For a zip uploaded before the sheet existed, or to rebuild them all, run from `pkmn/site/` with the environment's `DATABASE_URL` and `S3_*` variables set in the shell (a shell variable wins over `.env.local`):
+A game's item icon sheet is built when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games)). For a zip uploaded before the sheet existed, or to rebuild them all, run from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables set in the shell (a shell variable wins over `.env.local`):
 
 ```sh
 npm run item-icons
@@ -228,10 +229,10 @@ It prints the keys it deleted and how many objects it kept.
 
 ### Wipe the imported data
 
-When the snapshot format changes in a way old snapshots cannot follow, the imported data is wiped and players upload again. From `pkmn/site/`, with the environment's `DATABASE_URL`, `S3_*` variables set in the shell:
+When the snapshot format changes in a way old snapshots cannot follow, the imported data is wiped and players upload again. From `pkmn/site/`, with the environment's `SQLITE_PATH` and `S3_*` variables set in the shell:
 
 ```sh
-npm run wipe-imports            # prints the database host and bucket it would wipe
+npm run wipe-imports            # prints the database file and bucket it would wipe
 npm run wipe-imports -- --yes   # deletes every team, save and snapshot, and every file under saves/
 ```
 

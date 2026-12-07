@@ -34,14 +34,14 @@ From `pkmn/site/`:
 docker compose --env-file .env.local --profile showdown up -d --wait --build
 ```
 
-The first build fetches both upstream repositories at their pinned commits and builds the client's dex data, a few minutes; later builds reuse the cache. It starts the site's Postgres and MinIO too, and adds:
+The first build fetches both upstream repositories at their pinned commits and builds the client's dex data, a few minutes; later builds reuse the cache. It starts the site's MinIO too, and adds:
 
 - `showdown`, the server, on `SHOWDOWN_PORT` (8000), checking assertions against the site's key, with `SHOWDOWN_CLIENT_HOST` `localhost` so an uploaded replay's link is `https://localhost/replays/<id>`;
 - `showdown-client`, the client at `https://localhost`, on port 443, whose `/~~enbraile/action.php` goes to the site's `/api/showdown/action.php` on `API_PORT` (8787) on the host, and whose `/sprites/` and `/audio/` go to MinIO's `showdown-assets` bucket.
 
 The bucket starts empty. Fill it once per stack with [How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md) step 2; until then battles and replays play without sprites or sound. Deleting the stack's data with `down -v` empties it again.
 
-`--env-file .env.local` hands Compose the public key, and the ports when `.env.local` sets them: for a second stack, put `COMPOSE_PROJECT_NAME`, `POSTGRES_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` and `SHOWDOWN_PORT` in `.env.local`. The client is built for its server's port, so changing `SHOWDOWN_PORT` needs `--build`. The client has to stay on port 443 ([why](../explanation/showdown.md#the-client)).
+`--env-file .env.local` hands Compose the public key, and the ports when `.env.local` sets them: for a second stack, put `COMPOSE_PROJECT_NAME`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` and `SHOWDOWN_PORT` in `.env.local`. The client is built for its server's port, so changing `SHOWDOWN_PORT` needs `--build`. The client has to stay on port 443 ([why](../explanation/showdown.md#the-client)).
 
 ### 3. Run the site
 

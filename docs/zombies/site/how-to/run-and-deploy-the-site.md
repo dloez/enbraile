@@ -26,7 +26,7 @@ npm install
 docker compose -p zombies-site up -d --wait
 ```
 
-It listens on port 5433, so it runs beside pkmn's on 5432; set `POSTGRES_PORT` to move it.
+It listens on port 5433; set `POSTGRES_PORT` to move it.
 
 ### 3. Configure
 
