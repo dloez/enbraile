@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { username } from "better-auth/plugins/username";
 import { eq } from "drizzle-orm";
 import { db } from "./conn.js";
+import { devSignIn } from "./dev-sign-in.js";
 import { list, required } from "./env.js";
 import * as schema from "./schema.js";
 
@@ -38,5 +39,5 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [username()],
+  plugins: [username(), ...(process.env.DEV_SIGN_IN === "1" ? [devSignIn()] : [])],
 });

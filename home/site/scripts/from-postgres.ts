@@ -24,6 +24,8 @@ async function rows(sql: string): Promise<Row[]> {
   return (await source.query<Row>(sql)).rows;
 }
 
+const homeSessions = `user_agent is distinct from 'pkmn-site MCP'`;
+
 const date = (value: unknown) => (value === null ? null : (value as Date));
 
 const users = (
@@ -65,7 +67,7 @@ const accounts = (
 
 const sessions = identitiesOnly
   ? []
-  : (await rows(`select id, expires_at, token, ip_address, user_agent, user_id, created_at, updated_at from session order by created_at, id`)).map((row) => ({
+  : (await rows(`select id, expires_at, token, ip_address, user_agent, user_id, created_at, updated_at from session where ${homeSessions} order by created_at, id`)).map((row) => ({
       id: row.id as string,
       expiresAt: row.expires_at as Date,
       token: row.token as string,
@@ -89,7 +91,7 @@ const verifications = identitiesOnly
 
 const sourceCounts: Record<string, number> = {};
 for (const table of ["user", "account", "session", "verification"]) {
-  const [row] = await rows(`select count(*)::int as n from "${table}"`);
+  const [row] = await rows(`select count(*)::int as n from "${table}"${table === "session" ? ` where ${homeSessions}` : ""}`);
   sourceCounts[table] = row?.n as number;
 }
 await source.end();
