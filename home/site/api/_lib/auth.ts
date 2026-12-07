@@ -17,6 +17,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
   trustedOrigins: list("TRUSTED_ORIGINS"),
   emailAndPassword: { enabled: true, disableSignUp: true },
+  rateLimit: { customRules: { "/sign-in/social": { window: 10, max: 30 } } },
   socialProviders: { discord: { clientId: required("DISCORD_CLIENT_ID"), clientSecret: required("DISCORD_CLIENT_SECRET"), overrideUserInfoOnSignIn: true } },
   account: { accountLinking: { enabled: false } },
   advanced: {
