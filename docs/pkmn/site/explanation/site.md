@@ -275,7 +275,15 @@ The graph's chunk starts as the team page shows. On desktop that start still fal
 
 What stays: the team page's `@pkmn/dex` at 4.5 s on a phone, and the Select on the series page for readers who are not admins.
 
-**On `tom`, under the load check (2026-12-07).** Its figures come from staging, not the local stack: Chromium unthrottled on the owner's home network, every request through `casper` in Madrid and back, signed in as a test player while six others ran a league night ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check)). Each API request costs about 140 ms there before the server does anything, so the waves count more than the reads: the PC (9 requests in 3 waves) shows its last answer at 0.72 s warm and 1.5 to 1.8 s cold, the team page (8 in 3, or 4 cold) at 0.69 s warm and 1.9 to 2.5 s cold, 0.07 to 0.10 s of each warm load spent between waves and the rest in them. The PC's own read takes 357 to 482 ms and a team's 330 to 502 ms, against 2.5 to 18 ms for any route on the local stack.
+**On `tom`, under the load check (2026-12-07).** Its figures come from staging, not the local stack: Chromium unthrottled on the owner's home network, every request through `casper` in Madrid and back, signed in as a test player while six others ran a league night ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check), which has the method and the API's own timings). Times run to the page's last `/api/` answer; its own read is the PC's or the team's.
+
+| Page | Cold | Warm | Waiting between waves, cold / warm | Its own read |
+|------|------|------|------------------------------------|--------------|
+| PC (9 requests in 3 waves) | 1.50–1.82 s | 0.72–0.73 s | 0.19–0.25 / 0.10 s | 357–482 ms |
+| Team page (8 in 3, or 4 cold) | 1.93–2.53 s | 0.69 s | 0.21–0.29 / 0.07–0.08 s | 330–502 ms |
+| Both, staging idle, as the admin | PC 1.37 s, team 2.29 s | 0.56–0.67 s | | 316–436 ms |
+
+Every API request costs about 140 ms there before the server does anything, and the Pi builds the PC in 40 to 75 ms, so a warm page is mostly its waves of round trips; the team page's cold load waits last for the item icons' sheet, 0.8 to 0.9 s on its own, and both cold loads for their scripts (695 and 894 kB, done at 1.2 and 1.6 to 1.7 s), which staging serves from `tom` and production from Vercel.
 
 ### Click Feedback
 
