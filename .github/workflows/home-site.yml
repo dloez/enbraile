@@ -1,10 +1,6 @@
 name: home site deploy
 
 on:
-  push:
-    paths:
-      - home/site/**
-      - .github/workflows/home-site.yml
   workflow_dispatch:
 
 permissions:

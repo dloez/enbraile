@@ -3,5 +3,5 @@
   "regions": ["fra1"],
   "fluid": true,
   "git": { "deploymentEnabled": false },
-  "buildCommand": "npm run build"
+  "buildCommand": "echo 'home/site runs on tom until its cutover; Vercel deploys are frozen' >&2 && exit 1"
 }
