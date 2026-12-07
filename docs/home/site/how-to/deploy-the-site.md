@@ -1,5 +1,7 @@
 # How to Deploy the Root Site
 
+Since the cutover of 2026-12-08 production runs on `tom` and deploys through its image and Flux ([The Root Site → Where It Runs](../explanation/site.md#where-it-runs), [How to Run the API on tom](run-the-api-on-tom.md)). These steps made the Vercel project `enbraile-home`, frozen since and kept only as the cutover's rollback until the clean-up. Production's secrets now live in the 1Password item `Enbraile - Home API`; `home/site/.env.production.local` holds the same values until the clean-up.
+
 ## Prerequisites
 
 - The Vercel CLI signed in (`npx vercel whoami`).

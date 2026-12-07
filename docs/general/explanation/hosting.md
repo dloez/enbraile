@@ -6,9 +6,11 @@ Where the group's apps run, and why. The APIs and their data are moving off Verc
 
 | Piece | Where | Reached at |
 |-------|-------|------------|
-| The static frontends (root site, pkmn, DJ panel, zombies, the private Showdown's client) | Vercel | their `enbraile.vip` names |
-| pkmn's, zombies' and the DJ panel's APIs | Vercel Functions, with pkmn's and zombies' data in Neon | their sites' `/api` |
-| The root site's API in production | the last Vercel build, over pkmn's sign-in tables in Neon | `enbraile.vip/api` |
+| The root site, page and sign-in API, in production | `tom`, namespace `home`, over its SQLite file, since 2026-12-08 | `enbraile.vip` |
+| pkmn's frontend and API in production | `tom`, namespace `pkmn`, over its SQLite file, since 2026-12-08 | `pkmn.enbraile.vip`, the frontend's nginx passing `/api/` to the API |
+| The DJ panel's, zombies' and the private Showdown client's frontends | Vercel | their `enbraile.vip` names |
+| Zombies' and the DJ panel's APIs | Vercel Functions, with zombies' data in Neon | their sites' `/api` |
+| The frozen Vercel projects of home and pkmn, over the frozen Neon | Vercel, no longer reached | the cutover's rollback until the clean-up ([How to Cut Home and pkmn Over to tom](../how-to/cut-home-and-pkmn-over-to-tom.md)) |
 | The root site's API on SQLite, at staging | `tom`, namespace `home-staging`, once the owner applies it | `api-staging.enbraile.vip` ([How to Run the API on tom](../../home/site/how-to/run-the-api-on-tom.md)) |
 | pkmn's API on SQLite, and a frontend for it, at staging | `tom`, namespace `pkmn-staging`, once the owner applies it | `api-staging.pkmn.enbraile.vip` and `staging.pkmn.enbraile.vip` ([How to Run the Site's API on tom](../../pkmn/site/how-to/run-the-api-on-tom.md)) |
 | The `Enbraile` bot | `tom`, namespace `dj` | Tailscale Funnel ([The Enbraile Bot → How It Runs](../../home/bot/explanation/bot.md#how-it-runs)) |
@@ -16,7 +18,7 @@ Where the group's apps run, and why. The APIs and their data are moving off Verc
 | The front door, `casper` | an UpCloud server in Madrid | `pangolin.enbraile.vip` and each API's name |
 | Files: pkmn's saves and games, the bot's transcripts, the Showdown asset mirror | Backblaze B2 | presigned URLs, and the Showdown client's rewrites |
 
-Calls between the apps stay in the cluster: pkmn's staging API asks home's staging API for the reader at `home-api.home-staging.svc.cluster.local:8080` and changes identities through home's internal port, 8081, which the Service names and the front door never does.
+Calls between the apps stay in the cluster: production's pkmn API asks home's for the reader at `home-api.home.svc.cluster.local:8080`, changes identities on its internal port 8081, and reaches the Showdown server at `showdown.showdown.svc.cluster.local:8000`; staging's do the same in their own namespaces, as pkmn's staging API asks home's staging API for the reader at `home-api.home-staging.svc.cluster.local:8080` and changes identities through home's internal port, 8081, which the Service names and the front door never does.
 
 `tom` is two Raspberry Pi CM5 boards, arm64, running Talos and Flux. Every image is built for `linux/arm64` on GitHub's arm64 runner, pushed to `ghcr.io`, and rolled out by Flux's image automation, as the bot's is ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)). `.github/workflows/home-api.yml` publishes `enbraile-home-api`, the API with the root site's page in it. `.github/workflows/pkmn-api.yml` publishes three images with one tag: `enbraile-pkmn-api`; `enbraile-pkmn-web`, the frontend built for its own origin with `VITE_ROOT_URL=https://enbraile.vip`, which production runs from the cutover; and `enbraile-pkmn-web-staging`, the same build with staging's API host, until staging goes ([How to Run the Site's API on tom](../../pkmn/site/how-to/run-the-api-on-tom.md#4-get-the-images)).
 
@@ -116,7 +118,7 @@ pkmn's file stayed at 12.1 MB with the copy (6.2 MB without), home's at 78 kB wi
 - **SQLite, one file per app:** with one node and one process per app there is no database server or operator to run, and the porting cost does not weigh for the owner. _(owner, 2026-12-07)_
 - **Every volume has one replica,** the only honest setting with one Longhorn node, on the cluster's default class `longhorn-encrypted`, which a nightly Longhorn backup to Backblaze B2 covers without any label on the volume. _(forced by the cluster, 2026-12-07; the class and the backup as `dloez` set them the same day)_
 - **Longhorn's recurring backups to B2 back up every stateful volume, the bot's included,** and must run, with one restore tested, before production data lands on `tom`. _(owner, 2026-12-07)_
-- **No rollback to Vercel at the cutover:** a bad cutover is fixed forward on `tom` or by restoring a volume. _(owner, 2026-12-07)_
+- **No rollback to Vercel is kept after the cutover:** a bad cutover is fixed forward on `tom` or by restoring a volume. Until the clean-up deletes the frozen Vercel projects, putting the two records back and lifting Neon's freeze is still a rollback, at the cost of every write made on `tom` since ([How to Cut Home and pkmn Over to tom → Rollback](../how-to/cut-home-and-pkmn-over-to-tom.md#rollback)). _(owner, 2026-12-07; the window's door the agent's reading of the same day)_
 - **Each app's port lands on `main` with its Vercel deploys frozen** until its cutover. _(owner, 2026-12-07)_
 - **Monitoring is built in parallel and blocks nothing.** _(owner, 2026-12-07)_
 - **A staging frontend is served from `tom` behind `casper`, beside its API, never by a second Vercel deploy:** pkmn's Vercel project holds production's frozen build, and a staging name on it would mean changing that project ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)). _(the agent's choice from the code, 2026-12-07)_

@@ -7,7 +7,7 @@ Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why
 - Node.js with npm.
 - Docker with Compose, for the local MinIO.
 - The root site's API installed beside it: `npm ci --ignore-scripts` in `home/site/` ([How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md), step 1); the site learns every reader from it.
-- For production, which keeps its last Vercel build over Neon until the API moves to `tom` ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)): access to the owner's Vercel project and its Neon database.
+- For production, which runs on `tom` since 2026-12-08 ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)): `kubectl` pointed at `tom`, and the `dloez` repository. Steps 6 and the Vercel and Neon parts below describe the frozen Vercel project and Neon, kept as the cutover's rollback until the clean-up.
 
 ## Steps
 
@@ -84,7 +84,7 @@ It runs `tsc -b` and then oxlint over `api/`, `scripts/` and `shared/` (`.oxlint
 
 ### 6. Set up production (once)
 
-This and the steps after it describe production as it runs until the API moves to `tom`: the last Vercel build, over Neon. The code on `main` no longer runs there, and the deploy workflow runs only by hand ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)).
+This and the Vercel and Neon steps after it describe production as it ran until the cutover to `tom` on 2026-12-08: the last Vercel build, over Neon, now frozen, with its cron disabled, and kept only as the cutover's rollback until the clean-up. The code on `main` does not run there, and the deploy workflow is never run again ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)).
 
 In the Vercel dashboard, add Neon from the Vercel Marketplace (Launch plan, [The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)) to the project, named `pkmn-site`, in the region `aws-eu-central-1` (Frankfurt), where `vercel.json` runs the function (`fra1`); in Neon keep a production branch and a `dev` branch. The integration may add its own `DATABASE_URL` and branch per preview: keep the variables as in the table below.
 
@@ -226,13 +226,7 @@ npm run dex-es -- apply translated.json
 
 In the code on `main` the API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)); to run it at once, `npm run sweep` from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables, or `node dist/sweep.mjs` in the container ([How to Run the Site's API on tom](run-the-api-on-tom.md), Verification). Both print the keys deleted and how many objects were kept.
 
-Production's last Vercel build still runs it as a Vercel Cron Job, whose runs show under the project's Settings → Cron Jobs in the Vercel dashboard, where Run starts one at once. From a shell, with the production `CRON_SECRET`:
-
-```sh
-curl -s -H "Authorization: Bearer $CRON_SECRET" https://pkmn.enbraile.vip/api/cron/sweep-files
-```
-
-It prints the keys it deleted and how many objects it kept.
+In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`. The frozen Vercel project's own Cron Job stays disabled: against the frozen Neon it would delete every file uploaded since the cutover.
 
 ### Wipe the imported data
 
@@ -247,7 +241,7 @@ It keeps the accounts, the allowlist, the games with their zips and icons, and t
 
 ### 8. Roll back
 
-Use Instant Rollback on the previous production deployment in the Vercel dashboard, or revert the commit and push, which redeploys. A migration is not rolled back: a schema change is undone by a new forward migration, and lost data comes back through Neon's point-in-time restore.
+Revert the commit and push, which builds the images again and Flux rolls them out. A migration is not rolled back: a schema change is undone by a new forward migration, and lost data comes back from Longhorn's nightly backup of `pkmn-api-data` (`dloez`'s `docs/homelab/how-to/test-tom-restore.md` shows the restore).
 
 ### Refresh the export's data
 
@@ -268,5 +262,5 @@ It prints its counts and whether it wrote `data.json`, which it rewrites only wh
 - At `/admin/games`, an admin creates a game, uploads its zip, sees its size and date after a reload, and downloads a file of the same size; `curl -s -o /dev/null -w '%{http_code}' https://pkmn.enbraile.vip/api/games` prints `401`.
 - Signed out, `https://pkmn.enbraile.vip` shows the sign-in page. Signing in with Discord as someone new shows the waiting page; an admin allows them at `/admin/players`, and their reload shows the series; removed, their reload shows the waiting page again. Let in and added to the running series at its form, they are asked to upload their save instead, and land on the series once it is in. Invited at `/admin/players` by their Discord user ID before they sign in, someone new lands straight on the series instead, under the name Discord gives them. `curl -s -o /dev/null -w '%{http_code}' https://pkmn.enbraile.vip/api/players` prints `401`.
 - `curl -s -o /dev/null -w '%{http_code}' https://pkmn.enbraile.vip/api/cron/sweep-files` prints `401`, and the project's Cron Jobs settings list `/api/cron/sweep-files` daily.
-- `curl -sI https://pkmn.enbraile.vip` shows `server: Vercel`.
+- `curl -sI https://pkmn.enbraile.vip` answers `200` with `cache-control: no-cache`, from nginx on `tom`, and `curl -sS https://pkmn.enbraile.vip/api/health` answers `{"ok":true}`.
 - After a push, the page loads a new `/assets/index-*.js` bundle carrying the change.

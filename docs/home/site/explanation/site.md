@@ -8,10 +8,10 @@ Home holds every identity of the group's apps. The other apps learn who the read
 
 ## Where It Runs
 
-The code is moving from Vercel and Neon to the owner's cluster `tom` ([Hosting](../../../general/explanation/hosting.md)), so production and the code in `main` differ until the cutover:
+Since the cutover of 2026-12-08, production (`enbraile.vip`) runs on the owner's cluster `tom`, behind the group's front door `casper` ([Hosting](../../../general/explanation/hosting.md)): a Node server over a SQLite file of its own (`/data/home.db` on the volume `home-api-data`, namespace `home`), which serves the page too, page and API on one origin. Its image is built by `.github/workflows/home-api.yml` on every push to `main` touching `home/site/` and rolled out by Flux's image automation in `dloez`, where its manifest `homelab/apps/tom/home.yaml` sets its variables and the 1Password item `Enbraile - Home API` its secrets ([How to Run the API on tom](../how-to/run-the-api-on-tom.md)). The apex is a DNS-only `CNAME` to `pangolin.enbraile.vip`, which Cloudflare flattens. The data was converted from pkmn's Neon tables at the cutover, sessions included, so nobody was signed out ([How to Cut Home and pkmn Over to tom](../../../general/how-to/cut-home-and-pkmn-over-to-tom.md)).
 
-- **Production** (`enbraile.vip`) is the last Vercel build, made before the port. Its Vercel Function reads pkmn's `user`, `session`, `account` and `verification` tables in Neon, which pkmn's migrations own. `home-site.yml` deploys only when run by hand, and `vercel.json`'s build refuses, so no push replaces it ([Decisions](#decisions)).
-- **The code in `main`** is a Node server over a SQLite file of its own that serves the page too, built as an image for `tom`, to run there at the staging name `api-staging.enbraile.vip` once the owner applies the manifests in `dloez` ([How to Run the API on tom](../how-to/run-the-api-on-tom.md)), and at `enbraile.vip` from the cutover, page and API on one origin.
+- **The Vercel project `enbraile-home`** keeps its last build, over the frozen Neon, as the cutover's rollback until the clean-up deletes it. `home-site.yml` runs only by hand and `vercel.json`'s build refuses, so nothing replaces it ([Decisions](#decisions)).
+- **Staging** runs the same image at `api-staging.enbraile.vip` until the clean-up.
 
 ## The Server
 

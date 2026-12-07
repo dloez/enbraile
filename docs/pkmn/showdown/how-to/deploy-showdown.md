@@ -15,17 +15,15 @@ Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and 
 ### 1. Make the production key pair
 
 ```sh
+umask 077
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/showdown-login.pem
 openssl pkey -in /tmp/showdown-login.pem -pubout -out /tmp/showdown-login.pub
-v=$(awk '{printf "%s\\n", $0}' /tmp/showdown-login.pem)
-printf %s "$v" | npx vercel env add SHOWDOWN_LOGIN_KEY --environment production --sensitive
-unset v
-awk '{printf "%s\\n", $0}' /tmp/showdown-login.pub
-openssl rand -hex 32 | tee /tmp/showdown-secret | tr -d '\n' | npx vercel env add SHOWDOWN_SECRET --environment production --sensitive
-printf %s https://showdown.enbraile.vip | npx vercel env add SHOWDOWN_CLIENT_URL --environment production
+awk '{printf "%s\\n", $0}' /tmp/showdown-login.pem > /tmp/showdown-login.line
+awk '{printf "%s\\n", $0}' /tmp/showdown-login.pub > /tmp/showdown-login-pub.line
+openssl rand -hex 32 > /tmp/showdown-secret
 ```
 
-The private key goes to the `enbraile-pkmn` project's Production variables, piped in so it never reaches a command line, as one line with its newlines written as `\n`. Run it from `pkmn/site/`, which is linked to that project. Keep the public key line `awk` prints, and the shared secret in `/tmp/showdown-secret`, which the site and the server both hold ([The Private Showdown → League Battles](../explanation/showdown.md#league-battles)), for step 3, then `rm /tmp/showdown-login.pem /tmp/showdown-login.pub /tmp/showdown-secret`. `SHOWDOWN_CLIENT_URL` gives the match page its Play and Watch links. The pair is production's own, never the one in a local `.env.local`.
+Each `.line` file is its key on one line, its newlines written as `\n`, which the site and the server turn back into newlines. The private key goes to the `showdown-login-key` field of the 1Password item `Enbraile - Pkmn API` in `Homelab - Tom`, read as the site's `SHOWDOWN_LOGIN_KEY` on `tom` (`homelab/apps/tom/pkmn.yaml` in `dloez`), and the public key to its `showdown-login-public-key`, for step 3. The shared secret in `/tmp/showdown-secret` is held by both the site and the server ([The Private Showdown → League Battles](../explanation/showdown.md#league-battles)); the site reads it from the server's item, so it is stored once, in step 3. Then `rm /tmp/showdown-login.* /tmp/showdown-login-pub.line /tmp/showdown-secret`. The site's `SHOWDOWN_CLIENT_URL`, `https://showdown.enbraile.vip`, gives the match page its Play and Watch links. The pair is production's own, never the one in a local `.env.local`. Until the cutover of 2026-12-08 the private key and the secret were Production variables of the Vercel project `enbraile-pkmn`.
 
 ### 2. Let the Funnel pod in
 
@@ -36,7 +34,7 @@ In the Tailscale admin console:
 
 ### 3. Store the server's secrets
 
-In 1Password, vault `Homelab - Tom`, create an item `showdown-enbraile` with the fields `login-public-key` (step 1's public key line), `site-secret` (step 1's shared secret) and `ts-authkey` (step 2's key).
+In 1Password, vault `Homelab - Tom`, create an item `Enbraile - Showdown` (`showdown-enbraile` until 2026-12-08) with the fields `login-public-key` (step 1's public key line), `site-secret` (step 1's shared secret) and `ts-authkey` (step 2's key).
 
 ### 4. Create the Vercel project
 
@@ -55,7 +53,7 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
 
 1. Copy `homelab/apps/tom/dj.yaml` to `homelab/apps/tom/showdown.yaml`, add it to `homelab/apps/tom/kustomization.yaml`, and change:
    - the namespace to `showdown`, and every `dj` name to `showdown`;
-   - the secret to the `showdown-enbraile` item, with its three fields;
+   - the secret to the `Enbraile - Showdown` item, with its three fields;
    - the image to `ghcr.io/dloez/enbraile-showdown`, under the same image policy marker as dj's;
    - the container port to `8000`, with readiness and liveness probes on `GET /` at that port;
    - the environment to `SHOWDOWN_LOGIN_SERVER=https://pkmn.enbraile.vip/api/showdown/`, `SHOWDOWN_LOGIN_KEY_ALGO=RSA-SHA256`, `SHOWDOWN_LOGIN_PUBLIC_KEY` from the secret's `login-public-key` and `SHOWDOWN_SECRET` from its `site-secret`; `SHOWDOWN_CLIENT_HOST`, the host an uploaded replay's link names, is `showdown.enbraile.vip` when unset, so it is set only for a client elsewhere;
