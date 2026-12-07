@@ -34,7 +34,7 @@ Showdown names a connection only through an assertion, `challenge,userid,usertyp
 
 The client sends the server's challenge as `<key id>|<challenge>`; the route signs only for key id `SHOWDOWN_KEY_ID` (1, which the server's config reads from the same file as `loginserverpublickeyid`) and a challenge of lower-case letters and digits alone, so nothing can slip a field into the signed data.
 
-The route reads the reader from the site's session and answers four acts from a reader's browser:
+The route reads the reader as every site route does, from the root site's answer for their cookie and the site's own row ([The pkmn Site → Accounts](../../site/explanation/site.md#accounts)), and answers four acts from a reader's browser:
 
 - `upkeep`, sent when the client connects: signed out, no name; otherwise the reader's Showdown name and an assertion for it, which the client uses to name itself.
 - `getassertion`, sent when the reader picks a name: an assertion only for their own Showdown name.

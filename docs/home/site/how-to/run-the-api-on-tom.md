@@ -15,13 +15,15 @@ From `home/site/`:
 
 ```sh
 npm ci --ignore-scripts
-cp .env.example .env.local   # set BETTER_AUTH_SECRET (openssl rand -base64 32) and any DISCORD_* values
+cp .env.example .env.local   # set BETTER_AUTH_SECRET and INTERNAL_SECRET (openssl rand -base64 32) and any DISCORD_* values
 npm run gate
 npm start
 curl -sS localhost:8080/api/health
 ```
 
-`npm start` makes `data/home.db` and runs the migrations on the first start. With `AUTH_COOKIE_DOMAIN` unset the cookie belongs to `localhost`.
+`npm start` makes `data/home.db` and runs the migrations on the first start, and listens on 8080 and, with `INTERNAL_SECRET` set, on 8081 for pkmn's internal calls. With `AUTH_COOKIE_DOMAIN` unset the cookie belongs to `localhost`. Beside pkmn, pkmn's `npm run dev` starts this server itself ([How to Run and Deploy the Site](../../../pkmn/site/how-to/run-and-deploy-the-site.md), step 4).
+
+To make an admin in a file, run `npm run admin:create <name>` with `SQLITE_PATH` naming it; on `tom`, only on a converted file before step 7 loads it.
 
 ### 2. Make a converted copy
 
@@ -37,6 +39,7 @@ docker rm -f home-convert
 ```
 
 - `--identities-only` copies `user` and `account` and leaves out `session` and `verification`, as staging needs: nobody's production session works there. The cutover's copy leaves the flag off.
+- Sessions with the user agent `pkmn-site MCP`, the MCP's old access tokens, are never copied ([The Root Site → Decisions](../explanation/site.md#decisions)).
 - The script refuses to write over a file that exists, applies the migrations to the new file, copies the rows with their IDs in one transaction, then runs `foreign_key_check` and `integrity_check` and prints each table's count beside the source's. It exits non-zero if `user` or `account` differ.
 - Times convert to the same milliseconds under any `TZ`: Postgres's zone-less timestamps are read as UTC.
 - The file is closed with its write-ahead log folded in, so `home.db` alone is the whole database. `home.db` here is relative to `home/site/`, where step 7 copies it from; `data/` is the local server's.
@@ -64,6 +67,7 @@ In the `Homelab - Tom` vault, create the item `Enbraile - Home API Staging` with
 | `better-auth-secret` | a new value, `openssl rand -base64 32`. Never production's |
 | `discord-client-id` | the Discord application's client ID |
 | `discord-client-secret` | the Discord application's client secret |
+| `internal-secret` | a new value, `openssl rand -base64 32`, read as `INTERNAL_SECRET` here and as `HOME_INTERNAL_SECRET` by pkmn's staging |
 
 ### 5. Register staging's Discord redirect
 
@@ -75,6 +79,7 @@ In `dloez`, as its how-to for exposing a service says, and with the image of ste
 
 1. The records first: the hostname line in `casper`'s `dns.tf`, merged and applied.
 2. Then the app and its blueprint entry: `homelab/apps/tom/home-api-staging.yaml`, listed in `homelab/apps/tom/kustomization.yaml`, the image automation `homelab/clusters/tom/home-api-image-automation.yaml`, and the `home-api-staging` entry in `homelab/apps/tom/pangolin.yaml`, with Pangolin's SSO off.
+3. The Service names both ports, 8080 and 8081; the blueprint entry names 8080 alone, so the internal API stays inside the cluster.
 
 Never look the hostname up before its records exist.
 
@@ -102,7 +107,7 @@ The old `-wal` and `-shm` files must go with the old file: SQLite would otherwis
 curl -sS -w ' %{http_code}\n' https://api-staging.enbraile.vip/api/health
 ```
 
-answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080`. After the first sign-in the log must not say `Rate limiting could not determine a client IP`: Better Auth's limiter keys on a single address in `X-Forwarded-For`, and if the front door sends a chain instead, every reader shares one bucket until `advanced.ipAddress` is set in `api/_lib/auth.ts`.
+answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080` and `home internal api listening on 8081`. `curl -sS -X POST -w ' %{http_code}\n' https://api-staging.enbraile.vip/internal/identities` answers 404: the internal API is not behind the front door. After the first sign-in the log must not say `Rate limiting could not determine a client IP`: Better Auth's limiter keys on a single address in `X-Forwarded-For`, and if the front door sends a chain instead, every reader shares one bucket until `advanced.ipAddress` is set in `api/_lib/auth.ts`.
 
 Then, in a browser on `https://api-staging.enbraile.vip/api/me` (which answers `{"user":null}` signed out), run in the console:
 
