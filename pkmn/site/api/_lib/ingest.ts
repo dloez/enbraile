@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { EXPORT_REFUSALS, type ExportReport, readExport, type Sheet, type Snapshot } from "../../shared/snapshot.js";
-import { db } from "./db.js";
+import { db, write } from "./db.js";
 import { ExportError, itemFromShowdown, type TmRolls, type World } from "./export/export.js";
 import { exportZipSlot } from "./export/save-zip.js";
 import { deleteObject, putObject, readObject } from "./files.js";
@@ -134,29 +134,29 @@ export async function ingest(raw: RawSave): Promise<Ingested> {
   };
   let previous: { fileKey: string; rolledKey: string | null } | undefined;
   try {
-    previous = await db.transaction(async (tx) => {
-      const [existing] = await tx
+    previous = write((tx) => {
+      const existing = tx
         .select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
         .from(snapshot)
         .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, raw.milestoneId)))
-        .for("update");
-      await tx
-        .insert(snapshot)
+        .get();
+      tx.insert(snapshot)
         .values({ id: crypto.randomUUID(), saveId, milestoneId: raw.milestoneId, ...values })
-        .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values });
-      await tx
-        .update(seriesPlayer)
+        .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values })
+        .run();
+      tx.update(seriesPlayer)
         .set({ needsSave: false })
-        .where(and(eq(seriesPlayer.seriesId, raw.seriesId), eq(seriesPlayer.userId, raw.userId), eq(seriesPlayer.needsSave, true)));
+        .where(and(eq(seriesPlayer.seriesId, raw.seriesId), eq(seriesPlayer.userId, raw.userId), eq(seriesPlayer.needsSave, true)))
+        .run();
       return existing;
     });
   } catch (error) {
     if (rolledKey) await deleteObject(rolledKey).catch(() => undefined);
     throw error;
   }
-  await db.transaction(async (tx) => {
-    await giveRoundTeams(tx, raw.seriesId);
-    await giveCupTeams(tx, raw.seriesId);
+  write((tx) => {
+    giveRoundTeams(tx, raw.seriesId);
+    giveCupTeams(tx, raw.seriesId);
   });
   if (previous && previous.fileKey !== raw.fileKey) await dropIfUnused(previous.fileKey);
   await dropIfUnused(previous?.rolledKey);

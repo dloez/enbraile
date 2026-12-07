@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline";
-import { pool } from "../api/_lib/db.js";
+import { client } from "../api/_lib/db.js";
 import { createAdmin, usernameTaken } from "./accounts.js";
 
 let pipedLines: AsyncIterator<string> | undefined;
@@ -66,4 +66,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  .finally(() => pool.end());
+  .finally(() => client.close());

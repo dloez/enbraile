@@ -2,7 +2,7 @@ import { and, asc, eq, isNotNull, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { allowedChange, invite, type Player } from "../../shared/players.js";
 import { requireAdmin } from "./admin.js";
-import { db } from "./db.js";
+import { db, violates, write } from "./db.js";
 import { abortUploadsUnder, deleteObject, objectsUnder } from "./files.js";
 import { savePrefix } from "./ingest.js";
 import { account, save, seriesPlayer, user } from "./schema.js";
@@ -64,9 +64,9 @@ players.post("/", async (c) => {
     .where(and(eq(account.providerId, "discord"), eq(account.accountId, discordId)));
   if (taken) return c.json({ error: t(c).alreadyPlayer }, 409);
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await tx.insert(user).values({ id, name, email: `${discordId}@discord.invalid`, allowed: true });
-    await tx.insert(account).values({ id: crypto.randomUUID(), userId: id, providerId: "discord", accountId: discordId });
+  write((tx) => {
+    tx.insert(user).values({ id, name, email: `${discordId}@discord.invalid`, allowed: true }).run();
+    tx.insert(account).values({ id: crypto.randomUUID(), userId: id, providerId: "discord", accountId: discordId }).run();
   });
   const row = await one(id);
   return c.json(view(row!), 201);
@@ -93,10 +93,7 @@ players.delete("/:id", async (c) => {
   try {
     await db.delete(user).where(and(eq(user.id, row.id), eq(user.admin, false)));
   } catch (error) {
-    const cause = error instanceof Error && "cause" in error ? error.cause : error;
-    if (typeof cause === "object" && cause !== null && "code" in cause && cause.code === "23503") {
-      return c.json({ error: t(c).changedByHand }, 409);
-    }
+    if (violates(error, "foreignKey")) return c.json({ error: t(c).changedByHand }, 409);
     throw error;
   }
   for (const prefix of prefixes) {

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drawRound, type LeagueMode, metIn, type Pair, type PairsInput, pairsProblem, type PairsProblem, ROUND_TEAM_SIZE } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
-import { db } from "./db.js";
+import { type Tx, write } from "./db.js";
 import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, series, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
 import { insertTeam } from "./teams.js";
 
@@ -9,32 +9,30 @@ export type RoundRefusal = "noRound" | "allOpen" | "cupOpen" | "noDraw" | "notNe
 
 export type RoundMove = { done: true } | { done: false; refused: RoundRefusal };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 type RoundRow = typeof leagueRound.$inferSelect;
 
 function random(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 }
 
-async function leagueOf(tx: Tx, seriesId: string) {
-  await tx.select({ id: series.id }).from(series).where(eq(series.id, seriesId)).for("update");
-  const milestones = await tx
+function leagueOf(tx: Tx, seriesId: string) {
+  const milestones = tx
     .select({ id: milestone.id })
     .from(milestone)
     .where(and(eq(milestone.seriesId, seriesId), eq(milestone.mark, "round")))
-    .orderBy(asc(milestone.position));
-  const rows = await tx.select().from(leagueRound).where(eq(leagueRound.seriesId, seriesId));
-  const matches = rows.length ? await tx.select().from(leagueMatch).where(inArray(leagueMatch.roundId, rows.map((r) => r.id))) : [];
+    .orderBy(asc(milestone.position))
+    .all();
+  const rows = tx.select().from(leagueRound).where(eq(leagueRound.seriesId, seriesId)).all();
+  const matches = rows.length ? tx.select().from(leagueMatch).where(inArray(leagueMatch.roundId, rows.map((r) => r.id))).all() : [];
   const rounds = milestones.flatMap((m, index) => {
     const row = rows.find((r) => r.milestoneId === m.id);
     return row ? [{ number: index + 1, row, matches: matches.filter((match) => match.roundId === row.id).map((match) => ({ a: match.playerA, b: match.playerB })) }] : [];
   });
-  const players = (await tx.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, seriesId))).map((p) => p.id);
+  const players = tx.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, seriesId)).all().map((p) => p.id);
   return { milestones, rounds, players: players.sort(), unopened: milestones.filter((m) => !rows.some((r) => r.milestoneId === m.id)) };
 }
 
-type League = Awaited<ReturnType<typeof leagueOf>>;
+type League = ReturnType<typeof leagueOf>;
 
 function before(league: League, except: RoundRow | null) {
   const others = league.rounds.filter((r) => r.row.id !== except?.id);
@@ -43,42 +41,45 @@ function before(league: League, except: RoundRow | null) {
   return { met, rested };
 }
 
-async function writePairs(tx: Tx, roundId: string, pairs: readonly Pair[]) {
-  const old = await tx.select({ id: leagueMatch.id }).from(leagueMatch).where(eq(leagueMatch.roundId, roundId));
+function writePairs(tx: Tx, roundId: string, pairs: readonly Pair[]): void {
+  const old = tx.select({ id: leagueMatch.id }).from(leagueMatch).where(eq(leagueMatch.roundId, roundId)).all();
   const kept = old.length
-    ? await tx
+    ? tx
         .update(team)
         .set({ matchId: null })
         .where(inArray(team.matchId, old.map((m) => m.id)))
         .returning({ id: team.id, ownerId: team.ownerId })
+        .all()
     : [];
-  await tx.delete(leagueMatch).where(eq(leagueMatch.roundId, roundId));
+  tx.delete(leagueMatch).where(eq(leagueMatch.roundId, roundId)).run();
   const made = pairs.map(([a, b], position) => ({ id: crypto.randomUUID(), roundId, position, playerA: a, playerB: b }));
-  if (made.length > 0) await tx.insert(leagueMatch).values(made);
+  if (made.length > 0) tx.insert(leagueMatch).values(made).run();
   for (const one of kept) {
     const home = made.find((m) => m.playerA === one.ownerId || m.playerB === one.ownerId);
-    if (home) await tx.update(team).set({ matchId: home.id }).where(eq(team.id, one.id));
-    else await tx.delete(team).where(eq(team.id, one.id));
+    if (home) tx.update(team).set({ matchId: home.id }).where(eq(team.id, one.id)).run();
+    else tx.delete(team).where(eq(team.id, one.id)).run();
   }
-  const [held] = await tx.select({ seriesId: leagueRound.seriesId }).from(leagueRound).where(eq(leagueRound.id, roundId));
-  if (held) await giveRoundTeams(tx, held.seriesId);
+  const held = tx.select({ seriesId: leagueRound.seriesId }).from(leagueRound).where(eq(leagueRound.id, roundId)).get();
+  if (held) giveRoundTeams(tx, held.seriesId);
 }
 
-export async function giveRoundTeams(tx: Tx, seriesId: string): Promise<void> {
-  const [row] = await tx.select({ pool: series.pool }).from(series).where(eq(series.id, seriesId)).for("update");
+export function giveRoundTeams(tx: Tx, seriesId: string): void {
+  const row = tx.select({ pool: series.pool }).from(series).where(eq(series.id, seriesId)).get();
   if (!row) return;
-  const rounds = await tx
+  const rounds = tx
     .select({ id: leagueRound.id, milestoneId: leagueRound.milestoneId, milestone: milestone.name })
     .from(leagueRound)
     .innerJoin(milestone, eq(milestone.id, leagueRound.milestoneId))
-    .where(eq(leagueRound.seriesId, seriesId));
+    .where(eq(leagueRound.seriesId, seriesId))
+    .all();
   if (rounds.length === 0) return;
-  const matches = await tx
+  const matches = tx
     .select({ id: leagueMatch.id, roundId: leagueMatch.roundId, a: leagueMatch.playerA, b: leagueMatch.playerB })
     .from(leagueMatch)
-    .where(and(inArray(leagueMatch.roundId, rounds.map((r) => r.id)), isNull(leagueMatch.gamesA)));
+    .where(and(inArray(leagueMatch.roundId, rounds.map((r) => r.id)), isNull(leagueMatch.gamesA)))
+    .all();
   if (matches.length === 0) return;
-  const made = await tx
+  const made = tx
     .select({
       id: team.id,
       matchId: team.matchId,
@@ -87,12 +88,14 @@ export async function giveRoundTeams(tx: Tx, seriesId: string): Promise<void> {
       sources: sql<number>`(select count(*) from ${teamSource} where ${teamSource.teamId} = ${team.id})`.mapWith(Number),
     })
     .from(team)
-    .where(inArray(team.matchId, matches.map((m) => m.id)));
-  const sheets = await tx
+    .where(inArray(team.matchId, matches.map((m) => m.id)))
+    .all();
+  const sheets = tx
     .select({ player: save.userId, milestoneId: snapshot.milestoneId, id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(eq(save.seriesId, seriesId), inArray(snapshot.milestoneId, rounds.map((r) => r.milestoneId))));
+    .where(and(eq(save.seriesId, seriesId), inArray(snapshot.milestoneId, rounds.map((r) => r.milestoneId))))
+    .all();
   for (const match of matches) {
     const round = rounds.find((r) => r.id === match.roundId)!;
     for (const owner of [match.a, match.b]) {
@@ -100,10 +103,10 @@ export async function giveRoundTeams(tx: Tx, seriesId: string): Promise<void> {
       if (!sheet) continue;
       const have = made.find((one) => one.matchId === match.id && one.ownerId === owner);
       if (have) {
-        if (have.sources === 0 && !have.anyPokemon) await tx.insert(teamSource).values({ teamId: have.id, snapshotId: sheet.id, position: 0 });
+        if (have.sources === 0 && !have.anyPokemon) tx.insert(teamSource).values({ teamId: have.id, snapshotId: sheet.id, position: 0 }).run();
         continue;
       }
-      await insertTeam(tx, {
+      insertTeam(tx, {
         id: crypto.randomUUID(),
         ownerId: owner,
         name: `${round.milestone} team`,
@@ -117,58 +120,58 @@ export async function giveRoundTeams(tx: Tx, seriesId: string): Promise<void> {
   }
 }
 
-export function openRound(seriesId: string, mode: LeagueMode): Promise<RoundMove> {
-  return db.transaction(async (tx) => {
-    const league = await leagueOf(tx, seriesId);
+export function openRound(seriesId: string, mode: LeagueMode): RoundMove {
+  return write((tx): RoundMove => {
+    const league = leagueOf(tx, seriesId);
     const [next] = league.unopened;
     if (!next) return { done: false, refused: "allOpen" };
-    const [held] = await tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId));
+    const held = tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId)).get();
     if (held) return { done: false, refused: "cupOpen" };
     const { met, rested } = before(league, null);
     const drawn = drawRound(league.players, new Set(met.keys()), rested, league.unopened.length, random);
     if (!drawn) return { done: false, refused: "noDraw" };
     const id = crypto.randomUUID();
-    await tx.insert(leagueRound).values({ id, seriesId, milestoneId: next.id, mode, byeId: drawn.bye });
-    await writePairs(tx, id, drawn.pairs);
+    tx.insert(leagueRound).values({ id, seriesId, milestoneId: next.id, mode, byeId: drawn.bye }).run();
+    writePairs(tx, id, drawn.pairs);
     return { done: true };
   });
 }
 
-async function newest(tx: Tx, league: League, number: number): Promise<RoundRow | RoundRefusal> {
+function newest(tx: Tx, league: League, number: number): RoundRow | RoundRefusal {
   const round = league.rounds.find((r) => r.number === number);
   if (!round) return "noRound";
   if (round !== league.rounds.at(-1)) return "notNewest";
-  const matches = await tx.select().from(leagueMatch).where(eq(leagueMatch.roundId, round.row.id));
+  const matches = tx.select().from(leagueMatch).where(eq(leagueMatch.roundId, round.row.id)).all();
   if (matches.some((m) => m.gamesA !== null)) return "started";
   const ids = matches.map((m) => m.id);
-  const [game] = ids.length ? await tx.select({ id: leagueGame.id }).from(leagueGame).where(inArray(leagueGame.matchId, ids)).limit(1) : [];
+  const game = ids.length ? tx.select({ id: leagueGame.id }).from(leagueGame).where(inArray(leagueGame.matchId, ids)).limit(1).get() : undefined;
   return game ? "started" : round.row;
 }
 
-export function redrawRound(seriesId: string, number: number): Promise<RoundMove> {
-  return db.transaction(async (tx) => {
-    const league = await leagueOf(tx, seriesId);
-    const round = await newest(tx, league, number);
+export function redrawRound(seriesId: string, number: number): RoundMove {
+  return write((tx): RoundMove => {
+    const league = leagueOf(tx, seriesId);
+    const round = newest(tx, league, number);
     if (typeof round === "string") return { done: false, refused: round };
     const { met, rested } = before(league, round);
     const drawn = drawRound(league.players, new Set(met.keys()), rested, league.unopened.length + 1, random);
     if (!drawn) return { done: false, refused: "noDraw" };
-    await tx.update(leagueRound).set({ byeId: drawn.bye }).where(eq(leagueRound.id, round.id));
-    await writePairs(tx, round.id, drawn.pairs);
+    tx.update(leagueRound).set({ byeId: drawn.bye }).where(eq(leagueRound.id, round.id)).run();
+    writePairs(tx, round.id, drawn.pairs);
     return { done: true };
   });
 }
 
-export function setPairs(seriesId: string, number: number, input: PairsInput): Promise<RoundMove> {
-  return db.transaction(async (tx) => {
-    const league = await leagueOf(tx, seriesId);
-    const round = await newest(tx, league, number);
+export function setPairs(seriesId: string, number: number, input: PairsInput): RoundMove {
+  return write((tx): RoundMove => {
+    const league = leagueOf(tx, seriesId);
+    const round = newest(tx, league, number);
     if (typeof round === "string") return { done: false, refused: round };
     const { met } = before(league, round);
     const problem = pairsProblem(league.players, input.pairs, input.bye, met);
     if (problem) return { done: false, refused: problem };
-    await tx.update(leagueRound).set({ byeId: input.bye }).where(eq(leagueRound.id, round.id));
-    await writePairs(tx, round.id, input.pairs);
+    tx.update(leagueRound).set({ byeId: input.bye }).where(eq(leagueRound.id, round.id)).run();
+    writePairs(tx, round.id, input.pairs);
     return { done: true };
   });
 }

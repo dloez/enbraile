@@ -1,9 +1,9 @@
 import { and, asc, count, eq, getTableColumns, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
-import { alias, type AnyPgTable } from "drizzle-orm/pg-core";
+import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist } from "../../shared/series.js";
 import { auth } from "./auth.js";
-import { db } from "./db.js";
+import { db, folded } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
 
 export type FullSeriesRow = typeof series.$inferSelect;
@@ -16,7 +16,7 @@ export { seriesColumns };
 
 export type Viewer = { id: string; admin?: boolean | null };
 
-const aliased = <T extends AnyPgTable>(table: T, name: string) => ({ as: sql`${table} ${sql.identifier(name)}`, columns: alias(table, name) });
+const aliased = <T extends AnySQLiteTable>(table: T, name: string) => ({ as: sql`${table} ${sql.identifier(name)}`, columns: alias(table, name) });
 
 const shownMatch = aliased(leagueMatch, "shown_match");
 const shownCup = aliased(cup, "shown_cup");
@@ -32,7 +32,7 @@ export const leagueTeam = (): SQL => or(isNotNull(team.matchId), isNotNull(team.
 
 export const freeTeam = (): SQL => and(isNull(team.matchId), isNull(team.cupId))!;
 
-export function revealed(): SQL {
+export function revealed(): SQL<boolean> {
   const [m, r, c] = [shownMatch.columns, shownRound.columns, shownCup.columns];
   const e = cupEntrant;
   const locked = lockedTeam.columns;
@@ -42,7 +42,7 @@ export function revealed(): SQL {
   or exists (select 1 from ${shownCup.as}
     where ${c.id} = ${team.cupId} and ${c.mode} = 'open' and ${c.state} = 'started' and not exists (select 1 from ${e}
       where ${e.cupId} = ${c.id} and not exists (select 1 from ${lockedTeam.as}
-        where ${locked.cupId} = ${e.cupId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`;
+        where ${locked.cupId} = ${e.cupId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`.mapWith(Boolean);
 }
 
 async function closedCupTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
@@ -261,7 +261,7 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
     .from(seriesPlayer)
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
     .where(eq(seriesPlayer.seriesId, seriesId))
-    .orderBy(asc(user.name));
+    .orderBy(asc(folded(user.name)));
   const saves = await db
     .select({ userId: save.userId, progress: milestone.name, progressSetBy: save.progressSetBy, progressSetAt: save.progressSetAt })
     .from(save)
@@ -277,14 +277,14 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
       faintedSet: snapshot.faintedSet,
       faintedSetBy: snapshot.faintedSetBy,
       faintedSetAt: snapshot.faintedSetAt,
-      livesLeft: sql<number | null>`(${snapshot.data}->'lives'->>'left')::int`,
-      livesStart: sql<number | null>`(${snapshot.data}->'lives'->>'start')::int`,
+      livesLeft: sql<number | null>`cast(${snapshot.data} ->> '$.lives.left' as integer)`,
+      livesStart: sql<number | null>`cast(${snapshot.data} ->> '$.lives.start' as integer)`,
       livesSet: snapshot.livesSet,
       livesSetBy: snapshot.livesSetBy,
       livesSetAt: snapshot.livesSetAt,
       movedBy: snapshot.movedBy,
       movedAt: snapshot.movedAt,
-      playTime: sql<number | null>`(${snapshot.data}->>'playTime')::float8`,
+      playTime: sql<number | null>`cast(${snapshot.data} ->> '$.playTime' as real)`,
       rolledKey: snapshot.rolledKey,
       missing: snapshot.missing,
     })

@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { toID } from "@pkmn/dex";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as z from "zod";
-import { db, pool } from "../api/_lib/db.js";
+import { client, db, write } from "../api/_lib/db.js";
 import { importMatch } from "../api/_lib/match.js";
 import { account, leagueRound, leagueTry, milestone, save, series, seriesPlayer, team, user } from "../api/_lib/schema.js";
 import { insertTeam } from "../api/_lib/teams.js";
@@ -351,23 +351,23 @@ async function main() {
   const importedAt = new Date();
   const hatched = data.players.map((player) => ({ player: siteId.get(player.id)!, name: player.name, count: player.eggs.hatched }));
 
-  const written = await db.transaction(async (tx) => {
-    await tx.delete(leagueTry).where(eq(leagueTry.seriesId, target.id));
-    if (tried.length > 0) await tx.delete(team).where(inArray(team.id, tried.map((one) => one.team.id)));
-    await tx.delete(leagueRound).where(eq(leagueRound.seriesId, target.id));
-    await tx.insert(seriesPlayer).values([...siteId.values()].map((userId) => ({ seriesId: target.id, userId }))).onConflictDoNothing();
+  const written = write((tx) => {
+    tx.delete(leagueTry).where(eq(leagueTry.seriesId, target.id)).run();
+    if (tried.length > 0) tx.delete(team).where(inArray(team.id, tried.map((one) => one.team.id))).run();
+    tx.delete(leagueRound).where(eq(leagueRound.seriesId, target.id)).run();
+    tx.insert(seriesPlayer).values([...siteId.values()].map((userId) => ({ seriesId: target.id, userId }))).onConflictDoNothing().run();
     for (const { round, matches } of rows) {
-      await tx.insert(leagueRound).values(round);
+      tx.insert(leagueRound).values(round).run();
       for (const { match, games } of matches) {
-        const loaded = await importMatch(tx, match, games);
+        const loaded = importMatch(tx, match, games);
         if (!loaded.done) throw new Error(`Match ${match.id} was refused: ${loaded.refused}`);
       }
     }
-    for (const one of rows.flatMap((r) => r.matches.flatMap((m) => m.teams))) await insertTeam(tx, one.team);
-    await giveRoundTeams(tx, target.id);
+    for (const one of rows.flatMap((r) => r.matches.flatMap((m) => m.teams))) insertTeam(tx, one.team);
+    giveRoundTeams(tx, target.id);
     for (const one of tried) {
-      await insertTeam(tx, one.team);
-      await tx.insert(leagueTry).values(one.row);
+      insertTeam(tx, one.team);
+      tx.insert(leagueTry).values(one.row).run();
     }
     return tx
       .insert(save)
@@ -387,7 +387,8 @@ async function main() {
         set: { hatchedSet: sql`excluded.hatched_set`, hatchedSetBy: null, hatchedSetAt: importedAt, hatchedImported: true },
         setWhere: isNull(save.hatchedSetBy),
       })
-      .returning({ player: save.userId });
+      .returning({ player: save.userId })
+      .all();
   });
   const fromApp = new Set(written.map((one) => one.player));
   const kept = hatched.filter((one) => !fromApp.has(one.player));
@@ -425,4 +426,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  .finally(() => pool.end());
+  .finally(() => client.close());

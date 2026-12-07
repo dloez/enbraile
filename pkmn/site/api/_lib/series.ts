@@ -1,15 +1,15 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import type { OwedSeries, SeriesBanner, SeriesPage } from "../../shared/series.js";
-import { db } from "./db.js";
+import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, gameOf, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
-import { listFields } from "./snapshot-parts.js";
+import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 
@@ -143,12 +143,12 @@ seriesRoutes.get("/:number/search", async (c) => {
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
     .innerJoin(user, eq(user.id, save.userId))
     .where(eq(save.seriesId, row.id))
-    .orderBy(asc(user.name), asc(milestone.position));
+    .orderBy(asc(folded(user.name)), asc(milestone.position));
   const seen = await savesSeenBy(reader, [row.id]);
   const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
   const boxes = latest.size
     ? await db
-        .select({ id: snapshot.id, pokemon: sql<Snapshot["pokemon"]>`${snapshot.data}->'pokemon'` })
+        .select({ id: snapshot.id, pokemon: documentPart<Snapshot["pokemon"]>("$.pokemon") })
         .from(snapshot)
         .where(inArray(snapshot.id, [...latest.values()].map((t) => t.snapshotId)))
     : [];
@@ -181,10 +181,10 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
     .select({
       milestoneId: snapshot.milestoneId,
       milestone: milestone.name,
-      playTime: sql<Snapshot["playTime"]>`${snapshot.data}->'playTime'`,
-      trainer: sql<Snapshot["trainer"]>`${snapshot.data}->'trainer'`,
-      pokedex: sql<Snapshot["pokedex"]>`${snapshot.data}->'pokedex'`,
-      records: sql<Snapshot["records"]>`${snapshot.data}->'records'`,
+      playTime: documentPart<Snapshot["playTime"]>("$.playTime"),
+      trainer: documentPart<Snapshot["trainer"]>("$.trainer"),
+      pokedex: documentPart<Snapshot["pokedex"]>("$.pokedex"),
+      records: documentPart<Snapshot["records"]>("$.records"),
       fainted: listFields("fainted", "species", "gameSpecies", "nickname", "level", "personalId"),
       faintedSet: snapshot.faintedSet,
     })

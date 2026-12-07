@@ -4,10 +4,10 @@ import { hatchedInput } from "../../shared/league.js";
 import { faintedInput, livesInput, moveInput, progressInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, violates, write } from "./db.js";
 import { giveCupTeams } from "./cup.js";
 import { giveRoundTeams } from "./rounds.js";
-import { copySuffix, holdLeague, standsOn, startOver } from "./teams.js";
+import { copySuffix, standsOn, startOver } from "./teams.js";
 import { dropIfUnused, saveFor } from "./ingest.js";
 import { milestone, save, snapshot } from "./schema.js";
 import { findShown, plays, viewer } from "./series-data.js";
@@ -71,17 +71,12 @@ async function milestoneNamed(seriesId: string, name: string) {
 
 async function snapshotAt(found: Target, name: string) {
   const [row] = await db
-    .select({ id: snapshot.id, saveId: snapshot.saveId, milestoneId: snapshot.milestoneId, fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey, livesOn: sql<boolean>`jsonb_typeof(${snapshot.data}->'lives') = 'object'` })
+    .select({ id: snapshot.id, saveId: snapshot.saveId, milestoneId: snapshot.milestoneId, fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey, livesOn: sql<boolean>`json_type(${snapshot.data}, '$.lives') = 'object'`.mapWith(Boolean) })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, found.seriesId), eq(save.userId, found.playerId), eq(milestone.name, name)));
   return row;
-}
-
-function taken(error: unknown): boolean {
-  const cause = error instanceof Error && "cause" in error ? error.cause : error;
-  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "23505";
 }
 
 export const overrides = new Hono();
@@ -187,19 +182,18 @@ overrides.post("/:number/trainers/:player/snapshots/:milestone/move", requireAdm
   if (other) return c.json({ error: occupied }, 409);
   const suffix = copySuffix(c);
   try {
-    const refused = await db.transaction(async (tx) => {
-      await holdLeague(tx, found.seriesId);
-      const stands = await standsOn(tx, held.id, false);
+    const refused = write((tx) => {
+      const stands = standsOn(tx, held.id, false);
       if (stands) return stands;
-      await tx.update(snapshot).set({ milestoneId: chosen.id, movedBy: found.adminId, movedAt: new Date() }).where(eq(snapshot.id, held.id));
-      await startOver(tx, found.seriesId, held.id, suffix, chosen.id);
-      await giveRoundTeams(tx, found.seriesId);
-      await giveCupTeams(tx, found.seriesId);
+      tx.update(snapshot).set({ milestoneId: chosen.id, movedBy: found.adminId, movedAt: new Date() }).where(eq(snapshot.id, held.id)).run();
+      startOver(tx, found.seriesId, held.id, suffix, chosen.id);
+      giveRoundTeams(tx, found.seriesId);
+      giveCupTeams(tx, found.seriesId);
       return null;
     });
     if (refused) return c.json({ error: t(c)[refused] }, 409);
   } catch (error) {
-    if (taken(error)) return c.json({ error: occupied }, 409);
+    if (violates(error, "unique")) return c.json({ error: occupied }, 409);
     throw error;
   }
   return c.json({});
@@ -211,14 +205,13 @@ overrides.delete("/:number/trainers/:player/snapshots/:milestone", requireAdmin,
   const held = await snapshotAt(found, c.req.param("milestone"));
   if (!held) return c.json({ error: t(c).noSnapAtMilestone }, 404);
   const suffix = copySuffix(c);
-  const refused = await db.transaction(async (tx) => {
-    await holdLeague(tx, found.seriesId);
-    const stands = await standsOn(tx, held.id, true);
+  const refused = write((tx) => {
+    const stands = standsOn(tx, held.id, true);
     if (stands) return stands;
-    await startOver(tx, found.seriesId, held.id, suffix, null);
-    await tx.delete(snapshot).where(eq(snapshot.id, held.id));
-    await giveRoundTeams(tx, found.seriesId);
-    await giveCupTeams(tx, found.seriesId);
+    startOver(tx, found.seriesId, held.id, suffix, null);
+    tx.delete(snapshot).where(eq(snapshot.id, held.id)).run();
+    giveRoundTeams(tx, found.seriesId);
+    giveCupTeams(tx, found.seriesId);
     return null;
   });
   if (refused) return c.json({ error: t(c)[refused] }, 409);

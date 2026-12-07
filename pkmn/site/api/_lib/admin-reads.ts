@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireAdmin } from "./admin.js";
-import { db } from "./db.js";
+import { db, ascNullsLast } from "./db.js";
+import { documentPart } from "./snapshot-parts.js";
 import { readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
@@ -48,7 +49,7 @@ const snapshotDetails = {
   faintedSet: snapshot.faintedSet,
   faintedSetBy: snapshot.faintedSetBy,
   faintedSetAt: snapshot.faintedSetAt,
-  lives: sql<Snapshot["lives"]>`${snapshot.data}->'lives'`,
+  lives: documentPart<Snapshot["lives"]>("$.lives"),
   livesSet: snapshot.livesSet,
   livesSetBy: snapshot.livesSetBy,
   livesSetAt: snapshot.livesSetAt,
@@ -152,7 +153,7 @@ adminReads.get("/league/:number", async (c) => {
         db.select().from(leagueGame).where(inArray(leagueGame.matchId, matchIds)).orderBy(asc(leagueGame.number)),
         db.select().from(gameSide).where(inArray(gameSide.matchId, matchIds)).orderBy(asc(gameSide.number)),
         db.select({ id: team.id, name: team.name, ownerId: team.ownerId, matchId: team.matchId, lockedAt: team.lockedAt, lockedBy: team.lockedBy }).from(team).where(inArray(team.matchId, matchIds)),
-        db.select().from(showdownBattle).where(inArray(showdownBattle.matchId, matchIds)).orderBy(asc(showdownBattle.number), asc(showdownBattle.endedAt)),
+        db.select().from(showdownBattle).where(inArray(showdownBattle.matchId, matchIds)).orderBy(ascNullsLast(showdownBattle.number), asc(showdownBattle.endedAt)),
       ])
     : [[], [], [], []];
   const cupTeams = theCup

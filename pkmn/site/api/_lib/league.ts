@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias } from "drizzle-orm/sqlite-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
 import { showdownBattleRoom } from "../../shared/showdown.js";
@@ -61,14 +61,15 @@ import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from 
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
-import { db } from "./db.js";
+import { readClock } from "./clock.js";
+import { db, type Tx, write } from "./db.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { startWhenReady } from "./showdown-ready.js";
-import { pokemonFields } from "./snapshot-parts.js";
+import { hatchedIn, pokemonFields } from "./snapshot-parts.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -194,22 +195,25 @@ export const league = new Hono();
 
 const setter = alias(user, "setter");
 
-const hatchedIn = (list: "pokemon" | "fainted") =>
-  sql`(select count(*) from jsonb_array_elements(${snapshot.data}->${sql.raw(`'${list}'`)}) as mon where jsonb_typeof(mon->'details'->'obtained'->'hatchedAt') = 'number')`;
-
 async function hatchedOf(seriesId: string, players: string[]): Promise<HatchedEggs[]> {
   if (players.length === 0) return [];
-  const saved = await db
-    .selectDistinctOn([save.userId], {
+  const ranked = db
+    .select({
       player: save.userId,
-      count: sql<number>`${hatchedIn("pokemon")} + ${hatchedIn("fainted")}`.mapWith(Number),
+      id: snapshot.id,
       at: snapshot.takenAt,
+      rank: sql<number>`row_number() over (partition by ${save.userId} order by ${milestone.position} desc)`.as("rank"),
     })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, seriesId), inArray(save.userId, players)))
-    .orderBy(save.userId, desc(milestone.position));
+    .as("ranked");
+  const saved = await db
+    .select({ player: ranked.player, count: sql<number>`${hatchedIn("pokemon")} + ${hatchedIn("fainted")}`.mapWith(Number), at: ranked.at })
+    .from(ranked)
+    .innerJoin(snapshot, eq(snapshot.id, ranked.id))
+    .where(eq(ranked.rank, 1));
   const set = await db
     .select({ player: save.userId, count: save.hatchedSet, by: setter.name, at: save.hatchedSetAt, imported: save.hatchedImported })
     .from(save)
@@ -452,7 +456,7 @@ async function matchTeams(
   const inCup = round === null;
   const seen = await teamsSeenBy(reader);
   const held = await db
-    .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})` : sql<boolean>`true` })
+    .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})`.mapWith(Boolean) : sql<boolean>`1`.mapWith(Boolean) })
     .from(team)
     .where(teamsOn({ id: matchId, cupId: inCup ? await cupIdOf(matchId) : null, playerA: players.a, playerB: players.b }));
   const shownIds = held.filter((one) => one.seen).map((one) => one.id);
@@ -617,8 +621,7 @@ function summariesOf(
 league.get("/:number/league/clock", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const [held] = await db.execute<{ clock: string }>(sql`select last_value::text || case when is_called then '' else '-' end as clock from league_clock`).then((result) => result.rows);
-  return c.json({ clock: held?.clock ?? "" } satisfies LeagueClock);
+  return c.json({ clock: readClock(db) } satisfies LeagueClock);
 });
 
 league.get("/:number/league/matches/:id", async (c) => {
@@ -659,7 +662,7 @@ function refusalText(c: Context, refused: Refusal): string {
   return refused === "pick" ? said.pick(CUP_BROUGHT) : said[refused];
 }
 
-async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: string) => Promise<Move>) {
+async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: string) => Move) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number") ?? "", true);
@@ -674,7 +677,7 @@ async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: 
   return c.json(await matchOf(row, matchId, reader));
 }
 
-async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: string, make: (matchId: string, number: number, input: z.infer<S>, by: string) => Promise<Move>) {
+async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: string, make: (matchId: string, number: number, input: z.infer<S>, by: string) => Move | Promise<Move>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number") ?? "", !!reader.admin);
@@ -721,7 +724,7 @@ const roundStatus: Record<RoundRefusal, 400 | 404 | 409> = {
   met: 409,
 };
 
-async function roundMove(c: Context, make: (seriesId: string) => Promise<RoundMove | null>) {
+async function roundMove(c: Context, make: (seriesId: string) => RoundMove | null | Promise<RoundMove | null>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number") ?? "", true);
@@ -815,7 +818,7 @@ league.get("/:number/league/cup/teams", async (c) => {
   const { seeds } = await cupState(db, held.id);
   const seen = await teamsSeenBy(reader);
   const owned = await db
-    .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})` : sql<boolean>`true` })
+    .select({ id: team.id, name: team.name, ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt, seen: seen ? sql<boolean>`(${seen})`.mapWith(Boolean) : sql<boolean>`1`.mapWith(Boolean) })
     .from(team)
     .where(eq(team.cupId, held.id));
   const shownIds = owned.filter((one) => one.seen).map((one) => one.id);
@@ -836,8 +839,6 @@ const filled = (slots: TeamSlots) => slots.filter((member) => member !== null);
 
 type TryTeam = TryInput["team"];
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<{ slots: TeamSlots } | Response> {
   let slots: TeamSlots;
   if ("id" in picked) {
@@ -853,14 +854,14 @@ async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<
   return { slots };
 }
 
-async function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: SeriesRow["pool"], by: string): Promise<string> {
+function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: SeriesRow["pool"], by: string): string {
   if ("id" in picked) {
-    await lockTryTeam(tx, picked.id, by);
+    lockTryTeam(tx, picked.id, by);
     return picked.id;
   }
-  const names = await tx.select({ name: team.name }).from(team).where(eq(team.ownerId, player));
+  const names = tx.select({ name: team.name }).from(team).where(eq(team.ownerId, player)).all();
   const id = crypto.randomUUID();
-  await insertTeam(tx, {
+  insertTeam(tx, {
     id,
     ownerId: player,
     name: nextTeamName(names.map((n) => n.name), t(c).tryTeam),
@@ -890,9 +891,10 @@ league.post("/:number/league/tries", async (c) => {
   const members = filled(read.slots);
   if (input.fell.length !== members.length) return c.json({ error: t(c).badTry }, 400);
   if (fellProblem(input.combatsWon, input.fell)) return c.json({ error: t(c).fell }, 400);
-  await db.transaction(async (tx) => {
-    const teamId = await placeTryTeam(c, tx, input.team, player, row.pool, reader.id);
-    await tx.insert(leagueTry).values({
+  write((tx) => {
+    const teamId = placeTryTeam(c, tx, input.team, player, row.pool, reader.id);
+    tx.insert(leagueTry)
+      .values({
       id: crypto.randomUUID(),
       seriesId: row.id,
       playerId: player,
@@ -900,7 +902,8 @@ league.post("/:number/league/tries", async (c) => {
       combatsWon: input.combatsWon,
       members: members.map((member, at) => ({ species: member.species, fell: input.fell[at] ?? null })),
       loggedBy: reader.id,
-    });
+      })
+      .run();
   });
   return c.json(await leagueOf(row, reader));
 });
@@ -934,21 +937,21 @@ league.put("/:number/league/tries/:id", (c) =>
     }
     if (input.fell.length !== species.length) return c.json({ error: t(c).badTry }, 400);
     if (fellProblem(input.combatsWon, input.fell)) return c.json({ error: t(c).fell }, 400);
-    await db.transaction(async (tx) => {
+    write((tx) => {
       let teamId = held.teamId;
       if (picked) {
-        teamId = await placeTryTeam(c, tx, picked, held.playerId, row.pool, reader.id);
+        teamId = placeTryTeam(c, tx, picked, held.playerId, row.pool, reader.id);
         if (held.teamId && held.teamId !== teamId) {
-          const [other] = await tx
+          const other = tx
             .select({ id: leagueTry.id })
             .from(leagueTry)
             .where(and(eq(leagueTry.teamId, held.teamId), ne(leagueTry.id, id)))
-            .limit(1);
-          if (!other) await tx.update(team).set({ lockedAt: null, lockedBy: null, private: true }).where(eq(team.id, held.teamId));
+            .limit(1)
+            .get();
+          if (!other) tx.update(team).set({ lockedAt: null, lockedBy: null, private: true }).where(eq(team.id, held.teamId)).run();
         }
       }
-      await tx
-        .update(leagueTry)
+      tx.update(leagueTry)
         .set({
           teamId,
           combatsWon: input.combatsWon,
@@ -956,7 +959,8 @@ league.put("/:number/league/tries/:id", (c) =>
           editedBy: reader.id,
           editedAt: new Date(),
         })
-        .where(eq(leagueTry.id, id));
+        .where(eq(leagueTry.id, id))
+        .run();
     });
     return null;
   }),

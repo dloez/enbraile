@@ -2,7 +2,7 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { isDefaultTag, newTagInput, pokemonTagsInput, type TagsPage } from "../../shared/tags.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, write, folded } from "./db.js";
 import { playerTag, pokemonSet, pokemonTag } from "./schema.js";
 import { viewer } from "./series-data.js";
 import { says } from "./i18n.js";
@@ -40,7 +40,7 @@ async function nameTaken(ownerId: string, name: string, except?: string): Promis
 tags.get("/", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const custom = await db.select({ id: playerTag.id, name: playerTag.name }).from(playerTag).where(eq(playerTag.ownerId, reader.id)).orderBy(asc(playerTag.name));
+  const custom = await db.select({ id: playerTag.id, name: playerTag.name }).from(playerTag).where(eq(playerTag.ownerId, reader.id)).orderBy(asc(folded(playerTag.name)));
   const rows = await db.select({ key: pokemonTag.key, tags: pokemonTag.tags }).from(pokemonTag).where(eq(pokemonTag.ownerId, reader.id));
   const page: TagsPage = { custom, pokemon: Object.fromEntries(rows.map((row) => [row.key, row.tags])) };
   return c.json(page);
@@ -93,28 +93,30 @@ tags.delete("/:id", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const id = c.req.param("id");
-  const gone = await db.transaction(async (tx) => {
-    const [deleted] = await tx
+  const gone = write((tx) => {
+    const deleted = tx
       .delete(playerTag)
       .where(and(eq(playerTag.id, id), eq(playerTag.ownerId, reader.id)))
-      .returning({ id: playerTag.id });
+      .returning({ id: playerTag.id })
+      .get();
     if (!deleted) return false;
-    const tagged = await tx.select({ key: pokemonTag.key, tags: pokemonTag.tags }).from(pokemonTag).where(eq(pokemonTag.ownerId, reader.id));
+    const tagged = tx.select({ key: pokemonTag.key, tags: pokemonTag.tags }).from(pokemonTag).where(eq(pokemonTag.ownerId, reader.id)).all();
     for (const row of tagged.filter((one) => one.tags.includes(id))) {
       const rest = row.tags.filter((tag) => tag !== id);
       const mine = and(eq(pokemonTag.ownerId, reader.id), eq(pokemonTag.key, row.key));
-      if (rest.length === 0) await tx.delete(pokemonTag).where(mine);
-      else await tx.update(pokemonTag).set({ tags: rest }).where(mine);
+      if (rest.length === 0) tx.delete(pokemonTag).where(mine).run();
+      else tx.update(pokemonTag).set({ tags: rest }).where(mine).run();
     }
-    const sets = await tx
+    const sets = tx
       .select({ id: pokemonSet.id, tags: pokemonSet.tags })
       .from(pokemonSet)
-      .where(and(eq(pokemonSet.ownerId, reader.id), isNotNull(pokemonSet.tags)));
+      .where(and(eq(pokemonSet.ownerId, reader.id), isNotNull(pokemonSet.tags)))
+      .all();
     for (const set of sets.filter((one) => one.tags?.includes(id))) {
-      await tx
-        .update(pokemonSet)
+      tx.update(pokemonSet)
         .set({ tags: (set.tags ?? []).filter((tag) => tag !== id) })
-        .where(eq(pokemonSet.id, set.id));
+        .where(eq(pokemonSet.id, set.id))
+        .run();
     }
     return true;
   });

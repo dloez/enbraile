@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
 import { Dex } from "@pkmn/dex";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { db, pool } from "../api/_lib/db.js";
+import { client, db, write } from "../api/_lib/db.js";
 import { requireEnv } from "../api/_lib/env.js";
 import { readSave } from "../api/_lib/export/export.js";
 import { RubyObject } from "../api/_lib/export/marshal.js";
@@ -210,8 +210,8 @@ async function seedTheSeries() {
   const players = await db.select({ id: user.id }).from(user).where(inArray(user.username, seedSeries.players.map((name) => name.toLowerCase())));
   const rules = await readFile(seedSeries.rules, "utf8");
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await tx.insert(series).values({
+  write((tx) => {
+    tx.insert(series).values({
       id,
       number: seedSeries.number,
       name: seedSeries.name,
@@ -223,11 +223,11 @@ async function seedTheSeries() {
       pool: DEFAULT_POOL,
       state: "running",
       startedAt: new Date(),
-    });
-    await tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id })));
-    await tx.insert(milestone).values(
+    }).run();
+    tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
+    tx.insert(milestone).values(
       seedSeries.milestones.map(([name, mark], position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark })),
-    );
+    ).run();
   });
 }
 
@@ -339,9 +339,9 @@ async function seedTheTeam(): Promise<string | null> {
     };
   });
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await tx.insert(team).values({ id, ownerId: player.id, name: seedTeam.name, slots, pool: row.pool });
-    await tx.insert(teamSource).values({ teamId: id, snapshotId: latest.id, position: 0 });
+  write((tx) => {
+    tx.insert(team).values({ id, ownerId: player.id, name: seedTeam.name, slots, pool: row.pool }).run();
+    tx.insert(teamSource).values({ teamId: id, snapshotId: latest.id, position: 0 }).run();
   });
   return `${seedSnapshot.player}'s ${seedTeam.name} of ${Math.min(seedTeam.members, latest.data.pokemon.length)} on their ${latest.milestone} snapshot`;
 }
@@ -358,12 +358,12 @@ async function seedTheSet(): Promise<string | null> {
   const mon = source?.data.pokemon[first.index];
   if (!source || !mon) return null;
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await tx.insert(pokemonSet).values({ id, ownerId: player.id, seriesId: source.seriesId, species: first.species, ...seedSet, item: null, ability: mon.ability ?? null, nature: mon.nature ?? null, moves: first.moves });
-    await tx
+  write((tx) => {
+    tx.insert(pokemonSet).values({ id, ownerId: player.id, seriesId: source.seriesId, species: first.species, ...seedSet, item: null, ability: mon.ability ?? null, nature: mon.nature ?? null, moves: first.moves }).run();
+    tx
       .update(team)
       .set({ slots: held.slots.map((member, at) => (at === 0 && member ? { ...member, set: id } : member)) })
-      .where(eq(team.id, held.id));
+      .where(eq(team.id, held.id)).run();
   });
   return `${seedSnapshot.player}'s ${seedSet.name} for ${first.species}, on the ${seedTeam.name}'s first member`;
 }
@@ -381,9 +381,9 @@ async function seedTheTags(): Promise<string | null> {
   if (!mon) return null;
   const [owner] = await db.select({ userId: save.userId }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(snapshot.id, first.source));
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
-    await tx.insert(playerTag).values({ id, ownerId: player.id, name: seedTag.name });
-    await tx.insert(pokemonTag).values({ ownerId: player.id, key: pokemonKey(owner?.userId ?? player.id, first.source, { personalId: mon.personalId ?? null, index: first.index }), tags: [...seedTag.defaults, id] });
+  write((tx) => {
+    tx.insert(playerTag).values({ id, ownerId: player.id, name: seedTag.name }).run();
+    tx.insert(pokemonTag).values({ ownerId: player.id, key: pokemonKey(owner?.userId ?? player.id, first.source, { personalId: mon.personalId ?? null, index: first.index }), tags: [...seedTag.defaults, id] }).run();
   });
   return `${seedSnapshot.player}'s "${seedTag.name}" with ${seedTag.defaults.join(" and ")} on the ${seedTeam.name}'s first member`;
 }
@@ -397,7 +397,7 @@ async function seedTheLeague(): Promise<string | null> {
   const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.username, seedSeries.players.map((name) => name.toLowerCase())));
   const idOf = (name: string) => players.find((p) => p.name === name)?.id;
   const played: { matchId: string; games: { winner: string; faintedA: number; faintedB: number }[] }[] = [];
-  await db.transaction(async (tx) => {
+  write((tx) => {
     for (const round of seedLeague) {
       const at = milestones.find((m) => m.name === round.milestone);
       const a = idOf(round.a);
@@ -405,8 +405,8 @@ async function seedTheLeague(): Promise<string | null> {
       if (!at || !a || !b) throw new Error(`${seedSeries.name} has no ${round.milestone}, ${round.a} or ${round.b}`);
       const roundId = crypto.randomUUID();
       const matchId = crypto.randomUUID();
-      await tx.insert(leagueRound).values({ id: roundId, seriesId: row.id, milestoneId: at.id, mode: "open" });
-      await tx.insert(leagueMatch).values({ id: matchId, roundId, position: 0, playerA: a, playerB: b });
+      tx.insert(leagueRound).values({ id: roundId, seriesId: row.id, milestoneId: at.id, mode: "open" }).run();
+      tx.insert(leagueMatch).values({ id: matchId, roundId, position: 0, playerA: a, playerB: b }).run();
       played.push({ matchId, games: round.games.map((game) => ({ ...game, winner: idOf(game.winner)! })) });
     }
   });
@@ -487,8 +487,8 @@ async function seedTheFinishedSeries(): Promise<string | null> {
   const milestones = seedSeries.milestones.map(([name, mark], position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }));
   const chosen = milestones.find((m) => m.name === finishedSeries.milestone)!;
   const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx.insert(series).values({
+  write((tx) => {
+    tx.insert(series).values({
       id,
       number: finishedSeries.number,
       name: finishedSeries.name,
@@ -501,17 +501,17 @@ async function seedTheFinishedSeries(): Promise<string | null> {
       state: "finished",
       startedAt: now,
       finishedAt: now,
-    });
-    await tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id })));
-    await tx.insert(milestone).values(milestones);
+    }).run();
+    tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
+    tx.insert(milestone).values(milestones).run();
     if (!latest) return;
     const saveId = crypto.randomUUID();
-    await tx.insert(save).values({ id: saveId, seriesId: id, userId: player.id });
+    tx.insert(save).values({ id: saveId, seriesId: id, userId: player.id }).run();
     const data = structuredClone(latest.snapshot.data);
     data.playTime = data.playTime === null ? null : data.playTime + finishedSeries.extraPlayTime;
     data.lives = { left: 2, start: 3 };
     const { id: _id, saveId: _save, milestoneId: _milestone, takenAt: _takenAt, ...kept } = latest.snapshot;
-    await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId, milestoneId: chosen.id, data: data satisfies Snapshot });
+    tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId, milestoneId: chosen.id, data: data satisfies Snapshot }).run();
   });
   return latest ? `${finishedSeries.name} finished, on the night sky, with ${seedSnapshot.player}'s ${chosen.name} snapshot copied from their latest in ${seedSeries.name}, two hours longer` : `${finishedSeries.name} finished, on the night sky`;
 }
@@ -530,27 +530,27 @@ async function seedTheCup(): Promise<string | null> {
     .where(and(eq(save.seriesId, row.id), eq(milestone.name, finishedSeries.milestone)));
   const [sheet] = sheets;
   if (!sheet) return null;
-  await db.transaction(async (tx) => {
+  write((tx) => {
     for (const player of players) {
       if (sheets.some((one) => one.owner === player.id)) continue;
       const saveId = crypto.randomUUID();
-      await tx.insert(save).values({ id: saveId, seriesId: row.id, userId: player.id });
+      tx.insert(save).values({ id: saveId, seriesId: row.id, userId: player.id }).run();
       const { id: _id, saveId: _save, takenAt: _takenAt, ...kept } = sheet.snapshot;
-      await tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId });
+      tx.insert(snapshot).values({ ...kept, id: crypto.randomUUID(), saveId }).run();
     }
   });
   const order = standings(players.map((p) => p.id), [], new Map(), row.id).map((s) => s.player);
   const opened = await openCup(row.id, order, order, "open", null);
   if (!opened.done) throw new Error(`The seed's cup was refused: ${opened.refused}`);
-  await db.transaction(async (tx) => {
-    const made = await tx
+  write((tx) => {
+    const made = tx
       .select({ id: team.id, source: teamSource.snapshotId })
       .from(team)
       .innerJoin(teamSource, eq(teamSource.teamId, team.id))
       .innerJoin(cup, eq(cup.id, team.cupId))
-      .where(eq(cup.seriesId, row.id));
+      .where(eq(cup.seriesId, row.id)).all();
     for (const one of made) {
-      const [held] = await tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source));
+      const held = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source)).get();
       const picked = held!.data.pokemon.slice(0, CUP_TEAM_SIZE).map((p, index) => ({
         source: one.source,
         index,
@@ -561,7 +561,7 @@ async function seedTheCup(): Promise<string | null> {
         moves: Array.from({ length: MOVE_SLOTS }, (_, at) => p.moves?.current[at] ?? null),
       }));
       const slots = [...picked, ...Array.from({ length: CUP_TEAM_SIZE - picked.length }, () => null)];
-      await tx.update(team).set({ slots, lockedAt: new Date() }).where(eq(team.id, one.id));
+      tx.update(team).set({ slots, lockedAt: new Date() }).where(eq(team.id, one.id)).run();
     }
   });
   const started = await startCup(row.id, null);
@@ -743,4 +743,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  .finally(() => pool.end());
+  .finally(() => client.close());

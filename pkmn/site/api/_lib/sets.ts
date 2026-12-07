@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { newSetInput, type SavedSet, setInput, setsIn, type SetTeam } from "../../shared/set.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, folded } from "./db.js";
 import { pokemonSet, series, team } from "./schema.js";
 import { viewer } from "./series-data.js";
 import { says } from "./i18n.js";
@@ -30,7 +30,7 @@ async function teamsWithSets(ownerId: string): Promise<Map<string, SetTeam[]>> {
     .select({ id: team.id, name: team.name, slots: team.slots })
     .from(team)
     .where(and(eq(team.ownerId, ownerId), isNull(team.lockedAt)))
-    .orderBy(asc(team.name));
+    .orderBy(asc(folded(team.name)));
   const held = new Map<string, SetTeam[]>();
   for (const row of rows) for (const set of setsIn(row.slots)) held.set(set, [...(held.get(set) ?? []), { id: row.id, name: row.name }]);
   return held;
@@ -46,7 +46,7 @@ sets.get("/", async (c) => {
     .from(pokemonSet)
     .innerJoin(series, eq(series.id, pokemonSet.seriesId))
     .where(and(eq(pokemonSet.ownerId, reader.id), species ? eq(pokemonSet.species, species) : undefined, Number.isInteger(number) && number > 0 ? eq(series.number, number) : undefined))
-    .orderBy(asc(series.number), asc(pokemonSet.species), asc(pokemonSet.name));
+    .orderBy(asc(series.number), asc(folded(pokemonSet.species)), asc(folded(pokemonSet.name)));
   const held = await teamsWithSets(reader.id);
   const list: SavedSet[] = rows.map(({ set: row, series: number }) => ({
     id: row.id,

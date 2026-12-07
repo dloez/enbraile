@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { auth } from "../api/_lib/auth.js";
-import { db } from "../api/_lib/db.js";
+import { db, write } from "../api/_lib/db.js";
 import { account, user } from "../api/_lib/schema.js";
 
 export async function usernameTaken(username: string): Promise<boolean> {
@@ -12,23 +12,23 @@ export async function createAdmin(name: string, password: string): Promise<void>
   const username = name.toLowerCase();
   const context = await auth.$context;
   const hash = await context.password.hash(password);
-  await db.transaction(async (tx) => {
+  write((tx) => {
     const id = context.generateId({ model: "user" }) || crypto.randomUUID();
-    await tx.insert(user).values({
+    tx.insert(user).values({
       id,
       name,
       email: `${username}@admin.invalid`,
       username,
       displayUsername: name,
       admin: true,
-    });
-    await tx.insert(account).values({
+    }).run();
+    tx.insert(account).values({
       id: context.generateId({ model: "account" }) || crypto.randomUUID(),
       accountId: id,
       providerId: "credential",
       userId: id,
       password: hash,
-    });
+    }).run();
   });
 }
 

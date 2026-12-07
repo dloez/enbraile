@@ -1,10 +1,6 @@
 name: pkmn site deploy
 
 on:
-  push:
-    paths:
-      - pkmn/site/**
-      - .github/workflows/pkmn-site.yml
   workflow_dispatch:
 
 permissions:

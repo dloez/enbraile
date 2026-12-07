@@ -1,15 +1,12 @@
-import { and, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, ne } from "drizzle-orm";
 import { DEFAULT_COSTS } from "../../shared/games.js";
-import { MINI_SETA } from "../../shared/items.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { ledgerSpends, spentAt } from "../../shared/spends.js";
 import { db } from "./db.js";
 import { game, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
-import { itemsMatching, pokemonFields } from "./snapshot-parts.js";
+import { money, pokemonFields, spendableItems } from "./snapshot-parts.js";
 
 type Source = { id: string; seriesId: string; playerId: string; data: Snapshot };
-
-const spendable = itemsMatching(`$[*] ? (@.item == ${JSON.stringify(MINI_SETA)} || @.item like_regex "^[a-z]+mint$" flag "i")`);
 
 export async function spentSnapshots(sources: readonly Source[], asOf: Date | null, except: string): Promise<Map<string, Snapshot>> {
   const seriesIds = [...new Set(sources.map((s) => s.seriesId))];
@@ -32,8 +29,8 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
       .select({
         id: snapshot.id,
         position: milestone.position,
-        items: spendable,
-        money: sql<number | null>`(${snapshot.data}->'trainer'->>'money')::int`,
+        items: spendableItems(),
+        money: money(),
         pokemon: pokemonFields("species", "ability", "nature", "personalId"),
       })
       .from(snapshot)

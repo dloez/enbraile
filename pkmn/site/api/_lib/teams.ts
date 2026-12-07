@@ -29,11 +29,12 @@ import {
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, snapshot, team, teamSource, user } from "./schema.js";
 import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
+import { speciesList } from "./snapshot-parts.js";
 import { spentSnapshots } from "./spends.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
@@ -93,27 +94,27 @@ const t = says({
 
 export const teams = new Hono();
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 export type NewTeam = { id: string; ownerId: string; name: string; anyPokemon: boolean; slots: TeamSlots; pool: TeamPool; freePool?: FreePool; sources: readonly string[]; matchId?: string; cupId?: string; locked?: { at: Date; by: string | null }; private?: boolean };
 
-export async function insertTeam(tx: Tx, made: NewTeam) {
-  await tx.insert(team).values({
-    id: made.id,
-    ownerId: made.ownerId,
-    name: made.name,
-    size: made.slots.length,
-    anyPokemon: made.anyPokemon,
-    slots: made.slots,
-    pool: made.pool,
-    ...(made.freePool ? { freePool: made.freePool } : {}),
-    ...(made.private !== undefined ? { private: made.private } : {}),
-    matchId: made.matchId ?? null,
-    cupId: made.cupId ?? null,
-    lockedAt: made.locked?.at ?? null,
-    lockedBy: made.locked?.by ?? null,
-  });
-  if (made.sources.length > 0) await tx.insert(teamSource).values(made.sources.map((snapshotId, position) => ({ teamId: made.id, snapshotId, position })));
+export function insertTeam(tx: Tx, made: NewTeam): void {
+  tx.insert(team)
+    .values({
+      id: made.id,
+      ownerId: made.ownerId,
+      name: made.name,
+      size: made.slots.length,
+      anyPokemon: made.anyPokemon,
+      slots: made.slots,
+      pool: made.pool,
+      ...(made.freePool ? { freePool: made.freePool } : {}),
+      ...(made.private !== undefined ? { private: made.private } : {}),
+      matchId: made.matchId ?? null,
+      cupId: made.cupId ?? null,
+      lockedAt: made.locked?.at ?? null,
+      lockedBy: made.locked?.by ?? null,
+    })
+    .run();
+  if (made.sources.length > 0) tx.insert(teamSource).values(made.sources.map((snapshotId, position) => ({ teamId: made.id, snapshotId, position }))).run();
 }
 
 const sourceColumns = {
@@ -158,30 +159,29 @@ async function owned(id: string, ownerId: string) {
   return row && { ...row, league: row.matchId !== null || row.cupId !== null };
 }
 
-export async function cupMatchesOf(tx: Tx | typeof db, cupId: string, owner: string): Promise<string[]> {
-  const rows = await tx
+export function cupMatchesOf(tx: Reader, cupId: string, owner: string): string[] {
+  const rows = tx
     .select({ id: leagueMatch.id })
     .from(leagueMatch)
-    .where(and(eq(leagueMatch.cupId, cupId), or(eq(leagueMatch.playerA, owner), eq(leagueMatch.playerB, owner))));
+    .where(and(eq(leagueMatch.cupId, cupId), or(eq(leagueMatch.playerA, owner), eq(leagueMatch.playerB, owner))))
+    .all();
   return rows.map((one) => one.id);
 }
 
-async function homeMatches(tx: Tx, id: string): Promise<{ league: boolean; matches: string[] } | null> {
-  const [home] = await tx.select({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId }).from(team).where(eq(team.id, id));
+function homeMatches(tx: Tx, id: string): { league: boolean; matches: string[] } | null {
+  const home = tx.select({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId }).from(team).where(eq(team.id, id)).get();
   if (!home) return null;
-  const ids = home.matchId ? [home.matchId] : home.cupId ? await cupMatchesOf(tx, home.cupId, home.ownerId) : [];
-  if (ids.length) await tx.select({ id: leagueMatch.id }).from(leagueMatch).where(inArray(leagueMatch.id, [...ids].sort())).orderBy(asc(leagueMatch.id)).for("update");
+  const ids = home.matchId ? [home.matchId] : home.cupId ? cupMatchesOf(tx, home.cupId, home.ownerId) : [];
   return { league: home.matchId !== null || home.cupId !== null, matches: ids };
 }
 
-async function draftingAny(tx: Tx, matchIds: readonly string[]): Promise<boolean> {
-  for (const matchId of matchIds) if (await drafting(tx, matchId)) return true;
-  return false;
+function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
+  return matchIds.some((matchId) => drafting(tx, matchId));
 }
 
 async function livingOn(teamId: string): Promise<(readonly string[])[] | null> {
   const [row] = await db
-    .select({ living: sql<string[]>`jsonb_path_query_array(${snapshot.data}->'pokemon', '$[*].species')` })
+    .select({ living: speciesList() })
     .from(teamSource)
     .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
     .where(eq(teamSource.teamId, teamId))
@@ -192,12 +192,12 @@ async function livingOn(teamId: string): Promise<(readonly string[])[] | null> {
   return row.living.map(speciesTags);
 }
 
-export async function lockTryTeam(tx: Tx, id: string, by: string) {
-  await tx
-    .update(team)
+export function lockTryTeam(tx: Tx, id: string, by: string): void {
+  tx.update(team)
     .set({ lockedAt: new Date(), lockedBy: by })
-    .where(and(eq(team.id, id), isNull(team.lockedAt)));
-  await tx.update(team).set({ private: false }).where(eq(team.id, id));
+    .where(and(eq(team.id, id), isNull(team.lockedAt)))
+    .run();
+  tx.update(team).set({ private: false }).where(eq(team.id, id)).run();
 }
 
 function copyName(name: string, suffix: string): string {
@@ -208,8 +208,8 @@ export function copySuffix(c: Context): string {
   return t(c).copy;
 }
 
-async function drafting(tx: Tx, matchId: string): Promise<boolean> {
-  const [drafted] = await tx
+function drafting(tx: Tx, matchId: string): boolean {
+  const drafted = tx
     .select({ number: gameSide.number })
     .from(gameSide)
     .where(
@@ -219,45 +219,43 @@ async function drafting(tx: Tx, matchId: string): Promise<boolean> {
         sql`not exists (select 1 from ${leagueGame} where ${leagueGame.matchId} = ${gameSide.matchId} and ${leagueGame.number} = ${gameSide.number})`,
       ),
     )
-    .limit(1);
+    .limit(1)
+    .get();
   return drafted !== undefined;
 }
 
-export async function holdLeague(tx: Tx, seriesId: string): Promise<void> {
-  await tx.select({ id: series.id }).from(series).where(eq(series.id, seriesId)).for("update");
-  await tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId)).for("update");
-}
-
-async function underWay(tx: Tx, matchId: string): Promise<boolean> {
-  const [played] = await tx.select({ number: leagueGame.number }).from(leagueGame).where(eq(leagueGame.matchId, matchId)).limit(1);
+function underWay(tx: Tx, matchId: string): boolean {
+  const played = tx.select({ number: leagueGame.number }).from(leagueGame).where(eq(leagueGame.matchId, matchId)).limit(1).get();
   if (played) return true;
-  const [drafted] = await tx
+  const drafted = tx
     .select({ number: gameSide.number })
     .from(gameSide)
     .where(and(eq(gameSide.matchId, matchId), or(isNotNull(gameSide.ban), isNotNull(gameSide.picks))))
-    .limit(1);
+    .limit(1)
+    .get();
   return drafted !== undefined;
 }
 
-export async function standsOn(tx: Tx, snapshotId: string, deleting: boolean): Promise<"underWay" | "played" | null> {
-  const homes = await tx
+export function standsOn(tx: Tx, snapshotId: string, deleting: boolean): "underWay" | "played" | null {
+  const homes = tx
     .selectDistinct({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId })
     .from(teamSource)
     .innerJoin(team, eq(team.id, teamSource.teamId))
-    .where(and(eq(teamSource.snapshotId, snapshotId), leagueTeam()));
-  const cupHomes = await Promise.all(homes.map((row) => (row.cupId ? cupMatchesOf(tx, row.cupId, row.ownerId) : [])));
+    .where(and(eq(teamSource.snapshotId, snapshotId), leagueTeam()))
+    .all();
+  const cupHomes = homes.map((row) => (row.cupId ? cupMatchesOf(tx, row.cupId, row.ownerId) : []));
   const matchIds = [...new Set([...homes.flatMap((row) => (row.matchId ? [row.matchId] : [])), ...cupHomes.flat()])].sort();
   if (matchIds.length === 0) return null;
-  const matches = await tx
+  const matches = tx
     .select({ id: leagueMatch.id, gamesA: leagueMatch.gamesA })
     .from(leagueMatch)
     .where(inArray(leagueMatch.id, matchIds))
     .orderBy(asc(leagueMatch.id))
-    .for("update");
+    .all();
   let played = false;
   for (const match of matches) {
     if (match.gamesA !== null) played = true;
-    else if (await underWay(tx, match.id)) return "underWay";
+    else if (underWay(tx, match.id)) return "underWay";
   }
   return deleting && played ? "played" : null;
 }
@@ -292,27 +290,29 @@ function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly SnapshotM
   });
 }
 
-export async function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): Promise<void> {
-  const [sheet] = await tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, snapshotId));
+export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): void {
+  const sheet = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, snapshotId)).get();
   if (!sheet) return;
-  const [tournament] = await tx
+  const tournament = tx
     .select({ id: milestone.id })
     .from(milestone)
     .where(and(eq(milestone.seriesId, seriesId), eq(milestone.mark, "tournament")))
     .orderBy(desc(milestone.position))
-    .limit(1);
-  const resting = await tx
+    .limit(1)
+    .get();
+  const resting = tx
     .select({ matchId: leagueMatch.id, round: leagueRound.milestoneId })
     .from(teamSource)
     .innerJoin(team, eq(team.id, teamSource.teamId))
     .innerJoin(leagueMatch, eq(leagueMatch.id, team.matchId))
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .where(and(eq(teamSource.snapshotId, snapshotId), isNull(leagueMatch.gamesA)));
+    .where(and(eq(teamSource.snapshotId, snapshotId), isNull(leagueMatch.gamesA)))
+    .all();
   const matchIds = [...new Set(resting.filter((row) => movedTo === null || (row.round ?? tournament?.id) !== movedTo).map((row) => row.matchId))].sort();
   const restingCup =
     movedTo !== null && movedTo === tournament?.id
       ? []
-      : await tx
+      : tx
           .select({ id: team.id })
           .from(teamSource)
           .innerJoin(team, eq(team.id, teamSource.teamId))
@@ -322,19 +322,20 @@ export async function startOver(tx: Tx, seriesId: string, snapshotId: string, su
               isNotNull(team.cupId),
               sql`not exists (select 1 from ${leagueMatch} where ${leagueMatch.cupId} = ${team.cupId} and ${leagueMatch.gamesA} is not null and (${leagueMatch.playerA} = ${team.ownerId} or ${leagueMatch.playerB} = ${team.ownerId}))`,
             ),
-          );
+          )
+          .all();
   const homes = [...matchIds.map((matchId) => eq(team.matchId, matchId)), ...(restingCup.length ? [inArray(team.id, restingCup.map((one) => one.id))] : [])];
   for (const home of homes) {
-    const held = await tx
+    const held = tx
       .select({ id: team.id, ownerId: team.ownerId, name: team.name, slots: team.slots, pool: team.pool, freePool: team.freePool })
       .from(team)
       .innerJoin(teamSource, eq(teamSource.teamId, team.id))
       .where(and(home, eq(teamSource.snapshotId, snapshotId)))
-      .for("update");
+      .all();
     for (const one of held) {
       if (one.slots.some((member) => member !== null)) {
-        const sources = await sourceIds(one.id, tx);
-        await insertTeam(tx, {
+        const sources = sourceIds(one.id, tx);
+        insertTeam(tx, {
           id: crypto.randomUUID(),
           ownerId: one.ownerId,
           name: copyName(one.name, suffix),
@@ -346,13 +347,13 @@ export async function startOver(tx: Tx, seriesId: string, snapshotId: string, su
           private: true,
         });
       }
-      await tx.delete(team).where(eq(team.id, one.id));
+      tx.delete(team).where(eq(team.id, one.id)).run();
     }
   }
 }
 
-async function sourceIds(teamId: string, tx: Tx | typeof db = db): Promise<string[]> {
-  const rows = await tx.select({ id: teamSource.snapshotId }).from(teamSource).where(eq(teamSource.teamId, teamId)).orderBy(asc(teamSource.position));
+function sourceIds(teamId: string, tx: Reader = db): string[] {
+  const rows = tx.select({ id: teamSource.snapshotId }).from(teamSource).where(eq(teamSource.teamId, teamId)).orderBy(asc(teamSource.position)).all();
   return rows.map((row) => row.id);
 }
 
@@ -419,7 +420,7 @@ teams.get("/snapshots", async (c) => {
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(ne(series.state, "draft"))
-    .orderBy(desc(series.number), asc(user.name), desc(milestone.position));
+    .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
   const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
   const list: TeamSourceRow[] = rows.filter((row) => seen(row.seriesId, row.playerId, row.milestoneId)).map(sourceOf);
   return c.json(list);
@@ -725,7 +726,7 @@ teams.post("/", async (c) => {
   const names = await db.select({ name: team.name }).from(team).where(eq(team.ownerId, reader.id));
   const pool = input.pool ?? (await seriesPool(sources));
   const id = crypto.randomUUID();
-  await db.transaction((tx) => insertTeam(tx, { id, ownerId: reader.id, name: input.name ?? nextTeamName(names.map((n) => n.name), t(c).team), anyPokemon, slots, pool, freePool: input.freePool, sources }));
+  write((tx) => insertTeam(tx, { id, ownerId: reader.id, name: input.name ?? nextTeamName(names.map((n) => n.name), t(c).team), anyPokemon, slots, pool, freePool: input.freePool, sources }));
   return c.json({ id });
 });
 
@@ -749,8 +750,8 @@ teams.put("/:id", async (c) => {
   if ((input.sources || input.slots) && !(await shownSnapshots(reader, sources))) return c.json({ error: t(c).noSnapshot }, 400);
   const slots = input.slots ?? (resourcing ? now?.slots : undefined);
   if (slots && !backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
-  const written = await db.transaction(async (tx) => {
-    const [changed] = await tx
+  const written = write((tx) => {
+    const changed = tx
       .update(team)
       .set({
         ...(input.name ? { name: input.name } : {}),
@@ -762,11 +763,12 @@ teams.put("/:id", async (c) => {
         updatedAt: new Date(),
       })
       .where(and(eq(team.id, id), isNull(team.lockedAt)))
-      .returning({ id: team.id });
+      .returning({ id: team.id })
+      .get();
     if (!changed) return false;
     if (input.sources) {
-      await tx.delete(teamSource).where(eq(teamSource.teamId, id));
-      if (input.sources.length > 0) await tx.insert(teamSource).values(input.sources.map((snapshotId, position) => ({ teamId: id, snapshotId, position })));
+      tx.delete(teamSource).where(eq(teamSource.teamId, id)).run();
+      if (input.sources.length > 0) tx.insert(teamSource).values(input.sources.map((snapshotId, position) => ({ teamId: id, snapshotId, position }))).run();
     }
     return true;
   });
@@ -777,10 +779,10 @@ teams.put("/:id", async (c) => {
 async function renameLocked(c: Context, id: string, input: TeamInput) {
   const { slots, ...rest } = input;
   if (!slots || Object.values(rest).some((value) => value !== undefined)) return c.json({ error: t(c).locked }, 409);
-  const renamed = await db.transaction(async (tx) => {
-    const [held] = await tx.select({ lockedAt: team.lockedAt, slots: team.slots }).from(team).where(eq(team.id, id)).for("update");
+  const renamed = write((tx) => {
+    const held = tx.select({ lockedAt: team.lockedAt, slots: team.slots }).from(team).where(eq(team.id, id)).get();
     if (!held?.lockedAt || !onlyRenamed(held.slots, slots)) return false;
-    await tx.update(team).set({ slots, updatedAt: new Date() }).where(eq(team.id, id));
+    tx.update(team).set({ slots, updatedAt: new Date() }).where(eq(team.id, id)).run();
     return true;
   });
   return renamed ? c.json({}) : c.json({ error: t(c).locked }, 409);
@@ -791,27 +793,29 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
   if (!input) return c.json({ error: t(c).notTeam }, 400);
   const { slots, ...rest } = input;
   if (!slots || Object.values(rest).some((value) => value !== undefined)) return c.json({ error: t(c).adminFixes }, 400);
-  const refused = await db.transaction(async (tx) => {
-    const home = await homeMatches(tx, id);
+  const checked = sourceIds(id);
+  const shown = await shownSnapshots(reader, checked);
+  const refused = write((tx) => {
+    const home = homeMatches(tx, id);
     if (!home) return "noTeam" as const;
-    const [held] = await tx.select({ lockedAt: team.lockedAt, slots: team.slots, anyPokemon: team.anyPokemon }).from(team).where(eq(team.id, id)).for("update");
+    const held = tx.select({ lockedAt: team.lockedAt, slots: team.slots, anyPokemon: team.anyPokemon }).from(team).where(eq(team.id, id)).get();
     if (!held) return "noTeam" as const;
-    const tries = await tx.select({ id: leagueTry.id, members: leagueTry.members }).from(leagueTry).where(eq(leagueTry.teamId, id)).for("update");
+    const tries = tx.select({ id: leagueTry.id, members: leagueTry.members }).from(leagueTry).where(eq(leagueTry.teamId, id)).all();
     if (!held.lockedAt || (!home.league && tries.length === 0)) return "adminFixes" as const;
     if (slots.length !== held.slots.length) return "resized" as const;
-    const sources = await sourceIds(id, tx);
-    if (!(await shownSnapshots(reader, sources))) return "noSnapshot" as const;
+    const sources = sourceIds(id, tx);
+    if (!shown || sources.join() !== checked.join()) return "noSnapshot" as const;
     if (!backedBy(slots, sources, held.anyPokemon)) return "outsideSources" as const;
-    if (await draftingAny(tx, home.matches)) return "drafting" as const;
+    if (draftingAny(tx, home.matches)) return "drafting" as const;
     const members = slots.filter((member) => member !== null);
     if (tries.some((one) => one.members.length !== members.length)) return "tryCount" as const;
     const now = new Date();
-    await tx.update(team).set({ slots, fixedBy: reader.id, fixedAt: now, updatedAt: now }).where(eq(team.id, id));
+    tx.update(team).set({ slots, fixedBy: reader.id, fixedAt: now, updatedAt: now }).where(eq(team.id, id)).run();
     for (const one of tries) {
-      await tx
-        .update(leagueTry)
+      tx.update(leagueTry)
         .set({ members: one.members.map((was, at) => ({ species: members[at]?.species ?? was.species, fell: was.fell })), editedBy: reader.id, editedAt: now })
-        .where(eq(leagueTry.id, one.id));
+        .where(eq(leagueTry.id, one.id))
+        .run();
     }
     return null;
   });
@@ -868,7 +872,7 @@ teams.post("/:id/clone", async (c) => {
   if (!held.lockedAt) return c.json({ error: t(c).notLocked }, 409);
   const sources = await sourceIds(id);
   const made = crypto.randomUUID();
-  await db.transaction((tx) =>
+  write((tx) =>
     insertTeam(tx, { id: made, ownerId: reader.id, name: copyName(held.name, t(c).copy), anyPokemon: held.anyPokemon, slots: held.slots, pool: held.pool, freePool: held.freePool, sources }),
   );
   return c.json({ id: made });
@@ -876,14 +880,14 @@ teams.post("/:id/clone", async (c) => {
 
 teams.post("/:id/unlock", requireAdmin, async (c) => {
   const id = c.req.param("id");
-  const refused = await db.transaction(async (tx) => {
-    const home = await homeMatches(tx, id);
+  const refused = write((tx) => {
+    const home = homeMatches(tx, id);
     if (!home) return "noTeam" as const;
-    const [held] = await tx.select({ lockedAt: team.lockedAt }).from(team).where(eq(team.id, id)).for("update");
+    const held = tx.select({ lockedAt: team.lockedAt }).from(team).where(eq(team.id, id)).get();
     if (!held) return "noTeam" as const;
     if (!held.lockedAt) return "notLocked" as const;
-    if (await draftingAny(tx, home.matches)) return "drafting" as const;
-    await tx.update(team).set({ lockedAt: null, lockedBy: null }).where(eq(team.id, id));
+    if (draftingAny(tx, home.matches)) return "drafting" as const;
+    tx.update(team).set({ lockedAt: null, lockedBy: null }).where(eq(team.id, id)).run();
     return null;
   });
   if (refused === "noTeam") return c.json({ error: t(c).noTeam }, 404);

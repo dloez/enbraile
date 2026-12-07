@@ -4,6 +4,7 @@ import { cupReach } from "../../shared/league.js";
 import { careerOf, type LatestRecord, type ProfileLeague, type ProfilePage } from "../../shared/profile.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { db } from "./db.js";
+import { documentPart } from "./snapshot-parts.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
@@ -52,10 +53,10 @@ profiles.get("/:player", async (c) => {
           seriesId: save.seriesId,
           milestoneId: snapshot.milestoneId,
           milestone: milestone.name,
-          playTime: sql<Snapshot["playTime"]>`${snapshot.data}->'playTime'`,
-          trainer: sql<Snapshot["trainer"]>`${snapshot.data}->'trainer'`,
-          pokedex: sql<Snapshot["pokedex"]>`${snapshot.data}->'pokedex'`,
-          records: sql<Snapshot["records"]>`${snapshot.data}->'records'`,
+          playTime: documentPart<Snapshot["playTime"]>("$.playTime"),
+          trainer: documentPart<Snapshot["trainer"]>("$.trainer"),
+          pokedex: documentPart<Snapshot["pokedex"]>("$.pokedex"),
+          records: documentPart<Snapshot["records"]>("$.records"),
           fainted: sql<number>`coalesce(${snapshot.faintedSet}, ${snapshot.fainted})`,
         })
         .from(snapshot)

@@ -5,12 +5,12 @@ import { savesSeen } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { advanceInput, answerInput, BET_SCORES, POLL_KEYS, POLLS, type PollKey, SURVEY_SECONDS, type QuizSurvey, voteInput, BET_SECONDS, betInput, type QuizBet, type QuizClock, type Facts, QUESTION_SECONDS, type QuizState, type QuizStep, scoreOf, scriptOf, type TrainerFacts, type WrappedPage } from "../../shared/wrapped.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, descNullsFirst } from "./db.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
 import { cup, milestone, quizAnswer, quizBet, quizVote, quizPlayer, quizSession, save, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, milestonesOf, plays, seriesSaves, type SeriesRow, type Viewer, viewer } from "./series-data.js";
-import { listFields } from "./snapshot-parts.js";
+import { documentPart, listFields } from "./snapshot-parts.js";
 
 const t = says({
   en: {
@@ -65,10 +65,10 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
       name: user.name,
       snapshotId: snapshot.id,
       milestone: milestone.name,
-      playTime: sql<Snapshot["playTime"]>`${snapshot.data}->'playTime'`,
-      trainer: sql<Snapshot["trainer"]>`${snapshot.data}->'trainer'`,
-      pokedex: sql<Snapshot["pokedex"]>`${snapshot.data}->'pokedex'`,
-      records: sql<Snapshot["records"]>`${snapshot.data}->'records'`,
+      playTime: documentPart<Snapshot["playTime"]>("$.playTime"),
+      trainer: documentPart<Snapshot["trainer"]>("$.trainer"),
+      pokedex: documentPart<Snapshot["pokedex"]>("$.pokedex"),
+      records: documentPart<Snapshot["records"]>("$.records"),
       fainted: listFields("fainted", "species", "gameSpecies", "nickname", "level", "personalId"),
       faintedSet: snapshot.faintedSet,
     })
@@ -89,7 +89,7 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
   const latestIds = owners.map(([id]) => rows.findLast((r) => r.userId === id)!.snapshotId);
   const latest = latestIds.length
     ? await db
-        .select({ id: snapshot.id, pokemon: listFields("pokemon", "species", "nickname", "level", "details"), bag: sql<Snapshot["bag"]>`${snapshot.data}->'bag'` })
+        .select({ id: snapshot.id, pokemon: listFields("pokemon", "species", "nickname", "level", "details"), bag: documentPart<Snapshot["bag"]>("$.bag") })
         .from(snapshot)
         .where(inArray(snapshot.id, latestIds))
     : [];
@@ -183,11 +183,11 @@ const light = {
   closed: quizSession.closed,
   version: quizSession.version,
   openedAt: quizSession.openedAt,
-  steps: sql<number>`jsonb_array_length(${quizSession.script})`,
-  questionSteps: sql<number[]>`coalesce((select array_agg((e.i - 1)::int order by e.i) from jsonb_array_elements(${quizSession.script}) with ordinality as e(v, i) where e.v->>'kind' = 'question'), '{}')`,
-  current: sql<QuizStep | null>`${quizSession.script}->${quizSession.step}`,
-  betAt: sql<number | null>`(select (e.i - 1)::int from jsonb_array_elements(${quizSession.script}) with ordinality as e(v, i) where e.v->>'kind' = 'bet' limit 1)`,
-  bet: sql<Extract<QuizStep, { kind: "bet" }> | null>`(select e.v from jsonb_array_elements(${quizSession.script}) as e(v) where e.v->>'kind' = 'bet' limit 1)`,
+  steps: sql<number>`json_array_length(${quizSession.script})`,
+  questionSteps: sql<number[]>`coalesce((select json_group_array(e.key order by e.key) from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'question'), '[]')`.mapWith((value: string) => JSON.parse(value)),
+  current: sql<QuizStep | null>`${quizSession.script} -> ('$[' || ${quizSession.step} || ']')`.mapWith((value: string) => JSON.parse(value)),
+  betAt: sql<number | null>`(select e.key from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'bet' order by e.key limit 1)`,
+  bet: sql<Extract<QuizStep, { kind: "bet" }> | null>`(select json(e.value) from json_each(${quizSession.script}) as e where e.value ->> 'kind' = 'bet' order by e.key limit 1)`.mapWith((value: string) => JSON.parse(value)),
 };
 
 type Session = {
@@ -211,7 +211,7 @@ async function openOf(seriesId: string): Promise<Session | undefined> {
 }
 
 async function lastFinalOf(seriesId: string): Promise<Session | undefined> {
-  const [last] = await db.select(light).from(quizSession).where(and(eq(quizSession.seriesId, seriesId), eq(quizSession.phase, "final"))).orderBy(desc(quizSession.finishedAt)).limit(1);
+  const [last] = await db.select(light).from(quizSession).where(and(eq(quizSession.seriesId, seriesId), eq(quizSession.phase, "final"))).orderBy(descNullsFirst(quizSession.finishedAt)).limit(1);
   return last as Session | undefined;
 }
 
@@ -389,7 +389,7 @@ wrapped.get("/:number/wrapped", async (c) => {
     .select({ script: quizSession.script })
     .from(quizSession)
     .where(and(eq(quizSession.seriesId, got.row.id), eq(quizSession.phase, "final")))
-    .orderBy(desc(quizSession.finishedAt))
+    .orderBy(descNullsFirst(quizSession.finishedAt))
     .limit(1);
   if (!done) return c.json({ error: t(c).locked }, 403);
   const solo = done.script.flatMap((step) => (step.kind === "slide" && step.slide.kind !== "standings" && !(step.slide.kind === "chapter" && (step.slide.chapter === "round" || step.slide.chapter === "lightning" || step.slide.chapter === "next")) ? [step.slide] : []));
@@ -472,7 +472,7 @@ wrapped.post("/:number/quiz/back", async (c) => {
   if (open.step !== input.step || open.closed !== input.closed) return c.json({ error: t(c).moved }, 409);
   const target = open.step - 1;
   const [held] = await db
-    .select({ kind: sql<string>`${quizSession.script}->${target}->>'kind'` })
+    .select({ kind: sql<string>`${quizSession.script} -> ${`$[${target}]`} ->> 'kind'` })
     .from(quizSession)
     .where(eq(quizSession.id, open.id));
   await db

@@ -17,7 +17,7 @@ export const auth = betterAuth({
   basePath: "/api/auth",
   secret: requireEnv("BETTER_AUTH_SECRET"),
   baseURL: process.env.BETTER_AUTH_URL,
-  database: drizzleAdapter(db, { provider: "pg", schema }),
+  database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: { enabled: true, disableSignUp: true },
   socialProviders: discordId && discordSecret ? { discord: { clientId: discordId, clientSecret: discordSecret, overrideUserInfoOnSignIn: true } } : {},
   account: { accountLinking: { enabled: false } },

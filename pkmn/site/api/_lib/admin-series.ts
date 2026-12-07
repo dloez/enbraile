@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, violates, write } from "./db.js";
 import { game, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
 import { says } from "./i18n.js";
@@ -66,11 +66,6 @@ async function findSeries(id: string): Promise<FullSeriesRow | undefined> {
   return row;
 }
 
-function uniqueViolation(error: unknown, constraint: string): boolean {
-  const cause = error instanceof Error && "cause" in error ? error.cause : error;
-  return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "23505" && "constraint" in cause && cause.constraint === constraint;
-}
-
 async function allAllowed(playerIds: string[]): Promise<boolean> {
   if (playerIds.length === 0) return true;
   const found = await db
@@ -123,8 +118,8 @@ adminSeries.put("/:id", async (c) => {
   const playerIds = [...new Set(input.playerIds)];
   if (!(await allAllowed(playerIds))) return c.json({ error: t(c).allowlist }, 400);
   try {
-    const updated = await db.transaction(async (tx) => {
-      const [saved] = await tx
+    const updated = write((tx) => {
+      const saved = tx
         .update(series)
         .set({
           number: input.number,
@@ -138,22 +133,23 @@ adminSeries.put("/:id", async (c) => {
           pool: input.pool,
         })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
-        .returning();
+        .returning()
+        .get();
       if (!saved) return undefined;
-      await tx.delete(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
-      if (playerIds.length > 0) await tx.insert(seriesPlayer).values(playerIds.map((userId) => ({ seriesId: row.id, userId })));
-      await tx.delete(milestone).where(eq(milestone.seriesId, row.id));
+      tx.delete(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id)).run();
+      if (playerIds.length > 0) tx.insert(seriesPlayer).values(playerIds.map((userId) => ({ seriesId: row.id, userId }))).run();
+      tx.delete(milestone).where(eq(milestone.seriesId, row.id)).run();
       if (input.milestones.length > 0) {
-        await tx.insert(milestone).values(
-          input.milestones.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })),
-        );
+        tx.insert(milestone)
+          .values(input.milestones.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })))
+          .run();
       }
       return saved;
     });
     if (!updated) return c.json({ error: t(c).draftEdited }, 409);
     return c.json(await adminView(updated));
   } catch (error) {
-    if (uniqueViolation(error, "series_number_unique")) return c.json({ error: t(c).seriesExists(input.number) }, 409);
+    if (violates(error, "unique", "series.number")) return c.json({ error: t(c).seriesExists(input.number) }, 409);
     throw error;
   }
 });
@@ -223,14 +219,14 @@ adminSeries.put("/:id/milestones", async (c) => {
     .filter((m) => input.milestones.find((kept) => kept.id === m.id)?.mark !== "round")
     .map((m) => m.name);
   if (unrounded.length > 0) return c.json({ error: t(c).roundsAt(unrounded) }, 409);
-  await db.transaction(async (tx) => {
-    if (dropped.length > 0) await tx.delete(milestone).where(inArray(milestone.id, dropped.map((m) => m.id)));
+  write((tx) => {
+    if (dropped.length > 0) tx.delete(milestone).where(inArray(milestone.id, dropped.map((m) => m.id))).run();
     for (const [index, id] of kept.entries()) {
-      await tx.update(milestone).set({ position: -1 - index, name: id }).where(eq(milestone.id, id));
+      tx.update(milestone).set({ position: -1 - index, name: id }).where(eq(milestone.id, id)).run();
     }
     for (const [position, m] of input.milestones.entries()) {
-      if (m.id) await tx.update(milestone).set({ position, name: m.name, mark: m.mark }).where(eq(milestone.id, m.id));
-      else await tx.insert(milestone).values({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark });
+      if (m.id) tx.update(milestone).set({ position, name: m.name, mark: m.mark }).where(eq(milestone.id, m.id)).run();
+      else tx.insert(milestone).values({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark }).run();
     }
   });
   return c.json(await adminView(row));
@@ -244,19 +240,20 @@ adminSeries.post("/:id/start", async (c) => {
   const missing = view.checklist.filter((item) => !item.done);
   if (missing.length > 0) return c.json({ error: t(c).missing(missing.map((item) => item.label.toLowerCase())) }, 409);
   try {
-    const started = await db.transaction(async (tx) => {
-      const [done] = await tx
+    const started = write((tx) => {
+      const done = tx
         .update(series)
         .set({ state: "running", startedAt: new Date() })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
-        .returning();
-      if (done?.ingestion === "manual") await tx.update(seriesPlayer).set({ needsSave: true }).where(eq(seriesPlayer.seriesId, row.id));
+        .returning()
+        .get();
+      if (done?.ingestion === "manual") tx.update(seriesPlayer).set({ needsSave: true }).where(eq(seriesPlayer.seriesId, row.id)).run();
       return done;
     });
     if (!started) return c.json({ error: t(c).draftStarts }, 409);
     return c.json(await adminView(started));
   } catch (error) {
-    if (uniqueViolation(error, "series_one_running_idx")) return c.json({ error: t(c).anotherRunning }, 409);
+    if (violates(error, "unique", "series.state")) return c.json({ error: t(c).anotherRunning }, 409);
     throw error;
   }
 });

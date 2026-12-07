@@ -147,7 +147,7 @@ async function importTeam(teamId: string, owner: Reader) {
   return Team.import(text);
 }
 
-const ownedTeams = (who: Reader) => db.select({ id: team.id, name: team.name, private: team.private }).from(team).where(eq(team.ownerId, who.id)).orderBy(sql`${team.updatedAt} desc`);
+const ownedTeams = (who: Reader) => db.select({ id: team.id, name: team.name, private: team.private }).from(team).where(eq(team.ownerId, who.id)).orderBy(sql`${team.updatedAt} desc`).all();
 
 const teamName = (name: string) => name.replace(/[|\\/\r\n]+/g, " ").trim();
 
@@ -342,10 +342,9 @@ export async function gameOfRoom(room: string) {
   if (!mode) return null;
   const found = /^([a-z0-9]+)g([0-9]+)$/.exec(room.slice(prefixOf(mode).length));
   if (!found) return null;
-  const [match] = await db
-    .select()
-    .from(leagueMatch)
-    .where(sql`regexp_replace(lower(${leagueMatch.id}), '[^a-z0-9]+', '', 'g') = ${found[1]}`);
+  const ids = await db.select({ id: leagueMatch.id }).from(leagueMatch);
+  const named = ids.find((one) => one.id.toLowerCase().replace(/[^a-z0-9]+/g, "") === found[1]);
+  const [match] = named ? await db.select().from(leagueMatch).where(eq(leagueMatch.id, named.id)) : [];
   const number = Number(found[2]);
   return match && showdownBattleRoom(match.id, number, mode) === room ? { match, number } : null;
 }
@@ -379,7 +378,7 @@ showdown.post("/battles", async (c) => {
     .onConflictDoNothing()
     .returning({ id: showdownBattle.id });
   if (!claimed) return c.json({ ok: true, stored: false });
-  const settle = (outcome: (typeof showdownBattle.$inferInsert)["outcome"]) => db.update(showdownBattle).set({ outcome }).where(eq(showdownBattle.id, id));
+  const settle = (outcome: (typeof showdownBattle.$inferInsert)["outcome"]) => db.update(showdownBattle).set({ outcome }).where(eq(showdownBattle.id, id)).run();
   try {
     if (winnerId === null) {
       await settle("tie");
