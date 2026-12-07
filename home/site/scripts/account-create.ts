@@ -48,10 +48,11 @@ async function readHidden(question: string): Promise<string> {
 }
 
 async function main() {
-  const name = process.argv[2];
-  if (process.argv.length !== 3 || !name || !/^[a-zA-Z0-9_.]{3,30}$/.test(name)) {
-    throw new Error("Usage: npm run admin:create <name> (3 to 30 letters, digits, _ or .)");
+  const [kind, name] = process.argv.slice(2);
+  if (process.argv.length !== 4 || (kind !== "admin" && kind !== "player") || !name || !/^[a-zA-Z0-9_.]{3,30}$/.test(name)) {
+    throw new Error("Usage: npm run admin:create <name> or npm run player:create <name> (3 to 30 letters, digits, _ or .)");
   }
+  const admin = kind === "admin";
   const username = name.toLowerCase();
   if (db.select({ id: user.id }).from(user).where(eq(user.username, username)).get()) throw new Error(`${username} already exists`);
 
@@ -63,10 +64,10 @@ async function main() {
   const hash = await context.password.hash(password);
   write((tx) => {
     const id = crypto.randomUUID();
-    tx.insert(user).values({ id, name, email: `${username}@admin.invalid`, username, displayUsername: name, admin: true }).run();
+    tx.insert(user).values({ id, name, email: `${username}@${admin ? "admin" : "test"}.invalid`, username, displayUsername: name, admin }).run();
     tx.insert(account).values({ id: crypto.randomUUID(), accountId: id, providerId: "credential", userId: id, password: hash }).run();
   });
-  console.log(`Admin ${username} created`);
+  console.log(`${admin ? "Admin" : "Player"} ${username} created`);
 }
 
 main()
