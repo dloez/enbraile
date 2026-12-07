@@ -30,21 +30,30 @@ The copy comes from pkmn's Postgres, through a throwaway local one, never from N
 ```sh
 pg_dump --format=custom --no-owner --file=pkmn.dump "<Neon's direct connection URL, sslmode=verify-full>"
 docker run -d --name home-convert -e POSTGRES_PASSWORD=postgres -p 56713:5432 postgres:18.6
+until docker exec home-convert pg_isready -q -U postgres -h 127.0.0.1; do sleep 1; done
 docker exec -i home-convert pg_restore --no-owner -U postgres -d postgres < pkmn.dump
-SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:56713/postgres npm run from-postgres -- ../home.db --identities-only
+SOURCE_DATABASE_URL=postgres://postgres:postgres@localhost:56713/postgres npm run from-postgres -- home.db --identities-only
 docker rm -f home-convert
 ```
 
 - `--identities-only` copies `user` and `account` and leaves out `session` and `verification`, as staging needs: nobody's production session works there. The cutover's copy leaves the flag off.
 - The script refuses to write over a file that exists, applies the migrations to the new file, copies the rows with their IDs in one transaction, then runs `foreign_key_check` and `integrity_check` and prints each table's count beside the source's. It exits non-zero if `user` or `account` differ.
 - Times convert to the same milliseconds under any `TZ`: Postgres's zone-less timestamps are read as UTC.
-- The file is closed with its write-ahead log folded in, so `home.db` alone is the whole database.
+- The file is closed with its write-ahead log folded in, so `home.db` alone is the whole database. `home.db` here is relative to `home/site/`, where step 7 copies it from; `data/` is the local server's.
 
 ### 3. Build the image
 
 A push to `main` touching `home/site/` runs `.github/workflows/home-api.yml` on GitHub's arm64 runner: the gate, then `ghcr.io/dloez/enbraile-home-api:main-<UTC timestamp>-<short sha>` for `linux/arm64`. The first time, make the package public: on GitHub, the repository's Packages, `enbraile-home-api`, Package settings, Change visibility, Public. The cluster pulls it without credentials, as it does the bot's.
 
 To build it by hand from the repository root: `docker buildx build --platform linux/arm64 -f home/site/Dockerfile .`
+
+Before the image goes into a Deployment, check on `tom` that the driver loads on arm64:
+
+```sh
+kubectl run home-api-probe --rm -i --restart=Never --image=ghcr.io/dloez/enbraile-home-api:<tag> --command -- node -e "console.log(new (require('/app/node_modules/better-sqlite3'))(':memory:').prepare('select sqlite_version() as v').get())"
+```
+
+It prints `{ v: '3.54.1' }`. An error loading `linux-arm64.node` means the prebuilt binary does not fit the base image, and the driver has to be compiled in the image instead.
 
 ### 4. Store staging's secrets
 

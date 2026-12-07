@@ -9,7 +9,7 @@ The API (`api/_lib/app.ts`) runs Better Auth (`api/_lib/auth.ts`). The session c
 The code is moving from Vercel and Neon to the owner's cluster `tom` ([Hosting](../../../general/explanation/hosting.md)), so production and the code in `main` differ until the cutover:
 
 - **Production** (`enbraile.vip`) is the last Vercel build, made before the port. Its Vercel Function reads pkmn's `user`, `session`, `account` and `verification` tables in Neon, which pkmn's migrations own. `home-site.yml` deploys only when run by hand, and `vercel.json`'s build refuses, so no push replaces it ([Decisions](#decisions)).
-- **The code in `main`** is a Node server over a SQLite file of its own, built as an image for `tom` and run there at the staging name `api-staging.enbraile.vip` ([How to Run the API on tom](../how-to/run-the-api-on-tom.md)).
+- **The code in `main`** is a Node server over a SQLite file of its own, built as an image for `tom`, to run there at the staging name `api-staging.enbraile.vip` once the owner applies the manifests in `dloez` ([How to Run the API on tom](../how-to/run-the-api-on-tom.md)).
 
 ## The Server
 

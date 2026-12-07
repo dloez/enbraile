@@ -9,7 +9,7 @@ Where the group's apps run, and why. The APIs and their data are moving off Verc
 | The static frontends (root site, pkmn, DJ panel, zombies, the private Showdown's client) | Vercel | their `enbraile.vip` names |
 | pkmn's, zombies' and the DJ panel's APIs | Vercel Functions, with pkmn's and zombies' data in Neon | their sites' `/api` |
 | The root site's API in production | the last Vercel build, over pkmn's sign-in tables in Neon | `enbraile.vip/api` |
-| The root site's API on SQLite | `tom`, namespace `home-staging` | `api-staging.enbraile.vip` ([How to Run the API on tom](../../home/site/how-to/run-the-api-on-tom.md)) |
+| The root site's API on SQLite, at staging | `tom`, namespace `home-staging`, once the owner applies it | `api-staging.enbraile.vip` ([How to Run the API on tom](../../home/site/how-to/run-the-api-on-tom.md)) |
 | The `Enbraile` bot | `tom`, namespace `dj` | Tailscale Funnel ([The Enbraile Bot → How It Runs](../../home/bot/explanation/bot.md#how-it-runs)) |
 | The private Showdown server | `tom`, namespace `showdown` | Tailscale Funnel ([The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production)) |
 | The front door, `casper` | an UpCloud server in Madrid | `pangolin.enbraile.vip` and each API's name |
