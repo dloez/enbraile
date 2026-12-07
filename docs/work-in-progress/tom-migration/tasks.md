@@ -2,51 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing any hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists.
 
-## Run pkmn's API on tom at a staging hostname against converted production data
-
-The ported API runs on Node in a container on `tom`, at a staging name, against a converted copy of production data and a scratch copy of the files, and reads its reader from home's staging API in-cluster. Production stays on Vercel and Neon.
-
-What the earlier entries left for this one, found while they ran (2026-12-07):
-
-- **Neon's dump does not restore into plain Postgres as it is.** `pg_restore` of the custom-format dump failed on 14 of pkmn's tables with `unrecognized parameter "pg_attver"`, a Neon storage parameter in their `CREATE TABLE`, and on everything that depends on them. Home's conversion did not need those tables; this one does. Restore through SQL with the parameter taken out (`pg_restore -f -` piped through a filter into `psql`), or dump with a plain Postgres client in a way that leaves it out, and prove every table arrives with its row count.
-- **Home is already on staging** at `https://api-staging.enbraile.vip`, namespace `home-staging` in `dloez` (`homelab/apps/tom/home-api-staging.yaml`), cookie prefix `enbraile-staging`, 1Password item `Enbraile - Home API Staging`, with 9 identities loaded and Discord sign-in checked by the owner. The split has landed since: home's manifest still needs the internal listener (`INTERNAL_PORT` 8081 on the Service, never in the blueprint), an `internal-secret` field in its item, and pkmn's staging origin in `TRUSTED_ORIGINS`; home's file needs reloading from a full identities conversion only if the split changed what it holds.
-- **pkmn's variables after the split:** `SITE_URL`, `OAUTH_CLIENT_SECRET`, `HOME_API_URL`, `HOME_INTERNAL_URL`, `HOME_INTERNAL_SECRET`; no `BETTER_AUTH_*`, `DISCORD_*` or `AUTH_COOKIE_DOMAIN`. Sign-in is relayed by pkmn's API to home, so the frontend calls only pkmn's API.
-- **Admins live at home:** the staging-only admin is made with home's `admin:create` (`home/site/scripts/admin-create.ts`) on home's converted file before it is loaded.
-- **Naming and storage:** 1Password items are titled `<Service> - <Purpose>` (for example `Enbraile - Pkmn API Staging`); volumes use `longhorn-encrypted` with no recurring-job labels; changes to `dloez` go through pull requests, DNS first, and another session works in that repository, so say what is touched before opening one.
-- **A restart leaves the proxy answering 503 for a few seconds** until its health check sees the new pod; the home entry met it. Record it in the hosting doc as what a deploy looks like with one pod.
-
-**Do:**
-- [ ] A container for the API in `pkmn/site/`: a server entry point that runs the migrations, starts the daily sweep timer and serves `site.fetch` with `@hono/node-server`, plus `GET /api/health`. The timer calls `sweepFiles()` (`api/_lib/sweep.ts`) at 04:00 UTC; the `/api/cron` route and `CRON_SECRET` go ([Discovery → Jobs](discovery.md#jobs)).
-- [ ] `.github/workflows/pkmn-api.yml` mirroring `home-bot.yml`: gate, then `linux/arm64` to `ghcr.io/dloez/enbraile-pkmn-api:main-<UTC timestamp>-<short sha>`, package public.
-- [ ] `pkmn/site/scripts/from-postgres.ts`: reads pkmn's Postgres (`SOURCE_DATABASE_URL`, a `pg_dump` of Neon production restored into a throwaway local Postgres) and writes a fresh SQLite file in the new schema: `jsonb` to text, timestamps and enums as the port stores them, pkmn's `user` rows with only pkmn's fields, no sign-in tables. Repeatable; it refuses to write over a file that exists.
-- [ ] Manifests (owner, in `dloez`): a namespace, a `longhorn-encrypted` volume, the secret from 1Password (every variable in `.env.example`), a Deployment with the `Recreate` strategy, resource limits, readiness on the health route, and the image automation. A staging name such as `api-staging.pkmn.enbraile.vip`.
-- [ ] Files: a scratch B2 bucket for staging (owner, by IaC in `dloez`), copied from `pkmn-site-enbraile` with `rclone`, with B2's CORS rule for the staging origin ([How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), step 6). The staging sweep only ever sees that bucket.
-- [ ] A staging frontend at a name under `enbraile.vip` such as `staging.pkmn.enbraile.vip`: a Vite build of the same commit with the API's host in a new build-time variable (for example `VITE_API_URL`), read by `src/lib/api.ts` and `src/lib/auth-client.ts` and empty, meaning same origin, everywhere else. Either a prebuilt static deploy aliased to that name, or served from `tom`; pick the one that leaves production's Vercel setup untouched and say which. It must not be a `vercel.app` URL or localhost: the cookies are `SameSite=Lax`.
-- [ ] The API answers CORS with credentials for the staging frontend's origin alone. This is the [Discovery → Calling the API](discovery.md#calling-the-api) proposal, tried here first.
-- [ ] Staging's sign-in is home's staging: pkmn's staging API calls home's staging API in-cluster, and the staging cookie prefix from the home entry reaches both staging hosts.
-- [ ] A staging-only admin for the checker, made with `npm run admin:create` on the converted files before they are loaded, where the admin decision put admins ([Discovery → Storage](discovery.md#storage): scripts never run against a live database). The admin signs in with the password form; no test sign-in is on.
-- [ ] Load the converted copies of home and pkmn (scale to 0, copy from a one-off pod, scale to 1, as the home entry did), and record in the hosting doc how pkmn runs on `tom`.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/`; the image builds in the workflow.
-  - `curl` of the staging health route answers `200`.
-  - Row counts per table match between the source Postgres and the converted file.
-  - Through `verify-site` against the staging frontend, signed in as the staging-only admin: the series page, a player's PC, the match page and a team load with production's data; an upload and a download work against the scratch bucket; the MCP's `site_get` of `series` answers when pointed at staging.
-  - The pod's log shows the sweep timer scheduled, and calling `sweepFiles()` once by hand in the pod answers the keys it kept.
-  - With a production session cookie in the browser, staging does not accept it, and signing in or out on staging leaves the production cookie as it was.
-- Human-run: the owner applies the manifests, the hostnames and the scratch bucket; plays a match on the staging frontend with a second player.
-- Reuse: `scripts/dev-api.ts`'s `serve` of `site.fetch`; the home entry's Dockerfile, workflow and file loading; `api/_lib/sweep.ts`'s `sweepFiles()` unchanged.
-- Neighbors: the home staging entry; `home/bot/Dockerfile`.
-- Forbidden:
-  - the staging API reaching Neon production or the production B2 bucket;
-  - production's `BETTER_AUTH_SECRET` or cookie prefix on staging;
-  - a sweep timer in `scripts/dev-api.ts`;
-  - a Funnel address;
-  - a second copy of the API's routes for the container.
-
-**Touches:** `pkmn/site/`, `.github/workflows/pkmn-api.yml`, `docs/general/explanation/hosting.md`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`
-
 ## Limit each reader's requests to pkmn's API
 
 Pangolin 1.27.2 has no per-resource rate limit, so the API's own per-user limit is the only one a single signed-in reader meets ([Discovery → Protection](discovery.md#protection)). The API is one process, so the counts can live in memory.
@@ -66,7 +21,6 @@ Pangolin 1.27.2 has no per-resource rate limit, so the API's own per-user limit 
 - Forbidden: a limit shared across readers; a limit kept in the database.
 
 **Touches:** `pkmn/site/api/_lib/`, `docs/pkmn/site/explanation/site.md`
-**After:** Run pkmn's API on tom at a staging hostname against converted production data
 
 ## Decide what the load check must cover
 
@@ -108,25 +62,6 @@ Staging runs the agreed profile, on `tom` through `casper`, with test players.
 
 **Touches:** `docs/general/explanation/hosting.md`
 **After:** Decide what the load check must cover; Limit each reader's requests to pkmn's API
-
-## Decide what replaces preview deployments for the API
-
-Today each branch's push gets a Vercel preview with its own function. The preview's build migrates and seeds Neon's `dev` branch and the preview bucket, and it signs in with the test sign-in ([The pkmn Site → Hosting and Deploys](../../pkmn/site/explanation/site.md#hosting-and-deploys)). The SQLite code cannot run in a Vercel function, so API previews end with the port, whatever is chosen ([Discovery → Storage](discovery.md#storage)).
-
-**Needs the author:**
-- What do previews become? Recommended: no API previews. Checks run on the local stack through `verify-site`, which is how changes are checked today, and the staging name stays for checks against production-shaped data. Frontend previews could only call an API under `enbraile.vip` from a name under `enbraile.vip`, since a `vercel.app` page's fetches carry no `SameSite=Lax` cookie, so they end too. The alternative: a per-branch API on `tom`, with a seeded file per branch.
-
-**Do:**
-- [ ] Record the answer in [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), and update the cutover entry to match.
-
-**Acceptance:**
-- Claude-run: none.
-- Human-run: the owner answers.
-- Reuse: none.
-- Neighbors: [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md).
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/site/explanation/site.md`
 
 ## Cut home and pkmn over to tom
 
@@ -180,7 +115,7 @@ Production moves in one window: home's and pkmn's APIs and data move to `tom` to
   - a proxied DNS record.
 
 **Touches:** `pkmn/site/`, `home/site/`, `pkmn/showdown/client/vercel.json`, `.mcp.json`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-**After:** Run the load check against pkmn's staging API; Decide what replaces preview deployments for the API
+**After:** Run the load check against pkmn's staging API
 
 ## Run zombies on SQLite on the local stack
 
@@ -324,6 +259,7 @@ The last entry: everything made for the migration, or made obsolete by it, that 
   - Hetzner: the project `casper` and its API token, left from the first choice of provider, with their 1Password item.
   - `tom`: staging namespaces and their volumes, test pods, copies of production data made for the staging runs.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
+- [ ] Take staging down, since nothing keeps it after the cutover (owner, 2026-12-07: localhost and production are enough): in `dloez`, the namespaces `home-staging` and `pkmn-staging` with their volumes and image automation, their blueprint entries, their three hostnames in casper's `dns.tf`, the scratch bucket `dloez-tom-pkmn-staging` (emptied first) and its key, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`; the certificates Traefik holds for those hostnames, as `dloez`'s how-to for removing a hostname says; the 1Password items `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`.
 - [ ] Discord, in the `Enbraile` application's OAuth2 redirects: remove every redirect nothing signs in through any more (owner, 2026-12-07). After the cutover that is staging's `https://api-staging.enbraile.vip/api/auth/callback/discord` once staging is taken down, and any older callback still listed beside production's; list what is registered first and keep the one production uses. With them go the copies of the client secret and of `BETTER_AUTH_SECRET` left in Vercel's environment variables and in the untracked `home/site/.env.production.local`, and staging's own 1Password item when staging goes.
 - [ ] Give every 1Password item a normal title, `<Service> - <Purpose>` as `dloez`'s conventions name them, in place of the hyphenated ones (owner, 2026-12-07: do it at the end of the migration, or whenever one is touched before then, even if it costs a commit that only renames). Known today in `Homelab - Tom`: `discord-bot-enbraile` and `showdown-enbraile`; any item this migration adds is created with a normal title from the start (`Enbraile - Home API Staging` was). A rename is one change in two places at once: the item's title in 1Password and the `remoteRef` keys that read it in `dloez`'s manifests, then the docs here that name it ([How to Run and Deploy the Bot](../../home/bot/how-to/run-and-deploy-the-bot.md), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
 - [ ] Name secret fields for what they are, as the items are (owner, 2026-12-07): a field holding a Backblaze value is `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-region`), as the bot's item already names them, never a bare `key-id` or `application-key`, which could be anything in an item that is not about Backblaze. New items and fields follow this from now on. Existing ones are renamed here, after the unused secrets are cleared, or earlier whenever one is touched during the migration: today `key-id`, `application-key` and `region` in `Enbraile - Pkmn API Staging` (staging's item goes with staging, so only if it outlives it), and any other field found the same way. A rename changes the field in 1Password and the `remoteRef` that reads it in `dloez` in the same moment.

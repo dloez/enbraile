@@ -410,7 +410,7 @@ Noted here before the owner answered. The queue was rewritten for SQLite on 2026
   - The Postgres entry becomes "Litestream sidecars and a tested restore".
   - "Run the pkmn API on tom at a staging hostname" loads its copy through the conversion script, not `pg_restore`.
   - "Cut pkmn and the home sign-in over to tom" loses rollback by repointing: Vercel cannot run the SQLite code, so rollback is redeploying the last Postgres commit against Neon, with a reverse copy for any writes.
-  - [Decide what replaces preview deployments for the API](tasks.md#decide-what-replaces-preview-deployments-for-the-api) loses its "keep Vercel's function previews on Neon `dev`" alternative.
+  - "Decide what replaces preview deployments for the API" (answered 2026-12-07: none, localhost and production are enough) loses its "keep Vercel's function previews on Neon `dev`" alternative.
   - "Move the zombies API and database to tom" carries its own port.
 - **Files on B2 (C):** "Serve a copy of pkmn's files from a bucket store on tom" is deferred. Staging and the cutover use the existing B2 buckets: staging with the preview bucket or a scratch copy, and never the production bucket, per its Forbidden. "Retire Neon and the apps' B2 buckets" keeps `pkmn-site-enbraile`.
 - **A store on `tom` (A):** the bucket entry stands, naming Silo or versitygw. Its "rclone sync from B2" step and the CORS rule stay. Its "body cap per resource" cannot be set in Pangolin 1.27.2, so any cap is global on `casper` and above 16 MiB.

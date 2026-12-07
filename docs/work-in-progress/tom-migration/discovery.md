@@ -224,7 +224,7 @@ These findings narrow or contradict parts of the conversation.
   - The pkmn flows run through `verify-site`, on the local stack and against the staging hostname.
   - A load check covers the pages that hurt during the cup, against staging, with timings against Postgres from the spike.
   - The human-run checks are the owner's: everything in `dloez`, a check during a LaLiga match, the tested restore, and a game night after the cutover.
-  - Previews: open ([tasks → Decide what replaces preview deployments for the API](tasks.md#decide-what-replaces-preview-deployments-for-the-api)).
+  - Previews and staging: none after the migration. The owner: for this group's size, localhost and production are enough. Changes are checked on the local stack through `verify-site`; the staging run on `tom` (home at `api-staging.enbraile.vip`, pkmn at `staging.pkmn.enbraile.vip` and `api-staging.pkmn.enbraile.vip`, the scratch bucket `dloez-tom-pkmn-staging`) exists only to prove the migration and is taken down after the cutover, in the clean-up entry. _(owner, 2026-12-07)_
 
 ## Risks
 

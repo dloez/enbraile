@@ -2,6 +2,7 @@ import { createInterface } from "node:readline";
 
 const NEON_OPTION = /pg_attver\s*=\s*(?:'(?:[^']|'')*'|[^,)\s]+)/g;
 const COPY_START = /^COPY ([^ ]+) .* FROM stdin;$/;
+const EMPTY_COLUMN_OPTIONS = /^ALTER TABLE .+ ALTER COLUMN .+ SET \(\s*\);$/;
 
 function withoutNeon(line: string): string {
   if (!line.includes("pg_attver")) return line;
@@ -32,6 +33,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
   }
   const kept = withoutNeon(line);
   if (kept !== line) dropped += 1;
+  if (EMPTY_COLUMN_OPTIONS.test(kept)) continue;
   if (!out.write(`${kept}\n`)) await new Promise((resolve) => out.once("drain", resolve));
 }
 
