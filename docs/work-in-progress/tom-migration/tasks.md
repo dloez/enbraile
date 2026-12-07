@@ -25,6 +25,28 @@ The profile the owner agreed to (2026-12-07): a league night. Six players at onc
 
 **Touches:** `docs/general/explanation/hosting.md`
 
+## Decide how the frontends leave Vercel and what serves their static files
+
+The owner's end goal is to be outside Vercel entirely, with the static files behind a CDN that is not blocked during LaLiga matches ([Discovery → Where Things Run](discovery.md#where-things-run)). The blocks hit shared addresses: Cloudflare's, Vercel's and Bunny's ranges have all been blocked, and only an address of our own has not ([Discovery → The Front Door](discovery.md#the-front-door)). Staging already serves pkmn's frontend from `tom`: nginx with pre-compressed files, the same origin as the API, through `casper`.
+
+**Needs the author:**
+- How are the frontends served once off Vercel? Recommended, in two steps.
+  - At each app's cutover its frontend moves with its API, served from `tom` beside it under the app's own hostname, as staging does. The page and the API then share an origin, so there is no CORS, no rewrite and no second hostname for the callers that name `pkmn.enbraile.vip/api` today, and the question of rewritten callers' addresses goes away ([Decide how callers that came through a Vercel rewrite reach pkmn's API](#decide-how-callers-that-came-through-a-vercel-rewrite-reach-pkmns-api)). The cutover becomes one DNS change per hostname, from Vercel to `casper`.
+  - Then `casper` plays the CDN's part for static files: a cache in front of `tom` on the server in Madrid, for the hashed, immutable files, so they stop crossing the home uplink after the first request. It is one location with an address of our own, which no shared CDN can offer and which is the only thing the blocks have spared. A commercial CDN is the alternative: more locations, which six players in Spain do not need, on shared addresses that can be blocked on a match day.
+- Which frontends, and when: pkmn and home at their cutover; zombies, the DJ panel and the Showdown client's static site at theirs, or together afterwards.
+
+**Do:**
+- [ ] Record the answer, dated, in [Discovery → Where Things Run](discovery.md#where-things-run) and [Discovery → Calling the API](discovery.md#calling-the-api), and rewrite the cutover entry and the entries after it to match: the frontend's image and manifests, the hostnames that move from Vercel to `casper`, what happens to each Vercel project, and an entry for the cache on `casper`.
+
+**Acceptance:**
+- Claude-run: none.
+- Human-run: the owner answers.
+- Reuse: staging's `web.Dockerfile` and `nginx.conf`.
+- Neighbors: the cutover entry.
+- Forbidden: a CDN on shared addresses chosen without the owner knowing the block risk.
+
+**Touches:** `docs/work-in-progress/tom-migration/`
+
 ## Decide how callers that came through a Vercel rewrite reach pkmn's API
 
 The request limits count a request without a known reader by its client address ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)). Traefik on `casper` drops the `X-Forwarded-For` a rewrite on Vercel sends, so everything a rewrite carries arrives from a few Vercel addresses: the Showdown client's `/~~enbraile/action.php`, and `pkmn.enbraile.vip/api/*` if that rewrite stays for the callers other than the page ([Discovery → Calling the API](discovery.md#calling-the-api)).
@@ -96,7 +118,7 @@ Production moves in one window: home's and pkmn's APIs and data move to `tom` to
   - a proxied DNS record.
 
 **Touches:** `pkmn/site/`, `home/site/`, `pkmn/showdown/client/vercel.json`, `.mcp.json`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-**After:** Run the load check against pkmn's staging API; Decide how callers that came through a Vercel rewrite reach pkmn's API
+**After:** Run the load check against pkmn's staging API; Decide how callers that came through a Vercel rewrite reach pkmn's API; Decide how the frontends leave Vercel and what serves their static files
 
 ## Clean up after pkmn's cutover
 
