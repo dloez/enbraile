@@ -246,24 +246,24 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 
 The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Until this entry runs, zombies keeps running where it is, on Vercel with its own Neon project, signing in through home, which is why home's production `TRUSTED_ORIGINS` still names `https://zombies.enbraile.vip` at the cutover.
 
-**Needs the author:**
-- How far does "dropping zombies" go? Recommended: everything that only zombies uses, with git history as the record.
-  - Code and docs: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
-  - The bot: the zombies module leaves the `Enbraile` bot (`home/bot` hosts it), with its wake words, its `POST /zombies/say` route and its transcripts request. Hearing and speech in `home/` stay only if another module uses them; say which do, and ask before removing shared pieces.
-  - Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, its secrets in 1Password, Vercel and GitHub, the Anthropic API key if only zombies used it, and the voice worker if nothing else needs it.
-  - Then `https://zombies.enbraile.vip` leaves home's `TRUSTED_ORIGINS` in `dloez`, and the link to zombies leaves home's page, if it has one.
-- Is anything kept: the published maps and hint ladders, the recorded runs, or the calibration notes, exported somewhere before the database is deleted?
+The owner's answers (2026-12-08):
+
+- **Everything of zombies goes**, with git history as the record: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
+- **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like; a module holds what is specific. So hearing, speech and transcripts stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
+- **Nothing is kept:** no export of the maps, hint ladders, recorded runs or calibration notes before the database is deleted.
+- Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, and its secrets in 1Password, Vercel and GitHub. The Anthropic API key and the voice worker stay only if the kept voice code needs them: say which does.
+- Then `https://zombies.enbraile.vip` leaves home's `TRUSTED_ORIGINS` in `dloez`, and the link to zombies leaves home's page, if it has one.
 
 **Do:**
-- [ ] Per the answers: list what goes, with where each piece lives, before deleting anything; remove the code, docs, skills and workflow in one change whose gate is every remaining project's gate; hand the owner the list of what only their accounts reach.
+- [ ] List what goes, with where each piece lives, before deleting anything; remove the code, docs, skills and workflow in one change whose gate is every remaining project's gate; hand the owner the list of what only their accounts reach.
 - [ ] Take zombies out of this plan's remaining text: the clean-up entries, "Retire Neon" (zombies' project is deleted here, not converted), [Discovery](discovery.md) (one database per app, the callers of home, the steps), [Hosting](../../general/explanation/hosting.md) and the cutover runbook's caller table.
 
 **Acceptance:**
-- Claude-run: every remaining project's gate; `grep -rn -i zombies` over the repository finds only history-neutral mentions the owner agreed to keep (a dated decision that it was dropped); the bot still builds and its remaining modules load; home's page and sign-in work without the zombies origin.
+- Claude-run: every remaining project's gate; `grep -rn -i zombies` over the repository finds only history-neutral mentions the owner agreed to keep (a dated decision that it was dropped); the bot still builds and its remaining modules load, with its voice code still reachable by a module (shown by the DJ or a minimal check that hearing and speech start) and `grep -rn -i 'zombies\|richtofen' home/` finding nothing; home's page and sign-in work without the zombies origin.
 - Human-run: the owner deletes the Vercel project, the Neon project, the DNS record and the secrets, and confirms each; the bot is redeployed and the DJ still plays.
 - Reuse: none.
 - Neighbors: "Clean up after pkmn's cutover", which removes things the same way: list first, then delete with the owner's yes.
-- Forbidden: deleting anything before the list is approved; removing a shared piece of the bot or of `home/voice` without asking; touching the DJ.
+- Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, transcripts, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
 
 **Touches:** `*`
 **After:** Cut home and pkmn over to tom
