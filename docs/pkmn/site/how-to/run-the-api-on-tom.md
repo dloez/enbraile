@@ -17,14 +17,24 @@ From the repository root:
 
 ```sh
 docker build -t pkmn-api -f pkmn/site/Dockerfile .
-docker build -t pkmn-web --build-arg VITE_API_URL=http://localhost:58787 -f pkmn/site/web.Dockerfile .
+docker build -t home-api -f home/site/Dockerfile .
+docker build -t pkmn-web --build-arg VITE_ROOT_URL=http://localhost:58780 -f pkmn/site/web.Dockerfile .
 ```
 
 `pkmn/site/Dockerfile` bundles `api/_lib/server.ts` and `scripts/sweep.ts` with esbuild (`npm run build:api`, into `dist-api/`) and ships them with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening and closes the file. `npm start` runs the same entry point from source, on `PORT`.
 
-`pkmn/site/web.Dockerfile` is the staging frontend: the Vite build with `VITE_API_URL` baked in, served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it.
+`pkmn/site/web.Dockerfile` is the frontend: the Vite build served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. Two build arguments shape it, both optional:
 
-Run both with home's container on one Docker network: home's image is built from `home/site/Dockerfile` the same way, and runs with `--read-only`, a volume at `/data`, `--network-alias home-api` and its `.env.example`'s variables (for staging's cookies, `BETTER_AUTH_URL=https://api-staging.enbraile.vip` and `AUTH_COOKIE_DOMAIN=enbraile.vip`); the API with `--read-only`, a volume at `/data`, `--network-alias pkmn-api` and the variables of `.env.example` (`SITE_URL` the frontend's origin, `HOME_API_URL` and `HOME_INTERNAL_URL` home's in-network address), and the frontend with `--read-only --tmpfs /tmp`. Home's `TRUSTED_ORIGINS` must name the frontend's origin, or home refuses its sign-ins.
+- `VITE_ROOT_URL`, the root site's origin: a signed-out reader is sent there with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
+- `VITE_API_URL`, staging's alone: the API's origin when it has a host of its own, so the page calls it across origins with CORS. Without it, as in production, the page calls its own origin and nginx passes the calls on, so the browser makes no cross-origin call and sends no preflight.
+
+Run them on one Docker network, the frontend's published port the one origin of the page, `/api/` and `/.well-known/`:
+
+- home with `--read-only`, a volume at `/data`, `--network-alias home-api`, its port published (here `58780`, the root site's address that `VITE_ROOT_URL` names) and its `.env.example`'s variables, `BETTER_AUTH_URL` that address, `TRUSTED_ORIGINS` the frontend's origin, or home refuses its sign-ins, and `AUTH_COOKIE_DOMAIN` unset, so its cookie belongs to `localhost` and reaches every port;
+- the API with `--read-only`, a volume at `/data`, `--network-alias pkmn-api` and the variables of `.env.example`: `SITE_URL` the frontend's origin, `HOME_API_URL` and `HOME_INTERNAL_URL` home's in-network address, and `S3_ENDPOINT` an address both the container and the browser reach, such as the Docker bridge's gateway and MinIO's published port, since the browser uploads to the URLs the API signs;
+- the frontend with `--read-only --tmpfs /tmp`, started once the API is.
+
+Signed out, a page on the frontend lands on home's page with `?return=`; home's page sends a signed-in reader back only to an `https` address under `enbraile.vip`, so locally it shows its links instead. Every image runs as a user that is not root: `node` for the APIs, nginx's own for the frontend.
 
 ### 2. Make the converted copies
 
@@ -60,7 +70,15 @@ It asks for the password twice. `admin:create` loads home's Better Auth, so it n
 
 ### 4. Get the images
 
-A push to `main` touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate, then `ghcr.io/dloez/enbraile-pkmn-api:main-<UTC timestamp>-<short sha>` and `ghcr.io/dloez/enbraile-pkmn-web-staging` with the same tag, the latter built with `VITE_API_URL=https://api-staging.pkmn.enbraile.vip`, both for `linux/arm64`. The first time, make both packages public: on GitHub, the repository's Packages, each package, Package settings, Change visibility, Public.
+A push to `main` touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate, then three images with the same tag `main-<UTC timestamp>-<short sha>`, all for `linux/arm64`:
+
+| Image | Built from | Arguments | Serves |
+|-------|-----------|-----------|--------|
+| `ghcr.io/dloez/enbraile-pkmn-api` | `Dockerfile` | none | the API, staging and production |
+| `ghcr.io/dloez/enbraile-pkmn-web` | `web.Dockerfile` | `VITE_ROOT_URL=https://enbraile.vip`, no `VITE_API_URL` | production's frontend on its own origin |
+| `ghcr.io/dloez/enbraile-pkmn-web-staging` | `web.Dockerfile` | `VITE_API_URL=https://api-staging.pkmn.enbraile.vip` | staging's frontend, until staging goes |
+
+The first time, make each package public: on GitHub, the repository's Packages, each package, Package settings, Change visibility, Public.
 
 The API's image carries the same driver as home's (`better-sqlite3` 13.2.0, its `prebuilds/linux-arm64.node`) on the same base, which [home's probe](../../../home/site/how-to/run-the-api-on-tom.md#3-build-the-image) loaded on `tom`; the same probe with the pkmn image checks it again.
 

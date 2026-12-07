@@ -55,3 +55,12 @@ jobs:
           build-args: VITE_API_URL=https://api-staging.pkmn.enbraile.vip
           tags: ghcr.io/dloez/enbraile-pkmn-web-staging:${{ steps.tag.outputs.tag }}
           labels: org.opencontainers.image.source=https://github.com/dloez/enbraile
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: pkmn/site/web.Dockerfile
+          platforms: linux/arm64
+          push: true
+          build-args: VITE_ROOT_URL=https://enbraile.vip
+          tags: ghcr.io/dloez/enbraile-pkmn-web:${{ steps.tag.outputs.tag }}
+          labels: org.opencontainers.image.source=https://github.com/dloez/enbraile

@@ -19,9 +19,10 @@ cp .env.example .env.local   # set BETTER_AUTH_SECRET and INTERNAL_SECRET (opens
 npm run gate
 npm start
 curl -sS localhost:8080/api/health
+curl -sI localhost:8080/
 ```
 
-`npm start` makes `data/home.db` and runs the migrations on the first start, and listens on 8080 and, with `INTERNAL_SECRET` set, on 8081 for pkmn's internal calls. With `AUTH_COOKIE_DOMAIN` unset the cookie belongs to `localhost`. Beside pkmn, pkmn's `npm run dev` starts this server itself ([How to Run and Deploy the Site](../../../pkmn/site/how-to/run-and-deploy-the-site.md), step 4).
+`npm start` makes `data/home.db` and runs the migrations on the first start, and listens on 8080, where `/` is the page (`200`, `text/html`, `cache-control: no-cache`) and `/api/` the API, and, with `INTERNAL_SECRET` set, on 8081 for pkmn's internal calls. With `AUTH_COOKIE_DOMAIN` unset the cookie belongs to `localhost`. Beside pkmn, pkmn's `npm run dev` starts this server itself ([How to Run and Deploy the Site](../../../pkmn/site/how-to/run-and-deploy-the-site.md), step 4).
 
 To make an admin in a file, run `npm run admin:create <name>` with `SQLITE_PATH` naming it; on `tom`, only on a converted file before step 7 loads it. It loads Better Auth, so home's variables must be set, but none of them enters the password's hash: `.env.local`'s placeholder values do, and an admin made that way signs in under staging's own secret.
 
@@ -47,7 +48,7 @@ docker rm -f home-convert
 
 ### 3. Build the image
 
-A push to `main` touching `home/site/` runs `.github/workflows/home-api.yml` on GitHub's arm64 runner: the gate, then `ghcr.io/dloez/enbraile-home-api:main-<UTC timestamp>-<short sha>` for `linux/arm64`. The first time, make the package public: on GitHub, the repository's Packages, `enbraile-home-api`, Package settings, Change visibility, Public. The cluster pulls it without credentials, as it does the bot's.
+A push to `main` touching `home/site/` runs `.github/workflows/home-api.yml` on GitHub's arm64 runner: the gate, then `ghcr.io/dloez/enbraile-home-api:main-<UTC timestamp>-<short sha>` for `linux/arm64`, the API with the page in it; home has no frontend image. The first time, make the package public: on GitHub, the repository's Packages, `enbraile-home-api`, Package settings, Change visibility, Public. The cluster pulls it without credentials, as it does the bot's.
 
 To build it by hand from the repository root: `docker buildx build --platform linux/arm64 -f home/site/Dockerfile .`
 
@@ -110,10 +111,6 @@ curl -sS -w ' %{http_code}\n' https://api-staging.enbraile.vip/api/health
 
 answers `{"ok":true} 200`, and the pod's log (`kubectl -n home-staging logs deploy/home-api`) shows `home api listening on 8080` and `home internal api listening on 8081`. `curl -sS -X POST -w ' %{http_code}\n' https://api-staging.enbraile.vip/internal/identities` answers 404: the internal API is not behind the front door. After the first sign-in the log must not say `Rate limiting could not determine a client IP`: Better Auth's limiter keys on a single address in `X-Forwarded-For`, and if the front door sends a chain instead, every reader shares one bucket until `advanced.ipAddress` is set in `api/_lib/auth.ts`.
 
-Then, in a browser on `https://api-staging.enbraile.vip/start`, a plain `404 Not Found` page of the same origin, run in the console (not on `/api/me` itself: Firefox shows JSON in its own viewer, whose page blocks every request made from its console):
+`curl -sI https://api-staging.enbraile.vip/` answers `200` with `content-type: text/html; charset=utf-8` and `cache-control: no-cache`: the page.
 
-```js
-fetch('/api/auth/sign-in/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:'discord',callbackURL:'https://api-staging.enbraile.vip/api/me'})}).then(r=>r.json()).then(j=>location=j.url)
-```
-
-After Discord, `/api/me` answers the same user ID and Discord ID as production's. The browser's `__Secure-enbraile.session_token` cookie is unchanged, a `__Secure-enbraile-staging.session_token` cookie sits beside it, and `enbraile.vip` still signs in.
+Then, in a browser, open `https://api-staging.enbraile.vip/` and press Sign in with Discord. After Discord the page comes back greeted by name with the app links, and `/api/me` answers the same user ID and Discord ID as production's. The browser's `__Secure-enbraile.session_token` cookie is unchanged, a `__Secure-enbraile-staging.session_token` cookie sits beside it, and `enbraile.vip` still signs in.

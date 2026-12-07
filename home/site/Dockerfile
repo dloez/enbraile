@@ -14,6 +14,7 @@ COPY --from=build /app/node_modules/better-sqlite3/package.json ./node_modules/b
 COPY --from=build /app/node_modules/better-sqlite3/lib ./node_modules/better-sqlite3/lib
 COPY --from=build /app/node_modules/better-sqlite3/prebuilds ./node_modules/better-sqlite3/prebuilds
 COPY home/site/drizzle ./drizzle
+COPY home/site/public ./public
 ENV NODE_ENV=production SQLITE_PATH=/data/home.db PORT=8080
 USER node
 EXPOSE 8080
