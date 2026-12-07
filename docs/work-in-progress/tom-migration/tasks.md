@@ -2,26 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing any hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists.
 
-## Limit each reader's requests to pkmn's API
-
-Pangolin 1.27.2 has no per-resource rate limit, so the API's own per-user limit is the only one a single signed-in reader meets ([Discovery → Protection](discovery.md#protection)). The API is one process, so the counts can live in memory.
-
-**Do:**
-- [ ] A Hono middleware beside `requireAllowed` in `api/_lib/access.ts`, keyed by the reader's user ID, answering `429` with `Retry-After` over the limit. Set the limit from the pages' own rates in the code, well above them: the league clock's ask every 5 to 20 s, the quiz's `quiz/clock` every second, and the reads each page makes on load. Record the figures and their reasoning in [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions).
-- [ ] The same for the routes a reader reaches before sign-in, keyed by address, if any are not already behind Better Auth's limiter.
-
-**Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/`.
-  - On the local stack, a burst from one session above its limit gets `429`s, while another session's reads still answer.
-  - Through `verify-site`, a league match and the quiz played at their normal pace never meet the limit.
-- Human-run: none beyond the staging deploy, which Flux rolls out.
-- Reuse: `api/_lib/access.ts`'s reader.
-- Neighbors: Better Auth's built-in limiter on `/api/auth/*`.
-- Forbidden: a limit shared across readers; a limit kept in the database.
-
-**Touches:** `pkmn/site/api/_lib/`, `docs/pkmn/site/explanation/site.md`
-
 ## Run the load check against pkmn's staging API
 
 Staging runs the agreed profile, on `tom` through `casper`, with test players.
@@ -44,7 +24,25 @@ The profile the owner agreed to (2026-12-07): a league night. Six players at onc
 - Forbidden: the test sign-in left on; running it against production.
 
 **Touches:** `docs/general/explanation/hosting.md`
-**After:** Limit each reader's requests to pkmn's API
+
+## Decide how callers that came through a Vercel rewrite reach pkmn's API
+
+The request limits count a request without a known reader by its client address ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)). Traefik on `casper` drops the `X-Forwarded-For` a rewrite on Vercel sends, so everything a rewrite carries arrives from a few Vercel addresses: the Showdown client's `/~~enbraile/action.php`, and `pkmn.enbraile.vip/api/*` if that rewrite stays for the callers other than the page ([Discovery → Calling the API](discovery.md#calling-the-api)).
+
+**Needs the author:**
+- What address should pkmn's API count such a request by? Signed-out requests through a rewrite would share one budget of 30 at once and 1 a second per Vercel address, and a signed-in reader whose cookie the site has not seen in the last 30 s is refused too once that address is spent, a player opening the Showdown client included; home's sign-in limiter sees those addresses as well. Recommended: every caller calls the API's own host directly, as the page will, so no rewrite carries API traffic: the Showdown client's login server address, the MCP's URL in `.mcp.json` and the OAuth metadata all name the API's host. The alternative: trust Vercel's addresses at Traefik (`forwardedHeaders.trustedIPs`), but Vercel publishes no fixed list.
+
+**Do:**
+- [ ] Record the answer, dated, in [Discovery → Calling the API](discovery.md#calling-the-api), and adjust the cutover entry's inventory of callers to match.
+
+**Acceptance:**
+- Claude-run: none.
+- Human-run: the owner answers.
+- Reuse: none.
+- Neighbors: the cutover entry's inventory of `pkmn.enbraile.vip/api` callers.
+- Forbidden: a cutover that leaves API traffic on a rewrite without this answered.
+
+**Touches:** `docs/work-in-progress/tom-migration/discovery.md`
 
 ## Cut home and pkmn over to tom
 
@@ -98,7 +96,7 @@ Production moves in one window: home's and pkmn's APIs and data move to `tom` to
   - a proxied DNS record.
 
 **Touches:** `pkmn/site/`, `home/site/`, `pkmn/showdown/client/vercel.json`, `.mcp.json`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-**After:** Run the load check against pkmn's staging API
+**After:** Run the load check against pkmn's staging API; Decide how callers that came through a Vercel rewrite reach pkmn's API
 
 ## Clean up after pkmn's cutover
 
