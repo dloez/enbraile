@@ -10,12 +10,19 @@ Where the group's apps run, and why. The APIs and their data are moving off Verc
 | pkmn's, zombies' and the DJ panel's APIs | Vercel Functions, with pkmn's and zombies' data in Neon | their sites' `/api` |
 | The root site's API in production | the last Vercel build, over pkmn's sign-in tables in Neon | `enbraile.vip/api` |
 | The root site's API on SQLite, at staging | `tom`, namespace `home-staging`, once the owner applies it | `api-staging.enbraile.vip` ([How to Run the API on tom](../../home/site/how-to/run-the-api-on-tom.md)) |
+| pkmn's API on SQLite, and a frontend for it, at staging | `tom`, namespace `pkmn-staging`, once the owner applies it | `api-staging.pkmn.enbraile.vip` and `staging.pkmn.enbraile.vip` ([How to Run the Site's API on tom](../../pkmn/site/how-to/run-the-api-on-tom.md)) |
 | The `Enbraile` bot | `tom`, namespace `dj` | Tailscale Funnel ([The Enbraile Bot → How It Runs](../../home/bot/explanation/bot.md#how-it-runs)) |
 | The private Showdown server | `tom`, namespace `showdown` | Tailscale Funnel ([The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production)) |
 | The front door, `casper` | an UpCloud server in Madrid | `pangolin.enbraile.vip` and each API's name |
 | Files: pkmn's saves and games, the bot's transcripts, the Showdown asset mirror | Backblaze B2 | presigned URLs, and the Showdown client's rewrites |
 
+Calls between the apps stay in the cluster: pkmn's staging API asks home's staging API for the reader at `home-api.home-staging.svc.cluster.local:8080` and changes identities through home's internal port, 8081, which the Service names and the front door never does.
+
 `tom` is two Raspberry Pi CM5 boards, arm64, running Talos and Flux. Every image is built for `linux/arm64` on GitHub's arm64 runner, pushed to `ghcr.io`, and rolled out by Flux's image automation, as the bot's is ([The Enbraile Bot → Deploying](../../home/bot/explanation/bot.md#deploying)).
+
+## Deploying an API on tom
+
+Each API is one pod over its SQLite file, so a Deployment rolls out with `Recreate`: the old pod closes the file before the new one opens it. For those seconds, and until the front door's health check sees the new pod, its name answers `503`; home's staging met it on its first restart. A deploy, a restart and loading a converted file (scale to 0, copy the file in from a one-off pod, scale to 1) all look like that. Each API runs its migrations at start, answers `/api/health` without credentials for the readiness probe and the front door, and closes its file on `SIGTERM`.
 
 ## The Front Door
 
@@ -44,7 +51,7 @@ An application-level flood large enough to exhaust `casper` is an accepted risk:
 - **Each app has its own SQLite file,** on its own `longhorn-encrypted` volume, opened by that app's one process. Each app migrates its file at start. Scripts that write a database run on a converted file before it is loaded, or in the pod, never against a live file from a laptop. The [SQLite spike](../../work-in-progress/tom-migration/sqlite-spike.md) settled the driver, the transaction model and the migration procedure.
 - **One copy on `worker1`:** it is the only node that takes workloads and the only Longhorn node, and its drive stalls under sustained writes. Longhorn's recurring backups to B2 are the second copy.
 - **Backups are Longhorn's recurring backups of every volume to B2,** with no dumps by the apps. The backup frequency sets how much can be lost, and a backup counts once a restore has been tested. Production data lands on `tom` only after that.
-- **Staging copies are not production data:** Neon stays the source of truth while they exist.
+- **Staging copies are not production data:** Neon stays the source of truth while they exist. A staging API's files are a scratch copy too, in a bucket of its own made in `dloez` (pkmn's is `dloez-tom-pkmn-staging`), and staging never holds a production bucket's key.
 - **Discovery's Storage section** ([tom Migration → Discovery](../../work-in-progress/tom-migration/discovery.md#storage)) holds the comparison with Postgres and the risks that remain.
 
 ## Decisions
@@ -60,3 +67,4 @@ An application-level flood large enough to exhaust `casper` is an accepted risk:
 - **No rollback to Vercel at the cutover:** a bad cutover is fixed forward on `tom` or by restoring a volume. _(owner, 2026-12-07)_
 - **Each app's port lands on `main` with its Vercel deploys frozen** until its cutover. _(owner, 2026-12-07)_
 - **Monitoring is built in parallel and blocks nothing.** _(owner, 2026-12-07)_
+- **A staging frontend is served from `tom` behind `casper`, beside its API, never by a second Vercel deploy:** pkmn's Vercel project holds production's frozen build, and a staging name on it would mean changing that project ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)). _(the agent's choice from the code, 2026-12-07)_

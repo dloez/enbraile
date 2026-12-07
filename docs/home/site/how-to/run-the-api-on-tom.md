@@ -23,7 +23,7 @@ curl -sS localhost:8080/api/health
 
 `npm start` makes `data/home.db` and runs the migrations on the first start, and listens on 8080 and, with `INTERNAL_SECRET` set, on 8081 for pkmn's internal calls. With `AUTH_COOKIE_DOMAIN` unset the cookie belongs to `localhost`. Beside pkmn, pkmn's `npm run dev` starts this server itself ([How to Run and Deploy the Site](../../../pkmn/site/how-to/run-and-deploy-the-site.md), step 4).
 
-To make an admin in a file, run `npm run admin:create <name>` with `SQLITE_PATH` naming it; on `tom`, only on a converted file before step 7 loads it.
+To make an admin in a file, run `npm run admin:create <name>` with `SQLITE_PATH` naming it; on `tom`, only on a converted file before step 7 loads it. It loads Better Auth, so home's variables must be set, but none of them enters the password's hash: `.env.local`'s placeholder values do, and an admin made that way signs in under staging's own secret.
 
 ### 2. Make a converted copy
 
@@ -39,6 +39,7 @@ docker rm -f home-convert
 ```
 
 - `--identities-only` copies `user` and `account` and leaves out `session` and `verification`, as staging needs: nobody's production session works there. The cutover's copy leaves the flag off.
+- Beside pkmn's staging, home's file comes from the same dump as pkmn's, so every pkmn user has its identity here; the steps are in [How to Run the Site's API on tom](../../../pkmn/site/how-to/run-the-api-on-tom.md), steps 2 and 3, which also make the staging-only admin on this file before it is loaded.
 - Sessions with the user agent `pkmn-site MCP`, the MCP's old access tokens, are never copied ([The Root Site → Decisions](../explanation/site.md#decisions)).
 - The script refuses to write over a file that exists, applies the migrations to the new file, copies the rows with their IDs in one transaction, then runs `foreign_key_check` and `integrity_check` and prints each table's count beside the source's. It exits non-zero if `user` or `account` differ.
 - Times convert to the same milliseconds under any `TZ`: Postgres's zone-less timestamps are read as UTC.
@@ -60,7 +61,7 @@ It prints `{ v: '3.54.1' }`. An error loading `linux-arm64.node` means the prebu
 
 ### 4. Store staging's secrets
 
-In the `Homelab - Tom` vault, create the item `Enbraile - Home API Staging` with three fields:
+In the `Homelab - Tom` vault, create the item `Enbraile - Home API Staging` with four fields:
 
 | Field | Value |
 |-------|-------|
@@ -79,7 +80,7 @@ In `dloez`, as its how-to for exposing a service says, and with the image of ste
 
 1. The records first: the hostname line in `casper`'s `dns.tf`, merged and applied.
 2. Then the app and its blueprint entry: `homelab/apps/tom/home-api-staging.yaml`, listed in `homelab/apps/tom/kustomization.yaml`, the image automation `homelab/clusters/tom/home-api-image-automation.yaml`, and the `home-api-staging` entry in `homelab/apps/tom/pangolin.yaml`, with Pangolin's SSO off.
-3. The Service names both ports, 8080 and 8081; the blueprint entry names 8080 alone, so the internal API stays inside the cluster.
+3. The Service names both ports, 8080 and 8081; the blueprint entry names 8080 alone, so the internal API stays inside the cluster. `INTERNAL_SECRET` comes from the item's `internal-secret`, and `TRUSTED_ORIGINS` names each frontend whose sign-ins are relayed here: `https://staging.pkmn.enbraile.vip` for pkmn's staging.
 
 Never look the hostname up before its records exist.
 

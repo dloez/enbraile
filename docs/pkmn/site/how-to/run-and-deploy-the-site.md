@@ -1,6 +1,6 @@
 # How to Run and Deploy the Site
 
-Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why it is built and hosted this way is in [The pkmn Site](../explanation/site.md).
+Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why it is built and hosted this way is in [The pkmn Site](../explanation/site.md). Running the API from its container and at staging on `tom` is [How to Run the Site's API on tom](run-the-api-on-tom.md).
 
 ## Prerequisites
 
@@ -42,12 +42,14 @@ Copy `.env.example` to `.env.local` (untracked), and `home/site/.env.example` to
 - `SQLITE_PATH`: the database file, `data/pkmn.db` (ignored by git); the API and every script make and migrate it when they open it.
 - `SITE_URL`: `http://localhost:5173`, the Vite dev URL, the origin the MCP's OAuth names and checks ([The Site's MCP Server](../explanation/mcp.md)).
 - `API_PORT`: the port the API listens on behind Vite, 8787.
+- `PORT`: the port `npm start` and the container listen on (`api/_lib/server.ts`), the entry point that also runs the daily sweep; 8788 locally, so it clears home's and Vite's, and 8080 in the container. `npm run dev` does not use it.
 - `DEV_SIGN_IN`: `1` lets a cup's finalists bet on their own final in the quiz, for testing; the test sign-in itself is home's ([How to Verify the Site](verify-the-site.md)). Never set in production.
 - `HOME_API_URL`: home's public API, `http://localhost:8080` locally, home's in-cluster address on `tom`. The site asks its `/api/me` and relays the page's sign-in to it ([The pkmn Site → Accounts](../explanation/site.md#accounts)).
 - `HOME_INTERNAL_URL`, `HOME_INTERNAL_SECRET`: home's internal API, `http://localhost:8081` locally, and home's `INTERNAL_SECRET`. Invites, deletes, the allowlist's "Invited", the admin users read, the MCP's admin check and the scripts' users go through it.
 - `HOME_SITE_DIR`: `../../home/site`, where `npm run dev` finds home's API to start beside the site. Left empty, `npm run dev` starts only the site, and home's API must be running already.
 - `OAUTH_CLIENT_SECRET`: the key that signs the MCP's client IDs, a random secret of at least 32 characters; production's takes the old `BETTER_AUTH_SECRET`'s value so registered clients keep working.
-- `CRON_SECRET`: the secret the bucket's daily sweep answers to ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Left empty, `/api/cron/sweep-files` refuses every call; set it to try the sweep locally.
+- `VITE_API_URL`: the API's origin when the page is served from another host, such as staging's `https://api-staging.pkmn.enbraile.vip`, read at build time by `src/lib/api.ts`; empty, the page calls its own origin's `/api`, as Vite's proxy serves it locally.
+- `SOURCE_DATABASE_URL`: the Postgres that `npm run from-postgres` converts ([How to Run the Site's API on tom](run-the-api-on-tom.md), step 2); unused otherwise.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
 - `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
 - `SHOWDOWN_SECRET`: the secret the Showdown server sends when it asks the site for a player's league game (`/api/showdown/players/<id>`), and as its `servertoken` when it uploads a replay, the same value as the server's. Left empty, the site refuses every such ask and no league battle starts; locally, any random string, e.g. from `openssl rand -hex 24`, in the `.env.local` both read.
@@ -222,7 +224,9 @@ npm run dex-es -- apply translated.json
 
 ### Sweep the bucket by hand
 
-The daily sweep ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)) shows its runs under the project's Settings → Cron Jobs in the Vercel dashboard, where Run starts one at once. From a shell, with the production `CRON_SECRET`:
+In the code on `main` the API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)); to run it at once, `npm run sweep` from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables, or `node dist/sweep.mjs` in the container ([How to Run the Site's API on tom](run-the-api-on-tom.md), Verification). Both print the keys deleted and how many objects were kept.
+
+Production's last Vercel build still runs it as a Vercel Cron Job, whose runs show under the project's Settings → Cron Jobs in the Vercel dashboard, where Run starts one at once. From a shell, with the production `CRON_SECRET`:
 
 ```sh
 curl -s -H "Authorization: Bearer $CRON_SECRET" https://pkmn.enbraile.vip/api/cron/sweep-files

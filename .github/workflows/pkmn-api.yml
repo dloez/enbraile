@@ -1,0 +1,57 @@
+name: pkmn api image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pkmn/site/**
+      - .github/workflows/pkmn-api.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: pkmn-api-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: pkmn/site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pkmn/site/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run gate
+      - id: tag
+        run: echo "tag=main-$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: pkmn/site/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/dloez/enbraile-pkmn-api:${{ steps.tag.outputs.tag }}
+          labels: org.opencontainers.image.source=https://github.com/dloez/enbraile
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: pkmn/site/web.Dockerfile
+          platforms: linux/arm64
+          push: true
+          build-args: VITE_API_URL=https://api-staging.pkmn.enbraile.vip
+          tags: ghcr.io/dloez/enbraile-pkmn-web-staging:${{ steps.tag.outputs.tag }}
+          labels: org.opencontainers.image.source=https://github.com/dloez/enbraile
