@@ -72,10 +72,11 @@ The API's image carries the same driver as home's (`better-sqlite3` 13.2.0, its 
    | Field | Value |
    |-------|-------|
    | `oauth-client-secret` | a new value, `openssl rand -base64 32`. Never production's |
-   | `s3-access-key-id` | the bucket key's ID |
-   | `s3-secret-access-key` | the bucket key |
+   | `key-id` | the bucket key's ID, `tom_pkmn_staging_application_key_id` |
+   | `application-key` | the bucket key, `tom_pkmn_staging_application_key` |
+   | `region` | the bucket's region, the part between `s3.` and `.backblazeb2.com` in its S3 endpoint on B2's Buckets page |
 
-   `HOME_INTERNAL_SECRET` is read from the `internal-secret` field of `Enbraile - Home API Staging`, so it is never copied.
+   The fields are named as in `Backblaze - Tom Backups`. The manifest's ExternalSecret turns them into `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` and `S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`). `HOME_INTERNAL_SECRET` is read from the `internal-secret` field of `Enbraile - Home API Staging`, so it is never copied.
 3. Copy the production files into the scratch bucket with `rclone`, a remote for each bucket's key:
 
    ```sh
