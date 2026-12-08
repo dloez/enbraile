@@ -18,3 +18,25 @@ The server runs on `tom` for now, but the owner wants it off their own hardware,
 - Forbidden: a host-specific build of the image.
 
 **Touches:** `pkmn/showdown/`, `.github/workflows/`, `docs/pkmn/showdown/`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/index.md`
+
+## Review how a league battle opens and how long sign-in takes
+
+Seen by the owner on a league night and again on 2026-12-08, the first night the client ran from `tom`:
+
+- **An observer cannot join before both players are in.** The battle's room is made only when the second of its two players connects ([The Private Showdown → League Battles](../../pkmn/showdown/explanation/showdown.md#league-battles): `handlers.onRename` makes it once both are connected), so before that there is no room to watch, and a watcher who came early has to come back.
+- **Each player sees Showdown's home for a few seconds before the battle.** Their sign-in renames the connection, the server asks the site `players/<id>`, and only then creates the battle and sends them into it.
+- **Signing in takes a moment.** Each load of the client asks `/~~enbraile/action.php`, which now goes through `casper` and the tunnel to pkmn's API on `tom`, which asks home's `/api/me` in turn.
+
+**Do:**
+- [ ] Measure each step on production during a game: the client's `action.php` (from the browser's network panel and `showdown-web`'s log), pkmn's `players/<id>` as the server sees it (the server's log around "League game"), and the time from the second player's sign-in to the battle opening.
+- [ ] Decide with the owner what to change, from what the measures show. Candidates: a waiting room per game that players and watchers can open before the battle exists (or opening the battle room as soon as the first player arrives, if Showdown allows a battle to wait for its second side); sending each player into the battle as soon as it is made rather than after the home view; and cutting `action.php`'s time (for instance, caching the reader home answers for a few seconds, or the cache on `casper` for the client's files).
+
+**Acceptance:**
+- Claude-run: the measured times before and after, and the server's and site's logs for one league game end to end.
+- Human-run: on a league night, a watcher opens the match before both players are in and lands in the battle when it starts; the players go into the battle without lingering on the home view.
+- Reuse: `handlers.onRename` and the admin endpoint in `server/config.js`; `startWhenReady` in `pkmn/site/api/_lib/showdown-ready.ts`.
+- Neighbors: the site's match page (its Play and Watch links).
+- Forbidden: a league battle any reader can join; starting a game's battle before both sixes are in.
+
+**Touches:** `pkmn/showdown/server/`, `pkmn/site/api/_lib/showdown*.ts`, `docs/pkmn/showdown/`
+**After:** the tom migration's "Clean up what the rest of the migration left behind"
