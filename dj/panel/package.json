@@ -6,7 +6,8 @@
     "gate": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "dev:api": "tsx --env-file=.env.local scripts/dev-api.ts"
+    "dev:api": "tsx --env-file=.env.local api/_lib/server.ts",
+    "build:api": "tsx scripts/build-api.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -20,6 +21,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
+    "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.6"

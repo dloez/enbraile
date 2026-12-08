@@ -27,7 +27,7 @@ To roll back, revert the commit in `enbraile` and push, which builds a newer ima
 4. In 1Password, vault `Homelab - Tom`, create an item `Enbraile - Discord Bot` with the fields `bot-token` (the bot token), `internal-secret` (the same `INTERNAL_SECRET` as the panel's), and `ts-authkey`.
 5. In `dloez`, set `PUBLIC_URL` in `homelab/apps/tom/dj.yaml` to `https://dj.<tailnet>.ts.net` and push. Flux creates the namespace, the secret, the volume and both pods, and then keeps the bot's image current.
 6. In the Discord developer portal, check that the application has no Interactions Endpoint URL, so Discord sends commands over the gateway. The bot registers its slash commands itself on every start.
-7. Give the panel `BOT_URL` `https://dj.<tailnet>.ts.net`. The panel is down since its Vercel project was deleted on 2026-12-08; its `BOT_URL` is set when it moves to `tom` ([tom Migration → Move the DJ panel to tom](../../../work-in-progress/tom-migration/tasks.md#move-the-dj-panel-to-tom)).
+7. The panel's API reaches the bot in-cluster, its `BOT_URL` `http://dj.dj.svc.cluster.local:8080` in `dloez`'s `dj.yaml`; only the browser's live socket uses `PUBLIC_URL`, the Funnel address ([How to Run the Panel on tom](../../../dj/panel/how-to/run-on-tom.md)).
 
 ## Verification
 

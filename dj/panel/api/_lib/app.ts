@@ -27,6 +27,8 @@ const writes = new Set(["command", "enqueue", "warm", "playlists", "playlist/ren
 
 export const app = new Hono().basePath("/api");
 
+app.get("/health", (c) => c.json({ ok: true }));
+
 app.use(async (c, next) => {
   const viewer = await viewerOf(c.req.header("cookie"));
   if (!viewer) return c.json({ error: "signedOut" }, 401);
