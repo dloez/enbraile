@@ -1,6 +1,6 @@
 # How to Cut Home and pkmn Over to tom
 
-Move production's home (`enbraile.vip`) and pkmn (`pkmn.enbraile.vip`) from Vercel and Neon to `tom`, data, APIs and frontends together, in one announced window. Why it is shaped this way is in [Hosting](../explanation/hosting.md) and the [tom migration's discovery](../../work-in-progress/tom-migration/discovery.md); the queue entry is [Cut home and pkmn over to tom](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom).
+Move production's home (`enbraile.vip`) and pkmn (`pkmn.enbraile.vip`) from Vercel and Neon to `tom`, data, APIs and frontends together, in one announced window. Why it is shaped this way is in [Hosting](../explanation/hosting.md) and the [tom migration's discovery](../../work-in-progress/tom-migration/discovery.md); the queue entry is Cut home and pkmn over to tom.
 
 Each step says who runs it: **owner** (accounts only the owner holds: Neon, Vercel, Cloudflare, 1Password, Backblaze, merges in `dloez`) or **coordinator** (the Claude session at the owner's side, with `kubectl` on `tom`). Do the steps in order. Every step says what success looks like; when a check fails, do what it says and nothing else.
 
@@ -16,7 +16,7 @@ Home and pkmn run on `tom` from the converted files of the final dump of 2026-12
 - **The blueprint went in before the names resolved.** The blueprint entries (PR #53, the plan's D) were merged before the DNS records existed, so Traefik's one attempt at each certificate failed. Only a restart of Traefik on `casper` made it try again ([Troubleshooting](#troubleshooting)).
 - **1Password's daily cap ran out.** Service accounts share a cap of 1,000 requests a day for the whole account, and the cluster read 38 fields every hour. Every ExternalSecret failed to refresh, and the `casper` workflow's plan failed, so the DNS change was applied from the owner's machine. Since `dloez` PR #56, merged 2026-12-08, every ExternalSecret refreshes once a day (`refreshInterval: 24h`), and a changed secret is pulled at once with a forced sync: `kubectl -n <ns> annotate externalsecret <name> force-sync=$(date +%s) --overwrite`.
 - **Applies in `dloez` no longer wait for an approval.** Merging a pull request applies it at once: the GitHub environment, named `casper` since PR #57, has no required reviewer. A DNS pull request therefore moves its names when it is merged.
-- **The Showdown key swap (window step 10) has not been done.** It waits on 1Password ([tom Migration → Tasks](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom)). Until it is done, signing in to Showdown through the site fails.
+- **The Showdown key swap (window step 10) was done later the same day,** once 1Password answered again, and signing in to Showdown through the site was checked then.
 
 For the DJ panel's move: every name under `enbraile.vip` already resolves to `casper` through the wildcard `*.enbraile.vip` in `casper`'s `dns.tf` (owner's choice, applied 2026-12-08, `dloez` PR #59), so a name moves by deleting its own record and adding its blueprint entry, in either order. Count the ExternalSecrets' reads against 1Password's cap before adding more.
 
@@ -252,7 +252,7 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
 
     Success: `SecretSynced`, the rollout done, and the server's resolver answering `casper`'s addresses (if it still names Vercel, wait a minute and ask again: the cluster's resolvers cache).
 
-    Not done on 2026-12-08: 1Password's daily cap was spent, so no ExternalSecret could sync. It is a remaining item of [the queue entry](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom). Until it is done, the Showdown server holds the old public key, and signing in to Showdown through the site fails.
+    Not done in the window: 1Password's daily cap was spent, so no ExternalSecret could sync. It was done the same evening, once the cap reset and ESO's controller was restarted, and `showdown-login-public-key` was then deleted from `Enbraile - Pkmn API`.
 11. **Verify, in this order.** First the certificates (step 9) and these:
 
     ```sh

@@ -1,6 +1,6 @@
 # How to Deploy the Private Showdown
 
-Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and the client at `showdown.enbraile.vip`, signing players in through `pkmn.enbraile.vip`. The client has not been served since its Vercel project was deleted on 2026-12-08; it is built as the image `enbraile-showdown-web` and is served from `tom` once step 6 runs it there ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)). Every step here is the owner's, since each needs an account the repository does not hold. How the pieces fit is in [The Private Showdown → In Production](../explanation/showdown.md#in-production).
+Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and the client at `showdown.enbraile.vip`, signing players in through `pkmn.enbraile.vip`. Both have run on `tom` since 2026-12-08, the client as the image `enbraile-showdown-web` (step 6). Every step here is the owner's, since each needs an account the repository does not hold. How the pieces fit is in [The Private Showdown → In Production](../explanation/showdown.md#in-production).
 
 ## Prerequisites
 

@@ -2,141 +2,16 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. Since 2026-12-08 `dns.tf` holds a wildcard `*.enbraile.vip` pointing at `casper` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)), and no name points at Vercel any more: the owner deleted the `dj`, `zombies` and `showdown` records, so each of those names already resolves to `casper` and needs only its blueprint entry once its app runs on `tom`. Moving a name off a record of its own was done with Cloudflare's batch request ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
-## Cut home and pkmn over to tom
+## Check the first nightly backup of home's and pkmn's volumes
 
-**State on 2026-12-08: the switch is done; what is listed here is what remains of this entry.** Home and pkmn run on `tom` from their converted files (final dump of 2026-12-08, every table `same`, both volumes backed up by hand as `cutover-home` and `cutover-pkmn` before any API opened them), `enbraile.vip` and `pkmn.enbraile.vip` are A/AAAA records in `casper`'s `dns.tf` pointing at `casper`, both serve Let's Encrypt certificates, and the owner found both sites working and still signed in. What went differently from the runbook below: the owner had the old site paused with no usage, so no freeze on Neon and no TTL lowering were done and the old hand-made records were deleted rather than edited (the owner also deleted `dj` and `zombies`, on purpose: the DJ panel's page is down until its own move); the blueprint entries were merged before the DNS records existed, so Traefik's one certificate attempt failed and only a restart of Traefik on `casper` made it try again (the fix for a name stuck on Traefik's default certificate); and 1Password's daily cap for service accounts (1,000 requests a day for the whole account on a personal plan) was exhausted by the cluster reading 38 fields every hour, which made every ExternalSecret fail to refresh and the `casper` workflow's plan fail, so the DNS change was applied from the owner's machine.
-
-Remaining:
-
-- [ ] The first league battle recorded from `tom`: Series 2's first league or cup game shows the server's finish reaching `pkmn.enbraile.vip/api/showdown/battles` through `casper` (a `showdown_battle` row `recorded`). The rest of the Showdown checks passed on 2026-12-08 (owner): signing in with the new key from a match page's Play link, and the client on `tom`. Series 1 had no game left to play, and the last recorded battle is the cup final's of 2026-12-06. The swap itself was done on 2026-12-08: `login-public-key` in `Enbraile - Showdown` holds the public half of pkmn's `showdown-login-key` (same fingerprint, checked in the cluster), the server restarted with it, and the copy in `Enbraile - Pkmn API` was deleted.
-- [ ] The rest of Acceptance below: the 05:00 UTC backup of 2026-12-09 including `home-api-data` and `pkmn-api-data`. The game night and the LaLiga match checks were dropped (owner, 2026-12-08). The admin flows ran against production on 2026-12-08 (series page, a PC, the cup final's match page, a download, and an upload as a Gym 8 snapshot of `dloez` then deleted); the 04:00 UTC sweep of 2026-12-10 deletes any object of that upload left in the bucket, which `pkmn-api`'s `file sweep` line shows.
-
-Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until Clean up after pkmn's cutover (done 2026-12-08) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
-
-**Precondition, met on 2026-12-07 and checked again before the freeze:** Longhorn backs up every unlabelled volume of `tom` to B2 nightly at 05:00 UTC, and a restore has been tested ([Discovery → Backups](discovery.md#backups)). Production data does not land on `tom` unless last night's backup of every volume is in B2.
+Home and pkmn run on `tom` since the cutover of 2026-12-08 ([How to Cut Home and pkmn Over to tom](../../general/how-to/cut-home-and-pkmn-over-to-tom.md)). Their volumes were backed up by hand as `cutover-home` and `cutover-pkmn`; Longhorn's nightly job at 05:00 UTC takes them for the first time on 2026-12-09.
 
 **Do:**
-- [ ] Before the window, production's 1Password items, in the `Homelab - Tom` vault, titled `<Service> - <Purpose>` with descriptive fields (Clean up after pkmn's cutover (done 2026-12-08)). Vercel's sensitive variables cannot be read back, so nothing is copied out of Vercel:
-  - `Enbraile - Home API`: `better-auth-secret` and `discord-client-secret`, production's own values, from the untracked `home/site/.env.production.local`; `discord-client-id` (`1563596205026443535`); `internal-secret`, new (`openssl rand -base64 32`).
-  - `Enbraile - Pkmn API`: `oauth-client-secret`, production's `BETTER_AUTH_SECRET` value, so registered MCP clients keep their IDs ([The Site's MCP Server → Decisions](../../pkmn/site/explanation/mcp.md#decisions); corrected 2026-12-08, it said new); `b2-key-id`, `b2-application-key` and `b2-region`, from `sully`'s new key `dloez-tom-pkmn-site`, limited to `pkmn-site-enbraile` with `listAllBucketNames`, `listFiles`, `readFiles` and `writeFiles` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions); the old key is deleted in the clean-up); `showdown-login-key` and `showdown-login-public-key`, a new login key pair made as step 1 of [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) makes it, since the old private key lives only in Vercel's sensitive variables. `SHOWDOWN_SECRET` is read from `Enbraile - Showdown`'s `site-secret` (the item `showdown-enbraile`, renamed before the window with its `remoteRef`s in a pull request of its own), and `HOME_INTERNAL_SECRET` from home's `internal-secret`, never copied, as staging reads them.
-- [ ] The manifests, in `dloez`, modelled on `homelab/apps/tom/home-api-staging.yaml` and `pkmn-staging.yaml` and listed in `homelab/apps/tom/kustomization.yaml`:
-  - `homelab/apps/tom/home.yaml`: the namespace `home`; the ExternalSecret from `Enbraile - Home API`; the claim `home-api-data` on `longhorn-encrypted` with no recurring-job label, so the nightly backup covers it; the Deployment `home-api` with `Recreate`, its image under production's own policy's marker (`flux-system:enbraile-home-api`; staging's marker would let staging's automation deploy production); and the Service `home-api` naming 8080 and 8081. Its environment is `BETTER_AUTH_URL=https://enbraile.vip`, `AUTH_COOKIE_PREFIX=enbraile`, `AUTH_COOKIE_DOMAIN=enbraile.vip`, `TRUSTED_ORIGINS=https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip` (corrected 2026-12-08: with pkmn's alone, a Discord sign-in started from zombies or the DJ panel is refused, [Hosting → Decisions](../../general/explanation/hosting.md#decisions)), `INTERNAL_SECRET`, `DISCORD_*` and `BETTER_AUTH_SECRET`, with no `DEV_SIGN_IN`.
-  - `homelab/apps/tom/pkmn.yaml`: the namespace `pkmn`; the ExternalSecret from `Enbraile - Pkmn API`; the claim `pkmn-api-data` on `longhorn-encrypted` with no recurring-job label; the Deployment `pkmn-api` with `Recreate`; the Deployment `pkmn-web` (`ghcr.io/dloez/enbraile-pkmn-web`, stateless); and the Services `pkmn-api` and `pkmn-web`. The API's environment:
-    - `SITE_URL=https://pkmn.enbraile.vip`;
-    - `HOME_API_URL=http://home-api.home.svc.cluster.local:8080` and `HOME_INTERNAL_URL=http://home-api.home.svc.cluster.local:8081`;
-    - `S3_BUCKET=pkmn-site-enbraile`, with `S3_ENDPOINT=https://s3.<b2-region>.backblazeb2.com`;
-    - `SHOWDOWN_CLIENT_URL=https://showdown.enbraile.vip`;
-    - `SHOWDOWN_SERVER_URL=http://showdown.showdown.svc.cluster.local:8000`, in the cluster, where on Vercel it named the Funnel address: calls between apps on `tom` stay in the cluster ([Hosting](../../general/explanation/hosting.md));
-    - the secrets above.
-  - Image automation of production's own: an `ImagePolicy` per image (`enbraile-home-api`, `enbraile-pkmn-api`, `enbraile-pkmn-web`) and an `ImageUpdateAutomation` selecting them by a production label, beside `homelab/clusters/tom/pkmn-staging-image-automation.yaml` and `home-api-image-automation.yaml`. They do not reuse staging's: the clean-up deletes those, and production would stop deploying.
-  - These merge before the window with `home-api` and `pkmn-api` at `replicas: 0`. The load step's one-off pod is the first to mount each claim. An API started over an empty file would run the 04:00 UTC sweep against the production bucket and delete every file older than a day, since an empty file names none (`sweepFiles` in `api/_lib/sweep.ts`). `pkmn-web` may run; nothing reaches it until its blueprint entry exists.
-- [ ] The blueprint entries, in a pull request of their own, prepared now and merged only in the window, after the names point at `casper`. Each has `sso-enabled: false`:
-  - `home`, `full-domain: enbraile.vip`, targeting `home-api.home.svc.cluster.local:8080` with its health check on `/api/health`;
-  - `pkmn`, `full-domain: pkmn.enbraile.vip`, targeting `pkmn-web.pkmn.svc.cluster.local:8080` with its health check on `/api/health`, which the frontend's nginx passes to the API.
-- [ ] The DNS change, prepared with the owner. Both names are records made by hand in Cloudflare, outside `dloez` ([Discovery → The Production Names Today](discovery.md#the-production-names-today)).
-  - Read from Cloudflare each record's ID, type and content: the apex's flattened `CNAME` and `pkmn.enbraile.vip`'s `CNAME` to Vercel. They are the rollback's targets.
-  - The switch edits both `CNAME`s in place to `pangolin.enbraile.vip`, `proxied: false`, TTL 60, in one `POST /zones/<zone>/dns_records/batch` of two patches; the rollback patches the old targets back (the agent's choice of 2026-12-08, replacing the delete of each `CNAME` and the post of `A` and `AAAA`: [Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
-  - At least an hour before the window, lower both records' TTL from Auto (300 s) to 60 s, or to the lowest the zone accepts (check it in Cloudflare's editor), so the switch, and a rollback, spread within a minute.
-- [ ] Before the window, check that what the names carry needs no change. The Discord redirect `https://enbraile.vip/api/auth/callback/discord` was registered on 2026-11-06 and stays right, since `BETTER_AUTH_URL` stays `https://enbraile.vip`. The production cookie keeps its prefix `enbraile` and domain `enbraile.vip`, so with home's secret and the converted sessions nobody is signed out. `.mcp.json`'s `https://pkmn.enbraile.vip/api/mcp` and the Showdown server's `SHOWDOWN_LOGIN_SERVER` (`https://pkmn.enbraile.vip/api/showdown/`) stay as they are and reach `tom` once the name moves. Zombies' and the DJ panel's `ROOT_URL` stay `https://enbraile.vip` ([Discovery → Calling the API](discovery.md#calling-the-api)).
-- [ ] Write the window's runbook as a how-to beside the hosting doc, before the window, and rehearse its freeze on Neon's `dev` branch. Written 2026-12-08: [How to Cut Home and pkmn Over to tom](../../general/how-to/cut-home-and-pkmn-over-to-tom.md), which supersedes the steps below where they differ (the precondition leaves out production's own detached volumes and each is backed up when its file is loaded; the Showdown key is swapped after the certificates, not before the names move). Its steps:
-  1. Announce the window.
-  2. Check the precondition.
-  3. Freeze writes on Neon. Run `ALTER ROLE … SET default_transaction_read_only = on` for the role the apps use, then end that role's open connections (`pg_terminate_backend`), since the setting applies only to new sessions and the functions keep pooled ones. Reads still answer and every write fails. In pkmn's Vercel project, press **Disable Cron Jobs**: no deploy is needed, and the frozen build's daily sweep would otherwise delete from B2 every file uploaded on `tom` ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-  4. Take the final `pg_dump` and restore it into a throwaway local Postgres through `scripts/drop-neon-options.ts`, as step 2 of [How to Run the Site's API on tom](../../pkmn/site/how-to/run-the-api-on-tom.md) does. Then run home's `from-postgres` without `--identities-only`, which carries sessions and the admins' `credential` accounts and leaves the MCP's old tokens out, and pkmn's with `--home`. Both print `same` for every table and pass their checks. No admin is made; production's come with their accounts.
-  5. Load home's file, then pkmn's, onto their volumes as the staging how-tos' load step does, in the namespaces `home` and `pkmn`. Then merge the pull request that sets both Deployments to `replicas: 1`, since Flux would undo a `kubectl scale`. Check them in the cluster: `kubectl -n pkmn port-forward svc/pkmn-web 18080:8080`, then `/` and `/api/health` on it, and the same for home.
-  6. Swap the Showdown key. Write the new public key line into `showdown-enbraile`'s `login-public-key`, keeping the old line from the item's history for a rollback. Once the ExternalSecret has synced, run `kubectl -n showdown rollout restart deploy/showdown`.
-  7. Move both names with the switch's batch request. Wait until `dig +short @kinsley.ns.cloudflare.com` and `dig +short @1.1.1.1` both answer `casper`'s addresses for each name, then 60 s more.
-  8. Merge the blueprint pull request, then run `flux reconcile kustomization apps --with-source` and check that the connector resent the blueprint. Traefik makes one attempt at each certificate, which now succeeds; check each name with `openssl s_client`. A failed attempt is not retried until Traefik's configuration changes ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). Any change to a Pangolin resource, or a restart of Traefik on `casper`, makes it try again, within Let's Encrypt's five failed validations per name an hour.
-  9. Verify as in Acceptance, then announce the end.
-
-  The first minutes: between steps 7 and 8, a reader whose resolver already follows the new record meets Traefik's default certificate and a browser warning. A minute or two after step 8, the real one is in place: Flux applies the change, the kubelet refreshes the blueprint's ConfigMap, the connector resends it, Traefik polls Pangolin every 5 s, and the ACME exchange runs.
-
-  The rollback, while the door is open:
-  - set `home-api` and `pkmn-api` to `replicas: 0` in `dloez` first, so `tom`'s sweep cannot delete files that Neon names and `tom`'s file does not;
-  - if the Showdown client has already moved, point its `SITE_API_URL` back at `https://pkmn.enbraile.vip`;
-  - run the reverse batch;
-  - run `ALTER ROLE … RESET default_transaction_read_only`;
-  - re-enable the project's cron jobs;
-  - put back the old `login-public-key` and restart Showdown;
-  - remove the blueprint entries.
-
-  Writes made on `tom` since the freeze are lost. The door closes at the first write the group would not redo, and for good when the clean-up deletes the Vercel projects.
-- [ ] pkmn's and home's Vercel projects stay as they are until the clean-up: no deploy, their domains still attached, their variables untouched, pkmn's cron disabled. Their deploy workflows stay frozen; they are not resumed ([Discovery → Landing the Ported Code](discovery.md#landing-the-ported-code)).
-- [ ] Update every doc that says the APIs or the frontends run on Vercel, or that data lives on Neon:
-  - [The pkmn Site](../../pkmn/site/explanation/site.md): intro, Stack, Data and Storage, and Hosting and Deploys, with its decision of Vercel at `pkmn.enbraile.vip`;
-  - [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md);
-  - [The Root Site](../../home/site/explanation/site.md) and [How to Deploy the Root Site](../../home/site/how-to/deploy-the-site.md);
-  - [Hosting](../../general/explanation/hosting.md): What Runs Where, and its decisions that the frontends stay on Vercel and that there is no rollback;
-  - [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production) and step 1 of [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md), for the key that now lives in 1Password;
-  - `pkmn/site/CLAUDE.md`'s API rule.
+- [ ] After 05:00 UTC on 2026-12-09, run [Check the Backups](../../general/how-to/cut-home-and-pkmn-over-to-tom.md#check-the-backups) with `home/home-api-data` and `pkmn/pkmn-api-data` included.
 
 **Acceptance:**
-- Claude-run:
-  - `npm run gate` in `pkmn/site/` and `home/site/`.
-  - In the rehearsal on Neon's `dev` branch and again in the window, after the freeze a write through the live site fails, and a row count per table taken right after the freeze equals the one in the final dump.
-  - Every table of both converted files prints `same`, and every pkmn `user` ID exists in home's file.
-  - After the window:
-    - `dig +short` of both names answers `casper`'s addresses, and each serves a Let's Encrypt certificate for itself.
-    - `curl -sI https://pkmn.enbraile.vip/` answers `200` with `cache-control: no-cache`.
-    - An `/assets/` file named in that page answers with `immutable`, and with `content-encoding: gzip` when asked.
-    - `https://enbraile.vip/` serves the sign-in page.
-    - `/api/health` on both names answers `{"ok":true}`.
-    - `kubectl -n pkmn logs deploy/pkmn-web` shows the agent's own public address as the forwarded address of its requests.
-  - Through `verify-site`'s flows, driven against production as an admin: the series page, a PC, the match page, an upload and a download. Then the `pkmn-site` MCP signs in again at `/admin/mcp` (its old tokens were not converted) and its `site_get` of `series` answers.
-  - `curl` of `https://showdown.enbraile.vip/~~enbraile/action.php` with a session cookie answers `"loggedin":true`: the Vercel rewrite now reaches `tom`.
-  - Vercel's logs show no function call for pkmn or home after the window, and pkmn's project lists its cron job as disabled.
-- Human-run:
-  - The precondition holds, checked before the freeze.
-  - The owner and a second player stay signed in across the window. They sign in from Discord on `enbraile.vip`, and open pkmn, zombies and DJ (the last two still on Vercel, asking `https://enbraile.vip/api/me` as before).
-  - They play a league game on the private Showdown, signed by the new key, and see it recorded.
-- Reuse: staging's manifests, images and conversion scripts with `scripts/drop-neon-options.ts`; the staging how-tos' load step; `dloez`'s how-to for exposing a service.
-- Neighbors: the private Showdown's production setup ([How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
-- Forbidden:
-  - production data on `tom` before the precondition holds;
-  - deleting Neon, the final dump or a Vercel project;
-  - the Vercel cron left enabled after the freeze;
-  - changing home's `BETTER_AUTH_SECRET`;
-  - a proxied DNS record;
-  - a blueprint entry merged before its name resolves to `casper`;
-  - an API running on `tom` with the production bucket's key over any file but the converted one;
-  - production's image automation reusing staging's policies;
-  - a name's record replaced in two requests;
-  - an API hostname of its own in production, or `VITE_API_URL` in the production build;
-  - a secret copied out of Vercel.
-
-**Touches:** `pkmn/site/`, `home/site/`, `.github/workflows/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/pkmn/showdown/`, `docs/general/`, `docs/index.md`
-
-## Serve the Showdown client from tom
-
-The private Showdown's client has not been served since 2026-12-08, when the owner deleted its Vercel project `enbraile-showdown`; this entry brings it back from `tom`. It is served from the `showdown` namespace beside the server, and its nginx sends `/~~enbraile/action.php` and `/replays/<id>` to pkmn's API inside the cluster. The rest is files ([The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production)). Why it was planned for straight after the cutover: [Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel). The Showdown server is unchanged and stays on Funnel.
-
-Already done on 2026-12-08: the Vercel project, its workflow `.github/workflows/pkmn-showdown-client.yml`, `pkmn/showdown/client/vercel.json` and the repository variable `SHOWDOWN_VERCEL_PROJECT_ID` are deleted. The owner removed the `DNSEndpoint` for `showdown.enbraile.vip` from `dloez`'s `homelab/apps/tom/showdown.yaml` and deleted its `CNAME` and TXT records by hand, so the wildcard `*.enbraile.vip` already points the name at `casper`, which answers `404` until the blueprint entry exists. No Cloudflare batch request, TTL change or `dns.tf` import is needed.
-
-**Do:**
-- [x] `pkmn/showdown/Dockerfile` gains a target `client-web` (done 2026-12-08, checked on amd64 with a read-only root): the `client` build served by `nginxinc/nginx-unprivileged`, the version pkmn's web image pins, on 8080, from a template its image renders at start (`/etc/nginx/templates/`). The server block reproduces every rewrite `client/vercel.json` had, a file that exists being served first:
-  - `/~~enbraile/action.php` (`/~~<id>/action.php`) to `${SITE_API_URL}/api/showdown/action.php`, and `/replays/<id>` to `${SITE_API_URL}/api/showdown/replays/<id>`, as `client/default.conf.template` sends them, with `Host`, the cookie, and `X-Forwarded-For` as `$proxy_add_x_forwarded_for`;
-  - `/sprites/<path>` and `/audio/<path>` that the build does not ship to the mirror at `${SHOWDOWN_ASSETS_URL}/sprites/<path>` and `${SHOWDOWN_ASSETS_URL}/audio/<path>`, with `proxy_ssl_server_name on`, the bucket's own `Host`, and `Cache-Control: public, max-age=86400` so the cache on `casper` can keep them. The mirror is a copy of files Showdown never changes in place;
-  - every other path gets `index.html`, as `vercel.json`'s last rewrite (`/(.*)` to `/index.html`) gave it;
-  - text files are pre-compressed as pkmn's web image does.
-- [x] A new workflow, `.github/workflows/pkmn-showdown-web.yml`, builds that target on the arm64 runner on pushes to `main` touching `pkmn/showdown/client/`, the Dockerfile or `pkmn/site/shared/showdown.ts` (the server's workflow now runs only on `pkmn/showdown/server/`, the Dockerfile and that file), and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>` with `CLIENT_HOST=showdown.enbraile.vip`, `SERVER_HOST` from the repository variable `SHOWDOWN_SERVER_HOST` and `SERVER_PORT=443`. `SHOWDOWN_ASSETS_URL` is the Deployment's, beside `SITE_API_URL`; the repository variable of that name was deleted (2026-12-08). Done 2026-12-08.
-- [x] (done 2026-12-08, `dloez` #65, live at `showdown.enbraile.vip` with its own certificate) In `dloez`, `homelab/apps/tom/showdown.yaml` gains the Deployment and Service `showdown-web` and its image automation, and `homelab/apps/tom/pangolin.yaml` the blueprint entry `showdown-web` (`sso-enabled: false`, health check `/`), whenever the image runs; the name already points at `casper`.
-- [ ] Retire, once the owner's check passes: any TXT record external-dns left beside `showdown.enbraile.vip`, if one survived the deletion by hand.
-- [ ] Update [The Private Showdown](../../pkmn/showdown/explanation/showdown.md) (In Production, The Client, Sprites and Sounds, and the decisions on the client's workflow and its repository variables), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) (step 6, the verification and troubleshooting that wait for the client), [How to Mirror Showdown's Sprites and Sounds](../../pkmn/showdown/how-to/mirror-showdown-assets.md) (step 3) and [Hosting](../../general/explanation/hosting.md) (What Runs Where) to say the client is served from `tom`.
-
-**Acceptance:**
-- Claude-run:
-  - `docker buildx build --target client-web --platform linux/arm64` with the three arguments, and `nginx -t` in the image.
-  - `dig +short showdown.enbraile.vip` answers `casper`, and after the blueprint entry `curl -sI https://showdown.enbraile.vip/` answers `200`.
-  - `curl` of `/~~enbraile/action.php` with a session cookie answers `"loggedin":true`, and `/replays/<a stored battle>` with one answers the replay page.
-  - A sprite and a sound the build does not ship answer `200` from the mirror.
-  - `kubectl -n showdown logs deploy/showdown-web` shows the agent's public address forwarded.
-- Human-run: the owner opens the client from a match page's Play link, takes their name, plays a free battle, uploads its replay and opens the link; a league game is recorded.
-- Reuse: the Dockerfile's `client` target; `client/default.conf.template`; pkmn's web image's nginx base and pre-compression.
-- Neighbors: the `client-local` target.
-- Forbidden: the blueprint entry before the name points at `casper`; a `DNSEndpoint` or any record of its own for `showdown.enbraile.vip`; a proxied record; moving the Showdown server off Funnel.
-
-**Touches:** `pkmn/showdown/`, `.github/workflows/`, `docs/pkmn/showdown/`, `docs/general/`
-**After:** Cut home and pkmn over to tom
+- Claude-run: each of `home-api-data`, `pkmn-api-data` and `dj-data` shows a `lastBackupAt` after 05:00 UTC of 2026-12-09, and its backup reads `Completed`.
+- Human-run: none.
 
 ## Cache the immutable files on casper
 
@@ -171,7 +46,6 @@ Already done on 2026-12-08: the Vercel project, its workflow `.github/workflows/
 - Forbidden: caching `index.html`, an API answer other than zombies' public images, or any status but `200`; a cache with no size bound; a commercial CDN; a middleware added to every router for this.
 
 **Touches:** `docs/general/explanation/hosting.md`, `docs/work-in-progress/tom-migration/`
-**After:** Serve the Showdown client from tom
 
 ## Remove zombies
 
@@ -197,7 +71,6 @@ The owner's answers (2026-12-08):
 - Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, transcripts, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
 
 **Touches:** `*`
-**After:** Cut home and pkmn over to tom
 
 ## Serve pkmn's files from a bucket store on tom
 
@@ -222,14 +95,12 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 - Forbidden: a public-read bucket; routing uploads through the API; deleting the B2 buckets in this entry.
 
 **Touches:** `pkmn/site/api/_lib/files.ts`, `pkmn/site/.env.example`, `docs/pkmn/site/explanation/site.md`, `docs/general/explanation/hosting.md`
-**After:** Cut home and pkmn over to tom
 
 ## Retire Neon
 
-Neon goes as soon as no app reads it, with no quiet period (owner, 2026-12-08: the migration waits for no quiet period anywhere). pkmn's and home's store `pkmn-site` is deleted with the clean-up after their cutover; zombies' project goes with zombies. The migration's outcome is folded into the owning docs.
+Neon's projects are deleted: pkmn's and home's store `pkmn-site` and zombies' project, both on 2026-12-08 (owner, with no quiet period). What is left is the code that only the conversion used, and the docs. The migration's outcome is folded into the owning docs.
 
 **Do:**
-- [ ] Delete the Neon projects (`pkmn-site`, `zombies`) through the Vercel Marketplace, where they are stores of the Vercel team, and remove their integration and any variable left that names them. pkmn's and home's projects are gone by now; zombies' may still stand until the last clean-up, with nothing connected. The cutover's data, the 1Password document `Enbraile - Cutover Data` in the owner's Private vault (the final dump, both converted files and their logs, stored 2026-12-08), is deleted then, or kept if the owner says so when confirming.
 - [ ] Remove what only the conversion used: the `from-postgres.ts` scripts and any Postgres driver left for them.
 - [ ] Fold in the outcome:
   - Make sure the pkmn site's league clock decision (2026-12-05) says what is true now ([Discovery → What the Docs Already Say](discovery.md#what-the-docs-already-say)).
@@ -237,13 +108,13 @@ Neon goes as soon as no app reads it, with no quiet period (owner, 2026-12-08: t
 
 **Acceptance:**
 - Claude-run: the gates of every project; the grep above leaves only true statements; every link in the changed docs resolves.
-- Human-run: the owner deletes the Neon projects, and checks Neon's billing page a month later.
+- Human-run: the owner checks Neon's billing page a month later.
 - Reuse: none.
 - Neighbors: none.
 - Forbidden: deleting a B2 bucket.
 
 **Touches:** `*`
-**After:** Cut home and pkmn over to tom; Remove zombies
+**After:** Remove zombies
 
 ## Move the DJ panel to tom
 

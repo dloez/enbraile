@@ -37,7 +37,7 @@ The production client's Deployment, `showdown-web` in `homelab/apps/tom/showdown
   value: https://s3.<region>.backblazeb2.com/showdown-assets-enbraile
 ```
 
-The client's nginx sends `/sprites/` and `/audio/` that the build does not ship to this URL once the Deployment runs ([How to Deploy the Private Showdown → Build and Serve the Client](deploy-showdown.md#6-build-and-serve-the-client)). The repository variable `SHOWDOWN_ASSETS_URL` held it for the client's Vercel rewrites until 2026-12-08; nothing reads that variable now. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
+The client's nginx sends `/sprites/` and `/audio/` that the build does not ship to this URL ([How to Deploy the Private Showdown → Build and Serve the Client](deploy-showdown.md#6-build-and-serve-the-client)). The repository variable `SHOWDOWN_ASSETS_URL` held it for the client's Vercel rewrites until 2026-12-08; nothing reads that variable now. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
 
 ### 4. Refresh it
 
@@ -47,7 +47,7 @@ Run step 2 again whenever Showdown adds sprites, as after a new generation's Pok
 
 - The run ends with `Copied … files` and no failed files.
 - Locally, `curl -skI https://localhost/sprites/ani/pikachu.gif` answers `200` with `Content-Type: image/gif`, and `curl -skI https://localhost/audio/cries/pikachu.mp3` `200` with `audio/mpeg`.
-- In production, once the client is served from `tom`, the same two paths on `https://showdown.enbraile.vip` answer the same, and `curl -sI <SHOWDOWN_ASSETS_URL>/sprites/ani/pikachu.gif` answers `200` without any key.
+- In production, the same two paths on `https://showdown.enbraile.vip` answer the same, and `curl -sI <SHOWDOWN_ASSETS_URL>/sprites/ani/pikachu.gif` answers `200` without any key.
 - A replay opened with every request to `*.pokemonshowdown.com` blocked in the browser plays with its sprites, background, music and cries.
 
 ## Troubleshooting
