@@ -110,7 +110,7 @@ Neon's projects are deleted: pkmn's and home's store `pkmn-site`, on 2026-12-08 
 
 The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and its clean-up is fully done, renames included (Clean up after pkmn's cutover (done 2026-12-08)). It is the last app to move. Its frontend moves with its API to `dj.enbraile.vip` on `casper` ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). Whatever it leaves behind of its own is cleaned up in it, and what is left of the Vercel account goes in the last clean-up after it.
 
-The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
+The live socket went from the browser to the bot through Funnel when this entry was written, so it needed no proxied WebSockets. Since 2026-12-09 the bot is behind `casper` too, at `bot.dj.enbraile.vip`, outside this entry (`dloez` PRs #80 and #81; [Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
 
 Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbraile-dj`, `.github/workflows/dj-panel.yml` and `dj/panel/vercel.json` are gone, and `dj.enbraile.vip` falls under the wildcard `*.enbraile.vip` to `casper`.
 
@@ -125,7 +125,7 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 - Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
 - Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other apps' containers, frontend images and workflows.
 - Neighbors: none.
-- Forbidden: moving the bot or its Funnel in this entry.
+- Forbidden: moving the bot or its Funnel in this entry (the bot moved behind `casper` on its own on 2026-12-09).
 
 **Touches:** `dj/panel/`, `home/bot/`, `.github/workflows/`, `docs/dj/panel/`, `docs/home/bot/`, `docs/general/`
 **After:** Cache the immutable files on casper
