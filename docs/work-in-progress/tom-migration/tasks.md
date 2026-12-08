@@ -53,8 +53,9 @@ The owner is dropping the zombies part: it did not work as intended (owner, 2026
 The owner's answers (2026-12-08):
 
 - **Everything of zombies goes**, with git history as the record: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
-- **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like; a module holds what is specific. So hearing, speech and transcripts stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
+- **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like (stored transcripts go, see below); a module holds what is specific. So hearing and speech stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
 - **Nothing is kept:** no export of the maps, hint ladders, recorded runs or calibration notes before the database is deleted.
+- **The bot stops storing voice transcripts, in the same change** (owner, 2026-12-08; moved here from Move the DJ panel to tom the same day, since both change the bot's voice code): the code that uploads them to B2 goes, and hearing, speech and the wake word stay in the bot's base. Then, with the owner's yes, the bucket `discord-voice-transcriptions-enbraile`, its key of the same name and the `b2-*` fields of `Enbraile - Discord Bot` go, with their `remoteRef`s in `dloez`'s `dj.yaml`.
 - Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, and its secrets in 1Password, Vercel and GitHub. The Anthropic API key and the voice worker stay only if the kept voice code needs them: say which does.
 - Then `https://zombies.enbraile.vip` leaves home's `TRUSTED_ORIGINS` in `dloez`, and the link to zombies leaves home's page, if it has one.
 
@@ -67,7 +68,7 @@ The owner's answers (2026-12-08):
 - Human-run: the owner deletes the Vercel project, the Neon project, the DNS record and the secrets, and confirms each; the bot is redeployed and the DJ still plays.
 - Reuse: none.
 - Neighbors: the clean-up after pkmn's cutover (done 2026-12-08), which removed things the same way: list first, then delete with the owner's yes.
-- Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, transcripts, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
+- Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
 
 **Touches:** `*`
 
@@ -121,13 +122,12 @@ The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: aft
 
 The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
 
-Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbraile-dj`, `.github/workflows/dj-panel.yml` and `dj/panel/vercel.json` are gone, and `dj.enbraile.vip` falls under the wildcard `*.enbraile.vip` to `casper`. With this move the bot stops storing voice transcripts (owner, 2026-12-08): the transcripts bucket `discord-voice-transcriptions-enbraile` and its B2 key go, with the bot's `b2-*` fields in `Enbraile - Discord Bot`.
+Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbraile-dj`, `.github/workflows/dj-panel.yml` and `dj/panel/vercel.json` are gone, and `dj.enbraile.vip` falls under the wildcard `*.enbraile.vip` to `casper`.
 
 **Do:**
 - [ ] A container for `dj/panel`'s API and a frontend image like pkmn's, same-origin, both built by one image workflow. `BOT_URL` and `ROOT_URL` point in-cluster.
 - [ ] Manifests in `dloez`, as a pull request, with the blueprint entry `dj` for `dj.enbraile.vip`; the wildcard already points the name at `casper`, so no DNS change.
 - [ ] Add the panel's `/assets/` to the cache on `casper`.
-- [ ] Stop storing transcripts: the bot's code that uploads them to B2 goes, keeping hearing, speech and the wake word in the bot's base; then, with the owner's yes, the bucket `discord-voice-transcriptions-enbraile`, its key `discord-voice-transcriptions-enbraile` and the `b2-*` fields of `Enbraile - Discord Bot` (with their `remoteRef`s in `dloez`'s `dj.yaml`). Update [The Enbraile Bot → Transcripts](../../home/bot/explanation/bot.md#transcripts).
 - [ ] Update [The DJ Panel](../../dj/panel/explanation/panel.md): how it runs, and the decisions that name Vercel Hobby's limits and Vercel with `dj` as a DNS-only record.
 
 **Acceptance:**
@@ -135,7 +135,7 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 - Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
 - Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other apps' containers, frontend images and workflows.
 - Neighbors: the zombies entry before.
-- Forbidden: moving the bot or its Funnel in this entry; removing the bot's hearing, speech or wake word with the transcripts.
+- Forbidden: moving the bot or its Funnel in this entry.
 
 **Touches:** `dj/panel/`, `home/bot/`, `.github/workflows/`, `docs/dj/panel/`, `docs/home/bot/`, `docs/general/`
 **After:** Cache the immutable files on casper
