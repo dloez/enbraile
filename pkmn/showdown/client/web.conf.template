@@ -1,10 +1,12 @@
+map_hash_bucket_size 128;
+
 map $request_uri $asset_path {
     ~^(?<path>[^?]*) $path;
 }
 
-map $args $static_cache {
-    "" "no-cache";
-    default "public, max-age=86400";
+map $request_uri $static_cache {
+    include /etc/nginx/versions.map;
+    default "no-cache";
 }
 
 server {
