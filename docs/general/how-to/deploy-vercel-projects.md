@@ -2,7 +2,7 @@
 
 One Vercel project is left: `enbraile-showdown`. Home (`enbraile-home`) and pkmn (`enbraile-pkmn`) left Vercel at the cutover of 2026-12-08 and run on `tom` ([Hosting](../explanation/hosting.md)); the DJ panel's project `enbraile-dj` and zombies' `enbraile-zombies` were deleted the same day, with their workflows and `vercel.json` files, since their names no longer pointed at Vercel. The DJ panel moves to `tom` in its own entry, and zombies is removed. Vercel goes once the Showdown client moves to `tom`.
 
-`enbraile-showdown` serves the [private Showdown](../../pkmn/showdown/explanation/showdown.md#in-production)'s client at `showdown.enbraile.vip` and deploys differently. Its workflow, `pkmn-showdown-client.yml`, runs only on `main`, builds the client in Docker in the job, and uploads the built folder with `vercel deploy`, so Vercel builds nothing. The repository variables it reads are in [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production). Creating it is in [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md).
+`enbraile-showdown` serves the [private Showdown](../../pkmn/showdown/explanation/showdown.md#in-production)'s client at `showdown.enbraile.vip`. Its workflow, `pkmn-showdown-client.yml`, runs only on `main`, builds the client in Docker in the job, and uploads the built folder with `vercel deploy`, so Vercel builds nothing. The repository variables it reads are in [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production). Creating it is in [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md).
 
 ## Prerequisites
 
