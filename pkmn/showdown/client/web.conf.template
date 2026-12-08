@@ -2,6 +2,11 @@ map $request_uri $asset_path {
     ~^(?<path>[^?]*) $path;
 }
 
+map $args $static_cache {
+    "" "no-cache";
+    default "public, max-age=86400";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -41,12 +46,12 @@ server {
     }
 
     location /sprites/ {
-        add_header Cache-Control "no-cache";
+        add_header Cache-Control $static_cache;
         try_files $uri @mirror;
     }
 
     location /audio/ {
-        add_header Cache-Control "no-cache";
+        add_header Cache-Control $static_cache;
         try_files $uri @mirror;
     }
 
@@ -71,7 +76,7 @@ server {
     }
 
     location / {
-        add_header Cache-Control "no-cache";
+        add_header Cache-Control $static_cache;
         try_files $uri /index.html;
     }
 }
