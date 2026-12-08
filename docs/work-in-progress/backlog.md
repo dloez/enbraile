@@ -78,7 +78,3 @@ Any game can be created and downloaded, but the save upload reads Añil saves on
 ### dj: count skips against a song in autoplay
 
 Explore seeds autoplay from the songs each listener asked for, weighted by how often ([The DJ Bot → Decisions](../dj/bot/explanation/bot.md#decisions)), and history saves a song when it starts, with no record of a skip. A song its requester, or the call, skipped quickly could weigh less as a seed, or be kept out of picks. Unscoped: what counts as a quick skip, whose skip counts, and whether it applies to Session too. Left out when Explore was built. _(owner, 2026-11-07)_
-
-### zombies: the site as the hub of the group's runs
-
-The zombies site becomes where the group's runs live: a history of every run, how many easter eggs the group has beaten, and each run open to review afterwards. Runs already stay open and are never closed for now, a map's view lists every attempt on it, and an attempt is marked beaten once every required step is done ([The Zombies Site → Decisions](../zombies/site/explanation/site.md#decisions)). Unscoped: whether the agent's reading of beaten is the one the group wants, what a history across maps shows, and what review adds over reading the run. _(owner, 2026-11-15)_
