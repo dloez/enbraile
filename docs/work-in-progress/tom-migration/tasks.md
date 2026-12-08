@@ -244,7 +244,11 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 
 ## Remove zombies
 
-The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Since 2026-12-08 nothing serves zombies: its record, its Vercel project, its workflow and its Neon project are deleted. What is left is its code, its docs, its part of the bot, and `https://zombies.enbraile.vip` in home's production `TRUSTED_ORIGINS`.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
+The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Since 2026-12-08 nothing serves zombies: its record, its Vercel project, its workflow and its Neon project are deleted. What is left is its code, its docs, its part of the bot, and `https://zombies.enbraile.vip` in home's production `TRUSTED_ORIGINS`.
+
+The owner's answers (2026-12-08):
+
+- **Everything of zombies goes**, with git history as the record: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
 - **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like; a module holds what is specific. So hearing, speech and transcripts stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
 - **Nothing is kept:** no export of the maps, hint ladders, recorded runs or calibration notes before the database is deleted.
 - Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, and its secrets in 1Password, Vercel and GitHub. The Anthropic API key and the voice worker stay only if the kept voice code needs them: say which does.
