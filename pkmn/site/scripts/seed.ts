@@ -3,7 +3,6 @@ import { crc32 } from "node:zlib";
 import { Dex } from "@pkmn/dex";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { client, db, write } from "../api/_lib/db.js";
-import { requireEnv } from "../api/_lib/env.js";
 import { readSave } from "../api/_lib/export/export.js";
 import { RubyObject } from "../api/_lib/export/marshal.js";
 import { saveSlots } from "../api/_lib/export/save-zip.js";
@@ -27,7 +26,7 @@ import { partSizeFor, uploadParts } from "../shared/upload.js";
 import { ballLabel, factsOf } from "../api/_lib/wrapped.js";
 import { scoreOf, scriptOf } from "../shared/wrapped.js";
 import { testAdmin, testPlayer } from "./accounts.js";
-import { localOrPreview } from "./target.js";
+import { requireLocal } from "./target.js";
 
 const admin = { name: "admin", password: "admin-password" };
 
@@ -720,10 +719,9 @@ async function seedTheWrapped(): Promise<string | null> {
 }
 
 async function main() {
-  const preview = localOrPreview("SEED_TARGET", "seed");
-  const adminPassword = preview ? requireEnv("SEED_ADMIN_PASSWORD") : admin.password;
+  requireLocal("seed");
 
-  known.set(admin.name, await testAdmin(admin.name, adminPassword));
+  known.set(admin.name, await testAdmin(admin.name, admin.password));
   for (const { name, allowed } of testPlayers) known.set(name.toLowerCase(), await testPlayer(name, allowed));
   await seedTheGame();
   await seedTheSeries();
@@ -741,7 +739,7 @@ async function main() {
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
   console.log(
-    `Seeded admin ${admin.name} (password ${preview ? "SEED_ADMIN_PASSWORD" : admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
   );
 }
 

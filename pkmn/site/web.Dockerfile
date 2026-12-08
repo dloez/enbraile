@@ -6,7 +6,6 @@ COPY pkmn/site/index.html pkmn/site/vite.config.ts pkmn/site/tsconfig.json pkmn/
 COPY pkmn/site/public ./public
 COPY pkmn/site/shared ./shared
 COPY pkmn/site/src ./src
-ARG VITE_API_URL
 ARG VITE_ROOT_URL
 RUN npx vite build
 RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.txt' \) -size +1k -exec gzip -9 -k {} +

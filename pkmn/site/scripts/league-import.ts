@@ -13,7 +13,7 @@ import type { TeamSlots } from "../shared/team.js";
 import { EVERY_SPECIES, readShowdownTeam } from "../src/teams/showdown.js";
 import { identitiesBy } from "../api/_lib/home.js";
 import { testPlayer, userIds } from "./accounts.js";
-import { localOrPreview } from "./target.js";
+import { requireLocal } from "./target.js";
 
 const dump = new URL("../saves/league-export/", import.meta.url);
 
@@ -166,7 +166,7 @@ function pasteTeam(label: string, paste: { text: string; updated: string }, repo
 
 async function main() {
   const production = process.env.LEAGUE_TARGET === "production";
-  const preview = !production && localOrPreview("LEAGUE_TARGET", "league import");
+  if (!production) requireLocal("league import");
   const source = await findLeagueJson();
   const data = exported.parse(JSON.parse(await readFile(source, "utf8")));
   const playerOfShowdown = new Map(
@@ -411,7 +411,7 @@ async function main() {
     return ours === theirs ? [] : [`${app.player_name}: ${ours} here, ${theirs} in the app`];
   });
   console.log(
-    `Imported ${rows.length} rounds and ${matches.length} matches (${matches.filter((m) => m.gamesA !== null).length} played, ${games.length} games from their replays), ${teams.length} match teams from their matchday pastes and ${tried.length} Pokémon League tries, each with its team, into ${target.name}${preview ? " on the preview" : production ? " through the production map" : ""}, with ${[...nameOf.values()].join(", ")} as its players.`,
+    `Imported ${rows.length} rounds and ${matches.length} matches (${matches.filter((m) => m.gamesA !== null).length} played, ${games.length} games from their replays), ${teams.length} match teams from their matchday pastes and ${tried.length} Pokémon League tries, each with its team, into ${target.name}${production ? " through the production map" : ""}, with ${[...nameOf.values()].join(", ")} as its players.`,
   );
   console.log(`Hatched eggs, from the app until a later save: ${hatched.filter((one) => fromApp.has(one.player)).map((one) => `${one.name} ${one.count}`).join(", ") || "none"}`);
   if (kept.length > 0) console.log(`Hatched eggs an admin set, kept: ${kept.map((one) => one.name).join(", ")}`);

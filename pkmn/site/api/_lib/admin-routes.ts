@@ -13,7 +13,7 @@ function accessOf(routes: Route[]): (method: string, path: string) => "admin" | 
   }
   return (method, path) => {
     if (exact.has(`${method} ${path}`) || prefixes.some((prefix) => path.startsWith(prefix) || `${path}/` === prefix)) return "admin";
-    if (path.startsWith("/api/auth/") || path.startsWith("/api/cron/") || path.startsWith("/api/oauth/") || path === "/api/join" || path === "/api/mcp") return "public";
+    if (path.startsWith("/api/auth/") || path.startsWith("/api/oauth/") || path === "/api/join" || path === "/api/mcp") return "public";
     return "signedIn";
   };
 }

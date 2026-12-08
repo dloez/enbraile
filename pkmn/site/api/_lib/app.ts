@@ -1,6 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { requireAllowed } from "./access.js";
 import { adminReads } from "./admin-reads.js";
 import { adminRoutes } from "./admin-routes.js";
@@ -85,10 +84,6 @@ app.on(["GET", "POST", "DELETE"], "/mcp", mcpEndpoint((request) => app.fetch(req
 export const site = new Hono();
 
 site.use(compressAnswers);
-
-const frontend = process.env.SITE_URL?.replace(/\/+$/, "");
-
-if (frontend) site.use(cors({ origin: (origin) => (origin === frontend ? origin : null), credentials: true, maxAge: 600, exposeHeaders: ["Retry-After"] }));
 
 site.get("/.well-known/oauth-protected-resource", protectedResource);
 site.get("/.well-known/oauth-protected-resource/*", protectedResource);

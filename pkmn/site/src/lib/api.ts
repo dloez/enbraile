@@ -29,10 +29,8 @@ export class ApiError extends Error {
   }
 }
 
-const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/+$/, "");
-
 export function apiUrl(path: string): string {
-  return `${API_URL}/api${path}`;
+  return `/api${path}`;
 }
 
 export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
