@@ -192,6 +192,7 @@ What home's and pkmn's move made obsolete, removed straight after their cutover 
 - `dloez`, one pull request: `homelab/apps/tom/home-api-staging.yaml` and `pkmn-staging.yaml` with their lines in `kustomization.yaml`; `homelab/clusters/tom/home-api-image-automation.yaml` and `pkmn-staging-image-automation.yaml` (staging's alone: `enbraile-image-automation.yaml` is production's and stays); the blueprint entries `home-api-staging`, `pkmn-api-staging` and `pkmn-web-staging`; `sully`'s bucket `dloez-tom-pkmn-staging` and its key; their docs.
 - `tom`: the staging volumes go with their namespaces; their Longhorn backups in `dloez-tom-backups` are deleted too, being copies of production data; any test pod left.
 - The owner's accounts: in Pangolin, the three staging resources; on `casper`, their certificates; in B2, the bucket `dloez-tom-pkmn-staging` emptied before the `sully` apply, `pkmn-site-preview-enbraile` and its keys, and Vercel's old key to `pkmn-site-enbraile`; in Vercel, the Neon store disconnected from `enbraile-pkmn` and `enbraile-home`, then both projects deleted; in Discord, staging's redirect; in Hetzner, the project `casper` and its token, with `Hetzner - IaC token`; in 1Password, `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`; locally, `home/site/.env.production.local` and both `.vercel/` folders.
+- Neon's store `pkmn-site`, deleted in Vercel's Storage (its delete disconnects both projects), since no quiet period is kept (owner, 2026-12-08); the final dump stays in 1Password as `Enbraile - Cutover Data` until "Retire Neon".
 - The renames below, once 1Password answers the cluster again: `discord-bot-enbraile`, `Discord webhook`, and the bare B2 fields.
 
 **Do:**
@@ -299,7 +300,7 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 
 ## Retire Neon
 
-After two quiet weeks on `tom` for every app that used it, Neon goes. The migration's outcome is folded into the owning docs.
+Neon goes as soon as no app reads it, with no quiet period (owner, 2026-12-08: the migration waits for no quiet period anywhere). pkmn's and home's store `pkmn-site` is deleted with the clean-up after their cutover; zombies' project goes with zombies. The migration's outcome is folded into the owning docs.
 
 **Do:**
 - [ ] Delete the Neon projects (`pkmn-site`, `zombies`) through the Vercel Marketplace, where they are stores of the Vercel team, and remove their integration and any variable left that names them. pkmn's and home's projects are gone by now; zombies' may still stand until the last clean-up, with nothing connected. The cutover's data, the 1Password document `Enbraile - Cutover Data` in the owner's Private vault (the final dump, both converted files and their logs, stored 2026-12-08), is deleted then, or kept if the owner says so when confirming.
@@ -313,7 +314,7 @@ After two quiet weeks on `tom` for every app that used it, Neon goes. The migrat
 - Human-run: the owner deletes the Neon projects, and checks Neon's billing page a month later.
 - Reuse: none.
 - Neighbors: none.
-- Forbidden: retiring before two quiet weeks; deleting a B2 bucket.
+- Forbidden: deleting a B2 bucket.
 
 **Touches:** `*`
 **After:** Cut home and pkmn over to tom; Remove zombies
@@ -347,7 +348,7 @@ The last clean-up: what zombies' move, the files' move, Neon's retirement and th
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
-  - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files have lived two quiet weeks on `tom`, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
+  - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files are on `tom`, with no quiet period, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
   - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf` (`zombies.enbraile.vip` brought in with `import` blocks if its entry did not).
   - 1Password items and the keys behind them that nothing reads: Neon's, the retired buckets' keys, and zombies' staging secrets if it had any.
   - Vercel: the project `enbraile-zombies`, with `.github/workflows/zombies-site.yml` and `zombies/site/vercel.json`, and every other project, domain, integration and token left on the team. That includes the token `enbraile-github-actions` and the Neon integration if `Retire Neon` left it. The owner decides whether the account itself goes.

@@ -10,7 +10,7 @@ The migration is done when:
 
 - every API that holds or reads the group's data answers from `tom` behind the group's own front door, home, pkmn and zombies each over a SQLite database of their own;
 - every frontend is served from `tom` beside its API, on the app's own hostname, with `casper` caching the immutable files, and no Vercel project is left ([Where Things Run](#where-things-run));
-- Neon is retired after two quiet weeks;
+- Neon is retired as soon as no app reads it (owner, 2026-12-08: no quiet periods);
 - every stateful volume on `tom` is backed up to Backblaze B2 by Longhorn, and a restore has been tested;
 - pkmn's files have moved to a bucket store on `tom`, backed up to B2, in a later step that nothing before it depends on ([Files](#files));
 - the owning docs say how it all runs.
@@ -218,7 +218,7 @@ These findings narrow or contradict parts of the conversation.
   - A name moves from Vercel to `casper` before its blueprint entry exists, never after, so Traefik's one attempt at its certificate finds the name already pointing at `casper` ([The Production Names Today](#the-production-names-today)).
   - The cache on `casper` needs a frontend on `tom` to cache; the Vercel account is closed only once the last frontend, the DJ panel's, has left it.
   - The bucket store needs only the cutover; nothing before the cutover needs it.
-  - Retiring Neon needs every app moved and two quiet weeks.
+  - Retiring Neon needs every app that reads it moved or removed; there is no quiet period (owner, 2026-12-08).
   - **External:** the owner's monitoring for `tom` (logs, alerts, an outside uptime check) is built in parallel, outside this queue ([The Cutover and Monitoring](#the-cutover-and-monitoring)). Nothing here waits for it, but the cutover is safer once it exists.
 - **Data, secrets & config:**
   - Secrets go to `tom` as the private Showdown's do: a 1Password item in the `Homelab - Tom` vault per app, read by the manifests ([How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md), step 3).
