@@ -32,10 +32,9 @@ The first run lists the trees, then copies about 56,000 files, 16 at a time; it 
 
 ```sh
 gh variable set SHOWDOWN_ASSETS_URL --body https://s3.<region>.backblazeb2.com/showdown-assets-enbraile
-gh workflow run pkmn-showdown-client.yml
 ```
 
-The client workflow writes this URL into the deployed `vercel.json`'s `/sprites/` and `/audio/` rewrites, and fails, naming the variable, while it is unset. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
+The client's nginx sends `/sprites/` and `/audio/` to this URL once the client is served from `tom`; its workflow and image come with that move ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)). Until 2026-12-08 the client's Vercel rewrites did, and the production client is not served meanwhile. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
 
 ### 4. Refresh it
 
@@ -45,7 +44,7 @@ Run step 2 again whenever Showdown adds sprites, as after a new generation's Pok
 
 - The run ends with `Copied … files` and no failed files.
 - Locally, `curl -skI https://localhost/sprites/ani/pikachu.gif` answers `200` with `Content-Type: image/gif`, and `curl -skI https://localhost/audio/cries/pikachu.mp3` `200` with `audio/mpeg`.
-- In production, the same two paths on `https://showdown.enbraile.vip` answer the same, and `curl -sI <SHOWDOWN_ASSETS_URL>/sprites/ani/pikachu.gif` answers `200` without any key.
+- In production, once the client is served from `tom`, the same two paths on `https://showdown.enbraile.vip` answer the same, and `curl -sI <SHOWDOWN_ASSETS_URL>/sprites/ani/pikachu.gif` answers `200` without any key.
 - A replay opened with every request to `*.pokemonshowdown.com` blocked in the browser plays with its sprites, background, music and cries.
 
 ## Troubleshooting
@@ -55,4 +54,4 @@ Run step 2 again whenever Showdown adds sprites, as after a new generation's Pok
 | The run stops with "the listing's markup changed" | Showdown changed its directory listing page: update the patterns at the top of `mirror-assets.py` to read it. |
 | The run ends with a list of failed files | Run it again; it retries only those. |
 | Sprites answer `403` through the client | The bucket is not public: locally, bring the stack up again so the `bucket` service sets it; in production, set the bucket's type to Public. |
-| Sprites answer `404` through the client | The mirror is empty or `SHOWDOWN_ASSETS_URL` names the wrong bucket: run step 2, or check the variable and rerun the client workflow. |
+| Sprites answer `404` through the client | The mirror is empty or `SHOWDOWN_ASSETS_URL` names the wrong bucket: run step 2, or check the variable and rebuild the client. |

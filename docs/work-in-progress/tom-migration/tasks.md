@@ -1,6 +1,6 @@
 # tom Migration — Tasks
 
-The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. A name that moves from Vercel already exists. It is replaced in place by Cloudflare's batch request, the blueprint entry follows once the name points at `casper`, and the name is imported into `dns.tf` once its rollback is over ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
+The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. Since 2026-12-08 `dns.tf` holds a wildcard `*.enbraile.vip` pointing at `casper` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)), and no name points at Vercel any more: the owner deleted the `dj`, `zombies` and `showdown` records, so each of those names already resolves to `casper` and needs only its blueprint entry once its app runs on `tom`. Moving a name off a record of its own was done with Cloudflare's batch request ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
 ## Cut home and pkmn over to tom
 
@@ -8,7 +8,7 @@ The order is the agent's proposal of 2026-12-07, reasoned from what each entry n
 
 Remaining:
 
-- [ ] The Showdown key: put `Enbraile - Pkmn API`'s `showdown-login-public-key` into `Enbraile - Showdown`'s `login-public-key`, force the ExternalSecret to sync once 1Password answers again, restart Showdown, then sign in to the Showdown client and record a league battle end to end. Until then signing in to Showdown through the site fails.
+- [ ] The Showdown key: put `Enbraile - Pkmn API`'s `showdown-login-public-key` into `Enbraile - Showdown`'s `login-public-key`, force the ExternalSecret to sync once 1Password answers again, restart Showdown, then sign in to the Showdown client and record a league battle end to end. Until then signing in to Showdown through the site fails. The client is down since 2026-12-08, so that last check waits for [Serve the Showdown client from tom](#serve-the-showdown-client-from-tom).
 - [ ] Check that all twelve ExternalSecrets read `SecretSynced` and that the `casper` and `sully` workflows plan cleanly again, now that every ExternalSecret refreshes once a day (`dloez` PR #56, merged 2026-12-08), with a forced sync when a secret changes, so the account stays under 1Password's daily cap.
 - [ ] The rest of Acceptance below: the 05:00 UTC backup of 2026-12-09 including `home-api-data` and `pkmn-api-data`, a game night, a LaLiga match. The admin flows ran against production on 2026-12-08 (series page, a PC, the cup final's match page, a download, and an upload as a Gym 8 snapshot of `dloez` then deleted); the 04:00 UTC sweep of 2026-12-10 deletes any object of that upload left in the bucket, which `pkmn-api`'s `file sweep` line shows.
 
@@ -69,7 +69,6 @@ Production moves in one window. Home's and pkmn's APIs and their data move to `t
   - [The Root Site](../../home/site/explanation/site.md) and [How to Deploy the Root Site](../../home/site/how-to/deploy-the-site.md);
   - [Hosting](../../general/explanation/hosting.md): What Runs Where, and its decisions that the frontends stay on Vercel and that there is no rollback;
   - [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production) and step 1 of [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md), for the key that now lives in 1Password;
-  - [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md);
   - `pkmn/site/CLAUDE.md`'s API rule.
 
 **Acceptance:**
@@ -112,39 +111,34 @@ Production moves in one window. Home's and pkmn's APIs and their data move to `t
 
 ## Serve the Showdown client from tom
 
-The private Showdown's client leaves Vercel straight after the cutover. It is served from the `showdown` namespace beside the server, and its nginx sends `/~~enbraile/action.php` and `/replays/<id>` to pkmn's API inside the cluster, where the Vercel rewrite sent them from Vercel's addresses. Why here and not in the window, and what the days between cost: [Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel).
+The private Showdown's client has not been served since 2026-12-08, when the owner deleted its Vercel project `enbraile-showdown`; this entry brings it back from `tom`. It is served from the `showdown` namespace beside the server, and its nginx sends `/~~enbraile/action.php` and `/replays/<id>` to pkmn's API inside the cluster. The rest is files ([The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production)). Why it was planned for straight after the cutover: [Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel). The Showdown server is unchanged and stays on Funnel.
+
+Already done on 2026-12-08: the Vercel project, its workflow `.github/workflows/pkmn-showdown-client.yml`, `pkmn/showdown/client/vercel.json` and the repository variable `SHOWDOWN_VERCEL_PROJECT_ID` are deleted. The owner removed the `DNSEndpoint` for `showdown.enbraile.vip` from `dloez`'s `homelab/apps/tom/showdown.yaml` and deleted its `CNAME` and TXT records by hand, so the wildcard `*.enbraile.vip` already points the name at `casper`, which answers `404` until the blueprint entry exists. No Cloudflare batch request, TTL change or `dns.tf` import is needed.
 
 **Do:**
-- [ ] `pkmn/showdown/Dockerfile` gains a target `client-web`: the `client` build served by `nginxinc/nginx-unprivileged`, the version pkmn's web image pins, on 8080, from a template its image renders at start (`/etc/nginx/templates/`). The server block:
-  - `/~~<id>/action.php` and `/replays/<id>` go to `${SITE_API_URL}` as `client/default.conf.template` sends them, with `Host`, the cookie, and `X-Forwarded-For` as `$proxy_add_x_forwarded_for`;
-  - `/sprites/` and `/audio/` go to the mirror at `${SHOWDOWN_ASSETS_URL}`, with `proxy_ssl_server_name on`, the bucket's own `Host`, and `Cache-Control: public, max-age=86400` so the cache on `casper` can keep them. The mirror is a copy of files Showdown never changes in place;
-  - every other path gets `index.html`;
+- [ ] `pkmn/showdown/Dockerfile` gains a target `client-web`: the `client` build served by `nginxinc/nginx-unprivileged`, the version pkmn's web image pins, on 8080, from a template its image renders at start (`/etc/nginx/templates/`). The server block reproduces every rewrite `client/vercel.json` had, a file that exists being served first:
+  - `/~~enbraile/action.php` (`/~~<id>/action.php`) to `${SITE_API_URL}/api/showdown/action.php`, and `/replays/<id>` to `${SITE_API_URL}/api/showdown/replays/<id>`, as `client/default.conf.template` sends them, with `Host`, the cookie, and `X-Forwarded-For` as `$proxy_add_x_forwarded_for`;
+  - `/sprites/<path>` and `/audio/<path>` that the build does not ship to the mirror at `${SHOWDOWN_ASSETS_URL}/sprites/<path>` and `${SHOWDOWN_ASSETS_URL}/audio/<path>`, with `proxy_ssl_server_name on`, the bucket's own `Host`, and `Cache-Control: public, max-age=86400` so the cache on `casper` can keep them. The mirror is a copy of files Showdown never changes in place;
+  - every other path gets `index.html`, as `vercel.json`'s last rewrite (`/(.*)` to `/index.html`) gave it;
   - text files are pre-compressed as pkmn's web image does.
-- [ ] `.github/workflows/pkmn-showdown-client.yml` builds that target on the arm64 runner and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>`, with `CLIENT_HOST=showdown.enbraile.vip`, `SERVER_HOST` from `SHOWDOWN_SERVER_HOST` (the server stays on Funnel) and `SERVER_PORT=443`. `vercel deploy` goes. The manifest sets `SITE_API_URL=http://pkmn-api.pkmn.svc.cluster.local:8080` and `SHOWDOWN_ASSETS_URL`.
-- [ ] In `dloez`, `homelab/apps/tom/showdown.yaml` gains the Deployment and Service `showdown-web` and its image automation. The name moves from Vercel, in this order:
-  1. A pull request removes the `DNSEndpoint` for `showdown.enbraile.vip`. external-dns is upsert-only, so it leaves the record alone from then on and stops rewriting it.
-  2. Cloudflare's batch request replaces the `CNAME` with `A` and `AAAA` at `casper`, TTL lowered beforehand as in the cutover.
-  3. Once the name answers `casper`, the blueprint entry `showdown-web` (`sso-enabled: false`, health check `/`) and, after the owner's check, the name in `dns.tf` with `import` blocks for its two records. The rollback is the reverse batch.
-- [ ] Retire, once the owner's check passes:
-  - the Vercel project `enbraile-showdown`;
-  - `pkmn/showdown/client/vercel.json`;
-  - the repository variable `SHOWDOWN_VERCEL_PROJECT_ID`;
-  - the TXT records external-dns left beside `showdown.enbraile.vip`.
-- [ ] Update [The Private Showdown](../../pkmn/showdown/explanation/showdown.md): In Production, The Client, and the decisions that name Vercel or `client/vercel.json`. Update [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md), steps 4, 5 and 7, [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md) and [Hosting](../../general/explanation/hosting.md).
+- [ ] A new workflow, `.github/workflows/pkmn-showdown-web.yml`, builds that target on the arm64 runner on pushes to `main` touching `pkmn/showdown/` or `pkmn/site/shared/showdown.ts`, and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>`, with `CLIENT_HOST=showdown.enbraile.vip`, `SERVER_HOST` from the repository variable `SHOWDOWN_SERVER_HOST` (the server stays on Funnel) and `SERVER_PORT=443`, failing, naming the variable, while it is unset. The repository variables `SHOWDOWN_SERVER_HOST` and `SHOWDOWN_ASSETS_URL` stay for it. The manifest sets `SITE_API_URL=http://pkmn-api.pkmn.svc.cluster.local:8080` and `SHOWDOWN_ASSETS_URL`.
+- [ ] In `dloez`, `homelab/apps/tom/showdown.yaml` gains the Deployment and Service `showdown-web` and its image automation, and `homelab/apps/tom/pangolin.yaml` the blueprint entry `showdown-web` (`sso-enabled: false`, health check `/`), whenever the image runs; the name already points at `casper`.
+- [ ] Retire, once the owner's check passes: any TXT record external-dns left beside `showdown.enbraile.vip`, if one survived the deletion by hand.
+- [ ] Update [The Private Showdown](../../pkmn/showdown/explanation/showdown.md) (In Production, The Client, Sprites and Sounds, and the decisions on the client's workflow and its repository variables), [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) (step 6, the verification and troubleshooting that wait for the client), [How to Mirror Showdown's Sprites and Sounds](../../pkmn/showdown/how-to/mirror-showdown-assets.md) (step 3) and [Hosting](../../general/explanation/hosting.md) (What Runs Where) to say the client is served from `tom`.
 
 **Acceptance:**
 - Claude-run:
   - `docker buildx build --target client-web --platform linux/arm64` with the three arguments, and `nginx -t` in the image.
-  - After the move, `dig +short showdown.enbraile.vip` answers `casper`, and `curl -sI https://showdown.enbraile.vip/` answers `200`.
+  - `dig +short showdown.enbraile.vip` answers `casper`, and after the blueprint entry `curl -sI https://showdown.enbraile.vip/` answers `200`.
   - `curl` of `/~~enbraile/action.php` with a session cookie answers `"loggedin":true`, and `/replays/<a stored battle>` with one answers the replay page.
-  - A sprite the build does not ship answers `200` from the mirror.
+  - A sprite and a sound the build does not ship answer `200` from the mirror.
   - `kubectl -n showdown logs deploy/showdown-web` shows the agent's public address forwarded.
 - Human-run: the owner opens the client from a match page's Play link, takes their name, plays a free battle, uploads its replay and opens the link; a league game is recorded.
 - Reuse: the Dockerfile's `client` target; `client/default.conf.template`; pkmn's web image's nginx base and pre-compression.
 - Neighbors: the `client-local` target.
-- Forbidden: a Vercel rewrite left carrying `action.php`; the blueprint entry before the name points at `casper`; the `DNSEndpoint` kept while the record moves; a proxied record; moving the Showdown server off Funnel.
+- Forbidden: the blueprint entry before the name points at `casper`; a `DNSEndpoint` or any record of its own for `showdown.enbraile.vip`; a proxied record; moving the Showdown server off Funnel.
 
-**Touches:** `pkmn/showdown/`, `.github/workflows/pkmn-showdown-client.yml`, `docs/pkmn/showdown/`, `docs/general/`
+**Touches:** `pkmn/showdown/`, `.github/workflows/`, `docs/pkmn/showdown/`, `docs/general/`
 **After:** Cut home and pkmn over to tom
 
 ## Cache the immutable files on casper
@@ -193,7 +187,7 @@ What home's and pkmn's move made obsolete, removed straight after their cutover 
 - `tom`: the staging volumes go with their namespaces; their Longhorn backups in `dloez-tom-backups` are deleted too, being copies of production data; any test pod left.
 - The owner's accounts: in Pangolin, the three staging resources; on `casper`, their certificates; in B2, the bucket `dloez-tom-pkmn-staging` emptied before the `sully` apply, `pkmn-site-preview-enbraile` and its keys, and Vercel's old key to `pkmn-site-enbraile`; in Vercel, the Neon store disconnected from `enbraile-pkmn` and `enbraile-home`, then both projects deleted; in Discord, staging's redirect; in Hetzner, the project `casper` and its token, with `Hetzner - IaC token`; in 1Password, `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`; locally, `home/site/.env.production.local` and both `.vercel/` folders.
 - Neon's store `pkmn-site`, deleted in Vercel's Storage (its delete disconnects both projects), since no quiet period is kept (owner, 2026-12-08); the final dump stays in 1Password as `Enbraile - Cutover Data` until "Retire Neon".
-- Added with the owner's yes, 2026-12-08: the Vercel projects `enbraile-dj` and `enbraile-zombies` with zombies' Neon project (deleted by the owner), and their workflows and `vercel.json` files. The DJ panel is down until its move; Vercel keeps only `enbraile-showdown` until the Showdown client moves.
+- Added with the owner's yes, 2026-12-08: the Vercel projects `enbraile-dj` and `enbraile-zombies` with zombies' Neon project (deleted by the owner), and their workflows and `vercel.json` files. The DJ panel is down until its move. The owner deleted the last project, `enbraile-showdown`, the same day, before the Showdown client moved, with its workflow and `client/vercel.json`; the client is down until its move.
 - The renames below, once 1Password answers the cluster again: `discord-bot-enbraile`, `Discord webhook`, and the bare B2 fields.
 
 **Do:**
@@ -224,7 +218,7 @@ What home's and pkmn's move made obsolete, removed straight after their cutover 
   - A field holding a Backblaze value is `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-region`), as the bot's item already names them. It is never a bare `key-id` or `application-key`, which could be anything in an item that is not about Backblaze.
   - New items and fields follow this from now on. Existing ones are renamed here, after the unused secrets are cleared, or earlier whenever one is touched during the migration: today `key-id`, `application-key` and `region` in `Enbraile - Pkmn API Staging` (staging's item goes with staging, so only if it outlives it), and any other field found the same way.
   - A rename changes the field in 1Password and the `remoteRef` that reads it in `dloez` in the same moment.
-- [ ] Say what was kept and why, in the owning docs. [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md) loses pkmn and home.
+- [ ] Say what was kept and why, in the owning docs.
 
 Not ours: the test resource's certificate left on `casper` is a task in `dloez`'s backlog.
 
@@ -345,18 +339,17 @@ The live socket keeps going from the browser to the bot through Funnel, so this 
 
 ## Clean up what the rest of the migration left behind
 
-The last clean-up: what zombies' move, the files' move, Neon's retirement and the DJ panel's move leave, after [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account, since the DJ panel was its last user ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+The last clean-up: what zombies' move, the files' move, Neon's retirement and the DJ panel's move leave, after [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deletes the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
   - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files are on `tom`, with no quiet period, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
   - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf` (`zombies.enbraile.vip` brought in with `import` blocks if its entry did not).
   - 1Password items and the keys behind them that nothing reads: Neon's, the retired buckets' keys, and zombies' staging secrets if it had any.
-  - Vercel: the project `enbraile-zombies`, with `.github/workflows/zombies-site.yml` and `zombies/site/vercel.json`, and every other project, domain, integration and token left on the team. That includes the token `enbraile-github-actions` and the Neon integration if `Retire Neon` left it. The owner decides whether the account itself goes.
-  - GitHub: the repository secret `VERCEL_TOKEN`, and every secret, variable and workflow that only Vercel or Neon used.
+  - Vercel: the token `enbraile-github-actions` that `VERCEL_TOKEN` held, any integration left on the team (the Neon integration if `Retire Neon` left it), and any domain left. The owner decides whether the account itself goes.
+  - GitHub: `VERCEL_TOKEN` if it is still there, and every secret, variable and workflow that only Vercel or Neon used.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
   - The untracked `.vercel/` folders and `.env.production.local` files of every app.
-- [ ] Delete [How to Deploy the Vercel Projects](../../general/how-to/deploy-vercel-projects.md), its row in `docs/index.md`, and every link to it (`grep -rn deploy-vercel-projects docs .claude`); rewrite [Repository Layout → Decisions](../../general/explanation/repository-layout.md#decisions)' entry on deploying through GitHub Actions to say what is true now.
 - [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not.
 - [ ] Say what was kept and why, in the owning docs.
 
@@ -366,7 +359,7 @@ The last clean-up: what zombies' move, the files' move, Neon's retirement and th
   - After it, every hostname the docs name resolves to `casper` and answers.
   - `grep -rn -i vercel` over the repository and the docs finds only history and true statements, and `gh secret list` has no `VERCEL_TOKEN`.
   - `grep -rn` over the docs finds no name that was removed, and every link in the changed docs resolves.
-- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, Backblaze, Vercel) and confirms each, and sees the Vercel team hold no project.
+- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, Backblaze, Vercel) and confirms each, and sees the Vercel team hold no project, token or integration.
 - Reuse: none.
 - Neighbors: "Retire Neon".
 - Forbidden: deleting anything not on the list the owner approved; removing a backup bucket, the state bucket or their keys.
