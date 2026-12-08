@@ -11,7 +11,7 @@ The window ran on 2026-12-08. The steps below are the plan as written before it,
 Home and pkmn run on `tom` from the converted files of the final dump of 2026-12-08, every table `same`, both volumes backed up as `cutover-home` and `cutover-pkmn` before either API opened them. Both names serve Let's Encrypt certificates, and the owner found both sites working and still signed in. Where it differed from the plan:
 
 - **No freeze and no TTL lowering.** The owner had paused pkmn's Vercel project and disabled its cron jobs, and the old site had no usage, so before-window step 7's TTL change and window step 3's freeze were not done.
-- **The old records were deleted, not edited.** The owner deleted the hand-made Cloudflare records rather than patching them, and deleted `dj.enbraile.vip` and `zombies.enbraile.vip` too, on purpose: the DJ panel's page is down until its own move.
+- **The old records were deleted, not edited.** The owner deleted the hand-made Cloudflare records rather than patching them, and deleted `dj.enbraile.vip` too, on purpose: the DJ panel's page is down until its own move.
 - **The names are `A` and `AAAA` records pointing at `casper`, not `CNAME`s to `pangolin.enbraile.vip`.** They are two lines in `casper`'s `dns.tf` in `dloez` (PR #55), DNS-only, TTL 300, so the clean-up has no records to import.
 - **The blueprint went in before the names resolved.** The blueprint entries (PR #53, the plan's D) were merged before the DNS records existed, so Traefik's one attempt at each certificate failed. Only a restart of Traefik on `casper` made it try again ([Troubleshooting](#troubleshooting)).
 - **1Password's daily cap ran out.** Service accounts share a cap of 1,000 requests a day for the whole account, and the cluster read 38 fields every hour. Every ExternalSecret failed to refresh, and the `casper` workflow's plan failed, so the DNS change was applied from the owner's machine. Since `dloez` PR #56, merged 2026-12-08, every ExternalSecret refreshes once a day (`refreshInterval: 24h`), and a changed secret is pulled at once with a forced sync: `kubectl -n <ns> annotate externalsecret <name> force-sync=$(date +%s) --overwrite`.
@@ -33,7 +33,7 @@ The After column is what the window left. The plan was a `CNAME` to `pangolin.en
 | pkmn's files | `pkmn-site-enbraile` on B2, Vercel's key | the same bucket, `sully`'s new key `dloez-tom-pkmn-site` |
 | Showdown login key | the pair in Vercel and `showdown-enbraile` | a new pair: private half in `Enbraile - Pkmn API`, public half in `Enbraile - Showdown` |
 
-Unchanged: the Discord redirect `https://enbraile.vip/api/auth/callback/discord`, the cookie `__Secure-enbraile.session_token` on `Domain=enbraile.vip` (so nobody is signed out), `.mcp.json`, the Showdown server's `SHOWDOWN_LOGIN_SERVER`, zombies' and the DJ panel's `ROOT_URL` and their redirect to `https://enbraile.vip/?return=`, and the Showdown client on Vercel, whose rewrite names `pkmn.enbraile.vip` wherever it points. Zombies' and the DJ panel's configuration did not change, but their names did: the owner deleted both records in the window.
+Unchanged: the Discord redirect `https://enbraile.vip/api/auth/callback/discord`, the cookie `__Secure-enbraile.session_token` on `Domain=enbraile.vip` (so nobody is signed out), `.mcp.json`, the Showdown server's `SHOWDOWN_LOGIN_SERVER`, the DJ panel's `ROOT_URL` and its redirect to `https://enbraile.vip/?return=`, and the Showdown client on Vercel, whose rewrite names `pkmn.enbraile.vip` wherever it points. The DJ panel's configuration did not change, but its name did: the owner deleted its record in the window.
 
 ## The Pull Requests in `dloez`
 
@@ -263,7 +263,7 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
     kubectl -n pkmn logs deploy/pkmn-web --since=5m | tail -3
     ```
 
-    Both health checks `{"ok":true} 200`; the page `200` with `cache-control: no-cache`; the asset `immutable` and `content-encoding: gzip`; home's page; `pkmn-web`'s log with the coordinator's own public address as the forwarded one. Then the owner, in a browser already signed in before the window: `enbraile.vip` greets them by name without signing in again, and pkmn, zombies and the DJ panel open signed in (on 2026-12-08 only pkmn: the owner had deleted the `dj` and `zombies` records). The coordinator drives `verify-site`'s flows against production as an admin: the series page, a PC, the match page, an upload and a download. Then a Showdown battle end to end: the owner and a second player open the client from a match page's Play link, take their names (the new key signs them), play a league game, and see it recorded on the match page; `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc' -H 'Cookie: __Secure-enbraile.session_token=<value>'` answers `"loggedin":true`. Only then:
+    Both health checks `{"ok":true} 200`; the page `200` with `cache-control: no-cache`; the asset `immutable` and `content-encoding: gzip`; home's page; `pkmn-web`'s log with the coordinator's own public address as the forwarded one. Then the owner, in a browser already signed in before the window: `enbraile.vip` greets them by name without signing in again, and pkmn and the DJ panel open signed in (on 2026-12-08 only pkmn: the owner had deleted the `dj` record). The coordinator drives `verify-site`'s flows against production as an admin: the series page, a PC, the match page, an upload and a download. Then a Showdown battle end to end: the owner and a second player open the client from a match page's Play link, take their names (the new key signs them), play a league game, and see it recorded on the match page; `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc' -H 'Cookie: __Secure-enbraile.session_token=<value>'` answers `"loggedin":true`. Only then:
 12. **Owner: announce the end**, and that the `pkmn-site` MCP signs in once more at `/admin/mcp`. Coordinator: `site_get` of `series` through the MCP after it does.
 
 ## The Freeze
@@ -368,7 +368,7 @@ C1's commands, from a worktree of the commit the production images were built fr
 umask 077
 S=$(grep -E '^BETTER_AUTH_SECRET=' ~/workspace/enbraile/home/site/.env.production.local | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/')
 I=$(openssl rand -base64 32)
-printf 'SQLITE_PATH=/data/home.db\nBETTER_AUTH_URL=https://enbraile.vip\nAUTH_COOKIE_PREFIX=enbraile\nAUTH_COOKIE_DOMAIN=enbraile.vip\nTRUSTED_ORIGINS=https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip\nINTERNAL_SECRET=%s\nBETTER_AUTH_SECRET=%s\nDISCORD_CLIENT_ID=000000000000000000\nDISCORD_CLIENT_SECRET=placeholder\n' "$I" "$S" > $WORK/home.env
+printf 'SQLITE_PATH=/data/home.db\nBETTER_AUTH_URL=https://enbraile.vip\nAUTH_COOKIE_PREFIX=enbraile\nAUTH_COOKIE_DOMAIN=enbraile.vip\nTRUSTED_ORIGINS=https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip\nINTERNAL_SECRET=%s\nBETTER_AUTH_SECRET=%s\nDISCORD_CLIENT_ID=000000000000000000\nDISCORD_CLIENT_SECRET=placeholder\n' "$I" "$S" > $WORK/home.env
 printf 'SQLITE_PATH=/data/pkmn.db\nSITE_URL=https://pkmn.enbraile.vip\nHOME_API_URL=http://home-api:8080\nHOME_INTERNAL_URL=http://home-api:8081\nHOME_INTERNAL_SECRET=%s\nOAUTH_CLIENT_SECRET=%s\nS3_ENDPOINT=http://minio:9000\nS3_REGION=us-east-1\nS3_BUCKET=pkmn-site\nS3_ACCESS_KEY_ID=minioadmin\nS3_SECRET_ACCESS_KEY=minioadmin\nSHOWDOWN_SECRET=rehearsal\n' "$I" "$(openssl rand -base64 32)" > $WORK/pkmn.env
 unset S I; umask 022
 ```
@@ -387,11 +387,11 @@ read -rs "COOKIE?Value of __Secure-enbraile.session_token on pkmn.enbraile.vip: 
 curl -sS -w ' [%{http_code}]\n' -H 'Host: pkmn.enbraile.vip' -H 'X-Forwarded-Proto: https' -H "Cookie: __Secure-enbraile.session_token=$COOKIE" http://127.0.0.1:56812/api/me
 curl -sS -w ' [%{http_code}]\n' -H 'Host: enbraile.vip' -H 'X-Forwarded-For: 198.51.100.1' -H "Cookie: __Secure-enbraile.session_token=$COOKIE" http://127.0.0.1:56810/api/me
 unset COOKIE
-curl -sS -o /dev/null -w 'zombies callback %{http_code}\n' -H 'Host: enbraile.vip' -H 'Origin: https://enbraile.vip' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 198.51.100.3' -H 'Content-Type: application/json' -X POST http://127.0.0.1:56810/api/auth/sign-in/social -d '{"provider":"discord","callbackURL":"https://zombies.enbraile.vip/","errorCallbackURL":"https://enbraile.vip/?error=1"}'
+curl -sS -o /dev/null -w 'dj callback %{http_code}\n' -H 'Host: enbraile.vip' -H 'Origin: https://enbraile.vip' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 198.51.100.3' -H 'Content-Type: application/json' -X POST http://127.0.0.1:56810/api/auth/sign-in/social -d '{"provider":"discord","callbackURL":"https://dj.enbraile.vip/","errorCallbackURL":"https://enbraile.vip/?error=1"}'
 docker rm -f reh-web reh-pkmn reh-home reh-minio; docker volume rm reh-home-data reh-pkmn-data; docker network rm reh
 ```
 
-Success: pkmn's `/api/me` answers the owner, allowed, `200`; home's answers the owner with their Discord ID, `200`; the zombies callback `200`. A `401` from home means the secret is not production's, or the session expired. Then delete `$WORK` whole: it holds live sessions and the secret.
+Success: pkmn's `/api/me` answers the owner, allowed, `200`; home's answers the owner with their Discord ID, `200`; the dj callback `200`. A `401` from home means the secret is not production's, or the session expired. Then delete `$WORK` whole: it holds live sessions and the secret.
 
 ## Troubleshooting
 
@@ -400,7 +400,7 @@ Success: pkmn's `/api/me` answers the owner, allowed, `200`; home's answers the 
 | A browser shows a certificate error that cannot be bypassed | Vercel sent `Strict-Transport-Security: max-age=63072000` for both names, so a browser that visited them refuses any invalid certificate. Expected between steps 7 and 9; after step 9, check the certificate as step 9 says. |
 | A name answers `503` | The front door's health check has not seen a ready pod: `kubectl -n <ns> get pods`, and the pod's log. |
 | The Showdown client says "Your verification signature was invalid." | Step 10 not done or not synced: the server's `login-public-key` is not the pair of `showdown-login-key`. |
-| Zombies or the DJ panel cannot sign in ("Invalid callbackURL") | Home's `TRUSTED_ORIGINS` lacks their origin. |
+| The DJ panel cannot sign in ("Invalid callbackURL") | Home's `TRUSTED_ORIGINS` lacks its origin. |
 | `pkmn-api` logs `file sweep failed` | The bucket key or region is wrong in `Enbraile - Pkmn API`. |
 | A name keeps serving Traefik's default certificate once it resolves to `casper` | Traefik made its one attempt before the name resolved, as on 2026-12-08 when the blueprint was merged before the records existed, and it does not retry. Restart Traefik on `casper` (in `/srv/pangolin`, `docker compose restart traefik`, with SSH opened as `dloez`'s `create-casper.md` says). The restart makes it try again, within Let's Encrypt's five failed validations per name an hour. The wildcard `*.enbraile.vip` that the owner chose for `casper`'s `dns.tf` on 2026-12-08, being prepared in `dloez`, makes every name resolve before its blueprint entry exists. |
 | Every ExternalSecret reads `SecretSyncedError`, and the `casper` workflow's plan fails reading 1Password | The account's service accounts have spent 1Password's daily cap of 1,000 requests. Wait for it to reset; apply an urgent `casper` change from the owner's machine. Since `dloez` PR #56 each ExternalSecret refreshes once a day; force one sync after a change rather than shortening the interval. |

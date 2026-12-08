@@ -106,7 +106,7 @@ The site's MCP server calls the API's own routes and never SQL ([The Site's MCP 
 - `timestamp with time zone`.
 - Raw SQL with `cross join lateral jsonb_array_elements`, `jsonb_build_object`, `jsonb_agg` and `union all` over five tables (`runs.ts:123`, `runs.ts:755`).
 
-**Driver choice.** The zombies site docs say `pg` was kept over Neon's serverless driver for these "interactive transactions and advisory locks" ([The Zombies Site → Decisions](../../zombies/site/explanation/site.md#decisions)).
+**Driver choice.** The zombies site docs say `pg` was kept over Neon's serverless driver for these "interactive transactions and advisory locks" (The Zombies Site → Decisions).
 
 **Fit for SQLite.** A single writer makes the advisory locks unnecessary, but the transactions hit the same wall as pkmn's. Zombies has the most raw SQL per table of the three apps. Its scripts (`npm run runs`, `watch`, `publish`, `delete-run`) go through its API, not the database.
 
@@ -234,7 +234,7 @@ Workloads today: pihole, dj (bot, `lyrics-timer`, tailscale), showdown, Pangolin
 
 - A CronJob runs `pg_dump -Fc` and uploads with `rclone`. The common ready-made image, `eeshugerman/postgres-backup-s3`, has been archived since 2024-08.
 - Restore is `pg_restore` into an empty database, which is the same tool the plan already uses to load Neon's dump.
-- Point-in-time restore is lost: a mistake is undone to last night's dump. Neon's point-in-time restore is what the docs rely on today (`delete-run` in [The Zombies Site](../../zombies/site/explanation/site.md), and [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage)).
+- Point-in-time restore is lost: a mistake is undone to last night's dump. Neon's point-in-time restore is what the docs rely on today (`delete-run` in The Zombies Site, and [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage)).
 
 **Memory.** Postgres alone; no operator or sidecar.
 

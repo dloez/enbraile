@@ -110,7 +110,7 @@ Discord sign-in was not run (**not verified**).
 - **25 transactions** in `api/_lib/`: teams 6, cup 3, rounds 3, admin-series 3, match 2, overrides 2, ingest 2, league 2, tags 1, players 1.
 - **10** more in `scripts/`: seed 8, league-import 1, accounts 1.
 - **21 `.for("update")`**: teams 9, cup 7, match 2, rounds 2, ingest 1.
-- **No advisory locks** in pkmn; zombies has its own.
+- **No advisory locks** in pkmn.
 
 **Every transaction awaits only database calls.** The rest of the work sits outside them:
 

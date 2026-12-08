@@ -1,6 +1,6 @@
 # tom Migration — Tasks
 
-The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. Since 2026-12-08 `dns.tf` holds a wildcard `*.enbraile.vip` pointing at `casper` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)), and no name points at Vercel any more: the owner deleted the `dj`, `zombies` and `showdown` records, so each of those names already resolves to `casper` and needs only its blueprint entry once its app runs on `tom`. Moving a name off a record of its own was done with Cloudflare's batch request ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
+The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. Since 2026-12-08 `dns.tf` holds a wildcard `*.enbraile.vip` pointing at `casper` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)), and no name points at Vercel any more: the owner deleted the `dj` and `showdown` records, so each of those names already resolves to `casper` and needs only its blueprint entry once its app runs on `tom`. Moving a name off a record of its own was done with Cloudflare's batch request ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
 ## Check the first nightly backup of home's and pkmn's volumes
 
@@ -28,7 +28,7 @@ Home and pkmn run on `tom` since the cutover of 2026-12-08 ([How to Cut Home and
   - `config/traefik/dynamic_config.yml`: two routers on `websecure`, one host each so Traefik never asks for a two-name certificate, at `priority: 200` with `certResolver: letsencrypt`, GET and HEAD only, and `!Header(X-Casper-Cache-Fill, 1)`, to the service `http://cache:8080`: ``Host(pkmn.enbraile.vip) && PathPrefix(/assets/)`` and ``Host(showdown.enbraile.vip) && !PathPrefix(/~~) && !PathPrefix(/replays/)``.
   - `docs/homelab/explanation/casper.md`: the cache, and that a hit skips `badger`.
   - Checked first in a local harness: the same Traefik and nginx images, the real `pkmn/site/nginx.conf` and `pkmn/showdown/client/web.conf.template` as origins.
-- [ ] Zombies' and the DJ panel's paths are added by their entries. Never cached: pkmn's `index.html`, `/`, `/.well-known/`, home and `/api/`. A deploy invalidates nothing, because a new build names its files anew.
+- [ ] The DJ panel's path is added by its entry. Never cached: pkmn's `index.html`, `/`, `/.well-known/`, home and `/api/`. A deploy invalidates nothing, because a new build names its files anew.
 - [x] In this repository, before the merge (`6e80388`, live 2026-12-08): the Showdown client's nginx marks as cacheable only the `path?version` pairs its own build wrote (`client/versions.mjs`, `/etc/nginx/versions.map`), and sends `no-cache` for any other. Its nginx serves a file whatever version is asked, so without the map a rolling update could leave an old file in the cache for a day under a new version. The owner turned down `Recreate` (2026-12-08).
 - [x] Docs here: [Hosting](../../general/explanation/hosting.md) (The Front Door and two decisions) and [The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production).
 
@@ -42,35 +42,26 @@ Home and pkmn run on `tom` since the cutover of 2026-12-08 ([How to Cut Home and
 - Human-run: the owner merges the pull request in `dloez` and, after a game night, reads the cache's size on disk and `docker stats` on `casper`.
 - Reuse: nginx as the frontends use it; `casper-sync`'s deploy; the file routers already in `dynamic_config.yml`.
 - Neighbors: `pangolin.enbraile.vip`'s routers in `dynamic_config.yml`.
-- Forbidden: caching `index.html`, an API answer other than zombies' public images, or any status but `200`; a cache with no size bound; a commercial CDN; a middleware added to every router for this.
+- Forbidden: caching `index.html`, any API answer, or any status but `200`; a cache with no size bound; a commercial CDN; a middleware added to every router for this.
 
 **Touches:** `docs/general/explanation/hosting.md`, `docs/work-in-progress/tom-migration/`
 
 ## Remove zombies
 
-The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Since 2026-12-08 nothing serves zombies: its record, its Vercel project, its workflow and its Neon project are deleted. What is left is its code, its docs, its part of the bot, and `https://zombies.enbraile.vip` in home's production `TRUSTED_ORIGINS`.
-
-The owner's answers (2026-12-08):
-
-- **Everything of zombies goes**, with git history as the record: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
-- **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like (stored transcripts go, see below); a module holds what is specific. So hearing and speech stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
-- **Nothing is kept:** no export of the maps, hint ladders, recorded runs or calibration notes before the database is deleted.
-- **The bot stops storing voice transcripts, in the same change** (owner, 2026-12-08; moved here from Move the DJ panel to tom the same day, since both change the bot's voice code): the code that uploads them to B2 goes, and hearing, speech and the wake word stay in the bot's base. Then, with the owner's yes, the bucket `discord-voice-transcriptions-enbraile`, its key of the same name and the `b2-*` fields of `Enbraile - Discord Bot` go, with their `remoteRef`s in `dloez`'s `dj.yaml`.
-- Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, and its secrets in 1Password, Vercel and GitHub. The Anthropic API key and the voice worker stay only if the kept voice code needs them: say which does.
-- Then `https://zombies.enbraile.vip` leaves home's `TRUSTED_ORIGINS` in `dloez`, and the link to zombies leaves home's page, if it has one.
+The owner dropped the zombies part, which did not work as intended, and the bot's stored transcripts and Claude helper with it (owner, 2026-12-08; [Discovery → Does zombies move?](discovery.md#decisions)). What is left is the owner's check of the redeployed bot.
 
 **Do:**
-- [ ] List what goes, with where each piece lives, before deleting anything; remove the code, docs, skills and workflow in one change whose gate is every remaining project's gate; hand the owner the list of what only their accounts reach.
-- [ ] Take zombies out of this plan's remaining text: the clean-up entries, "Retire Neon" (zombies' project is deleted here, not converted), [Discovery](discovery.md) (one database per app, the callers of home, the steps), [Hosting](../../general/explanation/hosting.md) and the cutover runbook's caller table.
+- [x] Listed what goes with where each piece lives, and the owner approved the list (2026-12-08).
+- [x] Removed the code, docs, skills and local data in `enbraile`, kept hearing, speech and the wake word generic in the bot's base and `home/voice` (the worker's start script moved to `home/voice/start`), and took zombies out of this plan, [Hosting](../../general/explanation/hosting.md) and the cutover runbook; every remaining project's gate passed (2026-12-08).
+- [x] A draft pull request in `dloez`, [#72](https://github.com/dloez/dloez/pull/72), takes `https://zombies.enbraile.vip` out of home's `TRUSTED_ORIGINS` and the transcripts' and Anthropic key's `remoteRef`s and env out of `dj.yaml`.
+- [x] The owner deleted the Vercel project and its domain, the Neon project, the DNS record, the repository secret `VERCEL_TOKEN`, the B2 bucket `discord-voice-transcriptions-enbraile` and its key, and the 1Password items, and revoked the Anthropic API key (owner, 2026-12-08).
 
 **Acceptance:**
-- Claude-run: every remaining project's gate; `grep -rn -i zombies` over the repository finds only history-neutral mentions the owner agreed to keep (a dated decision that it was dropped); the bot still builds and its remaining modules load, with its voice code still reachable by a module (shown by the DJ or a minimal check that hearing and speech start) and `grep -rn -i 'zombies\|richtofen' home/` finding nothing; home's page and sign-in work without the zombies origin.
-- Human-run: the owner deletes the Vercel project, the Neon project, the DNS record and the secrets, and confirms each; the bot is redeployed and the DJ still plays.
-- Reuse: none.
-- Neighbors: the clean-up after pkmn's cutover (done 2026-12-08), which removed things the same way: list first, then delete with the owner's yes.
-- Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
+- Claude-run: done (2026-12-08).
+- Human-run: the owner merges the `dloez` pull request, pushes `enbraile` so the bot is redeployed, and checks that the DJ still plays and that a sign-in from pkmn still works.
+- Forbidden: touching the DJ.
 
-**Touches:** `*`
+**Touches:** `home/bot/`, `dloez`'s `homelab/apps/tom/`
 
 ## Serve pkmn's files from a bucket store on tom
 
@@ -98,7 +89,7 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 
 ## Retire Neon
 
-Neon's projects are deleted: pkmn's and home's store `pkmn-site` and zombies' project, both on 2026-12-08 (owner, with no quiet period). What is left is the code that only the conversion used, and the docs. The migration's outcome is folded into the owning docs.
+Neon's projects are deleted: pkmn's and home's store `pkmn-site`, on 2026-12-08 (owner, with no quiet period). What is left is the code that only the conversion used, and the docs. The migration's outcome is folded into the owning docs.
 
 **Do:**
 - [ ] Remove what only the conversion used: the `from-postgres.ts` scripts and any Postgres driver left for them.
@@ -114,7 +105,6 @@ Neon's projects are deleted: pkmn's and home's store `pkmn-site` and zombies' pr
 - Forbidden: deleting a B2 bucket.
 
 **Touches:** `*`
-**After:** Remove zombies
 
 ## Move the DJ panel to tom
 
@@ -134,7 +124,7 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 - Claude-run: the gate in `dj/panel/`; `dig +short dj.enbraile.vip` answers `casper`; the panel loads through the browser, every `/api/` call on its own origin, and `/api/me` answers.
 - Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
 - Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other apps' containers, frontend images and workflows.
-- Neighbors: the zombies entry before.
+- Neighbors: none.
 - Forbidden: moving the bot or its Funnel in this entry.
 
 **Touches:** `dj/panel/`, `home/bot/`, `.github/workflows/`, `docs/dj/panel/`, `docs/home/bot/`, `docs/general/`
@@ -142,15 +132,15 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 
 ## Clean up what the rest of the migration left behind
 
-The last clean-up: what zombies' move, the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deletes the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+The last clean-up: what the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deleted the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
   - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files are on `tom`, with no quiet period, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
-  - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf` (`zombies.enbraile.vip` brought in with `import` blocks if its entry did not).
-  - 1Password items and the keys behind them that nothing reads: Neon's, the retired buckets' keys, and zombies' staging secrets if it had any.
+  - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf`.
+  - 1Password items and the keys behind them that nothing reads: Neon's and the retired buckets' keys.
   - Vercel: the token `enbraile-github-actions` that `VERCEL_TOKEN` held, any integration left on the team (the Neon integration if `Retire Neon` left it), and any domain left. The owner decides whether the account itself goes.
-  - GitHub: `VERCEL_TOKEN` if it is still there, and every secret, variable and workflow that only Vercel or Neon used.
+  - GitHub: every secret, variable and workflow that only Vercel or Neon used.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
   - The untracked `.vercel/` folders and `.env.production.local` files of every app.
 - [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not.
