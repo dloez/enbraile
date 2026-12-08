@@ -1,9 +1,9 @@
-import { PassThrough, Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { createAudioResource, StreamType } from "@discordjs/voice";
 import type { WebSocket } from "ws";
+import { guild } from "./discord.ts";
 import { listen } from "./listen.ts";
 import type { Module } from "./module.ts";
-import * as transcripts from "./transcripts.ts";
 import * as voice from "./voice.ts";
 
 export type Trigger = { word: string; userId: string; text: string };
@@ -14,7 +14,7 @@ export type Voices = { voices: string[]; loaded: string[]; default: string | nul
 type Registration = { word: string; ack: Ack; handler: (trigger: Trigger) => void };
 type Follow = { word: string; parts: string[]; since: number; received: number; timer: ReturnType<typeof setTimeout> | null };
 type Speaker = { open: boolean; closedAt: number; sent: number[]; heardAt: number; follow: Follow | null };
-export type TranscriptLine = transcripts.Line;
+export type TranscriptLine = { at: string; channelId: string; channel: string; userId: string; name: string; text: string; ms: number | null };
 
 const BEAT_MS = 10_000;
 const SAY_TIMEOUT_MS = 60_000;
@@ -28,7 +28,6 @@ const registrations = new Set<Registration>();
 const holds = new Map<string, Set<string>>();
 const speakers = new Map<string, Speaker>();
 const listeners = new Set<(line: TranscriptLine) => void>();
-const streams = new Map<number, PassThrough>();
 const waiting = new Map<number, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 let worker: WebSocket | null = null;
 let said = 0;
@@ -95,8 +94,12 @@ export function onTranscript(handler: (line: TranscriptLine) => void): () => voi
 }
 
 async function heard(userId: string, text: string, at: number, ms: number | null): Promise<void> {
-  const line = await transcripts.record(userId, text, at, ms);
-  if (!line) return;
+  const channelId = voice.channel();
+  if (!listeners.size || !channelId) return;
+  const server = await guild();
+  const channel = server.channels.cache.get(channelId)?.name ?? channelId;
+  const member = await server.members.fetch(userId).catch(() => null);
+  const line = { at: new Date(at).toISOString(), channelId, channel, userId, name: member?.displayName ?? userId, text, ms };
   for (const listener of listeners) {
     try {
       listener(line);
@@ -123,7 +126,6 @@ export function say(text: string, { voice }: SayOptions = {}): Promise<void> {
   if (voice !== undefined && !offered.voices.includes(voice)) return Promise.reject(new Error(`the voice worker may not load "${voice}"`));
   const id = ++said;
   worker.send(JSON.stringify({ type: "say", id, text, ...(voice === undefined ? {} : { voice }) }));
-  transcripts.recordBot(text);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       waiting.delete(id);
@@ -213,18 +215,7 @@ function received(data: Buffer, binary: boolean): void {
   if (binary) {
     const { header, body } = unframe(data);
     if (header.type !== "audio") return;
-    if (header.stream === true && typeof header.id === "number") {
-      let stream = streams.get(header.id);
-      if (!stream) {
-        stream = new PassThrough();
-        streams.set(header.id, stream);
-        voice.speak(createAudioResource(stream, { inputType: StreamType.OggOpus }));
-      }
-      if (body.length) stream.write(body);
-      if (header.end !== true) return;
-      stream.end();
-      streams.delete(header.id);
-    } else play(body);
+    play(body);
     const entry = typeof header.id === "number" ? waiting.get(header.id) : undefined;
     if (!entry) return;
     clearTimeout(entry.timer);
@@ -240,8 +231,6 @@ function received(data: Buffer, binary: boolean): void {
     return;
   }
   if (message.type === "failed" && typeof message.id === "number") {
-    streams.get(message.id)?.end();
-    streams.delete(message.id);
     const entry = waiting.get(message.id);
     if (!entry) return;
     clearTimeout(entry.timer);
@@ -290,8 +279,6 @@ function accept(socket: WebSocket): void {
       state.sent = [];
       finish(userId);
     }
-    for (const stream of streams.values()) stream.end();
-    streams.clear();
     for (const [id, entry] of waiting) {
       clearTimeout(entry.timer);
       entry.reject(new Error("the voice worker disconnected"));
@@ -316,7 +303,6 @@ export const hearing: Module = {
   start: async () =>
     listen(
       { opened, closed },
-      () => worker !== null && voice.listening() && (registrations.size > 0 || transcripts.active() || (transcripts.kept() && listeners.size > 0)),
+      () => worker !== null && voice.listening() && (registrations.size > 0 || listeners.size > 0),
     ),
-  stop: () => transcripts.flush(),
 };

@@ -5,7 +5,6 @@ import glob
 import hashlib
 import io
 import json
-import logging
 import os
 import random
 import re
@@ -14,10 +13,8 @@ import subprocess
 import sys
 import time
 import unicodedata
-import warnings
 import wave
 from pathlib import Path
-from types import SimpleNamespace
 
 import nvidia.cublas
 import nvidia.cudnn
@@ -31,7 +28,6 @@ for lib_dir in (nvidia.cublas.__path__[0], nvidia.cudnn.__path__[0]):
 
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
-from num2words import num2words  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
 from websockets.asyncio.client import connect  # noqa: E402
 from websockets.exceptions import ConnectionClosed  # noqa: E402
@@ -42,14 +38,6 @@ WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "large-v3")
 LANGUAGE = os.environ.get("LANGUAGE", "es")
 PIPER_VOICE = os.environ.get("PIPER_VOICE", "es_ES-davefx-medium")
 DATA = Path(os.environ.get("DATA_DIR", Path(__file__).parent / "data"))
-RICHTOFEN_DIR = Path(os.environ.get("RICHTOFEN_DIR", DATA / "richtofen-cosyvoice"))
-RICHTOFEN_HOP = int(os.environ.get("RICHTOFEN_HOP", "16"))
-RICHTOFEN_STEPS = int(os.environ.get("RICHTOFEN_STEPS", "5"))
-STREAM = os.environ.get("STREAM", "") == "1"
-RICHTOFEN_POLL_S = 0.01
-COSYVOICE_REPO = "https://github.com/FunAudioLLM/CosyVoice.git"
-COSYVOICE_COMMIT = "074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc"
-COSYVOICE_INSTRUCT = "You are a helpful assistant.<|endofprompt|>"
 VOICES = [name.strip() for name in os.environ.get("VOICES", "piper").split(",") if name.strip()]
 DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE", VOICES[0] if VOICES else "")
 WARM_VOICES = [name.strip() for name in os.environ.get("WARM_VOICES", DEFAULT_VOICE).split(",") if name.strip()]
@@ -64,9 +52,6 @@ CHATTERBOX_BASE = ("ResembleAI/chatterbox", ["ve.pt", "conds.pt", "s3gen.pt", "C
 CHATTERBOX_SPAIN = ("ResembleAI/Chatterbox-Multilingual-es-es", ["t3_es_es.safetensors", "grapheme_mtl_merged_expanded_v1.json"])
 SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 GAP_S = 0.15
-FADE_IN_S = 0.008
-FADE_OUT_S = 0.02
-EDGE_PAD_S = 0.03
 SHORT_CLIP_S = 0.3
 SPEAK_TRIES = 3
 
@@ -128,48 +113,6 @@ def sentences(text):
     return [part.strip() for part in SENTENCE.split(text.strip()) if part.strip()]
 
 
-SOUNDED = {
-    "mein gott": "main got",
-    "gott": "got",
-    "wunderbar": "vúnderbar",
-    "nein": "nain",
-    "dummkopf": "dúmkopf",
-    "achtung": "ajtung",
-    "natürlich": "natúrlij",
-    "ausgezeichnet": "áusgetsaijnet",
-    "scheiße": "sháise",
-    "scheisse": "sháise",
-    "kaputt": "kapút",
-    "schnell": "shnel",
-    "jawohl": "yavól",
-    "ach": "aj",
-    "herr": "jer",
-}
-SOUNDED_RE = re.compile(r"\b(" + "|".join(sorted(map(re.escape, SOUNDED), key=len, reverse=True)) + r")\b", re.IGNORECASE)
-SHORT_WORDS = 3
-
-
-def spoken_form(text):
-    text = SOUNDED_RE.sub(lambda match: SOUNDED[match.group(0).lower()], text)
-    text = re.sub(r"\d+", lambda match: num2words(int(match.group(0)), lang="es"), text)
-    text = re.sub(r"…+|\.{3,}", ",", text)
-    text = re.sub(r",\s*([.!?])", r"\1", text).strip()
-    return re.sub(r",$", ".", text)
-
-
-def merged(parts):
-    out = []
-    for part in parts:
-        if out and len(out[-1].split()) < SHORT_WORDS:
-            out[-1] = f"{out[-1]} {part}"
-        else:
-            out.append(part)
-    if len(out) > 1 and len(out[-1].split()) < SHORT_WORDS:
-        last = out.pop()
-        out[-1] = f"{out[-1]} {last}"
-    return out
-
-
 def wav_bytes(samples, rate):
     buffer = io.BytesIO()
     sf.write(buffer, samples, rate, format="WAV")
@@ -182,31 +125,6 @@ def joined(parts, rate):
     for part in parts:
         pieces += [np.asarray(part, dtype=np.float32).reshape(-1), gap]
     return np.concatenate(pieces[:-1]) if pieces else gap
-
-
-class PolledTime:
-    @staticmethod
-    def sleep(seconds):
-        time.sleep(min(seconds, RICHTOFEN_POLL_S))
-
-
-def one_step(self, xs, masks, cache=None):
-    outs = self.model(inputs_embeds=xs, output_hidden_states=True, return_dict=True, use_cache=True, past_key_values=cache)
-    return outs.hidden_states[-1], outs.past_key_values
-
-
-def cosyvoice_code():
-    folder = DATA / "cosyvoice"
-    stamp = folder / ".commit"
-    if not stamp.exists() or stamp.read_text() != COSYVOICE_COMMIT:
-        subprocess.run(["rm", "-rf", str(folder)], check=True)
-        subprocess.run(["git", "clone", "--quiet", COSYVOICE_REPO, str(folder)], check=True)
-        subprocess.run(["git", "-C", str(folder), "checkout", "--quiet", COSYVOICE_COMMIT], check=True)
-        subprocess.run(["git", "-C", str(folder), "submodule", "update", "--quiet", "--init", "--recursive"], check=True)
-        stamp.write_text(COSYVOICE_COMMIT)
-    for path in (folder / "third_party" / "Matcha-TTS", folder):
-        if str(path) not in sys.path:
-            sys.path.insert(0, str(path))
 
 
 class Piper:
@@ -247,65 +165,7 @@ class Chatterbox:
         return wav_bytes(joined(parts, self.model.sr), self.model.sr)
 
 
-class Richtofen:
-    def __init__(self, whisper):
-        cosyvoice_code()
-        import cosyvoice.cli.cosyvoice as cosyvoice_cli
-        import cosyvoice.cli.model as cosyvoice_model
-        import cosyvoice.llm.llm as cosyvoice_llm
-        import torch
-        AutoModel = cosyvoice_cli.AutoModel
-
-        cosyvoice_model.time = PolledTime
-        cosyvoice_cli.tqdm = lambda items, **kwargs: items
-        logging.getLogger().setLevel(logging.WARNING)
-        warnings.filterwarnings("ignore", category=FutureWarning, module=r"cosyvoice\.")
-        qwen = cosyvoice_llm.Qwen2ForCausalLM
-        cosyvoice_llm.Qwen2ForCausalLM = SimpleNamespace(from_pretrained=lambda path: qwen.from_pretrained(path, dtype=torch.float32))
-        cosyvoice_llm.Qwen2Encoder.forward_one_step = one_step
-        self.tts = AutoModel(model_dir=str(RICHTOFEN_DIR))
-        self.rate = self.tts.sample_rate
-        decoder = self.tts.model.flow.decoder
-        forward = decoder.forward
-        decoder.forward = lambda *args, **kwargs: forward(*args, **{**kwargs, "n_timesteps": RICHTOFEN_STEPS})
-        reference = (RICHTOFEN_DIR / "ref.txt").read_text().strip()
-        if not self.tts.add_zero_shot_spk(f"{COSYVOICE_INSTRUCT}{reference}", str(RICHTOFEN_DIR / "ref.wav"), "richtofen"):
-            raise RuntimeError("the richtofen reference clip did not load")
-        self.wav("Hola.", None)
-
-    def part(self, text):
-        self.tts.model.token_hop_len = RICHTOFEN_HOP
-        fade_in = int(self.rate * FADE_IN_S)
-        fade_out = int(self.rate * FADE_OUT_S)
-        held = None
-        first = True
-        for chunk in self.tts.inference_zero_shot(spoken_form(text), "", "", zero_shot_spk_id="richtofen", stream=True, text_frontend=False):
-            audio = chunk["tts_speech"].float().cpu().numpy().reshape(-1).copy()
-            if first:
-                count = min(fade_in, len(audio))
-                audio[:count] *= np.linspace(0.0, 1.0, count, dtype=np.float32)
-                yield np.zeros(int(self.rate * EDGE_PAD_S), dtype=np.float32)
-                first = False
-            if held is not None:
-                yield held
-            held = audio
-        if held is not None:
-            count = min(fade_out, len(held))
-            held[len(held) - count :] *= np.linspace(1.0, 0.0, count, dtype=np.float32)
-            yield held
-            yield np.zeros(int(self.rate * EDGE_PAD_S), dtype=np.float32)
-
-    def stream(self, text):
-        for index, part in enumerate(merged(sentences(text))):
-            if index:
-                yield np.zeros(int(self.rate * GAP_S), dtype=np.float32)
-            yield from self.part(part)
-
-    def wav(self, text, preset):
-        return wav_bytes(np.concatenate(list(self.stream(text))), self.rate)
-
-
-ENGINES = {"piper": (Piper, None), "richtofen": (Richtofen, None)} | {name: (Chatterbox, preset) for name, preset in CHATTERBOX_PRESETS.items()}
+ENGINES = {"piper": (Piper, None)} | {name: (Chatterbox, preset) for name, preset in CHATTERBOX_PRESETS.items()}
 
 
 def seconds(wav):
@@ -314,9 +174,7 @@ def seconds(wav):
 
 def fingerprint(name):
     kind, preset = ENGINES[name]
-    if kind is Richtofen:
-        parts = [str(RICHTOFEN_STEPS), f"edges {FADE_IN_S} {FADE_OUT_S} {EDGE_PAD_S}"] + [f"{path.name}:{path.stat().st_size}:{int(path.stat().st_mtime)}" for path in sorted(RICHTOFEN_DIR.iterdir()) if path.is_file()]
-    elif kind is Piper:
+    if kind is Piper:
         parts = [PIPER_VOICE]
     else:
         parts = [repr(preset)]
@@ -555,7 +413,7 @@ class Worker:
         for _ in range(SPEAK_TRIES):
             wav = self.engines[kind].wav(text, preset)
             length = seconds(wav)
-            if letters < 2 or length >= SHORT_CLIP_S + 2 * EDGE_PAD_S:
+            if letters < 2 or length >= SHORT_CLIP_S:
                 break
             log(f"{name} made {length:.2f}s for {letters} letters, making it again")
         return opus(wav), length
@@ -595,49 +453,6 @@ class Worker:
                     self.prepared.set()
                     await asyncio.sleep(PREPARE_IDLE_S)
 
-    async def stream_say(self, socket, id, engine, text):
-        loop = asyncio.get_running_loop()
-        queue = asyncio.Queue()
-        encoder = subprocess.Popen(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "f32le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-b:a", "96k", "-page_duration", "20000", "-flush_packets", "1", "-f", "ogg", "pipe:1"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
-
-        def produce():
-            try:
-                for chunk in engine.stream(text):
-                    encoder.stdin.write(chunk.astype(np.float32).tobytes())
-                    encoder.stdin.flush()
-            finally:
-                encoder.stdin.close()
-
-        def drain():
-            while True:
-                data = encoder.stdout.read1(16384)
-                loop.call_soon_threadsafe(queue.put_nowait, data)
-                if not data:
-                    return
-
-        started = time.time()
-        producing = asyncio.create_task(asyncio.to_thread(produce))
-        draining = asyncio.create_task(asyncio.to_thread(drain))
-        first = None
-        while True:
-            data = await queue.get()
-            if not data:
-                break
-            if first is None:
-                first = time.time() - started
-            await socket.send(frame({"type": "audio", "id": id, "stream": True}, data))
-        await draining
-        try:
-            await producing
-        finally:
-            encoder.wait()
-        await socket.send(frame({"type": "audio", "id": id, "stream": True, "end": True}, b""))
-        log(f"streamed in {time.time() - started:.2f}s, first audio after {first or 0:.2f}s")
-
     async def on_say(self, socket, id, text, voice):
         self.saying += 1
         self.quiet.clear()
@@ -659,18 +474,10 @@ class Worker:
                 if name not in self.loaded():
                     await socket.send(json.dumps({"type": "failed", "id": id, "error": "no voice is loaded"}))
                     return
-                engine = self.engines[ENGINES[name][0]]
                 kept = self.cached(name, text)
                 if kept is not None:
                     await socket.send(frame({"type": "audio", "id": id}, kept))
                     log("spoke from the cache")
-                    return
-                if STREAM and hasattr(engine, "stream"):
-                    try:
-                        await self.stream_say(socket, id, engine, text)
-                    except Exception as error:
-                        log(f"stream in {name} failed: {error}")
-                        await socket.send(json.dumps({"type": "failed", "id": id, "error": f"{name} could not speak"}))
                     return
                 try:
                     started = time.time()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-dir="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/home/voice"
+dir="$(cd "$(dirname "$0")" && pwd)"
 log="$dir/data/worker.log"
 pattern='python[0-9.]* worker\.py'
 
