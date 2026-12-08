@@ -215,7 +215,21 @@ CLAUDE_TOKEN="$(op read 'op://Private/zombies claude token/password')" ZOMBIES_U
 
 ### Inspect deployments and the database from the shell
 
-From `zombies/site/`, after `npx vercel link --project enbraile-zombies` once (`.vercel/` is gitignored), the commands of [pkmn's table](../../../pkmn/site/how-to/run-and-deploy-the-site.md#inspect-deployments-and-the-database-from-the-shell) work with `enbraile-zombies` and `--project-id silent-morning-44744308` in place of pkmn's. `select count(*) from drizzle.__drizzle_migrations` on a branch shows how many migrations it has applied. A connection string carries its password: keep it out of commits and logs.
+Neither CLI is installed: run both through `npx` from `zombies/site/`, after `npx vercel link --project enbraile-zombies` once (`.vercel/` is gitignored). Each signs in once per machine, `npx vercel login` and `npx neonctl auth`; `npx vercel whoami` and `npx neonctl me` show the account.
+
+| To | Run |
+|----|-----|
+| List the deployments, newest first, with their environment and state | `npx vercel ls` |
+| See which commit and when a deployment was built | `npx vercel inspect <deployment URL>` |
+| Read a deployment's build log | `npx vercel inspect <deployment URL> --logs` |
+| Read the function's runtime logs | `npx vercel logs --deployment <deployment URL>` |
+| List a Vercel environment's variables | `npx vercel env ls --environment preview` (or `production`) |
+| Read the project's settings | `npx vercel api /v9/projects/enbraile-zombies` |
+| List the Neon branches | `npx neonctl branches list --project-id silent-morning-44744308` |
+| Print a branch's connection string | `npx neonctl connection-string <branch> --project-id silent-morning-44744308 --pooled` (drop `--pooled` for the direct one) |
+| Run SQL on a branch | `npx neonctl connection-string <branch> --project-id silent-morning-44744308 --psql -- -c "<sql>"` |
+
+`vercel env ls` names the variables and never shows their values, and `vercel env pull` writes each sensitive variable as a placeholder rather than its value, so neither hands over a connection string or a secret: a branch's connection string comes from `neonctl`. `select count(*) from drizzle.__drizzle_migrations` on a branch shows how many migrations it has applied. A connection string carries its password: keep it out of commits and logs. Without `psql` on the `PATH`, `neonctl` runs its own.
 
 ### 11. Roll back
 

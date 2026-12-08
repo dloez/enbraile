@@ -10,8 +10,7 @@ Home holds every identity of the group's apps. The other apps learn who the read
 
 Since the cutover of 2026-12-08, production (`enbraile.vip`) runs on the owner's cluster `tom`, behind the group's front door `casper` ([Hosting](../../../general/explanation/hosting.md)): a Node server over a SQLite file of its own (`/data/home.db` on the volume `home-api-data`, namespace `home`), which serves the page too, page and API on one origin. Its image is built by `.github/workflows/home-api.yml` on every push to `main` touching `home/site/` and rolled out by Flux's image automation in `dloez`, where its manifest `homelab/apps/tom/home.yaml` sets its variables and the 1Password item `Enbraile - Home API` its secrets ([How to Run the API on tom](../how-to/run-the-api-on-tom.md)). The apex is a DNS-only `A` and `AAAA` record pair pointing at `casper`, in `casper`'s `dns.tf` in `dloez`. The data was converted from pkmn's Neon tables at the cutover, sessions included, so nobody was signed out ([How to Cut Home and pkmn Over to tom](../../../general/how-to/cut-home-and-pkmn-over-to-tom.md)).
 
-- **The Vercel project `enbraile-home`** keeps its last build, over Neon, as the cutover's rollback until the clean-up deletes it. `home-site.yml` runs only by hand and `vercel.json`'s build refuses, so nothing replaces it ([Decisions](#decisions)).
-- **Staging** runs the same image at `api-staging.enbraile.vip` until the clean-up.
+The Vercel project `enbraile-home` kept its last build, over Neon, as the cutover's rollback until the owner closed that door on 2026-12-08; its workflow, `home-site.yml`, and `vercel.json` were removed from the repository the same day. Staging, the same image at `api-staging.enbraile.vip`, went with it ([Decisions](#decisions)).
 
 ## The Server
 
@@ -50,20 +49,20 @@ Since the cutover of 2026-12-08, production (`enbraile.vip`) runs on the owner's
 
 ## Configuration
 
-| Variable | Production at the cutover | Staging | Locally |
-|----------|---------------------------|---------|---------|
-| `SQLITE_PATH` | `/data/home.db` (the image's default) | the same | `data/home.db` |
-| `BETTER_AUTH_URL` | `https://enbraile.vip` | `https://api-staging.enbraile.vip` | `http://localhost:8080` |
-| `AUTH_COOKIE_PREFIX` | `enbraile` | `enbraile-staging` | `enbraile-local` |
-| `AUTH_COOKIE_DOMAIN` | `enbraile.vip` | `enbraile.vip` | unset: a cookie for the host alone |
-| `TRUSTED_ORIGINS` | `https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip` | none yet; pkmn's staging hosts join later | pkmn's local page, `http://localhost:5173`, whose sign-in pkmn's API relays |
-| `BETTER_AUTH_SECRET` | production's | staging's own | any |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | the Discord application's | the same application | any value; Discord sign-in is then unusable |
-| `INTERNAL_PORT` | 8081 (the default) | the same | 8081, or a free port |
-| `INTERNAL_SECRET` | production's, shared with pkmn's `HOME_INTERNAL_SECRET` | staging's own, shared with pkmn's staging | any; unset turns the internal API off |
-| `DEV_SIGN_IN` | unset | unset | `1` |
+| Variable | Production | Locally |
+|----------|---------------------------|---------|
+| `SQLITE_PATH` | `/data/home.db` (the image's default) | `data/home.db` |
+| `BETTER_AUTH_URL` | `https://enbraile.vip` | `http://localhost:8080` |
+| `AUTH_COOKIE_PREFIX` | `enbraile` | `enbraile-local` |
+| `AUTH_COOKIE_DOMAIN` | `enbraile.vip` | unset: a cookie for the host alone |
+| `TRUSTED_ORIGINS` | `https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip` | pkmn's local page, `http://localhost:5173`, whose sign-in pkmn's API relays |
+| `BETTER_AUTH_SECRET` | production's | any |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | the Discord application's | any value; Discord sign-in is then unusable |
+| `INTERNAL_PORT` | 8081 (the default) | 8081, or a free port |
+| `INTERNAL_SECRET` | production's, shared with pkmn's `HOME_INTERNAL_SECRET` | any; unset turns the internal API off |
+| `DEV_SIGN_IN` | unset | `1` |
 
-Every variable but `AUTH_COOKIE_DOMAIN`, `TRUSTED_ORIGINS`, `PORT` (8080), `INTERNAL_PORT`, `INTERNAL_SECRET` and `DEV_SIGN_IN` is required, so a missing one stops the start rather than falling back to production's value. Better Auth trusts `BETTER_AUTH_URL`'s own origin without listing it. With an `https` base URL the cookie is `Secure` and its name gains `__Secure-`: staging's session cookie is `__Secure-enbraile-staging.session_token` on `Domain=enbraile.vip`, which production's apps, reading `__Secure-enbraile.session_token`, never read.
+Every variable but `AUTH_COOKIE_DOMAIN`, `TRUSTED_ORIGINS`, `PORT` (8080), `INTERNAL_PORT`, `INTERNAL_SECRET` and `DEV_SIGN_IN` is required, so a missing one stops the start rather than falling back to production's value. Better Auth trusts `BETTER_AUTH_URL`'s own origin without listing it. With an `https` base URL the cookie is `Secure` and its name gains `__Secure-`: production's session cookie is `__Secure-enbraile.session_token` on `Domain=enbraile.vip`, which every app under it reads.
 
 ## Sign-in
 
@@ -72,7 +71,7 @@ Every variable but `AUTH_COOKIE_DOMAIN`, `TRUSTED_ORIGINS`, `PORT` (8080), `INTE
 - **The test sign-in**, with `DEV_SIGN_IN=1` only, locally: `GET /api/auth/dev/sign-in?username=<name>` (`api/_lib/dev-sign-in.ts`, a Better Auth plugin moved here from pkmn) starts a session for a user who is not an admin and redirects to `/` of whatever host the browser asked, which is pkmn's when pkmn relays it. Unset, the plugin is not registered and the route does not exist.
 - **Better Auth's own limiter** guards `/api/auth/*`, on when `NODE_ENV=production`, as the image sets it. It counts in the process's memory per client address and per exact path, so `/sign-in/social` and `/sign-in/username` keep separate counts: 30 requests to `/sign-in/social`, the Discord sign-in, raised from the library's 3 by a `customRules` entry in `api/_lib/auth.ts`, and 3 to any other `/sign-in/…` path, the password form included, then `429` until 10 s pass after the last one it let through, and 100 per 10 s on every other path (Better Auth 1.7.30, `getDefaultSpecialRules` in `better-auth/dist/api/rate-limiter`). The address is `X-Forwarded-For` when it holds a single entry; a chain, or none, puts every reader in one shared bucket ([How to Run the API on tom](../how-to/run-the-api-on-tom.md#verification)). So players behind one public address who press Discord's sign-in within 10 s of each other are refused from the fourth ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check)).
 - **Making an admin:** `npm run admin:create <name>` (`scripts/account-create.ts`) asks for the password twice without echoing it, refuses a taken name or a password under 8 characters, and writes the `user`, with `admin` set, the username lower-cased and the placeholder email `<name>@admin.invalid`, and its `credential` account in one transaction. It writes the file at `SQLITE_PATH`, so on `tom` it runs on a converted file before it is loaded, never against the live file; the image holds only the bundled server, not the script. Since an admin is shared by every app, an admin made here signs in to pkmn's `/admin` too.
-- **Making a test player:** `npm run player:create <name>` is the same script for a user who is not an admin, with the placeholder email `<name>@test.invalid`, the rows home's test-user route writes plus a password. Such a player signs in at `POST /api/auth/sign-in/username` like an admin, with no test sign-in on, which is how a staging copy gets players whose pkmn rows are added beside them before it is loaded ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check)). Their identities live only in that copy.
+- **Making a test player:** `npm run player:create <name>` is the same script for a user who is not an admin, with the placeholder email `<name>@test.invalid`, the rows home's test-user route writes plus a password. Such a player signs in at `POST /api/auth/sign-in/username` like an admin, with no test sign-in on, which is how the load check's copy at staging got players whose pkmn rows were added beside them before it was loaded ([Hosting → The Load Check](../../../general/explanation/hosting.md#the-load-check)). Their identities live only in that copy.
 
 ## Load Time
 
@@ -93,16 +92,16 @@ Before, Vercel built the function from `api/index.ts`, compiling it and shipping
 ## Decisions
 
 - **Better Auth with a shared cookie, not an OAuth provider of our own:** `user` and `account` rows stay where they are, so pkmn's data does not move. _(owner, 2026-11-06)_
-- **A redirect, not a sign-in page per app:** pkmn's Poké Ball sign-in page is no longer used in production; its waiting page and admin sign-in stay. Local and preview builds, with no `VITE_ROOT_URL`, keep it. _(owner, 2026-11-07)_
+- **A redirect, not a sign-in page per app:** pkmn's Poké Ball sign-in page is no longer used in production; its waiting page and admin sign-in stay. Local builds, with no `VITE_ROOT_URL`, keep it, as Vercel's previews did until 2026-12-08. _(owner, 2026-11-07)_
 - **A new cookie prefix:** an old host-only pkmn cookie could not be cleared by a sign-out on the shared domain, so old cookies are ignored and everyone signs in once more. _(2026-11-07)_
 - **Only the group's own apps live under the domain,** since the cookie reaches every subdomain. _(2026-11-06)_
 - **One bundled function, handed over as Build Output API:** bundled with esbuild, the API loaded in 70 ms locally instead of 480 ms and a cold preview answered in 0.79–0.80 s instead of 1.9–2.4 s. _(the agent's choice, 2026-11-15; replaced on 2026-12-07 by the server below)_
 - **Home owns the sign-in tables, in a SQLite file of its own:** one database per app, each a SQLite file opened by one process on `tom` ([Hosting](../../../general/explanation/hosting.md)). `allowed` and `pkmn_requested_at` are pkmn's and stay out. _(owner, 2026-12-07)_
 - **Admins are shared across the apps and their logic lives here:** home holds the `admin` flag and the admins' password accounts, signs them in by username, and `/api/me` says whether the reader is an admin. _(owner, 2026-12-07)_
-- **Vercel deploys frozen until the cutover:** the first ported commit took the `push` trigger out of `home-site.yml`, keeping `workflow_dispatch`, so production keeps its last Vercel build, which still works against Neon. _(owner, 2026-12-07)_ `vercel.json`'s build command refuses as well, so a deploy run by hand from the ported code fails at build and leaves production as it is, rather than replacing the API with a function that cannot open a SQLite file. _(the agent's choice, 2026-12-07)_
+- **Vercel deploys frozen until the cutover:** the first ported commit took the `push` trigger out of `home-site.yml`, keeping `workflow_dispatch`, so production keeps its last Vercel build, which still works against Neon. _(owner, 2026-12-07)_ `vercel.json`'s build command refuses as well, so a deploy run by hand from the ported code fails at build and leaves production as it is, rather than replacing the API with a function that cannot open a SQLite file. _(the agent's choice, 2026-12-07; the workflow and `vercel.json` removed 2026-12-08, the rollback door closed)_
 - **A Node server and an image replace the Vercel function:** `scripts/build-api.ts` now bundles `server.ts` for the image, and `handler.ts` went. _(the agent's choice, forced by SQLite needing one long-lived process, 2026-12-07)_
-- **What differs between hosts is configuration, with no production fallback:** the base URL, the cookie prefix and domain and the trusted origins come from variables, required where a fallback would be production's, so staging cannot pick up production's cookie by omission. _(the agent's choice, 2026-12-07)_
-- **Staging is `api-staging.enbraile.vip` with the prefix `enbraile-staging`:** a name under `enbraile.vip`, so pkmn's staging hosts later receive its cookie, and a prefix of its own, so production's `enbraile` cookie is never read or written there. _(the agent's choice, 2026-12-07)_
+- **What differs between hosts is configuration, with no production fallback:** the base URL, the cookie prefix and domain and the trusted origins come from variables, required where a fallback would be production's, so a second host, as staging was, cannot pick up production's cookie by omission. _(the agent's choice, 2026-12-07)_
+- **Staging was `api-staging.enbraile.vip` with the prefix `enbraile-staging`:** a name under `enbraile.vip`, so pkmn's staging hosts received its cookie, and a prefix of its own, so production's `enbraile` cookie was never read or written there. There is no staging now: a change is checked locally and goes to production on `tom`. _(the agent's choice, 2026-12-07; staging removed 2026-12-08)_
 - **The image's build stage runs on the builder's platform:** the final stage only copies files, so the `linux/arm64` image builds on a machine without arm64 emulation, and the driver's prebuilt arm64 binary comes from the package itself. _(the agent's choice, 2026-12-07)_
 - **pkmn writes into identities through an internal API on a port of its own, behind a shared secret:** pkmn cannot open this file, and an invite must make the identity before the player ever signs in, deleting a player must remove their sign-in, and pkmn's scripts work by username. A route on the public port would be reachable through the front door whatever its secret, so the internal API is a second listener that the front door never names. _(the agent's choice, 2026-12-07)_
 - **The test sign-in and `admin:create` moved here from pkmn,** since home holds every identity and every admin's password; the test-user route that pkmn's seed calls exists only with `DEV_SIGN_IN=1`. _(the agent's choice, forced by the owner's decision that admins live at home, 2026-12-07)_
