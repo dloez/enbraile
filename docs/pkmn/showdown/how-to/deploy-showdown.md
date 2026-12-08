@@ -29,7 +29,7 @@ In 1Password, vault `Homelab - Tom`, create an item `Enbraile - Showdown` (`show
 
 ### 3. Add the manifests to `dloez`
 
-Model them on the bot's, which already run a process and keep its image current, leaving out its Tailscale Funnel pod, that pod's RBAC and ConfigMap, and its auth key:
+Model them on the bot's, which already run a process and keep its image current, leaving out `lyrics-timer` and the panel's two Deployments and Services:
 
 1. Copy `homelab/apps/tom/dj.yaml` to `homelab/apps/tom/showdown.yaml`, add it to `homelab/apps/tom/kustomization.yaml`, and change:
    - the namespace to `showdown`, and every `dj` name to `showdown`;
