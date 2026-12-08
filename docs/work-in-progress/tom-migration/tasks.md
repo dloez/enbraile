@@ -193,6 +193,7 @@ What home's and pkmn's move made obsolete, removed straight after their cutover 
 - `tom`: the staging volumes go with their namespaces; their Longhorn backups in `dloez-tom-backups` are deleted too, being copies of production data; any test pod left.
 - The owner's accounts: in Pangolin, the three staging resources; on `casper`, their certificates; in B2, the bucket `dloez-tom-pkmn-staging` emptied before the `sully` apply, `pkmn-site-preview-enbraile` and its keys, and Vercel's old key to `pkmn-site-enbraile`; in Vercel, the Neon store disconnected from `enbraile-pkmn` and `enbraile-home`, then both projects deleted; in Discord, staging's redirect; in Hetzner, the project `casper` and its token, with `Hetzner - IaC token`; in 1Password, `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`; locally, `home/site/.env.production.local` and both `.vercel/` folders.
 - Neon's store `pkmn-site`, deleted in Vercel's Storage (its delete disconnects both projects), since no quiet period is kept (owner, 2026-12-08); the final dump stays in 1Password as `Enbraile - Cutover Data` until "Retire Neon".
+- Added with the owner's yes, 2026-12-08: the Vercel projects `enbraile-dj` and `enbraile-zombies` with zombies' Neon project (deleted by the owner), and their workflows and `vercel.json` files. The DJ panel is down until its move; Vercel keeps only `enbraile-showdown` until the Showdown client moves.
 - The renames below, once 1Password answers the cluster again: `discord-bot-enbraile`, `Discord webhook`, and the bare B2 fields.
 
 **Do:**
