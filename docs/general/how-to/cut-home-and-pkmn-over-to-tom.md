@@ -18,7 +18,7 @@ Home and pkmn run on `tom` from the converted files of the final dump of 2026-12
 - **Applies in `dloez` no longer wait for an approval.** Merging a pull request applies it at once: the GitHub environment, named `casper` since PR #57, has no required reviewer. A DNS pull request therefore moves its names when it is merged.
 - **The Showdown key swap (window step 10) has not been done.** It waits on 1Password ([tom Migration → Tasks](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom)). Until it is done, signing in to Showdown through the site fails.
 
-For the DJ panel's move: a name resolves before its blueprint entry exists once `casper`'s `dns.tf` holds the wildcard `*.enbraile.vip` that the owner chose on 2026-12-08, which is being prepared in `dloez`. With that record in place, the order of DNS and blueprint no longer matters. Count the ExternalSecrets' reads against 1Password's cap before adding more.
+For the DJ panel's move: every name under `enbraile.vip` already resolves to `casper` through the wildcard `*.enbraile.vip` in `casper`'s `dns.tf` (owner's choice, applied 2026-12-08, `dloez` PR #59), so a name moves by deleting its own record and adding its blueprint entry, in either order. Count the ExternalSecrets' reads against 1Password's cap before adding more.
 
 ## What Moves
 
