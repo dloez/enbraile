@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - The owner's PC with its NVIDIA GPU, under WSL, with `uv` and `ffmpeg` installed and `nvidia-smi` showing the GPU.
-- `home/voice/.env.local` (gitignored) holding `BOT_URL` (the bot's address, `https://dj.<tailnet>.ts.net`, or `http://localhost:8080` for a local bot) and `INTERNAL_SECRET` (the bot's).
+- `home/voice/.env.local` (gitignored) holding `BOT_URL` (the bot's address, `https://bot.dj.enbraile.vip`, or `http://localhost:8080` for a local bot) and `INTERNAL_SECRET` (the bot's).
 
 ## Steps
 

@@ -21,16 +21,14 @@ To roll back, revert the commit in `enbraile` and push, which builds a newer ima
 
 ## Set It Up Once
 
-1. In the Tailscale admin console → DNS, turn on MagicDNS and HTTPS Certificates, and note the tailnet's DNS name (`<tailnet>.ts.net`).
-2. In Access Controls, add `"tag:dj": ["autogroup:admin"]` to `tagOwners`, and a `nodeAttrs` entry `{"target": ["tag:dj"], "attr": ["funnel"]}`.
-3. In Settings → Keys, generate an auth key: pre-approved, tagged `tag:dj`, not ephemeral. The pod uses it only for its first login.
-4. In 1Password, vault `Homelab - Tom`, create an item `Enbraile - Discord Bot` with the fields `bot-token` (the bot token), `internal-secret` (the same `INTERNAL_SECRET` as the panel's), and `ts-authkey`.
-5. In `dloez`, set `PUBLIC_URL` in `homelab/apps/tom/dj.yaml` to `https://dj.<tailnet>.ts.net` and push. Flux creates the namespace, the secret, the volume and both pods, and then keeps the bot's image current.
-6. In the Discord developer portal, check that the application has no Interactions Endpoint URL, so Discord sends commands over the gateway. The bot registers its slash commands itself on every start.
-7. The panel's API reaches the bot in-cluster, its `BOT_URL` `http://dj.dj.svc.cluster.local:8080` in `dloez`'s `dj.yaml`; only the browser's live socket uses `PUBLIC_URL`, the Funnel address ([How to Run the Panel on tom](../../../dj/panel/how-to/run-on-tom.md)).
+1. In 1Password, vault `Homelab - Tom`, create an item `Enbraile - Discord Bot` with the fields `bot-token` (the bot token) and `internal-secret` (the same `INTERNAL_SECRET` as the panel's).
+2. In `dloez`, `homelab/apps/tom/dj.yaml` sets `PUBLIC_URL` to `https://bot.dj.enbraile.vip`, and the blueprint resource `bot` in `homelab/apps/tom/pangolin.yaml` serves that name from the bot's Service through `casper`, with the connector's NetworkPolicy letting it reach the bot's pod (`dloez`'s `docs/homelab/how-to/expose-service-through-casper.md`). Merged through a pull request, Flux creates the namespace, the secret, the volume and the pods, and then keeps the bot's image current.
+3. In the Discord developer portal, check that the application has no Interactions Endpoint URL, so Discord sends commands over the gateway. The bot registers its slash commands itself on every start.
+4. The panel's API reaches the bot in-cluster, its `BOT_URL` `http://dj.dj.svc.cluster.local:8080` in `dloez`'s `dj.yaml`; only the browser's live socket uses `PUBLIC_URL`, the public name (`wss://bot.dj.enbraile.vip/dj/live`) ([How to Run the Panel on tom](../../../dj/panel/how-to/run-on-tom.md)).
 
 ## Verification
 
-- `curl -s https://dj.<tailnet>.ts.net/healthz` prints `{"ok":true}`, and `curl -s -o /dev/null -w '%{http_code}' https://dj.<tailnet>.ts.net/dj/state` prints `404`, since it has no secret. The first request after the pod starts is slow while it gets its certificate.
+- `curl -s https://bot.dj.enbraile.vip/healthz` prints `{"ok":true}`, and `curl -s -o /dev/null -w '%{http_code}' https://bot.dj.enbraile.vip/dj/state` prints `404`, since it has no secret.
+- Signed in on `dj.enbraile.vip`, `/api/me` gives a `live.url` of `wss://bot.dj.enbraile.vip/dj/live`, and the page's live socket connects.
 - The panel at `dj.enbraile.vip` loads the player, and a search lists songs.
 - `/play` in a voice channel plays.
