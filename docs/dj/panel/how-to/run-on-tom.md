@@ -74,5 +74,5 @@ Then, in a browser on `https://dj.enbraile.vip`, signed in:
 
 - The player loads.
 - Every `/api/` call goes to the page's own origin.
-- The live socket opens to the bot's `ts.net` address.
+- The live socket opens to `wss://bot.dj.enbraile.vip/dj/live`.
 - A search lists songs.
