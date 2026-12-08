@@ -2,18 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. A name that moves from Vercel already exists. It is replaced in place by Cloudflare's batch request, the blueprint entry follows once the name points at `casper`, and the name is imported into `dns.tf` once its rollback is over ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
-## Re-send the session cookie when home extends a session
-
-Found in the cutover's local rehearsal on 2026-12-08. Better Auth extends a session in the database when it is read a day or more after it was last extended, and sends a fresh `Set-Cookie` with it, but home's `/api/me` (`home/site/api/_lib/app.ts`, `auth.api.getSession` without `returnHeaders`) drops that header, and pkmn's `/api/me` (`identityOfCookie` in `pkmn/site/api/_lib/home.ts`) drops home's in turn. Before the port, pkmn's page asked `/api/auth/get-session` on its own origin, which re-sent the cookie. Now no page does, so every browser's cookie runs out 7 days after it was last set even while its session lives on: a reader who signed in on Vercel is signed out a week after their last sign-in. Not a blocker for the window; the owner decides whether it lands before it.
-
-**Do:**
-- [ ] Home's `/api/me` asks `getSession` with `returnHeaders: true` and copies its `set-cookie` onto the answer.
-- [ ] pkmn's `/api/me` relays home's `set-cookie` as `sign-in.ts` already does for sign-ins, bypassing the identity cache on that route.
-
-**Acceptance:** on the local stack, a session whose `expires_at` is set five days ahead answers `/api/me` on both sites with a `Set-Cookie` carrying a 7-day `Max-Age`, and `expires_at` moves 7 days ahead.
-
-**Touches:** `home/site/api/_lib/app.ts`, `pkmn/site/api/_lib/home.ts`, `pkmn/site/api/_lib/app.ts`, `docs/home/site/explanation/site.md`
-
 ## Cut home and pkmn over to tom
 
 Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
