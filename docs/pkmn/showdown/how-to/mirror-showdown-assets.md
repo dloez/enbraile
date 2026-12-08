@@ -24,7 +24,7 @@ env $(grep -E '^S3_(ENDPOINT|REGION|ACCESS_KEY_ID|SECRET_ACCESS_KEY)=' pkmn/site
   SHOWDOWN_ASSETS_BUCKET=showdown-assets uv run pkmn/showdown/scripts/mirror-assets.py
 ```
 
-In production, set `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` to step 1's endpoint, region and key, without writing them to a file in the repository, and `SHOWDOWN_ASSETS_BUCKET=showdown-assets-enbraile`.
+In production, set `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` to step 1's endpoint, region and key (the first mirror's key, `showdown-assets-mirror`, was deleted on 2026-12-08, so a new refresh makes a key limited to the bucket again and deletes it after), without writing them to a file in the repository, and `SHOWDOWN_ASSETS_BUCKET=showdown-assets-enbraile`.
 
 The first run lists the trees, then copies about 56,000 files, 16 at a time; it took about 10 minutes locally on 2026-11-30. It prints its progress every 2,000 files and ends with how many files and megabytes the mirror holds. A run that stops part-way keeps what it copied up to its last progress line, where it saves its manifest: the next run starts from there.
 
