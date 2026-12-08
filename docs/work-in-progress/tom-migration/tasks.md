@@ -11,12 +11,12 @@ Remaining:
 - [ ] The first league battle recorded from `tom`: Series 2's first league or cup game shows the server's finish reaching `pkmn.enbraile.vip/api/showdown/battles` through `casper` (a `showdown_battle` row `recorded`). The rest of the Showdown checks passed on 2026-12-08 (owner): signing in with the new key from a match page's Play link, and the client on `tom`. Series 1 had no game left to play, and the last recorded battle is the cup final's of 2026-12-06. The swap itself was done on 2026-12-08: `login-public-key` in `Enbraile - Showdown` holds the public half of pkmn's `showdown-login-key` (same fingerprint, checked in the cluster), the server restarted with it, and the copy in `Enbraile - Pkmn API` was deleted.
 - [ ] The rest of Acceptance below: the 05:00 UTC backup of 2026-12-09 including `home-api-data` and `pkmn-api-data`. The game night and the LaLiga match checks were dropped (owner, 2026-12-08). The admin flows ran against production on 2026-12-08 (series page, a PC, the cup final's match page, a download, and an upload as a Gym 8 snapshot of `dloez` then deleted); the 04:00 UTC sweep of 2026-12-10 deletes any object of that upload left in the bucket, which `pkmn-api`'s `file sweep` line shows.
 
-Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
+Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until Clean up after pkmn's cutover (done 2026-12-08) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
 
 **Precondition, met on 2026-12-07 and checked again before the freeze:** Longhorn backs up every unlabelled volume of `tom` to B2 nightly at 05:00 UTC, and a restore has been tested ([Discovery → Backups](discovery.md#backups)). Production data does not land on `tom` unless last night's backup of every volume is in B2.
 
 **Do:**
-- [ ] Before the window, production's 1Password items, in the `Homelab - Tom` vault, titled `<Service> - <Purpose>` with descriptive fields ([Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover)). Vercel's sensitive variables cannot be read back, so nothing is copied out of Vercel:
+- [ ] Before the window, production's 1Password items, in the `Homelab - Tom` vault, titled `<Service> - <Purpose>` with descriptive fields (Clean up after pkmn's cutover (done 2026-12-08)). Vercel's sensitive variables cannot be read back, so nothing is copied out of Vercel:
   - `Enbraile - Home API`: `better-auth-secret` and `discord-client-secret`, production's own values, from the untracked `home/site/.env.production.local`; `discord-client-id` (`1563596205026443535`); `internal-secret`, new (`openssl rand -base64 32`).
   - `Enbraile - Pkmn API`: `oauth-client-secret`, production's `BETTER_AUTH_SECRET` value, so registered MCP clients keep their IDs ([The Site's MCP Server → Decisions](../../pkmn/site/explanation/mcp.md#decisions); corrected 2026-12-08, it said new); `b2-key-id`, `b2-application-key` and `b2-region`, from `sully`'s new key `dloez-tom-pkmn-site`, limited to `pkmn-site-enbraile` with `listAllBucketNames`, `listFiles`, `readFiles` and `writeFiles` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions); the old key is deleted in the clean-up); `showdown-login-key` and `showdown-login-public-key`, a new login key pair made as step 1 of [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md) makes it, since the old private key lives only in Vercel's sensitive variables. `SHOWDOWN_SECRET` is read from `Enbraile - Showdown`'s `site-secret` (the item `showdown-enbraile`, renamed before the window with its `remoteRef`s in a pull request of its own), and `HOME_INTERNAL_SECRET` from home's `internal-secret`, never copied, as staging reads them.
 - [ ] The manifests, in `dloez`, modelled on `homelab/apps/tom/home-api-staging.yaml` and `pkmn-staging.yaml` and listed in `homelab/apps/tom/kustomization.yaml`:
@@ -173,73 +173,6 @@ Already done on 2026-12-08: the Vercel project, its workflow `.github/workflows/
 **Touches:** `docs/general/explanation/hosting.md`, `docs/work-in-progress/tom-migration/`
 **After:** Serve the Showdown client from tom
 
-## Clean up after pkmn's cutover
-
-What home's and pkmn's move made obsolete, removed straight after their cutover rather than at the end of the migration, so staging, Vercel's projects and the oddly named secrets do not linger while zombies is ported (the agent's split, left to it by the owner, 2026-12-07). It starts once the owner closes the cutover's rollback door, after its game night: the first removal below closes it for good. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
-
-**The door is closed (owner, 2026-12-08), before the game night:** nobody wants to go back to Vercel and Neon, so nothing is kept for a rollback, and the owner approved tearing down everything below. The list as approved, by where it lives:
-
-- `enbraile`, one change: `VITE_API_URL` with `apiUrl`'s base, its `.env.example` line and `web.Dockerfile` argument; the API's `cors()`; `.github/workflows/pkmn-site.yml` and `home-site.yml`; `pkmn/site/vercel.json` and `home/site/vercel.json`; `pkmn/site/api/index.ts` and what only it used; the staging frontend image's build in `.github/workflows/pkmn-api.yml` (`enbraile-pkmn-web-staging`); `previewBucket` in `pkmn/site/scripts/target.ts` and what only it used; the docs that name any of them.
-- `dloez`, one pull request: `homelab/apps/tom/home-api-staging.yaml` and `pkmn-staging.yaml` with their lines in `kustomization.yaml`; `homelab/clusters/tom/home-api-image-automation.yaml` and `pkmn-staging-image-automation.yaml` (staging's alone: `enbraile-image-automation.yaml` is production's and stays); the blueprint entries `home-api-staging`, `pkmn-api-staging` and `pkmn-web-staging`; `sully`'s bucket `dloez-tom-pkmn-staging` and its key; their docs.
-- `tom`: the staging volumes go with their namespaces; their Longhorn backups in `dloez-tom-backups` are deleted too, being copies of production data; any test pod left.
-- The owner's accounts: in Pangolin, the three staging resources; on `casper`, their certificates; in B2, the bucket `dloez-tom-pkmn-staging` emptied before the `sully` apply, `pkmn-site-preview-enbraile` and its keys, and Vercel's old key to `pkmn-site-enbraile`; in Vercel, the Neon store disconnected from `enbraile-pkmn` and `enbraile-home`, then both projects deleted; in Discord, staging's redirect; in Hetzner, the project `casper` and its token, with `Hetzner - IaC token`; in 1Password, `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`; locally, `home/site/.env.production.local` and both `.vercel/` folders.
-- Neon's store `pkmn-site`, deleted in Vercel's Storage (its delete disconnects both projects), since no quiet period is kept (owner, 2026-12-08); the final dump stays in 1Password as `Enbraile - Cutover Data` until "Retire Neon".
-- Added with the owner's yes, 2026-12-08: the Vercel projects `enbraile-dj` and `enbraile-zombies` with zombies' Neon project (deleted by the owner), and their workflows and `vercel.json` files. The DJ panel is down until its move. The owner deleted the last project, `enbraile-showdown`, the same day, before the Showdown client moved, with its workflow and `client/vercel.json`; the client is down until its move.
-- **Done on 2026-12-08**, each checked: the `enbraile` and `dloez` changes above (`dloez` #60, #62); staging's namespaces, volumes, Longhorn backups, Pangolin resources, bucket, key and 1Password items; all five Vercel projects, Neon's store `pkmn-site` and zombies' Neon project; the GitHub secret `VERCEL_TOKEN` and variable `SHOWDOWN_VERCEL_PROJECT_ID`; the B2 keys `pkmn-site`, `pkmn-preview-site` and `showdown-assets-mirror`, the bucket `pkmn-site-preview-enbraile`, the old `casper` state bucket and key, and the emptied snapshot bucket (Backblaze keeps it); the Hetzner project and its item; the Discord redirects but production's; the `showdown` CNAME and its TXT record; every local `.vercel/` and `.env.production.local`. Left: the staging certificates on `casper` (`dloez`'s backlog), the renames below, and the Vercel token, GitHub app and account (owner).
-- The renames below, done on 2026-12-08 (`dloez` #69): `discord-bot-enbraile` is `Enbraile - Discord Bot`, `Discord webhook` is `Discord - Flux Alerts`, and every Backblaze field is `b2-<what>`; the three ExternalSecrets synced, and the `casper` and `sully` plans read the new fields with no changes.
-
-**Do:**
-- [ ] List, then remove with the owner's yes:
-  - DNS: bring `enbraile.vip` and `pkmn.enbraile.vip` under casper's `dns.tf`, adding both to `local.app_hostnames` with `import` blocks for their `A` and `AAAA` records, so the plan shows only their comment and TTL changing. The import ID takes the form the pinned provider (`cloudflare/cloudflare` 5.30.0) documents for `cloudflare_dns_record`, `<zone_id>/<record_id>` in v5; check it there. Any record under `enbraile.vip` still pointing at Vercel for home or pkmn goes.
-  - Vercel: the projects `enbraile-pkmn` and `enbraile-home`, with their domains, variables and functions. Both are connected to the Neon store `pkmn-site`, which is retired in its own entry. Disconnect it first, and check in Vercel's Storage tab that it survives before deleting either project.
-  - The repository: `.github/workflows/pkmn-site.yml` and `home-site.yml`; `pkmn/site/vercel.json` and `home/site/vercel.json`; `pkmn/site/api/index.ts` and whatever only it used; the untracked `.vercel/` folders of both projects.
-  - GitHub: repository secrets, variables and workflow steps that only home's and pkmn's Vercel projects used, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`.
-  - B2: the old key to `pkmn-site-enbraile` that Vercel held.
-  - UpCloud and Pangolin: test resources, throwaway servers or backups, firewall rules opened for a test.
-  - Hetzner: the project `casper` and its API token, left from the first choice of provider, with their 1Password item.
-  - `tom`: test pods and copies of production data made for the staging runs.
-  - 1Password: staging secrets, and tokens made for one-off copies, in the `Homelab - Tom` and `Homelab - Casper` vaults and the owner's own.
-- [ ] Take staging down, since nothing keeps it after the cutover (owner, 2026-12-07: localhost and production are enough):
-  - in `dloez`: the namespaces `home-staging` and `pkmn-staging` with their volumes and image automation (staging's alone: production's policies stay), their blueprint entries, their three hostnames in casper's `dns.tf`, the scratch bucket `dloez-tom-pkmn-staging` (emptied first) and its key, and the staging frontend image's build in `.github/workflows/pkmn-api.yml`;
-  - the certificates Traefik holds for those hostnames, as `dloez`'s how-to for removing a hostname says;
-  - the 1Password items `Enbraile - Home API Staging` and `Enbraile - Pkmn API Staging`.
-- [ ] With staging goes the separate API host it alone used ([Discovery → Calling the API](discovery.md#calling-the-api)):
-  - `VITE_API_URL`, with `apiUrl`'s base in `src/lib/api.ts`, its line in `.env.example` and its argument in `web.Dockerfile`;
-  - the API's `cors()` for `SITE_URL` in `api/_lib/app.ts`.
-
-  The decision in [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions) that the page calls the API on its own host when `VITE_API_URL` names one is rewritten to say what is true now, as is its staging frontend decision.
-- [x] (done 2026-12-08: only `https://enbraile.vip/api/auth/callback/discord` is left) Discord, in the `Enbraile` application's OAuth2 redirects: remove every redirect nothing signs in through any more (owner, 2026-12-07). After the cutover that is staging's `https://api-staging.enbraile.vip/api/auth/callback/discord` once staging is taken down, and any older callback still listed beside production's. List what is registered first, and keep production's, `https://enbraile.vip/api/auth/callback/discord`. The copies of the client secret and of `BETTER_AUTH_SECRET` in the untracked `home/site/.env.production.local` go too, once 1Password holds them, and staging's own 1Password item when staging goes.
-- [x] (done 2026-12-08, `dloez` #69) Give every 1Password item a normal title, `<Service> - <Purpose>` as `dloez`'s conventions name them, in place of the hyphenated ones (owner, 2026-12-07: do it at the end of the migration, or whenever one is touched before then, even if it costs a commit that only renames).
-  - Known today in `Homelab - Tom`: `discord-bot-enbraile` and `showdown-enbraile`. Any item this migration adds is created with a normal title from the start (`Enbraile - Home API Staging` was).
-  - A rename is one change in two places at once: the item's title in 1Password and the `remoteRef` keys that read it in `dloez`'s manifests. Then the docs here that name it change: [How to Run and Deploy the Bot](../../home/bot/how-to/run-and-deploy-the-bot.md) and [How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md).
-- [x] (done 2026-12-08, `dloez` #69) Name secret fields for what they are, as the items are (owner, 2026-12-07).
-  - A field holding a Backblaze value is `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-region`), as the bot's item already names them. It is never a bare `key-id` or `application-key`, which could be anything in an item that is not about Backblaze.
-  - New items and fields follow this from now on. Existing ones are renamed here, after the unused secrets are cleared, or earlier whenever one is touched during the migration: today `key-id`, `application-key` and `region` in `Enbraile - Pkmn API Staging` (staging's item goes with staging, so only if it outlives it), and any other field found the same way.
-  - A rename changes the field in 1Password and the `remoteRef` that reads it in `dloez` in the same moment.
-- [ ] Say what was kept and why, in the owning docs.
-
-Not ours: the test resource's certificate left on `casper` is a task in `dloez`'s backlog.
-
-**Acceptance:**
-- Claude-run:
-  - The list is written before any removal.
-  - After it, every hostname the docs name resolves and answers, and casper's `Casper OpenTofu` plan after the import shows no change.
-  - `grep -rn` over the docs of both repositories finds no name that was removed, and `grep -rn VITE_API_URL pkmn/site` finds nothing.
-  - No manifest in `dloez` reads a hyphenated item title or a bare Backblaze field name.
-  - `npm run gate` in `pkmn/site/`.
-- Human-run: the owner removes what only their accounts reach (1Password, Cloudflare, UpCloud, Hetzner, Backblaze, Vercel, Discord) and confirms each. After each rename, the cluster's ExternalSecrets still read `SecretSynced`.
-- Reuse: `dloez`'s how-to for removing a hostname.
-- Neighbors: "Cut home and pkmn over to tom".
-- Forbidden:
-  - deleting anything not on the list the owner approved;
-  - starting before the owner closes the cutover's rollback door;
-  - deleting a Vercel project while the Neon store is still connected to it;
-  - removing a backup bucket, the state bucket or their keys;
-  - Neon, which zombies still uses.
-
-**Touches:** `*`
-**After:** Cut home and pkmn over to tom
-
 ## Remove zombies
 
 The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Since 2026-12-08 nothing serves zombies: its record, its Vercel project, its workflow and its Neon project are deleted. What is left is its code, its docs, its part of the bot, and `https://zombies.enbraile.vip` in home's production `TRUSTED_ORIGINS`.
@@ -260,7 +193,7 @@ The owner's answers (2026-12-08):
 - Claude-run: every remaining project's gate; `grep -rn -i zombies` over the repository finds only history-neutral mentions the owner agreed to keep (a dated decision that it was dropped); the bot still builds and its remaining modules load, with its voice code still reachable by a module (shown by the DJ or a minimal check that hearing and speech start) and `grep -rn -i 'zombies\|richtofen' home/` finding nothing; home's page and sign-in work without the zombies origin.
 - Human-run: the owner deletes the Vercel project, the Neon project, the DNS record and the secrets, and confirms each; the bot is redeployed and the DJ still plays.
 - Reuse: none.
-- Neighbors: "Clean up after pkmn's cutover", which removes things the same way: list first, then delete with the owner's yes.
+- Neighbors: the clean-up after pkmn's cutover (done 2026-12-08), which removed things the same way: list first, then delete with the owner's yes.
 - Forbidden: deleting anything before the list is approved; removing the bot's generic voice code (hearing, speech, transcripts, wake word); a mention of zombies, its routes or its characters left in the bot's base or in `home/voice`; touching the DJ.
 
 **Touches:** `*`
@@ -314,7 +247,7 @@ Neon goes as soon as no app reads it, with no quiet period (owner, 2026-12-08: t
 
 ## Move the DJ panel to tom
 
-The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and its clean-up is fully done, renames included ([Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover)). It is the last app to move. Its frontend moves with its API to `dj.enbraile.vip` on `casper` ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). Whatever it leaves behind of its own is cleaned up in it, and what is left of the Vercel account goes in the last clean-up after it.
+The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: after pkmn is migrated and its clean-up is fully done, renames included (Clean up after pkmn's cutover (done 2026-12-08)). It is the last app to move. Its frontend moves with its API to `dj.enbraile.vip` on `casper` ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). Whatever it leaves behind of its own is cleaned up in it, and what is left of the Vercel account goes in the last clean-up after it.
 
 The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
 
@@ -335,11 +268,11 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 - Forbidden: moving the bot or its Funnel in this entry; removing the bot's hearing, speech or wake word with the transcripts.
 
 **Touches:** `dj/panel/`, `home/bot/`, `.github/workflows/`, `docs/dj/panel/`, `docs/home/bot/`, `docs/general/`
-**After:** Clean up after pkmn's cutover; Cache the immutable files on casper
+**After:** Cache the immutable files on casper
 
 ## Clean up what the rest of the migration left behind
 
-The last clean-up: what zombies' move, the files' move, Neon's retirement and the DJ panel's move leave, after [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deletes the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+The last clean-up: what zombies' move, the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deletes the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
