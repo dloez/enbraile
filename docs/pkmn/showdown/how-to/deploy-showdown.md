@@ -86,7 +86,7 @@ From `pkmn/site/`:
 printf %s https://showdown.<tailnet>.ts.net | npx vercel env add SHOWDOWN_SERVER_URL --environment production
 ```
 
-`SHOWDOWN_SERVER_URL` is the Funnel address from step 5 with `https://`, which the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)). On `tom`, production reads `SHOWDOWN_CLIENT_URL` and `SHOWDOWN_SERVER_URL` from `homelab/apps/tom/pkmn.yaml` in `dloez` and the two secrets from 1Password, at the API's next start ([How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md#4-productions-configuration)).
+`SHOWDOWN_SERVER_URL` is the server the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)): the Funnel address from step 5 with `https://` from outside the cluster, and the in-cluster `http://showdown.showdown.svc.cluster.local:8000` for production on `tom`. Production reads `SHOWDOWN_CLIENT_URL` and `SHOWDOWN_SERVER_URL` from `homelab/apps/tom/pkmn.yaml` in `dloez`, and `SHOWDOWN_LOGIN_KEY` and `SHOWDOWN_SECRET` from 1Password, at the API's next start ([How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md#4-productions-configuration)).
 
 ### 9. Give the server the players' addresses
 

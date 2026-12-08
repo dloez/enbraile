@@ -30,7 +30,7 @@ Paste the token when asked. It is the only secret: the team and project IDs in t
 Once per project, from its folder:
 
 1. Link it: `npx vercel link --project <project>`. Then set its root directory to the folder (`rootDirectory` and `sourceFilesOutsideRootDirectory` through `PATCH /v9/projects/<project>`). Left at the repository root, a deploy ships an empty site over the live one.
-2. Set its Production variables (`npx vercel env add`, or the dashboard), keeping each secret in 1Password as well: a sensitive variable never shows again.
+2. Set its Production variables (`npx vercel env add`, or the dashboard). A sensitive variable never shows again, so keep its value where the project's docs say.
 3. Deploy once with `npx vercel deploy --prod`, and attach its domain with `npx vercel domains add <name> <project>`.
 4. Give the name its own DNS-only `CNAME` to the target Vercel names (`npx vercel api "/v6/domains/<name>/config"`, `recommendedCNAME`). A proxied record would be blocked during LaLiga matches. Without a record of its own the name falls under the wildcard `*.enbraile.vip`, which points at `casper` ([Hosting → Decisions](../explanation/hosting.md#decisions)). If HTTPS fails once the record resolves, issue the certificate with `npx vercel certs issue <name>`.
 5. Add its workflow, as `dj-panel.yml` is, with the project's ID, and `"git": { "deploymentEnabled": false }` in its `vercel.json`.
