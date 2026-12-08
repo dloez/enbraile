@@ -82,15 +82,38 @@ export function homeUrl(path: string): string {
   return `${requireEnv("HOME_API_URL").replace(/\/+$/, "")}${path}`;
 }
 
+export type Renewed = { identity: Identity | null; setCookies: string[] };
+
+async function askMe(cookies: string, refresh: boolean): Promise<Renewed> {
+  const response = await call(homeUrl(refresh ? "/api/me?refresh=1" : "/api/me"), { headers: { cookie: cookies, accept: "application/json" } });
+  if (response.status === 401) return { identity: null, setCookies: [] };
+  if (!response.ok) throw new HomeUnavailable(`home's /api/me answered ${response.status}`);
+  const { user } = (await response.json()) as { user: Identity | null };
+  return {
+    identity: user ? { id: user.id, name: user.name, image: user.image ?? null, admin: user.admin === true } : null,
+    setCookies: response.headers.getSetCookie(),
+  };
+}
+
 export function identityOfCookie(cookies: string): Promise<Identity | null> {
   if (!cookies) return Promise.resolve(null);
-  return cached(`cookie:${cookies}`, async () => {
-    const response = await call(homeUrl("/api/me"), { headers: { cookie: cookies, accept: "application/json" } });
-    if (response.status === 401) return null;
-    if (!response.ok) throw new HomeUnavailable(`home's /api/me answered ${response.status}`);
-    const { user } = (await response.json()) as { user: Identity | null };
-    return user ? { id: user.id, name: user.name, image: user.image ?? null, admin: user.admin === true } : null;
-  });
+  return cached(`cookie:${cookies}`, async () => (await askMe(cookies, false)).identity);
+}
+
+export async function renewedIdentityOfCookie(cookies: string): Promise<Renewed> {
+  if (!cookies) return { identity: null, setCookies: [] };
+  const key = `cookie:${cookies}`;
+  try {
+    const renewed = await askMe(cookies, true);
+    const now = Date.now();
+    prune(now);
+    held.set(key, { at: now, value: renewed.identity });
+    return renewed;
+  } catch (error) {
+    const entry = held.get(key);
+    if (entry && Date.now() - entry.at < STALE_MS) return { identity: entry.value, setCookies: [] };
+    throw error;
+  }
 }
 
 async function internal(method: string, path: string, body?: unknown): Promise<Response> {

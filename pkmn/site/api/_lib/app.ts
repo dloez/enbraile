@@ -18,7 +18,7 @@ import { authorizationServer, oauth, protectedResource } from "./oauth.js";
 import { overrides } from "./overrides.js";
 import { players } from "./players.js";
 import { profiles } from "./profiles.js";
-import { readerOf } from "./reader.js";
+import { readerOf, renewedCookies } from "./reader.js";
 import { saveUploads } from "./save-uploads.js";
 import { user } from "./schema.js";
 import { seriesRoutes } from "./series.js";
@@ -51,6 +51,7 @@ app.route("/auth", signIn);
 app.get("/me", async (c) => {
   c.header("cache-control", "private, no-store");
   const reader = await readerOf(c.req.raw);
+  for (const cookie of renewedCookies(c.req.raw)) c.header("set-cookie", cookie, { append: true });
   return c.json(reader ? { user: { id: reader.id, name: reader.name, image: reader.image, admin: reader.admin, allowed: reader.allowed } } : null);
 });
 

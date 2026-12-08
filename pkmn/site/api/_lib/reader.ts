@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "./db.js";
-import { type Identity, identityById, identityOfCookie, sessionCookies } from "./home.js";
+import { type Identity, identityById, identityOfCookie, renewedIdentityOfCookie, sessionCookies } from "./home.js";
 import { oauthToken, user } from "./schema.js";
 
 export type Reader = Identity & { allowed: boolean };
@@ -59,9 +59,24 @@ function localRow(identity: Identity): { allowed: boolean } {
 
 const resolved = new WeakMap<Request, Promise<Reader | null>>();
 
-async function resolve(request: Request): Promise<Reader | null> {
+const renewals = new WeakMap<Request, string[]>();
+
+async function identityOfRequest(request: Request): Promise<Identity | null> {
   const token = bearer(request);
-  const identity = token ? await identityOfToken(token) : await identityOfCookie(sessionCookies(request.headers.get("cookie") ?? undefined));
+  if (token) return identityOfToken(token);
+  const cookies = sessionCookies(request.headers.get("cookie") ?? undefined);
+  if (new URL(request.url).pathname !== "/api/me") return identityOfCookie(cookies);
+  const { identity, setCookies } = await renewedIdentityOfCookie(cookies);
+  renewals.set(request, setCookies);
+  return identity;
+}
+
+export function renewedCookies(request: Request): string[] {
+  return renewals.get(request) ?? [];
+}
+
+async function resolve(request: Request): Promise<Reader | null> {
+  const identity = await identityOfRequest(request);
   if (!identity) return null;
   return { ...identity, ...localRow(identity) };
 }
