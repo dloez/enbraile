@@ -199,7 +199,7 @@ With the item in another vault, put that vault's name in place of `Private` here
 
 ### 10. Deploy
 
-Nothing deploys the site since 2026-12-08: the project `enbraile-zombies` and its workflow are deleted, and zombies is being removed. Until then, on a push to `main`, the `zombies-site.yml` workflow deployed every push to `main` that touches `zombies/site/` to production, and another branch's push gets a preview, whose URL ends the workflow's run ([How to Deploy the Vercel Projects](../../../general/how-to/deploy-vercel-projects.md)). Vercel's build runs `npm run build && npm run db:migrate` (`buildCommand` in `vercel.json`) against that environment's `DATABASE_URL`, so a deploy migrates its own branch before it goes live, and a failed build migrates nothing.
+Nothing deploys the site since 2026-12-08: the project `enbraile-zombies` and its workflow are deleted, and zombies is being removed. Until then, on a push to `main`, the `zombies-site.yml` workflow deployed every push to `main` that touches `zombies/site/` to production, and another branch's push gets a preview, whose URL ends the workflow's run. Vercel's build runs `npm run build && npm run db:migrate` (`buildCommand` in `vercel.json`) against that environment's `DATABASE_URL`, so a deploy migrates its own branch before it goes live, and a failed build migrates nothing.
 
 Then publish the real maps to production, with the token read from 1Password into the shell; the test map stays local ([The Zombies Site → Decisions](../explanation/site.md#decisions)):
 
