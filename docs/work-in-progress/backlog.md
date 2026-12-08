@@ -32,6 +32,35 @@ The owner wants more than one series running at a time (2026-10-27). A partial u
 - How the admin overview shows several running series.
 - Whether starting a series still asks for anything about the ones running.
 
+### general: roll the APIs on tom over without a gap
+
+The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Recreate` (`homelab/apps/tom/pkmn.yaml` and `home.yaml` in `dloez`), so on every new image the old pod stops before the new one opens the SQLite file, and the API is down while the new pod starts. `pkmn-web` already rolls with no gap. The volume does not force `Recreate`: `ReadWriteOnce` binds a volume to a node, not a pod, `tom` has one worker, and SQLite in WAL mode with `busy_timeout = 5000` (`api/_lib/db.ts` in both sites) lets two processes on one host share the file. What does force it is that the code and its decisions assume exactly one process ([Hosting](../general/explanation/hosting.md), [The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions)).
+
+**Do:**
+- [ ] In `dloez`, as a pull request announced to its session: both APIs' Deployments to `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`, and a required pod affinity to the app's own pods on `kubernetes.io/hostname`, so the new pod lands on the node that holds the volume if a second Longhorn node ever joins.
+- [ ] Make each start safe beside a running old process:
+  - Migrations become expand and contract: a migration must work with the previous release's code (add a column now, drop the old one a release later). Write the rule into `pkmn/site/CLAUDE.md` and `home/site/`'s rules, and into the migration decisions of both sites' docs.
+  - pkmn's start recreates the league clock's triggers. Make that one transaction, or skip it when they already match, so no write by the old process misses a clock bump.
+  - Check what else each start writes or assumes it has alone.
+- [ ] Reword the decisions that rest on one process, each saying what holds during the overlap:
+  - the daily sweep timer, which runs once with no lock;
+  - the in-memory request limits, split between two pods for a few seconds;
+  - home's in-memory sign-in limiter;
+  - "opened by that app's one process" in Hosting;
+  - the `Recreate` lines in the how-tos.
+
+**Acceptance:**
+- Claude-run:
+  - `npm run gate` in `pkmn/site/` and `home/site/`.
+  - Deploy a new image of each API while a loop calls `/api/health` once a second through `casper`: no failed request, and `kubectl get pods -w` shows the new pod ready before the old one ends.
+  - The same with a migration that adds a column, while a write runs every second through the site.
+- Human-run: the owner merges the `dloez` pull request.
+- Reuse: `pkmn-web`'s `RollingUpdate`.
+- Neighbors: the tom migration's clean-up entries, which touch the same manifests.
+- Forbidden: more than one replica at rest; a migration that breaks the previous release's code.
+
+**Touches:** `pkmn/site/api/_lib/db.ts`, `pkmn/site/CLAUDE.md`, `home/site/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/general/explanation/hosting.md`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building
