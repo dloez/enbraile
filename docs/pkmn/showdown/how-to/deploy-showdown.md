@@ -54,7 +54,7 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
 
 ### 5. Build the first image
 
-Push `main` touching `pkmn/showdown/`, or run it by hand: `gh workflow run pkmn-showdown.yml`. The `showdown image` workflow builds the server for arm64 and pushes `ghcr.io/dloez/enbraile-showdown:main-<UTC timestamp>-<short sha>`. On the first push, make the new package public, as `enbraile-dj-bot` is: `tom` has no pull secret. Flux then commits the tag to `dloez` and starts the pod. Follow it with `flux get images policy showdown` and `kubectl -n showdown rollout status deploy/showdown`.
+Push `main` touching `pkmn/showdown/server/` or the Dockerfile, or run it by hand: `gh workflow run pkmn-showdown.yml`. The `showdown image` workflow builds the server for arm64 and pushes `ghcr.io/dloez/enbraile-showdown:main-<UTC timestamp>-<short sha>`. On the first push, make the new package public, as `enbraile-dj-bot` is: `tom` has no pull secret. Flux then commits the tag to `dloez` and starts the pod. Follow it with `flux get images policy showdown` and `kubectl -n showdown rollout status deploy/showdown`.
 
 ### 6. Build and serve the client
 
@@ -66,7 +66,7 @@ Push `main` touching `pkmn/showdown/`, or run it by hand: `gh workflow run pkmn-
 
    It is the Funnel address from step 4, which the client is built to connect to on port 443. It is not secret, but it is only known once the pod exists.
 2. Make the sprite and sound mirror ([How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md), steps 1 and 2); step 3 there gives its URL.
-3. Build the image: push `main` touching `pkmn/showdown/`, or `gh workflow run pkmn-showdown-web.yml`. The `showdown web image` workflow builds the `client-web` target for arm64 and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>`, failing, naming the variable, while `SHOWDOWN_SERVER_HOST` is unset. On the first push, make the package public, as in step 5.
+3. Build the image: push `main` touching `pkmn/showdown/client/` or the Dockerfile, or `gh workflow run pkmn-showdown-web.yml`. The `showdown web image` workflow builds the `client-web` target for arm64 and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>`, failing, naming the variable, while `SHOWDOWN_SERVER_HOST` is unset. On the first push, make the package public, as in step 5.
 4. In `dloez`, add to `homelab/apps/tom/showdown.yaml` the Deployment and Service `showdown-web`, modelled on `pkmn-web` in `homelab/apps/tom/pkmn.yaml`: the image under its own image policy marker, port 8080 named `http`, a readiness probe on `GET /`, user 101 with `runAsNonRoot`, `readOnlyRootFilesystem`, every capability dropped, and an `emptyDir` at `/tmp`. Its environment is `SITE_API_URL=http://pkmn-api.pkmn.svc.cluster.local:8080`, a fully-qualified name with no trailing slash, and `SHOWDOWN_ASSETS_URL`, the mirror's URL. Add its image automation as step 4 did the server's, and push. Check it in the cluster with `kubectl -n showdown port-forward svc/showdown-web 18080:8080`, then `/` and `/sprites/gen5/pikachu.png` on it.
 5. In `homelab/apps/tom/pangolin.yaml`, add the blueprint entry `showdown-web`: `full-domain: showdown.enbraile.vip`, targeting `showdown-web.showdown.svc.cluster.local:8080`, `sso-enabled: false`, its health check on `/`. The name already points at `casper` through the wildcard, so the certificate is issued once the entry reaches it.
 

@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - pkmn/showdown/**
+      - pkmn/showdown/client/**
+      - pkmn/showdown/Dockerfile
+      - pkmn/showdown/Dockerfile.dockerignore
       - pkmn/site/shared/showdown.ts
       - .github/workflows/pkmn-showdown-web.yml
   workflow_dispatch:
