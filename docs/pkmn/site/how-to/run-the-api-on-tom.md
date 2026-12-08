@@ -1,6 +1,6 @@
 # How to Run the Site's API on tom
 
-Run the site's API from its container, convert production's Postgres into its SQLite file, and run it on `tom` at staging: the API at `api-staging.pkmn.enbraile.vip`, a frontend for it at `staging.pkmn.enbraile.vip`, its sign-in home's staging at `api-staging.enbraile.vip`. Production stays on Vercel and Neon. Why it is built this way is in [The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys) and [Hosting](../../../general/explanation/hosting.md); home's side is [How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md).
+Run the site's API from its container, convert production's Postgres into its SQLite file, and run it on `tom` at staging: the API at `api-staging.pkmn.enbraile.vip`, a frontend for it at `staging.pkmn.enbraile.vip`, its sign-in home's staging at `api-staging.enbraile.vip`. Production has run on `tom` since the cutover of 2026-12-08 ([How to Cut Home and pkmn Over to tom](../../../general/how-to/cut-home-and-pkmn-over-to-tom.md)); staging stays until the clean-up. Why it is built this way is in [The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys) and [Hosting](../../../general/explanation/hosting.md); home's side is [How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md).
 
 ## Prerequisites
 

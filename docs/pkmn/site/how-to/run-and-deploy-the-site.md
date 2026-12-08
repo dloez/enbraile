@@ -84,7 +84,7 @@ It runs `tsc -b` and then oxlint over `api/`, `scripts/` and `shared/` (`.oxlint
 
 ### 6. Set up production (once)
 
-This and the Vercel and Neon steps after it describe production as it ran until the cutover to `tom` on 2026-12-08: the last Vercel build, over Neon, now frozen, with its cron disabled, and kept only as the cutover's rollback until the clean-up. The code on `main` does not run there, and the deploy workflow is never run again ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)).
+This and the Vercel and Neon steps after it describe production as it ran until the cutover to `tom` on 2026-12-08: the last Vercel build, over Neon, which was not frozen (the old site was paused, with no usage, at the cutover), kept only as the cutover's rollback until the clean-up. The code on `main` does not run there, and the deploy workflow is never run again ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)).
 
 In the Vercel dashboard, add Neon from the Vercel Marketplace (Launch plan, [The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)) to the project, named `pkmn-site`, in the region `aws-eu-central-1` (Frankfurt), where `vercel.json` runs the function (`fra1`); in Neon keep a production branch and a `dev` branch. The integration may add its own `DATABASE_URL` and branch per preview: keep the variables as in the table below.
 
@@ -226,7 +226,7 @@ npm run dex-es -- apply translated.json
 
 In the code on `main` the API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)); to run it at once, `npm run sweep` from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables, or `node dist/sweep.mjs` in the container ([How to Run the Site's API on tom](run-the-api-on-tom.md), Verification). Both print the keys deleted and how many objects were kept.
 
-In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`. The frozen Vercel project's own Cron Job stays disabled: against the frozen Neon it would delete every file uploaded since the cutover.
+In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`. The frozen Vercel project's own Cron Job must never run again: against Neon it would delete every file uploaded since the cutover.
 
 ### Wipe the imported data
 
@@ -237,7 +237,7 @@ npm run wipe-imports            # prints the database file and bucket it would w
 npm run wipe-imports -- --yes   # deletes every team, save and snapshot, and every file under saves/
 ```
 
-It keeps the accounts, the allowlist, the games with their zips and icons, and the series with their players and milestones. For production that is the `main` branch's connection string and the production bucket; for the previews the `dev` branch and `pkmn-site-preview-enbraile`. It cannot be undone, short of Neon's point-in-time restore for the database; the bucket's files are gone.
+It keeps the accounts, the allowlist, the games with their zips and icons, and the series with their players and milestones. For production that is the file on `pkmn-api-data` and `pkmn-site-enbraile`, though the production image does not carry this script. It cannot be undone, short of restoring Longhorn's nightly backup of `pkmn-api-data`; the bucket's files are gone.
 
 ### 8. Roll back
 

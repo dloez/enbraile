@@ -20,7 +20,7 @@ Decisions live, dated, in the `## Decisions` section of the owning explanation d
 | [Hosting](general/explanation/hosting.md) | Explanation | What runs where (Vercel, `tom`, the front door `casper`), the protection layers, and the storage and backup decisions |
 | [Write Documentation](general/how-to/write-documentation.md) | How-to | How to maintain this documentation system |
 | [Deploy the Vercel Projects](general/how-to/deploy-vercel-projects.md) | How-to | How the dj panel, pkmn site, root site, zombies site and Showdown client deploy from GitHub Actions |
-| [Cut Home and pkmn Over to tom](general/how-to/cut-home-and-pkmn-over-to-tom.md) | How-to | The window that moves production's home and pkmn, data, APIs and frontends, from Vercel and Neon to `tom`, with its preparation and rollback |
+| [Cut Home and pkmn Over to tom](general/how-to/cut-home-and-pkmn-over-to-tom.md) | How-to | The window of 2026-12-08 that moved production's home and pkmn, data, APIs and frontends, from Vercel and Neon to `tom`: the plan, its preparation and rollback, and where the window differed |
 
 ## Categories
 

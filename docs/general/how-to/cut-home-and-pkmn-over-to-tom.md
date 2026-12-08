@@ -4,18 +4,36 @@ Move production's home (`enbraile.vip`) and pkmn (`pkmn.enbraile.vip`) from Verc
 
 Each step says who runs it: **owner** (accounts only the owner holds: Neon, Vercel, Cloudflare, 1Password, Backblaze, merges in `dloez`) or **coordinator** (the Claude session at the owner's side, with `kubectl` on `tom`). Do the steps in order. Every step says what success looks like; when a check fails, do what it says and nothing else.
 
+The window ran on 2026-12-08. The steps below are the plan as written before it, kept as the record and as the model for the next move of the same shape, the DJ panel's. Where the window went differently, the step says so; [What Happened on 2026-12-08](#what-happened-on-2026-12-08) has the whole list.
+
+## What Happened on 2026-12-08
+
+Home and pkmn run on `tom` from the converted files of the final dump of 2026-12-08, every table `same`, both volumes backed up as `cutover-home` and `cutover-pkmn` before either API opened them. Both names serve Let's Encrypt certificates, and the owner found both sites working and still signed in. Where it differed from the plan:
+
+- **No freeze and no TTL lowering.** The owner had the old site paused, with no usage, so before-window step 7's TTL change and window step 3's freeze were not done.
+- **The old records were deleted, not edited.** The owner deleted the hand-made Cloudflare records rather than patching them, and deleted `dj.enbraile.vip` and `zombies.enbraile.vip` too, on purpose: the DJ panel's page is down until its own move.
+- **The names are `A` and `AAAA` records pointing at `casper`, not `CNAME`s to `pangolin.enbraile.vip`.** They are two lines in `casper`'s `dns.tf` in `dloez` (PR #55), DNS-only, TTL 300, so the clean-up has no records to import.
+- **The blueprint went in before the names resolved.** The blueprint entries (PR #53, the plan's D) were merged before the DNS records existed, so Traefik's one attempt at each certificate failed. Only a restart of Traefik on `casper` made it try again ([Troubleshooting](#troubleshooting)).
+- **1Password's daily cap ran out.** Service accounts share a cap of 1,000 requests a day for the whole account, and the cluster read 38 fields every hour. Every ExternalSecret failed to refresh, and the `casper` workflow's plan failed, so the DNS change was applied from the owner's machine. Since `dloez` PR #56, merged 2026-12-08, every ExternalSecret refreshes once a day (`refreshInterval: 24h`), and a changed secret is pulled at once with a forced sync: `kubectl -n <ns> annotate externalsecret <name> force-sync=$(date +%s) --overwrite`.
+- **Applies in `dloez` no longer wait for an approval.** Merging a pull request applies it at once: the GitHub environment, named `casper` since PR #57, has no required reviewer. A DNS pull request therefore moves its names when it is merged.
+- **The Showdown key swap (window step 10) has not been done.** It waits on 1Password ([tom Migration → Tasks](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom)). Until it is done, signing in to Showdown through the site fails.
+
+For the DJ panel's move: a name resolves before its blueprint entry exists once `casper`'s `dns.tf` holds the wildcard `*.enbraile.vip` that the owner chose on 2026-12-08, which is being prepared in `dloez`. With that record in place, the order of DNS and blueprint no longer matters. Count the ExternalSecrets' reads against 1Password's cap before adding more.
+
 ## What Moves
+
+The After column is what the window left. The plan was a `CNAME` to `pangolin.enbraile.vip` at TTL 60 for both names.
 
 | | Before | After |
 |---|---|---|
-| `enbraile.vip` | `CNAME` to Vercel, flattened | `CNAME` to `pangolin.enbraile.vip`, flattened, DNS-only, TTL 60 |
-| `pkmn.enbraile.vip` | `CNAME` to Vercel | `CNAME` to `pangolin.enbraile.vip`, DNS-only, TTL 60 |
+| `enbraile.vip` | `CNAME` to Vercel, flattened | `A` and `AAAA` to `casper`, in `casper`'s `dns.tf`, DNS-only, TTL 300 |
+| `pkmn.enbraile.vip` | `CNAME` to Vercel | `A` and `AAAA` to `casper`, in `casper`'s `dns.tf`, DNS-only, TTL 300 |
 | Home's API and page | home's last Vercel build over Neon | `home/home-api` on `tom`, file `home.db` on `home-api-data` |
 | pkmn's API and page | pkmn's last Vercel build over Neon | `pkmn/pkmn-api` and `pkmn/pkmn-web` on `tom`, file `pkmn.db` on `pkmn-api-data` |
 | pkmn's files | `pkmn-site-enbraile` on B2, Vercel's key | the same bucket, `sully`'s new key `dloez-tom-pkmn-site` |
 | Showdown login key | the pair in Vercel and `showdown-enbraile` | a new pair: private half in `Enbraile - Pkmn API`, public half in `Enbraile - Showdown` |
 
-Unchanged: the Discord redirect `https://enbraile.vip/api/auth/callback/discord`, the cookie `__Secure-enbraile.session_token` on `Domain=enbraile.vip` (so nobody is signed out), `.mcp.json`, the Showdown server's `SHOWDOWN_LOGIN_SERVER`, zombies' and the DJ panel's `ROOT_URL` and their redirect to `https://enbraile.vip/?return=`, and the Showdown client on Vercel, whose rewrite names `pkmn.enbraile.vip` wherever it points.
+Unchanged: the Discord redirect `https://enbraile.vip/api/auth/callback/discord`, the cookie `__Secure-enbraile.session_token` on `Domain=enbraile.vip` (so nobody is signed out), `.mcp.json`, the Showdown server's `SHOWDOWN_LOGIN_SERVER`, zombies' and the DJ panel's `ROOT_URL` and their redirect to `https://enbraile.vip/?return=`, and the Showdown client on Vercel, whose rewrite names `pkmn.enbraile.vip` wherever it points. Zombies' and the DJ panel's configuration did not change, but their names did: the owner deleted both records in the window.
 
 ## The Pull Requests in `dloez`
 
@@ -30,6 +48,8 @@ Prepared on the branch `prepare-pkmn-home-cutover` (worktree `/home/david/worksp
 | D, the blueprint entries | `homelab/apps/tom/pangolin.yaml`: the `home` and `pkmn` entries | in the window, step 9 |
 
 `architecture.md` is in both E and B: stage E's one hunk with `git add -p`. C is two lines and is made on its branch when B is merged. Open C and D as drafts before the window so their checks are green and each merge is one click.
+
+In the window C was `dloez` PR #54 and D was PR #53, merged in that order. The DNS change, which the plan made by hand in Cloudflare, was PR #55, merged after D.
 
 ## Before the Window: Owner
 
@@ -81,7 +101,9 @@ Prepared on the branch `prepare-pkmn-home-cutover` (worktree `/home/david/worksp
    ```
 
    Success: `"success":true` and both records with `ttl: 60`, content unchanged. In the dashboard, the same is each record's Edit → TTL → 1 min.
-8. **Rehearse the freeze on Neon's `dev` branch** ([The Freeze](#the-freeze)), with `dev`'s connection strings, and read back what it printed to the coordinator: the role and pooling the apps use, that a write fails in a new session through both strings, the row counts, and that the unfreeze worked.
+
+   On 2026-12-08 the TTL was not lowered: the old site was paused with no usage, and the records were deleted rather than edited (window step 7).
+8. **Rehearse the freeze on Neon's `dev` branch** ([The Freeze](#the-freeze)), with `dev`'s connection strings, and read back what it printed to the coordinator: the role and pooling the apps use, that a write fails in a new session through both strings, the row counts, and that the unfreeze worked. On 2026-12-08 the window skipped the freeze itself (window step 3).
 9. **Pick the window:** not during a live series' game night or a LaLiga match, at least two hours with both of you free. Prepare PRs C and D as drafts.
 
 ## Before the Window: Coordinator
@@ -129,7 +151,7 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
 
 1. **Owner: announce** in the group: the sites are read-only from now, then down for a few minutes, about an hour in all, and a browser may show a certificate error that cannot be clicked through for a minute or two; wait and reload.
 2. **Coordinator: check the precondition** ([Check the Backups](#check-the-backups)) and that `main` is quiet: `git -C ~/workspace/enbraile fetch -q && git -C ~/workspace/enbraile log -3 --format='%h %ci %s' origin/main -- pkmn/site home/site` names the commit whose images PR B carries, and nobody pushes to `pkmn/site/` or `home/site/` until the window ends.
-3. **Owner: freeze** ([The Freeze](#the-freeze)), then in Vercel's `enbraile-pkmn` project, Settings → Cron Jobs → **Disable Cron Jobs**. Success: a write in a new session fails, the cron page says disabled. Send the coordinator the row counts.
+3. **Owner: freeze** ([The Freeze](#the-freeze)), then in Vercel's `enbraile-pkmn` project, Settings → Cron Jobs → **Disable Cron Jobs**. Success: a write in a new session fails, the cron page says disabled. Send the coordinator the row counts. The freeze was not done on 2026-12-08: the owner had the old site paused, with no usage. A freeze is still needed for a move whose old site is in use.
 4. **Coordinator: the final dump and the conversion**, the owner pasting the production branch's direct connection string when asked. In a durable folder, not the scratchpad:
 
    ```sh
@@ -190,6 +212,8 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
    ```
 
    Success: `"success":true`, both `CNAME` to `pangolin.enbraile.vip`, `proxied: false`. In the dashboard: each record's Edit → Target `pangolin.enbraile.vip`, proxy off, TTL 1 min.
+
+   What ran on 2026-12-08 instead: the owner deleted the old records in Cloudflare, and `dloez` PR #55 added both names to `casper`'s `dns.tf` as `A` and `AAAA` records pointing at `casper`, TTL 300. The `casper` workflow's plan failed, because 1Password's daily cap was spent ([What Happened on 2026-12-08](#what-happened-on-2026-12-08)), so the owner ran the apply from their own machine. Since then a merge in `dloez` applies at once, with no approval.
 8. **Coordinator: wait for the names.** Until both answer `casper`'s addresses at Cloudflare and at a public resolver:
 
    ```sh
@@ -197,7 +221,7 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
    for r in kinsley.ns.cloudflare.com 1.1.1.1; do for n in enbraile.vip pkmn.enbraile.vip; do echo "$r $n: $(dig +short @$r $n A | tr '\n' ' ') $(dig +short @$r $n AAAA | tr '\n' ' ')"; done; done
    ```
 
-   Then wait 60 s more, the old TTL, so Let's Encrypt's own resolvers see the new answer too. This is the start of the minutes in which a reader who already follows the new record meets Traefik's default certificate; keep them short.
+   Then wait 60 s more, the old TTL (300 s if it was never lowered), so Let's Encrypt's own resolvers see the new answer too. This is the start of the minutes in which a reader who already follows the new record meets Traefik's default certificate; keep them short.
 9. **Owner: merge PR D.** Coordinator, at once:
 
    ```sh
@@ -215,6 +239,8 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
    ```
 
    Success: each issuer is Let's Encrypt and each subject its own name. If after three minutes a name still shows Traefik's default certificate, first check that the blueprint was sent (the connector's log above, and the resource listed in Pangolin's dashboard); if it was not, delete the connector's pod again. If it was, the attempt failed and is not retried: owner, in Pangolin's dashboard, disable that resource, wait 10 s, enable it, which drops its router from Traefik's configuration and adds it back (Pangolin leaves disabled resources out, `getTraefikConfig.ts`) and makes Traefik try again (at most five failures per name an hour). Read why on `casper` if it fails twice: `docker logs traefik 2>&1 | grep -i acme`, with SSH opened as `dloez`'s `create-casper.md` says.
+
+   On 2026-12-08 PR D was merged before the DNS records existed, so each first attempt failed against names that did not resolve yet. Once the names resolved, the restart of Traefik on `casper` is what got the certificates ([Troubleshooting](#troubleshooting)).
 10. **Swap the Showdown key.** Owner: in `Enbraile - Showdown`, set `login-public-key` to the value of `Enbraile - Pkmn API`'s `showdown-login-public-key`; the old value stays in the item's history for a rollback. Coordinator:
 
     ```sh
@@ -225,6 +251,8 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
     ```
 
     Success: `SecretSynced`, the rollout done, and the server's resolver answering `casper`'s addresses (if it still names Vercel, wait a minute and ask again: the cluster's resolvers cache).
+
+    Not done on 2026-12-08: 1Password's daily cap was spent, so no ExternalSecret could sync. It is a remaining item of [the queue entry](../../work-in-progress/tom-migration/tasks.md#cut-home-and-pkmn-over-to-tom). Until it is done, the Showdown server holds the old public key, and signing in to Showdown through the site fails.
 11. **Verify, in this order.** First the certificates (step 9) and these:
 
     ```sh
@@ -235,7 +263,7 @@ Each volume outside `home` and `pkmn` must show a `lastBackupAt` after the last 
     kubectl -n pkmn logs deploy/pkmn-web --since=5m | tail -3
     ```
 
-    Both health checks `{"ok":true} 200`; the page `200` with `cache-control: no-cache`; the asset `immutable` and `content-encoding: gzip`; home's page; `pkmn-web`'s log with the coordinator's own public address as the forwarded one. Then the owner, in a browser already signed in before the window: `enbraile.vip` greets them by name without signing in again, and pkmn, zombies and the DJ panel open signed in. The coordinator drives `verify-site`'s flows against production as an admin: the series page, a PC, the match page, an upload and a download. Then a Showdown battle end to end: the owner and a second player open the client from a match page's Play link, take their names (the new key signs them), play a league game, and see it recorded on the match page; `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc' -H 'Cookie: __Secure-enbraile.session_token=<value>'` answers `"loggedin":true`. Only then:
+    Both health checks `{"ok":true} 200`; the page `200` with `cache-control: no-cache`; the asset `immutable` and `content-encoding: gzip`; home's page; `pkmn-web`'s log with the coordinator's own public address as the forwarded one. Then the owner, in a browser already signed in before the window: `enbraile.vip` greets them by name without signing in again, and pkmn, zombies and the DJ panel open signed in (on 2026-12-08 only pkmn: the owner had deleted the `dj` and `zombies` records). The coordinator drives `verify-site`'s flows against production as an admin: the series page, a PC, the match page, an upload and a download. Then a Showdown battle end to end: the owner and a second player open the client from a match page's Play link, take their names (the new key signs them), play a league game, and see it recorded on the match page; `curl -s -X POST https://showdown.enbraile.vip/~~enbraile/action.php --data 'act=upkeep&challstr=1|abc' -H 'Cookie: __Secure-enbraile.session_token=<value>'` answers `"loggedin":true`. Only then:
 12. **Owner: announce the end**, and that the `pkmn-site` MCP signs in once more at `/admin/mcp`. Coordinator: `site_get` of `series` through the MCP after it does.
 
 ## The Freeze
@@ -308,10 +336,13 @@ Success: `Completed`. The volume must be attached (the load pod holds it), or Lo
 
 - **The data from the window is kept until Neon is retired.** `~/enbraile-cutover/` holds the final dump, both converted files, the logs and `dns-before.json`, with production's personal data and live session tokens. Owner, once step 12 is done: `tar -czf - -C ~ enbraile-cutover | op document create - --file-name enbraile-cutover-2026-12.tar.gz --title 'Enbraile - Cutover Data' --vault Private`, into the owner's private vault (`Personal` in some accounts), never `Homelab - Tom`, which the cluster can read. Then delete the local folder but for `dns-before.json`, which the rollback needs, kept in `~/enbraile-cutover-dns-before.json` until the clean-up. It is deleted from 1Password with Neon, in [Retire Neon](../../work-in-progress/tom-migration/tasks.md#retire-neon).
 - **The next morning, coordinator:** [Check the Backups](#check-the-backups), now including `home/home-api-data` and `pkmn/pkmn-api-data`: each shows a `lastBackupAt` after 05:00 UTC and its backup `Completed`. Until both have one, Neon and the window's data stay the second copy.
-- **Vercel stays as it is** until [Clean up after pkmn's cutover](../../work-in-progress/tom-migration/tasks.md#clean-up-after-pkmns-cutover): no deploy, domains attached, variables untouched, pkmn's cron disabled. Vercel's logs show no function call for pkmn or home after the window.
-- **The two names stay hand-made in Cloudflare**, `CNAME`s to `pangolin.enbraile.vip`, until the clean-up brings them into `casper`'s `dns.tf`.
+- **Vercel stays as it is** until [Clean up after pkmn's cutover](../../work-in-progress/tom-migration/tasks.md#clean-up-after-pkmns-cutover): no deploy, domains attached, variables untouched, pkmn's cron never running against Neon. Vercel's logs show no function call for pkmn or home after the window.
+- **The two names are in `casper`'s `dns.tf`** in `dloez` from the window on, as `A` and `AAAA` records pointing at `casper` (the plan left them hand-made in Cloudflare until the clean-up). There is nothing left to import.
+- **ExternalSecrets refresh once a day.** After changing a 1Password item that the cluster reads, force a sync (`kubectl -n <ns> annotate externalsecret <name> force-sync=$(date +%s) --overwrite`) rather than waiting up to a day.
 
 ## Rollback
+
+This is the rollback as planned. After 2026-12-08 it does not apply as written. Neon was never frozen, so step 3 has nothing to lift. The old records are gone, so step 2 cannot patch them: it would be removing the two names from `casper`'s `dns.tf` and recreating each `CNAME` by hand, with the old targets from `dns-before.json` if that file was taken. Nothing in this repository records whether it was.
 
 Possible until the clean-up deletes the Vercel projects or Neon. It loses every write made on `tom` since the freeze, so the door closes in practice at the first write the group would not redo. In this order:
 
@@ -371,3 +402,5 @@ Success: pkmn's `/api/me` answers the owner, allowed, `200`; home's answers the 
 | The Showdown client says "Your verification signature was invalid." | Step 10 not done or not synced: the server's `login-public-key` is not the pair of `showdown-login-key`. |
 | Zombies or the DJ panel cannot sign in ("Invalid callbackURL") | Home's `TRUSTED_ORIGINS` lacks their origin. |
 | `pkmn-api` logs `file sweep failed` | The bucket key or region is wrong in `Enbraile - Pkmn API`. |
+| A name keeps serving Traefik's default certificate once it resolves to `casper` | Traefik made its one attempt before the name resolved, as on 2026-12-08 when the blueprint was merged before the records existed, and it does not retry. Restart Traefik on `casper` (in `/srv/pangolin`, `docker compose restart traefik`, with SSH opened as `dloez`'s `create-casper.md` says). The restart makes it try again, within Let's Encrypt's five failed validations per name an hour. The wildcard `*.enbraile.vip` that the owner chose for `casper`'s `dns.tf` on 2026-12-08, being prepared in `dloez`, makes every name resolve before its blueprint entry exists. |
+| Every ExternalSecret reads `SecretSyncedError`, and the `casper` workflow's plan fails reading 1Password | The account's service accounts have spent 1Password's daily cap of 1,000 requests. Wait for it to reset; apply an urgent `casper` change from the owner's machine. Since `dloez` PR #56 each ExternalSecret refreshes once a day; force one sync after a change rather than shortening the interval. |

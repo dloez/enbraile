@@ -4,7 +4,7 @@ An MCP server that lets Claude Code use the [pkmn Site](site.md) as an admin doe
 
 ## Where It Runs
 
-The site serves the MCP itself, at `/api/mcp`, from the same Vercel Function as the rest of the API (`api/_lib/mcp.ts`). It uses the MCP SDK's Streamable HTTP transport, stateless: each `POST` builds a fresh server and transport, answers in JSON, and keeps nothing between requests. `GET` and `DELETE` answer 405.
+The site serves the MCP itself, at `/api/mcp`, from the same process as the rest of the API (`api/_lib/mcp.ts`). It uses the MCP SDK's Streamable HTTP transport, stateless: each `POST` builds a fresh server and transport, answers in JSON, and keeps nothing between requests. `GET` and `DELETE` answer 405.
 
 Claude Code reaches it through two `http` entries in the root `.mcp.json`:
 
