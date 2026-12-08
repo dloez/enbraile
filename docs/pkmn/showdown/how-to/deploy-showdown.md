@@ -7,7 +7,7 @@ Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and 
 - Admin access to the GitHub repository and `gh` signed in.
 - `kubectl` and `flux` pointed at `tom`, and the `dloez` repository.
 - The Tailscale admin console, with MagicDNS and HTTPS Certificates already on for the Enbraile bot ([How to Run and Deploy the Bot → Set It Up Once](../../../home/bot/how-to/run-and-deploy-the-bot.md#set-it-up-once)).
-- The external-dns install on `tom` (`homelab/infrastructure/platform/config/external-dns.yaml` in `dloez`), which writes the `enbraile.vip` records, and the owner's 1Password.
+- The owner's 1Password.
 
 ## Steps
 
