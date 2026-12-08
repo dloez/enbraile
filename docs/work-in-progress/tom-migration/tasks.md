@@ -244,11 +244,7 @@ Not ours: the test resource's certificate left on `casper` is a task in `dloez`'
 
 ## Remove zombies
 
-The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Until this entry runs, zombies keeps running where it is, on Vercel with its own Neon project, signing in through home, which is why home's production `TRUSTED_ORIGINS` still names `https://zombies.enbraile.vip` at the cutover.
-
-The owner's answers (2026-12-08):
-
-- **Everything of zombies goes**, with git history as the record: `zombies/` (site, bot module, maps, calibration), `docs/zombies/`, the idea `docs/work-in-progress/zombies-coach/`, the skills `ee-coach` and `watch-run`, `.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
+The owner is dropping the zombies part: it did not work as intended (owner, 2026-12-08). So zombies is not ported to SQLite and does not move to `tom`; it is taken out, and what the migration planned for it goes with it. Since 2026-12-08 nothing serves zombies: its record, its Vercel project, its workflow and its Neon project are deleted. What is left is its code, its docs, its part of the bot, and `https://zombies.enbraile.vip` in home's production `TRUSTED_ORIGINS`.github/workflows/zombies-site.yml`, and their rows in `docs/index.md`, the work-in-progress index and the root `CLAUDE.md`.
 - **The bot's voice code stays**, since the group will probably use it again, and it must not reference zombies, as it should not have from the start: the bot's base is generic and gives every module voice, transcriptions, the wake word and the like; a module holds what is specific. So hearing, speech and transcripts stay in `home/` (the bot and `home/voice`), made module-neutral wherever they name zombies, its routes or its characters, and the zombies module itself goes with its logic, its wake words and the Richtofen voice.
 - **Nothing is kept:** no export of the maps, hint ladders, recorded runs or calibration notes before the database is deleted.
 - Outside the repository, by the owner: the Vercel project `enbraile-zombies` and its domain, zombies' Neon project, the `zombies.enbraile.vip` DNS record, and its secrets in 1Password, Vercel and GitHub. The Anthropic API key and the voice worker stay only if the kept voice code needs them: say which does.
@@ -320,11 +316,13 @@ The owner decided on 2026-12-07 that the DJ panel's API moves too, and when: aft
 
 The live socket keeps going from the browser to the bot through Funnel, so this entry needs no proxied WebSockets.
 
+Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbraile-dj`, `.github/workflows/dj-panel.yml` and `dj/panel/vercel.json` are gone, and `dj.enbraile.vip` falls under the wildcard `*.enbraile.vip` to `casper`. With this move the bot stops storing voice transcripts (owner, 2026-12-08): the transcripts bucket `discord-voice-transcriptions-enbraile` and its B2 key go, with the bot's `b2-*` fields in `discord-bot-enbraile`.
+
 **Do:**
 - [ ] A container for `dj/panel`'s API and a frontend image like pkmn's, same-origin, both built by one image workflow. `BOT_URL` and `ROOT_URL` point in-cluster.
-- [ ] Manifests in `dloez`, prepared as pull requests with what they touch announced. `dj.enbraile.vip` moves from Vercel as pkmn's name did: TTL lowered beforehand, Cloudflare's batch request, the blueprint entry only once the name answers `casper`, and the import into `dns.tf` after the owner's check.
+- [ ] Manifests in `dloez`, as a pull request, with the blueprint entry `dj` for `dj.enbraile.vip`; the wildcard already points the name at `casper`, so no DNS change.
 - [ ] Add the panel's `/assets/` to the cache on `casper`.
-- [ ] Retire, after the owner's check: the Vercel project `enbraile-dj`, `.github/workflows/dj-panel.yml` and `dj/panel/vercel.json`.
+- [ ] Stop storing transcripts: the bot's code that uploads them to B2 goes, keeping hearing, speech and the wake word in the bot's base; then, with the owner's yes, the bucket `discord-voice-transcriptions-enbraile`, its key `discord-voice-transcriptions-enbraile` and the `b2-*` fields of `discord-bot-enbraile` (with their `remoteRef`s in `dloez`'s `dj.yaml`). Update [The Enbraile Bot → Transcripts](../../home/bot/explanation/bot.md#transcripts).
 - [ ] Update [The DJ Panel](../../dj/panel/explanation/panel.md): how it runs, and the decisions that name Vercel Hobby's limits and Vercel with `dj` as a DNS-only record.
 
 **Acceptance:**
@@ -332,9 +330,9 @@ The live socket keeps going from the browser to the bot through Funnel, so this 
 - Human-run: the owner plays, skips and queues a song from the panel during a call, and the live socket stays open.
 - Reuse: the bot's `INTERNAL_SECRET` pattern as it stands; the other apps' containers, frontend images and workflows.
 - Neighbors: the zombies entry before.
-- Forbidden: moving the bot or its Funnel in this entry; the blueprint entry before the name points at `casper`.
+- Forbidden: moving the bot or its Funnel in this entry; removing the bot's hearing, speech or wake word with the transcripts.
 
-**Touches:** `dj/panel/`, `.github/workflows/`, `docs/dj/panel/`, `docs/general/`
+**Touches:** `dj/panel/`, `home/bot/`, `.github/workflows/`, `docs/dj/panel/`, `docs/home/bot/`, `docs/general/`
 **After:** Clean up after pkmn's cutover; Cache the immutable files on casper
 
 ## Clean up what the rest of the migration left behind
