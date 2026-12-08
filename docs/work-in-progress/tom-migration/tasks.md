@@ -9,7 +9,7 @@ The order is the agent's proposal of 2026-12-07, reasoned from what each entry n
 Remaining:
 
 - [ ] The first league battle recorded from `tom`: Series 2's first league or cup game shows the server's finish reaching `pkmn.enbraile.vip/api/showdown/battles` through `casper` (a `showdown_battle` row `recorded`). The rest of the Showdown checks passed on 2026-12-08 (owner): signing in with the new key from a match page's Play link, and the client on `tom`. Series 1 had no game left to play, and the last recorded battle is the cup final's of 2026-12-06. The swap itself was done on 2026-12-08: `login-public-key` in `Enbraile - Showdown` holds the public half of pkmn's `showdown-login-key` (same fingerprint, checked in the cluster), the server restarted with it, and the copy in `Enbraile - Pkmn API` was deleted.
-- [ ] The rest of Acceptance below: the 05:00 UTC backup of 2026-12-09 including `home-api-data` and `pkmn-api-data`, a game night, a LaLiga match. The admin flows ran against production on 2026-12-08 (series page, a PC, the cup final's match page, a download, and an upload as a Gym 8 snapshot of `dloez` then deleted); the 04:00 UTC sweep of 2026-12-10 deletes any object of that upload left in the bucket, which `pkmn-api`'s `file sweep` line shows.
+- [ ] The rest of Acceptance below: the 05:00 UTC backup of 2026-12-09 including `home-api-data` and `pkmn-api-data`. The game night and the LaLiga match checks were dropped (owner, 2026-12-08). The admin flows ran against production on 2026-12-08 (series page, a PC, the cup final's match page, a download, and an upload as a Gym 8 snapshot of `dloez` then deleted); the 04:00 UTC sweep of 2026-12-10 deletes any object of that upload left in the bucket, which `pkmn-api`'s `file sweep` line shows.
 
 Production moves in one window. Home's and pkmn's APIs and their data move to `tom` together, each to its own database, with the sign-in split done in the conversion. Their frontends move with them, so `enbraile.vip` and `pkmn.enbraile.vip` stop pointing at Vercel and point at `casper`. Each page then shares its origin with its API: no CORS, no API hostname of its own and no Vercel rewrite ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel), [Discovery → Calling the API](discovery.md#calling-the-api)). Fixing forward is the plan. Until [Clean up after pkmn's cutover](#clean-up-after-pkmns-cutover) deletes the Vercel projects, putting the two records back is a rollback, at the cost of every write made on `tom` since the freeze ([Discovery → The Cutover and Monitoring](discovery.md#the-cutover-and-monitoring)).
 
@@ -89,8 +89,6 @@ Production moves in one window. Home's and pkmn's APIs and their data move to `t
   - The precondition holds, checked before the freeze.
   - The owner and a second player stay signed in across the window. They sign in from Discord on `enbraile.vip`, and open pkmn, zombies and DJ (the last two still on Vercel, asking `https://enbraile.vip/api/me` as before).
   - They play a league game on the private Showdown, signed by the new key, and see it recorded.
-  - They do a game night.
-  - During a LaLiga match, both names load.
 - Reuse: staging's manifests, images and conversion scripts with `scripts/drop-neon-options.ts`; the staging how-tos' load step; `dloez`'s how-to for exposing a service.
 - Neighbors: the private Showdown's production setup ([How to Deploy the Private Showdown](../../pkmn/showdown/how-to/deploy-showdown.md)).
 - Forbidden:
