@@ -74,7 +74,7 @@ signOut.onclick = async () => {
 };
 
 (async () => {
-  const response = await fetch("/api/me");
+  const response = await fetch("/api/me?refresh=1");
   const body = response.ok ? await response.json() : { user: null };
   if (body.user) {
     let recent = false;

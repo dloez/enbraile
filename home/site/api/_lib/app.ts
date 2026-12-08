@@ -16,8 +16,13 @@ app.get("/health", (c) => {
 
 app.get("/me", async (c) => {
   c.header("cache-control", "private, no-store");
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const { headers, response: session } = await auth.api.getSession({
+    headers: c.req.raw.headers,
+    query: { disableRefresh: c.req.query("refresh") !== "1" },
+    returnHeaders: true,
+  });
   if (!session) return c.json({ user: null }, 401);
+  for (const cookie of headers.getSetCookie()) c.header("set-cookie", cookie, { append: true });
   const discord = db
     .select({ accountId: account.accountId })
     .from(account)
