@@ -226,7 +226,7 @@ npm run dex-es -- apply translated.json
 
 In the code on `main` the API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)); to run it at once, `npm run sweep` from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables, or `node dist/sweep.mjs` in the container ([How to Run the Site's API on tom](run-the-api-on-tom.md), Verification). Both print the keys deleted and how many objects were kept.
 
-In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`. The frozen Vercel project's own Cron Job must never run again: against Neon it would delete every file uploaded since the cutover.
+In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`. The frozen Vercel project's own Cron Job is disabled, with the project paused (owner, 2026-12-08), and must never run again: against Neon it would delete every file uploaded since the cutover.
 
 ### Wipe the imported data
 

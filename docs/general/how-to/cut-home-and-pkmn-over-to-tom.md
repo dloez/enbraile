@@ -10,7 +10,7 @@ The window ran on 2026-12-08. The steps below are the plan as written before it,
 
 Home and pkmn run on `tom` from the converted files of the final dump of 2026-12-08, every table `same`, both volumes backed up as `cutover-home` and `cutover-pkmn` before either API opened them. Both names serve Let's Encrypt certificates, and the owner found both sites working and still signed in. Where it differed from the plan:
 
-- **No freeze and no TTL lowering.** The owner had the old site paused, with no usage, so before-window step 7's TTL change and window step 3's freeze were not done.
+- **No freeze and no TTL lowering.** The owner had paused pkmn's Vercel project and disabled its cron jobs, and the old site had no usage, so before-window step 7's TTL change and window step 3's freeze were not done.
 - **The old records were deleted, not edited.** The owner deleted the hand-made Cloudflare records rather than patching them, and deleted `dj.enbraile.vip` and `zombies.enbraile.vip` too, on purpose: the DJ panel's page is down until its own move.
 - **The names are `A` and `AAAA` records pointing at `casper`, not `CNAME`s to `pangolin.enbraile.vip`.** They are two lines in `casper`'s `dns.tf` in `dloez` (PR #55), DNS-only, TTL 300, so the clean-up has no records to import.
 - **The blueprint went in before the names resolved.** The blueprint entries (PR #53, the plan's D) were merged before the DNS records existed, so Traefik's one attempt at each certificate failed. Only a restart of Traefik on `casper` made it try again ([Troubleshooting](#troubleshooting)).
