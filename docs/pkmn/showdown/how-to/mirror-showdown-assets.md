@@ -30,11 +30,14 @@ The first run lists the trees, then copies about 56,000 files, 16 at a time; it 
 
 ### 3. Point the client at it (production only, once)
 
-```sh
-gh variable set SHOWDOWN_ASSETS_URL --body https://s3.<region>.backblazeb2.com/showdown-assets-enbraile
+The production client's Deployment, `showdown-web` in `homelab/apps/tom/showdown.yaml` in `dloez`, sets the mirror's URL as an environment variable, which its nginx reads at start:
+
+```yaml
+- name: SHOWDOWN_ASSETS_URL
+  value: https://s3.<region>.backblazeb2.com/showdown-assets-enbraile
 ```
 
-The client's nginx sends `/sprites/` and `/audio/` to this URL once the client is served from `tom`; its workflow and image come with that move ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)). Until 2026-12-08 the client's Vercel rewrites did, and the production client is not served meanwhile. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
+The client's nginx sends `/sprites/` and `/audio/` that the build does not ship to this URL once the Deployment runs ([How to Deploy the Private Showdown → Build and Serve the Client](deploy-showdown.md#6-build-and-serve-the-client)). The repository variable `SHOWDOWN_ASSETS_URL` held it for the client's Vercel rewrites until 2026-12-08; nothing reads that variable now. Locally the client already points at the MinIO bucket (`SHOWDOWN_ASSETS_URL` in `pkmn/site/compose.yaml`).
 
 ### 4. Refresh it
 

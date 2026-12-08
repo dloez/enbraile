@@ -63,3 +63,17 @@ RUN apk add --no-cache openssl
 COPY pkmn/showdown/client/local-cert.sh /docker-entrypoint.d/05-local-cert.sh
 COPY pkmn/showdown/client/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=client-build /out /usr/share/nginx/html
+
+FROM client-build AS client-web-files
+RUN find /out -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.txt' \) -size +1k -exec gzip -9 -k {} +
+
+FROM nginxinc/nginx-unprivileged:1.29.8-alpine AS client-web
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
+    NGINX_ENVSUBST_FILTER='^(SITE_API_URL|SHOWDOWN_ASSETS_URL|NGINX_LOCAL_RESOLVERS)$'
+COPY <<'CONF' /etc/nginx/conf.d/default.conf
+include /tmp/web.conf;
+CONF
+COPY pkmn/showdown/client/web.conf.template /etc/nginx/templates/web.conf.template
+COPY --from=client-web-files /out /usr/share/nginx/html
+EXPOSE 8080

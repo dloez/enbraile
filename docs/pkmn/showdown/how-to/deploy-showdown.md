@@ -1,6 +1,6 @@
 # How to Deploy the Private Showdown
 
-Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and the client at `showdown.enbraile.vip`, signing players in through `pkmn.enbraile.vip`. The client has not been served since its Vercel project was deleted on 2026-12-08; serving it from `tom` is pending its move ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)), so its parts below say what the move leaves to do. Every step here is the owner's, since each needs an account the repository does not hold. How the pieces fit is in [The Private Showdown → In Production](../explanation/showdown.md#in-production).
+Put the private Showdown live: the server on `tom` behind Tailscale Funnel, and the client at `showdown.enbraile.vip`, signing players in through `pkmn.enbraile.vip`. The client has not been served since its Vercel project was deleted on 2026-12-08; it is built as the image `enbraile-showdown-web` and is served from `tom` once step 6 runs it there ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)). Every step here is the owner's, since each needs an account the repository does not hold. How the pieces fit is in [The Private Showdown → In Production](../explanation/showdown.md#in-production).
 
 ## Prerequisites
 
@@ -48,7 +48,7 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
    - no volume: the server keeps nothing it cannot rebuild ([The Private Showdown → In Production](../explanation/showdown.md#in-production));
    - resources: the server idled at 293 MiB on amd64 on 2026-11-30, so a 384 Mi request and a 1 Gi limit are a starting point to adjust after a game night;
    - the Funnel pod's hostname to `showdown`, funnelling to the server's Service on port 8000; its `tag:showdown` comes from step 2's auth key.
-2. Add no DNS record for `showdown.enbraile.vip`: the wildcard `*.enbraile.vip` in `casper`'s `dns.tf` points it at the front door, and its blueprint entry comes with the client's move. A record of its own would hide it from the wildcard; it had one until 2026-12-08, a `DNSEndpoint` here pointing it at Vercel.
+2. Add no DNS record for `showdown.enbraile.vip`: the wildcard `*.enbraile.vip` in `casper`'s `dns.tf` points it at the front door, and its blueprint entry comes in step 6. A record of its own would hide it from the wildcard; it had one until 2026-12-08, a `DNSEndpoint` here pointing it at Vercel.
 3. Copy `homelab/clusters/tom/dj-image-automation.yaml` to `homelab/clusters/tom/showdown-image-automation.yaml`, pointing it at `ghcr.io/dloez/enbraile-showdown` with dj's tag filter (`main-<UTC timestamp>-<short sha>`) and dj's update path, the whole `homelab/apps/tom` directory.
 4. Push. Flux creates the namespace, the secret and both pods. The server pod waits for an image until step 5.
 
@@ -56,13 +56,19 @@ Model them on the bot's, which already run a process behind a Funnel pod and kee
 
 Push `main` touching `pkmn/showdown/`, or run it by hand: `gh workflow run pkmn-showdown.yml`. The `showdown image` workflow builds the server for arm64 and pushes `ghcr.io/dloez/enbraile-showdown:main-<UTC timestamp>-<short sha>`. On the first push, make the new package public, as `enbraile-dj-bot` is: `tom` has no pull secret. Flux then commits the tag to `dloez` and starts the pod. Follow it with `flux get images policy showdown` and `kubectl -n showdown rollout status deploy/showdown`.
 
-### 6. Set the repository variables for the client
+### 6. Build and serve the client
 
-```sh
-gh variable set SHOWDOWN_SERVER_HOST --body showdown.<tailnet>.ts.net
-```
+1. Set the server's address for the client's build:
 
-`SHOWDOWN_SERVER_HOST` is the Funnel address from step 4, which the client is built to connect to on port 443. Make the sprite and sound mirror ([How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md), steps 1 and 2) and set the second variable, `SHOWDOWN_ASSETS_URL`, as its step 3 says. Neither is secret, but each is only known once the pod or the bucket exists. Building and serving the client from them is pending its move to `tom` ([tom Migration → Serve the Showdown client from tom](../../../work-in-progress/tom-migration/tasks.md#serve-the-showdown-client-from-tom)), which adds its workflow and image; until then nothing reads them.
+   ```sh
+   gh variable set SHOWDOWN_SERVER_HOST --body showdown.<tailnet>.ts.net
+   ```
+
+   It is the Funnel address from step 4, which the client is built to connect to on port 443. It is not secret, but it is only known once the pod exists.
+2. Make the sprite and sound mirror ([How to Mirror Showdown's Sprites and Sounds](mirror-showdown-assets.md), steps 1 and 2); step 3 there gives its URL.
+3. Build the image: push `main` touching `pkmn/showdown/`, or `gh workflow run pkmn-showdown-web.yml`. The `showdown web image` workflow builds the `client-web` target for arm64 and pushes `ghcr.io/dloez/enbraile-showdown-web:main-<UTC timestamp>-<short sha>`, failing, naming the variable, while `SHOWDOWN_SERVER_HOST` is unset. On the first push, make the package public, as in step 5.
+4. In `dloez`, add to `homelab/apps/tom/showdown.yaml` the Deployment and Service `showdown-web`, modelled on `pkmn-web` in `homelab/apps/tom/pkmn.yaml`: the image under its own image policy marker, port 8080 named `http`, a readiness probe on `GET /`, user 101 with `runAsNonRoot`, `readOnlyRootFilesystem`, every capability dropped, and an `emptyDir` at `/tmp`. Its environment is `SITE_API_URL=http://pkmn-api.pkmn.svc.cluster.local:8080`, a fully-qualified name with no trailing slash, and `SHOWDOWN_ASSETS_URL`, the mirror's URL. Add its image automation as step 4 did the server's, and push. Check it in the cluster with `kubectl -n showdown port-forward svc/showdown-web 18080:8080`, then `/` and `/sprites/gen5/pikachu.png` on it.
+5. In `homelab/apps/tom/pangolin.yaml`, add the blueprint entry `showdown-web`: `full-domain: showdown.enbraile.vip`, targeting `showdown-web.showdown.svc.cluster.local:8080`, `sso-enabled: false`, its health check on `/`. The name already points at `casper` through the wildcard, so the certificate is issued once the entry reaches it.
 
 ### 7. Point the site at the server
 
@@ -79,7 +85,7 @@ Without it, the server sees every player at the Funnel pod's address. Showdown t
 
 ## Verification
 
-The checks on `showdown.enbraile.vip` wait for the client's move to `tom`; until then the name answers `404` from `casper`.
+The checks on `showdown.enbraile.vip` wait for step 6; until its blueprint entry exists the name answers `404` from `casper`.
 
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.<tailnet>.ts.net/` prints `200`. The first request after the pod starts is slow while it gets its certificate.
 - `curl -s -o /dev/null -w '%{http_code}' https://showdown.enbraile.vip/` prints `200`, and the page is Showdown's client.
@@ -95,11 +101,13 @@ The checks on `showdown.enbraile.vip` wait for the client's move to `tom`; until
 
 | Symptom | Fix |
 |---------|-----|
-| The client stays on "Loading..." or keeps trying to connect | `SHOWDOWN_SERVER_HOST` is wrong or the server pod is down: check `curl` on the Funnel URL, then set the variable and rebuild the client (its workflow comes with the move to `tom`). |
+| The client stays on "Loading..." or keeps trying to connect | `SHOWDOWN_SERVER_HOST` is wrong or the server pod is down: check `curl` on the Funnel URL, then set the variable and rebuild the client (`gh workflow run pkmn-showdown-web.yml`). |
 | Every name answers "Your verification signature was invalid." | The server's `login-public-key` is not the pair of the site's `SHOWDOWN_LOGIN_KEY`: redo step 1 and step 3, then restart the pod and the site's API. |
 | A ready league game's battle never starts, and the pod's log reads "League game for <id>: the site answered 401" | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: set both to one value, restart the pod and the site's API. |
 | The name box says "Sign in on the site first" while signed in on the site | The client's proxy is not carrying the cookie, or the site's `AUTH_COOKIE_DOMAIN` is not `enbraile.vip`: check the second `curl` above. |
 | The name box says "The site has no Showdown login key." | Step 7 was skipped, or the site's API has not restarted since. |
 | Upload and share replay pops up "This server's request IP … is not a registered server." | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: the site trusts an upload only with that secret as its `servertoken` ([Free Replays](../explanation/showdown.md#free-replays)). |
 | `showdown/admin/…` answers 503 naming `SHOWDOWN_SERVER_URL`, or 502 "The Showdown server did not answer" | Step 7's variable is unset or wrong, or the site's API was not restarted after it. A 401 from the server inside the answer means the two `SHOWDOWN_SECRET`s differ. |
-| The pod is stuck pulling its image | The `enbraile-showdown` package is not public (step 5). |
+| The pod is stuck pulling its image | The `enbraile-showdown` or `enbraile-showdown-web` package is not public (steps 5 and 6). |
+| Sprites and sounds answer `502`, and `kubectl -n showdown logs deploy/showdown-web` names the bucket's host | `SHOWDOWN_ASSETS_URL` is wrong, or the pod cannot resolve or reach the bucket. |
+| `action.php` and replays answer `502` while the page loads | `SITE_API_URL` is wrong or not fully qualified, or pkmn's API is down. |
