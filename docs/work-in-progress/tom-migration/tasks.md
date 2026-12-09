@@ -2,23 +2,6 @@
 
 The order is the agent's proposal of 2026-12-07, reasoned from what each entry needs ([Discovery → Where Things Run](discovery.md#where-things-run)); the owner can reorder it. The front door is built and verified ([Discovery → The Front Door as Built](discovery.md#the-front-door-as-built)). Exposing a new hostname below is one blueprint entry in `dloez`'s `homelab/apps/tom/pangolin.yaml` and one line in `casper`'s `dns.tf`, in one pull request, as `docs/homelab/how-to/expose-service-through-casper.md` in `dloez` says. Never look a new name up before its record exists. Since 2026-12-08 `dns.tf` holds a wildcard `*.enbraile.vip` pointing at `casper` ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)), and no name points at Vercel any more: the owner deleted the `dj` and `showdown` records, so each of those names already resolves to `casper` and needs only its blueprint entry once its app runs on `tom`. Moving a name off a record of its own was done with Cloudflare's batch request ([Discovery → The Production Names Today](discovery.md#the-production-names-today)). `dloez` is the owner's repository, and another session works in it: every entry that changes it prepares pull requests for the owner to merge, and says to the owner which files they touch before opening them.
 
-## Move Pangolin's dashboard to pangolin.dloez.dev
-
-Pangolin's dashboard and API are `casper`'s own, not an app of the group's, so they leave `enbraile.vip` for the owner's `dloez.dev`; the apps keep their names, since Pangolin's resource domain (`domains.domain1.base_domain` in `config.yml`) stays `enbraile.vip` (owner, 2026-12-09; first thing on 2026-12-09's session). Coordinate with the owner's `hardening` session, which also works on Pangolin's admin side.
-
-**Do:**
-- [ ] DNS: public A and AAAA records for `pangolin.dloez.dev` to `casper` in its OpenTofu root. An explicit record wins over `*.dloez.dev`, which points at `192.168.1.19` on the LAN. `casper`'s token and root cover only `enbraile.vip`: extend the token to `dloez.dev` (DNS:Edit, Zone:Read) or add one, the owner's call.
-- [ ] `dloez` PR 1, `casper` answers on both names: the dashboard and API routers in `dynamic_config.yml` for `pangolin.dloez.dev` beside the old ones; `config.yml`'s `dashboard_url`, CORS origin and gerbil's `base_endpoint` (read in Pangolin 1.27.2's source what each needs, and whether gerbil's change makes `casper-apply` restart everything).
-- [ ] `dloez` PR 2: the connector's Pangolin endpoint in `homelab/apps/tom/pangolin.yaml` points at `pangolin.dloez.dev`; check it reconnects.
-- [ ] `dloez` PR 3: the old `pangolin.enbraile.vip` routers and records go; every doc's `X-Casper-Revision` check and dashboard link moves to the new name, in both repositories.
-
-**Acceptance:**
-- Claude-run: `curl -sI https://pangolin.dloez.dev/` shows `X-Casper-Revision` under a Let's Encrypt certificate; the connector logs `Websocket connected` to the new name; every app answers 200 throughout; `pangolin.enbraile.vip` answers the 404 of unknown names after PR 3.
-- Human-run: the owner signs in to the dashboard at its new address.
-- Forbidden: removing the old name before the connector uses the new one (the tunnel, and every app, would go down).
-
-**Touches:** `docs/general/`, `docs/work-in-progress/tom-migration/`
-
 ## Cache the immutable files on casper
 
 `casper` plays the CDN's part for static files ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). A cache on it keeps the hashed, immutable files, so after the first request they no longer cross the home uplink and the tunnel. Traefik 3.7.20, which `casper` pins, has no cache of its own: the open-source middleware reference lists none (AddPrefix, BasicAuth, Buffering, Chain, CircuitBreaker, Compress, ContentType, DigestAuth, EncodedCharacters, Errors, ForwardAuth, GrpcWeb, Headers, IPAllowList, InFlightReq, PassTLSClientCert, RateLimit, RedirectScheme, RedirectRegex, ReplacePath, ReplacePathRegex, Retry, StripPrefix, StripPrefixRegex, Tap; read 2026-12-07). A caching plugin loaded through `experimental.plugins` would reach Pangolin's routers only through `traefik.additional_middlewares`, which applies to every router at once (`dloez`'s `docs/homelab/explanation/tom-casper-tunnel.md`, Rate limits and request size caps), and would run interpreted on every request on one CPU. The agent's proposal is the simplest thing that fits the stack: an nginx cache container in casper's Compose stack, reached by a router of its own for the immutable paths. The work is mostly a pull request in `dloez` (`homelab/apps/casper/`), with the docs here.
@@ -47,7 +30,7 @@ Pangolin's dashboard and API are `casper`'s own, not an app of the group's, so t
   - After a deploy of `pkmn-web`, the page loads its new chunks.
 - Human-run: the owner merges the pull request in `dloez` and, after a game night, reads the cache's size on disk and `docker stats` on `casper`.
 - Reuse: nginx as the frontends use it; `casper-sync`'s deploy; the file routers already in `dynamic_config.yml`.
-- Neighbors: `pangolin.enbraile.vip`'s routers in `dynamic_config.yml`.
+- Neighbors: the dashboard's routers in `dynamic_config.yml` (`pangolin.dloez.dev` since 2026-12-09).
 - Forbidden: caching `index.html`, any API answer, or any status but `200`; a cache with no size bound; a commercial CDN; a middleware added to every router for this.
 
 **Touches:** `docs/general/explanation/hosting.md`, `docs/work-in-progress/tom-migration/`
