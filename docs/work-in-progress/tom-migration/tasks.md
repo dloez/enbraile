@@ -19,17 +19,6 @@ Pangolin's dashboard and API are `casper`'s own, not an app of the group's, so t
 
 **Touches:** `docs/general/`, `docs/work-in-progress/tom-migration/`
 
-## Check the first nightly backup of home's and pkmn's volumes
-
-Home and pkmn run on `tom` since the cutover of 2026-12-08 ([How to Cut Home and pkmn Over to tom](../../general/how-to/cut-home-and-pkmn-over-to-tom.md)). Their volumes were backed up by hand as `cutover-home` and `cutover-pkmn`; Longhorn's nightly job at 05:00 UTC takes them for the first time on 2026-12-09.
-
-**Do:**
-- [ ] After 05:00 UTC on 2026-12-09, run [Check the Backups](../../general/how-to/cut-home-and-pkmn-over-to-tom.md#check-the-backups) with `home/home-api-data` and `pkmn/pkmn-api-data` included.
-
-**Acceptance:**
-- Claude-run: each of `home-api-data`, `pkmn-api-data` and `dj-data` shows a `lastBackupAt` after 05:00 UTC of 2026-12-09, and its backup reads `Completed`.
-- Human-run: none.
-
 ## Cache the immutable files on casper
 
 `casper` plays the CDN's part for static files ([Discovery → How the Frontends Leave Vercel](discovery.md#how-the-frontends-leave-vercel)). A cache on it keeps the hashed, immutable files, so after the first request they no longer cross the home uplink and the tunnel. Traefik 3.7.20, which `casper` pins, has no cache of its own: the open-source middleware reference lists none (AddPrefix, BasicAuth, Buffering, Chain, CircuitBreaker, Compress, ContentType, DigestAuth, EncodedCharacters, Errors, ForwardAuth, GrpcWeb, Headers, IPAllowList, InFlightReq, PassTLSClientCert, RateLimit, RedirectScheme, RedirectRegex, ReplacePath, ReplacePathRegex, Retry, StripPrefix, StripPrefixRegex, Tap; read 2026-12-07). A caching plugin loaded through `experimental.plugins` would reach Pangolin's routers only through `traefik.additional_middlewares`, which applies to every router at once (`dloez`'s `docs/homelab/explanation/tom-casper-tunnel.md`, Rate limits and request size caps), and would run interpreted on every request on one CPU. The agent's proposal is the simplest thing that fits the stack: an nginx cache container in casper's Compose stack, reached by a router of its own for the immutable paths. The work is mostly a pull request in `dloez` (`homelab/apps/casper/`), with the docs here.
