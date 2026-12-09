@@ -39,25 +39,102 @@ The order is the agent's proposal of 2026-12-07, reasoned from what each entry n
 
 pkmn's files move from B2 to a bucket store on `tom`, with B2 as their backup through Longhorn's backups of the store's volume ([Discovery → Files](discovery.md#files)). Nothing before this entry depends on it, so it runs whenever the owner wants it after the cutover. Browsers keep uploading and downloading straight from the bucket with presigned URLs, and the code keeps its `S3_*` variables.
 
-Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `dloez`'s `sully` root, whose name breaks that repository's naming convention. `sully` only reads it to restrict production's key `dloez-tom-pkmn-site` to it; importing it into `sully` or copying it to a `dloez-tom-pkmn-site` bucket is the owner's call after the cutover, a backlog task in `dloez` that this entry may make moot. Its deletes only hide files, so whichever store follows needs a rule that removes hidden versions.
+Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `dloez`'s `sully` root, whose name breaks that repository's naming convention. `sully` only reads it to restrict production's key `dloez-tom-pkmn-site` to it; importing it into `sully` or copying it to a `dloez-tom-pkmn-site` bucket is the owner's call after the cutover, a backlog task in `dloez` that this entry may make moot. Its deletes only hide files, so whichever store follows needs a rule that removes hidden versions: the store on `tom` keeps its bucket unversioned, so a delete removes the file, and its `setup` container refuses to go on if versioning is ever turned on. Deleted files still live in the volume's Longhorn backups for their 14 nights.
+
+**Prepared 2026-12-09** (the agent; nothing applied to the cluster):
+
+- **The store: PGSTY Silo, as [storage → A](storage.md#a-an-s3-compatible-store-on-tom) proposed, checked fit.** `pgsty/silo` is the maintained MinIO fork (AGPL-3.0, not archived, pushed 2026-12-09). Its latest release is `RELEASE.2026-12-07T07-00-00Z` (Helm chart 7.3.0, "a security … release"), published as a multi-arch image with `linux/arm64` (`docker.io/pgsty/silo@sha256:03a0c8c4…a293`, arm64 manifest `sha256:9087dbea…7c7d`). Per-bucket CORS is real: `PutBucketCors` in `cmd/api-router.go`, applied before the global fallback in `corsHandler`. Its `mc` has `mc cors set`, and buckets are unversioned unless asked. Nothing is declarative beyond the Helm chart's post-install jobs, which have no CORS key. So a `setup` container in the pod runs an idempotent `mc` script at every start instead. Run locally on amd64 only; arm64 was not run.
+- **[`dloez` #93](https://github.com/dloez/dloez/pull/93)** (draft), all in `homelab/`:
+  - `apps/tom/pkmn-files.yaml`: the store in namespace `pkmn`, beside its only user. It holds the ExternalSecret `pkmn-files`; the PVC `pkmn-files-data`, 20 Gi on `longhorn-encrypted`, which `nightly-backup` covers through Longhorn's `default` group with no label; the Deployment `pkmn-files`, `Recreate`, running Silo as uid 1000 with a read-only root, console off, global CORS fallback limited to `https://pkmn.enbraile.vip`, data under `/data/store` and probes on `/minio/health/ready` and `/live`; and the Service on 9000.
+  - `apps/tom/pkmn-files-setup.sh`, a ConfigMap generated in `kustomization.yaml`: it makes the bucket `pkmn-site-enbraile` (named like production's, so `S3_BUCKET` does not change) and the policy `pkmn-site-enbraile`, which covers only the calls `files.ts` makes: list the bucket and its multipart uploads; get, put, delete and abort under it. It also adds and attaches the API's user and sets B2's CORS rule.
+  - `apps/tom/pangolin.yaml`: the resource `pkmn-files` for `files.pkmn.enbraile.vip` on 9000, SSO off, with the two Spain-only rules after a first `deny` for path `/minio/*`, because the S3 port also serves Silo's admin API. The agent added that rule; the owner may drop it. Also the connector's egress to the pods on 9000.
+  - `dloez`'s docs (`architecture.md`, `tom-casper-tunnel.md`).
+  - The wildcard `*.enbraile.vip` answers the name, and it gets an HTTP-01 certificate of its own, since pkmn is not in the wildcard-certificate list.
+  - The size is the agent's guess: no doc records the B2 bucket's size, so the move's first step reads it.
+- **[`dloez` #94](https://github.com/dloez/dloez/pull/94)** (draft, merged in the middle of the move): `pkmn-api` gets the store's keys from `Enbraile - Pkmn Files`, `S3_ENDPOINT=http://pkmn-files.pkmn.svc.cluster.local:9000`, `S3_PUBLIC_ENDPOINT=https://files.pkmn.enbraile.vip` and `S3_REGION=us-east-1`.
+- **Size caps on `casper`: none blocks a part, and no change is needed.** Pangolin 1.27.2 and Traefik as configured set no body limit, and Badger never reads the body. CrowdSec works like this:
+  - The bouncer plugin v1.8.1 reads exactly `crowdsecAppsecBodyLimit` (10485760) bytes into AppSec's request and passes the whole body on (`appsecQuery` in `bouncer.go`).
+  - AppSec v1.8.2 drops a request only when the body it gets is larger than its `max_body_size`, 10 MiB by default (`readRequestBody`, `pkg/appsec/request.go`).
+  - Locally, behind casper's Traefik v3.7.20, plugin settings and CrowdSec v1.8.2: four parallel 16 MiB parts, of random bytes and of a real save zip, each answered `200` in under a second, with no decision.
+  - With the plugin's limit raised to 20 MiB, every part answered `403`, AppSec logging `request body exceeds limit 10485760 bytes, will drop request`. So raising one limit without the other would break uploads.
+  - Not measured: the same on casper's one CPU against the plugin's 10 s timeout. Step 2 below checks it.
+  - CrowdSec on `casper` belongs to the hardening session, so any change there is the owner's call.
+- **Signing host:** one variable, `S3_PUBLIC_ENDPOINT`, signs only `partUrl` and `downloadUrl`, recorded in [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions). Its measurement: a URL signed for the store's own name answered `403 SignatureDoesNotMatch` through a proxy on another name, and a URL signed for the proxy's name answered `200`.
+- **Local proof (2026-12-09):** the store, the same setup script and the limited key, behind the CrowdSec Traefik above on another host. The site in a scratch worktree on `http://localhost:5181` (5173 was taken by another process) had `S3_ENDPOINT=http://localhost:9100` and `S3_PUBLIC_ENDPOINT=http://127.0.0.1:9101`, and the bucket's CORS rule allowed `http://localhost:5181`. What it showed:
+  - Seeding uploaded the stand-in game through the public endpoint.
+  - Red uploaded `MIRAMEEE-save.zip` (2.1 MB, one part) as Hall of Fame and a 42 MB copy padded to three parts (16, 16 and 10 MiB). Every `PUT` went to `127.0.0.1:9101` and answered `200` with its `ETag`, and both were ingested.
+  - Red downloaded the series' game zip and the rolled save from the same host.
+  - `mc cat` of each object matched its source byte for byte, and the snapshot row names the save's key.
+  - A preflight from another origin got `403` with no CORS headers.
+  - The limited key could not make a bucket or read admin info.
+  - A deleted object left no version behind.
 
 **Do:**
-- [ ] The store (owner, in `dloez`): PGSTY Silo, as [storage → A. An S3-compatible Store on tom](storage.md#a-an-s3-compatible-store-on-tom) proposes, on a `longhorn-encrypted` volume that Longhorn's recurring backups cover. A bucket named like production's, a key limited to it, and the CORS rule B2 has: `PUT`, `GET` and `HEAD`, headers `*`, `ETag` exposed, max age 3600, for origin `https://pkmn.enbraile.vip` ([How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), step 6).
-- [ ] A hostname such as `files.pkmn.enbraile.vip` to its S3 port. Any global size cap on `casper` must let a 16 MiB part through: parts are at least 16 MiB, four at once (`pkmn/site/shared/upload.ts`).
-- [ ] Settle the signing host: a URL signed for the in-cluster name fails at the public one. Either the API signs and calls through the public name, or one variable names the public endpoint that only `partUrl` and `downloadUrl` sign with. Name it in `.env.example`, and record the choice with its measurement in [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage).
-- [ ] Move the files: `rclone sync` from B2, switch `S3_*` and let the pod restart, then `rclone copy` once more for anything uploaded in between; compare object counts and total size.
+- [x] The store, its key and CORS rule, on a `longhorn-encrypted` volume: prepared in `dloez` #93.
+- [x] The hostname `files.pkmn.enbraile.vip` to its S3 port, with no cap on `casper` in a part's way: #93, and the CrowdSec finding above.
+- [x] The signing host: `S3_PUBLIC_ENDPOINT` in `pkmn/site/api/_lib/files.ts`, `.env.example` and the docs.
+- [ ] Owner: create the 1Password item `Enbraile - Pkmn Files` in `Homelab - Tom` with four fields of your own values (`openssl rand -hex 24` each for the secrets): `root-user`, `root-password` (the store's admin), `api-key-id` and `api-secret-key` (the API's user).
+- [ ] Owner: merge #93. Then check:
+  - `kubectl -n pkmn get pods -l app=pkmn-files` shows `2/2`.
+  - `kubectl -n pkmn logs deploy/pkmn-files -c setup` ends `store/pkmn-site-enbraile is set up`.
+  - Pangolin's log shows the blueprint applied.
+  - `curl -sI https://files.pkmn.enbraile.vip/minio/health/live` answers `403` (the path rule).
+  - A preflight answers `200` for the allowed origin and `403` for any other:
+
+    ```sh
+    curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enbraile.vip' -H 'Access-Control-Request-Method: PUT' https://files.pkmn.enbraile.vip/pkmn-site-enbraile/x
+    ```
+- [ ] The move, below, with #94 at its step 5.
+- [ ] Afterwards, through `verify-site` against production: an upload and a download. Then the owner restores `pkmn-files-data` once from its Longhorn backup ([`dloez`'s test a restore](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/test-tom-restore.md)).
+
+**The move** (owner and agent together; not before #93 runs and the `enbraile` commit with `S3_PUBLIC_ENDPOINT` is deployed). Run it from the owner's machine, signed in to 1Password (`op`), with `kubectl` on `tom`. Keep it away from the 04:00 UTC sweep and the 05:00 UTC backup, and do it when nobody is uploading: an upload that starts on B2 cannot finish on the store. B2's key is the one production uses now, `sully`'s `dloez-tom-pkmn-site` (read and list only matter here), from the `b2-key-id`, `b2-application-key` and `b2-region` fields of `Enbraile - Pkmn API`. The store's key is the API's user from `Enbraile - Pkmn Files`.
+
+1. **Reach the store and set up rclone** (rclone 1.76.0, pinned by digest, in Docker on the host network). The copy goes straight from B2 to the store's port-forward on the home LAN, never through `casper`. `--transfers 2` and `--bwlimit 20M` spare `worker1`'s drive, which stalls under sustained writes:
+
+   ```sh
+   kubectl -n pkmn port-forward svc/pkmn-files 19000:9000 &
+   V='op://Homelab - Tom'
+   region=$(op read "$V/Enbraile - Pkmn API/b2-region")
+   cat >/tmp/rclone.env <<ENV
+   RCLONE_CONFIG_B2_TYPE=s3
+   RCLONE_CONFIG_B2_PROVIDER=Other
+   RCLONE_CONFIG_B2_ENDPOINT=https://s3.$region.backblazeb2.com
+   RCLONE_CONFIG_B2_REGION=$region
+   RCLONE_CONFIG_B2_ACCESS_KEY_ID=$(op read "$V/Enbraile - Pkmn API/b2-key-id")
+   RCLONE_CONFIG_B2_SECRET_ACCESS_KEY=$(op read "$V/Enbraile - Pkmn API/b2-application-key")
+   RCLONE_CONFIG_TOM_TYPE=s3
+   RCLONE_CONFIG_TOM_PROVIDER=Minio
+   RCLONE_CONFIG_TOM_ENDPOINT=http://127.0.0.1:19000
+   RCLONE_CONFIG_TOM_REGION=us-east-1
+   RCLONE_CONFIG_TOM_ACCESS_KEY_ID=$(op read "$V/Enbraile - Pkmn Files/api-key-id")
+   RCLONE_CONFIG_TOM_SECRET_ACCESS_KEY=$(op read "$V/Enbraile - Pkmn Files/api-secret-key")
+   RCLONE_S3_NO_CHECK_BUCKET=true
+   ENV
+   chmod 600 /tmp/rclone.env
+   rc() { docker run --rm --network host --env-file /tmp/rclone.env docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 "$@"; }
+   ```
+
+2. **Size it, and check the parts on the real path.** `rc size b2:pkmn-site-enbraile` lists current versions only, so hidden (deleted) files are neither counted nor copied. If it is over about 15 GiB, raise the PVC's request in `pkmn-files.yaml` first. Then check that four parallel 16 MiB parts pass `casper`'s CrowdSec on its one CPU, by sending them through the public name as the browsers will: `head -c 64M /dev/urandom >/tmp/parts.bin`, then `docker run --rm --network host --env-file /tmp/rclone.env -e RCLONE_CONFIG_PUB_TYPE=s3 -e RCLONE_CONFIG_PUB_PROVIDER=Minio -e RCLONE_CONFIG_PUB_ENDPOINT=https://files.pkmn.enbraile.vip -e RCLONE_CONFIG_PUB_REGION=us-east-1 -e RCLONE_CONFIG_PUB_ACCESS_KEY_ID -e RCLONE_CONFIG_PUB_SECRET_ACCESS_KEY -v /tmp/parts.bin:/parts.bin:ro <the same image> copyto /parts.bin pub:pkmn-site-enbraile/scratch/parts.bin --s3-chunk-size 16M --s3-upload-concurrency 4 -vv`, with the two keys exported from the `TOM` values. It must finish with no `403`, and `cscli decisions list` on `casper` must stay empty. Then `rc delete tom:pkmn-site-enbraile/scratch` and `rm /tmp/parts.bin`.
+3. **First copy**, with the API still on B2: `rc sync b2:pkmn-site-enbraile tom:pkmn-site-enbraile --transfers 2 --bwlimit 20M --progress`. The bucket on the store is new, so `sync` deletes nothing there.
+4. **Compare:** `rc size b2:pkmn-site-enbraile` and `rc size tom:pkmn-site-enbraile` give the same object count and total size, and `rc check b2:pkmn-site-enbraile tom:pkmn-site-enbraile --one-way --size-only` reports no differences. B2's large files carry SHA-1 and the store's MD5, so sizes are what can be compared.
+5. **Switch:** merge #94. Check that `kubectl -n pkmn get externalsecret pkmn-api-enbraile` synced after the merge, then run `kubectl -n pkmn rollout restart deploy/pkmn-api` and `kubectl -n pkmn rollout status deploy/pkmn-api`. A few seconds of `503`.
+6. **Second copy, never sync:** `rc copy b2:pkmn-site-enbraile tom:pkmn-site-enbraile --transfers 2 --progress` picks up anything uploaded to B2 since step 3. From here the store is the source of truth, and a `sync` would delete what players upload to it. A file deleted on B2 between steps 3 and 5 stays on the store, and the next sweep removes it once it is a day old and no row names it.
+7. **Compare again** as in step 4. The store may now hold more than B2, never less. Then `kill %1`, `rm /tmp/rclone.env`.
+8. **Check production:** a new upload's part `PUT` goes to `files.pkmn.enbraile.vip` and answers `200`, and a series' game download works (`verify-site` against production). The next morning, `kubectl -n pkmn logs deploy/pkmn-api` shows the 04:00 sweep against the store, deleting only unreferenced keys.
+
+**Rollback** until B2 is retired: revert #94 and restart `pkmn-api`. B2 still holds every file up to the switch; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`.
 
 **Acceptance:**
 - Claude-run:
-  - On the local stack with a scratch bucket on the store whose CORS rule allows `http://localhost:5173` (production's bucket never allows that origin), through `verify-site`: upload a save zip as Red and download a game zip, then read both back in the bucket.
+  - On the local stack with a scratch bucket on the store whose CORS rule allows the dev origin (production's bucket never allows it), upload a save zip as Red and download a game zip, then read both back in the bucket. Done 2026-12-09, above.
   - `rclone size` of B2 and of the store match after the move.
   - Through `verify-site` against production: an upload and a download.
-- Human-run: the owner applies the manifests, makes the keys, and restores the store's volume once from its Longhorn backup.
-- Reuse: `pkmn/site/api/_lib/files.ts` as it stands; the CORS rule above.
-- Neighbors: the local MinIO in `pkmn/site/compose.yaml`, which plays the same role.
+- Human-run: the owner creates the 1Password item, merges #93 and #94, and restores the store's volume once from its Longhorn backup.
+- Reuse: `pkmn/site/api/_lib/files.ts`; the CORS rule above.
+- Neighbors: the local MinIO in `pkmn/site/compose.yaml`, which plays the same role. It stays: the image `pgsty/minio` stopped at `RELEASE.2026-08-04T00-00-00Z` with the rename, and moving the local stack to `pgsty/silo` is a separate change.
 - Forbidden: a public-read bucket; routing uploads through the API; deleting the B2 buckets in this entry.
 
-**Touches:** `pkmn/site/api/_lib/files.ts`, `pkmn/site/.env.example`, `docs/pkmn/site/explanation/site.md`, `docs/general/explanation/hosting.md`
+**Touches:** `pkmn/site/api/_lib/files.ts`, `pkmn/site/scripts/target.ts`, `pkmn/site/.env.example`, `docs/pkmn/site/explanation/site.md`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/general/explanation/hosting.md`
 
 ## Retire Neon
 

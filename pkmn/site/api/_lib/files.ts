@@ -16,16 +16,24 @@ import { requireEnv } from "./env.js";
 
 const bucket = requireEnv("S3_BUCKET");
 
-const s3 = new S3Client({
-  endpoint: requireEnv("S3_ENDPOINT"),
+const endpoint = requireEnv("S3_ENDPOINT");
+
+const store = {
   region: requireEnv("S3_REGION"),
   credentials: { accessKeyId: requireEnv("S3_ACCESS_KEY_ID"), secretAccessKey: requireEnv("S3_SECRET_ACCESS_KEY") },
   forcePathStyle: true,
-  maxAttempts: 2,
-  requestHandler: { connectionTimeout: 5_000, requestTimeout: 20_000 },
   requestChecksumCalculation: "WHEN_REQUIRED",
   responseChecksumValidation: "WHEN_REQUIRED",
+} as const;
+
+const s3 = new S3Client({
+  ...store,
+  endpoint,
+  maxAttempts: 2,
+  requestHandler: { connectionTimeout: 5_000, requestTimeout: 20_000 },
 });
+
+const signer = new S3Client({ ...store, endpoint: process.env.S3_PUBLIC_ENDPOINT || endpoint });
 
 const partSeconds = 60 * 60;
 const downloadSeconds = 5 * 60;
@@ -38,7 +46,7 @@ export async function startUpload(key: string): Promise<string> {
 
 export function partUrl(key: string, uploadId: string, part: number, size: number): Promise<string> {
   return getSignedUrl(
-    s3,
+    signer,
     new UploadPartCommand({ Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: part, ContentLength: size }),
     { expiresIn: partSeconds },
   );
@@ -80,7 +88,7 @@ export async function abortUploadsUnder(prefix: string): Promise<void> {
 
 export function downloadUrl(key: string, fileName: string): Promise<string> {
   return getSignedUrl(
-    s3,
+    signer,
     new GetObjectCommand({
       Bucket: bucket,
       Key: key,
