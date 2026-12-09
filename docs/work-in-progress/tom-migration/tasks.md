@@ -141,7 +141,7 @@ Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by ha
 
 **The recipe as run** (2026-12-09, locally): steps 1 to 7 ran as written against the harness, with local endpoints and keys in the env file, a second bucket on the store standing in for B2 and the API's limited key on the target. Results: `size`, `sync`, `check` (`0 differences found`, 8 matching files, 174 MiB), `copy` and `delete`, and step 2's `copyto` through the CrowdSec proxy (four 16 MiB chunks, no decision). The limited key also listed open multipart uploads and ran `npm run sweep` (`{"deleted":[],"kept":8}`). Not run: `op`, the port-forward and B2 itself.
 
-**Rollback** until B2 is retired: revert #94 and restart `pkmn-api`. B2 holds every file up to the second copy; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`. It needs B2's key `dloez-tom-pkmn-site`, so it ends when `dloez` PR #98 is applied (merging it applies it); after that a bad store is fixed by restoring `pkmn-files-data` from its Longhorn backup.
+**Rollback** (ended 2026-12-09, when B2 was retired; kept as the record) until B2 is retired: revert #94 and restart `pkmn-api`. B2 holds every file up to the second copy; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`. It needs B2's key `dloez-tom-pkmn-site`, so it ends when `dloez` PR #98 is applied (merging it applies it); after that a bad store is fixed by restoring `pkmn-files-data` from its Longhorn backup.
 
 **The move as run** (2026-12-09, the owner and the agent): #93 and #94 merged, and the `enbraile` commits b0b2180 and aa68d73 (`S3_PUBLIC_ENDPOINT`) pushed and live.
 
@@ -303,7 +303,7 @@ The last clean-up: what the files' move, Neon's retirement and the DJ panel's mo
 - DNS: every `*.enbraile.vip` name in either repository's history resolves to `casper` through `dns.tf`'s records, and none has a record of its own besides `server.showdown`; no external-dns TXT record is left. Nothing to remove found.
 - GitHub `dloez/enbraile`: no secret (`VERCEL_TOKEN` gone), one variable, `SHOWDOWN_SERVER_HOST`, kept for the Showdown client's image; only the image workflows remain.
 - The repository: no `.vercel/` folder or `.env.production.local` file is left, and the `.vercel` lines left `home/site/.gitignore` and `pkmn/site/.gitignore`.
-- `dloez` PR #98 (draft) takes the B2 key `dloez-tom-pkmn-site` and its data source on `pkmn-site-enbraile` out of `sully`; merging it applies it.
+- `dloez` PR #98 took the B2 key `dloez-tom-pkmn-site` and its data source on `pkmn-site-enbraile` out of `sully`; merged and applied on 2026-12-09 (`1 destroyed`).
 - The merged branches of `dloez` were deleted.
 
 **Kept, and why:** [Hosting → Decisions](../../general/explanation/hosting.md#decisions) (what the migration keeps outside `tom`). B2 keeps `dloez-tom-backups`, the state bucket and the public `showdown-assets-enbraile`, with their keys (`dloez-tom-longhorn`, the casper and sully state keys, `Backblaze - Sully IaC`).
@@ -311,8 +311,8 @@ The last clean-up: what the files' move, Neon's retirement and the DJ panel's mo
 **Do:**
 - [ ] The owner, by console, in this order where it says so:
   - **Backblaze:**
-    - [ ] After the restore drill of `pkmn-files-data` passes ([Serve pkmn's files from a bucket store on tom](#serve-pkmns-files-from-a-bucket-store-on-tom)), merge `dloez` PR #98, whose apply deletes the key `dloez-tom-pkmn-site`. Its plan must read `0 to add, 0 to change, 1 to destroy`.
-    - [ ] Then empty the bucket `pkmn-site-enbraile`, hidden versions included, and delete it. No quiet period. It must go after #98, or `sully`'s data source fails every plan.
+    - [x] `dloez` PR #98 merged on 2026-12-09, before the restore drill, at the owner's choice (owner, 2026-12-09); its apply destroyed the key `dloez-tom-pkmn-site`. A manual Longhorn backup of `pkmn-files-data`, `files-before-b2-delete`, was taken first (`Completed`, 12:55:20 UTC, 1.4 GB), so the files kept a copy off `tom`.
+    - [x] The bucket `pkmn-site-enbraile` emptied, hidden versions included, and deleted by the owner on 2026-12-09, after #98. pkmn kept serving its files from the store (a signed download answered `206` right after).
     - [ ] Confirm that `pkmn-site-preview-enbraile`, `discord-voice-transcriptions-enbraile` and the keys `pkmn-site`, `pkmn-preview-site` and `showdown-assets-mirror` are absent.
     - [ ] Compare the key list with the set above. Any other key is a candidate, for example the one the B2 CLI login on the owner's machine holds (see local leftovers below): revoke it if nothing else uses it.
   - **1Password:**
