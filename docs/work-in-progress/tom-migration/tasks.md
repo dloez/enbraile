@@ -78,16 +78,14 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 
 ## Retire Neon
 
-Neon's projects are deleted: pkmn's and home's store `pkmn-site`, on 2026-12-08 (owner, with no quiet period). What is left is the code that only the conversion used, and the docs. The migration's outcome is folded into the owning docs.
+Neon's projects are deleted: pkmn's and home's store `pkmn-site`, on 2026-12-08 (owner, with no quiet period). On 2026-12-09 the code only the conversion used left the repository, and the owning docs were brought up to date. What is left is the owner's check of the bill.
 
 **Do:**
-- [ ] Remove what only the conversion used: the `from-postgres.ts` scripts and any Postgres driver left for them.
-- [ ] Fold in the outcome:
-  - Make sure the pkmn site's league clock decision (2026-12-05) says what is true now ([Discovery → What the Docs Already Say](discovery.md#what-the-docs-already-say)).
-  - Make sure every doc grep finds says the right thing: `grep -rn -i 'neon\|postgres\|vercel function' docs`.
+- [x] Remove what only the conversion used. Done 2026-12-09: `home/site/scripts/from-postgres.ts`, `pkmn/site/scripts/from-postgres.ts` and `pkmn/site/scripts/drop-neon-options.ts`, both sites' `from-postgres` npm scripts and `SOURCE_DATABASE_URL` lines, and `pg` and `@types/pg` from both sites, lockfiles updated by npm. Nothing else imported them.
+- [x] Fold in the outcome. Done 2026-12-09: the league clock decision says that Neon's transfer limit and the Vercel Functions' limits no longer apply ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)), the conversion steps and "Read Neon from the shell" left the how-tos, and every statement `grep -rn -i 'neon\|postgres\|vercel function' docs` finds is history or true.
+- [ ] The owner checks Neon's billing page.
 
 **Acceptance:**
-- Claude-run: the gates of every project; the grep above leaves only true statements; every link in the changed docs resolves.
 - Human-run: the owner checks Neon's billing page a month later.
 - Reuse: none.
 - Neighbors: none.
@@ -121,14 +119,14 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 
 ## Clean up what the rest of the migration left behind
 
-The last clean-up: what the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deleted the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first.
+The last clean-up: what the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deleted the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first. Retire Neon's code and docs are done since 2026-12-09, and its billing check a month later holds nothing here up.
 
 **Do:**
 - [ ] List, then remove with the owner's yes:
   - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files are on `tom`, with no quiet period, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
   - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf`.
-  - 1Password items and the keys behind them that nothing reads: Neon's and the retired buckets' keys.
-  - Vercel: the token `enbraile-github-actions` that `VERCEL_TOKEN` held, any integration left on the team (the Neon integration if `Retire Neon` left it), and any domain left. The owner decides whether the account itself goes.
+  - 1Password items and the keys behind them that nothing reads: Neon's and the retired buckets' keys, and the cutover's `Enbraile - Cutover Data` document in the owner's private vault, if it was made, kept until Neon was retired ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
+  - Vercel: the token `enbraile-github-actions` that `VERCEL_TOKEN` held, any integration left on the team (the Neon integration, if deleting Neon's projects left it), and any domain left. The owner decides whether the account itself goes.
   - GitHub: every secret, variable and workflow that only Vercel or Neon used.
   - Cloudflare and Backblaze: API tokens and application keys with no user left.
   - The untracked `.vercel/` folders and `.env.production.local` files of every app.
@@ -147,4 +145,4 @@ The last clean-up: what the files' move, Neon's retirement and the DJ panel's mo
 - Forbidden: deleting anything not on the list the owner approved; removing a backup bucket, the state bucket or their keys.
 
 **Touches:** `*`
-**After:** Retire Neon; Serve pkmn's files from a bucket store on tom; Move the DJ panel to tom
+**After:** Serve pkmn's files from a bucket store on tom; Move the DJ panel to tom

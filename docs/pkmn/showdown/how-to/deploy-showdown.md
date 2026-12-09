@@ -70,7 +70,7 @@ In `dloez`'s `homelab/apps/tom/pangolin.yaml`, add the blueprint entry `showdown
 
 In `dloez`, set `SHOWDOWN_SERVER_URL` in `homelab/apps/tom/pkmn.yaml` and push, then restart the site's API if Flux has not rolled it (`kubectl -n pkmn rollout restart deploy/pkmn-api`).
 
-`SHOWDOWN_SERVER_URL` is the server the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)): `https://server.showdown.enbraile.vip` from outside the cluster, and the in-cluster `http://showdown.showdown.svc.cluster.local:8000` for production on `tom`. Production reads `SHOWDOWN_CLIENT_URL` and `SHOWDOWN_SERVER_URL` from `homelab/apps/tom/pkmn.yaml` in `dloez`, and `SHOWDOWN_LOGIN_KEY` and `SHOWDOWN_SECRET` from 1Password, at the API's next start ([How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md#4-productions-configuration)).
+`SHOWDOWN_SERVER_URL` is the server the site's admin routes and the MCP ask about who is online, the rooms and the battles ([The Private Showdown → The Site's Reach into the Server](../explanation/showdown.md#the-sites-reach-into-the-server)): `https://server.showdown.enbraile.vip` from outside the cluster, and the in-cluster `http://showdown.showdown.svc.cluster.local:8000` for production on `tom`. Production reads `SHOWDOWN_CLIENT_URL` and `SHOWDOWN_SERVER_URL` from `homelab/apps/tom/pkmn.yaml` in `dloez`, and `SHOWDOWN_LOGIN_KEY` and `SHOWDOWN_SECRET` from 1Password, at the API's next start ([How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md#3-productions-configuration)).
 
 ### 8. Give the server the players' addresses
 

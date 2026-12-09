@@ -1,13 +1,13 @@
 # How to Run and Deploy the Site
 
-Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why it is built and hosted this way is in [The pkmn Site](../explanation/site.md). Running the API and the frontend from their containers, converting Postgres and working with production on `tom` is [How to Run the Site's API on tom](run-the-api-on-tom.md).
+Run `pkmn/site/` locally, check it, and get a change to `pkmn.enbraile.vip`. Why it is built and hosted this way is in [The pkmn Site](../explanation/site.md). Running the API and the frontend from their containers and working with production on `tom` is [How to Run the Site's API on tom](run-the-api-on-tom.md).
 
 ## Prerequisites
 
 - Node.js with npm.
 - Docker with Compose, for the local MinIO.
 - The root site's API installed beside it: `npm ci --ignore-scripts` in `home/site/` ([How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md), step 1); the site learns every reader from it.
-- For production, which runs on `tom` since 2026-12-08 ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)): `kubectl` pointed at `tom`, and the `dloez` repository. Neon, production's database until the cutover, holds the data of the final dump until it is retired; the Neon parts below are for it.
+- For production, which runs on `tom` since 2026-12-08 ([The pkmn Site → Hosting and Deploys](../explanation/site.md#hosting-and-deploys)): `kubectl` pointed at `tom`, and the `dloez` repository.
 
 ## Steps
 
@@ -48,7 +48,6 @@ Copy `.env.example` to `.env.local` (untracked), and `home/site/.env.example` to
 - `HOME_INTERNAL_URL`, `HOME_INTERNAL_SECRET`: home's internal API, `http://localhost:8081` locally, and home's `INTERNAL_SECRET`. Invites, deletes, the allowlist's "Invited", the admin users read, the MCP's admin check and the scripts' users go through it.
 - `HOME_SITE_DIR`: `../../home/site`, where `npm run dev` finds home's API to start beside the site. Left empty, `npm run dev` starts only the site, and home's API must be running already.
 - `OAUTH_CLIENT_SECRET`: the key that signs the MCP's client IDs, a random secret of at least 32 characters; production's takes the old `BETTER_AUTH_SECRET`'s value so registered clients keep working.
-- `SOURCE_DATABASE_URL`: the Postgres that `npm run from-postgres` converts ([How to Run the Site's API on tom](run-the-api-on-tom.md), step 2); unused otherwise.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
 - `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
 - `SHOWDOWN_SECRET`: the secret the Showdown server sends when it asks the site for a player's league game (`/api/showdown/players/<id>`), and as its `servertoken` when it uploads a replay, the same value as the server's. Left empty, the site refuses every such ask and no league battle starts; locally, any random string, e.g. from `openssl rand -hex 24`, in the `.env.local` both read.
@@ -95,7 +94,7 @@ and `uvx b2 account clear` afterwards. A preflight `OPTIONS` to `https://s3.<reg
 
 ### 7. Deploy
 
-Push to `main`. A push touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml`: the gate, then the API's and the frontend's images, which Flux's image automation `enbraile-production` in `dloez` rolls out within minutes ([How to Run the Site's API on tom → Get the images](run-the-api-on-tom.md#3-get-the-images)). The API's Deployment rolls out with `Recreate`: the old pod closes the file, and the new one applies any new migration before it listens, so a deploy has a few seconds of `503`. `kubectl -n pkmn rollout status deploy/pkmn-api` and `deploy/pkmn-web` follow it. A branch other than `main` builds nothing and has no preview: check it on the local stack.
+Push to `main`. A push touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml`: the gate, then the API's and the frontend's images, which Flux's image automation `enbraile-production` in `dloez` rolls out within minutes ([How to Run the Site's API on tom → Get the images](run-the-api-on-tom.md#2-get-the-images)). The API's Deployment rolls out with `Recreate`: the old pod closes the file, and the new one applies any new migration before it listens, so a deploy has a few seconds of `503`. `kubectl -n pkmn rollout status deploy/pkmn-api` and `deploy/pkmn-web` follow it. A branch other than `main` builds nothing and has no preview: check it on the local stack.
 
 ### Import series 1's league
 
@@ -122,26 +121,9 @@ For production, the import runs a single time (it ran on 2026-10-29, and once mo
    }
    ```
 
-2. From `pkmn/site/`, with the production branch's direct connection string (Neon's `main`, the one without `-pooler`, printed by `npx neonctl connection-string main --project-id wandering-pine-85287086`; [Read Neon from the shell](#read-neon-from-the-shell)) and `LEAGUE_TARGET=production` set in the shell:
-
-   ```sh
-   DATABASE_URL='<production direct connection string>' LEAGUE_TARGET=production npm run league-import
-   ```
+2. From `pkmn/site/`, with `LEAGUE_TARGET=production` set in the shell, against production's database: in 2026-10 that was the direct connection string of Neon's production branch, in `DATABASE_URL`. Production is a SQLite file on `tom` since 2026-12-08 and Neon's projects were deleted the same day; the script opens `SQLITE_PATH`, and the API's image carries no league import.
 
 It prints what the local run prints, the import "through the production map". It stops before writing anything, naming the player, when the map leaves one out or no account has their Discord user ID: invite them at `/admin/players` with that ID, or fix the map, and run it again. The import writes no file to the bucket and makes no session, so the `S3_*` variables and `BETTER_AUTH_SECRET`, which the script needs set to start, can stay the local ones from `.env.local`. Then check series 1's league against the app (rounds, results, replays, standings, Pokémon League tries, eggs and every matchday team) before retiring the Trainer League app.
-
-### Read Neon from the shell
-
-Neon held production's data until the cutover of 2026-12-08 and keeps the final dump's until it is retired. `neonctl` is not installed: run it through `npx` from `pkmn/site/`, signed in once per machine with `npx neonctl auth` (`npx neonctl me` shows the account). The Neon project is `pkmn-site` (ID `wandering-pine-85287086`, in the organization `org-bitter-block-45974978`), with the branches `main` (production until the cutover) and `dev`.
-
-| To | Run |
-|----|-----|
-| List the Neon projects | `npx neonctl projects list --org-id org-bitter-block-45974978` |
-| List the branches | `npx neonctl branches list --project-id wandering-pine-85287086` |
-| Print a branch's connection string | `npx neonctl connection-string main --project-id wandering-pine-85287086 --pooled` (drop `--pooled` for the direct one) |
-| Run SQL on a branch | `npx neonctl connection-string main --project-id wandering-pine-85287086 --psql -- -c "<sql>"` |
-
-A branch's connection string carries its password: keep it out of commits and logs. Without `psql` on the `PATH`, `neonctl` runs its own.
 
 ### Rebuild a game's item icons
 
