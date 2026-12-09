@@ -2,7 +2,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { AudioPlayerStatus, type AudioResource, createAudioPlayer, createAudioResource, entersState, StreamType } from "@discordjs/voice";
 import { type Member, voice } from "../../../home/bot/src/sdk.ts";
 
-type Resolved = { title: string; artist: string | null; album: string | null; artwork: string | null; durationMs: number; pageUrl: string; streamUrl: string; userAgent: string };
+type Resolved = { title: string; artist: string | null; album: string | null; artwork: string | null; durationMs: number; pageUrl: string; streamUrl: string; userAgent: string; availableAt: number };
 
 export type PlayerEvent = { type: "started"; generation: number; title: string; artist: string | null; album: string | null; artwork: string | null; durationMs: number; url: string } | { type: "playing" | "stalled" | "ended" | "failed"; generation: number; error?: string };
 export type Status = { connected: boolean; listeners: number; positionMs: number };
@@ -127,16 +127,16 @@ function resolveTrack(query: string, uncached = false, urgent = false): Promise<
     const started = Date.now();
     execFile(
       "yt-dlp",
-      ["--plugin-dirs", PLUGINS, "--js-runtimes", "node", ...(uncached ? ["--no-cache-dir"] : []), "--no-playlist", "--playlist-items", "1", "--skip-download", "-f", "bestaudio", "--print", "%(.{title,track,artist,album,uploader,thumbnail,duration,webpage_url,url,http_headers})j", query],
+      ["--plugin-dirs", PLUGINS, "--js-runtimes", "node", ...(uncached ? ["--no-cache-dir"] : []), "--no-playlist", "--playlist-items", "1", "--skip-download", "-f", "bestaudio", "--print", "%(.{title,track,artist,album,uploader,thumbnail,duration,webpage_url,url,http_headers,available_at})j", query],
       { timeout: 60000, maxBuffer: 8 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error) return reject(new Error((stderr || error.message).trim().slice(-300)));
         const line = stdout.trim().split("\n").at(-1);
         if (!line) return reject(new Error("no result"));
         if (stderr.trim()) console.error("yt-dlp", query, uncached ? "uncached" : "cached", stderr.trim().slice(-400));
-        const info = JSON.parse(line) as { title: string; track?: string; artist?: string; album?: string; uploader?: string; thumbnail?: string; duration?: number; webpage_url: string; url: string; http_headers?: Record<string, string> };
+        const info = JSON.parse(line) as { title: string; track?: string; artist?: string; album?: string; uploader?: string; thumbnail?: string; duration?: number; webpage_url: string; url: string; http_headers?: Record<string, string>; available_at?: number };
         console.log("resolved", query, Date.now() - started, "ms", uncached ? "without cache" : "");
-        resolve({ title: info.track ?? info.title, artist: info.artist ?? info.uploader?.replace(/ - Topic$/, "") ?? null, album: info.album ?? null, artwork: info.thumbnail ?? null, durationMs: (info.duration ?? 0) * 1000, pageUrl: info.webpage_url, streamUrl: info.url, userAgent: info.http_headers?.["User-Agent"] ?? "Mozilla/5.0" });
+        resolve({ title: info.track ?? info.title, artist: info.artist ?? info.uploader?.replace(/ - Topic$/, "") ?? null, album: info.album ?? null, artwork: info.thumbnail ?? null, durationMs: (info.duration ?? 0) * 1000, pageUrl: info.webpage_url, streamUrl: info.url, userAgent: info.http_headers?.["User-Agent"] ?? "Mozilla/5.0", availableAt: (info.available_at ?? 0) * 1000 });
       },
     );
   }));
@@ -227,6 +227,11 @@ async function start(query: string, startMs: number, volume: number, id: number,
   const started = Date.now();
   const track = await resolveTrack(query, retried, true);
   await quiet;
+  const wait = track.availableAt - Date.now();
+  if (wait > 0) {
+    console.log("stream wait", query, wait, "ms");
+    await new Promise((done) => setTimeout(done, wait));
+  }
   if (generation !== id) return;
   const stream = spawn("ffmpeg", [
     "-hide_banner", "-loglevel", "error",
