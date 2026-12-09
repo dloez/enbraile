@@ -49,7 +49,7 @@ Copy `.env.example` to `.env.local` (untracked), and `home/site/.env.example` to
 - `HOME_SITE_DIR`: `../../home/site`, where `npm run dev` finds home's API to start beside the site. Left empty, `npm run dev` starts only the site, and home's API must be running already.
 - `OAUTH_CLIENT_SECRET`: the key that signs the MCP's client IDs, a random secret of at least 32 characters; production's takes the old `BETTER_AUTH_SECRET`'s value so registered clients keep working.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the file store; the example's point at the local MinIO and its `pkmn-site` bucket. With a second stack's `MINIO_PORT`, match the port in `S3_ENDPOINT`.
-- `S3_PUBLIC_ENDPOINT`: the file store as browsers reach it, which only the presigned upload part and download URLs are signed for; empty, they are signed for `S3_ENDPOINT`, as locally and on B2 ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Seeding refuses it unless it is local too.
+- `S3_PUBLIC_ENDPOINT`: the file store as browsers reach it, which only the presigned upload part and download URLs are signed for; empty, they are signed for `S3_ENDPOINT`, as locally ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Seeding refuses it unless it is local too.
 - `SHOWDOWN_LOGIN_KEY`, `SHOWDOWN_LOGIN_PUBLIC_KEY`: the private Showdown's login key pair, PEM with newlines written as `\n` ([How to Run the Private Showdown Locally](../../showdown/how-to/run-showdown-locally.md) step 1). The site signs with the private key; the Showdown server reads the public one. Left empty, the site refuses every Showdown name.
 - `SHOWDOWN_SECRET`: the secret the Showdown server sends when it asks the site for a player's league game (`/api/showdown/players/<id>`), and as its `servertoken` when it uploads a replay, the same value as the server's. Left empty, the site refuses every such ask and no league battle starts; locally, any random string, e.g. from `openssl rand -hex 24`, in the `.env.local` both read.
 - `SHOWDOWN_CLIENT_URL`: the private Showdown's client, which the match page's Play and Watch links open (`https://localhost` locally). Left empty, the match page shows neither.
@@ -83,15 +83,13 @@ It runs `tsc -b` and then oxlint over `api/`, `scripts/` and `shared/` (`.oxlint
 
 ### 6. Set up production (once)
 
-Production runs on `tom`, in the namespace `pkmn`: its manifest, image automation, secrets and data are in [How to Run the Site's API on tom](run-the-api-on-tom.md), and admins live at home ([How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md), step 1). The one piece outside the cluster is the file store.
+Production runs on `tom`, in the namespace `pkmn`: its manifest, image automation, secrets and data are in [How to Run the Site's API on tom](run-the-api-on-tom.md), and admins live at home ([How to Run the Root Site's API on tom](../../../home/site/how-to/run-the-api-on-tom.md), step 1). The file store is on `tom` too.
 
-In Backblaze B2, the private bucket `pkmn-site-enbraile` holds production's files, reached through `sully`'s key `dloez-tom-pkmn-site` in `dloez`, limited to that bucket ([Hosting → Decisions](../../../general/explanation/hosting.md#decisions)). Its CORS rule lets browsers upload to it and download from it straight: operations `s3_put`, `s3_get` and `s3_head`, headers `*`, exposed header `ETag`, max age 3600, allowed origin `https://pkmn.enbraile.vip`, and nothing else. B2's web UI cannot save a custom origin, so set the rule with the CLI, signed in (`uvx b2 account authorize`) with a key for that bucket:
+Production's files are in the bucket `pkmn-site-enbraile` of `pkmn-files`, the store beside the API in the namespace `pkmn`, at `files.pkmn.enbraile.vip` for browsers ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). Its manifest, `homelab/apps/tom/pkmn-files.yaml` in `dloez`, sets everything: a `setup` container makes the bucket, the API's user limited to it, and its CORS rule, which lets browsers upload to it and download from it straight: `PUT`, `GET` and `HEAD`, any header, exposed header `ETag`, max age 3600, origin `https://pkmn.enbraile.vip`, and nothing else. Its keys are in the 1Password item `Enbraile - Pkmn Files`. A preflight answers `200` for the allowed origin and `403` for any other:
 
 ```sh
-uvx b2 bucket update --cors-rules '[{"corsRuleName":"pkmn-site","allowedOrigins":["https://pkmn.enbraile.vip"],"allowedOperations":["s3_head","s3_put","s3_get"],"allowedHeaders":["*"],"exposeHeaders":["ETag"],"maxAgeSeconds":3600}]' pkmn-site-enbraile
+curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enbraile.vip' -H 'Access-Control-Request-Method: PUT' https://files.pkmn.enbraile.vip/pkmn-site-enbraile/x
 ```
-
-and `uvx b2 account clear` afterwards. A preflight `OPTIONS` to `https://s3.<region>.backblazeb2.com/pkmn-site-enbraile/x` with an `Origin` and `Access-Control-Request-Method: PUT` answers `200` for the allowed origin and `403` for any other. The bucket's S3 endpoint is shown on its page (`https://s3.<region>.backblazeb2.com`), and the region is the part after `s3.`.
 
 ### 7. Deploy
 
@@ -168,7 +166,7 @@ npm run wipe-imports            # prints the database file and bucket it would w
 npm run wipe-imports -- --yes   # deletes every team, save and snapshot, and every file under saves/
 ```
 
-It keeps the accounts, the allowlist, the games with their zips and icons, and the series with their players and milestones. For production that is the file on `pkmn-api-data` and `pkmn-site-enbraile`, though the production image does not carry this script. It cannot be undone, short of restoring Longhorn's nightly backup of `pkmn-api-data`; the bucket's files are gone.
+It keeps the accounts, the allowlist, the games with their zips and icons, and the series with their players and milestones. For production that is the file on `pkmn-api-data` and the store's `pkmn-site-enbraile`, though the production image does not carry this script. It cannot be undone, short of restoring Longhorn's nightly backups of `pkmn-api-data` and `pkmn-files-data`.
 
 ### 8. Roll back
 

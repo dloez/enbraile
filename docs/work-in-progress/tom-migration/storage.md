@@ -118,7 +118,7 @@ The site's MCP server calls the API's own routes and never SQL ([The Site's MCP 
 
 ### Files
 
-**Buckets.** `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` hold:
+**Buckets.** `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` hold (on 2026-12-07; the preview bucket was deleted on 2026-12-08, and production's files moved to a store on `tom` on 2026-12-09, [tasks](tasks.md#serve-pkmns-files-from-a-bucket-store-on-tom)):
 
 - game zips under `games/`;
 - save zips under `saves/`, up to 100 MiB (`shared/save-upload.ts`);

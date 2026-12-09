@@ -41,7 +41,7 @@ The owner confirmed this shape on 2026-11-30. Every fact behind it was read from
 - **League battles are made server-side.** When both players of a game are connected, the plugin creates the battle with `Rooms.createBattle` (server `server/rooms.ts:2203`), each team packed from the six's Showdown text. As landed, it runs from `handlers.onRename`, asking the site's `players/<id>` route, and from the site's ask after a move that makes a game ready, in the "[Gen 9] League Custom Game" preset rather than `gen9customgame@@@<clauses>`, and a hidden pair's battle is created hidden with `modjoin` `%` ([The Private Showdown → League Battles](../../pkmn/showdown/explanation/showdown.md#league-battles)). It uses one battle per game rather than Showdown's `Best Of = 3`, because Best Of reuses one team for all three games, while the cup's picks change each game. _(the agent's choice, 2026-11-30)_
 - **The finish goes to the site.** `handlers.onBattleEnd` (server `server/chat.ts:93`) reads `battle.logData` (winner, and `score` as each side's Pokémon left) and the full log (`room.getLog(-1)`). It posts them to a site route behind a shared secret, and the site stores the log and calls `recordGame`. _(the agent's choice, 2026-11-30)_
 - **The site reaches the server** through an admin HTTP endpoint on the server behind the same shared secret. The live reads, league actions and moderation all go through it (as landed, moderation runs the server's own commands as the calling admin, [The Private Showdown → Moderation](../../pkmn/showdown/explanation/showdown.md#moderation)). _(the agent's choice, 2026-11-30)_
-- **Replays render from the site's copy.** Logs go in the site's B2 store. The replay page uses the client's own viewer markup (`battle-log-data`, client `src/battle-log.ts:1833-1850`), and the client project serves `/sprites` and `/audio` from a mirrored copy in B2, since neither is in the client repository. _(the agent's choice, 2026-11-30)_
+- **Replays render from the site's copy.** Logs go in the site's file store (on B2 when this was written, on `tom` since 2026-12-09). The replay page uses the client's own viewer markup (`battle-log-data`, client `src/battle-log.ts:1833-1850`), and the client project serves `/sprites` and `/audio` from a mirrored copy in B2, since neither is in the client repository. _(the agent's choice, 2026-11-30)_
 
 ## Anchor Areas
 
@@ -64,7 +64,7 @@ The owner confirmed this shape on 2026-11-30. Every fact behind it was read from
   - The team page's Showdown text, `showdownTeam` (`pkmn/site/shared/showdown-team.ts`, moved from `src/teams/showdown.ts`, whose `readShowdownTeam` reads a paste), read for a six by `sixText` in `pkmn/site/api/_lib/showdown.ts`.
   - The import's `|win|`/`|faint|` reading of a log (`pkmn/site/scripts/`; see the import paragraph of [The pkmn Site → League](../../pkmn/site/explanation/site.md#league)).
   - `SHOWDOWN_FORMAT`/`SHOWDOWN_CLAUSES`/`SHOWDOWN_PRESET` and `showdownBattleRoom` (`pkmn/site/shared/showdown.ts`), `pairsHidden` with the match page's read (`matchOf`, exported from `api/_lib/league.ts`), and `readyGame` (`api/_lib/match.ts`).
-  - The B2 file store (`pkmn/site/api/_lib/files.ts`).
+  - The site's file store (`pkmn/site/api/_lib/files.ts`), on `tom` since 2026-12-09.
   - The bot's deploy pattern (`.github/workflows/home-bot.yml`).
 - **Idempotency & rollback:**
   - A finish posted twice records its game once: the site keys each stored battle by Showdown's battle id, and a game already recorded refuses a second record.

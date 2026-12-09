@@ -39,7 +39,7 @@ The order is the agent's proposal of 2026-12-07, reasoned from what each entry n
 
 pkmn's files move from B2 to a bucket store on `tom`, with B2 as their backup through Longhorn's backups of the store's volume ([Discovery → Files](discovery.md#files)). Nothing before this entry depends on it, so it runs whenever the owner wants it after the cutover. Browsers keep uploading and downloading straight from the bucket with presigned URLs, and the code keeps its `S3_*` variables.
 
-Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `dloez`'s `sully` root, whose name breaks that repository's naming convention. `sully` only reads it to restrict production's key `dloez-tom-pkmn-site` to it; importing it into `sully` or copying it to a `dloez-tom-pkmn-site` bucket is the owner's call after the cutover, a backlog task in `dloez` that this entry may make moot. Its deletes only hide files, so whichever store follows needs a rule that removes hidden versions: the store on `tom` keeps its bucket unversioned, so a delete removes the file, and its `setup` container refuses to go on if versioning is ever turned on. Deleted files still live in the volume's Longhorn backups for their 14 nights.
+Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by hand before `dloez`'s `sully` root, whose name breaks that repository's naming convention. `sully` only read it to restrict production's key `dloez-tom-pkmn-site` to it; the move made the `dloez` backlog task about importing or replacing it moot, and the key leaves `sully` in `dloez` PR #98 before the owner deletes the bucket (the last clean-up). B2's deletes only hid files, so whichever store follows needs a rule that removes hidden versions: the store on `tom` keeps its bucket unversioned, so a delete removes the file, and its `setup` container refuses to go on if versioning is ever turned on. Deleted files still live in the volume's Longhorn backups for their 14 nights.
 
 **Prepared 2026-12-09** (the agent; nothing applied to the cluster):
 
@@ -73,8 +73,8 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 - [x] The store, its key and CORS rule, on a `longhorn-encrypted` volume: prepared in `dloez` #93.
 - [x] The hostname `files.pkmn.enbraile.vip` to its S3 port, with no cap on `casper` in a part's way: #93, and the CrowdSec finding above.
 - [x] The signing host: `S3_PUBLIC_ENDPOINT` in `pkmn/site/api/_lib/files.ts`, `.env.example` and the docs.
-- [ ] Owner: create the 1Password item `Enbraile - Pkmn Files` in `Homelab - Tom` with four fields of your own values (`openssl rand -hex 24` each for the secrets): `root-user`, `root-password` (the store's admin), `api-key-id` and `api-secret-key` (the API's user).
-- [ ] Owner: merge #93. Then check:
+- [x] Owner: create the 1Password item `Enbraile - Pkmn Files` in `Homelab - Tom` with four fields of your own values (`openssl rand -hex 24` each for the secrets): `root-user`, `root-password` (the store's admin), `api-key-id` and `api-secret-key` (the API's user).
+- [x] Owner: merge #93. Then check:
   - `kubectl -n pkmn get pods -l app=pkmn-files` shows `2/2`.
   - `kubectl -n pkmn logs deploy/pkmn-files -c setup` ends `store/pkmn-site-enbraile is set up`.
   - Pangolin's log shows the blueprint applied.
@@ -84,9 +84,11 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
     ```sh
     curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enbraile.vip' -H 'Access-Control-Request-Method: PUT' https://files.pkmn.enbraile.vip/pkmn-site-enbraile/x
     ```
-- [ ] The move, below, with #94 at its step 5.
-- [ ] After the switch, rewrite the docs that still say B2 serves pkmn's files: [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage), Hosting's Files row ([What Runs Where](../../general/explanation/hosting.md#what-runs-where)), and [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), step 6 (B2's CORS rule becomes the store's, set by its `setup` container).
-- [ ] Afterwards, through `verify-site` against production: an upload and a download. Then the owner restores `pkmn-files-data` once from its Longhorn backup ([`dloez`'s test a restore](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/test-tom-restore.md)).
+- [x] The move, below, with #94 at its step 5. Done 2026-12-09 (The move as run, below).
+- [x] After the switch, rewrite the docs that still say B2 serves pkmn's files (done 2026-12-09): [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage), Hosting's Files row ([What Runs Where](../../general/explanation/hosting.md#what-runs-where)), and [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), step 6 (B2's CORS rule becomes the store's, set by its `setup` container).
+- [x] Afterwards, an upload and a download against production. Done 2026-12-09: the owner uploaded a save on production, and the game zip downloaded through the store (The move as run, below); not through `verify-site`.
+- [ ] The morning after the move, `kubectl -n pkmn logs deploy/pkmn-api` shows the 04:00 UTC sweep of 2026-12-10 against the store, deleting only unreferenced keys (step 8).
+- [ ] Owner: after the nightly backup of 05:00 UTC on 2026-12-10, restore `pkmn-files-data` once from its Longhorn backup, as the restore drill below says. Until it passes, B2's copy is the files' only copy off `tom`, so `dloez` PR #98 waits for it.
 
 **The move** (owner and agent together; not before #93 runs and the `enbraile` commit with `S3_PUBLIC_ENDPOINT` is deployed). Run it from the owner's machine, signed in to 1Password (`op`), with `kubectl` on `tom`. Keep it away from the 04:00 UTC sweep and the 05:00 UTC backup, and do it when nobody is uploading: an upload that starts on B2 cannot finish on the store. B2's key is the one production uses now, `sully`'s `dloez-tom-pkmn-site` (read and list only matter here), from the `b2-key-id`, `b2-application-key` and `b2-region` fields of `Enbraile - Pkmn API`. The store's key is the API's user from `Enbraile - Pkmn Files`.
 
@@ -139,14 +141,107 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
 
 **The recipe as run** (2026-12-09, locally): steps 1 to 7 ran as written against the harness, with local endpoints and keys in the env file, a second bucket on the store standing in for B2 and the API's limited key on the target. Results: `size`, `sync`, `check` (`0 differences found`, 8 matching files, 174 MiB), `copy` and `delete`, and step 2's `copyto` through the CrowdSec proxy (four 16 MiB chunks, no decision). The limited key also listed open multipart uploads and ran `npm run sweep` (`{"deleted":[],"kept":8}`). Not run: `op`, the port-forward and B2 itself.
 
-**Rollback** until B2 is retired: revert #94 and restart `pkmn-api`. B2 still holds every file up to the switch; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`.
+**Rollback** until B2 is retired: revert #94 and restart `pkmn-api`. B2 holds every file up to the second copy; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`. It needs B2's key `dloez-tom-pkmn-site`, so it ends when `dloez` PR #98 is applied (merging it applies it); after that a bad store is fixed by restoring `pkmn-files-data` from its Longhorn backup.
+
+**The move as run** (2026-12-09, the owner and the agent): #93 and #94 merged, and the `enbraile` commits b0b2180 and aa68d73 (`S3_PUBLIC_ENDPOINT`) pushed and live.
+
+- Step 2: B2's `pkmn-site-enbraile` held 35 objects, 626.407 MiB. The multipart upload of four 16 MiB parts through `casper` passed (12:21).
+- Steps 3 and 4: `rc sync`, then `rc check … --one-way --size-only` found 0 differences (12:23).
+- Steps 5 to 7: #94 merged and `pkmn-api` restarted; the second `rc copy`, then the same check, again 0 differences.
+- Step 8: `/api/series/1/download` signed a URL on `files.pkmn.enbraile.vip` with the store's key `pkmn-api`, and the 633 MB game zip downloaded with `200` in 18 s through `casper`. The owner uploaded a save on production, and it worked. The sweep's first run against the store is the morning of 2026-12-10.
+
+**The restore drill** (written 2026-12-09, not yet run). It follows `dloez`'s [Test a restore of tom's backups](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/test-tom-restore.md) for an encrypted volume. The restore goes to a new volume in a throwaway namespace, read by a throwaway Silo, and is compared with the live store. Production's volume, pod and Service are only read. The owner runs it from their machine, signed in to `op`, with `kubectl` on `tom`, after 05:00 UTC on 2026-12-10.
+
+1. **Find the backup.** Take the newest `Completed` backup of `pkmn-files-data`'s volume:
+
+   ```sh
+   V=$(kubectl -n pkmn get pvc pkmn-files-data -o jsonpath='{.spec.volumeName}')
+   kubectl -n longhorn-system get backups.longhorn.io -l backup-volume=$V --sort-by=.status.backupCreatedAt
+   B=<the newest Completed one>
+   URL=$(kubectl -n longhorn-system get backups.longhorn.io $B -o jsonpath='{.status.url}')
+   ```
+
+2. **Make the restoring class.** Use the `longhorn-encrypted` variant of step 2 of `dloez`'s how-to, with `fromBackup: '$URL'`. A restore without the `longhorn-crypto` parameters does not mount.
+3. **Restore it into `restore-test` and start a Silo on it.** Use the same image as production, with the store's admin from `Enbraile - Pkmn Files`:
+
+   ```sh
+   I='op://Homelab - Tom/Enbraile - Pkmn Files'
+   kubectl create ns restore-test
+   kubectl -n restore-test create secret generic silo \
+     --from-literal=MINIO_ROOT_USER="$(op read "$I/root-user")" \
+     --from-literal=MINIO_ROOT_PASSWORD="$(op read "$I/root-password")"
+   kubectl apply -f - <<EOF
+   apiVersion: v1
+   kind: PersistentVolumeClaim
+   metadata: {name: restored, namespace: restore-test}
+   spec:
+     accessModes: [ReadWriteOnce]
+     storageClassName: restore-test
+     resources: {requests: {storage: 20Gi}}
+   ---
+   apiVersion: v1
+   kind: Pod
+   metadata: {name: silo, namespace: restore-test}
+   spec:
+     securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+     containers:
+       - name: silo
+         image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
+         args: [server, /data/store]
+         env: [{name: MINIO_BROWSER, value: 'off'}]
+         envFrom: [{secretRef: {name: silo}}]
+         securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+         volumeMounts: [{name: d, mountPath: /data}]
+     volumes: [{name: d, persistentVolumeClaim: {claimName: restored}}]
+   EOF
+   kubectl -n restore-test wait pod/silo --for=condition=Ready --timeout=10m
+   kubectl -n restore-test logs silo
+   ```
+
+   The image is the one `homelab/apps/tom/pkmn-files.yaml` pins; if it has changed since, use the manifest's. If the pod never gets ready, the log says why. That is a failed drill, not something to fix on production's volume.
+4. **Compare it with the live store,** through two port-forwards and the move's `rc` function from its step 1, over a new `/tmp/rclone.env` with the live store's `TOM` remote and the restored `RESTORED` one:
+
+   ```sh
+   kubectl -n pkmn port-forward svc/pkmn-files 19000:9000 &
+   kubectl -n restore-test port-forward pod/silo 19001:9000 &
+   cat >/tmp/rclone.env <<ENV
+   RCLONE_CONFIG_TOM_TYPE=s3
+   RCLONE_CONFIG_TOM_PROVIDER=Minio
+   RCLONE_CONFIG_TOM_ENDPOINT=http://127.0.0.1:19000
+   RCLONE_CONFIG_TOM_REGION=us-east-1
+   RCLONE_CONFIG_TOM_ACCESS_KEY_ID=$(op read "$I/api-key-id")
+   RCLONE_CONFIG_TOM_SECRET_ACCESS_KEY=$(op read "$I/api-secret-key")
+   RCLONE_CONFIG_RESTORED_TYPE=s3
+   RCLONE_CONFIG_RESTORED_PROVIDER=Minio
+   RCLONE_CONFIG_RESTORED_ENDPOINT=http://127.0.0.1:19001
+   RCLONE_CONFIG_RESTORED_REGION=us-east-1
+   RCLONE_CONFIG_RESTORED_ACCESS_KEY_ID=$(op read "$I/root-user")
+   RCLONE_CONFIG_RESTORED_SECRET_ACCESS_KEY=$(op read "$I/root-password")
+   RCLONE_S3_NO_CHECK_BUCKET=true
+   ENV
+   chmod 600 /tmp/rclone.env
+   rc size restored:pkmn-site-enbraile
+   rc size tom:pkmn-site-enbraile
+   rc check restored:pkmn-site-enbraile tom:pkmn-site-enbraile --one-way --download
+   ```
+
+   `--download` reads every object from both stores, about 630 MiB each over the LAN, so the bytes are compared, not just the sizes. The restored store may hold fewer objects than the live one (uploads since 05:00), never more, except a file deleted on the live store since 05:00, which `check` names.
+5. **Delete everything.** Never delete a `Backup` or `BackupVolume` here:
+
+   ```sh
+   kill %1 %2; rm /tmp/rclone.env
+   kubectl delete ns restore-test
+   kubectl delete storageclass restore-test
+   ```
+
+Passes when: the restored Silo starts, `check` reports `0 differences found` (or names only files deleted live since the backup), and the steps of `dloez`'s Verification hold (no `restore-test` namespace, class or PV left, and `pkmn-files` kept running throughout). Record the result here and as a row of that how-to's Record table, in a `dloez` pull request.
 
 **Acceptance:**
 - Claude-run:
   - On the local stack with a scratch bucket on the store whose CORS rule allows the dev origin (production's bucket never allows it), upload a save zip as Red and download a game zip, then read both back in the bucket. Done 2026-12-09, above.
-  - `rclone size` of B2 and of the store match after the move.
-  - Through `verify-site` against production: an upload and a download.
-- Human-run: the owner creates the 1Password item, merges #93 and #94, and restores the store's volume once from its Longhorn backup.
+  - `rclone size` of B2 and of the store match after the move. Done 2026-12-09.
+  - Against production: an upload and a download. Done 2026-12-09 by the owner's upload and a download of the game zip.
+- Human-run: the owner creates the 1Password item, merges #93 and #94 (done 2026-12-09), and restores the store's volume once from its Longhorn backup (the restore drill above).
 - Reuse: `pkmn/site/api/_lib/files.ts`; the CORS rule above.
 - Neighbors: the local MinIO in `pkmn/site/compose.yaml`, which plays the same role. It stays: the image `pgsty/minio` stopped at `RELEASE.2026-08-04T00-00-00Z` with the rename, and moving the local stack to `pgsty/silo` is a separate change.
 - Forbidden: a public-read bucket; routing uploads through the API; deleting the B2 buckets in this entry.
@@ -198,17 +293,55 @@ Since 2026-12-08 the panel is down: its `dj` record, its Vercel project `enbrail
 
 The last clean-up: what the files' move, Neon's retirement and the DJ panel's move leave, after Clean up after pkmn's cutover (done 2026-12-08) took everything of home's and pkmn's (owner, 2026-12-07). It also closes what is left of the Vercel account ([Discovery → Where Things Run](discovery.md#where-things-run): no Vercel at the end). Every Vercel project, its workflow and its `vercel.json` were deleted on 2026-12-08, and the owner deleted the repository secret `VERCEL_TOKEN` the same day; what is left of Vercel is listed below. Each item is listed with where it lives before anything is deleted, so the owner sees the list first. Retire Neon's code and docs are done since 2026-12-09, and its billing check a month later holds nothing here up.
 
+**Done on 2026-12-09:**
+- The list, read-only, before any removal: the agent's inventory of 2026-12-09, which the items below and the checklist hold.
+- Vercel (owner): the Neon integration uninstalled, the team domains `enbraile.vip` and `enbraile.vipo` removed (`enbraile.vip` is registered at Cloudflare, so Vercel held only a team domain entry; `.vipo` is not a real TLD), and the token `GITHUB` (the one `VERCEL_TOKEN` held, not `enbraile-github-actions` as planned) and the CLI tokens deleted. The account stays, empty ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
+- Tailscale (owner): the devices `dj` and `showdown`, the `tag:dj` and `tag:showdown` tagOwners and funnel nodeAttrs, and their auth keys removed.
+- `dloez` (owner): external-dns removed from `tom` (#95) and the Cert Manager token narrowed to `dloez.dev`; the public `*.dloez.dev` record deleted, LAN names now from Blocky (#96).
+- B2: `pkmn-site-preview-enbraile` and the keys `pkmn-site`, `pkmn-preview-site` and `showdown-assets-mirror` were already deleted on 2026-12-08 (the first clean-up), as was `discord-voice-transcriptions-enbraile` with its key (the zombies removal).
+- DNS: every `*.enbraile.vip` name in either repository's history resolves to `casper` through `dns.tf`'s records, and none has a record of its own besides `server.showdown`; no external-dns TXT record is left. Nothing to remove found.
+- GitHub `dloez/enbraile`: no secret (`VERCEL_TOKEN` gone), one variable, `SHOWDOWN_SERVER_HOST`, kept for the Showdown client's image; only the image workflows remain.
+- The repository: no `.vercel/` folder or `.env.production.local` file is left, and the `.vercel` lines left `home/site/.gitignore` and `pkmn/site/.gitignore`.
+- `dloez` PR #98 (draft) takes the B2 key `dloez-tom-pkmn-site` and its data source on `pkmn-site-enbraile` out of `sully`; merging it applies it.
+- The merged branches of `dloez` were deleted.
+
+**Kept, and why:** [Hosting → Decisions](../../general/explanation/hosting.md#decisions) (what the migration keeps outside `tom`). B2 keeps `dloez-tom-backups`, the state bucket and the public `showdown-assets-enbraile`, with their keys (`dloez-tom-longhorn`, the casper and sully state keys, `Backblaze - Sully IaC`).
+
 **Do:**
-- [ ] List, then remove with the owner's yes:
-  - B2: `pkmn-site-enbraile` and `pkmn-site-preview-enbraile` once the files are on `tom`, with no quiet period, and their keys. `pkmn-site-enbraile` never followed `dloez`'s naming (`dloez-<location>-<resource>`); it is not renamed, it goes.
-  - DNS: records under `enbraile.vip` that nothing serves any more, and the external-dns TXT records beside them. Every name that serves is in casper's `dns.tf`.
-  - 1Password items and the keys behind them that nothing reads: Neon's and the retired buckets' keys, and the cutover's `Enbraile - Cutover Data` document in the owner's private vault, if it was made, kept until Neon was retired ([Hosting → Decisions](../../general/explanation/hosting.md#decisions)).
-  - Vercel: the token `enbraile-github-actions` that `VERCEL_TOKEN` held, any integration left on the team (the Neon integration, if deleting Neon's projects left it), and any domain left. The owner decides whether the account itself goes.
-  - GitHub: every secret, variable and workflow that only Vercel or Neon used.
-  - Cloudflare and Backblaze: API tokens and application keys with no user left.
-  - The untracked `.vercel/` folders and `.env.production.local` files of every app.
-- [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not.
-- [ ] Say what was kept and why, in the owning docs.
+- [ ] The owner, by console, in this order where it says so:
+  - **Backblaze:**
+    - [ ] After the restore drill of `pkmn-files-data` passes ([Serve pkmn's files from a bucket store on tom](#serve-pkmns-files-from-a-bucket-store-on-tom)), merge `dloez` PR #98, whose apply deletes the key `dloez-tom-pkmn-site`. Its plan must read `0 to add, 0 to change, 1 to destroy`.
+    - [ ] Then empty the bucket `pkmn-site-enbraile`, hidden versions included, and delete it. No quiet period. It must go after #98, or `sully`'s data source fails every plan.
+    - [ ] Confirm that `pkmn-site-preview-enbraile`, `discord-voice-transcriptions-enbraile` and the keys `pkmn-site`, `pkmn-preview-site` and `showdown-assets-mirror` are absent.
+    - [ ] Compare the key list with the set above. Any other key is a candidate, for example the one the B2 CLI login on the owner's machine holds (see local leftovers below): revoke it if nothing else uses it.
+  - **1Password:**
+    - [ ] First list the fields left. This prints labels, never values:
+
+      ```sh
+      for i in 'Enbraile - Discord Bot' 'Enbraile - Showdown' 'Enbraile - Pkmn API'; do echo "$i: $(op item get "$i" --vault 'Homelab - Tom' --format json | jq -r '[.fields[]|select(.label!="notesPlain")|.label]|sort|join(" ")')"; done
+      ```
+    - [ ] `Enbraile - Pkmn API`: delete `b2-key-id`, `b2-application-key` and `b2-region`, after the bucket.
+    - [ ] `Enbraile - Discord Bot`: delete `ts-authkey`, `anthropic-api-key`, the `b2-*` fields, and any `tunnel-token` left from the Cloudflare Tunnel of 2026-11-07.
+    - [ ] `Enbraile - Showdown`: delete `ts-authkey`. Its key is gone with Tailscale's.
+    - [ ] The private vault: delete `Enbraile - Cutover Data`, if it was made.
+    - [ ] Every vault: delete any Neon, Vercel or zombies item (zombies' were recorded deleted on 2026-12-08), and `Cloudflare - External DNS Token`.
+  - **Cloudflare:**
+    - [ ] Revoke the external-dns token (`Cloudflare - External DNS Token`, unused since 2026-11-30), if it still exists.
+    - [ ] Delete the `dj` Tunnel in Zero Trust, unused since 2026-11-07, if it still exists.
+    - [ ] Check that `Cloudflare - Casper DNS Token` is Zone:Read and DNS:Edit on `enbraile.vip` and `dloez.dev`, and nothing more.
+    - [ ] In the `enbraile.vip` zone, look for any record without the comment `OpenTofu: dloez homelab/infrastructure/terraform/casper`. Each one is a candidate.
+  - **GitHub:**
+    - [ ] Settings → Applications → Installed GitHub Apps: remove "Vercel" if it is there (not readable with the agent's token).
+    - [ ] Optional, on the owner's yes: the agent deletes the run history of the deleted deploy workflows with `gh run delete`.
+  - **Local leftovers** on the owner's machine (listed, not deleted):
+    - [ ] `~/.local/share/com.vercel.cli/auth.json`: run `npx vercel logout`.
+    - [ ] `~/.config/neon/` (neonctl's credentials).
+    - [ ] `~/.config/b2/account_info` (the B2 CLI login).
+    - [ ] `home/site/.env.local`, which holds only a `VERCEL_OIDC_TOKEN`: delete the file.
+    - [ ] The `VERCEL_OIDC_TOKEN` lines in `pkmn/site/.env.local` and `dj/panel/.env.local`, and `pkmn/site/.env.local`'s `DATABASE_URL`, which nothing reads since the SQLite port.
+    - [ ] `~/.config/vercel-plugin` (the Claude Code Vercel plugin), the owner's call.
+- [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not. `Enbraile - Pkmn Files`' fields (`root-user`, `root-password`, `api-key-id`, `api-secret-key`) hold no Backblaze value, so `b2-` does not apply.
+- [ ] Once the boxes above are ticked, the acceptance greps below, then close the entry.
 
 **Acceptance:**
 - Claude-run:

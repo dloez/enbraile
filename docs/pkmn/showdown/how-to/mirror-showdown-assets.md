@@ -7,13 +7,13 @@ Copy Showdown's `sprites/` and `audio/` into the bucket the private Showdown's c
 - `uv`, which installs the script's one pinned package, `boto3`, on its own.
 - Network access to `play.pokemonshowdown.com`.
 - Locally: the stack up with the `showdown` profile ([How to Run the Private Showdown Locally](run-showdown-locally.md) step 2), which makes the `showdown-assets` bucket and lets anyone read it.
-- In production: the Backblaze B2 account that holds the site's buckets ([How to Run and Deploy the Site](../../site/how-to/run-and-deploy-the-site.md)).
+- In production: the owner's Backblaze B2 account, which holds `tom`'s backups (`dloez`'s `sully`).
 
 ## Steps
 
 ### 1. Make the production bucket (production only, once)
 
-In Backblaze B2, make a bucket `showdown-assets-enbraile` with the type Public, in the same account and region as `pkmn-site-enbraile`, and an application key limited to it, with read and write access. Only this bucket is public: the site's buckets stay private. Its base URL for the client is the B2 S3 endpoint with the bucket as the path, `https://s3.<region>.backblazeb2.com/showdown-assets-enbraile`, the same endpoint as the site's `S3_ENDPOINT`.
+In Backblaze B2, make a bucket `showdown-assets-enbraile` with the type Public, in the account's region (`eu-central-003`), and an application key limited to it, with read and write access. Only this bucket is public. Its base URL for the client is the B2 S3 endpoint with the bucket as the path, `https://s3.<region>.backblazeb2.com/showdown-assets-enbraile`.
 
 ### 2. Run the mirror
 
