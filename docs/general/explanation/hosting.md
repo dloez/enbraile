@@ -12,7 +12,7 @@ Where the group's apps run, and why. The APIs and their data are moving off Verc
 | The DJ panel's frontend and API | `tom`, namespace `dj`, beside the bot, since 2026-12-08 (`dloez` PR #77) | `dj.enbraile.vip`, the frontend's nginx passing `/api/` to the API; its live socket goes to the bot at `bot.dj.enbraile.vip` ([How to Run the Panel on tom](../../dj/panel/how-to/run-on-tom.md)) |
 | The `Enbraile` bot | `tom`, namespace `dj` | `bot.dj.enbraile.vip`, through `casper`, since 2026-12-09 ([The Enbraile Bot → How It Runs](../../home/bot/explanation/bot.md#how-it-runs)) |
 | The private Showdown server | `tom`, namespace `showdown` | `server.showdown.enbraile.vip`, through `casper`, since 2026-12-08 ([The Private Showdown → In Production](../../pkmn/showdown/explanation/showdown.md#in-production)) |
-| The front door, `casper` | an UpCloud server in Madrid | `pangolin.enbraile.vip` and every name above |
+| The front door, `casper` | an UpCloud server in Madrid | every name above; its own dashboard is `pangolin.dloez.dev` (`dloez` PRs #86 to #89, 2026-12-09) |
 | Files: pkmn's saves and games, the Showdown asset mirror | Backblaze B2 | presigned URLs, and the Showdown client's rewrites |
 
 Calls between the apps stay in the cluster: production's pkmn API asks home's for the reader at `home-api.home.svc.cluster.local:8080`, changes identities on its internal port 8081, and reaches the Showdown server at `showdown.showdown.svc.cluster.local:8000`. The DJ panel's API asks home's for the reader at the same address and calls the bot at `dj.dj.svc.cluster.local:8080`. Home's Service names the internal port, 8081; the front door never does.
