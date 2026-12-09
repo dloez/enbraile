@@ -325,21 +325,21 @@ The last clean-up: what the files' move, Neon's retirement and the DJ panel's mo
     - [ ] `Enbraile - Discord Bot`: delete `ts-authkey`, `anthropic-api-key`, the `b2-*` fields, and any `tunnel-token` left from the Cloudflare Tunnel of 2026-11-07.
     - [ ] `Enbraile - Showdown`: delete `ts-authkey`. Its key is gone with Tailscale's.
     - [ ] The private vault: delete `Enbraile - Cutover Data`, if it was made.
-    - [ ] Every vault: delete any Neon, Vercel or zombies item (zombies' were recorded deleted on 2026-12-08), and `Cloudflare - External DNS Token`.
+    - [ ] Every vault: delete any Neon, Vercel or zombies item (zombies' were recorded deleted on 2026-12-08). `Cloudflare - External DNS Token` is not in 1Password (owner, 2026-12-09): planned on 2026-11-30 and dropped the same day when external-dns reused cert-manager's token.
   - **Cloudflare:**
-    - [ ] Revoke the external-dns token (`Cloudflare - External DNS Token`, unused since 2026-11-30), if it still exists.
+    - [ ] Check My Profile → API Tokens for any token besides the Casper DNS and cert-manager ones (a token made for `Cloudflare - External DNS Token` on 2026-11-30 may exist without its item), and revoke it.
     - [ ] Delete the `dj` Tunnel in Zero Trust, unused since 2026-11-07, if it still exists.
     - [ ] Check that `Cloudflare - Casper DNS Token` is Zone:Read and DNS:Edit on `enbraile.vip` and `dloez.dev`, and nothing more.
     - [ ] In the `enbraile.vip` zone, look for any record without the comment `OpenTofu: dloez homelab/infrastructure/terraform/casper`. Each one is a candidate.
   - **GitHub:**
     - [ ] Settings → Applications → Installed GitHub Apps: remove "Vercel" if it is there (not readable with the agent's token).
     - [ ] Optional, on the owner's yes: the agent deletes the run history of the deleted deploy workflows with `gh run delete`.
-  - **Local leftovers** on the owner's machine (listed, not deleted):
-    - [ ] `~/.local/share/com.vercel.cli/auth.json`: run `npx vercel logout`.
-    - [ ] `~/.config/neon/` (neonctl's credentials).
-    - [ ] `~/.config/b2/account_info` (the B2 CLI login).
-    - [ ] `home/site/.env.local`, which holds only a `VERCEL_OIDC_TOKEN`: delete the file.
-    - [ ] The `VERCEL_OIDC_TOKEN` lines in `pkmn/site/.env.local` and `dj/panel/.env.local`, and `pkmn/site/.env.local`'s `DATABASE_URL`, which nothing reads since the SQLite port.
+  - **Local leftovers** on the owner's machine (deleted 2026-12-09):
+    - [x] `~/.local/share/com.vercel.cli/auth.json`: run `npx vercel logout`.
+    - [x] `~/.config/neon/` (neonctl's credentials).
+    - [x] `~/.config/b2/account_info` (the B2 CLI login).
+    - [x] `home/site/.env.local`, which holds only a `VERCEL_OIDC_TOKEN`: delete the file.
+    - [x] The `VERCEL_OIDC_TOKEN` lines in `pkmn/site/.env.local` and `dj/panel/.env.local`, and `pkmn/site/.env.local`'s `DATABASE_URL`, which nothing reads since the SQLite port.
     - [ ] `~/.config/vercel-plugin` (the Claude Code Vercel plugin), the owner's call.
 - [ ] Any item or field created since the first clean-up follows the naming rules of that entry; rename what does not. `Enbraile - Pkmn Files`' fields (`root-user`, `root-password`, `api-key-id`, `api-secret-key`) hold no Backblaze value, so `b2-` does not apply.
 - [ ] Once the boxes above are ticked, the acceptance greps below, then close the entry.
