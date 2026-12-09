@@ -8,6 +8,18 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### general: where does `casper` live — stay on UpCloud Madrid, or move to OVH or Vultr Madrid?
+
+UpCloud's support answered on 2026-12-09 that there is no other route: after their change, `es-mad1` reaches Digi players through Arelion Madrid → Barcelona (47 ms round trip from the owner's line, was 62 ms), but Digi's traffic still enters UpCloud in Frankfurt, and the way out to Telefónica/Movistar still goes Amsterdam → Warsaw → Frankfurt (about 48 ms). From the owner's Digi line the same day: OVH Madrid answered in 6.5 ms (handed over in Madrid, `be106.mad-mad2-pb2-8k.es.eu`, target `141.227.128.1`), Vultr Madrid in 14 ms (`mad-es-ping.vultr.com`, 208.76.222.30). No Movistar player has measured OVH or Vultr yet.
+
+Prices and fit, read from the providers' own pages and APIs on 2026-12-08/09 (casper needs, in OpenTofu: the server, a firewall in front of it, cloud-init, IPv4 and IPv6; it uses 1 vCPU and about 870 MB of 1.8 GB at idle, Pangolin documents a 2 GB minimum; a game night's load is not yet measured):
+- **UpCloud `es-mad1` STARTER-1xCPU-2GB** (today): €6/mo excl. VAT (search snippet; UpCloud's page blocked automated reads). Fits as is.
+- **OVH VPS-1 LZ 2027, `EU-SOUTH-LZ-MAD`**: 2 vCore, 4 GB, 40 GB NVMe, 500 Mbps unlimited, 1 IPv4 and an IPv6 /128; €5.49 + mandatory backup €0.35 = €5.84/mo excl. VAT (about €7.07 with Spain's 21%), from `https://eu.api.ovh.com/v1/order/catalog/public/vps?ovhSubsidiary=ES`. `ovh/ovh`'s `ovh_vps` orders and terminates it (monthly subscription), takes an SSH key, but has **no cloud-init or user data**, and the provider firewall `ovh_ip_firewall` covers **IPv4 only**: casper would need a bootstrap over SSH and an nftables firewall on the host for IPv6. Whether OVH's termination needs an email confirmation is not checked.
+- **Vultr Madrid `vc2-1c-2gb`**: $10/mo, 55 GB (Vultr's API; IPv4 billing and VAT not read). `vultr/vultr` has `vultr_firewall_group`, `user_data` (cloud-init) and `enable_ipv6`: casper moves almost unchanged. 1 vCPU like today; Vultr's 2-core Madrid plans not researched.
+- Also passing all requirements but dearer or with a catch: Akamai/Linode Madrid 2 GB $12; Exoscale Madrid about €18; IONOS Cloud Cube XS €5.11 (+€5 fixed IPv4) but in Logroño; Oracle Madrid Arm A1 about €8.83 paid, or Always Free with idle reclaim. Kamatera has no firewall or IPv6 in its provider; Hetzner, DigitalOcean and Scaleway have no Spanish location.
+
+A move is a migration of its own: a new server from OpenTofu, Pangolin's database and certificates restored ([`dloez` → restore casper](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/restore-casper.md)), DNS switched, and `casper`'s IPv4 changed where it is written: `tom`'s NetworkPolicy `pangolin-site`, Blocky's `pangolin.dloez.dev` mapping, and the IP filter on any Cloudflare token tied to it. Open: stay, OVH (cheapest, closest, 2 cores, needs a different bootstrap), or Vultr (closer than UpCloud, fits the setup). Raised by the migration's routing reports, 2026-12-09.
+
 ## Tasks
 
 ### pkmn/site: several series run at once
