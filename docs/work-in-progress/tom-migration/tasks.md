@@ -85,6 +85,7 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
     curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enbraile.vip' -H 'Access-Control-Request-Method: PUT' https://files.pkmn.enbraile.vip/pkmn-site-enbraile/x
     ```
 - [ ] The move, below, with #94 at its step 5.
+- [ ] After the switch, rewrite the docs that still say B2 serves pkmn's files: [The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage), Hosting's Files row ([What Runs Where](../../general/explanation/hosting.md#what-runs-where)), and [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md), step 6 (B2's CORS rule becomes the store's, set by its `setup` container).
 - [ ] Afterwards, through `verify-site` against production: an upload and a download. Then the owner restores `pkmn-files-data` once from its Longhorn backup ([`dloez`'s test a restore](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/test-tom-restore.md)).
 
 **The move** (owner and agent together; not before #93 runs and the `enbraile` commit with `S3_PUBLIC_ENDPOINT` is deployed). Run it from the owner's machine, signed in to 1Password (`op`), with `kubectl` on `tom`. Keep it away from the 04:00 UTC sweep and the 05:00 UTC backup, and do it when nobody is uploading: an upload that starts on B2 cannot finish on the store. B2's key is the one production uses now, `sully`'s `dloez-tom-pkmn-site` (read and list only matter here), from the `b2-key-id`, `b2-application-key` and `b2-region` fields of `Enbraile - Pkmn API`. The store's key is the API's user from `Enbraile - Pkmn Files`.
@@ -114,13 +115,29 @@ Until then production reads `pkmn-site-enbraile`, a bucket made by hand before `
    rc() { docker run --rm --network host --env-file /tmp/rclone.env docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 "$@"; }
    ```
 
-2. **Size it, and check the parts on the real path.** `rc size b2:pkmn-site-enbraile` lists current versions only, so hidden (deleted) files are neither counted nor copied. If it is over about 15 GiB, raise the PVC's request in `pkmn-files.yaml` first. Then check that four parallel 16 MiB parts pass `casper`'s CrowdSec on its one CPU, by sending them through the public name as the browsers will: `head -c 64M /dev/urandom >/tmp/parts.bin`, then `docker run --rm --network host --env-file /tmp/rclone.env -e RCLONE_CONFIG_PUB_TYPE=s3 -e RCLONE_CONFIG_PUB_PROVIDER=Minio -e RCLONE_CONFIG_PUB_ENDPOINT=https://files.pkmn.enbraile.vip -e RCLONE_CONFIG_PUB_REGION=us-east-1 -e RCLONE_CONFIG_PUB_ACCESS_KEY_ID -e RCLONE_CONFIG_PUB_SECRET_ACCESS_KEY -v /tmp/parts.bin:/parts.bin:ro <the same image> copyto /parts.bin pub:pkmn-site-enbraile/scratch/parts.bin --s3-chunk-size 16M --s3-upload-concurrency 4 -vv`, with the two keys exported from the `TOM` values. It must finish with no `403`, and `cscli decisions list` on `casper` must stay empty. Then `rc delete tom:pkmn-site-enbraile/scratch` and `rm /tmp/parts.bin`.
+2. **Size it, and check the parts on the real path.** `rc size b2:pkmn-site-enbraile` lists current versions only, so hidden (deleted) files are neither counted nor copied. If it is over about 15 GiB, raise the PVC's request in `pkmn-files.yaml` first. Then check that four parallel 16 MiB parts pass `casper`'s CrowdSec on its one CPU, by sending a multipart upload through the public name as the browsers will. It must log four `wrote chunk` lines and `Copied (new)`, with no `403`, and `cscli decisions list` on `casper` must stay empty:
+
+   ```sh
+   head -c 64M /dev/urandom >/tmp/parts.bin
+   docker run --rm --network host --env-file /tmp/rclone.env \
+     -e RCLONE_CONFIG_PUB_TYPE=s3 -e RCLONE_CONFIG_PUB_PROVIDER=Minio -e RCLONE_CONFIG_PUB_REGION=us-east-1 \
+     -e RCLONE_CONFIG_PUB_ENDPOINT=https://files.pkmn.enbraile.vip \
+     -e RCLONE_CONFIG_PUB_ACCESS_KEY_ID="$(op read "$V/Enbraile - Pkmn Files/api-key-id")" \
+     -e RCLONE_CONFIG_PUB_SECRET_ACCESS_KEY="$(op read "$V/Enbraile - Pkmn Files/api-secret-key")" \
+     -v /tmp/parts.bin:/parts.bin:ro \
+     docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 \
+     copyto /parts.bin pub:pkmn-site-enbraile/scratch/parts.bin --s3-upload-cutoff 16M --s3-chunk-size 16M --s3-upload-concurrency 4 -vv
+   rc delete tom:pkmn-site-enbraile/scratch
+   rm /tmp/parts.bin
+   ```
 3. **First copy**, with the API still on B2: `rc sync b2:pkmn-site-enbraile tom:pkmn-site-enbraile --transfers 2 --bwlimit 20M --progress`. The bucket on the store is new, so `sync` deletes nothing there.
 4. **Compare:** `rc size b2:pkmn-site-enbraile` and `rc size tom:pkmn-site-enbraile` give the same object count and total size, and `rc check b2:pkmn-site-enbraile tom:pkmn-site-enbraile --one-way --size-only` reports no differences. B2's large files carry SHA-1 and the store's MD5, so sizes are what can be compared.
 5. **Switch:** merge #94. Check that `kubectl -n pkmn get externalsecret pkmn-api-enbraile` synced after the merge, then run `kubectl -n pkmn rollout restart deploy/pkmn-api` and `kubectl -n pkmn rollout status deploy/pkmn-api`. A few seconds of `503`.
 6. **Second copy, never sync:** `rc copy b2:pkmn-site-enbraile tom:pkmn-site-enbraile --transfers 2 --progress` picks up anything uploaded to B2 since step 3. From here the store is the source of truth, and a `sync` would delete what players upload to it. A file deleted on B2 between steps 3 and 5 stays on the store, and the next sweep removes it once it is a day old and no row names it.
 7. **Compare again** as in step 4. The store may now hold more than B2, never less. Then `kill %1`, `rm /tmp/rclone.env`.
 8. **Check production:** a new upload's part `PUT` goes to `files.pkmn.enbraile.vip` and answers `200`, and a series' game download works (`verify-site` against production). The next morning, `kubectl -n pkmn logs deploy/pkmn-api` shows the 04:00 sweep against the store, deleting only unreferenced keys.
+
+**The recipe as run** (2026-12-09, locally): steps 1 to 7 ran as written against the harness, with local endpoints and keys in the env file, a second bucket on the store standing in for B2 and the API's limited key on the target. Results: `size`, `sync`, `check` (`0 differences found`, 8 matching files, 174 MiB), `copy` and `delete`, and step 2's `copyto` through the CrowdSec proxy (four 16 MiB chunks, no decision). The limited key also listed open multipart uploads and ran `npm run sweep` (`{"deleted":[],"kept":8}`). Not run: `op`, the port-forward and B2 itself.
 
 **Rollback** until B2 is retired: revert #94 and restart `pkmn-api`. B2 still holds every file up to the switch; anything uploaded to the store after it is copied back with `rc copy tom:pkmn-site-enbraile b2:pkmn-site-enbraile`.
 
