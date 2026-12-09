@@ -52,23 +52,6 @@ Pangolin's dashboard and API are `casper`'s own, not an app of the group's, so t
 
 **Touches:** `docs/general/explanation/hosting.md`, `docs/work-in-progress/tom-migration/`
 
-## Remove zombies
-
-The owner dropped the zombies part, which did not work as intended, and the bot's stored transcripts and Claude helper with it (owner, 2026-12-08; [Discovery → Does zombies move?](discovery.md#decisions)). What is left is the owner's check of the redeployed bot.
-
-**Do:**
-- [x] Listed what goes with where each piece lives, and the owner approved the list (2026-12-08).
-- [x] Removed the code, docs, skills and local data in `enbraile`, kept hearing, speech and the wake word generic in the bot's base and `home/voice` (the worker's start script moved to `home/voice/start`), and took zombies out of this plan, [Hosting](../../general/explanation/hosting.md) and the cutover runbook; every remaining project's gate passed (2026-12-08).
-- [x] A draft pull request in `dloez`, [#72](https://github.com/dloez/dloez/pull/72), takes `https://zombies.enbraile.vip` out of home's `TRUSTED_ORIGINS` and the transcripts' and Anthropic key's `remoteRef`s and env out of `dj.yaml`.
-- [x] The owner deleted the Vercel project and its domain, the Neon project, the DNS record, the repository secret `VERCEL_TOKEN`, the B2 bucket `discord-voice-transcriptions-enbraile` and its key, and the 1Password items, and revoked the Anthropic API key (owner, 2026-12-08).
-
-**Acceptance:**
-- Claude-run: done (2026-12-08).
-- Human-run: the owner merges the `dloez` pull request, pushes `enbraile` so the bot is redeployed, and checks that the DJ still plays and that a sign-in from pkmn still works.
-- Forbidden: touching the DJ.
-
-**Touches:** `home/bot/`, `dloez`'s `homelab/apps/tom/`
-
 ## Serve pkmn's files from a bucket store on tom
 
 pkmn's files move from B2 to a bucket store on `tom`, with B2 as their backup through Longhorn's backups of the store's volume ([Discovery → Files](discovery.md#files)). Nothing before this entry depends on it, so it runs whenever the owner wants it after the cutover. Browsers keep uploading and downloading straight from the bucket with presigned URLs, and the code keeps its `S3_*` variables.
