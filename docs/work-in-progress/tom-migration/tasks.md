@@ -44,14 +44,14 @@ Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by ha
 **Prepared 2026-12-09** (the agent; nothing applied to the cluster):
 
 - **The store: PGSTY Silo, as [storage → A](storage.md#a-an-s3-compatible-store-on-tom) proposed, checked fit.** `pgsty/silo` is the maintained MinIO fork (AGPL-3.0, not archived, pushed 2026-12-09). Its latest release is `RELEASE.2026-12-07T07-00-00Z` (Helm chart 7.3.0, "a security … release"), published as a multi-arch image with `linux/arm64` (`docker.io/pgsty/silo@sha256:03a0c8c4…a293`, arm64 manifest `sha256:9087dbea…7c7d`). Per-bucket CORS is real: `PutBucketCors` in `cmd/api-router.go`, applied before the global fallback in `corsHandler`. Its `mc` has `mc cors set`, and buckets are unversioned unless asked. Nothing is declarative beyond the Helm chart's post-install jobs, which have no CORS key. So a `setup` container in the pod runs an idempotent `mc` script at every start instead. Run locally on amd64 only; arm64 was not run.
-- **[`dloez` #93](https://github.com/dloez/dloez/pull/93)** (draft), all in `homelab/`:
+- **[`dloez` #93](https://github.com/dloez/dloez/pull/93)** (merged 2026-12-09), all in `homelab/`:
   - `apps/tom/pkmn-files.yaml`: the store in namespace `pkmn`, beside its only user. It holds the ExternalSecret `pkmn-files`; the PVC `pkmn-files-data`, 20 Gi on `longhorn-encrypted`, which `nightly-backup` covers through Longhorn's `default` group with no label; the Deployment `pkmn-files`, `Recreate`, running Silo as uid 1000 with a read-only root, console off, global CORS fallback limited to `https://pkmn.enbraile.vip`, data under `/data/store` and probes on `/minio/health/ready` and `/live`; and the Service on 9000.
   - `apps/tom/pkmn-files-setup.sh`, a ConfigMap generated in `kustomization.yaml`: it makes the bucket `pkmn-site-enbraile` (named like production's, so `S3_BUCKET` does not change) and the policy `pkmn-site-enbraile`, which covers only the calls `files.ts` makes: list the bucket and its multipart uploads; get, put, delete and abort under it. It also adds and attaches the API's user and sets B2's CORS rule.
   - `apps/tom/pangolin.yaml`: the resource `pkmn-files` for `files.pkmn.enbraile.vip` on 9000, SSO off, with the two Spain-only rules after a first `deny` for path `/minio/*`, because the S3 port also serves Silo's admin API. The agent added that rule; the owner may drop it. Also the connector's egress to the pods on 9000.
   - `dloez`'s docs (`architecture.md`, `tom-casper-tunnel.md`).
   - The wildcard `*.enbraile.vip` answers the name, and it gets an HTTP-01 certificate of its own, since pkmn is not in the wildcard-certificate list.
   - The size is the agent's guess: no doc records the B2 bucket's size, so the move's first step reads it.
-- **[`dloez` #94](https://github.com/dloez/dloez/pull/94)** (draft, merged in the middle of the move): `pkmn-api` gets the store's keys from `Enbraile - Pkmn Files`, `S3_ENDPOINT=http://pkmn-files.pkmn.svc.cluster.local:9000`, `S3_PUBLIC_ENDPOINT=https://files.pkmn.enbraile.vip` and `S3_REGION=us-east-1`.
+- **[`dloez` #94](https://github.com/dloez/dloez/pull/94)** (merged in the middle of the move, 2026-12-09): `pkmn-api` gets the store's keys from `Enbraile - Pkmn Files`, `S3_ENDPOINT=http://pkmn-files.pkmn.svc.cluster.local:9000`, `S3_PUBLIC_ENDPOINT=https://files.pkmn.enbraile.vip` and `S3_REGION=us-east-1`.
 - **Size caps on `casper`: none blocks a part, and no change is needed.** Pangolin 1.27.2 and Traefik as configured set no body limit, and Badger never reads the body. CrowdSec works like this:
   - The bouncer plugin v1.8.1 reads exactly `crowdsecAppsecBodyLimit` (10485760) bytes into AppSec's request and passes the whole body on (`appsecQuery` in `bouncer.go`).
   - AppSec v1.8.2 drops a request only when the body it gets is larger than its `max_body_size`, 10 MiB by default (`readRequestBody`, `pkg/appsec/request.go`).
@@ -74,7 +74,7 @@ Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by ha
 - [x] The hostname `files.pkmn.enbraile.vip` to its S3 port, with no cap on `casper` in a part's way: #93, and the CrowdSec finding above.
 - [x] The signing host: `S3_PUBLIC_ENDPOINT` in `pkmn/site/api/_lib/files.ts`, `.env.example` and the docs.
 - [x] Owner: create the 1Password item `Enbraile - Pkmn Files` in `Homelab - Tom` with four fields of your own values (`openssl rand -hex 24` each for the secrets): `root-user`, `root-password` (the store's admin), `api-key-id` and `api-secret-key` (the API's user).
-- [x] Owner: merge #93. Then check:
+- [x] Owner: merge #93 (merged 2026-12-09; the checks below were not recorded one by one). Then check:
   - `kubectl -n pkmn get pods -l app=pkmn-files` shows `2/2`.
   - `kubectl -n pkmn logs deploy/pkmn-files -c setup` ends `store/pkmn-site-enbraile is set up`.
   - Pangolin's log shows the blueprint applied.
@@ -157,7 +157,7 @@ Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by ha
    ```sh
    V=$(kubectl -n pkmn get pvc pkmn-files-data -o jsonpath='{.spec.volumeName}')
    kubectl -n longhorn-system get backups.longhorn.io -l backup-volume=$V --sort-by=.status.backupCreatedAt
-   B=<the newest Completed one>
+   # set B to the newest Completed one
    URL=$(kubectl -n longhorn-system get backups.longhorn.io $B -o jsonpath='{.status.url}')
    ```
 
@@ -190,6 +190,7 @@ Until 2026-12-09 production read `pkmn-site-enbraile` on B2, a bucket made by ha
          args: [server, /data/store]
          env: [{name: MINIO_BROWSER, value: 'off'}]
          envFrom: [{secretRef: {name: silo}}]
+         readinessProbe: {httpGet: {path: /minio/health/ready, port: 9000}, periodSeconds: 10}
          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
          volumeMounts: [{name: d, mountPath: /data}]
      volumes: [{name: d, persistentVolumeClaim: {claimName: restored}}]
