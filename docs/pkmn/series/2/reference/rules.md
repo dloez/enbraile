@@ -1,0 +1,172 @@
+# Series 2 Rules
+
+The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every rule of the game and of the group, settled by the group's meeting of 2026-12-10 and the owner's answers the same day, which the group accepted. Why the series is shaped this way, and each decision with its date, are in [Competition Format](../explanation/competition-format.md); its terms are in the [Dictionary](dictionary.md).
+
+**Not yet seen in game.** Series 2's package is not built yet, so no rule here is verified in the running game. A rule marked **(package)** is one the package and the site are to enforce; every other rule is honoured by the players. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number in this rulebook is a series setting, changeable from the site ([Settings](#settings)).
+
+## The Game
+
+- **Everyone plays the same game:** Pokémon Z v2.19, in Spanish, with the group's own package. Each new game is randomized on its own.
+- **Only Gen 1–7 (package).** Every random Pokémon (wild, trainer, gift, starter and egg) is a Gen 1–7 species in an official Gen 1–7 form, Alolan forms included; every random move and ability is an official Gen 1–7 one. No evolution into Gen 8 or later. None of Pokémon Z's own species, forms, moves or abilities.
+- **No Z-Moves.**
+- **The game and the site talk to each other (package).** The game reports what happens as it happens, grants rewards as they are earned, and pulls the series' settings from the site.
+- **The game autosaves locally (package),** and its saves are sent to the site as the player's snapshots, which the site also keeps as backups.
+- **"The Pokémon League" means Pokémon Z's finale:** the battles against the "Reyes Eternos" at El Arma Definitiva, at the end of the story. Pokémon Z's Elite Four, which comes after gym 6, is plain story.
+
+## Randomizer
+
+- **Every Pokémon is random:** wild, trainer, gift and starter Pokémon. Items, TMs, abilities and learnsets are random too, as in series 1 ([Series 1 Rules → Randomizer](../../1/reference/rules.md#randomizer)).
+- **Random Pokémon grow stronger with badges:** a species is drawn from a base-stat-total window that rises with the badge count.
+- **Nothing above 600 base stat total can be caught (package):** no wild, gift, starter or egg Pokémon is above 600, nor one whose last evolution is above 600. Trainers in the story are not held to this.
+
+## Nuzlocke
+
+- **Fainted means dead.** Nothing revives a fainted Pokémon.
+- **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a limit, 30 for now; reaching it weighs heavily on the player's points ([Points](#points)) but never stops the run.
+- **Only the first encounter on each map counts.** Gifts, shinies and duplicates leave the map's encounter unused: a duplicate (a Pokémon whose evolutionary family the player already owns) means catching the next one.
+- **A legendary is a Pokémon like any other.** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
+- **Every Pokémon must be nicknamed.**
+- **Set battle style.**
+- **Marts sell no healing items, battle items or vitamins,** and none are bought on the visit that starts the challenge. Healing items found or received may be used. The Pokévial is allowed.
+- **A total wipe puts the player out** of the competition, as in series 1, but the save is never lost and an admin settles the case.
+- **No reloading to undo what happened (package):** deaths and captures are reported to the site as they happen, so a reload does not erase them.
+- **The prison section is outside the locke.** In Pokémon Z, after gym 6, the party is taken away and the player fights with a lent Pokémon; its faints never count.
+
+## Strong Pokémon
+
+- **Nothing above 600 base stat total in any team,** in the story or in battles among the players. 600 itself is allowed.
+- **At most 2 Pokémon of 550 to 600 base stat total in any team (package),** in the story's party and in every team for battles among the players. Owning more is allowed.
+- **A Pokémon counts by its current form.** One that evolves to 550 or more starts counting. A Mega Evolution never counts: its base form does.
+
+## Level Cap
+
+- **A hard level cap per gym (package),** as in series 1. The values are series settings, set once the package is built.
+- **Battles among the players are at Level 50.**
+
+## Natures and Abilities
+
+- **Natures are changed only with mints found or chosen as a gym reward,** never bought; the marts sell none (package).
+- **Abilities are changed with Mini Setas,** as in series 1: one Mini Seta changes one Pokémon's ability.
+- **Moves are changed as in series 1.**
+
+## Shinies
+
+- **The base wild shiny rate is double Añil's,** about 1 in 250. The exact figure is set before the series ([Open](#open)).
+- **The odds rise with each gym a player beats without a shiny,** up to double the base rate, and fall back to the base when they get one. A setting that can be switched off.
+- **At most 6 shinies per player,** from any source. A seventh is not caught. Fainted shinies still count, and a shiny cannot be released (package).
+- **A shiny never uses up the map's encounter.**
+- **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package).
+
+## Mega Evolution
+
+- **Mega Evolution is allowed** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6.
+- **One Mega Evolution per battle,** in the story and on Showdown. A team may carry several Mega Stones.
+- **Mega Stones come only from finds and gym rewards,** plus **one stone of the player's choice, bought once,** when they reach the Pokémon League. No other shop sells them (package).
+- **Trainers Mega Evolve** as Pokémon Z has them.
+
+## Gym Rewards
+
+Each gym beaten gives one reward, which the player chooses (package):
+
+- **An Egg+:** an egg whose Pokémon is drawn from the base-stat-total range that gym's badge newly unlocked, with no species the player owns and nothing outside the rules. Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants.
+- **A Mega Stone,** once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none.
+- **A Mini Seta and a mint of the player's choice.**
+
+## Eggs
+
+- **Only gym rewards and the game's own gift eggs give eggs.** League wins and the Pokémon League give none.
+- **A normal egg** (any egg that is not an Egg+) hatches a Pokémon of the current window, with no species the player owns and nothing outside the rules.
+- **An egg never uses up a map's encounter.**
+
+## Shops, Crafting and Items
+
+- **At most one of each competitive item bought** in any shop, as in series 1 ([Series 1 Rules → Rules in Every Battle](../../1/reference/rules.md#rules-in-every-battle)).
+- **No breeding.**
+- **No changing EVs or IVs** by any means; mints are allowed.
+- **Crafting recipes and Battle Tower prizes that break a rule are removed (package):** shiny potions, IV and EV items, Pokémon outside the rules, mints and Mega Stones. The rest stays as Pokémon Z has it.
+
+## The League
+
+Battles among the players: the group's league, during the story.
+
+- **6 players, 5 rounds, every opponent once.** A round opens after each of gyms **4, 6, 8, 10 and 12**. Pairings are announced on Fridays; a match is played whenever its two players agree, with no deadline and no gym cap.
+- **A player who joins mid-league plays from the next round drawn,** with no catch-up matches.
+- **Doubles, Bo3, open sheet, on the group's Showdown,** in series 2's own format: Gen 7 doubles, Level 50, Species Clause, Sleep Clause, OHKO Clause, Evasion Moves Clause, no Z-Crystals, no Item Clause. _The format is provisional until Pokémon Z is checked._
+- **The PC freezes when the round's gym is beaten.** Knowing their rival, each player picks six from the living Pokémon in it, at most 2 of 550–600; the six stay the same through the Bo3, and each game the player brings four.
+- **The two players may agree to change their match's rules.**
+- **Points come from the points formula** ([Points](#points)).
+
+## The Pokémon League
+
+- **It may be retried at will.** A Pokémon that dies in it stays dead for every later try, and its death counts.
+- **Pokémon that died in it come back for the cup.**
+- **The best try counts** toward the run's half of the points.
+- **Nothing can improve a PC once it is beaten:** no captures and nothing else that grows the PC. The player may still enter the game. There is no postgame.
+
+## The Cup
+
+- **Who:** the players still in the competition.
+- **A player's cup PC freezes when they beat the Pokémon League;** one who has not beaten it when the cup starts plays from their PC as it stands then.
+- **One six for the whole cup,** chosen from that PC, at most 2 of 550–600, locked when the cup starts and used against every opponent; four brought each game. **No bans,** for now.
+- **Any move of a Pokémon's learnset** may be used, as in series 1.
+- **The bracket is series 1's** ([Series 1 Rules → Final Tournament](../../1/reference/rules.md#final-tournament)): first round seeded by points at the end of the league (1–6, 2–5, 3–4, with first and second in opposite halves), the losers' triangular, semifinals and final, every match a Bo3 in the league's format.
+- **Cup results count in the points** ([Points](#points)); the cup is not a separate title.
+
+## Points
+
+- **The series' winner is the points leader after the cup.**
+- **The run and the battles weigh about the same:** the run's points (PvE) and the battles' points (PvP) each carry about half of the spread between players. A player who finishes the locke without a death but comes last in the battles ends close to one who did the opposite.
+
+### The Run's Points
+
+For each gym beaten:
+
+- **10 points,** minus **1 per death** in that gym's stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death limit).
+- **0.05 points per story trainer beaten,** each trainer once; gym leaders, rematches and the Pokémon League are not story trainers here.
+- **1 more point per mini-boss beaten,** from the series' mini-boss list.
+- **3 points off per blackout,** on top of its deaths.
+
+The Pokémon League:
+
+- **20 points for the best try,** split evenly over its combats (4 each with 5).
+- **1 point off per death in it,** counting at most 8 over all tries. A lost try costs only its deaths, never a blackout.
+
+The death limit:
+
+- **Reaching 30 deaths costs 35 points once.** Each counted death after it costs 2 instead of 1.
+
+### The Battles' Points
+
+- **10 points per league match won, and 2 per game won** (a 1–2 loss still gives 2).
+- **The cup:** 30 points to the champion, 20 to the finalist, 10 to each semifinal loser, none to the rest.
+
+### Mini-Bosses
+
+The named story trainers of the series' list: the rivals Crisanto and Melia (from their second fights), the Azoth alchemists Núbila, Wolfram and Genos, Mirra (the Heraldo del Oro included), Merlot, Lanto, AZ (with Angeline once), Plumanegra, Pokémon Z's Elite Four (Tileo, Drácena, Narciso, Malva), Cintia, Olivier, Alca, Primula and Tornasola, Lysson, and the optional Rey de los Acertijos, Espino, Loto, Ginia, Angeline, Urano and Cornelio. A fight played with the prison section's lent Pokémon is never on the list (Ferrofaz and Pinot are off if they are such fights). The list is a setting; the full table with each trainer's place is kept with the simulation that set it.
+
+The weights come from the simulation of 2026-12-11 ([Competition Format → Decisions](../explanation/competition-format.md#decisions)); every number is a setting.
+
+## Rivals' PCs
+
+- **Every player's whole PC is public,** everything in it, as on the site.
+- **Each player knows their rival before building their team.**
+
+## Fair Play
+
+- **Less competition, more fun.** Every rule can be revised.
+- **No exploiting.** Nobody reloads or restarts to change what happened, and no bug or glitch is used for an advantage. When in doubt, don't ("Ante la duda, no lo hagas").
+- **No calculating or practising matchups** for battles among the players. The site's damage calc and matchups grid cannot be pointed at a rival's team or PC.
+- **During the run any aid is allowed:** guides, a damage calculator, anything else.
+- **AI may be asked questions,** but not used to build systems that optimise teams.
+
+## Settings
+
+Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings include the death limit, the shiny rates and their rise, the level caps, the gyms that open a round and the points formula's weights. An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
+
+## Open
+
+- **Ties in the final points:** rare (about 0.1% of simulated series); no tie-break is set.
+- **The exact shiny rates:** the base rate and the rise per gym, from how Pokémon Z rolls shinies, with the expected shinies per player against the cap of 6.
+- **The level caps** and the package's other figures, once the package is built.
+
+Open work is tracked in [Work in Progress → Series 2](../../../../work-in-progress/series-2/tasks.md).

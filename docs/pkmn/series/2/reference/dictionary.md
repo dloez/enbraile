@@ -1,0 +1,17 @@
+# Series 2 Dictionary
+
+Terms of series 2 that are new or mean something different from [series 1's](../../1/reference/dictionary.md); every other term means what it does there.
+
+| Term | Definition | Also Known As |
+|------|-----------|---------------|
+| Death Counter | The count of a player's fainted Pokémon over the whole run; it never resets. Reaching its limit (30 for now) weighs heavily on the points but does not end the run | Contador de muertes |
+| Strong Pokémon | A Pokémon of 550 to 600 base stat total in its current form; a team holds at most two | Poke tocho |
+| Egg+ | The gym reward egg: its Pokémon is drawn, when the reward is chosen, from the base-stat-total range that gym's badge newly unlocked, with no species the player owns | Huevo+ |
+| Normal Egg | Any egg that is not an Egg+, hatching a Pokémon of the current window | |
+| Gym Reward | The reward each gym gives, chosen by the player: an Egg+, a Mega Stone or a Mini Seta with a chosen mint | |
+| Mini Seta | Tiny Mushroom: one changes one Pokémon's ability | Tiny Mushroom |
+| Pokémon League | In series 2's rules, Pokémon Z's finale against the Reyes Eternos, not its mid-story Elite Four | Liga Pokémon |
+| PvE Points | The half of the points from the run: the locke, gym by gym, and the Pokémon League's best try | Run points |
+| PvP Points | The half of the points from the battles among the players: the league rounds and the cup | |
+| Package | Series 2's own build of Pokémon Z, which enforces rules, reports to the site and pulls the series' settings | Paquete |
+| Setting | A number or switch of the rules the game pulls from the site, changeable during the series | Configuración |
