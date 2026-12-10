@@ -1,4 +1,5 @@
 import { createPrivateKey, type KeyObject, sign, timingSafeEqual } from "node:crypto";
+import { Team } from "@pkmn/sets";
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import * as z from "zod";
@@ -143,7 +144,6 @@ async function teamText(teamId: string, owner: Viewer, keep: (at: number) => boo
 async function importTeam(teamId: string, owner: Reader) {
   const text = await teamText(teamId, { id: owner.id, admin: owner.admin });
   if (!text) return undefined;
-  const { Team } = await import("@pkmn/sets");
   return Team.import(text);
 }
 
