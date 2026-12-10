@@ -1,0 +1,110 @@
+# Runtime Reference
+
+Facts about Pokémon Z v2.19's files and runtime under the `z` harness, each verified on `es-v2.19` on 2026-12-10 with the command named, in sessions `20261210-234059` (title to a new game and its first save and snapshot), `20261210-234408` (boot into that snapshot), `20261210-234503` (title to Continuar) and `20261210-235006` (the final bridge `27b3264a…`: a party, the volumes and a restore), with seed 4242 and the default clock unless said otherwise. Facts Wonder verified on v2.18 and not run again here are not listed. The design is in [Runtime Design](../explanation/runtime-design.md).
+
+## Game Files
+
+Verified with `z install --harness` (`src/z/install/game_files.py`, `deploy.py`).
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Source | `POKEMON Z V2.19.zip`, the download behind the author's page `https://lostiefangames.blogspot.com/p/pokemon-z.html` (a MEGA link) | The archive downloaded for [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md), placed in `game/archives/` by hand |
+| Archive | 826,876,564 bytes, SHA-256 `c0724f52dfd04eeef6e0d72220ecf911bc314ca29f22b88d14143cbe15b3b514`; one top-level folder `Pokemon Z v2.19/` | `sha256sum`; fetch strips the folder |
+| Base | 19,070 files, 915 MB in `game/base/es-v2.19/` | `find -type f`, `du` |
+| `Data/Scripts.rxdata` | 1,017,953 bytes, SHA-256 `0d2fb0bc24bb5a69d6df8d8d7fc787a6dc804ceaff94209171394e5e0cc6abec`; 255 sections, as v2.18 had; every section Wonder's v2.18 docs name has the same number and name | `extracted 255 sections`; `_index.txt` against those docs |
+| Engine | Ruby 1.8.7 with `$KCODE` `"UTF8"`; `Binding#eval` exists; `require "socket"` fails (`no such file to load -- socket`); no `PluginScripts.rxdata` | `z eval '[RUBY_VERSION, $KCODE, $scene.class.name]'` answered `["1.8.7", "UTF8", "NilClass"]`; `z eval '[binding.respond_to?(:eval), (begin; require "socket"; …; rescue LoadError => e; e.message; end)]'` answered `[true, "no such file to load -- socket"]` |
+| Shipped `mkxp.json` | `vsync` and `syncToRefreshrate` false, `windowTitle` "Pokemon Z", no `preloadScript`; parses once `//` lines and trailing commas go | Deploy's parse; the written file |
+| Base copy | 387 s to `C:\Users\david\Documents\Pokemon\Pokemon Z-enbraile`; a second install 0.33 s; with the final bridge, `overlay: 0 written, 12 unchanged` | `time uv run z install --harness`, twice |
+| Plain install | `z install` without `--harness` writes back the shipped `mkxp.json`, byte for byte (`overlay: 1 written`), and stamps `no bridge` | `cmp` of the working copy's `mkxp.json` with the base's |
+
+## Launch and Bridge Start
+
+Verified with `z run`, `z stop` and the bridge log (`src/z/harness/launch.py`, `src/z/bridge/ruby/z_bridge.rb`).
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Preload | The bridge files listed in `preloadScript` (eleven with `z_version.rb`) load before `Scripts.rxdata`; the bridge logs `start ruby=1.8.7` at tick 0 | `bridge.log` |
+| Hooks at preload | `pinned RTP.getSaveFolder` and `pinned pbGetTimeNow` at tick 0, as the scripts define them | `bridge.log` |
+| Handshake | 7.3 s after `CreateProcess` (23:41:00.3 to 23:41:07.6), at tick 1, with the PID `CreateProcess` returned (15312 both) and the stamp's bridge hash | `harness.log` |
+| Boot hold | The first poll is `Main`'s own `Graphics.update` (`254:Main:75` in `mainFunctionDebug`), with `$scene` nil and a black screen. The game stayed at tick 1 while `z eval`, `z stack`, `z rng`, `z state` and `z shot` answered | Tick 1 in each reply |
+| Window | Started hidden, then placed on `\\.\DISPLAY1` at (3576, 508)–(4104, 931) and shown; the foreground was not taken | `z run` output and `harness.log` |
+| Launch file | `z_launch.json` is gone from the working copy once `z run` returns | `ls` of the working copy |
+| Stop | `z stop` kills the game; `tasklist.exe` lists no `Game.exe` afterwards | `z stop`, `tasklist.exe` |
+
+## Investigation Commands
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Fresh eval scope | `eval("proc { binding }", TOPLEVEL_BINDING).call` works on 1.8.7: after `z eval 'zz = 5'`, `z eval 'defined?(zz).inspect'` answered `"nil"` | The two evals |
+| Stack | Six game frames wrap `Graphics.update`, as on v2.18: `061:Transitions` `_update_eye`, `196:Lente de la Verdad` `trainer_detection_update`, `207:Barras Entrenador` `fast_forward_update`, `228:TurboNuevo` `_old_update_turbo` and `_update_poke_animado`, `245:MostrarInicial` `update`; the snapshot's idle check, which takes only these as wrappers over `Scene_Map#main`, passed on map 66 | `z stack` at the boot hold and on map 1; `z snapshot save` on map 66 |
+| Screenshot | `z shot` writes `shot-<tick>.png`, 512×384 | The PNGs of the title, load screen and intro |
+| RNG | `z rng` answered 0 calls at tick 1, and 352 on the carriage at tick 21,871 | `z rng` |
+| Clock | `pbGetTimeNow` answered `Thu Jan 01 12:00:00 +0100 2026` | `z eval 'pbGetTimeNow'` |
+
+## Contexts Seen
+
+Classified by `z state` from the stack (`src/z/harness/context.py`).
+
+| Screen | Context and frame |
+|--------|-------------------|
+| Boot hold | `transition`, `254:Main:75` `mainFunctionDebug` (added on v2.19) |
+| Title ("PULSA ENTER", "V2.19") | `menu (title)`, `179:Titulo:123` `update`, scene `Scene_Intro` |
+| Load screen | `menu (load)`, `141:PScreen_Load:327` `pbChoose` |
+| Intro messages | `message`, `052:Messages:1530` `z_bridge_message_display`, with the text |
+| Intro choices | `choice`, `238:Zoom:225` `z_bridge_show_commands`, with `options`, `cancel`, `default` and the live `cursor` (DOWN moved it from 0 to 1) |
+| Intro cutscenes | `event` on maps 1, 168, 170, 171 and 65 |
+| Carriage, player free | `overworld`, `056:Scene_Map:66` `main` |
+
+## Input
+
+Verified with `z press`, `z advance` and a throwaway driver script on `z.harness.drive`.
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Title to load screen | 600 empty ticks from the hold reach the title; `C` reaches the load screen | `z advance 600`, `z press C`, screenshots |
+| Empty save folder | The load screen offers only Nuevo juego, Otras partidas and Opciones | Screenshot |
+| Character picker | Map 1's event 3 is a parallel process that checks `Input.press?` for LEFT, RIGHT and C between 2-frame waits, with no message or choice open (context `overworld`, interpreter not running). A 1-tick `C` was missed three times; `C` held 8 ticks picked | `z press C`, then `z advance 8 --hold C`; the event in `events.tsv` |
+| Name entry | `z advance 1 --text Zeta`, then `z advance 4 --key RETURN`, named the player Zeta, and the game asked "¿El nombre es \PN?" | `z state` after |
+| Map name during name entry | `$game_map.name` raises `TypeError: can't convert nil into String` from the name prompt until the player is named | `z state` errors at ticks 4,657–5,311 |
+| New game to control | Through map 1 (Intro), 168 (Intro Auxiliar, mode Normal, the help messages, "¿Saltar la intro del juego?" answered No), 170, 171 and 65 (the intro), to map 66 Carruaje at (8, 7) facing down with the player free at tick 21,444 | `z state` along the way |
+| New trainer | Money 3,000, a badges array of 8 entries, one key item, an empty party | `z state` on map 66 |
+
+## State
+
+Verified with `z state` in `20261210-235006` (`src/z/harness/state.py`).
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Before a game | At the boot hold and on the title, scene, context and stack read with no trainer, map or party | `z state` at ticks 1 and 622 |
+| Trainer and bag | `$Trainer` name, public ID, money and badges, and the bag's nine pockets named from `PokemonBag.pocketNames` | `z state` on map 66 |
+| Party | A Pokémon added by eval (`PokeBattle_Pokemon.new(PBSpecies::PIKACHU, 7, $Trainer)`, appended with `<<`) read as Pikachu (25) Lv 7, HP 23/23, with nature, ability, status and four moves with their PP, named from the game's tables. It came out with Toque Tóxico and Picotazo Ven, which a plain Pikachu does not have; why was not looked into | `z state` |
+| Fainted | With `hp = 0` by eval, the same Pokémon read `HP 0/23 fainted` | `z state` |
+
+## Saves
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Save folder | `RTP.getSaveFolder` answered `\\wsl.localhost\Ubuntu\home\david\.local\share\enbraile\z\saves\main` | `z eval 'RTP.getSaveFolder'` |
+| In-game save | `pbSave` answered true and wrote an 83,279-byte `Game.rxdata` into `saves/main/` | `z eval 'pbSave'`, `ls` |
+| Load back | The next `z run` showed Continuar with Zeta, Carruaje, 0 badges, 5 min; `C` loaded map 66 at (8, 7) with money 3,000 | Screenshot and `z state` in `20261210-234503` |
+| Player's folder untouched | `%USERPROFILE%\Saved Games\Pokemon Z\` held only `SebiLinkConfig` (dated 2026-10-01, no game file names it) before the first launch and after the last, with its times unchanged | `ls --time-style=full-iso` before and after |
+| Hand start | `Game.exe` started without `z_launch.json` logged `no save folder in z_launch.json: saves refused`, pinned the save folder, and hooked the `pbSave` and `pbAutoSave` refusals at tick 2; no save file appeared anywhere. The refusal message itself was not shown, since no save was tried | The fallback `z_bridge.log` in the working copy, deleted afterwards |
+
+## Sound
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Volume readers | With the defaults, `hooked PokemonSystem volumes (music 20, sound 50)` at tick 1. Booted with `--music 35 --sound 60` into a snapshot whose `$PokemonSystem` holds 20 and 50, `bgmvolume` and `sevolume` answered 35 and 60 while `@bgmvolume` and `@sevolume` still held 20 and 50 | `bridge.log` in `20261210-234503`; `z eval` in `20261210-235006` |
+
+## Snapshots
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Save | On the carriage, `z snapshot save carriage` wrote an 86,793-byte `globals.dat` (hash `ea47f5d6`, seed 4008342447, tick 21,871, 352 RNG calls) and continued from its restore | `z snapshot save`, `z snapshot list` |
+| Restore on the final bridge | In `20261210-235006`, after a Pokémon was added to the party by eval, `z snapshot restore carriage` gave back the empty party, map 66 (8, 7) and money 3,000 | `z state` before and after |
+| Restore | After the player turned up (the carriage's walls stopped the moves) and `$Trainer.money = 12345` by eval, `z snapshot restore carriage` put back tick 21,872, facing down, money 3,000 and 352 RNG calls | `z state` and `z rng` before and after |
+| Boot | `z run --snapshot carriage` restored at preload (`snapshot carriage restored (boot) at tick 21871`), opened the port only after, answered the handshake at tick 21,872 and held there; `z state` read the same map, position, money and bag, `z rng` 352, the clock 2026-01-01 12:00 | `bridge.log` and the commands in `20261210-234408` |
+
+## Not Yet Checked on v2.19
+
+Battles (the battle hook, its payloads and events), speed presets and their rates, owner input recording, replay, the pause and the `controles_cambiados` condition the game puts on switch 325 after a load, which the snapshot restore sets unconditionally as Wonder's did.

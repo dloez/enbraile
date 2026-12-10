@@ -1,0 +1,88 @@
+# How to Run the Harness
+
+Launch Pokémon Z under the bridge, read its state, drive it, save, and take and restore snapshots. How it works is in [Runtime Design](../explanation/runtime-design.md); facts verified on the game are in [Runtime Reference](../reference/runtime.md).
+
+## Prerequisites
+
+- The game installed with `--harness`, as in [How to Install the Game](install-the-game.md).
+- A Windows desktop session: the game window opens on Windows.
+- No other `z` game running from the same data root. Añil's games may run alongside: they use their own working copy, data root and port.
+
+Every command below runs from `pkmn/games/z/`.
+
+## Steps
+
+### 1. Launch
+
+```sh
+uv run z run
+```
+
+The game starts held at its first tick, before the title, and the command returns once the bridge answers. It prints the session, the save folder, the clock, the seed, the volumes and the session's log folder. Options:
+
+- `--save NAME` picks the save folder under `~/.local/share/enbraile/z/saves/` (`main` by default); in-game saves go there, never to `%USERPROFILE%\Saved Games\Pokemon Z`.
+- `--snapshot NAME` boots into a snapshot instead of the title.
+- `--clock real` uses the wall clock instead of 2026-01-01 12:00; `--clock 2026-03-01T20:00` pins another time.
+- `--seed N` fixes the RNG seed.
+- `--music N` and `--sound N` set the volumes in percent (20 and 50 by default).
+- `--hidden` keeps the window hidden.
+
+### 2. Read the game
+
+```sh
+uv run z state
+```
+
+prints the scene, the context the game waits in (with any open message or choice), the map and position, the trainer, the party and the bag. `--json` prints the same as JSON; `--switch N` and `--variable N` add game flags. The other readers:
+
+- `uv run z eval 'RUBY'` runs Ruby 1.8.7 in the game and prints the result.
+- `uv run z stack` prints the game's call stack.
+- `uv run z shot` saves a screenshot in the session folder.
+- `uv run z rng` counts the game's random draws since boot.
+
+### 3. Drive it
+
+```sh
+uv run z advance 600
+uv run z press C
+uv run z advance 8 --hold C
+uv run z advance 1 --text Zeta
+uv run z advance 4 --key RETURN
+```
+
+`advance N` runs N ticks as the driver, holding `--hold` buttons or `--key` keys on every tick and typing `--text` on the first; `press` presses each button named for one tick and lets 30 ticks pass (`--settle`). Driven ticks run at max speed. Between commands the game runs on with no input. Some screens poll held buttons rather than presses (the intro's character picker), so hold for a few ticks there. To play by hand, `uv run z control take`, click the game window and play; `uv run z control release` gives it back.
+
+From a fresh launch, a new game is about: `advance 600` (to the title), `press C` (load screen), `advance 8 --hold C` repeatedly through the intro's messages and choices, `--text` and `--key RETURN` at the name prompt, and `press DOWN` where a choice should be answered "Sí". It ends in the carriage, map 66.
+
+### 4. Save
+
+```sh
+uv run z eval 'pbSave'
+```
+
+saves the game into the session's save folder, as the pause menu's save does. The next `z run` with the same `--save` offers Continuar on the load screen.
+
+### 5. Take and restore snapshots
+
+On an idle map:
+
+```sh
+uv run z snapshot save NAME
+uv run z snapshot restore NAME
+uv run z snapshot list
+uv run z run --snapshot NAME
+```
+
+`save` refuses a name already taken and anything other than the idle map; `restore` and `--snapshot` refuse a snapshot whose file changed.
+
+### 6. Stop
+
+```sh
+uv run z stop
+```
+
+## Verification
+
+- `z run` prints `held until a driver attaches`, and `z eval '[RUBY_VERSION, $KCODE]'` answers `["1.8.7", "UTF8"]` at tick 1.
+- After a save, `~/.local/share/enbraile/z/saves/main/Game.rxdata` exists and `%USERPROFILE%\Saved Games\Pokemon Z\` is unchanged.
+- The logs are in `~/.local/share/enbraile/z/sessions/<id>/`: `bridge.log`, `harness.log`, `record.jsonl`, `launch.json`.
