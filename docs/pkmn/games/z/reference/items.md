@@ -90,7 +90,7 @@ Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game f
 
 - **The quests behind the shop switches:** when in the story S595 (the Furfrou quest), S683 (Madame Caléndula's ring), S257 (Dendro), S380, S495 and V198 can first be reached; only their setters were read.
 - **The Hospicio, Ciudad Relieve and Pueblo Acrílico shops not opened:** the wings, power items, Hospicio Inyecciones and Briof's page 0 rest on game data.
-- **An Alpha nest fight or a Battle Tower night** was not played; their rewards rest on the events.
+- **An Alpha nest in the game as shipped and a Battle Tower night** were not played; their rewards rest on the events. One nest was played under the randomizer, with and without the package's fight ([Package Design → The Alpha Nests](../explanation/package-design.md#the-alpha-nests)).
 - **The Battle Points prizes** were not exchanged.
 - **The wild held-item odds** were measured on one species; the code that rolls them was not read.
 - **Revivir and Revivir Máximo** are sold in the Pokémon Centers; their nuzlocke behaviour is in [Challenge Modes](modes.md#nuzlocke).

@@ -2,26 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Fight the Alpha nests Z's randomizer skips
-
-Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random. Of the 42 `pbBossFight` event commands in v2.19's maps, 17 switch the randomizer off first (S409 off, S747 kept to turn it back on after) and so run as scripted: the story's bosses (Furfrou on map 24, Missingno on 286 and the three guardians of 474, a Blastoise on 316, Auretosk, Yveltal, the Zygardes, Xerneas). The other 25 do not, and are skipped in series 2's games: 24 Alpha nests ("Nido Alfa") and the like, whose event then exits with no fight and no item, leaving S215, S482, S661 and S855 on (map 96 event 11, read from the event's commands). Read from the game's data on 2026-12-11; not seen in game. The nests are fought in series 2 ([Series 2 Rules → Randomizer](../../pkmn/series/2/reference/rules.md#randomizer); owner, 2026-12-11).
-
-**Do:**
-- [ ] Confirm in game that a nest's event starts no fight under the package and what it leaves on.
-- [ ] Make the 25 nests' `pbBossFight` run under the package, its Pokémon drawn by the fixed draw as a wild Pokémon is (official Gen 1–7, the badge window, `catchMax`), keyed by the seed, the map and the event so it is the same on every reload, at the nest's level and with its boosts; the 17 story fights stay as they are. Record in Package Design what the nest's type hint ("sientes la presencia de un Pokémon Roca") then shows.
-- [ ] Give the nest's items after the fight with the randomizer back on, every one of them drawn through the random item pool and its bans (the event's `pbItemBall` and its `pbReceiveItem` draws alike), and report no event the run's points count for beating a nest.
-- [ ] See in game whether a nest's Pokémon can be caught; if it can, queue that as a question, since the rulebook does not say whether it uses the map's capture.
-- [ ] Add a `z check` that a nest's fight starts with a drawn species inside the window, the same after a reload, and that its switches are off after it; describe the mechanism in Package Design.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
-- Human-run: the owner beats one nest in game and gets its items.
-- Reuse: the fixed draw (`ruby/z_draw.rb`).
-- Neighbors: [Story and Fights](../../pkmn/games/z/reference/story.md); [Items and Shops](../../pkmn/games/z/reference/items.md), which lists the nests' items; the item entry's bans, which the nests' items pass through.
-- Forbidden: an edit to the game's map data; a story boss fight changed; a second randomizer beside Z's.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Add the official abilities and Double Iron Bash's flinch Z lacks
 
 Every official ability a species-form has in Gen 7 works in the game, and Double Iron Bash flinches 30% of the time as it does officially, so the species-forms that keep Z's own ability list or lack one ability get their official ones ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).

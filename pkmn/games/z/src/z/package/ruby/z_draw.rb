@@ -6,7 +6,9 @@ module ZDraw
   GIFT = 3
   MEGA = 4
   STARTER = 5
+  NEST = 6
   STARTERS = 3
+  FIGHT_HANDLERS = 482
 
   @draws = []
   @megas = []
@@ -17,6 +19,8 @@ module ZDraw
   @context = nil
   @gift_counts = {}
   @gift_owner = nil
+  @nest = nil
+  @nest_pokemon = nil
 
   def self.draws
     @draws
@@ -246,10 +250,44 @@ module ZDraw
 
   def self.generate_wild(species)
     return yield unless on?
-    pick = wild_pick(species)
-    pokemon = forcing(pick) { yield }
+    pick = @nest || wild_pick(species)
+    pokemon = @nest ? without_fight_handlers { forcing(pick) { yield } } : forcing(pick) { yield }
     set_form(pokemon, pick[1]) if pokemon.is_a?(PokeBattle_Pokemon) && pokemon.species == pick[0]
+    @nest_pokemon = pokemon if @nest
     pokemon
+  end
+
+  def self.without_fight_handlers
+    switch = $game_switches[FIGHT_HANDLERS]
+    $game_switches[FIGHT_HANDLERS] = false
+    yield
+  ensure
+    $game_switches[FIGHT_HANDLERS] = switch
+  end
+
+  def self.nest_entry(map, event, count = badges, with_seed = seed)
+    species, form = pick([NEST, map, event, count], count, true, with_seed)
+    [species, form, count]
+  end
+
+  def self.nest_pick(map, event)
+    $PokemonGlobal.z_draw_nests ||= {}
+    $PokemonGlobal.z_draw_nests[[map, event]] ||= nest_entry(map, event)
+  end
+
+  def self.nesting(pick)
+    @nest = pick
+    @nest_pokemon = nil
+    yield
+  ensure
+    @nest = nil
+    @nest_pokemon = nil
+  end
+
+  def self.nest_form(pokemon)
+    return nil unless @nest && @nest_pokemon.equal?(pokemon)
+    @nest_pokemon = nil
+    @nest[1]
   end
 
   def self.trainer_id(trainerid)
@@ -317,7 +355,7 @@ module ZDraw
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_draw_seed, :z_draw_wild)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_draw_seed, :z_draw_wild, :z_draw_nests)
     PokeBattle_Pokemon.class_eval do
       alias_method :z_draw_initialize, :initialize
       def initialize(species, level, player = nil, withMoves = true)

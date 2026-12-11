@@ -168,6 +168,66 @@ EVOLUTION_FORM_SOURCES = (("BURMY", 1), ("BURMY", 2), ("PONYTA", 1), ("SLOWPOKE"
 EVOLUTION_CONTROL_STEP = 12
 EVOLUTION_LINE = "package evolutions held to the official data"
 
+NESTS_LINE = "package nests fought under the draw"
+NEST_FIGHT_LINE = re.compile(
+    r"package nest fight on map (\d+) event (\d+): (\w+) form (\d+) at level \d+, drawn at (\d+) badges"
+)
+NEST_PRIZE_LINE = re.compile(r"package nest prize (\w+) drawn as (\w+)")
+NEST_PLACES = (
+    (27, 30),
+    (28, 8),
+    (44, 5),
+    (52, 15),
+    (56, 19),
+    (96, 11),
+    (99, 21),
+    (110, 21),
+    (118, 15),
+    (137, 13),
+    (141, 33),
+    (222, 19),
+    (234, 26),
+    (242, 24),
+    (247, 23),
+    (288, 10),
+    (292, 32),
+    (299, 29),
+    (316, 23),
+    (335, 12),
+    (350, 3),
+    (359, 3),
+    (361, 8),
+    (368, 13),
+    (373, 17),
+)
+STORY_PLACES = (
+    (24, 13),
+    (286, 5),
+    (316, 44),
+    (328, 17),
+    (383, 1),
+    (429, 30),
+    (429, 32),
+    (429, 33),
+    (430, 21),
+    (430, 22),
+    (430, 23),
+    (431, 2),
+    (437, 1),
+    (474, 31),
+    (474, 40),
+    (474, 49),
+)
+STORY_FIGHTS = 17
+NEST_SWITCHES = (215, 482, 661, 855)
+NEST_TEST_LEVEL = 17
+NEST_TEST_FORM = ("ROTOM", 1)
+NEST_STORY_SPECIES = "FURFROU"
+NEST_HANDLER_SPECIES = ("URSARING", "FURFROU")
+NEST_FIGHT_SWITCH = 482
+NEST_PRIZE_DRAWS = 20
+NEST_ITEM = re.compile(r"PBItems::(\w+)|:(\w+)")
+
 GROUPS = {
     "newgame": (
         "package",
@@ -1573,6 +1633,318 @@ def check_advanced_dex(session: Session, result: CheckResult) -> None:
     )
 
 
+def nest_places_source() -> str:
+    places = ", ".join(f"[{m}, {e}]" for m, e in (*NEST_PLACES, *STORY_PLACES))
+    return f"""
+[{places}].map do |map, event|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  found = []
+  scripts = []
+  (data.events[event] ? data.events[event].pages : []).each do |page|
+    off = false
+    page.list.each do |command|
+      params = command.parameters
+      off = true if command.code == 121 && params[0] <= 409 && 409 <= params[1] && params[2] == 1
+      script = command.code == 111 && params[0] == 12 ? params[1] : ([355, 655].include?(command.code) ? params[0] : nil)
+      next unless script.is_a?(String)
+      found.push(off) if script.include?("pbBossFight")
+      scripts.push(script) if script.include?("pbItemBall") || script.include?("pbReceiveItem")
+    end
+  end
+  [map, event, found, scripts]
+end
+"""
+
+
+def nest_entries_source() -> str:
+    places = ", ".join(f"[{m}, {e}]" for m, e in NEST_PLACES)
+    return f"""
+name = lambda {{ |species| getConstantName(PBSpecies, species) }}
+badges = ZDraw.badges
+drawn = [{places}].map do |map, event|
+  first = ZDraw.nest_entry(map, event)
+  again = ZDraw.nest_entry(map, event)
+  by_badges = (0..12).map {{ |count| e = ZDraw.nest_entry(map, event, count); [name.call(e[0]), e[1], e[2]] }}
+  [map, event, [name.call(first[0]), first[1], first[2]], first == again, by_badges]
+end
+kept = ($PokemonGlobal.z_draw_nests || {{}}).keys.sort.map do |key|
+  entry = $PokemonGlobal.z_draw_nests[key]
+  pure = ZDraw.nest_entry(key[0], key[1], entry[2])
+  [key, [name.call(entry[0]), entry[1], entry[2]], pure == entry]
+end
+[badges, drawn, kept, {list(NEST_SWITCHES)!r}.map {{ |id| $game_switches[id] ? true : false }}, pbMapInterpreterRunning?,
+ Kernel.respond_to?(:z_nests_receive_item), PokeBattle_Pokemon.method_defined?(:z_nests_set_form)]
+"""
+
+
+NEST_FIGHT_SOURCE = """
+map = $game_map.map_id
+key = [map, 0]
+before = ($PokemonGlobal.z_draw_nests ||= {})[key]
+switch = $game_switches[409]
+handlers = $game_switches[%d]
+$z_check_seen = []
+$z_check_messages = []
+$z_check_learned = []
+PokeBattle_Battle.class_eval do
+  alias_method :z_check_start_battle, :pbStartBattle
+  def pbStartBattle(*args)
+    @party2.each { |poke| $z_check_seen.push([getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.isShiny? ? true : false, poke.status, poke.iv]) }
+    1
+  end
+end
+Object.class_eval do
+  alias_method :z_check_battle_animation, :pbBattleAnimation
+  def pbBattleAnimation(*args)
+    yield
+  end
+  alias_method :z_check_scene_standby, :pbSceneStandby
+  def pbSceneStandby(*args)
+    yield
+  end
+  alias_method :z_check_learn_move, :pbLearnMove
+  def pbLearnMove(*args)
+    $z_check_learned.push(args[1])
+    false
+  end
+end
+class << Kernel
+  alias_method :z_check_message, :pbMessage
+  def pbMessage(*args)
+    $z_check_messages.push(args[0].to_s)
+    0
+  end
+end
+results = []
+begin
+  $game_switches[%d] = true
+  %s.each do |forced, random_on|
+    $PokemonGlobal.z_draw_nests.delete(key)
+    $PokemonGlobal.z_draw_nests[key] = forced if forced
+    $game_switches[409] = random_on
+    $z_check_seen = []
+    won = pbBossFight(:%s, %d)
+    kept = $PokemonGlobal.z_draw_nests[key]
+    results.push([won, $z_check_seen, kept && [getConstantName(PBSpecies, kept[0]), kept[1], kept[2]]])
+  end
+  hooked = [$z_check_messages.dup, $z_check_learned.dup]
+  pause_random_species
+  control = PokeBattle_Pokemon.new(getConst(PBSpecies, :%s), %d)
+  resume_random_species
+  control.z_nests_set_form(%d)
+  hooked.push($z_check_learned.size + $z_check_messages.size - hooked[0].size - hooked[1].size)
+  pause_random_species
+  bear = PokeBattle_Pokemon.new(getConst(PBSpecies, :%s), %d)
+  resume_random_species
+  Events.onWildPokemonCreate.trigger(nil, bear)
+  hooked.push(bear.isShiny? ? true : false)
+ensure
+  $game_switches[409] = switch
+  $game_switches[%d] = handlers
+  before ? $PokemonGlobal.z_draw_nests[key] = before : $PokemonGlobal.z_draw_nests.delete(key)
+  PokeBattle_Battle.class_eval { alias_method :pbStartBattle, :z_check_start_battle }
+  Object.class_eval do
+    alias_method :pbBattleAnimation, :z_check_battle_animation
+    alias_method :pbSceneStandby, :z_check_scene_standby
+    alias_method :pbLearnMove, :z_check_learn_move
+  end
+  class << Kernel
+    alias_method :pbMessage, :z_check_message
+  end
+end
+[map, results] + hooked
+"""
+
+
+def nest_items(scripts: list[str]) -> list[str]:
+    names = []
+    for script in scripts:
+        for found in NEST_ITEM.findall(script):
+            name = found[0] or found[1]
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def check_nests(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZDraw.on? && !semi_random_mode?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    if eval_json(session, "$Trainer.pokemonCount") == 0:
+        raise CheckError("the party is empty; Z skips a boss fight with no Pokémon")
+    places = eval_json(session, nest_places_source())
+    nests = {(m, e): (found, scripts) for m, e, found, scripts in places[: len(NEST_PLACES)]}
+    story = places[len(NEST_PLACES) :]
+    open_nests = [place for place, (found, _) in nests.items() if found == [False]]
+    result.expect(
+        len(open_nests) == len(NEST_PLACES),
+        f"{len(open_nests)} of {len(NEST_PLACES)} nests call pbBossFight once with the randomizer on",
+    )
+    story_fights = [off for _, _, found, _ in story for off in found]
+    result.expect(
+        len(story_fights) == STORY_FIGHTS and all(story_fights),
+        f"{len(story_fights)} story pbBossFight calls in {len(story)} events, "
+        f"{sum(story_fights)} with the randomizer switched off first",
+    )
+    badges, drawn, kept, switches, running, receive_hooked, form_hooked = eval_json(
+        session, nest_entries_source()
+    )
+    result.expect(receive_hooked and form_hooked, "pbReceiveItem and form= hooked")
+    pools = {count: expected_pools(count, True) for count in range(13)}
+    outside = [
+        f"{m}/{e} at {row[2]}: {row[0]} {row[1]}"
+        for m, e, _, _, rows in drawn
+        for row in rows
+        if (row[0], row[1]) not in pools[row[2]]
+    ]
+    for line in outside[:SHOWN_MISMATCHES]:
+        result.see(f"outside: {line}")
+    result.expect(
+        not outside and all(same for _, _, _, same, _ in drawn),
+        f"{len(drawn)} nests drawn twice alike at {badges} badges, and at 0-12 badges, "
+        f"{len({tuple(first[:2]) for _, _, first, _, _ in drawn})} species-forms now, every one catchable",
+    )
+    for key, entry, _ in kept:
+        result.see(
+            f"kept: map {key[0]} event {key[1]}: {entry[0]} form {entry[1]} at {entry[2]} badges"
+        )
+    result.expect(
+        all(same and (entry[0], entry[1]) in pools[entry[2]] for _, entry, same in kept),
+        f"{len(kept)} nests kept in the save, each its seed's draw and catchable at its badges",
+    )
+    result.expect(
+        not running and not any(switches),
+        f"switches {', '.join(map(str, NEST_SWITCHES))} off with no event running"
+        f"{' after ' + str(len(kept)) + ' nest fights' if kept else ''}: {switches}",
+    )
+    rotom = list(NEST_TEST_FORM)
+    runs = [
+        (None, True),
+        ([rotom[0], rotom[1], badges], True),
+        *(([name, 0, badges], True) for name in NEST_HANDLER_SPECIES),
+        (None, False),
+    ]
+    runs_source = (
+        "["
+        + ", ".join(
+            f"[{'nil' if f is None else f'[getConst(PBSpecies, :{f[0]}), {f[1]}, {f[2]}]'}, {'true' if on else 'false'}]"
+            for f, on in runs
+        )
+        + "]"
+    )
+    map_id, results, messages, learned, control, bear_shiny = eval_json(
+        session,
+        NEST_FIGHT_SOURCE
+        % (
+            NEST_FIGHT_SWITCH,
+            NEST_FIGHT_SWITCH,
+            runs_source,
+            NEST_STORY_SPECIES,
+            NEST_TEST_LEVEL,
+            rotom[0],
+            NEST_TEST_LEVEL,
+            rotom[1],
+            NEST_HANDLER_SPECIES[0],
+            NEST_TEST_LEVEL,
+            NEST_FIGHT_SWITCH,
+        ),
+    )
+    drawn_run, forced_run, *handler_runs, story_run = results
+    expected = eval_json(
+        session,
+        f"e = ZDraw.nest_entry({map_id}, 0); [getConstantName(PBSpecies, e[0]), e[1], e[2]]",
+    )
+    won, seen, kept_entry = drawn_run
+    result.expect(
+        won is True
+        and len(seen) == 1
+        and seen[0][:3] == [expected[0], expected[1], NEST_TEST_LEVEL]
+        and kept_entry == expected
+        and (expected[0], expected[1]) in pools[badges],
+        f"a nest fight on map {map_id} starts against its draw {expected[0]} form {expected[1]} "
+        f"at level {NEST_TEST_LEVEL}, catchable, kept: {seen}",
+    )
+    won, seen, _ = forced_run
+    result.expect(
+        won is True and len(seen) == 1 and seen[0][:3] == [rotom[0], rotom[1], NEST_TEST_LEVEL],
+        f"a nest drawn as {rotom[0]} form {rotom[1]} fights in that form: {[row[:3] for row in seen]}",
+    )
+    result.expect(
+        not messages and not learned,
+        f"no message or move learned while a nest's form is set: {messages[:3]} {learned[:3]}; "
+        f"Z's own form= on a {rotom[0]} asked {control} times",
+    )
+    result.expect(control > 0, f"Z's own form= on a {rotom[0]} teaches its form's move")
+    plain = []
+    for name, (won, seen, _) in zip(NEST_HANDLER_SPECIES, handler_runs, strict=True):
+        plain.append(
+            won is True
+            and len(seen) == 1
+            and seen[0][0] == name
+            and seen[0][3] is False
+            and seen[0][4] == 0
+        )
+    result.expect(
+        all(plain),
+        f"with S{NEST_FIGHT_SWITCH} on, as in a nest, a nest drawn as {' or '.join(NEST_HANDLER_SPECIES)} "
+        f"gets none of the story fights' handlers (Ursaring's shiny, Furfrou's status): "
+        f"{[run[1][0][:5] for run in handler_runs if run[1]]}",
+    )
+    result.expect(
+        bear_shiny is True,
+        f"Z's own handlers with S{NEST_FIGHT_SWITCH} on make an {NEST_HANDLER_SPECIES[0]} shiny",
+    )
+    won, seen, kept_entry = story_run
+    result.expect(
+        won is True
+        and [row[0] for row in seen] == [NEST_STORY_SPECIES]
+        and seen[0][4] != 0
+        and kept_entry is None,
+        f"with the randomizer off, as for a story fight, {NEST_STORY_SPECIES} is fought as called "
+        f"with its story handler's status, and nothing is drawn: {[row[:5] for row in seen]}",
+    )
+    originals = sorted({name for place in NEST_PLACES for name in nest_items(nests[place][1])})
+    banned_ids = eval_json(
+        session,
+        f"{ruby_list(list(BANNED_ITEMS))}.map {{ |name| getConst(PBItems, name) }}.compact",
+    )
+    draws = eval_json(
+        session,
+        f"{ruby_list(originals)}.map {{ |name| item = getConst(PBItems, name); "
+        f"[name, item && RandomizedChallenge.unrandomizable_item?(item), "
+        f"item ? Array.new({NEST_PRIZE_DRAWS}) {{ RandomizedChallenge.determine_random_item(item) }} : nil] }}",
+    )
+    missing = [name for name, _, values in draws if values is None]
+    kept_items = [name for name, unrandomizable, _ in draws if unrandomizable]
+    wrong = sorted(
+        {name for name, _, values in draws for value in values or [] if value in banned_ids}
+    )
+    result.expect(
+        not missing and not wrong,
+        f"{len(originals)} items the nests give, {NEST_PRIZE_DRAWS} replacements each, none banned"
+        + (f"; missing {missing}" if missing else "")
+        + (f"; banned from {wrong}" if wrong else ""),
+    )
+    result.see(f"kept as they are, as in any item ball: {', '.join(kept_items) or 'none'}")
+    banned_names = set(BANNED_ITEMS)
+    fights = [
+        m.groups()
+        for line in bridge_log(session)
+        if (m := NEST_FIGHT_LINE.search(line)) and m.group(2) != "0"
+    ]
+    prizes = [m.groups() for line in bridge_log(session) if (m := NEST_PRIZE_LINE.search(line))]
+    result.expect(
+        all((name, int(form)) in pools[int(count)] for _, _, name, form, count in fights),
+        f"{len(fights)} nest fights in game logged this session, each catchable at its badges",
+    )
+    result.expect(
+        not any(new in banned_names for _, new in prizes),
+        f"{len(prizes)} nest prizes drawn this session, none banned: "
+        + ", ".join(f"{old} as {new}" for old, new in prizes),
+    )
+    count = len(log_lines(session, NESTS_LINE))
+    result.expect(count == 1, f"{count} '{NESTS_LINE}' log lines")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -1586,6 +1958,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "random-pools": check_random_pools,
     "random-items": check_random_items,
     "advanced-dex": check_advanced_dex,
+    "nests": check_nests,
 }
 
 

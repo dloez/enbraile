@@ -12,6 +12,8 @@ module ZPackage
                     "Vuelve a descargar el juego de la Randomlocke."
   RANDOM_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar el modo random (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
+  NESTS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los Nidos Alfa (%s). " \
+                "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -69,6 +71,7 @@ module ZPackage
     prepare_draw
     limit_evolutions
     limit_random_pools
+    bring_back_nests
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -115,6 +118,13 @@ module ZPackage
   rescue Exception => error
     log_exception("random pools", error)
     raise sprintf(RANDOM_ERROR, error.message)
+  end
+
+  def self.bring_back_nests
+    ZNests.install
+  rescue Exception => error
+    log_exception("nests", error)
+    raise sprintf(NESTS_ERROR, error.message)
   end
 
   def self.applied?
