@@ -6,7 +6,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## The Game
 
-- **Everyone plays the same game:** Pokémon Z v2.19, in Spanish, with the group's own package. Each new game is randomized on its own.
+- **Everyone plays the same game:** Pokémon Z v2.19, in Spanish, with the group's own package, on Normal difficulty (package). Each new game is randomized on its own.
 - **Only Gen 1–7 (package).** Every random Pokémon (wild, trainer, gift, starter and egg) is a Gen 1–7 species in an official Gen 1–7 form, Alolan forms included; every random move and ability is an official Gen 1–7 one. No evolution into Gen 8 or later. None of Pokémon Z's own species, forms, moves or abilities.
 - **No Z-Moves.**
 - **The game and the site talk to each other (package).** The game reports what happens as it happens, grants rewards as they are earned, and pulls the series' settings from the site.
@@ -16,7 +16,8 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 ## Randomizer
 
 - **Every Pokémon is random:** wild, trainer, gift and starter Pokémon. Items, TMs, abilities and learnsets are random too, as in series 1 ([Series 1 Rules → Randomizer](../../1/reference/rules.md#randomizer)).
-- **Random Pokémon grow stronger with badges:** a species is drawn from a base-stat-total window that rises with the badge count.
+- **Each game's randomization is fixed (package):** a map's wild Pokémon are drawn the first time the player meets one there and then stay; a trainer's team and a gift are the same on every reload and rematch.
+- **Random Pokémon grow stronger with badges (package):** a species is drawn from a base-stat-total window that rises with the badge count, on Pokémon Z's own schedule cut at 600: 0–420 up to 1 badge, 0–460 at 2, 360–500 at 3, 380–520 at 4, 400–560 at 5, 420–600 at 6 and 440–600 from 7. Species are judged by official Gen 7 base stats, which the package restores along with official types, abilities and moves.
 - **Nothing above 600 base stat total can be caught (package):** no wild, gift, starter or egg Pokémon is above 600, nor one whose last evolution is above 600. Trainers in the story are not held to this.
 
 ## Nuzlocke
@@ -40,7 +41,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Level Cap
 
-- **A hard level cap per gym (package),** as in series 1. The values are series settings, set once the package is built.
+- **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's cap is by default its leader's highest level. Trainers above the cap keep their levels.
 - **Battles among the players are at Level 50.**
 
 ## Natures and Abilities
@@ -52,7 +53,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 ## Shinies
 
 - **The base wild shiny rate is 164 in 65,536, 1 in 400** (0.25%), against series 1's about 1 in 502. Pokémon Z makes a Pokémon shiny when a value drawn from its personal ID is below a threshold out of 65,536 ([Shinies → The Shiny Roll](../../../games/z/reference/shinies.md#the-shiny-roll)); its own threshold is 100, about 1 in 655, and the package sets it to 164 for wild Pokémon (package).
-- **The odds rise by 55 in 65,536 for each gym beaten since the player's last shiny,** up to double the base rate, 328 in 65,536 (1 in 200), reached three gyms after the last shiny; getting a shiny puts the odds back at the base. Only the 12 gyms raise them, not El Arma Definitiva. A setting that can be switched off (package).
+- **The odds rise by 55 in 65,536 for each gym beaten since the player's last shiny,** up to double the base rate, 328 in 65,536 (1 in 200), reached three gyms after the last shiny; getting a shiny puts the odds back at the base. Gift Pokémon and the starter roll at the same odds. Only the 12 gyms raise them, not El Arma Definitiva. A setting that can be switched off (package).
 - **What that means for a run:** series 1's players fought about 40 wild battles a stretch (23 to 47 by player), fled ones included; at that pace a player meets about 2.2 wild shinies over the run, 91% of players at least one and about 1% reach the cap of 6. Pokémon Z's denser maps may push the pace to 55, about 2.9 shinies and 5% reaching the cap; a lighter player, at about 24 a stretch, meets about 1.4 ([Competition Format → Decisions](../explanation/competition-format.md#decisions)).
 - **Eggs hatch shiny at 1 in 100,** 655 in 65,536, **rising by 219 for each egg the player hatches without a shiny,** up to double, 1,310 in 65,536 (about 1 in 50), reached after three such eggs; getting a shiny, from an egg or not, puts it back at 655 (package). A setting that can be switched off, as the wild rise is. **An egg that hatches shiny gives the player another egg,** a normal egg, which may hatch shiny and give another in turn, with no limit to the chain (package). A shiny from an egg counts toward the cap and puts both the wild and the egg odds back at the base like any other; a player already holding 6 shinies hatches no shiny, so gets no further egg.
 - **At most 6 shinies per player,** from any source. A seventh is not caught. Fainted shinies still count, and a shiny cannot be released (package).
@@ -69,9 +70,9 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Gym Rewards
 
-Each gym beaten gives one reward, which the player chooses (package). Which rewards are on offer is a setting ([Settings](#settings)); these are the current ones:
+Each gym beaten gives one reward, which the player chooses in the game right after the gym (package). Which rewards are on offer is a setting ([Settings](#settings)); these are the current ones:
 
-- **An Egg+:** an egg whose Pokémon is drawn from the base-stat-total range that gym's badge newly unlocked, with no species the player owns and nothing outside the rules. Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants.
+- **An Egg+:** an egg whose Pokémon is drawn from the base-stat-total range that gym's badge newly unlocked, with no species the player owns and nothing outside the rules. A gym whose badge unlocks nothing new (gyms 7 to 12) gives a normal egg instead ([Eggs](#eggs)). Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants.
 - **A Mega Stone,** once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none.
 - **A Mini Seta and a mint of the player's choice.**
 

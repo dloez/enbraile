@@ -60,8 +60,8 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **The game and the site talk to each other: live reports, rewards as earned, rules enforced by the package, autosaves sent to the site, settings pulled from the site; every rule configurable.** _(owner, 2026-12-10)_
 - **Every series 1 rule not changed carries over.** _(owner, 2026-12-10)_
 - **Series 1 stays as it is; the site supports series that work differently.** _(owner, 2026-12-10)_
+- **The package's build: official Gen 7 data restored, Normal difficulty, the package's own Nuzlocke enforcement, a hard level cap defaulting to each leader's highest level, Pokémon Z's randomizer fixed per save with its window schedule cut at 600, gifts and starters at the wild shiny odds, a normal egg in place of the Egg+ where a gym unlocks nothing, the gym reward picked in the game, the Mega Stone reward on.** _(owner, 2026-12-11)_ The reasons and the rest of the build are in [Series 2 Discovery → The Package's Build](../../../../work-in-progress/series-2/discovery.md#the-packages-build).
 
 ## Open
 
-- Whether the Mega Stone stays a gym reward, and where the player picks a reward (in the game, on the site or both).
 - The package's figures, such as the level caps, and every rule checked in the running game ([Series 2 tasks](../../../../work-in-progress/series-2/tasks.md)).

@@ -1,20 +1,405 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); left is the package's scoping. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); left is building it, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Scope series 2's package
+## Hold series 2's rules as settings on the site
 
-Scope the package's build (`/scope`) as its own idea from the rulebook and the checked facts: one `/next-task` pass cannot build it.
+Every number and switch of the rulebook becomes a setting the site holds as data: admins edit it, the series page draws each as what it is (a check, a number, a list), and the game reads it ([Discovery → Configuration](discovery.md#configuration), [Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)). Each setting is tagged live or at-new-game, and the set carries a version ([Discovery → The Package's Build](discovery.md#the-packages-build)).
 
 **Do:**
-- [ ] Scope it. It covers every rule the game holds ([Discovery → The Package](discovery.md#the-package), [Configuration](discovery.md#configuration)): the randomizer and its base-stat-total limits, the death counter, the shiny odds, the shops, gym rewards and eggs granted as earned, live reporting of deaths and captures to the site, the configuration pulled from the site, and local autosaves sent to the site as snapshots and backups. Two edges to settle there: Z's windows rise to 800 but nothing above 600 is allowed, so a late gym may unlock no new slice at or below 600 for an Egg+; and the group's Showdown needs a series 2 format (Gen 7 doubles, no Z-Crystals) beside series 1's presets, which stay. Z's free move relearner (every Pokémon Center's assistant, no cost, offering level-up moves and the moves of TMs in the bag) reads the Pokémon's `getMoveList`, which Z's own randomizer already replaces, as Añil's did, so it follows a randomized learnset built the same way; its Advanced Pokédex (on from the intro, S200, showing abilities and learnsets of owned species) reads `dexdata.dat` directly, so it shows Z's own abilities and learnsets unless the package changes it. In Añil the randomizer replaced `GameData::Species#abilities`, so the Pokédex showed the run's abilities, but not `#moves`, which its Pokédex move page reads (all read from the games' scripts and events, 2026-12-11, not seen in game). The gym rewards on offer are a configuration setting, and where the player picks one (in the game, on the site or both) is settled there ([Discovery → Gym Rewards](discovery.md#gym-rewards)). The site's share (the series' rules as a settings structure that admins edit, the game pulls and the series page shows visually, each setting as a check, number or list rather than a sentence; the item map with uncaught routes; the calc limits; reading Z saves) is scoped with it or beside it.
-- [ ] Account in the scoping for the facts landed on 2026-12-11. How Z changes the official Gen 1–7 data ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)): the types, base stats, abilities and evolutions of hundreds of species-forms, official moves' values and effects (Cut and others inflict Z's own Hemorragia, Belch runs as plain damage), and the 52 moves, 29 abilities and 27 forms Z lacks; whether the package restores the official values is left to this scoping. It bears on the rules that say "official" ([Series 2 Rules → Only Gen 1–7](../../pkmn/series/2/reference/rules.md)), on which base stats the 600 and 550–600 lines and the randomizer's windows read (Z puts eight Ultra Beasts at 520 where the official total is 570, and 11 species-forms fall on the other side of 550 from their official total), and on the series 2 Showdown format, which plays official Gen 7 data. And the shiny rates ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): eggs hatch shiny at 1 in 100, rising per egg hatched without a shiny up to 1 in 50 and reset by any shiny, and a shiny hatch grants another normal egg, chaining ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)), so the package keeps eggs' threshold and rise apart from the wild ones and grants the egg; whether gifts and starters share the wild rate of 164 is left to this scoping. Z's saves hold no battle counters, so the package counts wild battles met and reports them, for the shiny figures to be revisited from the series' own pace ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)).
+- [ ] Define the settings structure once in `pkmn/site/shared/` with series 2's current values as defaults: death limit, shiny odds and rises (wild, egg), windows per badge, level caps, round gyms, gym rewards on offer, shop and crafting bans, Mega switches, points weights.
+- [ ] Store it per series, editable on an admin page, versioned on every change, with the change recorded as the rulebook asks.
+- [ ] Show it on the series page drawn from the data, beside the written rulebook.
+- [ ] Serve it as JSON for the game (the sync entry signs it), and write the same JSON as the package's default settings file so the game entries read every number from it.
 
 **Acceptance:**
-- Claude-run: the package idea dir exists with its tasks.
-- Human-run: the owner answers the scoping interview.
-- Reuse: series 1's Randomlocke mod as the model ([Randomlocke Design](../../pkmn/games/anil/explanation/randomlocke-design.md)).
-- Neighbors: `docs/work-in-progress/`.
+- Claude-run: `npm run gate` from `pkmn/site/`; the admin page and series page driven through `verify-site`.
+- Human-run: an admin changes the death limit on the site; the series page shows the new number at once.
+- Reuse: the `series` table and its admin pages (`pkmn/site/api/_lib/schema.ts`).
+- Neighbors: the series page's rules view.
+- Forbidden: a rule's number written as a constant in game or site code instead of read from the settings.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+
+## Start a series 2 game from the package
+
+The package's first slice: a preloaded-Ruby layer over Pokémon Z v2.19 that a new game enters already set up for series 2, with no menus ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Add the package layer to `z install` (preloaded Ruby only, after `pkmn/games/z/CLAUDE.md`'s rules), with its version and window title.
+- [ ] On a new game: Normal difficulty, Set style, Z's Nuzlocke off, Z's randomizer on and progressive without the carriage menu or the `amadeus.dat` unlock, the save marked with the package version so setup runs once.
+- [ ] Read the default settings file the site entry writes.
+- [ ] Add `z check` runs for the new-game state, after Añil's `anil check` ([Randomlocke Design → How the Checks Run](../../pkmn/games/anil/explanation/randomlocke-design.md#how-the-checks-run)).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check` on a new game prints the forced modes and the save mark.
+- Human-run: the owner starts a new game from the installed package and reaches the first map with no difficulty, Nuzlocke or random menu shown.
+- Reuse: the bridge and harness in `pkmn/games/z/src/z/`; Añil's new-game setup as the model (`pkmn/games/anil/src/anil/mod/`), copied, not imported.
+- Neighbors: Añil's Randomlocke mod.
+- Forbidden: an edit to `Scripts.rxdata`, PBS or compiled data; Ruby 1.9 syntax.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Hold series 2's rules as settings on the site
+
+## Play on official Gen 7 data
+
+The package restores official Gen 7 types, base stats, abilities and move data for every species, form, move and ability in play ([Discovery → The Package's Build](discovery.md#the-packages-build); the differences in [Changes to Official Data](../../pkmn/games/z/reference/official-data.md)).
+
+**Do:**
+- [ ] Generate the official values from PokeAPI at the pinned commit `bc92d3b` into a committed data file, failing the build on anything unresolved, as Añil's allow-list build does.
+- [ ] Apply them at load: species types, base stats and abilities, move type, category, power, accuracy, PP and effect; Z's Hemorragia and other own effects on official moves go.
+- [ ] Add a `z check` that reads a sample of species and moves in the running game against the data file.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` passes on Pikachu (Electric), Greninja (Water/Dark), Strength (Normal) and Rock Slide (flinch).
+- Human-run: the owner sees a Pikachu shown as Electric in the summary.
+- Reuse: Añil's allow-list build (`pkmn/games/anil/src/anil/mod/allowlists.py`), copied; the comparison's pinned source.
+- Neighbors: Añil's official types restore.
+- Forbidden: an official value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Start a series 2 game from the package
+
+## Draw fixed Gen 1–7 Pokémon in series 2's windows
+
+Z's species draw is patched to the rules and made fixed per save ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Randomizer](../../pkmn/series/2/reference/rules.md#randomizer)).
+
+**Do:**
+- [ ] Draw a seed at new game and keep it in the save.
+- [ ] Draw each map's wild table on the player's first wild encounter there and keep it; draw trainers' teams from the seed, the trainer and the badge count, and gifts and starters from the seed and the gift.
+- [ ] Draw only official Gen 1–7 species and forms at or below 600 whose last evolution is at or below 600, by official base stats; trainers may exceed 600; Mega-holding trainers become official Gen 1–7 Mega species.
+- [ ] Use the settings' windows (Z's schedule cut at 600).
+- [ ] Add `z check` runs: a reload gives the same trainer team and wild table; draws stay inside the window and the allow-list.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs above.
+- Human-run: the owner reloads before a trainer and sees the same team twice.
+- Reuse: Z's own randomizer (`247_RandomMain.rb`, [Randomizer](../../pkmn/games/z/reference/randomizer.md)), wrapped; the official data file.
+- Neighbors: Añil's species filter in `pkmn/games/anil/src/anil/mod/`.
+- Forbidden: a second randomizer written beside Z's.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Play on official Gen 7 data
+
+## Randomize abilities, moves and items within the rules
+
+Z's per-species random abilities and moves draw only from official Gen 1–7 ones; item balls never give what the rules ban; the Advanced Pokédex shows the run's abilities and moves ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Filter the random ability and move pools to the official Gen 1–7 lists.
+- [ ] Keep Poción Brillante, vitamins and IV and EV items out of the random item pool; found mints stay.
+- [ ] Make the Advanced Pokédex read the save's random abilities and level-up moves.
+- [ ] Add `z check` runs for the three.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: the owner opens a caught Pokémon's Advanced Pokédex page and sees the abilities its summary shows.
+- Reuse: `$PokemonGlobal.random_abs_pokemon` and `random_moves`; the official data file.
+- Neighbors: Añil's ability exclusions.
 - Forbidden: none.
 
-**Touches:** `docs/work-in-progress/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows
+
+## Roll the placed Mega Stones
+
+Each new game replaces every stone Z places with a random official stone from the pool, none twice; the prison's stone stays ([Discovery → Mega Evolution](discovery.md#mega-evolution), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
+
+**Do:**
+- [ ] Build the pool (official stones Z holds for catchable Gen 1–7 species) into the data file.
+- [ ] Roll the 45 placed stones from the seed at new game; leave the prison's.
+- [ ] Add a `z check` that two seeds give two different, duplicate-free rolls.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
+- Human-run: the owner picks up the starter's stone in two new games and gets different stones.
+- Reuse: the seed from the fixed-draw entry.
+- Neighbors: none.
+- Forbidden: a stone outside the pool, or two of one stone in a game.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows
+
+## Enforce series 2's Nuzlocke in the game
+
+The package blocks what the Nuzlocke rules forbid and autosaves right after each event ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)).
+
+**Do:**
+- [ ] A fainted Pokémon stays fainted: no revive items in pools or shops, no in-battle revive, never healed back.
+- [ ] One capture per map, freed by the gift, shiny and duplicate clauses; forced nicknames; Set style.
+- [ ] Count deaths in the save; a blackout continues the run; the prison section's faints never count.
+- [ ] Autosave right after every event the sync entry will send (capture, death, shiny, gym, reward, egg, wild battle, trainer beaten, blackout), into the player's save slot.
+- [ ] Add `z check` runs for each block and for the autosave.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: the owner loses a Pokémon, reloads, and finds it still dead.
+- Reuse: Añil's capture-limit clauses as the model; `pbAutoSave` ([Saves](../../pkmn/games/z/reference/saves.md)).
+- Neighbors: Añil's Nuzlocke enforcement.
+- Forbidden: Z's Nuzlocke mode switched on.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Start a series 2 game from the package
+
+## Cap levels per gym
+
+A hard level cap per gym, by default each leader's highest level, from the settings ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Read each gym leader's highest level from Z's data into the settings' defaults.
+- [ ] At the cap no experience and no Rare Candy; trainers keep their levels.
+- [ ] Add a `z check` at a cap.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
+- Human-run: the owner sees a capped Pokémon gain no experience after a battle.
+- Reuse: Añil's [Level Caps](../../pkmn/games/anil/reference/level-caps.md) as the model.
+- Neighbors: none.
+- Forbidden: a cap value in code instead of the settings.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/shared/`
+**After:** Start a series 2 game from the package
+
+## Make shops, crafting and prizes follow the rules
+
+Marts sell no healing items, battle items, vitamins, mints or Mega Stones, none on the challenge's first visit; one stone of the player's choice is bought once at the Pokémon League; crafting and Battle Tower prizes that break a rule go; Poción Brillante and the Torre Oscura tile go ([Series 2 Rules → Shops, Crafting and Items](../../pkmn/series/2/reference/rules.md#shops-crafting-and-items), [Items and Shops](../../pkmn/games/z/reference/items.md), [Shinies](../../pkmn/games/z/reference/shinies.md#forcing-a-shiny-s457)).
+
+**Do:**
+- [ ] Filter mart stocks and the challenge-start visit.
+- [ ] Add the one-time Mega Stone purchase at the League.
+- [ ] Remove the breaking recipes, prizes, Poción Brillante sources and the tile's effect.
+- [ ] Add `z check` runs.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: the owner opens a mart and finds no Poción or mint.
+- Reuse: Añil's mart bans.
+- Neighbors: none.
+- Forbidden: none.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Start a series 2 game from the package
+
+## Pick a gym reward in the game
+
+Right after each gym, a menu offers the rewards the settings allow and grants the choice at once ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Gym Rewards](../../pkmn/series/2/reference/rules.md#gym-rewards)).
+
+**Do:**
+- [ ] Offer an Egg+ from the gym's new slice, or a normal egg where the gym unlocks nothing (gyms 7–12), excluding owned species and anything outside the rules, its species fixed at the choice.
+- [ ] Offer a random lacking Mega Stone for a living owned species from gym 7, when any.
+- [ ] Offer a Mini Seta and a mint of the player's choice.
+- [ ] Add `z check` runs at gyms 2 and 8.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: the owner beats a gym, picks the Egg+, and hatches a species from the new slice.
+- Reuse: the windows from the settings; the randomizer's filtered draw.
+- Neighbors: none.
+- Forbidden: a reward granted without the menu, or eggs stocked at the start.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows
+
+## Roll shinies at series 2's odds
+
+Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the egg odds with their rise and the chained bonus egg, at most 6, no release, a shiny never using the map's encounter ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)).
+
+**Do:**
+- [ ] Set Z's shiny threshold per kind from the settings and the player's drought.
+- [ ] Grant the normal bonus egg on a shiny hatch; stop at the cap.
+- [ ] Block releasing a shiny.
+- [ ] Add `z check` runs that force the roll and read the threshold.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: none: the rates are read, not seen.
+- Reuse: Z's `isShiny?` ([Shinies → The Shiny Roll](../../pkmn/games/z/reference/shinies.md#the-shiny-roll)).
+- Neighbors: none.
+- Forbidden: a rate in code instead of the settings.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Pick a gym reward in the game
+
+## Build each player's game on the site
+
+The site builds each player's zip with their own key and serves it from the series page; an admin can revoke a key ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Add a `z` command that builds the package release.
+- [ ] Admins upload the base game and a package release; the site keeps them in the bucket.
+- [ ] On download, the site assembles the zip with the player's key, the current settings and any per-player extra files.
+- [ ] Revoking a key on an admin page.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; download driven through `verify-site`.
+- Human-run: a player downloads the zip on Windows, unpacks it and starts the game.
+- Reuse: the site's game uploads at `/admin/games` and the bucket; Wonder's Añil package as the model.
+- Neighbors: the series page's Download.
+- Forbidden: a key shared between players; the game itself in the repository.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Start a series 2 game from the package
+
+## Sync the game with the site
+
+After each autosave the game sends its events since the last confirmed one and its own state JSON, signed with its key, through `curl.exe` in the background (WinINet where missing); the site stores the events, replaces the state and confirms; offline uploads wait in an outbox ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] The game writes the state JSON (party, PC, bag, badges, counters, wild tables met) and the event lines to the outbox; sends; drops what the site confirms.
+- [ ] The site's endpoint checks the key's signature, stores events idempotently, replaces the state, answers with the last event held.
+- [ ] The series page shows each player's live PC, death counter and last sync.
+- [ ] Add `z check` runs for an online upload and an offline backlog.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; a `z check` sends to the local site and the series page shows the capture.
+- Human-run: the owner catches a Pokémon in game and sees it on the site within seconds; then plays offline, reconnects, and sees the backlog arrive.
+- Reuse: the series' `ingestion: automatic`; the Showdown's shared-secret caller as a precedent for non-browser writes.
+- Neighbors: the site's snapshot pages.
+- Forbidden: the site parsing Z's Marshal saves; a request that blocks the game.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Build each player's game on the site; Enforce series 2's Nuzlocke in the game
+
+## Apply the site's settings in a running game
+
+Each upload's answer carries the settings version; on a newer one the game fetches the signed settings, keeps them beside the save and applies them at the next safe moment with a notice ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Fetch, verify and store the settings; apply after an autosave, never mid-battle; windows only for maps and trainers met afterwards.
+- [ ] Add a `z check` that a changed death limit reaches a running game.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`.
+- Human-run: an admin changes the shiny base on the site; the owner's running game shows the notice.
+- Reuse: the settings structure; the sync channel.
+- Neighbors: none.
+- Forbidden: an unsigned settings file accepted.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Update the game by itself
+
+At start, when online, the game installs a newer package and restarts; the site refuses uploads below an admin-set minimum version ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Serve a release manifest with file hashes; download, verify and swap the package files, then restart.
+- [ ] Refuse uploads under the minimum with an answer the game shows.
+- [ ] Add a `z check` updating from one release to the next.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`.
+- Human-run: the owner publishes a new release and their game updates at the next start.
+- Reuse: the per-player build.
+- Neighbors: none.
+- Forbidden: an update applied without hash checks.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Keep milestone saves and snapshots for series 2
+
+At each milestone the game uploads its save as a backup and the site takes the snapshot from the state JSON, so the league's PC freeze at a round's gym and the cup's freeze work for series 2 ([Series 2 Rules → The League](../../pkmn/series/2/reference/rules.md#the-league)).
+
+**Do:**
+- [ ] Upload the save file at milestones only; keep only those and the latest.
+- [ ] Take each milestone snapshot from the state at the gym's event.
+- [ ] Show series 2's snapshots on the existing pages.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; driven through `verify-site`.
+- Human-run: the owner beats a round's gym; the site shows the frozen PC.
+- Reuse: the snapshot model and milestones (`pkmn/site/api/_lib/schema.ts`).
+- Neighbors: series 1's snapshot pages.
+- Forbidden: every save kept.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Score series 2's run from the game's events
+
+The site computes the run's half of the points from the events: deaths and the death limit, trainers beaten once each, the mini-boss list, blackouts, the stretches and the Pokémon League's best try ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)).
+
+**Do:**
+- [ ] Compute the run points from stored events with the settings' weights.
+- [ ] Show them on the series page per player.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` on a recorded event set.
+- Human-run: the owner checks a player's run points against a hand count.
+- Reuse: the formula in the rulebook and [Points Simulation](points-simulation.md).
+- Neighbors: the league's points views.
+- Forbidden: a weight in code instead of the settings.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Show series 2's feed with reactions and comments
+
+The series home page shows a live feed of catches, deaths, shinies, gyms, Megas and blackouts from the events, filterable by player, with emoji reactions and comments ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+
+**Do:**
+- [ ] Build the feed from events; reactions and comments per entry; a player filter.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
+- Human-run: two players react and comment on a capture.
+- Reuse: the stored events.
+- Neighbors: the series home page.
+- Forbidden: none.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Map items and uncaught maps
+
+A page open from the start shows where items lie (not what they hold), and, per player, the maps where they have not caught yet ([Discovery → Wanted Tools](discovery.md#wanted-tools)).
+
+**Do:**
+- [ ] Read item ball locations from Z's data into the site.
+- [ ] Mark each player's maps with and without a capture from the state.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
+- Human-run: the owner finds an item on the map in game where the page shows it.
+- Reuse: the Añil Item Atlas as the model.
+- Neighbors: none.
+- Forbidden: the game's files in the repository.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site
+
+## Play series 2's league in its own Showdown format
+
+Series 2's league runs on the site from its settings: rounds after the configured gyms, Bo3 open sheet, sixes from the frozen PC at most 2 of 550–600, on a Gen 7 doubles format with no Z-Crystals beside series 1's presets, which stay ([Series 2 Rules → The League](../../pkmn/series/2/reference/rules.md#the-league)).
+
+**Do:**
+- [ ] Add the series 2 format to the private Showdown and make the site's format per series.
+- [ ] Read the league's constants from the series' settings instead of `shared/league.ts`.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; the Showdown's own build; a match driven through `verify-site`.
+- Human-run: two players play a series 2 game on the Showdown and the result lands on the site.
+- Reuse: `shared/showdown.ts`, `shared/league.ts`, [The Private Showdown](../../pkmn/showdown/explanation/showdown.md).
+- Neighbors: series 1's league.
+- Forbidden: series 1's presets changed.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/showdown/`, `docs/pkmn/showdown/`
+**After:** Keep milestone saves and snapshots for series 2
+
+## Keep the calc and matchups away from rivals in series 2
+
+In series 2 the damage calc and the matchups grid cannot be pointed at a rival's team or PC; they stay for a player's own teams and the story ([Discovery → Battles Among the Players](discovery.md#battles-among-the-players)).
+
+**Do:**
+- [ ] Gate the rival sources per series setting.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
+- Human-run: a player cannot pick a rival's PC in the calc.
+- Reuse: the calc and grid pages.
+- Neighbors: none.
+- Forbidden: none.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**After:** Sync the game with the site

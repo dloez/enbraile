@@ -102,6 +102,50 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 - **Every rule is configurable,** and the game picks up the current configuration by itself (for example by pulling it at start). Numbers such as the death limit are the current setting, not fixed in the game. _(owner, 2026-12-10)_
 - **The rules become a data structure on the site, and the site shows them from it:** each setting drawn as what it is ("Mega Evolution" with a check, a number for the death limit, a list for the round gyms) rather than a sentence such as "Mega Evolution is allowed". The same structure is what admins edit and what the game pulls. _(owner, 2026-12-10)_ The rulebook stays the written source of what each setting means ([`pkmn/CLAUDE.md`](../../../pkmn/CLAUDE.md) → Series Rules).
 
+### The Package's Build
+
+Scoped with the owner on 2026-12-11; each item is the owner's answer unless marked Claude. The work is in [Tasks](tasks.md).
+
+**Official data**
+- **The package restores official Gen 7 values** for every species, form, move and ability in play: types, base stats, abilities and move data (type, category, power, accuracy, PP, effect), from the same pinned PokeAPI commit as the comparison ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md)). So the 600 and 550 lines, the story and Showdown read the same numbers. Z's own status effects on official moves (Hemorragia) go with it. _Why:_ the rules allow only official Gen 1–7 Pokémon, moves and abilities, and the league plays official Gen 7 on Showdown.
+
+**Mode and difficulty**
+- **Normal difficulty, forced at new game, with no menu.** Heroico's no-healing-items-in-battle contradicts the rules, and the locke is hard enough.
+- **Z's own Nuzlocke mode stays off; the package enforces series 2's Nuzlocke itself, by blocking, as Añil's mod did:** a fainted Pokémon is never revived or healed back (no revive items in the item pool or shops, no in-battle revives), a second catch on a map is refused unless the gift, shiny or duplicate clause frees it, nicknames are forced, the battle style is Set. A blackout costs points and the run goes on; only a total wipe puts the player out ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)).
+- **A hard level cap per gym:** at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's default is its leader's highest level in Z's data; every value is a setting. Trainers above the cap keep their levels.
+
+**Randomizer**
+- **Z's own randomizer, patched, rather than a new one** (Claude's proposal, accepted): its per-save random abilities and level-up moves per species, random TMs and item balls, and random starters stay ([Randomizer](../../pkmn/games/z/reference/randomizer.md)).
+- **Forced on, progressive, at new game:** no carriage menu and no `amadeus.dat` unlock.
+- **Fixed per save, as in Añil:** a seed drawn at new game is kept in the save; each map's wild table is drawn the first time the player meets a wild Pokémon there and then kept; a trainer's team is drawn from the seed, the trainer and the badge count, and a gift from the seed and the gift, so reloads and rematches never re-roll. Wild tables kept in the save also let the site show each player's encounters.
+- **Only what the rules allow:** official Gen 1–7 species and forms (Alolan in, none of Z's own), nothing above 600 and no family whose last evolution is above 600, judged on official base stats; story trainers may exceed 600. Trainers holding a Mega Stone become an official Gen 1–7 Mega species. The random abilities and moves draw only from official Gen 1–7 ones.
+- **The windows follow Z's own schedule, cut at 600:** the window opens where Z's creator opens it even if later gyms then add nothing. Up to 1 badge 0–420; 2 badges 0–460; 3, 360–500; 4, 380–520; 5, 400–560; 6, 420–600; from 7, 440–600. Each step is a setting.
+- **An Egg+ draws from the slice its gym newly unlocked; where a gym unlocks nothing (gyms 7–12), the reward is a normal egg** from the whole current window. Both exclude species the player owns and anything outside the rules.
+- **Item balls never give Poción Brillante, vitamins or IV and EV items;** found mints stay. Z's randomizer already never swaps or gives Mega Stones; the placed stones have their own roll ([Mega Evolution](#mega-evolution)).
+- **The Advanced Pokédex shows the run's abilities and moves** ([The Package](#the-package)).
+
+**Shinies**
+- **Gifts and the starter share the wild odds,** rise included, and a shiny among them resets the odds like any shiny ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)).
+
+**Gym rewards**
+- **The player picks the reward in the game,** from a menu right after the gym leader falls, among those the settings offer; it is granted at once, works offline, and reaches the site as an event.
+- **The Mega Stone reward starts on,** offered from gym 7 when the player owns a living species without its stone.
+
+**Getting the game**
+- **Each player's build carries their own key, built by the site** into the zip the player downloads. The same per-player build can carry per-player extras, such as the series 1 Wrapped winner's cat as the Pokémon that follows them.
+- **The game updates itself:** at start, when online, it fetches and installs a newer package and restarts; the site refuses uploads from versions below a minimum an admin sets. Offline players get updates when they next connect.
+
+**Reaching the site**
+- **The game autosaves right after every event** (a capture, death, shiny, gym, reward, egg, wild battle, trainer beaten, blackout), so a reload never goes back past one. After each autosave one upload makes the site complete: the events since the last confirmed upload and the game's own JSON of party, PC, bag, badges and counters, signed with the player's key. The site stores the events, replaces the player's state and answers with the last event it holds; the game drops what was confirmed and resends the rest next time. The site never parses Z's saves; the save file itself is uploaded only at milestones, as a backup. _(owner and Claude's proposal, 2026-12-11)_
+- **Offline play works:** uploads wait in an outbox file beside the save and go in order at the next connection; the series page shows each player's last sync.
+- **The upload client is Windows' own `curl.exe`,** launched in the background so the game never freezes, falling back to WinINet through `Win32API` where it is missing. _(Claude, 2026-12-11: Ruby 1.8.7 has no socket or TLS library, and `curl.exe` ships with Windows 10 and 11)_
+- **The settings come back with every upload's answer** as a version; on a newer one the game fetches the settings, signed by the site, keeps them beside the save and applies them at the next safe moment, after an autosave and never mid-battle, with a short notice. Offline it plays on the last copy. The windows apply only to maps and trainers met afterwards; the seed never changes.
+
+**The site's share**
+- **In this idea:** the rules as settings (admins edit them, the game pulls them, the series page shows them), receiving uploads, each player's live PC and death counter, per-player builds, the run's points from the events, the item map and the not-caught map, series 2's Showdown format beside series 1's presets, the calc limits on rivals, and the social feed.
+- **The feed:** a live list of catches, deaths, shinies, gyms, Megas and blackouts on the series home page, filterable by player, with emoji reactions and comments.
+- **Out of this idea:** posting the feed to Discord through the Enbraile bot, later on the same events; several series running at once ([Backlog](../backlog.md)).
+
 ### Series 1's Rules
 
 - **Every series 1 rule carries over unless the meeting changed it.** What the meeting's minutes do not mention stays as series 1 has it ([Series 1 Rules](../../pkmn/series/1/reference/rules.md)). Some were likely missed, so each is re-evaluated, and the owner says per rule whether the group is asked or the owner decides. _(owner, 2026-12-10)_
