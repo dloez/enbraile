@@ -229,6 +229,75 @@ NEST_HANDLER_SPECIES = ("URSARING", "FURFROU")
 NEST_FIGHT_SWITCH = 482
 NEST_PRIZE_DRAWS = 20
 NEST_ITEM = re.compile(r"PBItems::(\w+)|:(\w+)")
+STONES_LINE = "package placed stones ready"
+STONE_ROLLED_LINE = re.compile(r"package placed stone (\w+) rolled as (\w+)")
+STONE_POCKET = 6
+PLACED_STONES = (
+    (130, 11, "PIDGEOTITA"),
+    (163, 49, "FLORGESITA"),
+    (223, 5, "CENTISKORCHITA"),
+    (225, 42, "COALOSSALITA"),
+    (236, 14, "MACHAMPITA"),
+    (237, 15, "MANECTRITA"),
+    (238, 13, "GLALIEITA"),
+    (242, 10, "AMPHAROSITA"),
+    (243, 7, "LAPRASITA"),
+    (256, 4, "ABOMASNOWITA"),
+    (263, 48, "ALAKAZAMITA"),
+    (263, 49, "GENGARITA"),
+    (269, 15, "BEEDRILLITA"),
+    (270, 30, "CAMERUPTITA"),
+    (283, 10, "KANGASKHANITA"),
+    (284, 10, "HOUNDOOMITA"),
+    (290, 8, "GYARADOSITA"),
+    (290, 9, "BUTTERFREEITA"),
+    (292, 2, "TOXTRICITITA"),
+    (299, 22, "SLOWBRITA"),
+    (303, 24, "AGGRONITA"),
+    (303, 25, "STEELIXITA"),
+    (315, 38, "KINGLERITA"),
+    (318, 14, "SABLEYITA"),
+    (318, 16, "DREDNAWITA"),
+    (326, 3, "AERODACTYLITA"),
+    (339, 24, "LOPUNNYTE"),
+    (354, 3, "FLAPPLETUNITA"),
+    (359, 9, "ABSOLITA"),
+    (366, 5, "HERACROSSITA"),
+    (372, 11, "PINSIRITA"),
+    (374, 21, "SHARPEDITA"),
+    (376, 1, "CORVIKNIGHTITA"),
+    (380, 26, "COPPERAJITA"),
+    (388, 14, "SCIZORITA"),
+    (389, 37, "ORBEETLEITA"),
+    (424, 10, "LUCARITA"),
+    (424, 11, "LUCARIONITEZ"),
+    (451, 3, "ZYGARDITA"),
+    (465, 17, "MAGEARNITE"),
+    (468, 26, "GRENINJITAASH"),
+    (487, 21, "CHESNAUGHTITA"),
+    (487, 21, "DELPHOXITA"),
+    (487, 21, "GRENINJITA"),
+    (491, 1, "GRIMMSNARLITA"),
+)
+GIFT_STONE_BALLS = (
+    (50, 2, "GALLADITA"),
+    (233, 34, "GARDEVOIRITA"),
+    (297, 23, "GARBODORITA"),
+    (313, 13, "HATTERENITA"),
+    (313, 13, "MEDICHAMITA"),
+    (313, 15, "ALCREMITA"),
+    (356, 30, "DELPHOXITAZ"),
+    (405, 29, "DARKRANITE"),
+    (405, 29, "HEATRANITE"),
+    (405, 29, "ZERAORITE"),
+    (406, 3, "SANDACONDITA"),
+    (419, 8, "ENTEITA"),
+    (431, 2, "CHESNAUGHTITAZ"),
+    (444, 7, "GRENINJITAZ"),
+    (478, 3, "FLOETTITA"),
+    (487, 7, "VOLCARONITA"),
+)
+STONE_UNPLACED = ("GALLADITA", "POTION")
 ABILITIES_LINE = "package abilities added"
 ABILITY_FLINCH_USES = 500
 ABILITY_FORCED_USES = 20
@@ -251,6 +320,7 @@ GROUPS = {
         "random-items",
         "advanced-dex",
         "abilities",
+        "placed-stones",
     )
 }
 
@@ -2238,6 +2308,172 @@ def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+STONES_SCAN_SOURCE = """
+found = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each do |page|
+      page.list.each do |command|
+        params = command.parameters
+        script = command.code == 111 && params[0] == 12 ? params[1] : ([355, 655].include?(command.code) ? params[0] : nil)
+        next unless script.is_a?(String)
+        script.scan(/pbItemBall\\(\\s*(?:PBItems::|:)(\\w+)/) do |match|
+          id = getConst(PBItems, match[0].to_sym)
+          found.push([map, event, match[0], id ? pbGetPocket(id) : nil, id ? pbIsMail?(id) : nil])
+        end
+      end
+    end
+  end
+end
+found
+"""
+
+STONES_STATE_SOURCE = """
+name = lambda { |item| item ? getConstantName(PBItems, item) : nil }
+table = lambda { |rolled| rolled.keys.sort.map { |key| [name.call(key), name.call(rolled[key])] } }
+seed = $PokemonGlobal.z_draw_seed
+stored = $PokemonGlobal.z_placed_stones
+forms = ZOfficialData::MEGA_STONES.map do |stone, species, _form|
+  pause_random_species
+  poke = PokeBattle_Pokemon.new(getConst(PBSpecies, species.to_sym), 50)
+  resume_random_species
+  poke.setItem(getConst(PBItems, stone.to_sym))
+  [stone, species, MultipleForms.call("getMegaForm", poke)]
+end
+[seed, ZStones.placed.map { |item| name.call(item) }, ZStones.pool.map { |item| name.call(item) },
+ stored.is_a?(Hash) ? table.call(stored) : nil, table.call(ZStones.roll(seed)), table.call(ZStones.roll(seed)),
+ table.call(ZStones.roll(seed + 1)), forms]
+"""
+
+STONES_BALL_SOURCE = """
+given = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_stones_item_ball, :z_stones_item_ball)
+kernel.send(:define_method, :z_stones_item_ball) { |item, *rest| given.push(item); true }
+begin
+  items = ZStones.placed.dup
+  %s.each { |item| items.push(getConst(PBItems, item.to_sym)) }
+  items.each { |item| Kernel.pbItemBall(item) }
+ensure
+  kernel.send(:alias_method, :z_stones_item_ball, :z_check_stones_item_ball)
+end
+given.map { |item| item.is_a?(Integer) ? getConstantName(PBItems, item) : item.to_s }
+"""
+
+
+def expected_stone_pool() -> set[str]:
+    data = official_data()
+    cap = default_settings()["settings"]["catchMax"]
+    plain = [e for e in data["species"] if not e["battle_only"] and not e["mega"]]
+    best: dict[str, int] = {}
+    for entry in plain:
+        best[entry["species"]] = max(best.get(entry["species"], 0), sum(entry["stats"]))
+    parents = {e["species"]: e["evolves_from"] for e in data["species"] if e["evolves_from"]}
+
+    def descendants(name: str) -> list[str]:
+        found = [child for child, parent in parents.items() if parent == name]
+        return [*found, *(more for child in found for more in descendants(child))]
+
+    catchable = set()
+    for entry in plain:
+        total = sum(entry["stats"])
+        last = max([total, *(best[name] for name in descendants(entry["species"]))])
+        if total <= cap and last <= cap:
+            catchable.add(entry["species"])
+    return {e["stone"] for e in data["mega_stones"] if e["species"] in catchable}
+
+
+def check_stone_roll(
+    result: CheckResult, label: str, rows: list[list[str]], placed: set[str], pool: set[str]
+) -> dict[str, str]:
+    rolled = {original: stone for original, stone in rows}
+    stones = list(rolled.values())
+    result.expect(
+        set(rolled) == placed
+        and all(stone is not None for stone in stones)
+        and len(set(stones)) == len(stones)
+        and set(stones) <= pool,
+        f"{label}: {len(rolled)} placed stones rolled, {len(set(stones))} distinct, all in the pool",
+    )
+    return rolled
+
+
+def check_placed_stones(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, STONES_LINE))
+    result.expect(count == 1, f"{count} '{STONES_LINE}' log lines")
+    if (
+        eval_json(session, "ZPackage.applied? && $PokemonGlobal.z_draw_seed.is_a?(Integer)")
+        is not True
+    ):
+        raise CheckError("no game set up by the package is loaded")
+    placed = {stone for _, _, stone in PLACED_STONES}
+    result.expect(
+        len(placed) == len(PLACED_STONES),
+        f"{len(PLACED_STONES)} placed stones, {len(placed)} distinct",
+    )
+    found = eval_json(session, STONES_SCAN_SOURCE)
+    balls = {
+        (m, e, item) for m, e, item, pocket, mail in found if pocket == STONE_POCKET and not mail
+    }
+    expected = {*PLACED_STONES, *GIFT_STONE_BALLS}
+    result.expect(
+        balls == expected,
+        f"{len(balls)} pbItemBall calls of a Mega Stone in the maps' events, the check's "
+        f"{len(PLACED_STONES)} placed and {len(GIFT_STONE_BALLS)} gifts: "
+        f"extra {sorted(balls - expected)}, missing {sorted(expected - balls)}",
+    )
+    shared = sorted({stone for _, _, stone in GIFT_STONE_BALLS} & placed)
+    result.expect(not shared, f"no gift through pbItemBall names a placed stone: {shared}")
+    seed, package_placed, pool, stored, rolled, again, other, forms = eval_json(
+        session, STONES_STATE_SOURCE
+    )
+    result.expect(
+        sorted(package_placed) == sorted(placed), "the package's placed stones are the check's"
+    )
+    wanted = expected_stone_pool()
+    result.expect(
+        set(pool) == wanted,
+        f"pool of {len(pool)} stones equals the data's catchable {len(wanted)}: "
+        f"extra {sorted(set(pool) - wanted)}, missing {sorted(wanted - set(pool))}",
+    )
+    stone_forms = {(e["stone"], e["species"]): e["form"] for e in official_data()["mega_stones"]}
+    wrong_forms = [
+        f"{stone} on {species}: {form}"
+        for stone, species, form in forms
+        if form != stone_forms[(stone, species)]
+    ]
+    result.expect(
+        not wrong_forms,
+        f"{len(forms)} pool stones give their species the data's Mega form; wrong: {wrong_forms}",
+    )
+    first = check_stone_roll(result, f"seed {seed}", rolled, placed, set(pool))
+    second = check_stone_roll(result, f"seed {seed + 1}", other, placed, set(pool))
+    result.expect(rolled == again, f"seed {seed} rolls the same twice")
+    differing = sum(1 for original in placed if first.get(original) != second.get(original))
+    result.expect(differing > 0, f"seeds {seed} and {seed + 1} differ at {differing} placed stones")
+    roll_on = default_settings()["settings"]["rollPlacedStones"] is True
+    if roll_on:
+        result.expect(stored == rolled, f"the save keeps seed {seed}'s roll from its new game")
+    else:
+        result.expect(stored is None, "the save keeps no roll while rollPlacedStones is off")
+    given = eval_json(session, STONES_BALL_SOURCE % ruby_list(list(STONE_UNPLACED)))
+    order = [*package_placed, *STONE_UNPLACED]
+    table = first if roll_on else {}
+    wanted_given = [table.get(item, item) for item in order]
+    result.expect(
+        given == wanted_given,
+        f"{len(given)} item balls through the hooked pbItemBall: each placed stone given as its roll, "
+        f"{', '.join(STONE_UNPLACED)} as they are",
+    )
+    mismatched = [
+        line
+        for line in log_lines(session, "package placed stone ")
+        if (m := STONE_ROLLED_LINE.search(line)) and first.get(m.group(1)) != m.group(2)
+    ]
+    result.expect(not mismatched, f"every 'rolled as' log line names the seed's roll: {mismatched}")
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -2267,6 +2503,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "advanced-dex": check_advanced_dex,
     "nests": check_nests,
     "abilities": check_abilities,
+    "placed-stones": check_placed_stones,
 }
 
 

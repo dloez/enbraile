@@ -7,6 +7,7 @@ module ZDraw
   MEGA = 4
   STARTER = 5
   NEST = 6
+  STONE = 7
   STARTERS = 3
   FIGHT_HANDLERS = 482
 

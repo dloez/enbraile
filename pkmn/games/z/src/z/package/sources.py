@@ -11,6 +11,7 @@ PRELOAD_ORDER = (
     "z_evolution.rb",
     "z_random.rb",
     "z_nests.rb",
+    "z_stones.rb",
     "z_move_text.rb",
     "z_package.rb",
 )
@@ -107,6 +108,9 @@ def official_source() -> bytes:
     lines += [f"    {ruby_literal(row)}," for row in draws]
     lines += ["  ]", "  MEGAS = ["]
     lines += [f"    {ruby_literal(row)}," for row in megas]
+    stones = [[s["stone"], s["species"], s["form"]] for s in data["mega_stones"]]
+    lines += ["  ]", "  MEGA_STONES = ["]
+    lines += [f"    {ruby_literal(row)}," for row in stones]
     lines += ["  ]", "end", ""]
     return "\n".join(lines).encode()
 

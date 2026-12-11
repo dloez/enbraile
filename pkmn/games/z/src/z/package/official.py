@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PBS = PROJECT_ROOT / "game" / "base" / "es-v2.19" / "PBS"
 DEFAULT_SCRIPTS = PROJECT_ROOT / "game" / "extracted" / "es-v2.19" / "scripts"
 MOVE_EFFECTS = "083_PokeBattle_MoveEffects.rb"
+MEGA_SCRIPTS = ("123_Pokemon_MultipleForms.rb", "124_Pokemon_MegaEvolution.rb")
 DATA_FILE = Path(__file__).resolve().parent / "data" / "official.json"
 POKEAPI_COMMIT = "bc92d3b6029ef1abe9e7ad424c400b338f3c11fe"
 POKEAPI_CSV = (
@@ -268,6 +269,30 @@ ABSENT_ABILITIES = frozenset(
         "wimp-out",
     }
 )
+STONE_CATEGORY = "mega-stones"
+STONE_ALIASES = {
+    "manectite": "MANECTRITA",
+    "sablenite": "SABLEYITA",
+    "altarianite": "ALTARITA",
+    "sharpedonite": "SHARPEDITA",
+    "slowbronite": "SLOWBRITA",
+    "glalitite": "GLALIEITA",
+    "lopunnite": "LOPUNNYTE",
+    "greninjite": "GRENINJITA",
+    "raichunite-y": "RAICHUITE",
+}
+ABSENT_STONES = frozenset(
+    {
+        "mewtwonite-x",
+        "mewtwonite-y",
+        "mawilite",
+        "banettite",
+        "latiasite",
+        "latiosite",
+        "audinite",
+        "raichunite-x",
+    }
+)
 PACKAGE_FUNCTIONS = {"double-iron-bash": "E00"}
 TOTEM = "-totem"
 SECTION = re.compile(r"^\[(.+)\]\s*$")
@@ -277,6 +302,9 @@ CLASS_BLOCK = re.compile(r"#{20,}\n((?:#.*\n)+)#{20,}\nclass PokeBattle_Move_([0
 CLASS_NAME = re.compile(r"^class PokeBattle_Move_([0-9A-F]+)\b", re.MULTILINE)
 NAME_SEPARATOR = re.compile(r"[/(),;:\n]|\by\b|\band\b")
 LINE_BREAK = re.compile(r"\u00ad?\s*\n\s*")
+FORMS_REGISTER = re.compile(r"MultipleForms\.register\(:(\w+)\s*,")
+MEGA_HANDLER = re.compile(r'"getMegaForm"\s*=>\s*proc\s*\{(.*?)\n\s*\}', re.DOTALL)
+MEGA_ITEM = re.compile(r"next\s+(\d+)\s+if\s+\(?isConst\?\(pokemon\.item,\s*PBItems,\s*:(\w+)\)")
 
 Reporter = Callable[[str], None]
 
@@ -944,6 +972,57 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
     return entries
 
 
+def mega_handlers(scripts: Path) -> dict[str, set[tuple[str, int]]]:
+    givers: dict[str, set[tuple[str, int]]] = defaultdict(set)
+    for name in MEGA_SCRIPTS:
+        parts = FORMS_REGISTER.split((scripts / name).read_text(encoding="utf-8", errors="replace"))
+        for species, body in zip(parts[1::2], parts[2::2], strict=True):
+            handler = MEGA_HANDLER.search(body)
+            if handler is None:
+                continue
+            for form, item in MEGA_ITEM.findall(handler.group(1)):
+                givers[item].add((species, int(form)))
+    return givers
+
+
+def build_mega_stones(
+    pbs: Path, scripts: Path, species: list[dict[str, Any]], report: Reporter
+) -> list[dict[str, Any]]:
+    categories = {row["id"]: row["identifier"] for row in fetch_csv("item_categories")}
+    official = {
+        row["id"]: row["identifier"]
+        for row in fetch_csv("items")
+        if categories.get(row["category_id"]) == STONE_CATEGORY
+    }
+    z_items = {row[1]: row[2] for row in parse_rows(pbs / "items.txt")}
+    resolved = resolve_names(official, "item_names", "item_id", z_items, STONE_ALIASES)
+    givers = mega_handlers(scripts)
+    official_species = {entry["species"] for entry in species}
+    unresolved: list[str] = []
+    stones: list[dict[str, Any]] = []
+    for item_id, identifier in official.items():
+        symbol = resolved[item_id]
+        if identifier in ABSENT_STONES:
+            if symbol is not None:
+                unresolved.append(f"stone {identifier} is known absent but Z holds {symbol}")
+            continue
+        if symbol is None:
+            unresolved.append(f"stone {identifier} (no Z item, not known absent)")
+            continue
+        if symbol not in givers:
+            unresolved.append(f"stone {identifier}: Z's {symbol} gives no Mega form")
+            continue
+        for name, form in sorted(givers[symbol]):
+            if name in official_species:
+                stones.append({"stone": symbol, "species": name, "form": form})
+    if unresolved:
+        raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
+    stones.sort(key=lambda entry: (entry["species"], entry["form"]))
+    held = {entry["species"] for entry in stones}
+    report(f"{len(stones)} official Mega Stones Z holds for {len(held)} Gen 1-7 species")
+    return stones
+
+
 def data_text(data: dict[str, Any]) -> str:
     def rows(name: str) -> str:
         return ",\n".join(f"  {json.dumps(row, ensure_ascii=False)}" for row in data[name])
@@ -955,20 +1034,23 @@ def data_text(data: dict[str, Any]) -> str:
         f' "abilities": {json.dumps(data["abilities"])},\n'
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
-        f' "moves": [\n{rows("moves")}\n ]\n}}\n'
+        f' "moves": [\n{rows("moves")}\n ],\n'
+        f' "mega_stones": [\n{rows("mega_stones")}\n ]\n}}\n'
     )
 
 
 def build(report: Reporter) -> dict[str, Any]:
     added, max_value = added_abilities(DEFAULT_PBS)
+    species = build_species(DEFAULT_PBS, report, added)
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
-        "species": build_species(DEFAULT_PBS, report, added),
+        "species": species,
         "abilities": build_abilities(DEFAULT_PBS, report, added),
         "ability_max_value": max_value,
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
+        "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),
     }
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
     DATA_FILE.write_text(data_text(data), encoding="utf-8")
