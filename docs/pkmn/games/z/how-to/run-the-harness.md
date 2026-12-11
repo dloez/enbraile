@@ -62,7 +62,7 @@ Once a new game has been driven past the carriage (map 66):
 uv run z check
 ```
 
-prints, for each check of the group `newgame` (`package`, `settings`, `modes`, `save-mark`), what it read with `ok` or `FAIL`, and fails if any did. Name checks to run only those, e.g. `uv run z check modes`. `save-mark` saves the game. What each check reads is in [Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run).
+prints, for each check of the group `newgame` (`package`, `settings`, `modes`, `save-mark`, `official`), what it read with `ok` or `FAIL`, and fails if any did. Name checks to run only those, e.g. `uv run z check modes`. `save-mark` saves the game. `official` reads the official data in game and passes at the title too, with no new game. What each check reads is in [Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run).
 
 ### 5. Save
 

@@ -4,6 +4,8 @@ module ZPackage
   SETTINGS_FILE = ZPackageVersion::SETTINGS_FILE
   SETTINGS_ERROR = "Error del paquete de la Randomlocke: no se pudieron leer los ajustes de %s (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  OFFICIAL_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar los datos oficiales (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -57,6 +59,7 @@ module ZPackage
     return if @installed || !scripts_loaded?
     @installed = true
     read_settings
+    apply_official_data
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -75,6 +78,13 @@ module ZPackage
   rescue Exception => error
     log_exception("read settings", error)
     raise sprintf(SETTINGS_ERROR, SETTINGS_FILE, error.message)
+  end
+
+  def self.apply_official_data
+    ZOfficial.install
+  rescue Exception => error
+    log_exception("official data", error)
+    raise sprintf(OFFICIAL_ERROR, error.message)
   end
 
   def self.applied?

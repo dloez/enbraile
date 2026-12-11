@@ -1,0 +1,652 @@
+import csv
+import io
+import json
+import re
+import sys
+import urllib.request
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_PBS = PROJECT_ROOT / "game" / "base" / "es-v2.19" / "PBS"
+DEFAULT_SCRIPTS = PROJECT_ROOT / "game" / "extracted" / "es-v2.19" / "scripts"
+MOVE_EFFECTS = "083_PokeBattle_MoveEffects.rb"
+DATA_FILE = Path(__file__).resolve().parent / "data" / "official.json"
+POKEAPI_COMMIT = "bc92d3b6029ef1abe9e7ad424c400b338f3c11fe"
+POKEAPI_CSV = (
+    f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{POKEAPI_COMMIT}/data/v2/csv/{{name}}.csv"
+)
+LAST_GENERATION = 7
+LAST_VERSION_GROUP = 18
+LETS_GO = "19"
+FIRST_POKEAPI_SPECIAL_ID = 10000
+SPANISH = "7"
+ENGLISH = "9"
+STAT_ORDER = ("1", "2", "3", "6", "4", "5")
+CATEGORY = {"2": 0, "3": 1, "1": 2}
+ALWAYS = (None, 100)
+Z_ALWAYS = (0, 100)
+SPECIES_ALIASES = {"nidoran-f": "NIDORANfE", "nidoran-m": "NIDORANmA"}
+MOVE_ALIASES = {
+    "feint-attack": "FAINTATTACK",
+    "high-jump-kick": "HIJUMPKICK",
+    "smelling-salts": "SMELLINGSALT",
+    "forests-curse": "FORESTCURSE",
+    "chatter": "CHATTERI",
+}
+FORMS = {
+    "venusaur-mega": ("VENUSAUR", 1),
+    "charizard-mega-x": ("CHARIZARD", 1),
+    "charizard-mega-y": ("CHARIZARD", 2),
+    "blastoise-mega": ("BLASTOISE", 1),
+    "beedrill-mega": ("BEEDRILL", 1),
+    "pidgeot-mega": ("PIDGEOT", 1),
+    "raticate-alola": ("RATICATE", 1),
+    "raichu-alola": ("RAICHU", 1),
+    "sandslash-alola": ("SANDSLASH", 1),
+    "ninetales-alola": ("NINETALES", 1),
+    "dugtrio-alola": ("DUGTRIO", 1),
+    "persian-alola": ("PERSIAN", 1),
+    "alakazam-mega": ("ALAKAZAM", 1),
+    "golem-alola": ("GOLEM", 1),
+    "slowbro-mega": ("SLOWBRO", 2),
+    "muk-alola": ("MUK", 1),
+    "gengar-mega": ("GENGAR", 1),
+    "exeggutor-alola": ("EXEGGUTOR", 1),
+    "marowak-alola": ("MAROWAK", 1),
+    "kangaskhan-mega": ("KANGASKHAN", 1),
+    "pinsir-mega": ("PINSIR", 1),
+    "gyarados-mega": ("GYARADOS", 1),
+    "aerodactyl-mega": ("AERODACTYL", 1),
+    "ampharos-mega": ("AMPHAROS", 1),
+    "steelix-mega": ("STEELIX", 1),
+    "scizor-mega": ("SCIZOR", 1),
+    "heracross-mega": ("HERACROSS", 1),
+    "houndoom-mega": ("HOUNDOOM", 1),
+    "tyranitar-mega": ("TYRANITAR", 1),
+    "sceptile-mega": ("SCEPTILE", 1),
+    "blaziken-mega": ("BLAZIKEN", 1),
+    "swampert-mega": ("SWAMPERT", 1),
+    "gardevoir-mega": ("GARDEVOIR", 1),
+    "sableye-mega": ("SABLEYE", 1),
+    "aggron-mega": ("AGGRON", 1),
+    "medicham-mega": ("MEDICHAM", 1),
+    "manectric-mega": ("MANECTRIC", 1),
+    "sharpedo-mega": ("SHARPEDO", 1),
+    "camerupt-mega": ("CAMERUPT", 1),
+    "altaria-mega": ("ALTARIA", 1),
+    "castform-sunny": ("CASTFORM", 1),
+    "castform-rainy": ("CASTFORM", 2),
+    "castform-snowy": ("CASTFORM", 3),
+    "absol-mega": ("ABSOL", 1),
+    "glalie-mega": ("GLALIE", 1),
+    "salamence-mega": ("SALAMENCE", 1),
+    "metagross-mega": ("METAGROSS", 1),
+    "kyogre-primal": ("KYOGRE", 1),
+    "groudon-primal": ("GROUDON", 1),
+    "rayquaza-mega": ("RAYQUAZA", 1),
+    "deoxys-attack": ("DEOXYS", 1),
+    "deoxys-defense": ("DEOXYS", 2),
+    "deoxys-speed": ("DEOXYS", 3),
+    "wormadam-sandy": ("WORMADAM", 1),
+    "wormadam-trash": ("WORMADAM", 2),
+    "lopunny-mega": ("LOPUNNY", 1),
+    "garchomp-mega": ("GARCHOMP", 1),
+    "lucario-mega": ("LUCARIO", 1),
+    "abomasnow-mega": ("ABOMASNOW", 1),
+    "gallade-mega": ("GALLADE", 1),
+    "rotom-heat": ("ROTOM", 1),
+    "rotom-wash": ("ROTOM", 2),
+    "rotom-frost": ("ROTOM", 3),
+    "rotom-fan": ("ROTOM", 4),
+    "rotom-mow": ("ROTOM", 5),
+    "giratina-origin": ("GIRATINA", 1),
+    "shaymin-sky": ("SHAYMIN", 1),
+    "basculin-blue-striped": ("BASCULIN", 1),
+    "tornadus-therian": ("TORNADUS", 1),
+    "thundurus-therian": ("THUNDURUS", 1),
+    "landorus-therian": ("LANDORUS", 1),
+    "kyurem-white": ("KYUREM", 1),
+    "kyurem-black": ("KYUREM", 2),
+    "meloetta-pirouette": ("MELOETTA", 1),
+    "greninja-ash": ("GRENINJA", 3),
+    "meowstic-female": ("MEOWSTIC", 1),
+    "aegislash-blade": ("AEGISLASH", 1),
+    "pumpkaboo-small": ("PUMPKABOO", 0),
+    "pumpkaboo-average": ("PUMPKABOO", 1),
+    "pumpkaboo-large": ("PUMPKABOO", 2),
+    "pumpkaboo-super": ("PUMPKABOO", 3),
+    "gourgeist-small": ("GOURGEIST", 0),
+    "gourgeist-average": ("GOURGEIST", 1),
+    "gourgeist-large": ("GOURGEIST", 2),
+    "gourgeist-super": ("GOURGEIST", 3),
+    "zygarde-10": ("ZYGARDE", 1),
+    "diancie-mega": ("DIANCIE", 1),
+    "hoopa-unbound": ("HOOPA", 1),
+    "lycanroc-midnight": ("LYCANROC", 1),
+}
+ABSENT_FORMS = frozenset(
+    {
+        "rattata-alola",
+        "sandshrew-alola",
+        "vulpix-alola",
+        "diglett-alola",
+        "meowth-alola",
+        "geodude-alola",
+        "graveler-alola",
+        "grimer-alola",
+        "mewtwo-mega-x",
+        "mewtwo-mega-y",
+        "mawile-mega",
+        "banette-mega",
+        "latias-mega",
+        "latios-mega",
+        "audino-mega",
+        "darmanitan-zen",
+        "floette-eternal",
+        "zygarde-complete",
+        "oricorio-pom-pom",
+        "oricorio-pau",
+        "oricorio-sensu",
+        "lycanroc-dusk",
+        "wishiwashi-school",
+        "minior-red",
+        "necrozma-dusk",
+        "necrozma-dawn",
+        "necrozma-ultra",
+    }
+)
+ABILITY_FORMS = frozenset(
+    {
+        "greninja-battle-bond",
+        "zygarde-10-power-construct",
+        "zygarde-50-power-construct",
+        "rockruff-own-tempo",
+    }
+)
+ABSENT_ABILITIES = frozenset(
+    {
+        "aroma-veil",
+        "battery",
+        "battle-bond",
+        "beast-boost",
+        "comatose",
+        "dancer",
+        "dazzling",
+        "delta-stream",
+        "desolate-land",
+        "flower-veil",
+        "full-metal-body",
+        "grass-pelt",
+        "long-reach",
+        "magician",
+        "power-construct",
+        "power-of-alchemy",
+        "primordial-sea",
+        "prism-armor",
+        "rks-system",
+        "receiver",
+        "schooling",
+        "shadow-shield",
+        "shields-down",
+        "soul-heart",
+        "stakeout",
+        "sweet-veil",
+        "symbiosis",
+        "tangling-hair",
+        "wimp-out",
+    }
+)
+TOTEM = "-totem"
+SECTION = re.compile(r"^\[(.+)\]\s*$")
+NOT_ALPHANUMERIC = re.compile(r"[^A-Z0-9]")
+CLASS_BLOCK = re.compile(r"#{20,}\n((?:#.*\n)+)#{20,}\nclass PokeBattle_Move_([0-9A-F]+) ")
+CLASS_NAME = re.compile(r"^class PokeBattle_Move_([0-9A-F]+)\b", re.MULTILINE)
+NAME_SEPARATOR = re.compile(r"[/(),;:\n]|\by\b|\band\b")
+
+Reporter = Callable[[str], None]
+
+
+class OfficialDataError(Exception):
+    pass
+
+
+def parse_pbs(path: Path) -> list[tuple[str, dict[str, str]]]:
+    sections: list[tuple[str, dict[str, str]]] = []
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        header = SECTION.match(line)
+        if header:
+            sections.append((header.group(1), {}))
+        elif sections and "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            sections[-1][1][key.strip()] = value.strip()
+    return sections
+
+
+def parse_rows(path: Path) -> list[list[str]]:
+    text = path.read_text(encoding="utf-8-sig")
+    return [row for row in csv.reader(io.StringIO(text)) if row and not row[0].startswith("#")]
+
+
+@cache
+def fetch_csv(name: str) -> list[dict[str, str]]:
+    with urllib.request.urlopen(POKEAPI_CSV.format(name=name), timeout=60) as response:
+        return list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
+
+
+def pbs_symbol(identifier: str, aliases: dict[str, str]) -> str:
+    return aliases.get(identifier) or NOT_ALPHANUMERIC.sub("", identifier.upper())
+
+
+def name_key(name: str) -> str:
+    return re.sub(r"[\s’'\-.]", "", name).casefold()
+
+
+def optional_int(value: str) -> int | None:
+    return int(value) if value else None
+
+
+def version_generation() -> dict[str, int]:
+    return {row["id"]: int(row["generation_id"]) for row in fetch_csv("version_groups")}
+
+
+def gen7_pokemon() -> dict[str, dict[str, str]]:
+    generation_of = version_generation()
+    species_generation = {
+        row["id"]: int(row["generation_id"]) for row in fetch_csv("pokemon_species")
+    }
+    introduced: dict[str, int] = {}
+    for row in fetch_csv("pokemon_forms"):
+        group = row["introduced_in_version_group_id"]
+        generation = LAST_GENERATION + 1 if group == LETS_GO else generation_of[group]
+        introduced[row["pokemon_id"]] = min(introduced.get(row["pokemon_id"], 99), generation)
+    return {
+        row["id"]: row
+        for row in fetch_csv("pokemon")
+        if species_generation[row["species_id"]] <= LAST_GENERATION
+        and (row["is_default"] == "1" or introduced[row["id"]] <= LAST_GENERATION)
+    }
+
+
+def earliest_gen7(rows: Iterable[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
+    by_owner: dict[str, dict[int, list[dict[str, str]]]] = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        generation = int(row["generation_id"])
+        if generation >= LAST_GENERATION:
+            by_owner[row["pokemon_id"]][generation].append(row)
+    return {owner: groups[min(groups)] for owner, groups in by_owner.items()}
+
+
+def official_types(type_symbol: dict[str, str]) -> dict[str, list[str]]:
+    current: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for row in fetch_csv("pokemon_types"):
+        current[row["pokemon_id"]].append((int(row["slot"]), row["type_id"]))
+    for owner, rows in earliest_gen7(fetch_csv("pokemon_types_past")).items():
+        current[owner] = [(int(row["slot"]), row["type_id"]) for row in rows]
+    return {
+        owner: [type_symbol[type_id] for _, type_id in sorted(slots)]
+        for owner, slots in current.items()
+    }
+
+
+def official_stats() -> dict[str, list[int]]:
+    stats: dict[str, dict[str, int]] = defaultdict(dict)
+    for row in fetch_csv("pokemon_stats"):
+        stats[row["pokemon_id"]][row["stat_id"]] = int(row["base_stat"])
+    past: dict[tuple[str, str], tuple[int, int]] = {}
+    for row in fetch_csv("pokemon_stats_past"):
+        generation = int(row["generation_id"])
+        key = (row["pokemon_id"], row["stat_id"])
+        if generation >= LAST_GENERATION and (key not in past or generation < past[key][0]):
+            past[key] = (generation, int(row["base_stat"]))
+    for (owner, stat), (_, value) in past.items():
+        stats[owner][stat] = value
+    return {owner: [values[stat] for stat in STAT_ORDER] for owner, values in stats.items()}
+
+
+def official_abilities() -> dict[str, dict[int, tuple[str | None, bool]]]:
+    slots: dict[str, dict[int, tuple[str | None, bool]]] = defaultdict(dict)
+    for row in fetch_csv("pokemon_abilities"):
+        slots[row["pokemon_id"]][int(row["slot"])] = (row["ability_id"], row["is_hidden"] == "1")
+    past: dict[tuple[str, int], tuple[int, str | None, bool]] = {}
+    for row in fetch_csv("pokemon_abilities_past"):
+        generation = int(row["generation_id"])
+        key = (row["pokemon_id"], int(row["slot"]))
+        if generation >= LAST_GENERATION and (key not in past or generation < past[key][0]):
+            past[key] = (generation, row["ability_id"] or None, row["is_hidden"] == "1")
+    for (owner, slot), (_, ability, hidden) in past.items():
+        slots[owner][slot] = (ability, hidden)
+    return slots
+
+
+def resolve_names(
+    official: dict[str, str],
+    names_table: str,
+    owner_key: str,
+    z_symbols: dict[str, str],
+    aliases: dict[str, str],
+) -> dict[str, str | None]:
+    spanish: dict[str, str] = {}
+    for row in fetch_csv(names_table):
+        if row["local_language_id"] == SPANISH and row[owner_key] in official:
+            spanish[row[owner_key]] = name_key(row["name"])
+    by_name = {name_key(name): symbol for symbol, name in z_symbols.items()}
+    resolved: dict[str, str | None] = {}
+    for official_id, identifier in official.items():
+        symbol = pbs_symbol(identifier, aliases)
+        if symbol in z_symbols:
+            resolved[official_id] = symbol
+        else:
+            resolved[official_id] = by_name.get(spanish.get(official_id, ""))
+    return resolved
+
+
+def species_symbols(pbs: Path) -> dict[int, str]:
+    return {int(number): data["InternalName"] for number, data in parse_pbs(pbs / "pokemon.txt")}
+
+
+def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
+    z_species = species_symbols(pbs)
+    z_types = {data["InternalName"] for _, data in parse_pbs(pbs / "types.txt")}
+    type_symbol: dict[str, str] = {}
+    for row in fetch_csv("types"):
+        symbol = pbs_symbol(row["identifier"], {})
+        if symbol in z_types:
+            type_symbol[row["id"]] = symbol
+    z_abilities = {row[1]: row[2] for row in parse_rows(pbs / "abilities.txt")}
+    official_ability = {row["id"]: row["identifier"] for row in fetch_csv("abilities")}
+    ability_symbol = resolve_names(official_ability, "ability_names", "ability_id", z_abilities, {})
+    species_name = {row["id"]: row["identifier"] for row in fetch_csv("pokemon_species")}
+
+    pokemon = gen7_pokemon()
+    types = official_types(type_symbol)
+    stats = official_stats()
+    abilities = official_abilities()
+
+    def data_of(owner: str) -> tuple[Any, ...]:
+        slots = abilities[owner]
+        return (
+            tuple(types[owner]),
+            tuple(stats[owner]),
+            tuple(sorted((slot, ability or "") for slot, (ability, _) in slots.items())),
+        )
+
+    unresolved: list[str] = []
+    entries: list[dict[str, Any]] = []
+    paired: dict[str, tuple[str, int]] = {}
+    for owner, row in pokemon.items():
+        identifier = row["identifier"]
+        species_id = int(row["species_id"])
+        if identifier in FORMS:
+            paired[owner] = FORMS[identifier]
+        elif row["is_default"] == "1":
+            symbol = z_species.get(species_id)
+            expected = pbs_symbol(species_name[row["species_id"]], SPECIES_ALIASES)
+            if symbol != expected:
+                unresolved.append(f"species {identifier} (Z's #{species_id} is {symbol})")
+                continue
+            paired[owner] = (symbol, 0)
+    used = set(paired.values())
+    if len(used) != len(paired):
+        raise OfficialDataError("two official forms paired with one Z species-form")
+
+    absent = {owner for owner, row in pokemon.items() if row["identifier"] in ABSENT_FORMS}
+    for owner, row in pokemon.items():
+        if owner in paired or owner in absent:
+            continue
+        identifier = row["identifier"]
+        if TOTEM in identifier or identifier in ABILITY_FORMS:
+            continue
+        twins = [
+            other
+            for other in [*paired, *absent]
+            if pokemon[other]["species_id"] == row["species_id"]
+            and data_of(other) == data_of(owner)
+        ]
+        if not twins:
+            unresolved.append(f"form {identifier} (no Z form paired, not known absent)")
+
+    absent_abilities: set[str] = set()
+    number_of = {symbol: number for number, symbol in z_species.items()}
+    for owner in sorted(paired, key=lambda key: (number_of.get(paired[key][0], 0), paired[key][1])):
+        symbol, form = paired[owner]
+        identifier = pokemon[owner]["identifier"]
+        if symbol not in z_species.values():
+            unresolved.append(f"form {identifier}: Z has no species {symbol}")
+            continue
+        regular: list[str] = []
+        hidden: list[str] = []
+        for slot in sorted(abilities[owner]):
+            ability, is_hidden = abilities[owner][slot]
+            if ability is None:
+                continue
+            z_symbol = ability_symbol.get(ability)
+            if z_symbol is None:
+                name = official_ability[ability]
+                if name not in ABSENT_ABILITIES:
+                    unresolved.append(f"ability {name} of {identifier}")
+                absent_abilities.add(name)
+                continue
+            (hidden if is_hidden else regular).append(z_symbol)
+        if len(types[owner]) == 0 or any(t not in type_symbol.values() for t in types[owner]):
+            unresolved.append(f"types of {identifier}")
+        entries.append(
+            {
+                "species": symbol,
+                "form": form,
+                "pokemon": identifier,
+                "types": types[owner],
+                "stats": stats[owner],
+                "abilities": regular or None,
+                "hidden": hidden,
+            }
+        )
+
+    if unresolved:
+        raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
+    kept = [entry["pokemon"] for entry in entries if entry["abilities"] is None]
+    report(
+        f"{len(entries)} species-forms; abilities Z lacks left out: "
+        f"{', '.join(sorted(absent_abilities))}; Z's own abilities kept for: {', '.join(kept)}"
+    )
+    return entries
+
+
+def official_moves() -> dict[str, dict[str, Any]]:
+    moves: dict[str, dict[str, Any]] = {}
+    for row in fetch_csv("moves"):
+        if int(row["id"]) >= FIRST_POKEAPI_SPECIAL_ID:
+            continue
+        if int(row["generation_id"]) > LAST_GENERATION:
+            continue
+        moves[row["id"]] = {
+            "identifier": row["identifier"],
+            "type": row["type_id"],
+            "power": optional_int(row["power"]),
+            "pp": optional_int(row["pp"]),
+            "accuracy": optional_int(row["accuracy"]),
+            "priority": int(row["priority"]),
+            "category": row["damage_class_id"],
+            "effect": row["effect_id"],
+            "effect_chance": optional_int(row["effect_chance"]),
+        }
+    changes: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in fetch_csv("move_changelog"):
+        if int(row["changed_in_version_group_id"]) > LAST_VERSION_GROUP:
+            changes[row["move_id"]].append(row)
+    fields = {
+        "type": "type_id",
+        "power": "power",
+        "pp": "pp",
+        "accuracy": "accuracy",
+        "priority": "priority",
+        "effect": "effect_id",
+        "effect_chance": "effect_chance",
+    }
+    for move_id, rows in changes.items():
+        if move_id not in moves:
+            continue
+        for field, column in fields.items():
+            for row in sorted(rows, key=lambda row: int(row["changed_in_version_group_id"])):
+                if row[column]:
+                    value = row[column]
+                    moves[move_id][field] = value if field in ("type", "effect") else int(value)
+                    break
+    return moves
+
+
+def normal_code(code: str) -> str:
+    return f"{int(code, 16):03X}"
+
+
+def class_blocks(scripts: Path) -> list[tuple[str, str]]:
+    source = (scripts / MOVE_EFFECTS).read_text(encoding="utf-8", errors="replace")
+    return [(normal_code(code), text) for text, code in CLASS_BLOCK.findall(source)]
+
+
+def defined_classes(scripts: Path) -> set[str]:
+    source = (scripts / MOVE_EFFECTS).read_text(encoding="utf-8", errors="replace")
+    return {normal_code(code) for code in CLASS_NAME.findall(source)}
+
+
+def named_classes(scripts: Path) -> dict[str, str]:
+    english = {
+        row["name"] for row in fetch_csv("move_names") if row["local_language_id"] == ENGLISH
+    }
+    named: dict[str, set[str]] = defaultdict(set)
+    for code, text in class_blocks(scripts):
+        for piece in NAME_SEPARATOR.split(text.replace("#", "")):
+            name = piece.strip().rstrip(".")
+            if name in english:
+                named[name].add(code)
+    shared = sorted(name for name, codes in named.items() if len(codes) > 1)
+    if shared:
+        raise OfficialDataError(f"moves named by more than one class: {', '.join(shared)}")
+    return {name: next(iter(codes)) for name, codes in named.items()}
+
+
+def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, Any]]:
+    rows = parse_rows(pbs / "moves.txt")
+    z_moves = {row[1]: row for row in rows}
+    z_types = {data["InternalName"] for _, data in parse_pbs(pbs / "types.txt")}
+    type_symbol = {
+        row["id"]: pbs_symbol(row["identifier"], {})
+        for row in fetch_csv("types")
+        if pbs_symbol(row["identifier"], {}) in z_types
+    }
+    official = official_moves()
+    symbol_of = resolve_names(
+        {move_id: move["identifier"] for move_id, move in official.items()},
+        "move_names",
+        "move_id",
+        {symbol: row[2] for symbol, row in z_moves.items()},
+        MOVE_ALIASES,
+    )
+    held = {move_id: symbol for move_id, symbol in symbol_of.items() if symbol is not None}
+    if len(set(held.values())) != len(held):
+        raise OfficialDataError("two official moves resolve to one Z move")
+    absent = sorted(official[move_id]["identifier"] for move_id in official if move_id not in held)
+    report(f"official Gen 1-7 moves Z lacks, left out: {', '.join(absent)}")
+
+    english = {
+        row["move_id"]: row["name"]
+        for row in fetch_csv("move_names")
+        if row["local_language_id"] == ENGLISH
+    }
+    named = named_classes(scripts)
+    by_effect: dict[str, list[str]] = defaultdict(list)
+    for move_id in held:
+        by_effect[official[move_id]["effect"]].append(move_id)
+
+    def z_code(move_id: str) -> str:
+        return normal_code(z_moves[held[move_id]][3])
+
+    def function_code(move_id: str) -> str:
+        own = named.get(english.get(move_id, ""))
+        if own is not None:
+            return own
+        sharing = by_effect[official[move_id]["effect"]]
+        named_codes = {
+            named[english[other]] for other in sharing if english.get(other, "") in named
+        }
+        if len(named_codes) == 1:
+            return next(iter(named_codes))
+        ranked = Counter(z_code(other) for other in sharing).most_common()
+        if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+            return z_code(move_id)
+        return ranked[0][0]
+
+    defined = set(named.values()) | defined_classes(scripts)
+    entries: list[dict[str, Any]] = []
+    unresolved: list[str] = []
+    restored: list[str] = []
+    for move_id, symbol in sorted(held.items(), key=lambda item: int(z_moves[item[1]][0])):
+        move = official[move_id]
+        z_row = z_moves[symbol]
+        code = function_code(move_id)
+        if code not in defined:
+            unresolved.append(f"function {code} of {move['identifier']} has no class")
+        if code != z_code(move_id):
+            restored.append(f"{symbol} {z_code(move_id)} to {code}")
+        if move["type"] not in type_symbol:
+            unresolved.append(f"type of {move['identifier']}")
+            continue
+        z_chance = int(z_row[9])
+        chance = move["effect_chance"]
+        if chance in ALWAYS and z_chance in Z_ALWAYS:
+            chance = z_chance
+        entries.append(
+            {
+                "move": symbol,
+                "official": move["identifier"],
+                "function": code,
+                "type": type_symbol[move["type"]],
+                "category": CATEGORY[move["category"]],
+                "power": move["power"],
+                "accuracy": move["accuracy"] or 0,
+                "pp": move["pp"],
+                "effect_chance": chance or 0,
+                "priority": move["priority"],
+            }
+        )
+    if unresolved:
+        raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
+    report(f"{len(entries)} moves; function codes restored: {', '.join(restored)}")
+    return entries
+
+
+def data_text(data: dict[str, Any]) -> str:
+    def rows(name: str) -> str:
+        return ",\n".join(f"  {json.dumps(row, ensure_ascii=False)}" for row in data[name])
+
+    return (
+        f'{{\n "pokeapi": {json.dumps(data["pokeapi"])},\n'
+        f' "species": [\n{rows("species")}\n ],\n'
+        f' "moves": [\n{rows("moves")}\n ]\n}}\n'
+    )
+
+
+def build(report: Reporter) -> dict[str, Any]:
+    data = {
+        "pokeapi": POKEAPI_COMMIT,
+        "species": build_species(DEFAULT_PBS, report),
+        "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
+    }
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DATA_FILE.write_text(data_text(data), encoding="utf-8")
+    report(f"written to {DATA_FILE}")
+    return data
+
+
+def main() -> None:
+    try:
+        build(print)
+    except OfficialDataError as error:
+        sys.exit(f"official data build failed: {error}")
+
+
+if __name__ == "__main__":
+    main()

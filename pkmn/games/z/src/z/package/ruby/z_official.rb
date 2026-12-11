@@ -1,0 +1,143 @@
+module ZOfficial
+  DEX_ENTRY_SIZE = 76
+  DEX_ABILITIES = 2
+  DEX_TYPES = 8
+  DEX_STATS = 10
+  DEX_HIDDEN = 40
+  REGULAR_SLOTS = 2
+  HIDDEN_SLOTS = 4
+  FORM_FIELDS = ["type1", "type2", "getBaseStats", "getAbilityList"]
+
+  @species = {}
+  @moves = {}
+  @patched_dex = nil
+
+  def self.species
+    @species
+  end
+
+  def self.moves
+    @moves
+  end
+
+  def self.constant(mod, name)
+    value = getConst(mod, name)
+    raise ArgumentError, "#{mod} has no #{name}" unless value.is_a?(Integer)
+    value
+  end
+
+  def self.install
+    load_species
+    load_moves
+    install_hooks
+    patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
+    ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
+  end
+
+  def self.load_species
+    ZOfficialData::SPECIES.each do |name, form, types, stats, regular, hidden|
+      type_ids = types.map { |type| constant(PBTypes, type) }
+      abilities = nil
+      if regular
+        abilities = []
+        regular.each_with_index { |ability, index| abilities.push([constant(PBAbilities, ability), index]) }
+        hidden.each_with_index do |ability, index|
+          abilities.push([constant(PBAbilities, ability), REGULAR_SLOTS + index])
+        end
+      end
+      @species[[constant(PBSpecies, name), form]] = {
+        "type1" => type_ids[0],
+        "type2" => type_ids[1] || type_ids[0],
+        "getBaseStats" => stats,
+        "getAbilityList" => abilities
+      }
+    end
+  end
+
+  def self.load_moves
+    ZOfficialData::MOVES.each do |name, function, power, type, category, accuracy, pp, chance, priority|
+      @moves[constant(PBMoves, name)] = [function, power, constant(PBTypes, type), category,
+                                         accuracy, pp, chance, priority]
+    end
+  end
+
+  def self.form_value(func, pokemon)
+    return nil unless FORM_FIELDS.include?(func) && pokemon.is_a?(PokeBattle_Pokemon)
+    entry = @species[[pokemon.species, pokemon.form]]
+    return nil unless entry
+    value = entry[func]
+    return nil if value.nil?
+    value.is_a?(Array) ? value.map { |item| item.is_a?(Array) ? item.dup : item } : value
+  end
+
+  def self.apply_move(data, id)
+    official = @moves[id]
+    return unless official
+    function, power, type, category, accuracy, pp, chance, priority = official
+    data.instance_variable_set(:@function, function)
+    data.instance_variable_set(:@basedamage, power) unless power.nil?
+    data.instance_variable_set(:@type, type)
+    data.instance_variable_set(:@category, category)
+    data.instance_variable_set(:@accuracy, accuracy)
+    data.instance_variable_set(:@totalpp, pp)
+    data.instance_variable_set(:@addlEffect, chance)
+    data.instance_variable_set(:@priority, priority)
+  end
+
+  def self.put_byte(data, offset, value)
+    data[offset, 1] = value.chr
+  end
+
+  def self.put_word(data, offset, value)
+    data[offset, 2] = [value].pack("v")
+  end
+
+  def self.patch_dex_data
+    data = $PokemonTemp.pokemonDexData
+    return if data.nil? || data.equal?(@patched_dex)
+    @species.each do |(species, form), entry|
+      next unless form == 0
+      base = DEX_ENTRY_SIZE * (species - 1)
+      put_byte(data, base + DEX_TYPES, entry["type1"])
+      put_byte(data, base + DEX_TYPES + 1, entry["type2"])
+      entry["getBaseStats"].each_with_index { |stat, index| put_byte(data, base + DEX_STATS + index, stat) }
+      abilities = entry["getAbilityList"]
+      next unless abilities
+      regular = abilities.select { |_, index| index < REGULAR_SLOTS }.map { |ability, _| ability }
+      hidden = abilities.select { |_, index| index >= REGULAR_SLOTS }.map { |ability, _| ability }
+      REGULAR_SLOTS.times { |index| put_word(data, base + DEX_ABILITIES + 2 * index, regular[index] || 0) }
+      HIDDEN_SLOTS.times { |index| put_word(data, base + DEX_HIDDEN + 2 * index, hidden[index] || 0) }
+    end
+    @patched_dex = data
+  end
+
+  def self.install_hooks
+    Object.class_eval do
+      alias_method :z_official_open_dex_data, :pbOpenDexData
+      def pbOpenDexData(&block)
+        $PokemonTemp = PokemonTemp.new if !$PokemonTemp
+        if !$PokemonTemp.pokemonDexData
+          pbRgssOpen("Data/dexdata.dat", "rb") { |file| $PokemonTemp.pokemonDexData = file.read }
+        end
+        ZOfficial.patch_dex_data
+        z_official_open_dex_data(&block)
+      end
+      private :pbOpenDexData, :z_official_open_dex_data
+    end
+    class << MultipleForms
+      alias_method :z_official_call, :call
+      def call(func, pokemon, *args)
+        value = ZOfficial.form_value(func, pokemon)
+        return value unless value.nil?
+        z_official_call(func, pokemon, *args)
+      end
+    end
+    PBMoveData.class_eval do
+      alias_method :z_official_initialize, :initialize
+      def initialize(moveid)
+        z_official_initialize(moveid)
+        ZOfficial.apply_move(self, moveid)
+      end
+    end
+  end
+end

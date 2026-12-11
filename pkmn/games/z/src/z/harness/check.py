@@ -7,7 +7,12 @@ from z.harness.investigate import Session
 from z.harness.lock import read_lock
 from z.install.deploy import game_dir, read_stamp
 from z.install.windows import window_title
-from z.package.sources import SETTINGS_FILE, default_settings, default_settings_bytes
+from z.package.sources import (
+    SETTINGS_FILE,
+    default_settings,
+    default_settings_bytes,
+    official_data,
+)
 
 PACKAGE_VERSION = 1
 WINDOW_TITLE = f"Pokémon Z Randomlocke v{PACKAGE_VERSION}"
@@ -37,7 +42,15 @@ RANDOMIZER_LINE = "package randomizer on"
 CARRIAGE_LINE = "package carriage random menu skipped"
 SAVE_FILE = "Game.rxdata"
 
-GROUPS = {"newgame": ("package", "settings", "modes", "save-mark")}
+OFFICIAL_LINE = "package official data applied"
+OFFICIAL_SAMPLES = {
+    ("PIKACHU", 0): ["ELECTRIC"],
+    ("GRENINJA", 0): ["WATER", "DARK"],
+}
+OFFICIAL_MOVE_SAMPLES = {"STRENGTH": ("NORMAL", 0x000, None), "ROCKSLIDE": ("ROCK", 0x00F, 30)}
+SHOWN_MISMATCHES = 10
+
+GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official")}
 
 
 class CheckError(Exception):
@@ -185,11 +198,180 @@ def check_save_mark(session: Session, result: CheckResult) -> None:
     result.expect(difficulty == NORMAL_DIFFICULTY, f"saved difficulty {difficulty}")
 
 
+def ruby_list(names: list[str]) -> str:
+    return "[" + ", ".join(json.dumps(name) for name in names) + "]"
+
+
+def official_species_source(keys: list[tuple[str, int]]) -> str:
+    pairs = ", ".join(f"[{json.dumps(name)}, {form}]" for name, form in keys)
+    return (
+        f"[{pairs}].map do |name, form|\n"
+        "  id = getConst(PBSpecies, name)\n"
+        "  next [name, form, nil] unless id\n"
+        "  pokemon = PokeBattle_Pokemon.allocate\n"
+        "  pokemon.instance_variable_set(:@species, id)\n"
+        "  pokemon.forceForm(form)\n"
+        "  dex = nil\n"
+        "  if form == 0\n"
+        "    dex = pbOpenDexData { |f| pbDexDataOffset(f, id, 2); a = [f.fgetw, f.fgetw]; "
+        "pbDexDataOffset(f, id, 8); t = [f.fgetb, f.fgetb]; s = (0...6).map { f.fgetb }; "
+        "pbDexDataOffset(f, id, 40); h = (0...4).map { f.fgetw }; [t, s, a, h] }\n"
+        "  end\n"
+        "  [name, form, [pokemon.type1_random, pokemon.type2_random], pokemon.baseStats, "
+        "pokemon.random_getAbilityList, dex]\n"
+        "end"
+    )
+
+
+def official_moves_source(names: list[str]) -> str:
+    return (
+        f"{ruby_list(names)}.map do |name|\n"
+        "  id = getConst(PBMoves, name)\n"
+        "  next [name, nil] unless id\n"
+        "  d = PBMoveData.new(id)\n"
+        "  [name, [d.function, d.basedamage, d.type, d.category, d.accuracy, d.totalpp, "
+        'd.addlEffect, d.priority, Object.const_defined?(sprintf("PokeBattle_Move_%03X", '
+        "d.function))]]\n"
+        "end"
+    )
+
+
+def constant_ids(session: Session, module: str, names: set[str]) -> dict[str, int | None]:
+    ordered = sorted(names)
+    ids = eval_json(session, f"{ruby_list(ordered)}.map {{ |name| getConst({module}, name) }}")
+    return dict(zip(ordered, ids, strict=True))
+
+
+def ability_list(entry: dict[str, Any], ability_id: dict[str, int | None]) -> list[list[Any]]:
+    regular = [[ability_id[name], index] for index, name in enumerate(entry["abilities"])]
+    hidden = [[ability_id[name], 2 + index] for index, name in enumerate(entry["hidden"])]
+    return [*regular, *hidden]
+
+
+def mismatch(result: CheckResult, shown: list[str], line: str) -> None:
+    if len(shown) < SHOWN_MISMATCHES:
+        result.see(f"differs: {line}")
+    shown.append(line)
+
+
+def check_official_species(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    entries = {(entry["species"], entry["form"]): entry for entry in data["species"]}
+    type_id = constant_ids(session, "PBTypes", {t for e in entries.values() for t in e["types"]})
+    ability_id = constant_ids(
+        session,
+        "PBAbilities",
+        {a for e in entries.values() for a in [*(e["abilities"] or []), *e["hidden"]]},
+    )
+    read = eval_json(session, official_species_source(list(entries)))
+    wrong: list[str] = []
+    for name, form, types, stats, abilities, dex in read:
+        entry = entries[(name, form)]
+        label = f"{name} form {form} ({entry['pokemon']})"
+        if types is None:
+            mismatch(result, wrong, f"{label}: no such species in game")
+            continue
+        wanted_types = [type_id[t] for t in entry["types"]]
+        wanted_types = wanted_types if len(wanted_types) == 2 else wanted_types * 2
+        if types != wanted_types:
+            mismatch(result, wrong, f"{label} types {types}, data {wanted_types}")
+        if stats != entry["stats"]:
+            mismatch(result, wrong, f"{label} stats {stats}, data {entry['stats']}")
+        wanted_abilities = ability_list(entry, ability_id) if entry["abilities"] else None
+        if wanted_abilities is not None and abilities != wanted_abilities:
+            mismatch(result, wrong, f"{label} abilities {abilities}, data {wanted_abilities}")
+        if dex is not None:
+            dex_types, dex_stats, dex_regular, dex_hidden = dex
+            if dex_types != wanted_types or dex_stats != entry["stats"]:
+                mismatch(result, wrong, f"{label} dexdata {dex_types} {dex_stats}")
+            if wanted_abilities is not None:
+                regular = [a for a, index in wanted_abilities if index < 2]
+                hidden = [a for a, index in wanted_abilities if index >= 2]
+                if dex_regular != (regular + [0, 0])[:2] or dex_hidden != (hidden + [0] * 4)[:4]:
+                    mismatch(result, wrong, f"{label} dexdata abilities {dex_regular} {dex_hidden}")
+    result.expect(
+        not wrong and len(read) == len(entries),
+        f"{len(read)} species-forms read in game against the data file, {len(wrong)} differ",
+    )
+    names = {value: key for key, value in type_id.items()}
+    shown = {(name, form): types for name, form, types, *_ in read}
+    for key, wanted in OFFICIAL_SAMPLES.items():
+        seen = [names.get(t) for t in shown.get(key) or []]
+        seen = seen[:1] if len(seen) == 2 and seen[0] == seen[1] else seen
+        result.expect(seen == wanted, f"{key[0]} is {'/'.join(map(str, seen))}")
+
+
+def check_official_moves(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    moves = {entry["move"]: entry for entry in data["moves"]}
+    type_id = constant_ids(session, "PBTypes", {entry["type"] for entry in moves.values()})
+    read = eval_json(session, official_moves_source(list(moves)))
+    wrong: list[str] = []
+    seen: dict[str, list[Any]] = {}
+    for name, values in read:
+        entry = moves[name]
+        if values is None:
+            mismatch(result, wrong, f"{name}: no such move in game")
+            continue
+        seen[name] = values
+        function, power, type_, category, accuracy, pp, chance, priority, defined = values
+        wanted = {
+            "function": int(entry["function"], 16),
+            "type": type_id[entry["type"]],
+            "category": entry["category"],
+            "accuracy": entry["accuracy"],
+            "pp": entry["pp"],
+            "effect chance": entry["effect_chance"],
+            "priority": entry["priority"],
+        }
+        got = {
+            "function": function,
+            "type": type_,
+            "category": category,
+            "accuracy": accuracy,
+            "pp": pp,
+            "effect chance": chance,
+            "priority": priority,
+        }
+        if entry["power"] is not None:
+            wanted["power"] = entry["power"]
+            got["power"] = power
+        for field_name, value in wanted.items():
+            if got[field_name] != value:
+                mismatch(result, wrong, f"{name} {field_name} {got[field_name]}, data {value}")
+        if not defined:
+            mismatch(result, wrong, f"{name} function {function:03X} has no class")
+    result.expect(
+        not wrong and len(read) == len(moves),
+        f"{len(read)} moves read in game against the data file, {len(wrong)} differ",
+    )
+    for name, (type_name, function, chance) in OFFICIAL_MOVE_SAMPLES.items():
+        values = seen.get(name)
+        if values is None:
+            result.expect(False, f"{name} not read")
+            continue
+        ok = values[2] == type_id.get(type_name) and values[0] == function and values[8]
+        if chance is not None:
+            ok = ok and values[6] == chance
+        result.expect(
+            ok,
+            f"{name}: type {values[2]} ({type_name} is {type_id.get(type_name)}), "
+            f"function {values[0]:03X}, effect chance {values[6]}, class defined {values[8]}",
+        )
+
+
+def check_official(session: Session, result: CheckResult) -> None:
+    data = official_data()
+    check_official_species(session, result, data)
+    check_official_moves(session, result, data)
+    applied = log_lines(session, OFFICIAL_LINE)
+    result.expect(len(applied) == 1, f"{len(applied)} '{OFFICIAL_LINE}' log lines")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
     "modes": check_modes,
     "save-mark": check_save_mark,
+    "official": check_official,
 }
 
 

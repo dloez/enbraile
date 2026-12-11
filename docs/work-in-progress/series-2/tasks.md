@@ -2,23 +2,24 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); left is building it, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Play on official Gen 7 data
+## Settle where PokeAPI and Showdown disagree on Gen 7 values
 
-The package restores official Gen 7 types, base stats, abilities and move data for every species, form, move and ability in play ([Discovery → The Package's Build](discovery.md#the-packages-build); the differences in [Changes to Official Data](../../pkmn/games/z/reference/official-data.md)).
+The package takes every official value from PokeAPI at `bc92d3b`, as scoped ([Package Design → Official Gen 7 Data](../../pkmn/games/z/explanation/package-design.md#official-gen-7-data)). On eight moves PokeAPI's Gen 7 value differs from `@pkmn/dex`'s, which Showdown plays ([Changes to Official Data → Where the Sources Disagree](../../pkmn/games/z/reference/official-data.md#where-the-sources-disagree)): Recover, Soft-Boiled, Rest, Milk Drink, Slack Off, Roost and Shore Up get PP 5 (`@pkmn/dex` 10), Luster Purge power 95 (`@pkmn/dex` 70). The species rows that disagree are abilities only, which the randomizer replaces.
 
 **Do:**
-- [ ] Generate the official values from PokeAPI at the pinned commit `bc92d3b` into a committed data file, failing the build on anything unresolved, as Añil's allow-list build does.
-- [ ] Apply them at load: species types, base stats and abilities, move type, category, power, accuracy, PP and effect; Z's Hemorragia and other own effects on official moves go.
-- [ ] Add a `z check` that reads a sample of species and moves in the running game against the data file.
+- [ ] Apply the answer in `src/z/package/official.py` (a rule, never a hand-written value), rebuild `data/official.json`, and record the decision in Package Design.
 
 **Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` passes on Pikachu (Electric), Greninja (Water/Dark), Strength (Normal) and Rock Slide (flinch).
-- Human-run: the owner sees a Pikachu shown as Electric in the summary.
-- Reuse: Añil's allow-list build (`pkmn/games/anil/src/anil/mod/allowlists.py`), copied; the comparison's pinned source.
-- Neighbors: Añil's official types restore.
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`.
+- Human-run: none.
+- Reuse: the official data build.
+- Neighbors: none.
 - Forbidden: an official value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
+**Needs the author:**
+- Where PokeAPI at `bc92d3b` and `@pkmn/dex` disagree on a Gen 7 move value (PP of Recover, Soft-Boiled, Rest, Milk Drink, Slack Off, Roost and Shore Up: 5 against 10; Luster Purge's power: 95 against 70), which wins in the package? Recommend `@pkmn/dex`, since the league plays on Showdown, which reads it, and its values are the Gen 7 games' own (the PokeAPI values are the ones Gen 9 introduced). The alternative is PokeAPI as scoped, which is what the package does now.
 
 ## Draw fixed Gen 1–7 Pokémon in series 2's windows
 
@@ -39,7 +40,6 @@ Z's species draw is patched to the rules and made fixed per save ([Discovery →
 - Forbidden: a second randomizer written beside Z's.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Play on official Gen 7 data
 
 ## Randomize abilities, moves and items within the rules
 

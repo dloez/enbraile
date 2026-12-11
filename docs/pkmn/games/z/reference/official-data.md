@@ -1,6 +1,6 @@
 # Changes to Official Data
 
-How Pokémon Z v2.19 changes the official Gen 1–7 species, forms, moves and abilities it holds, against official Gen 7 data: base stats, types and their order, abilities, evolutions, and moves' type, category, power, accuracy, PP, priority and secondary effect. Learnsets are in [Changes to Official Learnsets](official-learnsets.md). Whether series 2's package restores the official values is for its scoping. Which species and forms the game holds is in [Species and Forms](species.md), and its Mega Stones in [Mega Evolution](mega-evolution.md).
+How Pokémon Z v2.19 changes the official Gen 1–7 species, forms, moves and abilities it holds, against official Gen 7 data: base stats, types and their order, abilities, evolutions, and moves' type, category, power, accuracy, PP, priority and secondary effect. Learnsets are in [Changes to Official Learnsets](official-learnsets.md). Series 2's package restores the official values ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)); this page is the game as shipped. Which species and forms the game holds is in [Species and Forms](species.md), and its Mega Stones in [Mega Evolution](mega-evolution.md).
 
 Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zofficial`, held at the first tick, before the title).
 

@@ -3,8 +3,10 @@ from importlib.resources import files
 from typing import Any
 
 VERSION = 1
-PRELOAD_ORDER = ("z_package_json.rb", "z_package.rb")
+PRELOAD_ORDER = ("z_package_json.rb", "z_official.rb", "z_package.rb")
 VERSION_FILE = "z_package_version.rb"
+OFFICIAL_FILE = "z_official_data.rb"
+OFFICIAL_DATA = "official.json"
 SETTINGS_FILE = "z_settings.json"
 DEFAULT_SETTINGS = "default_settings.json"
 
@@ -13,6 +15,50 @@ def version_source() -> bytes:
     return (
         f'module ZPackageVersion\n  VERSION = {VERSION}\n  SETTINGS_FILE = "{SETTINGS_FILE}"\nend\n'
     ).encode()
+
+
+def ruby_literal(value: Any) -> str:
+    if value is None:
+        return "nil"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return json.dumps(value)
+    return "[" + ", ".join(ruby_literal(item) for item in value) + "]"
+
+
+def official_data() -> dict[str, Any]:
+    return json.loads((files("z.package") / "data" / OFFICIAL_DATA).read_text(encoding="utf-8"))
+
+
+def official_source() -> bytes:
+    data = official_data()
+    species = [
+        [s["species"], s["form"], s["types"], s["stats"], s["abilities"], s["hidden"]]
+        for s in data["species"]
+    ]
+    moves = [
+        [
+            m["move"],
+            int(m["function"], 16),
+            m["power"],
+            m["type"],
+            m["category"],
+            m["accuracy"],
+            m["pp"],
+            m["effect_chance"],
+            m["priority"],
+        ]
+        for m in data["moves"]
+    ]
+    lines = ["module ZOfficialData", "  SPECIES = ["]
+    lines += [f"    {ruby_literal(row)}," for row in species]
+    lines += ["  ]", "  MOVES = ["]
+    lines += [f"    {ruby_literal(row)}," for row in moves]
+    lines += ["  ]", "end", ""]
+    return "\n".join(lines).encode()
 
 
 def default_settings_bytes() -> bytes:
@@ -28,10 +74,11 @@ def package_files() -> dict[str, bytes]:
     sources = {name: (package / name).read_bytes() for name in PRELOAD_ORDER}
     return {
         VERSION_FILE: version_source(),
+        OFFICIAL_FILE: official_source(),
         **sources,
         SETTINGS_FILE: default_settings_bytes(),
     }
 
 
 def preload_scripts() -> list[str]:
-    return [VERSION_FILE, *PRELOAD_ORDER]
+    return [VERSION_FILE, OFFICIAL_FILE, *PRELOAD_ORDER]
