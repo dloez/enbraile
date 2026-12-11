@@ -1,6 +1,6 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); left are how Z changes official species and moves, the package's scoping and the shiny rate. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); left are how Z changes official species and moves and the package's scoping. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Check how Pokémon Z changes official species and moves
 
@@ -36,21 +36,3 @@ Scope the package's build (`/scope`) as its own idea from the rulebook and the c
 
 **Touches:** `docs/work-in-progress/`
 **After:** Check how Pokémon Z changes official species and moves
-
-## Set the shiny rate
-
-The base rate is double Añil's, rising per gym without a shiny up to double the base and resetting when one is caught, as a series setting ([Discovery → Shinies](discovery.md#shinies)). The figures depend on how Pokémon Z rolls shinies.
-
-**Do:**
-- [ ] From Añil's measured rate ([Shinies](../../pkmn/games/anil/reference/shinies.md)) and Z's shiny roll, set the base rate the game can hold closest to double Añil's, and the step per gym up to double the base.
-- [ ] With the series' expected encounters per gym, say how many shinies a player should see, against the cap of 6.
-- [ ] Record it as a decision in series 2's `explanation/competition-format.md`, the rule in its `reference/rules.md`, each figure a setting.
-
-**Acceptance:**
-- Claude-run: the figures and their reasoning recorded; the expected shinies per player computed from a stated encounter count.
-- Human-run: the owner overturns it or not.
-- Reuse: none.
-- Neighbors: series 1's Shinies; `docs/pkmn/games/anil/reference/shinies.md`.
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/series/2/`

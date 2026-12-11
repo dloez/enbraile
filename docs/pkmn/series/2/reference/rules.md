@@ -51,8 +51,9 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Shinies
 
-- **The base wild shiny rate is double Añil's,** about 1 in 250. The exact figure is set before the series ([Open](#open)).
-- **The odds rise with each gym a player beats without a shiny,** up to double the base rate, and fall back to the base when they get one. A setting that can be switched off.
+- **The base wild shiny rate is double Añil's: 261 in 65,536, about 1 in 251** (0.40%), against series 1's about 1 in 502. Pokémon Z makes a Pokémon shiny when a value drawn from its personal ID is below a threshold out of 65,536 ([Shinies → The Shiny Roll](../../../games/z/reference/shinies.md#the-shiny-roll)); its own threshold is 100, about 1 in 655, and the package sets it to 261 for wild Pokémon (package).
+- **The odds rise by 87 in 65,536 for each gym beaten since the player's last shiny,** up to double the base rate, 522 in 65,536 (about 1 in 126), reached three gyms after the last shiny; getting a shiny puts the odds back at the base. Only the 12 gyms raise them, not El Arma Definitiva. A setting that can be switched off (package).
+- **What that means for a run:** at about 25 wild battles a stretch, roughly two per map with wild Pokémon, a player meets about 2.2 shinies over the run, 91% of players at least one and 1.3% reach the cap of 6. A player fighting about 50 a stretch meets about 3.9 and 18% reach the cap ([Competition Format → Decisions](../explanation/competition-format.md#decisions)).
 - **At most 6 shinies per player,** from any source. A seventh is not caught. Fainted shinies still count, and a shiny cannot be released (package).
 - **A shiny never uses up the map's encounter.**
 - **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package).
@@ -165,12 +166,11 @@ The weights come from the simulation of 2026-12-11 ([Competition Format → Deci
 
 ## Settings
 
-Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings include the death limit, the shiny rates and their rise, the level caps, the gyms that open a round and the points formula's weights. An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
+Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings include the death limit, the shiny rates and their rise (base 261, rise 87 per gym, at most 522, each in 65,536, and the rise's switch), the level caps, the gyms that open a round and the points formula's weights. An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
 
 ## Open
 
 - **Ties in the final points:** rare (about 0.1% of simulated series); no tie-break is set.
-- **The exact shiny rates:** the base rate and the rise per gym, from how Pokémon Z rolls shinies, with the expected shinies per player against the cap of 6.
 - **The level caps** and the package's other figures, once the package is built.
 - **Whether the Mega Stone stays a gym reward,** now that the placed stones are rolled; and whether the player picks a reward in the game, on the site or both.
 

@@ -143,7 +143,7 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 
 ### Shinies
 
-- **The base wild shiny rate is double Añil's,** about 1 in 250 against series 1's about 1 in 500. _(owner, 2026-12-10; replaces the meeting's "cerca de 1 de 300 (×1,7)", §5)_ The exact figure is [tasks → Set the shiny rate](tasks.md#set-the-shiny-rate).
+- **The base wild shiny rate is double Añil's,** about 1 in 250 against series 1's about 1 in 500. _(owner, 2026-12-10; replaces the meeting's "cerca de 1 de 300 (×1,7)", §5)_ The exact figures, 261 in 65,536 rising by 87 a gym up to 522, are in [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions) (Claude, 2026-12-11).
 - **The odds rise with each gym a player beats without getting a shiny, and fall back to the base when they get one,** up to double the base rate. It is a series setting that can be switched off. _(owner, 2026-12-10; the meeting's "probabilidad dinámica", §5, which spoke of the others' shinies, is held this way, by each player's own drought)_
 - **At most 6 shinies per player.** _(owner, 2026-12-06; restated by the meeting, 2026-12-10, §5)_
 - **The rule that a player with a living shiny always has one in the party goes.** _(owner, 2026-12-06)_
