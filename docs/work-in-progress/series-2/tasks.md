@@ -251,6 +251,26 @@ After each autosave the game sends its events since the last confirmed one and i
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
 **After:** Build each player's game on the site; Autosave series 2 right after each event; Roll shinies at series 2's odds
 
+## Scope the admin's tools for a player's game
+
+The rulebook has an admin settle a total wipe ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)), and Discovery says no special code is written for it ([Discovery → The Package's Build](discovery.md#the-packages-build)); so an admin has no way to act on a player's game but editing its save by hand, and a wiped player's next battle stops the game on an error ([Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke)). The owner wants this scoped (2026-12-11): which actions an admin has (revive a Pokémon, give an item, give a Pokémon, correct the death counter), how they reach a running game, what a wiped player sees meanwhile, and what the others see of each action.
+
+**Do:**
+- [ ] Scope it with the owner through `/scope` on this idea, write the answers into Discovery, and replace this entry with the entries that build it.
+
+**Acceptance:**
+- Claude-run: none: this entry writes no code.
+- Human-run: the owner answers the scoping questions.
+- Reuse: the sync channel and the signed settings as the way from the site to a running game.
+- Neighbors: "Apply the site's settings in a running game".
+- Forbidden: an admin action built before it is scoped.
+
+**Touches:** `docs/work-in-progress/series-2/discovery.md`
+**After:** Sync the game with the site
+
+**Needs the author:**
+- Which actions does an admin have on a player's game, how do they reach it, what does a wiped player see until then, and what do the other players see of each action? To be answered in a `/scope` session.
+
 ## Apply the site's settings in a running game
 
 Each upload's answer carries the settings version; on a newer one the game fetches the signed settings, keeps them beside the save and applies them at the next safe moment with a notice ([Discovery → The Package's Build](discovery.md#the-packages-build)).
