@@ -84,7 +84,7 @@ Every official ability a species-form has in Gen 7 works in the game, and Double
 111 of the official move descriptions run past the five lines the summary and the relearner draw (238 pixels wide in the game's 29-point font), so their end is cut; Z's own descriptions of 54 of the same moves already were, and the small font still leaves 57 cut ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). `z check screens` lists them.
 
 **Do:**
-- [ ] Draw a description that does not fit so all of it shows, on the summary's move detail and the relearner, without changing its text.
+- [ ] Draw a description that does not fit in a smaller font with tighter line spacing, only when it does not fit (owner, 2026-12-11), so all of it shows, on the summary's move detail and the relearner, without changing its text.
 - [ ] Make `z check screens` fail on a cut description, and update Package Design.
 
 **Acceptance:**
@@ -95,9 +95,6 @@ Every official ability a species-form has in Gen 7 works in the game, and Double
 - Forbidden: a description shortened or written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
-**Needs the author:**
-- How should a long description show? Recommended: a smaller font with tighter line spacing in that box, only when the text does not fit, since the box keeps its place and nothing needs input. Alternative: the text scrolls or pages within the box.
 
 ## Roll the placed Mega Stones
 
