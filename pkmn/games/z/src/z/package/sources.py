@@ -19,6 +19,7 @@ PRELOAD_ORDER = (
     "z_nicknames.rb",
     "z_move_text.rb",
     "z_autosave.rb",
+    "z_shops.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"

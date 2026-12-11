@@ -30,6 +30,8 @@ module ZPackage
                     "Vuelve a descargar el juego de la Randomlocke."
   AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  SHOPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar las reglas de tiendas, crafteo y premios (%s). " \
+                "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -99,6 +101,7 @@ module ZPackage
     force_nicknames
     fit_move_text
     autosave_after_events
+    follow_shop_rules
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -215,6 +218,13 @@ module ZPackage
   rescue Exception => error
     log_exception("autosave", error)
     raise sprintf(AUTOSAVE_ERROR, error.message)
+  end
+
+  def self.follow_shop_rules
+    ZShops.install
+  rescue Exception => error
+    log_exception("shops", error)
+    raise sprintf(SHOPS_ERROR, error.message)
   end
 
   def self.applied?

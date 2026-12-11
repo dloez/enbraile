@@ -318,7 +318,7 @@ NUZLOCKE_BALL_DRAWS = 20
 NUZLOCKE_PICKUPS = 2000
 NUZLOCKE_PARTY_ROOM = 4
 NUZLOCKE_PRISON_MAPS = (221, 254)
-NUZLOCKE_MART = ("POTION", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
+NUZLOCKE_MART = ("POKEBALL", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
 CAPTURES_LINE = "package captures ready"
 CAPTURES_PARTY_ROOM = 4
 CAPTURES_MINE = "PIKACHU"
@@ -375,6 +375,121 @@ STRONG_OVER = (
     "Deja alguno en el Rancho para continuar."
 )
 
+SHOPS_LINE = "package shops ready"
+SHOPS_SAMPLE = (
+    "POTION",
+    "FULLRESTORE",
+    "XATTACK",
+    "PROTEIN",
+    "SUPERHPUP",
+    "ADAMANTMINT",
+    "VENUSAURITE",
+    "POKEBALL",
+    "REVIVE",
+    "HEALTHWING",
+)
+SHOPS_KIND_MEMBERS = {
+    "mart healing": (
+        "POTION",
+        "FULLRESTORE",
+        "ANTIDOTE",
+        "FULLHEAL",
+        "ETHER",
+        "VENDAJE",
+        "LEMONADE",
+    ),
+    "mart battleItems": ("XATTACK", "GUARDSPEC", "DIREHIT"),
+    "mart vitamins": ("HPUP", "CARBOS", "SUPERHPUP", "SUPERCARBOS"),
+    "mart mints": ("ADAMANTMINT", "SERIOUSMINT"),
+    "mart megaStones": ("VENUSAURITE", "RILLABOOMITA", "DIANCITA", "ABOMASNOWITA", "HEATRANITE"),
+    "crafting shinyPotion": ("SHINYZADOR",),
+    "crafting ivEvItems": (
+        "SUPERHPUP",
+        "SCapsula",
+        "CHAPADORADA",
+        "FIRESTONEIMBUIDA",
+        "HEALTHWING",
+    ),
+    "crafting outsideRules": ("EMBRIONM",),
+}
+SHOPS_KIND_OUTSIDE = {
+    "mart healing": ("PPUP", "RARECANDY", "HPUP", "TRUFA", "SACREDASH"),
+    "mart vitamins": ("HEALTHWING", "POWERWEIGHT", "POMEGBERRY"),
+    "mart megaStones": ("GRASSMAIL",),
+}
+SHOPS_STONES = 119
+SHOPS_EMPTIED = (
+    (275, 1, 0),
+    (26, 11, 0),
+    (26, 7, 0),
+    (155, 2, 0),
+    (130, 8, 0),
+    (270, 29, 0),
+    (304, 5, 0),
+    (304, 6, 0),
+    (150, 12, 0),
+    (405, 7, 0),
+)
+SHOPS_CENTER = (10, 5, 0)
+SHOPS_RECIPES = 49
+SHOPS_CRAFTING_REMOVED = (
+    "SUPERHPUP",
+    "SUPERPROTEIN",
+    "SUPERIRON",
+    "SUPERCALCIUM",
+    "SUPERZINC",
+    "SUPERCARBOS",
+    "SCapsula",
+    "ACapsula",
+    "DCapsula",
+    "AECapsula",
+    "DECapsula",
+    "VCapsula",
+    "FIRESTONEIMBUIDA",
+    "WATERSTONEIMBUIDA",
+    "LEAFSTONEIMBUIDA",
+    "THUNDERSTONEIMBUIDA",
+    "MOONSTONEIMBUIDA",
+    "SUNSTONEIMBUIDA",
+    "DAWNSTONEIMBUIDA",
+    "SHINYSTONEIMBUIDA",
+    "DUSKSTONEIMBUIDA",
+    "SHINYZADOR",
+    "EMBRIONM",
+)
+SHOPS_PRIZES = ((405, 25), (405, 26), (405, 28), (405, 29), (429, 25), (429, 26))
+SHOPS_PRIZE_CHOICES = (
+    ["Nada"],
+    ["Nada"],
+    ["Máster Ball, 5 PB", "Nada"],
+    ["Nada"],
+    ["Nada"],
+    ["Nada"],
+)
+SHOPS_TILE = (264, 6)
+SHOPS_LEAGUE = (486, 5)
+SHOPS_LEAGUE_CHOICES = (
+    "Curar Pokémon",
+    "Acceder al Rancho",
+    "Recordar Movs",
+    "Comprar megapiedra",
+    "Nada",
+)
+SHOPS_LEAGUE_CANCEL = 2
+SHOPS_LEAGUE_SCRIPT = "ZShops.buy_league_stone"
+SHOPS_STONE_INDEX = 0
+SHOPS_NO_MONEY = "No tienes el dinero suficiente."
+SHOPS_BOUGHT = "¡Aquí tienes!\r\n¡Gracias!"
+SHOPS_GIFT_KINDS = ("shinyPotion", "ivEvItems")
+SHOPS_GIFTS = (
+    "CHAPADORADA",
+    "SHINYZADOR",
+    "CARBOS",
+    "FIRESTONEIMBUIDA",
+    "ADAMANTMINT",
+    "GRENINJITA",
+    "POTION",
+)
 GROUPS = {
     "newgame": (
         "package",
@@ -396,6 +511,7 @@ GROUPS = {
         "autosave",
         "strong-party",
         "level-caps",
+        "shops",
     )
 }
 
@@ -2849,7 +2965,7 @@ def check_nuzlocke_items(result: CheckResult, read: dict[str, Any]) -> None:
         f"crafting list of Hierba Revivir and Poké Ball Casera keeps {read['crafting']}",
     )
     result.expect(
-        read["mart"] == ["POTION"],
+        read["mart"] == ["POKEBALL"],
         f"a mart stocked with {', '.join(NUZLOCKE_MART)} sells {read['mart']}",
     )
     received = read["received"]
@@ -4384,6 +4500,416 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     )
 
 
+SHOPS_SOURCE = """
+r = {}
+name = lambda { |id| id.is_a?(Integer) ? getConstantName(PBItems, id) : id.to_s }
+settings = ZPackage.settings
+saved_marts = settings["martBans"]
+saved_crafting = settings["craftingBans"]
+saved_league = settings["leagueStone"]
+r["kinds"] = {}
+ZShops.mart_kinds.each { |kind, items| r["kinds"]["mart " + kind] = items.keys.map { |id| name.call(id) }.sort }
+ZShops.crafting_kinds.each { |kind, items| r["kinds"]["crafting " + kind] = items.keys.map { |id| name.call(id) }.sort }
+r["revives"] = ZNuzlocke.revives.keys.map { |id| name.call(id) }.sort
+r["captures_started"] = $PokemonGlobal.z_captures_started == true
+lists = {}
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map)) rescue next
+  data.events.keys.sort.each do |id|
+    data.events[id].pages.each_with_index { |page, number| lists[[map, id, number]] = page.list }
+  end
+end
+marts = []
+lists.keys.sort.each do |key|
+  text = nil
+  lists[key].each do |command|
+    if command.code == 355
+      text = command.parameters[0].to_s
+    elsif command.code == 655 && text
+      text += command.parameters[0].to_s
+    else
+      marts.push([key[0], key[1], key[2], text]) if text && text.include?("pbPokemonMart")
+      text = nil
+    end
+  end
+end
+marted = nil
+mart = lambda do |stock|
+  marted = nil
+  send(:pbPokemonMart, stock.dup)
+  marted
+end
+Object.send(:alias_method, :z_check_pokemon_mart, :z_nuzlocke_pokemon_mart)
+Object.send(:define_method, :z_nuzlocke_pokemon_mart) { |stock, *rest| marted = stock.map { |id| name.call(id) } }
+begin
+  r["marts"] = marts.map do |map, id, page, text|
+    stock = text.scan(/:(\\w+)/).map { |m| m[0] }.select { |n| getID(PBItems, n) rescue false }
+    [map, id, page, stock, mart.call(stock.map { |n| n.to_sym })]
+  end
+  sample = {sample}.map { |n| n.to_sym }
+  r["mart_sample"] = mart.call(sample)
+  r["mart_off"] = {}
+  saved_marts.each do |kind|
+    settings["martBans"] = saved_marts.reject { |other| other == kind }
+    r["mart_off"][kind] = mart.call(sample)
+  end
+  settings["martBans"] = []
+  r["mart_none"] = mart.call(sample)
+ensure
+  settings["martBans"] = saved_marts
+  Object.send(:alias_method, :z_nuzlocke_pokemon_mart, :z_check_pokemon_mart)
+  Object.send(:private, :z_nuzlocke_pokemon_mart)
+end
+crafted = nil
+recipes = $game_variables[926]
+ItemCraft_Screen.send(:alias_method, :z_check_start_screen, :pbStartScreen)
+ItemCraft_Screen.send(:define_method, :pbStartScreen) { crafted = @stock.map { |entry| name.call(entry[0]) } }
+Object.send(:alias_method, :z_check_fade_out_in, :pbFadeOutIn)
+Object.send(:define_method, :pbFadeOutIn) { |*args, &block| block.call }
+craft = lambda do
+  crafted = nil
+  pbItemCrafter
+  crafted
+end
+begin
+  $game_variables[926] = {recipes}
+  r["crafting"] = craft.call
+  r["crafting_off"] = {}
+  saved_crafting.each do |kind|
+    settings["craftingBans"] = saved_crafting.reject { |other| other == kind }
+    r["crafting_off"][kind] = craft.call
+  end
+  settings["craftingBans"] = []
+  r["crafting_none"] = craft.call
+ensure
+  settings["craftingBans"] = saved_crafting
+  $game_variables[926] = recipes
+  ItemCraft_Screen.send(:alias_method, :pbStartScreen, :z_check_start_screen)
+  Object.send(:alias_method, :pbFadeOutIn, :z_check_fade_out_in)
+  Object.send(:private, :pbFadeOutIn)
+end
+at_map = nil
+class << ZShops
+  alias_method :z_check_map_id, :map_id
+end
+ZShops.instance_variable_set(:@z_check_at, nil)
+def ZShops.map_id
+  @z_check_at || z_check_map_id
+end
+shown = lambda do |list|
+  choice = list.find { |command| command.code == 102 }
+  return nil if choice.nil?
+  whens = list.select { |command| command.code == 402 && command.indent == choice.indent }
+  [choice.parameters[0], choice.parameters[1], whens.map { |command| [command.parameters[0], command.parameters[1]] },
+   list.select { |command| command.code == 355 }.map { |command| command.parameters[0] }]
+end
+seen = lambda do |map, id, page|
+  ZShops.instance_variable_set(:@z_check_at, map)
+  list = lists[[map, id, page]]
+  got = ZShops.event_list(list, id)
+  [got.equal?(list), got.size, shown.call(got)]
+end
+begin
+  r["prizes"] = {prizes}.map { |map, id| [map, id] + seen.call(map, id, 0) }
+  settings["craftingBans"] = []
+  r["prizes_none"] = {prizes}.map { |map, id| [map, id] + seen.call(map, id, 0) }
+  r["tile_none"] = seen.call({tile_map}, {tile_event}, 0)
+  settings["craftingBans"] = saved_crafting
+  r["tile"] = seen.call({tile_map}, {tile_event}, 0)
+  r["tile_other_pages"] = [1, 2].map { |page| seen.call({tile_map}, {tile_event}, page)[0] }
+  bought_before = $PokemonGlobal.z_league_stone
+  $PokemonGlobal.z_league_stone = nil
+  r["league"] = seen.call({league_map}, {league_event}, 0)
+  settings["leagueStone"] = false
+  r["league_off"] = seen.call({league_map}, {league_event}, 0)[0]
+  settings["leagueStone"] = saved_league
+  $PokemonGlobal.z_league_stone = bought_before
+ensure
+  settings["craftingBans"] = saved_crafting
+  settings["leagueStone"] = saved_league
+  class << ZShops
+    alias_method :map_id, :z_check_map_id
+  end
+end
+r["league_pool"] = ZShops.league_stones.map { |id| name.call(id) }
+r["stone_pool"] = ZStones.pool.map { |id| name.call(id) }.sort
+kernel = class << Kernel; self; end
+said = []
+answers = []
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) do |message, *rest|
+  said.push(message.to_s)
+  commands = rest[0]
+  commands ? [answers.shift || 0, commands.size].min : 0
+end
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push(message.to_s); true }
+money = $Trainer.money
+bought_before = $PokemonGlobal.z_league_stone
+stone = ZShops.league_stones[{stone_index}]
+cost = $ItemData[stone][ITEMPRICE]
+held = $PokemonBag.pbQuantity(stone)
+begin
+  $PokemonGlobal.z_league_stone = nil
+  rows = []
+  $Trainer.money = cost - 1
+  said = []
+  answers = [{stone_index}]
+  ZShops.buy_league_stone
+  rows.push(["short", said.dup, $Trainer.money, $PokemonBag.pbQuantity(stone) - held, name.call($PokemonGlobal.z_league_stone)])
+  $Trainer.money = cost + 5
+  said = []
+  answers = [ZShops.league_stones.size]
+  ZShops.buy_league_stone
+  rows.push(["nothing", said.dup, $Trainer.money, $PokemonBag.pbQuantity(stone) - held, name.call($PokemonGlobal.z_league_stone)])
+  said = []
+  answers = [{stone_index}]
+  ZShops.buy_league_stone
+  rows.push(["bought", said.dup, $Trainer.money, $PokemonBag.pbQuantity(stone) - held, name.call($PokemonGlobal.z_league_stone)])
+  said = []
+  answers = [{stone_index}]
+  ZShops.buy_league_stone
+  rows.push(["again", said.dup, $Trainer.money, $PokemonBag.pbQuantity(stone) - held, name.call($PokemonGlobal.z_league_stone)])
+  ZShops.instance_variable_set(:@z_check_at, nil)
+  rows.push(["after", ZShops.league_stone_open?])
+  r["league_buy"] = [name.call(stone), cost, rows]
+  received = []
+  kernel.send(:alias_method, :z_check_receive_item, :z_shops_receive_item)
+  kernel.send(:define_method, :z_shops_receive_item) { |id, *rest| received.push(name.call(id)); true }
+  begin
+    {gifts}.each { |gift| Kernel.pbReceiveItem(gift.to_sym) }
+    r["gifts"] = received.dup
+    received.clear
+    settings["craftingBans"] = []
+    {gifts}.each { |gift| Kernel.pbReceiveItem(gift.to_sym) }
+    r["gifts_none"] = received.dup
+  ensure
+    settings["craftingBans"] = saved_crafting
+    kernel.send(:alias_method, :z_shops_receive_item, :z_check_receive_item)
+  end
+ensure
+  $PokemonBag.pbDeleteItem(stone, $PokemonBag.pbQuantity(stone) - held) if $PokemonBag.pbQuantity(stone) > held
+  $Trainer.money = money
+  $PokemonGlobal.z_league_stone = bought_before
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+end
+r
+"""
+
+
+def shops_source() -> str:
+    replacements = {
+        "{sample}": ruby_list(list(SHOPS_SAMPLE)),
+        "{recipes}": str(SHOPS_RECIPES),
+        "{prizes}": repr([list(place) for place in SHOPS_PRIZES]),
+        "{tile_map}": str(SHOPS_TILE[0]),
+        "{tile_event}": str(SHOPS_TILE[1]),
+        "{league_map}": str(SHOPS_LEAGUE[0]),
+        "{league_event}": str(SHOPS_LEAGUE[1]),
+        "{stone_index}": str(SHOPS_STONE_INDEX),
+        "{gifts}": ruby_list(list(SHOPS_GIFTS)),
+    }
+    source = SHOPS_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def shop_kept(stock: list[str], banned: set[str]) -> list[str]:
+    return [item for item in stock if item not in banned]
+
+
+def check_shop_kinds(result: CheckResult, read: dict[str, Any]) -> None:
+    kinds = read["kinds"]
+    for kind, members in SHOPS_KIND_MEMBERS.items():
+        missing = [item for item in members if item not in kinds.get(kind, [])]
+        result.expect(not missing, f"{kind} covers {', '.join(members)}; missing {missing}")
+    for kind, outside in SHOPS_KIND_OUTSIDE.items():
+        inside = [item for item in outside if item in kinds.get(kind, [])]
+        result.expect(not inside, f"{kind} leaves out {', '.join(outside)}; holds {inside}")
+    stones = len(kinds.get("mart megaStones", []))
+    result.expect(
+        stones == SHOPS_STONES, f"megaStones covers {stones} items, {SHOPS_STONES} expected"
+    )
+    result.see(
+        "kinds: " + ", ".join(f"{kind} {len(items)}" for kind, items in sorted(kinds.items()))
+    )
+
+
+def check_shop_marts(result: CheckResult, read: dict[str, Any]) -> None:
+    kinds = read["kinds"]
+    revives = set(read["revives"])
+    mart_kinds = [kind for kind in kinds if kind.startswith("mart ")]
+    banned = revives | {item for kind in mart_kinds for item in kinds[kind]}
+    marts = read["marts"]
+    wrong = [
+        (map_id, event, page, kept)
+        for map_id, event, page, stock, kept in marts
+        if kept != shop_kept(stock, banned)
+    ]
+    sold = sum(len(stock) for *_, stock, _ in marts)
+    left = sum(len(kept) for *_, kept in marts)
+    result.expect(
+        bool(marts) and not wrong,
+        f"{len(marts)} marts of every map, {sold} items listed, {left} sold under the default "
+        f"settings; marts selling a banned item or missing an allowed one: {wrong}",
+    )
+    by_place = {(map_id, event, page): kept for map_id, event, page, _, kept in marts}
+    for place in SHOPS_EMPTIED:
+        result.expect(by_place.get(place) == [], f"mart {place} sells {by_place.get(place)}")
+    center = by_place.get(SHOPS_CENTER, [])
+    result.expect(
+        "POKEBALL" in center and "POTION" not in center,
+        f"the Pokémon Center mart {SHOPS_CENTER} sells {center}",
+    )
+    result.see(
+        f"before the first Poké Ball: {not read['captures_started']}; the filter does not wait "
+        "for it, so the visit that starts the challenge is filtered too"
+    )
+    sample = list(SHOPS_SAMPLE)
+    bans = [kind.removeprefix("mart ") for kind in mart_kinds]
+    result.expect(
+        read["mart_sample"] == shop_kept(sample, banned),
+        f"a mart of {', '.join(sample)} sells {read['mart_sample']}",
+    )
+    for kind, kept in read["mart_off"].items():
+        others = revives | {i for k in bans if k != kind for i in kinds[f"mart {k}"]}
+        back = [item for item in kept if item not in read["mart_sample"]]
+        result.expect(
+            kept == shop_kept(sample, others),
+            f"with {kind} off the mart sells {kept}: back {back}",
+        )
+    result.expect(
+        read["mart_none"] == shop_kept(sample, revives),
+        f"with martBans empty the mart sells {read['mart_none']}",
+    )
+
+
+def check_shop_crafting(result: CheckResult, read: dict[str, Any]) -> None:
+    every = read["crafting_none"]
+    removed = sorted(set(every) - set(read["crafting"]))
+    result.expect(
+        removed == sorted(SHOPS_CRAFTING_REMOVED),
+        f"{len(every)} recipes at V926 {SHOPS_RECIPES} with craftingBans empty, "
+        f"{len(read['crafting'])} under the default settings; removed {removed}",
+    )
+    kinds = read["kinds"]
+    for kind, kept in read["crafting_off"].items():
+        back = sorted(set(kept) - set(read["crafting"]))
+        wanted = sorted(set(SHOPS_CRAFTING_REMOVED) & set(kinds[f"crafting {kind}"]))
+        result.expect(back == wanted, f"with {kind} off crafting gets back {back}")
+
+
+def check_shop_prizes(result: CheckResult, read: dict[str, Any]) -> None:
+    for (map_id, event, same, size, shown), wanted in zip(
+        read["prizes"], SHOPS_PRIZE_CHOICES, strict=True
+    ):
+        choices, cancel, whens, _ = shown
+        numbers = [number for number, text in whens if number >= 0]
+        dropped = [text for number, text in whens if number < 0]
+        result.expect(
+            not same
+            and choices == wanted
+            and cancel == len(choices)
+            and numbers == list(range(len(choices)))
+            and [text for number, text in whens if number >= 0] == choices,
+            f"Battle Points exchange map {map_id} event {event}: offers {choices}, "
+            f"cancel {cancel}, branches {whens}; dropped {dropped}",
+        )
+    unchanged = [row[:2] for row in read["prizes_none"] if row[2] is not True]
+    result.expect(
+        not unchanged, f"with craftingBans empty every exchange is left as is: {unchanged}"
+    )
+
+
+def check_shop_tile(result: CheckResult, read: dict[str, Any]) -> None:
+    same, size, shown = read["tile"]
+    result.expect(
+        not same and size == 1 and shown is None,
+        f"Torre Oscura's tile, page 0: {size} command left",
+    )
+    result.expect(read["tile_none"][0] is True, "with shinyPotion off the tile is left as is")
+    result.expect(
+        read["tile_other_pages"] == [True, True],
+        f"its pages 1 and 2 left as they are: {read['tile_other_pages']}",
+    )
+
+
+def check_shop_league(result: CheckResult, read: dict[str, Any]) -> None:
+    same, _, shown = read["league"]
+    choices, cancel, whens, scripts = shown
+    result.expect(
+        not same
+        and choices == list(SHOPS_LEAGUE_CHOICES)
+        and cancel == SHOPS_LEAGUE_CANCEL
+        and [len(SHOPS_LEAGUE_CHOICES) - 2, SHOPS_LEAGUE_CHOICES[-2]] in whens
+        and [len(SHOPS_LEAGUE_CHOICES) - 1, SHOPS_LEAGUE_CHOICES[-1]] in whens
+        and SHOPS_LEAGUE_SCRIPT in scripts,
+        f"Floette at the League offers {choices}, cancel {cancel}, branches {whens}",
+    )
+    result.expect(read["league_off"] is True, "with leagueStone off Floette is left as is")
+    pool = read["league_pool"]
+    result.expect(
+        bool(pool) and sorted(pool) == read["stone_pool"],
+        f"the League sells the {len(pool)} stones of the placed stones' pool",
+    )
+    stone, cost, rows = read["league_buy"]
+    short, nothing, bought, again, after = rows
+    result.expect(
+        SHOPS_NO_MONEY in short[1] and short[2:] == [cost - 1, 0, ""],
+        f"with {cost - 1} money for {stone} at {cost}: {short[1][-1:]}, money {short[2]}, "
+        f"{short[3]} bought",
+    )
+    result.expect(
+        nothing[2:] == [cost + 5, 0, ""], f"choosing Nada buys nothing: money {nothing[2]}"
+    )
+    result.expect(
+        bought[2:] == [5, 1, stone] and SHOPS_BOUGHT in bought[1],
+        f"buying {stone}: money {bought[2]}, {bought[3]} in the bag, kept as {bought[4]!r}",
+    )
+    result.expect(
+        again[1:] == [[], 5, 1, stone] and after == ["after", False],
+        f"a second purchase is not offered: {again[1]}, money {again[2]}, open {after[1]}",
+    )
+
+
+def check_shop_gifts(result: CheckResult, read: dict[str, Any]) -> None:
+    kinds = read["kinds"]
+    banned = {item for kind in SHOPS_GIFT_KINDS for item in kinds[f"crafting {kind}"]}
+    gifts = list(SHOPS_GIFTS)
+    given = read["gifts"]
+    swapped = [g for g, got in zip(gifts, given, strict=True) if g in banned]
+    wrong = [
+        (g, got)
+        for g, got in zip(gifts, given, strict=True)
+        if (got in banned) or (g not in banned and got != g)
+    ]
+    result.expect(
+        not wrong and len(given) == len(gifts),
+        f"pbReceiveItem of {', '.join(gifts)} gives {given}: {', '.join(swapped)} swapped",
+    )
+    result.expect(
+        read["gifts_none"] == gifts,
+        f"with craftingBans empty the gifts are {read['gifts_none']}",
+    )
+
+
+def check_shops(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, SHOPS_LINE))
+    result.expect(count == 1, f"{count} '{SHOPS_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
+        raise CheckError("no game set up by the package with random items on is loaded")
+    read = eval_json(session, shops_source())
+    check_shop_kinds(result, read)
+    check_shop_marts(result, read)
+    check_shop_crafting(result, read)
+    check_shop_prizes(result, read)
+    check_shop_tile(result, read)
+    check_shop_league(result, read)
+    check_shop_gifts(result, read)
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -4406,6 +4932,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "autosave": check_autosave,
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
+    "shops": check_shops,
 }
 
 
