@@ -1,0 +1,95 @@
+# Items and Shops
+
+What Pokémon Z v2.19 sells and hands out that series 2's shop, nature and ability rules depend on: the mints, the Mini Seta's ability change, the competitive held items, the IV and EV items, crafting, the Battle Points exchange and the Cenizas Sagradas. How series 2 uses these facts is in [Series 2 Rules](../../../series/2/reference/rules.md); this doc only gives the facts. Mega Stones are in [Mega Evolution](mega-evolution.md), the Poción Brillante in [Shinies](shinies.md), the game's randomizer and what it does to items in [Randomizer](randomizer.md).
+
+Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game from the title, seed 4242, save folder `zitems`), `20261211-140203` (booted from the snapshot `zfacts-postgame`, which has S800 "JUEGO PASADO" on, save folder `zitems2`) and `20261211-141249` (the same snapshot, save folder `zitems3`). Two kinds of evidence are used:
+
+- **Game data:** the game's own tables and code. Read in the running game through `z eval` unless the row says otherwise: `$ItemData`, `PBItems`, the item handlers, `dexdata.dat`, and every map's and common event's commands (`load_data` of `Data/MapNNN.rxdata` and `CommonEvents.rxdata`). Scripts are cited as `NNN_Name.rb:line` from `game/extracted/es-v2.19/scripts/`. Events are cited as map, event and page, pages counted from 0; switches (S) and variables (V) carry the names `System.rxdata` gives them. A shop's stock is its `pbPokemonMart` list.
+- **Observed:** seen in the game with the driver. Every shop and NPC below was reached by a map transfer run through `z eval`, with money, Mini Setas, ingredients and switches set by eval where a row says so; the talk, menus, choices and purchases were then driven with button presses. Where a row says "by eval", the game's own code was run through `z eval` (an item handler on a party Pokémon, or a scene started through the map interpreter) instead of through the menus.
+
+## Prices
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| What a shop charges | The item's own price: no event sets `$game_temp.mart_prices`, so every mart charges `$ItemData` price (`149_PScreen_Mart.rb:17`) | Game data. Observed: the Herbolario, Briof, two Luminalia Oeste shops, the Hospicio mint seller and the Casa de Entrenamiento showed those prices; the Herbolario charged them |
+
+## Mints
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The items | 21 mints, items 682–702 (`HASTYMINT` Menta Activa … `SERIOUSMINT` Menta Seria), one for each of the 20 natures that change a stat plus Menta Seria (neutral); pocket 5, price 30,000 each | Game data |
+| Effect | Using one sets the Pokémon's nature (`natureflag`) | Observed by eval: a Menta Activa's handler turned a Garchomp from Miedosa to Activa ("Garchomp ha cambiado su naturaleza.") |
+| Herbolario, Ciudad Romantis (map 275, event 1) | Sells all 21 at 30,000; no page condition | Observed: in `20261211-140203` the buy list showed the mints at ₽30000, and each one bought took 30,000 |
+| Hospicio Acrílico, Pueblo Acrílico (map 26, event 11) | Madame Caléndula sells all 21 at 30,000, on S683 "AncianitaAcrilica". S683 is set only by Estación Luminalia event 16 page 1 (maps 375 and 430, on S685 "Anillo Calendula"), when the player returns her ring and she leaves for Pueblo Acrílico | Observed: with S683 off she was absent; with S683 set by eval her "Comerciar" opened the 21 mints at 30,000. Game data: the S683 and S685 chain |
+| Item balls | Menta Firme (Ruta 5, map 55 event 7); Menta Modesta (Ciudad Luminalia - Este, map 161 event 15) | Game data |
+| A trade | A house in Ciudad Grisalla (map 19, event 23) gives Menta Osada and Menta Mansa once for Pelaje Fino: it asks for 2, checks for more than 1 and takes up to 3. It gives them through `Kernel.pbItemBall`, so under Z's randomizer they would be swapped like an item ball | Game data |
+| Alpha nests ("Nido Alfa") | After its boss fight each nest gives a fixed item and one item drawn at random from five (`[...][rand(5)]`), and some nests two such draws. Mints in those draws: Bosque Ladera (map 28 event 8: Seria), Pantano Profano (44/5: Modesta, Firme), Ruta 5 (56/19: Seria), Ruta 10 (96/11: Osada, Agitada; Grosera, Osada, Agitada), Ruta 11 (110/21: Firme, Modesta), Santuario Prosperidad (118/15: Agitada, Serena; Mansa, Alegre, Activa), Ruta 12 (137/13: Firme, Modesta), Ciudad Batik (247/23: Firme, Modesta) | Game data |
+| Other sources | No species holds a mint in the wild, Pickup's lists hold none, and no crafting recipe, Battle Points prize or script names one | Game data: `dexdata.dat` held items of every species, `Kernel.pbPickup` (`098_PField_Field.rb:1061`), `222_Crafteo.rb`, the exchange events below, every script searched for the 21 names |
+| Under Z's randomizer | Any randomized item ball can give a mint, as it can a Chapa, a vitamin or a Poción Brillante; gifts and nest draws are not swapped ([Randomizer](randomizer.md#what-it-randomizes)) | Game data |
+
+## Ability Change (Mini Seta)
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The Mini Seta | `TINYMUSHROOM`, item 38, price 20,000 | Game data |
+| The two NPCs | The "Experto en Habilidades" in Academia Novarte (Ciudad Novarte, map 90 event 52, no condition) and Dendro in Pueblo Acrílico (map 25 event 33, on S257 "Dendro Acrílico", which Estación de Servicio event 4 page 2 sets). Both run `pbChangeAbility` (`244_Cambia_Habilidades.rb:1`) | Game data. Observed: the Novarte expert |
+| What it costs | One Mini Seta, taken after a successful change. The event also requires money of at least 1 (`111` money ≥ 1); with less it says "Ah, ya veo que eres pobre. Vuelve cuando tengas 10.000 pokécuartos." No money is taken | Observed: with 3,000 money the change went through, the Mini Seta was used up and the money stayed 3,000; with 0 money and a Mini Seta the expert gave the "pobre … 10.000" lines and changed nothing |
+| Which Pokémon | Any party member that is not an egg or Shadow and has more than one ability in its list, chosen on the party screen; Dendro's line says "del primer Pokémon", but his event runs the same chooser | Observed: the party screen opened and a Scizor in the fifth slot was picked. Game data: the chooser's filter and Dendro's event |
+| Which ability | Any of `getAbilityList`, the hidden one marked "(H)" and allowed; choosing the current one does nothing and keeps the Mini Seta | Observed: Scizor was offered Enjambre, Experto and "Metal Liviano (H)"; choosing Metal Liviano gave it ability index 2. Game data: the current-ability branch |
+| Under Z's randomizer | `getAbilityList` returns the run's randomized list, so the change offers those abilities | Game data (`247_RandomMain.rb:1155`); see [Randomizer](randomizer.md) |
+| Where Mini Setas come from | 33 events: 32 item balls across the region (four in Ciudad Romantis, map 233 events 13, 14, 15 and 39; six in Bosque Errante) and one gift in Ciudad Novarte (map 80 event 29). In the wild, Paras, Parasect, Foongus, Amoonguss, Morelull and Shiinotic hold one in their common slot; Shroomish and Breloom, which the NPCs' line names, hold none. A wild Pokémon's held item drops into the bag when it faints in battle (`223_Dropeo.rb`) | Game data. Observed: 400 wild Paras generated by `pbGenerateWildPokemon` held Mini Seta 279 times, Seta Grande 87, Seta Aroma 34 |
+
+## Competitive Held Items
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Briof, Pueblo Acrílico (map 25 event 46) | Page 0, on S595 "Furfrou varicolor 4" (set in Pueblo Mosaico, map 331 event 7, at the end of the Furfrou quest, where Briof says he is moving to Pueblo Acrílico): Restos 200, Casco Dentado 200, Banda Focus 5,000, Mineral Evolutivo 70,000, Cinta Experto 200, Garra Rápida 100, Globo Helio 20,000, Llamasfera 100, Toxisfera 100, Raíz Grande 200, Seguro Debilidad 1,000, Roca del Rey 100. Page 1, on S800 "JUEGO PASADO" alone: the same plus Vidasfera 200, Pañuelo Elección 200, Cinta Elección 100, Gafas Elección 200, Chaleco Asalto 9,800 and Coraza Asalto 9,800. Page 1 does not need S595 | Observed: page 1, with S595 off and S800 on, in `20261211-140203`; its 18 items and prices read from the open shop and its screenshot. Game data: page 0 and both conditions |
+| Ciudad Luminalia - Oeste (map 162), no conditions | Event 11: Mineral Evolutivo 70,000, Tarjeta Roja 20,000, Hierba Blanca 5,000, Hierba Única 5,000, Botón Escape 20,000. Event 13: Cinta Fuerte 20,000, Gafas Especiales 20,000, Banda Focus 5,000, Garra Afilada 21,000, Colmillo Agudo 2,100. Event 12: Polvo Brillo, Periscopio, Telescopio, Lupa | Observed: events 11 and 13 opened, stock and prices read. Game data: event 12 |
+| Other held-item shops | Ciudad Relieve (map 133 event 41): Hierba Única, Hierba Mental, Hierba Blanca. Gems: Pueblo Profano (map 42 events 18, 19) and the Orfebrería in Ciudad Fluxus (map 304 events 10, 11). Pueblo Sanguino (map 360 event 11) sells a Globo Helio | Game data |
+| Item balls | Restos (Ruta 6, map 41 event 15), Vidasfera (Catacumbas Orientales, map 330 event 17, on S339 and S430 "TIMESKIP"), Pañuelo Elección (Torre Prisma, 389/15), Cinta Elección (Maraña Oscura, 388/13), Gafas Elección (Pesadilla del Circo, 374/20), Chaleco Asalto (Ruta 18, 288/3), Banda Focus (Ruta 9, 103/6 and 97/11; a house in Ciudad Grisalla, 19/22), Casco Dentado (a house, 98/10), Mineral Evolutivo (Ciudad Óleo, 59/12; a gift in Academia Novarte, 90/49) | Game data |
+| Wild and Pickup | Munchlax holds Restos in all three slots; Pickup's rare list includes Restos | Game data |
+
+## IV and EV Items
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Chapas | Chapa Vigor, Fuerte, Robusta, Sabia, Espíritu and Ímpetu (`SCapsula`, `ACapsula`, `DCapsula`, `AECapsula`, `DECapsula`, `VCapsula`, items 542–547, 20,000 each): +7 to one IV, to at most 31. Chapa Radiante (`CHAPADORADA`, item 803, 100,000): +7 to every IV | Observed by eval: Chapa Vigor took an HP IV from 10 to 17; Chapa Ímpetu took a Speed IV from 25 to 31. Game data: the descriptions and prices |
+| Where Chapas come from | No shop sells them. Each of the six lies in 24 to 28 events: item balls, Alpha nest draws, gym leaders' rewards, and the Battle Points exchange (below). Chapa Radiante: item balls on Ruta 13 (159/28), Ruta 20 (292/24), El Arma Definitiva (471/43), two gym leaders' rewards (Bastión Pokémon 84/4 and 276/43) and a gift at the Cuartel Mosquetero (22/3 page 7, on S345) | Game data |
+| Vitamins | Polvo Más PS … Polvo Carburante (items 251–256, +10 EVs, 1,500): no shop; 0 to 3 events each | Game data |
+| Inyecciones | Inyección PS … Inyección Carburante (+20 EVs, 3,000): sold in the Casa de Entrenamiento, Pueblo Vánitas (map 155 event 2, no condition) and in Hospicio Acrílico (map 26 event 7, on V198 "Paciente Acrilica" ≥ 2, which Torre Oscura P3 event 15 sets); 0 to 3 other events give each, and crafting (below) | Observed: the Casa de Entrenamiento shop, six Inyecciones at 3,000. Game data: the Hospicio shop and the other sources |
+| Wings | Pluma Vigor … Pluma Ímpetu (+1 EV, 300): Ciudad Relieve (map 133 event 5) and Hospicio Acrílico (map 26 event 4, on S380 "Plumanegra Acrilico") | Game data |
+| Power items | Pesa Recia … Franja Recia: Casa de Entrenamiento (map 155 event 3) and Pueblo Acrílico (map 25 event 42, on S495 "Mario y Luigi") | Game data |
+| Pokésencia Refinada | `POKESENCIAREFINADA`, item 675, 100,000: "Aumenta los Puntos de Esfuerzo del Pokémon en todas las estadísticas y no se consume al usarla". No event names it, and of the scripts only its handler and the randomizer's lists do | Game data |
+
+## Crafting
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| How it opens | "Crear" in the pause menu (`206_Menu_Mejorado.rb:1373`) runs `pbItemCrafter` (`222_Crafteo.rb:17`) | Game data. Observed: `pbItemCrafter` opened "LISTA DE RECETAS" |
+| Which recipes | Recipe N is listed while V926 "RECETAS" ≥ N, for N from 0 to 49. The carriage sets V926 to 2 at the start, Cueva Grisalla sets it to 3, and 47 "Alquimia Pokémon" pages around the region add 1 each | Observed: V926 was 2 on the carriage of the new game; with V926 set to 49 by eval the list held 50 recipes. Game data: the setters |
+| Recipes that break a rule (discovery: shiny potions, IV and EV items, Pokémon outside the rules, mints) | 31–36 Inyección PS … Inyección Carburante (one ingredient each: Azúcar Meloso, Fibra Elástica, Virutas Férreas, Fluido Onírico, Esquirlas Frías, Pluma Suave); 39–41 and 44–46 the six Chapas (Grava Seca plus one other); 47 Master Ball (3 Baya Zidra, Guijarro, Escama Dura); 48 Poción Brillante (Polvo Brillante, Rocío Matinal, Escama Dura); 49 Embrión M (3 Polvo de Hueso, 3 Fluido Onírico, Gen Misterioso), which the tank in Laboratorio Flare (map 5 event 25) grows into a wild Lv 95 Mewtwo battle (event 26, on S734). No recipe makes a mint, a Mega Stone or a Chapa Radiante | Observed: one Inyección PS crafted from one Azúcar Meloso ("¿Quieres crear 1 Inyección PS?", Sí). Game data: the recipe list and the tank |
+| The other recipes | Poké Balls Caseras, type Amuletos (more encounters of one type for 500 steps), Polvo Explosivo, Hachuela Endeble, Llave Mercúrica, Hierba Revivir, nine "Imbuida" evolution stones, PP Máximos | Game data |
+
+## Battle Points, the Battle Tower and the Points System
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Battle Points | V225 "PUNTOS BATALLA". Earned: 7 for a night of the Battle Tower in Gran Hotel Luminalia (map 415 event 15, `battle_tower_start` of `252_TorreBatalla.rb`, paid when V246 reaches 4), and 3 for each leader rematch in Gran Hotel Luminalia (map 418 event 19). The tower sets `$PokemonGlobal.nuzlocke` off and does not set it back on ([Challenge Modes](modes.md#nuzlocke)), and its lobby deletes healing and reviving items from the bag; its foes are Lv 100 with all IVs 31, drawn from the script's list | Game data |
+| The exchange, Gran Hotel Luminalia (map 405) | Event 25: Chapa Sabia, Espíritu or Ímpetu, 1 BP each. Event 26: Chapa Vigor, Fuerte or Robusta, 1 BP each. Event 28: Master Ball 5 BP, Poción Brillante 7 BP. Event 29: Heatranita, Darkranita or Zeraorita, 12 BP each. Map 429, the hotel's other copy, has events 25 and 26 only | Game data |
+| The points system | `230_Sistema_de_Puntos.rb` adds 3 to V234 "PUNTOS" per trainer win and takes 2 per fainted party Pokémon. Nothing reads V234: no script, no conditional branch and no page condition | Game data |
+
+## Cenizas Sagradas
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The item | `Cenizas`, item 535, 4,000: "Reaniman a un Pokemon. Funcionan incluso en un Nuzlocke." It revives a fainted Pokémon to full while `$PokemonGlobal.nuzlocke` is on | Observed by eval: with the nuzlocke flag on, its handler took a fainted Metagross to 207/207 |
+| Where they come from | Only the "Nuzlocke con ayuda" mode's gifts: 12 events give two each on S322 "NUZASISTIDO": the ten gym leaders' events, `LIDER1` to `LIDER10` (Bastión Pokémon maps 20, 61, 84, 85, 173, 276, 305 and 322, La Tarasque 143, Torre Oscura 266), Villa Pokemon (356 event 30) and Costa Sanguina (444 event 7) | Game data. The mode is in [Challenge Modes](modes.md#nuzlocke) |
+
+## Not Checked
+
+- **The quests behind the shop switches:** when in the story S595 (the Furfrou quest), S683 (Madame Caléndula's ring), S257 (Dendro), S380, S495 and V198 can first be reached; only their setters were read.
+- **The Hospicio, Ciudad Relieve and Pueblo Acrílico shops not opened:** the wings, power items, Hospicio Inyecciones and Briof's page 0 rest on game data.
+- **An Alpha nest fight or a Battle Tower night** was not played; their rewards rest on the events.
+- **The Battle Points prizes** were not exchanged.
+- **The wild held-item odds** were measured on one species; the code that rolls them was not read.
+- **Revivir and Revivir Máximo** are sold in the Pokémon Centers; their nuzlocke behaviour is in [Challenge Modes](modes.md#nuzlocke).

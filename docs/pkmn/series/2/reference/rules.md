@@ -62,11 +62,12 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **Mega Evolution is allowed** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6.
 - **One Mega Evolution per battle,** in the story and on Showdown. A team may carry several Mega Stones.
 - **Mega Stones come only from finds and gym rewards,** plus **one stone of the player's choice, bought once,** when they reach the Pokémon League. No other shop sells them (package).
+- **The Mega Stones placed in the world are rolled for each new game (package):** each becomes a random stone, none twice, from every official Mega Stone Pokémon Z holds for a Gen 1–7 species that can be caught, however late that Mega was published; Pokémon Z's own Megas are left out. The prison's lent Pokémon keeps its stone ([Mega Evolution](../../../games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
 - **Trainers Mega Evolve** as Pokémon Z has them.
 
 ## Gym Rewards
 
-Each gym beaten gives one reward, which the player chooses (package):
+Each gym beaten gives one reward, which the player chooses (package). Which rewards are on offer is a setting ([Settings](#settings)); these are the current ones:
 
 - **An Egg+:** an egg whose Pokémon is drawn from the base-stat-total range that gym's badge newly unlocked, with no species the player owns and nothing outside the rules. Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants.
 - **A Mega Stone,** once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none.
@@ -171,5 +172,6 @@ Every number and switch of these rules is a series setting, held by the site as 
 - **Ties in the final points:** rare (about 0.1% of simulated series); no tie-break is set.
 - **The exact shiny rates:** the base rate and the rise per gym, from how Pokémon Z rolls shinies, with the expected shinies per player against the cap of 6.
 - **The level caps** and the package's other figures, once the package is built.
+- **Whether the Mega Stone stays a gym reward,** now that the placed stones are rolled; and whether the player picks a reward in the game, on the site or both.
 
 Open work is tracked in [Work in Progress → Series 2](../../../../work-in-progress/series-2/tasks.md).

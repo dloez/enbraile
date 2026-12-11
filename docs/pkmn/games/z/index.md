@@ -13,6 +13,12 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 - [Runtime](reference/runtime.md): what was verified on the running game
 - [Dictionary](reference/dictionary.md)
 - [Shinies](reference/shinies.md): the shiny roll and its measured wild rate, the Shiny Charm and Poké Radar no event gives, and S457, which the Poción Brillante and a Torre Oscura floor tile turn on
+- [Species and Forms](reference/species.md): the 1,018 species by the game's own generation ranges, the alternate forms its data holds (Alolan only for final stages), and the transformers and places that give them
+- [Mega Evolution](reference/mega-evolution.md): the Mega Ring in the prison section, Mega Evolution in battle and S34, the 114 working Mega Stones and every item ball, gift and shop that gives one, the trainers that Mega Evolve, and no Z-Moves
+- [Items and Shops](reference/items.md): the 21 mints and where they are sold and found, the Mini Seta's ability change, the competitive held items and their shops, the IV and EV items, crafting, the Battle Points exchange and the Cenizas Sagradas
+- [Challenge Modes](reference/modes.md): the difficulty and nuzlocke modes chosen at a new game and what each enforces, whiteouts included, the monotype challenge and the inverse battles
+- [Randomizer](reference/randomizer.md): how the game's own random mode is unlocked and chosen, what it randomizes and how, and what the Pokédex and the move relearner show under it
+- [Save Format](reference/saves.md): the save, autosave and backup files, the 15 Marshal dumps and what they hold, and reading a save outside the game
 - [Story and Fights](reference/story.md): the prison's party swap, which late named fights the story needs, the Lv 95 fights, El Arma Definitiva's dungeon and which of its grunts the route forces, and the finale's fights in order
 
 ## Explanation

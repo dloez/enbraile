@@ -6,13 +6,12 @@ Read on 2026-12-10 from the files of the latest Spanish release, downloaded from
 
 - **Pokémon Z v2.19, Spanish, by Eric Lostie.** Official page: `https://lostiefangames.blogspot.com/p/pokemon-z.html`, whose download button points to MEGA (`POKEMON Z V2.19.zip`, 826,876,564 bytes, sha256 starting `c0724f52`, files dated up to 2026-10-20).
 - **Pokémon Essentials v16 (Spanish edition) on an mkxp-z build of November 2020** (Ruby 1.8.7, SDL 2.0.12), data unencrypted, PBS text files shipped. Añil is Essentials v21, so little of Añil's mod and tooling carries over as code.
-- **Saves:** `%USERPROFILE%\Saved Games\Pokemon Z\`, `Game.rxdata` or `Game_N.rxdata`, with `Game_autosave.rxdata` (the game already has `pbAutoSave`) and `Game.rxdata.bak`. Each save is 15 Ruby Marshal dumps in a row (`$Trainer` … `$PokemonStorage`), as v2.19's `pbSave` writes them (corrected by the harness, 2026-12-10; first read as 16). Saves and in-game play under the harness are in [Pokémon Z Runtime](../../pkmn/games/z/reference/runtime.md).
+- **Saves:** `%USERPROFILE%\Saved Games\Pokemon Z\`, `Game.rxdata` or `Game_N.rxdata`, with `Game_autosave.rxdata` and `Game.rxdata.bak`. Checked in game on 2026-12-11: [Save Format](../../pkmn/games/z/reference/saves.md); the 15 Marshal dumps hold, but **nothing calls `pbAutoSave` ("the game already has it" was misleading)**, and `.bak` is written only on a crash. Saves and in-game play under the harness are in [Pokémon Z Runtime](../../pkmn/games/z/reference/runtime.md).
 - **The game exports to Showdown** (`237_Export_to_Showdown.rb`) and ships English name maps (`Data/*_en.txt`).
 
 ## Species and Forms
 
-- **1,018 entries:** Gen 1 151, Gen 2 100, Gen 3 135, Gen 4 107, Gen 5 156, Gen 6 72, Gen 7 88, Gen 8 96, Gen 9 95 (25 Gen 9 species missing), plus **18 fakemon** (Cefireon, Royaleon and others) and Missingno. The Gen 1–7 limit has to exclude Gen 8–9 and the fakemon.
-- **Regional forms:** the Alolan ones (Raichu, Sandslash, Ninetales, Exeggutor, Marowak, Muk, Golem, Raticate, Persian), and Galarian, Hisuian and Paldean ones; and **custom forms** such as a Dark Lugia or an Ice Gengar, which are the game's own and out under the Gen 1–7 limit.
+Checked in game on 2026-12-11: [Species and Forms](../../pkmn/games/z/reference/species.md). The 1,018 entries hold as read. The per-generation counts differ from the game's own table at Gen 4 and 5, which puts species 494 in Gen 4 (108 and 155, not 107 and 156); its Gen 9 range holds 113, Missingno included, and which of them are official or the game's own (the 95, 18 and 25 above) has no basis in the game's data. Alolan forms exist only for ten final stages, none for their pre-evolutions, and a player gets them from two paid transformers, or a wild Exeggutor on Isla Montesanto; "Dark Lugia" and "Ice Gengar" are there as Lugia form 1 and Gengar form 3.
 
 ## Gyms, League and Story
 
@@ -24,15 +23,12 @@ Read on 2026-12-10 from the files of the latest Spanish release, downloaded from
 
 ## Mega Evolution
 
-- **The Mega key item ("Megaevolución", `BRAZALESPIRITUAL`) comes in Prisión del Olvido, right after the Elite Four, before gym 7** (traced, above). There **the whole party is taken away** and the player fights with a gifted Lv 5 Aron, Numel or Buneary and its stone; the party comes back afterwards. A trap for a nuzlocke.
-- **118 Mega Stones,** many custom ("…ita Z"); about 45 lie as items; shops sell them at a service station off Ruta 10, on Ruta 15 and in Ciudad Fluxus. Switch 34 turns Megas off.
-- **No Z-Moves, Z-Crystals, Dynamax or Tera.**
+Checked in game on 2026-12-11: [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md). The Mega Ring is given in the prison section, which the AZ fights lead to (traced in game data; that the Elite Four comes before them and gym 7 after the prison is still as read); a Mega Evolution was played with it. "118 Mega Stones" was wrong: 114 items give a Mega form, and 5 more in the pocket give none. "About 45 lie as items" holds as 45 item-ball pages, 3 of them one stone by the starter; 17 more are gifts or rewards. The shops are the Estación de Servicio, Ruta 15 and the Orfebrería in Ciudad Fluxus. Switch 34 turns Megas off, seen in battle. No Z-Moves or Z-Crystals.
 
 ## Items and Shops
 
-- **Mints:** all 21 at 30,000, sold in Ciudad Romantis (gym 8's city) and, late, in Hospicio Acrílico; a few as items or nest drops.
-- **Ability changes:** two NPCs (Academia Novarte, Pueblo Acrílico) change a party member's ability for **one Tiny Mushroom**, any ability of its list, **the hidden one included**. So the Mini Seta works as in series 1.
-- **Competitive held items:** Pueblo Acrílico after a late quest (Leftovers, Rocky Helmet, Focus Sash, Eviolite and more; Life Orb, Choice items and Assault Vest after the game is beaten); Luminalia (Eviolite, Red Card, White Herb and more). Also IV "Chapas" (+7 IVs), crafting, a Battle Tower and a points system.
+Checked in game on 2026-12-11: [Items and Shops](../../pkmn/games/z/reference/items.md). The mints hold as read: 21 at 30,000, in the Herbolario of Ciudad Romantis and in Hospicio Acrílico (once Madame Caléndula moves there), two item balls, a two-mint trade in Ciudad Grisalla and Alpha nest draws. The ability change holds (both NPCs, one Mini Seta, any party member, hidden ability included), but the event also needs money of at least 1 (it says 10,000) and Dendro needs S257. The competitive items hold; Briof's postgame stock shows on S800 even without his quest, and adds Coraza Asalto. **The "points system" gives nothing (wrong):** its V234 is never read; the prizes are the Battle Points exchange, paid by the Battle Tower and leader rematches.
+
 - **No scripted gift egg.** A Day Care and an Incubator exist.
 
 ## Shinies
@@ -41,14 +37,11 @@ Checked in game on 2026-12-11: [Shinies](../../pkmn/games/z/reference/shinies.md
 
 ## Its Own Modes
 
-- **Difficulty:** Normal, Heroico (no healing items in battle, strong foes, Set style) or Fácil.
-- **Nuzlocke:** off, Maestro or Asistido; the code enforces permadeath only, with whiteout limits not decoded and **no first-encounter limit found**.
-- **A randomizer,** locked until the game is beaten (it needs `Data/amadeus.dat`): random or wild-only, progressive or not, with a base-stat-total cap per badge from 420 to 800; Mega Stones and key items never randomized.
-- Monotype and inverse battles exist.
+Checked in game on 2026-12-11: [Challenge Modes](../../pkmn/games/z/reference/modes.md) and [Randomizer](../../pkmn/games/z/reference/randomizer.md). Difficulty and nuzlocke hold as read. **The whiteout limits are decoded:** Nuzlocke ends at the first whiteout; Nuzlocke con ayuda revives the first party Pokémon on each whiteout until a counter that starts at the difficulty cursor reaches 6, and gives two Cenizas Sagradas per gym. Permadeath has holes (Hierba Revivir, in-battle revives); there is no first-encounter limit. The randomizer is unlocked per installation by a file the credits write, not per save; "random or wild-only" holds (semi-random also randomizes gifts), the caps run 420 to 800 with minimums from 3 badges, and trainers are drawn again on every load. Monotype limits catching only; inverse battles are Hibis's two fights.
 
 ## Not Settled
 
-The exact mkxp-z and Essentials point releases; the nuzlocke whiteout limits; gym types for 5 and 7–12 from dialogue; the story order past gym 7 beyond levels and map numbers; shop prices charged; the Battle Tower's and points system's rewards; whether the custom forms stand in for missing Gen 9 species; the bundled FAQ and the official guide, unread.
+The exact mkxp-z and Essentials point releases; gym types for 5 and 7–12 from dialogue; the story order past gym 7 beyond levels and map numbers; whether the custom forms stand in for missing Gen 9 species; the bundled FAQ and the official guide, unread.
 
 ## Where the Data Is
 
