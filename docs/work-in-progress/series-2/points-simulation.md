@@ -81,7 +81,7 @@ How the count was made:
 | Mini-bosses | 0 | 3 | 3 | 4 | 3 | 5 | 10 | 2 | 3 | 2 | 6 | 1 | 42 |
 | Of which look optional | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 1 | 0 | 1 | 2 | 1 | 7 |
 
-Stretches 11 and 12 overlap, since badges 11 and 12 come together; the split between them is by level only.
+Stretches 11 and 12 overlap, since badges 11 and 12 are given by separate events (Olivier's in Villa Pokémon and the Costa Sanguina scene), not together ([Story and Fights](../../pkmn/games/z/reference/story.md), from the game data on 2026-12-11, one of the two seen in game); the split between them is by level only.
 
 The finale's files show these fights:
 
@@ -89,13 +89,13 @@ The finale's files show these fights:
 - **At Corazón del Arma: Alca and "el Arma Definitiva"** (a double battle).
 - **At Pueblo Cromlech: one more Alca fight,** with 1 Pokémon.
 
-So the finale may hold 5–7 combats, not the 5 the first run assumed; the model keeps 5 and the sensitivity run tries 4 and 7.
+So the finale may hold 5–7 combats, not the 5 the first run assumed; the model keeps 5 and the sensitivity run tries 4 and 7. Checked in game on 2026-12-11, it holds 8 in two blocks, all of them the Pokémon League ([Story and Fights → The Finale](../../pkmn/games/z/reference/story.md#the-finale)); not re-run, since 7 already changed nothing.
 
 ### The Mini-Boss List
 
 Named one-off story trainers with 3 or more Pokémon near the level cap of their stretch. It is a series setting: the list below is the proposed default.
 
-Optional marks are guesses from the map's name (an island, a hidden spa, a side tower), not from playing. Two other entries need a check:
+Optional marks are guesses from the map's name (an island, a hidden spa, a side tower), not from playing. Checked on 2026-12-11 ([Story and Fights](../../pkmn/games/z/reference/story.md)): Angeline and Cornelio are story, Plumanegra is optional, Ferrofaz is fought with the lent Pokémon and is off, Pinot is fought with the player's own party and stays, and Malvo in Ciudad Yantra joins as story; the rulebook holds the list ([Series 2 Rules → Mini-Bosses](../../pkmn/series/2/reference/rules.md#mini-bosses)). The table below is as first read. Two other entries needed a check:
 
 - **The Elite Four** is on the list, unlike the coordinator's note that it is handled elsewhere. Z's Elite Four comes after gym 6 as plain story ([Discovery → The Game](discovery.md#the-game)), and nothing else scores it.
 - **Ferrofaz and Pinot** are in or near the prison section, which is outside the locke ([Discovery → Mega Evolution](discovery.md#mega-evolution)). If either is fought with the lent Pokémon, it comes off the list.
@@ -471,6 +471,8 @@ cost(stretch) = the stretch's deaths up to its cap,
 ```
 
 ## What the Owner Should Confirm
+
+The game facts below (the mini-boss marks, Ferrofaz and Pinot, the Lv 95 fights, the finale's length) were checked in game on 2026-12-11 and the rulebook follows them ([Story and Fights](../../pkmn/games/z/reference/story.md), [Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the list is kept as it stood for the run.
 
 - **`limit_penalty` 35, not 55** ([35 or 55](#35-or-55)), or 25–30 for a split nearer 50/50.
 - **The story weights:** 0.05 a trainer, 1 more a mini-boss, 3 a blackout. A death-free run that skips every optional fight beats a full clear from 12 deaths on. If "many deaths" means fewer than 12, lower `trainer_points` or `boss_bonus`.

@@ -11,7 +11,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **No Z-Moves.**
 - **The game and the site talk to each other (package).** The game reports what happens as it happens, grants rewards as they are earned, and pulls the series' settings from the site.
 - **The game autosaves locally (package),** and its saves are sent to the site as the player's snapshots, which the site also keeps as backups.
-- **"The Pokémon League" means Pokémon Z's finale:** the battles against the "Reyes Eternos" at El Arma Definitiva, at the end of the story. Pokémon Z's Elite Four, which comes after gym 6, is plain story.
+- **"The Pokémon League" means Pokémon Z's finale, its 8 fights through to the credits:** at El Arma Definitiva the Reyes Eternos Tornasola, Aure and Primula, then Malvo and Malvo "del linaje Rojo"; then in its heart Alca, "el Arma Definitiva" (a double battle) and Alca once more, one Pokémon against one. Pokémon Z's Elite Four, which comes after gym 6, is plain story.
 
 ## Randomizer
 
@@ -98,10 +98,11 @@ Battles among the players: the group's league, during the story.
 
 ## The Pokémon League
 
-- **It may be retried at will.** A Pokémon that dies in it stays dead for every later try, and its death counts.
+- **It is two leagues combined, in the game's two blocks:** a loss in the first five fights restarts them from Tornasola; a loss in the last three restarts those from the first Alca fight. Between the blocks the player may leave, catch and train, as between tries.
+- **It may be retried at will.** A Pokémon that dies in it stays dead for every later try, and its death counts. **One that dies in the first block stays dead for the second,** whatever the game heals at the checkpoint between them.
 - **Pokémon that died in it come back for the cup.**
-- **The best try counts** toward the run's half of the points.
-- **Nothing can improve a PC once it is beaten:** no captures and nothing else that grows the PC. The player may still enter the game. There is no postgame.
+- **The best try counts** toward the run's half of the points: the most of the first block's five combats won in one try, plus, once it is beaten, the most of the last three won in one try.
+- **It is beaten when the credits roll.** From then nothing can improve a PC: no captures and nothing else that grows the PC. The player may still enter the game. There is no postgame.
 
 ## The Cup
 
@@ -128,7 +129,7 @@ For each gym beaten:
 
 The Pokémon League:
 
-- **20 points for the best try,** split evenly over its combats (4 each with 5).
+- **20 points for the best try,** split evenly over its 8 combats (2.5 each).
 - **1 point off per death in it,** counting at most 8 over all tries. A lost try costs only its deaths, never a blackout.
 
 The death limit:
@@ -142,7 +143,7 @@ The death limit:
 
 ### Mini-Bosses
 
-The named story trainers of the series' list: the rivals Crisanto and Melia (from their second fights), the Azoth alchemists Núbila, Wolfram and Genos, Mirra (the Heraldo del Oro included), Merlot, Lanto, AZ (with Angeline once), Plumanegra, Pokémon Z's Elite Four (Tileo, Drácena, Narciso, Malva), Cintia, Olivier, Alca, Primula and Tornasola, Lysson, and the optional Rey de los Acertijos, Espino, Loto, Ginia, Angeline, Urano and Cornelio. A fight played with the prison section's lent Pokémon is never on the list (Ferrofaz and Pinot are off if they are such fights). The list is a setting; the full table with each trainer's place is kept with the simulation that set it.
+The named story trainers of the series' list: the rivals Crisanto and Melia (from their second fights), the Azoth alchemists Núbila, Wolfram and Genos, Mirra (the Heraldo del Oro included), Merlot, Lanto, AZ (with Angeline once), Pokémon Z's Elite Four (Tileo, Drácena, Narciso, Malva), Cintia, Olivier, Alca, Primula and Tornasola, Lysson, Angeline, Cornelio, Malvo in Ciudad Yantra, and the optional Rey de los Acertijos, Espino, Plumanegra, Loto, Ginia and Urano. A fight played with the prison section's lent Pokémon is never on the list, so Ferrofaz is off; Pinot is fought with the player's own party and stays. The list is a setting; the table of each trainer's place is kept with the simulation that set it, as first read, and where the game check changed it is in [Story and Fights](../../../games/z/reference/story.md).
 
 The weights come from the simulation of 2026-12-11 ([Competition Format → Decisions](../explanation/competition-format.md#decisions)); every number is a setting.
 
