@@ -25,7 +25,7 @@ def ruby_literal(value: Any) -> str:
     if isinstance(value, int):
         return str(value)
     if isinstance(value, str):
-        return json.dumps(value)
+        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
     return "[" + ", ".join(ruby_literal(item) for item in value) + "]"
 
 
@@ -81,6 +81,7 @@ def official_source() -> bytes:
             m["pp"],
             m["effect_chance"],
             m["priority"],
+            m["description"],
         ]
         for m in data["moves"]
     ]

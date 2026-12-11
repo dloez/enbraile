@@ -251,6 +251,7 @@ NOT_ID = re.compile(r"[^a-z0-9]")
 CLASS_BLOCK = re.compile(r"#{20,}\n((?:#.*\n)+)#{20,}\nclass PokeBattle_Move_([0-9A-F]+) ")
 CLASS_NAME = re.compile(r"^class PokeBattle_Move_([0-9A-F]+)\b", re.MULTILINE)
 NAME_SEPARATOR = re.compile(r"[/(),;:\n]|\by\b|\band\b")
+LINE_BREAK = re.compile(r"\u00ad?\s*\n\s*")
 
 Reporter = Callable[[str], None]
 
@@ -507,7 +508,7 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
         pokemon, paired, species_name, official_ability, types, stats, abilities, unresolved
     )
 
-    absent_abilities: set[str] = set()
+    absent_abilities: dict[str, list[str]] = defaultdict(list)
     number_of = {symbol: number for number, symbol in z_species.items()}
     for owner in sorted(paired, key=lambda key: (number_of.get(paired[key][0], 0), paired[key][1])):
         symbol, form = paired[owner]
@@ -526,7 +527,7 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
                 name = official_ability[ability]
                 if name not in ABSENT_ABILITIES:
                     unresolved.append(f"ability {name} of {identifier}")
-                absent_abilities.add(name)
+                absent_abilities[identifier].append(f"{name}{' (hidden)' if is_hidden else ''}")
                 continue
             (hidden if is_hidden else regular).append(z_symbol)
         if len(types[owner]) == 0 or any(t not in type_symbol.values() for t in types[owner]):
@@ -554,10 +555,18 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     if unresolved:
         raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
     kept = [entry["pokemon"] for entry in entries if entry["abilities"] is None]
+    lost = [
+        entry["pokemon"]
+        for entry in entries
+        if entry["pokemon"] in absent_abilities and entry["abilities"] is not None
+    ]
+
+    def left_out(names: list[str]) -> str:
+        return "; ".join(f"{name} ({', '.join(absent_abilities[name])})" for name in names)
+
     report(
-        f"{len(entries)} species-forms; abilities Z lacks left out: "
-        f"{', '.join(sorted(absent_abilities))}; Z's own abilities kept for: {', '.join(kept)}; "
-        f"taken from @pkmn/dex: {', '.join(taken)}"
+        f"{len(entries)} species-forms; abilities Z lacks left out of: {left_out(lost)}; "
+        f"Z's own abilities kept for: {left_out(kept)}; taken from @pkmn/dex: {', '.join(taken)}"
     )
     return entries
 
@@ -696,6 +705,17 @@ def named_classes(scripts: Path) -> dict[str, str]:
     return {name: next(iter(codes)) for name, codes in named.items()}
 
 
+def move_descriptions() -> dict[str, str]:
+    earliest: dict[str, tuple[int, str]] = {}
+    for row in fetch_csv("move_flavor_text"):
+        group = int(row["version_group_id"])
+        if row["language_id"] != SPANISH or group < LAST_VERSION_GROUP:
+            continue
+        if row["move_id"] not in earliest or group < earliest[row["move_id"]][0]:
+            earliest[row["move_id"]] = (group, LINE_BREAK.sub(" ", row["flavor_text"]).strip())
+    return {move_id: text for move_id, (_, text) in earliest.items()}
+
+
 def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, Any]]:
     rows = parse_rows(pbs / "moves.txt")
     z_moves = {row[1]: row for row in rows}
@@ -724,6 +744,7 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         for row in fetch_csv("move_names")
         if row["local_language_id"] == ENGLISH
     }
+    descriptions = move_descriptions()
     named = named_classes(scripts)
     by_effect: dict[str, list[str]] = defaultdict(list)
     for move_id in held:
@@ -784,7 +805,10 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
             "pp": move["pp"],
             "effect_chance": chance or 0,
             "priority": move["priority"],
+            "description": descriptions.get(move_id),
         }
+        if entry["description"] is None:
+            unresolved.append(f"no Spanish description of {move['identifier']}")
         found = showdown.get(showdown_id(move["identifier"])) or showdown_by_num.get(int(move_id))
         if found is None or found["num"] != int(move_id):
             unresolved.append(f"move {move['identifier']} not in @pkmn/dex")

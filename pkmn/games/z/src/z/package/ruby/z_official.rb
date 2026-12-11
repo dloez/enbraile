@@ -10,6 +10,7 @@ module ZOfficial
 
   @species = {}
   @moves = {}
+  @descriptions = {}
   @patched_dex = nil
 
   def self.species
@@ -18,6 +19,10 @@ module ZOfficial
 
   def self.moves
     @moves
+  end
+
+  def self.descriptions
+    @descriptions
   end
 
   def self.constant(mod, name)
@@ -55,10 +60,22 @@ module ZOfficial
   end
 
   def self.load_moves
-    ZOfficialData::MOVES.each do |name, function, power, type, category, accuracy, pp, chance, priority|
-      @moves[constant(PBMoves, name)] = [function, power, constant(PBTypes, type), category,
-                                         accuracy, pp, chance, priority]
+    ZOfficialData::MOVES.each do |name, function, power, type, category, accuracy, pp, chance, priority, description|
+      id = constant(PBMoves, name)
+      @moves[id] = [function, power, constant(PBTypes, type), category, accuracy, pp, chance, priority]
+      @descriptions[id] = description
     end
+  end
+
+  def self.message(type, id)
+    if type == MessageTypes::MoveDescriptions
+      return @descriptions[id]
+    elsif type == MessageTypes::ItemDescriptions
+      return nil unless $ItemData && pbIsMachine?(id)
+      move = $ItemData[id][ITEMMACHINE]
+      return @descriptions[move] || MessageTypes.get(MessageTypes::MoveDescriptions, move)
+    end
+    nil
   end
 
   def self.form_value(func, pokemon)
@@ -130,6 +147,14 @@ module ZOfficial
         value = ZOfficial.form_value(func, pokemon)
         return value unless value.nil?
         z_official_call(func, pokemon, *args)
+      end
+    end
+    class << MessageTypes
+      alias_method :z_official_get, :get
+      def get(type, id)
+        value = ZOfficial.message(type, id)
+        return value unless value.nil?
+        z_official_get(type, id)
       end
     end
     PBMoveData.class_eval do

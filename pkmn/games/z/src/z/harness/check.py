@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,7 +61,23 @@ DRAW_MEGA_TRAINERS = 10
 DRAW_OTHER_BADGES = 6
 DRAW_OTHER_MAP_SPECIES = 5
 
-GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official", "draw")}
+SCREEN_SPECIES_BATCH = 120
+SCREEN_MOVES_BATCH = 80
+TYPE_ROW = 28
+DEX_TYPE_ROW = 32
+BUTTON_ROW = 46
+SUMMARY_TYPES_Y = 146
+RELEARNER_TYPES_Y = 70
+PC_TYPES_Y = 272
+DEX_TYPES_Y = 118
+BATTLE_TYPE_Y = 66
+BATTLE_BOX_TYPES_Y = 36
+BATTLE_SELECTED_X = 192
+STATS_SHOWN = (0, 1, 2, 4, 5, 3)
+NOT_ON_BUTTONS = frozenset({"STRUGGLE"})
+CUT_MACHINE = "HM01"
+
+GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official", "draw", "screens")}
 
 
 class CheckError(Exception):
@@ -651,6 +668,396 @@ def check_draw_reload(session: Session, result: CheckResult) -> None:
     result.expect(same == len(keys), f"{same} of {len(keys)} trainers load the recorded team")
 
 
+SCREEN_HELPER_SOURCE = """
+module ZScreenCheck
+  def self.capture(target, seen)
+    target.instance_variable_set(:@z_seen, seen)
+    class << target
+      def pbDrawTextPositions(bitmap, textpos)
+        @z_seen.push(["text", textpos.map { |t| t[0].to_s }])
+      end
+      def pbDrawImagePositions(bitmap, imagepos)
+        @z_seen.push(["image", imagepos.map { |i| [i[0], i[1], i[2], i[4]] }])
+      end
+      def drawTextEx(bitmap, x, y, width, lines, text, base, shadow)
+        chunks = getLineBrokenChunks(bitmap, text, width, nil, true)
+        whole = chunks.all? { |chunk| chunk[2] < lines * 32 }
+        @z_seen.push(["textex", text, whole])
+      end
+      def pbFadeInAndShow(*args)
+      end
+      def pbFadeOutAndHide(*args)
+      end
+      def pbPlayCry(*args)
+      end
+    end
+    target
+  end
+
+  def self.watch(bitmap, seen)
+    bitmap.instance_variable_set(:@z_seen, seen)
+    class << bitmap
+      def blt(x, y, src, rect, *rest)
+        @z_seen.push(["blt", x, y, rect.x, rect.y])
+        super
+      end
+    end
+    bitmap
+  end
+
+  def self.pokemon
+    pause_random_species
+    poke = PokeBattle_Pokemon.new(1, 50)
+    resume_random_species
+    poke
+  end
+
+  def self.blts(seen, y, step)
+    seen.select { |e| e[0] == "blt" && e[2] == y }.map { |e| e[4] / step }
+  end
+
+  def self.texts(seen)
+    seen.select { |e| e[0] == "text" }.last[1]
+  end
+
+  def self.images(seen, path)
+    seen.select { |e| e[0] == "image" }.map { |e| e[1] }.flatten(1).select { |i| i[0] == path }.map { |i| i[3] }
+  end
+
+  def self.described(seen)
+    seen.select { |e| e[0] == "textex" }.map { |e| e[1] }
+  end
+
+  def self.cut(seen)
+    seen.any? { |e| e[0] == "textex" && !e[2] }
+  end
+end
+"""
+
+
+def screen_species_source(keys: list[tuple[str, int]]) -> str:
+    pairs = ", ".join(f"[{json.dumps(name)}, {form}]" for name, form in keys)
+    return f"""
+seen = []
+poke = ZScreenCheck.pokemon
+poke.pbLearnMove(getConst(PBMoves, :TACKLE))
+summary = ZScreenCheck.capture(PokemonSummaryScene.new, seen)
+summary.pbStartScene([poke], 0)
+relearner = ZScreenCheck.capture(MoveRelearnerScene.new, seen)
+relearner.pbStartScene(poke, [[getConst(PBMoves, :TACKLE), ""]])
+viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
+viewport.z = 99999
+sprites = {{
+  "overlay" => BitmapSprite.new(Graphics.width, Graphics.height, viewport),
+  "pokemon" => PokemonSprite.new(viewport),
+  "entryicon" => PokemonSprite.new(viewport),
+  "dexentry" => IconSprite.new(0, 0, viewport)
+}}
+holder = Object.new
+def holder.pbHeldPokemon
+  nil
+end
+storage = ZScreenCheck.capture(PokemonStorageScene.new, seen)
+storage.instance_variable_set(:@sprites, sprites)
+storage.instance_variable_set(:@screen, holder)
+dex = ZScreenCheck.capture(PokemonPokedexScene.new, seen)
+dex.instance_variable_set(:@sprites, sprites)
+dex.instance_variable_set(:@dummypokemon, poke)
+advanced = AdvancedPokedexScene.new
+battle = Object.new
+def battle.battlers
+  @battlers || []
+end
+def battle.opponent
+  nil
+end
+battler = PokeBattle_Battler.new(battle, 1)
+battle.instance_variable_set(:@battlers, [battler] * 4)
+rows = []
+begin
+  ZScreenCheck.watch(summary.instance_variable_get(:@sprites)["overlay"].bitmap, seen)
+  ZScreenCheck.watch(relearner.instance_variable_get(:@sprites)["overlay"].bitmap, seen)
+  ZScreenCheck.watch(sprites["overlay"].bitmap, seen)
+  [{pairs}].each do |name, form|
+    id = getConst(PBSpecies, name)
+    poke.instance_variable_set(:@species, id)
+    poke.forceForm(form)
+    seen.clear
+    summary.drawPageOne(poke)
+    shown = [ZScreenCheck.blts(seen, {SUMMARY_TYPES_Y}, {TYPE_ROW})]
+    seen.clear
+    relearner.pbDrawMoveList
+    shown.push(ZScreenCheck.blts(seen, {RELEARNER_TYPES_Y}, {TYPE_ROW}))
+    seen.clear
+    storage.pbUpdateOverlay(0, [poke])
+    shown.push(ZScreenCheck.blts(seen, {PC_TYPES_Y}, {TYPE_ROW}))
+    owned = $Trainer.owned[id]
+    last = $Trainer.formlastseen[id]
+    begin
+      $Trainer.owned[id] = true
+      $Trainer.formlastseen[id] = [0, form]
+      seen.clear
+      dex.pbChangeToDexEntry(id)
+      shown.push(ZScreenCheck.blts(seen, {DEX_TYPES_Y}, {DEX_TYPE_ROW}))
+    ensure
+      $Trainer.owned[id] = owned
+      $Trainer.formlastseen[id] = last
+    end
+    battler.pbInitPokemon(poke, 0)
+    box = PokemonDataBox.new(battler, false, viewport)
+    begin
+      ZScreenCheck.watch(box.bitmap, seen)
+      seen.clear
+      box.refresh
+      shown.push(ZScreenCheck.blts(seen, {BATTLE_BOX_TYPES_Y}, {TYPE_ROW}))
+    ensure
+      box.dispose
+    end
+    info = nil
+    if form == 0
+      advanced.instance_variable_set(:@species, id)
+      advanced.instance_variable_set(:@infoPages, 3)
+      lines = advanced.getInfo
+      info = [advanced.instance_variable_get(:@type1), advanced.instance_variable_get(:@type2),
+              lines[2][1], [lines[2][3], lines[2][4], lines[2][5]].compact.join(" ")]
+    end
+    rows.push([name, form, shown, info])
+  end
+ensure
+  summary.pbEndScene
+  relearner.pbEndScene
+  pbDisposeSpriteHash(sprites)
+  viewport.dispose
+end
+rows
+"""
+
+
+def screen_moves_source(names: list[str]) -> str:
+    return f"""
+seen = []
+poke = ZScreenCheck.pokemon
+names = {ruby_list(names)}
+ids = names.map {{ |name| getConst(PBMoves, name) }}
+summary = ZScreenCheck.capture(PokemonSummaryScene.new, seen)
+summary.pbStartScene([poke], 0)
+relearner = ZScreenCheck.capture(MoveRelearnerScene.new, seen)
+relearner.pbStartScene(poke, ids.map {{ |id| [id, ""] }})
+viewport = Viewport.new(0, 0, Graphics.width, Graphics.height)
+viewport.z = 99999
+buttons = ZScreenCheck.capture(FightMenuButtons.new(0, nil, viewport), seen)
+ZScreenCheck.watch(buttons.bitmap, seen)
+rows = []
+begin
+  ZScreenCheck.watch(summary.instance_variable_get(:@sprites)["overlay"].bitmap, seen)
+  commands = relearner.instance_variable_get(:@sprites)["commands"]
+  ids.each_with_index do |id, index|
+    poke.instance_variable_set(:@moves, [PBMove.new(id)])
+    seen.clear
+    summary.drawPageFour(poke)
+    listed = [ZScreenCheck.images(seen, "Graphics/Pictures/types").map {{ |y| y / {TYPE_ROW} }},
+              ZScreenCheck.texts(seen).grep(/^\\d+\\/\\d+$/)]
+    seen.clear
+    summary.drawSelectedMove(poke, 0, id)
+    detail = [ZScreenCheck.texts(seen)[-2, 2],
+              ZScreenCheck.images(seen, "Graphics/Pictures/category").map {{ |y| y / {TYPE_ROW} }},
+              ZScreenCheck.described(seen)]
+    cut = [ZScreenCheck.cut(seen)]
+    commands.index = index
+    seen.clear
+    relearner.pbDrawMoveList
+    slot = index - commands.top_item
+    texts = ZScreenCheck.texts(seen)
+    relearned = [[ZScreenCheck.images(seen, "Graphics/Pictures/types").map {{ |y| y / {TYPE_ROW} }}[slot]],
+                 [texts.grep(/^\\d+\\/\\d+$/)[slot]],
+                 [texts[texts.index("POTENCIA") + 1], texts[texts.index("PRECISIÓN") + 1]],
+                 ZScreenCheck.images(seen, "Graphics/Pictures/category").map {{ |y| y / {TYPE_ROW} }},
+                 ZScreenCheck.described(seen)]
+    cut.push(ZScreenCheck.cut(seen))
+    battle = [id, 0, 0, 0].map {{ |move| PokeBattle_Move.pbFromPBMove(nil, PBMove.new(move)) }}
+    seen.clear
+    buttons.refresh(0, battle, 0)
+    fought = [seen.select {{ |e| e[0] == "blt" && e[3] == {BATTLE_SELECTED_X} }}.map {{ |e| e[4] / {BUTTON_ROW} }},
+              ZScreenCheck.blts(seen, {BATTLE_TYPE_Y}, {TYPE_ROW}),
+              ZScreenCheck.texts(seen).grep(/^PP: /).map {{ |t| t.sub("PP: ", "") }}]
+    rows.push([names[index], listed, detail, relearned, fought, cut])
+  end
+ensure
+  summary.pbEndScene
+  relearner.pbEndScene
+  buttons.dispose
+  viewport.dispose
+end
+rows
+"""
+
+
+SCREEN_MACHINES_SOURCE = """
+adapter = PokemonMartAdapter.new
+(1..PBItems.maxValue).select { |item| pbIsMachine?(item) }.map do |item|
+  move = $ItemData[item][ITEMMACHINE]
+  [getConstantName(PBItems, item), getConstantName(PBMoves, move),
+   pbGetMessage(MessageTypes::ItemDescriptions, item), adapter.getDescription(item),
+   pbGetMessage(MessageTypes::MoveDescriptions, move)]
+end
+"""
+
+
+def batches[T](items: list[T], size: int) -> list[list[T]]:
+    return [items[start : start + size] for start in range(0, len(items), size)]
+
+
+def shown_types(types: list[Any]) -> list[Any]:
+    return types[:1] if len(types) == 2 and types[0] == types[1] else types
+
+
+def shown_power(power: int) -> str:
+    if power <= 1:
+        return "???" if power == 1 else "---"
+    return str(power)
+
+
+def check_screen_species(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    entries = {(entry["species"], entry["form"]): entry for entry in data["species"]}
+    type_id = constant_ids(session, "PBTypes", {t for e in entries.values() for t in e["types"]})
+    ability_names = dict(
+        eval_json(
+            session,
+            f"{ruby_list(sorted({a for e in entries.values() for a in e['abilities'] or []}))}"
+            ".map { |name| [name, PBAbilities.getName(getConst(PBAbilities, name))] }",
+        )
+    )
+    screens = ("summary", "relearner", "PC", "Pokédex", "battle data box")
+    wrong: list[str] = []
+    read = 0
+    advanced = 0
+    abilities_short: list[str] = []
+    for batch in batches(list(entries), SCREEN_SPECIES_BATCH):
+        for name, form, shown, info in eval_json(session, screen_species_source(batch)):
+            read += 1
+            entry = entries[(name, form)]
+            label = f"{name} form {form} ({entry['pokemon']})"
+            wanted = [type_id[t] for t in entry["types"]]
+            for screen, types in zip(screens, shown, strict=True):
+                if types != wanted:
+                    mismatch(result, wrong, f"{label} {screen} types {types}, data {wanted}")
+            if info is None:
+                continue
+            advanced += 1
+            type1, type2, stats_line, abilities_line = info
+            if shown_types([type1, type2]) != wanted:
+                mismatch(result, wrong, f"{label} Advanced Pokédex types {[type1, type2]}")
+            stats = entry["stats"]
+            wanted_stats = [*(stats[index] for index in STATS_SHOWN), sum(stats)]
+            if [int(n) for n in re.findall(r"\d+", stats_line)] != wanted_stats:
+                mismatch(result, wrong, f"{label} Advanced Pokédex {stats_line!r}, data {stats}")
+            regular = [ability_names[a] for a in entry["abilities"] or []]
+            if any(ability not in abilities_line for ability in regular):
+                abilities_short.append(label)
+    result.expect(
+        not wrong and read == len(entries),
+        f"{read} species-forms on the summary, relearner, PC, Pokédex entry and battle data box, "
+        f"and {advanced} "
+        f"base forms' types and base stats on the Advanced Pokédex, against the data file, "
+        f"{len(wrong)} differ",
+    )
+    result.see(
+        f"Advanced Pokédex abilities missing an official regular ability for "
+        f"{len(abilities_short)} base forms (it reads the words as bytes; the run's abilities "
+        f"are the Advanced Pokédex's own entry), e.g. {', '.join(abilities_short[:5])}"
+    )
+
+
+def check_screen_moves(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    moves = {entry["move"]: entry for entry in data["moves"]}
+    type_id = constant_ids(session, "PBTypes", {entry["type"] for entry in moves.values()})
+    wrong: list[str] = []
+    cut_names: list[str] = []
+    read = 0
+    for batch in batches(list(moves), SCREEN_MOVES_BATCH):
+        for name, listed, detail, relearned, fought, cut in eval_json(
+            session, screen_moves_source(batch)
+        ):
+            read += 1
+            if any(cut):
+                cut_names.append(name)
+            entry = moves[name]
+            pp = f"{entry['pp']}/{entry['pp']}"
+            accuracy = "---" if entry["accuracy"] == 0 else str(entry["accuracy"])
+            power = None if entry["power"] is None else shown_power(entry["power"])
+            kind = [type_id[entry["type"]]]
+            description = [entry["description"]]
+            seen = {
+                "summary list": (listed[0], listed[1]),
+                "summary detail": (detail[0], detail[1], detail[2]),
+                "relearner": tuple(relearned),
+                "battle": (fought[0], fought[1], fought[2]),
+            }
+            wanted = {
+                "summary list": (kind, [pp]),
+                "summary detail": (
+                    [power or detail[0][0], accuracy],
+                    [entry["category"]],
+                    description,
+                ),
+                "relearner": (
+                    kind,
+                    [pp],
+                    [power or relearned[2][0], accuracy],
+                    [entry["category"]],
+                    description,
+                ),
+                "battle": (kind, kind, [pp]),
+            }
+            if name in NOT_ON_BUTTONS:
+                del seen["battle"]
+            for screen, values in seen.items():
+                if list(values) != list(wanted[screen]):
+                    mismatch(result, wrong, f"{name} {screen} {values}, data {wanted[screen]}")
+    result.expect(
+        not wrong and read == len(moves),
+        f"{read} moves on the summary's list and detail, the relearner and the battle's buttons "
+        f"against the data file (type, PP, power, accuracy, category, description), "
+        f"{len(wrong)} differ",
+    )
+    result.see(
+        f"{len(cut_names)} descriptions run past the five lines the summary and the relearner "
+        f"show, so their end is cut: {', '.join(cut_names)}"
+    )
+
+
+def check_screen_machines(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    descriptions = {entry["move"]: entry["description"] for entry in data["moves"]}
+    machines = eval_json(session, SCREEN_MACHINES_SOURCE)
+    wrong: list[str] = []
+    official = 0
+    for item, move, bag, mart, own in machines:
+        wanted = descriptions.get(move, own)
+        official += move in descriptions
+        if bag != wanted or mart != wanted:
+            mismatch(result, wrong, f"{item} ({move}) bag {bag!r}, mart {mart!r}, want {wanted!r}")
+    result.expect(
+        machines and not wrong,
+        f"{len(machines)} TMs and HMs in the bag and the mart describe the move they teach "
+        f"({official} official, from the data file), {len(wrong)} differ",
+    )
+    taught = {item: (move, bag) for item, move, bag, *_ in machines}
+    move, bag = taught.get(CUT_MACHINE, (None, None))
+    result.expect(
+        move == "CUT" and bag == descriptions["CUT"],
+        f"{CUT_MACHINE} teaches {move} and reads {bag!r}",
+    )
+
+
+def check_screens(session: Session, result: CheckResult) -> None:
+    data = official_data()
+    random_types = eval_json(session, f"{SCREEN_HELPER_SOURCE}\nrandom_types_enabled?")
+    result.expect(random_types is False, f"random types {'on' if random_types else 'off'}")
+    check_screen_species(session, result, data)
+    check_screen_moves(session, result, data)
+    check_screen_machines(session, result, data)
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -659,6 +1066,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "official": check_official,
     "draw": check_draw,
     "draw-reload": check_draw_reload,
+    "screens": check_screens,
 }
 
 
