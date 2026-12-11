@@ -101,6 +101,17 @@ The package blocks evolutions out of official Gen 1–7 at `pbCheckEvolutionEx` 
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
+### pkmn/site: hold series 1's rules as settings
+
+Series 2's rules are settings the site holds as data, edited by admins and drawn on the series page ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series), "Settings"); series 1 has none, so its page shows only the written rulebook and its league reads constants in `shared/league.ts`. Convert series 1's rulebook ([Series 1 Rules](../pkmn/series/1/reference/rules.md)) into the same settings (owner, 2026-12-11), to be taken up once the series 2 idea is done.
+
+**Do:**
+- [ ] Give series 1 a settings version holding its rulebook's numbers and switches, extending the settings structure where series 1 has a rule series 2 lacks, and show it on series 1's page.
+- [ ] Make series 1's league and cup read their constants from its settings, with no change to any result already recorded.
+- [ ] Drive it through `verify-site`.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/1/`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building
