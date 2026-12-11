@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -338,6 +339,12 @@ NICKNAMES_PARTY_ROOM = 5
 NICKNAMES_REQUIRED = (
     "Cada Pokémon necesita un mote: no puede quedarse en blanco ni llamarse como su especie."
 )
+AUTOSAVE_LINE = "package autosave ready"
+AUTOSAVE_SAVED_LINE = re.compile(r"package autosave (\d+|failed) into (.+) after (.+)$")
+AUTOSAVE_PARTY_ROOM = 5
+AUTOSAVE_WAIT_SECONDS = 10.0
+AUTOSAVE_QUIET_SECONDS = 2.0
+AUTOSAVE_POLL_SECONDS = 0.25
 
 GROUPS = {
     "newgame": (
@@ -357,6 +364,7 @@ GROUPS = {
         "nuzlocke",
         "captures",
         "nicknames",
+        "autosave",
     )
 }
 
@@ -3470,6 +3478,224 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(before_party == after_party, f"party {before_party} → {after_party} put back")
 
 
+AUTOSAVE_SETUP_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+scene = PokeBattle_DebugSceneNoGraphics.new
+PokeBattle_Battle.send(:alias_method, :z_check_autosave_battle, :z_autosave_start_battle)
+PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = $z_check_decision }
+victim = make.call(:PIKACHU, 5)
+victim.name = "Autoguardado"
+$Trainer.party.push(victim)
+$z_check_autosave = {
+  "victim" => victim,
+  "deaths" => $PokemonGlobal.z_deaths,
+  "badges" => $Trainer.badges.clone,
+  "fight" => lambda do |trainer, ending, shiny|
+    foe = make.call(:RATTATA, 5)
+    foe.makeShiny if shiny
+    made = PokeBattle_Battle.new(scene, [make.call(:PIKACHU, 5)], [foe], $Trainer,
+                                 trainer ? PokeBattle_Trainer.new("B", 1) : nil)
+    $z_check_decision = ending
+    made.pbStartBattle(false)
+  end
+}
+[ZAutosave.saves, ZAutosave.due.dup]
+"""
+
+AUTOSAVE_READ_SOURCE = """
+path = ZAutosave.save_file
+objects = []
+File.open(path, "rb") { |io| objects << Marshal.load(io) until io.eof? }
+trainer = objects.find { |o| o.is_a?(PokeBattle_Trainer) }
+system = objects.find { |o| o.is_a?(Game_System) }
+global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+victim = $z_check_autosave["victim"]
+kept = trainer.party.find { |mon| mon.personalID == victim.personalID && mon.name == victim.name }
+{
+  "path" => path,
+  "saved_count" => system.save_count,
+  "live_count" => $game_system.save_count,
+  "saved_deaths" => global.z_deaths,
+  "live_deaths" => $PokemonGlobal.z_deaths,
+  "saved_badges" => trainer.numbadges,
+  "live_badges" => $Trainer.numbadges,
+  "victim" => kept ? [kept.hp, kept.z_dead == true] : nil,
+  "last_save" => File.open("LastSave.dat", "rb") { |io| io.read }.split("\n", -1)
+}
+"""
+
+AUTOSAVE_CLEANUP_SOURCE = """
+state = $z_check_autosave
+if state
+  $Trainer.party.delete_if { |mon| mon.equal?(state["victim"]) }
+  $PokemonGlobal.z_deaths = state["deaths"]
+  $Trainer.badges.replace(state["badges"])
+end
+if PokeBattle_Battle.method_defined?(:z_check_autosave_battle)
+  PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_autosave_battle)
+  PokeBattle_Battle.send(:remove_method, :z_check_autosave_battle)
+end
+interpreter = $game_system.map_interpreter
+if interpreter.singleton_methods.include?("running?")
+  (class << interpreter; self; end).send(:remove_method, :running?)
+end
+$z_check_autosave = nil
+ZAutosave.due.clear
+pbSave
+"""
+
+AUTOSAVE_BLOCK_SOURCE = """
+interpreter = $game_system.map_interpreter
+(class << interpreter; self; end).send(:define_method, :running?) { true }
+$z_check_autosave["fight"].call(false, 3, false)
+ZAutosave.due.dup
+"""
+
+AUTOSAVE_UNBLOCK_SOURCE = """
+interpreter = $game_system.map_interpreter
+(class << interpreter; self; end).send(:remove_method, :running?)
+ZAutosave.due.dup
+"""
+
+AUTOSAVE_GYM_SOURCE = """
+index = $Trainer.badges.index { |badge| !badge }
+$Trainer.badges[index] = true
+[index, ZAutosave.due.dup]
+"""
+
+AUTOSAVE_STEPS: tuple[tuple[str, str, list[str] | None], ...] = (
+    ("a party Pokémon faints", '$z_check_autosave["victim"].hp = 0', ["death"]),
+    ("a wild battle, fled", '$z_check_autosave["fight"].call(false, 3, false)', ["wild battle"]),
+    (
+        "a wild Pokémon caught",
+        '$z_check_autosave["fight"].call(false, 4, false)',
+        ["wild battle", "capture"],
+    ),
+    (
+        "a shiny met, fled",
+        '$z_check_autosave["fight"].call(false, 3, true)',
+        ["wild battle", "shiny"],
+    ),
+    ("a trainer beaten", '$z_check_autosave["fight"].call(true, 1, false)', ["trainer beaten"]),
+    ("a trainer lost to", '$z_check_autosave["fight"].call(true, 2, false)', ["blackout"]),
+    ("a badge won", AUTOSAVE_GYM_SOURCE, None),
+)
+
+
+def autosave_count(session: Session) -> int:
+    return eval_json(session, "ZAutosave.saves")
+
+
+def wait_for_autosave(session: Session, before: int, seconds: float) -> int:
+    deadline = time.monotonic() + seconds
+    while True:
+        count = autosave_count(session)
+        if count != before or time.monotonic() >= deadline:
+            return count
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def autosave_lines(session: Session, since: int) -> list[tuple[str, str, str]]:
+    lines = log_lines(session, "package autosave ")[since:]
+    return [
+        (m.group(1), m.group(2), m.group(3))
+        for line in lines
+        if (m := AUTOSAVE_SAVED_LINE.search(line))
+    ]
+
+
+def check_autosave_saved(
+    session: Session,
+    result: CheckResult,
+    label: str,
+    before: int,
+    kinds: list[str],
+    since: int,
+) -> int:
+    after = wait_for_autosave(session, before, AUTOSAVE_WAIT_SECONDS)
+    saved = autosave_lines(session, since)
+    read = eval_json(session, AUTOSAVE_READ_SOURCE)
+    joined = ", ".join(kinds)
+    result.expect(
+        after == before + 1 and [kind for _, _, kind in saved] == [joined],
+        f"{label}: one autosave ({before} → {after}) logged after {[k for _, _, k in saved]}",
+    )
+    result.expect(
+        read["saved_count"] == read["live_count"]
+        and read["saved_deaths"] == read["live_deaths"]
+        and read["saved_badges"] == read["live_badges"],
+        f"{label}: {read['path']} holds the live game (save count {read['saved_count']}/"
+        f"{read['live_count']}, deaths {read['saved_deaths']}/{read['live_deaths']}, badges "
+        f"{read['saved_badges']}/{read['live_badges']})",
+    )
+    result.expect(
+        read["last_save"][1:] in ([], [""]),
+        f"{label}: LastSave.dat {read['last_save']} points Continuar at the slot, not an autosave",
+    )
+    return after
+
+
+def check_autosave(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, AUTOSAVE_LINE))
+    result.expect(count == 1, f"{count} '{AUTOSAVE_LINE}' log lines")
+    ready = eval_json(
+        session,
+        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, $Trainer.party.size]",
+    )
+    if ready[0] is not True or ready[1] is not True or ready[2] is not True:
+        raise CheckError(f"no game set up by the package idle on a map: {ready[:3]}")
+    if eval_json(session, "$Trainer.badges.all? { |badge| badge }") is True:
+        raise CheckError("every badge is held: the check sets one more")
+    if ready[3] > AUTOSAVE_PARTY_ROOM:
+        raise CheckError(f"the party holds more than {AUTOSAVE_PARTY_ROOM}: the check adds 1")
+    start = autosave_count(session)
+    settled = wait_for_autosave(session, start, AUTOSAVE_QUIET_SECONDS)
+    if settled != start:
+        result.see(f"an autosave already due was taken first ({start} → {settled})")
+    try:
+        before, due = eval_json(session, AUTOSAVE_SETUP_SOURCE)
+        result.expect(due == [], f"nothing due after adding a Pokémon to the party: {due}")
+        quiet = wait_for_autosave(session, before, AUTOSAVE_QUIET_SECONDS)
+        result.expect(
+            quiet == before,
+            f"no event, no autosave in {AUTOSAVE_QUIET_SECONDS:.0f} s ({before} → {quiet})",
+        )
+        for label, source, kinds in AUTOSAVE_STEPS:
+            since = len(log_lines(session, "package autosave "))
+            answer = eval_json(session, f"{source}\nZAutosave.due.dup")
+            if kinds is None:
+                kinds = ["gym"]
+            else:
+                result.expect(answer == kinds, f"{label}: due {answer}")
+            before = check_autosave_saved(session, result, label, before, kinds, since)
+        read = eval_json(session, AUTOSAVE_READ_SOURCE)
+        result.expect(
+            read["victim"] == [0, True],
+            f"the fainted Pokémon is saved dead: HP and mark {read['victim']}",
+        )
+        since = len(log_lines(session, "package autosave "))
+        due = eval_json(session, AUTOSAVE_BLOCK_SOURCE)
+        held = wait_for_autosave(session, before, AUTOSAVE_QUIET_SECONDS)
+        result.expect(
+            due == ["wild battle"] and held == before,
+            f"a wild battle while an event runs: due {due}, no autosave until it ends "
+            f"({before} → {held})",
+        )
+        eval_json(session, AUTOSAVE_UNBLOCK_SOURCE)
+        check_autosave_saved(session, result, "the event ended", before, ["wild battle"], since)
+    finally:
+        cleaned = eval_json(session, AUTOSAVE_CLEANUP_SOURCE)
+        result.see(f"party, deaths and badges put back and saved again ({cleaned})")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -3489,6 +3715,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nuzlocke": check_nuzlocke,
     "captures": check_captures,
     "nicknames": check_nicknames,
+    "autosave": check_autosave,
 }
 
 

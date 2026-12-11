@@ -108,6 +108,10 @@ module ZBridge
     @refusing_saves ? REFUSED_SAVE_FOLDER : save_dir
   end
 
+  def self.saves_refused?
+    @refusing_saves == true
+  end
+
   def self.refuse_saves
     @refusing_saves = true
     log("no save folder in #{LAUNCH_FILE}: saves refused, save folder moved to the game folder")

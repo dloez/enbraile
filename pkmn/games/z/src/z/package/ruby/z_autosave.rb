@@ -1,0 +1,106 @@
+module ZAutosave
+  DEATH = "death"
+  CAPTURE = "capture"
+  SHINY = "shiny"
+  WILD_BATTLE = "wild battle"
+  TRAINER_BEATEN = "trainer beaten"
+  BLACKOUT = "blackout"
+  GYM = "gym"
+  WON = 1
+  LOST = 2
+  CAUGHT = 4
+
+  @due = []
+  @saves = 0
+  @failing = false
+  @badge_trainer = nil
+  @badges = 0
+
+  def self.install
+    install_hooks
+    ZPackage.log("autosave ready: the player's slot saved after each event")
+  end
+
+  def self.on?
+    ZPackage.applied?
+  end
+
+  def self.due
+    @due
+  end
+
+  def self.saves
+    @saves
+  end
+
+  def self.event(kind)
+    return unless on?
+    @due.push(kind) unless @due.include?(kind)
+    ZPackage.log("autosave due: #{kind}")
+  end
+
+  def self.battle_events(battle, decision)
+    if battle.opponent
+      event(TRAINER_BEATEN) if decision == WON
+    else
+      event(WILD_BATTLE)
+      event(SHINY) if battle.party2.compact.any? { |pokemon| pokemon.isShiny? }
+      event(CAPTURE) if decision == CAUGHT
+    end
+    event(BLACKOUT) if decision == LOST
+  end
+
+  def self.badges_changed
+    return unless $Trainer
+    count = $Trainer.numbadges
+    if @badge_trainer.equal?($Trainer)
+      event(GYM) if count > @badges
+    else
+      @badge_trainer = $Trainer
+    end
+    @badges = count
+  end
+
+  def self.saves_refused?
+    defined?(ZBridge) && ZBridge.respond_to?(:saves_refused?) && ZBridge.saves_refused?
+  end
+
+  def self.save_file
+    slot = $game_variables[99]
+    RTP.getSaveFileName(slot > 1 ? "Game_#{slot}.rxdata" : "Game.rxdata")
+  end
+
+  def self.map_update
+    return unless on?
+    badges_changed
+    return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle
+    kinds = @due.join(", ")
+    if saves_refused?
+      @due = []
+      ZPackage.log("autosave skipped, saves refused: #{kinds}")
+      return
+    end
+    saved = send(:pbSave)
+    if saved
+      @due = []
+      @saves += 1
+      @failing = false
+      ZPackage.log("autosave #{@saves} into #{save_file} after #{kinds}")
+    elsif !@failing
+      @failing = true
+      ZPackage.log("autosave failed into #{save_file} after #{kinds}")
+    end
+  end
+
+  def self.install_hooks
+    PokeBattle_Battle.class_eval do
+      alias_method :z_autosave_start_battle, :pbStartBattle
+      def pbStartBattle(canlose = false)
+        decision = z_autosave_start_battle(canlose)
+        ZAutosave.battle_events(self, decision)
+        decision
+      end
+    end
+    Events.onMapUpdate += proc { |_sender, _e| ZAutosave.map_update }
+  end
+end

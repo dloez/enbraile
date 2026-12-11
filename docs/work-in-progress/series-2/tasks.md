@@ -2,24 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Autosave series 2 right after each event
-
-The game autosaves right after every event the sync entry will send, so a reload never goes back past one ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site").
-
-**Do:**
-- [ ] Autosave right after every event the sync entry will send (capture, death, shiny, gym, wild battle, trainer beaten, blackout; the reward and the egg through the same call once their entries add them), into the player's save slot.
-- [ ] Settle from the game first: whether the load screen still lets a player choose the older manual save over `Game_autosave.rxdata`, since if so `pbAutoSave` alone does not meet "into the player's save slot" ([Saves](../../pkmn/games/z/reference/saves.md)); and what a save taken inside a battle or an event call resumes into, since a save made mid-event re-runs the command on load in Añil.
-- [ ] Add `z check` runs for the autosave.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: the owner loses a Pokémon, reloads, and finds it still dead.
-- Reuse: `pbAutoSave` ([Saves](../../pkmn/games/z/reference/saves.md)).
-- Neighbors: [Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke); the sync entry's outbox.
-- Forbidden: Z's Nuzlocke mode switched on.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Hold the story party to the strong Pokémon limit
 
 The rulebook holds the story's party to at most 2 Pokémon of 550 to 600 base stat total, counted by current form, a Mega by its base form (package) ([Series 2 Rules → Strong Pokémon](../../pkmn/series/2/reference/rules.md#strong-pokémon)), from the settings' `strongFrom` and `strongPerTeam`. A third goes to the PC (owner, 2026-12-11; the rulebook's same section).
@@ -95,7 +77,6 @@ Right after each gym, a menu offers the rewards the settings allow and grants th
 - Forbidden: a reward granted without the menu, or eggs stocked at the start; a reward or its first gym in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Autosave series 2 right after each event
 
 ## Roll shinies at series 2's odds
 
@@ -230,7 +211,7 @@ After each autosave the game sends its events since the last confirmed one and i
 - Forbidden: the site parsing Z's Marshal saves; a request that blocks the game.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Build each player's game on the site; Autosave series 2 right after each event; Roll shinies at series 2's odds
+**After:** Build each player's game on the site; Roll shinies at series 2's odds
 
 ## Scope the admin's tools for a player's game
 
@@ -469,4 +450,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Autosave series 2 right after each event; Hold the story party to the strong Pokémon limit; Cap levels per gym; Make shops, crafting and prizes follow the rules; Pick a gym reward in the game; Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item
+**After:** Hold the story party to the strong Pokémon limit; Cap levels per gym; Make shops, crafting and prizes follow the rules; Pick a gym reward in the game; Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item

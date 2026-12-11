@@ -24,6 +24,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
+  AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -90,6 +92,7 @@ module ZPackage
     limit_captures
     force_nicknames
     fit_move_text
+    autosave_after_events
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -185,6 +188,13 @@ module ZPackage
   rescue Exception => error
     log_exception("move descriptions", error)
     raise sprintf(MOVE_TEXT_ERROR, error.message)
+  end
+
+  def self.autosave_after_events
+    ZAutosave.install
+  rescue Exception => error
+    log_exception("autosave", error)
+    raise sprintf(AUTOSAVE_ERROR, error.message)
   end
 
   def self.applied?

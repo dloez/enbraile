@@ -10,7 +10,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **Only Gen 1–7 (package).** Every random Pokémon (wild, trainer, gift, starter and egg) is a Gen 1–7 species in an official Gen 1–7 form, Alolan forms included; every random move and ability is an official Gen 1–7 one. No evolution into Gen 8 or later. None of Pokémon Z's own species, forms, moves or abilities.
 - **No Z-Moves.**
 - **The game and the site talk to each other (package).** The game reports what happens as it happens, grants rewards as they are earned, and pulls the series' settings from the site.
-- **The game autosaves locally (package),** and its saves are sent to the site as the player's snapshots, which the site also keeps as backups.
+- **The game autosaves locally (package),** into the player's own save slot, right after every death, capture, shiny met, wild battle, trainer beaten, badge and blackout, once the battle and any event around it have ended; its saves are sent to the site as the player's snapshots, which the site also keeps as backups.
 - **"The Pokémon League" means Pokémon Z's finale, its 8 fights through to the credits:** at El Arma Definitiva the Reyes Eternos Tornasola, Aure and Primula, then Malvo and Malvo "del linaje Rojo"; then in its heart Alca, "el Arma Definitiva" (a double battle) and Alca once more, one Pokémon against one. Pokémon Z's Elite Four, which comes after gym 6, is plain story.
 
 ## Randomizer
