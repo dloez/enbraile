@@ -69,6 +69,7 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **One capture per map starts at the first Poké Ball, and a first encounter fled, won or lost uses the map, as in series 1.** Both are series 1's rules, which carry over where the meeting did not change them (above); how the package holds them is in [Package Design → One Capture per Map](../../../games/z/explanation/package-design.md#one-capture-per-map). _(owner, 2026-12-10, series 1's rules carried; written into the rulebook by Claude, 2026-12-11)_
 - **Closing the game mid-battle is left to the players' honour; the package does not record a battle as started.** The autosave waits for the battle to end ([Package Design → The Autosave](../../../games/z/explanation/package-design.md#the-autosave)). _(owner, 2026-12-11)_
 - **The level caps are each gym leader's highest level in Pokémon Z's data, with no cap after gym 12** ([Rules → Level Cap](../reference/rules.md#level-cap)). The rule names the leader's highest level as each cap's default; the figures are read from `Data/trainers.dat` ([Level Caps](../../../games/z/reference/level-caps.md#each-leaders-highest-level)) and are the settings' defaults, and an unset cap still means the leader's level. _(Claude, 2026-12-11, from the rule's default)_
+- **An item banned from the random item pools is banned from the marts too.** The marts had kept the wings, the power items and the EV berries, which the pools leave out. _(owner, 2026-12-12)_
 
 ## Open
 

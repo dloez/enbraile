@@ -89,6 +89,7 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 - **At most one of each competitive item bought (package)** in any shop, as in series 1 ([Series 1 Rules → Rules in Every Battle](../../1/reference/rules.md#rules-in-every-battle)).
 - **No breeding.**
 - **No changing EVs or IVs** by any means; mints are allowed.
+- **What the random items leave out, no mart sells (package):** every item kept out of item balls and random held items (the Poción Brillante, the vitamins and every other IV or EV item) is off the marts' shelves too.
 - **Crafting recipes and Battle Tower prizes that break a rule are removed (package):** shiny potions, IV and EV items, Pokémon outside the rules, mints and Mega Stones. The rest stays as Pokémon Z has it.
 
 ## The League
