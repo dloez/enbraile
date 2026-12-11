@@ -227,6 +227,13 @@ NEST_HANDLER_SPECIES = ("URSARING", "FURFROU")
 NEST_FIGHT_SWITCH = 482
 NEST_PRIZE_DRAWS = 20
 NEST_ITEM = re.compile(r"PBItems::(\w+)|:(\w+)")
+ABILITIES_LINE = "package abilities added"
+ABILITY_FLINCH_USES = 500
+ABILITY_FORCED_USES = 20
+ABILITY_FLINCH_MARGIN = 0.05
+ABILITY_WEATHERS = ("PRIMORDIALSEA", "DESOLATELAND")
+ABILITY_DOUBLE_HIT = "DOUBLEKICK"
+ABILITY_FLINCH_MOVE = "DOUBLEIRONBASH"
 
 GROUPS = {
     "newgame": (
@@ -241,6 +248,7 @@ GROUPS = {
         "random-pools",
         "random-items",
         "advanced-dex",
+        "abilities",
     )
 }
 
@@ -1945,6 +1953,273 @@ def check_nests(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{NESTS_LINE}' log lines")
 
 
+ABILITIES_SOURCE = """
+$z_check_log = []
+$z_check_flinches = 0
+$z_check_hits = 0
+scene = PokeBattle_DebugSceneNoGraphics.new
+def scene.pbDisplayMessage(msg, brief = false)
+  $z_check_log.push(msg.to_s)
+end
+def scene.pbDisplayPausedMessage(msg)
+  $z_check_log.push(msg.to_s)
+end
+[:pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+  scene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+battle = lambda do |species, levels|
+  parties = [[], []]
+  species.each_with_index { |name, index| parties[index % 2].push(make.call(name, levels[index])) }
+  made = PokeBattle_Battle.new(scene, parties[0], parties[1], PokeBattle_Trainer.new("A", 1), PokeBattle_Trainer.new("B", 1))
+  made.doublebattle = true
+  made.internalbattle = false
+  scene.pbStartBattle(made)
+  4.times do |index|
+    battler = made.battlers[index]
+    battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
+    battler.ability = 0
+    battler.item = 0
+  end
+  $z_check_log = []
+  made
+end
+ability = lambda { |name| getConst(PBAbilities, name) }
+item = lambda { |name| getConst(PBItems, name) }
+use = lambda { |made, user, move, target| made.battlers[user].pbUseMoveSimple(getConst(PBMoves, move), -1, target) }
+snorlax = [:SNORLAX, :SNORLAX, :SNORLAX, :SNORLAX]
+level = [50, 50, 50, 50]
+results = {}
+[[:PRIMORDIALSEA, :EMBER, :HEAVYRAIN], [:DESOLATELAND, :WATERGUN, :HARSHSUN]].each do |name, move, weather|
+  results[name.to_s] = [true, false].map do |held|
+    made = battle.call(snorlax, level)
+    made.battlers[1].ability = held ? ability.call(name) : 0
+    made.battlers[1].pbAbilitiesOnSwitchIn(true)
+    set = made.weather
+    hp = made.battlers[1].hp
+    use.call(made, 0, move, 1)
+    after = made.weather
+    made.battlers[1].ability = 0
+    made.pbPrimordialWeather
+    [set == getConst(PBWeather, weather), hp - made.battlers[1].hp, after == set, made.weather, $z_check_log.dup]
+  end
+end
+results["z_own_weather"] = [:PRIMORDIALSEA, :DESOLATELAND, :DELTASTREAM].map do |name|
+  made = battle.call(snorlax, level)
+  made.battlers[1].ability = ability.call(name)
+  made.battlers[1].pbAbilitiesOnSwitchIn(true)
+  set = made.weather
+  made.z_abilities_primordial_weather
+  [name.to_s, set, made.weather]
+end
+results["DELTASTREAM"] = [true, false].map do |held|
+  made = battle.call([:SNORLAX, :SNORLAX, :SNORLAX, :PIDGEY], level)
+  made.battlers[1].ability = held ? ability.call(:DELTASTREAM) : 0
+  made.battlers[1].pbAbilitiesOnSwitchIn(true)
+  set = made.weather
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :ROCKTHROW)))
+  modifier = move.pbTypeModifier(move.type, made.battlers[0], made.battlers[3])
+  made.battlers[1].ability = 0
+  made.pbPrimordialWeather
+  [set == getConst(PBWeather, :STRONGWINDS), modifier, made.weather]
+end
+results["AROMAVEIL"] = [true, false].map do |held|
+  made = battle.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:AROMAVEIL) : 0
+  use.call(made, 1, :TAUNT, 2)
+  [made.battlers[2].effects[PBEffects::Taunt], $z_check_log.dup]
+end
+results["FLOWERVEIL"] = [true, false].map do |held|
+  made = battle.call([:SNORLAX, :SNORLAX, :BULBASAUR, :SNORLAX], level)
+  made.battlers[0].ability = held ? ability.call(:FLOWERVEIL) : 0
+  use.call(made, 1, :THUNDERWAVE, 2)
+  use.call(made, 1, :GROWL, -1)
+  [made.battlers[2].status, made.battlers[2].stages[PBStats::ATTACK], made.battlers[0].stages[PBStats::ATTACK], $z_check_log.dup]
+end
+results["SWEETVEIL"] = [true, false].map do |held|
+  made = battle.call([:SNORLAX, :SNORLAX, :MACHOP, :SNORLAX], level)
+  made.battlers[0].ability = held ? ability.call(:SWEETVEIL) : 0
+  use.call(made, 1, :SPORE, 2)
+  [made.battlers[2].status, $z_check_log.dup]
+end
+results["MAGICIAN"] = [true, false].map do |held|
+  made = battle.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:MAGICIAN) : 0
+  made.battlers[1].item = item.call(:LEFTOVERS)
+  use.call(made, 0, :TACKLE, 1)
+  [made.battlers[0].item == item.call(:LEFTOVERS), made.battlers[1].item, $z_check_log.dup]
+end
+results["SYMBIOSIS"] = [true, false].map do |held|
+  made = battle.call(snorlax, level)
+  made.battlers[2].ability = held ? ability.call(:SYMBIOSIS) : 0
+  made.battlers[2].item = item.call(:LEFTOVERS)
+  made.battlers[0].item = item.call(:SITRUSBERRY)
+  made.battlers[0].pbConsumeItem
+  [made.battlers[0].item == item.call(:LEFTOVERS), made.battlers[2].item, $z_check_log.dup]
+end
+bash = lambda do |move, uses, roll|
+  made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  target = made.battlers[1]
+  def target.pbFlinch(attacker)
+    $z_check_flinches += 1
+    super
+  end
+  def made.pbJudgeCheckpoint(attacker, move = 0)
+    $z_check_hits += 1
+  end
+  if roll
+    made.instance_variable_set(:@z_check_roll, roll)
+    def made.pbRandom(x)
+      @z_check_roll == :low ? 0 : x - 1
+    end
+  end
+  $z_check_flinches = 0
+  $z_check_hits = 0
+  uses.times do
+    target.hp = target.totalhp
+    target.effects[PBEffects::Flinch] = false
+    use.call(made, 0, move, 1)
+  end
+  data = PBMoveData.new(getConst(PBMoves, move))
+  kings_rock = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).canKingsRock?
+  [format("%03X", data.function), data.addlEffect, uses, $z_check_hits, $z_check_flinches, kings_rock]
+end
+results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {uses}, nil), bash.call(:DOUBLEIRONBASH, {forced}, :low),
+                             bash.call(:DOUBLEIRONBASH, {forced}, :high), bash.call(:DOUBLEKICK, {forced}, :low)]
+results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, description|
+  [name, getConst(PBAbilities, name), PBAbilities.getName(id), pbGetMessage(MessageTypes::AbilityDescs, id)]
+end
+results["max_value"] = PBAbilities.maxValue
+results["unnamed"] = ((ZOfficialData::ADDED_ABILITIES.map { |row| row[1] }.min)..PBAbilities.maxValue).select { |id| PBAbilities.getName(id).to_s == "" }
+results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS]
+results["items"] = [item.call(:LEFTOVERS)]
+results
+"""
+
+
+def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:
+    data = official_data()
+    added = data["added_abilities"]
+    wanted = [[a["ability"], a["id"], a["name"], a["description"]] for a in added]
+    result.expect(
+        read["registered"] == wanted,
+        f"{len(read['registered'])} abilities added in game with the data file's ids, names and texts: "
+        + ", ".join(f"{name} {number}" for name, number, *_ in read["registered"]),
+    )
+    ids = {a["id"] for a in added}
+    free = [n for n in range(min(ids), data["ability_max_value"] + 1) if n not in ids]
+    result.expect(
+        read["max_value"] == data["ability_max_value"] and read["unnamed"] == free,
+        f"PBAbilities.maxValue {read['max_value']}, data {data['ability_max_value']}; "
+        f"{len(read['unnamed'])} ids from {min(ids)} on with no name",
+    )
+
+
+def check_ability_effects(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep, paralysis = read["statuses"]
+    (leftovers,) = read["items"]
+    for name in ABILITY_WEATHERS:
+        (set_, damage, kept, after, log), (control_set, control_damage, *_) = read[name]
+        result.expect(
+            set_ and damage == 0 and kept and after == 0 and not control_set and control_damage > 0,
+            f"{name} held by the foe's first Pokémon: weather set {set_}, the move it blocks dealt "
+            f"{damage} (without it {control_damage}), weather kept after the move {kept}, "
+            f"ended when it left ({after}): {' / '.join(log)}",
+        )
+    own = read["z_own_weather"]
+    result.expect(
+        all(set_ != 0 and after == 0 for _, set_, after in own),
+        "Z's own pbPrimordialWeather ends the weather of a holder that is not battler 0: "
+        + ", ".join(f"{name} {set_} to {after}" for name, set_, after in own),
+    )
+    (winds, windy, after), (calm, still, _) = read["DELTASTREAM"]
+    result.expect(
+        winds and not calm and windy * 2 == still and after == 0,
+        f"DELTASTREAM: winds set {winds}, Rock Throw on Pidgey's modifier {windy} "
+        f"(without it {still}), ended when it left ({after})",
+    )
+    (taunt, log), (control_taunt, _) = read["AROMAVEIL"]
+    result.expect(
+        taunt == 0 and control_taunt > 0,
+        f"AROMAVEIL: the ally's Taunt turns {taunt} (without it {control_taunt}): {' / '.join(log)}",
+    )
+    (status, ally, own_stage, log), (control_status, control_ally, *_) = read["FLOWERVEIL"]
+    result.expect(
+        status == 0
+        and ally == 0
+        and own_stage == -1
+        and control_status == paralysis
+        and control_ally == -1,
+        f"FLOWERVEIL: the Grass ally's status {status} and Attack stage {ally} "
+        f"(without it {control_status} and {control_ally}), its non-Grass holder's {own_stage}: "
+        f"{' / '.join(log)}",
+    )
+    (asleep, log), (control_asleep, _) = read["SWEETVEIL"]
+    result.expect(
+        asleep == 0 and control_asleep == sleep,
+        f"SWEETVEIL: the ally's status after Spore {asleep} (without it {control_asleep}): {' / '.join(log)}",
+    )
+    for name in ("MAGICIAN", "SYMBIOSIS"):
+        (taken, left, log), (control_taken, control_left, _) = read[name]
+        result.expect(
+            taken and left == 0 and not control_taken and control_left == leftovers,
+            f"{name}: Leftovers passed {taken}, its holder keeps {left} "
+            f"(without it {control_taken}, {control_left}): {' / '.join(log)}",
+        )
+
+
+def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
+    move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
+    chance = move["effect_chance"]
+    real, low, high, control = read[ABILITY_FLINCH_MOVE]
+    function, effect, uses, hits, flinches, _ = real
+    rate = flinches / hits if hits else 0
+    result.expect(
+        function == move["function"]
+        and effect == chance
+        and hits == 2 * uses
+        and abs(rate - chance / 100) <= ABILITY_FLINCH_MARGIN,
+        f"{ABILITY_FLINCH_MOVE} function {function}, effect chance {effect}: {uses} uses hit {hits} times "
+        f"and flinched {flinches} ({rate:.1%} a hit, data {chance}%)",
+    )
+    result.expect(
+        not real[5] and control[5],
+        f"King's Rock adds a flinch to {ABILITY_FLINCH_MOVE} {real[5]}, "
+        f"to {ABILITY_DOUBLE_HIT} {control[5]}",
+    )
+    result.expect(
+        low[3] == 2 * low[2] and low[4] == low[3] and high[4] == 0,
+        f"{ABILITY_FLINCH_MOVE} with every roll lowest: {low[4]} flinches in {low[3]} hits; "
+        f"highest: {high[4]} in {high[3]}",
+    )
+    result.expect(
+        control[3] == 2 * control[2] and control[4] == 0,
+        f"{ABILITY_DOUBLE_HIT} ({control[0]}) with every roll lowest: {control[4]} flinches in {control[3]} hits",
+    )
+
+
+def check_abilities(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, ABILITIES_LINE))
+    result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
+    if eval_json(session, "!!$PokemonGlobal") is not True:
+        raise CheckError("no game is loaded")
+    source = ABILITIES_SOURCE.replace("{uses}", str(ABILITY_FLINCH_USES)).replace(
+        "{forced}", str(ABILITY_FORCED_USES)
+    )
+    read = eval_json(session, source)
+    check_ability_registry(result, read)
+    check_ability_effects(result, read)
+    check_ability_flinch(result, read)
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -1959,6 +2234,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "random-items": check_random_items,
     "advanced-dex": check_advanced_dex,
     "nests": check_nests,
+    "abilities": check_abilities,
 }
 
 

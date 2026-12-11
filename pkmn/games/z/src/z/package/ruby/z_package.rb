@@ -4,6 +4,8 @@ module ZPackage
   SETTINGS_FILE = ZPackageVersion::SETTINGS_FILE
   SETTINGS_ERROR = "Error del paquete de la Randomlocke: no se pudieron leer los ajustes de %s (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  ABILITIES_ERROR = "Error del paquete de la Randomlocke: no se pudieron añadir las habilidades oficiales (%s). " \
+                    "Vuelve a descargar el juego de la Randomlocke."
   OFFICIAL_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar los datos oficiales (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
   DRAW_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el sorteo de Pokémon (%s). " \
@@ -67,6 +69,7 @@ module ZPackage
     return if @installed || !scripts_loaded?
     @installed = true
     read_settings
+    add_abilities
     apply_official_data
     prepare_draw
     limit_evolutions
@@ -90,6 +93,13 @@ module ZPackage
   rescue Exception => error
     log_exception("read settings", error)
     raise sprintf(SETTINGS_ERROR, SETTINGS_FILE, error.message)
+  end
+
+  def self.add_abilities
+    ZAbilities.install
+  rescue Exception => error
+    log_exception("abilities", error)
+    raise sprintf(ABILITIES_ERROR, error.message)
   end
 
   def self.apply_official_data

@@ -2,25 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Add the official abilities and Double Iron Bash's flinch Z lacks
-
-Every official ability a species-form has in Gen 7 works in the game, and Double Iron Bash flinches 30% of the time as it does officially, so the species-forms that keep Z's own ability list or lack one ability get their official ones ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
-
-**Do:**
-- [ ] Add the 28 abilities Z lacks (Aroma Veil, Battery, Battle Bond, Beast Boost, Comatose, Dancer, Dazzling, Delta Stream, Desolate Land, Flower Veil, Full Metal Body, Grass Pelt, Long Reach, Magician, Power of Alchemy, Primordial Sea, Prism Armor, Receiver, RKS System, Schooling, Shadow Shield, Shields Down, Soul-Heart, Stakeout, Sweet Veil, Symbiosis, Tangling Hair, Wimp Out) as preloaded Ruby: their names and effects, with the forms they change (Wishiwashi, Minior, Silvally).
-- [ ] Take them off the build's absent list so the 34 species-forms keeping Z's list and the 23 lacking one ability get their official lists.
-- [ ] Give Double Iron Bash a function code that hits twice and may flinch.
-- [ ] Add `z check` runs for each ability's effect and for the flinch, and update Package Design.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official` and `z check screens`.
-- Human-run: the owner sees a Beast Boost Ultra Beast raise a stat after a knockout.
-- Reuse: the official data build (`src/z/package/official.py`, `ABSENT_ABILITIES`), `z check official`.
-- Neighbors: Z's random abilities draw from the official list ("Randomize abilities, moves and items within the rules").
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Fit long move descriptions on the summary and the relearner
 
 111 of the official move descriptions run past the five lines the summary and the relearner draw (238 pixels wide in the game's 29-point font), so their end is cut; Z's own descriptions of 54 of the same moves already were, and the small font still leaves 57 cut ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). `z check screens` lists them.
@@ -191,6 +172,63 @@ At most 6 shinies per player, the settings' `shinyCap`: a player holding the cap
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
 **After:** Roll shinies at series 2's odds
+
+## Add the official abilities that change damage, stats or status
+
+Battery, Comatose, Dazzling, Full Metal Body, Grass Pelt, Long Reach, Prism Armor, Shadow Shield, Stakeout and Tangling Hair work in the game as in Gen 7, so Charjabug, Komala, Solgaleo, Lunala, Necrozma, Bruxish, Skiddo, Gogoat, Rowlet's line, Yungoos, Gumshoos and Alolan Dugtrio get their official lists ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
+
+**Do:**
+- [ ] Add the ten as preloaded Ruby in `ruby/z_abilities.rb` on the ids the build already reserves (`added_abilities`), with their effects hooked where Z's damage, contact, priority, stat-drop and status code runs (Grass Pelt under Grassy Terrain, Comatose counting as asleep and taking no status).
+- [ ] Take them off `ABSENT_ABILITIES` and rebuild `data/official.json`; update the counts in Package Design from the build's report.
+- [ ] Add each effect to `z check abilities`, fought with and without the ability as the first eight are.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`, `z check screens`, `z check random-pools` and `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities` and the `abilities` check's in-memory battle (`ABILITIES_SOURCE` in `src/z/harness/check.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
+## Add the official abilities that act on a knockout, copy or flee
+
+Beast Boost, Soul-Heart, Receiver, Power of Alchemy, Dancer and Wimp Out work in the game as in Gen 7, so the eleven Ultra Beasts, Magearna, Passimian, Oricorio, Wimpod and Alolan Muk get their official lists ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
+
+**Do:**
+- [ ] Add the six as preloaded Ruby in `ruby/z_abilities.rb` on the reserved ids: Beast Boost raising the highest stat and Soul-Heart Special Attack on a knockout, Receiver and Power of Alchemy taking a fainted ally's ability, Dancer repeating a dance move, Wimp Out switching out at half HP.
+- [ ] Take them off `ABSENT_ABILITIES` and rebuild `data/official.json`; update the counts in Package Design from the build's report.
+- [ ] Add each effect to `z check abilities`.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`, `z check screens`, `z check random-pools` and `z check abilities`.
+- Human-run: the owner sees a Beast Boost Ultra Beast raise a stat after a knockout.
+- Reuse: `ZAbilities` and the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Add the official abilities that change damage, stats or status
+
+## Add the official abilities that change form
+
+Schooling, Shields Down, RKS System and Battle Bond work in the game as in Gen 7, so Wishiwashi, Minior, Silvally and Ash-Greninja get their official lists and forms ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
+
+**Do:**
+- [ ] Have the build write Wishiwashi's School form and Minior's Core forms from PokeAPI (Z has their sprites, `746_1` and `774_1`–`13`, but no form data), paired in `official.py`, so their stats and types come from the data file.
+- [ ] Add the four as preloaded Ruby in `ruby/z_abilities.rb` on the reserved ids: Schooling and Shields Down switching form at a quarter or half HP, RKS System's type from a held Memory (Z has none, so Silvally stays Normal), Battle Bond turning Ash-Greninja on a knockout; decide and record how each acts when Z's random abilities give it to another species, as Z's blacklist keeps Zen Mode, Stance Change and Disguise out of the draw.
+- [ ] Take them off `ABSENT_ABILITIES` and rebuild `data/official.json`; update Package Design from the build's report.
+- [ ] Add each effect to `z check abilities`.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`, `z check screens`, `z check draw`, `z check random-pools` and `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities`, the build's form pairing (`FORMS`, `ABSENT_FORMS` in `official.py`) and the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Add the official abilities that act on a knockout, copy or flee
 
 ## Build each player's game on the site
 

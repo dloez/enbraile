@@ -7,6 +7,7 @@ module ZOfficial
   REGULAR_SLOTS = 2
   HIDDEN_SLOTS = 4
   FORM_FIELDS = ["type1", "type2", "getBaseStats", "getAbilityList"]
+  MULTI_HIT_FLINCH = 0xE00
 
   @species = {}
   @moves = {}
@@ -32,11 +33,29 @@ module ZOfficial
   end
 
   def self.install
+    define_moves
     load_species
     load_moves
     install_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
+  end
+
+  def self.define_moves
+    flinch = Class.new(PokeBattle_Move_00F) do
+      def pbIsMultiHit
+        true
+      end
+
+      def pbNumHits(attacker)
+        2
+      end
+
+      def canKingsRock?
+        false
+      end
+    end
+    Object.const_set(sprintf("PokeBattle_Move_%03X", MULTI_HIT_FLINCH), flinch)
   end
 
   def self.load_species
@@ -68,7 +87,9 @@ module ZOfficial
   end
 
   def self.message(type, id)
-    if type == MessageTypes::MoveDescriptions
+    if type == MessageTypes::Abilities || type == MessageTypes::AbilityDescs
+      return ZAbilities.message(type, id)
+    elsif type == MessageTypes::MoveDescriptions
       return @descriptions[id]
     elsif type == MessageTypes::ItemDescriptions
       return nil unless $ItemData && pbIsMachine?(id)

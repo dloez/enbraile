@@ -5,6 +5,7 @@ from typing import Any
 VERSION = 1
 PRELOAD_ORDER = (
     "z_package_json.rb",
+    "z_abilities.rb",
     "z_official.rb",
     "z_draw.rb",
     "z_evolution.rb",
@@ -95,7 +96,11 @@ def official_source() -> bytes:
     ]
     lines = ["module ZOfficialData", "  SPECIES = ["]
     lines += [f"    {ruby_literal(row)}," for row in species]
-    lines += ["  ]", f"  ABILITIES = {ruby_literal(data['abilities'])}", "  MOVES = ["]
+    added = [[a["ability"], a["id"], a["name"], a["description"]] for a in data["added_abilities"]]
+    lines += ["  ]", f"  ABILITIES = {ruby_literal(data['abilities'])}"]
+    lines += [f"  ABILITY_MAX_VALUE = {data['ability_max_value']}", "  ADDED_ABILITIES = ["]
+    lines += [f"    {ruby_literal(row)}," for row in added]
+    lines += ["  ]", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]
     lines += ["  ]", "  DRAWS = ["]
     lines += [f"    {ruby_literal(row)}," for row in draws]

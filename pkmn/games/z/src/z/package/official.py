@@ -211,7 +211,7 @@ ABILITY_FORMS = frozenset(
         "rockruff-own-tempo",
     }
 )
-ABSENT_ABILITIES = frozenset(
+ADDED_ABILITIES = frozenset(
     {
         "aroma-veil",
         "battery",
@@ -227,7 +227,6 @@ ABSENT_ABILITIES = frozenset(
         "grass-pelt",
         "long-reach",
         "magician",
-        "power-construct",
         "power-of-alchemy",
         "primordial-sea",
         "prism-armor",
@@ -244,6 +243,32 @@ ABSENT_ABILITIES = frozenset(
         "wimp-out",
     }
 )
+ABSENT_ABILITIES = frozenset(
+    {
+        "battery",
+        "battle-bond",
+        "beast-boost",
+        "comatose",
+        "dancer",
+        "dazzling",
+        "full-metal-body",
+        "grass-pelt",
+        "long-reach",
+        "power-construct",
+        "power-of-alchemy",
+        "prism-armor",
+        "rks-system",
+        "receiver",
+        "schooling",
+        "shadow-shield",
+        "shields-down",
+        "soul-heart",
+        "stakeout",
+        "tangling-hair",
+        "wimp-out",
+    }
+)
+PACKAGE_FUNCTIONS = {"double-iron-bash": "E00"}
 TOTEM = "-totem"
 SECTION = re.compile(r"^\[(.+)\]\s*$")
 NOT_ALPHANUMERIC = re.compile(r"[^A-Z0-9]")
@@ -433,7 +458,7 @@ def species_symbols(pbs: Path) -> dict[int, str]:
     return {int(number): data["InternalName"] for number, data in parse_pbs(pbs / "pokemon.txt")}
 
 
-def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
+def build_species(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> list[dict[str, Any]]:
     z_species = species_symbols(pbs)
     z_types = {data["InternalName"] for _, data in parse_pbs(pbs / "types.txt")}
     type_symbol: dict[str, str] = {}
@@ -444,6 +469,7 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     z_abilities = {row[1]: row[2] for row in parse_rows(pbs / "abilities.txt")}
     official_ability = {row["id"]: row["identifier"] for row in fetch_csv("abilities")}
     ability_symbol = resolve_names(official_ability, "ability_names", "ability_id", z_abilities, {})
+    ability_symbol.update({entry["official_id"]: entry["ability"] for entry in added})
     species_name = {row["id"]: row["identifier"] for row in fetch_csv("pokemon_species")}
     parent_of = {
         row["id"]: row["evolves_from_species_id"]
@@ -571,7 +597,7 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     return entries
 
 
-def build_abilities(pbs: Path, report: Reporter) -> list[str]:
+def build_abilities(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> list[str]:
     rows = parse_rows(pbs / "abilities.txt")
     z_abilities = {row[1]: row[2] for row in rows}
     number_of = {row[1]: int(row[0]) for row in rows}
@@ -584,7 +610,7 @@ def build_abilities(pbs: Path, report: Reporter) -> list[str]:
     unresolved = [
         name
         for ability, name in official.items()
-        if symbol_of[ability] is None and name not in ABSENT_ABILITIES
+        if symbol_of[ability] is None and name not in ABSENT_ABILITIES | ADDED_ABILITIES
     ]
     if unresolved:
         raise OfficialDataError(f"unresolved: abilities {', '.join(sorted(unresolved))}")
@@ -593,8 +619,59 @@ def build_abilities(pbs: Path, report: Reporter) -> list[str]:
     )
     if len(set(held)) != len(held):
         raise OfficialDataError("two official abilities resolve to one Z ability")
-    report(f"{len(held)} of {len(official)} official Gen 1-7 abilities held by Z")
-    return held
+    clash = sorted(
+        official[ability]
+        for ability, symbol in symbol_of.items()
+        if symbol is not None and official[ability] in ADDED_ABILITIES
+    )
+    if clash:
+        raise OfficialDataError(
+            f"abilities the package gives ids to are held by Z: {', '.join(clash)}"
+        )
+    report(
+        f"{len(held)} of {len(official)} official Gen 1-7 abilities held by Z, "
+        f"{len(added)} added by the package: {', '.join(entry['ability'] for entry in added)}"
+    )
+    return [*held, *(entry["ability"] for entry in added)]
+
+
+def added_abilities(pbs: Path) -> tuple[list[dict[str, Any]], int]:
+    first = max(int(row[0]) for row in parse_rows(pbs / "abilities.txt")) + 1
+    official = {
+        row["identifier"]: row["id"]
+        for row in fetch_csv("abilities")
+        if row["identifier"] in ADDED_ABILITIES
+    }
+    missing = sorted(ADDED_ABILITIES - official.keys())
+    if missing:
+        raise OfficialDataError(f"abilities the package adds not in PokeAPI: {', '.join(missing)}")
+    names = {
+        row["ability_id"]: row["name"]
+        for row in fetch_csv("ability_names")
+        if row["local_language_id"] == SPANISH
+    }
+    descriptions = flavor_texts("ability_flavor_text", "ability_id")
+    ordered = sorted(official, key=lambda identifier: int(official[identifier]))
+    entries: list[dict[str, Any]] = []
+    unresolved: list[str] = []
+    for rank, identifier in enumerate(ordered):
+        if identifier in ABSENT_ABILITIES:
+            continue
+        ability_id = official[identifier]
+        entry = {
+            "ability": pbs_symbol(identifier, {}),
+            "official": identifier,
+            "official_id": ability_id,
+            "id": first + rank,
+            "name": names.get(ability_id),
+            "description": descriptions.get(ability_id),
+        }
+        if entry["name"] is None or entry["description"] is None:
+            unresolved.append(identifier)
+        entries.append(entry)
+    if unresolved:
+        raise OfficialDataError(f"no Spanish name or text of {', '.join(unresolved)}")
+    return entries, first + len(ordered)
 
 
 def take_showdown_species(
@@ -731,15 +808,15 @@ def named_classes(scripts: Path) -> dict[str, str]:
     return {name: next(iter(codes)) for name, codes in named.items()}
 
 
-def move_descriptions() -> dict[str, str]:
+def flavor_texts(table: str, owner_key: str) -> dict[str, str]:
     earliest: dict[str, tuple[int, str]] = {}
-    for row in fetch_csv("move_flavor_text"):
+    for row in fetch_csv(table):
         group = int(row["version_group_id"])
         if row["language_id"] != SPANISH or group < LAST_VERSION_GROUP:
             continue
-        if row["move_id"] not in earliest or group < earliest[row["move_id"]][0]:
-            earliest[row["move_id"]] = (group, LINE_BREAK.sub(" ", row["flavor_text"]).strip())
-    return {move_id: text for move_id, (_, text) in earliest.items()}
+        if row[owner_key] not in earliest or group < earliest[row[owner_key]][0]:
+            earliest[row[owner_key]] = (group, LINE_BREAK.sub(" ", row["flavor_text"]).strip())
+    return {owner: text for owner, (_, text) in earliest.items()}
 
 
 def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, Any]]:
@@ -770,7 +847,7 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         for row in fetch_csv("move_names")
         if row["local_language_id"] == ENGLISH
     }
-    descriptions = move_descriptions()
+    descriptions = flavor_texts("move_flavor_text", "move_id")
     named = named_classes(scripts)
     by_effect: dict[str, list[str]] = defaultdict(list)
     for move_id in held:
@@ -780,6 +857,9 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         return normal_code(z_moves[held[move_id]][3])
 
     def function_code(move_id: str) -> str:
+        package = PACKAGE_FUNCTIONS.get(official[move_id]["identifier"])
+        if package is not None:
+            return package
         own = named.get(english.get(move_id, ""))
         if own is not None:
             return own
@@ -794,7 +874,7 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
             return z_code(move_id)
         return ranked[0][0]
 
-    defined = set(named.values()) | defined_classes(scripts)
+    defined = set(named.values()) | defined_classes(scripts) | set(PACKAGE_FUNCTIONS.values())
     showdown_moves = read_showdown([])["moves"]
     showdown = {showdown_id(found["name"]): found for found in showdown_moves}
     numbered: dict[int, list[dict[str, Any]]] = defaultdict(list)
@@ -873,16 +953,21 @@ def data_text(data: dict[str, Any]) -> str:
         f' "pkmn_dex": {json.dumps(data["pkmn_dex"])},\n'
         f' "species": [\n{rows("species")}\n ],\n'
         f' "abilities": {json.dumps(data["abilities"])},\n'
+        f' "ability_max_value": {data["ability_max_value"]},\n'
+        f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ]\n}}\n'
     )
 
 
 def build(report: Reporter) -> dict[str, Any]:
+    added, max_value = added_abilities(DEFAULT_PBS)
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
-        "species": build_species(DEFAULT_PBS, report),
-        "abilities": build_abilities(DEFAULT_PBS, report),
+        "species": build_species(DEFAULT_PBS, report, added),
+        "abilities": build_abilities(DEFAULT_PBS, report, added),
+        "ability_max_value": max_value,
+        "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
     }
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
