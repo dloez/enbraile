@@ -2,26 +2,24 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Fight Z's boss battles while its randomizer is on
+## Hide the Alpha nests Z's randomizer disables
 
-Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random. Of the 42 `pbBossFight` event commands in v2.19's maps, 17 switch the randomizer off first (S409 off, S747 kept to turn it back on after) and so run as scripted: the story's bosses (Furfrou on map 24, Missingno on 286 and the three guardians of 474, a Blastoise on 316, Auretosk, Yveltal, the Zygardes, Xerneas). The other 25 do not, and are skipped in series 2's games: 24 Alpha nests ("Nido Alfa") and the like, whose event then exits with no fight and no item, leaving S215, S482, S661 and S855 on (map 96 event 11, read from the event's commands). Read from the game's data on 2026-12-11; not seen in game.
+Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random. Of the 42 `pbBossFight` event commands in v2.19's maps, 17 switch the randomizer off first (S409 off, S747 kept to turn it back on after) and so run as scripted: the story's bosses (Furfrou on map 24, Missingno on 286 and the three guardians of 474, a Blastoise on 316, Auretosk, Yveltal, the Zygardes, Xerneas). The other 25 do not, and are skipped in series 2's games: 24 Alpha nests ("Nido Alfa") and the like, whose event then exits with no fight and no item, leaving S215, S482, S661 and S855 on (map 96 event 11, read from the event's commands). Read from the game's data on 2026-12-11; not seen in game. The nests stay disabled in series 2, and the package keeps their interface from showing (owner, 2026-12-11).
 
 **Do:**
-- [ ] Confirm in game that a boss event is skipped under the package.
-- [ ] Wrap `pbBossFight` so the fight runs, with its Pokémon as the answer says.
-- [ ] Add a `z check` that a boss fight starts.
+- [ ] Confirm in game that a nest's event starts no fight under the package and what it leaves on.
+- [ ] Keep each of the 25 events from showing anything: no nest on the map where the event draws one, no "¡Es un Nido Alfa!" prompt, no switch left on; found from the event data, not a hand-written list of maps.
+- [ ] Add a `z check` that walks the 25 events and finds none showing or answering, and that the 17 story boss fights are untouched.
+- [ ] Say in the rulebook that the Alpha nests are off in series 2, with its dated decision in series 2's competition format, and describe the mechanism in Package Design.
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
-- Human-run: the owner meets one boss fight in game.
-- Reuse: the fixed draw (`ruby/z_draw.rb`).
-- Neighbors: [Story and Fights](../../pkmn/games/z/reference/story.md).
-- Forbidden: a second randomizer beside Z's.
+- Human-run: the owner walks to a nest's place on a route and finds nothing to interact with.
+- Reuse: the package's event hooks (`ruby/z_package.rb`).
+- Neighbors: [Story and Fights](../../pkmn/games/z/reference/story.md); [Items and Shops](../../pkmn/games/z/reference/items.md), which lists the nests' items.
+- Forbidden: an edit to the game's map data; a story boss fight changed.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
-**Needs the author:**
-- Pokémon Z's randomizer skips 25 of its 42 boss fights, the Alpha nests and their items; the story's 17 run as scripted. Should series 2's package bring the nests' fights back, and if so with the Pokémon Z scripts for each or with one drawn like a wild Pokémon?
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/`
 
 ## Randomize abilities, moves and items within the rules
 
