@@ -1,6 +1,6 @@
 # How to Install the Game
 
-Install Pokémon Z v2.19 into a Windows working copy, with the bridge for the harness or without it. How install works is in [Runtime Design](../explanation/runtime-design.md).
+Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, with the bridge for the harness or without it. How install works is in [Runtime Design](../explanation/runtime-design.md), the package in [Package Design](../explanation/package-design.md).
 
 ## Prerequisites
 
@@ -29,13 +29,15 @@ uv sync
 uv run z install --harness
 ```
 
-The first run copies the archive into `game/archives/` if it is not there, unpacks it into `game/base/es-v2.19/`, extracts its scripts into `game/extracted/es-v2.19/scripts/`, copies the base to the working copy (about 6½ minutes) and writes the bridge over it. Later runs write only what changed. Options:
+The first run copies the archive into `game/archives/` if it is not there, unpacks it into `game/base/es-v2.19/`, extracts its scripts into `game/extracted/es-v2.19/scripts/`, copies the base to the working copy (about 6½ minutes) and writes the package and the bridge over it. Later runs write only what changed. Options:
 
-- `--harness` adds the bridge, so `z run` can launch the game ([How to Run the Harness](run-the-harness.md)). Without it the working copy is the game as shipped.
+- `--harness` adds the bridge, so `z run` can launch the game ([How to Run the Harness](run-the-harness.md)). Without it the working copy is the game with the package, as players get it.
+- `--plain` leaves the package out. With `--harness`, it is how the game as shipped is checked; alone, it is the game as shipped.
 - `--full` copies the base to the working copy again, for a broken working copy.
 - `--no-cache` ignores `game/` and copies the archive from Downloads afresh.
 
 ## Verification
 
-- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 11 unchanged`.
-- `z_stamp.json` in the working copy names build `es-v2.19` and the bridge hash.
+- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 16 unchanged`.
+- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 1.
+- The game window's title is "Pokémon Z Randomlocke v1"; with `--plain` it is "Pokemon Z".

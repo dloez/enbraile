@@ -2,7 +2,7 @@
 
 The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every rule of the game and of the group, settled by the group's meeting of 2026-12-10 and the owner's answers the same day, which the group accepted. Why the series is shaped this way, and each decision with its date, are in [Competition Format](../explanation/competition-format.md); its terms are in the [Dictionary](dictionary.md).
 
-**Not yet seen in game.** Series 2's package is not built yet, so no rule here is verified in the running game. A rule marked **(package)** is one the package and the site are to enforce; every other rule is honoured by the players. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number and switch listed under [Settings](#settings) is a series setting, changeable from the site.
+**Mostly not yet seen in game.** Series 2's package is being built; so far only its new game is verified in the running game: Normal difficulty, Set style, Pokémon Z's own Nuzlocke off and its randomizer on, with no menu ([Package Design](../../../games/z/explanation/package-design.md)). No other rule here is verified in the running game yet. A rule marked **(package)** is one the package and the site are to enforce; every other rule is honoured by the players. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number and switch listed under [Settings](#settings) is a series setting, changeable from the site.
 
 ## The Game
 

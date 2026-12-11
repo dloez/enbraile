@@ -14,8 +14,8 @@ Verified with `z install --harness` (`src/z/install/game_files.py`, `deploy.py`)
 | `Data/Scripts.rxdata` | 1,017,953 bytes, SHA-256 `0d2fb0bc24bb5a69d6df8d8d7fc787a6dc804ceaff94209171394e5e0cc6abec`; 255 sections, as v2.18 had; every section Wonder's v2.18 docs name has the same number and name | `extracted 255 sections`; `_index.txt` against those docs |
 | Engine | Ruby 1.8.7 with `$KCODE` `"UTF8"`; `Binding#eval` exists; `require "socket"` fails (`no such file to load -- socket`); no `PluginScripts.rxdata` | `z eval '[RUBY_VERSION, $KCODE, $scene.class.name]'` answered `["1.8.7", "UTF8", "NilClass"]`; `z eval '[binding.respond_to?(:eval), (begin; require "socket"; …; rescue LoadError => e; e.message; end)]'` answered `[true, "no such file to load -- socket"]` |
 | Shipped `mkxp.json` | `vsync` and `syncToRefreshrate` false, `windowTitle` "Pokemon Z", no `preloadScript`; parses once `//` lines and trailing commas go | Deploy's parse; the written file |
-| Base copy | 387 s to `C:\Users\david\Documents\Pokemon\Pokemon Z-enbraile`; a second install 0.33 s; with the final bridge, `overlay: 0 written, 12 unchanged` | `time uv run z install --harness`, twice |
-| Plain install | `z install` without `--harness` writes back the shipped `mkxp.json`, byte for byte (`overlay: 1 written`), and stamps `no bridge` | `cmp` of the working copy's `mkxp.json` with the base's |
+| Base copy | 387 s to `C:\Users\david\Documents\Pokemon\Pokemon Z-enbraile`; a second install 0.33 s; with the final bridge, `overlay: 0 written, 12 unchanged`; with the package too (2026-12-11), 16 files | `time uv run z install --harness`, twice |
+| Plain install | `z install` without `--harness` (since 2026-12-11, `z install --plain`) writes back the shipped `mkxp.json`, byte for byte (`overlay: 1 written`), and stamps `no bridge` (since 2026-12-11 it reports `no bridge, no package`) | `cmp` of the working copy's `mkxp.json` with the base's |
 
 ## Launch and Bridge Start
 
@@ -105,6 +105,20 @@ Verified with `z state` in `20261210-235006` (`src/z/harness/state.py`).
 | Restore | After the player turned up (the carriage's walls stopped the moves) and `$Trainer.money = 12345` by eval, `z snapshot restore carriage` put back tick 21,872, facing down, money 3,000 and 352 RNG calls | `z state` and `z rng` before and after |
 | Boot | `z run --snapshot carriage` restored at preload (`snapshot carriage restored (boot) at tick 21871`), opened the port only after, answered the handshake at tick 21,872 and held there; `z state` read the same map, position, money and bag, `z rng` 352, the clock 2026-01-01 12:00 | `bridge.log` and the commands in `20261210-234408` |
 
+## Package
+
+Verified on 2026-12-11 with package v1 ([Package Design](../explanation/package-design.md)): session `20261211-174309` (`z install --harness`, a new game with seed 4242 driven from the title past the carriage, with `Data/amadeus.dat` in the working copy, then `z check`), session `20261211-174101` (the same new game, ended by the save read below) and a launch of `Game.exe` after `z install`, with no bridge.
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Install | At tick 0: `package settings version 0 read from z_settings.json: 44 settings`, then `package v1 installed, settings version 0` | `bridge.log` |
+| `mainFunctionDebug` | A public method of `Object`: `Object.method_defined?` true, `private_method_defined?` false | `z eval` |
+| Window title | `System.set_window_title` exists; the window reads "Pokémon Z Randomlocke v1", with the bridge and without it | `z check package`; `(Get-Process).MainWindowTitle` of the bridge-less launch, 20 s after start, before it was killed |
+| Intro | After "¿El nombre es Zeta?" is answered Sí, the next screen is map 168's "SI EL JUEGO TE VA MUY RÁPIDO…" message at (9, 6), with `package new game set up` logged; no mode menu | `z press C`, `z shot` and `z state` |
+| Carriage | `package randomizer on: progressive true, semi-random false, starters [396, 816, 782]` and `package carriage random menu skipped`, once each; the player is left idle on map 66 | `bridge.log`; `z state` |
+| `z check` | `package`, `settings`, `modes` and `save-mark` all pass; the save read back holds 15 dumps, the mark 1, Set and Normal | `z check` |
+| The game's `Marshal.load` | On a load error it shows the error as a message box (`p [$!.class, $!.message, $!.backtrace]`), then answers the rest of the file instead of raising (`050_SpriteWindow.rb:1743`); reading a save until `EOFError` therefore stops the game on a dialog, and every further load at the end shows another | Session `20261211-174101`: a first save-mark check read until `EOFError` and the game showed `[EOFError, "end of file reached", …]` |
+
 ## Not Yet Checked on v2.19
 
-Battles (the battle hook, its payloads and events), speed presets and their rates, owner input recording, replay, the pause and the `controles_cambiados` condition the game puts on switch 325 after a load, which the snapshot restore sets unconditionally as Wonder's did.
+The package's carriage without `Data/amadeus.dat` (the branch is caught on the code's reading whatever S804 holds, but only the run with the file was made). Battles (the battle hook, its payloads and events), speed presets and their rates, owner input recording, replay, the pause and the `controles_cambiados` condition the game puts on switch 325 after a load, which the snapshot restore sets unconditionally as Wonder's did.

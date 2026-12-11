@@ -6,6 +6,7 @@ import click
 
 from z.bridge.client import BridgeError
 from z.bridge.protocol import AdvanceResult, Role, SpeedPreset, TickInput
+from z.harness.check import CheckError, expand, run_checks
 from z.harness.drive import DriveError, control, drive, set_speed
 from z.harness.investigate import Answer, InvestigateError, Session, attach
 from z.harness.launch import (
@@ -66,11 +67,12 @@ def z() -> None:
 @click.option("--no-cache", is_flag=True, help="Ignore local copies and copy the archive afresh.")
 @click.option("--full", is_flag=True, help="Copy the base again even if it is already deployed.")
 @click.option("--harness", is_flag=True, help="Add the bridge, so `z run` can launch the game.")
-def install(build_name: str, no_cache: bool, full: bool, harness: bool) -> None:
+@click.option("--plain", is_flag=True, help="Leave the package out: the game as shipped.")
+def install(build_name: str, no_cache: bool, full: bool, harness: bool, plain: bool) -> None:
     build = BUILDS[build_name]
     try:
         paths = fetch(build, no_cache=no_cache, report=click.echo)
-        deploy(build, paths, Settings(), full=full, harness=harness, report=click.echo)
+        deploy(build, paths, Settings(), full=full, harness=harness, plain=plain, report=click.echo)
     except (GameFilesError, DeployError, InteropError, LockError) as error:
         raise click.ClickException(str(error)) from error
 
@@ -354,3 +356,20 @@ def snapshot_line(entry: SnapshotInfo | SnapshotError) -> str:
         f"{entry.name}: {where}, tick {entry.tick}, seed {entry.seed}, clock {clock}, "
         f"taken {entry.taken} in session {entry.session}"
     )
+
+
+@z.command("check")
+@click.argument("names", nargs=-1)
+def check_command(names: tuple[str, ...]) -> None:
+    try:
+        wanted = expand(names)
+    except CheckError as error:
+        raise click.UsageError(str(error)) from error
+    results = ask("z check", lambda session: run_checks(session, wanted))
+    for result in results:
+        click.echo(f"{result.name}: {'passed' if result.passed else 'FAILED'}")
+        for line in result.lines:
+            click.echo(f"  {line}")
+    failed = [result.name for result in results if not result.passed]
+    if failed:
+        raise click.ClickException(f"failed: {', '.join(failed)}")

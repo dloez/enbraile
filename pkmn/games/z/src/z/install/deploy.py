@@ -15,6 +15,9 @@ from z.harness.lock import live_lock
 from z.install.builds import Build
 from z.install.game_files import PROJECT_ROOT, GamePaths, Reporter, remove_tree
 from z.install.windows import to_linux, user_profile
+from z.package.sources import VERSION as PACKAGE_VERSION
+from z.package.sources import package_files
+from z.package.sources import preload_scripts as package_preload_scripts
 from z.settings import DEFAULT_GAME_SUBDIR, Settings
 
 STAMP_FILE = "z_stamp.json"
@@ -41,6 +44,7 @@ class DeployStamp(BaseModel):
     base_complete: bool
     commit: str | None = None
     bridge_hash: str | None = None
+    package_version: int | None = None
     overlay: dict[str, str] = {}
     deployed_at: str | None = None
 
@@ -85,6 +89,7 @@ def deploy(
     *,
     full: bool,
     harness: bool,
+    plain: bool,
     report: Reporter,
 ) -> DeployStamp:
     running = live_lock(settings.lock_file)
@@ -98,18 +103,20 @@ def deploy(
         copy_base(build, paths.base, target, stamp, report)
     else:
         report(f"base for {build.name} already in {target}")
-    overlay = write_overlay(build, paths.base, target, harness=harness, report=report)
+    overlay = write_overlay(build, paths.base, target, harness=harness, plain=plain, report=report)
     stamp = DeployStamp(
         build=build.name,
         base_complete=True,
         commit=project_commit(),
         bridge_hash=bridge_hash() if harness else None,
+        package_version=None if plain else PACKAGE_VERSION,
         overlay=overlay,
         deployed_at=datetime.now(UTC).isoformat(timespec="seconds"),
     )
     write_stamp(target, stamp)
     bridge = f", bridge {stamp.bridge_hash}" if harness else ", no bridge"
-    report(f"stamp written: build {stamp.build}, commit {stamp.commit}{bridge}")
+    package = ", no package" if plain else f", package v{PACKAGE_VERSION}"
+    report(f"stamp written: build {stamp.build}, commit {stamp.commit}{bridge}{package}")
     return stamp
 
 
@@ -130,6 +137,10 @@ def copy_base(
     report(f"copying {base} into {target}")
     shutil.copytree(base, target, dirs_exist_ok=True)
     report(f"base copied in {time.monotonic() - started:.0f} s")
+
+
+def package_layer() -> OverlayLayer:
+    return OverlayLayer("package", package_files(), package_preload_scripts())
 
 
 def bridge_layer(build: Build) -> OverlayLayer:
@@ -158,9 +169,11 @@ def overlay_files(
 
 
 def write_overlay(
-    build: Build, base: Path, target: Path, *, harness: bool, report: Reporter
+    build: Build, base: Path, target: Path, *, harness: bool, plain: bool, report: Reporter
 ) -> dict[str, str]:
-    layers = [bridge_layer(build)] if harness else []
+    layers = [] if plain else [package_layer()]
+    if harness:
+        layers.append(bridge_layer(build))
     files = overlay_files(base, layers, frame_sync_off=harness)
     written = 0
     for name, content in files.items():

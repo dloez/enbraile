@@ -1,0 +1,166 @@
+module ZPackage
+  VERSION = ZPackageVersion::VERSION
+  TITLE = "Pokémon Z Randomlocke v#{VERSION}"
+  SETTINGS_FILE = ZPackageVersion::SETTINGS_FILE
+  SETTINGS_ERROR = "Error del paquete de la Randomlocke: no se pudieron leer los ajustes de %s (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
+
+  INTRO_MAP = 1
+  INTRO_EVENT = 1
+  INTRO_MENU_PICTURE = "MenuNuzFondo"
+  INTRO_MENU_END = [323, 323, 0]
+  INTRO_TRANSFER = [0, 168, 9, 6, 2, 0]
+  INTRO_PICTURES = [1, 2, 3, 4, 5, 6]
+  CARRIAGE_MAP = 66
+  CARRIAGE_EVENT = 1
+  CARRIAGE_RANDOM_MENU = [0, 804, 0]
+  CARRIAGE_RANDOM_END = "final"
+
+  NORMAL_DIFFICULTY = 0
+  SET_STYLE = 1
+  MODE_SWITCHES = { 109 => true, 110 => false, 111 => false, 319 => true, 320 => false,
+                    321 => false, 322 => false, 323 => true, 666 => false, 698 => false }
+  MODE_VARIABLES = { 103 => 1, 104 => 1 }
+
+  @installed = false
+  @settings = nil
+  @settings_version = nil
+
+  def self.log(message)
+    if defined?(ZBridge)
+      ZBridge.log("package #{message}")
+    elsif defined?(System) && System.respond_to?(:puts)
+      System.puts("[z package] #{message}")
+    end
+  rescue Exception
+    nil
+  end
+
+  def self.log_exception(where, error)
+    trace = (error.backtrace || [])[0, 8].join(" | ")
+    log("exception in #{where}: #{error.class}: #{error.message} at #{trace}")
+  end
+
+  def self.settings
+    @settings
+  end
+
+  def self.settings_version
+    @settings_version
+  end
+
+  def self.scripts_loaded?
+    Object.method_defined?(:mainFunctionDebug) || Object.private_method_defined?(:mainFunctionDebug)
+  end
+
+  def self.install
+    return if @installed || !scripts_loaded?
+    @installed = true
+    read_settings
+    install_hooks
+    System.set_window_title(TITLE)
+    log("v#{VERSION} installed, settings version #{@settings_version}")
+  rescue Exception => error
+    log_exception("install", error)
+    raise
+  end
+
+  def self.read_settings
+    file = ZPackageJSON.decode(File.open(SETTINGS_FILE, "rb") { |io| io.read })
+    raise ArgumentError, "no settings object" unless file.is_a?(Hash) && file["settings"].is_a?(Hash)
+    raise ArgumentError, "no version" unless file["version"].is_a?(Integer)
+    @settings = file["settings"]
+    @settings_version = file["version"]
+    log("settings version #{@settings_version} read from #{SETTINGS_FILE}: #{@settings.size} settings")
+  rescue Exception => error
+    log_exception("read settings", error)
+    raise sprintf(SETTINGS_ERROR, SETTINGS_FILE, error.message)
+  end
+
+  def self.applied?
+    !!($PokemonGlobal && $PokemonGlobal.z_package_version)
+  end
+
+  def self.intro_menus?(event_id, parameters)
+    $game_map && $game_map.map_id == INTRO_MAP && event_id == INTRO_EVENT &&
+      parameters[1] == INTRO_MENU_PICTURE && !applied?
+  end
+
+  def self.carriage_menu?(event_id, parameters)
+    $game_map && $game_map.map_id == CARRIAGE_MAP && event_id == CARRIAGE_EVENT &&
+      parameters == CARRIAGE_RANDOM_MENU && applied?
+  end
+
+  def self.transfer_busy?
+    $game_temp.player_transferring || $game_temp.message_window_showing || $game_temp.transition_processing
+  end
+
+  def self.set_up_new_game
+    $PokemonSystem.difficulty = NORMAL_DIFFICULTY
+    $PokemonSystem.battlestyle = SET_STYLE
+    $PokemonGlobal.nuzlocke = false
+    MODE_SWITCHES.each { |id, value| $game_switches[id] = value }
+    MODE_VARIABLES.each { |id, value| $game_variables[id] = value }
+    INTRO_PICTURES.each { |number| $game_screen.pictures[number].erase }
+    $game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)
+    $PokemonGlobal.z_package_version = VERSION
+    log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
+        "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}")
+  rescue Exception => error
+    log_exception("new game setup", error)
+    raise
+  end
+
+  def self.enable_randomizer
+    return if random_enabled?
+    enable_random
+    log("randomizer on: progressive #{$PokemonGlobal.progressive_random}, semi-random #{semi_random_mode?}, " \
+        "starters #{RandomizedChallenge::STATERS_VARIABLES.map { |id| $game_variables[id] }.inspect}")
+  rescue Exception => error
+    log_exception("randomizer", error)
+    raise
+  end
+
+  def self.install_hooks
+    PokemonGlobalMetadata.send(:attr_accessor, :z_package_version)
+    PokemonSystem.class_eval do
+      def battlestyle
+        ZPackage::SET_STYLE
+      end
+
+      def battlestyle=(_value)
+        @battlestyle = ZPackage::SET_STYLE
+      end
+    end
+    Interpreter.class_eval do
+      alias_method :z_package_command_231, :command_231
+      def command_231
+        return z_package_command_231 unless ZPackage.intro_menus?(@event_id, @parameters)
+        return false if ZPackage.transfer_busy?
+        ZPackage.set_up_new_game
+        @index = @list.index { |command| command.code == 121 && command.parameters == ZPackage::INTRO_MENU_END }
+        @parameters = ZPackage::INTRO_TRANSFER.dup
+        command_201
+      end
+
+      alias_method :z_package_command_111, :command_111
+      def command_111
+        return z_package_command_111 unless ZPackage.carriage_menu?(@event_id, @parameters)
+        ZPackage.enable_randomizer
+        ZPackage.log("carriage random menu skipped")
+        @parameters = [ZPackage::CARRIAGE_RANDOM_END]
+        command_119
+      end
+    end
+  end
+end
+
+module Graphics
+  class << self
+    alias_method :z_package_update, :update
+    def update(*args)
+      ZPackage.install
+      z_package_update(*args)
+    end
+  end
+end

@@ -299,3 +299,7 @@ def game_window_shown(pid: int) -> bool:
 
 def show_game_window(pid: int, shown: bool) -> bool:
     return game_window(pid, SW_SHOWNA if shown else SW_HIDE)
+
+
+def window_title(pid: int) -> str:
+    return run_powershell(f"(Get-Process -Id {pid}).MainWindowTitle")

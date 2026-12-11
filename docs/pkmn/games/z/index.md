@@ -1,12 +1,12 @@
 # Pokémon Z
 
-Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in `pkmn/games/z/`: the `z` command installs the game into a Windows working copy, and with the bridge launches it held under a pinned clock and seed, reads its state, runs Ruby in it, drives it, saves it into its own data root and takes and boots snapshots. Series 2's package of the game is built on it. What the release's files say about the game itself is gathered in [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md).
+Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in `pkmn/games/z/`: the `z` command installs the game into a Windows working copy, and with the bridge launches it held under a pinned clock and seed, reads its state, runs Ruby in it, drives it, saves it into its own data root and takes and boots snapshots. Series 2's package of the game is built on it: install writes it over the game, and a new game starts set up for series 2 with no mode menu. What the release's files say about the game itself is gathered in [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md).
 
 ## Key Facts
 
 - Essentials v16 (Spanish edition) on an mkxp-z of November 2020 with Ruby 1.8.7; Añil is Essentials v21, so Añil's bridge and mod do not run here. The bridge is Wonder's Pokémon Z bridge of v2.18, renamed ([Runtime Design → Where It Comes From](explanation/runtime-design.md#where-it-comes-from)).
 - The game's own saves are in `%USERPROFILE%\Saved Games\Pokemon Z\`; harness games save into `~/.local/share/enbraile/z/saves/` instead, and a hand start of the working copy refuses to save.
-- Game changes are preloaded Ruby only.
+- Game changes are preloaded Ruby only: the bridge and the package.
 
 ## Reference
 
@@ -26,6 +26,7 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 ## Explanation
 
 - [Runtime Design](explanation/runtime-design.md)
+- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked
 
 ## How-to
 

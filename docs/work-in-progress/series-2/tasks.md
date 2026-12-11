@@ -2,25 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); left is building it, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Start a series 2 game from the package
-
-The package's first slice: a preloaded-Ruby layer over Pokémon Z v2.19 that a new game enters already set up for series 2, with no menus ([Discovery → The Package's Build](discovery.md#the-packages-build)).
-
-**Do:**
-- [ ] Add the package layer to `z install` (preloaded Ruby only, after `pkmn/games/z/CLAUDE.md`'s rules), with its version and window title.
-- [ ] On a new game: Normal difficulty, Set style, Z's Nuzlocke off, Z's randomizer on and progressive without the carriage menu or the `amadeus.dat` unlock, the save marked with the package version so setup runs once.
-- [ ] Read the default settings file the site entry writes.
-- [ ] Add `z check` runs for the new-game state, after Añil's `anil check` ([Randomlocke Design → How the Checks Run](../../pkmn/games/anil/explanation/randomlocke-design.md#how-the-checks-run)).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check` on a new game prints the forced modes and the save mark.
-- Human-run: the owner starts a new game from the installed package and reaches the first map with no difficulty, Nuzlocke or random menu shown.
-- Reuse: the bridge and harness in `pkmn/games/z/src/z/`; Añil's new-game setup as the model (`pkmn/games/anil/src/anil/mod/`), copied, not imported.
-- Neighbors: Añil's Randomlocke mod.
-- Forbidden: an edit to `Scripts.rxdata`, PBS or compiled data; Ruby 1.9 syntax.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Play on official Gen 7 data
 
 The package restores official Gen 7 types, base stats, abilities and move data for every species, form, move and ability in play ([Discovery → The Package's Build](discovery.md#the-packages-build); the differences in [Changes to Official Data](../../pkmn/games/z/reference/official-data.md)).
@@ -38,7 +19,6 @@ The package restores official Gen 7 types, base stats, abilities and move data f
 - Forbidden: an official value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Start a series 2 game from the package
 
 ## Draw fixed Gen 1–7 Pokémon in series 2's windows
 
@@ -119,7 +99,6 @@ The package blocks what the Nuzlocke rules forbid and autosaves right after each
 - Forbidden: Z's Nuzlocke mode switched on.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Start a series 2 game from the package
 
 ## Cap levels per gym
 
@@ -138,7 +117,6 @@ A hard level cap per gym, by default each leader's highest level, from the setti
 - Forbidden: a cap value in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/shared/`
-**After:** Start a series 2 game from the package
 
 ## Make shops, crafting and prizes follow the rules
 
@@ -158,7 +136,6 @@ Marts sell no healing items, battle items, vitamins, mints or Mega Stones, none 
 - Forbidden: none.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Start a series 2 game from the package
 
 ## Pick a gym reward in the game
 
@@ -218,7 +195,6 @@ The site builds each player's zip with their own key and serves it from the seri
 - Forbidden: a key shared between players; the game itself in the repository.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Start a series 2 game from the package
 
 ## Sync the game with the site
 

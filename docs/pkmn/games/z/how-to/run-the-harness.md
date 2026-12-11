@@ -1,6 +1,6 @@
 # How to Run the Harness
 
-Launch Pokémon Z under the bridge, read its state, drive it, save, and take and restore snapshots. How it works is in [Runtime Design](../explanation/runtime-design.md); facts verified on the game are in [Runtime Reference](../reference/runtime.md).
+Launch Pokémon Z under the bridge, read its state, drive it, check a new game against the package, save, and take and restore snapshots. How it works is in [Runtime Design](../explanation/runtime-design.md); facts verified on the game are in [Runtime Reference](../reference/runtime.md).
 
 ## Prerequisites
 
@@ -52,9 +52,19 @@ uv run z advance 4 --key RETURN
 
 `advance N` runs N ticks as the driver, holding `--hold` buttons or `--key` keys on every tick and typing `--text` on the first; `press` presses each button named for one tick and lets 30 ticks pass (`--settle`). Driven ticks run at max speed. Between commands the game runs on with no input. Some screens poll held buttons rather than presses (the intro's character picker), so hold for a few ticks there. To play by hand, `uv run z control take`, click the game window and play; `uv run z control release` gives it back.
 
-From a fresh launch, a new game is about: `advance 600` (to the title), `press C` (load screen), `advance 8 --hold C` repeatedly through the intro's messages and choices, `--text` and `--key RETURN` at the name prompt, and `press DOWN` where a choice should be answered "Sí". It ends in the carriage, map 66.
+From a fresh launch, a new game is about: `advance 600` (to the title), `press C` (load screen), `advance 8 --hold C` repeatedly through the intro's messages and choices, `--text` and `--key RETURN` at the name prompt, and `press DOWN` where a choice should be answered "Sí". It ends in the carriage, map 66. With the package the difficulty, nuzlocke and random menus never show: after the name is confirmed the game goes straight to map 168.
 
-### 4. Save
+### 4. Check a new game
+
+Once a new game has been driven past the carriage (map 66):
+
+```sh
+uv run z check
+```
+
+prints, for each check of the group `newgame` (`package`, `settings`, `modes`, `save-mark`), what it read with `ok` or `FAIL`, and fails if any did. Name checks to run only those, e.g. `uv run z check modes`. `save-mark` saves the game. What each check reads is in [Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run).
+
+### 5. Save
 
 ```sh
 uv run z eval 'pbSave'
@@ -62,7 +72,7 @@ uv run z eval 'pbSave'
 
 saves the game into the session's save folder, as the pause menu's save does. The next `z run` with the same `--save` offers Continuar on the load screen.
 
-### 5. Take and restore snapshots
+### 6. Take and restore snapshots
 
 On an idle map:
 
@@ -75,7 +85,7 @@ uv run z run --snapshot NAME
 
 `save` refuses a name already taken and anything other than the idle map; `restore` and `--snapshot` refuse a snapshot whose file changed.
 
-### 6. Stop
+### 7. Stop
 
 ```sh
 uv run z stop
