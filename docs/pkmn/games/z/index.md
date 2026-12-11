@@ -12,6 +12,7 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 
 - [Runtime](reference/runtime.md): what was verified on the running game
 - [Dictionary](reference/dictionary.md)
+- [Shinies](reference/shinies.md): the shiny roll and its measured wild rate, the Shiny Charm and Poké Radar no event gives, and S457, which the Poción Brillante and a Torre Oscura floor tile turn on
 - [Story and Fights](reference/story.md): the prison's party swap, which late named fights the story needs, the Lv 95 fights, El Arma Definitiva's dungeon and which of its grunts the route forces, and the finale's fights in order
 
 ## Explanation

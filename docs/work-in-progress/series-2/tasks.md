@@ -1,23 +1,6 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); left are the rest of Pokémon Z's facts, checked in game in three entries (shinies; species, forms and Megas; items, modes and saves), the package's scoping and the shiny rate. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
-
-## Check Pokémon Z's shinies in game
-
-How Pokémon Z rolls shinies decides the figures of [Set the shiny rate](#set-the-shiny-rate). What its files say is in [Pokémon Z Findings → Shinies](pokemon-z-findings.md#shinies), read on 2026-12-10, not seen in game.
-
-**Do:**
-- [ ] With the harness, check in game how Z rolls a shiny and its measured wild rate, whether anything raises it (a Shiny Charm, chaining), the Poción Brillante and where it comes from, and the Torre Oscura sign that seems to give its effect for free.
-- [ ] Write the facts, each with its evidence, in `docs/pkmn/games/z/reference/shinies.md`, and list it in `docs/pkmn/games/z/index.md`, `docs/pkmn/index.md` and `pkmn/games/z/CLAUDE.md`.
-
-**Acceptance:**
-- Claude-run: the reference doc lists each fact with how it was seen.
-- Human-run: none.
-- Reuse: Añil's [Shinies](../../pkmn/games/anil/reference/shinies.md) as the model.
-- Neighbors: `docs/pkmn/games/anil/reference/shinies.md`.
-- Forbidden: a fact written from memory, not seen in game.
-
-**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `pkmn/games/z/CLAUDE.md`, `docs/work-in-progress/series-2/`
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); left are the rest of Pokémon Z's facts, checked in game in two entries (species, forms and Megas; items, modes and saves), the package's scoping and the shiny rate. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Check Pokémon Z's species, forms and Megas in game
 
@@ -68,7 +51,7 @@ Scope the package's build (`/scope`) as its own idea from the rulebook and the c
 - Forbidden: none.
 
 **Touches:** `docs/work-in-progress/`
-**After:** Check Pokémon Z's shinies in game; Check Pokémon Z's species, forms and Megas in game; Check Pokémon Z's items, modes and saves in game
+**After:** Check Pokémon Z's species, forms and Megas in game; Check Pokémon Z's items, modes and saves in game
 
 ## Set the shiny rate
 
@@ -87,4 +70,3 @@ The base rate is double Añil's, rising per gym without a shiny up to double the
 - Forbidden: none.
 
 **Touches:** `docs/pkmn/series/2/`
-**After:** Check Pokémon Z's shinies in game

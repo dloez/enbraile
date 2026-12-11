@@ -148,7 +148,7 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 - **The rule that a player with a living shiny always has one in the party goes.** _(owner, 2026-12-06)_
 - **A shiny still never uses up the map's encounter,** under the cap of 6; fainted shinies still count toward it, and the game does not let a shiny be released. _(owner, 2026-12-10)_
 - **The odds' effect is calculated before the series, and changeable from the site during it:** if the calculation shows too many shinies, the odds are revisited; if play shows more or fewer than expected, an admin changes them on the site. _(owner, 2026-12-10)_
-- **The Shiny Potion ("Poción Brillante") is taken out of the shops and the items.** _(meeting, 2026-12-10, §5)_ Pokémon Z has it, as items, nest drops and a crafting recipe, and a sign in Torre Oscura appears to give its effect for free; the package removes all of them ([Pokémon Z Findings](pokemon-z-findings.md), read from files).
+- **The Shiny Potion ("Poción Brillante") is taken out of the shops and the items.** _(meeting, 2026-12-10, §5)_ Pokémon Z has it, as items, nest drops and a crafting recipe, and a floor tile in Torre Oscura gives its effect for free, again and again until later in the tower; the package removes all of them ([Shinies](../../pkmn/games/z/reference/shinies.md#forcing-a-shiny-s457), checked in game).
 
 ### Mega Evolution
 

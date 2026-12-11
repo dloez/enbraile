@@ -37,8 +37,7 @@ Read on 2026-12-10 from the files of the latest Spanish release, downloaded from
 
 ## Shinies
 
-- **Base chance 100 in 65,536, about 1 in 655** (Añil's wild rate was about 1 in 502). No Shiny Charm given, no shiny chaining.
-- **The Poción Brillante exists** (forces the next wild Pokémon shiny): item balls in three gyms' cities and elsewhere, nests and crafting. **A likely bug:** a sign in Torre Oscura turns on the same switch, a repeatable free shiny (read from code, not tested).
+Checked in game on 2026-12-11: [Shinies](../../pkmn/games/z/reference/shinies.md). The base chance is 100 in 65,536 as read; no event gives a Shiny Charm or a Poké Radar; the Torre Oscura "sign" is a floor tile that turns on the Poción Brillante's switch, and it works again until Torre Oscura P2 sets S462.
 
 ## Its Own Modes
 
