@@ -107,7 +107,7 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 Scoped with the owner on 2026-12-11; each item is the owner's answer unless marked Claude. The work is in [Tasks](tasks.md).
 
 **Official data**
-- **The package restores official Gen 7 values** for every species, form, move and ability in play: types, base stats, abilities and move data (type, category, power, accuracy, PP, effect), from the same pinned PokeAPI commit as the comparison ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md)). So the 600 and 550 lines, the story and Showdown read the same numbers. Z's own status effects on official moves (Hemorragia) go with it. _Why:_ the rules allow only official Gen 1–7 Pokémon, moves and abilities, and the league plays official Gen 7 on Showdown.
+- **The package restores official Gen 7 values** for every species, form, move and ability in play: types, base stats, abilities and move data (type, category, power, accuracy, PP, effect), from the same pinned PokeAPI commit as the comparison, and from `@pkmn/dex` where the two disagree (owner, 2026-12-11) ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md)). So the 600 and 550 lines, the story and Showdown read the same numbers. Z's own status effects on official moves (Hemorragia) go with it. _Why:_ the rules allow only official Gen 1–7 Pokémon, moves and abilities, and the league plays official Gen 7 on Showdown.
 
 **Mode and difficulty**
 - **Normal difficulty, forced at new game, with no menu.** Heroico's no-healing-items-in-battle contradicts the rules, and the locke is hard enough.

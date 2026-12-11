@@ -1,8 +1,13 @@
+import base64
 import csv
+import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.request
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
@@ -19,6 +24,45 @@ POKEAPI_COMMIT = "bc92d3b6029ef1abe9e7ad424c400b338f3c11fe"
 POKEAPI_CSV = (
     f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{POKEAPI_COMMIT}/data/v2/csv/{{name}}.csv"
 )
+SITE_LOCK = PROJECT_ROOT.parents[1] / "site" / "package-lock.json"
+SHOWDOWN_PACKAGE = "node_modules/@pkmn/dex"
+SHOWDOWN_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
+SHOWDOWN_CATEGORY = {"Physical": 0, "Special": 1, "Status": 2}
+SHOWDOWN_FORMS = {"minior-red-meteor": "minior-meteor"}
+SHOWDOWN_SLOTS = {"0": (1, False), "1": (2, False), "H": (3, True)}
+SHOWDOWN_READER = """
+const dex = require(process.argv[1]).Dex.forGen(7);
+const asked = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const species = {};
+for (const names of asked) {
+  for (const name of names) {
+    const found = dex.species.get(name);
+    if (found.exists) {
+      species[names[0]] = {
+        num: found.num,
+        types: found.types,
+        stats: found.baseStats,
+        abilities: found.abilities,
+      };
+      break;
+    }
+  }
+}
+const moves = [];
+for (const move of dex.moves.all()) {
+  moves.push({
+    name: move.name,
+    num: move.num,
+    type: move.type,
+    category: move.category,
+    power: move.basePower,
+    accuracy: move.accuracy,
+    pp: move.pp,
+    priority: move.priority,
+  });
+}
+process.stdout.write(JSON.stringify({species, moves}));
+"""
 LAST_GENERATION = 7
 LAST_VERSION_GROUP = 18
 LETS_GO = "19"
@@ -203,6 +247,7 @@ ABSENT_ABILITIES = frozenset(
 TOTEM = "-totem"
 SECTION = re.compile(r"^\[(.+)\]\s*$")
 NOT_ALPHANUMERIC = re.compile(r"[^A-Z0-9]")
+NOT_ID = re.compile(r"[^a-z0-9]")
 CLASS_BLOCK = re.compile(r"#{20,}\n((?:#.*\n)+)#{20,}\nclass PokeBattle_Move_([0-9A-F]+) ")
 CLASS_NAME = re.compile(r"^class PokeBattle_Move_([0-9A-F]+)\b", re.MULTILINE)
 NAME_SEPARATOR = re.compile(r"[/(),;:\n]|\by\b|\band\b")
@@ -235,6 +280,45 @@ def parse_rows(path: Path) -> list[list[str]]:
 def fetch_csv(name: str) -> list[dict[str, str]]:
     with urllib.request.urlopen(POKEAPI_CSV.format(name=name), timeout=60) as response:
         return list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
+
+
+def showdown_package() -> tuple[str, str, str]:
+    entry = json.loads(SITE_LOCK.read_text(encoding="utf-8"))["packages"][SHOWDOWN_PACKAGE]
+    return entry["version"], entry["resolved"], entry["integrity"]
+
+
+@cache
+def showdown_tarball() -> bytes:
+    _, url, integrity = showdown_package()
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    digest = base64.b64encode(hashlib.sha512(data).digest()).decode("ascii")
+    if integrity != f"sha512-{digest}":
+        raise OfficialDataError(f"{url} does not match the integrity in {SITE_LOCK.name}")
+    return data
+
+
+def read_showdown(asked: list[list[str]]) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory() as folder:
+        with tarfile.open(fileobj=io.BytesIO(showdown_tarball()), mode="r:gz") as archive:
+            archive.extractall(folder, filter="data")
+        try:
+            run = subprocess.run(
+                ["node", "-e", SHOWDOWN_READER, str(Path(folder) / "package")],
+                input=json.dumps(asked),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError as error:
+            raise OfficialDataError("node is needed to read @pkmn/dex") from error
+    if run.returncode != 0:
+        raise OfficialDataError(f"reading @pkmn/dex failed: {run.stderr.strip()}")
+    return json.loads(run.stdout)
+
+
+def showdown_id(name: str) -> str:
+    return NOT_ID.sub("", name.lower())
 
 
 def pbs_symbol(identifier: str, aliases: dict[str, str]) -> str:
@@ -409,6 +493,10 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
         if not twins:
             unresolved.append(f"form {identifier} (no Z form paired, not known absent)")
 
+    taken = take_showdown_species(
+        pokemon, paired, species_name, official_ability, types, stats, abilities, unresolved
+    )
+
     absent_abilities: set[str] = set()
     number_of = {symbol: number for number, symbol in z_species.items()}
     for owner in sorted(paired, key=lambda key: (number_of.get(paired[key][0], 0), paired[key][1])):
@@ -450,9 +538,71 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     kept = [entry["pokemon"] for entry in entries if entry["abilities"] is None]
     report(
         f"{len(entries)} species-forms; abilities Z lacks left out: "
-        f"{', '.join(sorted(absent_abilities))}; Z's own abilities kept for: {', '.join(kept)}"
+        f"{', '.join(sorted(absent_abilities))}; Z's own abilities kept for: {', '.join(kept)}; "
+        f"taken from @pkmn/dex: {', '.join(taken)}"
     )
     return entries
+
+
+def take_showdown_species(
+    pokemon: dict[str, dict[str, str]],
+    paired: dict[str, tuple[str, int]],
+    species_name: dict[str, str],
+    official_ability: dict[str, str],
+    types: dict[str, list[str]],
+    stats: dict[str, list[int]],
+    abilities: dict[str, dict[int, tuple[str | None, bool]]],
+    unresolved: list[str],
+) -> list[str]:
+    asked: list[list[str]] = []
+    for owner in paired:
+        row = pokemon[owner]
+        names = [row["identifier"], SHOWDOWN_FORMS.get(row["identifier"], row["identifier"])]
+        if row["is_default"] == "1":
+            names.append(species_name[row["species_id"]])
+        asked.append(names)
+    showdown = read_showdown(asked)["species"]
+    ability_of = {showdown_id(name): ability for ability, name in official_ability.items()}
+
+    def ability_names(slots: Iterable[tuple[str | None, bool]]) -> str:
+        return ", ".join(
+            sorted(f"{official_ability[a]}{' (hidden)' if h else ''}" for a, h in slots if a)
+        )
+
+    taken: list[str] = []
+    for owner in paired:
+        row = pokemon[owner]
+        identifier = row["identifier"]
+        found = showdown.get(identifier)
+        if found is None or found["num"] != int(row["species_id"]):
+            unresolved.append(f"species-form {identifier} not in @pkmn/dex")
+            continue
+        own_types = [showdown_id(name).upper() for name in found["types"]]
+        if own_types != types[owner]:
+            taken.append(f"{identifier} types {'/'.join(types[owner])} to {'/'.join(own_types)}")
+            types[owner] = own_types
+        own_stats = [found["stats"][stat] for stat in SHOWDOWN_STATS]
+        if own_stats != stats[owner]:
+            taken.append(f"{identifier} stats {stats[owner]} to {own_stats}")
+            stats[owner] = own_stats
+        own_slots: dict[int, tuple[str | None, bool]] = {}
+        for key, name in found["abilities"].items():
+            if key not in SHOWDOWN_SLOTS:
+                continue
+            slot, hidden = SHOWDOWN_SLOTS[key]
+            ability = ability_of.get(showdown_id(name))
+            if ability is None:
+                unresolved.append(f"@pkmn/dex ability {name} of {identifier}")
+                continue
+            own_slots[slot] = (ability, hidden)
+        held = {(a, h) for a, h in abilities[owner].values() if a is not None}
+        if set(own_slots.values()) != held:
+            taken.append(
+                f"{identifier} abilities {ability_names(held)} to "
+                f"{ability_names(own_slots.values())}"
+            )
+            abilities[owner] = own_slots
+    return taken
 
 
 def official_moves() -> dict[str, dict[str, Any]]:
@@ -580,9 +730,16 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         return ranked[0][0]
 
     defined = set(named.values()) | defined_classes(scripts)
+    showdown_moves = read_showdown([])["moves"]
+    showdown = {showdown_id(found["name"]): found for found in showdown_moves}
+    numbered: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for found in showdown_moves:
+        numbered[found["num"]].append(found)
+    showdown_by_num = {num: found[0] for num, found in numbered.items() if len(found) == 1}
     entries: list[dict[str, Any]] = []
     unresolved: list[str] = []
     restored: list[str] = []
+    taken: list[str] = []
     for move_id, symbol in sorted(held.items(), key=lambda item: int(z_moves[item[1]][0])):
         move = official[move_id]
         z_row = z_moves[symbol]
@@ -598,23 +755,44 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         chance = move["effect_chance"]
         if chance in ALWAYS and z_chance in Z_ALWAYS:
             chance = z_chance
-        entries.append(
-            {
-                "move": symbol,
-                "official": move["identifier"],
-                "function": code,
-                "type": type_symbol[move["type"]],
-                "category": CATEGORY[move["category"]],
-                "power": move["power"],
-                "accuracy": move["accuracy"] or 0,
-                "pp": move["pp"],
-                "effect_chance": chance or 0,
-                "priority": move["priority"],
-            }
-        )
+        entry = {
+            "move": symbol,
+            "official": move["identifier"],
+            "function": code,
+            "type": type_symbol[move["type"]],
+            "category": CATEGORY[move["category"]],
+            "power": move["power"],
+            "accuracy": move["accuracy"] or 0,
+            "pp": move["pp"],
+            "effect_chance": chance or 0,
+            "priority": move["priority"],
+        }
+        found = showdown.get(showdown_id(move["identifier"])) or showdown_by_num.get(int(move_id))
+        if found is None or found["num"] != int(move_id):
+            unresolved.append(f"move {move['identifier']} not in @pkmn/dex")
+            continue
+        own = {
+            "type": showdown_id(found["type"]).upper(),
+            "category": SHOWDOWN_CATEGORY[found["category"]],
+            "power": found["power"] or None,
+            "accuracy": 0 if found["accuracy"] is True else found["accuracy"],
+            "pp": found["pp"],
+            "priority": found["priority"],
+        }
+        if own["type"] not in type_symbol.values():
+            unresolved.append(f"@pkmn/dex type of {move['identifier']}")
+            continue
+        for field, value in own.items():
+            if value != entry[field]:
+                taken.append(f"{symbol} {field} {entry[field]} to {value}")
+                entry[field] = value
+        entries.append(entry)
     if unresolved:
         raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
-    report(f"{len(entries)} moves; function codes restored: {', '.join(restored)}")
+    report(
+        f"{len(entries)} moves; function codes restored: {', '.join(restored)}; "
+        f"taken from @pkmn/dex: {', '.join(taken)}"
+    )
     return entries
 
 
@@ -624,6 +802,7 @@ def data_text(data: dict[str, Any]) -> str:
 
     return (
         f'{{\n "pokeapi": {json.dumps(data["pokeapi"])},\n'
+        f' "pkmn_dex": {json.dumps(data["pkmn_dex"])},\n'
         f' "species": [\n{rows("species")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ]\n}}\n'
     )
@@ -632,6 +811,7 @@ def data_text(data: dict[str, Any]) -> str:
 def build(report: Reporter) -> dict[str, Any]:
     data = {
         "pokeapi": POKEAPI_COMMIT,
+        "pkmn_dex": showdown_package()[0],
         "species": build_species(DEFAULT_PBS, report),
         "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
     }

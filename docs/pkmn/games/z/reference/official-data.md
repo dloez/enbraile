@@ -1337,7 +1337,7 @@ Gen 1–7 moves on codes past Essentials v16's, each of which names the official
 
 ## Where the Sources Disagree
 
-PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 values for these; neither is taken as the official one here.
+PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 values for these; this page, about the game as shipped, takes neither as the official one. Series 2's package plays `@pkmn/dex`'s, but for Greninja, Zygarde (10) and Rockruff, whose extra ability is Showdown's special slot ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)).
 
 | Move or species-form | Field | PokeAPI | `@pkmn/dex` | Z |
 |----------------------|-------|---------|-------------|---|
