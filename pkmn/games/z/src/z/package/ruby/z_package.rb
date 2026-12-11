@@ -34,6 +34,8 @@ module ZPackage
                 "Vuelve a descargar el juego de la Randomlocke."
   REWARDS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las recompensas de gimnasio (%s). " \
                   "Vuelve a descargar el juego de la Randomlocke."
+  SHINIES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las probabilidades shiny (%s). " \
+                  "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -105,6 +107,7 @@ module ZPackage
     autosave_after_events
     follow_shop_rules
     offer_gym_rewards
+    roll_shinies
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -237,6 +240,13 @@ module ZPackage
     raise sprintf(REWARDS_ERROR, error.message)
   end
 
+  def self.roll_shinies
+    ZShinies.install
+  rescue Exception => error
+    log_exception("shinies", error)
+    raise sprintf(SHINIES_ERROR, error.message)
+  end
+
   def self.applied?
     !!($PokemonGlobal && $PokemonGlobal.z_package_version)
   end
@@ -272,6 +282,11 @@ module ZPackage
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false
     $PokemonGlobal.z_gym_rewards = {}
+    $PokemonGlobal.z_shinies = 0
+    $PokemonGlobal.z_shiny_badges = 0
+    $PokemonGlobal.z_egg_drought = 0
+    $PokemonGlobal.z_shiny_eggs_owed = 0
+    $PokemonGlobal.z_shiny_eggs_given = 0
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
         "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")

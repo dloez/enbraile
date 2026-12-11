@@ -21,6 +21,7 @@ PRELOAD_ORDER = (
     "z_autosave.rb",
     "z_shops.rb",
     "z_rewards.rb",
+    "z_shinies.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"

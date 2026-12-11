@@ -509,6 +509,12 @@ SHOPS_GIFTS = (
     "GRENINJITA",
     "POTION",
 )
+SHINIES_LINE = "package shinies ready"
+SHINIES_SPECIES = "RATTATA"
+SHINIES_EGG_SPECIES = "PICHU"
+SHINIES_TRAINER = "LIDER1"
+SHINIES_RELEASE_REFUSED = "No puedes soltar un Pokémon shiny."
+SHINIES_RELEASE_QUESTION = "¿Soltar a este Pokémon?"
 GROUPS = {
     "newgame": (
         "package",
@@ -532,6 +538,7 @@ GROUPS = {
         "level-caps",
         "shops",
         "gym-rewards",
+        "shinies",
     )
 }
 
@@ -5318,6 +5325,409 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
     )
 
 
+SHINIES_SOURCE = """
+r = {}
+said = []
+asked = []
+kernel = class << Kernel; self; end
+species_name = lambda { |id| getConstantName(PBSpecies, id) }
+settings = ZPackage.settings
+keys = ["wildShinyBase", "wildShinyRiseOn", "wildShinyRise", "wildShinyMax", "eggShinyBase",
+        "eggShinyRiseOn", "eggShinyRise", "eggShinyMax", "shinyEggChain", "shinyCap"]
+saved = {}
+keys.each { |key| saved[key] = settings[key] }
+fields = [:z_shinies, :z_shiny_badges, :z_egg_drought, :z_shiny_eggs_owed, :z_shiny_eggs_given]
+fields_before = fields.map { |name| $PokemonGlobal.send(name) }
+party_before = $Trainer.party
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+due_before = ZAutosave.due.clone
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level, $Trainer)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+at_value = lambda do |pokemon, value|
+  pokemon.personalID = pokemon.trainerID ^ value
+  pokemon
+end
+state = lambda do
+  [ZShinies.count, $PokemonGlobal.z_shiny_badges, ZShinies.drought("wild"), ZShinies.drought("egg"),
+   ZShinies.owed, ZShinies.given, ZAutosave.due.dup]
+end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| asked.push(message.to_s); false }
+Object.send(:alias_method, :z_check_hatch_animation, :pbHatchAnimation)
+Object.send(:define_method, :pbHatchAnimation) { |*args| true }
+hatch = lambda do |egg_base|
+  settings["eggShinyBase"] = egg_base
+  settings["eggShinyRiseOn"] = false
+  egg = ZRewards.make_egg(getConst(PBSpecies, :{egg_species}), 0)
+  egg.eggsteps = 1
+  $Trainer.party.push(egg)
+  egg.eggsteps = 0
+  ZAutosave.due.clear
+  send(:pbHatch, egg)
+  settings["eggShinyBase"] = saved["eggShinyBase"]
+  settings["eggShinyRiseOn"] = saved["eggShinyRiseOn"]
+  [egg.isEgg?, egg.isShiny?, egg.z_shiny_counted == true] + state.call
+end
+begin
+  r["idle"] = [ZNuzlocke.map_idle?, ZNuzlocke.in_prison?, $game_temp.in_battle]
+  r["badges"] = $Trainer.numbadges
+  $Trainer.party = []
+  $PokemonGlobal.z_shinies = 0
+  $PokemonGlobal.z_egg_drought = 0
+  $PokemonGlobal.z_shiny_eggs_owed = 0
+  $PokemonGlobal.z_shiny_eggs_given = 0
+  ZAutosave.due.clear
+  r["wild_thresholds"] = (0..4).map do |dry|
+    $PokemonGlobal.z_shiny_badges = $Trainer.numbadges - dry
+    [ZShinies.drought("wild"), ZShinies.threshold("wild")]
+  end
+  r["egg_thresholds"] = (0..4).map do |dry|
+    $PokemonGlobal.z_egg_drought = dry
+    [ZShinies.drought("egg"), ZShinies.threshold("egg")]
+  end
+  settings["wildShinyRiseOn"] = false
+  settings["eggShinyRiseOn"] = false
+  r["rise_off"] = [ZShinies.threshold("wild"), ZShinies.threshold("egg")]
+  settings["wildShinyRiseOn"] = saved["wildShinyRiseOn"]
+  settings["eggShinyRiseOn"] = saved["eggShinyRiseOn"]
+  $PokemonGlobal.z_shiny_badges = $Trainer.numbadges
+  settings["wildShinyBase"] = 1000
+  settings["wildShinyMax"] = 1100
+  r["changed"] = ZShinies.threshold("wild")
+  settings["wildShinyBase"] = saved["wildShinyBase"]
+  settings["wildShinyMax"] = saved["wildShinyMax"]
+  $PokemonGlobal.z_egg_drought = 0
+  probe = make.call(:{species}, 5)
+  r["boundaries"] = ["wild", "egg"].map do |kind|
+    limit = ZShinies.threshold(kind)
+    below = ZShinies.roll(at_value.call(probe, limit - 1), kind)
+    value_below = ZShinies.value(probe)
+    at = ZShinies.roll(at_value.call(probe, limit), kind)
+    [kind, limit, value_below, below, ZShinies.value(probe), at]
+  end
+  settings["wildShinyRiseOn"] = false
+  settings["wildShinyBase"] = 65536
+  shiny = make.call(:{species}, 5)
+  wild_shiny = pbGenerateWildPokemon(getConst(PBSpecies, :{species}), 5)
+  type = getConst(PBTrainers, "{trainer}")
+  raw = load_data("Data/trainers.dat").find { |trainer| trainer[0] == type }
+  trainer_high = pbLoadTrainer(type, raw[1], raw[4])[2].map { |poke| poke.shinyflag }
+  settings["wildShinyBase"] = 0
+  plain = make.call(:{species}, 5)
+  wild_plain = pbGenerateWildPokemon(getConst(PBSpecies, :{species}), 5)
+  trainer_low = pbLoadTrainer(type, raw[1], raw[4])[2].map { |poke| poke.shinyflag }
+  r["created"] = [shiny.shinyflag, plain.shinyflag, wild_shiny.shinyflag, wild_plain.shinyflag,
+                  trainer_high == trainer_low, trainer_high.size]
+  r["pinned"] = [shiny.isShiny?, plain.isShiny?]
+  settings["wildShinyBase"] = 65536
+  r["pinned_back"] = [shiny.isShiny?, plain.isShiny?]
+  r["met"] = state.call
+  $PokemonGlobal.z_shiny_badges = $Trainer.numbadges - 2
+  $PokemonGlobal.z_egg_drought = 2
+  gift = make.call(:{species}, 5)
+  pbAddToPartySilent(gift)
+  ZShinies.party_update
+  r["gift"] = [gift.isShiny?, gift.z_shiny_counted == true] + state.call + [ZShinies.threshold("egg")]
+  ZShinies.party_update
+  r["gift_again"] = ZShinies.count
+  stored = make.call(:{species}, 5)
+  ZAutosave.due.clear
+  box = $PokemonStorage.pbStoreCaught(stored)
+  r["stored"] = [box, stored.isShiny?] + state.call
+  $PokemonStorage.pbDelete(box, $PokemonStorage[box].pokemon.index { |mon| mon.equal?(stored) }) if box >= 0
+  settings["wildShinyBase"] = saved["wildShinyBase"]
+  settings["wildShinyRiseOn"] = saved["wildShinyRiseOn"]
+  $Trainer.party = []
+  $PokemonGlobal.z_egg_drought = 0
+  r["plain_hatch"] = hatch.call(0)
+  r["plain_hatch_2"] = hatch.call(0)
+  $Trainer.party = []
+  $PokemonGlobal.z_shinies = 0
+  r["shiny_hatch"] = hatch.call(65536)
+  r["pick_again"] = ZShinies.egg_pick(ZShinies.given) == ZShinies.egg_pick(ZShinies.given)
+  said.clear
+  asked.clear
+  ZAutosave.due.clear
+  size = $Trainer.party.size
+  ZShinies.map_update
+  bonus = $Trainer.party.size > size ? $Trainer.party.last : nil
+  window = ZDraw.window(ZDraw.badges)
+  r["window"] = window
+  r["bonus"] = [said.dup, asked.dup, state.call,
+                bonus ? [bonus.isEgg?, species_name.call(bonus.species), bonus.form, bonus.obtainText,
+                         $Trainer.owned[bonus.species] == true] : nil]
+  ZShinies.map_update
+  r["bonus_again"] = [$Trainer.party.size, ZShinies.owed]
+  $Trainer.party = []
+  settings["shinyEggChain"] = false
+  r["chain_off"] = hatch.call(65536)
+  settings["shinyEggChain"] = saved["shinyEggChain"]
+  $Trainer.party = []
+  $PokemonGlobal.z_shiny_eggs_owed = 0
+  $PokemonGlobal.z_shinies = saved["shinyCap"] - 1
+  r["below_cap"] = hatch.call(65536)
+  $PokemonGlobal.z_shiny_eggs_owed = 0
+  $Trainer.party = []
+  r["at_cap"] = hatch.call(65536)
+  $PokemonGlobal.z_shiny_eggs_owed = 0
+  $Trainer.party = []
+  shown = []
+  questions = []
+  scene = Object.new
+  (class << scene; self; end).send(:define_method, :pbDisplay) { |message| shown.push(message.to_s) }
+  (class << scene; self; end).send(:define_method, :pbShowCommands) { |message, commands, *rest| questions.push(message.to_s); 0 }
+  (class << scene; self; end).send(:define_method, :pbRelease) { |*args| nil }
+  (class << scene; self; end).send(:define_method, :pbRefresh) { nil }
+  screen = PokemonStorageScreen.new(scene, $PokemonStorage)
+  settings["wildShinyRiseOn"] = false
+  settings["wildShinyBase"] = 65536
+  kept = make.call(:{species}, 5)
+  settings["wildShinyBase"] = 0
+  loose = make.call(:{species}, 5)
+  answer = screen.pbRelease([0, 0], kept)
+  r["release_shiny"] = [answer, shown.dup, questions.dup]
+  shown.clear
+  questions.clear
+  screen.pbRelease([0, 0], loose)
+  r["release_plain"] = [shown.dup, questions.dup]
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
+  Object.send(:private, :pbHatchAnimation)
+  keys.each { |key| settings[key] = saved[key] }
+  fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", fields_before[index]) }
+  $Trainer.party = party_before
+  $Trainer.owned.replace(owned_before)
+  $Trainer.seen.replace(seen_before)
+  ZAutosave.due.replace(due_before)
+end
+r["restored"] = [keys.all? { |key| settings[key] == saved[key] },
+                 fields.map { |name| $PokemonGlobal.send(name) } == fields_before,
+                 $Trainer.party.equal?(party_before), ZAutosave.due == due_before]
+r
+"""
+
+SHINIES_AUTOSAVE_SOURCE = """
+settings = ZPackage.settings
+$z_check_shinies = [settings["wildShinyBase"], settings["wildShinyRiseOn"], $PokemonGlobal.z_shinies,
+                    $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought]
+settings["wildShinyRiseOn"] = false
+settings["wildShinyBase"] = 65536
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  gift = PokeBattle_Pokemon.new(getConst(PBSpecies, :{species}), 5, $Trainer)
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+settings["wildShinyBase"] = $z_check_shinies[0]
+settings["wildShinyRiseOn"] = $z_check_shinies[1]
+$z_check_shinies.push(gift)
+$Trainer.party.push(gift)
+[ZAutosave.saves, gift.isShiny?]
+"""
+
+SHINIES_AUTOSAVE_CLEANUP_SOURCE = """
+state = $z_check_shinies
+if state
+  $Trainer.party.delete_if { |mon| mon.equal?(state[5]) }
+  $PokemonGlobal.z_shinies = state[2]
+  $PokemonGlobal.z_shiny_badges = state[3]
+  $PokemonGlobal.z_egg_drought = state[4]
+end
+$z_check_shinies = nil
+ZAutosave.due.clear
+pbSave
+"""
+
+
+def shinies_source() -> str:
+    return (
+        SHINIES_SOURCE.replace("{species}", SHINIES_SPECIES)
+        .replace("{egg_species}", SHINIES_EGG_SPECIES)
+        .replace("{trainer}", SHINIES_TRAINER)
+    )
+
+
+def expected_threshold(settings: dict[str, Any], kind: str, dry: int) -> int:
+    base = settings[f"{kind}ShinyBase"]
+    if settings[f"{kind}ShinyRiseOn"] is not True:
+        return base
+    return min(base + settings[f"{kind}ShinyRise"] * dry, max(settings[f"{kind}ShinyMax"], base))
+
+
+def check_shiny_odds(result: CheckResult, read: dict[str, Any], settings: dict[str, Any]) -> None:
+    for kind in ("wild", "egg"):
+        got = [tuple(pair) for pair in read[f"{kind}_thresholds"]]
+        wanted = [(dry, expected_threshold(settings, kind, dry)) for dry in range(5)]
+        result.expect(got == wanted, f"{kind} odds at droughts 0–4: {got}")
+    off = read["rise_off"]
+    result.expect(
+        off == [settings["wildShinyBase"], settings["eggShinyBase"]],
+        f"the rise switched off: wild {off[0]}, egg {off[1]}, the bases",
+    )
+    result.expect(
+        read["changed"] == 1000, f"the wild base changed in memory to 1000: {read['changed']}"
+    )
+    for kind, limit, below_value, below, at_value, at in read["boundaries"]:
+        result.expect(
+            below_value == limit - 1 and below is True and at_value == limit and at is False,
+            f"{kind} roll at {limit}: value {below_value} shiny {below}, value {at_value} shiny {at}",
+        )
+    shiny, plain, wild_shiny, wild_plain, trainers_same, trainer_size = read["created"]
+    result.expect(
+        [shiny, plain, wild_shiny, wild_plain] == [True, False, True, False],
+        f"made for the player and wild at the odds 65,536 and 0: {[shiny, plain, wild_shiny, wild_plain]}",
+    )
+    result.expect(
+        trainers_same and trainer_size > 0,
+        f"{SHINIES_TRAINER}'s {trainer_size} Pokémon unchanged by the odds: {trainers_same}",
+    )
+    result.expect(
+        read["pinned"] == [True, False] and read["pinned_back"] == [True, False],
+        f"the roll kept when the odds change: {read['pinned']}, {read['pinned_back']}",
+    )
+
+
+def check_shiny_gifts(result: CheckResult, read: dict[str, Any], settings: dict[str, Any]) -> None:
+    badges = read["badges"]
+    count, due = read["met"][0], read["met"][6]
+    result.expect(
+        count == 0 and due == [],
+        f"a shiny made and met, not got: {count} shinies, due {due}",
+    )
+    shiny, counted, count, last, wild_dry, egg_dry, _owed, _given, due, egg_odds = read["gift"]
+    result.expect(
+        shiny and counted and count == 1 and last == badges and wild_dry == 0 and egg_dry == 0,
+        f"a shiny gift in the party, droughts 2 and 2: got ({counted}), {count} shiny, "
+        f"droughts {wild_dry} and {egg_dry}",
+    )
+    result.expect(
+        egg_odds == settings["eggShinyBase"] and due == ["shiny"],
+        f"the egg odds back at {egg_odds}, autosave due {due}",
+    )
+    result.expect(read["gift_again"] == 1, f"seen again in the party, still {read['gift_again']}")
+    box, shiny, count, *_rest, due = read["stored"]
+    result.expect(
+        box >= 0 and shiny and count == 2 and due == ["shiny"],
+        f"a shiny stored in the PC (box {box}): {count} shinies, due {due}",
+    )
+
+
+def check_shiny_hatches(
+    result: CheckResult, read: dict[str, Any], settings: dict[str, Any]
+) -> None:
+    cap = settings["shinyCap"]
+    for label, wanted_dry in (("plain_hatch", 1), ("plain_hatch_2", 2)):
+        egg, shiny, counted, count, _last, _wild, egg_dry, owed, _given, due = read[label]
+        result.expect(
+            not egg and not shiny and egg_dry == wanted_dry and owed == 0 and due == ["hatch"],
+            f"a hatch at the odds 0: shiny {shiny}, egg drought {egg_dry}, owed {owed}, due {due}",
+        )
+    egg, shiny, counted, count, _last, _wild, egg_dry, owed, _given, due = read["shiny_hatch"]
+    result.expect(
+        not egg and shiny and counted and count == 1 and egg_dry == 0 and owed == 1,
+        f"a shiny hatch: got ({counted}), {count} shiny, egg drought {egg_dry}, {owed} egg owed",
+    )
+    result.expect(sorted(due) == ["hatch", "shiny"], f"the shiny hatch's autosave due {due}")
+    result.expect(read["pick_again"] is True, "the owed egg's draw the same twice")
+    said, asked, state, bonus = read["bonus"]
+    low, high = read["window"]
+    pool = expected_forms(low, high, True)
+    result.expect(
+        bonus is not None
+        and bonus[0] is True
+        and (bonus[1], bonus[2]) in pool
+        and bonus[4] is False
+        and bonus[3] == "Huevo de un Pokémon shiny.",
+        f"the owed egg given: {bonus}, in the {len(pool)} catchable species-forms of {low}–{high}, "
+        f"not owned",
+    )
+    result.expect(
+        state[4] == 0 and state[5] == 1 and state[6] == ["egg"] and len(said) == 1,
+        f"owed {state[4]}, given {state[5]}, due {state[6]}, said {said}, asked {asked}",
+    )
+    result.expect(
+        read["bonus_again"] == [2, 0],
+        f"nothing more given: the hatched one and the egg in the party, owed {read['bonus_again']}",
+    )
+    for label, wanted_owed, case in (
+        ("chain_off", 0, "chain off"),
+        ("below_cap", 1, f"{cap - 1} shinies held"),
+        ("at_cap", 0, f"{cap} shinies held"),
+    ):
+        _egg, shiny, _counted, count, *_rest = read[label]
+        owed = read[label][7]
+        result.expect(
+            shiny and owed == wanted_owed,
+            f"a shiny hatch with {case}: {count} shinies, {owed} egg owed",
+        )
+
+
+def check_shiny_release(result: CheckResult, read: dict[str, Any]) -> None:
+    answer, shown, questions = read["release_shiny"]
+    result.expect(
+        answer is False and shown == [SHINIES_RELEASE_REFUSED] and questions == [],
+        f"releasing a shiny refused: {answer}, said {shown}, asked {questions}",
+    )
+    shown, questions = read["release_plain"]
+    result.expect(
+        questions == [SHINIES_RELEASE_QUESTION] and shown == [],
+        f"releasing a plain one asked as Z does: asked {questions}, said {shown}",
+    )
+
+
+def check_shiny_autosave(session: Session, result: CheckResult) -> None:
+    start = autosave_count(session)
+    settled = wait_for_autosave(session, start, AUTOSAVE_QUIET_SECONDS)
+    if settled != start:
+        result.see(f"an autosave already due was taken first ({start} → {settled})")
+    since = len(log_lines(session, "package autosave "))
+    try:
+        before, shiny = eval_json(
+            session, SHINIES_AUTOSAVE_SOURCE.replace("{species}", SHINIES_SPECIES)
+        )
+        after = wait_for_autosave(session, before, AUTOSAVE_WAIT_SECONDS)
+        kinds = [kind for _, _, kind in autosave_lines(session, since)]
+        result.expect(
+            shiny is True and after == before + 1 and kinds == ["shiny"],
+            f"a shiny joining the party: one autosave ({before} → {after}) logged after {kinds}",
+        )
+    finally:
+        eval_json(session, SHINIES_AUTOSAVE_CLEANUP_SOURCE)
+        result.see("party and shiny counts put back and saved again")
+
+
+def check_shinies(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, SHINIES_LINE))
+    result.expect(count == 1, f"{count} '{SHINIES_LINE}' log lines")
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    settings = default_settings()["settings"]
+    read = eval_json(session, shinies_source())
+    check_shiny_odds(result, read, settings)
+    check_shiny_gifts(result, read, settings)
+    check_shiny_hatches(result, read, settings)
+    check_shiny_release(result, read)
+    result.expect(
+        read["restored"] == [True, True, True, True],
+        f"settings, counts, party and due put back: {read['restored']}",
+    )
+    check_shiny_autosave(session, result)
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -5342,6 +5752,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "level-caps": check_level_caps,
     "shops": check_shops,
     "gym-rewards": check_gym_rewards,
+    "shinies": check_shinies,
 }
 
 

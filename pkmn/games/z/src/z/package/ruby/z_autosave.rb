@@ -8,6 +8,7 @@ module ZAutosave
   GYM = "gym"
   REWARD = "reward"
   HATCH = "hatch"
+  EGG = "egg"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -75,6 +76,7 @@ module ZAutosave
   def self.map_update
     return unless on?
     badges_changed
+    ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle
     kinds = @due.join(", ")
     if saves_refused?

@@ -9,6 +9,7 @@ module ZDraw
   NEST = 6
   STONE = 7
   REWARD = 8
+  SHINY_EGG = 9
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -163,6 +164,10 @@ module ZDraw
   def self.species_id(species)
     species = getID(PBSpecies, species) if species.is_a?(String) || species.is_a?(Symbol)
     species.is_a?(Integer) ? species : 0
+  end
+
+  def self.loading_trainer?
+    !@context.nil?
   end
 
   def self.creating_pick
