@@ -8,6 +8,10 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### pkmn/games/z: does a rematch after a new badge keep the trainer's earlier team?
+
+The package draws a trainer's team from the seed, the trainer and the badge count, as [Discovery → The Package's Build](series-2/discovery.md#the-packages-build) scopes it, so a reload or a rematch with the same badges loads the same team, but a rematch after a new badge loads a new one ([Package Design → The Fixed Draw](../pkmn/games/z/explanation/package-design.md#the-fixed-draw)). [Series 2 Rules → Randomizer](../pkmn/series/2/reference/rules.md#randomizer) says a trainer's team is "the same on every reload and rematch", and Discovery says "reloads and rematches never re-roll". Open: keep the badge count in the key (and say so in the rulebook), or keep a trainer's first team in the save for every rematch. Owner doc: Package Design. Raised by the fixed-draw entry, 2026-12-11.
+
 ## Tasks
 
 ### pkmn/site: several series run at once

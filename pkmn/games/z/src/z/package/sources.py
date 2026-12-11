@@ -3,7 +3,7 @@ from importlib.resources import files
 from typing import Any
 
 VERSION = 1
-PRELOAD_ORDER = ("z_package_json.rb", "z_official.rb", "z_package.rb")
+PRELOAD_ORDER = ("z_package_json.rb", "z_official.rb", "z_draw.rb", "z_package.rb")
 VERSION_FILE = "z_package_version.rb"
 OFFICIAL_FILE = "z_official_data.rb"
 OFFICIAL_DATA = "official.json"
@@ -33,8 +33,39 @@ def official_data() -> dict[str, Any]:
     return json.loads((files("z.package") / "data" / OFFICIAL_DATA).read_text(encoding="utf-8"))
 
 
+def drawable(entry: dict[str, Any]) -> bool:
+    return not entry["battle_only"] and not entry["mega"]
+
+
+def evolved_totals(species: list[dict[str, Any]]) -> dict[str, int]:
+    children: dict[str, set[str]] = {}
+    totals: dict[str, int] = {}
+    for entry in species:
+        if entry["evolves_from"] is not None:
+            children.setdefault(entry["evolves_from"], set()).add(entry["species"])
+        if drawable(entry):
+            totals[entry["species"]] = max(totals.get(entry["species"], 0), sum(entry["stats"]))
+
+    def highest(name: str) -> int:
+        return max([0, *(max(totals[child], highest(child)) for child in children.get(name, ()))])
+
+    return {name: highest(name) for name in totals}
+
+
+def draw_rows(data: dict[str, Any]) -> tuple[list[list[Any]], list[list[Any]]]:
+    evolved = evolved_totals(data["species"])
+    draws = [
+        [s["species"], s["form"], sum(s["stats"]), max(sum(s["stats"]), evolved[s["species"]])]
+        for s in data["species"]
+        if drawable(s)
+    ]
+    megas = [[s["species"], s["form"]] for s in data["species"] if s["mega"]]
+    return draws, megas
+
+
 def official_source() -> bytes:
     data = official_data()
+    draws, megas = draw_rows(data)
     species = [
         [s["species"], s["form"], s["types"], s["stats"], s["abilities"], s["hidden"]]
         for s in data["species"]
@@ -57,6 +88,10 @@ def official_source() -> bytes:
     lines += [f"    {ruby_literal(row)}," for row in species]
     lines += ["  ]", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]
+    lines += ["  ]", "  DRAWS = ["]
+    lines += [f"    {ruby_literal(row)}," for row in draws]
+    lines += ["  ]", "  MEGAS = ["]
+    lines += [f"    {ruby_literal(row)}," for row in megas]
     lines += ["  ]", "end", ""]
     return "\n".join(lines).encode()
 

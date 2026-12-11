@@ -444,6 +444,16 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     official_ability = {row["id"]: row["identifier"] for row in fetch_csv("abilities")}
     ability_symbol = resolve_names(official_ability, "ability_names", "ability_id", z_abilities, {})
     species_name = {row["id"]: row["identifier"] for row in fetch_csv("pokemon_species")}
+    parent_of = {
+        row["id"]: row["evolves_from_species_id"]
+        for row in fetch_csv("pokemon_species")
+        if row["evolves_from_species_id"]
+    }
+    form_flags = {
+        row["pokemon_id"]: (row["is_battle_only"] == "1", row["is_mega"] == "1")
+        for row in fetch_csv("pokemon_forms")
+        if row["is_default"] == "1"
+    }
 
     pokemon = gen7_pokemon()
     types = official_types(type_symbol)
@@ -521,6 +531,11 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
             (hidden if is_hidden else regular).append(z_symbol)
         if len(types[owner]) == 0 or any(t not in type_symbol.values() for t in types[owner]):
             unresolved.append(f"types of {identifier}")
+        parent = parent_of.get(pokemon[owner]["species_id"])
+        evolves_from = None if parent is None else z_species.get(int(parent))
+        if parent is not None and evolves_from is None:
+            unresolved.append(f"pre-evolution of {identifier}: Z has no species #{parent}")
+        battle_only, mega = form_flags[owner]
         entries.append(
             {
                 "species": symbol,
@@ -530,6 +545,9 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
                 "stats": stats[owner],
                 "abilities": regular or None,
                 "hidden": hidden,
+                "evolves_from": evolves_from,
+                "battle_only": battle_only,
+                "mega": mega,
             }
         )
 

@@ -62,7 +62,7 @@ Once a new game has been driven past the carriage (map 66):
 uv run z check
 ```
 
-prints, for each check of the group `newgame` (`package`, `settings`, `modes`, `save-mark`, `official`), what it read with `ok` or `FAIL`, and fails if any did. Name checks to run only those, e.g. `uv run z check modes`. `save-mark` saves the game. `official` reads the official data in game and passes at the title too, with no new game. What each check reads is in [Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run).
+prints, for each check of the group `newgame` (`package`, `settings`, `modes`, `save-mark`, `official`, `draw`), what it read with `ok` or `FAIL`, and fails if any did. Name checks to run only those, e.g. `uv run z check modes`. `save-mark` and `draw` save the game; `draw` also records what it drew in `~/.local/share/enbraile/z/draw-record.json`. To check that a reload draws the same, run `uv run z stop`, `uv run z run --save` with the same folder, Continuar on the load screen, and then `uv run z check draw-reload`. `official` reads the official data in game and passes at the title too, with no new game. What each check reads is in [Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run).
 
 ### 5. Save
 

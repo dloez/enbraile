@@ -2,26 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Draw fixed Gen 1–7 Pokémon in series 2's windows
-
-Z's species draw is patched to the rules and made fixed per save ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Randomizer](../../pkmn/series/2/reference/rules.md#randomizer)).
-
-**Do:**
-- [ ] Draw a seed at new game and keep it in the save.
-- [ ] Draw each map's wild table on the player's first wild encounter there and keep it; draw trainers' teams from the seed, the trainer and the badge count, and gifts and starters from the seed and the gift.
-- [ ] Draw only official Gen 1–7 species and forms at or below the settings' `catchMax` whose last evolution is at or below it, by official base stats; trainers may exceed it; Mega-holding trainers become official Gen 1–7 Mega species.
-- [ ] Use the settings' windows (Z's schedule cut at 600).
-- [ ] Add `z check` runs: a reload gives the same trainer team and wild table; draws stay inside the window and the allow-list.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs above.
-- Human-run: the owner reloads before a trainer and sees the same team twice.
-- Reuse: Z's own randomizer (`247_RandomMain.rb`, [Randomizer](../../pkmn/games/z/reference/randomizer.md)), wrapped; the official data file (`src/z/package/data/official.json`); the save mark `$PokemonGlobal.z_package_version` ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)).
-- Neighbors: Añil's species filter in `pkmn/games/anil/src/anil/mod/`; the three starters, which the package's carriage draws through Z's own `enable_random` and `z check modes` compares with the ones logged there ([Package Design → What a New Game Does](../../pkmn/games/z/explanation/package-design.md#what-a-new-game-does)).
-- Forbidden: a second randomizer written beside Z's; a window or the 600 line in code instead of the settings.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Show official data on every screen of the game
 
 Everything the game shows about a species or a move matches the official Gen 7 data the package plays on (owner, 2026-12-11), which reverses Package Design's choice to leave move descriptions as Z ships them ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)): Cut and the other moves that lost Hemorragia still describe it, and no screen but the summary and the battle has been looked at.
@@ -39,6 +19,27 @@ Everything the game shows about a species or a move matches the official Gen 7 d
 - Forbidden: a description or value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
+## Fight Z's boss battles while its randomizer is on
+
+Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random, so every scripted boss fight (`218_Boss.rb`: Missingno, the Blastoise, Coalossal and the like) is skipped in series 2's games. Found in the fixed-draw entry by reading the script; not seen in game.
+
+**Do:**
+- [ ] Confirm in game that a boss event is skipped under the package.
+- [ ] Wrap `pbBossFight` so the fight runs, with its Pokémon as the answer says.
+- [ ] Add a `z check` that a boss fight starts.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
+- Human-run: the owner meets one boss fight in game.
+- Reuse: the fixed draw (`ruby/z_draw.rb`).
+- Neighbors: [Story and Fights](../../pkmn/games/z/reference/story.md).
+- Forbidden: a second randomizer beside Z's.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
+**Needs the author:**
+- Pokémon Z skips its scripted boss fights while its randomizer is on: should series 2's package bring them back, and if so with the Pokémon Z scripts for each or with one drawn like a wild Pokémon?
 
 ## Block evolutions outside official Gen 1–7
 
@@ -75,7 +76,6 @@ Z's per-species random abilities and moves draw only from official Gen 1–7 one
 - Forbidden: none.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows
 
 ## Roll the placed Mega Stones
 
@@ -94,7 +94,6 @@ Each new game replaces every stone Z places with a random official stone from th
 - Forbidden: a stone outside the pool, or two of one stone in a game.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows
 
 ## Enforce series 2's Nuzlocke in the game
 
@@ -191,7 +190,7 @@ Right after each gym, a menu offers the rewards the settings allow and grants th
 - Forbidden: a reward granted without the menu, or eggs stocked at the start; a reward or its first gym in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Draw fixed Gen 1–7 Pokémon in series 2's windows; Enforce series 2's Nuzlocke in the game
+**After:** Enforce series 2's Nuzlocke in the game
 
 ## Roll shinies at series 2's odds
 
@@ -288,7 +287,7 @@ Each upload's answer carries the settings version; on a newer one the game fetch
 - Forbidden: an unsigned settings file accepted.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site; Draw fixed Gen 1–7 Pokémon in series 2's windows
+**After:** Sync the game with the site
 
 ## Update the game by itself
 

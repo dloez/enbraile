@@ -1,0 +1,378 @@
+module ZDraw
+  MASK = 0xFFFFFFFF
+  SEED_LIMIT = 0x40000000
+  TRAINER = 1
+  WILD = 2
+  GIFT = 3
+  MEGA = 4
+  STARTER = 5
+  STARTERS = 3
+
+  @draws = []
+  @megas = []
+  @stones = []
+  @pools = {}
+  @creating = nil
+  @forced = nil
+  @context = nil
+  @gift_counts = {}
+  @gift_owner = nil
+
+  def self.draws
+    @draws
+  end
+
+  def self.megas
+    @megas
+  end
+
+  def self.install
+    load_rows
+    install_hooks
+    ZPackage.log("draw ready: #{@draws.size} species-forms, #{@megas.size} Mega species, " \
+                 "#{windows.size} windows")
+  end
+
+  def self.load_rows
+    ZOfficialData::DRAWS.each do |name, form, total, last|
+      @draws.push([ZOfficial.constant(PBSpecies, name), form, total, last])
+    end
+    @draws.sort!
+    stones = RandomizedChallenge::POKEMON_MEGA_STONES
+    stones.values.each do |value|
+      [value].flatten.each { |item| @stones.push(item) if item.is_a?(Integer) && item > 0 && !@stones.include?(item) }
+    end
+    ZOfficialData::MEGAS.each do |name, _form|
+      species = ZOfficial.constant(PBSpecies, name)
+      next if @megas.any? { |entry| entry[0] == species }
+      kept = [stones[species]].flatten.select { |item| item.is_a?(Integer) && item > 0 }
+      @megas.push([species, kept]) unless kept.empty?
+    end
+    @megas.sort!
+  end
+
+  def self.mega_stone?(item)
+    item.is_a?(Integer) && item > 0 && (@stones.include?(item) || pbIsMegaStone?(item))
+  end
+
+  def self.new_seed
+    rand(SEED_LIMIT)
+  end
+
+  def self.seed
+    $PokemonGlobal && $PokemonGlobal.z_draw_seed
+  end
+
+  def self.seeded?
+    ZPackage.applied? && seed.is_a?(Integer)
+  end
+
+  def self.on?
+    seeded? && random_enabled?
+  end
+
+  def self.fmix(value)
+    h = value & MASK
+    h ^= h >> 16
+    h = (h * 0x85EBCA6B) & MASK
+    h ^= h >> 13
+    h = (h * 0xC2B2AE35) & MASK
+    h ^ (h >> 16)
+  end
+
+  def self.number(parts, count, with_seed = seed)
+    h = fmix(with_seed)
+    parts.each do |part|
+      if part.is_a?(Integer)
+        value = part
+        begin
+          h = fmix(((h * 0x01000193) & MASK) ^ (value & MASK))
+          value >>= 32
+        end while value > 0
+      else
+        part.to_s.each_byte { |byte| h = fmix(((h * 0x01000193) & MASK) ^ byte) }
+        h = fmix(h ^ 0xFF)
+      end
+    end
+    h % count
+  end
+
+  def self.extend_parts(parts, *more)
+    copy = parts.dup
+    more.each { |part| copy.push(part) }
+    copy
+  end
+
+  def self.windows
+    rows = ZPackage.settings["windows"]
+    rows.sort { |a, b| a["badges"] <=> b["badges"] }
+  end
+
+  def self.window(badges)
+    rows = windows
+    row = rows.select { |entry| entry["badges"] <= badges }.last || rows.first
+    [row["min"], row["max"]]
+  end
+
+  def self.catch_max
+    ZPackage.settings["catchMax"]
+  end
+
+  def self.pool(badges, catchable)
+    low, high = window(badges)
+    cap = catchable ? catch_max : nil
+    key = [low, high, cap]
+    return @pools[key] if @pools[key]
+    forms = {}
+    @draws.each do |species, form, total, last|
+      next unless total >= low && total <= high
+      next if cap && (total > cap || last > cap)
+      (forms[species] ||= []).push(form)
+    end
+    @pools[key] = [forms.keys.sort, forms]
+  end
+
+  def self.pick(parts, badges, catchable, with_seed = seed)
+    species_list, forms = pool(badges, catchable)
+    raise ArgumentError, "no species in the window for #{badges} badges" if species_list.empty?
+    species = species_list[number(extend_parts(parts, 0), species_list.size, with_seed)]
+    choices = forms[species]
+    [species, choices[number(extend_parts(parts, 1), choices.size, with_seed)]]
+  end
+
+  def self.badges
+    $Trainer ? $Trainer.numbadges : 0
+  end
+
+  def self.species_id(species)
+    species = getID(PBSpecies, species) if species.is_a?(String) || species.is_a?(Symbol)
+    species.is_a?(Integer) ? species : 0
+  end
+
+  def self.creating_pick
+    @creating
+  end
+
+  def self.creating(pick)
+    @creating = pick
+    yield
+  ensure
+    @creating = nil
+  end
+
+  def self.forcing(pick)
+    @forced = pick
+    yield
+  ensure
+    @forced = nil
+  end
+
+  def self.pick_for_new(pokemon, species)
+    return nil unless on? && !wild_paused? && !random_species_paused?
+    if @forced
+      pick = @forced
+      @forced = nil
+      return pick
+    end
+    original = species_id(species)
+    if @context
+      parts = extend_parts(@context["parts"], @context["count"])
+      @context["count"] += 1
+      pick = pick(parts, @context["badges"], false)
+      @context["forms"][pokemon.object_id] = pick[1]
+      return pick
+    end
+    gift_pick(original)
+  end
+
+  def self.event_id
+    return 0 unless pbMapInterpreterRunning?
+    pbMapInterpreter.instance_variable_get(:@event_id) || 0
+  end
+
+  def self.gift_pick(original)
+    unless @gift_owner.equal?($PokemonGlobal)
+      @gift_counts = {}
+      @gift_owner = $PokemonGlobal
+    end
+    map = $game_map ? $game_map.map_id : 0
+    key = [map, event_id, original]
+    count = @gift_counts[key] || 0
+    @gift_counts[key] = count + 1
+    pick([GIFT, map, key[1], original, count], badges, true)
+  end
+
+  def self.set_form(pokemon, form)
+    pokemon.formNoCall = form unless pokemon.form == form
+  end
+
+  def self.encounter_species
+    found = []
+    tables = $PokemonEncounters && $PokemonEncounters.instance_variable_get(:@enctypes)
+    (tables || []).each do |encounters|
+      next unless encounters.is_a?(Array)
+      encounters.each do |encounter|
+        next unless encounter.is_a?(Array) && encounter[0].is_a?(Integer) && encounter[0] > 0
+        found.push(encounter[0]) unless found.include?(encounter[0])
+      end
+    end
+    found.sort
+  end
+
+  def self.wild_entry(map, original)
+    count = badges
+    species, form = pick([WILD, map, count, original], count, true)
+    [species, form, count]
+  end
+
+  def self.wild_table(map)
+    $PokemonGlobal.z_draw_wild ||= {}
+    table = $PokemonGlobal.z_draw_wild[map]
+    return table if table
+    table = {}
+    encounter_species.each { |original| table[original] = wild_entry(map, original) }
+    $PokemonGlobal.z_draw_wild[map] = table
+    ZPackage.log("wild table drawn for map #{map}: #{table.size} species at #{badges} badges")
+    table
+  end
+
+  def self.wild_pick(species)
+    map = $game_map ? $game_map.map_id : 0
+    original = species_id(species)
+    table = wild_table(map)
+    table[original] ||= wild_entry(map, original)
+    [table[original][0], table[original][1]]
+  end
+
+  def self.generate_wild(species)
+    return yield unless on?
+    pick = wild_pick(species)
+    pokemon = forcing(pick) { yield }
+    set_form(pokemon, pick[1]) if pokemon.is_a?(PokeBattle_Pokemon) && pokemon.species == pick[0]
+    pokemon
+  end
+
+  def self.trainer_id(trainerid)
+    return getID(PBTrainers, trainerid) if trainerid.is_a?(String) || trainerid.is_a?(Symbol)
+    trainerid
+  end
+
+  def self.load_trainer(trainerid, name, partyid)
+    return yield unless on?
+    count = badges
+    parts = [TRAINER, trainer_id(trainerid), name.to_s, partyid, count]
+    @context = { "parts" => parts, "count" => 0, "badges" => count, "forms" => {} }
+    trainer = yield
+    finish_trainer(trainer, parts) if trainer.is_a?(Array) && trainer[2].is_a?(Array)
+    trainer
+  ensure
+    @context = nil
+  end
+
+  def self.finish_trainer(trainer, parts)
+    party = trainer[2]
+    party.each_with_index do |pokemon, index|
+      if mega_stone?(pokemon.item)
+        party[index] = mega_pokemon(parts, index, pokemon.level, trainer[0])
+      else
+        form = @context["forms"][pokemon.object_id]
+        set_form(pokemon, form) unless form.nil?
+      end
+    end
+  end
+
+  def self.mega_pick(parts, index, with_seed = seed)
+    mega_parts = extend_parts(parts, MEGA, index)
+    species, stones = @megas[number(mega_parts, @megas.size, with_seed)]
+    [species, stones[number(extend_parts(mega_parts, 1), stones.size, with_seed)]]
+  end
+
+  def self.mega_pokemon(parts, index, level, owner)
+    species, stone = mega_pick(parts, index)
+    paused = $PokemonGlobal.pause_random_species
+    $PokemonGlobal.pause_random_species = true
+    begin
+      pokemon = PokeBattle_Pokemon.new(species, level, owner)
+    ensure
+      $PokemonGlobal.pause_random_species = paused
+    end
+    pokemon.formNoCall = 0
+    pokemon.setItem(stone)
+    pokemon.calcStats
+    pokemon
+  end
+
+  def self.starters(with_seed = seed)
+    species_list, forms = pool(0, true)
+    candidates = RandomizedChallenge::RANDOM_STARTER_LIST.select do |species|
+      species_list.include?(species) && forms[species].include?(0)
+    end
+    candidates = candidates.uniq.sort
+    chosen = []
+    STARTERS.times do |index|
+      left = candidates.select { |species| !chosen.include?(species) }
+      chosen.push(left[number([STARTER, index], left.size, with_seed)])
+    end
+    chosen
+  end
+
+  def self.install_hooks
+    PokemonGlobalMetadata.send(:attr_accessor, :z_draw_seed, :z_draw_wild)
+    PokeBattle_Pokemon.class_eval do
+      alias_method :z_draw_initialize, :initialize
+      def initialize(species, level, player = nil, withMoves = true)
+        pick = ZDraw.pick_for_new(self, species)
+        return z_draw_initialize(species, level, player, withMoves) unless pick
+        ZDraw.creating(pick) { z_draw_initialize(species, level, player, withMoves) }
+        ZDraw.set_form(self, pick[1]) if self.species == pick[0]
+      end
+
+      alias_method :z_draw_random_form, :random_form
+      def random_form
+        ZDraw.creating_pick ? 0 : z_draw_random_form
+      end
+    end
+    Object.class_eval do
+      alias_method :z_draw_random_species, :random_species
+      def random_species(evo = false, evo_bst_range = [], badges = nil)
+        pick = ZDraw.creating_pick
+        pick ? pick[0] : z_draw_random_species(evo, evo_bst_range, badges)
+      end
+
+      alias_method :z_draw_max_bst_cap, :max_bst_cap
+      def max_bst_cap(badges = nil)
+        ZDraw.window(badges || ZDraw.badges)[1]
+      end
+
+      alias_method :z_draw_min_bst_cap, :min_bst_cap
+      def min_bst_cap(badges = nil)
+        ZDraw.window(badges || ZDraw.badges)[0]
+      end
+
+      alias_method :z_draw_generate_random_starters, :generate_random_starters
+      def generate_random_starters
+        return z_draw_generate_random_starters unless ZDraw.seeded?
+        ZDraw.starters.each_with_index do |species, index|
+          $game_variables[RandomizedChallenge::STATERS_VARIABLES[index]] = species
+        end
+      end
+
+      alias_method :z_draw_load_trainer, :pbLoadTrainer
+      def pbLoadTrainer(trainerid, trainername, partyid = 0)
+        ZDraw.load_trainer(trainerid, trainername, partyid) do
+          z_draw_load_trainer(trainerid, trainername, partyid)
+        end
+      end
+
+      alias_method :z_draw_generate_wild, :pbGenerateWildPokemon
+      def pbGenerateWildPokemon(species, level, isroamer = false)
+        ZDraw.generate_wild(species) { z_draw_generate_wild(species, level, isroamer) }
+      end
+
+      private :random_species, :z_draw_random_species, :max_bst_cap, :z_draw_max_bst_cap,
+              :min_bst_cap, :z_draw_min_bst_cap, :generate_random_starters,
+              :z_draw_generate_random_starters, :pbLoadTrainer, :z_draw_load_trainer,
+              :pbGenerateWildPokemon, :z_draw_generate_wild
+    end
+  end
+end

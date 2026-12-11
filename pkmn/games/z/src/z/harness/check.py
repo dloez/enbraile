@@ -1,6 +1,7 @@
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from z.harness.investigate import Session
@@ -50,7 +51,16 @@ OFFICIAL_SAMPLES = {
 OFFICIAL_MOVE_SAMPLES = {"STRENGTH": ("NORMAL", 0x000, None), "ROCKSLIDE": ("ROCK", 0x00F, 30)}
 SHOWN_MISMATCHES = 10
 
-GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official")}
+DRAW_LINE = "package draw ready"
+DRAW_BADGES = range(13)
+DRAW_RECORD = "draw-record.json"
+DRAW_GIFTS = 40
+DRAW_TRAINER_STEP = 50
+DRAW_MEGA_TRAINERS = 10
+DRAW_OTHER_BADGES = 6
+DRAW_OTHER_MAP_SPECIES = 5
+
+GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official", "draw")}
 
 
 class CheckError(Exception):
@@ -366,12 +376,289 @@ def check_official(session: Session, result: CheckResult) -> None:
     result.expect(len(applied) == 1, f"{len(applied)} '{OFFICIAL_LINE}' log lines")
 
 
+DRAW_POOLS_SOURCE = f"""
+pools = []
+{list(DRAW_BADGES)!r}.each do |badges|
+  [true, false].each do |catchable|
+    list, forms = ZDraw.pool(badges, catchable)
+    rows = []
+    list.each {{ |species| forms[species].each {{ |form| rows.push([getConstantName(PBSpecies, species), form]) }} }}
+    pools.push([badges, catchable, rows])
+  end
+end
+pools
+"""
+
+DRAW_STATE_SOURCE = """
+[$PokemonGlobal.z_draw_seed, $Trainer.numbadges, ZDraw.windows,
+ RandomizedChallenge::STATERS_VARIABLES.map { |id| $game_variables[id] && getConstantName(PBSpecies, $game_variables[id]) },
+ ZDraw.starters.map { |species| getConstantName(PBSpecies, species) },
+ RandomizedChallenge::RANDOM_STARTER_LIST.map { |species| getConstantName(PBSpecies, species) },
+ ZDraw.megas.map do |species, stones|
+   [getConstantName(PBSpecies, species), stones.map do |stone|
+     pause_random_species
+     poke = PokeBattle_Pokemon.new(species, 50)
+     resume_random_species
+     poke.setItem(stone)
+     [getConstantName(PBItems, stone), MultipleForms.call("getMegaForm", poke)]
+   end]
+ end]
+"""
+
+DRAW_TRAINERS_SOURCE = f"""
+data = load_data("Data/trainers.dat")
+sample = []
+data.each_with_index {{ |trainer, index| sample.push(trainer) if index % {DRAW_TRAINER_STEP} == 0 }}
+data.select {{ |trainer| trainer[3].any? {{ |poke| ZDraw.mega_stone?(poke[TPITEM]) }} }}[0, {DRAW_MEGA_TRAINERS}].each {{ |trainer| sample.push(trainer) }}
+read = lambda do |trainer|
+  loaded = pbLoadTrainer(trainer[0], trainer[1], trainer[4])
+  loaded[2].map do |poke|
+    mega = ZDraw.mega_stone?(poke.item)
+    [getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.item > 0 ? getConstantName(PBItems, poke.item) : nil,
+     mega ? MultipleForms.call("getMegaForm", poke) : nil]
+  end
+end
+key = lambda {{ |trainer| [getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]] }}
+seed = $PokemonGlobal.z_draw_seed
+badges = $Trainer.badges
+first = sample.map {{ |trainer| [key.call(trainer), read.call(trainer)] }}
+again = sample.map {{ |trainer| read.call(trainer) }}
+begin
+  $PokemonGlobal.z_draw_seed = seed + 1
+  other_seed = sample.map {{ |trainer| read.call(trainer) }}
+  $PokemonGlobal.z_draw_seed = seed
+  $Trainer.badges = Array.new(16) {{ |index| index < {DRAW_OTHER_BADGES} }}
+  other_badges = sample.map {{ |trainer| read.call(trainer) }}
+ensure
+  $PokemonGlobal.z_draw_seed = seed
+  $Trainer.badges = badges
+end
+[first, again, other_seed, other_badges]
+"""
+
+DRAW_TRAINERS_RELOAD_SOURCE = """
+%s.map do |name, trainer_name, party|
+  loaded = pbLoadTrainer(getConst(PBTrainers, name), trainer_name, party)
+  [[name, trainer_name, party], loaded[2].map do |poke|
+    mega = ZDraw.mega_stone?(poke.item)
+    [getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.item > 0 ? getConstantName(PBItems, poke.item) : nil,
+     mega ? MultipleForms.call("getMegaForm", poke) : nil]
+  end]
+end
+"""
+
+DRAW_WILD_SOURCE = f"""
+map = $game_map.map_id
+originals = ZDraw.encounter_species
+original = originals.first || getConst(PBSpecies, :PIDGEY)
+made = (0...2).map {{ pbGenerateWildPokemon(original, 5) }}
+table = ZDraw.wild_table(map)
+gifts = (0...{DRAW_GIFTS}).map {{ PokeBattle_Pokemon.new(original, 5) }}
+data = load_data("Data/encounters.dat")
+other = data.keys.sort.find {{ |id| id != map && !$PokemonGlobal.z_draw_wild[id] && data[id][1].compact.flatten.size >= {DRAW_OTHER_MAP_SPECIES} * 3 }}
+other_table = nil
+begin
+  $PokemonEncounters.setup(other)
+  drawn = ZDraw.wild_table(other)
+  other_table = [other, ZDraw.encounter_species.size,
+                 drawn.keys.sort.map {{ |key| [getConstantName(PBSpecies, key), getConstantName(PBSpecies, drawn[key][0]), drawn[key][1], drawn[key][2]] }}]
+ensure
+  $PokemonGlobal.z_draw_wild.delete(other)
+  $PokemonEncounters.setup(map)
+end
+[map, getConstantName(PBSpecies, original), originals.map {{ |species| getConstantName(PBSpecies, species) }},
+ table.keys.sort.map {{ |key| [getConstantName(PBSpecies, key), getConstantName(PBSpecies, table[key][0]), table[key][1], table[key][2]] }},
+ made.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
+ gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
+ ZDraw.wild_entry(map + 1, original) == ZDraw.wild_entry(map + 1, original),
+ other_table]
+"""
+
+
+def draw_window(windows: list[dict[str, int]], badges: int) -> tuple[int, int]:
+    rows = sorted(windows, key=lambda row: row["badges"])
+    row = next((r for r in reversed(rows) if r["badges"] <= badges), rows[0])
+    return row["min"], row["max"]
+
+
+def expected_pools(badges: int, catchable: bool) -> set[tuple[str, int]]:
+    data = official_data()["species"]
+    settings = default_settings()["settings"]
+    low, high = draw_window(settings["windows"], badges)
+    cap = settings["catchMax"]
+    plain = [e for e in data if not e["battle_only"] and not e["mega"]]
+    best: dict[str, int] = {}
+    for entry in plain:
+        best[entry["species"]] = max(best.get(entry["species"], 0), sum(entry["stats"]))
+    parents = {e["species"]: e["evolves_from"] for e in data if e["evolves_from"]}
+
+    def descendants(name: str) -> list[str]:
+        found = [child for child, parent in parents.items() if parent == name]
+        return [*found, *(more for child in found for more in descendants(child))]
+
+    wanted: set[tuple[str, int]] = set()
+    for entry in plain:
+        total = sum(entry["stats"])
+        if not low <= total <= high:
+            continue
+        last = max([total, *(best[name] for name in descendants(entry["species"]))])
+        if catchable and (total > cap or last > cap):
+            continue
+        wanted.add((entry["species"], entry["form"]))
+    return wanted
+
+
+def draw_record_path(session: Session) -> Path:
+    return session.settings.data / DRAW_RECORD
+
+
+def check_draw_pools(session: Session, result: CheckResult) -> dict[tuple[int, bool], set[Any]]:
+    pools: dict[tuple[int, bool], set[Any]] = {}
+    wrong = []
+    for badges, catchable, rows in eval_json(session, DRAW_POOLS_SOURCE):
+        seen = {(name, form) for name, form in rows}
+        pools[(badges, catchable)] = seen
+        wanted = expected_pools(badges, catchable)
+        if seen != wanted:
+            wrong.append(
+                f"{badges} badges {'catchable' if catchable else 'trainer'}: "
+                f"extra {sorted(seen - wanted)[:5]}, missing {sorted(wanted - seen)[:5]}"
+            )
+    for line in wrong[:SHOWN_MISMATCHES]:
+        result.see(f"differs: {line}")
+    sizes = ", ".join(f"{b}: {len(pools[(b, True)])}/{len(pools[(b, False)])}" for b in DRAW_BADGES)
+    result.expect(not wrong, f"pools by badges (catchable/trainer) equal the data's: {sizes}")
+    return pools
+
+
+def check_draw(session: Session, result: CheckResult) -> None:
+    settings = default_settings()["settings"]
+    seed, badges, windows, starters, recomputed, starter_list, megas = eval_json(
+        session, DRAW_STATE_SOURCE
+    )
+    result.expect(isinstance(seed, int), f"seed {seed} kept in $PokemonGlobal")
+    result.expect(windows == sorted(settings["windows"], key=lambda r: r["badges"]), "windows")
+    pools = check_draw_pools(session, result)
+    opening = pools[(0, True)]
+    result.expect(
+        starters == recomputed
+        and len(set(starters)) == len(starters)
+        and all(name in starter_list and (name, 0) in opening for name in starters),
+        f"starters {starters} drawn from the seed, distinct, in Z's list and the first window",
+    )
+    official_megas = {(e["species"], e["form"]) for e in official_data()["species"] if e["mega"]}
+    result.expect(
+        all(
+            stones and all((name, form) in official_megas for _, form in stones)
+            for name, stones in megas
+        ),
+        f"{len(megas)} Mega species for trainers, "
+        f"{sum(len(stones) for _, stones in megas)} stones, each giving an official Mega",
+    )
+    first, again, other_seed, other_badges = eval_json(session, DRAW_TRAINERS_SOURCE)
+    teams = [team for _, team in first]
+    result.expect(teams == again, f"{len(teams)} trainers load the same team twice")
+    trainer_pool = pools[(badges, False)]
+    outside = []
+    for (name, trainer_name, party), team in first:
+        for species, form, _, _, mega_form in team:
+            if mega_form is not None:
+                if (species, mega_form) not in official_megas:
+                    outside.append(
+                        f"{name} {trainer_name} {party}: {species} Mega form {mega_form}"
+                    )
+            elif (species, form) not in trainer_pool:
+                outside.append(f"{name} {trainer_name} {party}: {species} form {form}")
+    for line in outside[:SHOWN_MISMATCHES]:
+        result.see(f"outside: {line}")
+    megas_seen = sum(1 for _, team in first for member in team if member[4] is not None)
+    result.expect(
+        not outside,
+        f"every trainer Pokémon in the {badges}-badge trainer pool, "
+        f"{megas_seen} Mega Stone holders official Megas",
+    )
+    changed_seed = sum(1 for a, b in zip(teams, other_seed, strict=True) if a != b)
+    changed_badges = sum(1 for a, b in zip(teams, other_badges, strict=True) if a != b)
+    result.expect(changed_seed > len(teams) // 2, f"{changed_seed} teams change with another seed")
+    result.expect(
+        changed_badges > len(teams) // 2,
+        f"{changed_badges} teams change at {DRAW_OTHER_BADGES} badges",
+    )
+    map_id, original, originals, table, made, gifts, pure, other = eval_json(
+        session, DRAW_WILD_SOURCE
+    )
+    entries = {row[0]: row for row in table}
+    kept = entries.get(original)
+    result.expect(
+        kept is not None and all(pair == [kept[1], kept[2]] for pair in made),
+        f"map {map_id}: wild {original} came out as {made}, table {kept}",
+    )
+    result.expect(
+        set(originals) <= set(entries),
+        f"map {map_id}'s table covers its {len(originals)} encounter species ({len(entries)} kept)",
+    )
+    result.expect(
+        all((row[1], row[2]) in pools[(row[3], True)] for row in table),
+        "every wild table entry in the catchable pool of the badges it was drawn at",
+    )
+    result.expect(pure is True, "a map's draw repeats before it is kept")
+    other_map, other_count, other_rows = other
+    result.expect(
+        len(other_rows) == other_count
+        and all((row[1], row[2]) in pools[(row[3], True)] for row in other_rows),
+        f"map {other_map}'s whole table drawn and dropped again: {other_count} species, "
+        f"{len({row[1] for row in other_rows})} drawn, all catchable",
+    )
+    result.expect(
+        all((name, form) in pools[(badges, True)] for name, form in gifts),
+        f"{len(gifts)} gifts in the catchable pool, {len(set(map(tuple, gifts)))} distinct",
+    )
+    saved = eval_json(session, "pbSave")
+    result.expect(saved is True, f"pbSave answered {saved}")
+    record = {"seed": seed, "map": map_id, "table": table, "trainers": first}
+    draw_record_path(session).write_text(json.dumps(record), encoding="utf-8")
+    result.see(f"recorded for draw-reload in {draw_record_path(session)}")
+    count = len(log_lines(session, DRAW_LINE))
+    result.expect(count == 1, f"{count} '{DRAW_LINE}' log lines")
+
+
+def check_draw_reload(session: Session, result: CheckResult) -> None:
+    path = draw_record_path(session)
+    if not path.is_file():
+        raise CheckError(f"no {path.name}: run `z check draw`, then reload the save")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    seed = eval_json(session, "$PokemonGlobal.z_draw_seed")
+    result.expect(seed == record["seed"], f"seed {seed}, recorded {record['seed']}")
+    table = eval_json(
+        session,
+        f"t = ($PokemonGlobal.z_draw_wild || {{}})[{record['map']}] || {{}}; "
+        "t.keys.sort.map { |key| [getConstantName(PBSpecies, key), "
+        "getConstantName(PBSpecies, t[key][0]), t[key][1], t[key][2]] }",
+    )
+    result.expect(
+        table == record["table"], f"map {record['map']}'s wild table, {len(table)} species"
+    )
+    keys = [key for key, _ in record["trainers"]]
+    source = DRAW_TRAINERS_RELOAD_SOURCE % (
+        "["
+        + ", ".join(
+            f"[{json.dumps(n)}, {json.dumps(t, ensure_ascii=False)}, {p}]" for n, t, p in keys
+        )
+        + "]"
+    )
+    loaded = eval_json(session, source)
+    same = sum(1 for (_, a), (_, b) in zip(loaded, record["trainers"], strict=True) if a == b)
+    result.expect(same == len(keys), f"{same} of {len(keys)} trainers load the recorded team")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
     "modes": check_modes,
     "save-mark": check_save_mark,
     "official": check_official,
+    "draw": check_draw,
+    "draw-reload": check_draw_reload,
 }
 
 

@@ -6,6 +6,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   OFFICIAL_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar los datos oficiales (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  DRAW_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el sorteo de Pokémon (%s). " \
+               "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -60,6 +62,7 @@ module ZPackage
     @installed = true
     read_settings
     apply_official_data
+    prepare_draw
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -85,6 +88,13 @@ module ZPackage
   rescue Exception => error
     log_exception("official data", error)
     raise sprintf(OFFICIAL_ERROR, error.message)
+  end
+
+  def self.prepare_draw
+    ZDraw.install
+  rescue Exception => error
+    log_exception("draw", error)
+    raise sprintf(DRAW_ERROR, error.message)
   end
 
   def self.applied?
@@ -114,8 +124,11 @@ module ZPackage
     INTRO_PICTURES.each { |number| $game_screen.pictures[number].erase }
     $game_screen.start_tone_change(Tone.new(0, 0, 0, 0), 0)
     $PokemonGlobal.z_package_version = VERSION
+    $PokemonGlobal.z_draw_seed = ZDraw.new_seed
+    $PokemonGlobal.z_draw_wild = {}
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
-        "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}")
+        "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
+        "draw seed #{$PokemonGlobal.z_draw_seed}")
   rescue Exception => error
     log_exception("new game setup", error)
     raise
