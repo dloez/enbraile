@@ -75,7 +75,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 Each gym beaten gives one reward, which the player chooses in the game right after the gym (package). Which rewards are on offer is a setting ([Settings](#settings)); these are the current ones:
 
 - **An Egg+:** an egg whose Pokémon is drawn from the base-stat-total range that gym's badge newly unlocked, with no species the player owns and nothing outside the rules. A gym whose badge unlocks nothing new (under the current windows, gyms 1 and 7 to 12) gives a normal egg instead ([Eggs](#eggs)). Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants.
-- **A Mega Stone,** once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none.
+- **A Mega Stone,** once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none. The menu does not say which stone it is: the player learns it only after choosing it (package).
 - **A Mini Seta and a mint of the player's choice.**
 
 ## Eggs

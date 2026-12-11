@@ -19,6 +19,23 @@ The random item pools keep 50 items out (the Poción Brillante, the vitamins and
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
+## Hide which Mega Stone the gym reward gives
+
+The gym reward menu names the stone it would give ([Package Design → Gym Rewards](../../pkmn/games/z/explanation/package-design.md#gym-rewards)); the player is to learn which stone it is only after choosing it (owner, 2026-12-12; [Series 2 Rules → Gym Rewards](../../pkmn/series/2/reference/rules.md#gym-rewards)).
+
+**Do:**
+- [ ] Offer the stone in the menu and its confirmation without its name or its species, and name it only when it is given; rewrite the Package Design decision that names it, dated.
+- [ ] Extend `z check gym-rewards` so that no text the menu or its confirmation shows holds the stone's or its species' name.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check gym-rewards`.
+- Human-run: the owner sees "a Mega Stone" in the menu at gym 7 or later and learns which only after picking it.
+- Reuse: the reward menu (`ruby/z_rewards.rb`).
+- Neighbors: none.
+- Forbidden: the stone drawn again after the choice, so that a reload changes it.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
 ## Roll shinies at series 2's odds
 
 Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the egg odds with their rise and the chained bonus egg, at most 6, no release, a shiny never using the map's encounter ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)).
