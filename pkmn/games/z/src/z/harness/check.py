@@ -77,7 +77,23 @@ STATS_SHOWN = (0, 1, 2, 4, 5, 3)
 NOT_ON_BUTTONS = frozenset({"STRUGGLE"})
 CUT_MACHINE = "HM01"
 
-GROUPS = {"newgame": ("package", "settings", "modes", "save-mark", "official", "draw", "screens")}
+EVOLUTION_FORM_FIELDS = ("type1", "type2", "getBaseStats", "getAbilityList")
+EVOLUTION_FORM_SOURCES = (("BURMY", 1), ("BURMY", 2), ("PONYTA", 1), ("SLOWPOKE", 1))
+EVOLUTION_CONTROL_STEP = 12
+EVOLUTION_LINE = "package evolutions held to the official data"
+
+GROUPS = {
+    "newgame": (
+        "package",
+        "settings",
+        "modes",
+        "save-mark",
+        "official",
+        "draw",
+        "screens",
+        "evolutions",
+    )
+}
 
 
 class CheckError(Exception):
@@ -1058,6 +1074,173 @@ def check_screens(session: Session, result: CheckResult) -> None:
     check_screen_machines(session, result, data)
 
 
+EVOLUTION_MAKE_SOURCE = """
+make = lambda do |name, form|
+  mon = PokeBattle_Pokemon.allocate
+  mon.instance_variable_set(:@species, getConst(PBSpecies, name))
+  mon.instance_variable_set(:@form, form)
+  mon.forceForm(form)
+  mon.instance_variable_set(:@eggsteps, 0)
+  mon.instance_variable_set(:@item, 0)
+  mon.instance_variable_set(:@moves, Array.new(4) { PBMove.new(0) })
+  mon.instance_variable_set(:@personalID, 0)
+  mon.instance_variable_set(:@happiness, 0)
+  mon.instance_variable_set(:@beauty, 0)
+  mon.instance_variable_set(:@attack, 0)
+  mon.instance_variable_set(:@defense, 0)
+  def mon.level
+    100
+  end
+  mon
+end
+"""
+
+
+def evolution_pairs(pairs: list[tuple[str, int]] | list[list[Any]]) -> str:
+    return "[" + ", ".join(f"[{json.dumps(name)}, {form}]" for name, form, *_ in pairs) + "]"
+
+
+def evolution_rows_source(sources: list[tuple[str, int]]) -> str:
+    return (
+        EVOLUTION_MAKE_SOURCE + f"{evolution_pairs(sources)}.map do |name, form|\n"
+        "  mon = make.call(name, form)\n"
+        "  rows = pbGetEvolvedFormData(mon.species).map { |m, p, t| [m, p, getConstantName(PBSpecies, t)] }\n"
+        "  yielded = []\n"
+        "  send(:pbCheckEvolutionEx, mon) { |p, m, l, t| yielded.push(getConstantName(PBSpecies, t)); -1 }\n"
+        "  [name, form, mon.form, rows, yielded]\n"
+        "end"
+    )
+
+
+def evolution_handlers_source(names: list[str]) -> str:
+    return (
+        f"{ruby_list(names)}.map do |name|\n"
+        f"  {ruby_list(list(EVOLUTION_FORM_FIELDS))}.any? {{ |f| "
+        "MultipleForms.hasFunction?(getConst(PBSpecies, name), f) } ? true : false\n"
+        "end"
+    )
+
+
+def evolution_entry_source(samples: list[list[Any]]) -> str:
+    rows = ", ".join(
+        f"[{json.dumps(name)}, {form}, {method}, {param}]"
+        for name, form, method, param, _ in samples
+    )
+    return (
+        EVOLUTION_MAKE_SOURCE
+        + "named = lambda { |id| id > 0 ? getConstantName(PBSpecies, id) : nil }\n"
+        f"[{rows}].map do |name, form, method, param|\n"
+        "  mon = make.call(name, form)\n"
+        "  if method == PBEvolution::Trade\n"
+        "    original = send(:z_evolution_check_evolution_ex, mon) { |p, e, l, t| e == method ? t : -1 }\n"
+        "    answer = send(:pbTradeCheckEvolution, mon, make.call(name, form))\n"
+        "  elsif method == PBEvolution::Item\n"
+        "    original = send(:z_evolution_check_evolution_ex, mon) { |p, e, l, t| "
+        "pbMiniCheckEvolutionItem(p, e, l, t, param) }\n"
+        "    answer = send(:pbCheckEvolution, mon, param)\n"
+        "  else\n"
+        "    original = send(:z_evolution_check_evolution_ex, mon) { |p, e, l, t| "
+        "pbMiniCheckEvolution(p, e, l, t) }\n"
+        "    answer = send(:pbCheckEvolution, mon)\n"
+        "  end\n"
+        "  [named.call(original), named.call(answer)]\n"
+        "end"
+    )
+
+
+def check_evolutions(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, EVOLUTION_LINE))
+    result.expect(count == 1, f"{count} '{EVOLUTION_LINE}' log lines")
+    marked = eval_json(session, "ZPackage.applied?")
+    if marked is not True:
+        raise CheckError("no game set up by the package is loaded; drive a new game first")
+    data = official_data()
+    official = {(entry["species"], entry["form"]) for entry in data["species"]}
+    names = {entry["species"] for entry in data["species"]}
+    level, item, trade, *trades = eval_json(
+        session,
+        "[PBEvolution::Level, PBEvolution::Item, PBEvolution::Trade, PBEvolution::TradeItem, "
+        "PBEvolution::TradeSpecies]",
+    )
+    sources = sorted(official) + [key for key in EVOLUTION_FORM_SOURCES if key not in official]
+    read = eval_json(session, evolution_rows_source(sources))
+    targets = sorted({target for *_, rows, _ in read for _, _, target in rows})
+    handled = dict(
+        zip(targets, eval_json(session, evolution_handlers_source(targets)), strict=True)
+    )
+
+    def allowed(target: str, form: int) -> bool:
+        return (target, form) in official or ((target, 0) in official and not handled[target])
+
+    wrong: list[str] = []
+    yields: dict[tuple[str, int], list[str]] = {}
+    blocked: list[list[Any]] = []
+    kept: list[list[Any]] = []
+    for name, form, held, rows, yielded in read:
+        wanted = [target for _, _, target in rows if allowed(target, form)]
+        yields[(name, form)] = yielded
+        if held != form:
+            mismatch(result, wrong, f"{name} form {form} read as form {held}")
+        if yielded != wanted:
+            mismatch(
+                result, wrong, f"{name} form {form} answers {yielded}, the data allows {wanted}"
+            )
+        if (name, form) not in official:
+            continue
+        for method, param, target in rows:
+            row = [name, form, method, param, target]
+            (kept if allowed(target, form) else blocked).append(row)
+    result.expect(
+        not wrong and len(read) == len(sources),
+        f"{len(read)} species-forms' {len(kept) + len(blocked)} evolutions asked through "
+        f"pbCheckEvolutionEx, {len(wrong)} answer other than the data file allows",
+    )
+    outside = sorted({target for *_, target in blocked})
+    result.expect(
+        bool(blocked) and not any(target in names for target in outside),
+        f"{len(blocked)} evolutions of official species-forms blocked, into {len(outside)} species "
+        f"outside the data file: {', '.join(outside)}",
+    )
+    burmy = yields.get(("BURMY", 2), [])
+    result.expect("MOTHIM" in burmy, f"Burmy's form 2 still evolves into {burmy}")
+    for name in ("PONYTA", "SLOWPOKE"):
+        plain, carried = yields.get((name, 0), []), yields.get((name, 1), [])
+        result.expect(
+            bool(plain) and not carried,
+            f"{name} form 0 evolves into {plain}, form 1 into {carried}",
+        )
+    traded = [row for row in kept + blocked if row[2] in (trade, *trades)]
+    result.see(f"{len(traded)} trade evolutions of official species-forms in the game's data")
+    asked = [row for row in blocked if row[2] in (level, item)]
+    controls = [row for row in kept if row[2] in (level, item, trade)][::EVOLUTION_CONTROL_STEP]
+    answers = eval_json(session, evolution_entry_source(asked + controls))
+    caught = 0
+    leaked: list[str] = []
+    for (name, form, _, _, target), (original, answer) in zip(asked, answers, strict=False):
+        caught += original == target
+        if answer == target or (answer is not None and answer not in yields[(name, form)]):
+            mismatch(result, leaked, f"{name} form {form} evolves into {answer}")
+    result.expect(
+        caught > 0 and not leaked,
+        f"{len(asked)} blocked level and item evolutions asked through pbCheckEvolution at level "
+        f"100, {caught} answered by the game without the hook, {len(leaked)} still answered",
+    )
+    dead = [
+        f"{name} form {form} into {target}"
+        for (name, form, _, _, target), (_, answer) in zip(
+            controls, answers[len(asked) :], strict=True
+        )
+        if answer is None or answer not in yields[(name, form)]
+    ]
+    result.expect(
+        bool(controls) and not dead,
+        f"{len(controls)} allowed level, item and trade evolutions (one in "
+        f"{EVOLUTION_CONTROL_STEP}) still answer through pbCheckEvolution and "
+        f"pbTradeCheckEvolution, {len(dead)} do not"
+        + (f": {', '.join(dead[:SHOWN_MISMATCHES])}" if dead else ""),
+    )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -1067,6 +1250,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "draw": check_draw,
     "draw-reload": check_draw_reload,
     "screens": check_screens,
+    "evolutions": check_evolutions,
 }
 
 

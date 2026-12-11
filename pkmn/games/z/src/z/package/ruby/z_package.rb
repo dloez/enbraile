@@ -8,6 +8,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   DRAW_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el sorteo de Pokémon (%s). " \
                "Vuelve a descargar el juego de la Randomlocke."
+  EVOLUTION_ERROR = "Error del paquete de la Randomlocke: no se pudieron limitar las evoluciones (%s). " \
+                    "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -63,6 +65,7 @@ module ZPackage
     read_settings
     apply_official_data
     prepare_draw
+    limit_evolutions
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -95,6 +98,13 @@ module ZPackage
   rescue Exception => error
     log_exception("draw", error)
     raise sprintf(DRAW_ERROR, error.message)
+  end
+
+  def self.limit_evolutions
+    ZEvolution.install
+  rescue Exception => error
+    log_exception("evolutions", error)
+    raise sprintf(EVOLUTION_ERROR, error.message)
   end
 
   def self.applied?

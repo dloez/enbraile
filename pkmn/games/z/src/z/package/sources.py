@@ -3,7 +3,13 @@ from importlib.resources import files
 from typing import Any
 
 VERSION = 1
-PRELOAD_ORDER = ("z_package_json.rb", "z_official.rb", "z_draw.rb", "z_package.rb")
+PRELOAD_ORDER = (
+    "z_package_json.rb",
+    "z_official.rb",
+    "z_draw.rb",
+    "z_evolution.rb",
+    "z_package.rb",
+)
 VERSION_FILE = "z_package_version.rb"
 OFFICIAL_FILE = "z_official_data.rb"
 OFFICIAL_DATA = "official.json"

@@ -23,23 +23,6 @@ Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns withou
 **Needs the author:**
 - Pokémon Z's randomizer skips 25 of its 42 boss fights, the Alpha nests and their items; the story's 17 run as scripted. Should series 2's package bring the nests' fights back, and if so with the Pokémon Z scripts for each or with one drawn like a wild Pokémon?
 
-## Block evolutions outside official Gen 1–7
-
-The rulebook allows no evolution into Gen 8 or later and none of Pokémon Z's own species (package) ([Series 2 Rules → The Game](../../pkmn/series/2/reference/rules.md#the-game)), but Z keeps evolutions from official Gen 1–7 species into Gen 8 and later ones, such as Primeape into Annihilape, Scyther into Kleavor, Sneasel into Sneasler, Ursaring into Ursaluna, Girafarig into Farigiraf, Bisharp into Kingambit and Meowth into Perrserker ([Changes to Official Data → Evolutions](../../pkmn/games/z/reference/official-data.md#evolutions)). Añil's mod blocks evolutions out of its allow-list by wrapping the evolution check so a target not allowed answers nothing and the next evolution is tried ([Randomlocke Design → Applying the Caps](../../pkmn/games/anil/explanation/randomlocke-design.md#applying-the-caps)).
-
-**Do:**
-- [ ] Never evolve into a species-form outside the official Gen 1–7 ones in the official data file, as Añil's wrap does, for level-up, item and trade evolutions.
-- [ ] Add a `z check` that lists every evolution of every official species by eval and finds none answered outside the data file, with a share of the allowed ones still answering as a control.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
-- Human-run: none: the check reads every evolution.
-- Reuse: Añil's evolution wrap and its `evolutions` check ([Randomlocke Design → How the Checks Run](../../pkmn/games/anil/explanation/randomlocke-design.md#how-the-checks-run)), copied; the official data file.
-- Neighbors: the fixed draw's "last evolution at or below 600".
-- Forbidden: a list of blocked evolutions written by hand.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Randomize abilities, moves and items within the rules
 
 Z's per-species random abilities and moves draw only from official Gen 1–7 ones; item balls never give what the rules ban; the Advanced Pokédex shows the run's abilities and moves ([Discovery → The Package's Build](discovery.md#the-packages-build)).
