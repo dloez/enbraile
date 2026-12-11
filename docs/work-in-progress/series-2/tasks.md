@@ -7,19 +7,16 @@ Series 2's work after its questions were settled and the group accepted them on 
 The package takes every official value from PokeAPI at `bc92d3b`, as scoped ([Package Design → Official Gen 7 Data](../../pkmn/games/z/explanation/package-design.md#official-gen-7-data)). On eight moves PokeAPI's Gen 7 value differs from `@pkmn/dex`'s, which Showdown plays ([Changes to Official Data → Where the Sources Disagree](../../pkmn/games/z/reference/official-data.md#where-the-sources-disagree)): Recover, Soft-Boiled, Rest, Milk Drink, Slack Off, Roost and Shore Up get PP 5 (`@pkmn/dex` 10), Luster Purge power 95 (`@pkmn/dex` 70). The species rows that disagree are abilities only, which the randomizer replaces.
 
 **Do:**
-- [ ] Apply the answer in `src/z/package/official.py` (a rule, never a hand-written value), rebuild `data/official.json`, and record the decision in Package Design.
+- [ ] Make `src/z/package/official.py` take `@pkmn/dex`'s Gen 7 value wherever it differs from PokeAPI's (a rule, never a hand-written value; decided by the owner, 2026-12-11, [Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)), rebuild `data/official.json`, and take the item off Package Design's Open.
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`.
 - Human-run: none.
-- Reuse: the official data build.
+- Reuse: the official data build; `@pkmn/dex` at the version `pkmn/site/package-lock.json` pins, as the comparison read it.
 - Neighbors: none.
 - Forbidden: an official value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
-**Needs the author:**
-- Where PokeAPI at `bc92d3b` and `@pkmn/dex` disagree on a Gen 7 move value (PP of Recover, Soft-Boiled, Rest, Milk Drink, Slack Off, Roost and Shore Up: 5 against 10; Luster Purge's power: 95 against 70), which wins in the package? Recommend `@pkmn/dex`, since the league plays on Showdown, which reads it, and its values are the Gen 7 games' own (the PokeAPI values are the ones Gen 9 introduced). The alternative is PokeAPI as scoped, which is what the package does now.
 
 ## Draw fixed Gen 1–7 Pokémon in series 2's windows
 
@@ -119,24 +116,20 @@ The package blocks what the Nuzlocke rules forbid and autosaves right after each
 
 ## Hold the story party to the strong Pokémon limit
 
-The rulebook holds the story's party to at most 2 Pokémon of 550 to 600 base stat total, counted by current form, a Mega by its base form (package) ([Series 2 Rules → Strong Pokémon](../../pkmn/series/2/reference/rules.md#strong-pokémon)), from the settings' `strongFrom` and `strongPerTeam`. Neither Discovery → The Package's Build nor any doc says how the package holds it, and no entry does.
+The rulebook holds the story's party to at most 2 Pokémon of 550 to 600 base stat total, counted by current form, a Mega by its base form (package) ([Series 2 Rules → Strong Pokémon](../../pkmn/series/2/reference/rules.md#strong-pokémon)), from the settings' `strongFrom` and `strongPerTeam`. A third goes to the PC (owner, 2026-12-11; the rulebook's same section).
 
 **Do:**
-- [ ] Apply the answer, reading `strongFrom` and `strongPerTeam` from the settings and each Pokémon's official base stats.
+- [ ] Reading `strongFrom` and `strongPerTeam` from the settings and each Pokémon's official base stats: send to the PC a caught, given or hatched Pokémon that would be the party's third; let a party Pokémon whose evolution makes it the third evolve, then send it to the PC; leave the party free inside the PC and refuse leaving the PC while the party holds a third.
 - [ ] Add `z check` runs for it.
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: the owner holding two strong Pokémon in the party tries to add a third and sees the answer's behaviour.
+- Human-run: the owner holding two strong Pokémon in the party tries to add a third and sees it go to the PC.
 - Reuse: the official data file.
 - Neighbors: the backlog idea "pkmn/site: enforce a series' rules in team building", the same limit for the league's teams.
 - Forbidden: the line or the count in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
-**Needs the author:**
-- How does the package keep a third Pokémon of 550 to 600 out of the story's party: by refusing whatever would put it there (a catch, a gift or a hatch going to the PC instead, a withdrawal refused), or another way?
-- When a party Pokémon evolves to 550 or more and so makes a third, is the evolution refused, or does it happen and the limit hold only for what comes into the party next?
 
 ## Cap levels per gym
 
@@ -221,10 +214,10 @@ Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the eg
 
 ## Hold the cap of shinies
 
-At most 6 shinies per player, the settings' `shinyCap`: a player holding the cap "hatches no shiny" from an egg, so gets no further egg, and for any other Pokémon "a seventh is not caught" ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)). The shiny entry above stops only the bonus egg at the cap; how a seventh wild, gift or starter shiny is not caught is not described anywhere.
+At most 6 shinies per player, the settings' `shinyCap`: a player holding the cap "hatches no shiny" from an egg, so gets no further egg, and for any other Pokémon "a seventh is not caught" ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)). The shiny entry above stops only the bonus egg at the cap; at the cap nothing rolls shiny at all.
 
 **Do:**
-- [ ] At the settings' `shinyCap`, an egg hatches no shiny, and a seventh shiny is not caught as the answer says.
+- [ ] At the settings' `shinyCap`, nothing rolls shiny for the player: wild, gift, starter or egg (owner, 2026-12-11).
 - [ ] Add `z check` runs at the cap.
 
 **Acceptance:**
@@ -236,9 +229,6 @@ At most 6 shinies per player, the settings' `shinyCap`: a player holding the cap
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
 **After:** Roll shinies at series 2's odds
-
-**Needs the author:**
-- A player holding the cap of shinies "hatches no shiny" from an egg, and for any other Pokémon "a seventh is not caught": does a wild, gift or starter Pokémon then roll no shiny at all, as an egg does, or may it still appear shiny and only its capture be refused?
 
 ## Build each player's game on the site
 
@@ -433,7 +423,8 @@ Series 2's league runs on the site from its settings: rounds after the configure
 The rulebook gives 10 points per league match won and 2 per game won, 30, 20 and 10 to the cup's champion, finalist and semifinal losers, seeds the cup by points at the end of the league, crowns the points leader after the cup, and plays the cup with one six locked at its start from the PC frozen at Hall of Fame, four brought, no bans ([Series 2 Rules → The Cup](../../pkmn/series/2/reference/rules.md#the-cup), [The Battles' Points](../../pkmn/series/2/reference/rules.md#the-battles-points)); the settings hold those weights (`matchWin`, `gameWin`, `cupChampion`, `cupFinalist`, `cupSemifinal`). The site's league and cup are series 1's (`shared/league.ts`: `POINTS_PER_WIN` 1, `CUP_TEAM_SIZE` 8, `CUP_BROUGHT` 6, bans), no entry reads those weights or adds the two halves, and Discovery → The Package's Build ("The site's share") does not list them.
 
 **Do:**
-- [ ] Apply the answer: series 2's battles' points from its matches and cup with the settings' weights, each player's run, battles and total points on the series page, the cup seeded by the total, and series 2's cup as the rulebook has it.
+- [ ] Add the cup's six and four to the settings structure, run `npm run default-settings` and list them in the rulebook's Settings (owner, 2026-12-11).
+- [ ] Series 2's battles' points from its matches and cup with the settings' weights, each player's run, battles and total points on the series page, the cup seeded by the total, and series 2's cup as the rulebook has it.
 
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` on seeded matches and a cup.
@@ -442,12 +433,8 @@ The rulebook gives 10 points per league match won and 2 per game won, 30, 20 and
 - Neighbors: series 1's league and cup.
 - Forbidden: a weight in code instead of the settings; series 1's points or cup changed.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
 **After:** Score series 2's run from the game's events; Play series 2's league in its own Showdown format
-
-**Needs the author:**
-- Are the battles' points, the total standings and series 2's cup (six from the PC at Hall of Fame, locked at the cup's start, four brought, no bans) in this idea, though Discovery's "The site's share" does not list them?
-- Do the cup's six and four become settings, as the rulebook's Settings does not list them now?
 
 ## Keep the calc and matchups away from rivals in series 2
 
@@ -466,13 +453,13 @@ In series 2 the damage calc and the matchups grid cannot be pointed at a rival's
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
 **After:** Sync the game with the site
 
-## Decide what the game does with the settings no package rule reads
+## Enforce the Mega Evolution switch and one of each competitive item
 
-The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); but their rules (Mega Evolution allowed from the Mega Ring, one Mega Evolution per battle, one of each competitive item bought) are not marked (package), and no entry reads them.
+The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
 
 **Do:**
-- [ ] Apply the answer, reading each from the settings.
-- [ ] Add `z check` runs for whatever the package then enforces.
+- [ ] While `megaEvolution` is off, no Pokémon Mega Evolves in the game; with `oneCompetitiveEach` on, a mart sells each competitive item to the player once. `megasPerBattle` stays a rule the players honour, not enforced (owner, 2026-12-11).
+- [ ] Add `z check` runs for the two.
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
@@ -483,5 +470,3 @@ The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, ea
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
 
-**Needs the author:**
-- Does the package enforce Mega Evolution's switch (no Mega Evolution while it is off), the Megas per battle and one of each competitive item bought, or are they settings the players honour and the series page only shows?

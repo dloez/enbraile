@@ -38,6 +38,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **Nothing above 600 base stat total in any team,** in the story or in battles among the players. 600 itself is allowed.
 - **At most 2 Pokémon of 550 to 600 base stat total in any team (package),** in the story's party and in every team for battles among the players. Owning more is allowed.
 - **A Pokémon counts by its current form.** One that evolves to 550 or more starts counting. A Mega Evolution never counts: its base form does.
+- **A third in the story's party goes to the PC (package).** A Pokémon of 550 to 600 that the player catches, is given or hatches while the party already holds 2 is sent to the PC, and so is a party Pokémon whose evolution makes it the third: it evolves, then goes. Inside the PC the party can be arranged freely; the PC cannot be left while the party holds a third.
 
 ## Level Cap
 
@@ -56,14 +57,14 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **The odds rise by 55 in 65,536 for each gym beaten since the player's last shiny,** up to double the base rate, 328 in 65,536 (1 in 200), reached three gyms after the last shiny; getting a shiny puts the odds back at the base. Gift Pokémon and the starter roll at the same odds. Only the 12 gyms raise them, not El Arma Definitiva. A setting that can be switched off (package).
 - **What that means for a run:** series 1's players fought about 40 wild battles a stretch (23 to 47 by player), fled ones included; at that pace a player meets about 2.2 wild shinies over the run, 91% of players at least one and about 1% reach the cap of 6. Pokémon Z's denser maps may push the pace to 55, about 2.9 shinies and 5% reaching the cap; a lighter player, at about 24 a stretch, meets about 1.4 ([Competition Format → Decisions](../explanation/competition-format.md#decisions)).
 - **Eggs hatch shiny at 1 in 100,** 655 in 65,536, **rising by 219 for each egg the player hatches without a shiny,** up to double, 1,310 in 65,536 (about 1 in 50), reached after three such eggs; getting a shiny, from an egg or not, puts it back at 655 (package). A setting that can be switched off, as the wild rise is. **An egg that hatches shiny gives the player another egg,** a normal egg, which may hatch shiny and give another in turn, with no limit to the chain (package). A shiny from an egg counts toward the cap and puts both the wild and the egg odds back at the base like any other; a player already holding 6 shinies hatches no shiny, so gets no further egg.
-- **At most 6 shinies per player,** from any source. A seventh is not caught. Fainted shinies still count, and a shiny cannot be released (package).
+- **At most 6 shinies per player,** from any source. A player holding 6 meets no further shiny: nothing rolls shiny for them, wild, gift, starter or egg (package). Fainted shinies still count, and a shiny cannot be released (package).
 - **A shiny never uses up the map's encounter.**
 - **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package).
 
 ## Mega Evolution
 
-- **Mega Evolution is allowed** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6.
-- **One Mega Evolution per battle,** in the story and on Showdown. A team may carry several Mega Stones.
+- **Mega Evolution is allowed (package)** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6. While the series' Mega Evolution setting is off, no Pokémon Mega Evolves in the game.
+- **One Mega Evolution per battle,** in the story and on Showdown, honoured by the players: the game does not enforce it. A team may carry several Mega Stones.
 - **Mega Stones come only from finds and gym rewards,** plus **one stone of the player's choice, bought once,** when they reach the Pokémon League. No other shop sells them (package).
 - **The Mega Stones placed in the world are rolled for each new game (package):** each becomes a random stone, none twice, from every official Mega Stone Pokémon Z holds for a Gen 1–7 species that can be caught, however late that Mega was published; Pokémon Z's own Megas are left out. The prison's lent Pokémon keeps its stone ([Mega Evolution](../../../games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
 - **Trainers Mega Evolve** as Pokémon Z has them.
@@ -84,7 +85,7 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 
 ## Shops, Crafting and Items
 
-- **At most one of each competitive item bought** in any shop, as in series 1 ([Series 1 Rules → Rules in Every Battle](../../1/reference/rules.md#rules-in-every-battle)).
+- **At most one of each competitive item bought (package)** in any shop, as in series 1 ([Series 1 Rules → Rules in Every Battle](../../1/reference/rules.md#rules-in-every-battle)).
 - **No breeding.**
 - **No changing EVs or IVs** by any means; mints are allowed.
 - **Crafting recipes and Battle Tower prizes that break a rule are removed (package):** shiny potions, IV and EV items, Pokémon outside the rules, mints and Mega Stones. The rest stays as Pokémon Z has it.

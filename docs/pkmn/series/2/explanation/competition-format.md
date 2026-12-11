@@ -61,6 +61,10 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **Every series 1 rule not changed carries over.** _(owner, 2026-12-10)_
 - **Series 1 stays as it is; the site supports series that work differently.** _(owner, 2026-12-10)_
 - **The package's build: official Gen 7 data restored, Normal difficulty, the package's own Nuzlocke enforcement, a hard level cap defaulting to each leader's highest level, Pokémon Z's randomizer fixed per save with its window schedule cut at 600, gifts and starters at the wild shiny odds, a normal egg in place of the Egg+ where a gym unlocks nothing, the gym reward picked in the game, the Mega Stone reward on.** _(owner, 2026-12-11)_ The reasons and the rest of the build are in [Series 2 Discovery → The Package's Build](../../../../work-in-progress/series-2/discovery.md#the-packages-build).
+- **A third Pokémon of 550 to 600 never stays in the story's party: the package sends it to the PC.** A catch, a gift or a hatch that would be the third goes to the PC; a party Pokémon whose evolution makes it the third evolves and is then sent to the PC; the party is free inside the PC, which cannot be left with a third in the party. _(owner, 2026-12-11)_
+- **At the cap of 6 shinies nothing rolls shiny,** wild, gift and starter Pokémon as eggs, so there is no seventh to refuse. _(owner, 2026-12-11)_
+- **The package enforces the Mega Evolution switch and the one of each competitive item bought; one Mega Evolution per battle stays a rule the players honour.** _(owner, 2026-12-11)_
+- **The battles' points, the total standings and series 2's cup are built on the site with the rest of series 2, and the cup's six and four become settings.** _(owner, 2026-12-11)_
 
 ## Open
 
