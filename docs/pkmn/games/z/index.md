@@ -14,6 +14,8 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 - [Dictionary](reference/dictionary.md)
 - [Shinies](reference/shinies.md): the shiny roll and its measured wild rate, the Shiny Charm and Poké Radar no event gives, and S457, which the Poción Brillante and a Torre Oscura floor tile turn on
 - [Species and Forms](reference/species.md): the 1,018 species by the game's own generation ranges, the alternate forms its data holds (Alolan only for final stages), and the transformers and places that give them
+- [Changes to Official Data](reference/official-data.md): how the game changes the official Gen 1–7 species, forms, moves and abilities it holds against Gen 7 data read from PokeAPI at a pinned commit: types, base stats, abilities, evolutions, moves' values and effects, and the official moves, abilities and forms it lacks
+- [Changes to Official Learnsets](reference/official-learnsets.md): the same for level-up, TM and tutor, and egg learnsets, against Ultra Sun and Ultra Moon
 - [Mega Evolution](reference/mega-evolution.md): the Mega Ring in the prison section, Mega Evolution in battle and S34, the 114 working Mega Stones and every item ball, gift and shop that gives one, the trainers that Mega Evolve, and no Z-Moves
 - [Items and Shops](reference/items.md): the 21 mints and where they are sold and found, the Mini Seta's ability change, the competitive held items and their shops, the IV and EV items, crafting, the Battle Points exchange and the Cenizas Sagradas
 - [Challenge Modes](reference/modes.md): the difficulty and nuzlocke modes chosen at a new game and what each enforces, whiteouts included, the monotype challenge and the inverse battles

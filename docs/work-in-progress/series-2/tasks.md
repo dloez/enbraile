@@ -1,24 +1,6 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); left are how Z changes official species and moves and the package's scoping. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
-
-## Check how Pokémon Z changes official species and moves
-
-Añil changed official species: 33 of the allowed ones had other types (Sceptile Grass/Dragon among them), which series 1's mod restored ([Añil's Battle Mechanics → Types](../../pkmn/games/anil/reference/battle-mechanics.md#types)). Whether Pokémon Z does the same to the Gen 1–7 species and moves series 2 allows decides how much the package has to restore. The owner asked for it on 2026-12-11.
-
-**Do:**
-- [ ] Compare, for every Gen 1–7 species and official form Z holds, its base stats, types and their order, abilities (the hidden one included), evolutions and learnsets (level-up, TM, tutor and egg) with official Gen 7 data, read from a pinned source as Añil's build read PokeAPI at a pinned commit ([Randomlocke Design](../../pkmn/games/anil/explanation/randomlocke-design.md)). Read Z's side in the running game with the harness (`z eval`), not only from `PBS/`.
-- [ ] Do the same for every Gen 1–7 move (type, category, power, accuracy, PP, effect) and ability Z holds.
-- [ ] Write each difference, with its evidence, in a reference doc under `docs/pkmn/games/z/reference/`, and list it in `docs/pkmn/games/z/index.md`, `docs/pkmn/index.md` and `pkmn/games/z/CLAUDE.md`. Whether the package restores the official values is a question for its scoping, not decided here.
-
-**Acceptance:**
-- Claude-run: the reference doc lists every difference found and names the source and commit compared against.
-- Human-run: none.
-- Reuse: Añil's allow-list build and its types comparison ([Randomlocke Design](../../pkmn/games/anil/explanation/randomlocke-design.md)).
-- Neighbors: `docs/pkmn/games/anil/reference/battle-mechanics.md`.
-- Forbidden: an official value written from memory, not read from the pinned source.
-
-**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `pkmn/games/z/CLAUDE.md`, `docs/work-in-progress/series-2/`
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); left is the package's scoping. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Scope series 2's package
 

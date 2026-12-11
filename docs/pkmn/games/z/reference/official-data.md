@@ -1,0 +1,1371 @@
+# Changes to Official Data
+
+How Pokémon Z v2.19 changes the official Gen 1–7 species, forms, moves and abilities it holds, against official Gen 7 data: base stats, types and their order, abilities, evolutions, and moves' type, category, power, accuracy, PP, priority and secondary effect. Learnsets are in [Changes to Official Learnsets](official-learnsets.md). Whether series 2's package restores the official values is for its scoping. Which species and forms the game holds is in [Species and Forms](species.md), and its Mega Stones in [Mega Evolution](mega-evolution.md).
+
+Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zofficial`, held at the first tick, before the title).
+
+## Sources
+
+| Item | Value |
+|------|-------|
+| Z's side | Read in the running game through `z eval`. For each species 1–1,018, a `PokeBattle_Pokemon` with its form forced (`forceForm`) to 0–31, read through the form-aware methods the game itself calls (`baseStats`, `type1`, `type2`, `getAbilityList`, `getMoveList`), the form handler's `getMoveCompatibility` and, without one, `Data/tm.dat` (the table `pbSpeciesCompatible?` reads); egg moves from `Data/eggEmerald.dat` and evolutions through `pbGetEvolvedFormData`; moves through `PBMoveData` for every move 1–`PBMoves.maxValue`; abilities and items by `getConstantName`. Megas and Primals by setting every item on the species and calling `getMegaForm` and `getPrimalForm`. The randomizer's overrides were bypassed by calling the methods it wraps (`type1_random`, `random_getAbilityList`, `random_getMoveList`). The base forms, egg moves and `tm.dat` match `PBS/pokemon.txt` and `PBS/tm.txt` exactly |
+| Official side | PokeAPI's CSV data at commit `bc92d3b6029ef1abe9e7ad424c400b338f3c11fe` (2026-09-30), the commit Añil's allow-list build reads ([Randomlocke Design](../../anil/explanation/randomlocke-design.md)). PokeAPI's main tables hold the latest values, so Gen 7 is rebuilt: types, stats and abilities from `pokemon_types_past`, `pokemon_stats_past` and `pokemon_abilities_past` (each row holds the value up to its generation, so the earliest row of generation 7 or later wins); moves from `move_changelog` (each row holds the value before the change, so for each field the earliest change after Ultra Sun and Ultra Moon wins); learnsets from version group 18, Ultra Sun and Ultra Moon (Meltan and Melmetal, absent there, from 19, Let's Go); evolutions from the rows of version groups up to Ultra Sun and Ultra Moon, the latest per target, trigger and required form, so a location is the Gen 7 games' one |
+| Cross-check | `@pkmn/dex` 0.10.11, the version `pkmn/site/package-lock.json` pins, read through `Dex.forGen(7)`: every Gen 1–7 move's type, category, power, accuracy, PP and priority, and every Gen 1–7 species-form's stats, types and abilities. Where the two disagree, both values are given in [Where the Sources Disagree](#where-the-sources-disagree) and the row is not counted as a change unless Z differs from both |
+| Matching | Species by name, every one of PokeAPI's 809 Gen 1–7 species matching Z's species of the same number. Moves and abilities by English or Spanish name (`move_names`, `ability_names`), plus five old names (`FAINTATTACK`, `HIJUMPKICK`, `SMELLINGSALT`, `FORESTCURSE`, and `CHATTERI` for Chatter). Forms below |
+
+## How the Two Are Compared
+
+| Item | Rule |
+|------|------|
+| Forms | Each official Gen 7 form whose types, stats or abilities differ from another form's is compared with one of Z's: a Mega or Primal with the form its stone reaches in Z (`getMegaForm`, `getPrimalForm`; Kyogre's and Groudon's Primal forms, which no item reaches, with their form 1); any other form with Z's form of the same number when its types match and its stats are within 120 in total, otherwise with the closest Z form of the same types within 60. Six are paired by Z's own form comments and the forms Species and Forms names: Castform's Sunny, Rainy and Snowy forms (1–3), Alolan Dugtrio and Persian (1), Ash-Greninja (3, reached by Greninjita Ash), and Pumpkaboo's and Gourgeist's sizes, where Z's form 0 is Small, 1 Average, 2 Large and 3 Super, while the official default is Average. Totem forms, forms with the same data as another (Pikachu's caps and costumes, Minior's Meteor colours, Mimikyu Busted), and Greninja's Battle Bond, Zygarde's Power Construct and Rockruff's Own Tempo forms, which differ only by an ability, are not compared |
+| Types | In order; Z stores a single type twice |
+| Abilities | Regular and hidden as sets, so their slot order is not compared. Z's slots 0–1 are regular and 2–5 hidden (`getAbilityList`) |
+| Evolutions | Each Z method compared with the official one to the same target: the level, the item, the held item, the move known; happiness, trade, party, location and beauty by kind only. Every stone evolution but Eevee's also takes the stone's "Imbuida" version, so those are left out. Rows for a pre-evolution's other forms are left out: Alolan ones, which Z does not have ([Species and Forms](species.md)), and Spewpa's patterns but its default, Icy Snow |
+| Moves | Z's power 1 is a power its function code computes; its accuracy 0 never misses, as no accuracy officially; its effect chance 0 is an effect that always happens, as no chance or 100 officially, except on Double Iron Bash, under [Effects](#effects) |
+| Effects | Z's effects are function codes in scripts, not data. Four checks only: every Gen 1–7 move whose effect chance is 0 in Z against an official chance below 100, every Gen 1–7 move whose code is past Essentials v16's (above 158; the scripts' own note says new codes start at 159), every move whose code has no class in the running game, and every move whose code differs from the most common one among the moves sharing its official effect (`move_effect_id`). Each found was read in `083_PokeBattle_MoveEffects.rb`. The battle code of the other moves and of every ability was not audited |
+
+## Summary
+
+| Item | Value |
+|------|-------|
+| Species compared | All 809 official Gen 1–7 species, with 87 of their forms: 896 species-forms |
+| Changed | Types of 83 species-forms, base stats of 376, abilities of 412; the evolution of 190 species; level-up learnsets of 815 species-forms and egg moves of 234 species ([Changes to Official Learnsets](official-learnsets.md)) |
+| Moves compared | 624 Gen 1–7 moves Z holds. Changed: power of 71, accuracy of 35, PP of 29, effect chance of 18, priority of 7, type of 5, category of 1 (before taking out the rows the sources disagree on) |
+| Abilities | 204 official Gen 1–7 abilities are in Z; 29 are not |
+
+## Missing from Z
+
+| Item | Value |
+|------|-------|
+| Moves | 52 of the official Gen 1–7 moves outside Z-Moves and Let's Go's own: Anchor Shot, Aromatic Mist, Baby-Doll Eyes, Beak Blast, Brutal Swing, Celebrate, Clanging Scales, Copycat, Core Enforcer, Crafty Shield, Electrify, Fairy Lock, Fling, Floral Healing, Flower Shield, Gear Up, Geomancy, Happy Hour, Hold Back, Hold Hands, Hyperspace Fury, Hyperspace Hole, Instruct, Ion Deluge, Land’s Wrath, Laser Focus, Leafage, Magnetic Flux, Mat Block, Mind Blown, Moongeist Beam, Multi-Attack, Nature’s Madness, Photon Geyser, Plasma Fists, Play Nice, Powder, Precipice Blades, Prismatic Laser, Purify, Revelation Dance, Rototiller, Shell Trap, Sky Drop, Sparkling Aria, Spectral Thief, Speed Swap, Spotlight, Stomping Tantrum, Sunsteel Strike, Throat Chop, Topsy-Turvy. Z has no Z-Moves (53) and none of Let's Go's 13 partner moves |
+| Abilities | Aroma Veil, Battery, Battle Bond, Beast Boost, Comatose, Dancer, Dazzling, Delta Stream, Desolate Land, Flower Veil, Full Metal Body, Grass Pelt, Long Reach, Magician, Power Construct, Power of Alchemy, Primordial Sea, Prism Armor, RKS System, Receiver, Schooling, Shadow Shield, Shields Down, Soul-Heart, Stakeout, Sweet Veil, Symbiosis, Tangling Hair, Wimp Out |
+| Forms | 27 official Gen 7 forms match no form of Z's: Rattata (alola), Sandshrew (alola), Vulpix (alola), Diglett (alola), Meowth (alola), Geodude (alola), Graveler (alola), Grimer (alola), Mewtwo (mega-x), Mewtwo (mega-y), Mawile (mega), Banette (mega), Latias (mega), Latios (mega), Audino (mega), Darmanitan (zen), Floette (eternal), Zygarde (complete), Oricorio (pom-pom), Oricorio (pau), Oricorio (sensu), Lycanroc (dusk), Wishiwashi (school), Minior (red), Necrozma (dusk), Necrozma (dawn), Necrozma (ultra). For the eight Alolan pre-evolutions, Mewtwo, Mawile, Banette, Latias, Latios, Audino, Oricorio, Wishiwashi, Minior and Necrozma, Z's species has no further form at all, or none with a Mega Stone ([Mega Evolution](mega-evolution.md)) |
+
+Z's forms of Gen 1–7 species that match no official Gen 7 form (Z's own forms, and Galarian, Hisuian and later Megas) are not compared; [Species and Forms](species.md) lists them.
+
+## Types
+
+| Species-form | Z | Official |
+|--------------|---|----------|
+| Raticate (alola) | Normal/Dark | Dark/Normal |
+| Arbok | Poison/Dark | Poison |
+| Pikachu | Electric/Poison | Electric |
+| Raichu | Electric/Poison | Electric |
+| Paras | Bug/Psychic | Bug/Grass |
+| Parasect | Bug/Psychic | Bug/Grass |
+| Dugtrio (alola) | Water/Ground | Ground/Steel |
+| Persian (alola) | Dark/Normal | Dark |
+| Golduck | Water/Psychic | Water |
+| Farfetch’d | Fighting | Normal/Flying |
+| Cubone | Ground/Rock | Ground |
+| Marowak | Ground/Steel | Ground |
+| Marowak (alola) | Ghost/Fire | Fire/Ghost |
+| Jynx | Psychic/Ice | Ice/Psychic |
+| Porygon | Normal/Electric | Normal |
+| Chikorita | Grass/Fairy | Grass |
+| Bayleef | Grass/Fairy | Grass |
+| Meganium | Grass/Fairy | Grass |
+| Cyndaquil | Fire/Normal | Fire |
+| Quilava | Fire/Normal | Fire |
+| Typhlosion | Fire/Normal | Fire |
+| Croconaw | Water/Dragon | Water |
+| Feraligatr | Water/Dragon | Water |
+| Politoed | Water/Normal | Water |
+| Sunflora | Grass/Fire | Grass |
+| Misdreavus | Ghost/Fairy | Ghost |
+| Granbull | Fairy/Fighting | Fairy |
+| Porygon2 | Normal/Electric | Normal |
+| Stantler | Normal/Psychic | Normal |
+| Smoochum | Psychic/Ice | Ice/Psychic |
+| Sceptile | Grass/Dragon | Grass |
+| Zigzagoon | Normal/Dark | Normal |
+| Linoone | Normal/Dark | Normal |
+| Masquerain | Bug/Water | Bug/Flying |
+| Skitty | Normal/Fairy | Normal |
+| Delcatty | Normal/Fairy | Normal |
+| Volbeat | Bug/Electric | Bug |
+| Illumise | Bug/Fairy | Bug |
+| Wailmer | Water/Flying | Water |
+| Wailord | Water/Flying | Water |
+| Vibrava | Bug/Dragon | Ground/Dragon |
+| Flygon | Bug/Dragon | Ground/Dragon |
+| Swablu | Fairy/Flying | Normal/Flying |
+| Altaria | Fairy/Dragon | Dragon/Flying |
+| Altaria (mega) | Fairy/Dragon | Dragon/Fairy |
+| Glalie | Ice/Dark | Ice |
+| Glalie (mega) | Ice/Dark | Ice |
+| Luvdisc | Water/Fairy | Water |
+| Grotle | Grass/Ground | Grass |
+| Prinplup | Water/Steel | Water |
+| Bidoof | Normal/Ice | Normal |
+| Bibarel | Normal/Ice | Normal/Water |
+| Kricketot | Bug/Fighting | Bug |
+| Kricketune | Bug/Fighting | Bug |
+| Lopunny | Normal/Fighting | Normal |
+| Mismagius | Ghost/Fairy | Ghost |
+| Porygon-Z | Normal/Electric | Normal |
+| Uxie | Psychic/Fairy | Psychic |
+| Mesprit | Psychic/Fairy | Psychic |
+| Azelf | Psychic/Fairy | Psychic |
+| Shaymin (land) | Grass/Flying | Grass |
+| Serperior | Grass/Psychic | Grass |
+| Dewott | Water/Fighting | Water |
+| Samurott | Water/Fighting | Water |
+| Lilligant | Grass/Fire | Grass |
+| Cofagrigus | Ghost/Steel | Ghost |
+| Garbodor | Poison/Steel | Poison |
+| Gothitelle | Ghost/Fire | Psychic |
+| Solosis | Psychic/Poison | Psychic |
+| Duosion | Psychic/Poison | Psychic |
+| Reuniclus | Psychic/Poison | Psychic |
+| Vanillite | Ice/Fairy | Ice |
+| Vanillish | Ice/Fairy | Ice |
+| Vanilluxe | Ice/Fairy | Ice |
+| Heatmor | Fire/Steel | Fire |
+| Quilladin | Grass/Ground | Grass |
+| Chesnaught | Grass/Ground | Grass/Fighting |
+| Braixen | Fire/Electric | Fire |
+| Delphox | Fire/Electric | Fire/Psychic |
+| Frogadier | Water/Psychic | Water |
+| Greninja | Water/Psychic | Water/Dark |
+| Torracat | Fire/Dark | Fire |
+| Brionne | Water/Fairy | Water |
+
+## Base Stats
+
+HP, Attack, Defense, Special Attack, Special Defense and Speed, with the total.
+
+| Species-form | Z | Official |
+|--------------|---|----------|
+| Bulbasaur | 50/49/49/65/65/45 (323) | 45/49/49/65/65/45 (318) |
+| Ivysaur | 80/62/73/90/80/60 (445) | 60/62/63/80/80/60 (405) |
+| Venusaur | 90/82/83/100/100/80 (535) | 80/82/83/100/100/80 (525) |
+| Venusaur (mega) | 90/100/123/122/120/80 (635) | 80/100/123/122/120/80 (625) |
+| Charmander | 44/52/43/60/50/65 (314) | 39/52/43/60/50/65 (309) |
+| Charmeleon | 78/64/63/90/70/80 (445) | 58/64/58/80/65/80 (405) |
+| Charizard | 88/84/78/109/85/100 (544) | 78/84/78/109/85/100 (534) |
+| Charizard (mega-x) | 88/130/111/130/85/100 (644) | 78/130/111/130/85/100 (634) |
+| Charizard (mega-y) | 88/104/78/159/115/100 (644) | 78/104/78/159/115/100 (634) |
+| Squirtle | 49/48/65/50/64/43 (319) | 44/48/65/50/64/43 (314) |
+| Wartortle | 79/63/85/75/85/58 (445) | 59/63/80/65/80/58 (405) |
+| Blastoise | 89/78/100/90/105/78 (540) | 79/83/100/85/105/78 (530) |
+| Blastoise (mega) | 89/103/120/135/115/78 (640) | 79/103/120/135/115/78 (630) |
+| Caterpie | 45/40/35/20/20/45 (205) | 45/30/35/20/20/45 (195) |
+| Metapod | 50/60/55/25/25/30 (245) | 50/20/55/25/25/30 (205) |
+| Butterfree | 60/45/50/100/90/90 (435) | 60/45/50/90/80/70 (395) |
+| Weedle | 40/45/30/20/20/50 (205) | 40/35/30/20/20/50 (195) |
+| Kakuna | 45/65/50/25/25/35 (245) | 45/25/50/25/25/35 (205) |
+| Beedrill | 65/100/40/65/80/95 (445) | 65/90/40/45/80/75 (395) |
+| Pidgey | 40/50/40/40/35/56 (261) | 40/45/40/35/35/56 (251) |
+| Pidgeotto | 63/83/55/80/50/81 (412) | 63/60/55/50/50/71 (349) |
+| Pidgeot | 83/95/75/105/70/101 (529) | 83/80/75/70/70/101 (479) |
+| Raticate | 65/100/60/50/70/110 (455) | 55/81/60/50/70/97 (413) |
+| Fearow | 65/115/65/61/61/100 (467) | 65/90/65/61/61/100 (442) |
+| Arbok | 70/95/69/65/79/95 (473) | 60/95/69/65/79/80 (448) |
+| Pikachu | 45/65/40/50/50/90 (340) | 35/55/40/50/50/90 (320) |
+| Raichu | 60/100/55/100/80/110 (505) | 60/90/55/90/80/110 (485) |
+| Raichu (alola) | 60/100/55/100/80/110 (505) | 60/85/50/95/85/110 (485) |
+| Sandslash | 75/110/110/45/55/70 (465) | 75/100/110/45/55/65 (450) |
+| Sandslash (alola) | 75/100/120/25/65/80 (465) | 75/100/120/25/65/65 (450) |
+| Nidoqueen | 90/92/87/85/85/76 (515) | 90/92/87/75/85/76 (505) |
+| Vulpix | 38/41/40/60/65/65 (309) | 38/41/40/50/65/65 (299) |
+| Ninetales (alola) | 73/67/75/95/100/109 (519) | 73/67/75/81/100/109 (505) |
+| Wigglytuff | 140/65/60/85/60/45 (455) | 140/70/45/85/50/45 (435) |
+| Zubat | 50/65/35/30/40/75 (295) | 40/45/35/30/40/55 (245) |
+| Golbat | 75/80/70/65/75/100 (465) | 75/80/70/65/75/90 (455) |
+| Vileplume | 75/80/85/110/95/50 (495) | 75/80/85/110/90/50 (490) |
+| Paras | 55/45/55/70/55/25 (305) | 35/70/55/45/55/25 (285) |
+| Parasect | 70/60/80/95/80/30 (415) | 60/95/80/60/80/30 (405) |
+| Venonat | 60/55/50/60/55/45 (325) | 60/55/50/40/55/45 (305) |
+| Venomoth | 70/65/60/100/90/90 (475) | 70/65/60/90/75/90 (450) |
+| Diglett | 30/60/35/35/45/95 (300) | 10/55/25/35/45/95 (265) |
+| Dugtrio | 65/100/70/50/70/120 (475) | 35/100/50/50/70/120 (425) |
+| Meowth | 40/65/35/40/40/90 (310) | 40/45/35/40/40/90 (290) |
+| Persian | 75/105/60/85/65/115 (505) | 65/70/60/65/65/115 (440) |
+| Psyduck | 60/52/48/65/50/55 (330) | 50/52/48/65/50/55 (320) |
+| Golduck | 80/92/78/95/80/85 (510) | 80/82/78/95/80/85 (500) |
+| Primeape | 65/115/60/60/70/105 (475) | 65/105/60/60/70/95 (455) |
+| Poliwag | 55/60/40/55/50/75 (335) | 40/50/40/40/40/90 (300) |
+| Poliwhirl | 65/80/65/65/55/80 (410) | 65/65/65/50/50/90 (385) |
+| Machop | 70/80/60/35/45/35 (325) | 70/80/50/35/35/35 (305) |
+| Bellsprout | 60/75/40/70/35/40 (320) | 50/75/35/70/30/40 (300) |
+| Victreebel | 80/110/70/95/70/70 (495) | 80/105/65/100/70/70 (490) |
+| Geodude | 50/80/100/30/30/20 (310) | 40/80/100/30/30/20 (300) |
+| Graveler | 65/95/115/45/45/35 (400) | 55/95/115/45/45/35 (390) |
+| Golem | 90/120/130/55/65/45 (505) | 80/120/130/55/65/45 (495) |
+| Golem (alola) | 110/120/130/55/65/45 (525) | 80/120/130/55/65/45 (495) |
+| Rapidash | 85/110/70/80/80/105 (530) | 65/100/70/80/80/105 (500) |
+| Farfetch’d | 52/95/55/60/62/55 (379) | 52/90/55/58/62/60 (377) |
+| Dodrio | 70/110/70/60/60/110 (480) | 60/110/70/60/60/110 (470) |
+| Dewgong | 90/90/80/90/95/70 (515) | 90/70/80/70/95/70 (475) |
+| Grimer | 80/60/50/60/50/25 (325) | 80/80/50/40/50/25 (325) |
+| Shellder | 30/65/100/50/25/50 (320) | 30/65/100/45/25/40 (305) |
+| Gengar (mega) | 60/75/80/160/95/130 (600) | 60/65/80/170/95/130 (600) |
+| Onix | 55/60/160/30/45/70 (420) | 35/45/160/30/45/70 (385) |
+| Drowzee | 60/48/45/63/90/42 (348) | 60/48/45/43/90/42 (328) |
+| Krabby | 30/105/90/40/35/50 (350) | 30/105/90/25/25/50 (325) |
+| Kingler | 75/130/115/50/50/75 (495) | 55/130/115/50/50/75 (475) |
+| Electrode | 60/50/70/90/80/150 (500) | 60/50/70/80/80/150 (490) |
+| Exeggutor | 95/95/85/125/80/55 (535) | 95/95/85/125/75/55 (530) |
+| Exeggutor (alola) | 95/95/85/125/75/55 (530) | 95/105/85/125/75/45 (530) |
+| Cubone | 50/70/95/40/50/55 (360) | 50/50/95/40/50/35 (320) |
+| Marowak | 60/80/100/50/70/45 (405) | 60/80/110/50/80/45 (425) |
+| Marowak (alola) | 60/80/110/50/80/65 (445) | 60/80/110/50/80/45 (425) |
+| Hitmonlee | 60/120/53/35/110/87 (465) | 50/120/53/35/110/87 (455) |
+| Hitmonchan | 60/105/79/35/110/76 (465) | 50/105/79/35/110/76 (455) |
+| Weezing | 65/90/120/95/70/60 (500) | 65/90/120/85/70/60 (490) |
+| Seaking | 80/110/65/65/80/90 (490) | 80/92/65/65/80/68 (450) |
+| Mr. Mime | 50/45/65/100/120/90 (470) | 40/45/65/100/120/90 (460) |
+| Jynx | 65/50/35/115/95/105 (465) | 65/50/35/115/95/95 (455) |
+| Tauros | 75/110/95/40/70/110 (500) | 75/100/95/40/70/110 (490) |
+| Lapras | 130/75/80/95/95/60 (535) | 130/85/80/85/95/60 (535) |
+| Eevee | 65/75/60/65/75/75 (415) | 55/55/50/45/65/55 (325) |
+| Flareon | 75/130/60/85/110/65 (525) | 65/130/60/95/110/65 (525) |
+| Porygon | 65/60/65/75/70/40 (375) | 65/60/70/85/75/40 (395) |
+| Mewtwo | 110/110/100/154/130/130 (734) | 106/110/90/154/90/130 (680) |
+| Chikorita | 50/49/65/49/65/45 (323) | 45/49/65/49/65/45 (318) |
+| Bayleef | 80/62/85/73/85/60 (445) | 60/62/80/63/80/60 (405) |
+| Meganium | 90/82/100/90/100/80 (542) | 80/82/100/83/100/80 (525) |
+| Cyndaquil | 44/52/43/60/50/65 (314) | 39/52/43/60/50/65 (309) |
+| Quilava | 78/64/63/90/70/80 (445) | 58/64/58/80/65/80 (405) |
+| Typhlosion | 88/74/78/109/85/110 (544) | 78/84/78/109/85/100 (534) |
+| Totodile | 55/65/64/44/48/43 (319) | 50/65/64/44/48/43 (314) |
+| Croconaw | 85/90/85/59/68/58 (445) | 65/80/80/59/63/58 (405) |
+| Feraligatr | 95/105/100/79/83/78 (540) | 85/105/100/79/83/78 (530) |
+| Sentret | 35/66/34/35/45/70 (285) | 35/46/34/35/45/20 (215) |
+| Furret | 85/90/64/45/65/110 (459) | 85/76/64/45/55/90 (415) |
+| Hoothoot | 60/30/30/66/56/50 (292) | 60/30/30/36/56/50 (262) |
+| Noctowl | 100/50/65/95/96/70 (476) | 100/50/50/86/96/70 (452) |
+| Ledyba | 40/40/30/60/80/55 (305) | 40/20/30/40/80/55 (265) |
+| Ledian | 70/90/50/55/110/85 (460) | 55/35/50/55/110/85 (390) |
+| Spinarak | 40/60/40/40/50/70 (300) | 40/60/40/40/40/30 (250) |
+| Ariados | 80/110/70/60/70/70 (460) | 70/90/70/60/70/40 (400) |
+| Xatu | 65/75/70/95/70/100 (475) | 65/75/70/95/70/95 (470) |
+| Bellossom | 75/80/85/100/100/50 (490) | 75/80/95/90/100/50 (490) |
+| Azumarill | 100/50/80/50/80/50 (410) | 100/50/80/60/80/50 (420) |
+| Sudowoodo | 80/100/115/30/65/30 (420) | 70/100/115/30/65/30 (410) |
+| Hoppip | 35/45/40/45/55/50 (270) | 35/35/40/35/55/50 (250) |
+| Skiploom | 55/65/50/45/65/80 (360) | 55/45/50/45/65/80 (340) |
+| Jumpluff | 75/90/70/55/95/110 (495) | 75/55/70/55/95/110 (460) |
+| Sunkern | 30/50/30/50/30/30 (220) | 30/30/30/30/30/30 (180) |
+| Sunflora | 75/75/65/115/95/30 (455) | 75/75/55/105/85/30 (425) |
+| Wooper | 55/55/45/35/35/15 (240) | 55/45/45/25/25/15 (210) |
+| Quagsire | 95/100/95/65/65/35 (455) | 95/85/85/65/65/35 (430) |
+| Unown (a) | 80/72/48/80/80/48 (408) | 48/72/48/72/48/48 (336) |
+| Ursaring | 90/110/65/75/65/55 (460) | 90/130/75/75/75/55 (500) |
+| Slugma | 60/40/60/70/40/20 (290) | 40/40/40/70/40/20 (250) |
+| Magcargo | 80/50/140/100/80/30 (480) | 60/50/120/90/80/30 (430) |
+| Corsola | 85/85/85/95/85/35 (470) | 65/55/95/65/95/35 (410) |
+| Delibird | 65/100/65/75/65/90 (460) | 45/55/45/65/45/75 (330) |
+| Smeargle | 75/70/55/70/65/85 (420) | 55/20/35/20/45/75 (250) |
+| Tyrogue | 55/60/60/35/45/65 (320) | 35/35/35/35/35/35 (210) |
+| Miltank | 95/90/105/40/70/100 (500) | 95/80/105/40/70/100 (490) |
+| Treecko | 45/45/35/65/55/70 (315) | 40/45/35/65/55/70 (310) |
+| Grovyle | 70/65/50/95/70/95 (445) | 50/65/45/85/65/95 (405) |
+| Sceptile | 80/105/65/85/85/120 (540) | 70/85/65/105/85/120 (530) |
+| Sceptile (mega) | 80/145/75/110/85/145 (640) | 70/110/75/145/85/145 (630) |
+| Torchic | 50/60/40/70/50/45 (315) | 45/60/40/70/50/45 (310) |
+| Combusken | 80/90/65/85/65/55 (440) | 60/85/60/85/60/55 (405) |
+| Blaziken | 90/120/70/110/70/80 (540) | 80/120/70/110/70/80 (530) |
+| Blaziken (mega) | 90/160/80/130/80/100 (640) | 80/160/80/130/80/100 (630) |
+| Mudkip | 55/70/50/50/50/40 (315) | 50/70/50/50/50/40 (310) |
+| Marshtomp | 90/85/80/60/80/50 (445) | 70/85/70/60/70/50 (405) |
+| Swampert | 105/110/90/85/90/60 (540) | 100/110/90/85/90/60 (535) |
+| Swampert (mega) | 105/150/110/95/110/70 (640) | 100/150/110/95/110/70 (635) |
+| Mightyena | 70/110/70/60/60/90 (460) | 70/90/70/60/60/70 (420) |
+| Zigzagoon | 48/50/41/30/41/60 (270) | 38/30/41/30/41/60 (240) |
+| Linoone | 80/70/61/50/61/100 (422) | 78/70/61/50/61/100 (420) |
+| Beautifly | 70/55/60/105/75/90 (455) | 60/70/50/100/50/65 (395) |
+| Dustox | 70/50/70/90/105/70 (455) | 60/50/70/50/90/65 (385) |
+| Ludicolo | 80/80/70/90/100/70 (490) | 80/70/70/90/100/70 (480) |
+| Seedot | 50/55/50/50/50/55 (310) | 40/40/50/30/30/30 (220) |
+| Nuzleaf | 70/70/50/60/50/90 (390) | 70/70/40/60/40/60 (340) |
+| Shiftry | 90/110/60/95/60/90 (505) | 90/100/60/90/60/80 (480) |
+| Taillow | 40/65/30/30/30/85 (280) | 40/55/30/30/30/85 (270) |
+| Swellow | 75/105/60/50/50/125 (465) | 60/85/60/75/50/125 (455) |
+| Pelipper | 80/50/100/95/70/65 (460) | 60/50/100/95/70/65 (440) |
+| Ralts | 48/25/40/65/55/40 (273) | 28/25/25/45/35/40 (198) |
+| Kirlia | 55/35/55/85/85/55 (370) | 38/35/35/65/55/50 (278) |
+| Surskit | 55/30/32/60/60/65 (302) | 40/30/32/50/52/65 (269) |
+| Masquerain | 70/60/62/100/90/80 (462) | 70/60/62/100/82/80 (454) |
+| Slakoth | 70/70/65/35/45/30 (315) | 60/60/60/35/35/30 (280) |
+| Whismur | 64/60/36/51/36/28 (275) | 64/51/23/51/23/28 (240) |
+| Loudred | 84/80/43/80/53/48 (388) | 84/71/43/71/43/48 (360) |
+| Exploud | 104/101/63/101/73/68 (510) | 104/91/63/91/73/68 (490) |
+| Skitty | 50/65/45/35/35/60 (290) | 50/45/45/35/35/50 (260) |
+| Delcatty | 90/95/75/90/65/100 (515) | 70/65/65/55/55/90 (400) |
+| Sableye | 50/95/90/85/80/50 (450) | 50/75/75/65/65/50 (380) |
+| Sableye (mega) | 50/105/135/95/125/50 (560) | 50/85/125/85/115/20 (480) |
+| Mawile | 65/85/85/55/55/50 (395) | 50/85/85/55/55/50 (380) |
+| Plusle | 60/50/40/105/75/95 (425) | 60/50/40/85/75/95 (405) |
+| Minun | 60/40/50/75/105/95 (425) | 60/40/50/75/85/95 (405) |
+| Volbeat | 65/53/55/100/75/105 (453) | 65/73/75/47/85/85 (430) |
+| Illumise | 65/53/55/95/100/85 (453) | 65/47/75/73/85/85 (430) |
+| Roselia | 50/70/45/100/80/65 (410) | 50/60/45/100/80/65 (400) |
+| Gulpin | 70/43/53/53/53/40 (312) | 70/43/53/43/53/40 (302) |
+| Swalot | 100/80/83/80/83/55 (481) | 100/73/83/73/83/55 (467) |
+| Sharpedo | 70/120/50/95/50/100 (485) | 70/120/40/95/40/95 (460) |
+| Sharpedo (mega) | 70/140/80/115/75/105 (585) | 70/140/70/110/65/105 (560) |
+| Wailmer | 130/80/35/80/35/60 (420) | 130/70/35/70/35/60 (400) |
+| Wailord | 170/100/55/100/55/60 (540) | 170/90/45/90/45/60 (500) |
+| Camerupt | 70/100/80/110/85/40 (485) | 70/100/70/105/75/40 (460) |
+| Camerupt (mega) | 70/120/105/160/110/20 (585) | 70/120/100/145/105/20 (560) |
+| Torkoal | 70/85/140/95/70/20 (480) | 70/85/140/85/70/20 (470) |
+| Grumpig | 80/45/75/100/110/80 (490) | 80/45/65/90/110/80 (470) |
+| Spinda | 70/100/60/100/60/60 (450) | 60/60/60/60/60/60 (360) |
+| Trapinch | 50/100/55/45/45/10 (305) | 45/100/45/45/45/10 (290) |
+| Vibrava | 70/70/60/50/60/90 (400) | 50/70/50/50/50/70 (340) |
+| Flygon | 80/115/80/115/80/110 (580) | 80/100/80/80/80/100 (520) |
+| Cacturne | 85/115/60/115/60/55 (490) | 70/115/60/115/60/55 (475) |
+| Swablu | 45/60/60/60/75/50 (350) | 45/40/60/40/75/50 (310) |
+| Altaria | 75/90/90/90/105/80 (530) | 75/70/90/70/105/80 (490) |
+| Altaria (mega) | 75/110/110/120/105/90 (610) | 75/110/110/110/105/80 (590) |
+| Barboach | 60/65/43/65/41/60 (334) | 50/48/43/46/41/60 (288) |
+| Whiscash | 110/90/73/76/81/60 (490) | 110/78/73/76/71/60 (468) |
+| Baltoy | 40/40/55/60/70/55 (320) | 40/40/55/40/70/55 (300) |
+| Claydol | 60/60/105/90/120/75 (510) | 60/70/105/70/120/75 (500) |
+| Feebas | 50/45/35/60/55/70 (315) | 20/15/20/10/55/80 (200) |
+| Castform | 90/70/90/100/90/70 (510) | 70/70/70/70/70/70 (420) |
+| Castform (sunny) | 90/70/90/130/90/100 (570) | 70/70/70/70/70/70 (420) |
+| Castform (rainy) | 90/70/90/130/90/100 (570) | 70/70/70/70/70/70 (420) |
+| Castform (snowy) | 90/70/90/130/90/100 (570) | 70/70/70/70/70/70 (420) |
+| Kecleon | 60/100/70/60/120/40 (450) | 60/90/70/60/120/40 (440) |
+| Duskull | 20/55/90/30/90/25 (310) | 20/40/90/30/90/25 (295) |
+| Tropius | 99/90/83/90/87/51 (500) | 99/68/83/72/87/51 (460) |
+| Absol | 80/130/60/75/60/75 (480) | 65/130/60/75/60/75 (465) |
+| Absol (mega) | 80/150/60/115/60/115 (580) | 65/150/60/115/60/115 (565) |
+| Glalie | 90/90/80/90/80/80 (510) | 80/80/80/80/80/80 (480) |
+| Glalie (mega) | 90/130/80/130/80/100 (610) | 80/120/80/120/80/100 (580) |
+| Walrein | 110/90/90/95/90/65 (540) | 110/80/90/95/90/65 (530) |
+| Clamperl | 65/64/95/94/55/32 (405) | 35/64/85/74/55/32 (345) |
+| Relicanth | 100/100/130/45/65/55 (495) | 100/90/130/45/65/55 (485) |
+| Luvdisc | 63/30/55/80/65/97 (390) | 43/30/55/40/65/97 (330) |
+| Turtwig | 60/68/64/45/55/31 (323) | 55/68/64/45/55/31 (318) |
+| Grotle | 90/99/90/55/70/41 (445) | 75/89/85/55/65/36 (405) |
+| Torterra | 105/109/105/75/85/56 (535) | 95/109/105/75/85/56 (525) |
+| Chimchar | 49/58/44/58/44/61 (314) | 44/58/44/58/44/61 (309) |
+| Monferno | 84/88/57/78/57/81 (445) | 64/78/52/78/52/81 (405) |
+| Infernape | 86/104/71/104/71/108 (544) | 76/104/71/104/71/108 (534) |
+| Piplup | 58/51/53/61/56/40 (319) | 53/51/53/61/56/40 (314) |
+| Prinplup | 84/66/73/91/81/50 (445) | 64/66/68/81/76/50 (405) |
+| Empoleon | 94/86/88/111/101/60 (540) | 84/86/88/111/101/60 (530) |
+| Bibarel | 90/85/70/70/80/71 (466) | 79/85/60/55/60/71 (410) |
+| Kricketot | 37/60/41/45/41/25 (249) | 37/25/41/25/41/25 (194) |
+| Kricketune | 77/100/61/55/76/65 (434) | 77/85/51/55/51/65 (384) |
+| Shinx | 45/65/34/40/34/65 (283) | 45/65/34/40/34/45 (263) |
+| Luxio | 60/85/49/65/49/80 (388) | 60/85/49/60/49/60 (363) |
+| Luxray | 80/120/79/85/79/80 (523) | 80/120/79/95/79/70 (523) |
+| Budew | 50/50/35/55/60/55 (305) | 40/30/35/50/70/55 (280) |
+| Rampardos | 97/165/60/65/50/68 (505) | 97/165/60/65/50/58 (495) |
+| Bastiodon | 70/52/168/47/138/30 (505) | 60/52/168/47/138/30 (495) |
+| Wormadam (plant) | 80/64/95/95/105/36 (475) | 60/59/85/79/105/36 (424) |
+| Mothim (plant) | 70/84/60/105/70/86 (475) | 70/94/50/94/50/66 (424) |
+| Vespiquen | 70/90/102/70/102/40 (474) | 70/80/102/80/102/40 (474) |
+| Pachirisu | 60/45/70/90/90/115 (470) | 60/45/70/45/90/95 (405) |
+| Floatzel | 85/110/55/85/50/115 (500) | 85/105/55/85/50/115 (495) |
+| Cherrim (overcast) | 65/45/65/72/63/55 (365) | 70/60/70/87/78/85 (450) |
+| Lopunny | 65/106/84/54/96/105 (510) | 65/76/84/54/96/105 (480) |
+| Lopunny (mega) | 65/156/94/64/96/135 (610) | 65/136/94/54/96/135 (580) |
+| Purugly | 85/102/64/64/59/112 (486) | 71/82/64/64/59/112 (452) |
+| Chingling | 55/30/50/65/60/45 (305) | 45/30/50/65/50/45 (285) |
+| Skuntank | 103/103/67/71/61/84 (489) | 103/93/67/71/61/84 (479) |
+| Bonsly | 50/80/95/10/45/50 (330) | 50/80/95/10/45/10 (290) |
+| Mime Jr. | 40/25/45/90/90/60 (350) | 20/25/45/70/90/60 (310) |
+| Chatot | 76/90/55/100/52/100 (473) | 76/65/45/92/42/91 (411) |
+| Spiritomb | 60/92/108/92/108/35 (495) | 50/92/108/92/108/35 (485) |
+| Croagunk | 63/71/50/61/50/50 (345) | 48/61/40/61/40/50 (300) |
+| Toxicroak | 83/106/65/86/65/90 (495) | 83/106/65/86/65/85 (490) |
+| Carnivine | 80/110/72/90/72/46 (470) | 74/100/72/90/72/46 (454) |
+| Finneon | 49/49/56/69/61/66 (350) | 49/49/56/49/61/66 (330) |
+| Lumineon | 79/69/76/100/86/91 (501) | 69/69/76/69/86/91 (460) |
+| Abomasnow | 90/92/85/92/95/60 (514) | 90/92/75/92/85/60 (494) |
+| Tangrowth | 100/110/125/110/50/40 (535) | 100/100/125/110/50/50 (535) |
+| Froslass | 70/80/70/90/70/110 (490) | 70/80/70/80/70/110 (480) |
+| Rotom (fan) | 50/65/86/107/105/107 (520) | 50/65/107/105/107/86 (520) |
+| Rotom (mow) | 50/65/86/107/105/107 (520) | 50/65/107/105/107/86 (520) |
+| Giratina (origin) | 200/140/110/120/110/100 (780) | 150/120/100/120/100/90 (680) |
+| Cresselia | 120/70/110/75/120/85 (580) | 120/70/120/75/130/85 (600) |
+| Shaymin (land) | 100/100/75/120/75/130 (600) | 100/100/100/100/100/100 (600) |
+| Snivy | 50/50/55/50/55/63 (323) | 45/45/55/45/55/63 (308) |
+| Servine | 80/75/80/75/80/83 (473) | 60/60/75/60/75/83 (413) |
+| Serperior | 85/85/95/85/95/113 (558) | 75/75/95/75/95/113 (528) |
+| Tepig | 70/63/45/45/45/45 (313) | 65/63/45/45/45/45 (308) |
+| Pignite | 110/103/60/70/60/55 (458) | 90/93/55/70/55/55 (418) |
+| Emboar | 120/123/65/100/65/65 (538) | 110/123/65/100/65/65 (528) |
+| Oshawott | 60/55/45/63/45/45 (313) | 55/55/45/63/45/45 (308) |
+| Dewott | 95/95/65/83/65/60 (463) | 75/75/60/83/60/60 (413) |
+| Samurott | 105/108/85/100/70/70 (538) | 95/100/85/108/70/70 (528) |
+| Watchog | 70/95/69/60/69/110 (473) | 60/85/69/60/69/77 (420) |
+| Liepard | 70/110/60/88/60/120 (508) | 64/88/50/88/50/106 (446) |
+| Pansage | 60/70/48/63/48/64 (353) | 50/53/48/53/48/64 (316) |
+| Pansear | 60/63/48/70/48/64 (353) | 50/53/48/53/48/64 (316) |
+| Panpour | 60/63/48/70/48/64 (353) | 50/53/48/53/48/64 (316) |
+| Pidove | 50/36/50/55/30/43 (264) | 50/55/50/36/30/43 (264) |
+| Tranquill | 62/50/62/77/42/65 (358) | 62/77/62/50/42/65 (358) |
+| Unfezant | 80/65/80/115/55/93 (488) | 80/115/80/65/55/93 (488) |
+| Zebstrika | 75/105/63/80/63/116 (502) | 75/100/63/80/63/116 (497) |
+| Boldore | 80/105/105/50/60/20 (420) | 70/105/105/50/40/20 (390) |
+| Gigalith | 95/135/130/60/80/25 (525) | 85/135/130/60/80/25 (515) |
+| Swoobat | 67/67/55/100/65/114 (468) | 67/57/55/77/55/114 (425) |
+| Audino | 80/60/86/90/86/50 (452) | 103/60/86/60/86/50 (445) |
+| Timburr | 75/80/65/35/40/35 (330) | 75/80/55/25/35/35 (305) |
+| Gurdurr | 85/105/85/50/50/40 (415) | 85/105/85/40/50/40 (405) |
+| Seismitoad | 105/95/75/90/75/74 (514) | 105/95/75/85/75/74 (509) |
+| Leavanny | 75/110/80/70/80/92 (507) | 75/103/80/70/80/92 (500) |
+| Venipede | 40/55/59/30/39/57 (280) | 30/45/59/30/39/57 (260) |
+| Whimsicott | 60/67/85/97/75/116 (500) | 60/67/85/77/75/116 (480) |
+| Maractus | 75/86/77/106/77/60 (481) | 75/86/67/106/67/60 (461) |
+| Crustle | 70/105/135/65/75/45 (495) | 70/105/125/65/75/45 (485) |
+| Yamask | 38/65/85/55/65/30 (338) | 38/30/85/55/65/30 (303) |
+| Cofagrigus | 58/85/155/50/105/30 (483) | 58/50/145/95/105/30 (483) |
+| Trubbish | 65/50/62/50/62/65 (354) | 50/50/62/40/62/65 (329) |
+| Garbodor | 100/95/82/85/82/55 (499) | 80/95/82/60/82/75 (474) |
+| Gothitelle | 70/50/95/110/110/65 (500) | 70/55/95/95/110/65 (490) |
+| Solosis | 45/75/40/75/50/20 (305) | 45/30/40/105/50/20 (290) |
+| Duosion | 70/85/60/95/70/30 (410) | 65/40/50/125/60/30 (370) |
+| Reuniclus | 110/135/85/55/85/30 (500) | 110/65/75/125/85/30 (490) |
+| Ducklett | 62/64/55/64/55/55 (355) | 62/44/50/44/50/55 (305) |
+| Swanna | 75/87/63/107/63/98 (493) | 75/87/63/87/63/98 (473) |
+| Vanilluxe | 71/75/85/130/95/79 (535) | 71/95/85/110/95/79 (535) |
+| Emolga | 55/95/60/95/60/110 (475) | 55/75/60/75/60/103 (428) |
+| Karrablast | 50/85/55/40/55/60 (345) | 50/75/45/40/45/60 (315) |
+| Foongus | 75/55/50/55/60/15 (310) | 69/55/45/55/55/15 (294) |
+| Alomomola | 165/75/80/75/45/65 (505) | 165/75/80/40/45/65 (470) |
+| Joltik | 55/47/50/67/50/75 (344) | 50/47/50/57/50/65 (319) |
+| Beheeyem | 75/75/85/125/95/40 (495) | 75/75/75/125/95/40 (485) |
+| Litwick | 50/50/55/65/65/20 (305) | 50/30/55/65/55/20 (275) |
+| Lampent | 60/55/65/95/65/55 (395) | 60/40/60/95/60/55 (370) |
+| Cubchoo | 65/90/50/60/50/40 (355) | 55/70/40/60/40/40 (305) |
+| Cryogonal | 80/50/50/95/135/95 (505) | 80/50/50/95/135/105 (515) |
+| Shelmet | 60/40/85/60/65/25 (335) | 50/40/85/40/65/25 (305) |
+| Golett | 69/74/60/35/60/35 (333) | 59/74/50/35/50/35 (303) |
+| Golurk | 94/124/85/55/80/55 (493) | 89/124/80/55/80/55 (483) |
+| Heatmor | 85/110/86/95/86/65 (527) | 85/97/66/105/66/65 (484) |
+| Larvesta | 75/85/55/85/55/70 (425) | 55/85/55/50/55/60 (360) |
+| Landorus (therian) | 89/145/90/105/80/71 (580) | 89/145/90/105/80/91 (600) |
+| Chespin | 61/61/65/48/45/38 (318) | 56/61/65/48/45/38 (313) |
+| Quilladin | 96/88/95/56/58/57 (450) | 61/78/95/56/58/57 (405) |
+| Chesnaught | 96/105/80/85/64/115 (545) | 88/107/122/74/75/64 (530) |
+| Fennekin | 45/55/40/62/60/60 (322) | 40/45/40/62/60/60 (307) |
+| Braixen | 84/90/58/75/70/73 (450) | 59/59/58/90/70/73 (409) |
+| Delphox | 84/120/82/74/85/100 (545) | 75/69/72/114/100/104 (534) |
+| Froakie | 46/56/40/62/44/71 (319) | 41/56/40/62/44/71 (314) |
+| Frogadier | 79/68/52/98/56/97 (450) | 54/63/52/83/56/97 (405) |
+| Greninja | 107/75/86/122/93/62 (545) | 72/95/67/103/71/122 (530) |
+| Greninja (ash) | 107/115/67/133/71/132 (625) | 72/145/67/153/71/132 (640) |
+| Bunnelby | 38/55/38/32/36/57 (256) | 38/36/38/32/36/57 (237) |
+| Talonflame | 78/90/71/74/69/126 (508) | 78/81/71/74/69/126 (499) |
+| Spewpa (icy-snow) | 45/55/60/55/30/29 (274) | 45/22/60/27/30/29 (213) |
+| Vivillon (meadow) | 80/52/50/105/70/89 (446) | 80/52/50/90/50/89 (411) |
+| Pyroar (male) | 86/68/72/115/66/106 (513) | 86/68/72/109/66/106 (507) |
+| Floette (red) | 74/45/47/75/98/52 (391) | 54/45/47/75/98/52 (371) |
+| Gogoat | 123/100/72/77/81/78 (531) | 123/100/62/97/81/68 (531) |
+| Meowstic (male) | 74/48/76/103/81/104 (486) | 74/48/76/83/81/104 (466) |
+| Meowstic (female) | 74/48/76/143/101/124 (566) | 74/48/76/83/81/104 (466) |
+| Aegislash (shield) | 60/50/140/50/140/60 (500) | 60/50/150/50/150/60 (520) |
+| Aegislash (blade) | 60/140/50/140/50/60 (500) | 60/150/50/150/50/60 (520) |
+| Aromatisse | 101/72/82/99/99/29 (482) | 101/72/72/99/89/29 (462) |
+| Slurpuff | 87/90/86/95/75/72 (505) | 82/80/86/85/75/72 (480) |
+| Malamar | 86/100/88/68/85/73 (500) | 86/92/88/68/75/73 (482) |
+| Heliolisk | 62/55/52/115/94/109 (487) | 62/55/52/109/94/109 (481) |
+| Hawlucha | 73/92/70/74/58/118 (485) | 78/92/75/74/63/118 (500) |
+| Dedenne | 67/58/57/100/85/101 (468) | 67/58/57/81/67/101 (431) |
+| Carbink | 60/50/150/50/150/50 (510) | 50/50/150/50/150/50 (500) |
+| Sliggoo | 68/75/83/83/113/40 (462) | 68/75/53/83/113/60 (452) |
+| Trevenant | 85/110/91/65/87/56 (494) | 85/110/76/65/82/56 (474) |
+| Pumpkaboo (small) | 59/66/70/44/55/41 (335) | 44/66/70/44/55/56 (335) |
+| Gourgeist (small) | 85/100/122/58/75/54 (494) | 55/85/122/58/75/99 (494) |
+| Noibat | 60/65/55/65/50/80 (375) | 40/30/35/45/40/55 (245) |
+| Zygarde (50) | 108/120/121/81/95/95 (620) | 108/100/121/81/95/95 (600) |
+| Zygarde (10) | 108/120/51/61/65/115 (520) | 54/100/71/61/85/115 (486) |
+| Rowlet | 73/55/55/50/50/42 (325) | 68/55/55/50/50/42 (320) |
+| Dartrix | 98/85/80/70/75/52 (460) | 78/75/75/70/70/52 (420) |
+| Decidueye | 88/107/75/80/85/105 (540) | 78/107/75/100/100/70 (530) |
+| Litten | 50/65/40/60/40/70 (325) | 45/65/40/60/40/70 (320) |
+| Torracat | 85/95/55/80/55/90 (460) | 65/85/50/80/50/90 (420) |
+| Incineroar | 105/115/90/80/90/60 (540) | 95/115/90/80/90/60 (530) |
+| Popplio | 55/54/54/66/56/40 (325) | 50/54/54/66/56/40 (320) |
+| Brionne | 80/69/74/101/86/50 (460) | 60/69/69/91/81/50 (420) |
+| Primarina | 90/74/74/126/116/60 (540) | 80/74/74/126/116/60 (530) |
+| Gumshoos | 88/110/60/55/60/85 (458) | 88/110/60/55/60/45 (418) |
+| Crabominable | 107/132/77/62/67/43 (488) | 97/132/77/62/67/43 (478) |
+| Ribombee | 60/55/60/95/75/124 (469) | 60/55/60/95/70/124 (464) |
+| Lycanroc (midnight) | 85/115/85/55/85/62 (487) | 85/115/75/55/75/82 (487) |
+| Wishiwashi (solo) | 95/90/80/85/85/40 (475) | 45/20/20/25/25/40 (175) |
+| Lurantis | 70/110/90/75/90/45 (480) | 70/105/90/80/90/45 (480) |
+| Morelull | 55/35/55/65/75/15 (300) | 40/35/55/65/75/15 (285) |
+| Shiinotic | 75/45/80/90/100/30 (420) | 60/45/80/90/100/30 (405) |
+| Golisopod | 75/125/110/60/90/40 (500) | 75/125/140/60/90/40 (530) |
+| Silvally (normal) | 95/105/95/105/95/105 (600) | 95/95/95/95/95/95 (570) |
+| Komala | 75/115/65/75/95/65 (490) | 65/115/65/75/95/65 (480) |
+| Togedemaru | 65/98/98/40/73/96 (470) | 65/98/63/40/73/96 (435) |
+| Mimikyu (disguised) | 55/105/80/50/105/96 (491) | 55/90/80/50/105/96 (476) |
+| Bruxish | 68/110/70/70/70/100 (488) | 68/105/70/70/70/92 (475) |
+| Drampa | 85/60/85/135/91/36 (492) | 78/60/85/135/91/36 (485) |
+| Cosmoem | 43/29/131/131/37/37 (408) | 43/29/131/29/131/37 (400) |
+| Nihilego | 99/53/47/117/111/93 (520) | 109/53/47/127/131/103 (570) |
+| Buzzwole | 97/129/119/53/53/89 (540) | 107/139/139/53/53/79 (570) |
+| Pheromosa | 71/127/37/117/37/131 (520) | 71/137/37/137/37/151 (570) |
+| Xurkitree | 73/89/61/143/71/83 (520) | 83/89/71/173/71/83 (570) |
+| Celesteela | 87/91/93/97/91/61 (520) | 97/101/103/107/101/61 (570) |
+| Kartana | 59/151/111/59/31/109 (520) | 59/181/131/59/31/109 (570) |
+| Guzzlord | 173/101/53/97/53/43 (520) | 223/101/53/97/53/43 (570) |
+| Naganadel | 73/73/73/117/73/121 (530) | 73/73/73/127/73/121 (540) |
+| Stakataka | 61/121/181/53/91/13 (520) | 61/131/211/53/101/13 (570) |
+| Blacephalon | 53/97/53/141/69/107 (520) | 53/127/53/151/79/107 (570) |
+
+## Abilities
+
+Regular abilities, then the hidden ones after a semicolon. A name in code type is one of Z's own. Ability 0 is a slot whose handler names no existing ability (Alolan Dugtrio's names `BABA`).
+
+| Species-form | Z | Official |
+|--------------|---|----------|
+| Beedrill | Swarm, Sniper; `PENETRANTE` | Swarm; Sniper |
+| Pidgeot | Keen Eye, Tangled Feet; No Guard | Keen Eye, Tangled Feet; Big Pecks |
+| Fearow | `PENETRANTE`; Sniper | Keen Eye; Sniper |
+| Arbok | Intimidate, Shed Skin; Merciless | Intimidate, Shed Skin; Unnerve |
+| Pikachu | Poison Touch; Poison Point | Static; Lightning Rod |
+| Raichu | Poison Touch; Poison Point | Static; Lightning Rod |
+| Raichu (alola) | Psychic Surge; none | Surge Surfer; none |
+| Sandshrew | Rough Skin; Sand Rush | Sand Veil; Sand Rush |
+| Sandslash | Rough Skin; Sand Rush | Sand Veil; Sand Rush |
+| Sandslash (alola) | Slush Rush; none | Snow Cloak; Slush Rush |
+| Clefairy | Unaware; Magic Guard | Cute Charm, Magic Guard; Friend Guard |
+| Clefable | Unaware; Magic Guard | Cute Charm, Magic Guard; Unaware |
+| Ninetales (alola) | Snow Warning; none | Snow Cloak; Snow Warning |
+| Jigglypuff | Competitive; Misty Surge | Cute Charm, Competitive; Friend Guard |
+| Wigglytuff | Competitive; Misty Surge | Cute Charm, Competitive; Frisk |
+| Paras | `PRESENCIARARA`; Neuroforce | Effect Spore, Dry Skin; Damp |
+| Parasect | `PRESENCIARARA`; Neuroforce | Effect Spore, Dry Skin; Damp |
+| Dugtrio (alola) | Limber, ability 0, no ability; Technician | Sand Veil, Tangling Hair; Sand Force |
+| Psyduck | Swift Swim, Cloud Nine; Berserk | Damp, Cloud Nine; Swift Swim |
+| Golduck | Swift Swim, Cloud Nine; Berserk | Damp, Cloud Nine; Swift Swim |
+| Mankey | `ACOMETIDA`, Anger Point; Defiant | Vital Spirit, Anger Point; Defiant |
+| Primeape | `ACOMETIDA`, Anger Point; Defiant | Vital Spirit, Anger Point; Defiant |
+| Poliwag | Water Absorb; Swift Swim | Water Absorb, Damp; Swift Swim |
+| Poliwhirl | Water Absorb; Swift Swim | Water Absorb, Damp; Swift Swim |
+| Poliwrath | Water Absorb; Swift Swim | Water Absorb, Damp; Swift Swim |
+| Abra | Synchronize; Magic Guard | Synchronize, Inner Focus; Magic Guard |
+| Kadabra | Synchronize; Magic Guard | Synchronize, Inner Focus; Magic Guard |
+| Alakazam | Synchronize; Magic Guard | Synchronize, Inner Focus; Magic Guard |
+| Golem (alola) | Galvanize; none | Magnet Pull, Sturdy; Galvanize |
+| Ponyta | Run Away, Flash Fire; `ACOMETIDA` | Run Away, Flash Fire; Flame Body |
+| Rapidash | Reckless, Flash Fire; `ACOMETIDA` | Run Away, Flash Fire; Flame Body |
+| Slowbro | Oblivious, Regenerator; Regenerator | Oblivious, Own Tempo; Regenerator |
+| Farfetch’d | Steadfast; Scrappy | Keen Eye, Inner Focus; Defiant |
+| Doduo | `CAMORRISTA`, Technician; Tangled Feet | Run Away, Early Bird; Tangled Feet |
+| Dodrio | `CAMORRISTA`, Technician; Tangled Feet | Run Away, Early Bird; Tangled Feet |
+| Dewgong | Thick Fat, Fur Coat; Ice Body | Thick Fat, Hydration; Ice Body |
+| Muk | Stench, Poison Touch; Gluttony | Stench, Sticky Hold; Poison Touch |
+| Muk (alola) | Poison Touch; none | Poison Touch, Gluttony; Power of Alchemy |
+| Drowzee | Bad Dreams; Inner Focus | Insomnia, Forewarn; Inner Focus |
+| Hypno | Bad Dreams; Inner Focus | Insomnia, Forewarn; Inner Focus |
+| Krabby | Hyper Cutter, Shell Armor; `BRUTALIDAD` | Hyper Cutter, Shell Armor; Sheer Force |
+| Kingler | Hyper Cutter, Shell Armor; `BRUTALIDAD` | Hyper Cutter, Shell Armor; Sheer Force |
+| Voltorb | Electric Surge; Static | Soundproof, Static; Aftermath |
+| Electrode | Electric Surge; Static | Soundproof, Static; Aftermath |
+| Exeggcute | Chlorophyll; Skill Link | Chlorophyll; Harvest |
+| Exeggutor | Chlorophyll; Drought | Chlorophyll; Harvest |
+| Exeggutor (alola) | Frisk; none | Frisk; Harvest |
+| Cubone | Rock Head, Weak Armor; Sheer Force | Rock Head, Lightning Rod; Battle Armor |
+| Marowak | Rock Head, Battle Armor; Sheer Force | Rock Head, Lightning Rod; Battle Armor |
+| Marowak (alola) | Rock Head; none | Cursed Body, Lightning Rod; Rock Head |
+| Hitmonlee | Limber, `CAMORRISTA`; Unburden | Limber, Reckless; Unburden |
+| Lickitung | Gooey, Oblivious; Cloud Nine | Own Tempo, Oblivious; Cloud Nine |
+| Koffing | Levitate, Neutralizing Gas; Misty Surge | Levitate; Stench (sources disagree) |
+| Weezing | Levitate, Neutralizing Gas; Misty Surge | Levitate; Stench (sources disagree) |
+| Tangela | Regenerator; Grassy Surge | Chlorophyll, Leaf Guard; Regenerator |
+| Kangaskhan | Early Bird, Scrappy; `ACOMETIDA` | Early Bird, Scrappy; Inner Focus |
+| Goldeen | Swift Swim, `PENETRANTE`; Lightning Rod | Swift Swim, Water Veil; Lightning Rod |
+| Seaking | Swift Swim, `PENETRANTE`; Lightning Rod | Swift Swim, Water Veil; Lightning Rod |
+| Mr. Mime | Technician, Filter; Psychic Surge | Soundproof, Filter; Technician |
+| Jynx | Oblivious, Own Tempo; Dry Skin | Oblivious, Forewarn; Dry Skin |
+| Pinsir | `BRUTALIDAD`, Mold Breaker; Moxie | Hyper Cutter, Mold Breaker; Moxie |
+| Tauros | Intimidate, Anger Point; `ACOMETIDA` | Intimidate, Anger Point; Sheer Force |
+| Gyarados | Intimidate, `BRUTALIDAD`; Moxie | Intimidate; Moxie |
+| Ditto | Imposter; Imposter | Limber; Imposter |
+| Kabutops | Swift Swim, Battle Armor; Sharpness | Swift Swim, Battle Armor; Weak Armor |
+| Zapdos | Pressure; Lightning Rod | Pressure; Static |
+| Chikorita | Overgrow; Triage | Overgrow; Leaf Guard |
+| Bayleef | Overgrow; Triage | Overgrow; Leaf Guard |
+| Meganium | Overgrow; Triage | Overgrow; Leaf Guard |
+| Cyndaquil | Blaze; Berserk | Blaze; Flash Fire |
+| Quilava | Blaze; Berserk | Blaze; Flash Fire |
+| Typhlosion | Blaze; Berserk | Blaze; Flash Fire |
+| Furret | Fur Coat; Frisk | Run Away, Keen Eye; Frisk |
+| Hoothoot | Run Away, Keen Eye; Analytic | Insomnia, Keen Eye; Tinted Lens |
+| Noctowl | Tinted Lens, Keen Eye; Analytic | Insomnia, Keen Eye; Tinted Lens |
+| Ledian | Iron Fist; Aerilate | Swarm, Early Bird; Iron Fist |
+| Spinarak | Swarm, Run Away; Sniper | Swarm, Insomnia; Sniper |
+| Ariados | Swarm, Poison Touch; Sniper | Swarm, Insomnia; Sniper |
+| Crobat | Sniper; Infiltrator | Inner Focus; Infiltrator |
+| Chinchou | Volt Absorb, Illuminate; Surge Surfer | Volt Absorb, Illuminate; Water Absorb |
+| Lanturn | Volt Absorb, Illuminate; Surge Surfer | Volt Absorb, Illuminate; Water Absorb |
+| Cleffa | Unaware; Magic Guard | Cute Charm, Magic Guard; Friend Guard |
+| Igglybuff | Competitive; Misty Surge | Cute Charm, Competitive; Friend Guard |
+| Togepi | Serene Grace; Super Luck | Hustle, Serene Grace; Super Luck |
+| Togetic | Serene Grace; Super Luck | Hustle, Serene Grace; Super Luck |
+| Natu | Magic Bounce, Early Bird; Neuroforce | Synchronize, Early Bird; Magic Bounce |
+| Xatu | Magic Bounce, Early Bird; Neuroforce | Synchronize, Early Bird; Magic Bounce |
+| Ampharos | Static; Mold Breaker | Static; Plus |
+| Sudowoodo | Sturdy, Rock Head; Reckless | Sturdy, Rock Head; Rattled |
+| Hoppip | Chlorophyll, Wind Rider; Infiltrator | Chlorophyll, Leaf Guard; Infiltrator |
+| Skiploom | Chlorophyll, Wind Rider; Infiltrator | Chlorophyll, Leaf Guard; Infiltrator |
+| Jumpluff | Chlorophyll, Wind Rider; Infiltrator | Chlorophyll, Leaf Guard; Infiltrator |
+| Sunkern | Chlorophyll; Solar Power | Chlorophyll, Solar Power; Early Bird |
+| Sunflora | Grassy Surge; Drought | Chlorophyll, Solar Power; Early Bird |
+| Espeon | Neuroforce; Magic Bounce | Synchronize; Magic Bounce |
+| Murkrow | Run Away, Super Luck; Prankster | Insomnia, Super Luck; Prankster |
+| Girafarig | Psychic Surge; Sap Sipper | Inner Focus, Early Bird; Sap Sipper |
+| Steelix (mega) | Sheer Force; none | Sand Force; none |
+| Snubbull | Intimidate, `ACOMETIDA`; Rattled | Intimidate, Run Away; Rattled |
+| Granbull | Intimidate, `ACOMETIDA`; Rattled | Intimidate, Quick Feet; Rattled |
+| Qwilfish | Poison Point, Toxic Debris; Intimidate | Poison Point, Swift Swim; Intimidate |
+| Sneasel | Inner Focus; Pickpocket | Inner Focus, Keen Eye; Pickpocket |
+| Slugma | Gooey, Flame Body; Weak Armor | Magma Armor, Flame Body; Weak Armor |
+| Magcargo | Gooey, Flame Body; Weak Armor | Magma Armor, Flame Body; Weak Armor |
+| Corsola | Natural Cure; Regenerator | Hustle, Natural Cure; Regenerator |
+| Remoraid | Sniper; Moody | Hustle, Sniper; Moody |
+| Octillery | Suction Cups, Sniper; Mega Launcher | Suction Cups, Sniper; Moody |
+| Houndour | Early Bird, Flash Fire; `ESPANTO` | Early Bird, Flash Fire; Unnerve |
+| Houndoom | Early Bird, Flash Fire; `ESPANTO` | Early Bird, Flash Fire; Unnerve |
+| Phanpy | Pickup, `ACOMETIDA`; Sand Veil | Pickup; Sand Veil |
+| Donphan | Sturdy, `ACOMETIDA`; Sand Veil | Sturdy; Sand Veil |
+| Tyrogue | Guts, Steadfast; Run Away | Guts, Steadfast; Vital Spirit |
+| Elekid | Static; Run Away | Static; Vital Spirit |
+| Magby | Flame Body; Run Away | Flame Body; Vital Spirit |
+| Raikou | Pressure; Volt Absorb | Pressure; Inner Focus |
+| Entei | Pressure; Flash Fire | Pressure; Inner Focus |
+| Suicune | Pressure; Water Absorb | Pressure; Inner Focus |
+| Grovyle | Overgrow; `SILVANO` | Overgrow; Unburden |
+| Sceptile | Overgrow; `SILVANO` | Overgrow; Unburden |
+| Sceptile (mega) | `SILVANO`; none | Lightning Rod; none |
+| Combusken | Blaze, `CAMORRISTA`; Speed Boost | Blaze; Speed Boost |
+| Blaziken | Blaze, `CAMORRISTA`; Speed Boost | Blaze; Speed Boost |
+| Poochyena | Run Away, `BRUTALIDAD`; Rattled | Run Away, Quick Feet; Rattled |
+| Mightyena | Intimidate, `BRUTALIDAD`; Moxie | Intimidate, Quick Feet; Moxie |
+| Zigzagoon | Pickpocket, Guts; Quick Feet | Pickup, Gluttony; Quick Feet |
+| Linoone | Pickpocket, Guts; Quick Feet | Pickup, Gluttony; Quick Feet |
+| Dustox | Shield Dust, Poison Puppeteer; Compound Eyes | Shield Dust; Compound Eyes |
+| Seedot | `SILVANO`, Wind Rider; Pickpocket | Chlorophyll, Early Bird; Pickpocket |
+| Nuzleaf | `SILVANO`, Wind Rider; Pickpocket | Chlorophyll, Early Bird; Pickpocket |
+| Shiftry | `SILVANO`, Wind Rider; Sharpness | Chlorophyll, Early Bird; Pickpocket |
+| Wingull | Keen Eye; Rain Dish | Keen Eye, Hydration; Rain Dish |
+| Breloom | Effect Spore, Technician; Poison Heal | Effect Spore, Poison Heal; Technician |
+| Vigoroth | `BRUTALIDAD`; none | Vital Spirit; none |
+| Slaking | Truant; Slow Start | Truant; none |
+| Whismur | Soundproof, Punk Rock; Rattled | Soundproof; Rattled |
+| Loudred | Soundproof, Punk Rock; Scrappy | Soundproof; Scrappy |
+| Exploud | Soundproof, Punk Rock; Scrappy | Soundproof; Scrappy |
+| Skitty | Pixilate; Wonder Skin | Cute Charm, Normalize; Wonder Skin |
+| Delcatty | Pixilate, Normalize; Wonder Skin | Cute Charm, Normalize; Wonder Skin |
+| Manectric | Static, Lightning Rod; Competitive | Static, Lightning Rod; Minus |
+| Illumise | Illuminate, Tinted Lens; Prankster | Oblivious, Tinted Lens; Prankster |
+| Gulpin | Corrosion, Gooey; Poison Puppeteer | Liquid Ooze, Sticky Hold; Gluttony |
+| Swalot | Corrosion, Gooey; Poison Puppeteer | Liquid Ooze, Sticky Hold; Gluttony |
+| Carvanha | Rough Skin, `ACOMETIDA`; Speed Boost | Rough Skin; Speed Boost |
+| Sharpedo | Rough Skin, `ACOMETIDA`; Speed Boost | Rough Skin; Speed Boost |
+| Wailmer | Unburden, Aerilate; Flare Boost | Water Veil, Oblivious; Pressure |
+| Wailord | Unburden, Aerilate; Flare Boost | Water Veil, Oblivious; Pressure |
+| Numel | Oblivious, Simple; Steam Engine | Oblivious, Simple; Own Tempo |
+| Camerupt | Sheer Force, Solid Rock; Steam Engine | Magma Armor, Solid Rock; Anger Point |
+| Torkoal | White Smoke, Drought; Steam Engine | White Smoke, Drought; Shell Armor |
+| Spoink | Thick Fat, `OLORPORCINO`; Gluttony | Thick Fat, Own Tempo; Gluttony |
+| Grumpig | Thick Fat, `OLORPORCINO`; Gluttony | Thick Fat, Own Tempo; Gluttony |
+| Spinda | Own Tempo, Normalize; Contrary | Own Tempo, Tangled Feet; Contrary |
+| Flygon | `COLEOPTERO`; none | Levitate; none |
+| Cacturne | Water Absorb; Water Absorb | Sand Veil; Water Absorb |
+| Altaria | Pixilate, Levitate; Cloud Nine | Natural Cure; Cloud Nine |
+| Zangoose | Immunity, `BRUTALIDAD`; Toxic Boost | Immunity; Toxic Boost |
+| Seviper | Merciless; Shed Skin | Shed Skin; Infiltrator |
+| Whiscash | Oblivious, Anticipation; Adaptability | Oblivious, Anticipation; Hydration |
+| Corphish | Hyper Cutter, Adaptability; Adaptability | Hyper Cutter, Shell Armor; Adaptability |
+| Crawdaunt | Hyper Cutter, Adaptability; Adaptability | Hyper Cutter, Shell Armor; Adaptability |
+| Anorith | Battle Armor, `BRUTALIDAD`; Swift Swim | Battle Armor; Swift Swim |
+| Armaldo | Battle Armor, `BRUTALIDAD`; Swift Swim | Battle Armor; Swift Swim |
+| Feebas | Swift Swim; Adaptability | Swift Swim, Oblivious; Adaptability |
+| Milotic | Marvel Scale, Competitive; Limber | Marvel Scale, Competitive; Cute Charm |
+| Shuppet | Run Away, Frisk; Cursed Body | Insomnia, Frisk; Cursed Body |
+| Banette | Cursed Body, Frisk; Cursed Body | Insomnia, Frisk; Cursed Body |
+| Duskull | Levitate; none | Levitate; Frisk |
+| Dusclops | Pressure; none | Pressure; Frisk |
+| Tropius | Chlorophyll, Aerilate; Drought | Chlorophyll, Solar Power; Harvest |
+| Chimecho | `TINTINEO`; Levitate | Levitate; none |
+| Glalie | Ice Body, `PODERGELIDO`; Moody | Inner Focus, Ice Body; Moody |
+| Huntail | Swift Swim, Strong Jaw; Water Veil | Swift Swim; Water Veil |
+| Metagross | Clear Body; Iron Fist | Clear Body; Light Metal |
+| Kyogre (primal) | Drizzle; none | Primordial Sea; none |
+| Groudon (primal) | Drought; none | Desolate Land; none |
+| Rayquaza (mega) | Cloud Nine; none | Delta Stream; none |
+| Piplup | Torrent; Competitive | Torrent; Defiant |
+| Prinplup | Torrent; Competitive | Torrent; Defiant |
+| Empoleon | Torrent; Competitive | Torrent; Defiant |
+| Bidoof | Simple, Unaware; Thick Fat | Simple, Unaware; Moody |
+| Bibarel | Simple, Thick Fat; Fluffy | Simple, Unaware; Moody |
+| Kricketune | `CONTRAGUARDIA`; Sharpness | Swarm; Technician |
+| Luxray | Strong Jaw, Intimidate; Guts | Rivalry, Intimidate; Guts |
+| Cranidos | Mold Breaker, Sheer Force; `ACOMETIDA` | Mold Breaker; Sheer Force |
+| Rampardos | Mold Breaker, Sheer Force; `ACOMETIDA` | Mold Breaker; Sheer Force |
+| Wormadam (plant) | `CANASTO`; Overcoat | Anticipation; Overcoat |
+| Wormadam (sandy) | `CANASTO`; Overcoat | Anticipation; Overcoat |
+| Wormadam (trash) | `CANASTO`; Overcoat | Anticipation; Overcoat |
+| Vespiquen | Pressure, Intimidate; Unnerve | Pressure; Unnerve |
+| Pachirisu | Fur Coat, Pickup; Volt Absorb | Run Away, Pickup; Volt Absorb |
+| Cherrim (overcast) | Chlorophyll; none | Flower Gift; none |
+| Shellos (west) | Gooey, Storm Drain; Sand Force | Sticky Hold, Storm Drain; Sand Force |
+| Gastrodon (west) | Gooey, Storm Drain; Sand Force | Sticky Hold, Storm Drain; Sand Force |
+| Drifloon | Run Away, Unburden; Flare Boost | Aftermath, Unburden; Flare Boost |
+| Drifblim | Run Away, Unburden; Flare Boost | Aftermath, Unburden; Flare Boost |
+| Lopunny | Klutz, `CAMORRISTA`; Scrappy | Cute Charm, Klutz; Limber |
+| Lopunny (mega) | Klutz, `CAMORRISTA`; Scrappy | Scrappy; none |
+| Honchkrow | Run Away, Super Luck; Moxie | Insomnia, Super Luck; Moxie |
+| Chingling | `TINTINEO`; Levitate | Levitate; none |
+| Stunky | Stench, Neutralizing Gas; Keen Eye | Stench, Aftermath; Keen Eye |
+| Skuntank | Stench, Neutralizing Gas; Aftermath | Stench, Aftermath; Keen Eye |
+| Chatot | Keen Eye, Tangled Feet; Punk Rock | Keen Eye, Tangled Feet; Big Pecks |
+| Spiritomb | `ESPANTO`; Infiltrator | Pressure; Infiltrator |
+| Skorupi | Battle Armor, Sniper; `BRUTALIDAD` | Battle Armor, Sniper; Keen Eye |
+| Drapion | Battle Armor, Sniper; `BRUTALIDAD` | Battle Armor, Sniper; Keen Eye |
+| Croagunk | Poison Touch, Dry Skin; Adaptability | Anticipation, Dry Skin; Poison Touch |
+| Toxicroak | Poison Touch, Dry Skin; Adaptability | Anticipation, Dry Skin; Poison Touch |
+| Carnivine | Levitate; Strong Jaw | Levitate; none |
+| Snover | Snow Warning, Ice Scales; Soundproof | Snow Warning; Soundproof |
+| Abomasnow | Snow Warning, Ice Scales; Soundproof | Snow Warning; Soundproof |
+| Abomasnow (mega) | Snow Warning, Ice Scales; Soundproof | Snow Warning; none |
+| Weavile | Inner Focus; Pickpocket | Pressure; Pickpocket |
+| Lickilicky | Gooey, Oblivious; Cloud Nine | Own Tempo, Oblivious; Cloud Nine |
+| Tangrowth | Regenerator; Grassy Surge | Chlorophyll, Leaf Guard; Regenerator |
+| Electivire | Motor Drive; Iron Fist | Motor Drive; Vital Spirit |
+| Magmortar | Flame Body; Mega Launcher | Flame Body; Vital Spirit |
+| Togekiss | Serene Grace; Super Luck | Hustle, Serene Grace; Super Luck |
+| Glaceon | Snow Cloak, `PODERGELIDO`; Ice Body | Snow Cloak; Ice Body |
+| Gallade | Steadfast, Sharpness; Justified | Steadfast; Justified |
+| Gallade (mega) | `ACOMETIDA`; none | Inner Focus; none |
+| Probopass | Sturdy, Magnet Pull; Levitate | Sturdy, Magnet Pull; Sand Force |
+| Dusknoir | Pressure, Iron Fist; Frisk | Pressure; Frisk |
+| Froslass | Snow Cloak, `PODERGELIDO`; Cursed Body | Snow Cloak; Cursed Body |
+| Rotom (fan) | Motor Drive; Motor Drive | Levitate; none |
+| Giratina (origin) | Levitate; Telepathy | Levitate; none |
+| Shaymin (land) | Serene Grace; none | Natural Cure; none |
+| Tepig | Blaze; Sheer Force | Blaze; Thick Fat |
+| Pignite | Blaze; Sheer Force | Blaze; Thick Fat |
+| Emboar | Blaze; Sheer Force | Blaze; Reckless |
+| Dewott | Torrent; Sharpness | Torrent; Shell Armor |
+| Samurott | Torrent; Sharpness | Torrent; Shell Armor |
+| Lillipup | Run Away, Pickup; Run Away | Vital Spirit, Pickup; Run Away |
+| Simisage | Gluttony; `PODERSABIO` | Gluttony; Overgrow |
+| Simisear | Gluttony; `PODERSABIO` | Gluttony; Blaze |
+| Simipour | Gluttony; `PODERSABIO` | Gluttony; Torrent |
+| Munna | Forewarn, Synchronize; Misty Surge | Forewarn, Synchronize; Telepathy |
+| Musharna | Bad Dreams, Synchronize; Misty Surge | Forewarn, Synchronize; Telepathy |
+| Pidove | Super Luck; Rivalry | Big Pecks, Super Luck; Rivalry |
+| Tranquill | Super Luck; Rivalry | Big Pecks, Super Luck; Rivalry |
+| Unfezant | Super Luck; Rivalry | Big Pecks, Super Luck; Rivalry |
+| Blitzle | Motor Drive; Sap Sipper | Lightning Rod, Motor Drive; Sap Sipper |
+| Zebstrika | Reckless; Sap Sipper | Lightning Rod, Motor Drive; Sap Sipper |
+| Roggenrola | Sturdy; Sand Force | Sturdy, Weak Armor; Sand Force |
+| Boldore | Sturdy; Sand Force | Sturdy, Weak Armor; Sand Force |
+| Audino | Triage, Regenerator; Normalize | Healer, Regenerator; Klutz |
+| Leavanny | Sharpness, `SILVANO`; Overcoat | Swarm, Chlorophyll; Overcoat |
+| Venipede | Poison Point, `BRUTALIDAD`; Quick Feet | Poison Point, Swarm; Speed Boost |
+| Whirlipede | Poison Point, `BRUTALIDAD`; Quick Feet | Poison Point, Swarm; Speed Boost |
+| Scolipede | Poison Point, `BRUTALIDAD`; Speed Boost | Poison Point, Swarm; Speed Boost |
+| Lilligant | `DESPIERTALLAMA`; Flame Body | Chlorophyll, Own Tempo; Leaf Guard |
+| Darumaka | Sheer Force; Inner Focus | Hustle; Inner Focus |
+| Darmanitan (standard) | Sheer Force; Sheer Force | Sheer Force; Zen Mode |
+| Sigilyph | Magic Guard; Tinted Lens | Wonder Skin, Magic Guard; Tinted Lens |
+| Cofagrigus | Iron Barbs; none | Mummy; none |
+| Trubbish | Stench, Sticky Hold; Corrosion | Stench, Sticky Hold; Aftermath |
+| Garbodor | Stench, Weak Armor; Corrosion | Stench, Weak Armor; Aftermath |
+| Minccino | Technician; Skill Link | Cute Charm, Technician; Skill Link |
+| Cinccino | Technician; Skill Link | Cute Charm, Technician; Skill Link |
+| Gothita | Frisk; Shadow Tag | Frisk, Competitive; Shadow Tag |
+| Gothorita | Frisk; Shadow Tag | Frisk, Competitive; Shadow Tag |
+| Gothitelle | Flame Body; `ESPANTO` | Frisk, Competitive; Shadow Tag |
+| Solosis | `ALQUIMIAVIL`, Corrosion; Regenerator | Overcoat, Magic Guard; Regenerator |
+| Duosion | `ALQUIMIAVIL`, Corrosion; Regenerator | Overcoat, Magic Guard; Regenerator |
+| Reuniclus | `ALQUIMIAVIL`, Corrosion; Regenerator | Overcoat, Magic Guard; Regenerator |
+| Swanna | Liquid Voice; Hydration | Keen Eye, Big Pecks; Hydration |
+| Vanillite | Ice Body, Snow Warning; Weak Armor | Ice Body, Snow Cloak; Weak Armor |
+| Vanillish | Ice Body, Snow Warning; Weak Armor | Ice Body, Snow Cloak; Weak Armor |
+| Sawsbuck (spring) | Adaptability; `SILVANO` | Chlorophyll, Sap Sipper; Serene Grace |
+| Emolga | Static, Wind Power; Motor Drive | Static; Motor Drive |
+| Escavalier | Swarm, Shell Armor; No Guard | Swarm, Shell Armor; Overcoat |
+| Ferrothorn | Iron Barbs; none | Iron Barbs; Anticipation |
+| Klinklang | Levitate; Clear Body | Plus, Minus; Clear Body |
+| Tynamo | Levitate; Wind Power | Levitate; none |
+| Eelektrik | Levitate; Wind Power | Levitate; none |
+| Eelektross | Levitate; Wind Power | Levitate; none |
+| Elgyem | Telepathy, Analytic; Analytic | Telepathy, Synchronize; Analytic |
+| Beheeyem | Telepathy, Analytic; Analytic | Telepathy, Synchronize; Analytic |
+| Axew | Rivalry, Mold Breaker; `BRUTALIDAD` | Rivalry, Mold Breaker; Unnerve |
+| Fraxure | Rivalry, Mold Breaker; `BRUTALIDAD` | Rivalry, Mold Breaker; Unnerve |
+| Haxorus | Rivalry, Mold Breaker; `BRUTALIDAD` | Rivalry, Mold Breaker; Unnerve |
+| Cubchoo | Sheer Force, `BRUTALIDAD`; Rattled | Snow Cloak, Slush Rush; Rattled |
+| Beartic | Sheer Force, `BRUTALIDAD`; Slush Rush | Snow Cloak, Slush Rush; Swift Swim |
+| Cryogonal | Levitate; `PODERGELIDO` | Levitate; none |
+| Accelgor | Hydration, Dry Skin; Unburden | Hydration, Sticky Hold; Unburden |
+| Stunfisk | Static, Storm Drain; Sand Veil | Static, Limber; Sand Veil |
+| Mienfoo | Reckless, Regenerator; Reckless | Inner Focus, Regenerator; Reckless |
+| Mienshao | Reckless, Regenerator; Reckless | Inner Focus, Regenerator; Reckless |
+| Druddigon | Rough Skin, Sheer Force; Dragon’s Maw | Rough Skin, Sheer Force; Mold Breaker |
+| Golurk | Iron Fist; No Guard | Iron Fist, Klutz; No Guard |
+| Bouffalant | Reckless, Sap Sipper; `ACOMETIDA` | Reckless, Sap Sipper; Soundproof |
+| Rufflet | Keen Eye, `BRUTALIDAD`; Hustle | Keen Eye, Sheer Force; Hustle |
+| Braviary | Keen Eye, `BRUTALIDAD`; Defiant | Keen Eye, Sheer Force; Defiant |
+| Heatmor | Flash Fire, Earth Eater; White Smoke | Gluttony, Flash Fire; White Smoke |
+| Deino | Intimidate; none | Hustle; none |
+| Zweilous | Intimidate; none | Hustle; none |
+| Cobalion | Sharpness; none | Justified; none |
+| Terrakion | Sharpness; none | Justified; none |
+| Virizion | Sharpness; none | Justified; none |
+| Tornadus (therian) | Regenerator; Defiant | Regenerator; none |
+| Thundurus (incarnate) | Volt Absorb; Defiant | Prankster; Defiant |
+| Thundurus (therian) | Volt Absorb; Defiant | Volt Absorb; none |
+| Landorus (incarnate) | Intimidate; Sheer Force | Sand Force; Sheer Force |
+| Landorus (therian) | Intimidate; Sheer Force | Intimidate; none |
+| Keldeo (ordinary) | Sharpness; none | Justified; none |
+| Chespin | Overgrow; Super Luck | Overgrow; Bulletproof |
+| Quilladin | Overgrow; Super Luck | Overgrow; Bulletproof |
+| Chesnaught | Overgrow; Super Luck | Overgrow; Bulletproof |
+| Fennekin | Blaze; Static | Blaze; Magician |
+| Braixen | Blaze; Static | Blaze; Magician |
+| Delphox | Blaze; `RELAMPAGUEO` | Blaze; Magician |
+| Froakie | Torrent; Technician | Torrent; Protean |
+| Frogadier | Torrent; Technician | Torrent; Protean |
+| Greninja | Torrent; `FORMAILUSORIA` | Torrent; Protean (sources disagree) |
+| Greninja (ash) | Protean; none | Battle Bond; none |
+| Bunnelby | Cheek Pouch; Huge Power | Pickup, Cheek Pouch; Huge Power |
+| Diggersby | Cheek Pouch; Huge Power | Pickup, Cheek Pouch; Huge Power |
+| Scatterbug (icy-snow) | Shield Dust, Compound Eyes; Tinted Lens | Shield Dust, Compound Eyes; Friend Guard |
+| Spewpa (icy-snow) | Shed Skin, Tinted Lens; none | Shed Skin; Friend Guard |
+| Vivillon (meadow) | Shield Dust, Compound Eyes; Tinted Lens | Shield Dust, Compound Eyes; Friend Guard |
+| Litleo | Rivalry, Unnerve; Intimidate | Rivalry, Unnerve; Moxie |
+| Pyroar (male) | Rivalry, Unnerve; Intimidate | Rivalry, Unnerve; Moxie |
+| Flabébé (red) | `FLORACION`; Grassy Surge | Flower Veil; Symbiosis |
+| Floette (red) | `FLORACION`; Grassy Surge | Flower Veil; Symbiosis |
+| Florges (red) | `FLORACION`; Grassy Surge | Flower Veil; Symbiosis |
+| Skiddo | Sap Sipper, `ACOMETIDA`; `PIELHERBACEA` | Sap Sipper; Grass Pelt |
+| Gogoat | Sap Sipper, `ACOMETIDA`; `PIELHERBACEA` | Sap Sipper; Grass Pelt |
+| Espurr | Sheer Force, Neuroforce; Prankster | Keen Eye, Infiltrator; Own Tempo |
+| Meowstic (male) | Sheer Force, Neuroforce; Prankster | Keen Eye, Infiltrator; Prankster |
+| Meowstic (female) | Trace; none | Keen Eye, Infiltrator; Competitive |
+| Spritzee | Big Pecks, Natural Cure; Regenerator | Healer; Aroma Veil |
+| Aromatisse | Big Pecks, Natural Cure; Regenerator | Healer; Aroma Veil |
+| Swirlix | Gluttony; Unburden | Sweet Veil; Unburden |
+| Slurpuff | Gluttony; Unburden | Sweet Veil; Unburden |
+| Inkay | Contrary; Infiltrator | Contrary, Suction Cups; Infiltrator |
+| Malamar | Contrary; `ESPANTO` | Contrary, Suction Cups; Infiltrator |
+| Binacle | Tough Claws, Sniper; Anger Shell | Tough Claws, Sniper; Pickpocket |
+| Barbaracle | Tough Claws, Sniper; Anger Shell | Tough Claws, Sniper; Pickpocket |
+| Tyrunt | Sheer Force, Sturdy; none | Strong Jaw; Sturdy |
+| Tyrantrum | Strong Jaw, Rock Head; none | Strong Jaw; Rock Head |
+| Amaura | Refrigerate; Ice Scales | Refrigerate; Snow Warning |
+| Aurorus | Refrigerate, Snow Warning; Ice Scales | Refrigerate; Snow Warning |
+| Sylveon | Pixilate; Natural Cure | Cute Charm; Pixilate |
+| Dedenne | Electric Surge, Cheek Pouch; Pixilate | Cheek Pouch, Pickup; Plus |
+| Carbink | Clear Body, Sturdy; none | Clear Body; Sturdy |
+| Sliggoo | Sap Sipper; Gooey | Sap Sipper, Hydration; Gooey |
+| Goodra | Sap Sipper; Gooey | Sap Sipper, Hydration; Gooey |
+| Klefki | Prankster; none | Prankster; Magician |
+| Phantump | Natural Cure, Frisk; Cursed Body | Natural Cure, Frisk; Harvest |
+| Trevenant | Natural Cure, Frisk; Cursed Body | Natural Cure, Frisk; Harvest |
+| Pumpkaboo (average) | Pickup, Frisk; Flame Body | Pickup, Frisk; Insomnia |
+| Pumpkaboo (small) | Pickup, Frisk; Flame Body | Pickup, Frisk; Insomnia (sources disagree) |
+| Pumpkaboo (large) | Pickup, Frisk; Flame Body | Pickup, Frisk; Insomnia (sources disagree) |
+| Pumpkaboo (super) | Pickup, Frisk; Flame Body | Pickup, Frisk; Insomnia |
+| Gourgeist (average) | Flash Fire; Flame Body | Pickup, Frisk; Insomnia |
+| Gourgeist (small) | Flash Fire; Flame Body | Pickup, Frisk; Insomnia (sources disagree) |
+| Gourgeist (large) | Flash Fire; Flame Body | Pickup, Frisk; Insomnia (sources disagree) |
+| Gourgeist (super) | Flash Fire; Flame Body | Pickup, Frisk; Insomnia |
+| Avalugg | `PODERGELIDO`, Ice Body; Sturdy | Own Tempo, Ice Body; Sturdy |
+| Noibat | Wind Rider, Infiltrator; Telepathy | Frisk, Infiltrator; Telepathy |
+| Noivern | Wind Rider, Infiltrator; Telepathy | Frisk, Infiltrator; Telepathy |
+| Diancie | Magic Bounce; none | Clear Body; none |
+| Hoopa (confined) | Magic Bounce; none | Magician; none |
+| Hoopa (unbound) | Magic Bounce; none | Magician; none |
+| Volcanion | Water Absorb, Flash Fire; none | Water Absorb; none |
+| Rowlet | Overgrow; Sniper | Overgrow; Long Reach |
+| Dartrix | Overgrow; Sniper | Overgrow; Long Reach |
+| Decidueye | Overgrow; `PENETRANTE` | Overgrow; Long Reach |
+| Toucannon | Keen Eye, Skill Link; Pickup | Keen Eye, Skill Link; Sheer Force |
+| Yungoos | Intimidate; Unaware | Stakeout, Strong Jaw; Adaptability |
+| Gumshoos | Strong Jaw; Adaptability | Stakeout, Strong Jaw; Adaptability |
+| Charjabug | Static; none | Battery; none |
+| Oricorio (baile) | Own Tempo; none | Dancer; none |
+| Cutiefly | Tinted Lens; Shield Dust | Honey Gather, Shield Dust; Sweet Veil |
+| Ribombee | Tinted Lens; Shield Dust | Honey Gather, Shield Dust; Sweet Veil |
+| Lycanroc (midday) | Tough Claws; No Guard | Keen Eye, Sand Rush; Steadfast |
+| Lycanroc (midnight) | Intimidate; none | Keen Eye, Vital Spirit; No Guard |
+| Wishiwashi (solo) | Drizzle; none | Schooling; none |
+| Mudsdale | Stamina; Inner Focus | Own Tempo, Stamina; Inner Focus |
+| Fomantis | Leaf Guard; Chlorophyll | Leaf Guard; Contrary |
+| Lurantis | Adaptability; Chlorophyll | Leaf Guard; Contrary |
+| Stufful | Fluffy, Klutz; Unnerve | Fluffy, Klutz; Cute Charm |
+| Bounsweet | Leaf Guard, Oblivious; Queenly Majesty | Leaf Guard, Oblivious; Sweet Veil |
+| Steenee | Leaf Guard, Oblivious; Queenly Majesty | Leaf Guard, Oblivious; Sweet Veil |
+| Tsareena | `CAMORRISTA`; Queenly Majesty | Leaf Guard, Queenly Majesty; Sweet Veil |
+| Comfey | Triage; Natural Cure | Flower Veil, Triage; Natural Cure |
+| Oranguru | Inner Focus, Telepathy; Anticipation | Inner Focus, Telepathy; Symbiosis |
+| Passimian | Forewarn; Defiant | Receiver; Defiant |
+| Wimpod | Unnerve; none | Wimp Out; none |
+| Silvally (normal) | Adaptability; none | RKS System; none |
+| Minior (red-meteor) | Weak Armor; none | Shields Down; none |
+| Komala | Sap Sipper; none | Comatose; none |
+| Bruxish | Strong Jaw; Queenly Majesty | Dazzling, Strong Jaw; Wonder Skin |
+| Drampa | Berserk; Cloud Nine | Berserk, Sap Sipper; Cloud Nine |
+| Jangmo-o | Bulletproof, Skill Link; Overcoat | Bulletproof, Soundproof; Overcoat |
+| Hakamo-o | Bulletproof, Skill Link; Overcoat | Bulletproof, Soundproof; Overcoat |
+| Kommo-o | Bulletproof, Skill Link; Overcoat | Bulletproof, Soundproof; Overcoat |
+| Solgaleo | Clear Body; none | Full Metal Body; none |
+| Lunala | Multiscale; none | Shadow Shield; none |
+| Nihilego | Levitate; none | Beast Boost; none |
+| Buzzwole | Iron Fist; none | Beast Boost; none |
+| Pheromosa | Reckless; none | Beast Boost; none |
+| Xurkitree | Volt Absorb; none | Beast Boost; none |
+| Celesteela | Heavy Metal; none | Beast Boost; none |
+| Kartana | Weak Armor; none | Beast Boost; none |
+| Guzzlord | Gluttony; none | Beast Boost; none |
+| Necrozma | Filter; none | Prism Armor; none |
+| Magearna | Pressure; none | Soul-Heart; none |
+| Poipole | Infiltrator; none | Beast Boost; none |
+| Naganadel | Infiltrator; none | Beast Boost; none |
+| Stakataka | Sturdy; none | Beast Boost; none |
+| Blacephalon | Prankster; none | Beast Boost; none |
+
+## Evolutions
+
+Z's methods are its `PBEvolution` names with their parameter; the official ones are PokeAPI's trigger and conditions. A target in code type is one of Z's own species; a target past Gen 7 has no official Gen 7 row.
+
+| Species | Into | Z | Official (Gen 7) |
+|---------|------|---|------------------|
+| Bulbasaur | Ivysaur | `Level 18` | level-up min level=16 |
+| Ivysaur | Venusaur | `Level 45` | level-up min level=32 |
+| Charmander | Charmeleon | `Level 18` | level-up min level=16 |
+| Charmeleon | Charizard | `Level 45` | level-up min level=36 |
+| Squirtle | Wartortle | `Level 18` | level-up min level=16 |
+| Wartortle | Blastoise | `Level 45` | level-up min level=36 |
+| Caterpie | Metapod | `Level 9` | level-up min level=7 |
+| Metapod | Butterfree | `Level 16` | level-up min level=10 |
+| Weedle | Kakuna | `Level 9` | level-up min level=7 |
+| Kakuna | Beedrill | `Level 16` | level-up min level=10 |
+| Paras | Parasect | `Level 22` | level-up min level=24 |
+| Meowth | Perrserker | `Item DUSKSTONE` | none up to Ultra Sun and Ultra Moon |
+| Psyduck | Golduck | `Level 30` | level-up min level=33 |
+| Primeape | Annihilape | `Level 45` | none up to Ultra Sun and Ultra Moon |
+| Poliwag | Poliwhirl | `Level 22` | level-up min level=25 |
+| Poliwhirl | Politoed | `DayHoldItem KINGSROCK` | trade held_item=kings-rock |
+| Kadabra | Alakazam | `Level 45` | trade |
+| Machop | Machoke | `Level 24` | level-up min level=28 |
+| Machoke | Machamp | `Level 45` | trade |
+| Graveler | Golem | `Level 45` | trade |
+| Slowpoke | Slowking | `DayHoldItem KINGSROCK`, `Item WATERSTONE` | trade held_item=kings-rock |
+| Magneton | Magnezone | `Level 45` | level-up location=blush-mountain, level-up location=vast-poni-canyon |
+| Farfetch’d | Sirfetch’d | `Item PANDURO` | none up to Ultra Sun and Ultra Moon |
+| Grimer | Muk | `Level 32` | level-up min level=38 |
+| Haunter | Gengar | `Level 45` | trade |
+| Onix | Steelix | `Level 42` | trade held_item=metal-coat |
+| Hypno | `FOBETO` | `Level 65` | none up to Ultra Sun and Ultra Moon |
+| Marowak | `MAROLIER` | `Level 65` | none up to Ultra Sun and Ultra Moon |
+| Koffing | Weezing | `Level 30` | level-up min level=35 |
+| Rhyhorn | Rhydon | `Level 30` | level-up min level=42 |
+| Rhydon | Rhyperior | `Level 45` | trade held_item=protector |
+| Seadra | Kingdra | `Level 50` | trade held_item=dragon-scale |
+| Mr. Mime | Mr. Rime | `Item DAWNSTONE` | none up to Ultra Sun and Ultra Moon |
+| Scyther | Scizor | `Level 45` | trade held_item=metal-coat |
+| Scyther | Kleavor | `HasMove ROCKSMASH` | none up to Ultra Sun and Ultra Moon |
+| Jynx | `FREYJYNX` | `Level 65` | none up to Ultra Sun and Ultra Moon |
+| Electabuzz | Electivire | `Level 50` | trade held_item=electirizer |
+| Magmar | Magmortar | `Level 50` | trade held_item=magmarizer |
+| Eevee | Leafeon | `Item LEAFSTONE` | level-up (form eevee) location=lush-jungle |
+| Eevee | Glaceon | `Item DAWNSTONE` | level-up (form eevee) location=mount-lanakila |
+| Eevee | Sylveon | `Item SHINYSTONE` | level-up (form eevee) known_move_type=fairy min affection=2 |
+| Eevee | `CEFIREON` | `Item PLUMAEOLICA` | none up to Ultra Sun and Ultra Moon |
+| Eevee | `ROYALEON` | `Item PELUCAREGIA` | none up to Ultra Sun and Ultra Moon |
+| Porygon | Porygon2 | `Level 30` | trade held_item=up-grade |
+| Omanyte | Omastar | `Level 35` | level-up min level=40 |
+| Kabuto | Kabutops | `Level 35` | level-up min level=40 |
+| Chikorita | Bayleef | `Level 18` | level-up min level=16 |
+| Bayleef | Meganium | `Level 45` | level-up min level=32 |
+| Cyndaquil | Quilava | `Level 18` | level-up min level=14 |
+| Quilava | Typhlosion | `Level 45` | level-up min level=36 |
+| Croconaw | Feraligatr | `Level 45` | level-up min level=30 |
+| Sentret | Furret | `Level 25` | level-up min level=15 |
+| Hoothoot | Noctowl | `Level 24` | level-up min level=20 |
+| Ledyba | Ledian | `Level 21` | level-up min level=18 |
+| Spinarak | Ariados | `Level 21` | level-up min level=22 |
+| Natu | Xatu | `Level 28` | level-up min level=25 |
+| Sudowoodo | `SUDRASIL` | `Level 70` | none up to Ultra Sun and Ultra Moon |
+| Wooper | Clodsire | `HasMove POISONJAB` | none up to Ultra Sun and Ultra Moon |
+| Girafarig | Farigiraf | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Dunsparce | Dudunsparce | `Level 37` | none up to Ultra Sun and Ultra Moon |
+| Gligar | Gliscor | `Level 42` | level-up held_item=razor-fang time_of_day=night |
+| Qwilfish | Overqwil | `HasMove TOXICSPIKES` | none up to Ultra Sun and Ultra Moon |
+| Sneasel | Weavile | `Level 38` | level-up held_item=razor-claw time_of_day=night |
+| Sneasel | Sneasler | `HasMove POISONJAB` | none up to Ultra Sun and Ultra Moon |
+| Ursaring | Ursaluna | `Level 45` | none up to Ultra Sun and Ultra Moon |
+| Slugma | Magcargo | `Level 33` | level-up min level=38 |
+| Corsola | Cursola | `Item DUSKSTONE` | none up to Ultra Sun and Ultra Moon |
+| Porygon2 | Porygon-Z | `Level 50` | trade held_item=dubious-disc |
+| Stantler | Wyrdeer | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Tyrogue | Hitmonlee | `AttackGreater 23` | level-up min level=20 relative_physical_stats=1 |
+| Tyrogue | Hitmonchan | `DefenseGreater 23` | level-up min level=20 relative_physical_stats=-1 |
+| Tyrogue | Hitmontop | `AtkDefEqual 23` | level-up min level=20 relative_physical_stats=0 |
+| Elekid | Electabuzz | `Level 25` | level-up min level=30 |
+| Magby | Magmar | `Level 25` | level-up min level=30 |
+| Treecko | Grovyle | `Level 18` | level-up min level=16 |
+| Grovyle | Sceptile | `Level 45` | level-up min level=36 |
+| Torchic | Combusken | `Level 18` | level-up min level=16 |
+| Combusken | Blaziken | `Level 45` | level-up min level=36 |
+| Mudkip | Marshtomp | `Level 18` | level-up min level=16 |
+| Marshtomp | Swampert | `Level 45` | level-up min level=36 |
+| Zigzagoon | Linoone | `Level 15` | level-up min level=20 |
+| Linoone | Obstagoon | `Level 35` | none up to Ultra Sun and Ultra Moon |
+| Silcoon | Beautifly | `Level 16` | level-up min level=10 |
+| Ralts | Kirlia | `Level 18` | level-up min level=20 |
+| Surskit | Masquerain | `Level 25` | level-up min level=22 |
+| Whismur | Loudred | `Level 18` | level-up min level=20 |
+| Nosepass | Probopass | `Item THUNDERSTONE` | level-up location=blush-mountain, level-up location=vast-poni-canyon |
+| Mawile | `MAIDIBLE` | `Level 45` | none up to Ultra Sun and Ultra Moon |
+| Gulpin | Swalot | `Level 28` | level-up min level=26 |
+| Trapinch | Vibrava | `Level 25` | level-up min level=35 |
+| Cacnea | Cacturne | `Level 30` | level-up min level=32 |
+| Zangoose | `ZANGHOUL` | `Level 52` | none up to Ultra Sun and Ultra Moon |
+| Seviper | `SERDUPLA` | `Level 52` | none up to Ultra Sun and Ultra Moon |
+| Lunatone | `CONSTELLAR` | `HasInParty SOLROCK` | none up to Ultra Sun and Ultra Moon |
+| Solrock | `CONSTELLAR` | `HasInParty LUNATONE` | none up to Ultra Sun and Ultra Moon |
+| Baltoy | Claydol | `Level 33` | level-up min level=36 |
+| Feebas | Milotic | `Level 37` | level-up min beauty=170, trade held_item=prism-scale |
+| Shuppet | Banette | `Level 32` | level-up min level=37 |
+| Banette | `ZIPPECTRE` | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Duskull | Dusclops | `Level 30` | level-up min level=37 |
+| Dusclops | Dusknoir | `Level 45` | trade held_item=reaper-cloth |
+| Snorunt | Froslass | `ItemFemale DAWNSTONE`, `ItemFemale DAWNSTONEIMBUIDA` | use-item trigger_item=dawn-stone gender=female |
+| Clamperl | Huntail | `Item DUSKSTONE` | trade held_item=deep-sea-tooth |
+| Clamperl | Gorebyss | `Item WATERSTONE` | trade held_item=deep-sea-scale |
+| Luvdisc | `LUVOURNE` | `Level 60` | none up to Ultra Sun and Ultra Moon |
+| Grotle | Torterra | `Level 45` | level-up min level=32 |
+| Chimchar | Monferno | `Level 18` | level-up min level=14 |
+| Monferno | Infernape | `Level 45` | level-up min level=36 |
+| Piplup | Prinplup | `Level 18` | level-up min level=16 |
+| Prinplup | Empoleon | `Level 45` | level-up min level=36 |
+| Bidoof | Bibarel | `Level 16` | level-up min level=15 |
+| Kricketot | Kricketune | `Level 17` | level-up min level=10 |
+| Shinx | Luxio | `Level 16` | level-up min level=15 |
+| Budew | Roselia | `Level 20` | level-up min happiness=160 time_of_day=day |
+| Cherubi | Cherrim | `Level 18` | level-up min level=25 |
+| Cherrim | `CHERRILIER` | `Level 32` | none up to Ultra Sun and Ultra Moon |
+| Glameow | Purugly | `Level 28` | level-up min level=38 |
+| Chingling | Chimecho | `Level 30` | level-up min happiness=220 time_of_day=night |
+| Skorupi | Drapion | `Level 32` | level-up min level=40 |
+| Croagunk | Toxicroak | `Level 33` | level-up min level=37 |
+| Phione | Manaphy | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Snivy | Servine | `Level 18` | level-up min level=17 |
+| Servine | Serperior | `Level 45` | level-up min level=36 |
+| Tepig | Pignite | `Level 18` | level-up min level=17 |
+| Pignite | Emboar | `Level 45` | level-up min level=36 |
+| Oshawott | Dewott | `Level 18` | level-up min level=17 |
+| Dewott | Samurott | `Level 45` | level-up min level=36 |
+| Roggenrola | Boldore | `Level 23` | level-up min level=25 |
+| Boldore | Gigalith | `Level 40` | trade |
+| Audino | `SOUNDOW` | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Timburr | Gurdurr | `Level 23` | level-up min level=25 |
+| Gurdurr | Conkeldurr | `Level 45` | trade |
+| Tympole | Palpitoad | `Level 20` | level-up min level=25 |
+| Basculin | Basculegion | `Level 40` | none up to Ultra Sun and Ultra Moon |
+| Sandile | Krokorok | `Level 22` | level-up min level=29 |
+| Dwebble | Crustle | `Level 32` | level-up min level=34 |
+| Scraggy | Scrafty | `Level 32` | level-up min level=39 |
+| Yamask | Runerigus | `Item DUSKSTONE` | none up to Ultra Sun and Ultra Moon |
+| Trubbish | Garbodor | `Level 26` | level-up min level=36 |
+| Gothita | Gothorita | `Level 25` | level-up min level=32 |
+| Gothorita | Gothitelle | `Level 38` | level-up min level=41 |
+| Solosis | Duosion | `Level 25` | level-up min level=32 |
+| Duosion | Reuniclus | `Level 38` | level-up min level=41 |
+| Ducklett | Swanna | `Level 30` | level-up min level=35 |
+| Vanillite | Vanillish | `Level 25` | level-up min level=35 |
+| Vanillish | Vanilluxe | `Level 40` | level-up min level=47 |
+| Deerling | Sawsbuck | `Level 32` | level-up (form deerling-spring) min level=34 |
+| Karrablast | Escavalier | `Level 32` | trade trade_species=shelmet |
+| Foongus | Amoonguss | `Level 36` | level-up min level=39 |
+| Frillish | Jellicent | `Level 35` | level-up min level=40 |
+| Joltik | Galvantula | `Level 32` | level-up min level=36 |
+| Klink | Klang | `Level 25` | level-up min level=38 |
+| Klang | Klinklang | `Level 40` | level-up min level=49 |
+| Tynamo | Eelektrik | `Level 30` | level-up min level=39 |
+| Elgyem | Beheeyem | `Level 33` | level-up min level=42 |
+| Litwick | Lampent | `Level 34` | level-up min level=41 |
+| Axew | Fraxure | `Level 30` | level-up min level=38 |
+| Cubchoo | Beartic | `Level 34` | level-up min level=37 |
+| Shelmet | Accelgor | `Level 32` | trade trade_species=karrablast |
+| Mienfoo | Mienshao | `Level 34` | level-up min level=50 |
+| Golett | Golurk | `Level 35` | level-up min level=43 |
+| Pawniard | Bisharp | `Level 30` | level-up min level=52 |
+| Bisharp | Kingambit | `Level 42` | none up to Ultra Sun and Ultra Moon |
+| Rufflet | Braviary | `Level 35` | level-up min level=54 |
+| Vullaby | Mandibuzz | `Level 35` | level-up min level=54 |
+| Deino | Zweilous | `Level 36` | level-up min level=50 |
+| Zweilous | Hydreigon | `Level 55` | level-up min level=64 |
+| Larvesta | Volcarona | `Level 55` | level-up min level=59 |
+| Chespin | Quilladin | `Level 18` | level-up min level=16 |
+| Quilladin | Chesnaught | `Level 45` | level-up min level=36 |
+| Fennekin | Braixen | `Level 18` | level-up min level=16 |
+| Braixen | Delphox | `Level 45` | level-up min level=36 |
+| Froakie | Frogadier | `Level 18` | level-up min level=16 |
+| Frogadier | Greninja | `Level 45` | level-up min level=36 |
+| Spewpa | Vivillon | `Level 16` | level-up (form spewpa-icy-snow) min level=12 |
+| Litleo | Pyroar | `Level 30` | level-up min level=35 |
+| Spritzee | Aromatisse | `Level 27` | trade held_item=sachet |
+| Swirlix | Slurpuff | `Level 27` | trade held_item=whipped-dream |
+| Skrelp | Dragalge | `Level 35` | level-up min level=48 |
+| Clauncher | Clawitzer | `Level 35` | level-up min level=37 |
+| Hawlucha | `HALCOMBATE` | `Level 55` | none up to Ultra Sun and Ultra Moon |
+| Goomy | Sliggoo | `Level 30` | level-up min level=40 |
+| Phantump | Trevenant | `Level 38` | trade |
+| Pumpkaboo | Gourgeist | `Level 37` | trade (form pumpkaboo-average), trade (form pumpkaboo-small), trade (form pumpkaboo-large), trade (form pumpkaboo-super) |
+| Noibat | Noivern | `Level 42` | level-up min level=48 |
+| Rowlet | Dartrix | `Level 18` | level-up min level=17 |
+| Dartrix | Decidueye | `Level 45` | level-up min level=34 |
+| Litten | Torracat | `Level 18` | level-up min level=17 |
+| Torracat | Incineroar | `Level 45` | level-up min level=34 |
+| Popplio | Brionne | `Level 18` | level-up min level=17 |
+| Brionne | Primarina | `Level 45` | level-up min level=34 |
+| Charjabug | Vikavolt | `Item THUNDERSTONE` | level-up location=vast-poni-canyon, level-up location=blush-mountain |
+| Crabrawler | Crabominable | `Level 36` | level-up location=mount-lanakila |
+| Dewpider | Araquanid | `Level 26` | level-up min level=22 |
+| Salandit | Salazzle | `Level 30` | level-up min level=33 gender=female |
+| Stufful | Bewear | `Level 30` | level-up min level=27 |
+| Sandygast | Palossand | `Level 40` | level-up min level=42 |
+| Cosmoem | Solgaleo | `Item SHINYSTONE` | level-up min level=53 |
+| Cosmoem | Lunala | `Item DUSKSTONE` | level-up min level=53 |
+| Meltan | Melmetal | `Happiness 0` | none up to Ultra Sun and Ultra Moon |
+
+## Moves
+
+Only the fields that differ. Z's category 0 is Physical, 1 Special, 2 Status.
+
+| Move | Z name | Field | Z | Official (Gen 7) |
+|------|--------|-------|---|------------------|
+| Razor Wind | `RAZORWIND` | power | 75 | 80 |
+| Razor Wind | `RAZORWIND` | pp | 15 | 10 |
+| Razor Wind | `RAZORWIND` | effect chance | 30 | none |
+| Swords Dance | `SWORDSDANCE` | pp | 30 | 20 |
+| Cut | `CUT` | power | 60 | 50 |
+| Cut | `CUT` | effect chance | 70 | none |
+| Whirlwind | `WHIRLWIND` | accuracy | 100 | none |
+| Fly | `FLY` | accuracy | 100 | 95 |
+| Vine Whip | `VINEWHIP` | pp | 15 | 25 |
+| Rolling Kick | `ROLLINGKICK` | power | 90 | 60 |
+| Rolling Kick | `ROLLINGKICK` | accuracy | 100 | 85 |
+| Horn Attack | `HORNATTACK` | effect chance | 30 | none |
+| Poison Sting | `POISONSTING` | power | 25 | 15 |
+| Roar | `ROAR` | accuracy | 100 | none |
+| Supersonic | `SUPERSONIC` | accuracy | 75 | 55 |
+| Ember | `EMBER` | power | 45 | 40 |
+| Water Gun | `WATERGUN` | power | 45 | 40 |
+| Aurora Beam | `AURORABEAM` | power | 80 | 65 |
+| Aurora Beam | `AURORABEAM` | effect chance | 30 | 10 |
+| Submission | `SUBMISSION` | pp | 25 | 20 |
+| Strength | `STRENGTH` | type | Rock | Normal |
+| Strength | `STRENGTH` | power | 100 | 80 |
+| Strength | `STRENGTH` | pp | 5 | 15 |
+| Absorb | `ABSORB` | power | 30 | 20 |
+| Mega Drain | `MEGADRAIN` | power | 55 | 40 |
+| Growth | `GROWTH` | pp | 40 | 20 |
+| Razor Leaf | `RAZORLEAF` | power | 60 | 55 |
+| Razor Leaf | `RAZORLEAF` | accuracy | 100 | 95 |
+| Solar Beam | `SOLARBEAM` | power | 140 | 120 |
+| Fire Spin | `FIRESPIN` | power | 40 | 35 |
+| Fire Spin | `FIRESPIN` | accuracy | 95 | 85 |
+| Thunder Shock | `THUNDERSHOCK` | power | 45 | 40 |
+| Hypnosis | `HYPNOSIS` | accuracy | 70 | 60 |
+| Rage | `RAGE` | power | 30 | 20 |
+| Minimize | `MINIMIZE` | pp | 20 | 10 |
+| Barrier | `BARRIER` | pp | 30 | 20 |
+| Clamp | `CLAMP` | power | 60 | 35 |
+| Clamp | `CLAMP` | pp | 10 | 15 |
+| Skull Bash | `SKULLBASH` | pp | 15 | 10 |
+| Spike Cannon | `SPIKECANNON` | type | Water | Normal |
+| Spike Cannon | `SPIKECANNON` | power | 25 | 20 |
+| Dream Eater | `DREAMEATER` | power | 110 | 100 |
+| Poison Gas | `POISONGAS` | accuracy | 80 | 90 |
+| Barrage | `BARRAGE` | type | Psychic | Normal |
+| Barrage | `BARRAGE` | power | 25 | 15 |
+| Barrage | `BARRAGE` | accuracy | 100 | 85 |
+| Sky Attack | `SKYATTACK` | accuracy | 100 | 90 |
+| Psywave | `PSYWAVE` | accuracy | 80 | 100 |
+| Acid Armor | `ACIDARMOR` | pp | 40 | 20 |
+| Crabhammer | `CRABHAMMER` | accuracy | 95 | 90 |
+| Rock Slide | `ROCKSLIDE` | power | 80 | 75 |
+| Rock Slide | `ROCKSLIDE` | accuracy | 95 | 90 |
+| Hyper Fang | `HYPERFANG` | effect chance | 70 | 10 |
+| Slash | `SLASH` | effect chance | 30 | none |
+| Triple Kick | `TRIPLEKICK` | power | 15 | 10 |
+| Thief | `THIEF` | pp | 10 | 25 |
+| Snore | `SNORE` | power | 80 | 50 |
+| Powder Snow | `POWDERSNOW` | power | 50 | 40 |
+| Powder Snow | `POWDERSNOW` | effect chance | 30 | 10 |
+| Mud-Slap | `MUDSLAP` | power | 35 | 20 |
+| Octazooka | `OCTAZOOKA` | power | 85 | 65 |
+| Octazooka | `OCTAZOOKA` | accuracy | 90 | 85 |
+| Detect | `DETECT` | priority | 3 | 4 |
+| Bone Rush | `BONERUSH` | power | 30 | 25 |
+| Outrage | `OUTRAGE` | pp | 15 | 10 |
+| Endure | `ENDURE` | priority | 3 | 4 |
+| Swagger | `SWAGGER` | accuracy | 90 | 85 |
+| Steel Wing | `STEELWING` | accuracy | 100 | 90 |
+| Steel Wing | `STEELWING` | pp | 15 | 25 |
+| Steel Wing | `STEELWING` | effect chance | 30 | 10 |
+| Present | `PRESENT` | type | Ice | Normal |
+| Present | `PRESENT` | accuracy | 100 | 90 |
+| Megahorn | `MEGAHORN` | effect chance | 20 | none |
+| Rapid Spin | `RAPIDSPIN` | power | 50 | 20 |
+| Iron Tail | `IRONTAIL` | power | 110 | 100 |
+| Iron Tail | `IRONTAIL` | accuracy | 85 | 75 |
+| Metal Claw | `METALCLAW` | power | 60 | 50 |
+| Hidden Power | `HIDDENPOWER` | power | 70 | 60 |
+| Twister | `TWISTER` | power | 60 | 40 |
+| Ancient Power | `ANCIENTPOWER` | power | 70 | 60 |
+| Future Sight | `FUTURESIGHT` | power | 130 | 120 |
+| Rock Smash | `ROCKSMASH` | power | 50 | 40 |
+| Whirlpool | `WHIRLPOOL` | power | 40 | 35 |
+| Whirlpool | `WHIRLPOOL` | accuracy | 95 | 85 |
+| Follow Me | `FOLLOWME` | priority | 3 | 2 |
+| Dive | `DIVE` | power | 90 | 80 |
+| Arm Thrust | `ARMTHRUST` | power | 20 | 15 |
+| Mist Ball | `MISTBALL` | power | 95 | 70 |
+| Blaze Kick | `BLAZEKICK` | power | 90 | 85 |
+| Needle Arm | `NEEDLEARM` | power | 85 | 60 |
+| Poison Fang | `POISONFANG` | power | 70 | 50 |
+| Poison Fang | `POISONFANG` | effect chance | 30 | 50 |
+| Meteor Mash | `METEORMASH` | power | 100 | 90 |
+| Astonish | `ASTONISH` | power | 40 | 30 |
+| Air Cutter | `AIRCUTTER` | effect chance | 30 | none |
+| Rock Tomb | `ROCKTOMB` | pp | 10 | 15 |
+| Grass Whistle | `GRASSWHISTLE` | accuracy | 60 | 55 |
+| Shadow Punch | `SHADOWPUNCH` | power | 80 | 60 |
+| Extrasensory | `EXTRASENSORY` | pp | 30 | 20 |
+| Sky Uppercut | `SKYUPPERCUT` | accuracy | 95 | 90 |
+| Sand Tomb | `SANDTOMB` | power | 40 | 35 |
+| Sand Tomb | `SANDTOMB` | accuracy | 95 | 85 |
+| Bounce | `BOUNCE` | power | 90 | 85 |
+| Bounce | `BOUNCE` | accuracy | 90 | 85 |
+| Mud Shot | `MUDSHOT` | power | 60 | 55 |
+| Covet | `COVET` | type | Fairy | Normal |
+| Covet | `COVET` | pp | 40 | 25 |
+| Shock Wave | `SHOCKWAVE` | power | 65 | 60 |
+| Tailwind | `TAILWIND` | pp | 30 | 15 |
+| Last Resort | `LASTRESORT` | power | 70 | 140 |
+| Air Slash | `AIRSLASH` | power | 80 | 75 |
+| Air Slash | `AIRSLASH` | accuracy | 100 | 95 |
+| Air Slash | `AIRSLASH` | pp | 20 | 15 |
+| X-Scissor | `XSCISSOR` | effect chance | 20 | none |
+| Focus Blast | `FOCUSBLAST` | accuracy | 75 | 70 |
+| Thunder Fang | `THUNDERFANG` | effect chance | 100 | 10 |
+| Mud Bomb | `MUDBOMB` | power | 70 | 65 |
+| Mud Bomb | `MUDBOMB` | accuracy | 95 | 85 |
+| Zen Headbutt | `ZENHEADBUTT` | power | 90 | 80 |
+| Iron Head | `IRONHEAD` | effect chance | 20 | 30 |
+| Wonder Room | `WONDERROOM` | priority | -7 | 0 |
+| Rage Powder | `RAGEPOWDER` | priority | 3 | 2 |
+| Magic Room | `MAGICROOM` | priority | -7 | 0 |
+| Smack Down | `SMACKDOWN` | power | 60 | 50 |
+| Synchronoise | `SYNCHRONOISE` | pp | 15 | 10 |
+| Soak | `SOAK` | accuracy | 0 | 100 |
+| Simple Beam | `SIMPLEBEAM` | accuracy | 10 | 100 |
+| Stored Power | `STOREDPOWER` | power | 1 (computed) | 20 |
+| Ally Switch | `ALLYSWITCH` | priority | 1 | 2 |
+| Scald | `SCALD` | power | 70 | 80 |
+| Sacred Sword | `SACREDSWORD` | pp | 20 | 15 |
+| Leaf Tornado | `LEAFTORNADO` | effect chance | 30 | 50 |
+| Night Daze | `NIGHTDAZE` | power | 90 | 85 |
+| Gear Grind | `GEARGRIND` | power | 55 | 50 |
+| Gear Grind | `GEARGRIND` | accuracy | 90 | 85 |
+| Icicle Crash | `ICICLECRASH` | power | 90 | 85 |
+| Icicle Crash | `ICICLECRASH` | accuracy | 95 | 90 |
+| Icicle Crash | `ICICLECRASH` | effect chance | 20 | 30 |
+| Belch | `BELCH` | power | 130 | 120 |
+| Belch | `BELCH` | accuracy | 100 | 90 |
+| Parabolic Charge | `PARABOLICCHARGE` | power | 70 | 65 |
+| Forest’s Curse | `FORESTCURSE` | accuracy | 0 | 100 |
+| Freeze-Dry | `FREEZEDRY` | power | 80 | 70 |
+| Draining Kiss | `DRAININGKISS` | power | 65 | 50 |
+| Moonblast | `MOONBLAST` | effect chance | 10 | 30 |
+| Venom Drench | `VENOMDRENCH` | accuracy | 85 | 100 |
+| Venom Drench | `VENOMDRENCH` | pp | 5 | 20 |
+| Nuzzle | `NUZZLE` | power | 30 | 20 |
+| Infestation | `ACOSO` | category | Physical | Special |
+| Infestation | `ACOSO` | power | 40 | 20 |
+| Infestation | `ACOSO` | pp | 15 | 20 |
+| Origin Pulse | `ORIGINPULSE` | power | 120 | 110 |
+| First Impression | `ESCARAMUZA` | power | 100 | 90 |
+| Spirit Shackle | `SPIRITSHACKLE` | power | 90 | 80 |
+| Solar Blade | `SOLARBLADE` | power | 130 | 125 |
+| Fire Lash | `LATIGOIGNEO` | power | 90 | 80 |
+| Fire Lash | `LATIGOIGNEO` | pp | 20 | 15 |
+| Power Trip | `CHULERIA` | power | 1 (computed) | 20 |
+| Smart Strike | `CUERNOCERTERO` | accuracy | 100 | none |
+| Trop Kick | `TROPKICK` | power | 85 | 70 |
+| Accelerock | `ROCAVELOZ` | pp | 10 | 20 |
+| Zing Zap | `ELECTROPUNZADA` | pp | 15 | 10 |
+| Double Iron Bash | `DOUBLEIRONBASH` | pp | 15 | 5 |
+| Double Iron Bash | `DOUBLEIRONBASH` | effect chance | 0 | 30 |
+
+### Effects
+
+| Move | Z's function code | Official effect (PokeAPI) |
+|------|-------------------|---------------------------|
+| Cut | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Inflicts regular damage with no additional effect. |
+| Horn Attack | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Inflicts regular damage with no additional effect. |
+| Strength | 03C: lowers the user's Defense and Special Defense (Close Combat's) | Inflicts regular damage with no additional effect. |
+| Megahorn | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Inflicts regular damage with no additional effect. |
+| X-Scissor | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Inflicts regular damage with no additional effect. |
+| Slash | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Has an increased chance for a critical hit. |
+| Air Cutter | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Has an increased chance for a critical hit. |
+| Bite | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Has a chance to make the target flinch. |
+| Rock Slide | 000: no added effect | Has a chance to make the target flinch. |
+| Hyper Fang | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Has a chance to make the target flinch. |
+| Air Slash | 000: no added effect | Has a chance to make the target flinch. |
+| String Shot | 044: lowers the target's Speed by 1 | Lowers the target’s Speed by two stages. |
+| Crush Claw | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Has a chance to lower the target’s Defense by one stage. |
+| Light of Ruin | 0FD: Volt Tackle's (recoil, may paralyze) | User receives 1/2 the damage inflicted in recoil. |
+| Razor Wind | 906, Z's own: may inflict Hemorragia, Z's bleeding status | Requires a turn to charge before attacking. |
+| Double Iron Bash | 0BD: hits twice and nothing else (Double Kick's), with effect chance 0 | Hits twice in one turn. |
+| Belch | 162, which no class implements (`PokeBattle_Move_162` is not defined in the running game; Belch is the only move so), so it runs as `PokeBattle_UnimplementedMove`: plain damage, with no Berry needed | Can only be used after the user has eaten a berry. |
+
+Gen 1–7 moves on codes past Essentials v16's, each of which names the official move in its comment in `083_PokeBattle_MoveEffects.rb`: Aurora Veil (927), Baneful Bunker (903), Burn Up (302), First Impression (15A), Psychic Terrain (905), Strength Sap (902), Tearful Look (CF14), Toxic Thread (1B9).
+
+## Where the Sources Disagree
+
+PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 values for these; neither is taken as the official one here.
+
+| Move or species-form | Field | PokeAPI | `@pkmn/dex` | Z |
+|----------------------|-------|---------|-------------|---|
+| Recover | pp | 5 | 10 | 5 |
+| Soft-Boiled | pp | 5 | 10 | 5 |
+| Rest | pp | 5 | 10 | 10 |
+| Milk Drink | pp | 5 | 10 | 10 |
+| Luster Purge | power | 95 | 70 | 95 |
+| Slack Off | pp | 5 | 10 | 5 |
+| Roost | pp | 5 | 10 | 5 |
+| Shore Up | pp | 5 | 10 | 5 |
+| Koffing | abilities | Levitate, Stench | Levitate | compared above |
+| Weezing | abilities | Levitate, Stench | Levitate | compared above |
+| Darmanitan (zen) | abilities | Sheer Force, Zen Mode | Zen Mode | not compared |
+| Greninja | abilities | Torrent, Protean | Torrent, Protean, Battle Bond | compared above |
+| Pumpkaboo (small) | abilities | Pickup, Frisk, Insomnia | Pickup, Frisk | compared above |
+| Pumpkaboo (large) | abilities | Pickup, Frisk, Insomnia | Pickup, Frisk | compared above |
+| Gourgeist (small) | abilities | Pickup, Frisk, Insomnia | Pickup, Frisk | compared above |
+| Gourgeist (large) | abilities | Pickup, Frisk, Insomnia | Pickup, Frisk | compared above |
+| Zygarde (10) | abilities | Aura Break | Aura Break, Power Construct | compared above |
+| Rockruff | abilities | Keen Eye, Vital Spirit, Steadfast | Keen Eye, Vital Spirit, Steadfast, Own Tempo | compared above |
+| Tapu Koko | abilities | Electric Surge, Telepathy | Electric Surge | compared above |
+| Tapu Lele | abilities | Psychic Surge, Telepathy | Psychic Surge | compared above |
+| Tapu Bulu | abilities | Grassy Surge, Telepathy | Grassy Surge | compared above |
+| Tapu Fini | abilities | Misty Surge, Telepathy | Misty Surge | compared above |
+
+## Not Checked
+
+- The battle code of moves and abilities beyond the function-code checks above: a move or ability whose handler Z rewrote without changing its data is not found here.
+- Moves' targets, flags and contact, and species' other data (growth rate, EV yield, catch rate, egg groups, gender ratio).
+- Official forms past Gen 7, and Z's forms of later species.

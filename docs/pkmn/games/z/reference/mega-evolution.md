@@ -78,5 +78,5 @@ Read from every event command that names a stone: `pbItemBall`, `pbReceiveItem`,
 - **A fight between the ring and the warehouse,** in which the lent Pokémon could Mega Evolve.
 - **A trainer's or an ally's Mega in a real battle;** read from the AI and `pbHasMegaRing`, not played.
 - **Shops:** what the marts charge and whether they open as listed; the Battle Points exchange; the conditions of the quiz, Ciudad Romantis, the Casas and Ruta 26's gifts beyond the page conditions above.
-- **Which Megas are official and which are the game's own,** and whether a Mega form's types and stats match the official ones: the game's data does not say.
+- **Which Megas past Gen 7 are official and which are the game's own:** the game's data does not say. How the Gen 6–7 Megas and Primals differ from the official ones is in [Changes to Official Data](official-data.md).
 - **The Z-Move search** rests on names, descriptions and code; a move the game itself calls a Z-Move under another name would not be caught.

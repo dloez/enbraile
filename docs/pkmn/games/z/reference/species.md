@@ -64,9 +64,8 @@ A form here is one the form handlers (`123_Pokemon_MultipleForms.rb`, `124_Pokem
 
 ## Not Checked
 
-- **Which species and forms are official and which are the game's own.** The game labels only the three species of `SDWN_PKMN` and the forms of its export tables; whether the other species past 809 (Cefireon, Royaleon, Gourmaus, Halcombate to Sudrasil, Auretosk and the rest) are official, how many official Gen 9 species the game lacks, and whether a form's types and stats match the official ones need an outside reference. The findings' split (Gen 9 95, 18 fakemon, 25 missing) rests on one.
+- **Which species and forms are official and which are the game's own.** The game labels only the three species of `SDWN_PKMN` and the forms of its export tables; whether the other species past 809 (Cefireon, Royaleon, Gourmaus, Halcombate to Sudrasil, Auretosk and the rest) are official, and how many official Gen 9 species the game lacks need an outside reference. How the Gen 1–7 species and forms differ from the official ones is in [Changes to Official Data](official-data.md). The findings' split (Gen 9 95, 18 fakemon, 25 missing) rests on one.
 - **Species 494's generation:** the game's table puts it in Gen 4 (108) where the findings counted it in Gen 5 (156); either way it is inside 1–809.
-- **That 1–809 hold only official species in official plain forms,** Pikachu's Eléctrico/Veneno included: the game's data does not say.
 - **The Pokédex screen:** the list was read, not opened in game.
 - **Ginia, the wild and scripted forms and the place events** were read, not played.
 - **Forms that change only the look or the ability** (Unown, Vivillon, Minior and the like).

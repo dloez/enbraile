@@ -13,6 +13,10 @@ Read on 2026-12-10 from the files of the latest Spanish release, downloaded from
 
 Checked in game on 2026-12-11: [Species and Forms](../../pkmn/games/z/reference/species.md). The 1,018 entries hold as read. The per-generation counts differ from the game's own table at Gen 4 and 5, which puts species 494 in Gen 4 (108 and 155, not 107 and 156); its Gen 9 range holds 113, Missingno included, and which of them are official or the game's own (the 95, 18 and 25 above) has no basis in the game's data. Alolan forms exist only for ten final stages, none for their pre-evolutions, and a player gets them from two paid transformers, or a wild Exeggutor on Isla Montesanto; "Dark Lugia" and "Ice Gengar" are there as Lugia form 1 and Gengar form 3.
 
+## Changes to Official Data
+
+Checked in game on 2026-12-11 against Gen 7 data from PokeAPI at a pinned commit: [Changes to Official Data](../../pkmn/games/z/reference/official-data.md) and [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md). Not found in the files read before: Z changes the types, stats, abilities, evolutions or learnsets of most official Gen 1–7 species (Pikachu Eléctrico/Veneno among them), and lacks 52 official Gen 1–7 moves, 29 abilities and 27 forms.
+
 ## Gyms, League and Story
 
 - **12 gyms** ("Regentes"), types read from dialogue for 1–4, 6 and 10, inferred for the rest: 1 Fighting (Lv 14–15), 2 Ghost (23–24), 3 Electric (33–34), 4 Fairy (39–41), 5 Water/Flying (45–46, a **double battle**), 6 Poison (52–54), 7 Psychic (66–67, an **inverse battle**, with a Mega), 8 Fire (70–72), 9 Rock (77–78), 10 Ice (80–82), 11 and 12 Dark and Bug (88–90), in either order. **Gyms 11 and 12's badges are given together** by a later event, so the badge count jumps from 10 to 12 (wrong: they are given by separate events, Olivier's in Villa Pokémon and the Costa Sanguina scene, which gave one badge when observed, [Story and Fights](../../pkmn/games/z/reference/story.md)).
