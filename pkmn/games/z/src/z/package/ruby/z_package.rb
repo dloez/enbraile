@@ -32,6 +32,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   SHOPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar las reglas de tiendas, crafteo y premios (%s). " \
                 "Vuelve a descargar el juego de la Randomlocke."
+  REWARDS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las recompensas de gimnasio (%s). " \
+                  "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -102,6 +104,7 @@ module ZPackage
     fit_move_text
     autosave_after_events
     follow_shop_rules
+    offer_gym_rewards
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -227,6 +230,13 @@ module ZPackage
     raise sprintf(SHOPS_ERROR, error.message)
   end
 
+  def self.offer_gym_rewards
+    ZRewards.install
+  rescue Exception => error
+    log_exception("gym rewards", error)
+    raise sprintf(REWARDS_ERROR, error.message)
+  end
+
   def self.applied?
     !!($PokemonGlobal && $PokemonGlobal.z_package_version)
   end
@@ -261,6 +271,7 @@ module ZPackage
     $PokemonGlobal.z_prison = false
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false
+    $PokemonGlobal.z_gym_rewards = {}
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
         "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")

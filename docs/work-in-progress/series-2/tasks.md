@@ -19,27 +19,6 @@ The random item pools keep 50 items out (the Poción Brillante, the vitamins and
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
-## Pick a gym reward in the game
-
-Right after each gym, a menu offers the rewards the settings allow and grants the choice at once ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Gym Rewards](../../pkmn/series/2/reference/rules.md#gym-rewards)).
-
-**Do:**
-- [ ] Offer only the rewards in the settings' `gymRewards`.
-- [ ] Offer an Egg+ from the gym's new slice, or a normal egg where the gym unlocks nothing (gyms 7–12), excluding owned species and anything outside the rules, its species fixed at the choice.
-- [ ] Offer a random lacking Mega Stone for a living owned species from the settings' `megaRewardFrom` (gym 7), when any.
-- [ ] Offer a Mini Seta and a mint of the player's choice.
-- [ ] Autosave right after the reward and after a hatch, as the Nuzlocke entry does after its events.
-- [ ] Add `z check` runs at gyms 2 and 8.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: the owner beats a gym, picks the Egg+, and hatches a species from the new slice.
-- Reuse: the windows from the settings; the randomizer's filtered draw.
-- Neighbors: none.
-- Forbidden: a reward granted without the menu, or eggs stocked at the start; a reward or its first gym in code instead of the settings.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Roll shinies at series 2's odds
 
 Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the egg odds with their rise and the chained bonus egg, at most 6, no release, a shiny never using the map's encounter ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)).
@@ -59,7 +38,6 @@ Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the eg
 - Forbidden: a rate in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Pick a gym reward in the game
 
 ## Hold the cap of shinies
 
@@ -412,4 +390,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Pick a gym reward in the game; Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item
+**After:** Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item

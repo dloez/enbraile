@@ -8,6 +8,7 @@ module ZDraw
   STARTER = 5
   NEST = 6
   STONE = 7
+  REWARD = 8
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -123,26 +124,36 @@ module ZDraw
     ZPackage.settings["catchMax"]
   end
 
+  def self.forms_in(low, high, cap, excluded = nil)
+    forms = {}
+    @draws.each do |species, form, total, last|
+      next unless total >= low && total <= high
+      next if cap && (total > cap || last > cap)
+      next if excluded && excluded.call(species)
+      (forms[species] ||= []).push(form)
+    end
+    forms
+  end
+
   def self.pool(badges, catchable)
     low, high = window(badges)
     cap = catchable ? catch_max : nil
     key = [low, high, cap]
     return @pools[key] if @pools[key]
-    forms = {}
-    @draws.each do |species, form, total, last|
-      next unless total >= low && total <= high
-      next if cap && (total > cap || last > cap)
-      (forms[species] ||= []).push(form)
-    end
+    forms = forms_in(low, high, cap)
     @pools[key] = [forms.keys.sort, forms]
+  end
+
+  def self.pick_from(species_list, forms, parts, with_seed = seed)
+    species = species_list[number(extend_parts(parts, 0), species_list.size, with_seed)]
+    choices = forms[species]
+    [species, choices[number(extend_parts(parts, 1), choices.size, with_seed)]]
   end
 
   def self.pick(parts, badges, catchable, with_seed = seed)
     species_list, forms = pool(badges, catchable)
     raise ArgumentError, "no species in the window for #{badges} badges" if species_list.empty?
-    species = species_list[number(extend_parts(parts, 0), species_list.size, with_seed)]
-    choices = forms[species]
-    [species, choices[number(extend_parts(parts, 1), choices.size, with_seed)]]
+    pick_from(species_list, forms, parts, with_seed)
   end
 
   def self.badges

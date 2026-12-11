@@ -6,6 +6,8 @@ module ZAutosave
   TRAINER_BEATEN = "trainer beaten"
   BLACKOUT = "blackout"
   GYM = "gym"
+  REWARD = "reward"
+  HATCH = "hatch"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -100,6 +102,14 @@ module ZAutosave
         ZAutosave.battle_events(self, decision)
         decision
       end
+    end
+    Object.class_eval do
+      alias_method :z_autosave_hatch, :pbHatch
+      def pbHatch(pokemon)
+        z_autosave_hatch(pokemon)
+        ZAutosave.event(ZAutosave::HATCH)
+      end
+      private :pbHatch, :z_autosave_hatch
     end
     Events.onMapUpdate += proc { |_sender, _e| ZAutosave.map_update }
   end

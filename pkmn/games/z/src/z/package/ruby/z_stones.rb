@@ -15,6 +15,10 @@ module ZStones
     @placed
   end
 
+  def self.stones
+    @stones
+  end
+
   def self.install
     ZOfficialData::MEGA_STONES.each do |stone, species, form|
       @stones.push([ZOfficial.constant(PBItems, stone), ZOfficial.constant(PBSpecies, species), form])
