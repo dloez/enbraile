@@ -22,6 +22,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   CAPTURES_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar la regla de una captura por mapa (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  STRONG_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el límite de Pokémon fuertes del equipo (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
   NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
   AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
@@ -90,6 +92,7 @@ module ZPackage
     prepare_stones
     enforce_nuzlocke
     limit_captures
+    hold_strong_party
     force_nicknames
     fit_move_text
     autosave_after_events
@@ -174,6 +177,13 @@ module ZPackage
   rescue Exception => error
     log_exception("captures", error)
     raise sprintf(CAPTURES_ERROR, error.message)
+  end
+
+  def self.hold_strong_party
+    ZStrong.install
+  rescue Exception => error
+    log_exception("strong party", error)
+    raise sprintf(STRONG_ERROR, error.message)
   end
 
   def self.force_nicknames

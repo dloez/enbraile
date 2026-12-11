@@ -345,6 +345,28 @@ AUTOSAVE_PARTY_ROOM = 5
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
+STRONG_LINE = "package strong party ready"
+STRONG_SENT_LINE = re.compile(
+    r"package (\w+) sent to box (-?\d+) as the party's strong one over the limit \((.+)\)$"
+)
+STRONG_LEAVE = "¿Salir de la Caja?"
+STRONG_MORE_CHANGES = "¿Hacer más cambios?"
+STRONG_SENT = (
+    '{1} fue enviado al Rancho, a la caja "{2}": tu equipo no puede llevar más de {3} Pokémon '
+    "con un total de estadísticas base de {4} a {5}."
+)
+STRONG_EXIT_REFUSED = (
+    "Tu equipo no puede llevar más de {1} Pokémon con un total de estadísticas base de {2} a {3}. "
+    "Deja alguno en el Rancho antes de salir."
+)
+STRONG_WITHDRAW_REFUSED = (
+    "Tu equipo ya lleva {1} Pokémon con un total de estadísticas base de {2} a {3}: "
+    "no puedes sacar otro."
+)
+STRONG_OVER = (
+    "Tu equipo lleva más de {1} Pokémon con un total de estadísticas base de {2} a {3}. "
+    "Deja alguno en el Rancho para continuar."
+)
 
 GROUPS = {
     "newgame": (
@@ -365,6 +387,7 @@ GROUPS = {
         "captures",
         "nicknames",
         "autosave",
+        "strong-party",
     )
 }
 
@@ -3696,6 +3719,414 @@ def check_autosave(session: Session, result: CheckResult) -> None:
         result.see(f"party, deaths and badges put back and saved again ({cleaned})")
 
 
+STRONG_SOURCE = """
+r = {}
+said = []
+asked = []
+kernel = class << Kernel; self; end
+paused = $PokemonGlobal.pause_random_species
+made = []
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  mon.name = "Mon#{made.size}"
+  made.push(mon)
+  mon
+end
+storage = $PokemonStorage
+saved_party = $Trainer.party
+box_before = storage.currentBox
+settings = ZPackage.settings
+settings_before = settings.dup
+prison_before = $PokemonGlobal.z_prison
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+pending_before = ZStrong.pending.dup
+strong = {strong}
+weak = :{weak}
+pre, evolved = {evolution}
+mega_species, mega_stone = {mega}
+in_party = lambda { |mon| $Trainer.party.any? { |member| member.equal?(mon) } }
+in_pc = lambda do |mon|
+  found = nil
+  storage.maxBoxes.times { |b| storage.maxPokemon(b).times { |i| found = [b, i] if storage[b, i].equal?(mon) } }
+  found
+end
+row = lambda do |label, mon, out|
+  slot = in_pc.call(mon)
+  [label, out.to_s, mon.name, in_party.call(mon), slot ? storage[slot[0]].name : nil, said.dup, asked.dup, $Trainer.party.size]
+end
+bscene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+  bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+(class << bscene; self; end).send(:define_method, :pbDisplayPausedMessage) { |message| said.push(message.to_s) }
+(class << bscene; self; end).send(:define_method, :pbNameEntry) { |helptext, pokemon| "Fuerte" }
+pc_scene = Object.new
+(class << pc_scene; self; end).send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
+(class << pc_scene; self; end).send(:define_method, :pbShowCommands) { |message, commands| asked.push(message.to_s); 0 }
+(class << pc_scene; self; end).send(:define_method, :pbWithdraw) { |*args| nil }
+(class << pc_scene; self; end).send(:define_method, :pbRefresh) { nil }
+scenes = []
+opened = []
+Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
+Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Regalo" }
+Object.send(:alias_method, :z_check_hatch_animation, :pbHatchAnimation)
+Object.send(:define_method, :pbHatchAnimation) { |*args| true }
+Object.send(:alias_method, :z_check_evolution_check, :z_strong_evolution_check)
+Object.send(:define_method, :z_strong_evolution_check) { |levels| scenes.each { |scene| scene.pbEvolution } }
+Object.send(:alias_method, :z_check_fade_out_in, :pbFadeOutIn)
+Object.send(:define_method, :pbFadeOutIn) { |*args, &block| block.call }
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| asked.push(message.to_s); false }
+PokemonEvolutionScene.send(:alias_method, :z_check_evolution, :z_strong_evolution)
+PokemonEvolutionScene.send(:define_method, :z_strong_evolution) do |*args|
+  into = instance_variable_get(:@z_check_into)
+  if into
+    @pokemon.species = getConst(PBSpecies, into)
+    @pokemon.calcStats
+  end
+end
+begin
+  catch = lambda do |label, members, mon|
+    $Trainer.party = members
+    said.clear
+    asked.clear
+    battle = PokeBattle_Battle.new(bscene, [make.call(weak, 20)], [mon], $Trainer, nil)
+    battle.internalbattle = true
+    battle.pbStorePokemon(mon)
+    row.call(label, mon, "")
+  end
+  gift = lambda do |label, members, mon|
+    $Trainer.party = members
+    said.clear
+    asked.clear
+    out = send(:pbAddToParty, mon)
+    row.call(label, mon, out)
+  end
+  evolve = lambda do |label, members, mons, into|
+    $Trainer.party = members
+    said.clear
+    asked.clear
+    scenes.clear
+    mons.each do |mon|
+      scene = PokemonEvolutionScene.allocate
+      scene.instance_variable_set(:@pokemon, mon)
+      scene.instance_variable_set(:@z_check_into, into)
+      scenes.push(scene)
+    end
+    send(:pbEvolutionCheck, [])
+    mons.map { |mon| row.call(label, mon, getConstantName(PBSpecies, mon.species)) }
+  end
+  s = lambda { strong.map { |species| make.call(species, 50) } }
+  rows = []
+  a, b, c = s.call
+  rows.push(catch.call("catch a third", [a, b, make.call(weak, 10)], c))
+  a, b, c = s.call
+  full = [a, b]
+  4.times { full.push(make.call(weak, 10)) }
+  rows.push(catch.call("catch a third into a full party", full, c))
+  a, b, c = s.call
+  rows.push(catch.call("catch a second", [a, make.call(weak, 10)], b))
+  a, b, c = s.call
+  rows.push(catch.call("catch a weak one with two", [a, b], make.call(weak, 10)))
+  a, b, c = s.call
+  pidgeot = make.call(mega_species, 50)
+  pidgeot.setItem(getConst(PBItems, mega_stone))
+  pidgeot.form = MultipleForms.call("getMegaForm", pidgeot)
+  r["mega"] = [pidgeot.isMega?, pidgeot.baseStats.inject(0) { |sum, stat| sum + stat }, ZStrong.total(pidgeot)]
+  rows.push(catch.call("catch beside a Mega", [a, pidgeot], b))
+  a, b, c = s.call
+  rows.push(gift.call("gift a third", [a, b], c))
+  a, b, c = s.call
+  rows.push(gift.call("gift a second", [a], b))
+  a, b, c = s.call
+  egg = make.call(strong[2], 1)
+  egg.eggsteps = 1
+  $Trainer.party = [a, b, egg]
+  said.clear
+  asked.clear
+  egg.eggsteps = 0
+  send(:pbHatch, egg)
+  r["hatch_pending"] = [ZStrong.pending.any? { |mon| mon.equal?(egg) }, in_party.call(egg)]
+  ZStrong.send_pending
+  rows.push(row.call("hatch a third", egg, ""))
+  a, b, c = s.call
+  baby = make.call(pre, 40)
+  rows.concat(evolve.call("evolve into a third", [a, b, baby], [baby], evolved))
+  a, b, c = s.call
+  baby = make.call(pre, 40)
+  rows.concat(evolve.call("evolve into a second", [a, baby], [baby], evolved))
+  a, b, c = s.call
+  baby = make.call(pre, 40)
+  rows.concat(evolve.call("evolution cancelled", [a, b, baby], [baby], nil))
+  a, b, c = s.call
+  first = make.call(pre, 40)
+  second = make.call(pre, 40)
+  rows.concat(evolve.call("two evolve at once", [a, first, second], [first, second], evolved))
+  a, b, c = s.call
+  settings["strongPerTeam"] = 1
+  rows.push(catch.call("catch a second with strongPerTeam 1", [a, make.call(weak, 10)], b))
+  settings.replace(settings_before)
+  a, b, c = s.call
+  settings["strongFrom"] = ZStrong.total(a) + 1
+  rows.push(catch.call("catch a third with strongFrom above the first", [a, b], c))
+  settings.replace(settings_before)
+  a, b, c = s.call
+  $PokemonGlobal.z_prison = true
+  rows.push(catch.call("catch a third in the prison", [a, b], c))
+  $PokemonGlobal.z_prison = prison_before
+  r["steps"] = rows
+  pc = lambda do |label, members, command, action|
+    $Trainer.party = members
+    said.clear
+    asked.clear
+    screen = PokemonStorageScreen.new(pc_scene, storage)
+    out = nil
+    (class << screen; self; end).send(:define_method, :z_strong_start_screen) { |given| out = action.call(self) }
+    screen.pbStartScreen(command)
+    [label, out, said.dup, asked.dup, $Trainer.party.size]
+  end
+  leave = lambda { |screen| [screen.pbConfirm(_INTL(ZStrong::LEAVE)), screen.pbConfirm(_INTL(ZStrong::MORE_CHANGES))] }
+  pcs = []
+  a, b, c = s.call
+  pcs.push(pc.call("organise with a third", [a, b, c], 2, leave))
+  pcs.push(pc.call("organise with two", [a, b], 2, leave))
+  pcs.push(pc.call("withdraw with a third", [a, b, c], 0, leave))
+  storage.pbStoreCaught(c)
+  slot = in_pc.call(c)
+  pcs.push(pc.call("withdraw a third", [a, b], 0, lambda { |screen| [screen.pbWithdraw(slot, nil), !in_pc.call(c).nil?] }))
+  pcs.push(pc.call("withdraw a second", [a, make.call(weak, 10)], 0, lambda { |screen| [screen.pbWithdraw(slot, nil), in_party.call(c)] }))
+  storage.pbStoreCaught(c)
+  slot = in_pc.call(c)
+  pcs.push(pc.call("organise: withdraw a third, then leave", [a, b], 2, lambda { |screen| [screen.pbWithdraw(slot, nil), screen.pbConfirm(_INTL(ZStrong::LEAVE))] }))
+  r["pc"] = pcs
+  PokemonStorageScreen.send(:alias_method, :z_check_start_screen, :pbStartScreen)
+  PokemonStorageScreen.send(:define_method, :pbStartScreen) do |command|
+    opened.push(command)
+    $Trainer.party.pop if opened.size == 2
+  end
+  begin
+    nets = []
+    [true, false].each do |jailed|
+      $PokemonGlobal.z_prison = jailed
+      a, b, c = s.call
+      $Trainer.party = [a, b, c]
+      opened.clear
+      said.clear
+      idle = ZNuzlocke.map_idle?
+      ZStrong.after_map
+      nets.push([jailed, idle, opened.dup, said.dup, $Trainer.party.size])
+    end
+    r["net"] = nets
+  ensure
+    PokemonStorageScreen.send(:alias_method, :pbStartScreen, :z_check_start_screen)
+  end
+ensure
+  Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
+  Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
+  Object.send(:alias_method, :z_strong_evolution_check, :z_check_evolution_check)
+  Object.send(:alias_method, :pbFadeOutIn, :z_check_fade_out_in)
+  Object.send(:private, :z_nicknames_enter_pokemon_name, :pbHatchAnimation, :z_strong_evolution_check, :pbFadeOutIn)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  PokemonEvolutionScene.send(:alias_method, :z_strong_evolution, :z_check_evolution)
+  $Trainer.party = saved_party
+  storage.maxBoxes.times do |b|
+    storage.maxPokemon(b).times { |i| storage[b, i] = nil if made.any? { |mon| mon.equal?(storage[b, i]) } }
+  end
+  storage.currentBox = box_before
+  settings.replace(settings_before)
+  $PokemonGlobal.z_prison = prison_before
+  $Trainer.owned = owned_before
+  $Trainer.seen = seen_before
+  ZStrong.pending.replace(pending_before)
+end
+r["party"] = [saved_party.size, $Trainer.party.size]
+r["left"] = made.count { |mon| $Trainer.party.any? { |member| member.equal?(mon) } }
+r
+"""
+
+
+def strong_picks() -> dict[str, Any]:
+    data = official_data()
+    settings = default_settings()["settings"]
+    low, high = settings["strongFrom"], settings["catchMax"]
+    species = data["species"]
+    totals = {(e["species"], e["form"]): sum(e["stats"]) for e in species}
+    plain = [e for e in species if e["form"] == 0 and not e["mega"] and not e["battle_only"]]
+    strong = [e["species"] for e in plain if low <= sum(e["stats"]) <= high][:3]
+    weak = next(e["species"] for e in plain if sum(e["stats"]) < low and not e["evolves_from"])
+    evolution = next(
+        (e["evolves_from"], e["species"])
+        for e in plain
+        if low <= sum(e["stats"]) <= high
+        and e["evolves_from"]
+        and totals[(e["evolves_from"], 0)] < low
+    )
+    stones = {(s["species"], s["form"]): s["stone"] for s in data["mega_stones"]}
+    mega = next(
+        (
+            e["species"],
+            stones[(e["species"], e["form"])],
+            sum(e["stats"]),
+            totals[(e["species"], 0)],
+        )
+        for e in species
+        if e["mega"]
+        and (e["species"], e["form"]) in stones
+        and low <= sum(e["stats"]) <= high
+        and totals[(e["species"], 0)] < low
+    )
+    return {
+        "low": low,
+        "high": high,
+        "limit": settings["strongPerTeam"],
+        "strong": strong,
+        "totals": [totals[(name, 0)] for name in strong],
+        "weak": weak,
+        "evolution": evolution,
+        "mega": mega,
+    }
+
+
+def strong_source(picks: dict[str, Any]) -> str:
+    pre, evolved = picks["evolution"]
+    mega_species, stone = picks["mega"][:2]
+    return (
+        STRONG_SOURCE.replace(
+            "{strong}", "[" + ", ".join(f":{name}" for name in picks["strong"]) + "]"
+        )
+        .replace("{weak}", picks["weak"])
+        .replace("{evolution}", f":{pre}, :{evolved}")
+        .replace("{mega}", f":{mega_species}, :{stone}")
+    )
+
+
+def strong_text(template: str, *values: Any) -> str:
+    for index, value in enumerate(values, start=1):
+        template = template.replace(f"{{{index}}}", str(value))
+    return template
+
+
+def check_strong_party(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, STRONG_LINE))
+    result.expect(count == 1, f"{count} '{STRONG_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    picks = strong_picks()
+    low, high, limit = picks["low"], picks["high"], picks["limit"]
+    line = eval_json(session, "ZStrong.line")
+    result.expect(
+        line == [low, high, limit],
+        f"the line read from the settings: strongFrom, catchMax, strongPerTeam {line}",
+    )
+    result.see(
+        f"strong {picks['strong']} ({picks['totals']}), weak {picks['weak']}, "
+        f"evolution {' → '.join(picks['evolution'])}, Mega {picks['mega'][0]} with {picks['mega'][1]}"
+    )
+    sent_before = len([x for x in bridge_log(session) if STRONG_SENT_LINE.search(x)])
+    read = eval_json(session, strong_source(picks))
+
+    def sent(name: str, box: str | None, cap: int = limit) -> str:
+        return strong_text(STRONG_SENT, name, box, cap, low, high)
+
+    rows: dict[str, list[list[Any]]] = {}
+    for row in read["steps"]:
+        rows.setdefault(row[0], []).append(row[1:])
+
+    def placed(label: str, index: int, party: bool, cap: int = limit) -> None:
+        out, name, in_party, box, said, asked, _ = rows[label][index]
+        if party:
+            result.expect(
+                in_party
+                and box is None
+                and not any(x.startswith(f"{name} fue enviado") for x in said),
+                f"{label}: {name} stays in the party ({out})",
+            )
+        else:
+            result.expect(
+                not in_party and box is not None and sent(name, box, cap) in said and not asked,
+                f"{label}: {name} sent to box {box!r} with the message, no question asked {asked}",
+            )
+
+    placed("catch a third", 0, False)
+    placed("catch a third into a full party", 0, False)
+    placed("catch a second", 0, True)
+    placed("catch a weak one with two", 0, True)
+    is_mega, mega_total, counted = read["mega"]
+    result.expect(
+        is_mega and mega_total == picks["mega"][2] and counted == picks["mega"][3],
+        f"a Mega {picks['mega'][0]} ({mega_total}) counts by its base form: {counted}",
+    )
+    placed("catch beside a Mega", 0, True)
+    placed("gift a third", 0, False)
+    placed("gift a second", 0, True)
+    pending, waiting = read["hatch_pending"]
+    result.expect(pending and waiting, "a hatch waits in the party until the map is idle")
+    placed("hatch a third", 0, False)
+    pre, evolved = picks["evolution"]
+    for label, index, party, species in (
+        ("evolve into a third", 0, False, evolved),
+        ("evolve into a second", 0, True, evolved),
+        ("evolution cancelled", 0, True, pre),
+        ("two evolve at once", 0, True, evolved),
+        ("two evolve at once", 1, False, evolved),
+    ):
+        result.expect(rows[label][index][0] == species, f"{label}: species {rows[label][index][0]}")
+        placed(label, index, party)
+    placed("catch a second with strongPerTeam 1", 0, False, 1)
+    raised = picks["totals"][0] + 1
+    counted = sum(1 for total in picks["totals"][:2] if raised <= total <= high)
+    joins = not (raised <= picks["totals"][2] <= high and counted >= limit)
+    placed("catch a third with strongFrom above the first", 0, joins)
+    placed("catch a third in the prison", 0, True)
+    leave, more = STRONG_LEAVE, STRONG_MORE_CHANGES
+    exit_refused = strong_text(STRONG_EXIT_REFUSED, limit, low, high)
+    withdraw_refused = strong_text(STRONG_WITHDRAW_REFUSED, limit, low, high)
+    expected_pc = {
+        "organise with a third": ([False, True], [exit_refused] * 2, []),
+        "organise with two": ([True, True], [], [leave, more]),
+        "withdraw with a third": ([True, True], [], [leave, more]),
+        "withdraw a third": ([False, True], [withdraw_refused], []),
+        "withdraw a second": ([True, True], [], []),
+        "organise: withdraw a third, then leave": ([True, False], [exit_refused], []),
+    }
+    for label, out, said, asked, size in read["pc"]:
+        want = expected_pc[label]
+        result.expect(
+            (out, said, asked) == want,
+            f"PC, {label}: answers {out}, said {said}, asked {asked} (party {size})",
+        )
+    over = strong_text(STRONG_OVER, limit, low, high)
+    for jailed, idle, opened, said, size in read["net"]:
+        if jailed:
+            result.expect(
+                not opened and not said, f"a third in the party in the prison: nothing ({opened})"
+            )
+        else:
+            result.expect(
+                idle and opened == [2, 2] and said == [over] * 2 and size == limit,
+                f"a third in the party on the idle map ({idle}): the message and the PC in Organise mode "
+                f"{opened}, until the party holds {size}",
+            )
+    lines = [x for x in bridge_log(session) if STRONG_SENT_LINE.search(x)][sent_before:]
+    hows = [match.group(3) for x in lines if (match := STRONG_SENT_LINE.search(x))]
+    want_hows = ["catch", "catch", "gift", *["evolution or hatch"] * 3, "catch"]
+    result.expect(hows == want_hows, f"{len(hows)} 'sent to box' log lines: {hows}")
+    before_party, after_party = read["party"]
+    result.expect(
+        before_party == after_party and read["left"] == 0,
+        f"party {before_party} → {after_party} put back, the check's Pokémon gone from party and PC",
+    )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -3716,6 +4147,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "captures": check_captures,
     "nicknames": check_nicknames,
     "autosave": check_autosave,
+    "strong-party": check_strong_party,
 }
 
 

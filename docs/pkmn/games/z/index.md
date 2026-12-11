@@ -26,7 +26,7 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 ## Explanation
 
 - [Runtime Design](explanation/runtime-design.md)
-- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked, official Gen 7 species and move data in play and on every screen, move descriptions included, every random Pokémon drawn fixed per save from official Gen 1–7 species in the settings' windows, no evolution outside them, the Nuzlocke's deaths, one capture per map, forced nicknames and the autosave after each event
+- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked, official Gen 7 species and move data in play and on every screen, move descriptions included, every random Pokémon drawn fixed per save from official Gen 1–7 species in the settings' windows, no evolution outside them, the Nuzlocke's deaths, one capture per map, forced nicknames, at most two strong Pokémon in the party and the autosave after each event
 
 ## How-to
 
