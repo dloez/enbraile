@@ -13,6 +13,8 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
+import { SettingsEditor } from "@/series/settings";
+import { type AdminSettings, adminSettings } from "../../shared/series-settings";
 import { type Game, gameList } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
 import { MOVE_RULE_LABELS, MOVE_RULES } from "../../shared/pool";
@@ -206,7 +208,7 @@ function shortName(name: string): string {
   return (name.split(/[\s-]+/).at(-1) ?? name).charAt(0).toUpperCase();
 }
 
-type Loaded = { series: AdminSeries; games: Game[]; players: Player[]; others: AdminSeries[] };
+type Loaded = { series: AdminSeries; games: Game[]; players: Player[]; others: AdminSeries[]; settings: AdminSettings };
 
 export function AdminSeriesPage() {
   const { id } = useParams({ from: "/admin/series/$id" });
@@ -215,8 +217,14 @@ export function AdminSeriesPage() {
 
   useEffect(() => {
     setLoaded(null);
-    Promise.all([api(`/admin/series/${id}`, adminSeries), api("/games", gameList), api("/players", playerList), api("/admin/series", adminSeriesList)]).then(
-      ([series, games, players, all]) => setLoaded({ series, games, players, others: all.filter((s) => s.id !== series.id) }),
+    Promise.all([
+      api(`/admin/series/${id}`, adminSeries),
+      api("/games", gameList),
+      api("/players", playerList),
+      api("/admin/series", adminSeriesList),
+      api(`/admin/series/${id}/settings`, adminSettings),
+    ]).then(
+      ([series, games, players, all, settings]) => setLoaded({ series, games, players, others: all.filter((s) => s.id !== series.id), settings }),
       (caught: unknown) => setError(message(caught)),
     );
   }, [id]);
@@ -235,7 +243,7 @@ export function AdminSeriesPage() {
   return <SeriesForm key={loaded.series.id} {...loaded} />;
 }
 
-function SeriesForm({ series: first, games, players, others }: Loaded) {
+function SeriesForm({ series: first, games, players, others, settings }: Loaded) {
   const navigate = useNavigate();
   const [series, setSeries] = useState(first);
   const [draft, setDraft] = useState<Draft>(() => draftOf(first));
@@ -468,6 +476,8 @@ function SeriesForm({ series: first, games, players, others }: Loaded) {
               <span className="text-[0.8125rem] text-muted-foreground">{t.movesNote}</span>
             </div>
           </section>
+
+          <SettingsEditor seriesId={series.id} first={settings} sectionClass={sectionClass} headingClass={headingClass} />
 
           <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} others={others} onChange={change} />
         </div>

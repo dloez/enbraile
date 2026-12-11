@@ -2,25 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); left is building it, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Hold series 2's rules as settings on the site
-
-Every number and switch of the rulebook becomes a setting the site holds as data: admins edit it, the series page draws each as what it is (a check, a number, a list), and the game reads it ([Discovery → Configuration](discovery.md#configuration), [Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)). Each setting is tagged live or at-new-game, and the set carries a version ([Discovery → The Package's Build](discovery.md#the-packages-build)).
-
-**Do:**
-- [ ] Define the settings structure once in `pkmn/site/shared/` with series 2's current values as defaults: death limit, shiny odds and rises (wild, egg), windows per badge, level caps, round gyms, gym rewards on offer, shop and crafting bans, Mega switches, points weights.
-- [ ] Store it per series, editable on an admin page, versioned on every change, with the change recorded as the rulebook asks.
-- [ ] Show it on the series page drawn from the data, beside the written rulebook.
-- [ ] Serve it as JSON for the game (the sync entry signs it), and write the same JSON as the package's default settings file so the game entries read every number from it.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; the admin page and series page driven through `verify-site`.
-- Human-run: an admin changes the death limit on the site; the series page shows the new number at once.
-- Reuse: the `series` table and its admin pages (`pkmn/site/api/_lib/schema.ts`).
-- Neighbors: the series page's rules view.
-- Forbidden: a rule's number written as a constant in game or site code instead of read from the settings.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Start a series 2 game from the package
 
 The package's first slice: a preloaded-Ruby layer over Pokémon Z v2.19 that a new game enters already set up for series 2, with no menus ([Discovery → The Package's Build](discovery.md#the-packages-build)).
@@ -39,7 +20,6 @@ The package's first slice: a preloaded-Ruby layer over Pokémon Z v2.19 that a n
 - Forbidden: an edit to `Scripts.rxdata`, PBS or compiled data; Ruby 1.9 syntax.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Hold series 2's rules as settings on the site
 
 ## Play on official Gen 7 data
 

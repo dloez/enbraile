@@ -10,6 +10,7 @@ import type { ItemIcons } from "../../shared/items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
+import type { SeriesSettings } from "../../shared/series-settings.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -108,6 +109,20 @@ export const series = sqliteTable(
     oneOf("series_ingestion", table.ingestion, INGESTION_MODES),
     oneOf("series_state", table.state, SERIES_STATES),
   ],
+);
+
+export const seriesSettings = sqliteTable(
+  "series_settings",
+  {
+    seriesId: text("series_id")
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    settings: json<SeriesSettings>("settings").notNull(),
+    changedBy: text("changed_by").references(() => user.id, { onDelete: "set null" }),
+    changedAt: stamp("changed_at").notNull().default(now),
+  },
+  (table) => [primaryKey({ columns: [table.seriesId, table.version] }), check("series_settings_version", sql`${table.version} >= 1`)],
 );
 
 export const seriesPlayer = sqliteTable(

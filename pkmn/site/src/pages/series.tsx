@@ -7,6 +7,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
+import { SettingsView } from "@/series/settings";
 import { SnapshotDownload } from "@/series/snapshot-download";
 import { WrappedEntry } from "@/series/wrapped-entry";
 import { SelectField } from "@/components/select-field";
@@ -84,6 +85,7 @@ export function SeriesPage() {
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
         <Trainers series={series} onChanged={reload} />
       </main>
+      <SettingsView held={series.settings} />
       <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />
     </>
   );

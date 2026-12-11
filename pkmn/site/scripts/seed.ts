@@ -12,13 +12,14 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, game, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, game, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
 import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
+import { DEFAULT_SETTINGS } from "../shared/series-settings.js";
 import type { Snapshot } from "../shared/snapshot.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
 import { pokemonKey } from "../shared/tags.js";
@@ -718,6 +719,15 @@ async function seedTheWrapped(): Promise<string | null> {
   return `${wrappedSeed.players.join(", ")} added to ${finishedSeries.name} with ${names.join(", ")}'s snapshots at ${wrappedSeed.milestones.join(", ")} varied from ${seedSnapshot.player}'s, and a finished live quiz of ${script.filter((s) => s.kind === "question").length} questions with its saved rank, which opens ${finishedSeries.name}'s Wrapped`;
 }
 
+async function seedTheSettings(): Promise<string | null> {
+  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
+  if (!row) return null;
+  const [held] = await db.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).limit(1);
+  if (held) return null;
+  await db.insert(seriesSettings).values({ seriesId: row.id, version: 1, settings: DEFAULT_SETTINGS, changedBy: null });
+  return `series 2's default settings as version 1`;
+}
+
 async function main() {
   requireLocal("seed");
 
@@ -734,12 +744,13 @@ async function main() {
   const seededFreeReplay = await seedTheFreeReplay();
   const seededTry = await seedTheTry();
   const seededFinished = await seedTheFinishedSeries();
+  const seededSettings = await seedTheSettings();
   const seededCup = await seedTheCup();
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
   );
 }
 

@@ -4,6 +4,7 @@ import { messages, type Messages } from "./i18n.js";
 type ChecklistText = { rules: string; game: string; milestone: string; finished: (series: string) => string };
 import { teamPool } from "./pool.js";
 import { exportReport } from "./snapshot.js";
+import { heldSettings } from "./series-settings.js";
 
 export const SCENES = ["night", "route"] as const;
 
@@ -141,6 +142,7 @@ export const seriesPage = seriesBanner.extend({
   ingestion,
   rules: z.string(),
   rulesEs: z.string(),
+  settings: heldSettings.nullable(),
   milestones: z.array(milestone),
   trainers: z.array(trainer),
   canDownload: z.boolean(),

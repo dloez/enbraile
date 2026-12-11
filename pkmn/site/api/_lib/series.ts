@@ -12,6 +12,7 @@ import { findShown, gameOf, mayUpload, milestonesOf, plays, savesSeenBy, trainer
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
+import { heldOf } from "./settings.js";
 
 const t = says({
   en: {
@@ -73,6 +74,7 @@ seriesRoutes.get("/:number", async (c) => {
     ingestion: row.ingestion,
     rules,
     rulesEs,
+    settings: await heldOf(row.id),
     milestones: await milestonesOf(row.id),
     trainers: (await trainersOf(row.id, user)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
