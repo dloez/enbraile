@@ -26,7 +26,7 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 ## Explanation
 
 - [Runtime Design](explanation/runtime-design.md)
-- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked
+- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked, and official Gen 7 species and move data in play
 
 ## How-to
 

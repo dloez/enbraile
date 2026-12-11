@@ -77,6 +77,12 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 
 **Touches:** `docs/pkmn/games/z/reference/runtime.md`
 
+### pkmn/site: say on the admin form that a finished series' settings still change
+
+The admin series form tells an admin of a finished series "Only the rules can still change." (`pkmn/site/src/pages/admin-series.tsx:73`, Spanish "Solo las reglas pueden cambiar aún." at `:135`). But the Settings section's Save settings works in any state: `SettingsEditor` is not gated on the state, and `PUT /api/admin/series/<id>/settings` (`api/_lib/settings.ts`) has no state check. That is what The pkmn Site → Series describes. Make both strings name the settings with the rules, and drive it through `verify-site`.
+
+**Touches:** `pkmn/site/src/pages/admin-series.tsx`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building

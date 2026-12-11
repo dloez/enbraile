@@ -107,18 +107,19 @@ Verified with `z state` in `20261210-235006` (`src/z/harness/state.py`).
 
 ## Package
 
-Verified on 2026-12-11 with package v1 ([Package Design](../explanation/package-design.md)): session `20261211-174309` (`z install --harness`, a new game with seed 4242 driven from the title past the carriage, with `Data/amadeus.dat` in the working copy, then `z check`), session `20261211-174101` (the same new game, ended by the save read below) and a launch of `Game.exe` after `z install`, with no bridge.
+Verified on 2026-12-11 with package v1 ([Package Design](../explanation/package-design.md)): session `20261211-174309` (`z install --harness`, a new game with seed 4242 driven from the title past the carriage, with `Data/amadeus.dat` in the working copy, then `z check`), session `20261211-174101` (the same new game, ended by the save read below), session `20261211-182333` (`z install --harness` at commit `8c61795`, which adds the official data, then the same new game with seed 4242 driven past the carriage with `Data/amadeus.dat` moved out of the working copy, as on a fresh install, then `z check`) and a launch of `Game.exe` after `z install`, with no bridge.
 
 | Item | Value | How verified |
 |------|-------|--------------|
-| Install | At tick 0: `package settings version 0 read from z_settings.json: 44 settings`, then `package v1 installed, settings version 0` | `bridge.log` |
+| Install | At tick 0: `package settings version 0 read from z_settings.json: 44 settings`, then `package v1 installed, settings version 0`; with the official data, `package official data applied: 896 species-forms, 624 moves` between the two | `bridge.log` |
 | `mainFunctionDebug` | A public method of `Object`: `Object.method_defined?` true, `private_method_defined?` false | `z eval` |
 | Window title | `System.set_window_title` exists; the window reads "Pokémon Z Randomlocke v1", with the bridge and without it | `z check package`; `(Get-Process).MainWindowTitle` of the bridge-less launch, 20 s after start, before it was killed |
 | Intro | After "¿El nombre es Zeta?" is answered Sí, the next screen is map 168's "SI EL JUEGO TE VA MUY RÁPIDO…" message at (9, 6), with `package new game set up` logged; no mode menu | `z press C`, `z shot` and `z state` |
 | Carriage | `package randomizer on: progressive true, semi-random false, starters [396, 816, 782]` and `package carriage random menu skipped`, once each; the player is left idle on map 66 | `bridge.log`; `z state` |
-| `z check` | `package`, `settings`, `modes` and `save-mark` all pass; the save read back holds 15 dumps, the mark 1, Set and Normal | `z check` |
+| Carriage without `Data/amadeus.dat` | S804 stays off, and the package still turns the randomizer on: the same two lines once each, the same starters `[396, 816, 782]`, S60 and S409 on, the player idle on map 66; the file is still absent afterwards | `bridge.log`; `z state`; `z eval` of S804 and `File.exist?("Data/amadeus.dat")`, session `20261211-182333` |
+| `z check` | `package`, `settings`, `modes` and `save-mark` all pass; the save read back holds 15 dumps, the mark 1, Set and Normal. In session `20261211-182333` all five pass, `official` included: `896 species-forms read in game against the data file, 0 differ`, `624 moves read in game against the data file, 0 differ`, Pikachu Electric, Greninja Water/Dark, Strength type 0 with function 000 and effect chance 0, Rock Slide type 5 with function 00F and effect chance 30, both classes defined, and one `package official data applied` log line | `z check` |
 | The game's `Marshal.load` | On a load error it shows the error as a message box (`p [$!.class, $!.message, $!.backtrace]`), then answers the rest of the file instead of raising (`050_SpriteWindow.rb:1743`); reading a save until `EOFError` therefore stops the game on a dialog, and every further load at the end shows another | Session `20261211-174101`: a first save-mark check read until `EOFError` and the game showed `[EOFError, "end of file reached", …]` |
 
 ## Not Yet Checked on v2.19
 
-The package's carriage without `Data/amadeus.dat` (the branch is caught on the code's reading whatever S804 holds, but only the run with the file was made). Battles (the battle hook, its payloads and events), speed presets and their rates, owner input recording, replay, the pause and the `controles_cambiados` condition the game puts on switch 325 after a load, which the snapshot restore sets unconditionally as Wonder's did.
+Battles (the battle hook, its payloads and events), speed presets and their rates, owner input recording, replay, the pause and the `controles_cambiados` condition the game puts on switch 325 after a load, which the snapshot restore sets unconditionally as Wonder's did.
