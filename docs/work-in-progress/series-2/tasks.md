@@ -8,7 +8,8 @@ Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns withou
 
 **Do:**
 - [ ] Confirm in game that a nest's event starts no fight under the package and what it leaves on.
-- [ ] Make every `pbBossFight` run under the package with the randomizer off for the fight, as the 17 story events already do, so each nest fights the Pokémon Z scripts for it and gives its items; the 17 story fights stay as they are.
+- [ ] Make every `pbBossFight` run under the package with the randomizer off for the fight, as the 17 story events already do, so each nest fights the Pokémon Z scripts for it; the 17 story fights stay as they are.
+- [ ] Give the nest's items after the fight with the randomizer back on, every one of them drawn through the random item pool and its bans (the event's `pbItemBall` and its `pbReceiveItem` draws alike), and report no event the run's points count for beating a nest.
 - [ ] See in game whether a nest's Pokémon can be caught; if it can, queue that as a question, since some are Gen 8 or later.
 - [ ] Add a `z check` that a nest's fight starts with its scripted species and that its switches are off after it; describe the mechanism in Package Design.
 
