@@ -65,6 +65,7 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **At the cap of 6 shinies nothing rolls shiny,** wild, gift and starter Pokémon as eggs, so there is no seventh to refuse. _(owner, 2026-12-11)_
 - **The package enforces the Mega Evolution switch and the one of each competitive item bought; one Mega Evolution per battle stays a rule the players honour.** _(owner, 2026-12-11)_
 - **The battles' points, the total standings and series 2's cup are built on the site with the rest of series 2, and the cup's six and four become settings.** _(owner, 2026-12-11)_
+- **The Alpha nests are fought in series 2, with the Pokémon Pokémon Z scripts for each.** Pokémon Z's randomizer skips 25 of its 42 boss fights, the nests; the package brings them back as the story's bosses already run, with the randomizer off for the fight. _(owner, 2026-12-11; the scripted Pokémon rather than a drawn one is Claude's reading of "enable the fights")_
 
 ## Open
 
