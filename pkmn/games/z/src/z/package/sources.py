@@ -8,6 +8,7 @@ PRELOAD_ORDER = (
     "z_official.rb",
     "z_draw.rb",
     "z_evolution.rb",
+    "z_random.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"
@@ -93,7 +94,7 @@ def official_source() -> bytes:
     ]
     lines = ["module ZOfficialData", "  SPECIES = ["]
     lines += [f"    {ruby_literal(row)}," for row in species]
-    lines += ["  ]", "  MOVES = ["]
+    lines += ["  ]", f"  ABILITIES = {ruby_literal(data['abilities'])}", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]
     lines += ["  ]", "  DRAWS = ["]
     lines += [f"    {ruby_literal(row)}," for row in draws]

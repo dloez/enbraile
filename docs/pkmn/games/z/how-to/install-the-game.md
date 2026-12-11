@@ -38,6 +38,6 @@ The first run copies the archive into `game/archives/` if it is not there, unpac
 
 ## Verification
 
-- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 19 unchanged`.
+- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 21 unchanged`.
 - `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 1.
 - The game window's title is "Pokémon Z Randomlocke v1"; with `--plain` it is "Pokemon Z".

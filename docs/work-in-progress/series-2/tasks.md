@@ -22,25 +22,6 @@ Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns withou
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
-## Randomize abilities, moves and items within the rules
-
-Z's per-species random abilities and moves draw only from official Gen 1–7 ones; item balls never give what the rules ban; the Advanced Pokédex shows the run's abilities and moves ([Discovery → The Package's Build](discovery.md#the-packages-build)).
-
-**Do:**
-- [ ] Filter the random ability and move pools to the official Gen 1–7 lists, the TMs' random moves included ([Randomizer → What It Randomizes](../../pkmn/games/z/reference/randomizer.md#what-it-randomizes)).
-- [ ] Keep Poción Brillante, vitamins and IV and EV items out of the random item pool; found mints stay.
-- [ ] Make the Advanced Pokédex read the save's random abilities and level-up moves.
-- [ ] Add `z check` runs for the three.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: the owner opens a caught Pokémon's Advanced Pokédex page and sees the abilities its summary shows.
-- Reuse: `$PokemonGlobal.random_abs_pokemon` and `random_moves`; the official data file.
-- Neighbors: Añil's ability exclusions.
-- Forbidden: none.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Add the official abilities and Double Iron Bash's flinch Z lacks
 
 Every official ability a species-form has in Gen 7 works in the game, and Double Iron Bash flinches 30% of the time as it does officially, so the species-forms that keep Z's own ability list or lack one ability get their official ones ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
@@ -59,7 +40,6 @@ Every official ability a species-form has in Gen 7 works in the game, and Double
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Randomize abilities, moves and items within the rules
 
 ## Fit long move descriptions on the summary and the relearner
 

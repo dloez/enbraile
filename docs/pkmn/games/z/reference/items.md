@@ -60,6 +60,7 @@ Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game f
 | Wings | Pluma Vigor … Pluma Ímpetu (+1 EV, 300): Ciudad Relieve (map 133 event 5) and Hospicio Acrílico (map 26 event 4, on S380 "Plumanegra Acrilico") | Game data |
 | Power items | Pesa Recia … Franja Recia: Casa de Entrenamiento (map 155 event 3) and Pueblo Acrílico (map 25 event 42, on S495 "Mario y Luigi") | Game data |
 | Pokésencia Refinada | `POKESENCIAREFINADA`, item 675, 100,000: "Aumenta los Puntos de Esfuerzo del Pokémon en todas las estadísticas y no se consume al usarla". No event names it, and of the scripts only its handler and the randomizer's lists do | Game data |
+| Imbuida stones | Piedra Fuego, Agua, Hoja, Trueno, Lunar, Solar, Alba, Día and Noche Imbuida (`FIRESTONEIMBUIDA` … `DUSKSTONEIMBUIDA`, items 847–855, 40,000): evolve a Pokémon as the plain stone does and raise each of its IVs by 7, to at most 31 each and 186 in all (`116_PItem_ItemEffects.rb:784`–`821`); crafting makes them ([Crafting](#crafting)) | Game data |
 
 ## Crafting
 

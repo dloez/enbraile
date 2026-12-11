@@ -10,6 +10,8 @@ module ZPackage
                "Vuelve a descargar el juego de la Randomlocke."
   EVOLUTION_ERROR = "Error del paquete de la Randomlocke: no se pudieron limitar las evoluciones (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
+  RANDOM_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar el modo random (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -66,6 +68,7 @@ module ZPackage
     apply_official_data
     prepare_draw
     limit_evolutions
+    limit_random_pools
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -105,6 +108,13 @@ module ZPackage
   rescue Exception => error
     log_exception("evolutions", error)
     raise sprintf(EVOLUTION_ERROR, error.message)
+  end
+
+  def self.limit_random_pools
+    ZRandom.install
+  rescue Exception => error
+    log_exception("random pools", error)
+    raise sprintf(RANDOM_ERROR, error.message)
   end
 
   def self.applied?

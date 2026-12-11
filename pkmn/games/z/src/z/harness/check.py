@@ -77,6 +77,92 @@ STATS_SHOWN = (0, 1, 2, 4, 5, 3)
 NOT_ON_BUTTONS = frozenset({"STRUGGLE"})
 CUT_MACHINE = "HM01"
 
+RANDOM_LINE = "package random pools held to the rules"
+RANDOM_BUILT = 30
+RANDOM_ABILITY_DRAWS = 1000
+RANDOM_MOVE_DRAWS = 300
+RANDOM_REFRESH_TYPES = ("WATER", "FAIRY", "STEEL", "ROCK", "POISON")
+RANDOM_ITEM_DRAWS = 3000
+RANDOM_HELD_DRAWS = 1000
+RANDOM_BALL_DRAWS = 500
+BANNED_ITEMS = (
+    "SHINYZADOR",
+    "HPUP",
+    "PROTEIN",
+    "IRON",
+    "CALCIUM",
+    "ZINC",
+    "CARBOS",
+    "SUPERHPUP",
+    "SUPERPROTEIN",
+    "SUPERIRON",
+    "SUPERCALCIUM",
+    "SUPERZINC",
+    "SUPERCARBOS",
+    "HEALTHWING",
+    "MUSCLEWING",
+    "RESISTWING",
+    "GENIUSWING",
+    "CLEVERWING",
+    "SWIFTWING",
+    "POKESENCIA",
+    "POKESENCIAREFINADA",
+    "POMEGBERRY",
+    "KELPSYBERRY",
+    "QUALOTBERRY",
+    "HONDEWBERRY",
+    "GREPABERRY",
+    "TAMATOBERRY",
+    "MACHOBRACE",
+    "POWERWEIGHT",
+    "POWERBRACER",
+    "POWERBELT",
+    "POWERLENS",
+    "POWERBAND",
+    "POWERANKLET",
+    "SCapsula",
+    "ACapsula",
+    "DCapsula",
+    "AECapsula",
+    "DECapsula",
+    "VCapsula",
+    "CHAPADORADA",
+    "FIRESTONEIMBUIDA",
+    "WATERSTONEIMBUIDA",
+    "LEAFSTONEIMBUIDA",
+    "THUNDERSTONEIMBUIDA",
+    "MOONSTONEIMBUIDA",
+    "SUNSTONEIMBUIDA",
+    "DAWNSTONEIMBUIDA",
+    "SHINYSTONEIMBUIDA",
+    "DUSKSTONEIMBUIDA",
+)
+MINTS = (
+    "HASTYMINT",
+    "MILDMINT",
+    "IMPISHMINT",
+    "JOLLYMINT",
+    "RASHMINT",
+    "GENTLEMINT",
+    "BRAVEMINT",
+    "CAREFULMINT",
+    "ADAMANTMINT",
+    "LAXMINT",
+    "SASSYMINT",
+    "LONELYMINT",
+    "NAIVEMINT",
+    "QUIETMINT",
+    "TIMIDMINT",
+    "MODESTMINT",
+    "BOLDMINT",
+    "NAUGHTYMINT",
+    "RELAXEDMINT",
+    "CALMMINT",
+    "SERIOUSMINT",
+)
+DEX_BUILT = 12
+DEX_FORMS = (("RAICHU", 1), ("VULPIX", 1), ("MEOWTH", 1), ("ROTOM", 1))
+
 EVOLUTION_FORM_FIELDS = ("type1", "type2", "getBaseStats", "getAbilityList")
 EVOLUTION_FORM_SOURCES = (("BURMY", 1), ("BURMY", 2), ("PONYTA", 1), ("SLOWPOKE", 1))
 EVOLUTION_CONTROL_STEP = 12
@@ -92,6 +178,9 @@ GROUPS = {
         "draw",
         "screens",
         "evolutions",
+        "random-pools",
+        "random-items",
+        "advanced-dex",
     )
 }
 
@@ -833,9 +922,9 @@ begin
     if form == 0
       advanced.instance_variable_set(:@species, id)
       advanced.instance_variable_set(:@infoPages, 3)
-      lines = advanced.getInfo
+      lines = advanced.respond_to?(:z_random_get_info) ? advanced.z_random_get_info : advanced.getInfo
       info = [advanced.instance_variable_get(:@type1), advanced.instance_variable_get(:@type2),
-              lines[2][1], [lines[2][3], lines[2][4], lines[2][5]].compact.join(" ")]
+              lines[2][1]]
     end
     rows.push([name, form, shown, info])
   end
@@ -936,18 +1025,10 @@ def shown_power(power: int) -> str:
 def check_screen_species(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
     entries = {(entry["species"], entry["form"]): entry for entry in data["species"]}
     type_id = constant_ids(session, "PBTypes", {t for e in entries.values() for t in e["types"]})
-    ability_names = dict(
-        eval_json(
-            session,
-            f"{ruby_list(sorted({a for e in entries.values() for a in e['abilities'] or []}))}"
-            ".map { |name| [name, PBAbilities.getName(getConst(PBAbilities, name))] }",
-        )
-    )
     screens = ("summary", "relearner", "PC", "Pokédex", "battle data box")
     wrong: list[str] = []
     read = 0
     advanced = 0
-    abilities_short: list[str] = []
     for batch in batches(list(entries), SCREEN_SPECIES_BATCH):
         for name, form, shown, info in eval_json(session, screen_species_source(batch)):
             read += 1
@@ -960,27 +1041,19 @@ def check_screen_species(session: Session, result: CheckResult, data: dict[str, 
             if info is None:
                 continue
             advanced += 1
-            type1, type2, stats_line, abilities_line = info
+            type1, type2, stats_line = info
             if shown_types([type1, type2]) != wanted:
                 mismatch(result, wrong, f"{label} Advanced Pokédex types {[type1, type2]}")
             stats = entry["stats"]
             wanted_stats = [*(stats[index] for index in STATS_SHOWN), sum(stats)]
             if [int(n) for n in re.findall(r"\d+", stats_line)] != wanted_stats:
                 mismatch(result, wrong, f"{label} Advanced Pokédex {stats_line!r}, data {stats}")
-            regular = [ability_names[a] for a in entry["abilities"] or []]
-            if any(ability not in abilities_line for ability in regular):
-                abilities_short.append(label)
     result.expect(
         not wrong and read == len(entries),
         f"{read} species-forms on the summary, relearner, PC, Pokédex entry and battle data box, "
         f"and {advanced} "
         f"base forms' types and base stats on the Advanced Pokédex, against the data file, "
         f"{len(wrong)} differ",
-    )
-    result.see(
-        f"Advanced Pokédex abilities missing an official regular ability for "
-        f"{len(abilities_short)} base forms (it reads the words as bytes; the run's abilities "
-        f"are the Advanced Pokédex's own entry), e.g. {', '.join(abilities_short[:5])}"
     )
 
 
@@ -1241,6 +1314,265 @@ def check_evolutions(session: Session, result: CheckResult) -> None:
     )
 
 
+RANDOM_STAND_IN_SOURCE = """
+stand_in = lambda do |id|
+  mon = PokeBattle_Pokemon.allocate
+  mon.instance_variable_set(:@species, id)
+  mon.instance_variable_set(:@form, 0)
+  mon.forceForm(0)
+  mon.instance_variable_set(:@personalID, 0)
+  mon
+end
+"""
+
+
+def random_pools_source() -> str:
+    types = ", ".join(f":{name}" for name in RANDOM_REFRESH_TYPES)
+    return f"""{RANDOM_STAND_IN_SOURCE}
+pidgey = getConst(PBSpecies, :PIDGEY)
+{RANDOM_BUILT}.times {{ PokeBattle_Pokemon.new(pidgey, 30).ability }}
+stored_abilities = []
+(($PokemonGlobal.random_abs_pokemon) || {{}}).each_value do |forms|
+  forms.each_value {{ |list| list.each {{ |ability, _| stored_abilities.push(ability) }} }}
+end
+stored_moves = []
+(($PokemonGlobal.random_moves) || {{}}).each_value do |forms|
+  forms.each_value {{ |list| list.each {{ |_, move| stored_moves.push(move) }} }}
+end
+mon = stand_in.call(pidgey)
+drawn = Array.new({RANDOM_ABILITY_DRAWS}) {{ mon.generate_random_ability }}
+game_drawn = Array.new({RANDOM_ABILITY_DRAWS}) {{ mon.z_random_generate_random_ability }}
+level_moves = []
+{RANDOM_MOVE_DRAWS}.times do
+  level_moves.push(mon.send(:find_valid_move, true, 70, false, []))
+  level_moves.push(mon.send(:find_valid_move, false, 0, false, []))
+  level_moves.push(mon.send(:find_valid_move, false, 0, false, [], [{types}]))
+end
+tm_moves = []
+{RANDOM_MOVE_DRAWS}.times do
+  tm_moves.push(mon.send(:find_valid_move, true, 70, true))
+  tm_moves.push(mon.send(:find_valid_move, false, 0, true))
+end
+refused = []
+game_refused = []
+(1..PBMoves.maxValue).each do |move|
+  refused.push(move) if mon.send(:invalid_move?, false, move)
+  game_refused.push(move) if mon.send(:z_random_invalid_move?, false, move)
+end
+[($PokemonGlobal.random_abs_pokemon || {{}}).size, ($PokemonGlobal.random_moves || {{}}).size,
+ stored_abilities, stored_moves, (($PokemonGlobal.tm_moves) || {{}}).values, drawn, game_drawn,
+ level_moves, tm_moves, PBMoves.maxValue, refused, game_refused]
+"""
+
+
+def check_random_pools(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, RANDOM_LINE))
+    result.expect(count == 1, f"{count} '{RANDOM_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && random_enabled?") is not True:
+        raise CheckError("no game set up by the package with its randomizer on is loaded")
+    data = official_data()
+    ability_ids = constant_ids(session, "PBAbilities", set(data["abilities"]))
+    move_ids = constant_ids(session, "PBMoves", {entry["move"] for entry in data["moves"]})
+    abilities = {value for value in ability_ids.values() if value is not None}
+    moves = {value for value in move_ids.values() if value is not None}
+    result.expect(
+        len(abilities) == len(data["abilities"]) and len(moves) == len(data["moves"]),
+        f"{len(abilities)} official abilities and {len(moves)} official moves resolved in game",
+    )
+    (
+        ability_species,
+        move_species,
+        stored_abilities,
+        stored_moves,
+        tm_moves,
+        drawn,
+        game_drawn,
+        level_moves,
+        machine_moves,
+        max_move,
+        refused,
+        game_refused,
+    ) = eval_json(session, random_pools_source())
+
+    def outside(values: list[int], allowed: set[int]) -> list[int]:
+        return sorted({value for value in values if value not in allowed})
+
+    for label, values, allowed, required in (
+        (
+            f"abilities kept in the save for {ability_species} species",
+            stored_abilities,
+            abilities,
+            True,
+        ),
+        (f"level-up moves kept in the save for {move_species} species", stored_moves, moves, True),
+        ("TMs' moves kept in the save", tm_moves, moves, False),
+        (f"{len(drawn)} random abilities drawn", drawn, abilities, True),
+        (f"{len(level_moves)} random level-up moves drawn", level_moves, moves, True),
+        (f"{len(machine_moves)} random TM moves drawn", machine_moves, moves, True),
+    ):
+        wrong = outside(values, allowed)
+        result.expect(
+            (bool(values) or not required) and not wrong,
+            f"{label}: {len(values)}, {len(set(values))} distinct, {len(wrong)} not official"
+            + (f": {wrong[:SHOWN_MISMATCHES]}" if wrong else ""),
+        )
+    game_outside = outside(game_drawn, abilities)
+    result.expect(
+        bool(game_outside),
+        f"Z's own ability draw, unfiltered: {len(game_outside)} abilities not official "
+        f"in {len(game_drawn)} draws",
+    )
+    refused_set = set(refused)
+    game_refused_set = set(game_refused)
+    unofficial = set(range(1, max_move + 1)) - moves
+    let_in = sorted(unofficial - refused_set)
+    changed = sorted(move for move in moves if (move in refused_set) != (move in game_refused_set))
+    result.expect(
+        not let_in and not changed,
+        f"move ids 1-{max_move}: {len(unofficial)} not official, {len(unofficial - game_refused_set)} "
+        f"of them allowed by Z's own move check, {len(let_in)} by the package's; "
+        f"{len(changed)} official moves judged differently",
+    )
+
+
+def random_items_source() -> str:
+    return f"""
+banned = {ruby_list(list(BANNED_ITEMS))}.map {{ |name| getConst(PBItems, name) }}
+mints = {ruby_list(list(MINTS))}.map {{ |name| getConst(PBItems, name) }}
+drawn = Array.new({RANDOM_ITEM_DRAWS}) {{ RandomizedChallenge.random_item }}
+held = Array.new({RANDOM_HELD_DRAWS}) {{ RandomizedChallenge.held_item }}
+balls = Array.new({RANDOM_BALL_DRAWS}) {{ RandomizedChallenge.determine_random_item(getConst(PBItems, :POTION)) }}
+banned.each {{ |item| balls.push(RandomizedChallenge.determine_random_item(item)) if item }}
+[banned, mints,
+ banned.map {{ |item| item && RandomizedChallenge.z_random_unrandomizable_item?(item) }},
+ banned.map {{ |item| item && RandomizedChallenge.excluded_item?(item) }},
+ banned.map {{ |item| item && RandomizedChallenge.z_random_excluded_item?(item) }},
+ mints.map {{ |item| item && RandomizedChallenge.excluded_item?(item) }},
+ drawn, held, balls]
+"""
+
+
+def check_random_items(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
+        raise CheckError("no game set up by the package with random items on is loaded")
+    banned, mints, game_kept, excluded, game_excluded, mints_excluded, drawn, held, balls = (
+        eval_json(session, random_items_source())
+    )
+    missing = [name for name, item in zip(BANNED_ITEMS, banned, strict=True) if item is None]
+    missing += [name for name, item in zip(MINTS, mints, strict=True) if item is None]
+    result.expect(not missing, f"{len(BANNED_ITEMS)} banned items and {len(MINTS)} mints in game")
+    let_in = [name for name, out in zip(BANNED_ITEMS, excluded, strict=True) if out is not True]
+    game_let_in = [name for name, out in zip(BANNED_ITEMS, game_excluded, strict=True) if not out]
+    result.expect(
+        not let_in,
+        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins and IV and EV items kept out of the random "
+        f"item pool, {len(game_let_in)} of them let in by Z's own list"
+        + (f"; let in: {', '.join(let_in)}" if let_in else ""),
+    )
+    result.see(
+        f"Z itself never swaps an item ball holding "
+        f"{', '.join(n for n, kept in zip(BANNED_ITEMS, game_kept, strict=True) if kept)}"
+    )
+    kept_out = [name for name, out in zip(MINTS, mints_excluded, strict=True) if out]
+    result.expect(not kept_out, f"{len(MINTS)} mints left in the random item pool")
+    banned_ids = {item for item in banned if item is not None}
+    for label, values in (
+        ("random items", drawn),
+        ("random held items", held),
+        (f"item balls' replacements, of a Poción and of each of the {len(BANNED_ITEMS)}", balls),
+    ):
+        wrong = sorted({value for value in values if value in banned_ids})
+        result.expect(
+            not wrong,
+            f"{len(values)} {label}, {len(set(values))} distinct, {len(wrong)} banned"
+            + (f": {wrong}" if wrong else ""),
+        )
+
+
+def advanced_dex_source() -> str:
+    pairs = ", ".join(f"[{json.dumps(name)}, {form}]" for name, form in DEX_FORMS)
+    return f"""{RANDOM_STAND_IN_SOURCE}
+scene = AdvancedPokedexScene.new
+pidgey = getConst(PBSpecies, :PIDGEY)
+read = lambda do |id, form|
+  owned = $Trainer.owned[id]
+  last = $Trainer.formlastseen[id]
+  begin
+    $Trainer.owned[id] = true
+    $Trainer.formlastseen[id] = [0, form]
+    scene.pbStartScene(id)
+    info = scene.instance_variable_get(:@infoArray)
+    shown = [info[2][3], info[2][4], info[2][5], scene.instance_variable_get(:@levelMovesArray)]
+    scene.pbEndScene
+  ensure
+    $Trainer.owned[id] = owned
+    $Trainer.formlastseen[id] = last
+  end
+  base = stand_in.call(id)
+  base.instance_variable_set(:@form, form)
+  base.forceForm(form)
+  shown.push(base.getAbilityList.map {{ |ability, index| [PBAbilities.getName(ability), index] }})
+  shown.push(base.getMoveList.map {{ |at, move| [at, PBMoves.getName(move)] }})
+  shown
+end
+rows = Array.new({DEX_BUILT}) do
+  mon = PokeBattle_Pokemon.new(pidgey, 20)
+  [getConstantName(PBSpecies, mon.species), mon.form, PBAbilities.getName(mon.ability),
+   mon.moves.select {{ |move| move.id > 0 }}.map {{ |move| PBMoves.getName(move.id) }}] +
+    read.call(mon.species, mon.form)
+end
+[{pairs}].each do |name, form|
+  rows.push([name, form, nil, []] + read.call(getConst(PBSpecies, name), form))
+end
+rows
+"""
+
+
+def check_advanced_dex(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied? && random_enabled?") is not True:
+        raise CheckError("no game set up by the package with its randomizer on is loaded")
+    entries = {
+        entry["species"]: entry for entry in official_data()["species"] if entry["form"] == 0
+    }
+    official_names = dict(
+        eval_json(
+            session,
+            f"{ruby_list(sorted({a for e in entries.values() for a in e['abilities'] or []}))}"
+            ".map { |name| [name, PBAbilities.getName(getConst(PBAbilities, name))] }",
+        )
+    )
+    rows = eval_json(session, advanced_dex_source())
+    same_as_official = 0
+    for species, form, ability, known, *shown, level, abilities, moves in rows:
+        regular = [name for name, index in abilities if index < 2]
+        hidden = [name for name, index in abilities if index >= 2]
+        wanted = [
+            f"HABILIDADES: {', '.join(regular)}",
+            f"HABILIDAD OCULTA: {', '.join(hidden)}" if hidden else None,
+            None,
+        ]
+        wanted_level = [f"{at:02d} {name}" for at, name in moves]
+        listed = [name for line in shown if line for name in line.split(": ", 1)[1].split(", ")]
+        result.expect(
+            shown == wanted and level == wanted_level,
+            f"{species} form {form}: Advanced Pokédex {' / '.join(line for line in shown if line)}, "
+            f"{len(level)} level-up moves, as the save's random lists",
+        )
+        if ability is not None:
+            result.expect(
+                ability in listed, f"{species} form {form}: its ability {ability} is listed"
+            )
+        missing = [name for name in known if name not in {n for _, n in moves}]
+        result.expect(not missing, f"{species} form {form}: its moves {known} are in the list")
+        entry = entries.get(species)
+        if form == 0 and entry and regular == [official_names[a] for a in entry["abilities"] or []]:
+            same_as_official += 1
+    result.see(
+        f"{same_as_official} of {len(rows)} species list their official regular abilities "
+        f"(the run's are random)"
+    )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -1251,6 +1583,9 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "draw-reload": check_draw_reload,
     "screens": check_screens,
     "evolutions": check_evolutions,
+    "random-pools": check_random_pools,
+    "random-items": check_random_items,
+    "advanced-dex": check_advanced_dex,
 }
 
 

@@ -571,6 +571,32 @@ def build_species(pbs: Path, report: Reporter) -> list[dict[str, Any]]:
     return entries
 
 
+def build_abilities(pbs: Path, report: Reporter) -> list[str]:
+    rows = parse_rows(pbs / "abilities.txt")
+    z_abilities = {row[1]: row[2] for row in rows}
+    number_of = {row[1]: int(row[0]) for row in rows}
+    official = {
+        row["id"]: row["identifier"]
+        for row in fetch_csv("abilities")
+        if row["is_main_series"] == "1" and int(row["generation_id"]) <= LAST_GENERATION
+    }
+    symbol_of = resolve_names(official, "ability_names", "ability_id", z_abilities, {})
+    unresolved = [
+        name
+        for ability, name in official.items()
+        if symbol_of[ability] is None and name not in ABSENT_ABILITIES
+    ]
+    if unresolved:
+        raise OfficialDataError(f"unresolved: abilities {', '.join(sorted(unresolved))}")
+    held = sorted(
+        (symbol for symbol in symbol_of.values() if symbol is not None), key=number_of.__getitem__
+    )
+    if len(set(held)) != len(held):
+        raise OfficialDataError("two official abilities resolve to one Z ability")
+    report(f"{len(held)} of {len(official)} official Gen 1-7 abilities held by Z")
+    return held
+
+
 def take_showdown_species(
     pokemon: dict[str, dict[str, str]],
     paired: dict[str, tuple[str, int]],
@@ -846,6 +872,7 @@ def data_text(data: dict[str, Any]) -> str:
         f'{{\n "pokeapi": {json.dumps(data["pokeapi"])},\n'
         f' "pkmn_dex": {json.dumps(data["pkmn_dex"])},\n'
         f' "species": [\n{rows("species")}\n ],\n'
+        f' "abilities": {json.dumps(data["abilities"])},\n'
         f' "moves": [\n{rows("moves")}\n ]\n}}\n'
     )
 
@@ -855,6 +882,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
         "species": build_species(DEFAULT_PBS, report),
+        "abilities": build_abilities(DEFAULT_PBS, report),
         "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
     }
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
