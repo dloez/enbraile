@@ -22,6 +22,24 @@ Z's species draw is patched to the rules and made fixed per save ([Discovery →
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
 
+## Show official data on every screen of the game
+
+Everything the game shows about a species or a move matches the official Gen 7 data the package plays on (owner, 2026-12-11), which reverses Package Design's choice to leave move descriptions as Z ships them ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)): Cut and the other moves that lost Hemorragia still describe it, and no screen but the summary and the battle has been looked at.
+
+**Do:**
+- [ ] Build each official move's Spanish description from PokeAPI at the pinned commit into `data/official.json` and apply it at load; rewrite the Package Design decision, dated.
+- [ ] Walk every screen that shows species or move data (Pokédex pages, summary, battle, move relearner, TM and item descriptions, the PC) and add `z check` runs that read what each shows against the data file; fix what reads a cached or written value.
+- [ ] List in Package Design what still cannot match without new effect code (the species-forms keeping Z's abilities because Z lacks theirs, Double Iron Bash's flinch), with the abilities and effects missing, and queue it.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: the owner reads Cut's description in game and finds no Hemorragia.
+- Reuse: the official data build (`src/z/package/official.py`) and `z check official`.
+- Neighbors: the Advanced Pokédex in "Randomize abilities, moves and items within the rules".
+- Forbidden: a description or value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
 ## Block evolutions outside official Gen 1–7
 
 The rulebook allows no evolution into Gen 8 or later and none of Pokémon Z's own species (package) ([Series 2 Rules → The Game](../../pkmn/series/2/reference/rules.md#the-game)), but Z keeps evolutions from official Gen 1–7 species into Gen 8 and later ones, such as Primeape into Annihilape, Scyther into Kleavor, Sneasel into Sneasler, Ursaring into Ursaluna, Girafarig into Farigiraf, Bisharp into Kingambit and Meowth into Perrserker ([Changes to Official Data → Evolutions](../../pkmn/games/z/reference/official-data.md#evolutions)). Añil's mod blocks evolutions out of its allow-list by wrapping the evolution check so a target not allowed answers nothing and the next evolution is tried ([Randomlocke Design → Applying the Caps](../../pkmn/games/anil/explanation/randomlocke-design.md#applying-the-caps)).
