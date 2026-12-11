@@ -2,23 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Hide which Mega Stone the gym reward gives
-
-The gym reward menu names the stone it would give ([Package Design → Gym Rewards](../../pkmn/games/z/explanation/package-design.md#gym-rewards)); the player is to learn which stone it is only after choosing it (owner, 2026-12-12; [Series 2 Rules → Gym Rewards](../../pkmn/series/2/reference/rules.md#gym-rewards)).
-
-**Do:**
-- [ ] Offer the stone in the menu and its confirmation without its name or its species, and name it only when it is given; rewrite the Package Design decision that names it, dated.
-- [ ] Extend `z check gym-rewards` so that no text the menu or its confirmation shows holds the stone's or its species' name.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check gym-rewards`.
-- Human-run: the owner sees "a Mega Stone" in the menu at gym 7 or later and learns which only after picking it.
-- Reuse: the reward menu (`ruby/z_rewards.rb`).
-- Neighbors: none.
-- Forbidden: the stone drawn again after the choice, so that a reload changes it.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Roll shinies at series 2's odds
 
 Wild, gift and starter Pokémon at the wild odds with their rise, eggs at the egg odds with their rise and the chained bonus egg, at most 6, no release, a shiny never using the map's encounter ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)).

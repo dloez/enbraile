@@ -14,7 +14,7 @@ module ZRewards
   WHICH = "¡Has superado el gimnasio {1}! Elige tu recompensa."
   EGG_PLUS_CHOICE = "Un Huevo+"
   EGG_CHOICE = "Un huevo"
-  STONE_CHOICE = "La megapiedra {1}"
+  STONE_CHOICE = "Una megapiedra"
   SETA_CHOICE = "Una Mini Seta y una menta"
   CONFIRM = "¿Eliges {1}? No podrás cambiar de recompensa."
   WHICH_MINT = "¿Qué menta quieres?"
@@ -133,7 +133,7 @@ module ZRewards
     case option[0]
     when EGG_PLUS then _INTL(EGG_PLUS_CHOICE)
     when NORMAL_EGG then _INTL(EGG_CHOICE)
-    when MEGA_STONE then _INTL(STONE_CHOICE, PBItems.getName(option[1]))
+    when MEGA_STONE then _INTL(STONE_CHOICE)
     else _INTL(SETA_CHOICE)
     end
   end

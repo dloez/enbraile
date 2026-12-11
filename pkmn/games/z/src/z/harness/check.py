@@ -486,6 +486,7 @@ SHOPS_LEAGUE = (486, 5)
 REWARDS_LINE = "package gym rewards ready"
 REWARDS_STONE_SPECIES = "GENGAR"
 REWARDS_MINT = 3
+REWARDS_MENU_START = "¡Has superado el gimnasio"
 SHOPS_LEAGUE_CHOICES = (
     "Curar Pokémon",
     "Acceder al Rancho",
@@ -5070,6 +5071,8 @@ begin
   stone_mon.z_dead = false
   stone = eight.find { |option| option[0] == "megaStone" }
   if stone
+    r["stone_names_8"] = [PBItems.getName(stone[1])] +
+                         ZStones.stones.select { |item, species, form| item == stone[1] }.map { |item, species, form| PBSpecies.getName(species) }.uniq
     $PokemonBag.pbStoreItem(stone[1])
     r["in_bag_8"] = ZRewards.stone_candidates.map { |item| item_name.call(item) }
     $PokemonBag.pbDeleteItem(stone[1])
@@ -5200,6 +5203,26 @@ def check_rewards_gym_2(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_reward_stone_hidden(
+    result: CheckResult, read: dict[str, Any], said: list[Any], asked: list[str]
+) -> None:
+    names = read.get("stone_names_8", [])
+    menus = [entry for entry in said if entry[1] and entry[0].startswith(REWARDS_MENU_START)]
+    shown = [text for entry in menus for text in [entry[0], *entry[1]]] + asked
+    leaked = sorted({name for name in names for text in shown if name.lower() in text.lower()})
+    result.expect(
+        bool(names) and bool(menus) and bool(asked) and not leaked,
+        f"no text of the {len(menus)} menus and {len(asked)} confirmations names {names}: "
+        f"{leaked or 'none'}; the choices read {menus[-1][1] if menus else None}",
+    )
+    last_menu = max((index for index, entry in enumerate(said) if entry in menus), default=-1)
+    after = [entry[0] for entry in said[last_menu + 1 :]]
+    result.expect(
+        bool(names) and any(names[0] in text for text in after),
+        f"the stone is named once given: {after}",
+    )
+
+
 def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
     settings = default_settings()["settings"]
     window = draw_window(settings["windows"], 8)
@@ -5252,6 +5275,7 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
         f"refused once, the mints' Volver back to the menu, then the stone: recorded {granted}, "
         f"bag {gained}, due {due}; asked {asked}",
     )
+    check_reward_stone_hidden(result, read, said, asked)
     said, asked, due, granted, gained, mint = read["seta_8"]
     result.expect(
         granted == ["setaAndMint", mint]
