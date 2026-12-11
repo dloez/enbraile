@@ -334,18 +334,18 @@ The site computes the run's half of the points from the events: deaths and the d
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
 **After:** Sync the game with the site
 
-## Show series 2's feed with reactions and comments
+## Show a general feed with reactions and comments
 
-The series home page shows a live feed of catches, deaths, shinies, gyms, Megas and blackouts from the events, filterable by player, with emoji reactions and comments ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Megas and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions and comments. Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
 
 **Do:**
-- [ ] Build the feed from events; reactions and comments per entry; a player filter.
+- [ ] Build the feed from every series' events; reactions and comments per entry; player and series filters.
 
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
 - Human-run: two players react and comment on a capture.
 - Reuse: the stored events.
-- Neighbors: the series home page.
+- Neighbors: the pkmn site's home page.
 - Forbidden: none.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`

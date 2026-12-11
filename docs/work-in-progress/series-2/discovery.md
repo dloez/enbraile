@@ -143,7 +143,7 @@ Scoped with the owner on 2026-12-11; each item is the owner's answer unless mark
 
 **The site's share**
 - **In this idea:** the rules as settings (admins edit them, the game pulls them, the series page shows them), receiving uploads, each player's live PC and death counter, per-player builds, the run's points from the events, the item map and the not-caught map, series 2's Showdown format beside series 1's presets, the calc limits on rivals, and the social feed.
-- **The feed:** a live list of catches, deaths, shinies, gyms, Megas and blackouts on the series home page, filterable by player, with emoji reactions and comments.
+- **The feed is general, not a series':** one live list on the pkmn site's home page of catches, deaths, shinies, gyms, Megas and blackouts from every series that reports, each entry naming its series, filterable by player and series, with emoji reactions and comments. Series 2 is its first source. _(owner, 2026-12-11; the pkmn site's home rather than the root site's is Claude's reading)_
 - **Out of this idea:** posting the feed to Discord through the Enbraile bot, later on the same events; several series running at once ([Backlog](../backlog.md)).
 
 ### Series 1's Rules
