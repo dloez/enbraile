@@ -18,6 +18,8 @@ module ZPackage
                 "Vuelve a descargar el juego de la Randomlocke."
   STONES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las megapiedras (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
+  NUZLOCKE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el Nuzlocke (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -80,6 +82,7 @@ module ZPackage
     limit_random_pools
     bring_back_nests
     prepare_stones
+    enforce_nuzlocke
     fit_move_text
     install_hooks
     System.set_window_title(TITLE)
@@ -150,6 +153,13 @@ module ZPackage
     raise sprintf(STONES_ERROR, error.message)
   end
 
+  def self.enforce_nuzlocke
+    ZNuzlocke.install
+  rescue Exception => error
+    log_exception("nuzlocke", error)
+    raise sprintf(NUZLOCKE_ERROR, error.message)
+  end
+
   def self.fit_move_text
     ZMoveText.install
   rescue Exception => error
@@ -187,9 +197,11 @@ module ZPackage
     $PokemonGlobal.z_draw_seed = ZDraw.new_seed
     $PokemonGlobal.z_draw_wild = {}
     $PokemonGlobal.z_placed_stones = ZStones.new_game_roll
+    $PokemonGlobal.z_deaths = 0
+    $PokemonGlobal.z_prison = false
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
-        "draw seed #{$PokemonGlobal.z_draw_seed}")
+        "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")
   rescue Exception => error
     log_exception("new game setup", error)
     raise

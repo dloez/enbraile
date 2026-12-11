@@ -12,6 +12,7 @@ PRELOAD_ORDER = (
     "z_random.rb",
     "z_nests.rb",
     "z_stones.rb",
+    "z_nuzlocke.rb",
     "z_move_text.rb",
     "z_package.rb",
 )

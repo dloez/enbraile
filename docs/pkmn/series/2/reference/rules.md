@@ -2,7 +2,7 @@
 
 The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every rule of the game and of the group, settled by the group's meeting of 2026-12-10 and the owner's answers the same day, which the group accepted. Why the series is shaped this way, and each decision with its date, are in [Competition Format](../explanation/competition-format.md); its terms are in the [Dictionary](dictionary.md).
 
-**Mostly not yet seen in game.** Series 2's package is being built; so far only its new game and its data are verified in the running game: Normal difficulty, Set style, Pokémon Z's own Nuzlocke off and its randomizer on, with no menu, and every official Gen 1–7 species, form and move Pokémon Z holds playing with its official Gen 7 values, and its random abilities, moves and TMs drawn only from official Gen 1–7 ones, with no item ball giving a Poción Brillante, a vitamin or another IV or EV item, and the Alpha nests fought against a drawn Pokémon that cannot be caught, their items drawn too ([Package Design](../../../games/z/explanation/package-design.md)). No other rule here is verified in the running game yet. A rule marked **(package)** is one the package and the site are to enforce; every other rule is honoured by the players. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number and switch listed under [Settings](#settings) is a series setting, changeable from the site.
+**Mostly not yet seen in game.** Series 2's package is being built; so far only its new game and its data are verified in the running game: Normal difficulty, Set style, Pokémon Z's own Nuzlocke off and its randomizer on, with no menu, and every official Gen 1–7 species, form and move Pokémon Z holds playing with its official Gen 7 values, and its random abilities, moves and TMs drawn only from official Gen 1–7 ones, with no item ball giving a Poción Brillante, a vitamin or another IV or EV item, and the Alpha nests fought against a drawn Pokémon that cannot be caught, their items drawn too, and a fainted Pokémon kept dead through every heal and revive, its death counted, no revive item to be had, the prison's faints left out, and a wiped party sent to the PC for a living Pokémon after a blackout ([Package Design](../../../games/z/explanation/package-design.md)). No other rule here is verified in the running game yet. A rule marked **(package)** is one the package and the site are to enforce; every other rule is honoured by the players. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number and switch listed under [Settings](#settings) is a series setting, changeable from the site.
 
 ## The Game
 
@@ -23,7 +23,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Nuzlocke
 
-- **Fainted means dead.** Nothing revives a fainted Pokémon.
+- **Fainted means dead (package).** Nothing revives a fainted Pokémon.
 - **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a limit, 30 for now; reaching it weighs heavily on the player's points ([Points](#points)) but never stops the run.
 - **Only the first encounter on each map counts.** Gifts, shinies and duplicates leave the map's encounter unused: a duplicate (a Pokémon whose evolutionary family the player already owns) means catching the next one.
 - **A legendary is a Pokémon like any other.** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
@@ -32,7 +32,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 - **Marts sell no healing items, battle items or vitamins,** and none are bought on the visit that starts the challenge. Healing items found or received may be used. The Pokévial is allowed.
 - **A total wipe puts the player out** of the competition, as in series 1, but the save is never lost and an admin settles the case.
 - **No reloading to undo what happened (package):** deaths and captures are reported to the site as they happen, so a reload does not erase them.
-- **The prison section is outside the locke.** In Pokémon Z, after gym 6, the party is taken away and the player fights with a lent Pokémon; its faints never count.
+- **The prison section is outside the locke (package).** In Pokémon Z, after gym 6, the party is taken away and the player fights with a lent Pokémon; its faints never count.
 
 ## Strong Pokémon
 

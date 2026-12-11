@@ -305,6 +305,19 @@ ABILITY_FLINCH_MARGIN = 0.05
 ABILITY_WEATHERS = ("PRIMORDIALSEA", "DESOLATELAND")
 ABILITY_DOUBLE_HIT = "DOUBLEKICK"
 ABILITY_FLINCH_MOVE = "DOUBLEIRONBASH"
+NUZLOCKE_LINE = "package nuzlocke ready"
+NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
+NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
+NUZLOCKE_FIELD_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "Cenizas")
+NUZLOCKE_BATTLE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB")
+NUZLOCKE_NO_EFFECT = "No tendrá ningún efecto."
+NUZLOCKE_RANDOM_DRAWS = 2000
+NUZLOCKE_HELD_DRAWS = 500
+NUZLOCKE_BALL_DRAWS = 20
+NUZLOCKE_PICKUPS = 2000
+NUZLOCKE_PARTY_ROOM = 4
+NUZLOCKE_PRISON_MAPS = (221, 254)
+NUZLOCKE_MART = ("POTION", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
 
 GROUPS = {
     "newgame": (
@@ -321,6 +334,7 @@ GROUPS = {
         "advanced-dex",
         "abilities",
         "placed-stones",
+        "nuzlocke",
     )
 }
 
@@ -2488,6 +2502,424 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_flinch(result, read)
 
 
+NUZLOCKE_SOURCE = """
+$z_check_said = []
+r = {}
+scene = Object.new
+def scene.pbDisplay(msg)
+  $z_check_said.push(msg.to_s)
+end
+def scene.pbRefresh
+end
+item = lambda { |name| getConst(PBItems, name) }
+item_name = lambda { |id| id.is_a?(Integer) ? getConstantName(PBItems, id) : id.to_s }
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+kernel = class << Kernel; self; end
+revives = {revives}.map { |name| item.call(name) }
+is_revive = lambda { |id| revives.include?(id.is_a?(Integer) ? id : getID(PBItems, id)) }
+r["ids"] = revives
+r["excluded"] = revives.map { |id| RandomizedChallenge.excluded_item?(id) }
+r["z_excluded"] = revives.map { |id| RandomizedChallenge.z_random_excluded_item?(id) }
+drawn = Array.new({draws}) { RandomizedChallenge.random_item }
+held = Array.new({held}) { RandomizedChallenge.held_item }
+r["drawn"] = [drawn.size, drawn.select { |id| is_revive.call(id) }.size]
+r["held"] = [held.size, held.select { |id| is_revive.call(id) }.size]
+r["balls"] = revives.map do |id|
+  given = Array.new({balls}) { RandomizedChallenge.determine_random_item(id) }
+  [given.size, given.select { |got| is_revive.call(got) }.size]
+end
+r["mining"] = MiningGameScene::ITEMS.map { |entry| entry[0].to_s }.select { |name| {revives}.include?(name) }
+r["crafting"] = ItemCraft_Screen.new(nil, [[:REVIVALHERB, [:MUSGOAROMATICO, 1]], [:POKEBALLCASERA, [:GUIJARRO, 1]]]).instance_variable_get(:@stock).map { |entry| entry[0].to_s }
+marted = nil
+Object.send(:alias_method, :z_check_pokemon_mart, :z_nuzlocke_pokemon_mart)
+Object.send(:define_method, :z_nuzlocke_pokemon_mart) { |stock, *rest| marted = stock.map { |id| item_name.call(id) } }
+begin
+  send(:pbPokemonMart, {mart}.map { |name| name.to_sym })
+ensure
+  Object.send(:alias_method, :z_nuzlocke_pokemon_mart, :z_check_pokemon_mart)
+  Object.send(:private, :z_nuzlocke_pokemon_mart)
+end
+r["mart"] = marted
+received = []
+kernel.send(:alias_method, :z_check_receive_item, :z_nuzlocke_receive_item)
+kernel.send(:define_method, :z_nuzlocke_receive_item) { |id, *rest| received.push(item_name.call(id)); true }
+begin
+  [:REVIVE, :MAXREVIVE, :POTION].each { |name| Kernel.pbReceiveItem(name) }
+ensure
+  kernel.send(:alias_method, :z_nuzlocke_receive_item, :z_check_receive_item)
+end
+r["received"] = received
+picker = make.call(:MEOWTH, 50)
+picker.instance_variable_set(:@z_check_ability, getConst(PBAbilities, :PICKUP))
+def picker.ability
+  @z_check_ability
+end
+r["pickup"] = [:pbPickup, :z_nuzlocke_pickup].map do |method|
+  got = []
+  {pickups}.times do
+    picker.setItem(0)
+    Kernel.send(method, picker)
+    got.push(picker.item) if picker.item != 0
+  end
+  [got.size, got.select { |id| is_revive.call(id) }.size]
+end
+party = $Trainer.party
+deaths_before = $PokemonGlobal.z_deaths
+prison_before = $PokemonGlobal.z_prison
+v172 = $game_variables[172]
+dead = make.call(:PIKACHU, 20)
+prisoner = make.call(:BULBASAUR, 20)
+fighter = make.call(:CHARMANDER, 20)
+foe = make.call(:RATTATA, 20)
+added = [dead, prisoner, fighter]
+r["party_before"] = party.size
+begin
+  added.each { |mon| party.push(mon) }
+  $PokemonGlobal.z_prison = false
+  base = ZNuzlocke.deaths
+  steps = []
+  state = lambda { |label, mon| steps.push([label, mon.z_dead == true, ZNuzlocke.deaths - base, mon.hp]) }
+  foe.hp = 0
+  state.call("a Pokémon outside the party fainted", foe)
+  dead.hp = 0
+  state.call("fainted", dead)
+  dead.hp = 0
+  state.call("fainted again", dead)
+  dead.hp = dead.totalhp
+  state.call("HP set to full", dead)
+  dead.healHP
+  state.call("healHP", dead)
+  dead.heal
+  state.call("heal", dead)
+  pbHealAll
+  state.call("pbHealAll", dead)
+  dead.level = dead.level + 5
+  dead.calcStats
+  state.call("five levels and calcStats", dead)
+  r["steps"] = steps
+  r["field"] = {field}.map do |name|
+    $z_check_said = []
+    used = ItemHandlers.triggerUseOnPokemon(item.call(name), dead, scene)
+    said = $z_check_said.dup
+    handler = begin
+      ItemHandlers::UseOnPokemon.trigger(item.call(name), dead, scene)
+    rescue Exception => error
+      error.message
+    end
+    [name, used, said, handler, dead.hp]
+  end
+  r["battle"] = {battle}.map do |name|
+    $z_check_said = []
+    used = ItemHandlers.triggerBattleUseOnPokemon(item.call(name), dead, nil, scene)
+    said = $z_check_said.dup
+    handler = begin
+      ItemHandlers::BattleUseOnPokemon.trigger(item.call(name), dead, nil, scene)
+    rescue Exception => error
+      error.message
+    end
+    [name, used, said, handler, dead.hp]
+  end
+  kernel.send(:alias_method, :z_check_message, :pbMessage)
+  kernel.send(:define_method, :pbMessage) { |message, *rest| $z_check_said.push(message.to_s); 0 }
+  begin
+    $z_check_said = []
+    if ZNuzlocke.revivable_in_party?
+      r["sacred_ash"] = nil
+    else
+      r["sacred_ash"] = [ItemHandlers.triggerUseFromBag(item.call(:SACREDASH)), $z_check_said.dup, dead.hp]
+    end
+  ensure
+    kernel.send(:alias_method, :pbMessage, :z_check_message)
+  end
+  $PokemonGlobal.z_prison = true
+  prisoner.hp = 0
+  jailed = [prisoner.z_dead == true, ZNuzlocke.deaths - base]
+  prisoner.heal
+  jailed.push(prisoner.hp == prisoner.totalhp)
+  prisoner.hp = 0
+  $z_check_said = []
+  jailed.push(ItemHandlers.triggerUseOnPokemon(item.call(:REVIVE), prisoner, scene), prisoner.hp)
+  $PokemonGlobal.z_prison = false
+  r["prison_faint"] = jailed
+  bscene = PokeBattle_DebugSceneNoGraphics.new
+  [:pbDisplayMessage, :pbDisplayPausedMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+    bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+  end
+  opponent = make.call(:RATTATA, 20)
+  made = PokeBattle_Battle.new(bscene, [fighter], [opponent], PokeBattle_Trainer.new("A", 1), PokeBattle_Trainer.new("B", 1))
+  made.internalbattle = false
+  bscene.pbStartBattle(made)
+  made.battlers[0].pbInitialize(fighter, 0, false)
+  made.battlers[1].pbInitialize(opponent, 0, false)
+  at = ZNuzlocke.deaths
+  made.battlers[1].pbReduceHP(made.battlers[1].hp)
+  foe_fainted = [opponent.hp, opponent.z_dead == true, ZNuzlocke.deaths - at]
+  made.battlers[0].pbReduceHP(made.battlers[0].hp)
+  r["battle_faint"] = foe_fainted + [fighter.hp, fighter.z_dead == true, ZNuzlocke.deaths - at]
+  r["changer"] = nil
+  if v172 == 0
+    map = $game_map
+    rows = []
+    begin
+      {prison_maps}.each do |map_id|
+        map.instance_variable_set(:@z_check_map_id, map_id)
+        def map.map_id
+          @z_check_map_id
+        end
+        size = $Trainer.party.size
+        send(:pbPartyChanger)
+        taken = [$Trainer.party.size, $PokemonGlobal.z_prison == true]
+        send(:pbPartyChanger)
+        rows.push([map_id, size] + taken + [$Trainer.party.size, $PokemonGlobal.z_prison == true, $game_variables[172]])
+      end
+    ensure
+      class << map
+        remove_method :map_id
+      end
+      map.instance_variable_set(:@z_check_map_id, nil)
+    end
+    r["changer"] = rows
+  end
+  r["deaths"] = ZNuzlocke.deaths - base
+  saved = pbSave
+  objects = []
+  File.open(RTP.getSaveFileName("Game.rxdata"), "rb") { |io| objects << Marshal.load(io) until io.eof? }
+  trainer = objects.find { |o| o.is_a?(PokeBattle_Trainer) }
+  global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+  r["saved"] = [saved, global && global.z_deaths, trainer && trainer.party.map { |mon| [mon.hp, mon.z_dead == true] }[-3, 3]]
+  spare = make.call(:SQUIRTLE, 20)
+  box = (0...$PokemonStorage.maxBoxes).find { |b| $PokemonStorage.pbFirstFreePos(b) >= 0 }
+  slot = $PokemonStorage.pbFirstFreePos(box)
+  opened = []
+  saved_party = $Trainer.party
+  $PokemonStorage[box, slot] = spare
+  PokemonStorageScreen.send(:alias_method, :z_check_start_screen, :pbStartScreen)
+  PokemonStorageScreen.send(:define_method, :pbStartScreen) do |command|
+    opened.push(command)
+    $Trainer.party.push(make.call(:SQUIRTLE, 20)) if opened.size == 2
+  end
+  Object.send(:alias_method, :z_check_fade_out_in, :pbFadeOutIn)
+  Object.send(:define_method, :pbFadeOutIn) { |*args, &block| block.call }
+  kernel.send(:alias_method, :z_check_message, :pbMessage)
+  kernel.send(:define_method, :pbMessage) { |message, *rest| $z_check_said.push(message.to_s); 0 }
+  begin
+    wipes = []
+    [true, false].each do |jailed|
+      $PokemonGlobal.z_prison = jailed
+      $Trainer.party = [dead]
+      opened.clear
+      $z_check_said = []
+      idle = ZNuzlocke.map_idle?
+      living = ZNuzlocke.living_in_storage
+      ZNuzlocke.after_wipe
+      wipes.push([jailed, idle, living, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }])
+    end
+    r["wipe"] = wipes
+  ensure
+    $Trainer.party = saved_party
+    $PokemonStorage[box, slot] = nil
+    PokemonStorageScreen.send(:alias_method, :pbStartScreen, :z_check_start_screen)
+    Object.send(:alias_method, :pbFadeOutIn, :z_check_fade_out_in)
+    Object.send(:private, :pbFadeOutIn)
+    kernel.send(:alias_method, :pbMessage, :z_check_message)
+  end
+ensure
+  added.each { |mon| party.delete_if { |member| member.equal?(mon) } }
+  $PokemonGlobal.z_deaths = deaths_before
+  $PokemonGlobal.z_prison = prison_before
+  $game_variables[172] = v172
+end
+r["party_after"] = $Trainer.party.size
+r["cleaned_save"] = pbSave
+r
+"""
+
+
+def nuzlocke_source() -> str:
+    replacements = {
+        "{revives}": ruby_list(list(NUZLOCKE_REVIVES)),
+        "{draws}": str(NUZLOCKE_RANDOM_DRAWS),
+        "{held}": str(NUZLOCKE_HELD_DRAWS),
+        "{balls}": str(NUZLOCKE_BALL_DRAWS),
+        "{mart}": ruby_list(list(NUZLOCKE_MART)),
+        "{pickups}": str(NUZLOCKE_PICKUPS),
+        "{field}": ruby_list(list(NUZLOCKE_FIELD_REVIVES)),
+        "{battle}": ruby_list(list(NUZLOCKE_BATTLE_REVIVES)),
+        "{prison_maps}": repr(list(NUZLOCKE_PRISON_MAPS)),
+    }
+    source = NUZLOCKE_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def check_nuzlocke_items(result: CheckResult, read: dict[str, Any]) -> None:
+    missing = [name for name, id in zip(NUZLOCKE_REVIVES, read["ids"], strict=True) if id is None]
+    result.expect(not missing, f"{len(NUZLOCKE_REVIVES)} revive items in game; missing {missing}")
+    let_in = [
+        n for n, out in zip(NUZLOCKE_REVIVES, read["excluded"], strict=True) if out is not True
+    ]
+    z_let_in = [n for n, out in zip(NUZLOCKE_REVIVES, read["z_excluded"], strict=True) if not out]
+    result.expect(
+        not let_in,
+        f"{len(NUZLOCKE_REVIVES)} revive items kept out of the random item pool, "
+        f"{len(z_let_in)} of them let in by Z's own list ({', '.join(z_let_in)})",
+    )
+    for label, (count, revives) in (
+        ("random items", read["drawn"]),
+        ("random held items", read["held"]),
+    ):
+        result.expect(revives == 0, f"{count} {label}, {revives} revive items")
+    for name, (count, revives) in zip(NUZLOCKE_REVIVES, read["balls"], strict=True):
+        result.expect(
+            revives == 0, f"{count} item balls holding {name}: {revives} gave a revive item"
+        )
+    result.expect(not read["mining"], f"no revive item buried in the mining game: {read['mining']}")
+    result.expect(
+        read["crafting"] == ["POKEBALLCASERA"],
+        f"crafting list of Hierba Revivir and Poké Ball Casera keeps {read['crafting']}",
+    )
+    result.expect(
+        read["mart"] == ["POTION"],
+        f"a mart stocked with {', '.join(NUZLOCKE_MART)} sells {read['mart']}",
+    )
+    received = read["received"]
+    result.expect(
+        len(received) == 3
+        and received[2] == "POTION"
+        and not any(name in NUZLOCKE_REVIVES for name in received),
+        f"pbReceiveItem of REVIVE, MAXREVIVE and POTION gives {received}",
+    )
+    (found, revives), (z_found, z_revives) = read["pickup"]
+    result.expect(
+        revives == 0 and z_revives > 0,
+        f"Pickup at level 50, {NUZLOCKE_PICKUPS} tries: {found} items, {revives} revive items; "
+        f"Z's own Pickup: {z_found} items, {z_revives} revive items",
+    )
+
+
+def check_nuzlocke_deaths(result: CheckResult, read: dict[str, Any]) -> None:
+    expected_steps = {
+        "a Pokémon outside the party fainted": (False, 0),
+        "fainted": (True, 1),
+    }
+    for label, dead, deaths, hp in read["steps"]:
+        wanted_dead, wanted_deaths = expected_steps.get(label, (True, 1))
+        result.expect(
+            dead == wanted_dead and deaths == wanted_deaths and hp == 0,
+            f"{label}: dead {dead}, deaths +{deaths}, HP {hp}",
+        )
+    for kind, rows in (("field", read["field"]), ("battle", read["battle"])):
+        for name, used, said, handler, hp in rows:
+            result.expect(
+                used is False and said == [NUZLOCKE_NO_EFFECT] and hp == 0,
+                f"{name} in the {kind} on the dead: used {used}, said {said}; "
+                f"Z's own handler answered {handler!r} and left HP {hp}",
+            )
+    ash = read["sacred_ash"]
+    if ash is None:
+        result.see(
+            "Cenizas Sagradas from the bag not tried: a fainted Pokémon not dead is in the party"
+        )
+    else:
+        used, said, hp = ash
+        result.expect(
+            used == 0 and said == [NUZLOCKE_NO_EFFECT] and hp == 0,
+            f"SACREDASH from the bag: answered {used}, said {said}, HP {hp}",
+        )
+    dead, deaths, healed, revived, hp = read["prison_faint"]
+    result.expect(
+        not dead and deaths == 1 and healed and revived is True and hp > 0,
+        f"a faint in the prison: dead {dead}, deaths +{deaths}, healed {healed}, "
+        f"a Revivir used {revived}, HP {hp}",
+    )
+    foe_hp, foe_dead, foe_deaths, own_hp, own_dead, own_deaths = read["battle_faint"]
+    result.expect(
+        foe_hp == 0 and not foe_dead and foe_deaths == 0,
+        f"a foe knocked out in battle: HP {foe_hp}, dead {foe_dead}, deaths +{foe_deaths}",
+    )
+    result.expect(
+        own_hp == 0 and own_dead and own_deaths == 1,
+        f"the player's Pokémon knocked out in battle: HP {own_hp}, dead {own_dead}, deaths +{own_deaths}",
+    )
+    result.expect(read["deaths"] == 2, f"{read['deaths']} deaths counted in all")
+    saved, saved_deaths, saved_party = read["saved"]
+    result.expect(
+        saved is True and saved_party == [[0, True], [read["prison_faint"][4], False], [0, True]],
+        f"pbSave answered {saved}; the saved party's three test Pokémon (HP, dead): {saved_party}, "
+        f"deaths {saved_deaths}",
+    )
+
+
+def check_nuzlocke_prison(result: CheckResult, read: dict[str, Any]) -> None:
+    rows = read["changer"]
+    if rows is None:
+        result.see("pbPartyChanger not tried: V172 holds a party")
+        return
+    (
+        (start, size, taken, inside, back, after, v172),
+        (end, size2, taken2, left, back2, after2, v172b),
+    ) = rows
+    result.expect(
+        taken == 0 and back == size and inside and after,
+        f"pbPartyChanger twice on map {start}: party {size} → {taken} → {back}, prison {inside}, {after}",
+    )
+    result.expect(
+        taken2 == 0 and back2 == size2 and not left and not after2 and v172 == 0 and v172b == 0,
+        f"pbPartyChanger twice on map {end}: party {size2} → {taken2} → {back2}, prison {left}, {after2}",
+    )
+
+
+def check_nuzlocke_wipe(result: CheckResult, read: dict[str, Any]) -> None:
+    (jailed, _, _, jail_opened, jail_said, _), (_, idle, living, opened, said, party) = read["wipe"]
+    result.expect(
+        jailed and not jail_opened and not jail_said,
+        f"a wiped party in the prison: storage opened {jail_opened}, said {jail_said}",
+    )
+    result.expect(
+        idle and living > 0 and opened == [2, 2] and len(said) == 2 and party == [False, True],
+        f"a wiped party with {living} living in the PC on an idle map ({idle}): storage opened in "
+        f"Organise mode {len(opened)} times, until a living Pokémon was taken ({party}), "
+        f"each after {said[:1]}",
+    )
+
+
+def check_nuzlocke(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, NUZLOCKE_LINE))
+    result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
+        raise CheckError("no game set up by the package with random items on is loaded")
+    room = eval_json(session, "$Trainer.party.size")
+    if room > NUZLOCKE_PARTY_ROOM:
+        raise CheckError(
+            f"the party holds {room}: the check adds 3, so at most {NUZLOCKE_PARTY_ROOM}"
+        )
+    deaths_before = eval_json(session, "$PokemonGlobal.z_deaths")
+    logged = len(log_lines(session, "package death "))
+    read = eval_json(session, nuzlocke_source())
+    check_nuzlocke_items(result, read)
+    check_nuzlocke_deaths(result, read)
+    check_nuzlocke_prison(result, read)
+    check_nuzlocke_wipe(result, read)
+    deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
+    result.expect(
+        read["party_after"] == read["party_before"] and deaths_after == deaths_before,
+        f"party {read['party_before']} → {read['party_after']} and deaths {deaths_before} → "
+        f"{deaths_after} put back, and saved again ({read['cleaned_save']})",
+    )
+    lines = log_lines(session, "package death ")[logged:]
+    named = [m.group(2) for line in lines if (m := NUZLOCKE_DEATH_LINE.search(line))]
+    result.expect(named == ["PIKACHU", "CHARMANDER"], f"'package death' log lines name {named}")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -2504,6 +2936,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nests": check_nests,
     "abilities": check_abilities,
     "placed-stones": check_placed_stones,
+    "nuzlocke": check_nuzlocke,
 }
 
 
