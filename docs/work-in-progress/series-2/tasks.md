@@ -4,7 +4,7 @@ Series 2's work after its questions were settled and the group accepted them on 
 
 ## Fight Z's boss battles while its randomizer is on
 
-Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random, so every scripted boss fight (`218_Boss.rb`: Missingno, the Blastoise, Coalossal and the like) is skipped in series 2's games. Found in the fixed-draw entry by reading the script; not seen in game.
+Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns without starting the fight whenever the random mode is on and not semi-random. Of the 42 `pbBossFight` event commands in v2.19's maps, 17 switch the randomizer off first (S409 off, S747 kept to turn it back on after) and so run as scripted: the story's bosses (Furfrou on map 24, Missingno on 286 and the three guardians of 474, a Blastoise on 316, Auretosk, Yveltal, the Zygardes, Xerneas). The other 25 do not, and are skipped in series 2's games: 24 Alpha nests ("Nido Alfa") and the like, whose event then exits with no fight and no item, leaving S215, S482, S661 and S855 on (map 96 event 11, read from the event's commands). Read from the game's data on 2026-12-11; not seen in game.
 
 **Do:**
 - [ ] Confirm in game that a boss event is skipped under the package.
@@ -21,7 +21,7 @@ Z's own `pbBossFight` wrapper (`247_RandomMain.rb:1567`–`1575`) returns withou
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
 **Needs the author:**
-- Pokémon Z skips its scripted boss fights while its randomizer is on: should series 2's package bring them back, and if so with the Pokémon Z scripts for each or with one drawn like a wild Pokémon?
+- Pokémon Z's randomizer skips 25 of its 42 boss fights, the Alpha nests and their items; the story's 17 run as scripted. Should series 2's package bring the nests' fights back, and if so with the Pokémon Z scripts for each or with one drawn like a wild Pokémon?
 
 ## Block evolutions outside official Gen 1–7
 
