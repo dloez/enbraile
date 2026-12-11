@@ -1,0 +1,191 @@
+module ZCaptures
+  NO_BALLS = 215
+  QUICK_BALL = 4
+  FAMILY_DEPTH = 10
+  REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya tuviste un encuentro!"
+  COUNTS = "counts"
+  SHINY = "shiny"
+  DUPLICATE = "duplicate"
+  LEGENDARY = "fixed legendary"
+
+  @legendaries = {}
+  @fixed = []
+
+  def self.legendaries
+    @legendaries
+  end
+
+  def self.install
+    ZOfficialData::LEGENDARIES.each do |name|
+      species = getConst(PBSpecies, name)
+      @legendaries[species] = true if species
+    end
+    install_hooks
+    ZPackage.log("captures ready: #{@legendaries.size} legendary species free as fixed encounters")
+  end
+
+  def self.on?
+    ZPackage.applied?
+  end
+
+  def self.map_id
+    $game_map ? $game_map.map_id : 0
+  end
+
+  def self.started?
+    $PokemonGlobal.z_captures_started == true
+  end
+
+  def self.stored(item)
+    item = ZNuzlocke.item_id(item)
+    return unless on? && !started? && pbIsPokeBall?(item)
+    $PokemonGlobal.z_captures_started = true
+    ZPackage.log("captures limited from the first Poké Ball, #{getConstantName(PBItems, item)}")
+  end
+
+  def self.used_maps
+    $PokemonGlobal.z_encounters ||= {}
+  end
+
+  def self.used?(map = map_id)
+    used_maps.has_key?(map)
+  end
+
+  def self.species_name(species)
+    getConstantName(PBSpecies, species)
+  rescue Exception
+    species.to_s
+  end
+
+  def self.generated(pokemon, species)
+    return unless pokemon.is_a?(PokeBattle_Pokemon)
+    original = ZDraw.species_id(species)
+    fixed = pbMapInterpreterRunning? && ZDraw.on? && @legendaries[original] == true
+    @fixed.push(pokemon) if fixed
+  end
+
+  def self.fixed_legendary?(pokemon)
+    @fixed.any? { |made| made.equal?(pokemon) }
+  end
+
+  def self.family(species)
+    root = species
+    FAMILY_DEPTH.times do
+      previous = pbGetPreviousForm(root)
+      break if previous == root || previous <= 0
+      root = previous
+    end
+    found = [root]
+    queue = [root]
+    until queue.empty?
+      pbGetEvolvedFormData(queue.shift).each do |evolution|
+        target = evolution[2]
+        next if target <= 0 || target > PBSpecies.maxValue || found.include?(target)
+        found.push(target)
+        queue.push(target)
+      end
+    end
+    found
+  end
+
+  def self.family_owned?(species)
+    family(species).any? { |member| $Trainer.owned[member] }
+  end
+
+  def self.kind(pokemon)
+    return SHINY if pokemon.isShiny?
+    return LEGENDARY if fixed_legendary?(pokemon)
+    return DUPLICATE if family_owned?(pokemon.species)
+    COUNTS
+  end
+
+  def self.limited?(battle)
+    on? && started? && !battle.opponent && !$game_switches[NO_BALLS]
+  end
+
+  def self.encounter(battle)
+    return nil unless limited?(battle)
+    battle.party2.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| [pokemon.species, kind(pokemon)] }
+  end
+
+  def self.finish(encounter, map, decision)
+    @fixed.clear
+    return unless encounter && !used?(map)
+    seen = encounter.map { |species, kind| "#{species_name(species)} (#{kind})" }.join(", ")
+    counting = encounter.find { |_species, kind| kind == COUNTS }
+    if counting
+      used_maps[map] = counting[0]
+      ZPackage.log("map #{map} used by #{seen}, decision #{decision}")
+    else
+      ZPackage.log("map #{map} left unused by #{seen}, decision #{decision}")
+    end
+  end
+
+  def self.target(battler)
+    target = battler.pbOppositeOpposing
+    target = target.pbPartner if target.isFainted?
+    target
+  end
+
+  def self.refused?(battler)
+    battle = battler.battle
+    return false unless limited?(battle) && used?
+    pokemon = target(battler).pokemon
+    return false unless pokemon
+    refused = !pokemon.isShiny? && !fixed_legendary?(pokemon)
+    ZPackage.log("ball refused on used map #{map_id} at #{species_name(pokemon.species)}") if refused
+    refused
+  end
+
+  def self.install_hooks
+    PokemonGlobalMetadata.send(:attr_accessor, :z_encounters, :z_captures_started)
+    PokemonBag.class_eval do
+      alias_method :z_captures_store_item, :pbStoreItem
+      def pbStoreItem(item, qty = 1)
+        stored = z_captures_store_item(item, qty)
+        ZCaptures.stored(item) if stored
+        stored
+      end
+    end
+    Object.class_eval do
+      alias_method :z_captures_generate_wild, :pbGenerateWildPokemon
+      def pbGenerateWildPokemon(species, level, isroamer = false)
+        pokemon = z_captures_generate_wild(species, level, isroamer)
+        ZCaptures.generated(pokemon, species)
+        pokemon
+      end
+      private :pbGenerateWildPokemon, :z_captures_generate_wild
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_captures_start_battle, :pbStartBattle
+      def pbStartBattle(canlose = false)
+        map = ZCaptures.map_id
+        encounter = ZCaptures.encounter(self)
+        decision = z_captures_start_battle(canlose)
+        ZCaptures.finish(encounter, map, decision)
+        decision
+      end
+    end
+    PokeBattle_Scene.class_eval do
+      alias_method :z_captures_command_menu, :pbCommandMenu
+      def pbCommandMenu(index)
+        loop do
+          command = z_captures_command_menu(index)
+          return command unless command == ZCaptures::QUICK_BALL && ZCaptures.refused?(@battle.battlers[0])
+          @battle.pbDisplay(_INTL(ZCaptures::REFUSED))
+          @lastcmd[index] = 0
+        end
+      end
+    end
+    class << ItemHandlers
+      alias_method :z_captures_battle_use_on_battler, :triggerBattleUseOnBattler
+      def triggerBattleUseOnBattler(item, battler, scene)
+        if pbIsPokeBall?(item) && ZCaptures.refused?(battler)
+          scene.pbDisplay(_INTL(ZCaptures::REFUSED))
+          return false
+        end
+        z_captures_battle_use_on_battler(item, battler, scene)
+      end
+    end
+  end
+end

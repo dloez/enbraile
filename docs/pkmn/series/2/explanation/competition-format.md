@@ -66,6 +66,7 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **The package enforces the Mega Evolution switch and the one of each competitive item bought; one Mega Evolution per battle stays a rule the players honour.** _(owner, 2026-12-11)_
 - **The battles' points, the total standings and series 2's cup are built on the site with the rest of series 2, and the cup's six and four become settings.** _(owner, 2026-12-11)_
 - **The Alpha nests are fought in series 2, each with a Pokémon drawn under the series' randomization rules.** Pokémon Z's randomizer skips 25 of its 42 boss fights, the nests; the package brings them back. Their item rewards are randomized and held to the item rules, and beating a nest gives no run points. _(owner, 2026-12-11; deaths there still counting is Claude's reading)_
+- **One capture per map starts at the first Poké Ball, and a first encounter fled, won or lost uses the map, as in series 1.** Both are series 1's rules, which carry over where the meeting did not change them (above); how the package holds them is in [Package Design → One Capture per Map](../../../games/z/explanation/package-design.md#one-capture-per-map). _(owner, 2026-12-10, series 1's rules carried; written into the rulebook by Claude, 2026-12-11)_
 
 ## Open
 

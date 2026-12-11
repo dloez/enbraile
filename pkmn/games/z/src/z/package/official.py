@@ -1023,6 +1023,21 @@ def build_mega_stones(
     return stones
 
 
+def build_legendaries(pbs: Path, report: Reporter) -> list[str]:
+    z_species = set(species_symbols(pbs).values())
+    found: list[str] = []
+    absent: list[str] = []
+    for row in sorted(fetch_csv("pokemon_species"), key=lambda row: int(row["id"])):
+        if row["is_legendary"] != "1" and row["is_mythical"] != "1":
+            continue
+        symbol = pbs_symbol(row["identifier"], SPECIES_ALIASES)
+        (found if symbol in z_species else absent).append(symbol)
+    report(f"{len(found)} legendary and mythical species Z holds, of every generation")
+    if absent:
+        report(f"legendary and mythical species Z lacks: {', '.join(absent)}")
+    return found
+
+
 def data_text(data: dict[str, Any]) -> str:
     def rows(name: str) -> str:
         return ",\n".join(f"  {json.dumps(row, ensure_ascii=False)}" for row in data[name])
@@ -1035,7 +1050,8 @@ def data_text(data: dict[str, Any]) -> str:
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ],\n'
-        f' "mega_stones": [\n{rows("mega_stones")}\n ]\n}}\n'
+        f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
+        f' "legendaries": {json.dumps(data["legendaries"])}\n}}\n'
     )
 
 
@@ -1051,6 +1067,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
         "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),
+        "legendaries": build_legendaries(DEFAULT_PBS, report),
     }
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
     DATA_FILE.write_text(data_text(data), encoding="utf-8")

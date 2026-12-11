@@ -2,24 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Hold series 2 to one capture per map with nicknames forced
-
-The package refuses a second catch on a map unless a clause frees it, and forces nicknames ([Discovery → The Package's Build](discovery.md#the-packages-build), [Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)). Pokémon Z itself limits no catches ([Challenge Modes → Nuzlocke](../../pkmn/games/z/reference/modes.md#nuzlocke), "Capture limits").
-
-**Do:**
-- [ ] One capture per map, freed by the gift, shiny and duplicate clauses, eggs never using it, and a fixed legendary encounter the package replaces with a random Pokémon a free extra catch ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke), [Eggs](../../pkmn/series/2/reference/rules.md#eggs)); the prison's lent Pokémon outside it. Set style is already pinned ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)).
-- [ ] Forced nicknames.
-- [ ] Add `z check` runs for each block.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: the owner catches a Pokémon on a route, then finds a second ball refused there.
-- Reuse: Añil's capture-limit clauses as the model ([Nuzlocke](../../pkmn/games/anil/reference/nuzlocke.md)).
-- Neighbors: [Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke).
-- Forbidden: Z's Nuzlocke mode switched on.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Autosave series 2 right after each event
 
 The game autosaves right after every event the sync entry will send, so a reload never goes back past one ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site").
@@ -37,7 +19,6 @@ The game autosaves right after every event the sync entry will send, so a reload
 - Forbidden: Z's Nuzlocke mode switched on.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Hold series 2 to one capture per map with nicknames forced
 
 ## Hold the story party to the strong Pokémon limit
 
@@ -488,4 +469,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Hold series 2 to one capture per map with nicknames forced; Autosave series 2 right after each event; Hold the story party to the strong Pokémon limit; Cap levels per gym; Make shops, crafting and prizes follow the rules; Pick a gym reward in the game; Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item
+**After:** Autosave series 2 right after each event; Hold the story party to the strong Pokémon limit; Cap levels per gym; Make shops, crafting and prizes follow the rules; Pick a gym reward in the game; Roll shinies at series 2's odds; Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item

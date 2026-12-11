@@ -20,6 +20,10 @@ module ZPackage
                  "Vuelve a descargar el juego de la Randomlocke."
   NUZLOCKE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el Nuzlocke (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  CAPTURES_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar la regla de una captura por mapa (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
+  NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
+                    "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
 
@@ -83,6 +87,8 @@ module ZPackage
     bring_back_nests
     prepare_stones
     enforce_nuzlocke
+    limit_captures
+    force_nicknames
     fit_move_text
     install_hooks
     System.set_window_title(TITLE)
@@ -160,6 +166,20 @@ module ZPackage
     raise sprintf(NUZLOCKE_ERROR, error.message)
   end
 
+  def self.limit_captures
+    ZCaptures.install
+  rescue Exception => error
+    log_exception("captures", error)
+    raise sprintf(CAPTURES_ERROR, error.message)
+  end
+
+  def self.force_nicknames
+    ZNicknames.install
+  rescue Exception => error
+    log_exception("nicknames", error)
+    raise sprintf(NICKNAMES_ERROR, error.message)
+  end
+
   def self.fit_move_text
     ZMoveText.install
   rescue Exception => error
@@ -199,6 +219,8 @@ module ZPackage
     $PokemonGlobal.z_placed_stones = ZStones.new_game_roll
     $PokemonGlobal.z_deaths = 0
     $PokemonGlobal.z_prison = false
+    $PokemonGlobal.z_encounters = {}
+    $PokemonGlobal.z_captures_started = false
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
         "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")

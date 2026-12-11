@@ -318,6 +318,26 @@ NUZLOCKE_PICKUPS = 2000
 NUZLOCKE_PARTY_ROOM = 4
 NUZLOCKE_PRISON_MAPS = (221, 254)
 NUZLOCKE_MART = ("POTION", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
+CAPTURES_LINE = "package captures ready"
+CAPTURES_PARTY_ROOM = 4
+CAPTURES_MINE = "PIKACHU"
+CAPTURES_PLAIN = "RATTATA"
+CAPTURES_OWNED = "ZUBAT"
+CAPTURES_LEGENDARY = "ARTICUNO"
+CAPTURES_GIFT = "EEVEE"
+CAPTURES_REFUSED = (
+    "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya "
+    "tuviste un encuentro!"
+)
+CAPTURES_ITEM_CHOICE = 3
+CAPTURES_QUICK_BALL = 4
+WILD_CALL = re.compile(r"(?:PBSpecies::|(?<=[(,])\s*:)([A-Z][A-Z0-9_]*)")
+NICKNAMES_LINE = "package nicknames forced"
+NICKNAMES_SPECIES = "PIKACHU"
+NICKNAMES_PARTY_ROOM = 5
+NICKNAMES_REQUIRED = (
+    "Cada Pokémon necesita un mote: no puede quedarse en blanco ni llamarse como su especie."
+)
 
 GROUPS = {
     "newgame": (
@@ -335,6 +355,8 @@ GROUPS = {
         "abilities",
         "placed-stones",
         "nuzlocke",
+        "captures",
+        "nicknames",
     )
 }
 
@@ -2920,6 +2942,534 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     result.expect(named == ["PIKACHU", "CHARMANDER"], f"'package death' log lines name {named}")
 
 
+CAPTURES_CALLS_SOURCE = """
+calls = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each_with_index do |page, index|
+      off = false
+      page.list.each do |command|
+        params = command.parameters
+        off = true if command.code == 121 && params[0] <= 409 && 409 <= params[1] && params[2] == 1
+        script = command.code == 111 && params[0] == 12 ? params[1] : ([355, 655].include?(command.code) ? params[0] : nil)
+        next unless script.is_a?(String) && script.include?("WildBattle(")
+        calls.push([map, event, index, script, off])
+      end
+    end
+  end
+end
+calls
+"""
+
+CAPTURES_SOURCE = """
+r = {}
+name = lambda { |species| species.is_a?(Integer) && species > 0 ? getConstantName(PBSpecies, species) : species.to_s }
+r["legendaries"] = ZCaptures.legendaries.keys.map { |species| name.call(species) }
+map = $game_map.map_id
+r["map"] = map
+$PokemonGlobal.z_encounters ||= {}
+used_before = $PokemonGlobal.z_encounters.clone
+wild_before = ($PokemonGlobal.z_draw_wild || {})[map]
+wild_before = wild_before.clone if wild_before
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+balls_switch = $game_switches[215]
+started_before = $PokemonGlobal.z_captures_started
+party = $Trainer.party
+party_before = party.size
+paused = $PokemonGlobal.pause_random_species
+said = []
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+family = lambda { |species| ZCaptures.family(getConst(PBSpecies, species)) }
+bscene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbDisplayPausedMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+  bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+mine = make.call({mine}, 20)
+battle_for = lambda do |foe, trainer|
+  made = PokeBattle_Battle.new(bscene, [mine], [foe], $Trainer, trainer ? PokeBattle_Trainer.new("B", 1) : nil)
+  made.internalbattle = true
+  (class << made; self; end).send(:define_method, :pbDisplay) { |msg| said.push(msg.to_s) }
+  made
+end
+decision = 0
+kernel = class << Kernel; self; end
+PokeBattle_Battle.send(:alias_method, :z_check_start_battle, :z_captures_start_battle)
+PokeBattle_Battle.send(:define_method, :z_captures_start_battle) { |*args| @decision = decision }
+Object.send(:alias_method, :z_check_interpreter_running, :pbMapInterpreterRunning?)
+running = false
+Object.send(:define_method, :pbMapInterpreterRunning?) { running }
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
+Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Regalo" }
+begin
+  [{plain}, {owned}].each { |species| family.call(species).each { |member| $Trainer.owned[member] = false } }
+  $game_switches[215] = false
+  fight = lambda do |label, foe, trainer, ending|
+    $PokemonGlobal.z_encounters.delete(map)
+    decision = ending
+    kind = ZCaptures.kind(foe)
+    returned = battle_for.call(foe, trainer).pbStartBattle(false)
+    [label, name.call(foe.species), kind, returned, $PokemonGlobal.z_encounters.has_key?(map), $PokemonGlobal.z_encounters[map] ? name.call($PokemonGlobal.z_encounters[map]) : nil]
+  end
+  generate = lambda do |species, in_event|
+    running = in_event
+    begin
+      send(:pbGenerateWildPokemon, getConst(PBSpecies, species), 30)
+    ensure
+      running = false
+    end
+  end
+  rows = []
+  $PokemonGlobal.z_captures_started = false
+  rows.push(fight.call("plain before the first Poké Ball, fled", make.call({plain}, 5), false, 3))
+  $PokemonBag.pbStoreItem(:POKEBALL, 1)
+  r["start"] = $PokemonGlobal.z_captures_started == true
+  $PokemonBag.pbDeleteItem(getConst(PBItems, :POKEBALL), 1)
+  shiny = make.call({plain}, 5)
+  shiny.makeShiny
+  rows.push(fight.call("shiny, fled", shiny, false, 3))
+  family.call({owned}).each { |member| $Trainer.owned[member] = false }
+  $Trainer.owned[family.call({owned}).last] = true
+  rows.push(fight.call("duplicate, caught", make.call({owned}, 5), false, 4))
+  $Trainer.owned[family.call({owned}).last] = false
+  fixed = generate.call({legendary}, true)
+  rows.push(fight.call("fixed legendary, caught", fixed, false, 4))
+  $game_switches[215] = true
+  rows.push(fight.call("fight whose Poké Balls deflect (S215), won", make.call({plain}, 5), false, 1))
+  $game_switches[215] = false
+  rows.push(fight.call("trainer, won", make.call({plain}, 5), true, 1))
+  rows.push(fight.call("plain, fled", make.call({plain}, 5), false, 3))
+  rows.push(fight.call("plain, knocked out", make.call({plain}, 5), false, 1))
+  rows.push(fight.call("plain, caught", make.call({plain}, 5), false, 4))
+  decision = 3
+  kept = $PokemonGlobal.z_encounters[map]
+  battle_for.call(make.call({owned}, 5), false).pbStartBattle(false)
+  rows.push(["second plain on the used map, fled", name.call(getConst(PBSpecies, {owned})), ZCaptures::COUNTS, 3, true, $PokemonGlobal.z_encounters[map] == kept ? name.call(kept) : "changed"])
+  r["fights"] = rows
+  r["kinds"] = [
+    ["legendary from an event", ZCaptures.kind(generate.call({legendary}, true))],
+    ["legendary off an event", ZCaptures.kind(generate.call({legendary}, false))],
+    ["plain from an event", ZCaptures.kind(generate.call({plain}, true))],
+  ]
+  ZCaptures.instance_variable_get(:@fixed).clear
+  ball = getConst(PBItems, :POKEBALL)
+  throw = lambda do |label, foe, trainer, used|
+    $PokemonGlobal.z_encounters.delete(map)
+    $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain}) if used
+    made = battle_for.call(foe, trainer)
+    made.battlers[0].pbInitialize(mine, 0, false)
+    made.battlers[1].pbInitialize(foe, 0, false)
+    said.clear
+    allowed = ItemHandlers.triggerBattleUseOnBattler(ball, made.battlers[0], made)
+    [label, used, allowed, said.dup]
+  end
+  throws = []
+  throws.push(throw.call("plain on an unused map", make.call({plain}, 5), false, false))
+  throws.push(throw.call("plain on a used map", make.call({plain}, 5), false, true))
+  shiny = make.call({plain}, 5)
+  shiny.makeShiny
+  throws.push(throw.call("shiny on a used map", shiny, false, true))
+  $Trainer.owned[family.call({owned}).last] = true
+  throws.push(throw.call("duplicate on a used map", make.call({owned}, 5), false, true))
+  throws.push(throw.call("duplicate on an unused map", make.call({owned}, 5), false, false))
+  $Trainer.owned[family.call({owned}).last] = false
+  throws.push(throw.call("fixed legendary on a used map", generate.call({legendary}, true), false, true))
+  ZCaptures.instance_variable_get(:@fixed).clear
+  $game_switches[215] = true
+  throws.push(throw.call("fight whose Poké Balls deflect (S215), used map", make.call({plain}, 5), false, true))
+  $game_switches[215] = false
+  r["throws"] = throws
+  commands = []
+  PokeBattle_Scene.send(:alias_method, :z_check_command_menu, :z_captures_command_menu)
+  PokeBattle_Scene.send(:define_method, :z_captures_command_menu) { |index| commands.shift }
+  quick = []
+  begin
+    shiny = make.call({plain}, 5)
+    shiny.makeShiny
+    [["plain on a used map", make.call({plain}, 5)], ["shiny on a used map", shiny]].each do |label, foe|
+      $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+      made = battle_for.call(foe, false)
+      made.battlers[0].pbInitialize(mine, 0, false)
+      made.battlers[1].pbInitialize(foe, 0, false)
+      scene = PokeBattle_Scene.allocate
+      scene.instance_variable_set(:@battle, made)
+      scene.instance_variable_set(:@lastcmd, [ZCaptures::QUICK_BALL, 0, 0, 0])
+      commands.replace([ZCaptures::QUICK_BALL, 0])
+      said.clear
+      chosen = scene.pbCommandMenu(0)
+      quick.push([label, chosen, said.dup, commands.size, scene.instance_variable_get(:@lastcmd)[0]])
+    end
+  ensure
+    PokeBattle_Scene.send(:alias_method, :z_captures_command_menu, :z_check_command_menu)
+  end
+  r["quick"] = quick
+  $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+  foe = make.call({plain}, 5)
+  made = battle_for.call(foe, false)
+  made.battlers[0].pbInitialize(mine, 0, false)
+  made.battlers[1].pbInitialize(foe, 0, false)
+  $PokemonBag.pbStoreItem(ball, 1)
+  before = $PokemonBag.pbQuantity(ball)
+  $PokemonBag.pbDeleteItem(ball, 1)
+  registered = made.pbRegisterItem(0, ball)
+  r["register"] = [registered, before, $PokemonBag.pbQuantity(ball), made.choices[0][0]]
+  $PokemonBag.pbDeleteItem(ball, 1)
+  $PokemonGlobal.z_encounters.delete(map)
+  gift = make.call({gift}, 5)
+  given = send(:pbAddPokemon, gift)
+  egg = make.call({gift}, 1)
+  hatching = send(:pbGenerateEgg, egg)
+  r["gifts"] = [given, hatching, $PokemonGlobal.z_encounters.has_key?(map), gift.name, egg.isEgg?]
+  party.delete_if { |member| member.equal?(gift) || member.equal?(egg) }
+  $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+  saved = pbSave
+  objects = []
+  File.open(RTP.getSaveFileName("Game.rxdata"), "rb") { |io| objects << Marshal.load(io) until io.eof? }
+  global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+  r["saved"] = [saved, global && global.z_encounters && global.z_encounters[map] ? name.call(global.z_encounters[map]) : nil]
+ensure
+  PokeBattle_Battle.send(:alias_method, :z_captures_start_battle, :z_check_start_battle)
+  Object.send(:alias_method, :pbMapInterpreterRunning?, :z_check_interpreter_running)
+  Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
+  Object.send(:private, :z_nicknames_enter_pokemon_name)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  ZCaptures.instance_variable_get(:@fixed).clear
+  $PokemonGlobal.z_encounters = used_before
+  $PokemonGlobal.z_draw_wild[map] = wild_before if $PokemonGlobal.z_draw_wild
+  $PokemonGlobal.z_draw_wild.delete(map) if $PokemonGlobal.z_draw_wild && wild_before.nil?
+  $Trainer.owned = owned_before
+  $Trainer.seen = seen_before
+  $game_switches[215] = balls_switch
+  $PokemonGlobal.z_captures_started = started_before
+end
+r["party"] = [party_before, $Trainer.party.size]
+r["cleaned_save"] = pbSave
+r
+"""
+
+NICKNAMES_SOURCE = """
+r = {}
+said = []
+asked = []
+answers = []
+entered = []
+shown = []
+kernel = class << Kernel; self; end
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+party = $Trainer.party
+party_before = party.size
+prison_before = $PokemonGlobal.z_prison
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
+Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |helptext, *rest| entered.push(helptext.to_s); answers.shift.to_s }
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| asked.push(message.to_s); false }
+kernel.send(:alias_method, :z_check_message_display, :z_nicknames_message_display)
+kernel.send(:define_method, :z_nicknames_message_display) { |*args| shown.push(args[1].to_s); nil }
+kernel.send(:alias_method, :z_check_show_commands, :z_nicknames_show_commands)
+kernel.send(:define_method, :z_nicknames_show_commands) { |*args| shown.push((args[1] || []).join("/")); 1 }
+PokeBattle_Battle.send(:alias_method, :z_check_display_confirm, :z_nicknames_display_confirm)
+PokeBattle_Battle.send(:define_method, :z_nicknames_display_confirm) { |msg| asked.push(msg.to_s); false }
+step = lambda do |label, pokemon, given, action|
+  said.clear
+  asked.clear
+  entered.clear
+  answers.replace(given)
+  out = action.call
+  [label, out.to_s, pokemon ? pokemon.name : nil, entered.dup, said.dup, asked.dup, answers.dup]
+end
+begin
+  rows = []
+  mon = make.call({species}, 10)
+  own = PBSpecies.getName(mon.species)
+  rows.push(step.call("name screen", mon, ["", "   ", own.downcase, " " + own.upcase + " ", "Chispa"], lambda { send(:pbEnterPokemonName, "Apodo", 0, 10, "", mon) }))
+  rows.push(step.call("name screen with no Pokémon", nil, [""], lambda { send(:pbEnterPokemonName, "Nombre", 0, 10, "", nil) }))
+  egg = make.call({species}, 1)
+  egg.eggsteps = 100
+  rows.push(step.call("name screen for an egg", nil, [""], lambda { send(:pbEnterPokemonName, "Huevo", 0, 10, "", egg) }))
+  gift = make.call({species}, 10)
+  rows.push(step.call("gift", gift, [PBSpecies.getName(gift.species), "Regalo"], lambda { send(:pbNickname, gift) }))
+  $PokemonGlobal.z_prison = true
+  lent = make.call({species}, 10)
+  rows.push(step.call("gift in the prison", lent, [], lambda { send(:pbNickname, lent) }))
+  $PokemonGlobal.z_prison = prison_before
+  bscene = PokeBattle_DebugSceneNoGraphics.new
+  [:pbDisplayMessage, :pbDisplayPausedMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+    bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+  end
+  (class << bscene; self; end).send(:define_method, :pbNameEntry) { |helptext, pokemon| pbEnterPokemonName(helptext, 0, 10, "", pokemon) }
+  caught = make.call({species}, 10)
+  made = PokeBattle_Battle.new(bscene, [make.call({species}, 20)], [caught], $Trainer, nil)
+  made.internalbattle = true
+  rows.push(step.call("catch", caught, ["", "Atrapado"], lambda { made.pbStorePokemon(caught); party.any? { |member| member.equal?(caught) } }))
+  rows.push(step.call("battle question after the catch", nil, [], lambda { made.pbDisplayConfirm("¿Otra pregunta?") }))
+  party.delete_if { |member| member.equal?(caught) }
+  r["steps"] = rows
+  hatched = make.call({species}, 1)
+  question = _INTL(ZNicknames::HATCH_QUESTION, hatched.name)
+  yes_no = [_INTL("Sí"), _INTL("No")]
+  hatch = []
+  shown.clear
+  ZNicknames.hatching(hatched) do
+    Kernel.pbMessageDisplay(nil, question)
+    hatch.push(Kernel.pbShowCommands(nil, yes_no, 1, 0))
+    Kernel.pbMessageDisplay(nil, "otro mensaje")
+    hatch.push(Kernel.pbShowCommands(nil, yes_no, 1, 0))
+  end
+  hatch.push(shown.dup)
+  shown.clear
+  Kernel.pbMessageDisplay(nil, question)
+  hatch.push(Kernel.pbShowCommands(nil, yes_no, 1, 0))
+  hatch.push(shown.dup)
+  r["hatch"] = hatch
+  r["hatch_scene"] = [PokemonEggHatchScene.method_defined?(:z_nicknames_main), PokemonEggHatchScene.ancestors.map { |a| a.to_s }.include?("EBS_EggHatching")]
+ensure
+  Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
+  Object.send(:private, :z_nicknames_enter_pokemon_name)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  kernel.send(:alias_method, :z_nicknames_message_display, :z_check_message_display)
+  kernel.send(:alias_method, :z_nicknames_show_commands, :z_check_show_commands)
+  PokeBattle_Battle.send(:alias_method, :z_nicknames_display_confirm, :z_check_display_confirm)
+  $PokemonGlobal.z_prison = prison_before
+  $Trainer.owned = owned_before
+  $Trainer.seen = seen_before
+end
+r["party"] = [party_before, $Trainer.party.size]
+r
+"""
+
+
+def captures_source() -> str:
+    replacements = {
+        "{mine}": f":{CAPTURES_MINE}",
+        "{plain}": f":{CAPTURES_PLAIN}",
+        "{owned}": f":{CAPTURES_OWNED}",
+        "{legendary}": f":{CAPTURES_LEGENDARY}",
+        "{gift}": f":{CAPTURES_GIFT}",
+    }
+    source = CAPTURES_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def wild_call_species(script: str) -> list[str]:
+    return [m.group(1) for m in WILD_CALL.finditer(script)]
+
+
+def check_capture_calls(session: Session, result: CheckResult, legendaries: set[str]) -> None:
+    calls = eval_json(session, CAPTURES_CALLS_SOURCE)
+    unread = [f"{m}/{e}: {s}" for m, e, _, s, _ in calls if not wild_call_species(s)]
+    result.expect(not unread, f"{len(calls)} wild battle calls in the map data; unread {unread}")
+    off = [f"{m}/{e}" for m, e, _, _, s409_off in calls if s409_off]
+    result.expect(
+        not off, f"no page with a wild battle call turns the randomizer (S409) off: {off}"
+    )
+    fixed: dict[str, list[str]] = {}
+    others: dict[str, int] = {}
+    for map_id, event, _, script, _ in calls:
+        for species in wild_call_species(script):
+            if species in legendaries:
+                fixed.setdefault(species, []).append(f"{map_id}/{event}")
+            else:
+                others[species] = others.get(species, 0) + 1
+    places = sum(len(where) for where in fixed.values())
+    result.see(
+        f"{places} calls name {len(fixed)} legendary species, each a fixed legendary encounter: "
+        + ", ".join(f"{species} {' '.join(where)}" for species, where in sorted(fixed.items()))
+    )
+    result.see(
+        f"{sum(others.values())} calls name {len(others)} other species, each an encounter like "
+        "any other: " + ", ".join(f"{s} ×{n}" for s, n in sorted(others.items()))
+    )
+
+
+def check_captures(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, CAPTURES_LINE))
+    result.expect(count == 1, f"{count} '{CAPTURES_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && ZDraw.on?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    room = eval_json(session, "$Trainer.party.size")
+    if room > CAPTURES_PARTY_ROOM:
+        raise CheckError(
+            f"the party holds {room}: the check adds 2, so at most {CAPTURES_PARTY_ROOM}"
+        )
+    legendaries = set(official_data()["legendaries"])
+    read = eval_json(session, captures_source())
+    result.expect(
+        set(read["legendaries"]) == legendaries,
+        f"{len(read['legendaries'])} legendary species in game, as the data file's "
+        f"{len(legendaries)}",
+    )
+    check_capture_calls(session, result, legendaries)
+    result.expect(
+        read["start"] is True, f"a Poké Ball stored in the bag starts the rule: {read['start']}"
+    )
+    expected_fights = {
+        "plain before the first Poké Ball, fled": ("counts", False),
+        "shiny, fled": ("shiny", False),
+        "duplicate, caught": ("duplicate", False),
+        "fixed legendary, caught": ("fixed legendary", False),
+        "fight whose Poké Balls deflect (S215), won": ("counts", False),
+        "trainer, won": ("counts", False),
+        "plain, fled": ("counts", True),
+        "plain, knocked out": ("counts", True),
+        "plain, caught": ("counts", True),
+        "second plain on the used map, fled": ("counts", True),
+    }
+    map_id = read["map"]
+    for label, species, kind, decision, used, holder in read["fights"]:
+        want_kind, want_used = expected_fights[label]
+        result.expect(
+            kind == want_kind and used == want_used and (not used or holder == CAPTURES_PLAIN),
+            f"map {map_id}, {label}: {species} judged {kind}, decision {decision}, map "
+            f"{'used by ' + str(holder) if used else 'left unused'}",
+        )
+    expected_kinds = {
+        "legendary from an event": "fixed legendary",
+        "legendary off an event": "counts",
+        "plain from an event": "counts",
+    }
+    for label, kind in read["kinds"]:
+        result.expect(kind == expected_kinds[label], f"{label} judged {kind}")
+    expected_throws = {
+        "plain on an unused map": True,
+        "plain on a used map": False,
+        "shiny on a used map": True,
+        "duplicate on a used map": False,
+        "duplicate on an unused map": True,
+        "fixed legendary on a used map": True,
+        "fight whose Poké Balls deflect (S215), used map": True,
+    }
+    for label, _, allowed, said in read["throws"]:
+        want = expected_throws[label]
+        result.expect(
+            allowed is want and (said == [CAPTURES_REFUSED] if not want else not said),
+            f"Poké Ball, {label}: {'thrown' if allowed else 'refused'}"
+            + (f", said {said}" if said else ""),
+        )
+    for label, chosen, said, left, cursor in read["quick"]:
+        refused = label.startswith("plain")
+        result.expect(
+            (chosen == 0 and said == [CAPTURES_REFUSED] and left == 0 and cursor == 0)
+            if refused
+            else (chosen == CAPTURES_QUICK_BALL and not said and left == 1),
+            f"the command menu's quick Poké Ball (Y), {label}: "
+            + (
+                f"refused and the menu shown again with the cursor on command {cursor}"
+                if chosen == 0
+                else f"command {chosen} kept"
+            )
+            + (f", said {said}" if said else ""),
+        )
+    registered, before, after, choice = read["register"]
+    result.expect(
+        registered is False and after == before and choice != CAPTURES_ITEM_CHOICE,
+        f"pbRegisterItem of a Poké Ball on a used map answers {registered}, the bag holds "
+        f"{after} as before ({before}), no item chosen",
+    )
+    given, hatching, used, gift_name, is_egg = read["gifts"]
+    result.expect(
+        given is True and hatching is True and is_egg and not used,
+        f"a gift ({gift_name}) and an egg added on an unused map leave it unused",
+    )
+    saved, kept = read["saved"]
+    result.expect(
+        saved is True and kept == CAPTURES_PLAIN,
+        f"pbSave, the save keeps map {map_id} used by {kept}",
+    )
+    before_party, after_party = read["party"]
+    result.expect(
+        before_party == after_party and read["cleaned_save"] is True,
+        f"party {before_party} → {after_party} put back, encounters, owned flags and wild table "
+        f"put back and saved again ({read['cleaned_save']})",
+    )
+
+
+def nicknames_source() -> str:
+    return NICKNAMES_SOURCE.replace("{species}", f":{NICKNAMES_SPECIES}")
+
+
+def check_nicknames(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, NICKNAMES_LINE))
+    result.expect(count == 1, f"{count} '{NICKNAMES_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    if eval_json(session, "$Trainer.party.size") > NICKNAMES_PARTY_ROOM:
+        raise CheckError(f"the party holds more than {NICKNAMES_PARTY_ROOM}: the check adds 1")
+    read = eval_json(session, nicknames_source())
+    steps = {row[0]: row[1:] for row in read["steps"]}
+    out, name, entered, said, asked, left = steps["name screen"]
+    result.expect(
+        out == "Chispa" and len(entered) == 5 and said == [NICKNAMES_REQUIRED] * 4 and not left,
+        f"name screen: blank, spaces and the species name in two cases refused "
+        f"({len(said)} times '{said[0] if said else ''}'), then '{out}' kept",
+    )
+    for label in ("name screen with no Pokémon", "name screen for an egg"):
+        out, _, entered, said, _, _ = steps[label]
+        result.expect(
+            out == "" and len(entered) == 1 and not said, f"{label}: a blank name kept, not forced"
+        )
+    out, name, entered, said, asked, left = steps["gift"]
+    result.expect(
+        name == "Regalo" and not asked and entered and said == [NICKNAMES_REQUIRED],
+        f"gift: no question asked {asked}, the name screen '{entered[0] if entered else ''}' "
+        f"refused the species name, then named '{name}'",
+    )
+    out, name, entered, said, asked, left = steps["gift in the prison"]
+    result.expect(
+        len(asked) == 1 and not entered and name != "Regalo",
+        f"gift in the prison: Z's own question asked ({asked}), answered no, kept '{name}'",
+    )
+    out, name, entered, said, asked, left = steps["catch"]
+    result.expect(
+        out == "true" and name == "Atrapado" and not asked and said == [NICKNAMES_REQUIRED],
+        f"catch: no question asked {asked}, a blank name refused, named '{name}', stored ({out})",
+    )
+    out, _, _, _, asked, _ = steps["battle question after the catch"]
+    result.expect(
+        asked == ["¿Otra pregunta?"], f"the battle's next question is asked as before: {asked}"
+    )
+    first, second, shown, outside, shown_outside = read["hatch"]
+    result.expect(
+        first == 0 and second == 1 and shown == ["otro mensaje", "Sí/No"],
+        f"hatching: the nickname question skipped and answered Sí ({first}), the next message "
+        f"and choice shown as before ({second}): {shown}",
+    )
+    result.expect(
+        outside == 1 and len(shown_outside) == 2,
+        f"not hatching: the same question and choice shown as before: {shown_outside}",
+    )
+    hooked, ebs = read["hatch_scene"]
+    result.expect(
+        hooked and ebs, f"the hatch scene's pbMain wrapped ({hooked}), the EBS one ({ebs})"
+    )
+    before_party, after_party = read["party"]
+    result.expect(before_party == after_party, f"party {before_party} → {after_party} put back")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -2937,6 +3487,8 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "abilities": check_abilities,
     "placed-stones": check_placed_stones,
     "nuzlocke": check_nuzlocke,
+    "captures": check_captures,
+    "nicknames": check_nicknames,
 }
 
 

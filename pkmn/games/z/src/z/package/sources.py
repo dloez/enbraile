@@ -13,6 +13,8 @@ PRELOAD_ORDER = (
     "z_nests.rb",
     "z_stones.rb",
     "z_nuzlocke.rb",
+    "z_captures.rb",
+    "z_nicknames.rb",
     "z_move_text.rb",
     "z_package.rb",
 )
@@ -112,7 +114,7 @@ def official_source() -> bytes:
     stones = [[s["stone"], s["species"], s["form"]] for s in data["mega_stones"]]
     lines += ["  ]", "  MEGA_STONES = ["]
     lines += [f"    {ruby_literal(row)}," for row in stones]
-    lines += ["  ]", "end", ""]
+    lines += ["  ]", f"  LEGENDARIES = {ruby_literal(data['legendaries'])}", "end", ""]
     return "\n".join(lines).encode()
 
 

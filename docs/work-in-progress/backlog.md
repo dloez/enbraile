@@ -12,6 +12,10 @@ When someone disconnects the bot from the call in Discord, the bot joins the sam
 
 The package draws a trainer's team from the seed, the trainer and the badge count, as [Discovery → The Package's Build](series-2/discovery.md#the-packages-build) scopes it, so a reload or a rematch with the same badges loads the same team, but a rematch after a new badge loads a new one ([Package Design → The Fixed Draw](../pkmn/games/z/explanation/package-design.md#the-fixed-draw)). [Series 2 Rules → Randomizer](../pkmn/series/2/reference/rules.md#randomizer) says a trainer's team is "the same on every reload and rematch", and Discovery says "reloads and rematches never re-roll". Open: keep the badge count in the key (and say so in the rulebook), or keep a trainer's first team in the save for every rematch. Owner doc: Package Design. Raised by the fixed-draw entry, 2026-12-11.
 
+### pkmn/games/z: should maps that share a name share one capture?
+
+The package keys one capture per map by map id, as the wild tables are keyed ([Package Design → One Capture per Map](../pkmn/games/z/explanation/package-design.md#one-capture-per-map)), so maps that share a name are separate maps: 34 of the 89 names with wild encounters span several maps (Ruta 25 eight, Bosque Errante ten, Pantano Profano three). Añil's Challenge Modes linked the maps of one place so that they shared one capture ([Nuzlocke](../pkmn/games/anil/reference/nuzlocke.md), "Maps sharing an encounter"), and series 1 played that way. Open: keep one capture per map id, group by the map's name, or keep a hand-made list of linked maps. Owner doc: Package Design. Raised by the one-capture-per-map entry, 2026-12-11.
+
 ## Tasks
 
 ### pkmn/site: several series run at once
