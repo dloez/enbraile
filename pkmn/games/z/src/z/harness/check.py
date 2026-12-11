@@ -63,6 +63,8 @@ DRAW_OTHER_MAP_SPECIES = 5
 
 SCREEN_SPECIES_BATCH = 120
 SCREEN_MOVES_BATCH = 80
+SYSTEM_FONT_SIZE = 29
+MOVE_TEXT_LINE = "package move descriptions fitted to their box"
 TYPE_ROW = 28
 DEX_TYPE_ROW = 32
 BUTTON_ROW = 46
@@ -853,9 +855,18 @@ module ZScreenCheck
         @z_seen.push(["image", imagepos.map { |i| [i[0], i[1], i[2], i[4]] }])
       end
       def drawTextEx(bitmap, x, y, width, lines, text, base, shadow)
-        chunks = getLineBrokenChunks(bitmap, text, width, nil, true)
-        whole = chunks.all? { |chunk| chunk[2] < lines * 32 }
-        @z_seen.push(["textex", text, whole])
+        drawn = []
+        bitmap.instance_variable_set(:@z_drawn, drawn)
+        begin
+          super
+        ensure
+          bitmap.instance_variable_set(:@z_drawn, nil)
+        end
+        colour = [base.red, base.green, base.blue]
+        shown = drawn.select { |d| d[5] == colour }
+        whole = shown.map { |d| d[2] }.join == text &&
+                shown.all? { |d| d[0] >= y && d[0] + d[1] <= y + lines * 32 && d[1] >= d[4] }
+        @z_seen.push(["textex", text, whole, shown.map { |d| d[3] }.max, shown.map { |d| d[1] }.min])
       end
       def pbFadeInAndShow(*args)
       end
@@ -872,6 +883,14 @@ module ZScreenCheck
     class << bitmap
       def blt(x, y, src, rect, *rest)
         @z_seen.push(["blt", x, y, rect.x, rect.y])
+        super
+      end
+      def draw_text(*args)
+        if @z_drawn && args.length >= 5
+          text = args[4].to_s
+          @z_drawn.push([args[1], args[3], text, font.size, text_size(text).height,
+                         [font.color.red, font.color.green, font.color.blue]])
+        end
         super
       end
     end
@@ -901,8 +920,8 @@ module ZScreenCheck
     seen.select { |e| e[0] == "textex" }.map { |e| e[1] }
   end
 
-  def self.cut(seen)
-    seen.any? { |e| e[0] == "textex" && !e[2] }
+  def self.fitted(seen)
+    seen.select { |e| e[0] == "textex" }.map { |e| [e[2], e[3], e[4]] }.last
   end
 end
 """
@@ -1023,6 +1042,7 @@ ZScreenCheck.watch(buttons.bitmap, seen)
 rows = []
 begin
   ZScreenCheck.watch(summary.instance_variable_get(:@sprites)["overlay"].bitmap, seen)
+  ZScreenCheck.watch(relearner.instance_variable_get(:@sprites)["overlay"].bitmap, seen)
   commands = relearner.instance_variable_get(:@sprites)["commands"]
   ids.each_with_index do |id, index|
     poke.instance_variable_set(:@moves, [PBMove.new(id)])
@@ -1035,7 +1055,7 @@ begin
     detail = [ZScreenCheck.texts(seen)[-2, 2],
               ZScreenCheck.images(seen, "Graphics/Pictures/category").map {{ |y| y / {TYPE_ROW} }},
               ZScreenCheck.described(seen)]
-    cut = [ZScreenCheck.cut(seen)]
+    cut = [ZScreenCheck.fitted(seen)]
     commands.index = index
     seen.clear
     relearner.pbDrawMoveList
@@ -1046,7 +1066,7 @@ begin
                  [texts[texts.index("POTENCIA") + 1], texts[texts.index("PRECISIÓN") + 1]],
                  ZScreenCheck.images(seen, "Graphics/Pictures/category").map {{ |y| y / {TYPE_ROW} }},
                  ZScreenCheck.described(seen)]
-    cut.push(ZScreenCheck.cut(seen))
+    cut.push(ZScreenCheck.fitted(seen))
     battle = [id, 0, 0, 0].map {{ |move| PokeBattle_Move.pbFromPBMove(nil, PBMove.new(move)) }}
     seen.clear
     buttons.refresh(0, battle, 0)
@@ -1130,14 +1150,18 @@ def check_screen_moves(session: Session, result: CheckResult, data: dict[str, An
     type_id = constant_ids(session, "PBTypes", {entry["type"] for entry in moves.values()})
     wrong: list[str] = []
     cut_names: list[str] = []
+    fitted: dict[str, int] = {}
     read = 0
     for batch in batches(list(moves), SCREEN_MOVES_BATCH):
-        for name, listed, detail, relearned, fought, cut in eval_json(
+        for name, listed, detail, relearned, fought, shown in eval_json(
             session, screen_moves_source(batch)
         ):
             read += 1
-            if any(cut):
+            if not all(box and box[0] for box in shown):
                 cut_names.append(name)
+            small = [box[2] for box in shown if box and box[1] and box[1] < SYSTEM_FONT_SIZE]
+            if small:
+                fitted[name] = min(small)
             entry = moves[name]
             pp = f"{entry['pp']}/{entry['pp']}"
             accuracy = "---" if entry["accuracy"] == 0 else str(entry["accuracy"])
@@ -1177,9 +1201,15 @@ def check_screen_moves(session: Session, result: CheckResult, data: dict[str, An
         f"against the data file (type, PP, power, accuracy, category, description), "
         f"{len(wrong)} differ",
     )
+    steps = sorted(set(fitted.values()))
     result.see(
-        f"{len(cut_names)} descriptions run past the five lines the summary and the relearner "
-        f"show, so their end is cut: {', '.join(cut_names)}"
+        f"{len(fitted)} descriptions too long for the five lines drawn in the small font, "
+        f"at lines of {', '.join(map(str, steps))} pixels"
+    )
+    result.expect(
+        not cut_names,
+        f"{len(cut_names)} descriptions cut on the summary or the relearner"
+        + (f": {', '.join(cut_names)}" if cut_names else ""),
     )
 
 
@@ -1208,6 +1238,8 @@ def check_screen_machines(session: Session, result: CheckResult, data: dict[str,
 
 def check_screens(session: Session, result: CheckResult) -> None:
     data = official_data()
+    count = len(log_lines(session, MOVE_TEXT_LINE))
+    result.expect(count == 1, f"{count} '{MOVE_TEXT_LINE}' log lines")
     random_types = eval_json(session, f"{SCREEN_HELPER_SOURCE}\nrandom_types_enabled?")
     result.expect(random_types is False, f"random types {'on' if random_types else 'off'}")
     check_screen_species(session, result, data)

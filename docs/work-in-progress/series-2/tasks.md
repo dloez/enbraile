@@ -2,23 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Fit long move descriptions on the summary and the relearner
-
-111 of the official move descriptions run past the five lines the summary and the relearner draw (238 pixels wide in the game's 29-point font), so their end is cut; Z's own descriptions of 54 of the same moves already were, and the small font still leaves 57 cut ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). `z check screens` lists them.
-
-**Do:**
-- [ ] Draw a description that does not fit in a smaller font with tighter line spacing, only when it does not fit (owner, 2026-12-11), so all of it shows, on the summary's move detail and the relearner, without changing its text.
-- [ ] Make `z check screens` fail on a cut description, and update Package Design.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check screens` with no description cut.
-- Human-run: the owner reads Knock Off's whole description in the summary.
-- Reuse: `ZScreenCheck` in `src/z/harness/check.py`.
-- Neighbors: none.
-- Forbidden: a description shortened or written by hand.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Roll the placed Mega Stones
 
 Each new game replaces every stone Z places with a random official stone from the pool, none twice; the prison's stone stays ([Discovery → Mega Evolution](discovery.md#mega-evolution), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md#where-each-stone-comes-from)).

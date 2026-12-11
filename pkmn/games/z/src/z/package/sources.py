@@ -11,6 +11,7 @@ PRELOAD_ORDER = (
     "z_evolution.rb",
     "z_random.rb",
     "z_nests.rb",
+    "z_move_text.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"
