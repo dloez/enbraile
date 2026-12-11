@@ -399,7 +399,16 @@ SHOPS_KIND_MEMBERS = {
         "LEMONADE",
     ),
     "mart battleItems": ("XATTACK", "GUARDSPEC", "DIREHIT"),
-    "mart vitamins": ("HPUP", "CARBOS", "SUPERHPUP", "SUPERCARBOS"),
+    "mart vitamins": (
+        "HPUP",
+        "CARBOS",
+        "SUPERHPUP",
+        "SUPERCARBOS",
+        "HEALTHWING",
+        "POWERWEIGHT",
+        "POMEGBERRY",
+        "SHINYZADOR",
+    ),
     "mart mints": ("ADAMANTMINT", "SERIOUSMINT"),
     "mart megaStones": ("VENUSAURITE", "RILLABOOMITA", "DIANCITA", "ABOMASNOWITA", "HEATRANITE"),
     "crafting shinyPotion": ("SHINYZADOR",),
@@ -414,7 +423,7 @@ SHOPS_KIND_MEMBERS = {
 }
 SHOPS_KIND_OUTSIDE = {
     "mart healing": ("PPUP", "RARECANDY", "HPUP", "TRUFA", "SACREDASH"),
-    "mart vitamins": ("HEALTHWING", "POWERWEIGHT", "POMEGBERRY"),
+    "mart vitamins": ("ADAMANTMINT", "PPUP"),
     "mart megaStones": ("GRASSMAIL",),
 }
 SHOPS_STONES = 119
@@ -429,6 +438,12 @@ SHOPS_EMPTIED = (
     (304, 6, 0),
     (150, 12, 0),
     (405, 7, 0),
+    (133, 5, 0),
+    (26, 4, 0),
+    (155, 3, 0),
+    (25, 42, 0),
+    (24, 38, 0),
+    (156, 4, 0),
 )
 SHOPS_CENTER = (10, 5, 0)
 SHOPS_RECIPES = 49
@@ -4738,6 +4753,12 @@ def check_shop_kinds(result: CheckResult, read: dict[str, Any]) -> None:
     for kind, outside in SHOPS_KIND_OUTSIDE.items():
         inside = [item for item in outside if item in kinds.get(kind, [])]
         result.expect(not inside, f"{kind} leaves out {', '.join(outside)}; holds {inside}")
+    vitamins = set(kinds.get("mart vitamins", []))
+    result.expect(
+        vitamins == set(BANNED_ITEMS),
+        f"mart vitamins is the {len(BANNED_ITEMS)} items random-items keeps out; "
+        f"missing {sorted(set(BANNED_ITEMS) - vitamins)}, extra {sorted(vitamins - set(BANNED_ITEMS))}",
+    )
     stones = len(kinds.get("mart megaStones", []))
     result.expect(
         stones == SHOPS_STONES, f"megaStones covers {stones} items, {SHOPS_STONES} expected"
@@ -4764,6 +4785,18 @@ def check_shop_marts(result: CheckResult, read: dict[str, Any]) -> None:
         bool(marts) and not wrong,
         f"{len(marts)} marts of every map, {sold} items listed, {left} sold under the default "
         f"settings; marts selling a banned item or missing an allowed one: {wrong}",
+    )
+    pool_banned = set(BANNED_ITEMS)
+    listing = sorted({item for *_, stock, _ in marts for item in stock if item in pool_banned})
+    selling = [
+        (map_id, event, page, [item for item in kept if item in pool_banned])
+        for map_id, event, page, _, kept in marts
+        if any(item in pool_banned for item in kept)
+    ]
+    result.expect(
+        bool(listing) and not selling,
+        f"marts list {len(listing)} items random-items keeps out ({', '.join(listing)}); "
+        f"marts selling one: {selling}",
     )
     by_place = {(map_id, event, page): kept for map_id, event, page, _, kept in marts}
     for place in SHOPS_EMPTIED:

@@ -57,7 +57,9 @@ module ZShops
     @mints = ids(MINTS)
     @iv_ev = ids(ZRandom::VITAMINS)
     @iv_ev.update(ids(ZRandom::IV_EV_ITEMS))
-    @named = { "vitamins" => ids(ZRandom::VITAMINS), "shinyPotion" => ids(ZRandom::SHINY_POTION),
+    kept_out = {}
+    ZRandom::KEPT_OUT.each { |names| kept_out.update(ids(names)) }
+    @named = { "vitamins" => kept_out, "shinyPotion" => ids(ZRandom::SHINY_POTION),
                "outsideRules" => ids(OUTSIDE_RULES) }
     install_hooks
     ZPackage.log("shops ready: #{MINTS.size} mints, #{@iv_ev.size} IV and EV items, " \

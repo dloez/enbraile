@@ -9,6 +9,7 @@ module ZRandom
                  "SCapsula", "ACapsula", "DCapsula", "AECapsula", "DECapsula", "VCapsula", "CHAPADORADA",
                  "FIRESTONEIMBUIDA", "WATERSTONEIMBUIDA", "LEAFSTONEIMBUIDA", "THUNDERSTONEIMBUIDA", "MOONSTONEIMBUIDA",
                  "SUNSTONEIMBUIDA", "DAWNSTONEIMBUIDA", "SHINYSTONEIMBUIDA", "DUSKSTONEIMBUIDA"]
+  KEPT_OUT = [SHINY_POTION, VITAMINS, IV_EV_ITEMS]
   REGULAR_SLOTS = 2
 
   @abilities = {}
@@ -24,7 +25,7 @@ module ZRandom
 
   def self.install
     ZOfficialData::ABILITIES.each { |name| @abilities[ZOfficial.constant(PBAbilities, name)] = true }
-    [SHINY_POTION, VITAMINS, IV_EV_ITEMS].each do |names|
+    KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
     install_hooks
