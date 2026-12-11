@@ -158,7 +158,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   catchMax: 600,
   strongFrom: 550,
   strongPerTeam: 2,
-  levelCaps: Array.from({ length: GYMS }, () => null),
+  levelCaps: [15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90],
   wildShinyBase: 164,
   wildShinyRiseOn: true,
   wildShinyRise: 55,

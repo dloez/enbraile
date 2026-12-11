@@ -43,7 +43,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Level Cap
 
-- **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's cap is by default its leader's highest level. Trainers above the cap keep their levels.
+- **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's cap is by default its leader's highest level, and holds until that gym's badge: 15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90 and 90 for gyms 1 to 12, none after gym 12. Trainers above the cap keep their levels.
 - **Battles among the players are at Level 50.**
 
 ## Natures and Abilities
@@ -171,12 +171,12 @@ The weights come from the simulation of 2026-12-11 ([Competition Format → Deci
 
 ## Settings
 
-Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings are the death limit; the base-stat-total windows by badges, the 600 line, the 550 line and the 2 strong Pokémon per team; a level cap per gym, which until it is set is the leader's highest level; the shiny rates and their rise (base 164, rise 55 per gym, at most 328, eggs 655, rising 219 per egg up to 1,310, each in 65,536, the two rises' switches, the bonus egg's switch and the cap of 6); Mega Evolution's switch, one Mega per battle, the one stone bought at the Pokémon League and the roll of the placed stones; the gym rewards on offer and the gym the Mega Stone reward starts at, 7; what the marts never sell and which recipes and prizes are removed, by the kinds named above, and one of each competitive item; the gyms that open a round and the battles' level; and every weight of the points formula, with the mini-boss list. Each setting reaches a running game, except the roll of the placed stones, which applies to new games only. Every change is a new version of the whole set, which the game fetches; the site keeps each version with who changed it and when ([The pkmn Site → Series](../../../site/explanation/site.md#series)). An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
+Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings are the death limit; the base-stat-total windows by badges, the 600 line, the 550 line and the 2 strong Pokémon per team; a level cap per gym, by default its leader's highest level, which an unset cap also means; the shiny rates and their rise (base 164, rise 55 per gym, at most 328, eggs 655, rising 219 per egg up to 1,310, each in 65,536, the two rises' switches, the bonus egg's switch and the cap of 6); Mega Evolution's switch, one Mega per battle, the one stone bought at the Pokémon League and the roll of the placed stones; the gym rewards on offer and the gym the Mega Stone reward starts at, 7; what the marts never sell and which recipes and prizes are removed, by the kinds named above, and one of each competitive item; the gyms that open a round and the battles' level; and every weight of the points formula, with the mini-boss list. Each setting reaches a running game, except the roll of the placed stones, which applies to new games only. Every change is a new version of the whole set, which the game fetches; the site keeps each version with who changed it and when ([The pkmn Site → Series](../../../site/explanation/site.md#series)). An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
 
 ## Open
 
 - **Ties in the final points:** rare (about 0.1% of simulated series); no tie-break is set.
-- **The level caps** and the package's other figures, once the package is built.
+- **The package's other figures,** once the package is built.
 - **Whether the Mega Stone stays a gym reward,** now that the placed stones are rolled; and whether the player picks a reward in the game, on the site or both.
 
 Open work is tracked in [Work in Progress → Series 2](../../../../work-in-progress/series-2/tasks.md).

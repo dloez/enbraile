@@ -21,12 +21,13 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 - [Challenge Modes](reference/modes.md): the difficulty and nuzlocke modes chosen at a new game and what each enforces, whiteouts included, the monotype challenge and the inverse battles
 - [Randomizer](reference/randomizer.md): how the game's own random mode is unlocked and chosen, what it randomizes and how, and what the Pokédex and the move relearner show under it
 - [Save Format](reference/saves.md): the save, autosave and backup files, the 15 Marshal dumps and what they hold, and reading a save outside the game
+- [Level Caps](reference/level-caps.md): the game's own soft cap by gym switches and where experience and levels get past it (battles, captures, the Rare Candy, the Day Care), and each gym leader's highest level, series 2's default caps
 - [Story and Fights](reference/story.md): the prison's party swap, which late named fights the story needs, the Lv 95 fights, El Arma Definitiva's dungeon and which of its grunts the route forces, and the finale's fights in order
 
 ## Explanation
 
 - [Runtime Design](explanation/runtime-design.md)
-- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked, official Gen 7 species and move data in play and on every screen, move descriptions included, every random Pokémon drawn fixed per save from official Gen 1–7 species in the settings' windows, no evolution outside them, the Nuzlocke's deaths, one capture per map, forced nicknames, at most two strong Pokémon in the party and the autosave after each event
+- [Package Design](explanation/package-design.md): series 2's package, the preloaded layer `z install` writes, and `z check`: a new game set to Normal, Set style, no Nuzlocke and the game's own randomizer, progressive, with no menu, the settings file read, the save marked, official Gen 7 species and move data in play and on every screen, move descriptions included, every random Pokémon drawn fixed per save from official Gen 1–7 species in the settings' windows, no evolution outside them, the Nuzlocke's deaths, one capture per map, forced nicknames, at most two strong Pokémon in the party, a hard level cap per gym and the autosave after each event
 
 ## How-to
 

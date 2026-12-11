@@ -1,0 +1,144 @@
+module ZLevelCaps
+  LEADER = "LIDER%d"
+  GYM_LEVELS = (0..12).map { |gym| "LEVELGYM#{gym}" }
+  NO_EFFECT = "No tendrá ningún efecto."
+
+  @leaders = nil
+  @gaining = false
+  @candy = nil
+
+  def self.install
+    caps = ZPackage.settings["levelCaps"]
+    raise ArgumentError, "levelCaps must be a list" unless caps.is_a?(Array)
+    install_hooks
+    ZPackage.log("level caps ready: settings #{caps.inspect}, leaders' highest levels #{leaders.inspect}")
+  end
+
+  def self.leaders
+    return @leaders if @leaders
+    data = load_data("Data/trainers.dat")
+    @leaders = (1..ZPackage.settings["levelCaps"].size).map do |gym|
+      type = getConst(PBTrainers, sprintf(LEADER, gym))
+      raise ArgumentError, "no trainer type #{sprintf(LEADER, gym)}" unless type
+      levels = []
+      data.each { |trainer| trainer[3].each { |poke| levels.push(poke[TPLEVEL]) } if trainer[0] == type }
+      raise ArgumentError, "no team for #{sprintf(LEADER, gym)}" if levels.empty?
+      levels.max
+    end
+  end
+
+  def self.on?
+    ZPackage.applied? && !$Trainer.nil?
+  end
+
+  def self.cap
+    return nil unless on?
+    caps = ZPackage.settings["levelCaps"]
+    badges = $Trainer.numbadges
+    return nil if badges >= caps.size
+    caps[badges] || leaders[badges]
+  end
+
+  def self.limit(exp, growth, level)
+    [exp, PBExperience.pbGetStartExperience(level, growth)].max
+  end
+
+  def self.lifted
+    return yield unless on?
+    saved = GYM_LEVELS.map { |name| Object.const_get(name) }
+    GYM_LEVELS.each { |name| set_constant(name, PBExperience::MAXLEVEL) }
+    begin
+      yield
+    ensure
+      GYM_LEVELS.each_with_index { |name, index| set_constant(name, saved[index]) }
+    end
+  end
+
+  def self.set_constant(name, value)
+    Object.send(:remove_const, name)
+    Object.const_set(name, value)
+  end
+
+  def self.gaining
+    @gaining = true
+    lifted { yield }
+  ensure
+    @gaining = false
+  end
+
+  def self.battle_exp(before, after, growth)
+    level = @gaining ? cap : nil
+    return after if level.nil?
+    [after, limit(before, growth, level)].min
+  end
+
+  def self.daycare?(pokemon)
+    daycare = $PokemonGlobal && $PokemonGlobal.daycare
+    !!daycare && daycare.any? { |slot| slot && slot[0].equal?(pokemon) }
+  end
+
+  def self.daycare_exp(pokemon, value)
+    return value unless daycare?(pokemon)
+    level = cap
+    return value if level.nil?
+    [value, limit(pokemon.exp, pokemon.growthrate, level)].min
+  end
+
+  def self.candy(original, item, pokemon, scene)
+    level = cap
+    return original.call(item, pokemon, scene) if level.nil?
+    if pokemon.level >= level
+      scene.pbDisplay(_INTL(NO_EFFECT))
+      ZPackage.log("rare candy refused at the cap #{level}: level #{pokemon.level}")
+      return false
+    end
+    @candy = [item, level - pokemon.level]
+    begin
+      lifted { original.call(item, pokemon, scene) }
+    ensure
+      @candy = nil
+    end
+  end
+
+  def self.quantity(item, count)
+    return count unless @candy && @candy[0] == item
+    [count, @candy[1]].min
+  end
+
+  def self.install_hooks
+    PokeBattle_Battle.class_eval do
+      alias_method :z_level_caps_gain_exp_one, :pbGainExpOne
+      def pbGainExpOne(index, defeated, partic, expshare, haveexpall, showmessages = true)
+        ZLevelCaps.gaining { z_level_caps_gain_exp_one(index, defeated, partic, expshare, haveexpall, showmessages) }
+      end
+
+      alias_method :z_level_caps_gain_exp_one_r, :pbGainExpOneR
+      def pbGainExpOneR(index, defeated, partic, expshare, haveexpall, showmessages = true)
+        ZLevelCaps.gaining { z_level_caps_gain_exp_one_r(index, defeated, partic, expshare, haveexpall, showmessages) }
+      end
+    end
+    class << PBExperience
+      alias_method :z_level_caps_add_experience, :pbAddExperience
+      def pbAddExperience(currexp, expgain, growth)
+        ZLevelCaps.battle_exp(currexp, z_level_caps_add_experience(currexp, expgain, growth), growth)
+      end
+    end
+    PokeBattle_Pokemon.class_eval do
+      alias_method :z_level_caps_set_exp, :exp=
+      def exp=(value)
+        z_level_caps_set_exp(ZLevelCaps.daycare_exp(self, value))
+      end
+    end
+    PokemonBag.class_eval do
+      alias_method :z_level_caps_quantity, :pbQuantity
+      def pbQuantity(item)
+        ZLevelCaps.quantity(item, z_level_caps_quantity(item))
+      end
+    end
+    original = ItemHandlers::UseOnPokemon[:RARECANDY]
+    raise ArgumentError, "no Rare Candy handler" unless original
+    ItemHandlers::UseOnPokemon.add(:RARECANDY, proc { |item, pokemon, scene|
+      ZLevelCaps.candy(original, item, pokemon, scene)
+    })
+  end
+end

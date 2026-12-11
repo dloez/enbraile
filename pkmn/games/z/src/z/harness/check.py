@@ -345,6 +345,13 @@ AUTOSAVE_PARTY_ROOM = 5
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
+LEVEL_CAPS_LINE = "package level caps ready"
+LEVEL_CAPS_SPECIES = "BIDOOF"
+LEVEL_CAPS_FOE = ("CHANSEY", 60)
+LEVEL_CAPS_TRAINER = "LIDER12"
+LEVEL_CAPS_CANDIES = 5
+LEVEL_CAPS_ROOM = 3
+LEVEL_CAPS_NO_EFFECT = "No tendrá ningún efecto."
 STRONG_LINE = "package strong party ready"
 STRONG_SENT_LINE = re.compile(
     r"package (\w+) sent to box (-?\d+) as the party's strong one over the limit \((.+)\)$"
@@ -388,6 +395,7 @@ GROUPS = {
         "nicknames",
         "autosave",
         "strong-party",
+        "level-caps",
     )
 }
 
@@ -4127,6 +4135,255 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
     )
 
 
+LEVEL_CAPS_SOURCE = """
+r = {}
+said = []
+kernel = class << Kernel; self; end
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+settings = ZPackage.settings
+caps_before = settings["levelCaps"].dup
+badges_before = $Trainer.badges.dup
+daycare_before = $PokemonGlobal.daycare.map { |slot| slot.dup }
+candy = getConst(PBItems, :RARECANDY)
+candies_before = $PokemonBag.pbQuantity(candy)
+party_before = $Trainer.party
+gym_levels = ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) }
+start = lambda { |mon, level| PBExperience.pbGetStartExperience(level, mon.growthrate) }
+badges = lambda { |count| $Trainer.instance_variable_set(:@badges, Array.new(count, true)) }
+bscene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh,
+ :pbEXPBar, :pbLevelUp].each do |quiet|
+  bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+(class << bscene; self; end).send(:define_method, :pbDisplayPausedMessage) { |message| said.push(message.to_s) }
+scene = Object.new
+(class << scene; self; end).send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
+[:pbRefresh, :pbHardRefresh, :pbClearAnnotations].each do |quiet|
+  (class << scene; self; end).send(:define_method, quiet) { |*args| nil }
+end
+chosen = []
+chooser_public = Object.public_method_defined?(:pbChooseNumber)
+Object.send(:alias_method, :z_check_choose_number, :pbChooseNumber)
+Object.send(:define_method, :pbChooseNumber) { |window, params| chosen.push(params.maxNumber); params.maxNumber }
+Object.send(:public, :pbChooseNumber)
+Object.send(:alias_method, :z_check_top_right_window, :pbTopRightWindow)
+Object.send(:define_method, :pbTopRightWindow) { |*args| nil }
+Object.send(:alias_method, :z_check_check_evolution, :pbCheckEvolution)
+Object.send(:define_method, :pbCheckEvolution) { |*args| 0 }
+Object.send(:alias_method, :z_check_learn_move, :pbLearnMove)
+Object.send(:define_method, :pbLearnMove) { |*args| true }
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+begin
+  r["leaders"] = ZLevelCaps.leaders
+  r["gym_levels"] = gym_levels
+  r["per_badges"] = (0..settings["levelCaps"].size).map { |count| badges.call(count); ZLevelCaps.cap }
+  settings["levelCaps"] = Array.new(caps_before.size, nil)
+  r["unset"] = (0..settings["levelCaps"].size).map { |count| badges.call(count); ZLevelCaps.cap }
+  settings["levelCaps"] = caps_before.dup
+  badges.call(0)
+  cap = ZLevelCaps.cap
+  r["cap"] = cap
+  fight = lambda do |label, mon, recapture|
+    foe = make.call(:{foe}, {foe_level})
+    battle = PokeBattle_Battle.new(bscene, [mon], [foe], $Trainer, nil)
+    (class << battle; self; end).send(:define_method, :pbLearnMove) { |*args| nil }
+    bscene.pbStartBattle(battle)
+    battle.battlers[0].pbInitialize(mon, 0, false)
+    battle.battlers[1].pbInitialize(foe, 0, false)
+    battle.battlers[1].participants = [0]
+    said.clear
+    before = [mon.level, mon.exp]
+    recapture ? battle.pbGainExpOneR(0, battle.battlers[1], 1, 0, false) : battle.pbGainExpOne(0, battle.battlers[1], 1, 0, false)
+    [label, before, [mon.level, mon.exp], said.dup]
+  end
+  rows = []
+  mon = make.call(:{species}, cap)
+  mon.exp = start.call(mon, cap) + 5
+  rows.push(fight.call("at the cap", mon, false) + [start.call(mon, cap)])
+  mon = make.call(:{species}, cap - 1)
+  mon.exp = start.call(mon, cap) - 1
+  rows.push(fight.call("one point below the cap", mon, false) + [start.call(mon, cap)])
+  mon = make.call(:{species}, cap - 5)
+  rows.push(fight.call("five levels below the cap", mon, false) + [start.call(mon, cap)])
+  mon = make.call(:{species}, cap)
+  rows.push(fight.call("at the cap, a capture's experience", mon, true) + [start.call(mon, cap)])
+  raised = gym_levels[0] + {room}
+  settings["levelCaps"][0] = raised
+  mon = make.call(:{species}, gym_levels[0])
+  rows.push(fight.call("at Z's own cap with the setting above it", mon, false) + [start.call(mon, raised)])
+  r["raised"] = [raised, ZLevelCaps.cap]
+  settings["levelCaps"][0] = nil
+  mon = make.call(:{species}, r["leaders"][0])
+  rows.push(fight.call("at an unset cap", mon, false) + [start.call(mon, r["leaders"][0])])
+  settings["levelCaps"] = caps_before.dup
+  r["fights"] = rows
+  r["gym_levels_after"] = ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) }
+  candies = []
+  use = lambda do |label, mon, count|
+    $PokemonBag.pbDeleteItem(candy, $PokemonBag.pbQuantity(candy)) if $PokemonBag.pbQuantity(candy) > 0
+    $PokemonBag.pbStoreItem(candy, count)
+    said.clear
+    chosen.clear
+    before = mon.level
+    $Trainer.party = [mon]
+    out = pbUseItemOnPokemon(candy, mon, scene)
+    $Trainer.party = party_before
+    [label, out, before, mon.level, $PokemonBag.pbQuantity(candy), chosen.dup, said.dup]
+  end
+  candies.push(use.call("at the cap", make.call(:{species}, cap), {candies}))
+  candies.push(use.call("above the cap", make.call(:{species}, cap + 2), {candies}))
+  candies.push(use.call("{room} levels below the cap", make.call(:{species}, cap - {room}), {candies}))
+  settings["levelCaps"][0] = raised
+  candies.push(use.call("at Z's own cap with the setting above it", make.call(:{species}, gym_levels[0]), {candies}))
+  settings["levelCaps"] = caps_before.dup
+  r["candies"] = candies
+  r["quantity_after"] = $PokemonBag.pbQuantity(candy) == $PokemonBag.z_level_caps_quantity(candy) && ZLevelCaps.quantity(candy, {candies}) == {candies}
+  care = make.call(:{species}, cap - 1)
+  care.exp = start.call(care, cap) - 1
+  $PokemonGlobal.daycare[0] = [care, care.level]
+  steps = []
+  3.times { care.exp += 1; steps.push([care.level, care.exp]) }
+  outside = make.call(:{species}, cap)
+  outside.exp = start.call(outside, cap + 5)
+  r["daycare"] = [start.call(care, cap), steps, [outside.level, outside.exp == start.call(outside, cap + 5)]]
+  type = getConst(PBTrainers, "{trainer}")
+  raw = load_data("Data/trainers.dat").find { |trainer| trainer[0] == type }
+  loaded = pbLoadTrainer(type, raw[1], raw[4])
+  r["trainer"] = [raw[1], raw[3].map { |poke| poke[TPLEVEL] }, loaded[2].map { |poke| poke.level }]
+ensure
+  Object.send(:alias_method, :pbChooseNumber, :z_check_choose_number)
+  Object.send(chooser_public ? :public : :private, :pbChooseNumber)
+  Object.send(:alias_method, :pbTopRightWindow, :z_check_top_right_window)
+  Object.send(:alias_method, :pbCheckEvolution, :z_check_check_evolution)
+  Object.send(:alias_method, :pbLearnMove, :z_check_learn_move)
+  Object.send(:private, :pbTopRightWindow, :pbCheckEvolution, :pbLearnMove)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  settings["levelCaps"] = caps_before
+  $Trainer.party = party_before
+  $Trainer.instance_variable_set(:@badges, badges_before)
+  $PokemonGlobal.daycare = daycare_before
+  now = $PokemonBag.pbQuantity(candy)
+  $PokemonBag.pbDeleteItem(candy, now) if now > 0
+  $PokemonBag.pbStoreItem(candy, candies_before) if candies_before > 0
+end
+r["restored"] = [settings["levelCaps"] == caps_before, $Trainer.numbadges, $PokemonBag.pbQuantity(candy) == candies_before,
+                 ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) } == gym_levels]
+r
+"""
+
+
+def level_caps_source() -> str:
+    foe, foe_level = LEVEL_CAPS_FOE
+    return (
+        LEVEL_CAPS_SOURCE.replace("{species}", LEVEL_CAPS_SPECIES)
+        .replace("{foe}", foe)
+        .replace("{foe_level}", str(foe_level))
+        .replace("{trainer}", LEVEL_CAPS_TRAINER)
+        .replace("{candies}", str(LEVEL_CAPS_CANDIES))
+        .replace("{room}", str(LEVEL_CAPS_ROOM))
+    )
+
+
+def check_level_caps(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, LEVEL_CAPS_LINE))
+    result.expect(count == 1, f"{count} '{LEVEL_CAPS_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    caps = default_settings()["settings"]["levelCaps"]
+    badges_before = eval_json(session, "$Trainer.numbadges")
+    read = eval_json(session, level_caps_source())
+    leaders = read["leaders"]
+    result.expect(
+        leaders == caps,
+        f"each leader's highest level in Data/trainers.dat {leaders} is the default cap {caps}",
+    )
+    want = [*(cap if cap is not None else leaders[n] for n, cap in enumerate(caps)), None]
+    result.expect(
+        read["per_badges"] == want, f"cap at 0 to {len(caps)} badges: {read['per_badges']}"
+    )
+    result.expect(
+        read["unset"] == [*leaders, None],
+        f"every cap unset: the leader's highest level at each badge count {read['unset']}",
+    )
+    cap = read["cap"]
+    gym_levels = read["gym_levels"]
+    result.see(f"Z's own caps (LEVELGYM0-12) {gym_levels}")
+    for label, before, after, said, top in read["fights"]:
+        level, exp = after
+        if label in ("at the cap", "at the cap, a capture's experience", "at an unset cap"):
+            ok = after == before and not said
+            line = f"{label}: Lv {before[0]}, EXP {before[1]} → {exp}, no message {said}"
+        elif label == "one point below the cap":
+            ok = level == cap and exp == top and any("Puntos de Experiencia" in x for x in said)
+            line = f"{label}: Lv {before[0]} → {level}, EXP clipped at {exp} (cap's start {top}) {said}"
+        else:
+            target = read["raised"][0] if label.startswith("at Z's") else cap
+            ok = level == target and exp == top
+            line = f"{label}: Lv {before[0]} → {level}, EXP {exp} (Lv {target} starts at {top})"
+        result.expect(ok, line)
+    raised, read_raised = read["raised"]
+    result.expect(
+        raised == read_raised and raised > gym_levels[0],
+        f"a live setting of {raised}, above Z's own {gym_levels[0]}, is the cap: {read_raised}",
+    )
+    result.expect(
+        read["gym_levels_after"] == gym_levels, "Z's own caps are as they were after each gain"
+    )
+    candies = {row[0]: row[1:] for row in read["candies"]}
+    for label in ("at the cap", "above the cap"):
+        out, before, after, left, chosen, said = candies[label]
+        result.expect(
+            out is False
+            and before == after
+            and left == LEVEL_CAPS_CANDIES
+            and not chosen
+            and said == [LEVEL_CAPS_NO_EFFECT],
+            f"Rare Candy {label} (Lv {before}): refused with {said}, {left} candies kept",
+        )
+    out, before, after, left, chosen, said = candies[f"{LEVEL_CAPS_ROOM} levels below the cap"]
+    result.expect(
+        out is True
+        and after == cap
+        and chosen == [LEVEL_CAPS_ROOM]
+        and left == LEVEL_CAPS_CANDIES - LEVEL_CAPS_ROOM,
+        f"Rare Candy {LEVEL_CAPS_ROOM} below the cap: at most {chosen} offered, Lv {before} → {after}, "
+        f"{left} candies left",
+    )
+    out, before, after, left, chosen, said = candies["at Z's own cap with the setting above it"]
+    result.expect(
+        out is True and after == raised and chosen == [LEVEL_CAPS_ROOM],
+        f"Rare Candy at Z's own cap {before} with the setting at {raised}: Lv {after}, offered {chosen}",
+    )
+    result.expect(read["quantity_after"], "the bag counts candies as before once the candy is used")
+    top, steps, outside = read["daycare"]
+    result.expect(
+        steps == [[cap, top]] * 3,
+        f"Day Care steps from one point below the cap: {steps} (Lv {cap} starts at {top})",
+    )
+    result.expect(
+        outside == [cap + 5, True], f"EXP set outside the Day Care passes the cap: Lv {outside[0]}"
+    )
+    name, raw, loaded = read["trainer"]
+    result.expect(
+        raw == loaded and max(raw) > cap,
+        f"{LEVEL_CAPS_TRAINER} {name} loads at {loaded}, above the cap {cap}, as in the data {raw}",
+    )
+    restored = read["restored"]
+    result.expect(
+        restored == [True, badges_before, True, True],
+        f"settings, badges ({restored[1]}), candies and Z's own caps put back",
+    )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -4148,6 +4405,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nicknames": check_nicknames,
     "autosave": check_autosave,
     "strong-party": check_strong_party,
+    "level-caps": check_level_caps,
 }
 
 

@@ -15,6 +15,7 @@ PRELOAD_ORDER = (
     "z_nuzlocke.rb",
     "z_captures.rb",
     "z_strong.rb",
+    "z_level_caps.rb",
     "z_nicknames.rb",
     "z_move_text.rb",
     "z_autosave.rb",
