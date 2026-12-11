@@ -314,6 +314,7 @@ The run's points close a 13th stretch at El Arma Definitiva, reached when the pl
 **Do:**
 - [ ] Send reaching El Arma Definitiva, each Pokémon League fight won or lost with its block, and the credits, so the site can read them, autosaving after each as after the other events; whether as new kinds of event or read from "trainer beaten", "blackout" and the state is a build choice, recorded in Package Design.
 - [ ] Add `z check` runs for them.
+- [ ] Report a Mega Stone obtained (a placed stone picked up, the League's purchase; the gym reward's stone already comes with the reward event), which the feed shows as its "Mega" (owner, 2026-12-11).
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/` if the site's events change; the `z check` runs.
@@ -364,7 +365,7 @@ The site computes the run's half of the points from the events: deaths and the d
 
 ## Show a general feed with reactions and comments
 
-The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Megas and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions and comments. Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions and comments. Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
 
 **Do:**
 - [ ] Build the feed from every series' events; reactions and comments per entry; player and series filters.
@@ -377,10 +378,7 @@ The pkmn site's home page shows one live feed across series, not a series' own: 
 - Forbidden: none.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site
-
-**Needs the author:**
-- The feed lists Megas, which none of the events Discovery lists (capture, death, shiny, gym, reward, egg, wild battle, trainer beaten, blackout) names: is a feed "Mega" a Mega Evolution in battle, a Mega Stone obtained, or both?
+**After:** Sync the game with the site; Report El Arma Definitiva, the Pokémon League and the credits
 
 ## Map items and uncaught maps
 
