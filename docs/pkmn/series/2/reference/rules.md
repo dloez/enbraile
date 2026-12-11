@@ -164,6 +164,7 @@ The weights come from the simulation of 2026-12-11 ([Competition Format → Deci
 
 - **Less competition, more fun.** Every rule can be revised.
 - **No exploiting.** Nobody reloads or restarts to change what happened, and no bug or glitch is used for an advantage. When in doubt, don't ("Ante la duda, no lo hagas").
+- **Nobody closes the game to escape a battle.** The game saves once a battle has ended, so closing it mid-battle goes back to before the fight; the players are trusted not to, and the game does not stop it.
 - **No calculating or practising matchups** for battles among the players. The site's damage calc and matchups grid cannot be pointed at a rival's team or PC.
 - **During the run any aid is allowed:** guides, a damage calculator, anything else.
 - **AI may be asked questions,** but not used to build systems that optimise teams.
