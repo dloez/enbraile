@@ -61,6 +61,22 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 
 **Touches:** `pkmn/site/api/_lib/db.ts`, `pkmn/site/CLAUDE.md`, `home/site/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/general/explanation/hosting.md`
 
+### pkmn/games/z: fix the findings link in the runtime reference
+
+`docs/pkmn/games/z/reference/runtime.md:11` (the Source row) links series 2's findings as `../../../work-in-progress/series-2/pokemon-z-findings.md`, which resolves to `docs/pkmn/work-in-progress/` and does not exist; from `docs/pkmn/games/z/reference/` it needs four `../`. Since `cea3818`. Found by the series 2 gardener pass, 2026-12-11. The findings doc is non-authoritative and goes when series 2's idea dir closes, so the row may instead cite what it needs ([Install the Game](../pkmn/games/z/how-to/install-the-game.md)) rather than link the findings.
+
+**Do:**
+- [ ] Repoint or replace the link so it resolves, and check every relative link in `docs/pkmn/games/z/` resolves.
+
+**Acceptance:**
+- Claude-run: a relative-link check over `docs/pkmn/games/z/` reports nothing missing.
+- Human-run: none.
+- Reuse: none.
+- Neighbors: the other rows of the same table.
+- Forbidden: none.
+
+**Touches:** `docs/pkmn/games/z/reference/runtime.md`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building
