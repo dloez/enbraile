@@ -1,6 +1,6 @@
 # Pokémon Z — First Findings
 
-Read on 2026-12-10 from the files of the latest Spanish release, downloaded from its author's page and never run. **Read from files, not seen in game:** each fact is what the data and scripts say; where it is inferred (story order from levels and map numbers, some gym types from teams), it says so. These become a reference doc under `docs/pkmn/games/` with [tasks → Check Pokémon Z's findings in game](tasks.md#check-pokémon-zs-findings-in-game), checked in game.
+Read on 2026-12-10 from the files of the latest Spanish release, downloaded from its author's page and never run. **Read from files, not seen in game:** each fact is what the data and scripts say; where it is inferred (story order from levels and map numbers, some gym types from teams), it says so. These become reference docs under `docs/pkmn/games/z/reference/` as [the tasks](tasks.md) check them in game.
 
 ## The Build
 

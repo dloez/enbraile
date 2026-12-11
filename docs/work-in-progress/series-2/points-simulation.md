@@ -73,7 +73,7 @@ How the count was made:
   - The 12 `LIDER*R` Lv 100 rematches.
   - The finale (`ALTOMANDOF1`–`4`, `MALVOFINAL`, `ALCAFINAL1`–`3`).
   - The level-scaled fights at Lv 1 (Casa de Entrenamiento's Evaristo and Lucrecia, and Mario and Luigi in Pueblo Acrílico; 12 calls), which look repeatable.
-  - 22 fights above Lv 94, the cap before the finale. These are taken as post-game or the finale's approach: the Élite Azoth grunts at El Arma Definitiva and Malvo in Ciudad Yantra at Lv 95, and Crisanto, Melia, Alca, Rosmarino, Volus and the author's own trainer at Lv 100. Whether the Lv 95 ones belong to the story is to be checked.
+  - 22 fights above Lv 94, the cap before the finale. These are taken as post-game or the finale's approach: the Élite Azoth grunts at El Arma Definitiva and Malvo in Ciudad Yantra at Lv 95, and Crisanto, Melia, Alca, Rosmarino, Volus and the author's own trainer at Lv 100. Checked on 2026-12-11: Malvo is story and on the mini-boss list, and the ten Élite Azoth grunts are story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)).
 
 | Stretch (before gym) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -480,7 +480,7 @@ The game facts below (the mini-boss marks, Ferrofaz and Pinot, the Lv 95 fights,
   - the Elite Four on it;
   - Ferrofaz and Pinot near the prison section;
   - the seven "looks optional" marks, read from map names only.
-- **The Lv 95 fights before the finale** (the Élite Azoth grunts, Malvo in Ciudad Yantra) were left out as the finale's approach. If they are story, they add about 11 trainers.
+- **The Lv 95 fights before the finale** (the Élite Azoth grunts, Malvo in Ciudad Yantra) were left out as the finale's approach. Both are story (checked 2026-12-11): Malvo is on the mini-boss list, and the ten grunts add at most 0.5 points at 0.05 each. On 2026-12-11 the run gained a 13th stretch after gym 12, closed by the El Arma Definitiva milestone and scored like a gym ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). The script above re-run with `gyms=13` and a 13th entry of 10 regular trainers, 1 mini-boss (Malvo) and 0 optional mini-bosses gave, for the chosen formula, a run share of 0.55, 0.63 and 0.46 (series 1-like, mixed, incentivised; 0.54, 0.62 and 0.45 with 12), a flawless locke of 209.4 points (197.9), and the same tie test (+10.1 against series 1's worst). The settings above still read 12.
 - **The finale's length:** the files show 5 fights at El Arma Definitiva and 2–3 more with Alca and the Weapon. The model uses 5, and 7 changes nothing in the split.
 - **The tie test's "poor locke"** and **ties in the final points:** ties are now rare (0.1%), and series 1's league tie-breaks (head-to-head, wins among the tied, then a draw) are one option ([Series 1 Rules → The League](../../pkmn/series/1/reference/rules.md#the-league)).
 - **"Last in PvP" read as 0 PvP points** (0–5 with no game won, out of the cup). A player who loses every match 1–2 still has 10 points.

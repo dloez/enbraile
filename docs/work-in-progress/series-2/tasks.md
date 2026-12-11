@@ -1,24 +1,57 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); left are the rest of Pokémon Z's facts, checked in game, the package's scoping and the shiny rate. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); left are the rest of Pokémon Z's facts, checked in game in three entries (shinies; species, forms and Megas; items, modes and saves), the package's scoping and the shiny rate. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Check Pokémon Z's findings in game
+## Check Pokémon Z's shinies in game
 
-With the build chosen ([Discovery → The Game](discovery.md#the-game), [The Package](discovery.md#the-package)), what the game itself holds decides how much the package has to change. What its files say is in [Pokémon Z Findings](pokemon-z-findings.md), read on 2026-12-10, not seen in game.
+How Pokémon Z rolls shinies decides the figures of [Set the shiny rate](#set-the-shiny-rate). What its files say is in [Pokémon Z Findings → Shinies](pokemon-z-findings.md#shinies), read on 2026-12-10, not seen in game.
 
 **Do:**
-- [ ] With the harness, check in game what [Pokémon Z Findings](pokemon-z-findings.md) read from its files, and what it left unsettled: its Pokédex (Gen 1–7?), regional forms, Mega Evolution and when the Mega Ring comes, Z-Moves, mints and where they are sold, a Shiny Potion or other shiny item, Mini Setas, how it rolls shinies, any Challenge Modes or randomizer, and its save format.
-- [ ] Settle whether the ten Élite Azoth grunts (Lv 94–95, in El Arma Definitiva's dungeon) lie on the required route to the finale, so whether they count as story trainers ([Story and Fights → Not Checked](../../pkmn/games/z/reference/story.md#not-checked)); if they do, they join the story count in [Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points).
-- [ ] Write the facts, each with its evidence, in Pokémon Z reference docs under `docs/pkmn/games/z/reference/`, beside [Story and Fights](../../pkmn/games/z/reference/story.md), and list them in `docs/pkmn/games/z/index.md` and `docs/pkmn/index.md`.
+- [ ] With the harness, check in game how Z rolls a shiny and its measured wild rate, whether anything raises it (a Shiny Charm, chaining), the Poción Brillante and where it comes from, and the Torre Oscura sign that seems to give its effect for free.
+- [ ] Write the facts, each with its evidence, in `docs/pkmn/games/z/reference/shinies.md`, and list it in `docs/pkmn/games/z/index.md`, `docs/pkmn/index.md` and `pkmn/games/z/CLAUDE.md`.
+
+**Acceptance:**
+- Claude-run: the reference doc lists each fact with how it was seen.
+- Human-run: none.
+- Reuse: Añil's [Shinies](../../pkmn/games/anil/reference/shinies.md) as the model.
+- Neighbors: `docs/pkmn/games/anil/reference/shinies.md`.
+- Forbidden: a fact written from memory, not seen in game.
+
+**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `pkmn/games/z/CLAUDE.md`, `docs/work-in-progress/series-2/`
+
+## Check Pokémon Z's species, forms and Megas in game
+
+What the game holds of the Gen 1–7 limit, Alolan forms, Mega Evolution and Z-Moves decides how much the package has to change ([Discovery → The Game](discovery.md#the-game), [Mega Evolution](discovery.md#mega-evolution)). What its files say is in [Pokémon Z Findings](pokemon-z-findings.md), not seen in game.
+
+**Do:**
+- [ ] With the harness, check in game its Pokédex and the species beyond Gen 7 and its own, regional and custom forms, Mega Evolution, its Mega Stones and when the Mega Ring comes, and that there are no Z-Moves or Z-Crystals.
+- [ ] Write the facts, each with its evidence, in reference docs under `docs/pkmn/games/z/reference/`, and list them in `docs/pkmn/games/z/index.md`, `docs/pkmn/index.md` and `pkmn/games/z/CLAUDE.md`.
 
 **Acceptance:**
 - Claude-run: the reference docs list each fact with how it was seen.
-- Human-run: the owner confirms the build that was checked is the one the group will play.
+- Human-run: none.
 - Reuse: series 1's Randomlocke mod as the model ([Randomlocke Design](../../pkmn/games/anil/explanation/randomlocke-design.md)).
 - Neighbors: `docs/pkmn/games/anil/reference/`.
 - Forbidden: a fact written from memory, not seen in game.
 
-**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/`, `docs/work-in-progress/series-2/`
+**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `pkmn/games/z/CLAUDE.md`, `docs/work-in-progress/series-2/`
+
+## Check Pokémon Z's items, modes and saves in game
+
+The shop, nature and ability rules and the package's autosaves depend on what Z sells, what its own modes do and how it saves ([Discovery → The Package](discovery.md#the-package), [Natures](discovery.md#natures)). What its files say is in [Pokémon Z Findings](pokemon-z-findings.md), not seen in game.
+
+**Do:**
+- [ ] With the harness, check in game the mints and where they are sold, the Mini Setas' ability change, the competitive items and where they are sold, its Challenge Modes (difficulty, nuzlocke, monotype, inverse) and its randomizer, and its save format.
+- [ ] Write the facts, each with its evidence, in reference docs under `docs/pkmn/games/z/reference/`, and list them in `docs/pkmn/games/z/index.md`, `docs/pkmn/index.md` and `pkmn/games/z/CLAUDE.md`.
+
+**Acceptance:**
+- Claude-run: the reference docs list each fact with how it was seen.
+- Human-run: none.
+- Reuse: series 1's Randomlocke mod as the model ([Randomlocke Design](../../pkmn/games/anil/explanation/randomlocke-design.md)).
+- Neighbors: `docs/pkmn/games/anil/reference/`.
+- Forbidden: a fact written from memory, not seen in game.
+
+**Touches:** `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `pkmn/games/z/CLAUDE.md`, `docs/work-in-progress/series-2/`
 
 ## Scope series 2's package
 
@@ -35,7 +68,7 @@ Scope the package's build (`/scope`) as its own idea from the rulebook and the c
 - Forbidden: none.
 
 **Touches:** `docs/work-in-progress/`
-**After:** Check Pokémon Z's findings in game
+**After:** Check Pokémon Z's shinies in game; Check Pokémon Z's species, forms and Megas in game; Check Pokémon Z's items, modes and saves in game
 
 ## Set the shiny rate
 
@@ -54,4 +87,4 @@ The base rate is double Añil's, rising per gym without a shiny up to double the
 - Forbidden: none.
 
 **Touches:** `docs/pkmn/series/2/`
-**After:** Check Pokémon Z's findings in game
+**After:** Check Pokémon Z's shinies in game

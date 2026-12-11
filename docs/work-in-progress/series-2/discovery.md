@@ -113,7 +113,7 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 - **Fainting Pokémon is penalized.** _(meeting, 2026-12-10, §2)_
 - **A death counter, counting up:** each fainted Pokémon adds one, with a limit of 30 for now. _(owner, 2026-12-10)_
 - **Reaching the limit weighs heavily on the points but never stops the run:** how much is the points formula's to say ([Points](#points)); the player always keeps playing the locke. _(owner, 2026-12-10)_
-- **The locke is scored gym by gym.** Pokémon Z has more than 8 gyms (the owner's word, unchecked); each gym closes a stretch. _(owner, 2026-12-10)_
+- **The locke is scored gym by gym.** Pokémon Z has more than 8 gyms (the owner's word, unchecked); each gym closes a stretch. _(owner, 2026-12-10)_ A 13th stretch after gym 12 closes at a milestone that is not a gym, El Arma Definitiva, and scores like a gym's ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). _(owner, 2026-12-11)_
 - **A total wipe puts the player out, as in series 1, but recoverably:** the save is never lost, and an admin fixes the case as they decide. No special code is written for it. _(owner, 2026-12-10)_
 
 ### Points

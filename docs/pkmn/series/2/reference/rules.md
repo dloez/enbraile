@@ -120,10 +120,12 @@ Battles among the players: the group's league, during the story.
 
 ### The Run's Points
 
-For each gym beaten:
+The run is played in 13 stretches, each closed by a milestone: the 12 gyms, then **El Arma Definitiva**, reached when the player answers Sí to the guard of the hall of the four (Pokémon Z's map 486) and enters the Pokémon League. Two milestones follow, **Hall of Fame** (the League beaten, at the credits) and the cup, which close no stretch.
 
-- **10 points,** minus **1 per death** in that gym's stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death limit).
-- **0.05 points per story trainer beaten,** each trainer once; gym leaders, rematches and the Pokémon League are not story trainers here.
+For each stretch closed:
+
+- **10 points,** minus **1 per death** in that stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death limit).
+- **0.05 points per story trainer beaten,** each trainer once; gym leaders, rematches and the Pokémon League are not story trainers here. The ten Élite Azoth grunts of El Arma Definitiva's dungeon, fought before the League, are story trainers.
 - **1 more point per mini-boss beaten,** from the series' mini-boss list.
 - **3 points off per blackout,** on top of its deaths.
 

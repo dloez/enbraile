@@ -11,7 +11,9 @@ Terms of series 2 that are new or mean something different from [series 1's](../
 | Gym Reward | The reward each gym gives, chosen by the player: an Egg+, a Mega Stone or a Mini Seta with a chosen mint | |
 | Mini Seta | Tiny Mushroom: one changes one Pokémon's ability | Tiny Mushroom |
 | Pokémon League | In series 2's rules, Pokémon Z's finale, its 8 fights from the Reyes Eternos through to the credits, not its mid-story Elite Four | Liga Pokémon |
-| PvE Points | The half of the points from the run: the locke, gym by gym, and the Pokémon League's best try | Run points |
+| PvE Points | The half of the points from the run: the locke, stretch by stretch, and the Pokémon League's best try | Run points |
+| Stretch | The part of the run closed by a milestone: each of the 12 gyms, then El Arma Definitiva; scored on its own | Tramo |
+| El Arma Definitiva | The milestone after gym 12 that is not a gym: entering the Pokémon League at the guard of the hall of the four. It closes the 13th stretch, as series 1's Victory Road came before its League | |
 | PvP Points | The half of the points from the battles among the players: the league rounds and the cup | |
 | Package | Series 2's own build of Pokémon Z, which enforces rules, reports to the site and pulls the series' settings | Paquete |
 | Setting | A number or switch of the rules the game pulls from the site, changeable during the series | Configuración |
