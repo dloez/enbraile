@@ -124,6 +124,7 @@ module ZOfficial
     install_protect_hooks
     install_call_hooks
     install_target_hooks
+    install_item_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -1271,6 +1272,97 @@ module ZOfficial
       alias_method :z_official_bestow, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
         ZOfficial.unsubstituted(opponent) { z_official_bestow(attacker, opponent, hitnum, alltargets, showanimation) }
+      end
+    end
+  end
+
+  def self.sticky_held?(attacker, opponent)
+    !opponent.isFainted? && !attacker.hasMoldBreaker && opponent.hasWorkingAbility(:STICKYHOLD)
+  end
+
+  def self.install_item_hooks
+    PokeBattle_Move_096.class_eval do
+      def pbOnStartUse(attacker)
+        @z_official_gift = false
+        if !pbIsBerry?(attacker.item) || attacker.effects[PBEffects::Embargo] > 0 ||
+           @battle.field.effects[PBEffects::MagicRoom] > 0 || attacker.hasWorkingAbility(:KLUTZ)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return false
+        end
+        @berry = attacker.item
+        @z_official_gift = true
+        true
+      end
+
+      def z_official_give(attacker)
+        return unless @z_official_gift
+        @z_official_gift = false
+        attacker.pbConsumeItem
+      end
+
+      def pbEffectAfterHit(attacker, opponent, turneffects)
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_gift_against_target, :pbProcessMoveAgainstTarget
+      def pbProcessMoveAgainstTarget(thismove, user, target, *args)
+        thismove.z_official_give(user) if thismove.is_a?(PokeBattle_Move_096)
+        z_official_gift_against_target(thismove, user, target, *args)
+      end
+    end
+    PokeBattle_Move_0F0.class_eval do
+      alias_method :z_official_knock_off_damage, :pbModifyDamage
+      def pbModifyDamage(damagemult, attacker, opponent)
+        return damagemult if opponent.item == 0
+        z_official_knock_off_damage(damagemult, attacker, opponent)
+      end
+    end
+    PokeBattle_Move_0F4.class_eval do
+      def pbEffectAfterHit(attacker, opponent, turneffects)
+        return if attacker.isFainted? || opponent.isFainted? || !pbIsBerry?(opponent.item)
+        return if opponent.damagestate.calcdamage <= 0 || opponent.damagestate.substitute
+        return if !attacker.hasMoldBreaker && opponent.hasWorkingAbility(:STICKYHOLD)
+        item = opponent.item
+        opponent.pbConsumeItem(false, false)
+        @battle.pbDisplay(_INTL("¡{1} robó y se comió la {2} del oponente!", attacker.pbThis, PBItems.getName(item)))
+        attacker.pbActivateBerryEffect(item, false)
+        partner = attacker.pbPartner
+        return unless attacker.item == 0 && partner && partner.hasWorkingAbility(:SYMBIOSIS)
+        return unless partner.item > 0 && !@battle.pbIsUnlosableItem(partner, partner.item) &&
+                      !@battle.pbIsUnlosableItem(attacker, partner.item)
+        @battle.pbDisplay(_INTL("¡{2} de {1} le dejó compartir su {3} con {4}!", partner.pbThis,
+                                PBAbilities.getName(partner.ability), PBItems.getName(partner.item),
+                                attacker.pbThis(true)))
+        attacker.item = partner.item
+        partner.item = 0
+        partner.effects[PBEffects::Unburden] = true
+        attacker.pbBerryCureCheck
+      end
+    end
+    PokeBattle_Move_0F5.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = super(attacker, opponent, hitnum, alltargets, showanimation)
+        return ret if attacker.isFainted? || opponent.damagestate.calcdamage <= 0 || opponent.damagestate.substitute
+        return ret unless pbIsBerry?(opponent.item) || (USENEWBATTLEMECHANICS && pbIsGem?(opponent.item))
+        if ZOfficial.sticky_held?(attacker, opponent)
+          @battle.pbDisplay(_INTL("¡{2} de {1} hizo ineficaz {3}!", opponent.pbThis,
+                                  PBAbilities.getName(opponent.ability), @name))
+          return ret
+        end
+        itemname = PBItems.getName(opponent.item)
+        opponent.pbConsumeItem(false, false)
+        @battle.pbDisplay(_INTL("¡La {2} de {1} fue quemada!", opponent.pbThis, itemname))
+        ret
+      end
+    end
+    PokeBattle_Move_0F6.class_eval do
+      alias_method :z_official_recycle, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if attacker.item != 0
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        z_official_recycle(attacker, opponent, hitnum, alltargets, showanimation)
       end
     end
   end

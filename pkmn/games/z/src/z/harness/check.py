@@ -650,6 +650,34 @@ MOVE_SUBSTITUTE_CASES = (
     ("behind a substitute", True, False),
     ("behind a substitute, used by an Infiltrator holder", True, True),
 )
+MOVE_GIFT_BERRY = "CHERIBERRY"
+MOVE_GIFT_CASES = (
+    ("plain", False, False, False),
+    ("with a foe holding Unnerve", True, False, False),
+    ("at a protected target", False, True, False),
+    ("by a Klutz holder", False, False, True),
+)
+MOVE_KNOCK_OFF_CASES = (
+    ("holding nothing", None, False),
+    ("holding Leftovers", "LEFTOVERS", False),
+    ("holding Leftovers with Sticky Hold", "LEFTOVERS", True),
+)
+MOVE_KNOCK_OFF_BOOST = (3, 2)
+MOVE_STEAL_EAT = ("BUGBITE", "PLUCK")
+MOVE_STEAL_EAT_BERRY = "SITRUSBERRY"
+MOVE_STEAL_EAT_CASES = (
+    ("plain", False, False),
+    ("with Klutz", True, False),
+    ("under Embargo", False, True),
+)
+MOVE_SITRUS_SHARE = 4
+MOVE_INCINERATE_BERRY = "CHERIBERRY"
+MOVE_INCINERATE_CASES = (
+    ("plain", False, False),
+    ("with Sticky Hold", True, False),
+    ("with Sticky Hold, by a Mold Breaker holder", True, True),
+)
+MOVE_RECYCLE_ITEMS = ("CHERIBERRY", "LEFTOVERS")
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5542,7 +5570,76 @@ results["SUBSTITUTE"] = ({screened} + {through}).map do |move|
 end
 results
 """,
+    """
+failed = lambda { $z_check_log.any? { |line| line.include?("Pero falló") } }
+held = lambda { |name| name ? item.call(name.to_sym) : 0 }
+gift = item.call(:{gift_berry})
+results["NATURAL_GIFT"] = {gift_cases}.map do |name, unnerve, protect, klutz|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  user.item = gift
+  target.ability = ability.call(:UNNERVE) if unnerve
+  user.ability = ability.call(:KLUTZ) if klutz
+  target.effects[PBEffects::Protect] = true if protect
+  $z_check_log = []
+  use.call(made, 0, :NATURALGIFT, 1)
+  [name, failed.call, user.item == gift, user.pokemon.itemRecycle == gift, target.totalhp - target.hp]
+end
+results["KNOCK_OFF"] = {knock_off_cases}.map do |name, holding, sticky|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  target.item = held.call(holding)
+  target.ability = ability.call(:STICKYHOLD) if sticky
+  knock_off = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :KNOCKOFF)))
+  [name, ZAbilities::MODIFIER_BASE, knock_off.pbModifyDamage(ZAbilities::MODIFIER_BASE, user, target)]
+end
+results["STEAL_EAT"] = {steal_eat_moves}.map do |move|
+  [move, {steal_eat_cases}.map do |name, klutz, embargo|
+    made = battle.call(snorlax, level)
+    user, target = made.battlers[0], made.battlers[1]
+    user.ability = ability.call(:KLUTZ) if klutz
+    user.effects[PBEffects::Embargo] = 5 if embargo
+    user.hp = user.totalhp / 2
+    target.item = item.call(:{steal_eat_berry})
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    [name, target.item == 0, user.hp - user.totalhp / 2, user.totalhp]
+  end]
+end
+results["INCINERATE"] = {incinerate_cases}.map do |name, sticky, mold|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  target.item = item.call(:{incinerate_berry})
+  target.ability = ability.call(:STICKYHOLD) if sticky
+  user.ability = ability.call(:MOLDBREAKER) if mold
+  $z_check_log = []
+  use.call(made, 0, :INCINERATE, 1)
+  [name, target.item == 0, target.totalhp - target.hp]
+end
+recycled, holding = {recycle_items}.map { |name| item.call(name.to_sym) }
+results["RECYCLE"] = [false, true].map do |holds|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  user.pokemon.itemRecycle = recycled
+  user.item = holding if holds
+  $z_check_log = []
+  use.call(made, 0, :RECYCLE, -1)
+  [holds, failed.call, user.item == (holds ? holding : recycled), user.pokemon.itemRecycle == recycled]
+end
+results
+""",
 ]
+
+
+def flag_cases(cases: Iterable[tuple[Any, ...]]) -> str:
+    def literal(value: Any) -> str:
+        if value is None:
+            return "nil"
+        if isinstance(value, bool):
+            return str(value).lower()
+        return f'"{value}"'
+
+    return "[" + ", ".join("[" + ", ".join(literal(v) for v in case) + "]" for case in cases) + "]"
 
 
 def ruby_names(names: Iterable[str]) -> str:
@@ -8175,6 +8272,66 @@ def check_move_substitute(result: CheckResult, read: dict[str, Any]) -> None:
             )
 
 
+def check_move_natural_gift(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {name: klutz for name, _, _, klutz in MOVE_GIFT_CASES}
+    protected = {name for name, _, protect, _ in MOVE_GIFT_CASES if protect}
+    for name, failed, kept, recyclable, lost in read["NATURAL_GIFT"]:
+        klutz = cases[name]
+        wanted = [klutz, klutz, not klutz, not klutz and name not in protected]
+        got = [failed, kept, recyclable, lost > 0]
+        result.expect(
+            got == wanted,
+            f"Natural Gift {name}: 'Pero falló' shown, berry kept, berry recyclable and damage dealt "
+            f"{got} (expected {wanted})",
+        )
+
+
+def check_move_knock_off(result: CheckResult, read: dict[str, Any]) -> None:
+    holdings = {name: holding for name, holding, _ in MOVE_KNOCK_OFF_CASES}
+    for name, base, multiplier in read["KNOCK_OFF"]:
+        wanted = (
+            base * MOVE_KNOCK_OFF_BOOST[0] // MOVE_KNOCK_OFF_BOOST[1] if holdings[name] else base
+        )
+        result.expect(
+            multiplier == wanted,
+            f"Knock Off at a target {name}: multiplier {multiplier} (expected {wanted})",
+        )
+
+
+def check_move_steal_eat(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, cases in read["STEAL_EAT"]:
+        for name, taken, healed, total in cases:
+            wanted = [True, total // MOVE_SITRUS_SHARE]
+            result.expect(
+                [taken, healed] == wanted,
+                f"{move} {name} at a target holding {MOVE_STEAL_EAT_BERRY}: berry taken and HP "
+                f"healed {[taken, healed]} (expected {wanted})",
+            )
+
+
+def check_move_incinerate(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {name: (sticky, mold) for name, sticky, mold in MOVE_INCINERATE_CASES}
+    for name, burned, lost in read["INCINERATE"]:
+        sticky, mold = cases[name]
+        wanted = [not sticky or mold, True]
+        result.expect(
+            [burned, lost > 0] == wanted,
+            f"Incinerate at a target holding {MOVE_INCINERATE_BERRY} {name}: berry burned and damage "
+            f"dealt {[burned, lost > 0]} (expected {wanted})",
+        )
+
+
+def check_move_recycle(result: CheckResult, read: dict[str, Any]) -> None:
+    for holds, failed, item, kept in read["RECYCLE"]:
+        wanted = [holds, True, holds]
+        result.expect(
+            [failed, item, kept] == wanted,
+            f"Recycle by a user {'holding ' + MOVE_RECYCLE_ITEMS[1] if holds else 'holding nothing'}: "
+            f"'Pero falló' shown, held item as expected and {MOVE_RECYCLE_ITEMS[0]} still to recycle "
+            f"{[failed, item, kept]} (expected {wanted})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -8249,6 +8406,15 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{screened}", ruby_names(MOVE_SCREENED))
             .replace("{through}", ruby_names(MOVE_THROUGH_SUBSTITUTE))
             .replace("{substitute_cases}", substitute_cases())
+            .replace("{gift_berry}", MOVE_GIFT_BERRY)
+            .replace("{gift_cases}", flag_cases(MOVE_GIFT_CASES))
+            .replace("{knock_off_cases}", flag_cases(MOVE_KNOCK_OFF_CASES))
+            .replace("{steal_eat_moves}", ruby_names(MOVE_STEAL_EAT))
+            .replace("{steal_eat_cases}", flag_cases(MOVE_STEAL_EAT_CASES))
+            .replace("{steal_eat_berry}", MOVE_STEAL_EAT_BERRY)
+            .replace("{incinerate_cases}", flag_cases(MOVE_INCINERATE_CASES))
+            .replace("{incinerate_berry}", MOVE_INCINERATE_BERRY)
+            .replace("{recycle_items}", ruby_names(MOVE_RECYCLE_ITEMS))
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -8352,6 +8518,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_identify(result, read)
     check_move_helping_hand(result, read)
     check_move_substitute(result, read)
+    check_move_natural_gift(result, read)
+    check_move_knock_off(result, read)
+    check_move_steal_eat(result, read)
+    check_move_incinerate(result, read)
+    check_move_recycle(result, read)
 
 
 NUZLOCKE_SOURCE = """
