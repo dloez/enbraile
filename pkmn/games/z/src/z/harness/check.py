@@ -457,6 +457,9 @@ ABILITY_CRITICAL_ROLLS = 48
 ABILITY_CRITICAL_STAGE = (2, 2)
 PARALYSIS_SPEED_CUT = (50, 100)
 CONFUSION_ODDS = (33, 100)
+SLEEP_TURNS = (2, 5)
+REST_SLEEP = 3
+EARLY_BIRD_STEP = 2
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -4165,6 +4168,113 @@ results["burn"] = PBStatuses::BURN
 results["sleep"] = PBStatuses::SLEEP
 results
 """,
+    """
+asleep = lambda do |held, roll, rest|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.pbRandom(x)
+    @z_check_roll % x
+  end
+  sleeper = made.battlers[0]
+  sleeper.ability = held ? ability.call(held) : 0
+  if rest
+    sleeper.hp = sleeper.totalhp / 2
+    cast.call(made, 0, :REST, -1)
+  else
+    sleeper.pbSleep
+  end
+  count = sleeper.statusCount
+  tries = 0
+  while sleeper.status == PBStatuses::SLEEP && tries < {sleep_tries}
+    tries += 1
+    cast.call(made, 0, :SPLASH, -1)
+  end
+  [count, tries]
+end
+results["EARLYBIRD"] = [:EARLYBIRD, nil].map do |held|
+  [(0...{sleep_rolls}).map { |roll| asleep.call(held, roll, false) }, asleep.call(held, 0, true)]
+end
+veil = lambda do |holder|
+  setup = lambda do
+    made = steady.call([:SNORLAX, :CHIKORITA, :SNORLAX, :CHIKORITA], level)
+    made.battlers[holder].ability = ability.call(:FLOWERVEIL) if holder
+    made
+  end
+  read = {}
+  made = setup.call
+  target = made.battlers[1]
+  target.hp = target.totalhp / 2
+  cast.call(made, 1, :REST, -1)
+  read["rest"] = target.status
+  [:TOXICORB, :FLAMEORB].each do |name|
+    made = setup.call
+    made.battlers[1].item = item.call(name)
+    made.pbEndOfRoundPhase
+    read[name.to_s] = made.battlers[1].status
+  end
+  made = setup.call
+  target = made.battlers[1]
+  [["foe", 0], ["ally", 3]].each do |key, index|
+    read[key] = [:pbCanSleep?, :pbCanPoison?, :pbCanBurn?].map { |check| target.send(check, made.battlers[index], false) }
+  end
+  read
+end
+results["FLOWERVEIL_OWN"] = [1, 3, nil].map { |holder| veil.call(holder) }
+results["INFILTRATOR"] = [:INFILTRATOR, nil].map do |held|
+  [3, 0].map do |index|
+    [true, false].map do |guarded|
+      made = steady.call(snorlax, level)
+      attacker = made.battlers[index]
+      attacker.ability = held ? ability.call(held) : 0
+      target = made.battlers[1]
+      target.pbOwnSide.effects[PBEffects::Safeguard] = guarded ? 5 : 0
+      target.pbOwnSide.effects[PBEffects::Mist] = guarded ? 5 : 0
+      [:pbCanSleep?, :pbCanPoison?, :pbCanBurn?, :pbCanParalyze?, :pbCanFreeze?, :pbCanConfuse?].map do |check|
+        target.send(check, attacker, false)
+      end.push(target.pbCanReduceStatStage?(PBStats::ATTACK, attacker, false))
+    end
+  end.push([3, 0].map do |index|
+    made = steady.call(snorlax, level)
+    attacker = made.battlers[index]
+    attacker.ability = held ? ability.call(held) : 0
+    target = made.battlers[1]
+    target.effects[PBEffects::Substitute] = 1
+    spore = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :SPORE)))
+    target.pbCanSleep?(attacker, false, spore)
+  end)
+end
+results["SOUNDPROOF_SLEEP"] = [:SOUNDPROOF, nil].map do |held|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(held) : 0
+  read = [holder.pbCanSleep?(made.battlers[0], false)]
+  made.battlers[0].effects[PBEffects::Uproar] = 3
+  read.push(holder.pbCanSleep?(made.battlers[0], false), holder.pbCanSleepYawn?)
+  holder.hp = holder.totalhp / 2
+  cast.call(made, 1, :REST, -1)
+  read.push(holder.status)
+end
+synced = lambda do |name, guard|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = ability.call(:SYNCHRONIZE)
+  foe = made.battlers[0]
+  foe.pbOwnSide.effects[PBEffects::Safeguard] = 5 if guard == :SAFEGUARD
+  made.field.effects[PBEffects::MistyTerrain] = 5 if guard == :MISTYTERRAIN
+  foe.ability = ability.call(:WATERBUBBLE) if guard == :WATERBUBBLE
+  $z_check_log = []
+  holder.pbPoison(foe) if name == :POISON
+  holder.pbBurn(foe) if name == :BURN
+  holder.pbParalyze(foe) if name == :PARALYSIS
+  [holder.status, foe.status, $z_check_log.dup]
+end
+results["SYNCHRONIZE"] = [nil, :SAFEGUARD, :MISTYTERRAIN, :WATERBUBBLE].map do |guard|
+  [:POISON, :BURN, :PARALYSIS].map { |name| synced.call(name, guard) }
+end
+results["status_ids"] = {"SLEEP" => PBStatuses::SLEEP, "POISON" => PBStatuses::POISON,
+                       "BURN" => PBStatuses::BURN, "PARALYSIS" => PBStatuses::PARALYSIS}
+results
+""",
 ]
 
 
@@ -5413,6 +5523,98 @@ def check_ability_statuses(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_ability_early_bird(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep = read["status_ids"]["SLEEP"]
+    counts = list(range(*SLEEP_TURNS))
+    for held, label, step in ((0, "with Early Bird", EARLY_BIRD_STEP), (1, "without it", 1)):
+        rolled, rested = read["EARLYBIRD"][held]
+        wanted = [(count + step - 1) // step for count in counts]
+        result.expect(
+            [count for count, _ in rolled] == counts and [tries for _, tries in rolled] == wanted,
+            f"EARLYBIRD: {label}, the sleep counters {[count for count, _ in rolled]} (expected {counts}) "
+            f"woke on tries {[tries for _, tries in rolled]} (expected {wanted})",
+        )
+        rest_wanted = (REST_SLEEP + step - 1) // step
+        result.expect(
+            rested == [REST_SLEEP, rest_wanted],
+            f"EARLYBIRD: {label}, Rest's counter {rested[0]} woke on try {rested[1]} "
+            f"(expected {REST_SLEEP}, try {rest_wanted}; asleep {sleep})",
+        )
+
+
+def check_ability_flower_veil_own(result: CheckResult, read: dict[str, Any]) -> None:
+    statuses = read["status_ids"]
+    wanted = {
+        "rest": statuses["SLEEP"],
+        "TOXICORB": statuses["POISON"],
+        "FLAMEORB": statuses["BURN"],
+    }
+    for holder, cases in zip(
+        ("the Grass Pokémon", "its ally", "neither"), read["FLOWERVEIL_OWN"], strict=True
+    ):
+        own = {key: cases[key] for key in wanted}
+        blocked = holder != "neither"
+        result.expect(
+            own == wanted
+            and all(can is not blocked for can in cases["foe"])
+            and all(can is not blocked for can in cases["ally"]),
+            f"FLOWERVEIL: held by {holder}, the Grass Pokémon's own Rest, Toxic Orb and Flame Orb leave it "
+            f"{own} (expected {wanted}); sleep, poison and burn from a foe {cases['foe']}, from its ally "
+            f"{cases['ally']}",
+        )
+
+
+def check_ability_infiltrator(result: CheckResult, read: dict[str, Any]) -> None:
+    labels = ("sleep", "poison", "burn", "paralysis", "freeze", "confusion", "Attack drop")
+    for held, ally_cases, foe_cases, (ally_sub, foe_sub) in (
+        ("with Infiltrator", *read["INFILTRATOR"][0]),
+        ("without it", *read["INFILTRATOR"][1]),
+    ):
+        passes = held == "with Infiltrator"
+        result.expect(
+            ally_sub is passes and foe_sub is passes,
+            f"INFILTRATOR: {held}, Spore put to sleep behind a Substitute from its ally {ally_sub}, "
+            f"from a foe {foe_sub} (expected {passes})",
+        )
+        for attacker, (guarded, open_side), passes in (
+            ("its ally", ally_cases, False),
+            ("a foe", foe_cases, held == "with Infiltrator"),
+        ):
+            result.expect(
+                all(can is passes for can in guarded) and all(open_side),
+                f"INFILTRATOR: {held}, {attacker} gives "
+                + ", ".join(f"{label} {can}" for label, can in zip(labels, guarded, strict=True))
+                + f" past Safeguard and Mist (expected {passes}); without them {open_side}",
+            )
+
+
+def check_ability_soundproof_sleep(result: CheckResult, read: dict[str, Any]) -> None:
+    for label, (calm, uproar, yawn, rested) in zip(
+        ("with Soundproof", "without it"), read["SOUNDPROOF_SLEEP"], strict=True
+    ):
+        result.expect(
+            calm and not uproar and not yawn and rested == 0,
+            f"SOUNDPROOF: {label}, put to sleep with no uproar {calm}, in an uproar {uproar}, by Yawn "
+            f"{yawn}, and its status after its own Rest {rested}",
+        )
+
+
+def check_ability_synchronize(result: CheckResult, read: dict[str, Any]) -> None:
+    statuses = read["status_ids"]
+    names = ("POISON", "BURN", "PARALYSIS")
+    for guard, cases in zip(
+        (None, "SAFEGUARD", "MISTYTERRAIN", "WATERBUBBLE"), read["SYNCHRONIZE"], strict=True
+    ):
+        for name, (held, passed, log) in zip(names, cases, strict=True):
+            status = statuses[name]
+            wanted = status if guard is None or (guard == "WATERBUBBLE" and name != "BURN") else 0
+            result.expect(
+                held == status and passed == wanted,
+                f"SYNCHRONIZE: {name.lower()} passed back to a foe under {guard or 'nothing'} leaves it "
+                f"{passed} (expected {wanted}): {' / '.join(log)}",
+            )
+
+
 def check_ability_uproar(result: CheckResult, read: dict[str, Any]) -> None:
     sleep = read["sleep"]
     held, plain = read["UPROAR"]
@@ -5705,6 +5907,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
             .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
             .replace("{confusion_rolls}", str(CONFUSION_ODDS[1]))
+            .replace("{sleep_rolls}", str(SLEEP_TURNS[1] - SLEEP_TURNS[0]))
+            .replace("{sleep_tries}", str(SLEEP_TURNS[1]))
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
@@ -5749,6 +5953,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_statuses(result, read)
     check_ability_uproar(result, read)
     check_ability_water_bubble(result, read)
+    check_ability_early_bird(result, read)
+    check_ability_flower_veil_own(result, read)
+    check_ability_infiltrator(result, read)
+    check_ability_soundproof_sleep(result, read)
+    check_ability_synchronize(result, read)
 
 
 NUZLOCKE_SOURCE = """

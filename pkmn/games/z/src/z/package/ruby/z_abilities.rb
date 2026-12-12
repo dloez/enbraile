@@ -101,6 +101,24 @@ module ZAbilities
   CONFUSION_ROLL = [["if @battle.pbRandom(2)==0", 1, "pbConfusionDamage"]]
   CONFUSION_SIDES = 2
   CONFUSION_ODDS = [33, 100]
+  EFFECTS_SCRIPT = "PokeBattle_BattlerEffects"
+  EARLY_BIRD_HALVING = [["self.statusCount=(self.statusCount/2).floor if self.hasWorkingAbility(:EARLYBIRD)", -1,
+                         "self.statusCount=2+@battle.pbRandom(3)"],
+                        ["self.statusCount=(self.statusCount/2).floor if self.hasWorkingAbility(:EARLYBIRD)", -4,
+                         "self.statusCount=duration"]]
+  SLEEP_TURN = [["self.statusCount-=1", 1, "if self.statusCount<=0"]]
+  UPROAR_SLEEP = [["attacker.hasMoldBreaker) || !hasWorkingAbility(:SOUNDPROOF)", 1, "for i in 0...4"],
+                  ["if !hasWorkingAbility(:SOUNDPROOF)", -1, "return false if status!=0"]]
+  ORBS = [["i.hasWorkingItem(:TOXICORB) && i.status==0 && i.pbCanPoison?(nil,false)", 0, ":TOXICORB"],
+          ["i.hasWorkingItem(:FLAMEORB) && i.status==0 && i.pbCanBurn?(nil,false)", 0, ":FLAMEORB"]]
+  INFILTRATOR_READ = "(!attacker || !attacker.hasWorkingAbility(:INFILTRATOR))"
+  INFILTRATOR_TESTS = [[-51, "def pbCanSleep?("], [-35, "def pbCanPoison?("], [-35, "def pbCanBurn?("],
+                       [-35, "def pbCanParalyze?("], [-37, "def pbCanFreeze?("], [-17, "def pbCanConfuse?("],
+                       [-19, "def pbCanReduceStatStage?("]]
+  VEILED_STATUS_CHECKS = [:pbCanSleep?, :pbCanPoison?, :pbCanBurn?, :pbCanParalyze?, :pbCanFreeze?]
+  INFILTRATED_CHECKS = VEILED_STATUS_CHECKS + [:pbCanConfuse?]
+  SYNCHRONIZE_CHECKS = [[:pbCanPoisonSynchronize?, "sea envenenado", false],
+                        [:pbCanBurnSynchronize?, "sea quemado", true], [:pbCanParalyzeSynchronize?, nil, false]]
 
   @names = {}
   @descriptions = {}
@@ -142,6 +160,11 @@ module ZAbilities
   @iron_ball = nil
   @paralysis_reads = []
   @confusion_reads = []
+  @early_bird_reads = []
+  @sleep_turn_reads = []
+  @orb_reads = []
+  @infiltrator_reads = []
+  @infiltrated = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -235,6 +258,12 @@ module ZAbilities
     @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
     @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
     @uproar_reads = script_reads(BATTLER_SCRIPT, UPROAR_TURN).concat(script_reads(ROUND_SCRIPT, UPROAR_ROUND))
+    @uproar_reads.concat(script_reads(EFFECTS_SCRIPT, UPROAR_SLEEP))
+    @early_bird_reads = script_reads(EFFECTS_SCRIPT, EARLY_BIRD_HALVING)
+    @sleep_turn_reads = script_reads(BATTLER_SCRIPT, SLEEP_TURN)
+    @orb_reads = script_reads(ROUND_SCRIPT, ORBS)
+    @infiltrator_reads = script_reads(EFFECTS_SCRIPT,
+                                      INFILTRATOR_TESTS.map { |offset, marker| [INFILTRATOR_READ, offset, marker] })
     @iron_ball_reads = script_reads(BATTLER_SCRIPT, IRON_BALL_SPEED)
     @paralysis_reads = script_reads(BATTLER_SCRIPT, PARALYSIS_SPEED)
     @confusion_reads = script_reads(BATTLER_SCRIPT, CONFUSION_ROLL)
@@ -742,6 +771,61 @@ module ZAbilities
 
   def self.uproar_read?(frame)
     read?(@uproar_reads, frame)
+  end
+
+  def self.early_bird_read?(frame)
+    read?(@early_bird_reads, frame)
+  end
+
+  def self.slept_count(battler, value, frame)
+    return value unless read?(@sleep_turn_reads, frame)
+    return value unless battler.status == PBStatuses::SLEEP && battler.hasWorkingAbility(:EARLYBIRD)
+    value - 1
+  end
+
+  def self.own_status?(battler, attacker, frame)
+    (!attacker.nil? && attacker.index == battler.index) || (attacker.nil? && read?(@orb_reads, frame))
+  end
+
+  def self.veiled_during(battler, attacker, frame)
+    return yield unless own_status?(battler, attacker, frame)
+    lacking_during(battler, :FLOWERVEIL) { lacking_during(battler.pbPartner, :FLOWERVEIL) { yield } }
+  end
+
+  def self.ally_attacker(battler, attacker)
+    return nil if attacker.nil? || attacker.index == battler.index || battler.pbIsOpposing?(attacker.index)
+    attacker
+  end
+
+  def self.infiltrated_during(battler, attacker)
+    ally = ally_attacker(battler, attacker)
+    return yield if ally.nil?
+    @infiltrated.push(ally)
+    begin
+      yield
+    ensure
+      @infiltrated.pop
+    end
+  end
+
+  def self.infiltrator_masked?(battler, frame)
+    !@infiltrated.empty? && @infiltrated.last.equal?(battler) && read?(@infiltrator_reads, frame)
+  end
+
+  def self.synchronize_blocked?(battler, opponent, terrain, bubble)
+    battle = battler.battle
+    if battler.pbOwnSide.effects[PBEffects::Safeguard] > 0
+      battle.pbDisplay("¡El equipo de #{battler.pbThis} está protegido por Velo Sagrado!")
+      return true
+    end
+    if terrain && battle.field.effects[PBEffects::MistyTerrain] > 0 && !battler.isAirborne?
+      battle.pbDisplay("¡El Campo de Niebla evita que #{battler.pbThis(true)} #{terrain}!")
+      return true
+    end
+    return false unless bubble && battler.hasWorkingAbility(:WATERBUBBLE)
+    battle.pbDisplay("¡#{ability_name(battler)} de #{battler.pbThis} inutilizó " \
+                     "#{ability_name(opponent)} de #{opponent.pbThis(true)}!")
+    true
   end
 
   def self.klutz_item?(item)
@@ -1679,8 +1763,15 @@ module ZAbilities
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
         return false if ability == :SOUNDPROOF && ZAbilities.uproar_read?(caller[0].to_s)
+        return false if ability == :EARLYBIRD && ZAbilities.early_bird_read?(caller[0].to_s)
+        return false if ability == :INFILTRATOR && ZAbilities.infiltrator_masked?(self, caller[0].to_s)
         return true if ability == :QUICKFEET && ZAbilities.paralysis_read?(caller[0].to_s)
         z_abilities_has_working(ability, ignorefainted)
+      end
+
+      alias_method :z_abilities_status_count, :statusCount=
+      def statusCount=(value)
+        z_abilities_status_count(ZAbilities.slept_count(self, value, caller[0].to_s))
       end
 
       alias_method :z_abilities_speed, :pbSpeed
@@ -1806,6 +1897,33 @@ module ZAbilities
     [[STATUS_CHECKS, true], [SILENT_STATUS_CHECKS, false]].each do |names, speaks|
       names.each { |name| guard_status_check(name, speaks) }
     end
+    INFILTRATED_CHECKS.each { |name| veil_status_check(name) }
+    SYNCHRONIZE_CHECKS.each { |name, terrain, bubble| synchronize_check(name, terrain, bubble) }
+  end
+
+  def self.veil_status_check(name)
+    original = "z_abilities_veiled_#{name}"
+    veiled = VEILED_STATUS_CHECKS.include?(name)
+    PokeBattle_Battler.class_eval do
+      alias_method original, name
+      define_method(name) do |*args|
+        frame = caller[0].to_s
+        ZAbilities.infiltrated_during(self, args[0]) do
+          next send(original, *args) unless veiled
+          ZAbilities.veiled_during(self, args[0], frame) { send(original, *args) }
+        end
+      end
+    end
+  end
+
+  def self.synchronize_check(name, terrain, bubble)
+    original = "z_abilities_synchronized_#{name}"
+    PokeBattle_Battler.class_eval do
+      alias_method original, name
+      define_method(name) do |opponent|
+        send(original, opponent) && !ZAbilities.synchronize_blocked?(self, opponent, terrain, bubble)
+      end
+    end
   end
 
   def self.guard_status_check(name, speaks)
@@ -1866,6 +1984,12 @@ module ZAbilities
       alias_method :z_abilities_can_reduce, :pbCanReduceStatStage?
       def pbCanReduceStatStage?(stat, attacker = nil, showMessages = false, move = nil, moldbreaker = false,
                                 ignoreContrary = false)
+        ZAbilities.infiltrated_during(self, attacker) do
+          z_abilities_can_reduce_guarded(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
+        end
+      end
+
+      def z_abilities_can_reduce_guarded(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
         if ZAbilities.metal_body?(self, attacker)
           unless z_abilities_can_reduce(stat, attacker, false, move, moldbreaker, ignoreContrary)
             return z_abilities_can_reduce(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
