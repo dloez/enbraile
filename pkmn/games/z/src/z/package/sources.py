@@ -116,6 +116,8 @@ def official_source() -> bytes:
     lines += [f"  SOUND_MOVES = {ruby_literal(data['sound_moves'])}"]
     lines += [f"  DEFROST_MOVES = {ruby_literal(data['defrost_moves'])}"]
     lines += [f"  CONTACT_MOVES = {ruby_literal(data['contact_moves'])}"]
+    lines += [f"  MINIMIZE_MOVES = {ruby_literal(data['minimize_moves'])}"]
+    lines += [f"  THAWS_TARGET_MOVES = {ruby_literal(data['thaws_target_moves'])}"]
     lines += [f"  SHEER_FORCE_MOVES = {ruby_literal(data['sheer_force_moves'])}"]
     lines += [f"  SELF_EFFECT_MOVES = {ruby_literal(data['self_effect_moves'])}"]
     lines += [f"  PARENTAL_BOND_EXCLUDED = {ruby_literal(data['parental_bond_excluded'])}"]

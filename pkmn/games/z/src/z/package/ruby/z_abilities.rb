@@ -84,6 +84,13 @@ module ZAbilities
   FLINCH_CHANCE = 10
   SERENE_GRACE_FACTOR = 2
   SECRET_POWER = 0xA4
+  MOVE_EFFECTS_SCRIPT = "PokeBattle_MoveEffects"
+  FANG_SIDES = 10
+  FANG_ODDS = 100
+  FANG_CLASSES = ["PokeBattle_Move_009", "PokeBattle_Move_00B", "PokeBattle_Move_00E"]
+  FANG_ROLLS = FANG_CLASSES.map do |name|
+    [["if @battle.pbRandom(10)==0", -3, "class #{name}"], ["if @battle.pbRandom(10)==0", -8, "class #{name}"]]
+  end.flatten(1)
   WEATHER_SETTERS = [[:DRIZZLE, :RAINDANCE], [:DROUGHT, :SUNNYDAY], [:SANDSTREAM, :SANDSTORM], [:SNOWWARNING, :HAIL]]
   SWITCH_IN_REPLACED = [:TRACE, :DOWNLOAD, :ILLUMINATE]
   DOWNLOAD_STATS = [[:@defense, :DEFENSE, :SPDEF], [:@spdef, :SPDEF, :DEFENSE]]
@@ -184,6 +191,7 @@ module ZAbilities
   @against = []
   @added_reads = []
   @flinch_reads = []
+  @fang_reads = []
   @disguise_reads = []
   @prankster = false
   @pressure_moves = {}
@@ -318,6 +326,7 @@ module ZAbilities
     @innards_reads = script_reads(BATTLER_SCRIPT, INNARDS_OUT_TESTS)
     @added_reads = script_reads(BATTLER_SCRIPT, ADDED_EFFECT_ROLL)
     @flinch_reads = script_reads(BATTLER_SCRIPT, FLINCH_ROLL)
+    @fang_reads = script_reads(MOVE_EFFECTS_SCRIPT, FANG_ROLLS)
     @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
     @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
     @uproar_reads = script_reads(BATTLER_SCRIPT, UPROAR_TURN).concat(script_reads(ROUND_SCRIPT, UPROAR_ROUND))
@@ -542,10 +551,30 @@ module ZAbilities
       (user.hasWorkingAbility(:VOZVALQUIRIA) && move.isSoundBased?)
   end
 
+  def self.fang?(move)
+    FANG_CLASSES.include?(move.class.name)
+  end
+
+  def self.doubled_chance(move, user)
+    chance = move.addlEffect
+    chance *= SERENE_GRACE_FACTOR if user.hasWorkingAbility(:SERENEGRACE) || user.pbOwnSide.effects[PBEffects::Rainbow] > 0
+    chance
+  end
+
+  def self.fang_read?(frame)
+    against? && read?(@fang_reads, frame)
+  end
+
+  def self.fang_roll
+    move, user, _ = @against.last
+    yield(FANG_ODDS) < doubled_chance(move, user) ? 0 : 1
+  end
+
   def self.against_roll(odds, frame)
     move, user, target = @against.last
     if read?(@added_reads, frame)
       return odds * SERENE_GRACE_FACTOR if shield_dusted?(user, target) && !@self_effect_moves.has_key?(move.id)
+      return 0 if fang?(move)
       roll = yield
       return roll / SERENE_GRACE_FACTOR if move.function == SECRET_POWER && user.hasWorkingAbility(:SERENEGRACE)
       return roll
@@ -1977,6 +2006,9 @@ module ZAbilities
         end
         if x == ZAbilities::SHED_SKIN_SIDES && ZAbilities.shed_skin_read?(caller[0].to_s)
           return ZAbilities.shed_skin_roll { |odds| z_abilities_random(odds) }
+        end
+        if x == ZAbilities::FANG_SIDES && ZAbilities.fang_read?(caller[0].to_s)
+          return ZAbilities.fang_roll { |odds| z_abilities_random(odds) }
         end
         return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
         ZAbilities.against_roll(x, caller[0].to_s) { z_abilities_random(ZAbilities.critical_odds(x)) }

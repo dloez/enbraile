@@ -62,6 +62,7 @@ for (const move of dex.moves.all()) {
     pp: move.pp,
     priority: move.priority,
     metronome: (!move.isNonstandard || move.isNonstandard === "Unobtainable") && Boolean(move.flags.metronome),
+    secondaries: move.secondaries || [],
   });
 }
 const flagged = (all, flag) =>
@@ -70,6 +71,11 @@ const dance = flagged(dex.moves.all(), "dance");
 const sound = flagged(dex.moves.all(), "sound");
 const defrost = flagged(dex.moves.all(), "defrost");
 const contact = flagged(dex.moves.all(), "contact");
+const minimize = flagged(dex.moves.all(), "minimize");
+const thaws = dex.moves
+  .all()
+  .filter((entry) => entry.num > 0 && entry.thawsTarget)
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
 const secondary = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.secondaries)
@@ -97,7 +103,7 @@ const klutz = dex.items
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -318,7 +324,8 @@ ABSENT_STONES = frozenset(
         "raichunite-x",
     }
 )
-PACKAGE_FUNCTIONS = {"double-iron-bash": "E00"}
+PACKAGE_FUNCTIONS = {"double-iron-bash": "E00", "spirit-shackle": "E01", "pollen-puff": "E02"}
+SECONDARY_EFFECTS = frozenset({"status", "volatileStatus", "boosts"})
 TOTEM = "-totem"
 SECTION = re.compile(r"^\[(.+)\]\s*$")
 NOT_ALPHANUMERIC = re.compile(r"[^A-Z0-9]")
@@ -929,8 +936,45 @@ def build_moves(
     for move_id in held:
         by_effect[official[move_id]["effect"]].append(move_id)
 
+    showdown_moves = read_showdown([])["moves"]
+    showdown = {showdown_id(found["name"]): found for found in showdown_moves}
+    numbered: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for found in showdown_moves:
+        numbered[found["num"]].append(found)
+    showdown_by_num = {num: found[0] for num, found in numbered.items() if len(found) == 1}
+
+    def showdown_move(move_id: str) -> dict[str, Any] | None:
+        found = showdown.get(showdown_id(official[move_id]["identifier"])) or showdown_by_num.get(
+            int(move_id)
+        )
+        return found if found is not None and found["num"] == int(move_id) else None
+
+    def secondary_effects(move_id: str) -> str | None:
+        found = showdown_move(move_id)
+        if found is None or not found["secondaries"]:
+            return None
+        effects = [
+            {key: value for key, value in secondary.items() if key != "chance"}
+            for secondary in found["secondaries"]
+        ]
+        if not all(SECONDARY_EFFECTS & effect.keys() for effect in effects):
+            return None
+        return json.dumps(effects, sort_keys=True)
+
+    by_secondaries: dict[str, list[str]] = defaultdict(list)
+    for move_id in held:
+        effects = secondary_effects(move_id)
+        if effects is not None:
+            by_secondaries[effects].append(move_id)
+
     def z_code(move_id: str) -> str:
         return normal_code(z_moves[held[move_id]][3])
+
+    def most_common(sharing: list[str], move_id: str) -> str:
+        ranked = Counter(z_code(other) for other in sharing).most_common()
+        if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+            return z_code(move_id)
+        return ranked[0][0]
 
     def function_code(move_id: str) -> str:
         package = PACKAGE_FUNCTIONS.get(official[move_id]["identifier"])
@@ -945,18 +989,14 @@ def build_moves(
         }
         if len(named_codes) == 1:
             return next(iter(named_codes))
-        ranked = Counter(z_code(other) for other in sharing).most_common()
-        if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
-            return z_code(move_id)
-        return ranked[0][0]
+        effects = secondary_effects(move_id)
+        if sharing == [move_id] and effects is not None:
+            alike = [other for other in by_secondaries[effects] if other != move_id]
+            if alike:
+                return most_common(alike, move_id)
+        return most_common(sharing, move_id)
 
     defined = set(named.values()) | defined_classes(scripts) | set(PACKAGE_FUNCTIONS.values())
-    showdown_moves = read_showdown([])["moves"]
-    showdown = {showdown_id(found["name"]): found for found in showdown_moves}
-    numbered: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for found in showdown_moves:
-        numbered[found["num"]].append(found)
-    showdown_by_num = {num: found[0] for num, found in numbered.items() if len(found) == 1}
     entries: list[dict[str, Any]] = []
     metronome: list[str] = []
     matched: set[str] = set()
@@ -993,8 +1033,8 @@ def build_moves(
         }
         if entry["description"] is None:
             unresolved.append(f"no Spanish description of {move['identifier']}")
-        found = showdown.get(showdown_id(move["identifier"])) or showdown_by_num.get(int(move_id))
-        if found is None or found["num"] != int(move_id):
+        found = showdown_move(move_id)
+        if found is None:
             unresolved.append(f"move {move['identifier']} not in @pkmn/dex")
             continue
         matched.add(found["name"])
@@ -1008,6 +1048,12 @@ def build_moves(
             "pp": found["pp"],
             "priority": found["priority"],
         }
+        chances = {secondary.get("chance") for secondary in found["secondaries"]}
+        if code in PACKAGE_FUNCTIONS.values() and chances:
+            if len(chances) != 1 or None in chances:
+                unresolved.append(f"@pkmn/dex chances of {move['identifier']}: {sorted(chances)}")
+                continue
+            own["effect_chance"] = next(iter(chances))
         if own["type"] not in type_symbol.values():
             unresolved.append(f"@pkmn/dex type of {move['identifier']}")
             continue
@@ -1104,6 +1150,20 @@ def build_flagged(
     )
     contact = [symbol for symbol in contact if symbol in official]
     report(f"{len(contact)} official moves that make contact: {', '.join(contact)}")
+    minimize, no_minimize = flagged_symbols(
+        showdown["minimize"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(minimize)} moves that trample a Pokémon that used Minimize: {', '.join(minimize)}; "
+        f"Z lacks: {', '.join(no_minimize)}"
+    )
+    thaws, no_thaws = flagged_symbols(
+        showdown["thaws"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(thaws)} moves that thaw their frozen target: {', '.join(thaws)}; "
+        f"Z lacks: {', '.join(no_thaws)}"
+    )
     sheer, no_sheer = flagged_symbols(
         showdown["secondary"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1163,6 +1223,8 @@ def build_flagged(
         "sound_moves": sound,
         "defrost_moves": defrost,
         "contact_moves": contact,
+        "minimize_moves": minimize,
+        "thaws_target_moves": thaws,
         "sheer_force_moves": sheer,
         "self_effect_moves": self_effect,
         "parental_bond_excluded": bond,
@@ -1256,6 +1318,8 @@ def data_text(data: dict[str, Any]) -> str:
         f' "sound_moves": {json.dumps(data["sound_moves"])},\n'
         f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
+        f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
+        f' "thaws_target_moves": {json.dumps(data["thaws_target_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'

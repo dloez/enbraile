@@ -8,6 +8,11 @@ module ZOfficial
   HIDDEN_SLOTS = 4
   FORM_FIELDS = ["type1", "type2", "getBaseStats", "getAbilityList"]
   MULTI_HIT_FLINCH = 0xE00
+  TRAPPING_SECONDARY = 0xE01
+  ALLY_HEALING = 0xE02
+  ALLY_HEAL_DIVISOR = 2
+  THAW_READ = [["isConst?(thismove.id,PBMoves,:SCALD)", -1, ":FIRE) ||"]]
+  THAWING_MOVE = :SCALD
   CONTACT_FLAG = 0x01
   THAW_FLAG = 0x40
 
@@ -15,6 +20,9 @@ module ZOfficial
   @moves = {}
   @descriptions = {}
   @flagged = {}
+  @minimize_moves = {}
+  @thaws_target_moves = {}
+  @thaw_reads = []
   @patched_dex = nil
 
   def self.species
@@ -40,6 +48,7 @@ module ZOfficial
     load_species
     load_moves
     load_flags
+    load_effects
     install_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
@@ -60,6 +69,63 @@ module ZOfficial
       end
     end
     Object.const_set(sprintf("PokeBattle_Move_%03X", MULTI_HIT_FLINCH), flinch)
+    trapping = Class.new(PokeBattle_Move) do
+      def pbAdditionalEffect(attacker, opponent)
+        return if opponent.damagestate.substitute || opponent.isFainted?
+        return if opponent.effects[PBEffects::MeanLook] >= 0 || opponent.pbHasType?(:GHOST)
+        opponent.effects[PBEffects::MeanLook] = attacker.index
+        @battle.pbDisplay(_INTL("¡{1} no pudo escapar!", opponent.pbThis))
+      end
+    end
+    Object.const_set(sprintf("PokeBattle_Move_%03X", TRAPPING_SECONDARY), trapping)
+    healing = Class.new(PokeBattle_Move) do
+      attr_accessor :z_official_targets
+
+      def pbOnStartUse(attacker)
+        return super unless ZOfficial.ally_heal_blocked?(attacker, @z_official_targets)
+        @battle.pbDisplay(_INTL("¡{1} no puede usar {2} debido a Anticura!", attacker.pbThis, name))
+        false
+      end
+
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return super unless ZOfficial.ally?(attacker, opponent)
+        if opponent.hp == opponent.totalhp || opponent.effects[PBEffects::HealBlock] > 0
+          @battle.pbDisplay(_INTL("No afecta a {1}...", opponent.pbThis(true)))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.pbRecoverHP(opponent.totalhp / ZOfficial::ALLY_HEAL_DIVISOR, true)
+        @battle.pbDisplay(_INTL("¡{1} recuperó su salud!", opponent.pbThis))
+        0
+      end
+    end
+    Object.const_set(sprintf("PokeBattle_Move_%03X", ALLY_HEALING), healing)
+  end
+
+  def self.ally?(user, target)
+    !target.nil? && !target.equal?(user) && !user.pbIsOpposing?(target.index)
+  end
+
+  def self.ally_heal_blocked?(user, targets)
+    user.effects[PBEffects::HealBlock] > 0 && !targets.nil? && targets.any? { |target| ally?(user, target) }
+  end
+
+  def self.load_effects
+    ZOfficialData::MINIMIZE_MOVES.each { |name| @minimize_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::THAWS_TARGET_MOVES.each { |name| @thaws_target_moves[constant(PBMoves, name)] = true }
+    @thaw_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, THAW_READ)
+  end
+
+  def self.minimize?(id)
+    @minimize_moves.has_key?(id)
+  end
+
+  def self.thaw_read?(frame)
+    ZAbilities.read?(@thaw_reads, frame)
+  end
+
+  def self.thaws_target?(id)
+    @thaws_target_moves.has_key?(id)
   end
 
   def self.load_species
@@ -209,6 +275,32 @@ module ZOfficial
         z_official_initialize(moveid)
         ZOfficial.apply_move(self, moveid)
         ZOfficial.apply_flags(self, moveid)
+      end
+    end
+    Object.class_eval do
+      alias_method :z_official_is_const, :isConst?
+      def isConst?(val, mod, constant)
+        if constant == ZOfficial::THAWING_MOVE && ZOfficial.thaw_read?(caller[0].to_s)
+          return ZOfficial.thaws_target?(val)
+        end
+        z_official_is_const(val, mod, constant)
+      end
+      private :isConst?, :z_official_is_const
+    end
+    PokeBattle_Move.class_eval do
+      alias_method :z_official_tramples_minimize, :tramplesMinimize?
+      def tramplesMinimize?(param = 1)
+        return true if ZOfficial.minimize?(@id)
+        z_official_tramples_minimize(param)
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_find_user, :pbFindUser
+      def pbFindUser(choice, targets)
+        user = z_official_find_user(choice, targets)
+        move = choice[2]
+        move.z_official_targets = targets if move.respond_to?(:z_official_targets=)
+        user
       end
     end
     PokeBattle_Struggle.class_eval do

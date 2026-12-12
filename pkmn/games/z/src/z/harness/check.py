@@ -459,6 +459,16 @@ ABILITY_CRITICAL_STAGE = (2, 2)
 PARALYSIS_SPEED_CUT = (50, 100)
 CONFUSION_ODDS = (33, 100)
 THAW_SIDES = 5
+MOVE_FANGS = ("THUNDERFANG", "FIREFANG", "ICEFANG")
+MOVE_FANG_STATUSES = ("PARALYSIS", "BURN", "FROZEN")
+MOVE_ROLL_ODDS = 100
+MOVE_Z_FANG_SIDES = 10
+MOVE_MINIMIZE_CONTROL = "TACKLE"
+MOVE_MINIMIZE_FACTOR = 2
+MOVE_THAW_CONTROLS = ("SURF", "WATERGUN")
+MOVE_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY")
+MOVE_CHARGING = ("FLY", "BOUNCE")
+ZS_OWN_TRAMPLING = ("PHANTOMFORCE",)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -4570,6 +4580,130 @@ results["POISON"] = {
 }
 results
 """,
+    """
+results["move_status_ids"] = {"PARALYSIS" => PBStatuses::PARALYSIS, "BURN" => PBStatuses::BURN,
+                              "FROZEN" => PBStatuses::FROZEN}
+$z_check_odds = []
+rolled = lambda do |rolls|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_rolls, rolls)
+  def made.rand(x)
+    $z_check_odds.push(x)
+    return x - 1 unless x == {hundred}
+    @z_check_rolls.empty? ? x - 1 : @z_check_rolls.shift
+  end
+  made
+end
+user_gift = lambda { |name| lambda { |made| made.battlers[0].ability = ability.call(name) } }
+target_gift = lambda { |name| lambda { |made| made.battlers[1].ability = ability.call(name) } }
+fang = lambda do |move, rolls, setup|
+  made = rolled.call(rolls)
+  setup.call(made) if setup
+  $z_check_odds = []
+  use.call(made, 0, move, 1)
+  target = made.battlers[1]
+  [target.status, target.effects[PBEffects::Flinch], $z_check_odds.uniq.sort]
+end
+results["FANGS"] = {fangs}.map do |move|
+  chance = PBMoveData.new(getConst(PBMoves, move)).addlEffect
+  doubled = chance * 2
+  [move.to_s, chance, {
+    "both" => fang.call(move, [chance - 1, chance - 1], nil),
+    "status" => fang.call(move, [chance - 1, chance], nil),
+    "flinch" => fang.call(move, [chance, chance - 1], nil),
+    "neither" => fang.call(move, [chance, chance], nil),
+    "serene_both" => fang.call(move, [doubled - 1, doubled - 1], user_gift.call(:SERENEGRACE)),
+    "serene_neither" => fang.call(move, [doubled, doubled], user_gift.call(:SERENEGRACE)),
+    "shield_dust" => fang.call(move, [0, 0], target_gift.call(:SHIELDDUST)),
+    "sheer_force" => fang.call(move, [0, 0], user_gift.call(:SHEERFORCE))
+  }]
+end
+shackle = lambda do |setup|
+  made = rolled.call([])
+  made.battlers[1].type1 = getConst(PBTypes, :PSYCHIC)
+  made.battlers[1].type2 = getConst(PBTypes, :PSYCHIC)
+  setup.call(made) if setup
+  $z_check_log = []
+  use.call(made, 0, :{spirit_shackle}, 1)
+  target = made.battlers[1]
+  [target.effects[PBEffects::MeanLook], target.hp < target.totalhp || target.effects[PBEffects::Substitute] > 0,
+   $z_check_log.any? { |line| line.include?("no pudo escapar") }]
+end
+results["SPIRIT_SHACKLE"] = {
+  "data" => [format("%03X", PBMoveData.new(getConst(PBMoves, :{spirit_shackle})).function),
+             PBMoveData.new(getConst(PBMoves, :{spirit_shackle})).addlEffect],
+  "plain" => shackle.call(nil),
+  "sheer_force" => shackle.call(user_gift.call(:SHEERFORCE)),
+  "shield_dust" => shackle.call(target_gift.call(:SHIELDDUST)),
+  "ghost" => shackle.call(lambda do |made|
+    made.battlers[1].type1 = getConst(PBTypes, :GHOST)
+    made.battlers[1].type2 = getConst(PBTypes, :GHOST)
+  end),
+  "substitute" => shackle.call(lambda { |made| made.battlers[1].effects[PBEffects::Substitute] = made.battlers[1].totalhp }),
+  "trapped" => shackle.call(lambda { |made| made.battlers[1].effects[PBEffects::MeanLook] = 3 })
+}
+puff = lambda do |target, low, setup|
+  made = rolled.call([0])
+  holder = made.battlers[target]
+  holder.hp = low ? 1 : holder.totalhp
+  setup.call(made) if setup
+  $z_check_log = []
+  cast.call(made, 0, :{pollen_puff}, target)
+  [holder.hp, holder.totalhp, $z_check_log.any? { |line| line.include?("No afecta") },
+   $z_check_log.any? { |line| line.include?("Anticura") }, $z_check_log.any? { |line| line.include?("ha usado") }]
+end
+user_blocked = lambda { |made| made.battlers[0].effects[PBEffects::HealBlock] = 5 }
+results["POLLEN_PUFF"] = {
+  "data" => format("%03X", PBMoveData.new(getConst(PBMoves, :{pollen_puff})).function),
+  "ally" => puff.call(2, true, nil),
+  "ally_full" => puff.call(2, false, nil),
+  "ally_blocked" => puff.call(2, true, lambda { |made| made.battlers[2].effects[PBEffects::HealBlock] = 5 }),
+  "user_blocked" => puff.call(2, true, user_blocked),
+  "foe" => puff.call(1, false, nil),
+  "foe_user_blocked" => puff.call(1, false, user_blocked)
+}
+weathered = lambda do |move, weather|
+  made = battle.call(snorlax, level)
+  made.weather = getConst(PBWeather, weather) if weather
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.pbModifyBaseAccuracy(chosen.accuracy, made.battlers[0], made.battlers[1])
+end
+flying = lambda do |move, charging|
+  made = rolled.call([0, 0])
+  target = made.battlers[1]
+  target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, charging)
+  cast.call(made, 0, move, 1)
+  target.hp < target.totalhp
+end
+results["NUZZLE"] = [:NUZZLE, :THUNDER].map do |move|
+  [move.to_s, format("%03X", PBMoveData.new(getConst(PBMoves, move)).function),
+   [nil, :RAINDANCE, :SUNNYDAY].map { |weather| weathered.call(move, weather) },
+   [:FLY, :BOUNCE].map { |charging| flying.call(move, charging) }]
+end
+results["MINIMIZE"] = {minimize_cases}.map do |move|
+  made = steady.call(snorlax, strong)
+  plain = damage.call(made, 0, move, 1)
+  made.battlers[1].effects[PBEffects::Minimize] = true
+  minimized = damage.call(made, 0, move, 1)
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  made.battlers[0].stages[PBStats::ACCURACY] = -6
+  [move.to_s, plain, minimized, chosen.tramplesMinimize?(1), chosen.tramplesMinimize?(2),
+   chosen.pbAccuracyCheck(made.battlers[0], made.battlers[1])]
+end
+probe = steady.call(snorlax, level)
+results["TRAMPLING"] = ZOfficialData::MOVES.map { |row| row[0] }.select do |name|
+  chosen = PokeBattle_Move.pbFromPBMove(probe, PBMove.new(getConst(PBMoves, name)))
+  chosen.tramplesMinimize?(1) && chosen.tramplesMinimize?(2)
+end
+results["THAW"] = ZOfficialData::THAWS_TARGET_MOVES.map { |name| name }.push({thaw_controls}).map do |name|
+  made = steady.call(snorlax, level)
+  target = made.battlers[1]
+  target.status = PBStatuses::FROZEN
+  use.call(made, 0, name.to_sym, 1)
+  [name, target.status, target.hp < target.totalhp]
+end
+results
+""",
 ]
 
 
@@ -6432,6 +6566,132 @@ def check_placed_stones(session: Session, result: CheckResult) -> None:
     result.expect(not mismatched, f"every 'rolled as' log line names the seed's roll: {mismatched}")
 
 
+def official_symbol(identifier: str) -> str:
+    return next(move["move"] for move in official_data()["moves"] if move["official"] == identifier)
+
+
+def minimize_cases() -> list[str]:
+    return [*official_data()["minimize_moves"], MOVE_MINIMIZE_CONTROL]
+
+
+def check_move_fangs(result: CheckResult, read: dict[str, Any]) -> None:
+    statuses = read["move_status_ids"]
+    chances = {move["move"]: move["effect_chance"] for move in official_data()["moves"]}
+    for (name, chance, cases), status_name in zip(read["FANGS"], MOVE_FANG_STATUSES, strict=True):
+        status = statuses[status_name]
+        wanted = {
+            "both": [status, True],
+            "status": [status, False],
+            "flinch": [0, True],
+            "neither": [0, False],
+            "serene_both": [status, True],
+            "serene_neither": [0, False],
+            "shield_dust": [0, False],
+            "sheer_force": [0, False],
+        }
+        got = {key: row[:2] for key, row in cases.items()}
+        odds = sorted({odd for row in cases.values() for odd in row[2]})
+        result.expect(
+            chance == chances[name] and got == wanted,
+            f"{name}: effect chance {chance} (data {chances[name]}); status and flinch for each roll {got} "
+            f"(expected {wanted})",
+        )
+        result.expect(
+            MOVE_ROLL_ODDS in odds and MOVE_Z_FANG_SIDES not in odds,
+            f"{name}: rolled out of {odds} (expected each effect out of {MOVE_ROLL_ODDS}, "
+            f"none out of {MOVE_Z_FANG_SIDES})",
+        )
+
+
+def check_move_spirit_shackle(result: CheckResult, read: dict[str, Any]) -> None:
+    shackle = read["SPIRIT_SHACKLE"]
+    wanted = {
+        "plain": [0, True, True],
+        "sheer_force": [-1, True, False],
+        "shield_dust": [-1, True, False],
+        "ghost": [-1, True, False],
+        "substitute": [-1, True, False],
+        "trapped": [3, True, False],
+    }
+    got = {key: shackle[key] for key in wanted}
+    result.expect(
+        shackle["data"] == ["E01", MOVE_ROLL_ODDS] and got == wanted,
+        f"Spirit Shackle: class and chance {shackle['data']}; trapper, hit and message {got} "
+        f"(expected {wanted})",
+    )
+
+
+def check_move_pollen_puff(result: CheckResult, read: dict[str, Any]) -> None:
+    puff = read["POLLEN_PUFF"]
+    wanted = {
+        "ally": lambda total: [1 + total // 2, total, False, False, True],
+        "ally_full": lambda total: [total, total, True, False, True],
+        "ally_blocked": lambda total: [1, total, True, False, True],
+        "user_blocked": lambda total: [1, total, False, True, True],
+    }
+    wanted = {key: row(puff[key][1]) for key, row in wanted.items()}
+    got = {key: puff[key] for key in wanted}
+    foe, foe_total = puff["foe"][:2]
+    blocked_foe, _ = puff["foe_user_blocked"][:2]
+    result.expect(
+        puff["data"] == "E02" and got == wanted,
+        f"Pollen Puff: class {puff['data']}; on an ally HP, total, no-effect, Heal Block and use messages {got} "
+        f"(expected {wanted})",
+    )
+    result.expect(
+        foe < foe_total and blocked_foe < foe_total,
+        f"Pollen Puff: a foe at {foe_total} HP left at {foe}, and at {blocked_foe} by a user under Heal Block",
+    )
+
+
+def check_move_nuzzle(result: CheckResult, read: dict[str, Any]) -> None:
+    rows = {name: rest for name, *rest in read["NUZZLE"]}
+    code, accuracies, hits = rows["NUZZLE"]
+    thunder_code, thunder_accuracies, thunder_hits = rows["THUNDER"]
+    result.expect(
+        code == "007" and len(set(accuracies)) == 1 and not any(hits),
+        f"Nuzzle: class {code}; accuracy in {', '.join(MOVE_WEATHERS)} {accuracies}; hits a target in "
+        f"{', '.join(MOVE_CHARGING)} {hits} (expected Thunder Shock's class, one accuracy, no hit)",
+    )
+    result.expect(
+        thunder_code == "008"
+        and len(set(thunder_accuracies)) == len(MOVE_WEATHERS)
+        and all(thunder_hits),
+        f"Thunder, unchanged: class {thunder_code}, accuracy {thunder_accuracies}, hits {thunder_hits}",
+    )
+
+
+def check_move_minimize(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, plain, minimized, accuracy, doubled, hit in read["MINIMIZE"]:
+        trampling = name != MOVE_MINIMIZE_CONTROL
+        factor = MOVE_MINIMIZE_FACTOR if trampling else 1
+        close = abs(minimized - plain * factor) <= plain * factor * ABILITY_DAMAGE_MARGIN
+        result.expect(
+            close and accuracy is trampling and doubled is trampling and hit is trampling,
+            f"Minimize against {name}: damage {plain} then {minimized} (expected x{factor}), "
+            f"tramples {accuracy} and {doubled}, hits at -6 accuracy {hit}",
+        )
+    official = {move["move"] for move in official_data()["moves"]}
+    wanted = sorted({*official_data()["minimize_moves"], *ZS_OWN_TRAMPLING} & official)
+    got = sorted(read["TRAMPLING"])
+    result.expect(
+        got == wanted,
+        f"Minimize: the official moves that trample it {got} (expected @pkmn/dex's minimize moves "
+        f"and Z's {', '.join(ZS_OWN_TRAMPLING)})",
+    )
+
+
+def check_move_thaw(result: CheckResult, read: dict[str, Any]) -> None:
+    frozen = read["move_status_ids"]["FROZEN"]
+    thawing = set(official_data()["thaws_target_moves"])
+    got = {name: [status, hit] for name, status, hit in read["THAW"]}
+    wanted = {name: [0 if name in thawing else frozen, True] for name in got}
+    result.expect(
+        got == wanted and thawing <= set(got),
+        f"thaw: a frozen target's status and hit after each move {got} (expected {wanted})",
+    )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -6455,6 +6715,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{burn_hps}", "[" + ", ".join(str(hp) for hp in BURN_HPS) + "]")
             .replace("{shed_rolls}", str(SHED_SKIN_ODDS[1]))
             .replace("{thaw_sides}", str(THAW_SIDES))
+            .replace("{hundred}", str(MOVE_ROLL_ODDS))
+            .replace("{fangs}", "[" + ", ".join(f":{name}" for name in MOVE_FANGS) + "]")
+            .replace("{spirit_shackle}", official_symbol("spirit-shackle"))
+            .replace("{pollen_puff}", official_symbol("pollen-puff"))
+            .replace(
+                "{minimize_cases}", "[" + ", ".join(f":{name}" for name in minimize_cases()) + "]"
+            )
+            .replace("{thaw_controls}", ", ".join(f'"{name}"' for name in MOVE_THAW_CONTROLS))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
             .replace("{roll_cases}", roll_cases())
@@ -6516,6 +6784,12 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_freeze(result, read)
     check_hail(result, read)
     check_poison(result, read)
+    check_move_fangs(result, read)
+    check_move_spirit_shackle(result, read)
+    check_move_pollen_puff(result, read)
+    check_move_nuzzle(result, read)
+    check_move_minimize(result, read)
+    check_move_thaw(result, read)
 
 
 NUZLOCKE_SOURCE = """
