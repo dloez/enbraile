@@ -460,6 +460,10 @@ CONFUSION_ODDS = (33, 100)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
+BURN_HPS = (300, 47, 20)
+BURN_DIVISOR = 16
+HEATPROOF_DIVISOR = 2
+SHED_SKIN_ODDS = (33, 100)
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -4275,6 +4279,139 @@ results["status_ids"] = {"SLEEP" => PBStatuses::SLEEP, "POISON" => PBStatuses::P
                        "BURN" => PBStatuses::BURN, "PARALYSIS" => PBStatuses::PARALYSIS}
 results
 """,
+    """
+rolled = lambda do |species, levels|
+  made = battle.call(species, levels)
+  def made.rand(x)
+    $z_check_odds.push(x)
+    $z_check_roll % x
+  end
+  $z_check_roll = 0
+  made
+end
+$z_check_odds = []
+results["WEATHER_HEALS"] = [[:RAINDISH, :RAINDANCE], [:DRYSKIN, :RAINDANCE], [:ICEBODY, :HAIL]].map do |name, weather|
+  [0, 5].map do |blocked|
+    made = battle.call(snorlax, level)
+    holder = made.battlers[1]
+    holder.ability = ability.call(name)
+    holder.hp = holder.totalhp / 2
+    holder.effects[PBEffects::HealBlock] = blocked
+    made.weather = getConst(PBWeather, weather)
+    made.weatherduration = 5
+    $z_check_log = []
+    made.pbEndOfRoundPhase
+    [holder.hp - holder.totalhp / 2, $z_check_log.dup]
+  end
+end
+results["HEATPROOF"] = [:HEATPROOF, nil].map do |held|
+  {burn_hps}.map do |total|
+    made = battle.call(snorlax, level)
+    holder = made.battlers[1]
+    holder.ability = held ? ability.call(held) : 0
+    holder.instance_variable_set(:@totalhp, total)
+    holder.hp = total
+    holder.status = PBStatuses::BURN
+    made.pbEndOfRoundPhase
+    total - holder.hp
+  end
+end
+results["LIQUIDOOZE"] = [[nil, nil], [nil, :BIGROOT], [:MAGICGUARD, nil], [:MAGICGUARD, :BIGROOT]].map do |guard, held|
+  made = battle.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = ability.call(:LIQUIDOOZE)
+  recipient = made.battlers[0]
+  recipient.ability = guard ? ability.call(guard) : 0
+  recipient.item = held ? item.call(held) : 0
+  holder.effects[PBEffects::LeechSeed] = 0
+  $z_check_log = []
+  made.pbEndOfRoundPhase
+  [lost.call(made, 1), lost.call(made, 0), $z_check_log.dup]
+end
+results["MULTITYPE"] = [[:ARCEUS, nil], [:ARCEUS, :MULTITYPE], [:SNORLAX, :MULTITYPE], [:SNORLAX, nil]].map do |species, held|
+  made = steady.call([species, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[0]
+  holder.ability = held ? ability.call(held) : 0
+  plate = item.call(:FLAMEPLATE)
+  read = [made.pbIsUnlosableItem(holder, plate), made.pbIsUnlosableItem(holder, item.call(:LEFTOVERS))]
+  made.battlers[1].item = plate
+  use.call(made, 0, :THIEF, 1)
+  read.push(holder.item == plate)
+  holder.item = 0
+  made.battlers[1].item = plate
+  made.battlers[1].hp = made.battlers[1].totalhp
+  use.call(made, 0, :KNOCKOFF, 1)
+  read.push(made.battlers[1].item == plate)
+end
+picked = lambda do |owners, earlier, roll|
+  made = rolled.call(snorlax, level)
+  $z_check_roll = roll
+  holder = made.battlers[0]
+  owners.each_with_index do |index, order|
+    made.battlers[index].item = item.call([:ORANBERRY, :SITRUSBERRY][order])
+    made.battlers[index].pbConsumeItem
+  end
+  made.pbEndOfRoundPhase if earlier
+  holder.ability = ability.call(:PICKUP)
+  $z_check_log = []
+  made.pbEndOfRoundPhase
+  [holder.item, $z_check_log.dup]
+end
+results["PICKUP"] = {
+  "round" => picked.call([1], false, 0),
+  "earlier" => picked.call([1], true, 0),
+  "rolls" => [0, 1].map { |roll| picked.call([1, 2], false, roll) },
+  "items" => [item.call(:ORANBERRY), item.call(:SITRUSBERRY)]
+}
+$z_check_odds = []
+shed = rolled.call(snorlax, level)
+shedder = shed.battlers[1]
+shedder.ability = ability.call(:SHEDSKIN)
+results["SHEDSKIN"] = [(0...{shed_rolls}).select do |roll|
+  $z_check_roll = roll
+  shedder.hp = shedder.totalhp
+  shedder.status = PBStatuses::POISON
+  shedder.statusCount = 0
+  shed.pbEndOfRoundPhase
+  shedder.status == 0
+end, $z_check_odds.uniq]
+tries = lambda do |setup, steps|
+  made = battle.call(snorlax, level)
+  holder = made.battlers[0]
+  holder.ability = ability.call(:TRUANT)
+  setup.call(holder)
+  steps.map do |step|
+    $z_check_log = []
+    case step
+    when :round then made.pbEndOfRoundPhase
+    when :called then use.call(made, 0, :SPLASH, -1)
+    when :recharge
+      holder.effects[PBEffects::HyperBeam] = 2
+      holder.currentMove = getConst(PBMoves, :HYPERBEAM)
+    when :recharged then holder.effects[PBEffects::HyperBeam] = 0
+    when :doze
+      holder.status = PBStatuses::SLEEP
+      holder.statusCount = 1
+    else cast.call(made, 0, :SPLASH, -1)
+    end
+    [step.to_s, $z_check_log.any? { |line| line.include?("vagueando") }, holder.effects[PBEffects::Truant],
+     holder.status, holder.statusCount]
+  end
+end
+awake = lambda { |holder| nil }
+asleep = lambda do |holder|
+  holder.status = PBStatuses::SLEEP
+  holder.statusCount = 3
+end
+results["TRUANT"] = {
+  "awake" => tries.call(awake, [:try, :try, :round, :round, :try, :try, :try]),
+  "asleep" => tries.call(asleep, [:try, :round, :try, :round, :try, :try, :try]),
+  "recharge" => tries.call(awake, [:try, :recharge, :try, :recharged, :try, :try]),
+  "called" => tries.call(awake, [:try, :called, :called, :try, :try]),
+  "woken" => tries.call(awake, [:try, :doze, :try, :try])
+}
+results
+""",
 ]
 
 
@@ -5615,6 +5752,115 @@ def check_ability_synchronize(result: CheckResult, read: dict[str, Any]) -> None
             )
 
 
+def check_ability_weather_heals(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, (open_heal, blocked) in zip(
+        ("RAINDISH", "DRYSKIN", "ICEBODY"), read["WEATHER_HEALS"], strict=True
+    ):
+        result.expect(
+            open_heal[0] > 0 and blocked[0] == 0 and not blocked[1],
+            f"{name}: healed {open_heal[0]} in its weather, under Heal Block {blocked[0]} (expected 0, "
+            f"no message): {' / '.join(blocked[1])}",
+        )
+
+
+def check_ability_heatproof(result: CheckResult, read: dict[str, Any]) -> None:
+    burn = [max(hp // BURN_DIVISOR, 1) for hp in BURN_HPS]
+    halved = [max(loss // HEATPROOF_DIVISOR, 1) for loss in burn]
+    held, plain = read["HEATPROOF"]
+    result.expect(
+        held == halved and plain == burn,
+        f"HEATPROOF: a burn on {list(BURN_HPS)} HP takes {held} (expected {halved}); without it {plain} "
+        f"(expected {burn})",
+    )
+
+
+def check_ability_liquid_ooze(result: CheckResult, read: dict[str, Any]) -> None:
+    for (guard, held), (drained, hurt, log) in zip(
+        (
+            ("nothing", "no item"),
+            ("nothing", "Big Root"),
+            ("Magic Guard", "no item"),
+            ("Magic Guard", "Big Root"),
+        ),
+        read["LIQUIDOOZE"],
+        strict=True,
+    ):
+        guarded = guard == "Magic Guard"
+        wanted = 0 if guarded else drained
+        said = any("Lodo" in line for line in log)
+        result.expect(
+            drained > 0 and hurt == wanted and said is not guarded,
+            f"LIQUIDOOZE: a Leech Seed user with {guard} and {held} lost {hurt} of the {drained} drained "
+            f"(expected {wanted}), the ooze message shown {said}: {' / '.join(log)}",
+        )
+
+
+def check_ability_multitype(result: CheckResult, read: dict[str, Any]) -> None:
+    for label, arceus, (plate, leftovers, stolen, kept) in zip(
+        (
+            "Arceus without Multitype",
+            "Arceus with Multitype",
+            "Snorlax with Multitype",
+            "Snorlax without it",
+        ),
+        (True, True, False, False),
+        read["MULTITYPE"],
+        strict=True,
+    ):
+        result.expect(
+            plate is arceus and leftovers is False and stolen is not arceus and kept is False,
+            f"MULTITYPE: {label} keeps a plate {plate} (expected {arceus}), Leftovers {leftovers}, takes a "
+            f"plate with Thief {stolen} (expected {not arceus}), and a foe's plate stays after its Knock Off {kept}",
+        )
+
+
+def check_ability_pickup(result: CheckResult, read: dict[str, Any]) -> None:
+    picked = read["PICKUP"]
+    oran, sitrus = picked["items"]
+    rolls = [row[0] for row in picked["rolls"]]
+    result.expect(
+        picked["round"][0] == oran and picked["earlier"][0] == 0 and rolls == [oran, sitrus],
+        f"PICKUP: picks up an item used this round {picked['round'][0]} (expected {oran}), one used a round "
+        f"earlier {picked['earlier'][0]} (expected 0), and of two used this round, on rolls 0 and 1, {rolls} "
+        f"(expected {[oran, sitrus]}): {' / '.join(picked['round'][1])}",
+    )
+
+
+def check_ability_shed_skin(result: CheckResult, read: dict[str, Any]) -> None:
+    cured, odds = read["SHEDSKIN"]
+    chance, sides = SHED_SKIN_ODDS
+    result.expect(
+        cured == list(range(chance)) and sides in odds,
+        f"SHEDSKIN: cured on {len(cured)} of {sides} rolls (expected the first {chance}), rolled out of {odds}",
+    )
+
+
+def check_ability_truant(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep = read["status_ids"]["SLEEP"]
+    wanted = {
+        "awake": [False, True, None, None, False, True, False],
+        "asleep": [False, None, False, None, False, True, False],
+        "recharge": [False, None, False, None, False, True],
+        "called": [False, False, False, True, False],
+        "woken": [False, None, True, False],
+    }
+    for case, loafs in wanted.items():
+        rows = read["TRUANT"][case]
+        seen = [row[1] if loafs[index] is not None else None for index, row in enumerate(rows)]
+        result.expect(
+            seen == loafs,
+            f"TRUANT: {case}, loafed on {' / '.join(f'{row[0]} {row[1]}' for row in rows)} "
+            f"(expected {loafs}, None for steps that are not tries)",
+        )
+    asleep = read["TRUANT"]["asleep"]
+    counts = [asleep[0][4], asleep[2][4]]
+    result.expect(
+        asleep[0][3] == sleep and counts == [2, 1] and asleep[4][3] == 0,
+        f"TRUANT: asleep, the sleep counter after its first two tries {counts} (expected [2, 1]), "
+        f"status after the third {asleep[4][3]} (asleep {sleep})",
+    )
+
+
 def check_ability_uproar(result: CheckResult, read: dict[str, Any]) -> None:
     sleep = read["sleep"]
     held, plain = read["UPROAR"]
@@ -5909,6 +6155,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{confusion_rolls}", str(CONFUSION_ODDS[1]))
             .replace("{sleep_rolls}", str(SLEEP_TURNS[1] - SLEEP_TURNS[0]))
             .replace("{sleep_tries}", str(SLEEP_TURNS[1]))
+            .replace("{burn_hps}", "[" + ", ".join(str(hp) for hp in BURN_HPS) + "]")
+            .replace("{shed_rolls}", str(SHED_SKIN_ODDS[1]))
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
@@ -5958,6 +6206,13 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_infiltrator(result, read)
     check_ability_soundproof_sleep(result, read)
     check_ability_synchronize(result, read)
+    check_ability_weather_heals(result, read)
+    check_ability_heatproof(result, read)
+    check_ability_liquid_ooze(result, read)
+    check_ability_multitype(result, read)
+    check_ability_pickup(result, read)
+    check_ability_shed_skin(result, read)
+    check_ability_truant(result, read)
 
 
 NUZLOCKE_SOURCE = """

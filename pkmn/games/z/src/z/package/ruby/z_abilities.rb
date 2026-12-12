@@ -119,6 +119,23 @@ module ZAbilities
   INFILTRATED_CHECKS = VEILED_STATUS_CHECKS + [:pbCanConfuse?]
   SYNCHRONIZE_CHECKS = [[:pbCanPoisonSynchronize?, "sea envenenado", false],
                         [:pbCanBurnSynchronize?, "sea quemado", true], [:pbCanParalyzeSynchronize?, nil, false]]
+  WEATHER_HEALS = [["i.pbRecoverHP(", -4, ":RAINDISH)"], ["i.pbRecoverHP(", -4, ":DRYSKIN)"],
+                   ["i.pbRecoverHP(", -2, ":ICEBODY)"]]
+  HEATPROOF_BURN = [["i.pbReduceHP((i.totalhp/16).floor)", -2, ":HEATPROOF)"]]
+  BURN_DIVISOR = 16
+  HEATPROOF_DIVISOR = 2
+  OOZE_LOSS = [["recipient.pbReduceHP(hploss,true)", -1, ":LIQUIDOOZE)"]]
+  OOZE_MESSAGE = [["pbDisplay(_INTL(", -1, "recipient.pbReduceHP(hploss,true)"]]
+  OWN_FRAMES = "z_"
+  MULTITYPE_TEST = [["isConst?(pkmn.ability,PBAbilities,:MULTITYPE)", 0, "pkmn.ability"]]
+  MULTITYPE_SPECIES = :ARCEUS
+  PICKUP_TEST = [["i.hasWorkingAbility(:PICKUP) && i.item<=0", 0, "i.item<=0"]]
+  SHED_SKIN_ROLL = [["pbRandom(10)<3", 0, ":SHEDSKIN)"]]
+  SHED_SKIN_SIDES = 10
+  SHED_SKIN_ODDS = [33, 100]
+  TRUANT_TEST = [["self.hasWorkingAbility(:TRUANT)", 0, "@effects[PBEffects::Truant]"]]
+  TRUANT_ROUND = [["@battlers[i].hasWorkingAbility(:TRUANT)", 1, "PBEffects::Truant]=!"]]
+  TRUANT_TRY = [["if !turneffects[PBEffects::SkipAccuracyCheck]", 1, "@effects[PBEffects::Confusion]>0"]]
 
   @names = {}
   @descriptions = {}
@@ -165,9 +182,32 @@ module ZAbilities
   @orb_reads = []
   @infiltrator_reads = []
   @infiltrated = []
+  @weather_heal_reads = []
+  @heatproof_reads = []
+  @ooze_reads = []
+  @ooze_message_reads = []
+  @ooze_quiet = false
+  @multitype_reads = []
+  @unlosable = 0
+  @pickup_reads = []
+  @shed_skin_reads = []
+  @truant_reads = []
+  @truant_try_reads = []
+  @truant = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
+    attr_reader :ooze_quiet
+  end
+
+  module TruantTry
+    def [](*args)
+      value = super
+      if !value && ZAbilities.truant_watching? && args[0] == PBEffects::SkipAccuracyCheck
+        ZAbilities.truant_try(caller[0].to_s)
+      end
+      value
+    end
   end
 
   module WimpWindows
@@ -267,6 +307,15 @@ module ZAbilities
     @iron_ball_reads = script_reads(BATTLER_SCRIPT, IRON_BALL_SPEED)
     @paralysis_reads = script_reads(BATTLER_SCRIPT, PARALYSIS_SPEED)
     @confusion_reads = script_reads(BATTLER_SCRIPT, CONFUSION_ROLL)
+    @weather_heal_reads = script_reads(ROUND_SCRIPT, WEATHER_HEALS)
+    @heatproof_reads = script_reads(ROUND_SCRIPT, HEATPROOF_BURN)
+    @ooze_reads = script_reads(ROUND_SCRIPT, OOZE_LOSS)
+    @ooze_message_reads = script_reads(ROUND_SCRIPT, OOZE_MESSAGE)
+    @multitype_reads = script_reads(ROUND_SCRIPT, MULTITYPE_TEST)
+    @pickup_reads = script_reads(ROUND_SCRIPT, PICKUP_TEST)
+    @shed_skin_reads = script_reads(ROUND_SCRIPT, SHED_SKIN_ROLL)
+    @truant_reads = script_reads(BATTLER_SCRIPT, TRUANT_TEST).concat(script_reads(ROUND_SCRIPT, TRUANT_ROUND))
+    @truant_try_reads = script_reads(BATTLER_SCRIPT, TRUANT_TRY)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -864,6 +913,125 @@ module ZAbilities
     battler.battle.pbDisplay("¡#{ability_name(battler)} de #{battler.pbThis} le curó la quemadura!")
   end
 
+  def self.weather_heal_blocked?(battler, frame)
+    @round && battler.effects[PBEffects::HealBlock] > 0 && read?(@weather_heal_reads, frame)
+  end
+
+  def self.burn_loss(battler, amount, frame)
+    return amount unless @round && read?(@heatproof_reads, frame)
+    [[battler.totalhp / BURN_DIVISOR, 1].max / HEATPROOF_DIVISOR, 1].max
+  end
+
+  def self.ooze_guarded?(battler, frame)
+    return false unless @round && read?(@ooze_reads, frame) && battler.hasWorkingAbility(:MAGICGUARD)
+    @ooze_quiet = true
+  end
+
+  def self.ooze_quieted?(frames)
+    return false unless read?(@ooze_message_reads, frames.find { |frame| frame.index(OWN_FRAMES) != 0 }.to_s)
+    @ooze_quiet = false
+    true
+  end
+
+  def self.unlosable_during
+    @unlosable += 1
+    begin
+      yield
+    ensure
+      @unlosable -= 1
+    end
+  end
+
+  def self.unlosable?
+    @unlosable > 0
+  end
+
+  def self.multitype_read(battler, value, frame)
+    return value unless read?(@multitype_reads, frame)
+    return 0 unless battler.pokemon && isConst?(battler.pokemon.species, PBSpecies, MULTITYPE_SPECIES)
+    getConst(PBAbilities, :MULTITYPE)
+  end
+
+  def self.pickup_read?(frame)
+    read?(@pickup_reads, frame)
+  end
+
+  def self.pickup(battler)
+    return if battler.item > 0
+    battle = battler.battle
+    mark = battle.z_pickup_mark || 0
+    found = battle.battlers.select do |other|
+      !other.equal?(battler) && !other.isFainted? && other.effects[PBEffects::PickupItem] > 0 &&
+        other.effects[PBEffects::PickupUse] > mark
+    end
+    return if found.empty?
+    source = found[battle.pbRandom(found.size)]
+    item = source.effects[PBEffects::PickupItem]
+    battler.item = item
+    source.effects[PBEffects::PickupItem] = 0
+    source.effects[PBEffects::PickupUse] = 0
+    source.pokemon.itemRecycle = 0 if source.pokemon.itemRecycle == item
+    if !battle.opponent && battler.pokemon.itemInitial == 0 && source.pokemon.itemInitial == item
+      battler.pokemon.itemInitial = item
+      source.pokemon.itemInitial = 0
+    end
+    battle.pbDisplay(_INTL("¡{1} ha encontrado una {2}!", battler.pbThis, PBItems.getName(item)))
+    battler.pbBerryCureCheck(true)
+  end
+
+  def self.shed_skin_read?(frame)
+    read?(@shed_skin_reads, frame)
+  end
+
+  def self.shed_skin_roll
+    yield(SHED_SKIN_ODDS[1]) < SHED_SKIN_ODDS[0] ? 0 : SHED_SKIN_SIDES - 1
+  end
+
+  def self.truant_masked?(frame)
+    read?(@truant_reads, frame)
+  end
+
+  def self.truant_watching?
+    !@truant.empty?
+  end
+
+  def self.truant_step(battler)
+    return false unless battler.hasWorkingAbility(:TRUANT)
+    loafs = battler.effects[PBEffects::Truant]
+    battler.effects[PBEffects::Truant] = !loafs
+    loafs
+  end
+
+  def self.truant_try(frame)
+    entry = @truant.last
+    return if entry[1] || !read?(@truant_try_reads, frame)
+    entry[1] = true
+    battler = entry[0]
+    return unless truant_step(battler)
+    battler.battle.pbDisplay(_INTL("¡{1} está vagueando!", battler.pbThis))
+    PBDebug.log("[Habilidad disparada] Ausente de #{battler.pbThis}")
+    throw :z_truant_loafed, false
+  end
+
+  def self.truant_tried(battler, turneffects)
+    return yield if turneffects[PBEffects::PassedTrying] || turneffects[PBEffects::SkipAccuracyCheck]
+    recharging = battler.effects[PBEffects::HyperBeam] > 0
+    turneffects.extend(TruantTry) unless turneffects.is_a?(TruantTry)
+    entry = [battler, false]
+    @truant.push(entry)
+    begin
+      result = catch(:z_truant_loafed) { yield }
+    ensure
+      @truant.pop
+    end
+    if recharging
+      battler.effects[PBEffects::Truant] = false
+    elsif !result && !entry[1] && battler.status != PBStatuses::SLEEP
+      truant_step(battler)
+    end
+    result
+  end
+
   def self.only_type?(battler, type)
     battler.type1 == type && battler.type2 == type && battler.effects[PBEffects::Type3] < 0
   end
@@ -1445,6 +1613,50 @@ module ZAbilities
     install_dance_hooks
     install_form_hooks
     install_ability_move_hooks
+    install_round_hooks
+  end
+
+  def self.install_round_hooks
+    PokeBattle_Battle.class_eval do
+      attr_accessor :z_pickup_mark
+
+      alias_method :z_abilities_pickup_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        z_abilities_pickup_round
+      ensure
+        @z_pickup_mark = @nextPickupUse
+      end
+
+      alias_method :z_abilities_display, :pbDisplay
+      def pbDisplay(msg)
+        return if ZAbilities.ooze_quiet && ZAbilities.ooze_quieted?(caller)
+        z_abilities_display(msg)
+      end
+
+      alias_method :z_abilities_unlosable, :pbIsUnlosableItem
+      def pbIsUnlosableItem(pkmn, item)
+        ZAbilities.unlosable_during { z_abilities_unlosable(pkmn, item) }
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_recover_hp, :pbRecoverHP
+      def pbRecoverHP(amt, anim = false)
+        return 0 if ZAbilities.weather_heal_blocked?(self, caller[0].to_s)
+        z_abilities_recover_hp(amt, anim)
+      end
+
+      alias_method :z_abilities_set_status, :status=
+      def status=(value)
+        loafs = @effects[PBEffects::Truant]
+        z_abilities_set_status(value)
+        @effects[PBEffects::Truant] = loafs
+      end
+
+      alias_method :z_abilities_truant_try, :pbTryUseMove
+      def pbTryUseMove(choice, thismove, turneffects)
+        ZAbilities.truant_tried(self, turneffects) { z_abilities_truant_try(choice, thismove, turneffects) }
+      end
+    end
   end
 
   def self.install_ability_move_hooks
@@ -1617,7 +1829,8 @@ module ZAbilities
       def pbReduceHP(*args)
         frame = caller[0].to_s
         return 0 if ZAbilities.disguise_read?(frame)
-        args[0] = ZAbilities.bad_dreams_loss(self, args[0], frame)
+        return 0 if ZAbilities.ooze_guarded?(self, frame)
+        args[0] = ZAbilities.burn_loss(self, ZAbilities.bad_dreams_loss(self, args[0], frame), frame)
         before = hp
         result = z_abilities_reduce_hp(*args)
         ZAbilities.wimp_hurt(self, before)
@@ -1667,6 +1880,9 @@ module ZAbilities
       def pbRandom(x)
         if x == ZAbilities::CONFUSION_SIDES && ZAbilities.confusion_read?(caller[0].to_s)
           return ZAbilities.confusion_roll { |odds| z_abilities_random(odds) }
+        end
+        if x == ZAbilities::SHED_SKIN_SIDES && ZAbilities.shed_skin_read?(caller[0].to_s)
+          return ZAbilities.shed_skin_roll { |odds| z_abilities_random(odds) }
         end
         return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
         ZAbilities.against_roll(x, caller[0].to_s) { z_abilities_random(ZAbilities.critical_odds(x)) }
@@ -1755,6 +1971,7 @@ module ZAbilities
       alias_method :z_abilities_ability, :ability
       def ability
         value = z_abilities_ability
+        value = ZAbilities.multitype_read(self, value, caller[0].to_s) if ZAbilities.unlosable?
         return value unless ZAbilities.innards_guard?(self) && ZAbilities.innards_read?(caller[0].to_s)
         0
       end
@@ -1762,6 +1979,11 @@ module ZAbilities
       alias_method :z_abilities_has_working, :hasWorkingAbility
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
+        return false if ability == :TRUANT && ZAbilities.truant_masked?(caller[0].to_s)
+        if ability == :PICKUP && ZAbilities.pickup_read?(caller[0].to_s)
+          ZAbilities.pickup(self) if z_abilities_has_working(ability, ignorefainted)
+          return false
+        end
         return false if ability == :SOUNDPROOF && ZAbilities.uproar_read?(caller[0].to_s)
         return false if ability == :EARLYBIRD && ZAbilities.early_bird_read?(caller[0].to_s)
         return false if ability == :INFILTRATOR && ZAbilities.infiltrator_masked?(self, caller[0].to_s)
