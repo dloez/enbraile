@@ -103,6 +103,7 @@ module ZAbilities
   @critical_rolling = false
   @innards_reads = []
   @innards_guard = nil
+  @berserk = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -526,6 +527,7 @@ module ZAbilities
     pairs.push([target, :AFTERMATH]) if broken_aftermath?(move, user, target, damage)
     pairs.push([target, :EFFECTSPORE])
     pairs.push([target, :WEAKARMOR])
+    pairs.push([target, :BERSERK])
     pairs.push([user, :POISONTOUCH]) if target.hasWorkingAbility(:SHIELDDUST)
     mummy = mummy_masked(user, target)
     pairs.push([mummy, :MUMMY]) if mummy
@@ -586,7 +588,74 @@ module ZAbilities
     cursed_body(move, user, target, disabled)
     effect_spore(user, target) if contact_hit?(move, user, target, damage)
     weak_armor(move, user, target, damage)
+    berserk_hit(move, user, target, damage)
     result
+  end
+
+  def self.sheer_forced?(move, user)
+    user.hasWorkingAbility(:SHEERFORCE) && sheer_force_move?(move)
+  end
+
+  def self.berserk_during(target, numhits)
+    @berserk.push([target, numhits > 1, 0])
+    begin
+      yield
+    ensure
+      @berserk.pop
+    end
+  end
+
+  def self.berserk_row(target)
+    row = @berserk.last
+    row && row[0].equal?(target) && row[1] ? row : nil
+  end
+
+  def self.berserk_hit(move, user, target, damage)
+    return unless damage > 0 && !target.damagestate.substitute
+    row = berserk_row(target)
+    return berserk(move, user, target, damage) if row.nil?
+    row[2] += damage
+  end
+
+  def self.berserk_after(move, user, target)
+    row = berserk_row(target)
+    berserk(move, user, target, row[2]) if row && row[2] > 0
+  end
+
+  def self.berserk(move, user, target, damage)
+    return if user.equal?(target) || target.isFainted? || !target.hasWorkingAbility(:BERSERK)
+    return if sheer_forced?(move, user)
+    return unless target.hp * 2 <= target.totalhp && (target.hp + damage) * 2 > target.totalhp
+    target.pbIncreaseStatWithCause(PBStats::SPATK, 1, target, ability_name(target))
+  end
+
+  def self.gem_consumed(battler)
+    return if @calc.nil? || !@calc[0].equal?(battler) || @calc[1].equal?(battler)
+    battler.instance_variable_set(:@z_gem_turn, battler.battle.turncount)
+  end
+
+  def self.gem_boosted?(battler)
+    battler.instance_variable_get(:@z_gem_turn) == battler.battle.turncount
+  end
+
+  def self.after_hit_masked_pairs(move, user, target)
+    pairs = []
+    pairs.push([target, :PICKPOCKET]) if sheer_forced?(move, user) || !move.isContactMove?
+    pairs.push([user, :MAGICIAN]) if gem_boosted?(user)
+    pairs
+  end
+
+  def self.after_hit(move, user, target)
+    masked_during(after_hit_masked_pairs(move, user, target)) do
+      next yield unless user.hasWorkingAbility(:SHEERFORCE)
+      effect = move.instance_variable_get(:@addlEffect)
+      move.instance_variable_set(:@addlEffect, sheer_force_move?(move) ? 1 : 0)
+      begin
+        yield
+      ensure
+        move.instance_variable_set(:@addlEffect, effect)
+      end
+    end
   end
 
   def self.innards_guarded(user, target)
@@ -643,7 +712,7 @@ module ZAbilities
   def self.wimp_out(move, user, target, before)
     return if user.equal?(target) || !target.hasWorkingAbility(:WIMPOUT)
     return unless before * 2 > target.totalhp && target.hp * 2 <= target.totalhp
-    return if user.hasWorkingAbility(:SHEERFORCE) && sheer_force_move?(move)
+    return if sheer_forced?(move, user)
     wimp_out_flag(target)
   end
 
@@ -1122,7 +1191,10 @@ module ZAbilities
     PokeBattle_Battler.class_eval do
       alias_method :z_abilities_after_hit, :pbEffectsAfterHit
       def pbEffectsAfterHit(user, target, thismove, turneffects)
-        result = z_abilities_after_hit(user, target, thismove, turneffects)
+        result = ZAbilities.after_hit(thismove, user, target) do
+          z_abilities_after_hit(user, target, thismove, turneffects)
+        end
+        ZAbilities.berserk_after(thismove, user, target)
         ZAbilities.beast_boost(user, target, turneffects)
         ZAbilities.battle_bond(user, target)
         result
@@ -1140,14 +1212,22 @@ module ZAbilities
       def pbProcessMoveAgainstTarget(thismove, user, target, *args)
         before = target.hp
         ZAbilities.wimp_mover_during(thismove, user) do
-          result = ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
-            ZAbilities.innards_guarded(user, target) { z_abilities_against_target(thismove, user, target, *args) }
+          result = ZAbilities.berserk_during(target, args[0]) do
+            ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
+              ZAbilities.innards_guarded(user, target) { z_abilities_against_target(thismove, user, target, *args) }
+            end
           end
           ZAbilities.wimp_out(thismove, user, target, before)
           ZAbilities.wimp_out_user(user)
           ZAbilities.wimp_dragged(@battle)
           result
         end
+      end
+
+      alias_method :z_abilities_consume_item, :pbConsumeItem
+      def pbConsumeItem(*args)
+        ZAbilities.gem_consumed(self)
+        z_abilities_consume_item(*args)
       end
 
       alias_method :z_abilities_reduce_hp, :pbReduceHP

@@ -361,6 +361,28 @@ ABILITY_EFFECT_SPORE = (
     ("99", None),
 )
 ABILITY_WEAK_ARMOR = [-1, 2]
+ABILITY_LIFE_ORB_DIVISOR = 10
+ABILITY_SHEER_FORCE_AFTER = (
+    ("TACKLE", True),
+    ("BODYSLAM", False),
+    ("RAPIDSPIN", False),
+    ("SMACKDOWN", True),
+)
+ABILITY_PICKPOCKET = (
+    ("_TACKLE", True),
+    ("_EMBER", False),
+    ("_BODYSLAM", True),
+    ("SHEERFORCE_BODYSLAM", False),
+    ("SHEERFORCE_TACKLE", True),
+)
+ABILITY_BERSERK = (
+    ("half", 1),
+    ("below", 1),
+    ("above", 0),
+    ("short", 0),
+    ("sheer", 0),
+    ("sheer_plain", 1),
+)
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -3369,6 +3391,69 @@ end
 results
 """,
     """
+item_name = lambda { |id| id == 0 ? nil : getConstantName(PBItems, id) }
+after = lambda do |own, held, own_item, held_item, move, user_level, holder_hp|
+  made = steady.call(snorlax, [user_level, 50, 50, 50])
+  user = made.battlers[0]
+  holder = made.battlers[1]
+  user.ability = own ? ability.call(own) : 0
+  holder.ability = held ? ability.call(held) : 0
+  user.item = own_item ? item.call(own_item) : 0
+  holder.item = held_item ? item.call(held_item) : 0
+  holder.hp = holder_hp.call(holder) if holder_hp
+  use.call(made, 0, move, 1)
+  [lost.call(made, 0), item_name.call(user.item), item_name.call(holder.item), holder.stages[PBStats::SPATK],
+   $z_check_log.dup, user.totalhp]
+end
+results["SHEERFORCE_AFTER"] = [true, false].map do |held|
+  read = {}
+  [:TACKLE, :BODYSLAM, :RAPIDSPIN, :SMACKDOWN].each do |move|
+    lost_hp, _, _, _, log, total = after.call(held ? :SHEERFORCE : nil, nil, :LIFEORB, nil, move, 50, nil)
+    read[move.to_s] = [lost_hp, total, PBMoveData.new(getConst(PBMoves, move)).addlEffect, log]
+  end
+  read
+end
+results["PICKPOCKET"] = [true, false].map do |held|
+  read = {}
+  [[nil, :TACKLE], [nil, :EMBER], [nil, :BODYSLAM], [:SHEERFORCE, :BODYSLAM], [:SHEERFORCE, :TACKLE]].each do |own, move|
+    _, own_item, held_item, _, _ = after.call(own, held ? :PICKPOCKET : nil, :LEFTOVERS, nil, move, 50, nil)
+    read["#{own}_#{move}"] = [own_item, held_item]
+  end
+  read
+end
+results["BERSERK"] = [true, false].map do |held|
+  read = {}
+  [["half", nil, :TACKLE, 0, 10], ["below", nil, :TACKLE, -1, 10], ["above", nil, :TACKLE, 1, 10],
+   ["short", nil, :TACKLE, -20, 10], ["sheer", :SHEERFORCE, :BODYSLAM, -1, 10],
+   ["sheer_plain", :SHEERFORCE, :TACKLE, -1, 10]].each do |label, own, move, offset, dealt|
+    made = battle.call(snorlax, level)
+    made.battlers[0].ability = own ? ability.call(own) : 0
+    holder = made.battlers[1]
+    holder.ability = held ? ability.call(:BERSERK) : 0
+    holder.hp = holder.totalhp / 2 + offset
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+    made.battlers[0].pbEffectsOnDealingDamage(chosen, made.battlers[0], holder, dealt)
+    read[label] = [holder.stages[PBStats::SPATK], holder.hp, holder.totalhp]
+  end
+  name = PBAbilities.getName(ability.call(:BERSERK))
+  above_half = lambda { |holder| holder.totalhp / 2 + 1 }
+  _, _, _, stage, log = after.call(nil, held ? :BERSERK : nil, nil, nil, :DOUBLEKICK, 20, above_half)
+  boost = log.index { |line| line.include?(name) }
+  hits = log.index { |line| line.index("¡Golpeó") == 0 }
+  read["DOUBLEKICK"] = [stage, boost, hits, log]
+  read
+end
+results["MAGICIAN_GEM"] = [true, false].map do |held|
+  read = {}
+  [["plain", nil], ["gem", :NORMALGEM]].each do |label, own_item|
+    _, own_after, held_after, _, log = after.call(held ? :MAGICIAN : nil, nil, own_item, :LEFTOVERS, :TACKLE, 50, nil)
+    read[label] = [own_after, held_after, log]
+  end
+  read
+end
+results
+""",
+    """
 results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {forced}, :low, false),
                              bash.call(:DOUBLEIRONBASH, {forced}, :high, false),
                              bash.call(:DOUBLEKICK, {forced}, :low, false)]
@@ -4321,6 +4406,67 @@ def check_ability_contact(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_ability_after(result: CheckResult, read: dict[str, Any]) -> None:
+    held, plain = read["SHEERFORCE_AFTER"]
+    result.expect(
+        all(
+            held[move][0] == (held[move][1] // ABILITY_LIFE_ORB_DIVISOR if hurt else 0)
+            for move, hurt in ABILITY_SHEER_FORCE_AFTER
+        )
+        and all(
+            plain[move][0] == plain[move][1] // ABILITY_LIFE_ORB_DIVISOR
+            for move, _ in ABILITY_SHEER_FORCE_AFTER
+        ),
+        f"SHEERFORCE: Life Orb's loss (1/{ABILITY_LIFE_ORB_DIVISOR} of the user's maximum HP) after each move, "
+        + ", ".join(
+            f"{move} (effect chance {held[move][2]}) {held[move][0]}/{held[move][1]} "
+            f"(without it {plain[move][0]}/{plain[move][1]})"
+            for move, _ in ABILITY_SHEER_FORCE_AFTER
+        ),
+    )
+    held, plain = read["PICKPOCKET"]
+    result.expect(
+        all(
+            held[case] == ([None, "LEFTOVERS"] if stolen else ["LEFTOVERS", None])
+            for case, stolen in ABILITY_PICKPOCKET
+        )
+        and all(plain[case] == ["LEFTOVERS", None] for case, _ in ABILITY_PICKPOCKET),
+        "PICKPOCKET: the attacker's and the holder's items after each move, "
+        + ", ".join(
+            f"{case.strip('_')} {held[case]} (without it {plain[case]})"
+            for case, _ in ABILITY_PICKPOCKET
+        ),
+    )
+    held, plain = read["BERSERK"]
+    stage, boost, hits, log = held["DOUBLEKICK"]
+    result.expect(
+        all(held[label][0] == wanted for label, wanted in ABILITY_BERSERK)
+        and all(plain[label][0] == 0 for label, _ in ABILITY_BERSERK)
+        and stage == 1
+        and boost is not None
+        and hits is not None
+        and boost > hits
+        and plain["DOUBLEKICK"][0] == 0,
+        "BERSERK: the holder's Special Attack stage after a hit of 10 that leaves it at "
+        + ", ".join(
+            f"{label} {held[label][1]}/{held[label][2]} {held[label][0]} (without it {plain[label][0]})"
+            for label, _ in ABILITY_BERSERK
+        )
+        + f"; Double Kick from above half {stage}, raised at message {boost} after the hits' {hits} "
+        f"(without it {plain['DOUBLEKICK'][0]}): {' / '.join(log)}",
+    )
+    held, plain = read["MAGICIAN_GEM"]
+    result.expect(
+        held["plain"][:2] == ["LEFTOVERS", None]
+        and held["gem"][:2] == [None, "LEFTOVERS"]
+        and plain["plain"][:2] == [None, "LEFTOVERS"]
+        and plain["gem"][:2] == [None, "LEFTOVERS"],
+        f"MAGICIAN: the user's and the target's items after Tackle {held['plain'][:2]}, after a Normal Gem's "
+        f"Tackle {held['gem'][:2]} (without it {plain['plain'][:2]}, {plain['gem'][:2]}): "
+        f"{' / '.join(held['gem'][2])}",
+    )
+
+
 def check_ability_forms(result: CheckResult, read: dict[str, Any]) -> None:
     sleep, paralysis, poison = read["statuses"]
     held, plain, young, other = read["SCHOOLING"]
@@ -4694,6 +4840,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_critical(result, read)
     check_ability_knockout(result, read)
     check_ability_contact(result, read)
+    check_ability_after(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)
     check_ability_flinch(result, read)
