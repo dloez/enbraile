@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import time
 from collections.abc import Callable, Iterable
@@ -678,6 +679,68 @@ MOVE_INCINERATE_CASES = (
     ("with Sticky Hold, by a Mold Breaker holder", True, True),
 )
 MOVE_RECYCLE_ITEMS = ("CHERIBERRY", "LEFTOVERS")
+MOVE_MULTI_HIT = "BULLETSEED"
+MOVE_MULTI_HIT_ODDS = ((2, 35), (3, 35), (4, 15), (5, 15))
+MOVE_MULTI_HIT_MAX = 5
+MOVE_TRIPLE_KICK_HITS = 3
+MOVE_TRIPLE_KICK_CASES = (
+    ("plain", False, False),
+    ("by a Skill Link holder", True, False),
+    ("by a Loaded Dice holder", False, True),
+    ("by a Skill Link holder with Loaded Dice", True, True),
+)
+MOVE_SECRET_POWER_ENVIRONMENT = "MovingWater"
+MOVE_SECRET_POWER_STAGE = -6
+MOVE_SECRET_POWER_CASES = (
+    ("with no terrain", None, None, None),
+    ("under Electric Terrain", "ElectricTerrain", None, None),
+    ("under Electric Terrain at a Limber holder", "ElectricTerrain", "LIMBER", None),
+    ("under Grassy Terrain", "GrassyTerrain", None, None),
+    ("under Grassy Terrain at an Insomnia holder", "GrassyTerrain", "INSOMNIA", None),
+    ("under Misty Terrain", "MistyTerrain", None, None),
+    ("under Misty Terrain at a target at -6 Special Attack", "MistyTerrain", None, "SPATK"),
+    ("under Psychic Terrain", "PsychicTerrain", None, None),
+    ("under Psychic Terrain at a target at -6 Speed", "PsychicTerrain", None, "SPEED"),
+)
+MOVE_SECRET_POWER_EFFECTS = {
+    None: ("stage", "ATTACK"),
+    "ElectricTerrain": ("status", "PARALYSIS"),
+    "GrassyTerrain": ("status", "SLEEP"),
+    "MistyTerrain": ("stage", "SPATK"),
+    "PsychicTerrain": ("stage", "SPEED"),
+}
+MOVE_SECRET_POWER_STAGES = ("ATTACK", "SPATK", "SPEED")
+MOVE_RECOIL = ("BRAVEBIRD", "WOODHAMMER", "DOUBLEEDGE", "VOLTTACKLE", "FLAREBLITZ")
+MOVE_RECOIL_SHARE = (33, 100)
+MOVE_RECOIL_DAMAGES = range(1, 401)
+MOVE_HEAL_TOTALS = range(100, 124)
+MOVE_WEATHER_HEALS = ("SYNTHESIS", "MOONLIGHT", "MORNINGSUN")
+MOVE_WEATHER_HEAL_WEATHERS = (
+    None,
+    "SUNNYDAY",
+    "HARSHSUN",
+    "RAINDANCE",
+    "HEAVYRAIN",
+    "SANDSTORM",
+    "HAIL",
+    "STRONGWINDS",
+)
+MOVE_WEATHER_HEAL_FACTORS = {
+    "SUNNYDAY": 2732,
+    "HARSHSUN": 2732,
+    "RAINDANCE": 1024,
+    "HEAVYRAIN": 1024,
+    "SANDSTORM": 1024,
+    "HAIL": 1024,
+}
+MOVE_WEATHER_HEAL_DEFAULT = 2048
+MOVE_WEATHER_HEAL_HOLDERS = (
+    ("HARSHSUN", "DESOLATELAND"),
+    ("HEAVYRAIN", "PRIMORDIALSEA"),
+    ("STRONGWINDS", "DELTASTREAM"),
+)
+MOVE_MEGA_LAUNCHER_HEAL = 3072
+MOVE_MODIFIER_BASE = 4096
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5628,6 +5691,121 @@ results["RECYCLE"] = [false, true].map do |holds|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+results["MULTI_HIT"] = [false, true].map do |skill|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_rolls, [])
+  made.instance_variable_set(:@z_check_roll, 0)
+  def made.pbRandom(x)
+    @z_check_rolls.push(x)
+    [@z_check_roll, x - 1].min
+  end
+  user = made.battlers[0]
+  user.ability = ability.call(:SKILLLINK) if skill
+  chosen = made_move.call(made, :{multi_hit})
+  hits = []
+  roll = 0
+  loop do
+    made.instance_variable_set(:@z_check_roll, roll)
+    hits.push(chosen.pbNumHits(user))
+    roll += 1
+    break if roll >= made.instance_variable_get(:@z_check_rolls).max
+  end
+  [skill, made.instance_variable_get(:@z_check_rolls).uniq, hits]
+end
+results["TRIPLE_KICK"] = {triple_kick_cases}.map do |name, skill, dice|
+  made = battle.call(snorlax, level)
+  def made.pbRandom(x)
+    0
+  end
+  user, target = made.battlers[0], made.battlers[1]
+  user.ability = ability.call(:SKILLLINK) if skill
+  user.item = item.call(:LOADEDDICE) if dice
+  chosen = made_move.call(made, :TRIPLEKICK)
+  chosen.pp = -1
+  $z_check_hits = 0
+  def chosen.pbAccuracyCheck(attacker, opponent)
+    $z_check_hits += 1
+    super
+  end
+  chosen.instance_variable_set(:@z_check_calcs, 0)
+  def chosen.pbCalcDamage(attacker, opponent, *args)
+    @z_check_calcs += 1
+    super
+  end
+  user.pbUseMove([1, -1, chosen, 1], false)
+  [name, $z_check_hits, chosen.instance_variable_get(:@z_check_calcs)]
+end
+results["SECRET_POWER"] = {secret_power_cases}.map do |name, terrain, held, floored|
+  made = battle.call(snorlax, level)
+  made.environment = PBEnvironment::{secret_power_environment}
+  made.field.effects[PBEffects.const_get(terrain.to_sym)] = 5 if terrain
+  user, target = made.battlers[0], made.battlers[1]
+  target.ability = ability.call(held.to_sym) if held
+  target.stages[getConst(PBStats, floored.to_sym)] = {secret_power_stage} if floored
+  made_move.call(made, :SECRETPOWER).pbAdditionalEffect(user, target)
+  status = target.status == 0 ? nil : getConstantName(PBStatuses, target.status)
+  [name, status, {secret_power_stages}.map { |stat| target.stages[getConst(PBStats, stat.to_sym)] }]
+end
+results["RECOIL"] = {recoil_moves}.map do |move|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  chosen = made_move.call(made, move.to_sym)
+  losses = {recoil_damages}.map do |dealt|
+    user.hp = user.totalhp
+    turneffects = []
+    turneffects[PBEffects::TotalDamage] = dealt
+    chosen.pbEffectAfterHit(user, target, turneffects)
+    user.totalhp - user.hp
+  end
+  user.hp = user.totalhp
+  use.call(made, 0, move.to_sym, 1)
+  live = [target.totalhp - target.hp, user.totalhp - user.hp]
+  user.hp = user.totalhp
+  user.ability = ability.call(:ROCKHEAD)
+  turneffects = []
+  turneffects[PBEffects::TotalDamage] = {recoil_damages}.last
+  chosen.pbEffectAfterHit(user, target, turneffects)
+  [move, user.totalhp, losses, live, user.totalhp - user.hp]
+end
+made = battle.call(snorlax, level)
+wisher = made.battlers[0]
+results["WISH"] = {heal_totals}.map do |total|
+  wisher.instance_variable_set(:@totalhp, total)
+  wisher.hp = 1
+  wisher.effects[PBEffects::Wish] = 0
+  use.call(made, 0, :WISH, -1)
+  [total, wisher.effects[PBEffects::WishAmount]]
+end
+results["WEATHER_HEAL"] = {weather_heals}.map do |move|
+  [move, {weather_heal_weathers}.map do |weather|
+    made = battle.call(snorlax, level)
+    made.weather = weather ? getConst(PBWeather, weather.to_sym) : 0
+    holder = {weather_heal_holders}.find { |name, _| name == weather }
+    made.battlers[1].ability = ability.call(holder[1].to_sym) if holder
+    user = made.battlers[0]
+    [weather, {heal_totals}.map do |total|
+      user.instance_variable_set(:@totalhp, total)
+      user.hp = 1
+      use.call(made, 0, move.to_sym, -1)
+      [total, user.hp - 1]
+    end, made.weather == (weather ? getConst(PBWeather, weather.to_sym) : 0)]
+  end]
+end
+results["HEAL_PULSE"] = [false, true].map do |launcher|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  user.ability = ability.call(:MEGALAUNCHER) if launcher
+  [launcher, {heal_totals}.map do |total|
+    target.instance_variable_set(:@totalhp, total)
+    target.hp = 1
+    use.call(made, 0, :HEALPULSE, 1)
+    [total, target.hp - 1]
+  end]
+end
+results
+""",
 ]
 
 
@@ -5640,6 +5818,10 @@ def flag_cases(cases: Iterable[tuple[Any, ...]]) -> str:
         return f'"{value}"'
 
     return "[" + ", ".join("[" + ", ".join(literal(v) for v in case) + "]" for case in cases) + "]"
+
+
+def ruby_range(values: range) -> str:
+    return f"({values.start}...{values.stop}).to_a"
 
 
 def ruby_names(names: Iterable[str]) -> str:
@@ -8332,6 +8514,128 @@ def check_move_recycle(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def modified(value: int, modifier: int) -> int:
+    return (value * modifier + MOVE_MODIFIER_BASE // 2 - 1) // MOVE_MODIFIER_BASE
+
+
+def check_move_multi_hit(result: CheckResult, read: dict[str, Any]) -> None:
+    draws = sum(share for _, share in MOVE_MULTI_HIT_ODDS) // math.gcd(
+        *(share for _, share in MOVE_MULTI_HIT_ODDS)
+    )
+    for skill, rolls, hits in read["MULTI_HIT"]:
+        if skill:
+            wanted = [MOVE_MULTI_HIT_MAX] * len(hits)
+            result.expect(
+                hits == wanted,
+                f"{MOVE_MULTI_HIT} by a Skill Link holder over its rolls: hits {hits} (expected {wanted})",
+            )
+            continue
+        counts = {count: hits.count(count) for count in sorted(set(hits))}
+        wanted_counts = {
+            count: share * draws // sum(s for _, s in MOVE_MULTI_HIT_ODDS)
+            for count, share in MOVE_MULTI_HIT_ODDS
+        }
+        result.expect(
+            rolls == [draws] and counts == wanted_counts,
+            f"{MOVE_MULTI_HIT} over its {len(hits)} rolls: drawn among {rolls} and hits {counts} "
+            f"(expected among [{draws}] and {wanted_counts})",
+        )
+
+
+def check_move_triple_kick(result: CheckResult, read: dict[str, Any]) -> None:
+    skills = {name: skill for name, skill, _ in MOVE_TRIPLE_KICK_CASES}
+    for name, accuracy, hits in read["TRIPLE_KICK"]:
+        wanted = [1 if skills[name] else MOVE_TRIPLE_KICK_HITS, MOVE_TRIPLE_KICK_HITS]
+        result.expect(
+            [accuracy, hits] == wanted,
+            f"Triple Kick {name}: accuracy rolls and hits {[accuracy, hits]} (expected {wanted})",
+        )
+
+
+def check_move_secret_power(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {
+        name: (terrain, held, floored) for name, terrain, held, floored in MOVE_SECRET_POWER_CASES
+    }
+    for name, status, stages in read["SECRET_POWER"]:
+        terrain, held, floored = cases[name]
+        kind, value = MOVE_SECRET_POWER_EFFECTS[terrain]
+        blocked = held is not None or floored is not None
+        wanted_status = value if kind == "status" and not blocked else None
+        wanted_stages = [
+            MOVE_SECRET_POWER_STAGE
+            if stat == floored
+            else -1
+            if kind == "stage" and stat == value and not blocked
+            else 0
+            for stat in MOVE_SECRET_POWER_STAGES
+        ]
+        result.expect(
+            [status, stages] == [wanted_status, wanted_stages],
+            f"Secret Power in {MOVE_SECRET_POWER_ENVIRONMENT} {name}: status and "
+            f"{'/'.join(MOVE_SECRET_POWER_STAGES)} stages {[status, stages]} "
+            f"(expected {[wanted_status, wanted_stages]})",
+        )
+
+
+def check_move_recoil(result: CheckResult, read: dict[str, Any]) -> None:
+    share, whole = MOVE_RECOIL_SHARE
+
+    def recoil(dealt: int, total: int) -> int:
+        return min(total, max(1, (dealt * share + whole // 2) // whole))
+
+    for move, total, losses, live, rock_head in read["RECOIL"]:
+        wrong = [
+            (dealt, loss, recoil(dealt, total))
+            for dealt, loss in zip(MOVE_RECOIL_DAMAGES, losses, strict=True)
+            if loss != recoil(dealt, total)
+        ]
+        result.expect(
+            not wrong,
+            f"{move} recoil over {len(losses)} damages: {len(wrong)} wrong (damage, taken, expected) "
+            f"{wrong[:5]}",
+        )
+        dealt, taken = live
+        result.expect(
+            dealt > 0 and taken == recoil(dealt, total),
+            f"{move} used: dealt {dealt}, took {taken} (expected {recoil(dealt, total)})",
+        )
+        result.expect(
+            rock_head == 0, f"{move} by a Rock Head holder: took {rock_head} (expected 0)"
+        )
+
+
+def check_move_heals(result: CheckResult, read: dict[str, Any]) -> None:
+    wrong = [(total, amount) for total, amount in read["WISH"] if amount != total // 2]
+    result.expect(
+        not wrong,
+        f"Wish over totals {MOVE_HEAL_TOTALS}: (total, amount) {wrong} (expected half, rounded down)",
+    )
+    for move, weathers in read["WEATHER_HEAL"]:
+        for weather, heals, kept in weathers:
+            factor = MOVE_WEATHER_HEAL_FACTORS.get(weather, MOVE_WEATHER_HEAL_DEFAULT)
+            wrong = [
+                (total, healed) for total, healed in heals if healed != modified(total, factor)
+            ]
+            result.expect(
+                kept and not wrong,
+                f"{move} under {weather or 'no weather'} over totals {MOVE_HEAL_TOTALS}: weather kept "
+                f"{kept}, (total, healed) {wrong} (expected weather kept and "
+                f"x{factor}/{MOVE_MODIFIER_BASE}, rounded half down)",
+            )
+    for launcher, heals in read["HEAL_PULSE"]:
+        wrong = [
+            (total, healed)
+            for total, healed in heals
+            if healed
+            != (modified(total, MOVE_MEGA_LAUNCHER_HEAL) if launcher else (total + 1) // 2)
+        ]
+        result.expect(
+            not wrong,
+            f"Heal Pulse {'by a Mega Launcher holder' if launcher else 'plain'} over totals "
+            f"{MOVE_HEAL_TOTALS}: (total, healed) {wrong}",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -8415,6 +8719,25 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{incinerate_cases}", flag_cases(MOVE_INCINERATE_CASES))
             .replace("{incinerate_berry}", MOVE_INCINERATE_BERRY)
             .replace("{recycle_items}", ruby_names(MOVE_RECYCLE_ITEMS))
+            .replace("{multi_hit}", MOVE_MULTI_HIT)
+            .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
+            .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
+            .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
+            .replace("{secret_power_stage}", str(MOVE_SECRET_POWER_STAGE))
+            .replace("{secret_power_stages}", ruby_names(MOVE_SECRET_POWER_STAGES))
+            .replace("{recoil_moves}", ruby_names(MOVE_RECOIL))
+            .replace("{recoil_damages}", ruby_range(MOVE_RECOIL_DAMAGES))
+            .replace("{heal_totals}", ruby_range(MOVE_HEAL_TOTALS))
+            .replace("{weather_heals}", ruby_names(MOVE_WEATHER_HEALS))
+            .replace("{weather_heal_holders}", flag_cases(MOVE_WEATHER_HEAL_HOLDERS))
+            .replace(
+                "{weather_heal_weathers}",
+                "["
+                + ", ".join(
+                    "nil" if name is None else f'"{name}"' for name in MOVE_WEATHER_HEAL_WEATHERS
+                )
+                + "]",
+            )
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -8523,6 +8846,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_steal_eat(result, read)
     check_move_incinerate(result, read)
     check_move_recycle(result, read)
+    check_move_multi_hit(result, read)
+    check_move_triple_kick(result, read)
+    check_move_secret_power(result, read)
+    check_move_recoil(result, read)
+    check_move_heals(result, read)
 
 
 NUZLOCKE_SOURCE = """

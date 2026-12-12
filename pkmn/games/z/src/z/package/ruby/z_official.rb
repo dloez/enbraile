@@ -63,6 +63,15 @@ module ZOfficial
   TAUNT = "TAUNT"
   ENCORE = "ENCORE"
   CALLED_SLOTS = 4
+  MULTI_HITS = [2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5]
+  SECRET_TERRAINS = [:ElectricTerrain, :GrassyTerrain, :MistyTerrain, :PsychicTerrain]
+  RECOIL_SHARE = [33, 100]
+  SUN_HEAL = 2732
+  RAIN_HEAL = 1024
+  CLEAR_HEAL = 2048
+  SUN_WEATHERS = [:SUNNYDAY, :HARSHSUN]
+  QUARTER_WEATHERS = [:RAINDANCE, :HEAVYRAIN, :SANDSTORM, :HAIL]
+  MEGA_LAUNCHER_HEAL = 3072
 
   @species = {}
   @moves = {}
@@ -125,6 +134,7 @@ module ZOfficial
     install_call_hooks
     install_target_hooks
     install_item_hooks
+    install_hit_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -1363,6 +1373,119 @@ module ZOfficial
           return -1
         end
         z_official_recycle(attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
+  end
+
+  def self.modified(value, modifier)
+    (value * modifier + ZAbilities::MODIFIER_BASE / 2 - 1) / ZAbilities::MODIFIER_BASE
+  end
+
+  def self.secret_terrain(battle)
+    SECRET_TERRAINS.find { |name| battle.field.effects[PBEffects.const_get(name)] > 0 }
+  end
+
+  def self.secret_power(move, attacker, opponent, terrain)
+    case terrain
+    when :ElectricTerrain
+      opponent.pbParalyze(attacker) if opponent.pbCanParalyze?(attacker, false, move)
+    when :GrassyTerrain
+      opponent.pbSleep if opponent.pbCanSleep?(attacker, false, move)
+    else
+      stat = terrain == :MistyTerrain ? PBStats::SPATK : PBStats::SPEED
+      opponent.pbReduceStat(stat, 1, attacker, false, move) if opponent.pbCanReduceStatStage?(stat, attacker, false, move)
+    end
+  end
+
+  def self.recoil(attacker, turneffects)
+    total = turneffects[PBEffects::TotalDamage]
+    return if attacker.isFainted? || total <= 0
+    return if attacker.hasWorkingAbility(:ROCKHEAD) || attacker.hasWorkingAbility(:MAGICGUARD) ||
+              attacker.hasWorkingItem(:CASCOPROTECTOR) || attacker.hasWorkingAbility(:CABEZAHIELO)
+    attacker.pbReduceHP((total * RECOIL_SHARE[0] + RECOIL_SHARE[1] / 2) / RECOIL_SHARE[1])
+    attacker.battle.pbDisplay(_INTL("¡{1} es dañado por el retroceso!", attacker.pbThis))
+  end
+
+  def self.weather_heal(weather)
+    return SUN_HEAL if SUN_WEATHERS.any? { |name| weather == getConst(PBWeather, name) }
+    return RAIN_HEAL if QUARTER_WEATHERS.any? { |name| weather == getConst(PBWeather, name) }
+    CLEAR_HEAL
+  end
+
+  def self.install_hit_hooks
+    PokeBattle_Move_0C0.class_eval do
+      alias_method :z_official_num_hits, :pbNumHits
+      def pbNumHits(attacker)
+        if ZAbilities.ash_shuriken?(self, attacker) || attacker.hasWorkingAbility(:SKILLLINK) ||
+           attacker.hasWorkingItem(:LOADEDDICE)
+          return z_official_num_hits(attacker)
+        end
+        ZOfficial::MULTI_HITS[@battle.pbRandom(ZOfficial::MULTI_HITS.length)]
+      end
+    end
+    PokeBattle_Move_0BF.class_eval do
+      alias_method :z_official_triple_start, :pbOnStartUse
+      def pbOnStartUse(attacker)
+        ret = z_official_triple_start(attacker)
+        @checks = false if attacker.hasWorkingAbility(:SKILLLINK)
+        ret
+      end
+    end
+    PokeBattle_Move_0A4.class_eval do
+      alias_method :z_official_secret_power, :pbAdditionalEffect
+      def pbAdditionalEffect(attacker, opponent)
+        terrain = ZOfficial.secret_terrain(@battle)
+        return z_official_secret_power(attacker, opponent) unless terrain
+        return if opponent.damagestate.substitute
+        ZOfficial.secret_power(self, attacker, opponent, terrain)
+      end
+    end
+    [PokeBattle_Move_0FB, PokeBattle_Move_0FD, PokeBattle_Move_0FE].each do |recoiling|
+      recoiling.class_eval do
+        def pbEffectAfterHit(attacker, opponent, turneffects)
+          ZOfficial.recoil(attacker, turneffects)
+        end
+      end
+    end
+    PokeBattle_Move_0D7.class_eval do
+      alias_method :z_official_wish, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = z_official_wish(attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.effects[PBEffects::WishAmount] = attacker.totalhp / 2 if ret == 0
+        ret
+      end
+    end
+    PokeBattle_Move_0D8.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if attacker.hp == attacker.totalhp
+          @battle.pbDisplay(_INTL("¡La salud de {1} está completa!", attacker.pbThis))
+          return -1
+        end
+        hpgain = ZOfficial.modified(attacker.totalhp, ZOfficial.weather_heal(@battle.pbWeather))
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.pbRecoverHP(hpgain, true)
+        @battle.pbDisplay(_INTL("{1} recuperó salud.", attacker.pbThis))
+        0
+      end
+    end
+    PokeBattle_Move_0DF.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if opponent.effects[PBEffects::Substitute] > 0 && !ignoresSubstitute?(attacker)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        if opponent.hp == opponent.totalhp
+          @battle.pbDisplay(_INTL("¡Los PS de {1} están al máximo!", opponent.pbThis))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        hpgain = (opponent.totalhp + 1) / 2
+        if attacker.hasWorkingAbility(:MEGALAUNCHER)
+          hpgain = ZOfficial.modified(opponent.totalhp, ZOfficial::MEGA_LAUNCHER_HEAL)
+        end
+        opponent.pbRecoverHP(hpgain, true)
+        @battle.pbDisplay(_INTL("¡{1} recuperó su salud!", opponent.pbThis))
+        0
       end
     end
   end
