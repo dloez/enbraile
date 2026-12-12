@@ -312,6 +312,7 @@ GIFT_STONE_BALLS = (
 STONE_UNPLACED = ("GALLADITA", "POTION")
 ABILITIES_LINE = "package abilities added"
 ABILITY_FLINCH_USES = 500
+ABILITY_FLINCH_BATCH = 100
 ABILITY_FORCED_USES = 20
 ABILITY_FLINCH_MARGIN = 0.05
 ABILITY_WEATHERS = ("PRIMORDIALSEA", "DESOLATELAND")
@@ -2540,7 +2541,7 @@ damage = lambda do |made, user, move, target|
 end
 """
 
-ABILITIES_SOURCE = (
+ABILITIES_PRELUDE = (
     BATTLE_SOURCE
     + """
 ability = lambda { |name| getConst(PBAbilities, name) }
@@ -2549,6 +2550,64 @@ use = lambda { |made, user, move, target| made.battlers[user].pbUseMoveSimple(ge
 snorlax = [:SNORLAX, :SNORLAX, :SNORLAX, :SNORLAX]
 level = [50, 50, 50, 50]
 results = {}
+fresh = lambda do |made|
+  made.battlers.each do |battler|
+    battler.hp = battler.totalhp
+    battler.status = 0
+    battler.statusCount = 0
+    [PBStats::ATTACK, PBStats::DEFENSE, PBStats::SPEED, PBStats::SPATK, PBStats::SPDEF].each { |stat| battler.stages[stat] = 0 }
+  end
+  $z_check_log = []
+end
+lost = lambda { |made, index| made.battlers[index].totalhp - made.battlers[index].hp }
+strong = [100, 50, 100, 50]
+stage_names = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
+stages = lambda { |battler| stage_names.map { |name| battler.stages[getConst(PBStats, name)] } }
+knock = lambda do |made, user, target|
+  made.battlers[target].hp = 1
+  use.call(made, user, :TACKLE, target)
+  made.battlers[target].isFainted?
+end
+cast = lambda do |made, user, move, target|
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.pp = -1
+  made.battlers[user].pbUseMove([1, -1, chosen, target], false)
+end
+bash = lambda do |move, uses, roll, stench|
+  made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  made.battlers[0].ability = ability.call(:STENCH) if stench
+  target = made.battlers[1]
+  def target.pbFlinch(attacker)
+    $z_check_flinches += 1
+    super
+  end
+  def made.pbJudgeCheckpoint(attacker, move = 0)
+    $z_check_hits += 1
+  end
+  if roll
+    made.instance_variable_set(:@z_check_roll, roll)
+    def made.pbRandom(x)
+      @z_check_roll == :low ? 0 : x - 1
+    end
+  end
+  $z_check_flinches = 0
+  $z_check_hits = 0
+  uses.times do
+    target.hp = target.totalhp
+    target.effects[PBEffects::Flinch] = false
+    use.call(made, 0, move, 1)
+  end
+  data = PBMoveData.new(getConst(PBMoves, move))
+  kings_rock = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).canKingsRock?
+  [format("%03X", data.function), data.addlEffect, uses, $z_check_hits, $z_check_flinches, kings_rock]
+end
+"""
+)
+
+ABILITIES_ROLLED_SOURCE = "bash.call(:DOUBLEIRONBASH, {uses}, nil, false)"
+
+ABILITIES_PARTS = [
+    """
 [[:PRIMORDIALSEA, :EMBER, :HEAVYRAIN], [:DESOLATELAND, :WATERGUN, :HARSHSUN]].each do |name, move, weather|
   results[name.to_s] = [true, false].map do |held|
     made = battle.call(snorlax, level)
@@ -2616,17 +2675,6 @@ results["SYMBIOSIS"] = [true, false].map do |held|
   made.battlers[0].pbConsumeItem
   [made.battlers[0].item == item.call(:LEFTOVERS), made.battlers[2].item, $z_check_log.dup]
 end
-fresh = lambda do |made|
-  made.battlers.each do |battler|
-    battler.hp = battler.totalhp
-    battler.status = 0
-    battler.statusCount = 0
-    [PBStats::ATTACK, PBStats::DEFENSE, PBStats::SPEED, PBStats::SPATK, PBStats::SPDEF].each { |stat| battler.stages[stat] = 0 }
-  end
-  $z_check_log = []
-end
-lost = lambda { |made, index| made.battlers[index].totalhp - made.battlers[index].hp }
-strong = [100, 50, 100, 50]
 made = steady.call(snorlax, strong)
 results["BATTERY"] = [true, false].map do |held|
   made.battlers.each { |battler| battler.ability = 0 }
@@ -2857,6 +2905,9 @@ results["WATERBUBBLE"] = [true, false].map do |held|
   read["breaker"] = damage.call(made, 0, :FLAMETHROWER, 1)
   read
 end
+results
+""",
+    """
 results["FULLMETALBODY"] = [true, false].map do |held|
   made = steady.call(snorlax, level)
   holder = made.battlers[0]
@@ -3019,13 +3070,9 @@ results["GIVEN"] = [:INTIMIDATE, :BLAZE].map do |name|
   entrainment = [made.battlers[1].ability == given, made.battlers[0].stages[attack], made.battlers[2].stages[attack]]
   [name.to_s, role_play, entrainment, log + $z_check_log]
 end
-stage_names = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
-stages = lambda { |battler| stage_names.map { |name| battler.stages[getConst(PBStats, name)] } }
-knock = lambda do |made, user, target|
-  made.battlers[target].hp = 1
-  use.call(made, user, :TACKLE, target)
-  made.battlers[target].isFainted?
-end
+results
+""",
+    """
 results["BEASTBOOST"] = [true, false].map do |held|
   read = []
   [[:SPDEF, :SPDEF], [:ATTACK, :SPEED]].each do |high, tie|
@@ -3069,6 +3116,9 @@ results["RECEIVER"] = [:RECEIVER, :POWEROFALCHEMY, nil].map do |name|
   end
   read.push($z_check_log.dup)
 end
+results
+""",
+    """
 partner = ability.call(:BLAZE)
 flag_ops = [
   ["TRACE", :TRACE, :held, nil, lambda { |made, held| made.battlers[0].ability != ability.call(:TRACE) }],
@@ -3098,11 +3148,9 @@ results["FLAGS"] = {flagged}.map do |name|
     reader.call(made, held) ? true : false
   end
 end
-cast = lambda do |made, user, move, target|
-  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
-  chosen.pp = -1
-  made.battlers[user].pbUseMove([1, -1, chosen, target], false)
-end
+results
+""",
+    """
 results["DANCER"] = [true, false].map do |held|
   read = {}
   made = steady.call(snorlax, level)
@@ -3212,39 +3260,16 @@ results["WIMPOUT"] = [true, false].map do |held|
    wimp.call(held, false, 0.45, poisoned), wimp.call(held, true, 0.55, poisoned),
    wimp.call(held, false, 0.55, rocks)]
 end
-bash = lambda do |move, uses, roll, stench|
-  made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
-  made.battlers[0].ability = ability.call(:STENCH) if stench
-  target = made.battlers[1]
-  def target.pbFlinch(attacker)
-    $z_check_flinches += 1
-    super
-  end
-  def made.pbJudgeCheckpoint(attacker, move = 0)
-    $z_check_hits += 1
-  end
-  if roll
-    made.instance_variable_set(:@z_check_roll, roll)
-    def made.pbRandom(x)
-      @z_check_roll == :low ? 0 : x - 1
-    end
-  end
-  $z_check_flinches = 0
-  $z_check_hits = 0
-  uses.times do
-    target.hp = target.totalhp
-    target.effects[PBEffects::Flinch] = false
-    use.call(made, 0, move, 1)
-  end
-  data = PBMoveData.new(getConst(PBMoves, move))
-  kings_rock = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).canKingsRock?
-  [format("%03X", data.function), data.addlEffect, uses, $z_check_hits, $z_check_flinches, kings_rock]
-end
-results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {uses}, nil, false),
-                             bash.call(:DOUBLEIRONBASH, {forced}, :low, false),
+results
+""",
+    """
+results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {forced}, :low, false),
                              bash.call(:DOUBLEIRONBASH, {forced}, :high, false),
                              bash.call(:DOUBLEKICK, {forced}, :low, false)]
 results["STENCH"] = [bash.call(:DOUBLEIRONBASH, {forced}, :low, true), bash.call(:DOUBLEKICK, {forced}, :low, true)]
+results
+""",
+    """
 form_read = lambda do |battler|
   [battler.form, battler.pokemon.form, battler.attack,
    battler.ability == 0 ? nil : getConstantName(PBAbilities, battler.ability)]
@@ -3453,8 +3478,8 @@ results["unnamed"] = ((ZOfficialData::ADDED_ABILITIES.map { |row| row[1] }.min).
 results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS, PBStatuses::POISON]
 results["items"] = [item.call(:LEFTOVERS)]
 results
-"""
-)
+""",
+]
 
 
 def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:
@@ -4245,7 +4270,8 @@ def check_ability_flags(result: CheckResult, read: dict[str, Any]) -> None:
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
     chance = move["effect_chance"]
-    real, low, high, control = read[ABILITY_FLINCH_MOVE]
+    real = read["rolled"]
+    low, high, control = read[ABILITY_FLINCH_MOVE]
     function, effect, uses, hits, flinches, _ = real
     rate = flinches / hits if hits else 0
     result.expect(
@@ -4453,17 +4479,33 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     if eval_json(session, "!!$PokemonGlobal") is not True:
         raise CheckError("no game is loaded")
     flagged = "[" + ", ".join(f":{name}" for name in flag_tested()) + "]"
-    source = (
-        ABILITIES_SOURCE.replace("{uses}", str(ABILITY_FLINCH_USES))
-        .replace("{forced}", str(ABILITY_FORCED_USES))
-        .replace("{chain}", str(ABILITY_BATTERY_CHAIN))
-        .replace("{base}", str(ABILITY_NORMALIZE[1]))
-        .replace("{flagged}", flagged)
-        .replace("{dream_hp}", str(ABILITY_DREAM_HP))
-        .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
-        .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
+    read: dict[str, Any] = {}
+    for part in ABILITIES_PARTS:
+        source = (
+            (ABILITIES_PRELUDE + part)
+            .replace("{forced}", str(ABILITY_FORCED_USES))
+            .replace("{chain}", str(ABILITY_BATTERY_CHAIN))
+            .replace("{base}", str(ABILITY_NORMALIZE[1]))
+            .replace("{flagged}", flagged)
+            .replace("{dream_hp}", str(ABILITY_DREAM_HP))
+            .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
+            .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
+        )
+        read.update(eval_json(session, source))
+    rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
+        "{uses}", str(ABILITY_FLINCH_BATCH)
     )
-    read = eval_json(session, source)
+    rolled = [
+        eval_json(session, rolled_source)
+        for _ in range(ABILITY_FLINCH_USES // ABILITY_FLINCH_BATCH)
+    ]
+    function, effect, *_, kings_rock = rolled[0]
+    read["rolled"] = [
+        function,
+        effect,
+        *(sum(batch[index] for batch in rolled) for index in (2, 3, 4)),
+        kings_rock,
+    ]
     check_ability_registry(result, read)
     check_ability_effects(result, read)
     check_ability_damage(result, read)
