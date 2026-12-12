@@ -4045,6 +4045,12 @@ speed_of = lambda do |held, name, embargo|
   holder.effects[PBEffects::Embargo] = embargo ? 5 : 0
   holder.pbSpeed
 end
+room_speed = lambda do |name|
+  speed_battle.field.effects[PBEffects::MagicRoom] = 5
+  speed = speed_of.call(nil, name, false)
+  speed_battle.field.effects[PBEffects::MagicRoom] = 0
+  speed
+end
 results["KLUTZ"] = {
   "items" => ZOfficialData::KLUTZ_ITEMS,
   "plain" => [speed_of.call(nil, nil, false), speed_of.call(:KLUTZ, nil, false)],
@@ -4052,7 +4058,8 @@ results["KLUTZ"] = {
     [speed_of.call(:KLUTZ, name.to_sym, false), speed_of.call(nil, name.to_sym, false),
      speed_of.call(:KLUTZ, name.to_sym, true)]
   end,
-  "ironball" => [speed_of.call(:KLUTZ, :IRONBALL, false), speed_of.call(nil, :IRONBALL, false)]
+  "ironball" => [speed_of.call(:KLUTZ, :IRONBALL, false), speed_of.call(nil, :IRONBALL, false),
+                 speed_of.call(nil, :IRONBALL, true), room_speed.call(:IRONBALL)]
 }
 status_speed = lambda do |held, status|
   holder = speed_battle.battlers[0]
@@ -5378,10 +5385,11 @@ def check_ability_klutz(result: CheckResult, read: dict[str, Any]) -> None:
             f"KLUTZ: Speed holding {name} with Klutz {held}, without it {unheld}, under Embargo with "
             f"Klutz {embargoed} (no item {plain})",
         )
-    held, unheld = klutz["ironball"]
+    held, unheld, embargoed, roomed = klutz["ironball"]
     result.expect(
-        held == plain and unheld < plain,
-        f"KLUTZ: Speed holding Iron Ball with Klutz {held}, without it {unheld} (no item {plain})",
+        held == embargoed == roomed == plain and unheld < plain,
+        f"KLUTZ: Speed holding Iron Ball with Klutz {held}, without it {unheld}, under Embargo "
+        f"{embargoed}, under Magic Room {roomed} (no item {plain})",
     )
 
 

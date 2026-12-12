@@ -770,7 +770,7 @@ module ZAbilities
   end
 
   def self.iron_ball_ignored?(battler, frame)
-    read?(@iron_ball_reads, frame) && battler.hasWorkingAbility(:KLUTZ)
+    read?(@iron_ball_reads, frame) && !battler.hasWorkingItem(:IRONBALL, true)
   end
 
   def self.water_bubble_cure(battler)
