@@ -584,6 +584,37 @@ MOVE_PRESENT = ((2, None), (6, 40), (9, 80), (10, 120))
 MOVE_MAGNITUDE_POWER = 110
 MOVE_HIDDEN_POWER_ATTACK = (400, 100)
 MOVE_HIDDEN_POWER_IV = 30
+MOVE_STALL = (3, 729)
+MOVE_STALL_ROLLED = ("PROTECT", "DETECT", "ENDURE")
+MOVE_STALL_CASES = {
+    "protect": [("PROTECT", 1, "pass")] * 7,
+    "detect_failed": [("DETECT", 1, "pass"), ("DETECT", 1, "fail"), ("DETECT", 1, "pass")],
+    "round_between": [("PROTECT", 1, "pass"), ("PROTECT", 2, "pass"), ("PROTECT", 1, "pass")],
+    "shared": [
+        ("PROTECT", 1, "pass"),
+        ("DETECT", 1, "pass"),
+        ("QUICKGUARD", 1, "pass"),
+        ("WIDEGUARD", 1, "pass"),
+        ("ENDURE", 1, "pass"),
+        ("ENDURE", 1, "fail"),
+    ],
+    "bunker": [("BANEFULBUNKER", 1, "pass"), ("ENDURE", 1, "pass"), ("QUICKGUARD", 1, "pass")],
+}
+MOVE_BREAK_CASES = (
+    ("feint", "FEINT", None, True, True),
+    ("feint_unguarded", "FEINT", None, False, True),
+    ("feint_ghost", "FEINT", "GHOST", True, False),
+    ("shadow_force", "SHADOWFORCE", "PSYCHIC", True, True),
+    ("shadow_force_normal", "SHADOWFORCE", None, True, False),
+)
+MOVE_BOND_MOVES = (
+    "DESTINYBOND",
+    "DESTINYBOND",
+    "DESTINYBOND",
+    "TACKLE",
+    "DESTINYBOND",
+    "DESTINYBOND",
+)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5280,6 +5311,69 @@ results["HIDDEN_POWER"] = (0...(1 << hidden_stats.length)).map do |index|
 end
 results
 """,
+    """
+stall = lambda do |steps|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_rolls, [])
+  def made.pbRandom(x)
+    @z_check_rolls.push(x) if caller[0].to_s.include?("stall_fails?")
+    @z_check_draw == "fail" ? x - 1 : 0
+  end
+  made.choices[1] = [1, 0, PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE))), 0]
+  user = made.battlers[0]
+  steps.map do |move, gap, draw|
+    made.instance_variable_set(:@turncount, made.turncount + gap)
+    made.instance_variable_set(:@z_check_draw, draw)
+    made.sides.each { |side| side.effects[PBEffects::QuickGuard] = side.effects[PBEffects::WideGuard] = false }
+    rolls = made.instance_variable_get(:@z_check_rolls)
+    rolls.clear
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, -1)
+    [move, rolls.dup, user.effects[PBEffects::ProtectRate], $z_check_log.include?("¡Pero falló!")]
+  end
+end
+results["STALL"] = {stall_cases}.map { |name, steps| [name, stall.call(steps)] }
+protections = [:Protect, :KingsShield, :SpikyShield, :BanefulBunker].map { |name| PBEffects.const_get(name) }
+side_protections = [:CraftyShield, :MatBlock, :QuickGuard, :WideGuard].map { |name| PBEffects.const_get(name) }
+breaking = lambda do |move, typed, guarded|
+  made = battle.call(snorlax, level)
+  def made.pbRandom(x)
+    0
+  end
+  target, ally = made.battlers[1], made.battlers[3]
+  target.type1 = target.type2 = getConst(PBTypes, typed) if typed
+  if guarded
+    protections.each { |effect| target.effects[effect] = true }
+    side_protections.each { |effect| target.pbOwnSide.effects[effect] = true }
+  end
+  ally.effects[PBEffects::Protect] = true
+  target.effects[PBEffects::ProtectRate] = 9
+  target.z_official_stalled = made.turncount
+  read = lambda do
+    [protections.map { |effect| target.effects[effect] }, side_protections.map { |effect| target.pbOwnSide.effects[effect] },
+     ally.effects[PBEffects::Protect], target.effects[PBEffects::ProtectRate], ZOfficial.stall_count(made, target),
+     target.effects[PBEffects::ProtectNegation], target.hp < target.totalhp]
+  end
+  charged = nil
+  if move == :SHADOWFORCE
+    use.call(made, 0, move, 1)
+    charged = read.call
+  end
+  use.call(made, 0, move, 1)
+  [charged, read.call]
+end
+results["BREAK_PROTECT"] = {break_cases}.map do |name, move, typed, guarded|
+  [name, breaking.call(move.to_sym, typed && typed.to_sym, guarded)]
+end
+made = battle.call(snorlax, level)
+bonder = made.battlers[0]
+results["DESTINY_BOND"] = {bond_moves}.map do |move|
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, move == "TACKLE" ? 1 : -1)
+  [move, bonder.effects[PBEffects::DestinyBond], $z_check_log.include?("¡Pero falló!")]
+end
+results
+""",
 ]
 
 
@@ -7628,6 +7722,107 @@ def check_move_hidden_power(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def stall_cases() -> str:
+    cases = (
+        f'["{name}", ['
+        + ", ".join(f'["{move}", {gap}, "{draw}"]' for move, gap, draw in steps)
+        + "]]"
+        for name, steps in MOVE_STALL_CASES.items()
+    )
+    return "[" + ", ".join(cases) + "]"
+
+
+def break_cases() -> str:
+    def ruby(value: str | bool | None) -> str:
+        if value is None:
+            return "nil"
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return f'"{value}"'
+
+    return (
+        "["
+        + ", ".join("[" + ", ".join(ruby(v) for v in case[:4]) + "]" for case in MOVE_BREAK_CASES)
+        + "]"
+    )
+
+
+def stall_wanted(steps: list[tuple[str, int, str]], start: int) -> list[list[Any]]:
+    factor, cap = MOVE_STALL
+    count, last, turn = start, 0 if start > 1 else None, 0
+    wanted = []
+    for move, gap, draw in steps:
+        turn += gap
+        alive = count if count > 1 and last is not None and turn - last < 2 else 1
+        rolls = [alive] if move in MOVE_STALL_ROLLED and alive > 1 else []
+        if rolls and draw == "fail":
+            count, last = 1, None
+        else:
+            count, last = (factor if alive == 1 else min(alive * factor, cap)), turn
+        wanted.append([move, rolls, count, bool(rolls) and draw == "fail"])
+    return wanted
+
+
+def check_move_stall(result: CheckResult, read: dict[str, Any]) -> None:
+    got = dict(read["STALL"])
+    for name, steps in MOVE_STALL_CASES.items():
+        played = got[name]
+        if name == "bunker":
+            bunker = played[0][2]
+            wanted = [["BANEFULBUNKER", [], bunker, False], *stall_wanted(steps[1:], bunker)]
+            ok = bunker > 1 and played == wanted
+        else:
+            wanted = stall_wanted(steps, 1)
+            ok = played == wanted
+        result.expect(
+            ok,
+            f"stall odds, {name}: move, draws asked, count after and 'Pero falló' shown per round "
+            f"{played} (expected {wanted})",
+        )
+
+
+def check_move_break_protect(result: CheckResult, read: dict[str, Any]) -> None:
+    guards = [True] * 4
+    cleared = [False] * 4
+    for name, move, typed, guarded, hits in MOVE_BREAK_CASES:
+        charged, after = dict(read["BREAK_PROTECT"])[name]
+        breaks = guarded and hits
+        wanted_after = [
+            cleared if breaks else (guards if guarded else cleared),
+            cleared if breaks else (guards if guarded else cleared),
+            True,
+            1 if breaks else 9,
+            1 if breaks else 9,
+            False,
+            hits,
+        ]
+        wanted_charged = (
+            None if move != "SHADOWFORCE" else [guards, guards, True, 9, 9, False, False]
+        )
+        result.expect(
+            after == wanted_after and charged == wanted_charged,
+            f"{move} at a {'guarded' if guarded else 'bare'} {typed or 'NORMAL'}-type target: "
+            f"its Protect, King's Shield, Spiky Shield and Baneful Bunker, its side's Crafty Shield, "
+            f"Mat Block, Quick Guard and Wide Guard, the ally's Protect, the target's count and live "
+            f"count, ProtectNegation and hit {after}, after the charging turn {charged} "
+            f"(expected {wanted_after}, {wanted_charged})",
+        )
+
+
+def check_move_destiny_bond(result: CheckResult, read: dict[str, Any]) -> None:
+    got = read["DESTINY_BOND"]
+    wanted = []
+    bonded = False
+    for move in MOVE_BOND_MOVES:
+        failed = move == "DESTINYBOND" and bonded
+        bonded = move == "DESTINYBOND" and not failed
+        wanted.append([move, bonded, failed])
+    result.expect(
+        got == wanted,
+        f"Destiny Bond in a row: move, bond after and 'Pero falló' shown {got} (expected {wanted})",
+    )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7679,6 +7874,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{magnitude_power}", str(MOVE_MAGNITUDE_POWER))
             .replace("{hidden_power_attack}", ", ".join(str(n) for n in MOVE_HIDDEN_POWER_ATTACK))
             .replace("{hidden_power_iv}", str(MOVE_HIDDEN_POWER_IV))
+            .replace("{stall_cases}", stall_cases())
+            .replace("{break_cases}", break_cases())
+            .replace("{bond_moves}", "[" + ", ".join(f'"{name}"' for name in MOVE_BOND_MOVES) + "]")
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -7771,6 +7969,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_present(result, read)
     check_move_magnitude(result, read)
     check_move_hidden_power(result, read)
+    check_move_stall(result, read)
+    check_move_break_protect(result, read)
+    check_move_destiny_bond(result, read)
 
 
 NUZLOCKE_SOURCE = """

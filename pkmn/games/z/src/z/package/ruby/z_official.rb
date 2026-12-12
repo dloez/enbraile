@@ -54,6 +54,11 @@ module ZOfficial
   FURY_CUTTER_MAX = 160
   PRESENT_POWERS = {90 => 40, 140 => 80, 200 => 120}
   HIDDEN_POWER_STATS = [:HP, :ATTACK, :DEFENSE, :SPEED, :SPATK, :SPDEF]
+  STALL_FACTOR = 3
+  STALL_MAX = 729
+  STALL_TURNS = 2
+  PROTECTIONS = [:Protect, :KingsShield, :SpikyShield, :BanefulBunker]
+  SIDE_PROTECTIONS = [:CraftyShield, :MatBlock, :QuickGuard, :WideGuard]
 
   @species = {}
   @moves = {}
@@ -108,6 +113,7 @@ module ZOfficial
     install_field_hooks
     install_copy_hooks
     install_power_hooks
+    install_protect_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -861,6 +867,148 @@ module ZOfficial
     index = 0
     @hidden_power_stats.each_with_index { |stat, bit| index |= (iv[stat] & 1) << bit }
     [@hidden_power_types[index], PBMoveData.new(constant(PBMoves, :HIDDENPOWER)).basedamage]
+  end
+
+  def self.stall_count(battle, user)
+    count = user.effects[PBEffects::ProtectRate]
+    stalled = user.z_official_stalled
+    return 1 if count <= 1 || stalled.nil? || battle.turncount - stalled >= STALL_TURNS
+    count
+  end
+
+  def self.stall_fails?(battle, user, rolled)
+    waiting = battle.battlers.any? do |battler|
+      !battler.equal?(user) && battle.choices[battler.index][0] == 1 && !battler.hasMovedThisRound?
+    end
+    count = stall_count(battle, user)
+    return false if waiting && (!rolled || count == 1 || battle.pbRandom(count) == 0)
+    user.effects[PBEffects::ProtectRate] = 1
+    user.z_official_stalled = nil
+    battle.pbDisplay(_INTL("¡Pero falló!"))
+    true
+  end
+
+  def self.stall(battle, user)
+    count = stall_count(battle, user)
+    user.effects[PBEffects::ProtectRate] = count == 1 ? STALL_FACTOR : [count * STALL_FACTOR, STALL_MAX].min
+    user.z_official_stalled = battle.turncount
+  end
+
+  def self.break_protect(target)
+    broke = false
+    PROTECTIONS.each do |name|
+      effect = PBEffects.const_get(name)
+      next unless target.effects[effect]
+      target.effects[effect] = false
+      broke = true
+    end
+    side = target.pbOwnSide
+    SIDE_PROTECTIONS.each do |name|
+      effect = PBEffects.const_get(name)
+      next unless side.effects[effect]
+      side.effects[effect] = false
+      broke = true
+    end
+    return unless broke
+    target.effects[PBEffects::ProtectRate] = 1
+    target.z_official_stalled = nil
+  end
+
+  def self.install_protect_hooks
+    PokeBattle_Battler.class_eval do
+      attr_accessor :z_official_stalled, :z_official_bonded
+
+      alias_method :z_official_begin_turn, :pbBeginTurn
+      def pbBeginTurn(choice)
+        move = choice && choice[0] == 1 ? choice[2] : nil
+        @z_official_bonded = @effects[PBEffects::DestinyBond] && !move.nil? && move.function == 0xE7
+        z_official_begin_turn(choice)
+      end
+    end
+    PokeBattle_Move_0AA.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return -1 if ZOfficial.stall_fails?(@battle, attacker, true)
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.effects[PBEffects::Protect] = true
+        ZOfficial.stall(@battle, attacker)
+        @battle.pbDisplay(_INTL("¡{1} se está protegiendo!", attacker.pbThis))
+        0
+      end
+    end
+    PokeBattle_Move_0E8.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return -1 if ZOfficial.stall_fails?(@battle, attacker, true)
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.effects[PBEffects::Endure] = true
+        ZOfficial.stall(@battle, attacker)
+        @battle.pbDisplay(_INTL("¡{1} se ha fortalecido!", attacker.pbThis))
+        0
+      end
+    end
+    [[PokeBattle_Move_0AB, :QuickGuard, "Anticipo"], [PokeBattle_Move_0AC, :WideGuard, "Vastaguardia"]].each do |move_class, guard, shown|
+      move_class.class_eval do
+        define_method(:z_official_guard) { [PBEffects.const_get(guard), shown] }
+
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          effect, shown = z_official_guard
+          if attacker.pbOwnSide.effects[effect]
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            return -1
+          end
+          return -1 if ZOfficial.stall_fails?(@battle, attacker, false)
+          pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+          attacker.pbOwnSide.effects[effect] = true
+          ZOfficial.stall(@battle, attacker)
+          if @battle.pbIsOpposing?(attacker.index)
+            @battle.pbDisplay(_INTL("¡{1} ha protegido al equipo rival!", shown))
+          else
+            @battle.pbDisplay(_INTL("¡{1} ha protegido a tu equipo!", shown))
+          end
+          0
+        end
+      end
+    end
+    [PokeBattle_Move_14B, PokeBattle_Move_14C, PokeBattle_Move_903].each do |move_class|
+      move_class.class_eval do
+        alias_method :z_official_shield, :pbEffect
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          ret = z_official_shield(attacker, opponent, hitnum, alltargets, showanimation)
+          attacker.z_official_stalled = @battle.turncount if ret == 0
+          ret
+        end
+      end
+    end
+    PokeBattle_Move_0AD.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZOfficial.break_protect(opponent)
+        super
+      end
+    end
+    PokeBattle_Move_0CD.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if @immediate || attacker.effects[PBEffects::TwoTurnAttack] > 0
+          pbShowAnimation(@id, attacker, opponent, 1, alltargets, showanimation)
+          @battle.pbDisplay(_INTL("¡{1} ha desaparecido!", attacker.pbThis))
+        end
+        if @immediate
+          @battle.pbCommonAnimation("UseItem", attacker, nil)
+          @battle.pbDisplay(_INTL("¡{1} ya está listo gracias a su Hierba Única!", attacker.pbThis))
+          attacker.pbConsumeItem
+        end
+        return 0 if attacker.effects[PBEffects::TwoTurnAttack] > 0
+        ZOfficial.break_protect(opponent)
+        super
+      end
+    end
+    PokeBattle_Move_0E7.class_eval do
+      alias_method :z_official_destiny_bond, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return z_official_destiny_bond(attacker, opponent, hitnum, alltargets, showanimation) unless attacker.z_official_bonded
+        attacker.z_official_bonded = false
+        @battle.pbDisplay(_INTL("¡Pero falló!"))
+        -1
+      end
+    end
   end
 
   def self.install_power_hooks
