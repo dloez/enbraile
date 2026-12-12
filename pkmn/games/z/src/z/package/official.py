@@ -61,6 +61,7 @@ for (const move of dex.moves.all()) {
     accuracy: move.accuracy,
     pp: move.pp,
     priority: move.priority,
+    metronome: (!move.isNonstandard || move.isNonstandard === "Unobtainable") && Boolean(move.flags.metronome),
   });
 }
 const flagged = (all, flag) =>
@@ -864,7 +865,9 @@ def flavor_texts(table: str, owner_key: str) -> dict[str, str]:
     return {owner: text for owner, (_, text) in earliest.items()}
 
 
-def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, Any]]:
+def build_moves(
+    pbs: Path, scripts: Path, report: Reporter
+) -> tuple[list[dict[str, Any]], list[str]]:
     rows = parse_rows(pbs / "moves.txt")
     z_moves = {row[1]: row for row in rows}
     z_types = {data["InternalName"] for _, data in parse_pbs(pbs / "types.txt")}
@@ -927,6 +930,8 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         numbered[found["num"]].append(found)
     showdown_by_num = {num: found[0] for num, found in numbered.items() if len(found) == 1}
     entries: list[dict[str, Any]] = []
+    metronome: list[str] = []
+    matched: set[str] = set()
     unresolved: list[str] = []
     restored: list[str] = []
     taken: list[str] = []
@@ -964,6 +969,9 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         if found is None or found["num"] != int(move_id):
             unresolved.append(f"move {move['identifier']} not in @pkmn/dex")
             continue
+        matched.add(found["name"])
+        if found["metronome"]:
+            metronome.append(symbol)
         own = {
             "type": showdown_id(found["type"]).upper(),
             "category": SHOWDOWN_CATEGORY[found["category"]],
@@ -986,7 +994,17 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
         f"{len(entries)} moves; function codes restored: {', '.join(restored)}; "
         f"taken from @pkmn/dex: {', '.join(taken)}"
     )
-    return entries
+    uncalled = sorted(entry["move"] for entry in entries if entry["move"] not in metronome)
+    lacked = sorted(
+        found["name"]
+        for found in showdown_moves
+        if found["metronome"] and found["num"] > 0 and found["name"] not in matched
+    )
+    report(
+        f"{len(metronome)} moves Metronome calls; {len(uncalled)} it does not: "
+        f"{', '.join(uncalled)}; Z lacks: {', '.join(lacked)}"
+    )
+    return entries, metronome
 
 
 def flagged_symbols(
@@ -1121,6 +1139,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ],\n'
+        f' "metronome_moves": {json.dumps(data["metronome_moves"])},\n'
         f' "dance_moves": {json.dumps(data["dance_moves"])},\n'
         f' "ability_flags": {json.dumps(data["ability_flags"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
@@ -1132,7 +1151,7 @@ def build(report: Reporter) -> dict[str, Any]:
     added, max_value = added_abilities(DEFAULT_PBS)
     species = build_species(DEFAULT_PBS, report, added)
     abilities = build_abilities(DEFAULT_PBS, report, added)
-    moves = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
+    moves, metronome = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
     dance, flags = build_flagged(DEFAULT_PBS, report, abilities, moves)
     data = {
         "pokeapi": POKEAPI_COMMIT,
@@ -1142,6 +1161,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "ability_max_value": max_value,
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": moves,
+        "metronome_moves": metronome,
         "dance_moves": dance,
         "ability_flags": flags,
         "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),

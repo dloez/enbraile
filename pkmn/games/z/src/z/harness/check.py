@@ -88,6 +88,7 @@ RANDOM_REFRESH_TYPES = ("WATER", "FAIRY", "STEEL", "ROCK", "POISON")
 RANDOM_ITEM_DRAWS = 3000
 RANDOM_HELD_DRAWS = 1000
 RANDOM_BALL_DRAWS = 500
+METRONOME_DRAWS = 3000
 BANNED_ITEMS = (
     "SHINYZADOR",
     "HPUP",
@@ -170,6 +171,7 @@ EVOLUTION_FORM_FIELDS = ("type1", "type2", "getBaseStats", "getAbilityList")
 EVOLUTION_FORM_SOURCES = (("BURMY", 1), ("BURMY", 2), ("PONYTA", 1), ("SLOWPOKE", 1))
 EVOLUTION_CONTROL_STEP = 12
 EVOLUTION_LINE = "package evolutions held to the official data"
+EVIOLITE_STAGES = {"EVIOLITE": 1, "SUPEREVIOLITE": 2}
 
 NESTS_LINE = "package nests fought under the draw"
 NEST_FIGHT_LINE = re.compile(
@@ -1637,6 +1639,106 @@ def evolution_entry_source(samples: list[list[Any]]) -> str:
     )
 
 
+def eviolite_reach_source(pairs: list[tuple[str, int]]) -> str:
+    return (
+        f"{evolution_pairs(pairs)}.map do |name, form|\n"
+        "  id = getConst(PBSpecies, name)\n"
+        "  evos = pbGetEvolvedFormData(id)\n"
+        "  [ZEvolution.evolves?(id, form, 1), ZEvolution.evolves?(id, form, 2), evos.length > 0,\n"
+        "   evos.any? { |e| pbGetEvolvedFormData(e[2]).length > 0 }]\n"
+        "end"
+    )
+
+
+def eviolite_battle_source(cases: list[tuple[str, str]]) -> str:
+    rows = ", ".join(f"[:{name}, :{item}]" for name, item in cases)
+    return (
+        BATTLE_SOURCE
+        + """
+options = PokeBattle_Move::NOCRITICAL | PokeBattle_Move::NOWEIGHTING | PokeBattle_Move::IGNOREPKMNTYPES
+hit = lambda do |made, user, target|
+  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE))).pbCalcDamage(made.battlers[user], made.battlers[target], options)
+end
+read = lambda do |made, item|
+  made.battlers[1].item = item
+  [hit.call(made, 0, 1), hit.call(made, 1, 0), made.battlers[1].pbSpeed]
+end
+"""
+        + f"[{rows}].map do |name, item_name|\n"
+        + """  made = steady.call([:SNORLAX, name, :SNORLAX, :SNORLAX], [50, 50, 50, 50])
+  item = getConst(PBItems, item_name)
+  plain = read.call(made, 0)
+  held = read.call(made, item)
+  holder = made.battlers[1]
+  def holder.hasWorkingItem(item, ignorefainted = false)
+    z_evolution_has_working_item(item, ignorefainted)
+  end
+  [plain, held, read.call(made, item)]
+end"""
+    )
+
+
+def eviolite_boosts(item: str, plain: list[int], held: list[int]) -> bool:
+    taken, dealt, speed = plain
+    held_taken, held_dealt, held_speed = held
+    if item == "EVIOLITE":
+        return held_taken < taken and held_dealt == dealt and held_speed == speed
+    return held_taken < taken and held_dealt > dealt and held_speed > speed
+
+
+def check_eviolites(
+    session: Session,
+    result: CheckResult,
+    official: set[tuple[str, int]],
+    species_rows: dict[str, list[list[Any]]],
+    allowed: Callable[[str, int], bool],
+) -> None:
+    def evolves(name: str, form: int, stages: int) -> bool:
+        if stages == 0:
+            return True
+        return any(
+            allowed(target, form) and evolves(target, form, stages - 1)
+            for _, _, target in species_rows.get(name, [])
+        )
+
+    pairs = sorted(official)
+    answers = eval_json(session, eviolite_reach_source(pairs))
+    wrong: list[str] = []
+    cases: dict[tuple[str, bool], str] = {}
+    dropped = dict.fromkeys(EVIOLITE_STAGES, 0)
+    for (name, form), (one, two, game_one, game_two) in zip(pairs, answers, strict=True):
+        for item, package, game in (("EVIOLITE", one, game_one), ("SUPEREVIOLITE", two, game_two)):
+            wanted = evolves(name, form, EVIOLITE_STAGES[item])
+            if package != wanted:
+                mismatch(result, wrong, f"{item} on {name} form {form}: {package}, data {wanted}")
+            dropped[item] += game and not package
+            if form == 0 and (package or game):
+                cases.setdefault((item, package), name)
+    result.expect(
+        not wrong,
+        f"{len(pairs)} species-forms asked whether Eviolite and Super Eviolite boost them, "
+        f"{len(wrong)} answer other than the allowed evolutions; boosts the game's data gives "
+        f"that the package drops: Eviolite {dropped['EVIOLITE']}, "
+        f"Super Eviolite {dropped['SUPEREVIOLITE']}",
+    )
+    chosen = sorted(cases.items())
+    result.expect(
+        len(chosen) == 2 * len(EVIOLITE_STAGES),
+        "holders for each item, boosted and not: "
+        + ", ".join(
+            f"{item} {'kept' if kept else 'dropped'} {name}" for (item, kept), name in chosen
+        ),
+    )
+    read = eval_json(session, eviolite_battle_source([(name, item) for (item, _), name in chosen]))
+    for ((item, kept), name), (plain, held, game) in zip(chosen, read, strict=True):
+        boosted = eviolite_boosts(item, plain, held)
+        result.expect(
+            boosted == kept and (kept or (held == plain and eviolite_boosts(item, plain, game))),
+            f"{name} holding {item}, Tackle taken, Tackle dealt and Speed: {plain} without it, "
+            f"{held} with it, {game} with the game's own item test",
+        )
+
+
 def check_evolutions(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, EVOLUTION_LINE))
     result.expect(count == 1, f"{count} '{EVOLUTION_LINE}' log lines")
@@ -1689,6 +1791,9 @@ def check_evolutions(session: Session, result: CheckResult) -> None:
         bool(blocked) and not any(target in names for target in outside),
         f"{len(blocked)} evolutions of official species-forms blocked, into {len(outside)} species "
         f"outside the data file: {', '.join(outside)}",
+    )
+    check_eviolites(
+        session, result, official, {name: rows for name, _, _, rows, _ in read}, allowed
     )
     burmy = yields.get(("BURMY", 2), [])
     result.expect("MOTHIM" in burmy, f"Burmy's form 2 still evolves into {burmy}")
@@ -1848,6 +1953,59 @@ def check_random_pools(session: Session, result: CheckResult) -> None:
         f"move ids 1-{max_move}: {len(unofficial)} not official, {len(unofficial - game_refused_set)} "
         f"of them allowed by Z's own move check, {len(let_in)} by the package's; "
         f"{len(changed)} official moves judged differently",
+    )
+    check_random_metronome(session, result, data, moves)
+
+
+def metronome_source() -> str:
+    return (
+        BATTLE_SOURCE
+        + f"""
+made = battle.call([:SNORLAX, :SNORLAX, :SNORLAX, :SNORLAX], [50, 50, 50, 50])
+user = made.battlers[0]
+def user.pbUseMoveSimple(move, *args)
+  $z_check_called.push(move)
+end
+metronome = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :METRONOME)))
+$z_check_called = []
+answers = Array.new({METRONOME_DRAWS}) {{ metronome.pbEffect(user, made.battlers[1]) }}
+drawn = $z_check_called
+$z_check_called = []
+Array.new({METRONOME_DRAWS}) {{ metronome.z_random_metronome_effect(user, made.battlers[1]) }}
+[ZRandom.metronome, answers.uniq, drawn, $z_check_called]
+"""
+    )
+
+
+def check_random_metronome(
+    session: Session, result: CheckResult, data: dict[str, Any], moves: set[int]
+) -> None:
+    names = data["metronome_moves"]
+    official = {entry["move"] for entry in data["moves"]}
+    ids = constant_ids(session, "PBMoves", set(names))
+    wanted = {value for value in ids.values() if value is not None}
+    pool, answers, drawn, game_drawn = eval_json(session, metronome_source())
+    result.expect(
+        len(names) == len(set(names))
+        and set(names) <= official
+        and len(wanted) == len(names)
+        and sorted(pool) == sorted(wanted)
+        and set(pool) <= moves,
+        f"Metronome's pool: {len(pool)} moves, the data file's {len(names)} of its "
+        f"{len(official)} official moves, {len(set(pool) - moves)} not official",
+    )
+    outside = sorted(set(drawn) - set(pool))
+    result.expect(
+        answers == [0] and len(drawn) == METRONOME_DRAWS and not outside,
+        f"{len(drawn)} Metronome uses: {len(set(drawn))} distinct moves called, "
+        f"{len(outside)} outside the pool, answers {answers}",
+    )
+    game_outside = sorted(set(game_drawn) - set(pool))
+    game_unofficial = sorted(set(game_drawn) - moves)
+    result.expect(
+        bool(game_outside),
+        f"Z's own Metronome, unfiltered: {len(game_drawn)} calls, {len(game_outside)} distinct "
+        f"moves outside the pool, {len(game_unofficial)} of them not official",
     )
 
 
@@ -2301,7 +2459,7 @@ def check_nests(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{NESTS_LINE}' log lines")
 
 
-ABILITIES_SOURCE = """
+BATTLE_SOURCE = """
 $z_check_log = []
 $z_check_flinches = 0
 $z_check_hits = 0
@@ -2341,6 +2499,22 @@ battle = lambda do |species, levels|
   $z_check_log = []
   made
 end
+steady = lambda do |species, levels|
+  made = battle.call(species, levels)
+  def made.pbRandom(x)
+    x - 1
+  end
+  made.battlers.each { |battler| battler.turncount = 1 }
+  made
+end
+damage = lambda do |made, user, move, target|
+  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).pbCalcDamage(made.battlers[user], made.battlers[target])
+end
+"""
+
+ABILITIES_SOURCE = (
+    BATTLE_SOURCE
+    + """
 ability = lambda { |name| getConst(PBAbilities, name) }
 item = lambda { |name| getConst(PBItems, name) }
 use = lambda { |made, user, move, target| made.battlers[user].pbUseMoveSimple(getConst(PBMoves, move), -1, target) }
@@ -2413,17 +2587,6 @@ results["SYMBIOSIS"] = [true, false].map do |held|
   made.battlers[0].item = item.call(:SITRUSBERRY)
   made.battlers[0].pbConsumeItem
   [made.battlers[0].item == item.call(:LEFTOVERS), made.battlers[2].item, $z_check_log.dup]
-end
-steady = lambda do |species, levels|
-  made = battle.call(species, levels)
-  def made.pbRandom(x)
-    x - 1
-  end
-  made.battlers.each { |battler| battler.turncount = 1 }
-  made
-end
-damage = lambda do |made, user, move, target|
-  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).pbCalcDamage(made.battlers[user], made.battlers[target])
 end
 fresh = lambda do |made|
   made.battlers.each do |battler|
@@ -2863,6 +3026,7 @@ results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS, PBStatuses::POI
 results["items"] = [item.call(:LEFTOVERS)]
 results
 """
+)
 
 
 def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:

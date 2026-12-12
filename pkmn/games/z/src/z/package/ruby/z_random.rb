@@ -14,6 +14,7 @@ module ZRandom
 
   @abilities = {}
   @banned_items = {}
+  @metronome = []
 
   def self.abilities
     @abilities
@@ -23,14 +24,23 @@ module ZRandom
     @banned_items
   end
 
+  def self.metronome
+    @metronome
+  end
+
   def self.install
     ZOfficialData::ABILITIES.each { |name| @abilities[ZOfficial.constant(PBAbilities, name)] = true }
     KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
+    ZOfficialData::METRONOME_MOVES.each do |name|
+      move = ZOfficial.constant(PBMoves, name)
+      @metronome.push(move) if ZOfficial.moves.key?(move)
+    end
     install_hooks
     ZPackage.log("random pools held to the rules: #{@abilities.size} abilities, " \
-                 "#{ZOfficial.moves.size} moves, #{@banned_items.size} items kept out")
+                 "#{ZOfficial.moves.size} moves, #{@banned_items.size} items kept out, " \
+                 "#{@metronome.size} moves for Metronome")
   end
 
   def self.on?
@@ -44,6 +54,10 @@ module ZRandom
   def self.official_move?(move)
     id = move.is_a?(PBMove) ? move.id : move
     !on? || ZOfficial.moves.key?(id)
+  end
+
+  def self.metronome_move(battle)
+    @metronome[battle.pbRandom(@metronome.size)]
   end
 
   def self.banned_item?(item)
@@ -125,6 +139,15 @@ module ZRandom
       def unrandomizable_item?(item)
         return false if ZRandom.banned_original?(item)
         z_random_unrandomizable_item?(item)
+      end
+    end
+    PokeBattle_Move_0B6.class_eval do
+      alias_method :z_random_metronome_effect, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return z_random_metronome_effect(attacker, opponent, hitnum, alltargets, showanimation) unless ZRandom.on?
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.pbUseMoveSimple(ZRandom.metronome_move(@battle))
+        0
       end
     end
     AdvancedPokedexScene.class_eval do
