@@ -387,7 +387,7 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 **After:** Halve Speed under paralysis and hit itself in confusion as official Gen 7
 
 **Needs the author:**
-Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
+- Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
