@@ -68,6 +68,7 @@ const flagged = (all, flag) =>
   all.filter((entry) => entry.num > 0 && entry.flags[flag]).map((entry) => ({name: entry.name, gen: entry.gen}));
 const dance = flagged(dex.moves.all(), "dance");
 const sound = flagged(dex.moves.all(), "sound");
+const defrost = flagged(dex.moves.all(), "defrost");
 const secondary = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.secondaries)
@@ -95,7 +96,7 @@ const klutz = dex.items
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1081,6 +1082,13 @@ def build_flagged(
     report(
         f"{len(sound)} sound moves for Liquid Voice: {', '.join(sound)}; Z lacks: {', '.join(no_sound)}"
     )
+    defrost, no_defrost = flagged_symbols(
+        showdown["defrost"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(defrost)} defrost moves that thaw their frozen user: {', '.join(defrost)}; "
+        f"Z lacks: {', '.join(no_defrost)}"
+    )
     sheer, no_sheer = flagged_symbols(
         showdown["secondary"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1138,6 +1146,7 @@ def build_flagged(
     return {
         "dance_moves": dance,
         "sound_moves": sound,
+        "defrost_moves": defrost,
         "sheer_force_moves": sheer,
         "self_effect_moves": self_effect,
         "parental_bond_excluded": bond,
@@ -1229,6 +1238,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "metronome_moves": {json.dumps(data["metronome_moves"])},\n'
         f' "dance_moves": {json.dumps(data["dance_moves"])},\n'
         f' "sound_moves": {json.dumps(data["sound_moves"])},\n'
+        f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'

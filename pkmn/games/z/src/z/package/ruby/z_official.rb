@@ -8,10 +8,12 @@ module ZOfficial
   HIDDEN_SLOTS = 4
   FORM_FIELDS = ["type1", "type2", "getBaseStats", "getAbilityList"]
   MULTI_HIT_FLINCH = 0xE00
+  THAW_FLAG = 0x40
 
   @species = {}
   @moves = {}
   @descriptions = {}
+  @defrost = {}
   @patched_dex = nil
 
   def self.species
@@ -36,6 +38,7 @@ module ZOfficial
     define_moves
     load_species
     load_moves
+    load_defrost
     install_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
@@ -84,6 +87,16 @@ module ZOfficial
       @moves[id] = [function, power, constant(PBTypes, type), category, accuracy, pp, chance, priority]
       @descriptions[id] = description
     end
+  end
+
+  def self.load_defrost
+    ZOfficialData::DEFROST_MOVES.each { |name| @defrost[constant(PBMoves, name)] = true }
+  end
+
+  def self.apply_defrost(data, id)
+    return unless @moves.has_key?(id) || @defrost.has_key?(id)
+    flags = data.flags
+    data.instance_variable_set(:@flags, @defrost.has_key?(id) ? flags | THAW_FLAG : flags & ~THAW_FLAG)
   end
 
   def self.message(type, id)
@@ -183,6 +196,7 @@ module ZOfficial
       def initialize(moveid)
         z_official_initialize(moveid)
         ZOfficial.apply_move(self, moveid)
+        ZOfficial.apply_defrost(self, moveid)
       end
     end
   end

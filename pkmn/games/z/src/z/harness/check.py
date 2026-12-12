@@ -457,6 +457,7 @@ ABILITY_CRITICAL_ROLLS = 48
 ABILITY_CRITICAL_STAGE = (2, 2)
 PARALYSIS_SPEED_CUT = (50, 100)
 CONFUSION_ODDS = (33, 100)
+THAW_SIDES = 5
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -4276,7 +4277,8 @@ results["SYNCHRONIZE"] = [nil, :SAFEGUARD, :MISTYTERRAIN, :WATERBUBBLE].map do |
   [:POISON, :BURN, :PARALYSIS].map { |name| synced.call(name, guard) }
 end
 results["status_ids"] = {"SLEEP" => PBStatuses::SLEEP, "POISON" => PBStatuses::POISON,
-                       "BURN" => PBStatuses::BURN, "PARALYSIS" => PBStatuses::PARALYSIS}
+                       "BURN" => PBStatuses::BURN, "PARALYSIS" => PBStatuses::PARALYSIS,
+                       "FROZEN" => PBStatuses::FROZEN}
 results
 """,
     """
@@ -4409,6 +4411,57 @@ results["TRUANT"] = {
   "recharge" => tries.call(awake, [:try, :recharge, :try, :recharged, :try, :try]),
   "called" => tries.call(awake, [:try, :called, :called, :try, :try]),
   "woken" => tries.call(awake, [:try, :doze, :try, :try])
+}
+frozen = lambda do |move, roll, setup|
+  made = battle.call(snorlax, level)
+  def made.rand(x)
+    $z_check_odds.push(x)
+    $z_check_roll % x
+  end
+  holder = made.battlers[0]
+  setup.call(holder) if setup
+  holder.status = PBStatuses::FROZEN
+  $z_check_roll = roll
+  $z_check_log = []
+  cast.call(made, 0, move, 1)
+  [holder.status, $z_check_log.any? { |line| line.include?("está congelado") },
+   $z_check_log.any? { |line| line.include?("se descongeló") }, $z_check_log.any? { |line| line.include?("ha usado") },
+   holder.effects[PBEffects::Truant], $z_check_log.any? { |line| line.include?("vagueando") }]
+end
+fire = lambda do |holder|
+  holder.type1 = getConst(PBTypes, :FIRE)
+  holder.type2 = getConst(PBTypes, :FIRE)
+end
+loafing = lambda do |holder|
+  holder.ability = ability.call(:TRUANT)
+  holder.effects[PBEffects::Truant] = true
+end
+$z_check_odds = []
+rolls = (0...{thaw_sides}).map { |roll| frozen.call(:SPLASH, roll, nil) }
+odds = $z_check_odds.uniq
+$z_check_odds = []
+defrosted = ZOfficialData::DEFROST_MOVES.reject { |name| name == "BURNUP" }.map { |name| [name, frozen.call(name.to_sym, {thaw_sides} - 1, nil)] }
+defrost_odds = $z_check_odds.uniq
+round = battle.call(snorlax, level)
+round.battlers[0].status = PBStatuses::FROZEN
+round.pbEndOfRoundPhase
+halved = steady.call(snorlax, level)
+plain_damage = damage.call(halved, 0, :PSYCHIC, 1)
+halved.battlers[0].status = PBStatuses::FROZEN
+frozen_damage = damage.call(halved, 0, :PSYCHIC, 1)
+thawing = ZOfficialData::MOVES.map { |row| row[0] }.select do |name|
+  PokeBattle_Move.pbFromPBMove(halved, PBMove.new(getConst(PBMoves, name))).canThawUser?
+end
+results["FREEZE"] = {
+  "rolls" => rolls,
+  "odds" => odds,
+  "defrost" => defrosted,
+  "defrost_odds" => defrost_odds,
+  "burnup" => [frozen.call(:BURNUP, {thaw_sides} - 1, nil), frozen.call(:BURNUP, {thaw_sides} - 1, fire)],
+  "round" => [round.battlers[0].status, round.battlers[0].hp, round.battlers[0].totalhp],
+  "damage" => [frozen_damage, plain_damage],
+  "truant" => [frozen.call(:SPLASH, {thaw_sides} - 1, loafing), frozen.call(:SPLASH, 0, loafing)],
+  "thawing" => thawing
 }
 results
 """,
@@ -5861,6 +5914,59 @@ def check_ability_truant(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_freeze(result: CheckResult, read: dict[str, Any]) -> None:
+    frozen = read["status_ids"]["FROZEN"]
+    freeze = read["FREEZE"]
+    stuck = [frozen, True, False, False]
+    thawed = [0, False, True, True]
+    rows = [row[:4] for row in freeze["rolls"]]
+    result.expect(
+        rows == [thawed] + [stuck] * (THAW_SIDES - 1) and THAW_SIDES in freeze["odds"],
+        f"freeze: status, frozen message, thaw message and use on each of {THAW_SIDES} rolls {rows} "
+        f"(expected a thaw on the first alone); rolled out of {freeze['odds']}",
+    )
+    defrost = official_data()["defrost_moves"]
+    used = {name: row[:4] for name, row in freeze["defrost"]}
+    result.expect(
+        all(row == thawed for row in used.values()) and len(used) == len(defrost) - 1,
+        f"freeze: the defrost moves thaw their user and are used on a roll that stays frozen: {used}",
+    )
+    result.expect(
+        THAW_SIDES not in freeze["defrost_odds"],
+        f"freeze: no thaw roll for a defrost move (rolled out of {freeze['defrost_odds']})",
+    )
+    plain, fire = (row[:4] for row in freeze["burnup"])
+    result.expect(
+        plain == stuck and fire == thawed,
+        f"freeze: Burn Up stuck for a user that is not Fire-type {plain}, thawing a Fire-type one {fire}",
+    )
+    status, hp, total = freeze["round"]
+    result.expect(
+        status == frozen and hp == total,
+        f"freeze: after the end of a round status {status} (frozen {frozen}), HP {hp} of {total}",
+    )
+    frozen_damage, plain_damage = freeze["damage"]
+    result.expect(
+        frozen_damage == plain_damage,
+        f"freeze: a frozen user's Psychic deals {frozen_damage}, an unfrozen one's {plain_damage}",
+    )
+    held, thaw = freeze["truant"]
+    result.expect(
+        held[:2] == [frozen, True]
+        and held[4:] == [True, False]
+        and thaw[:4] == thawed[:3] + [False]
+        and thaw[4:] == [False, True],
+        f"freeze: a frozen Truant holder due to loaf: stuck {held} (status, frozen message, thaw "
+        f"message, use, Truant flag, loafed), thawed {thaw}",
+    )
+    official = {move["move"] for move in official_data()["moves"]}
+    thawing = sorted(freeze["thawing"])
+    result.expect(
+        thawing == sorted(set(defrost) & official),
+        f"freeze: the official moves that thaw their user {thawing} (expected @pkmn/dex's defrost moves)",
+    )
+
+
 def check_ability_uproar(result: CheckResult, read: dict[str, Any]) -> None:
     sleep = read["sleep"]
     held, plain = read["UPROAR"]
@@ -6157,6 +6263,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{sleep_tries}", str(SLEEP_TURNS[1]))
             .replace("{burn_hps}", "[" + ", ".join(str(hp) for hp in BURN_HPS) + "]")
             .replace("{shed_rolls}", str(SHED_SKIN_ODDS[1]))
+            .replace("{thaw_sides}", str(THAW_SIDES))
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
@@ -6213,6 +6320,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_pickup(result, read)
     check_ability_shed_skin(result, read)
     check_ability_truant(result, read)
+    check_freeze(result, read)
 
 
 NUZLOCKE_SOURCE = """

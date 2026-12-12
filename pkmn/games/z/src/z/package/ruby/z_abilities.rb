@@ -135,7 +135,13 @@ module ZAbilities
   SHED_SKIN_ODDS = [33, 100]
   TRUANT_TEST = [["self.hasWorkingAbility(:TRUANT)", 0, "@effects[PBEffects::Truant]"]]
   TRUANT_ROUND = [["@battlers[i].hasWorkingAbility(:TRUANT)", 1, "PBEffects::Truant]=!"]]
-  TRUANT_TRY = [["if !turneffects[PBEffects::SkipAccuracyCheck]", 1, "@effects[PBEffects::Confusion]>0"]]
+  MOVE_TRY = [["if !turneffects[PBEffects::SkipAccuracyCheck]", 1, "@effects[PBEffects::Confusion]>0"]]
+  MOVE_SCRIPT = "PokeBattle_Move"
+  FROSTBITE_MARK = "# Congelación Arceus"
+  FROSTBITE_ROUND = [["if i.status==PBStatuses::FROZEN", -1, FROSTBITE_MARK]]
+  FROSTBITE_HALVING = [["if attacker.status==PBStatuses::FROZEN && pbIsSpecial?(type)", -1, FROSTBITE_MARK]]
+  THAW_SIDES = 5
+  FIRE_ONLY_DEFROST = :BURNUP
 
   @names = {}
   @descriptions = {}
@@ -192,19 +198,20 @@ module ZAbilities
   @pickup_reads = []
   @shed_skin_reads = []
   @truant_reads = []
-  @truant_try_reads = []
-  @truant = []
+  @move_try_reads = []
+  @frostbite_reads = []
+  @trying = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
     attr_reader :ooze_quiet
   end
 
-  module TruantTry
+  module MoveTry
     def [](*args)
       value = super
-      if !value && ZAbilities.truant_watching? && args[0] == PBEffects::SkipAccuracyCheck
-        ZAbilities.truant_try(caller[0].to_s)
+      if !value && ZAbilities.trying? && args[0] == PBEffects::SkipAccuracyCheck
+        ZAbilities.move_try(caller[0].to_s)
       end
       value
     end
@@ -315,7 +322,8 @@ module ZAbilities
     @pickup_reads = script_reads(ROUND_SCRIPT, PICKUP_TEST)
     @shed_skin_reads = script_reads(ROUND_SCRIPT, SHED_SKIN_ROLL)
     @truant_reads = script_reads(BATTLER_SCRIPT, TRUANT_TEST).concat(script_reads(ROUND_SCRIPT, TRUANT_ROUND))
-    @truant_try_reads = script_reads(BATTLER_SCRIPT, TRUANT_TRY)
+    @move_try_reads = script_reads(BATTLER_SCRIPT, MOVE_TRY)
+    @frostbite_reads = script_reads(ROUND_SCRIPT, FROSTBITE_ROUND).concat(script_reads(MOVE_SCRIPT, FROSTBITE_HALVING))
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -991,8 +999,8 @@ module ZAbilities
     read?(@truant_reads, frame)
   end
 
-  def self.truant_watching?
-    !@truant.empty?
+  def self.trying?
+    !@trying.empty?
   end
 
   def self.truant_step(battler)
@@ -1002,31 +1010,53 @@ module ZAbilities
     loafs
   end
 
-  def self.truant_try(frame)
-    entry = @truant.last
-    return if entry[1] || !read?(@truant_try_reads, frame)
+  def self.move_try(frame)
+    entry = @trying.last
+    return if entry[1] || !read?(@move_try_reads, frame)
     entry[1] = true
     battler = entry[0]
+    frozen_try(battler, entry[2])
     return unless truant_step(battler)
     battler.battle.pbDisplay(_INTL("¡{1} está vagueando!", battler.pbThis))
     PBDebug.log("[Habilidad disparada] Ausente de #{battler.pbThis}")
-    throw :z_truant_loafed, false
+    throw :z_cannot_move, false
   end
 
-  def self.truant_tried(battler, turneffects)
+  def self.frozen_try(battler, move)
+    return unless battler.status == PBStatuses::FROZEN
+    return if move.canThawUser? && (!isConst?(move.id, PBMoves, FIRE_ONLY_DEFROST) || battler.pbHasType?(:FIRE))
+    if battler.battle.pbRandom(THAW_SIDES) == 0
+      battler.pbCureStatus
+      return
+    end
+    battler.battle.pbCommonAnimation("Frozen", battler, nil)
+    battler.battle.pbDisplay(_INTL("¡{1} está congelado!", battler.pbThis))
+    PBDebug.log("[Estado] #{battler.pbThis} sigue congelado y no se puede mover")
+    throw :z_cannot_move, false
+  end
+
+  def self.defrost(battler, move)
+    battler.pbCureStatus if battler.status == PBStatuses::FROZEN && move.canThawUser?
+  end
+
+  def self.frostbite_read?(frame)
+    read?(@frostbite_reads, frame)
+  end
+
+  def self.move_tried(battler, move, turneffects)
     return yield if turneffects[PBEffects::PassedTrying] || turneffects[PBEffects::SkipAccuracyCheck]
     recharging = battler.effects[PBEffects::HyperBeam] > 0
-    turneffects.extend(TruantTry) unless turneffects.is_a?(TruantTry)
-    entry = [battler, false]
-    @truant.push(entry)
+    turneffects.extend(MoveTry) unless turneffects.is_a?(MoveTry)
+    entry = [battler, false, move]
+    @trying.push(entry)
     begin
-      result = catch(:z_truant_loafed) { yield }
+      result = catch(:z_cannot_move) { yield }
     ensure
-      @truant.pop
+      @trying.pop
     end
     if recharging
       battler.effects[PBEffects::Truant] = false
-    elsif !result && !entry[1] && battler.status != PBStatuses::SLEEP
+    elsif !result && !entry[1] && battler.status != PBStatuses::SLEEP && battler.status != PBStatuses::FROZEN
       truant_step(battler)
     end
     result
@@ -1652,9 +1682,13 @@ module ZAbilities
         @effects[PBEffects::Truant] = loafs
       end
 
-      alias_method :z_abilities_truant_try, :pbTryUseMove
+      alias_method :z_abilities_move_try, :pbTryUseMove
       def pbTryUseMove(choice, thismove, turneffects)
-        ZAbilities.truant_tried(self, turneffects) { z_abilities_truant_try(choice, thismove, turneffects) }
+        result = ZAbilities.move_tried(self, thismove, turneffects) do
+          z_abilities_move_try(choice, thismove, turneffects)
+        end
+        ZAbilities.defrost(self, thismove) if result
+        result
       end
     end
   end
@@ -2038,6 +2072,7 @@ module ZAbilities
       alias_method :z_abilities_status, :status
       def status
         value = z_abilities_status
+        return 0 if value == PBStatuses::FROZEN && ZAbilities.frostbite_read?(caller[0].to_s)
         return value unless value == 0
         return PBStatuses::SLEEP if ZAbilities.drowsy?(self)
         return PBStatuses::SLEEP if ZAbilities.round_drowsy?(self) && ZAbilities.sleep_read?(caller[0].to_s)
