@@ -108,6 +108,12 @@ module ZOfficial
   VEIL_END_TEXTS = ["¡Los efectos de Velo Aurora de tu equipo se disiparon!",
                     "¡Los efectos de Velo Aurora del equipo enemigo se disiparon!"]
   VEIL_BREAK_TEXTS = ["¡Velo Aurora del equipo enemigo no funciona!", "¡Velo Aurora no funciona en tu equipo!"]
+  STAGE_MULTIPLIERS = [2, 2, 2, 2, 2, 2, 2, 3, 4, 5, 6, 7, 8]
+  STAGE_DIVISORS = [8, 7, 6, 5, 4, 3, 2, 2, 2, 2, 2, 2, 2]
+  STAGE_OFFSET = 6
+  TOXIC_THREAD_DROP = 1
+  DIAMOND_STORM_RAISE = 2
+  FELL_STINGER_RAISE = 3
 
   @species = {}
   @moves = {}
@@ -182,6 +188,7 @@ module ZOfficial
     install_terrain_hooks
     install_pledge_hooks
     install_veil_hooks
+    install_stat_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -1863,6 +1870,183 @@ module ZOfficial
       def pbEndOfRoundPhase
         z_official_veil_round
         ZOfficial.veil_count_down(self)
+      end
+    end
+  end
+
+  def self.staged_attack(battler)
+    stage = battler.stages[PBStats::ATTACK] + STAGE_OFFSET
+    battler.attack * STAGE_MULTIPLIERS[stage] / STAGE_DIVISORS[stage]
+  end
+
+  def self.screened?(move, user, target)
+    target.effects[PBEffects::Substitute] > 0 && !move.ignoresSubstitute?(user)
+  end
+
+  def self.lowered?(move, user, target, drops)
+    showanim = true
+    lowered = false
+    drops.each do |stat, increment|
+      next unless target.pbReduceStat(stat, increment, user, false, move, showanim)
+      showanim = false
+      lowered = true
+    end
+    target.pbCanReduceStatStage?(drops[0][0], user, true, move) unless lowered
+    lowered
+  end
+
+  def self.sapped(user, target, hpgain)
+    battle = user.battle
+    if target.hasWorkingAbility(:LIQUIDOOZE)
+      user.pbReduceHP(hpgain, true)
+      battle.pbDisplay(_INTL("¡{1} ha absorbido el lodo líquido!", user.pbThis))
+      return false
+    end
+    return false if user.effects[PBEffects::HealBlock] > 0 || user.hp == user.totalhp
+    hpgain = (hpgain * 1.3).floor if user.hasWorkingItem(:BIGROOT)
+    user.pbRecoverHP(hpgain, true)
+    battle.pbDisplay(_INTL("¡La energía de {1} ha sido absorbida!", target.pbThis))
+    true
+  end
+
+  def self.install_stat_hooks
+    PokeBattle_Move_902.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.screened?(self, attacker, opponent) || opponent.pbTooLow?(PBStats::ATTACK)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        sapped = ZOfficial.staged_attack(opponent)
+        lowered = opponent.pbReduceStat(PBStats::ATTACK, 1, attacker, true, self)
+        healed = ZOfficial.sapped(attacker, opponent, sapped)
+        return 0 if lowered || healed
+        @battle.pbDisplay(_INTL("¡Pero falló!"))
+        -1
+      end
+    end
+    PokeBattle_Move_CF14.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.screened?(self, attacker, opponent)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.lowered?(self, attacker, opponent, [[PBStats::ATTACK, 1], [PBStats::SPATK, 1]]) ? 0 : -1
+      end
+    end
+    PokeBattle_Move_1B9.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return super if pbIsDamaging?
+        if ZOfficial.screened?(self, attacker, opponent)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        lowered = opponent.pbReduceStat(PBStats::SPEED, ZOfficial::TOXIC_THREAD_DROP, attacker, true, self)
+        poisoned = opponent.pbCanPoison?(attacker, true, self)
+        opponent.pbPoison(attacker) if poisoned
+        lowered || poisoned ? 0 : -1
+      end
+
+      def pbAdditionalEffect(attacker, opponent)
+        return if opponent.damagestate.substitute
+        opponent.pbReduceStat(PBStats::SPEED, ZOfficial::TOXIC_THREAD_DROP, attacker, false, self, false)
+        opponent.pbPoison(attacker) if opponent.pbCanPoison?(attacker, false, self)
+      end
+    end
+    PokeBattle_Move_140.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        drops = [[PBStats::ATTACK, 1], [PBStats::SPATK, 1], [PBStats::SPEED, 1]]
+        didsomething = false
+        [attacker.pbOpposing1, attacker.pbOpposing2].each do |foe|
+          next if !foe || foe.isFainted? || foe.status != PBStatuses::POISON
+          next unless drops.any? { |stat, _| foe.pbCanReduceStatStage?(stat, attacker, false, self) }
+          pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation) unless didsomething
+          didsomething = true
+          ZOfficial.lowered?(self, attacker, foe, drops)
+        end
+        return 0 if didsomething
+        @battle.pbDisplay(_INTL("¡Pero falló!"))
+        -1
+      end
+    end
+    PokeBattle_Move_136.class_eval do
+      def pbOnStartUse(attacker)
+        @z_official_rolled = nil
+        super
+      end
+
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = super
+        @z_official_rolled ||= opponent if opponent.damagestate.calcdamage > 0
+        ret
+      end
+
+      def pbAdditionalEffect(attacker, opponent)
+        return unless opponent.equal?(@z_official_rolled)
+        return unless attacker.pbCanIncreaseStatStage?(PBStats::DEFENSE, attacker, false, self)
+        attacker.pbIncreaseStat(PBStats::DEFENSE, ZOfficial::DIAMOND_STORM_RAISE, attacker, false, self)
+      end
+    end
+    PokeBattle_Move_150.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = super
+        if opponent.damagestate.calcdamage > 0 && opponent.isFainted? &&
+           attacker.pbCanIncreaseStatStage?(PBStats::ATTACK, attacker, false, self)
+          attacker.pbIncreaseStat(PBStats::ATTACK, ZOfficial::FELL_STINGER_RAISE, attacker, false, self)
+        end
+        ret
+      end
+    end
+    PokeBattle_Move_151.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if isSoundBased? && !attacker.hasMoldBreaker && opponent.hasWorkingAbility(:SOUNDPROOF)
+          @battle.pbDisplay(_INTL("¡{2} de {1} lo hace inmune a {3}!", opponent.pbThis,
+                                  PBAbilities.getName(opponent.ability), name))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        return -1 unless ZOfficial.lowered?(self, attacker, opponent, [[PBStats::ATTACK, 1], [PBStats::SPATK, 1]])
+        if !attacker.isFainted? && @battle.pbCanChooseNonActive?(attacker.index) &&
+           !@battle.pbAllFainted?(@battle.pbParty(opponent.index))
+          attacker.effects[PBEffects::Uturn] = true
+        end
+        0
+      end
+    end
+    PokeBattle_Move_110.class_eval do
+      def pbEffectAfterHit(attacker, opponent, turneffects)
+        return if attacker.isFainted? || turneffects[PBEffects::TotalDamage] <= 0
+        if attacker.effects[PBEffects::MultiTurn] > 0
+          mtattack = PBMoves.getName(attacker.effects[PBEffects::MultiTurnAttack])
+          mtuser = @battle.battlers[attacker.effects[PBEffects::MultiTurnUser]]
+          @battle.pbDisplay(_INTL("¡{1} se liberó de {3} de {2}!", attacker.pbThis, mtuser.pbThis(true), mtattack))
+          attacker.effects[PBEffects::MultiTurn] = 0
+          attacker.effects[PBEffects::MultiTurnAttack] = 0
+          attacker.effects[PBEffects::MultiTurnUser] = -1
+        end
+        if attacker.effects[PBEffects::LeechSeed] >= 0
+          attacker.effects[PBEffects::LeechSeed] = -1
+          @battle.pbDisplay(_INTL("¡{1} se liberó de las drenadoras!", attacker.pbThis))
+        end
+        side = attacker.pbOwnSide
+        if side.effects[PBEffects::StealthRock]
+          side.effects[PBEffects::StealthRock] = false
+          @battle.pbDisplay(_INTL("¡{1} se deshizo de las piedras puntiagudas!", attacker.pbThis))
+        end
+        if side.effects[PBEffects::Spikes] > 0
+          side.effects[PBEffects::Spikes] = 0
+          @battle.pbDisplay(_INTL("¡{1} se deshizo de las púas!", attacker.pbThis))
+        end
+        if side.effects[PBEffects::ToxicSpikes] > 0
+          side.effects[PBEffects::ToxicSpikes] = 0
+          @battle.pbDisplay(_INTL("¡{1} se deshizo de las púas venenosas!", attacker.pbThis))
+        end
+        if side.effects[PBEffects::StickyWeb]
+          side.effects[PBEffects::StickyWeb] = false
+          @battle.pbDisplay(_INTL("¡{1} se deshizo de la red pegajosa!", attacker.pbThis))
+        end
       end
     end
   end

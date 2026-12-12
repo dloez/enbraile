@@ -876,6 +876,58 @@ MOVE_VEIL_DAMAGE_CASES = (
 )
 MOVE_VEIL_ROUNDS = (1, 2)
 MOVE_VEIL_BREAKERS = ("brick-break", "psychic-fangs")
+MOVE_SOURCE_STATS = ("ATTACK", "SPATK", "SPEED")
+MOVE_SOURCE_DROPS = {
+    "STRENGTHSAP": ("ATTACK",),
+    "TEARFULLOOK": ("ATTACK", "SPATK"),
+    "TOXICTHREAD": ("SPEED",),
+}
+MOVE_SOURCE_SETUPS = (
+    "plain",
+    "SUBSTITUTE",
+    "MIST",
+    "CLEARBODY",
+    "WHITESMOKE",
+    "HYPERCUTTER",
+    "FLOWERVEIL",
+    "DEFIANT",
+    "COMPETITIVE",
+)
+MOVE_SOURCE_BLOCKS = {
+    "MIST": MOVE_SOURCE_STATS,
+    "CLEARBODY": MOVE_SOURCE_STATS,
+    "WHITESMOKE": MOVE_SOURCE_STATS,
+    "FLOWERVEIL": MOVE_SOURCE_STATS,
+    "HYPERCUTTER": ("ATTACK",),
+}
+MOVE_SOURCE_RAISERS = {"DEFIANT": "ATTACK", "COMPETITIVE": "SPATK"}
+MOVE_SOURCE_RAISE = 2
+MOVE_SOURCE_FLOOR = -6
+MOVE_SOURCE_EXTRA = (
+    ("STRENGTHSAP", "plain", MOVE_SOURCE_FLOOR),
+    ("STRENGTHSAP", "plain", -2),
+    ("STRENGTHSAP", "plain", 2),
+    ("TOXICTHREAD", "STEEL", 0),
+    ("TOXICTHREAD", "CORROSION", 0),
+)
+MOVE_SOURCE_UNPOISONED = ("SUBSTITUTE", "STEEL")
+MOVE_VENOM_CASES = (
+    ("poisoned", "healthy"),
+    ("toxic", "poisoned"),
+    ("healthy", "healthy"),
+)
+MOVE_DIAMOND_STORM_RAISE = 2
+MOVE_FELL_STINGER_RAISE = 3
+MOVE_PARTING_SETUPS = (
+    "plain",
+    "SUBSTITUTE",
+    "MIST",
+    "CLEARBODY",
+    "SOUNDPROOF",
+    "SOUNDPROOF_MOLDBREAKER",
+    "floor",
+)
+MOVE_PARTING_BLOCKED = ("MIST", "CLEARBODY", "SOUNDPROOF", "floor")
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6177,6 +6229,93 @@ results["AURORA_VEIL_BREAK"] = {veil_breakers}.map do |move|
 end
 results
 """,
+    """
+stat_stages = lambda { |battler| [:ATTACK, :SPATK, :SPEED].map { |name| battler.stages[getConst(PBStats, name)] } }
+results["STAT_SOURCE"] = {source_cases}.map do |move, setup, start|
+  made = steady.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  user.hp = 1
+  target.stages[PBStats::ATTACK] = start.to_i
+  case setup
+  when "plain" then nil
+  when "SUBSTITUTE" then target.effects[PBEffects::Substitute] = target.totalhp / 4
+  when "MIST" then target.pbOwnSide.effects[PBEffects::Mist] = 5
+  when "STEEL" then target.type1 = target.type2 = getConst(PBTypes, :STEEL)
+  when "CORROSION"
+    target.type1 = target.type2 = getConst(PBTypes, :STEEL)
+    user.ability = ability.call(:CORROSION)
+  when "FLOWERVEIL"
+    target.type1 = target.type2 = getConst(PBTypes, :GRASS)
+    target.ability = ability.call(:FLOWERVEIL)
+  else target.ability = ability.call(setup.to_sym)
+  end
+  attack = target.attack
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  [move, setup, start.to_i, stat_stages.call(target), target.status == PBStatuses::POISON, user.hp - 1, attack,
+   user.totalhp - 1, $z_check_log.include?("¡Pero falló!")]
+end
+results["VENOM_DRENCH"] = {venom_cases}.map do |first, second|
+  made = steady.call(snorlax, level)
+  foes = [made.battlers[1], made.battlers[3]]
+  foes.zip([first, second]).each do |foe, state|
+    foe.status = state == "healthy" ? 0 : PBStatuses::POISON
+    foe.statusCount = state == "toxic" ? 1 : 0
+  end
+  $z_check_log = []
+  use.call(made, 0, :VENOMDRENCH, 1)
+  [first, second, foes.map { |foe| stat_stages.call(foe) }, $z_check_log.include?("¡Pero falló!")]
+end
+storm_chance = PBMoveData.new(getConst(PBMoves, :DIAMONDSTORM)).addlEffect
+results["DIAMOND_STORM"] = [[storm_chance - 1, storm_chance], [storm_chance, storm_chance - 1]].map do |rolls|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_rolls, rolls.dup)
+  made.instance_variable_set(:@z_check_drawn, 0)
+  def made.rand(x)
+    return x - 1 unless x == {hundred}
+    @z_check_drawn += 1
+    @z_check_rolls.empty? ? x - 1 : @z_check_rolls.shift
+  end
+  made.battlers[0].ability = ability.call(:NOGUARD)
+  use.call(made, 0, :DIAMONDSTORM, 1)
+  [storm_chance, rolls, made.instance_variable_get(:@z_check_drawn), made.battlers[0].stages[PBStats::DEFENSE],
+   [1, 3].map { |index| made.battlers[index].hp < made.battlers[index].totalhp }]
+end
+results["FELL_STINGER"] = [true, false].map do |knocked|
+  made = steady.call(snorlax, level)
+  made.battlers[1].hp = 1 if knocked
+  use.call(made, 0, :FELLSTINGER, 1)
+  [knocked, made.battlers[1].isFainted?, made.battlers[0].stages[PBStats::ATTACK]]
+end
+spin = steady.call(snorlax, level)
+spinner = spin.battlers[0]
+spinner.pbOwnSide.effects[PBEffects::Spikes] = 3
+spinner.effects[PBEffects::LeechSeed] = 1
+use.call(spin, 0, :RAPIDSPIN, 1)
+results["RAPID_SPIN"] = [spinner.stages[PBStats::SPEED], spinner.pbOwnSide.effects[PBEffects::Spikes],
+                         spinner.effects[PBEffects::LeechSeed], spin.battlers[1].hp < spin.battlers[1].totalhp]
+results["PARTING_SHOT"] = {parting_cases}.map do |setup|
+  made = steady.call(snorlax, level)
+  def made.pbCanChooseNonActive?(index)
+    true
+  end
+  user, target = made.battlers[0], made.battlers[1]
+  case setup
+  when "plain" then nil
+  when "SUBSTITUTE" then target.effects[PBEffects::Substitute] = target.totalhp / 4
+  when "MIST" then target.pbOwnSide.effects[PBEffects::Mist] = 5
+  when "floor" then target.stages[PBStats::ATTACK] = target.stages[PBStats::SPATK] = -6
+  when "SOUNDPROOF_MOLDBREAKER"
+    target.ability = ability.call(:SOUNDPROOF)
+    user.ability = ability.call(:MOLDBREAKER)
+  else target.ability = ability.call(setup.to_sym)
+  end
+  $z_check_log = []
+  ret = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :PARTINGSHOT))).pbEffect(user, target)
+  [setup, stat_stages.call(target)[0, 2], user.effects[PBEffects::Uturn], ret]
+end
+results
+""",
 ]
 
 
@@ -9300,6 +9439,99 @@ def veil_weakened(plain: int, modifier: int) -> int:
     return (2 * plain * modifier + MOVE_VEIL_BASE) // (2 * MOVE_VEIL_BASE)
 
 
+def source_cases() -> str:
+    cases = [
+        (move, setup, str(0))
+        for move in MOVE_SOURCE_DROPS
+        for setup in MOVE_SOURCE_SETUPS
+        if not (move == "TOXICTHREAD" and setup == "FLOWERVEIL")
+    ]
+    cases += [(move, setup, str(start)) for move, setup, start in MOVE_SOURCE_EXTRA]
+    return flag_cases(cases)
+
+
+def staged_stat(stat: int, stage: int) -> int:
+    return stat * (2 + max(stage, 0)) // (2 + max(-stage, 0))
+
+
+def source_wanted(
+    move: str, setup: str, start: int, attack: int, room: int
+) -> tuple[list[int], bool, int, bool]:
+    stages = {stat: 0 for stat in MOVE_SOURCE_STATS}
+    stages["ATTACK"] = start
+    floored = move == "STRENGTHSAP" and start <= MOVE_SOURCE_FLOOR
+    if setup == "SUBSTITUTE" or floored:
+        return [stages[stat] for stat in MOVE_SOURCE_STATS], False, 0, floored
+    blocked = MOVE_SOURCE_BLOCKS.get(setup, ())
+    lowered = [
+        stat
+        for stat in MOVE_SOURCE_DROPS[move]
+        if stat not in blocked and stages[stat] > MOVE_SOURCE_FLOOR
+    ]
+    for stat in lowered:
+        stages[stat] -= 1
+    raiser = MOVE_SOURCE_RAISERS.get(setup)
+    if raiser is not None:
+        stages[raiser] = min(stages[raiser] + MOVE_SOURCE_RAISE * len(lowered), -MOVE_SOURCE_FLOOR)
+    poisoned = move == "TOXICTHREAD" and setup not in MOVE_SOURCE_UNPOISONED
+    healed = min(staged_stat(attack, start), room) if move == "STRENGTHSAP" else 0
+    return [stages[stat] for stat in MOVE_SOURCE_STATS], poisoned, healed, False
+
+
+def check_move_stat_source(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, setup, start, stages, poisoned, healed, attack, room, failed in read["STAT_SOURCE"]:
+        wanted_stages, wanted_poisoned, wanted_healed, wanted_failed = source_wanted(
+            move, setup, start, attack, room
+        )
+        got = [stages, poisoned, healed]
+        wanted = [wanted_stages, wanted_poisoned, wanted_healed]
+        result.expect(
+            got == wanted and (failed or not wanted_failed),
+            f"{move} against a {setup} target at Attack {start}: Attack, Sp. Atk and Speed stages, "
+            f"poisoned and HP healed of {room} (Attack {attack}) {got}, 'Pero falló' {failed} "
+            f"(expected {wanted}{', Pero falló' if wanted_failed else ''})",
+        )
+    for first, second, foes, failed in read["VENOM_DRENCH"]:
+        wanted = [[0 if state == "healthy" else -1] * 3 for state in (first, second)]
+        wanted_failed = first == second == "healthy"
+        result.expect(
+            foes == wanted and failed == wanted_failed,
+            f"Venom Drench on a {first} and a {second} foe: their Attack, Sp. Atk and Speed stages {foes}, "
+            f"'Pero falló' {failed} (expected {wanted}, {wanted_failed})",
+        )
+    for chance, rolls, drawn, defense, hit in read["DIAMOND_STORM"]:
+        wanted = MOVE_DIAMOND_STORM_RAISE if rolls[0] < chance else 0
+        result.expect(
+            defense == wanted and drawn == len(rolls) and hit == [True, True],
+            f"Diamond Storm at {chance}% with rolls {rolls} for its two targets: user's Defense stage "
+            f"{defense}, rolls drawn {drawn}, targets hit {hit} (expected {wanted} from the first roll alone, "
+            f"{len(rolls)}, [True, True])",
+        )
+    for knocked, fainted, stage in read["FELL_STINGER"]:
+        wanted = MOVE_FELL_STINGER_RAISE if knocked else 0
+        result.expect(
+            fainted == knocked and stage == wanted,
+            f"Fell Stinger {'knocking out' if knocked else 'not knocking out'} its target: fainted {fainted}, "
+            f"user's Attack stage {stage} (expected {knocked}, {wanted})",
+        )
+    speed, spikes, seed, hit = read["RAPID_SPIN"]
+    result.expect(
+        [speed, spikes, seed, hit] == [0, 0, -1, True],
+        f"Rapid Spin: user's Speed stage, own Spikes, Leech Seed and target hit {[speed, spikes, seed, hit]} "
+        f"(expected [0, 0, -1, True])",
+    )
+    for setup, stages, switching, ret in read["PARTING_SHOT"]:
+        blocked = setup in MOVE_PARTING_BLOCKED
+        floor = [MOVE_SOURCE_FLOOR] * 2 if setup == "floor" else [0, 0]
+        wanted = [floor if blocked else [-1, -1], not blocked, -1 if blocked else 0]
+        got = [stages, switching, ret]
+        result.expect(
+            got == wanted,
+            f"Parting Shot against a {setup} target: Attack and Sp. Atk stages, user switching and result "
+            f"{got} (expected {wanted})",
+        )
+
+
 def check_move_aurora_veil(result: CheckResult, read: dict[str, Any]) -> None:
     for name, sides, failed, log in read["AURORA_VEIL_USE"]:
         _, weather, held, setup = next(case for case in MOVE_VEIL_USE_CASES if case[0] == name)
@@ -9467,6 +9699,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace(
                 "{veil_breakers}", ruby_names(official_symbol(name) for name in MOVE_VEIL_BREAKERS)
             )
+            .replace("{source_cases}", source_cases())
+            .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
+            .replace("{parting_cases}", ruby_names(MOVE_PARTING_SETUPS))
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -9603,6 +9838,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_terrains(result, read)
     check_move_pledges(result, read)
     check_move_aurora_veil(result, read)
+    check_move_stat_source(result, read)
 
 
 NUZLOCKE_SOURCE = """
