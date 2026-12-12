@@ -2,24 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Play Comatose's sleep and the abilities moves give as official Gen 7
-
-Part of closing [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match) (owner, 2026-12-11 and 2026-12-12). Comatose is not asleep to Nightmare or Bad Dreams: Z tests sleep inline in its end-of-round phase (`084_PokeBattle_Battle.rb:3821`, `:4236`), where reading the holder as asleep would also run its sleep counter and Uproar's wake-up. Role Play and Entrainment do not start the ability they give: Z's classes (`083_PokeBattle_MoveEffects.rb:2824`, `:2867`) and the package's Entrainment only set it, and `pbEndTurn`'s switch-in run passes `onactive` false (`080_PokeBattle_Battler.rb:3878`), while officially the new ability's switch-in effect follows (an Intimidate taken lowers the foes' Attack).
-
-**Do:**
-- [ ] Have Nightmare (the move and its end-of-round damage) and Bad Dreams treat a Comatose holder as asleep, without running its sleep counter or Uproar's wake-up.
-- [ ] Have the ability Role Play takes and Entrainment gives start as on a switch-in, as Showdown's `setAbility` does in Gen 7.
-- [ ] Add `z check abilities` cases for each, and take both items out of What Still Cannot Match.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities.drowsy_during` and the `abilities` check's in-memory battle with `pbEndOfRoundPhase`.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Switch Wimp Out on indirect damage as official Gen 7
 
 Part of closing [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match) (owner, 2026-12-11 and 2026-12-12). Wimp Out switches only on a hit from another Pokémon's move: officially recoil, Life Orb, weather, poison, burn, entry hazards and the other indirect damage that takes the holder to half set it off too, but Z deals each in its own place, many in the end-of-round phase, where no switch of the move's kind runs.
@@ -36,7 +18,6 @@ Part of closing [Package Design → What Still Cannot Match](../../pkmn/games/z/
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Play Comatose's sleep and the abilities moves give as official Gen 7
 
 ## Draw Minior's Core forms with sprites made from the shiny ones
 

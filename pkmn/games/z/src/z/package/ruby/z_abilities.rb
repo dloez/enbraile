@@ -33,12 +33,17 @@ module ZAbilities
                    ["PokeBattle_Move_065", "cantsuppress", "failroleplay"],
                    ["PokeBattle_Move_067", "failskillswap", "failskillswap"],
                    ["PokeBattle_Move_068", nil, "cantsuppress"]]
+  ROUND_SCRIPT = "PokeBattle_Battle"
+  SLEEP_READ = "i.status==PBStatuses::SLEEP"
+  SLEEP_TESTS = [[-1, "i.effects[PBEffects::Nightmare]"], [1, ":BADDREAMS)"]]
 
   @names = {}
   @descriptions = {}
   @user = nil
   @calc = nil
   @drowsy = nil
+  @round = false
+  @sleep_reads = []
   @dance_frame = nil
   @dance_moves = {}
   @flags = {}
@@ -89,6 +94,7 @@ module ZAbilities
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
       @flags[flag] = held
     end
+    @sleep_reads = sleep_reads
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -112,6 +118,19 @@ module ZAbilities
     singleton.class_eval do
       define_method(:maxValue) { max_value }
       define_method(:getCount) { count + added }
+    end
+  end
+
+  def self.sleep_reads
+    index = $RGSS_SCRIPTS.index { |entry| entry[1] == ROUND_SCRIPT }
+    raise ArgumentError, "no #{ROUND_SCRIPT} script section" if index.nil?
+    lines = Zlib::Inflate.inflate($RGSS_SCRIPTS[index][2]).split("\n")
+    SLEEP_TESTS.map do |offset, marker|
+      found = (0...lines.size).select do |number|
+        lines[number].include?(SLEEP_READ) && number + offset >= 0 && lines[number + offset].to_s.include?(marker)
+      end
+      raise ArgumentError, "#{found.size} sleep tests beside #{marker} in #{ROUND_SCRIPT}" if found.size != 1
+      format("%03d:%s:%d:", index, ROUND_SCRIPT, found[0] + 1)
     end
   end
 
@@ -221,6 +240,24 @@ module ZAbilities
     ensure
       @drowsy = previous
     end
+  end
+
+  def self.during_round
+    previous = @round
+    @round = true
+    begin
+      yield
+    ensure
+      @round = previous
+    end
+  end
+
+  def self.round_drowsy?(battler)
+    @round && comatose?(battler)
+  end
+
+  def self.sleep_read?(frame)
+    @sleep_reads.any? { |anchor| frame.index(anchor) == 0 }
   end
 
   def self.comatose?(battler)
@@ -467,7 +504,16 @@ module ZAbilities
           @battle.scene.pbChangePokemon(opponent, opponent.pokemon)
           @battle.pbDisplay(_INTL("¡{2} de {1} se ha acabado!", opponent.pbThis, PBAbilities.getName(lost)))
         end
+        opponent.pbAbilitiesOnSwitchIn(true)
         0
+      end
+    end
+    PokeBattle_Move_065.class_eval do
+      alias_method :z_abilities_role_play, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        result = z_abilities_role_play(attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.pbAbilitiesOnSwitchIn(true) if result == 0
+        result
       end
     end
   end
@@ -633,7 +679,9 @@ module ZAbilities
       alias_method :z_abilities_status, :status
       def status
         value = z_abilities_status
-        return PBStatuses::SLEEP if value == 0 && ZAbilities.drowsy?(self)
+        return value unless value == 0
+        return PBStatuses::SLEEP if ZAbilities.drowsy?(self)
+        return PBStatuses::SLEEP if ZAbilities.round_drowsy?(self) && ZAbilities.sleep_read?(caller[0].to_s)
         value
       end
 
@@ -694,6 +742,20 @@ module ZAbilities
   end
 
   def self.install_asleep_hooks
+    PokeBattle_Battle.class_eval do
+      alias_method :z_abilities_round_asleep, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        ZAbilities.during_round { z_abilities_round_asleep }
+      end
+    end
+    PokeBattle_Move_10F.class_eval do
+      alias_method :z_abilities_effect, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZAbilities.drowsy_during(opponent) do
+          z_abilities_effect(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
     PokeBattle_Move_011.class_eval do
       alias_method :z_abilities_move_failed, :pbMoveFailed
       def pbMoveFailed(attacker, opponent)

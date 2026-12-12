@@ -330,6 +330,7 @@ ABILITY_GRASS_PELT = 1.5
 ABILITY_PRISM_ARMOR = 0.75
 ABILITY_SHADOW_SHIELD = 0.5
 ABILITY_ASLEEP_DOUBLE = 2
+ABILITY_DREAM_HP = 300
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -2755,6 +2756,61 @@ results["COMATOSE"] = [true, false].map do |held|
   read["log"] = $z_check_log.dup
   read
 end
+dream_round = lambda do |state, setup|
+  made = steady.call([:MACHOP, :SNORLAX, :SNORLAX, :SNORLAX], [100, 100, 50, 50])
+  holder = made.battlers[0]
+  holder.instance_variable_set(:@totalhp, {dream_hp})
+  holder.hp = holder.totalhp
+  holder.ability = state == :comatose ? ability.call(:COMATOSE) : 0
+  if state == :asleep
+    holder.status = PBStatuses::SLEEP
+    holder.statusCount = 3
+  end
+  $z_check_log = []
+  before = setup.call(made, holder)
+  made.pbEndOfRoundPhase
+  [before, lost.call(made, 0), holder.effects[PBEffects::Nightmare], holder.status, holder.item,
+   holder.hasWorkingAbility(:COMATOSE), $z_check_log.dup]
+end
+dream_setups = [
+  lambda do |made, holder|
+    use.call(made, 1, :NIGHTMARE, 0)
+    holder.effects[PBEffects::Nightmare]
+  end,
+  lambda do |made, holder|
+    made.battlers[1].ability = ability.call(:BADDREAMS)
+    nil
+  end,
+  lambda do |made, holder|
+    def made.pbRandom(x)
+      0
+    end
+    made.battlers[1].effects[PBEffects::Uproar] = 3
+    made.battlers[2].ability = ability.call(:HEALER)
+    holder.item = item.call(:CHESTOBERRY)
+    nil
+  end
+]
+results["DREAMS"] = [:comatose, :asleep, :awake].map do |state|
+  dream_setups.map { |setup| dream_round.call(state, setup) }
+end
+results["chesto"] = item.call(:CHESTOBERRY)
+results["GIVEN"] = [:INTIMIDATE, :BLAZE].map do |name|
+  given = ability.call(name)
+  attack = PBStats::ATTACK
+  made = steady.call(snorlax, level)
+  made.battlers[1].ability = given
+  $z_check_log = []
+  use.call(made, 0, :ROLEPLAY, 1)
+  role_play = [made.battlers[0].ability == given, made.battlers[1].stages[attack], made.battlers[3].stages[attack]]
+  log = $z_check_log.dup
+  made = steady.call(snorlax, level)
+  made.battlers[0].ability = given
+  $z_check_log = []
+  use.call(made, 0, :ENTRAINMENT, 1)
+  entrainment = [made.battlers[1].ability == given, made.battlers[0].stages[attack], made.battlers[2].stages[attack]]
+  [name.to_s, role_play, entrainment, log + $z_check_log]
+end
 stage_names = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
 stages = lambda { |battler| stage_names.map { |name| battler.stages[getConst(PBStats, name)] } }
 knock = lambda do |made, user, target|
@@ -3223,6 +3279,45 @@ def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_ability_dreams(result: CheckResult, read: dict[str, Any]) -> None:
+    held, asleep, awake = read["DREAMS"]
+    labels = ("Nightmare", "Bad Dreams")
+    for index, label in enumerate(labels):
+        row, slept, woke = held[index], asleep[index], awake[index]
+        result.expect(
+            row[1] == slept[1] and row[1] > 0 and woke[1] == 0 and row[3] == 0 and row[5] is True,
+            f"COMATOSE asleep to {label}: HP lost in the round {row[1]} (asleep {slept[1]}, awake {woke[1]}), "
+            f"after it status {row[3]} and Comatose {row[5]}: {' / '.join(row[6])}",
+        )
+    nightmare = [row[0] for row in (held[0], asleep[0], awake[0])]
+    kept = [row[2] for row in (held[0], asleep[0], awake[0])]
+    result.expect(
+        nightmare == [True, True, False] and kept == [True, True, False],
+        f"COMATOSE: Nightmare taken (holder, asleep, awake) {nightmare}, still on after the round {kept}",
+    )
+    calm, slept_calm, woke_calm = held[2], asleep[2], awake[2]
+    result.expect(
+        calm[4] == read["chesto"]
+        and woke_calm[4] == read["chesto"]
+        and calm[6] == woke_calm[6]
+        and slept_calm[6] != woke_calm[6]
+        and calm[1] == 0,
+        f"COMATOSE beside Uproar, a Healer ally and its Chesto Berry: Chesto kept {calm[4] == read['chesto']}, "
+        f"messages as an awake Pokémon's {calm[6] == woke_calm[6]}: {' / '.join(calm[6])} "
+        f"(asleep: {' / '.join(slept_calm[6])})",
+    )
+    (name, role_play, entrainment, log), (_, plain_role_play, plain_entrainment, _) = read["GIVEN"]
+    result.expect(
+        role_play == [True, -1, -1]
+        and entrainment == [True, -1, -1]
+        and plain_role_play == [True, 0, 0]
+        and plain_entrainment == [True, 0, 0],
+        f"{name} taken by Role Play: taken, the foes' Attack {role_play[1:]}; given by Entrainment: given, "
+        f"the foes' Attack {entrainment[1:]} (Blaze {plain_role_play[1:]}, {plain_entrainment[1:]}): "
+        f"{' / '.join(log)}",
+    )
+
+
 def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
     held, plain = read["BEASTBOOST"]
     unboosted = [0, 0, 0, 0, 0]
@@ -3633,12 +3728,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
         .replace("{forced}", str(ABILITY_FORCED_USES))
         .replace("{chain}", str(ABILITY_BATTERY_CHAIN))
         .replace("{flagged}", flagged)
+        .replace("{dream_hp}", str(ABILITY_DREAM_HP))
     )
     read = eval_json(session, source)
     check_ability_registry(result, read)
     check_ability_effects(result, read)
     check_ability_damage(result, read)
     check_ability_battle(result, read)
+    check_ability_dreams(result, read)
     check_ability_knockout(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)
