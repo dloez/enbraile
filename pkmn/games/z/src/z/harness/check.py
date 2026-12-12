@@ -465,6 +465,12 @@ BURN_HPS = (300, 47, 20)
 BURN_DIVISOR = 16
 HEATPROOF_DIVISOR = 2
 SHED_SKIN_ODDS = (33, 100)
+ROUND_LOSS_HPS = (300, 47, 15)
+WEATHER_HEAL_TEXT = "ha restaurado algunos PS"
+HAIL_DIVISOR = 16
+POISON_DIVISOR = 8
+ALQUIMIAVIL_DIVISOR = 6
+TOXIC_DIVISOR = 16
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -4465,6 +4471,88 @@ results["FREEZE"] = {
 }
 results
 """,
+    """
+round_lost = lambda do |setup, weather, duration|
+  made = battle.call(snorlax, level)
+  holder = made.battlers[1]
+  setup.call(made, holder)
+  made.weather = weather ? getConst(PBWeather, weather) : 0
+  made.weatherduration = duration
+  $z_check_log = []
+  made.pbEndOfRoundPhase
+  [holder.totalhp - holder.hp, holder.isFainted?, $z_check_log.count { |line| line.include?("granizo golpea") },
+   made.weather, lost.call(made, 3)]
+end
+sized = lambda do |total|
+  lambda do |made, holder|
+    holder.instance_variable_set(:@totalhp, total)
+    holder.hp = total
+  end
+end
+plain = lambda { |made, holder| nil }
+typed = lambda do |type|
+  lambda do |made, holder|
+    holder.type1 = getConst(PBTypes, type)
+    holder.type2 = getConst(PBTypes, type)
+  end
+end
+gifted = lambda { |name| lambda { |made, holder| holder.ability = ability.call(name) } }
+charging = lambda { |move| lambda { |made, holder| holder.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, move) } }
+sheltered = [["ICE", typed.call(:ICE)], ["ICEBODY", gifted.call(:ICEBODY)], ["SNOWCLOAK", gifted.call(:SNOWCLOAK)],
+             ["OVERCOAT", gifted.call(:OVERCOAT)], ["MAGICGUARD", gifted.call(:MAGICGUARD)],
+             ["PODERGELIDO", gifted.call(:PODERGELIDO)],
+             ["DIG", charging.call(:DIG)], ["DIVE", charging.call(:DIVE)],
+             ["CLOUDNINE", lambda { |made, holder| made.battlers[0].ability = ability.call(:CLOUDNINE) }]]
+falling = lambda do |made, holder|
+  holder.hp = 1
+  made.battlers[3].status = PBStatuses::POISON
+  made.battlers[3].type1 = getConst(PBTypes, :ICE)
+  made.battlers[3].type2 = getConst(PBTypes, :ICE)
+end
+results["HAIL"] = {
+  "sizes" => {round_hps}.map { |total| round_lost.call(sized.call(total), :HAIL, 5) },
+  "sheltered" => sheltered.map { |label, setup| [label, round_lost.call(setup, :HAIL, 5)] },
+  "exposed" => [["FLY", round_lost.call(charging.call(:FLY), :HAIL, 5)]],
+  "last" => round_lost.call(plain, :HAIL, 1),
+  "falling" => round_lost.call(falling, :HAIL, 5),
+  "hail_id" => getConst(PBWeather, :HAIL)
+}
+made = steady.call(snorlax, strong)
+target = made.battlers[1]
+target.type1 = getConst(PBTypes, :ICE)
+target.type2 = getConst(PBTypes, :ICE)
+calm = damage.call(made, 0, :BODYSLAM, 1)
+made.weather = getConst(PBWeather, :HAIL)
+hailed = damage.call(made, 0, :BODYSLAM, 1)
+def target.pbHasType?(type)
+  z_abilities_has_type(type)
+end
+own = damage.call(made, 0, :BODYSLAM, 1)
+results["HAIL_DEFENSE"] = [calm, hailed, own]
+poisoned = lambda do |total, foe, toxic, half|
+  lambda do |made, holder|
+    sized.call(total).call(made, holder)
+    holder.hp = total / 2 if half
+    holder.status = PBStatuses::POISON
+    holder.statusCount = toxic ? 1 : 0
+    made.battlers[0].ability = ability.call(foe) if foe
+  end
+end
+results["POISON"] = {
+  "plain" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, nil, false, false), nil, 0)[0] },
+  "alquimia" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, :ALQUIMIAVIL, false, false), nil, 0)[0] },
+  "toxic" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, nil, true, false), nil, 0)[0] },
+  "guard" => round_lost.call(lambda do |made, holder|
+    poisoned.call(300, nil, false, false).call(made, holder)
+    holder.ability = ability.call(:MAGICGUARD)
+  end, nil, 0)[0],
+  "heal" => round_lost.call(lambda do |made, holder|
+    poisoned.call(300, nil, false, true).call(made, holder)
+    holder.ability = ability.call(:POISONHEAL)
+  end, nil, 0)[0]
+}
+results
+""",
 ]
 
 
@@ -5809,10 +5897,11 @@ def check_ability_weather_heals(result: CheckResult, read: dict[str, Any]) -> No
     for name, (open_heal, blocked) in zip(
         ("RAINDISH", "DRYSKIN", "ICEBODY"), read["WEATHER_HEALS"], strict=True
     ):
+        healed = [line for line in blocked[1] if WEATHER_HEAL_TEXT in line]
         result.expect(
-            open_heal[0] > 0 and blocked[0] == 0 and not blocked[1],
+            open_heal[0] > 0 and blocked[0] == 0 and not healed,
             f"{name}: healed {open_heal[0]} in its weather, under Heal Block {blocked[0]} (expected 0, "
-            f"no message): {' / '.join(blocked[1])}",
+            f"no heal message): {' / '.join(blocked[1])}",
         )
 
 
@@ -5964,6 +6053,64 @@ def check_freeze(result: CheckResult, read: dict[str, Any]) -> None:
     result.expect(
         thawing == sorted(set(defrost) & official),
         f"freeze: the official moves that thaw their user {thawing} (expected @pkmn/dex's defrost moves)",
+    )
+
+
+def check_hail(result: CheckResult, read: dict[str, Any]) -> None:
+    hail = read["HAIL"]
+    hail_id = hail["hail_id"]
+    wanted = [max(hp // HAIL_DIVISOR, 1) for hp in ROUND_LOSS_HPS]
+    sizes = hail["sizes"]
+    result.expect(
+        [row[0] for row in sizes] == wanted and all(row[2] == 4 for row in sizes),
+        f"hail: a round takes {[row[0] for row in sizes]} from {list(ROUND_LOSS_HPS)} HP (expected {wanted}), "
+        f"with {[row[2] for row in sizes]} hail messages (expected 4 each)",
+    )
+    for label, (loss, _, said, weather, _) in hail["sheltered"]:
+        spared = 3 if label != "CLOUDNINE" else 0
+        result.expect(
+            loss == 0 and said == spared and weather == hail_id,
+            f"hail: {label} takes {loss} (expected 0), with {said} hail messages (expected {spared})",
+        )
+    for label, (loss, *_) in hail["exposed"]:
+        result.expect(loss > 0, f"hail: {label} takes {loss} (expected a loss)")
+    loss, _, said, weather, _ = hail["last"]
+    result.expect(
+        loss == 0 and said == 0 and weather == 0,
+        f"hail on its last round: takes {loss}, {said} hail messages, weather {weather} after (expected 0, 0, 0)",
+    )
+    _, fainted, _, _, poisoned = hail["falling"]
+    result.expect(
+        fainted and poisoned > 0,
+        f"hail on a holder at 1 HP: fainted {fainted}, and its poisoned Ice-type ally then loses {poisoned} "
+        f"(expected true and a loss)",
+    )
+    calm, hailed, own = read["HAIL_DEFENSE"]
+    result.expect(
+        hailed == calm and own < calm,
+        f"hail: Body Slam on an Ice-type deals {hailed} in hail, {calm} without (expected equal), "
+        f"{own} by Z's own type test in hail (expected less)",
+    )
+
+
+def check_poison(result: CheckResult, read: dict[str, Any]) -> None:
+    poison = read["POISON"]
+    rows = (
+        ("plain", POISON_DIVISOR, "poison"),
+        ("alquimia", ALQUIMIAVIL_DIVISOR, "poison beside an ALQUIMIAVIL foe"),
+        ("toxic", TOXIC_DIVISOR, "a first round of bad poison"),
+    )
+    for key, divisor, label in rows:
+        wanted = [max(hp // divisor, 1) for hp in ROUND_LOSS_HPS]
+        result.expect(
+            poison[key] == wanted,
+            f"{label}: a round takes {poison[key]} from {list(ROUND_LOSS_HPS)} HP (expected {wanted})",
+        )
+    heal = ROUND_LOSS_HPS[0] // 2 - ROUND_LOSS_HPS[0] // POISON_DIVISOR
+    result.expect(
+        poison["guard"] == 0 and poison["heal"] == heal,
+        f"poison: MAGICGUARD takes {poison['guard']} (expected 0), POISONHEAL at half HP is left "
+        f"{poison['heal']} short (expected {heal})",
     )
 
 
@@ -6264,6 +6411,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{burn_hps}", "[" + ", ".join(str(hp) for hp in BURN_HPS) + "]")
             .replace("{shed_rolls}", str(SHED_SKIN_ODDS[1]))
             .replace("{thaw_sides}", str(THAW_SIDES))
+            .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
@@ -6321,6 +6469,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_shed_skin(result, read)
     check_ability_truant(result, read)
     check_freeze(result, read)
+    check_hail(result, read)
+    check_poison(result, read)
 
 
 NUZLOCKE_SOURCE = """

@@ -142,6 +142,16 @@ module ZAbilities
   FROSTBITE_HALVING = [["if attacker.status==PBStatuses::FROZEN && pbIsSpecial?(type)", -1, FROSTBITE_MARK]]
   THAW_SIDES = 5
   FIRE_ONLY_DEFROST = :BURNUP
+  HAIL_ANIMATION = "Hail"
+  HAIL_ROUND = [['pbCommonAnimation("Hail",nil,nil)', 1, "Sigue granizando"]]
+  HAIL_DEFENSE = [["opponent.pbHasType?(:ICE) && applyhail", -1, "PBWeather::HAIL &&"],
+                  ["if @battle.pbWeather==PBWeather::HAIL &&", 1, "opponent.pbHasType?(:ICE) && applyhail"]]
+  HAIL_DIVISOR = 16
+  HAIL_IMMUNE_ABILITIES = [:ICEBODY, :PODERGELIDO, :SNOWCLOAK, :MAGICGUARD, :OVERCOAT]
+  HAIL_IMMUNE_ITEM = :SAFETYGOGGLES
+  HAIL_SHELTERED = [0xCA, 0xCB]
+  POISON_LOSS = [["i.pbReduceHP((i.totalhp/12).floor)", -3, ":ALQUIMIAVIL)"]]
+  POISON_DIVISOR = 8
 
   @names = {}
   @descriptions = {}
@@ -201,6 +211,9 @@ module ZAbilities
   @move_try_reads = []
   @frostbite_reads = []
   @trying = []
+  @hail_reads = []
+  @hail_defense_reads = []
+  @poison_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -324,6 +337,9 @@ module ZAbilities
     @truant_reads = script_reads(BATTLER_SCRIPT, TRUANT_TEST).concat(script_reads(ROUND_SCRIPT, TRUANT_ROUND))
     @move_try_reads = script_reads(BATTLER_SCRIPT, MOVE_TRY)
     @frostbite_reads = script_reads(ROUND_SCRIPT, FROSTBITE_ROUND).concat(script_reads(MOVE_SCRIPT, FROSTBITE_HALVING))
+    @hail_reads = script_reads(ROUND_SCRIPT, HAIL_ROUND)
+    @hail_defense_reads = script_reads(MOVE_SCRIPT, HAIL_DEFENSE)
+    @poison_reads = script_reads(ROUND_SCRIPT, POISON_LOSS)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -1043,6 +1059,33 @@ module ZAbilities
     read?(@frostbite_reads, frame)
   end
 
+  def self.hail_defense_read?(frame)
+    read?(@hail_defense_reads, frame)
+  end
+
+  def self.poison_loss(battler, amount, frame)
+    return amount unless @round && read?(@poison_reads, frame)
+    battler.totalhp / POISON_DIVISOR
+  end
+
+  def self.hail_immune?(battler)
+    return true if battler.pbHasType?(:ICE) || battler.hasWorkingItem(HAIL_IMMUNE_ITEM)
+    return true if HAIL_IMMUNE_ABILITIES.any? { |name| battler.hasWorkingAbility(name) }
+    HAIL_SHELTERED.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
+  end
+
+  def self.hail(battle, frame)
+    return unless read?(@hail_reads, frame) && battle.pbWeather == PBWeather::HAIL
+    PBDebug.log("[Efecto prolongado disparado] El clima Granizo inflige daño")
+    battle.pbPriority(true).each do |battler|
+      next if battler.isFainted? || hail_immune?(battler)
+      battle.scene.pbDamageAnimation(battler, 0)
+      battler.pbReduceHP(battler.totalhp / HAIL_DIVISOR)
+      battle.pbDisplay(_INTL("¡El granizo golpea a {1}!", battler.pbThis))
+      battler.pbFaint if battler.isFainted?
+    end
+  end
+
   def self.move_tried(battler, move, turneffects)
     return yield if turneffects[PBEffects::PassedTrying] || turneffects[PBEffects::SkipAccuracyCheck]
     recharging = battler.effects[PBEffects::HyperBeam] > 0
@@ -1667,6 +1710,13 @@ module ZAbilities
       def pbIsUnlosableItem(pkmn, item)
         ZAbilities.unlosable_during { z_abilities_unlosable(pkmn, item) }
       end
+
+      alias_method :z_abilities_common_animation, :pbCommonAnimation
+      def pbCommonAnimation(name, attacker, opponent, hitnum = 0)
+        result = z_abilities_common_animation(name, attacker, opponent, hitnum)
+        ZAbilities.hail(self, caller[0].to_s) if name == ZAbilities::HAIL_ANIMATION
+        result
+      end
     end
     PokeBattle_Battler.class_eval do
       alias_method :z_abilities_recover_hp, :pbRecoverHP
@@ -1865,6 +1915,7 @@ module ZAbilities
         return 0 if ZAbilities.disguise_read?(frame)
         return 0 if ZAbilities.ooze_guarded?(self, frame)
         args[0] = ZAbilities.burn_loss(self, ZAbilities.bad_dreams_loss(self, args[0], frame), frame)
+        args[0] = ZAbilities.poison_loss(self, args[0], frame)
         before = hp
         result = z_abilities_reduce_hp(*args)
         ZAbilities.wimp_hurt(self, before)
@@ -2096,6 +2147,7 @@ module ZAbilities
 
       alias_method :z_abilities_has_type, :pbHasType?
       def pbHasType?(type)
+        return false if type == :ICE && ZAbilities.hail_defense_read?(caller[0].to_s)
         return z_abilities_has_type(type) unless ZAbilities.protean_holder?(self) &&
                                                  ZAbilities.protean_read?(caller[0].to_s)
         ZAbilities.only_type?(self, type)
