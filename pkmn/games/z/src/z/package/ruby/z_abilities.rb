@@ -18,15 +18,31 @@ module ZAbilities
   GRASS_PELT_BOOST = 1.5
   PRISM_ARMOR_CUT = 0.75
   SHADOW_SHIELD_CUT = 0.5
+  BEAST_BOOST_STATS = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
+  SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
+  DANCE_SET_ASIDE = [:TwoTurnAttack, :HyperBeam, :Outrage, :Rollout, :Uproar, :Bide, :Encore]
 
   @names = {}
   @descriptions = {}
   @user = nil
   @calc = nil
   @drowsy = nil
+  @dance_frame = nil
+  @dance_moves = {}
+  @receiver_blocked = {}
 
   class << self
-    attr_accessor :user, :calc, :drowsy
+    attr_accessor :user, :calc, :drowsy, :dance_frame
+  end
+
+  module DanceRecord
+    attr_accessor :z_danced
+
+    def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+      result = super
+      @z_danced = true if result.is_a?(Numeric) && result >= 0
+      result
+    end
   end
 
   module MoveDamage
@@ -53,6 +69,8 @@ module ZAbilities
 
   def self.install
     add_abilities
+    ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::RECEIVER_BLOCKED.each { |name| @receiver_blocked[ZOfficial.constant(PBAbilities, name)] = true }
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -170,6 +188,101 @@ module ZAbilities
     user.pbReduceStatWithCause(PBStats::SPEED, 1, target, ability_name(target))
   end
 
+  def self.activated(battler)
+    battler.battle.pbDisplay("¡Se activó #{ability_name(battler)} de #{battler.pbThis(true)}!")
+  end
+
+  def self.beast_boost(user, target, turneffects)
+    return if turneffects[PBEffects::TotalDamage] == 0
+    return unless target.isFainted? && user.hasWorkingAbility(:BEASTBOOST)
+    values = [user.attack, user.defense, user.spatk, user.spdef, user.speed]
+    best = values.index(values.max)
+    user.pbIncreaseStatWithCause(getConst(PBStats, BEAST_BOOST_STATS[best]), 1, user, ability_name(user))
+  end
+
+  def self.fainted(battler)
+    battle = battler.battle
+    battle.battlers.each do |other|
+      next if other.equal?(battler) || !other.hasWorkingAbility(:SOULHEART)
+      other.pbIncreaseStatWithCause(PBStats::SPATK, 1, other, ability_name(other))
+    end
+    receive(battler, battler.pbPartner)
+  end
+
+  def self.receive(fainted, partner)
+    return if partner.equal?(fainted)
+    return unless partner.hasWorkingAbility(:RECEIVER) || partner.hasWorkingAbility(:POWEROFALCHEMY)
+    ability = fainted.ability
+    return if ability <= 0 || @receiver_blocked[ability]
+    partner.ability = ability
+    partner.battle.pbDisplay("¡#{partner.pbThis} ha copiado la habilidad #{PBAbilities.getName(ability)} " \
+                             "de #{fainted.pbThis(true)}!")
+    partner.pbAbilitiesOnSwitchIn(true)
+  end
+
+  def self.wimp_out(move, user, target, before)
+    return if user.equal?(target) || !target.hasWorkingAbility(:WIMPOUT)
+    return unless before * 2 > target.totalhp && target.hp * 2 <= target.totalhp
+    return if user.hasWorkingAbility(:SHEERFORCE) && move.addlEffect > 0
+    return if target.effects[PBEffects::Uturn] || target.effects[PBEffects::Roar]
+    battle = target.battle
+    if !battle.opponent && battle.pbIsOpposing?(target.index)
+      return if battle.cantescape || !battle.pbCanRun?(target.index)
+      activated(target)
+      battle.pbDisplay("¡#{target.pbThis} huyó del combate!")
+      battle.decision = 3
+      return
+    end
+    return unless battle.pbCanChooseNonActive?(target.index)
+    battle.battlers.each { |battler| battler.effects[PBEffects::Uturn] = false }
+    target.effects[PBEffects::Uturn] = true
+    activated(target)
+  end
+
+  def self.dance_move?(move)
+    @dance_moves[move.id]
+  end
+
+  def self.dance_tried(move)
+    return if @dance_frame.nil? || !@dance_frame.empty? || !dance_move?(move)
+    move.extend(DanceRecord) unless move.is_a?(DanceRecord)
+    move.z_danced = false
+    @dance_frame.push(move)
+  end
+
+  def self.semi_invulnerable?(battler)
+    return true if battler.effects[PBEffects::SkyDrop]
+    SEMI_INVULNERABLE.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
+  end
+
+  def self.dance(user, move, target_index)
+    battle = user.battle
+    target = target_index && target_index >= 0 ? battle.battlers[target_index] : nil
+    dancers = battle.battlers.select do |battler|
+      !battler.equal?(user) && battler.hasWorkingAbility(:DANCER) && !semi_invulnerable?(battler)
+    end
+    dancers.sort_by { |battler| [battler.speed, battler.index] }.each do |dancer|
+      break if battle.decision > 0
+      next if dancer.isFainted?
+      aim = target && target.pbIsOpposing?(dancer.index) && !user.pbIsOpposing?(dancer.index) ? target : user
+      activated(dancer)
+      dance_as_itself(dancer) { dancer.pbUseMoveSimple(move.id, -1, aim.index) }
+    end
+  end
+
+  def self.dance_as_itself(dancer)
+    effects = DANCE_SET_ASIDE.map { |name| getConst(PBEffects, name) }
+    kept = effects.map { |effect| dancer.effects[effect] }
+    current = dancer.currentMove
+    effects.each { |effect| dancer.effects[effect] = 0 }
+    begin
+      yield
+    ensure
+      effects.each_with_index { |effect, index| dancer.effects[effect] = kept[index] }
+      dancer.currentMove = current
+    end
+  end
+
   def self.install_hooks
     install_battle_hooks
     install_move_hooks
@@ -177,6 +290,59 @@ module ZAbilities
     install_status_hooks
     install_asleep_hooks
     install_stat_drop_hooks
+    install_knockout_hooks
+    install_dance_hooks
+  end
+
+  def self.install_knockout_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_after_hit, :pbEffectsAfterHit
+      def pbEffectsAfterHit(user, target, thismove, turneffects)
+        result = z_abilities_after_hit(user, target, thismove, turneffects)
+        ZAbilities.beast_boost(user, target, turneffects)
+        result
+      end
+
+      alias_method :z_abilities_faint, :pbFaint
+      def pbFaint(showMessage = true)
+        fainting = isFainted? && !@fainted
+        result = z_abilities_faint(showMessage)
+        ZAbilities.fainted(self) if fainting && @fainted
+        result
+      end
+
+      alias_method :z_abilities_against_target, :pbProcessMoveAgainstTarget
+      def pbProcessMoveAgainstTarget(thismove, user, target, *args)
+        before = target.hp
+        result = z_abilities_against_target(thismove, user, target, *args)
+        ZAbilities.wimp_out(thismove, user, target, before)
+        result
+      end
+    end
+  end
+
+  def self.install_dance_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_try_use_move, :pbTryUseMove
+      def pbTryUseMove(choice, thismove, turneffects)
+        result = z_abilities_try_use_move(choice, thismove, turneffects)
+        ZAbilities.dance_tried(thismove) if result
+        result
+      end
+
+      alias_method :z_abilities_dance_use_move, :pbUseMove
+      def pbUseMove(choice, specialusage = false)
+        frame = ZAbilities.dance_frame
+        ZAbilities.dance_frame = []
+        begin
+          z_abilities_dance_use_move(choice, specialusage)
+          danced = ZAbilities.dance_frame[0]
+        ensure
+          ZAbilities.dance_frame = frame
+        end
+        ZAbilities.dance(self, danced, choice[3]) if danced && danced.z_danced && !specialusage
+      end
+    end
   end
 
   def self.install_battle_hooks

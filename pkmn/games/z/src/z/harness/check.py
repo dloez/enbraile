@@ -2297,7 +2297,8 @@ end
 def scene.pbDisplayPausedMessage(msg)
   $z_check_log.push(msg.to_s)
 end
-[:pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+[:pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh,
+ :pbResetMoveIndex].each do |quiet|
   scene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
 end
 paused = $PokemonGlobal.pause_random_species
@@ -2569,6 +2570,126 @@ results["COMATOSE"] = [true, false].map do |held|
   read["log"] = $z_check_log.dup
   read
 end
+stage_names = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
+stages = lambda { |battler| stage_names.map { |name| battler.stages[getConst(PBStats, name)] } }
+knock = lambda do |made, user, target|
+  made.battlers[target].hp = 1
+  use.call(made, user, :TACKLE, target)
+  made.battlers[target].isFainted?
+end
+results["BEASTBOOST"] = [true, false].map do |held|
+  read = []
+  [[:SPDEF, :SPDEF], [:ATTACK, :SPEED]].each do |high, tie|
+    made = steady.call(snorlax, level)
+    user = made.battlers[0]
+    user.ability = held ? ability.call(:BEASTBOOST) : 0
+    user.attack = user.defense = user.spatk = user.spdef = user.speed = 100
+    user.send("#{high.to_s.downcase}=", 300)
+    user.send("#{tie.to_s.downcase}=", 300)
+    read.push([knock.call(made, 0, 1), stages.call(user)])
+  end
+  made = steady.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:BEASTBOOST) : 0
+  use.call(made, 0, :TACKLE, 1)
+  read.push([made.battlers[1].isFainted?, stages.call(made.battlers[0])])
+  read.push($z_check_log.dup)
+end
+results["SOULHEART"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[2]
+  holder.ability = held ? ability.call(:SOULHEART) : 0
+  read = [knock.call(made, 0, 1), holder.stages[PBStats::SPATK]]
+  made.battlers[0].hp = 0
+  made.battlers[0].pbFaint
+  read.push(holder.stages[PBStats::SPATK], made.battlers[3].stages[PBStats::SPATK], $z_check_log.dup)
+end
+results["RECEIVER"] = [:RECEIVER, :POWEROFALCHEMY, nil].map do |name|
+  read = []
+  [:INTIMIDATE, :WONDERGUARD].each do |copied|
+    made = steady.call(snorlax, level)
+    holder = made.battlers[2]
+    holder.ability = name ? ability.call(name) : 0
+    made.battlers[0].ability = ability.call(copied)
+    made.battlers[1].ability = ability.call(:LEVITATE)
+    made.battlers[0].hp = 0
+    made.battlers[0].pbFaint
+    made.battlers[1].hp = 0
+    made.battlers[1].pbFaint
+    read.push([holder.ability == 0 ? nil : getConstantName(PBAbilities, holder.ability),
+               made.battlers[3].stages[PBStats::ATTACK]])
+  end
+  read.push($z_check_log.dup)
+end
+cast = lambda do |made, user, move, target|
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.pp = -1
+  made.battlers[user].pbUseMove([1, -1, chosen, target], false)
+end
+results["DANCER"] = [true, false].map do |held|
+  read = {}
+  made = steady.call(snorlax, level)
+  made.battlers[2].ability = held ? ability.call(:DANCER) : 0
+  made.battlers[3].ability = held ? ability.call(:DANCER) : 0
+  cast.call(made, 1, :SWORDSDANCE, -1)
+  read["SWORDSDANCE"] = made.battlers.map { |battler| battler.stages[PBStats::ATTACK] }
+  fresh.call(made)
+  cast.call(made, 1, :FEATHERDANCE, 0)
+  read["FEATHERDANCE"] = made.battlers.map { |battler| battler.stages[PBStats::ATTACK] }
+  fresh.call(made)
+  made.battlers[1].stages[PBStats::ATTACK] = 6
+  cast.call(made, 1, :SWORDSDANCE, -1)
+  read["failed"] = made.battlers.map { |battler| battler.stages[PBStats::ATTACK] }
+  fresh.call(made)
+  made.battlers[2].effects[PBEffects::Outrage] = 2
+  made.battlers[2].currentMove = getConst(PBMoves, :THRASH)
+  made.battlers[3].effects[PBEffects::Encore] = 3
+  made.battlers[3].effects[PBEffects::EncoreIndex] = 0
+  made.battlers[3].effects[PBEffects::EncoreMove] = made.battlers[3].moves[0].id
+  cast.call(made, 1, :SWORDSDANCE, -1)
+  read["locked"] = made.battlers.map { |battler| battler.stages[PBStats::ATTACK] } +
+                   [made.battlers[2].effects[PBEffects::Outrage], made.battlers[3].effects[PBEffects::Encore]]
+  made.battlers[2].effects[PBEffects::Outrage] = 0
+  made.battlers[3].effects[PBEffects::Encore] = 0
+  fresh.call(made)
+  made.battlers[3].ability = 0
+  cast.call(made, 1, :PETALDANCE, 0)
+  read["PETALDANCE"] = [lost.call(made, 0) + lost.call(made, 2), lost.call(made, 1) + lost.call(made, 3),
+                        made.battlers[1].effects[PBEffects::Outrage], made.battlers[2].effects[PBEffects::Outrage]]
+  read["log"] = $z_check_log.dup
+  read
+end
+wimp = lambda do |held, wild, start, attacker_ability, move|
+  parties = [[], []]
+  (wild ? 5 : 6).times { |index| parties[index % 2].push(make.call(:SNORLAX, 50)) }
+  made = PokeBattle_Battle.new(scene, parties[0], parties[1], PokeBattle_Trainer.new("A", 1),
+                               wild ? nil : PokeBattle_Trainer.new("B", 1))
+  made.doublebattle = true
+  made.internalbattle = false
+  scene.pbStartBattle(made)
+  4.times do |index|
+    battler = made.battlers[index]
+    battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
+    battler.ability = 0
+    battler.item = 0
+  end
+  def made.pbRandom(x)
+    x - 1
+  end
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(:WIMPOUT) : 0
+  made.battlers[0].ability = attacker_ability ? ability.call(attacker_ability) : 0
+  holder.hp = (holder.totalhp * start).floor
+  $z_check_log = []
+  use.call(made, 0, move, 1)
+  hit = parties[1][0]
+  [holder.pokemonIndex, hit.hp * 2 <= hit.totalhp, made.decision, $z_check_log.dup]
+end
+results["WIMPOUT"] = [true, false].map do |held|
+  [wimp.call(held, false, 0.55, nil, :TACKLE), wimp.call(held, false, 0.45, nil, :TACKLE),
+   wimp.call(held, false, 1.0, nil, :TACKLE), wimp.call(held, false, 0.52, nil, :EMBER),
+   wimp.call(held, false, 0.52, :SHEERFORCE, :EMBER),
+   wimp.call(held, true, 0.55, nil, :TACKLE)]
+end
 bash = lambda do |move, uses, roll|
   made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
   target = made.battlers[1]
@@ -2787,6 +2908,76 @@ def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
+    held, plain = read["BEASTBOOST"]
+    unboosted = [0, 0, 0, 0, 0]
+    result.expect(
+        held[:3] == [[True, [0, 0, 0, 1, 0]], [True, [1, 0, 0, 0, 0]], [False, unboosted]]
+        and all(stages == unboosted for _, stages in plain[:3]),
+        f"BEASTBOOST: stages after a knockout with Special Defense highest {held[0][1]}, "
+        f"with Attack and Speed tied highest {held[1][1]}, after a hit that knocks nothing out {held[2][1]} "
+        f"(without it {[stages for _, stages in plain[:3]]}): {' / '.join(held[3])}",
+    )
+    held, plain = read["SOULHEART"]
+    result.expect(
+        held[:4] == [True, 1, 2, 0] and plain[:4] == [True, 0, 0, 0],
+        f"SOULHEART on the ally: Special Attack after a foe fainted {held[1]}, after its ally fainted too "
+        f"{held[2]}, the foe's {held[3]} (without it {plain[1]}, {plain[2]}): {' / '.join(held[4])}",
+    )
+    receiver, alchemy, plain = read["RECEIVER"]
+    for name, rows in (("RECEIVER", receiver), ("POWEROFALCHEMY", alchemy)):
+        result.expect(
+            rows[0] == ["INTIMIDATE", -1] and rows[1] == [name, 0],
+            f"{name}: after its ally with Intimidate fainted and then a foe with Levitate it holds "
+            f"{rows[0][0]}, the other foe's Attack {rows[0][1]}; after an ally with Wonder Guard {rows[1][0]} "
+            f"({rows[1][1]}): {' / '.join(rows[2])}",
+        )
+    result.expect(
+        plain[:2] == [[None, 0], [None, 0]],
+        f"without either: the ally holds {plain[0][0]} and {plain[1][0]}",
+    )
+    held, plain = read["DANCER"]
+    result.expect(
+        held["SWORDSDANCE"] == [0, 2, 2, 2]
+        and held["FEATHERDANCE"] == [-4, -2, 0, 0]
+        and held["failed"] == [0, 6, 0, 0]
+        and held["locked"] == [0, 2, 2, 2, 2, 3]
+        and held["PETALDANCE"][0] > 0
+        and held["PETALDANCE"][1] > 0
+        and held["PETALDANCE"][2] > 0
+        and held["PETALDANCE"][3] == 0
+        and plain["SWORDSDANCE"] == [0, 2, 0, 0]
+        and plain["FEATHERDANCE"] == [-2, 0, 0, 0]
+        and plain["PETALDANCE"][1] == 0,
+        f"DANCER on the foe's ally and the holder's: Attack stages after the foe's Swords Dance "
+        f"{held['SWORDSDANCE']}, its Feather Dance on battler 0 {held['FEATHERDANCE']}, a Swords Dance that "
+        f"fails at +6 {held['failed']}, with one dancer locked into Thrash and the other Encored, "
+        f"stages and the lock and Encore after {held['locked']} (without it {plain['SWORDSDANCE']}, {plain['FEATHERDANCE']}); "
+        f"Petal Dance: damage to the holders' side and to the foe's {held['PETALDANCE'][:2]}, the foe's and the "
+        f"dancer's lock {held['PETALDANCE'][2:]} (without it {plain['PETALDANCE']}): {' / '.join(held['log'])}",
+    )
+    held, plain = read["WIMPOUT"]
+    labels = (
+        "from above half",
+        "from below half",
+        "from full HP",
+        "from Ember",
+        "from Sheer Force's Ember",
+        "wild, from above half",
+    )
+    wanted = [(2, True, 0), (0, True, 0), (0, False, 0), (2, True, 0), (0, True, 0), (0, True, 3)]
+
+    unmoved = [(0, True, 0), (0, True, 0), (0, False, 0), (0, True, 0), (0, True, 0), (0, True, 0)]
+    for label, row, plain_row, want, plain_want in zip(
+        labels, held, plain, wanted, unmoved, strict=True
+    ):
+        result.expect(
+            tuple(row[:3]) == want and tuple(plain_row[:3]) == plain_want,
+            f"WIMPOUT {label}: party slot, at or below half, decision {row[:3]} "
+            f"(without it {plain_row[:3]}): {' / '.join(row[3])}",
+        )
+
+
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
     chance = move["effect_chance"]
@@ -2996,6 +3187,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_effects(result, read)
     check_ability_damage(result, read)
     check_ability_battle(result, read)
+    check_ability_knockout(result, read)
     check_ability_flinch(result, read)
 
 

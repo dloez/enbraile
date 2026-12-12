@@ -62,7 +62,11 @@ for (const move of dex.moves.all()) {
     priority: move.priority,
   });
 }
-process.stdout.write(JSON.stringify({species, moves}));
+const flagged = (all, flag) =>
+  all.filter((entry) => entry.num > 0 && entry.flags[flag]).map((entry) => ({name: entry.name, gen: entry.gen}));
+const dance = flagged(dex.moves.all(), "dance");
+const noreceiver = flagged(dex.abilities.all(), "noreceiver");
+process.stdout.write(JSON.stringify({species, moves, dance, noreceiver}));
 """
 LAST_GENERATION = 7
 LAST_VERSION_GROUP = 18
@@ -247,16 +251,10 @@ ADDED_ABILITIES = frozenset(
 ABSENT_ABILITIES = frozenset(
     {
         "battle-bond",
-        "beast-boost",
-        "dancer",
         "power-construct",
-        "power-of-alchemy",
         "rks-system",
-        "receiver",
         "schooling",
         "shields-down",
-        "soul-heart",
-        "wimp-out",
     }
 )
 STONE_CATEGORY = "mega-stones"
@@ -962,6 +960,60 @@ def build_moves(pbs: Path, scripts: Path, report: Reporter) -> list[dict[str, An
     return entries
 
 
+def flagged_symbols(
+    flagged: list[dict[str, Any]],
+    z_symbols: set[str],
+    official: set[str],
+    absent: set[str],
+    unresolved: list[str],
+) -> tuple[list[str], list[str]]:
+    found: list[str] = []
+    lacked: list[str] = []
+    for entry in flagged:
+        symbol = NOT_ALPHANUMERIC.sub("", entry["name"].upper())
+        if entry["gen"] <= LAST_GENERATION and showdown_id(entry["name"]) in absent:
+            lacked.append(entry["name"])
+        elif entry["gen"] <= LAST_GENERATION and symbol not in official:
+            unresolved.append(entry["name"])
+        elif symbol in z_symbols:
+            found.append(symbol)
+        else:
+            lacked.append(entry["name"])
+    return sorted(found), lacked
+
+
+def build_flagged(
+    pbs: Path, report: Reporter, abilities: list[str], moves: list[dict[str, Any]]
+) -> tuple[list[str], list[str]]:
+    showdown = read_showdown([])
+    unresolved: list[str] = []
+    dance, no_dance = flagged_symbols(
+        showdown["dance"],
+        {row[1] for row in parse_rows(pbs / "moves.txt")},
+        {move["move"] for move in moves},
+        {showdown_id(move["identifier"]) for move in official_moves().values()}
+        - {showdown_id(move["official"]) for move in moves},
+        unresolved,
+    )
+    blocked, no_blocked = flagged_symbols(
+        showdown["noreceiver"],
+        {row[1] for row in parse_rows(pbs / "abilities.txt")} | set(abilities),
+        set(abilities),
+        {showdown_id(name) for name in ABSENT_ABILITIES},
+        unresolved,
+    )
+    if unresolved:
+        raise OfficialDataError(f"unresolved: @pkmn/dex flagged {', '.join(unresolved)}")
+    report(
+        f"{len(dance)} dance moves for Dancer: {', '.join(dance)}; Z lacks: {', '.join(no_dance)}"
+    )
+    report(
+        f"{len(blocked)} abilities Receiver and Power of Alchemy do not copy: {', '.join(blocked)}; "
+        f"Z lacks: {', '.join(no_blocked)}"
+    )
+    return dance, blocked
+
+
 def mega_handlers(scripts: Path) -> dict[str, set[tuple[str, int]]]:
     givers: dict[str, set[tuple[str, int]]] = defaultdict(set)
     for name in MEGA_SCRIPTS:
@@ -1040,6 +1092,8 @@ def data_text(data: dict[str, Any]) -> str:
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ],\n'
+        f' "dance_moves": {json.dumps(data["dance_moves"])},\n'
+        f' "receiver_blocked": {json.dumps(data["receiver_blocked"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
         f' "legendaries": {json.dumps(data["legendaries"])}\n}}\n'
     )
@@ -1048,14 +1102,19 @@ def data_text(data: dict[str, Any]) -> str:
 def build(report: Reporter) -> dict[str, Any]:
     added, max_value = added_abilities(DEFAULT_PBS)
     species = build_species(DEFAULT_PBS, report, added)
+    abilities = build_abilities(DEFAULT_PBS, report, added)
+    moves = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
+    dance, blocked = build_flagged(DEFAULT_PBS, report, abilities, moves)
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
         "species": species,
-        "abilities": build_abilities(DEFAULT_PBS, report, added),
+        "abilities": abilities,
         "ability_max_value": max_value,
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
-        "moves": build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report),
+        "moves": moves,
+        "dance_moves": dance,
+        "receiver_blocked": blocked,
         "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),
         "legendaries": build_legendaries(DEFAULT_PBS, report),
     }
