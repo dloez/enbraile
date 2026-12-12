@@ -21,6 +21,13 @@ module ZAbilities
   BEAST_BOOST_STATS = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   DANCE_SET_ASIDE = [:TwoTurnAttack, :HyperBeam, :Outrage, :Rollout, :Uproar, :Bide, :Encore]
+  SCHOOLING_LEVEL = 20
+  SCHOOL_FORM = 1
+  METEOR_FORM = 0
+  CORE_FORMS = 7
+  ASH_FORM = 3
+  ASH_SHURIKEN_POWER = 20
+  ASH_SHURIKEN_HITS = 3
 
   @names = {}
   @descriptions = {}
@@ -30,6 +37,7 @@ module ZAbilities
   @dance_frame = nil
   @dance_moves = {}
   @receiver_blocked = {}
+  @cores = {}
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -154,6 +162,76 @@ module ZAbilities
 
   def self.comatose?(battler)
     !battler.isFainted? && battler.hasWorkingAbility(:COMATOSE)
+  end
+
+  def self.status_immune?(battler)
+    comatose?(battler) || meteor?(battler)
+  end
+
+  def self.form_holder?(battler, species, ability)
+    return false if battler.isFainted? || battler.effects[PBEffects::Transform]
+    isConst?(battler.species, PBSpecies, species) && battler.hasWorkingAbility(ability)
+  end
+
+  def self.meteor?(battler)
+    form_holder?(battler, :MINIOR, :SHIELDSDOWN) && battler.form == METEOR_FORM
+  end
+
+  def self.change_form(battler, form)
+    return if battler.form == form
+    battler.form = form
+    battler.pbUpdate(false)
+    battler.battle.scene.pbChangePokemon(battler, battler.pokemon)
+    battler.battle.pbDisplay("¡#{battler.pbThis} se ha transformado!")
+  end
+
+  def self.core_form(pokemon)
+    form = pokemon.form
+    return form if form >= 1 && form <= CORE_FORMS
+    @cores[pokemon.__id__] || 1 + pokemon.personalID % CORE_FORMS
+  end
+
+  def self.change_by_hp(battler)
+    if form_holder?(battler, :WISHIWASHI, :SCHOOLING) && battler.level >= SCHOOLING_LEVEL
+      change_form(battler, battler.hp * 4 > battler.totalhp ? SCHOOL_FORM : 0)
+    end
+    return unless form_holder?(battler, :MINIOR, :SHIELDSDOWN)
+    core = core_form(battler.pokemon)
+    @cores[battler.pokemon.__id__] = core
+    change_form(battler, battler.hp * 2 > battler.totalhp ? METEOR_FORM : core)
+  end
+
+  def self.reset_form(battler)
+    pokemon = battler.pokemon
+    return if pokemon.nil? || battler.effects[PBEffects::Transform]
+    if isConst?(battler.species, PBSpecies, :WISHIWASHI) && battler.form == SCHOOL_FORM
+      battler.form = 0
+    elsif isConst?(battler.species, PBSpecies, :MINIOR) && battler.form == METEOR_FORM
+      battler.form = core_form(pokemon)
+    end
+  end
+
+  def self.battle_bond(user, target)
+    return unless target.isFainted? && form_holder?(user, :GRENINJA, :BATTLEBOND) && user.form == 0
+    battle = user.battle
+    return if battle.pbAllFainted?(battle.pbOpposingParty(user.index))
+    activated(user)
+    change_form(user, ASH_FORM)
+    bonded = battle.instance_variable_get(:@z_bonded) || battle.instance_variable_set(:@z_bonded, {})
+    bonded[user.pokemon.__id__] = user.ability
+  end
+
+  def self.keep_bond(battler)
+    pokemon = battler.pokemon
+    return if pokemon.nil? || battler.effects[PBEffects::Transform] || battler.form != ASH_FORM
+    bonded = battler.battle.instance_variable_get(:@z_bonded)
+    ability = bonded && bonded[pokemon.__id__]
+    battler.ability = ability if ability
+  end
+
+  def self.ash_shuriken?(move, attacker)
+    isConst?(move.id, PBMoves, :WATERSHURIKEN) && form_holder?(attacker, :GRENINJA, :BATTLEBOND) &&
+      attacker.form == ASH_FORM
   end
 
   def self.metal_body?(battler, attacker)
@@ -292,6 +370,53 @@ module ZAbilities
     install_stat_drop_hooks
     install_knockout_hooks
     install_dance_hooks
+    install_form_hooks
+  end
+
+  def self.install_form_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_switch_in, :pbAbilitiesOnSwitchIn
+      def pbAbilitiesOnSwitchIn(onactive)
+        result = z_abilities_switch_in(onactive)
+        ZAbilities.change_by_hp(self) if onactive
+        result
+      end
+
+      alias_method :z_abilities_reset_form, :pbResetForm
+      def pbResetForm
+        ZAbilities.reset_form(self)
+        result = z_abilities_reset_form
+        ZAbilities.keep_bond(self)
+        result
+      end
+
+      alias_method :z_abilities_initialize, :pbInitialize
+      def pbInitialize(pkmn, index, batonpass)
+        result = z_abilities_initialize(pkmn, index, batonpass)
+        ZAbilities.keep_bond(self)
+        result
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_abilities_end_of_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        result = z_abilities_end_of_round
+        @battlers.each { |battler| ZAbilities.change_by_hp(battler) } if @decision == 0
+        result
+      end
+    end
+    PokeBattle_Move_0C0.class_eval do
+      alias_method :z_abilities_num_hits, :pbNumHits
+      def pbNumHits(attacker)
+        return ZAbilities::ASH_SHURIKEN_HITS if ZAbilities.ash_shuriken?(self, attacker)
+        z_abilities_num_hits(attacker)
+      end
+
+      def pbBaseDamage(basedmg, attacker, opponent)
+        return ZAbilities::ASH_SHURIKEN_POWER if ZAbilities.ash_shuriken?(self, attacker)
+        super
+      end
+    end
   end
 
   def self.install_knockout_hooks
@@ -300,6 +425,7 @@ module ZAbilities
       def pbEffectsAfterHit(user, target, thismove, turneffects)
         result = z_abilities_after_hit(user, target, thismove, turneffects)
         ZAbilities.beast_boost(user, target, turneffects)
+        ZAbilities.battle_bond(user, target)
         result
       end
 
@@ -445,7 +571,7 @@ module ZAbilities
     PokeBattle_Battler.class_eval do
       alias_method original, name
       define_method(name) do |*args|
-        if ZAbilities.comatose?(self)
+        if ZAbilities.status_immune?(self)
           @battle.pbDisplay("No afecta a #{pbThis(true)}...") if speaks && args[1]
           return false
         end

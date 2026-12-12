@@ -2298,7 +2298,7 @@ def scene.pbDisplayPausedMessage(msg)
   $z_check_log.push(msg.to_s)
 end
 [:pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh,
- :pbResetMoveIndex].each do |quiet|
+ :pbResetMoveIndex, :pbChangePokemon].each do |quiet|
   scene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
 end
 paused = $PokemonGlobal.pause_random_species
@@ -2719,6 +2719,86 @@ bash = lambda do |move, uses, roll|
 end
 results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {uses}, nil), bash.call(:DOUBLEIRONBASH, {forced}, :low),
                              bash.call(:DOUBLEIRONBASH, {forced}, :high), bash.call(:DOUBLEKICK, {forced}, :low)]
+form_read = lambda do |battler|
+  [battler.form, battler.pokemon.form, battler.attack,
+   battler.ability == 0 ? nil : getConstantName(PBAbilities, battler.ability)]
+end
+form_case = lambda do |species, level_value, name, form|
+  made = steady.call([species, :SNORLAX, :SNORLAX, :SNORLAX], [level_value, 50, 50, 50])
+  holder = made.battlers[0]
+  holder.form = form
+  holder.pbUpdate(false)
+  holder.ability = name ? ability.call(name) : 0
+  [made, holder]
+end
+round = lambda do |made, holder, fraction|
+  holder.hp = (holder.totalhp * fraction).floor
+  made.pbEndOfRoundPhase
+  form_read.call(holder)
+end
+results["SCHOOLING"] = [[:WISHIWASHI, 50, :SCHOOLING], [:WISHIWASHI, 50, nil], [:WISHIWASHI, 19, :SCHOOLING],
+                        [:SNORLAX, 50, :SCHOOLING]].map do |species, level_value, name|
+  made, holder = form_case.call(species, level_value, name, 0)
+  read = [form_read.call(holder)]
+  holder.pbAbilitiesOnSwitchIn(true)
+  read.push(form_read.call(holder))
+  read.push(round.call(made, holder, 0.25))
+  read.push(round.call(made, holder, 0.3))
+  holder.pbResetForm
+  read.push([holder.form, holder.pokemon.form])
+  read.push($z_check_log.dup)
+end
+status_after = lambda do |made, holder, move|
+  holder.status = 0
+  use.call(made, 1, move, 0)
+  holder.status
+end
+results["SHIELDSDOWN"] = [[:MINIOR, :SHIELDSDOWN, 3], [:MINIOR, nil, 3], [:SNORLAX, :SHIELDSDOWN, 0],
+                          [:MINIOR, :SHIELDSDOWN, 0]].map do |species, name, form|
+  made, holder = form_case.call(species, 50, name, form)
+  read = [form_read.call(holder)]
+  holder.pbAbilitiesOnSwitchIn(true)
+  read.push(form_read.call(holder))
+  read.push([:THUNDERWAVE, :SPORE, :TOXIC].map { |move| status_after.call(made, holder, move) })
+  read.push(round.call(made, holder, 0.5))
+  read.push(status_after.call(made, holder, :THUNDERWAVE))
+  holder.status = 0
+  read.push(round.call(made, holder, 0.51))
+  holder.pbResetForm
+  read.push([holder.form, holder.pokemon.form, 1 + holder.pokemon.personalID % 7])
+  read.push($z_check_log.dup)
+end
+shuriken = lambda do |made, user|
+  $z_check_hits = 0
+  made.battlers[1].hp = made.battlers[1].totalhp
+  use.call(made, user, :WATERSHURIKEN, 1)
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :WATERSHURIKEN)))
+  [$z_check_hits, move.pbBaseDamage(move.basedamage, made.battlers[user], made.battlers[1])]
+end
+results["BATTLEBOND"] = [[:GRENINJA, :BATTLEBOND, true], [:GRENINJA, nil, true], [:SNORLAX, :BATTLEBOND, true],
+                         [:GRENINJA, :BATTLEBOND, false]].map do |species, name, foes_left|
+  made, holder = form_case.call(species, 50, name, 0)
+  def made.pbJudgeCheckpoint(attacker, move = 0)
+    $z_check_hits += 1
+  end
+  read = [form_read.call(holder), shuriken.call(made, 0)]
+  made.battlers[3].hp = 0 unless foes_left
+  read.push(knock.call(made, 0, 1))
+  read.push(form_read.call(holder))
+  read.push(shuriken.call(made, 0))
+  holder.pbResetForm
+  read.push(form_read.call(holder))
+  holder.pbInitialize(holder.pokemon, 0, false)
+  read.push(form_read.call(holder), shuriken.call(made, 0))
+  holder.pokemon.makeUnmega
+  read.push(holder.pokemon.form)
+  read.push($z_check_log.dup)
+end
+results["RKSSYSTEM"] = [true, false].map do |held|
+  made, holder = form_case.call(:SILVALLY, 50, held ? :RKSSYSTEM : nil, 0)
+  holder.pbAbilitiesOnSwitchIn(true)
+  [holder.form, getConstantName(PBTypes, holder.type1), getConstantName(PBTypes, holder.type2)]
+end
 results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, description|
   [name, getConst(PBAbilities, name), PBAbilities.getName(id), pbGetMessage(MessageTypes::AbilityDescs, id)]
 end
@@ -2978,6 +3058,106 @@ def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_ability_forms(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep, paralysis, poison = read["statuses"]
+    held, plain, young, other = read["SCHOOLING"]
+    start, entered, low, high, reset, log = held
+    result.expect(
+        start[:2] == [0, 0]
+        and entered[:2] == [1, 1]
+        and entered[2] > start[2]
+        and entered[3] == "SCHOOLING"
+        and low[:2] == [0, 0]
+        and low[3] == "SCHOOLING"
+        and high[:2] == [1, 1]
+        and reset == [0, 0],
+        f"SCHOOLING on a level-50 Wishiwashi: form, its Pokémon's form, Attack and ability at the start "
+        f"{start}, after its switch-in {entered}, after a round at a quarter of its HP {low}, at 30% {high}, "
+        f"after its form is reset {reset}: {' / '.join(log)}",
+    )
+    for label, rows in (
+        ("a Wishiwashi without it", plain),
+        ("a level-19 Wishiwashi", young),
+        ("a Snorlax with it", other),
+    ):
+        forms = [row[0] for row in rows[:4]] + [rows[4][0]]
+        result.expect(forms == [0] * 5, f"SCHOOLING, {label}: forms {forms}")
+    held, plain, other, meteor = read["SHIELDSDOWN"]
+    start, entered, statuses, low, low_status, high, reset, log = held
+    result.expect(
+        start[:2] == [3, 3]
+        and entered[:2] == [0, 0]
+        and entered[2] < start[2]
+        and entered[3] == "SHIELDSDOWN"
+        and statuses == [0, 0, 0]
+        and low[:2] == [3, 3]
+        and low[3] == "SHIELDSDOWN"
+        and low_status == paralysis
+        and high[:2] == [0, 0]
+        and reset[:2] == [3, 3],
+        f"SHIELDSDOWN on a Minior in form 3: form, its Pokémon's form, Attack and ability at the start "
+        f"{start}, after its switch-in {entered}, status after Thunder Wave, Spore and Toxic {statuses}, "
+        f"after a round at half its HP {low}, then Thunder Wave {low_status}, after a round at 51% {high}, "
+        f"after its form is reset {reset[:2]}: {' / '.join(log)}",
+    )
+    for label, rows, form in (("a Minior without it", plain, 3), ("a Snorlax with it", other, 0)):
+        forms = [rows[0][0], rows[1][0], rows[3][0], rows[5][0], rows[6][0]]
+        result.expect(
+            forms == [form] * 5 and rows[2] == [paralysis, sleep, poison] and rows[4] == paralysis,
+            f"SHIELDSDOWN, {label}: forms {forms}, status after Thunder Wave, Spore and Toxic {rows[2]}, "
+            f"after Thunder Wave at half HP {rows[4]}",
+        )
+    core = meteor[6][2]
+    result.expect(
+        meteor[1][0] == 0
+        and meteor[2] == [0, 0, 0]
+        and meteor[3][:2] == [core, core]
+        and meteor[6][:2] == [core, core]
+        and 1 <= core <= 7,
+        f"SHIELDSDOWN on a Minior in form 0: form after its switch-in {meteor[1][0]}, statuses {meteor[2]}, "
+        f"form at half HP {meteor[3][:2]} and after its reset {meteor[6][:2]}, its personality's core {core}",
+    )
+    held, plain, other, last = read["BATTLEBOND"]
+    start, before, knocked, ash, after, reset, back, again, unmega, log = held
+    result.expect(
+        knocked
+        and ash[:2] == [3, 3]
+        and ash[2] > start[2]
+        and ash[3] == "BATTLEBOND"
+        and before == [5, 15]
+        and after == [3, 20]
+        and reset[0] == 3
+        and reset[3] == "BATTLEBOND"
+        and back[0] == 3
+        and back[3] == "BATTLEBOND"
+        and again == [3, 20]
+        and unmega == 0,
+        f"BATTLEBOND on Greninja: Water Shuriken's hits and power before {before}, a knockout {knocked}, "
+        f"then form, its Pokémon's form, Attack and ability {ash} (from {start}), Water Shuriken {after}, "
+        f"after a reset {reset}, sent in again {back} with Water Shuriken {again}, "
+        f"form after Z's un-Mega {unmega}: {' / '.join(log)}",
+    )
+    for label, rows in (
+        ("a Greninja without it", plain),
+        ("a Snorlax with it", other),
+        ("Greninja knocking out the foe's last Pokémon", last),
+    ):
+        result.expect(
+            rows[2]
+            and rows[3][0] == 0
+            and rows[1] == [5, 15]
+            and rows[4] == [5, 15]
+            and rows[7] == [5, 15],
+            f"BATTLEBOND, {label}: a knockout {rows[2]}, form {rows[3][0]}, Water Shuriken before and "
+            f"after {rows[1]}, {rows[4]}",
+        )
+    held, plain = read["RKSSYSTEM"]
+    result.expect(
+        held == [0, "NORMAL", "NORMAL"] and plain == held,
+        f"RKSSYSTEM on Silvally, with no Memory in the game: form and types {held} (without it {plain})",
+    )
+
+
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
     chance = move["effect_chance"]
@@ -3188,6 +3368,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_damage(result, read)
     check_ability_battle(result, read)
     check_ability_knockout(result, read)
+    check_ability_forms(result, read)
     check_ability_flinch(result, read)
 
 

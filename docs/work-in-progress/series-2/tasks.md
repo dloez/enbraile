@@ -2,25 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Add the official abilities that change form
-
-Schooling, Shields Down, RKS System and Battle Bond work in the game as in Gen 7, so Wishiwashi, Minior, Silvally and Ash-Greninja get their official lists and forms ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
-
-**Do:**
-- [ ] Have the build write Wishiwashi's School form and Minior's Core forms from PokeAPI (Z has their sprites, `746_1` and `774_1`–`13`, but no form data), paired in `official.py`, so their stats and types come from the data file.
-- [ ] Add the four as preloaded Ruby in `ruby/z_abilities.rb` on the reserved ids: Schooling and Shields Down switching form at a quarter or half HP, RKS System's type from a held Memory (Z has none, so Silvally stays Normal), Battle Bond turning Ash-Greninja on a knockout; decide and record how each acts when Z's random abilities give it to another species, as Z's blacklist keeps Zen Mode, Stance Change and Disguise out of the draw.
-- [ ] Take them off `ABSENT_ABILITIES` and rebuild `data/official.json`; update Package Design from the build's report.
-- [ ] Add each effect to `z check abilities`.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`, `z check screens`, `z check draw`, `z check random-pools` and `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities`, the build's form pairing (`FORMS`, `ABSENT_FORMS` in `official.py`) and the `abilities` check's in-memory battle.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Close what still cannot match official Gen 7
 
 Everything the game plays is to match the official Gen 7 data (owner, 2026-12-11 and 2026-12-12), and Package Design lists what still does not ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)): Comatose is not hurt by Nightmare or Bad Dreams, is not announced on switch-in and is still changed by Gastro Acid, Skill Swap, Role Play, Entrainment, Simple Beam, Worry Seed and Trace; Battery multiplies by 1.3, not 5325/4096; Stench adds its flinch to Double Iron Bash; Metronome still picks moves outside the official Gen 1–7 ones; Eviolite and Super Eviolite still boost a species whose only evolutions the package blocks (Z's `082_PokeBattle_Move.rb:792`, `1330`, `1341`; `080_PokeBattle_Battler.rb:814`).
@@ -38,7 +19,6 @@ Everything the game plays is to match the official Gen 7 data (owner, 2026-12-11
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-**After:** Add the official abilities that change form
 
 ## Build each player's game on the site
 
@@ -316,4 +296,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Close what still cannot match official Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Close what still cannot match official Gen 7

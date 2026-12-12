@@ -44,6 +44,7 @@ for (const names of asked) {
         types: found.types,
         stats: found.baseStats,
         abilities: found.abilities,
+        battleOnly: Boolean(found.battleOnly),
       };
       break;
     }
@@ -176,6 +177,14 @@ FORMS = {
     "diancie-mega": ("DIANCIE", 1),
     "hoopa-unbound": ("HOOPA", 1),
     "lycanroc-midnight": ("LYCANROC", 1),
+    "wishiwashi-school": ("WISHIWASHI", 1),
+    "minior-red": ("MINIOR", 1),
+    "minior-orange": ("MINIOR", 2),
+    "minior-yellow": ("MINIOR", 3),
+    "minior-green": ("MINIOR", 4),
+    "minior-blue": ("MINIOR", 5),
+    "minior-indigo": ("MINIOR", 6),
+    "minior-violet": ("MINIOR", 7),
 }
 ABSENT_FORMS = frozenset(
     {
@@ -201,8 +210,6 @@ ABSENT_FORMS = frozenset(
         "oricorio-pau",
         "oricorio-sensu",
         "lycanroc-dusk",
-        "wishiwashi-school",
-        "minior-red",
         "necrozma-dusk",
         "necrozma-dawn",
         "necrozma-ultra",
@@ -248,15 +255,7 @@ ADDED_ABILITIES = frozenset(
         "wimp-out",
     }
 )
-ABSENT_ABILITIES = frozenset(
-    {
-        "battle-bond",
-        "power-construct",
-        "rks-system",
-        "schooling",
-        "shields-down",
-    }
-)
+ABSENT_ABILITIES = frozenset({"power-construct"})
 STONE_CATEGORY = "mega-stones"
 STONE_ALIASES = {
     "manectite": "MANECTRITA",
@@ -547,7 +546,12 @@ def build_species(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> l
             unresolved.append(f"form {identifier} (no Z form paired, not known absent)")
 
     taken = take_showdown_species(
-        pokemon, paired, species_name, official_ability, types, stats, abilities, unresolved
+        pokemon,
+        paired,
+        species_name,
+        official_ability,
+        (types, stats, abilities, form_flags),
+        unresolved,
     )
 
     absent_abilities: dict[str, list[str]] = defaultdict(list)
@@ -604,7 +608,9 @@ def build_species(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> l
     ]
 
     def left_out(names: list[str]) -> str:
-        return "; ".join(f"{name} ({', '.join(absent_abilities[name])})" for name in names)
+        return (
+            "; ".join(f"{name} ({', '.join(absent_abilities[name])})" for name in names) or "none"
+        )
 
     report(
         f"{len(entries)} species-forms; abilities Z lacks left out of: {left_out(lost)}; "
@@ -695,11 +701,15 @@ def take_showdown_species(
     paired: dict[str, tuple[str, int]],
     species_name: dict[str, str],
     official_ability: dict[str, str],
-    types: dict[str, list[str]],
-    stats: dict[str, list[int]],
-    abilities: dict[str, dict[int, tuple[str | None, bool]]],
+    values: tuple[
+        dict[str, list[str]],
+        dict[str, list[int]],
+        dict[str, dict[int, tuple[str | None, bool]]],
+        dict[str, tuple[bool, bool]],
+    ],
     unresolved: list[str],
 ) -> list[str]:
+    types, stats, abilities, form_flags = values
     asked: list[list[str]] = []
     for owner in paired:
         row = pokemon[owner]
@@ -748,6 +758,10 @@ def take_showdown_species(
                 f"{ability_names(own_slots.values())}"
             )
             abilities[owner] = own_slots
+        battle_only, mega = form_flags[owner]
+        if found["battleOnly"] != battle_only:
+            taken.append(f"{identifier} battle-only {battle_only} to {found['battleOnly']}")
+            form_flags[owner] = (found["battleOnly"], mega)
     return taken
 
 
