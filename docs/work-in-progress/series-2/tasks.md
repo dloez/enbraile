@@ -2,23 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Switch Wimp Out on indirect damage as official Gen 7
-
-Part of closing [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match) (owner, 2026-12-11 and 2026-12-12). Wimp Out switches only on a hit from another Pokémon's move: officially recoil, Life Orb, weather, poison, burn, entry hazards and the other indirect damage that takes the holder to half set it off too, but Z deals each in its own place, many in the end-of-round phase, where no switch of the move's kind runs.
-
-**Do:**
-- [ ] Have every indirect damage that takes a Wimp Out holder from above half to half or below switch it out (or a wild one flee) as Showdown plays it in Gen 7, at the point Showdown does.
-- [ ] Add `z check abilities` cases for recoil, Life Orb, weather, poison or burn and an entry hazard, and take the item out of What Still Cannot Match.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities.wimp_out` and the `WIMPOUT` case.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Draw Minior's Core forms with sprites made from the shiny ones
 
 Pokémon Z ships no sprite for a plain Minior's Core forms: `Graphics/Battlers/` holds only the shiny `774s_1`–`13` (front) and `774sb_1`, `774sb_7`–`13` (back), so a plain Minior in a Core draws the Meteor's `774.png` ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). The owner wants sprites made for them, an exact match not being needed (2026-12-12), and allows graphics the install generates from the game's own files ([`pkmn/games/z/CLAUDE.md`](../../../pkmn/games/z/CLAUDE.md)).
@@ -331,4 +314,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Switch Wimp Out on indirect damage as official Gen 7; Draw Minior's Core forms with sprites made from the shiny ones; Find where Z's own effects of official abilities and moves differ from Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Draw Minior's Core forms with sprites made from the shiny ones; Find where Z's own effects of official abilities and moves differ from Gen 7

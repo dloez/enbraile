@@ -2928,7 +2928,7 @@ results["DANCER"] = [true, false].map do |held|
   read["log"] = $z_check_log.dup
   read
 end
-wimp = lambda do |held, wild, start, attacker_ability, move|
+wimp = lambda do |held, wild, start, act|
   parties = [[], []]
   (wild ? 5 : 6).times { |index| parties[index % 2].push(make.call(:SNORLAX, 50)) }
   made = PokeBattle_Battle.new(scene, parties[0], parties[1], PokeBattle_Trainer.new("A", 1),
@@ -2947,18 +2947,62 @@ wimp = lambda do |held, wild, start, attacker_ability, move|
   end
   holder = made.battlers[1]
   holder.ability = held ? ability.call(:WIMPOUT) : 0
-  made.battlers[0].ability = attacker_ability ? ability.call(attacker_ability) : 0
   holder.hp = (holder.totalhp * start).floor
   $z_check_log = []
-  use.call(made, 0, move, 1)
-  hit = parties[1][0]
+  hit = act.call(made, holder, parties[1]) || parties[1][0]
   [holder.pokemonIndex, hit.hp * 2 <= hit.totalhp, made.decision, $z_check_log.dup]
 end
+hit_by = lambda do |attacker_ability, move|
+  lambda do |made, holder, party|
+    made.battlers[0].ability = attacker_ability ? ability.call(attacker_ability) : 0
+    use.call(made, 0, move, 1)
+    nil
+  end
+end
+own_move = lambda do |held_item, move|
+  lambda do |made, holder, party|
+    holder.item = held_item ? item.call(held_item) : 0
+    use.call(made, 1, move, 0)
+    nil
+  end
+end
+round_end = lambda do |setup|
+  lambda do |made, holder, party|
+    setup.call(made, holder)
+    made.pbEndOfRoundPhase
+    nil
+  end
+end
+sandstorm = round_end.call(lambda do |made, holder|
+  made.weather = PBWeather::SANDSTORM
+  made.weatherduration = 5
+end)
+poisoned = round_end.call(lambda do |made, holder|
+  holder.status = PBStatuses::POISON
+  holder.statusCount = 0
+end)
+rocks = lambda do |made, holder, party|
+  entering = party[2]
+  wimp_id = holder.ability
+  (class << entering; self; end).send(:define_method, :ability) { wimp_id }
+  entering.hp = (entering.totalhp * holder.hp / holder.totalhp.to_f).floor
+  holder.hp = holder.totalhp
+  holder.pbOwnSide.effects[PBEffects::StealthRock] = true
+  made.pbRecallAndReplace(1, 2, 2)
+  made.battlers[1].pbAbilitiesOnSwitchIn(true)
+  entering
+end
 results["WIMPOUT"] = [true, false].map do |held|
-  [wimp.call(held, false, 0.55, nil, :TACKLE), wimp.call(held, false, 0.45, nil, :TACKLE),
-   wimp.call(held, false, 1.0, nil, :TACKLE), wimp.call(held, false, 0.52, nil, :EMBER),
-   wimp.call(held, false, 0.52, :SHEERFORCE, :EMBER),
-   wimp.call(held, true, 0.55, nil, :TACKLE)]
+  [wimp.call(held, false, 0.55, hit_by.call(nil, :TACKLE)), wimp.call(held, false, 0.45, hit_by.call(nil, :TACKLE)),
+   wimp.call(held, false, 1.0, hit_by.call(nil, :TACKLE)), wimp.call(held, false, 0.52, hit_by.call(nil, :EMBER)),
+   wimp.call(held, false, 0.52, hit_by.call(:SHEERFORCE, :EMBER)),
+   wimp.call(held, true, 0.55, hit_by.call(nil, :TACKLE)),
+   wimp.call(held, false, 0.55, own_move.call(nil, :DOUBLEEDGE)),
+   wimp.call(held, false, 0.55, own_move.call(:LIFEORB, :TACKLE)),
+   wimp.call(held, false, 0.55, own_move.call(nil, :TACKLE)),
+   wimp.call(held, false, 0.55, sandstorm), wimp.call(held, false, 0.55, poisoned),
+   wimp.call(held, false, 0.45, poisoned), wimp.call(held, true, 0.55, poisoned),
+   wimp.call(held, false, 0.55, rocks)]
 end
 bash = lambda do |move, uses, roll, stench|
   made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
@@ -3374,10 +3418,47 @@ def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
         "from Ember",
         "from Sheer Force's Ember",
         "wild, from above half",
+        "after its own Double-Edge's recoil",
+        "after its own Tackle's Life Orb",
+        "after its own Tackle, nothing lost",
+        "after a round of sandstorm",
+        "after a round of poison",
+        "after a round of poison from below half",
+        "wild, after a round of poison",
+        "switched in onto Stealth Rock",
     )
-    wanted = [(2, True, 0), (0, True, 0), (0, False, 0), (2, True, 0), (0, True, 0), (0, True, 3)]
-
-    unmoved = [(0, True, 0), (0, True, 0), (0, False, 0), (0, True, 0), (0, True, 0), (0, True, 0)]
+    wanted = [
+        (2, True, 0),
+        (0, True, 0),
+        (0, False, 0),
+        (2, True, 0),
+        (0, True, 0),
+        (0, True, 3),
+        (2, True, 0),
+        (2, True, 0),
+        (0, False, 0),
+        (2, True, 0),
+        (2, True, 0),
+        (0, True, 0),
+        (0, True, 3),
+        (0, True, 0),
+    ]
+    unmoved = [
+        (0, True, 0),
+        (0, True, 0),
+        (0, False, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, False, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (2, True, 0),
+    ]
     for label, row, plain_row, want, plain_want in zip(
         labels, held, plain, wanted, unmoved, strict=True
     ):

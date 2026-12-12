@@ -49,9 +49,24 @@ module ZAbilities
   @flags = {}
   @lacking = []
   @cores = {}
+  @wimp_mover = nil
+  @wimp_hurt = nil
+  @wimp_quiet = 0
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
+  end
+
+  module WimpWindows
+    def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+      ZAbilities.wimp_quietly { super }
+    end
+
+    def pbEffectAfterHit(attacker, opponent, turneffects)
+      result = super
+      ZAbilities.wimp_out_user(attacker)
+      result
+    end
   end
 
   module DanceRecord
@@ -402,19 +417,125 @@ module ZAbilities
     return if user.equal?(target) || !target.hasWorkingAbility(:WIMPOUT)
     return unless before * 2 > target.totalhp && target.hp * 2 <= target.totalhp
     return if user.hasWorkingAbility(:SHEERFORCE) && move.addlEffect > 0
-    return if target.effects[PBEffects::Uturn] || target.effects[PBEffects::Roar]
-    battle = target.battle
-    if !battle.opponent && battle.pbIsOpposing?(target.index)
-      return if battle.cantescape || !battle.pbCanRun?(target.index)
-      activated(target)
-      battle.pbDisplay("¡#{target.pbThis} huyó del combate!")
+    wimp_out_flag(target)
+  end
+
+  def self.wimp_crossed?(battler, before)
+    return false if battler.isFainted? || !battler.hasWorkingAbility(:WIMPOUT)
+    before * 2 > battler.totalhp && battler.hp * 2 <= battler.totalhp
+  end
+
+  def self.wimp_out_flag(holder)
+    return false if holder.effects[PBEffects::Uturn] || holder.effects[PBEffects::Roar]
+    battle = holder.battle
+    if !battle.opponent && battle.pbIsOpposing?(holder.index)
+      return false if battle.cantescape || !battle.pbCanRun?(holder.index)
+      activated(holder)
+      battle.pbDisplay("¡#{holder.pbThis} huyó del combate!")
       battle.decision = 3
-      return
+      return false
     end
-    return unless battle.pbCanChooseNonActive?(target.index)
+    return false unless battle.pbCanChooseNonActive?(holder.index)
     battle.battlers.each { |battler| battler.effects[PBEffects::Uturn] = false }
-    target.effects[PBEffects::Uturn] = true
-    activated(target)
+    holder.effects[PBEffects::Uturn] = true
+    activated(holder)
+    true
+  end
+
+  def self.wimp_out_switch(battle, index)
+    battler = battle.battlers[index]
+    battler.effects[PBEffects::Uturn] = false
+    return false if battler.isFainted? || !battle.pbCanChooseNonActive?(index)
+    return false if battle.pbAllFainted?(battle.pbOpposingParty(index))
+    battle.pbDisplay(_INTL("¡{1} regresó con {2}!", battler.pbThis, battle.pbGetOwner(index).name))
+    newpoke = battle.pbSwitchInBetween(index, true, false)
+    newpokename = newpoke
+    if isConst?(battle.pbParty(index)[newpoke].ability, PBAbilities, :ILLUSION)
+      newpokename = battle.pbGetLastPokeInTeam(index)
+    end
+    battler.pbResetForm
+    battle.pbRecallAndReplace(index, newpoke, newpokename)
+    battle.choices[index] = [0, 0, nil, -1]
+    true
+  end
+
+  def self.wimp_out_flagged(battle)
+    switched = (0...4).select do |index|
+      battle.battlers[index].effects[PBEffects::Uturn] && wimp_out_switch(battle, index)
+    end
+    battle.pbPriority.each { |battler| battler.pbAbilitiesOnSwitchIn(true) if switched.include?(battler.index) }
+  end
+
+  def self.wimp_mover_during(move, user)
+    previous = [@wimp_mover, @wimp_hurt, @wimp_quiet]
+    @wimp_mover = move.pbIsDamaging? && !user.battle.futuresight ? user : nil
+    @wimp_hurt = nil
+    @wimp_quiet = 0
+    move.extend(WimpWindows) unless move.is_a?(WimpWindows)
+    begin
+      yield
+    ensure
+      @wimp_mover, @wimp_hurt, @wimp_quiet = previous
+    end
+  end
+
+  def self.wimp_quietly
+    @wimp_quiet += 1
+    begin
+      yield
+    ensure
+      @wimp_quiet -= 1
+    end
+  end
+
+  def self.wimp_hurt(battler, before)
+    return unless @wimp_mover && @wimp_mover.equal?(battler) && @wimp_quiet == 0
+    @wimp_hurt = battler if wimp_crossed?(battler, before)
+  end
+
+  def self.wimp_out_user(user)
+    return unless @wimp_hurt && @wimp_hurt.equal?(user)
+    @wimp_hurt = nil
+    wimp_out_flag(user)
+  end
+
+  def self.wimp_dragged(battle)
+    battle.battlers.each do |battler|
+      battler.instance_variable_set(:@z_wimp_dragged, true) if battler.effects[PBEffects::Roar]
+    end
+  end
+
+  def self.wimp_undragged(battle)
+    battle.battlers.each { |battler| battler.instance_variable_set(:@z_wimp_dragged, nil) }
+  end
+
+  def self.wimp_entered(battler, before)
+    dragged = battler.instance_variable_get(:@z_wimp_dragged)
+    battler.instance_variable_set(:@z_wimp_dragged, nil)
+    entry = !dragged && wimp_crossed?(battler, before) ? battler.pokemon : nil
+    battler.instance_variable_set(:@z_wimp_entry, entry)
+  end
+
+  def self.wimp_out_entry(battler)
+    entry = battler.instance_variable_get(:@z_wimp_entry)
+    return unless entry
+    battler.instance_variable_set(:@z_wimp_entry, nil)
+    return unless entry.equal?(battler.pokemon) && !battler.isFainted?
+    wimp_out_flagged(battler.battle) if wimp_out_flag(battler)
+  end
+
+  def self.wimp_round(battle)
+    [0, 2, 1, 3].map { |index| [index, battle.battlers[index].pokemon, battle.battlers[index].hp] }
+  end
+
+  def self.wimp_out_round(battle, round)
+    round.each do |index, pokemon, before|
+      battler = battle.battlers[index]
+      next unless pokemon && battler.pokemon.equal?(pokemon) && wimp_crossed?(battler, before)
+      wimp_out_flag(battler)
+      return if battle.decision > 0
+    end
+    wimp_out_flagged(battle)
   end
 
   def self.dance_move?(move)
@@ -528,6 +649,7 @@ module ZAbilities
           ZAbilities.announce(self)
           ZAbilities.change_by_hp(self)
         end
+        ZAbilities.wimp_out_entry(self) if onactive
         result
       end
 
@@ -549,8 +671,29 @@ module ZAbilities
     PokeBattle_Battle.class_eval do
       alias_method :z_abilities_end_of_round, :pbEndOfRoundPhase
       def pbEndOfRoundPhase
-        result = z_abilities_end_of_round
+        @z_wimp_round = ZAbilities.wimp_round(self)
+        begin
+          result = z_abilities_end_of_round
+        ensure
+          @z_wimp_round = nil
+        end
         @battlers.each { |battler| ZAbilities.change_by_hp(battler) } if @decision == 0
+        result
+      end
+
+      alias_method :z_abilities_switch, :pbSwitch
+      def pbSwitch(favorDraws = false)
+        round = @z_wimp_round
+        @z_wimp_round = nil
+        ZAbilities.wimp_out_round(self, round) if round && @decision == 0
+        z_abilities_switch(favorDraws)
+      end
+
+      alias_method :z_abilities_on_active_one, :pbOnActiveOne
+      def pbOnActiveOne(pkmn, onlyabilities = false, moldbreaker = false)
+        before = pkmn.hp
+        result = z_abilities_on_active_one(pkmn, onlyabilities, moldbreaker)
+        ZAbilities.wimp_entered(pkmn, before)
         result
       end
     end
@@ -589,10 +732,22 @@ module ZAbilities
       alias_method :z_abilities_against_target, :pbProcessMoveAgainstTarget
       def pbProcessMoveAgainstTarget(thismove, user, target, *args)
         before = target.hp
-        result = ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
-          z_abilities_against_target(thismove, user, target, *args)
+        ZAbilities.wimp_mover_during(thismove, user) do
+          result = ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
+            z_abilities_against_target(thismove, user, target, *args)
+          end
+          ZAbilities.wimp_out(thismove, user, target, before)
+          ZAbilities.wimp_out_user(user)
+          ZAbilities.wimp_dragged(@battle)
+          result
         end
-        ZAbilities.wimp_out(thismove, user, target, before)
+      end
+
+      alias_method :z_abilities_reduce_hp, :pbReduceHP
+      def pbReduceHP(*args)
+        before = hp
+        result = z_abilities_reduce_hp(*args)
+        ZAbilities.wimp_hurt(self, before)
         result
       end
     end
@@ -693,6 +848,7 @@ module ZAbilities
           ZAbilities.drowsy_during(nil) { z_abilities_use_move(*args) }
         ensure
           ZAbilities.user = previous
+          ZAbilities.wimp_undragged(@battle)
         end
       end
 
@@ -705,8 +861,10 @@ module ZAbilities
           return false
         end
         drowsy = thismove.function == 0xDE ? target : nil
-        ZAbilities.drowsy_during(drowsy) do
-          z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+        ZAbilities.wimp_quietly do
+          ZAbilities.drowsy_during(drowsy) do
+            z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+          end
         end
       end
 
@@ -716,6 +874,7 @@ module ZAbilities
           z_abilities_dealing_damage(move, user, target, damage)
         end
         ZAbilities.tangling_hair(move, user, target, damage)
+        ZAbilities.wimp_out_user(user)
         result
       end
     end
