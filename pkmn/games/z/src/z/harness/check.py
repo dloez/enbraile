@@ -346,6 +346,7 @@ ABILITY_RIVALRY = (5120, 3072)
 ABILITY_HIT_BOOST = 5325
 ABILITY_PARENTAL_BOND = (0.25, 0.5)
 ABILITY_FLUFFY = (2, 0.5)
+OFFICIAL_NO_CONTACT = ("SPIRITSHACKLE", "RAZORWIND", "FINALGAMBIT")
 ABILITY_DEFENSE_BOOST = 1.5
 ABILITY_WATER_BUBBLE = 0.5
 ABILITY_AFTERMATH_DIVISOR = 4
@@ -2931,8 +2932,14 @@ made = steady.call(snorlax, strong)
 results["TOUGHCLAWS"] = [true, false].map do |held|
   made.battlers.each { |battler| battler.ability = 0 }
   made.battlers[0].ability = held ? ability.call(:TOUGHCLAWS) : 0
-  {"BODYSLAM" => boosted.call(made, 0, :BODYSLAM, 1), "PSYCHIC" => boosted.call(made, 0, :PSYCHIC, 1)}
+  read = {}
+  [:BODYSLAM, :PSYCHIC, :SPIRITSHACKLE, :RAZORWIND, :FINALGAMBIT].each { |name| read[name.to_s] = boosted.call(made, 0, name, 1) }
+  read
 end
+contacting = ZOfficialData::MOVES.map { |row| row[0] }.select do |name|
+  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name))).isContactMove?
+end
+results["CONTACT"] = {"moves" => contacting, "struggle" => PokeBattle_Struggle.new(made, nil).isContactMove?}
 made = steady.call(snorlax, strong)
 results["AURAS"] = [true, false].map do |held|
   made.battlers.each { |battler| battler.ability = 0 }
@@ -4766,9 +4773,21 @@ def check_ability_power(result: CheckResult, read: dict[str, Any]) -> None:
         and held["PSYCHIC"][1] == base
         and all(plain[k][1] == base for k in ("BODYSLAM", "PSYCHIC"))
         and scaled(held["BODYSLAM"][0], plain["BODYSLAM"][0], ABILITY_HIT_BOOST / base)
-        and held["PSYCHIC"][0] == plain["PSYCHIC"][0],
+        and held["PSYCHIC"][0] == plain["PSYCHIC"][0]
+        and all(held[k] == plain[k] for k in OFFICIAL_NO_CONTACT)
+        and all(held[k][1] == base for k in OFFICIAL_NO_CONTACT),
         f"TOUGHCLAWS ({ABILITY_HIT_BOOST}/{base}): damage and power multiplier of Body Slam {held['BODYSLAM']} "
-        f"(without it {plain['BODYSLAM']}), Psychic {held['PSYCHIC']} ({plain['PSYCHIC']})",
+        f"(without it {plain['BODYSLAM']}), Psychic {held['PSYCHIC']} ({plain['PSYCHIC']}), "
+        + ", ".join(f"{k} {held[k]} ({plain[k]})" for k in OFFICIAL_NO_CONTACT),
+    )
+    official = {move["move"] for move in official_data()["moves"]}
+    contact = sorted(read["CONTACT"]["moves"])
+    wanted = sorted(set(official_data()["contact_moves"]) & official)
+    struggle = read["CONTACT"]["struggle"]
+    result.expect(
+        contact == wanted and not set(OFFICIAL_NO_CONTACT) & set(contact) and struggle,
+        f"contact: {len(contact)} official moves make contact in game, {len(wanted)} in @pkmn/dex; "
+        f"differ: {sorted(set(contact) ^ set(wanted))}; Z's Struggle class makes contact {struggle}",
     )
 
 

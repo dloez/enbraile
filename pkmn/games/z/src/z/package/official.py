@@ -69,6 +69,7 @@ const flagged = (all, flag) =>
 const dance = flagged(dex.moves.all(), "dance");
 const sound = flagged(dex.moves.all(), "sound");
 const defrost = flagged(dex.moves.all(), "defrost");
+const contact = flagged(dex.moves.all(), "contact");
 const secondary = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.secondaries)
@@ -96,7 +97,7 @@ const klutz = dex.items
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1067,6 +1068,15 @@ def build_flagged(
     z_moves = {row[1] for row in parse_rows(pbs / "moves.txt")}
     official = {move["move"] for move in moves}
     renamed = {showdown_id(move["official"]): move["move"] for move in moves}
+    numbered = Counter(found["num"] for found in showdown["moves"])
+    showdown_name = {
+        found["num"]: found["name"] for found in showdown["moves"] if numbered[found["num"]] == 1
+    }
+    official_id = {move["identifier"]: int(move_id) for move_id, move in official_moves().items()}
+    for move in moves:
+        name = showdown_name.get(official_id[move["official"]])
+        if name is not None:
+            renamed.setdefault(showdown_id(name), move["move"])
     absent_moves = {showdown_id(move["identifier"]) for move in official_moves().values()} - {
         showdown_id(move["official"]) for move in moves
     }
@@ -1089,6 +1099,11 @@ def build_flagged(
         f"{len(defrost)} defrost moves that thaw their frozen user: {', '.join(defrost)}; "
         f"Z lacks: {', '.join(no_defrost)}"
     )
+    contact, _ = flagged_symbols(
+        showdown["contact"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    contact = [symbol for symbol in contact if symbol in official]
+    report(f"{len(contact)} official moves that make contact: {', '.join(contact)}")
     sheer, no_sheer = flagged_symbols(
         showdown["secondary"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1147,6 +1162,7 @@ def build_flagged(
         "dance_moves": dance,
         "sound_moves": sound,
         "defrost_moves": defrost,
+        "contact_moves": contact,
         "sheer_force_moves": sheer,
         "self_effect_moves": self_effect,
         "parental_bond_excluded": bond,
@@ -1239,6 +1255,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "dance_moves": {json.dumps(data["dance_moves"])},\n'
         f' "sound_moves": {json.dumps(data["sound_moves"])},\n'
         f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
+        f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'

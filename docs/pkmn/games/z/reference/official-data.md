@@ -1,6 +1,6 @@
 # Changes to Official Data
 
-How Pokémon Z v2.19 changes the official Gen 1–7 species, forms, moves and abilities it holds, against official Gen 7 data: base stats, types and their order, abilities, evolutions, and moves' type, category, power, accuracy, PP, priority, secondary effect, flags but contact, target and critical-hit ratio. Learnsets are in [Changes to Official Learnsets](official-learnsets.md). Series 2's package restores the official values ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)); this page is the game as shipped. Which species and forms the game holds is in [Species and Forms](species.md), and its Mega Stones in [Mega Evolution](mega-evolution.md).
+How Pokémon Z v2.19 changes the official Gen 1–7 species, forms, moves and abilities it holds, against official Gen 7 data: base stats, types and their order, abilities, evolutions, and moves' type, category, power, accuracy, PP, priority, secondary effect, flags, target and critical-hit ratio. Learnsets are in [Changes to Official Learnsets](official-learnsets.md). Series 2's package restores the official values ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)); this page is the game as shipped. Which species and forms the game holds is in [Species and Forms](species.md), and its Mega Stones in [Mega Evolution](mega-evolution.md).
 
 Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zofficial`, held at the first tick, before the title).
 
@@ -23,7 +23,7 @@ Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zoffici
 | Evolutions | Each Z method compared with the official one to the same target: the level, the item, the held item, the move known; happiness, trade, party, location and beauty by kind only. Every stone evolution but Eevee's also takes the stone's "Imbuida" version, so those are left out. Rows for a pre-evolution's other forms are left out: Alolan ones, which Z does not have ([Species and Forms](species.md)), and Spewpa's patterns but its default, Icy Snow |
 | Moves | Z's power 1 is a power its function code computes; its accuracy 0 never misses, as no accuracy officially; its effect chance 0 is an effect that always happens, as no chance or 100 officially, except on Double Iron Bash, under [Effects](#effects) |
 | Effects | Z's effects are function codes in scripts, not data. Four checks only: every Gen 1–7 move whose effect chance is 0 in Z against an official chance below 100, every Gen 1–7 move whose code is past Essentials v16's (above 158; the scripts' own note says new codes start at 159), every move whose code has no class in the running game, and every move whose code differs from the most common one among the moves sharing its official effect (`move_effect_id`). Each found was read in `083_PokeBattle_MoveEffects.rb`. Every class of the official moves' codes, 000 to 0FF and from 100 up, was compared with Showdown's Gen 7 moves on 2026-12-12 ([Effect Classes](#effect-classes)), but the package's own E00, which `z check abilities` checks. Of the abilities', the tests in `082_PokeBattle_Move.rb`, `080_PokeBattle_Battler.rb`, `081_PokeBattle_BattlerEffects.rb` and `084_PokeBattle_Battle.rb` were compared on 2026-12-12, and Bad Dreams' was found by chance that day ([Ability Effects](#ability-effects)) |
-| Flags and targets | Each of Z's flags but contact against the `@pkmn/dex` flag of the same test, its high critical-hit rate against `critRatio`, its King's Rock flag against Gen 7's King's Rock rule, and the classes that always land a critical hit against `willCrit`. Each target against `@pkmn/dex`'s `target`, through the `PBTargets` value Z's code plays the same way, and each difference read where Z's code reads it ([Flags, Targets and Critical-Hit Ratios](#flags-targets-and-critical-hit-ratios)) |
+| Flags and targets | Each of Z's flags against the `@pkmn/dex` flag of the same test, its high critical-hit rate against `critRatio`, its King's Rock flag against Gen 7's King's Rock rule, and the classes that always land a critical hit against `willCrit`; the contact flag also as the move's class plays it ([Contact](#contact)). Each target against `@pkmn/dex`'s `target`, through the `PBTargets` value Z's code plays the same way, and each difference read where Z's code reads it ([Flags, Targets and Critical-Hit Ratios](#flags-targets-and-critical-hit-ratios)) |
 
 ## Summary
 
@@ -31,7 +31,7 @@ Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zoffici
 |------|-------|
 | Species compared | All 809 official Gen 1–7 species, with 87 of their forms: 896 species-forms |
 | Changed | Types of 83 species-forms, base stats of 376, abilities of 412; the evolution of 190 species; level-up learnsets of 815 species-forms and egg moves of 234 species ([Changes to Official Learnsets](official-learnsets.md)) |
-| Moves compared | 624 Gen 1–7 moves Z holds. Changed: power of 71, accuracy of 35, PP of 29, effect chance of 18, priority of 7, type of 5, category of 1 (before taking out the rows the sources disagree on); flags other than contact and King's Rock, of 53 (the high critical-hit rate of 3 of them); King's Rock, of 115; the target, in a double battle, of 6 |
+| Moves compared | 624 Gen 1–7 moves Z holds. Changed: power of 71, accuracy of 35, PP of 29, effect chance of 18, priority of 7, type of 5, category of 1 (before taking out the rows the sources disagree on); flags other than contact and King's Rock, of 53 (the high critical-hit rate of 3 of them); contact, of 3, and of Struggle as played; King's Rock, of 115; the target, in a double battle, of 6 |
 | Abilities | 204 official Gen 1–7 abilities are in Z; 29 are not |
 
 ## Missing from Z
@@ -1530,10 +1530,11 @@ Compared on 2026-12-12 too, the same way: the classes from `PokeBattle_Move_100`
 
 ### Flags, Targets and Critical-Hit Ratios
 
-Compared on 2026-12-12, for the 624 Gen 1–7 moves Z holds: each move's flags but contact (`a`), and its target, in `PBS/moves.txt`, against `@pkmn/dex`'s Gen 7 move at the version the cross-check reads: its `flags`, `critRatio`, `willCrit` and `target`. `Data/moves.dat`, read with `PBMoveData`'s record layout (`064_PBMove.rb:41`), matches `PBS/moves.txt`'s function code, target and flags for every move. The package leaves Z's flags and targets as they are, but for `g`: it sets a move's function code, power, type, category, accuracy, PP, effect chance and priority (`z_official.rb`'s `apply_move`), and `g` from `defrost` (`apply_defrost`). Line numbers as under [Effect Classes](#effect-classes), with `064:n` and `085:n` in `064_PBMove.rb` and `085_PokeBattle_AI.rb`.
+Compared on 2026-12-12, for the 624 Gen 1–7 moves Z holds: each move's flags, contact (`a`) under [Contact](#contact), and its target, in `PBS/moves.txt`, against `@pkmn/dex`'s Gen 7 move at the version the cross-check reads: its `flags`, `critRatio`, `willCrit` and `target`. `Data/moves.dat`, read with `PBMoveData`'s record layout (`064_PBMove.rb:41`), matches `PBS/moves.txt`'s function code, target and flags for every move. The package leaves Z's flags and targets as they are, but for `a` and `g`: it sets a move's function code, power, type, category, accuracy, PP, effect chance and priority (`z_official.rb`'s `apply_move`), and `a` from `contact` and `g` from `defrost` (`apply_flags`). Line numbers as under [Effect Classes](#effect-classes), with `064:n` and `085:n` in `064_PBMove.rb` and `085_PokeBattle_AI.rb`.
 
 | Z flag | Z's test (`082_PokeBattle_Move.rb`) | Read by | Gen 7 |
 |--------|-------------------------------------|---------|-------|
+| `a` | `isContactMove?` (`082:234`) | Tough Claws (`082:889`), Fluffy (`082:1476`), the contact abilities and items on a hit (`080:1522`), King's Shield, Spiky Shield and Baneful Bunker (`080:2829`, `:2840`, `:2854`); in the package, Fluffy, Tough Claws, Pickpocket and the abilities it plays on a contact hit too, all through `isContactMove?` | `contact` |
 | `b` | `canProtectAgainst?` (`082:238`) | Protect, Detect, Quick Guard, Mat Block, King's Shield, Spiky Shield, Baneful Bunker (`080:2762`–`2849`) | `protect` |
 | `c` | `canMagicCoat?` (`082:242`) | Magic Coat and Magic Bounce (`080:2583`) | `reflectable` |
 | `d` | `canSnatch?` (`082:246`) | Snatch, on a move with no target (`080:2451`) and one with a target (`080:2565`) | `snatch` |
@@ -1550,7 +1551,7 @@ Compared on 2026-12-12, for the 624 Gen 1–7 moves Z holds: each move's flags b
 
 Liquid Voice already reads `@pkmn/dex`'s `sound` and not `k` ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects)). The AI's reads of the flags are left out of the table but for `g`, which nothing else reads. Z's own items and abilities that read these flags (`ARMAZONDEFAUCES`, `CANONDEMANO`, `PENETRANTE`, `VOZVALQUIRIA`, Punk Rock) are not compared.
 
-These differ, but for `f`, below. `j` matches for every move.
+These differ, but for `a` and `f`, below. `j` matches for every move.
 
 | Move | Z name | Z flag | Gen 7 | In Z |
 |------|--------|--------|-------|------|
@@ -1636,6 +1637,19 @@ Within that last row Z's values do not follow Showdown's split: Z gives `User` (
 
 Struggle is `SingleNonUser` (00) where Gen 7's is `randomNormal`, but Z never gives it a target (`084:1116`), so it hits a random foe as Gen 7's does.
 
+### Contact
+
+Compared on 2026-12-12, for the same 624 moves: `a` in `PBS/moves.txt` against `@pkmn/dex`'s Gen 7 `flags.contact`, as the package's build reads it (`contact_moves`, 204 moves), and each move's `isContactMove?` as its class answers it in a battle built in game. Every move's class reads `a` from its move data but Struggle's: Z's `PokeBattle_Struggle`, and its 002 under it, set the flags to 0 rather than read them (`083:81`), so the Struggle a Pokémon with no PP left uses, which the battle builds from its move data as a 002 (`084:365`), makes no contact, though its data carries `a`. These differ:
+
+| Move | Z name | Z | Gen 7 | In Z |
+|------|--------|---|-------|------|
+| Razor Wind | `RAZORWIND` | `a` set | `contact` not set | A contact move: Tough Claws raises its power, Fluffy halves its damage, and Rough Skin, Iron Barbs, the Rocky Helmet, Static and the other contact effects react to it |
+| Spirit Shackle | `SPIRITSHACKLE` | `a` set | `contact` not set | A contact move, as Razor Wind |
+| Final Gambit | `FINALGAMBIT` | `a` set | `contact` not set | A contact move, as Razor Wind |
+| Struggle | `STRUGGLE` | `a` set, but its class's flags are 0 | `contact` set | Not a contact move: none of those effects reacts to it |
+
+The package plays `@pkmn/dex`'s flag for each ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 22).
+
 ## Where the Sources Disagree
 
 PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 values for these; this page, about the game as shipped, takes neither as the official one. Series 2's package plays `@pkmn/dex`'s, but for Greninja, Zygarde (10) and Rockruff, whose extra ability is Showdown's special slot ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)).
@@ -1669,5 +1683,5 @@ PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 value
 
 - The battle code of moves beyond the function-code checks above and the classes of the official moves' codes ([Effect Classes](#effect-classes)), and of abilities beyond the tests in `082_PokeBattle_Move.rb`, `080_PokeBattle_Battler.rb`, `081_PokeBattle_BattlerEffects.rb`, `084_PokeBattle_Battle.rb` and those classes.
 - In the ability tests compared, the step of the damage formula each multiplier applies at and the rounding that follows from it.
-- Moves' contact flag, which ability and item tests read (Tough Claws, Fluffy, Rough Skin, Iron Barbs, Rocky Helmet and the like); the `@pkmn/dex` flags Z has no flag for (such as `bypasssub`, `charge`, `gravity`, `heal`, `nonsky`); and species' other data (growth rate, EV yield, catch rate, egg groups, gender ratio).
+- The `@pkmn/dex` flags Z has no flag for (such as `bypasssub`, `charge`, `gravity`, `heal`, `nonsky`); and species' other data (growth rate, EV yield, catch rate, egg groups, gender ratio).
 - Official forms past Gen 7, and Z's forms of later species.

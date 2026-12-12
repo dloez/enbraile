@@ -8,12 +8,13 @@ module ZOfficial
   HIDDEN_SLOTS = 4
   FORM_FIELDS = ["type1", "type2", "getBaseStats", "getAbilityList"]
   MULTI_HIT_FLINCH = 0xE00
+  CONTACT_FLAG = 0x01
   THAW_FLAG = 0x40
 
   @species = {}
   @moves = {}
   @descriptions = {}
-  @defrost = {}
+  @flagged = {}
   @patched_dex = nil
 
   def self.species
@@ -38,7 +39,7 @@ module ZOfficial
     define_moves
     load_species
     load_moves
-    load_defrost
+    load_flags
     install_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
@@ -89,14 +90,25 @@ module ZOfficial
     end
   end
 
-  def self.load_defrost
-    ZOfficialData::DEFROST_MOVES.each { |name| @defrost[constant(PBMoves, name)] = true }
+  def self.load_flags
+    [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES]].each do |flag, names|
+      moves = {}
+      names.each { |name| moves[constant(PBMoves, name)] = true }
+      @flagged[flag] = moves
+    end
   end
 
-  def self.apply_defrost(data, id)
-    return unless @moves.has_key?(id) || @defrost.has_key?(id)
-    flags = data.flags
-    data.instance_variable_set(:@flags, @defrost.has_key?(id) ? flags | THAW_FLAG : flags & ~THAW_FLAG)
+  def self.apply_flags(data, id)
+    @flagged.each do |flag, moves|
+      next unless @moves.has_key?(id) || moves.has_key?(id)
+      flags = data.flags
+      data.instance_variable_set(:@flags, moves.has_key?(id) ? flags | flag : flags & ~flag)
+    end
+  end
+
+  def self.apply_struggle(move)
+    return unless @flagged[CONTACT_FLAG][constant(PBMoves, "STRUGGLE")]
+    move.instance_variable_set(:@flags, move.flags | CONTACT_FLAG)
   end
 
   def self.message(type, id)
@@ -196,7 +208,14 @@ module ZOfficial
       def initialize(moveid)
         z_official_initialize(moveid)
         ZOfficial.apply_move(self, moveid)
-        ZOfficial.apply_defrost(self, moveid)
+        ZOfficial.apply_flags(self, moveid)
+      end
+    end
+    PokeBattle_Struggle.class_eval do
+      alias_method :z_official_initialize, :initialize
+      def initialize(battle, move)
+        z_official_initialize(battle, move)
+        ZOfficial.apply_struggle(self)
       end
     end
   end
