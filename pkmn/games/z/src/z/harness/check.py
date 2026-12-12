@@ -341,6 +341,7 @@ ABILITY_SHADOW_SHIELD = 0.5
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
+ABILITY_ABSORB_HEAL_DIVISOR = 4
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -3128,6 +3129,40 @@ results["RKSSYSTEM"] = [true, false].map do |held|
   holder.pbAbilitiesOnSwitchIn(true)
   [holder.form, getConstantName(PBTypes, holder.type1), getConstantName(PBTypes, holder.type2)]
 end
+results["ABSORBING"] = [true, false].map do |held|
+  read = {}
+  made = steady.call([:SNORLAX, :RHYHORN, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(:LIGHTNINGROD) : 0
+  fresh.call(made)
+  cast.call(made, 0, :THUNDERSHOCK, 1)
+  read["ground"] = [holder.stages[PBStats::SPATK], lost.call(made, 1), $z_check_log.dup]
+  made = steady.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(:WATERABSORB) : 0
+  [["healblock", :WATERGUN, 5], ["heals", :WATERGUN, 0], ["roll", :HYDROPUMP, 0]].each do |key, move, block|
+    fresh.call(made)
+    holder.hp = holder.totalhp / 2
+    holder.effects[PBEffects::HealBlock] = block
+    cast.call(made, 0, move, 1)
+    read[key] = [holder.totalhp / 2, holder.hp, holder.totalhp, $z_check_log.dup]
+  end
+  made = steady.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(:STORMDRAIN) : 0
+  [["drain", 0, :HYDROPUMP], ["breaker_roll", ability.call(:MOLDBREAKER), :HYDROPUMP],
+   ["breaker", ability.call(:MOLDBREAKER), :WATERGUN]].each do |key, user_ability, move|
+    fresh.call(made)
+    made.battlers[0].ability = user_ability
+    cast.call(made, 0, move, 1)
+    read[key] = [holder.stages[PBStats::SPATK], lost.call(made, 1), $z_check_log.dup]
+  end
+  holder.ability = 0
+  fresh.call(made)
+  cast.call(made, 0, :WATERGUN, 1)
+  read["bare"] = [holder.stages[PBStats::SPATK], lost.call(made, 1), $z_check_log.dup]
+  read
+end
 results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, description|
   [name, getConst(PBAbilities, name), PBAbilities.getName(id), pbGetMessage(MessageTypes::AbilityDescs, id)]
 end
@@ -3331,6 +3366,42 @@ def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
         len(announced) == 1 and not unannounced,
         f"COMATOSE announced on switch-in: {' / '.join(held['announced'])} "
         f"(without it {' / '.join(plain['announced']) or 'nothing'})",
+    )
+
+
+def check_ability_absorbing(result: CheckResult, read: dict[str, Any]) -> None:
+    held, plain = read["ABSORBING"]
+    result.expect(
+        held["ground"][:2] == [1, 0] and plain["ground"][:2] == [0, 0],
+        f"LIGHTNINGROD on a Ground type: its Special Attack stage and HP lost after Thunder Shock "
+        f"{held['ground'][:2]} (without it {plain['ground'][:2]}): {' / '.join(held['ground'][2])}",
+    )
+    blocked, healed, rolled = held["healblock"], held["heals"], held["roll"]
+    plain_blocked, plain_healed, plain_rolled = plain["healblock"], plain["heals"], plain["roll"]
+    heal = healed[2] // ABILITY_ABSORB_HEAL_DIVISOR
+    result.expect(
+        blocked[1] == blocked[0]
+        and healed[1] == healed[0] + heal
+        and rolled[1] == rolled[0] + heal
+        and plain_blocked[1] < plain_blocked[0]
+        and plain_healed[1] < plain_healed[0]
+        and plain_rolled[1] == plain_rolled[0],
+        f"WATERABSORB from {blocked[0]} of {blocked[2]} HP: Water Gun under Heal Block leaves {blocked[1]}, "
+        f"Water Gun heals to {healed[1]}, Hydro Pump on a missing roll heals to {rolled[1]} (without it "
+        f"{plain_blocked[1]}, {plain_healed[1]}, {plain_rolled[1]}): {' / '.join(blocked[3])}",
+    )
+    drain, breaker_roll, breaker = held["drain"], held["breaker_roll"], held["breaker"]
+    result.expect(
+        drain[:2] == [1, 0]
+        and breaker_roll[:2] == [0, 0]
+        and breaker[0] == 0
+        and breaker[1] == held["bare"][1] > 0
+        and plain["drain"][:2] == [0, 0]
+        and plain["breaker_roll"][:2] == [0, 0],
+        f"STORMDRAIN: its Special Attack stage and HP lost after Hydro Pump on a missing roll {drain[:2]}, "
+        f"from Mold Breaker {breaker_roll[:2]}, Water Gun from Mold Breaker {breaker[:2]}, once the holder "
+        f"loses it {held['bare'][:2]} (a holder without it "
+        f"{plain['drain'][:2]}, {plain['breaker_roll'][:2]}, {plain['breaker'][:2]}): {' / '.join(drain[2])}",
     )
 
 
@@ -3834,6 +3905,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_damage(result, read)
     check_ability_battle(result, read)
     check_ability_dreams(result, read)
+    check_ability_absorbing(result, read)
     check_ability_knockout(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)

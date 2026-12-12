@@ -96,23 +96,6 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
-## Stop moves with the absorbing abilities as official Gen 7
-
-From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z stops a move with Dry Skin, Flash Fire, Lightning Rod, Motor Drive, Sap Sipper, Storm Drain, Volt Absorb or Water Absorb only in the damage calculation (`082_PokeBattle_Move.rb:372`, from `:1405`), after the type test and the accuracy roll (`080_PokeBattle_Battler.rb:2904`, `:2959`). So a holder its type makes immune gets no boost or healing, the move can miss, and Storm Drain's and Lightning Rod's sure hit (`082:609`, `:611`) also holds against a Mold Breaker user. Under Heal Block, Dry Skin, Volt Absorb and Water Absorb let the move hit (`082:423`). Gen 7 runs them before the type test and the accuracy check, and stops the move whether or not the holder heals ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
-
-**Do:**
-- [ ] Have damaging moves meet these abilities as Showdown plays them in Gen 7: before the type test and the accuracy roll, stopped under Heal Block, and none of it against a Mold Breaker user. Leave the status moves' own calls in `083_PokeBattle_MoveEffects.rb` to the move-effect entries.
-- [ ] Add `z check abilities` cases for a Ground-type Lightning Rod holder hit by an Electric move, a Water move against a Water Absorb holder under Heal Block, and a Water move against Storm Drain from a Mold Breaker user. List the abilities under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities`' hooks on `PokeBattle_Battler#pbSuccessCheck`; the `abilities` check's in-memory battle.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Change move types with Normalize and Liquid Voice as official Gen 7
 
 From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's Normalize multiplies power by 1.5 (`082_PokeBattle_Move.rb:905`), where Gen 7's multiplies by 1.2 (4915/4096). Z's Liquid Voice turns every Normal-type move into a Water-type move with ×1.2 power (`:111`, `:897`), where Gen 7's turns sound-based moves of any type into Water-type moves with no power change ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
@@ -129,7 +112,6 @@ From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's No
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Stop moves with the absorbing abilities as official Gen 7
 
 ## Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
 

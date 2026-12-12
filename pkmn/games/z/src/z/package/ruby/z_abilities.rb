@@ -39,6 +39,15 @@ module ZAbilities
   BAD_DREAMS_LOSS = [[-2, ":BADDREAMS)"]]
   BAD_DREAMS_READ = "i.pbReduceHP("
   BAD_DREAMS_DIVISOR = 8
+  ABSORBING = [[:SAPSIPPER, :GRASS, :ATTACK], [:STORMDRAIN, :WATER, :SPATK], [:LIGHTNINGROD, :ELECTRIC, :SPATK],
+               [:MOTORDRIVE, :ELECTRIC, :SPEED], [:DRYSKIN, :WATER, :heal], [:VOLTABSORB, :ELECTRIC, :heal],
+               [:WATERABSORB, :WATER, :heal], [:FLASHFIRE, :FIRE, :flashfire]]
+  SURE_HITS = [:STORMDRAIN, :LIGHTNINGROD]
+  SKY_REACH = [0x08, 0x15, 0x77, 0x78, 0x11B, 0x11C]
+  INVULNERABLE_REACH = {0xC9 => SKY_REACH, 0xCC => SKY_REACH, 0xCE => SKY_REACH, 0xCA => [0x76, 0x95],
+                        0xCB => [0x75, 0xD0], 0xCD => [], 0x14D => []}
+  SKY_DROP_REACH = [0x08, 0x15, 0x77, 0x78, 0xCE, 0x11B, 0x11C]
+  ABSORB_HEAL_DIVISOR = 4
 
   @names = {}
   @descriptions = {}
@@ -56,6 +65,7 @@ module ZAbilities
   @wimp_mover = nil
   @wimp_hurt = nil
   @wimp_quiet = 0
+  @absorb = nil
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -564,6 +574,71 @@ module ZAbilities
     SEMI_INVULNERABLE.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
   end
 
+  def self.absorbing_row(move, type, user, target)
+    return nil if move.basedamage == 0 || user.index == target.index || user.hasMoldBreaker
+    ABSORBING.find { |name, absorbed, _| target.hasWorkingAbility(name) && isConst?(type, PBTypes, absorbed) }
+  end
+
+  def self.absorb(move, type, user, target)
+    row = absorbing_row(move, type, user, target)
+    return false unless row
+    PBDebug.log("[Habilidad disparada] #{ability_name(target)} de #{target.pbThis} (hizo ineficaz #{move.name})")
+    unless absorb_effect(target, row[2])
+      target.battle.pbDisplay("¡#{ability_name(target)} de #{target.pbThis} hizo ineficaz #{move.name}!")
+    end
+    true
+  end
+
+  def self.absorb_effect(target, effect)
+    case effect
+    when :heal
+      return false unless target.effects[PBEffects::HealBlock] == 0
+      return false unless target.pbRecoverHP((target.totalhp / ABSORB_HEAL_DIVISOR).floor, true) > 0
+      target.battle.pbDisplay("¡#{ability_name(target)} de #{target.pbThis} recuperó sus PS!")
+    when :flashfire
+      return false if target.effects[PBEffects::FlashFire]
+      target.effects[PBEffects::FlashFire] = true
+      target.battle.pbDisplay("¡#{ability_name(target)} de #{target.pbThis} subió la potencia de sus " \
+                              "movimientos de tipo Fuego!")
+    else
+      stat = getConst(PBStats, effect)
+      return false unless target.pbCanIncreaseStatStage?(stat, target)
+      target.pbIncreaseStatWithCause(stat, 1, target, ability_name(target))
+    end
+    true
+  end
+
+  def self.absorbing(move, user, target, accuracy)
+    previous = @absorb
+    @absorb = accuracy && invulnerable_miss?(move, user, target) ? nil : [move, target]
+    begin
+      catch(:z_absorbed) { yield }
+    ensure
+      @absorb = previous
+    end
+  end
+
+  def self.invulnerable_miss?(move, user, target)
+    return false if target.effects[PBEffects::LockOn] > 0 && target.effects[PBEffects::LockOnPos] == user.index
+    return false if user.hasWorkingAbility(:NOGUARD) || target.hasWorkingAbility(:NOGUARD)
+    return false if user.battle.futuresight
+    return true if target.effects[PBEffects::SkyDrop] && !SKY_DROP_REACH.include?(move.function)
+    reach = INVULNERABLE_REACH[PBMoveData.new(target.effects[PBEffects::TwoTurnAttack]).function]
+    !reach.nil? && !reach.include?(move.function)
+  end
+
+  def self.absorb_pending(move, type, user, target)
+    pending = @absorb
+    return unless pending && pending[0].equal?(move) && pending[1].equal?(target)
+    @absorb = nil
+    throw(:z_absorbed, false) if absorb(move, type, user, target)
+  end
+
+  def self.sure_hits_broken(user, target, names = SURE_HITS, &block)
+    return yield if names.empty? || !user.hasMoldBreaker
+    lacking_during(target, names[0]) { sure_hits_broken(user, target, names[1..-1], &block) }
+  end
+
   def self.dance(user, move, target_index)
     battle = user.battle
     target = target_index && target_index >= 0 ? battle.battlers[target_index] : nil
@@ -811,6 +886,25 @@ module ZAbilities
         end
       end
 
+      alias_method :z_abilities_type_modifier, :pbTypeModifier
+      def pbTypeModifier(type, attacker, opponent)
+        ZAbilities.absorb_pending(self, type, attacker, opponent)
+        z_abilities_type_modifier(type, attacker, opponent)
+      end
+
+      alias_method :z_abilities_accuracy_check, :pbAccuracyCheck
+      def pbAccuracyCheck(attacker, opponent)
+        ZAbilities.sure_hits_broken(attacker, opponent) { z_abilities_accuracy_check(attacker, opponent) }
+      end
+
+      alias_method :z_abilities_type_immunity, :pbTypeImmunityByAbility
+      def pbTypeImmunityByAbility(type, attacker, opponent)
+        if ZAbilities.absorbing_row(self, type, attacker, opponent)
+          return ZAbilities.absorb(self, type, attacker, opponent)
+        end
+        z_abilities_type_immunity(type, attacker, opponent)
+      end
+
       alias_method :z_abilities_contact, :isContactMove?
       def isContactMove?
         return false if ZAbilities.long_reach?
@@ -874,7 +968,9 @@ module ZAbilities
         drowsy = thismove.function == 0xDE ? target : nil
         ZAbilities.wimp_quietly do
           ZAbilities.drowsy_during(drowsy) do
-            z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+            ZAbilities.absorbing(thismove, user, target, accuracy) do
+              z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+            end
           end
         end
       end
