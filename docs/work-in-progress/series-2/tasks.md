@@ -2,23 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Hold the cap of shinies
-
-At most 6 shinies per player, the settings' `shinyCap`: a player holding the cap "hatches no shiny" from an egg, so gets no further egg, and for any other Pokémon "a seventh is not caught" ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)). The shiny entry above stops only the bonus egg at the cap; at the cap nothing rolls shiny at all.
-
-**Do:**
-- [ ] At the settings' `shinyCap`, nothing rolls shiny for the player: wild, gift, starter or egg (owner, 2026-12-11).
-- [ ] Add `z check` runs at the cap.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: none: the cap is read, not seen.
-- Reuse: the shiny entry's threshold.
-- Neighbors: the Nuzlocke entry's shiny clause.
-- Forbidden: the cap in code instead of the settings.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Add the official abilities that change damage, stats or status
 
 Battery, Comatose, Dazzling, Full Metal Body, Grass Pelt, Long Reach, Prism Armor, Shadow Shield, Stakeout and Tangling Hair work in the game as in Gen 7, so Charjabug, Komala, Solgaleo, Lunala, Necrozma, Bruxish, Skiddo, Gogoat, Rowlet's line, Yungoos, Gumshoos and Alolan Dugtrio get their official lists ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
@@ -352,4 +335,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Hold the cap of shinies; Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item
+**After:** Add the official abilities that change damage, stats or status; Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item

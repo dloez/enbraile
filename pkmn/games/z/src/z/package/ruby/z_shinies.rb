@@ -12,7 +12,7 @@ module ZShinies
   def self.install
     install_hooks
     ZPackage.log("shinies ready: wild #{setting(WILD, 'Base')}, egg #{setting(EGG, 'Base')} in #{SCALE}, " \
-                 "chain #{ZPackage.settings[CHAIN]}")
+                 "chain #{ZPackage.settings[CHAIN]}, cap #{ZPackage.settings[CAP]}")
   end
 
   def self.on?
@@ -25,6 +25,11 @@ module ZShinies
 
   def self.count
     $PokemonGlobal.z_shinies || 0
+  end
+
+  def self.capped?
+    cap = ZPackage.settings[CAP]
+    cap.is_a?(Integer) && count >= cap
   end
 
   def self.drought(kind)
@@ -44,8 +49,13 @@ module ZShinies
   end
 
   def self.roll(pokemon, kind)
-    limit = threshold(kind)
-    pokemon.shinyflag = value(pokemon) < limit
+    pokemon.shinyflag = !capped? && value(pokemon) < threshold(kind)
+  end
+
+  def self.wild_created(pokemon)
+    return unless on? && capped? && pokemon.is_a?(PokeBattle_Pokemon) && pokemon.shinyflag
+    pokemon.shinyflag = false
+    ZPackage.log("wild #{species_name(pokemon)} made plain: #{count} shinies held, the cap")
   end
 
   def self.created(pokemon)
@@ -77,7 +87,7 @@ module ZShinies
 
   def self.hatching(pokemon)
     return unless on?
-    limit = threshold(EGG)
+    limit = capped? ? "the cap, #{count} shinies held" : threshold(EGG)
     roll(pokemon, EGG)
     ZPackage.log("egg of #{species_name(pokemon)} rolled at #{limit}: #{pokemon.isShiny? ? 'shiny' : 'not shiny'}")
   end
@@ -88,13 +98,9 @@ module ZShinies
       $PokemonGlobal.z_egg_drought = drought(EGG) + 1
       return
     end
-    held = count
     got(pokemon)
-    cap = ZPackage.settings[CAP]
     if ZPackage.settings[CHAIN] != true
       ZPackage.log("no egg for the shiny hatch: the chain is off")
-    elsif cap.is_a?(Integer) && held >= cap
-      ZPackage.log("no egg for the shiny hatch: #{held} shinies already held, the cap is #{cap}")
     else
       $PokemonGlobal.z_shiny_eggs_owed = owed + 1
       ZPackage.log("egg owed for the shiny hatch: #{owed} owed")
@@ -183,6 +189,7 @@ module ZShinies
         z_shinies_release(selected, heldpoke)
       end
     end
+    Events.onWildPokemonCreate += proc { |_sender, e| ZShinies.wild_created(e[0]) }
     Events.onMapUpdate += proc { |_sender, _e| ZShinies.map_update }
   end
 end

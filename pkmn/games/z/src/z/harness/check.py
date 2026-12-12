@@ -513,6 +513,9 @@ SHINIES_LINE = "package shinies ready"
 SHINIES_SPECIES = "RATTATA"
 SHINIES_EGG_SPECIES = "PICHU"
 SHINIES_TRAINER = "LIDER1"
+SHINIES_FORCED_SPECIES = "URSARING"
+SHINIES_POTION_SWITCH = 457
+SHINIES_URSARING_SWITCH = 482
 SHINIES_RELEASE_REFUSED = "No puedes soltar un Pokémon shiny."
 SHINIES_RELEASE_QUESTION = "¿Soltar a este Pokémon?"
 GROUPS = {
@@ -5481,6 +5484,48 @@ begin
   r["at_cap"] = hatch.call(65536)
   $PokemonGlobal.z_shiny_eggs_owed = 0
   $Trainer.party = []
+  switches_before = [$game_switches[{potion}], $game_switches[{ursaring}]]
+  capped = lambda do
+    out = {}
+    out["capped"] = ZShinies.capped?
+    out["roll"] = ["wild", "egg"].map { |kind| ZShinies.roll(at_value.call(probe, 0), kind) }
+    settings["wildShinyRiseOn"] = false
+    settings["wildShinyBase"] = 65536
+    out["made"] = make.call(:{species}, 5).isShiny?
+    out["wild"] = pbGenerateWildPokemon(getConst(PBSpecies, :{species}), 5).isShiny?
+    settings["wildShinyBase"] = 0
+    $game_switches[{potion}] = true
+    potion = make.call(:{species}, 5)
+    Events.onWildPokemonCreate.trigger(nil, potion)
+    out["potion"] = potion.isShiny?
+    $game_switches[{potion}] = switches_before[0]
+    $game_switches[{ursaring}] = true
+    bear = make.call(:{forced}, 5)
+    Events.onWildPokemonCreate.trigger(nil, bear)
+    out["ursaring"] = bear.isShiny?
+    $game_switches[{ursaring}] = switches_before[1]
+    settings["wildShinyBase"] = saved["wildShinyBase"]
+    settings["wildShinyRiseOn"] = saved["wildShinyRiseOn"]
+    out["hatch"] = hatch.call(65536)
+    $PokemonGlobal.z_shiny_eggs_owed = 0
+    $Trainer.party = []
+    out
+  end
+  begin
+    $PokemonGlobal.z_shinies = saved["shinyCap"] - 1
+    r["cap_less_one"] = capped.call
+    $PokemonGlobal.z_shinies = saved["shinyCap"]
+    r["cap_held"] = capped.call
+    $PokemonGlobal.z_shinies = saved["shinyCap"]
+    settings["shinyCap"] = saved["shinyCap"] + 1
+    r["cap_raised"] = capped.call
+    settings["shinyCap"] = saved["shinyCap"]
+  ensure
+    $game_switches[{potion}] = switches_before[0]
+    $game_switches[{ursaring}] = switches_before[1]
+  end
+  r["cap_switches"] = [$game_switches[{potion}], $game_switches[{ursaring}]] == switches_before
+  $PokemonGlobal.z_shinies = 0
   shown = []
   questions = []
   scene = Object.new
@@ -5557,6 +5602,9 @@ def shinies_source() -> str:
         SHINIES_SOURCE.replace("{species}", SHINIES_SPECIES)
         .replace("{egg_species}", SHINIES_EGG_SPECIES)
         .replace("{trainer}", SHINIES_TRAINER)
+        .replace("{forced}", SHINIES_FORCED_SPECIES)
+        .replace("{potion}", str(SHINIES_POTION_SWITCH))
+        .replace("{ursaring}", str(SHINIES_URSARING_SWITCH))
     )
 
 
@@ -5662,17 +5710,49 @@ def check_shiny_hatches(
         read["bonus_again"] == [2, 0],
         f"nothing more given: the hatched one and the egg in the party, owed {read['bonus_again']}",
     )
-    for label, wanted_owed, case in (
-        ("chain_off", 0, "chain off"),
-        ("below_cap", 1, f"{cap - 1} shinies held"),
-        ("at_cap", 0, f"{cap} shinies held"),
+    for label, wanted_shiny, wanted_owed, case in (
+        ("chain_off", True, 0, "chain off"),
+        ("below_cap", True, 1, f"{cap - 1} shinies held"),
+        ("at_cap", False, 0, f"{cap} shinies held"),
     ):
         _egg, shiny, _counted, count, *_rest = read[label]
         owed = read[label][7]
         result.expect(
-            shiny and owed == wanted_owed,
-            f"a shiny hatch with {case}: {count} shinies, {owed} egg owed",
+            shiny is wanted_shiny and owed == wanted_owed,
+            f"a hatch at the odds 65,536 with {case}: shiny {shiny}, {count} shinies, {owed} egg owed",
         )
+
+
+def check_shiny_cap(result: CheckResult, read: dict[str, Any], settings: dict[str, Any]) -> None:
+    cap = settings["shinyCap"]
+    for label, held, wanted, case in (
+        ("cap_less_one", cap - 1, True, f"{cap - 1} shinies held, the cap {cap}"),
+        ("cap_held", cap, False, f"{cap} shinies held, the cap {cap}"),
+        ("cap_raised", cap, True, f"{cap} shinies held, the cap raised in memory to {cap + 1}"),
+    ):
+        out = read[label]
+        got = [
+            *out["roll"],
+            out["made"],
+            out["wild"],
+            out["potion"],
+            out["ursaring"],
+            out["hatch"][1],
+        ]
+        count, owed = out["hatch"][3], out["hatch"][7]
+        result.expect(
+            out["capped"] is (not wanted) and got == [wanted] * len(got),
+            f"with {case}: capped {out['capped']}; wild and egg roll at value 0, made for the player "
+            f"and wild at the odds 65,536, wild under S{SHINIES_POTION_SWITCH}, a wild "
+            f"{SHINIES_FORCED_SPECIES} under S{SHINIES_URSARING_SWITCH} and a hatch at the odds "
+            f"65,536 shiny {got}",
+        )
+        wanted_count = held + 1 if wanted else held
+        result.expect(
+            count == wanted_count,
+            f"with {case}: {count} shinies after the hatch, {owed} egg owed",
+        )
+    result.expect(read["cap_switches"] is True, "S457 and S482 put back")
 
 
 def check_shiny_release(result: CheckResult, read: dict[str, Any]) -> None:
@@ -5720,6 +5800,7 @@ def check_shinies(session: Session, result: CheckResult) -> None:
     check_shiny_odds(result, read, settings)
     check_shiny_gifts(result, read, settings)
     check_shiny_hatches(result, read, settings)
+    check_shiny_cap(result, read, settings)
     check_shiny_release(result, read)
     result.expect(
         read["restored"] == [True, True, True, True],
