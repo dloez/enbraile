@@ -39,27 +39,21 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
-## Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
+## Finish `z check abilities` within the bridge's reply timeout
 
-From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's stat and final-damage tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
-- **Parental Bond's** second hit deals ×0.5 (`082_PokeBattle_Move.rb:1454`); Gen 7 deals ×0.25. Its exclusions (`:190`) leave in Rollout, Ice Ball, Future Sight, Doom Desire and a two-turn move's hitting turn.
-- **Fluffy** gives a Fire contact move ×2 (`:1473`, `elsif`); Gen 7 gives ×1.
-- **Marvel Scale** tests a physical move (`:1299`), so Psyshock, Psystrike and Secret Sword miss it.
-- **Flower Gift** works for any holder (`:1209`, `:1308`), gives its defence boost against Psyshock, and ignores a Mold Breaker ally; Gen 7 works for Cherrim only.
-- **Water Bubble** halves Fire against a Mold Breaker user (`:762`).
+Found landing "Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7" (2026-12-12). `z check abilities` runs its cases as one eval, which takes about 31–32 s in the game, and the harness waits 30 s for a reply (`REPLY_TIMEOUT_SECONDS`, `src/z/bridge/client.py:11`), so the check stops on "Error: timed out" on main whatever the package does. With the wait raised in process it passes. Every fix entry below names `z check abilities` in its acceptance.
 
 **Do:**
-- [ ] Play each as Showdown does in Gen 7.
-- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+- [ ] Make `z check abilities` finish each request within the bridge's reply timeout, as the harness's other checks do ([How to Run the Harness](../../pkmn/games/z/how-to/run-the-harness.md)), and record what changed where the harness's checks are described.
 
 **Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities` passing with the harness unchanged otherwise.
 - Human-run: none.
-- Reuse: `ZAbilities::MoveDamage`; the `abilities` check's in-memory battle.
-- Neighbors: none.
-- Forbidden: a value written by hand.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: the other `z check` groups.
+- Forbidden: a case dropped to save time.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/harness/check.py`, `pkmn/games/z/src/z/bridge/`, `docs/pkmn/games/z/how-to/run-the-harness.md`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ## Play Aftermath, Cursed Body, Effect Spore, Innards Out, Poison Touch and Weak Armor as official Gen 7
 
@@ -83,7 +77,7 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
+**After:** Finish `z check abilities` within the bridge's reply timeout
 
 ## Skip what follows a hit under Sheer Force, Pickpocket, Berserk and Magician as official Gen 7
 
@@ -746,4 +740,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Deal hail and poison damage as official Gen 7; Compare Z's contact flags with Gen 7; Copy stats and change types with Shell Smash, Belly Drum, Psych Up, Transform, Mimic and the type-changing moves as official Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Finish `z check abilities` within the bridge's reply timeout; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Deal hail and poison damage as official Gen 7; Compare Z's contact flags with Gen 7; Copy stats and change types with Shell Smash, Belly Drum, Psych Up, Transform, Mimic and the type-changing moves as official Gen 7

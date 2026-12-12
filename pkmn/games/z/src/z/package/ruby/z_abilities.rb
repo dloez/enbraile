@@ -65,6 +65,11 @@ module ZAbilities
   WONDER_SKIN_ACCURACY = 50
   TANGLED_FEET_MODIFIER = 2048
   CRITICAL_STAGE_ZERO_ODDS = [16, 24]
+  PARENTAL_BOND_SECOND_CUT = 0.5
+  FLUFFY_CONTACT_CUT = 0.5
+  MARVEL_SCALE_BOOST = 1.5
+  DEFENSE_SPECIAL = 0x122
+  FLOWER_GIFT_SPECIES = :CHERRIM
 
   @names = {}
   @descriptions = {}
@@ -78,6 +83,7 @@ module ZAbilities
   @dance_moves = {}
   @sound_moves = {}
   @sheer_force_moves = {}
+  @bond_excluded = {}
   @flags = {}
   @lacking = []
   @cores = {}
@@ -115,6 +121,8 @@ module ZAbilities
   end
 
   module MoveDamage
+    attr_reader :z_type
+
     def pbBaseDamage(basedmg, attacker, opponent)
       @z_power = super
     end
@@ -132,6 +140,12 @@ module ZAbilities
 
     def pbModifyDamage(finaldamagemult, attacker, opponent)
       finaldamagemult = super
+      if attacker.effects[PBEffects::ParentalBond] == 1
+        finaldamagemult = (finaldamagemult * ZAbilities::PARENTAL_BOND_SECOND_CUT).round
+      end
+      if ZAbilities.fluffy_fire_contact?(self, attacker, opponent)
+        finaldamagemult = (finaldamagemult * ZAbilities::FLUFFY_CONTACT_CUT).round
+      end
       if opponent.hasWorkingAbility(:PRISMARMOR) && opponent.damagestate.typemod > 8
         finaldamagemult = (finaldamagemult * ZAbilities::PRISM_ARMOR_CUT).round
       end
@@ -153,6 +167,7 @@ module ZAbilities
     ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SOUND_MOVES.each { |name| @sound_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SHEER_FORCE_MOVES.each { |name| @sheer_force_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::PARENTAL_BOND_EXCLUDED.each { |name| @bond_excluded[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
@@ -286,11 +301,49 @@ module ZAbilities
 
   def self.defense_stat(battler, value)
     return value if @calc.nil?
-    attacker, opponent = @calc
-    return value unless opponent.equal?(battler) && battler.hasWorkingAbility(:GRASSPELT)
-    return value unless battler.battle.field.effects[PBEffects::GrassyTerrain] > 0
+    attacker, opponent, move = @calc
+    return value unless opponent.equal?(battler)
     return value if !attacker.equal?(battler) && attacker.hasMoldBreaker
-    (value * GRASS_PELT_BOOST).round
+    if battler.hasWorkingAbility(:GRASSPELT) && battler.battle.field.effects[PBEffects::GrassyTerrain] > 0
+      value = (value * GRASS_PELT_BOOST).round
+    end
+    if battler.hasWorkingAbility(:MARVELSCALE) && marvel_special?(move, battler)
+      value = (value * MARVEL_SCALE_BOOST).round
+    end
+    value
+  end
+
+  def self.defense_special?(move, type)
+    type >= 0 && move.pbIsSpecial?(type) && move.function == DEFENSE_SPECIAL
+  end
+
+  def self.marvel_special?(move, battler)
+    !move.nil? && !move.z_type.nil? && defense_special?(move, move.z_type) && battler.status > 0
+  end
+
+  def self.fluffy_fire_contact?(move, attacker, opponent)
+    opponent.hasWorkingAbility(:FLUFFY) && !attacker.hasMoldBreaker && isConst?(move.z_type, PBTypes, :FIRE) &&
+      move.isContactMove?
+  end
+
+  def self.bond_masked(move, attacker)
+    @bond_excluded[move.id] ? attacker : nil
+  end
+
+  def self.cherrim?(battler)
+    !battler.pokemon.nil? && isConst?(battler.pokemon.species, PBSpecies, FLOWER_GIFT_SPECIES)
+  end
+
+  def self.damage_masked_pairs(move, attacker, opponent, pairs)
+    battlers = attacker.battle.battlers
+    if defense_special?(move, move.type)
+      battlers.each { |battler| pairs.push([battler, :FLOWERGIFT]) }
+    else
+      battlers.each { |battler| pairs.push([battler, :FLOWERGIFT]) unless cherrim?(battler) }
+      partner = attacker.pbPartner
+      pairs.push([partner, :FLOWERGIFT]) if attacker.hasMoldBreaker && !partner.equal?(attacker)
+    end
+    pairs.push([opponent, :WATERBUBBLE]) if attacker.hasMoldBreaker && !opponent.equal?(attacker)
   end
 
   def self.drowsy?(battler)
@@ -655,9 +708,10 @@ module ZAbilities
     modifiers
   end
 
-  def self.power_masked(attacker)
+  def self.power_masked(move, attacker, opponent)
     pairs = POWER_ABILITIES.map { |ability| [attacker, ability] }
     attacker.battle.battlers.each { |battler| AURAS.each { |ability, _| pairs.push([battler, ability]) } }
+    damage_masked_pairs(move, attacker, opponent, pairs)
     pairs.each { |pair| @lacking.push(pair) }
     begin
       yield
@@ -1036,9 +1090,9 @@ module ZAbilities
         @z_power = nil
         @z_power_read = ZAbilities.power_read(attacker, opponent, options)
         previous = ZAbilities.calc
-        ZAbilities.calc = [attacker, opponent]
+        ZAbilities.calc = [attacker, opponent, self]
         begin
-          ZAbilities.power_masked(attacker) { z_abilities_calc_damage(attacker, opponent, options) }
+          ZAbilities.power_masked(self, attacker, opponent) { z_abilities_calc_damage(attacker, opponent, options) }
         ensure
           ZAbilities.calc = previous
         end
@@ -1085,6 +1139,13 @@ module ZAbilities
           return ZAbilities.absorb(self, type, attacker, opponent)
         end
         z_abilities_type_immunity(type, attacker, opponent)
+      end
+
+      alias_method :z_abilities_bond_hits, :pbNumHits
+      def pbNumHits(attacker)
+        ZAbilities.lacking_during(ZAbilities.bond_masked(self, attacker), :PARENTALBOND) do
+          z_abilities_bond_hits(attacker)
+        end
       end
 
       alias_method :z_abilities_contact, :isContactMove?

@@ -343,6 +343,10 @@ ABILITY_AURA = (5448, 3072)
 ABILITY_TECHNICIAN = 6144
 ABILITY_RIVALRY = (5120, 3072)
 ABILITY_HIT_BOOST = 5325
+ABILITY_PARENTAL_BOND = (0.25, 0.5)
+ABILITY_FLUFFY = (2, 0.5)
+ABILITY_DEFENSE_BOOST = 1.5
+ABILITY_WATER_BUBBLE = 0.5
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -2779,6 +2783,80 @@ results["AURAS"] = [true, false].map do |held|
   read["breaker"] = boosted.call(made, 0, :BITE, 1)
   read
 end
+made = steady.call(snorlax, strong)
+results["PARENTALBOND"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0; battler.effects[PBEffects::ParentalBond] = 0 }
+  made.battlers[0].ability = held ? ability.call(:PARENTALBOND) : 0
+  made.weather = PBWeather::SUNNYDAY
+  read = {}
+  [:TACKLE, :SELFDESTRUCT, :ROLLOUT, :ICEBALL, :FUTURESIGHT, :DOOMDESIRE, :SOLARBEAM].each do |name|
+    move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name)))
+    hits = move.pbNumHits(made.battlers[0])
+    read[name.to_s] = [hits, made.battlers[0].effects[PBEffects::ParentalBond],
+                       ZOfficialData::PARENTAL_BOND_EXCLUDED.include?(name.to_s)]
+    made.battlers[0].effects[PBEffects::ParentalBond] = 0
+  end
+  made.weather = 0
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :BODYSLAM)))
+  made.battlers[0].effects[PBEffects::ParentalBond] = 2
+  first = move.pbCalcDamage(made.battlers[0], made.battlers[1])
+  made.battlers[0].effects[PBEffects::ParentalBond] = 1
+  second = move.pbCalcDamage(made.battlers[0], made.battlers[1])
+  read["second"] = [first, second, move.pbModifyDamage({base}, made.battlers[0], made.battlers[1])]
+  made.battlers[0].effects[PBEffects::ParentalBond] = 0
+  read
+end
+made = steady.call(snorlax, strong)
+results["FLUFFY"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:FLUFFY) : 0
+  read = {}
+  [:FIREPUNCH, :FLAMETHROWER, :BODYSLAM].each do |name|
+    move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name)))
+    read[name.to_s] = [damage.call(made, 0, name, 1), move.isContactMove?]
+  end
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read["breaker"] = [damage.call(made, 0, :FLAMETHROWER, 1), damage.call(made, 0, :BODYSLAM, 1)]
+  read
+end
+made = steady.call(snorlax, strong)
+results["MARVELSCALE"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0; battler.status = 0 }
+  made.battlers[1].ability = held ? ability.call(:MARVELSCALE) : 0
+  read = {"healthy" => damage.call(made, 0, :PSYSHOCK, 1)}
+  made.battlers[1].status = PBStatuses::POISON
+  [:BODYSLAM, :PSYSHOCK, :PSYSTRIKE, :SECRETSWORD, :PSYCHIC].each { |name| read[name.to_s] = damage.call(made, 0, name, 1) }
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read["breaker"] = damage.call(made, 0, :PSYSHOCK, 1)
+  made.battlers[1].status = 0
+  read
+end
+made = steady.call([:SNORLAX, :SNORLAX, :CHERRIM, :CHERRIM], strong)
+results["FLOWERGIFT"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.weather = PBWeather::SUNNYDAY
+  made.battlers[2].ability = held ? ability.call(:FLOWERGIFT) : 0
+  made.battlers[3].ability = held ? ability.call(:FLOWERGIFT) : 0
+  read = {}
+  [:BODYSLAM, :PSYCHIC, :PSYSHOCK].each { |name| read[name.to_s] = damage.call(made, 0, name, 1) }
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read["breaker"] = damage.call(made, 0, :BODYSLAM, 1)
+  made.battlers[0].ability = held ? ability.call(:FLOWERGIFT) : 0
+  made.battlers[2].ability = 0
+  made.battlers[3].ability = 0
+  read["snorlax"] = damage.call(made, 0, :BODYSLAM, 1)
+  made.weather = 0
+  read
+end
+made = steady.call(snorlax, strong)
+results["WATERBUBBLE"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:WATERBUBBLE) : 0
+  read = {"FLAMETHROWER" => damage.call(made, 0, :FLAMETHROWER, 1)}
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read["breaker"] = damage.call(made, 0, :FLAMETHROWER, 1)
+  read
+end
 results["FULLMETALBODY"] = [true, false].map do |held|
   made = steady.call(snorlax, level)
   holder = made.battlers[0]
@@ -3509,6 +3587,7 @@ def check_ability_damage(result: CheckResult, read: dict[str, Any]) -> None:
     check_ability_type_changes(result, read)
     check_ability_power(result, read)
     check_ability_auras(result, read)
+    check_ability_weighed(result, read)
 
 
 def check_ability_power(result: CheckResult, read: dict[str, Any]) -> None:
@@ -3601,6 +3680,68 @@ def check_ability_auras(result: CheckResult, read: dict[str, Any]) -> None:
         f"of Bite {held['BITE']} (without them {plain['BITE']}), Moonblast {held['MOONBLAST']} "
         f"({plain['MOONBLAST']}), Body Slam {held['BODYSLAM']} ({plain['BODYSLAM']}), Bite with Aura Break "
         f"{held['break']} ({plain['break']}), Bite from Mold Breaker {held['breaker']} ({plain['breaker']})",
+    )
+
+
+def check_ability_weighed(result: CheckResult, read: dict[str, Any]) -> None:
+    bond, z_bond = ABILITY_PARENTAL_BOND
+    held, plain = read["PARENTALBOND"]
+    excluded = ("SELFDESTRUCT", "ROLLOUT", "ICEBALL", "FUTURESIGHT", "DOOMDESIRE", "SOLARBEAM")
+    first, second, cut = held["second"]
+    result.expect(
+        held["TACKLE"] == [2, 3, False]
+        and all(held[k] == [1, 0, True] for k in excluded)
+        and all(plain[k][:2] == [1, 0] for k in ("TACKLE", *excluded))
+        and scaled(second, first, bond)
+        and cut == round(ABILITY_NORMALIZE[1] * bond / z_bond),
+        f"PARENTALBOND: hits, the bond counter and whether parental_bond_excluded lists it, of Tackle "
+        f"{held['TACKLE']} (without it {plain['TACKLE']}), "
+        + ", ".join(f"{k} {held[k]} ({plain[k]})" for k in excluded)
+        + f"; Body Slam's first hit {first}, second {second} (wanted ×{bond}), the package's own final "
+        f"multiplier on the second {cut}/{ABILITY_NORMALIZE[1]} over Z's ×{z_bond}",
+    )
+    fire, contact = ABILITY_FLUFFY
+    held, plain = read["FLUFFY"]
+    result.expect(
+        held["FIREPUNCH"] == plain["FIREPUNCH"]
+        and held["FIREPUNCH"][1]
+        and not held["FLAMETHROWER"][1]
+        and held["BODYSLAM"][1]
+        and scaled(held["FLAMETHROWER"][0], plain["FLAMETHROWER"][0], fire)
+        and scaled(held["BODYSLAM"][0], plain["BODYSLAM"][0], contact)
+        and held["breaker"] == plain["breaker"],
+        f"FLUFFY (×{fire} Fire, ×{contact} contact): damage and contact of Fire Punch {held['FIREPUNCH']} "
+        f"(without it {plain['FIREPUNCH']}), Flamethrower {held['FLAMETHROWER']} ({plain['FLAMETHROWER']}), "
+        f"Body Slam {held['BODYSLAM']} ({plain['BODYSLAM']}); Flamethrower and Body Slam from Mold Breaker "
+        f"{held['breaker']} ({plain['breaker']})",
+    )
+    boost = ABILITY_DEFENSE_BOOST
+    held, plain = read["MARVELSCALE"]
+    defended = ("BODYSLAM", "PSYSHOCK", "PSYSTRIKE", "SECRETSWORD")
+    result.expect(
+        all(scaled(held[k], plain[k], 1 / boost) for k in defended)
+        and all(held[k] == plain[k] for k in ("healthy", "PSYCHIC", "breaker")),
+        f"MARVELSCALE (×{boost} Defense) on a poisoned holder: "
+        + ", ".join(f"{k} {held[k]} (without it {plain[k]})" for k in (*defended, "PSYCHIC"))
+        + f"; Psyshock on a healthy holder {held['healthy']} ({plain['healthy']}), from Mold Breaker "
+        f"{held['breaker']} ({plain['breaker']})",
+    )
+    held, plain = read["FLOWERGIFT"]
+    result.expect(
+        scaled(held["BODYSLAM"], plain["BODYSLAM"], boost)
+        and scaled(held["PSYCHIC"], plain["PSYCHIC"], 1 / boost)
+        and all(held[k] == plain[k] for k in ("PSYSHOCK", "breaker", "snorlax")),
+        f"FLOWERGIFT (×{boost}) in sun, held by both Cherrim: the ally's Body Slam {held['BODYSLAM']} (without "
+        f"it {plain['BODYSLAM']}), Psychic on the other's ally {held['PSYCHIC']} ({plain['PSYCHIC']}), Psyshock "
+        f"{held['PSYSHOCK']} ({plain['PSYSHOCK']}), the ally's Body Slam from Mold Breaker {held['breaker']} "
+        f"({plain['breaker']}); a Snorlax holder's own Body Slam {held['snorlax']} ({plain['snorlax']})",
+    )
+    held, plain = read["WATERBUBBLE"]
+    result.expect(
+        scaled(held["FLAMETHROWER"], plain["FLAMETHROWER"], ABILITY_WATER_BUBBLE)
+        and held["breaker"] == plain["breaker"],
+        f"WATERBUBBLE (×{ABILITY_WATER_BUBBLE} Fire): Flamethrower {held['FLAMETHROWER']} (without it "
+        f"{plain['FLAMETHROWER']}), from Mold Breaker {held['breaker']} ({plain['breaker']})",
     )
 
 
