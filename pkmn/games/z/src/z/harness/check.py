@@ -471,6 +471,9 @@ HAIL_DIVISOR = 16
 POISON_DIVISOR = 8
 ALQUIMIAVIL_DIVISOR = 6
 TOXIC_DIVISOR = 16
+ALQUIMIAVIL_TOXIC_DIVISOR = 8
+TOXIC_ROUNDS = (1, 2, 3, 16)
+TOXIC_CAP = 15
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -4535,13 +4538,20 @@ poisoned = lambda do |total, foe, toxic, half|
     holder.hp = total / 2 if half
     holder.status = PBStatuses::POISON
     holder.statusCount = toxic ? 1 : 0
+    holder.effects[PBEffects::Toxic] = toxic - 1 if toxic
     made.battlers[0].ability = ability.call(foe) if foe
+  end
+end
+toxic_lost = lambda do |foe|
+  {round_hps}.map do |total|
+    {toxic_rounds}.map { |count| round_lost.call(poisoned.call(total, foe, count, false), nil, 0)[0] }
   end
 end
 results["POISON"] = {
   "plain" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, nil, false, false), nil, 0)[0] },
   "alquimia" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, :ALQUIMIAVIL, false, false), nil, 0)[0] },
-  "toxic" => {round_hps}.map { |total| round_lost.call(poisoned.call(total, nil, true, false), nil, 0)[0] },
+  "toxic" => toxic_lost.call(nil),
+  "alquimia_toxic" => toxic_lost.call(:ALQUIMIAVIL),
   "guard" => round_lost.call(lambda do |made, holder|
     poisoned.call(300, nil, false, false).call(made, holder)
     holder.ability = ability.call(:MAGICGUARD)
@@ -6098,7 +6108,6 @@ def check_poison(result: CheckResult, read: dict[str, Any]) -> None:
     rows = (
         ("plain", POISON_DIVISOR, "poison"),
         ("alquimia", ALQUIMIAVIL_DIVISOR, "poison beside an ALQUIMIAVIL foe"),
-        ("toxic", TOXIC_DIVISOR, "a first round of bad poison"),
     )
     for key, divisor, label in rows:
         wanted = [max(hp // divisor, 1) for hp in ROUND_LOSS_HPS]
@@ -6106,6 +6115,22 @@ def check_poison(result: CheckResult, read: dict[str, Any]) -> None:
             poison[key] == wanted,
             f"{label}: a round takes {poison[key]} from {list(ROUND_LOSS_HPS)} HP (expected {wanted})",
         )
+    stages = [min(round_, TOXIC_CAP) for round_ in TOXIC_ROUNDS]
+    toxic_rows = (
+        ("toxic", lambda hp, stage: max(hp // TOXIC_DIVISOR, 1) * stage, "bad poison"),
+        (
+            "alquimia_toxic",
+            lambda hp, stage: max(hp * stage // ALQUIMIAVIL_TOXIC_DIVISOR, 1),
+            "bad poison beside an ALQUIMIAVIL foe",
+        ),
+    )
+    for key, loss, label in toxic_rows:
+        for hp, lost in zip(ROUND_LOSS_HPS, poison[key], strict=True):
+            wanted = [min(loss(hp, stage), hp) for stage in stages]
+            result.expect(
+                lost == wanted,
+                f"{label} at {hp} HP: rounds {list(TOXIC_ROUNDS)} take {lost} (expected {wanted})",
+            )
     heal = ROUND_LOSS_HPS[0] // 2 - ROUND_LOSS_HPS[0] // POISON_DIVISOR
     result.expect(
         poison["guard"] == 0 and poison["heal"] == heal,
@@ -6412,6 +6437,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{shed_rolls}", str(SHED_SKIN_ODDS[1]))
             .replace("{thaw_sides}", str(THAW_SIDES))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
+            .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))

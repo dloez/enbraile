@@ -152,6 +152,8 @@ module ZAbilities
   HAIL_SHELTERED = [0xCA, 0xCB]
   POISON_LOSS = [["i.pbReduceHP((i.totalhp/12).floor)", -3, ":ALQUIMIAVIL)"]]
   POISON_DIVISOR = 8
+  TOXIC_LOSS = [["i.pbReduceHP(((i.totalhp*i.effects[PBEffects::Toxic])/16).floor)", -3, ":ALQUIMIAVIL)"]]
+  TOXIC_DIVISOR = 16
 
   @names = {}
   @descriptions = {}
@@ -214,6 +216,7 @@ module ZAbilities
   @hail_reads = []
   @hail_defense_reads = []
   @poison_reads = []
+  @toxic_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -340,6 +343,7 @@ module ZAbilities
     @hail_reads = script_reads(ROUND_SCRIPT, HAIL_ROUND)
     @hail_defense_reads = script_reads(MOVE_SCRIPT, HAIL_DEFENSE)
     @poison_reads = script_reads(ROUND_SCRIPT, POISON_LOSS)
+    @toxic_reads = script_reads(ROUND_SCRIPT, TOXIC_LOSS)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -1066,6 +1070,11 @@ module ZAbilities
   def self.poison_loss(battler, amount, frame)
     return amount unless @round && read?(@poison_reads, frame)
     battler.totalhp / POISON_DIVISOR
+  end
+
+  def self.toxic_loss(battler, amount, frame)
+    return amount unless @round && read?(@toxic_reads, frame)
+    [battler.totalhp / TOXIC_DIVISOR, 1].max * battler.effects[PBEffects::Toxic]
   end
 
   def self.hail_immune?(battler)
@@ -1915,7 +1924,7 @@ module ZAbilities
         return 0 if ZAbilities.disguise_read?(frame)
         return 0 if ZAbilities.ooze_guarded?(self, frame)
         args[0] = ZAbilities.burn_loss(self, ZAbilities.bad_dreams_loss(self, args[0], frame), frame)
-        args[0] = ZAbilities.poison_loss(self, args[0], frame)
+        args[0] = ZAbilities.toxic_loss(self, ZAbilities.poison_loss(self, args[0], frame), frame)
         before = hp
         result = z_abilities_reduce_hp(*args)
         ZAbilities.wimp_hurt(self, before)
