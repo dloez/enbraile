@@ -478,6 +478,7 @@ MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_tec
 MOVE_DEFOG_SIDE = (
     "Reflect",
     "Light Screen",
+    "Aurora Veil",
     "Mist",
     "Safeguard",
     "Spikes",
@@ -819,6 +820,39 @@ MOVE_PARALYSIS_CUT = (50, 100)
 MOVE_RAINBOW_MOVES = (("EMBER", False), ("BITE", True), ("SECRETPOWER", False))
 MOVE_RAINBOW_FANG = "THUNDERFANG"
 MOVE_RAINBOW_FACTOR = 2
+MOVE_VEIL_TURNS = 5
+MOVE_VEIL_CLAY_TURNS = 8
+MOVE_VEIL_UP = 2
+MOVE_VEIL_SCREEN = 3
+MOVE_VEIL_MODIFIERS = {"double": 2732, "single": 2048}
+MOVE_VEIL_BASE = 4096
+MOVE_VEIL_USE_CASES = (
+    ("in hail", "HAIL", None, None),
+    ("in hail holding Light Clay", "HAIL", "LIGHTCLAY", None),
+    ("with no weather", None, None, None),
+    ("in rain", "RAINDANCE", None, None),
+    ("in hail with the veil up", "HAIL", None, "veil"),
+    ("in hail with Reflect up", "HAIL", None, "reflect"),
+    ("in hail with a Cloud Nine foe", "HAIL", None, "cloudnine"),
+)
+MOVE_VEIL_CRITICAL = "STORMTHROW"
+MOVE_VEIL_DAMAGE_CASES = (
+    ("a physical move", "BODYSLAM", 0, 1, None, True),
+    ("a special move", "PSYCHIC", 0, 1, None, True),
+    ("a physical move in a single battle", "BODYSLAM", 0, 1, "single", True),
+    ("a special move in a single battle", "PSYCHIC", 0, 1, "single", True),
+    ("a physical move under Reflect", "BODYSLAM", 0, 1, "reflect", False),
+    ("a special move under Light Screen", "PSYCHIC", 0, 1, "lightscreen", False),
+    ("a physical move under Light Screen", "BODYSLAM", 0, 1, "lightscreen", True),
+    ("a special move under Reflect", "PSYCHIC", 0, 1, "reflect", True),
+    ("a critical hit", MOVE_VEIL_CRITICAL, 0, 1, None, False),
+    ("an Infiltrator user", "BODYSLAM", 0, 1, "infiltrator", False),
+    ("Brick Break", "BRICKBREAK", 0, 1, None, False),
+    ("the target's ally", "BODYSLAM", 2, 0, None, True),
+    ("the target itself", "BODYSLAM", 0, 0, None, False),
+)
+MOVE_VEIL_ROUNDS = (1, 2)
+MOVE_VEIL_BREAKERS = ("brick-break", "psychic-fangs")
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5175,12 +5209,17 @@ results
 """,
     """
 side_names = [:Reflect, :LightScreen, :Mist, :Safeguard, :Spikes, :ToxicSpikes, :StealthRock, :StickyWeb]
-side_read = lambda { |side| side_names.map { |name| value = side.effects[PBEffects.const_get(name)]; value == true || (value.is_a?(Integer) && value > 0) } }
+side_read = lambda do |side|
+  read = side_names.map { |name| value = side.effects[PBEffects.const_get(name)]; value == true || (value.is_a?(Integer) && value > 0) }
+  read.insert(2, side.z_aurora_veil > 0)
+  read
+end
 fog = lambda do |target, mist|
   made = battle.call(snorlax, level)
   screens = mist ? [:Reflect, :LightScreen, :Mist, :Safeguard] : [:Reflect, :LightScreen, :Safeguard]
   [made.battlers[0].pbOwnSide, made.battlers[1].pbOwnSide].each do |side|
     screens.each { |name| side.effects[PBEffects.const_get(name)] = 5 }
+    side.z_aurora_veil = 5
     [:Spikes, :ToxicSpikes].each { |name| side.effects[PBEffects.const_get(name)] = 1 }
     [:StealthRock, :StickyWeb].each { |name| side.effects[PBEffects.const_get(name)] = true }
   end
@@ -6055,6 +6094,48 @@ end
 results["RAINBOW_FANG"] = [PBStatuses::PARALYSIS, {rainbow_fang_cases}.map do |serene, status_roll, flinch_roll|
   [serene, status_roll, flinch_roll, rainbow_fang.call([status_roll, flinch_roll], serene)]
 end]
+results
+""",
+    """
+veil_sides = lambda { |made| made.sides.map { |side| [side.z_aurora_veil, side.effects[PBEffects::Reflect], side.effects[PBEffects::LightScreen]] } }
+results["AURORA_VEIL_USE"] = {veil_use_cases}.map do |name, weather, held, setup|
+  made = battle.call(snorlax, level)
+  if weather
+    made.weather = getConst(PBWeather, weather.to_sym)
+    made.weatherduration = 5
+  end
+  made.battlers[0].item = item.call(held.to_sym) if held
+  made.sides[0].z_aurora_veil = {veil_up} if setup == "veil"
+  made.sides[0].effects[PBEffects::Reflect] = {veil_screen} if setup == "reflect"
+  made.battlers[1].ability = ability.call(:CLOUDNINE) if setup == "cloudnine"
+  use.call(made, 0, :AURORAVEIL, -1)
+  [name, veil_sides.call(made), $z_check_log.include?("¡Pero falló!"), $z_check_log.dup]
+end
+results["AURORA_VEIL_DAMAGE"] = {veil_damage_cases}.map do |name, move, user, target, setup, reduced|
+  made = steady.call(snorlax, strong)
+  made.doublebattle = false if setup == "single"
+  side = made.battlers[target].pbOwnSide
+  side.effects[PBEffects::Reflect] = {veil_screen} if setup == "reflect"
+  side.effects[PBEffects::LightScreen] = {veil_screen} if setup == "lightscreen"
+  made.battlers[user].ability = ability.call(:INFILTRATOR) if setup == "infiltrator"
+  plain = damage.call(made, user, move.to_sym, target)
+  side.z_aurora_veil = {veil_turns}
+  veiled = damage.call(made, user, move.to_sym, target)
+  [name, plain, veiled, side.z_aurora_veil, made.battlers[target].damagestate.critical]
+end
+results["AURORA_VEIL_ROUND"] = {veil_rounds}.map do |turns|
+  made = battle.call(snorlax, level)
+  made.sides.each { |side| side.z_aurora_veil = turns }
+  made.pbEndOfRoundPhase
+  [turns, made.sides.map { |side| side.z_aurora_veil }, ZOfficial::VEIL_END_TEXTS.map { |text| $z_check_log.include?(text) }]
+end
+results["AURORA_VEIL_BREAK"] = {veil_breakers}.map do |move|
+  made = steady.call(snorlax, strong)
+  made.sides.each { |side| side.z_aurora_veil = {veil_turns} }
+  use.call(made, 0, move.to_sym, 1)
+  [move, made.sides.map { |side| side.z_aurora_veil }, lost.call(made, 1) > 0,
+   $z_check_log.include?(ZOfficial::VEIL_BREAK_TEXTS[0])]
+end
 results
 """,
 ]
@@ -9143,6 +9224,61 @@ def check_move_pledges(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def veil_damage_cases() -> str:
+    rows = []
+    for name, move, user, target, setup, reduced in MOVE_VEIL_DAMAGE_CASES:
+        held = "nil" if setup is None else f'"{setup}"'
+        rows.append(f'["{name}", "{move}", {user}, {target}, {held}, {str(reduced).lower()}]')
+    return "[" + ", ".join(rows) + "]"
+
+
+def veil_weakened(plain: int, modifier: int) -> int:
+    return (2 * plain * modifier + MOVE_VEIL_BASE) // (2 * MOVE_VEIL_BASE)
+
+
+def check_move_aurora_veil(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, sides, failed, log in read["AURORA_VEIL_USE"]:
+        _, weather, held, setup = next(case for case in MOVE_VEIL_USE_CASES if case[0] == name)
+        works = weather == "HAIL" and setup not in ("veil", "cloudnine")
+        veil = MOVE_VEIL_UP if setup == "veil" else 0
+        if works:
+            veil = MOVE_VEIL_CLAY_TURNS if held == "LIGHTCLAY" else MOVE_VEIL_TURNS
+        reflect = MOVE_VEIL_SCREEN if setup == "reflect" else 0
+        wanted = [[veil, reflect, 0], [0, 0, 0]]
+        result.expect(
+            sides == wanted and failed != works,
+            f"Aurora Veil {name}: each side's veil, Reflect and Light Screen {sides}, "
+            f"failed {failed} (expected {wanted}, failed {not works}); log {log}",
+        )
+    for name, plain, veiled, turns, critical in read["AURORA_VEIL_DAMAGE"]:
+        _, move, _, _, setup, reduced = next(
+            case for case in MOVE_VEIL_DAMAGE_CASES if case[0] == name
+        )
+        modifier = MOVE_VEIL_MODIFIERS["single" if setup == "single" else "double"]
+        wanted = veil_weakened(plain, modifier) if reduced else plain
+        result.expect(
+            veiled == wanted
+            and turns == MOVE_VEIL_TURNS
+            and critical == (move == MOVE_VEIL_CRITICAL),
+            f"Aurora Veil against {name}: {plain} without it, {veiled} with it "
+            f"(expected {wanted}{f', x{modifier}/{MOVE_VEIL_BASE}' if reduced else ', unweakened'}), "
+            f"veil left {turns}, critical {critical}",
+        )
+    for turns, left, said in read["AURORA_VEIL_ROUND"]:
+        ended = turns == 1
+        result.expect(
+            left == [turns - 1, turns - 1] and said == [ended, ended],
+            f"Aurora Veil at {turns} turns at the end of the round: {left} left, end messages {said} "
+            f"(expected {[turns - 1] * 2}, {[ended] * 2})",
+        )
+    for move, left, hit, said in read["AURORA_VEIL_BREAK"]:
+        result.expect(
+            left == [MOVE_VEIL_TURNS, 0] and hit and said,
+            f"{move} at a veiled foe: veils left {left}, hit {hit}, break message {said} "
+            f"(expected {[MOVE_VEIL_TURNS, 0]}, True, True)",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -9253,6 +9389,15 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{rainbow_cases}", rainbow_cases())
             .replace("{rainbow_fang}", MOVE_RAINBOW_FANG)
             .replace("{rainbow_fang_cases}", rainbow_fang_cases())
+            .replace("{veil_use_cases}", flag_cases(MOVE_VEIL_USE_CASES))
+            .replace("{veil_damage_cases}", veil_damage_cases())
+            .replace("{veil_up}", str(MOVE_VEIL_UP))
+            .replace("{veil_screen}", str(MOVE_VEIL_SCREEN))
+            .replace("{veil_turns}", str(MOVE_VEIL_TURNS))
+            .replace("{veil_rounds}", "[" + ", ".join(str(n) for n in MOVE_VEIL_ROUNDS) + "]")
+            .replace(
+                "{veil_breakers}", ruby_names(official_symbol(name) for name in MOVE_VEIL_BREAKERS)
+            )
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -9387,6 +9532,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_gravity(result, read)
     check_move_terrains(result, read)
     check_move_pledges(result, read)
+    check_move_aurora_veil(result, read)
 
 
 NUZLOCKE_SOURCE = """

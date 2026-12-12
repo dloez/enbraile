@@ -95,6 +95,15 @@ module ZOfficial
   SEA_OF_FIRE_READS = [["if sides[i].effects[PBEffects::SeaOfFire]>0 &&", 1, "pbWeather!=PBWeather::RAINDANCE &&"],
                        ["pbWeather!=PBWeather::RAINDANCE &&", -1, "if sides[i].effects[PBEffects::SeaOfFire]>0 &&"],
                        ["pbWeather!=PBWeather::HEAVYRAIN", -2, "if sides[i].effects[PBEffects::SeaOfFire]>0 &&"]]
+  VEIL_TURNS = 5
+  VEIL_CLAY_TURNS = 8
+  VEIL_DOUBLE = 2732
+  VEIL_SINGLE = 2048
+  VEIL_SIDE_TEXTS = ["¡Velo Aurora subió la Defensa y Defensa Especial de tu equipo!",
+                     "¡Velo Aurora subió la Defensa y Defensa Especial del equipo enemigo!"]
+  VEIL_END_TEXTS = ["¡Los efectos de Velo Aurora de tu equipo se disiparon!",
+                    "¡Los efectos de Velo Aurora del equipo enemigo se disiparon!"]
+  VEIL_BREAK_TEXTS = ["¡Velo Aurora del equipo enemigo no funciona!", "¡Velo Aurora no funciona en tu equipo!"]
 
   @species = {}
   @moves = {}
@@ -166,6 +175,7 @@ module ZOfficial
     install_hit_hooks
     install_terrain_hooks
     install_pledge_hooks
+    install_veil_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -416,6 +426,7 @@ module ZOfficial
   def self.defog(user, target)
     side = target.pbOwnSide
     DEFOG_TARGET_SIDE.each { |name| side.effects[PBEffects.const_get(name)] = 0 }
+    side.z_aurora_veil = 0
     [side, user.pbOwnSide].each do |cleared|
       DEFOG_COUNTED_HAZARDS.each { |name| cleared.effects[PBEffects.const_get(name)] = 0 }
       DEFOG_SET_HAZARDS.each { |name| cleared.effects[PBEffects.const_get(name)] = false }
@@ -1710,6 +1721,81 @@ module ZOfficial
       alias_method :z_official_pledge_round, :pbEndOfRoundPhase
       def pbEndOfRoundPhase
         ZOfficial.round_ending(self) { z_official_pledge_round }
+      end
+    end
+  end
+
+  def self.veil_turns(user)
+    user.hasWorkingItem(:LIGHTCLAY) ? VEIL_CLAY_TURNS : VEIL_TURNS
+  end
+
+  def self.veil_screened?(move, side)
+    (side.effects[PBEffects::Reflect] > 0 && move.pbIsPhysical?(move.type)) ||
+      (side.effects[PBEffects::LightScreen] > 0 && move.pbIsSpecial?(move.type))
+  end
+
+  def self.veiled(move, attacker, opponent, finaldamagemult, no_reflect)
+    side = opponent.pbOwnSide
+    return finaldamagemult if side.z_aurora_veil <= 0 || attacker.equal?(opponent) || no_reflect
+    return finaldamagemult if opponent.damagestate.critical || attacker.hasWorkingAbility(:INFILTRATOR)
+    return finaldamagemult if veil_screened?(move, side)
+    modifier = move.battle.doublebattle ? VEIL_DOUBLE : VEIL_SINGLE
+    (finaldamagemult * modifier / ZAbilities::MODIFIER_BASE.to_f).round
+  end
+
+  def self.veil_count_down(battle)
+    return if battle.decision > 0
+    battle.sides.each_with_index do |side, index|
+      next if side.z_aurora_veil <= 0
+      side.z_aurora_veil -= 1
+      battle.pbDisplay(_INTL(VEIL_END_TEXTS[index])) if side.z_aurora_veil == 0
+    end
+  end
+
+  def self.install_veil_hooks
+    PokeBattle_ActiveSide.class_eval do
+      attr_writer :z_aurora_veil
+
+      def z_aurora_veil
+        @z_aurora_veil || 0
+      end
+    end
+    PokeBattle_Move_927.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        side = attacker.pbOwnSide
+        if @battle.pbWeather != PBWeather::HAIL || side.z_aurora_veil > 0
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        side.z_aurora_veil = ZOfficial.veil_turns(attacker)
+        @battle.pbDisplay(_INTL(ZOfficial::VEIL_SIDE_TEXTS[@battle.pbIsOpposing?(attacker.index) ? 1 : 0]))
+        0
+      end
+    end
+    PokeBattle_Move_10A.class_eval do
+      alias_method :z_official_veil_break, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = z_official_veil_break(attacker, opponent, hitnum, alltargets, showanimation)
+        side = attacker.pbOpposingSide
+        if side.z_aurora_veil > 0
+          side.z_aurora_veil = 0
+          @battle.pbDisplay(_INTL(ZOfficial::VEIL_BREAK_TEXTS[@battle.pbIsOpposing?(attacker.index) ? 1 : 0]))
+        end
+        ret
+      end
+
+      alias_method :z_official_veil_animation, :pbShowAnimation
+      def pbShowAnimation(id, attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        hitnum = 1 if attacker.pbOpposingSide.z_aurora_veil > 0
+        z_official_veil_animation(id, attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_veil_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        z_official_veil_round
+        ZOfficial.veil_count_down(self)
       end
     end
   end

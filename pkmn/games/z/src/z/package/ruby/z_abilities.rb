@@ -300,7 +300,7 @@ module ZAbilities
       if opponent.hasWorkingAbility(:SHADOWSHIELD) && opponent.hp == opponent.totalhp
         finaldamagemult = (finaldamagemult * ZAbilities::SHADOW_SHIELD_CUT).round
       end
-      finaldamagemult
+      ZOfficial.veiled(self, attacker, opponent, finaldamagemult, @z_no_reflect)
     end
   end
 
@@ -2048,6 +2048,7 @@ module ZAbilities
       alias_method :z_abilities_calc_damage, :pbCalcDamage
       def pbCalcDamage(attacker, opponent, options = 0)
         extend(ZAbilities::MoveDamage) unless is_a?(ZAbilities::MoveDamage)
+        @z_no_reflect = (options & PokeBattle_Move::NOREFLECT) != 0
         @z_normalized = false
         @z_type = -1
         @z_power = nil
