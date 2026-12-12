@@ -2,24 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Compare the abilities Z's battler code tests with Gen 7
-
-Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare the abilities Z's move code tests with Gen 7" is, for every test of an official Gen 1–7 ability in `080_PokeBattle_Battler.rb`: switch-in, using a move, being hit, contact and fainting (about 164 `hasWorkingAbility` calls).
-
-**Do:**
-- [ ] Compare each such test with Showdown's Gen 7 rule (the fractions, chances, stages, multipliers and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them (`src/z/package/official.py`), and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
-- [ ] Record every difference in [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
-- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
-- Human-run: none.
-- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
-- Neighbors: none.
-- Forbidden: a value written by hand; a difference fixed here.
-
-**Touches:** `docs/pkmn/games/z/reference/official-data.md`
-
 ## Compare the abilities Z's status, stat and round code tests with Gen 7
 
 Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare the abilities Z's move code tests with Gen 7" is, for every test of an official Gen 1–7 ability in `081_PokeBattle_BattlerEffects.rb` (statuses, confusion, stat stages; about 114 `hasWorkingAbility` calls) and `084_PokeBattle_Battle.rb` (the end of the round, weather, switching and escape; about 68), Bad Dreams' already fixed.
@@ -37,7 +19,6 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 - Forbidden: a value written by hand; a difference fixed here.
 
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
-**After:** Compare the abilities Z's battler code tests with Gen 7
 
 ## Compare Z's move effects 000 to 07F with Gen 7
 
