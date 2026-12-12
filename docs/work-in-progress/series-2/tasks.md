@@ -753,10 +753,11 @@ The pkmn site's home page shows one live feed across series, not a series' own: 
 **Do:**
 - [ ] Build the feed from every series' events; emoji reactions per entry; player and series filters.
 - [ ] Show the feed on the home page only while a series that reports events is `running` or `finished`; before series 2 starts, the home page shows no feed.
+- [ ] Group captures when the feed is built, never by upload batch (online play uploads after each autosave, offline play sends several events at once): a group is a run of captures by one player in one series, each within 45 minutes of the one before, with no other event of that player's (death, shiny, gym, Mega Stone, blackout) between them; other players' events do not break it. A group sits at its newest capture's time and moves up as it grows; its reactions belong to the group, keyed to its first capture. A lone capture stays a single post. The newest catch is drawn as a full capture post with an "Also caught" list under it (small sprite, nickname, species · route, level), showing the first three and a "+N more" toggle from four extra catches on (owner, 2026-12-12; the 45 minutes may be tuned later).
 
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
-- Human-run: two players react to a capture; the home page shows no feed while series 2 is a draft, and shows it once series 2 is started.
+- Human-run: two players react to a capture; a player's captures made close together, online and offline alike, show as one group that keeps its reactions as it grows; the home page shows no feed while series 2 is a draft, and shows it once series 2 is started.
 - Reuse: the stored events; `PlayerBadge` for each player, their generated avatar and never their initial ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)).
 - Neighbors: the pkmn site's home page.
 - Forbidden: none.
