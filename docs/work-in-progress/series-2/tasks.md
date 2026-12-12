@@ -1,10 +1,10 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** comparing the move classes from 100 up and the moves' flags, targets and critical-hit ratios; making `z check abilities` finish within the bridge's reply timeout, since every fix's acceptance runs it; one chain of fixes, each playing a group of the differences found as Showdown's Gen 7; the Mega Evolution switch and one of each competitive item, from the settings; the site's share (each player's build, the sync, the settings and updates reaching a running game, the finale's events, milestone saves, the run's and the battles' points, the feed, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: Zen Mode's missing form, and the admin's tools for a player's game. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Compare Z's move effects from 100 up with Gen 7
 
-Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare Z's move effects 000 to 07F with Gen 7" is, for the classes from `PokeBattle_Move_100` up that official Gen 1–7 moves play in the package: Essentials' 100 to 158, the codes past Essentials v16's (Z's own, such as 902, 903, 905 and 927) and the package's own (E00, Double Iron Bash's, already checked by `z check abilities`).
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare Z's move effects 000 to 07F with Gen 7" is, for the classes from `PokeBattle_Move_100` up that official Gen 1–7 moves play in the package (`src/z/package/data/official.json`): Essentials' 100 to 158; the codes past Essentials v16's, Z's own: 15A, 1B9, 302, 902, 903, 905, 927 and CF14 (First Impression, as Z's `ESCARAMUZA`, Toxic Thread, Burn Up, Strength Sap, Baneful Bunker, Psychic Terrain, Aurora Veil, Tearful Look); and the package's own E00, Double Iron Bash's, already checked by `z check abilities`.
 
 **Do:**
 - [ ] Compare each such class, for each official move on it, with Showdown's Gen 7 move (the fractions, chances, stages, durations and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them, and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
@@ -16,6 +16,23 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 - Human-run: none.
 - Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
 - Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+
+## Compare Z's move flags, targets and critical-hit ratios with Gen 7
+
+[Changes to Official Data → Not Checked](../../pkmn/games/z/reference/official-data.md#not-checked) leaves moves' targets and flags uncompared, and [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes) leaves out their critical-hit ratio, all Z's own data the package does not replace ([Package Design → Official Gen 7 Data](../../pkmn/games/z/explanation/package-design.md#official-gen-7-data)). Z's code reads them through `PokeBattle_Move`'s flag tests (`082_PokeBattle_Move.rb:258`–`288`: thaw, high critical rate, biting, punching, sound, powder, pulse, bomb) and the move's target; so Iron Fist, Strong Jaw, Mega Launcher, Bulletproof, Soundproof, Overcoat's powder immunity and the critical-hit stage read Z's flags, not Gen 7's. One is plain already: Spirit Shackle carries Z's flag `h`, a high critical-hit rate (`PBS/moves.txt:589`), which Gen 7's has not. Contact is "Compare Z's contact flags with Gen 7"'s.
+
+**Do:**
+- [ ] Compare every Gen 1–7 move's flags in Z's `PBS/moves.txt` but contact, and its target, with `@pkmn/dex`'s Gen 7 move as the build reads it (`flags`, `critRatio`, `target`), and record every difference in [Changes to Official Data](../../pkmn/games/z/reference/official-data.md), updating Not Checked.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code reads them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's flag or target and Showdown's for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex`'s Gen 7 data as the build reads it (`src/z/package/official.py`).
+- Neighbors: "Compare Z's move effects from 100 up with Gen 7".
 - Forbidden: a value written by hand; a difference fixed here.
 
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
@@ -69,13 +86,13 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Aft
 - **Magician** takes the target's item whenever the user holds none after a damaging hit (`:1934`), so also after a Gem the move consumed (`082_PokeBattle_Move.rb:980`); Gen 7's does not after a Gem boosted the move.
 
 **Do:**
-- [ ] Play each as Showdown does in Gen 7, Sheer Force's moves read from the same `secondaries` data "Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7" reads.
+- [ ] Play each as Showdown does in Gen 7, Sheer Force's moves read from `sheer_force_moves`, which its boost already reads ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), step 7).
 - [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
 - Human-run: none.
-- Reuse: Sheer Force's moves as the boost's fix reads them; the `abilities` check's in-memory battle.
+- Reuse: `ZAbilities.sheer_force_move?` and the data file's `sheer_force_moves`; the `abilities` check's in-memory battle.
 - Neighbors: none.
 - Forbidden: a value written by hand.
 
@@ -163,11 +180,11 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
 - Human-run: none.
-- Reuse: the `abilities` check's in-memory battle.
-- Neighbors: "Stop moves with the absorbing abilities as official Gen 7", which plays the two abilities' immunity and sure hit.
+- Reuse: `@pkmn/dex`'s `mustpressure` flag as the build reads it (`official.py`'s `flagged`); the `abilities` check's in-memory battle.
+- Neighbors: the package's absorbing abilities, which already play the two abilities' immunity and sure hit ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), step 2).
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Order moves with Prankster, Gale Wings and Queenly Majesty as official Gen 7
 
 ## Switch out with Emergency Exit as official Gen 7
@@ -196,17 +213,17 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 - **Water Bubble** cures the holder's burn only after its own damaging move (`:1871`), and the message after the cure names `showMessages`, which `PokeBattle_Battler` does not define; Gen 7's cures a burn at once, whenever the holder has one.
 
 **Do:**
-- [ ] Play each as Showdown does in Gen 7.
+- [ ] Play each as Showdown does in Gen 7, the items Klutz leaves working read from `@pkmn/dex`'s `ignoreKlutz`.
 - [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
 - Human-run: none.
-- Reuse: the `abilities` check's in-memory battle.
+- Reuse: `@pkmn/dex` as the build reads it (`official.py`); the `abilities` check's in-memory battle.
 - Neighbors: none.
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Switch out with Emergency Exit as official Gen 7
 
 ## Halve Speed under paralysis and hit itself in confusion as official Gen 7
@@ -290,7 +307,7 @@ From "Compare the abilities Z's status, stat and round code tests with Gen 7" (2
 - Neighbors: none.
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 **After:** Play Heatproof, Liquid Ooze, Multitype, Pickup, Shed Skin, Truant and the weather heals as official Gen 7
 
 ## Deal hail and poison damage as official Gen 7
@@ -311,30 +328,9 @@ From "Compare the abilities Z's status, stat and round code tests with Gen 7" (2
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 **After:** Play freeze as official Gen 7
 
-## Play Zen Mode as official Gen 7
-
-From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's Zen Mode does nothing: no battle code changes a form for it, and Z's Darmanitan has no Zen form, its form 1 being the Galarian one ([Species and Forms](../../pkmn/games/z/reference/species.md)). Gen 7's turns Darmanitan into its Zen form (Fire/Psychic, its own stats) at the end of a turn at half its HP or below, and back above half ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
-
-**Do:**
-- [ ] Give Darmanitan its official Zen form in a battle, with the form's types and stats from `@pkmn/dex` as the build reads them, and change into and out of it as Showdown does in Gen 7, as the package's Schooling and Shields Down do ([Package Design → Added Abilities](../../pkmn/games/z/explanation/package-design.md#added-abilities), step 7).
-- [ ] Add `z check abilities` cases, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: the Zen form drawn in a battle.
-- Reuse: `ZAbilities.change_form`; `official.py`'s form pairing.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Halve Speed under paralysis and hit itself in confusion as official Gen 7
-
-**Needs the author:**
-- Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
-
 ## Compare Z's contact flags with Gen 7
 
-Found while closing "Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7" (2026-12-12). Z's `PBS/moves.txt` marks Razor Wind, Spirit Shackle and Final Gambit as contact moves (flag `a`), and `@pkmn/dex`'s Gen 7 data does not (`flags.contact`). Every ability and item that reads `isContactMove?` reads Z's flag: Tough Claws, which now plays Gen 7's 5325, still boosts Razor Wind and Spirit Shackle, and Rough Skin, Iron Barbs, Rocky Helmet, Static and the other contact abilities react to them. [Changes to Official Data](../../pkmn/games/z/reference/official-data.md) lists moves' flags and contact as not compared.
+Found while closing "Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7" (2026-12-12). Z's `PBS/moves.txt` marks Razor Wind, Spirit Shackle and Final Gambit as contact moves (flag `a`), and `@pkmn/dex`'s Gen 7 data does not (`flags.contact`). Every ability and item that reads `isContactMove?` reads Z's flag, the package's own Tough Claws and Fluffy too (`z_abilities.rb`, `power_modifiers` and `fluffy_fire_contact?`): Tough Claws still boosts Razor Wind and Spirit Shackle, Fluffy halves them as contact moves, and Rough Skin, Iron Barbs, Rocky Helmet, Static and the other contact abilities react to them. The other flags, the targets and the critical-hit ratios are "Compare Z's move flags, targets and critical-hit ratios with Gen 7"'s. [Changes to Official Data](../../pkmn/games/z/reference/official-data.md) lists moves' flags and contact as not compared.
 
 **Do:**
 - [ ] Compare every Gen 1–7 move's contact flag in Z with `@pkmn/dex`'s Gen 7 `flags.contact` as the build reads it, and record the differences in Changes to Official Data.
@@ -350,13 +346,13 @@ Found while closing "Boost power with Analytic, the auras, Rivalry, Sheer Force,
 **Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/reference/official-data.md`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Deal hail and poison damage as official Gen 7
 
-## Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Steam Eruption and the elemental fangs as official Gen 7
+## Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Heat Crash, Heavy Slam, Steam Eruption and the elemental fangs as official Gen 7
 
-From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These moves play a class that leaves out or changes their Gen 7 effect ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)):
+From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12), Heat Crash and Heavy Slam from "Compare Z's move effects 080 to 0FF with Gen 7", as their Minimize test is Dragon Rush's. These moves play a class that leaves out or changes their Gen 7 effect ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)):
 - **Spirit Shackle** plays 000, plain damage (`083_PokeBattle_MoveEffects.rb:111`); Gen 7's traps the target while the user stays in (`secondary` at 100, the `trapped` volatile).
 - **Pollen Puff** plays 000 and damages an ally; Gen 7's heals an ally half its maximum HP, rounded down, instead, and fails under Heal Block (the Gen 7 mod's `onHit`; `onTryMove`).
 - **Nuzzle** plays Thunder's 008: it never misses in rain, has 50 accuracy in sun (`083_PokeBattle_MoveEffects.rb:320`) and hits a target in Fly, Bounce or Sky Drop (`080_PokeBattle_Battler.rb:2918`, `:2934`, `:2944`); Gen 7's is a plain 100-accuracy paralysing move.
-- **Dragon Rush** plays 00F, with no Minimize effect (`082_PokeBattle_Move.rb:350`); Gen 7's deals double damage and skips the accuracy check against a Pokémon that used Minimize, as 010's Stomp does.
+- **Dragon Rush** plays 00F, and **Heat Crash and Heavy Slam** 09B, with no Minimize effect: `PokeBattle_Move`'s `tramplesMinimize?` names only Body Slam, Flying Press and Phantom Force (`082_PokeBattle_Move.rb:350`); Gen 7's deal double damage and skip the accuracy check against a Pokémon that used Minimize, as 010's Stomp does.
 - **Thunder Fang, Fire Fang and Ice Fang** roll the move's effect chance and then 1 in 10 for each effect (`083_PokeBattle_MoveEffects.rb:339`, `:391`, `:462`), so at the package's chance of 10 each effect lands 1% of the time; Gen 7's are two secondaries of 10% each, each doubled by Serene Grace.
 - **Steam Eruption** does not thaw a frozen target (`080_PokeBattle_Battler.rb:3322` thaws for a Fire-type move or Scald); Gen 7's does (`thawsTarget`).
 
@@ -371,7 +367,7 @@ From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These moves 
 - Neighbors: "Play freeze as official Gen 7", which keeps Z's thaw on a hit that Steam Eruption joins.
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Compare Z's contact flags with Gen 7
 
 ## Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7
@@ -379,13 +375,13 @@ From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These moves 
 From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These classes' conditions differ from Gen 7's ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)):
 - **Dark Void** works for any user (`083_PokeBattle_MoveEffects.rb:147`); Gen 7's only for Darkrai, or bounced (`onTry`).
 - **Relic Song** changes Meloetta's form after each target it hits (`083_PokeBattle_MoveEffects.rb:167`, in `pbEffectAfterHit`, run per target at `080_PokeBattle_Battler.rb:3397`), so hitting both foes leaves it in its form; Gen 7's changes it once per move (`onAfterMoveSecondarySelf`).
-- **Corrosion** poisons any target with no status past every check of `pbCanPoison?` (`083_PokeBattle_MoveEffects.rb:210`, `:226`, `:243`, `:259`): Safeguard, Misty Terrain, Immunity, Leaf Guard, Flower Veil, Comatose; Gen 7's lifts only the Poison and Steel types' immunity.
+- **Corrosion** poisons any target with no status past every check of `pbCanPoison?` (`083_PokeBattle_MoveEffects.rb:210`, `:226`, `:243`, `:259`, and Twineedle's 0BE at `:5356`, from "Compare Z's move effects 080 to 0FF with Gen 7"): Safeguard, Misty Terrain, Immunity, Leaf Guard, Flower Veil, Comatose; Gen 7's lifts only the Poison and Steel types' immunity.
 - **V-create** takes 1/16 of the user's ally's maximum HP (`083_PokeBattle_MoveEffects.rb:1663`); Gen 7's does not.
 - **Sheer Cold** hits at 30 plus the level difference for any user and hits Ice-types (`083_PokeBattle_MoveEffects.rb:3127`); in Gen 7 a user that is not Ice-type has 20, and an Ice-type target is immune. And the one-hit KO moves (Fissure, Guillotine, Horn Drill, Sheer Cold) roll their accuracy against a No Guard user or target: their class's own `pbAccuracyCheck` (`083_PokeBattle_MoveEffects.rb:3118`) never reaches `PokeBattle_Move`'s No Guard sure hit (`082_PokeBattle_Move.rb:607`), nor the package's accuracy hook on it; in Gen 7 No Guard makes them always hit a target at or below the user's level.
 - **Earthquake** against a target in Dig under Grassy Terrain deals ×0.5, the halving replacing the doubling (`083_PokeBattle_MoveEffects.rb:3272`); Gen 7's deals ×2, the terrain halving it only against a grounded target that is not semi-invulnerable.
 
 **Do:**
-- [ ] Play each as Showdown does in Gen 7; the other poisoning checks of Corrosion's moves are Z's `pbCanPoison?` with the type immunity lifted.
+- [ ] Play each as Showdown does in Gen 7; the other poisoning checks of Corrosion's moves, Twineedle's included, are Z's `pbCanPoison?` with the type immunity lifted.
 - [ ] Add `z check` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
 
 **Acceptance:**
@@ -396,7 +392,7 @@ From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These classe
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Steam Eruption and the elemental fangs as official Gen 7
+**After:** Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Heat Crash, Heavy Slam, Steam Eruption and the elemental fangs as official Gen 7
 
 ## Play Defog, Heal Bell, Aromatherapy, the Fusion moves and the status-doubled moves as official Gen 7
 
@@ -442,10 +438,10 @@ From "Compare Z's move effects 000 to 07F with Gen 7" (2026-12-12). These classe
 - Neighbors: none.
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Play Defog, Heal Bell, Aromatherapy, the Fusion moves and the status-doubled moves as official Gen 7
 
-## Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present, Magnitude, Heat Crash and Heavy Slam as official Gen 7
+## Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present and Magnitude as official Gen 7
 
 From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classes' power differs from Gen 7's ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)):
 - **Round** deals ×2 for each earlier Round on the user's side this round that dealt damage, and moves up only the user's partner (`083_PokeBattle_MoveEffects.rb:3553`, `:3561`, `:3563`); Gen 7's moves up every active Pokémon that chose Round, foes included, and the one moved up deals ×2 whether the first dealt damage or not (`onTry`; `basePowerCallback`).
@@ -455,7 +451,6 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classe
 - **Fury Cutter** reaches 320 on the fourth hit in a row (`:3832`, the count at `080_PokeBattle_Battler.rb:3188`); Gen 7's stops at 160.
 - **Present** has 90, 140 or 200 power (`:3888`); Gen 7's 40, 80 or 120, at the same odds.
 - **Magnitude** against a target in Dig under Grassy Terrain deals ×1, the terrain halving it against any target (`:3940`, `:3943`); Gen 7's deals ×2, the terrain halving it only against a grounded target that is not semi-invulnerable.
-- **Heat Crash and Heavy Slam** have no Minimize effect (`082_PokeBattle_Move.rb:350`); Gen 7's deal double damage and skip the accuracy check against a Pokémon that used Minimize.
 
 **Do:**
 - [ ] Play each as Showdown does in Gen 7.
@@ -465,7 +460,7 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classe
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` cases.
 - Human-run: none.
 - Reuse: the `abilities` check's in-memory battle.
-- Neighbors: "Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Steam Eruption and the elemental fangs as official Gen 7", whose Dragon Rush takes the same Minimize test (`tramplesMinimize?`); "Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7", whose Earthquake takes the same Grassy Terrain halving.
+- Neighbors: "Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7", whose Earthquake takes the same Grassy Terrain halving.
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
@@ -490,7 +485,7 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). Z's Hidden P
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present, Magnitude, Heat Crash and Heavy Slam as official Gen 7
+**After:** Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present and Magnitude as official Gen 7
 
 ## Play Protect's odds, Feint, Shadow Force and Destiny Bond as official Gen 7
 
@@ -533,7 +528,7 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classe
 - Neighbors: "Copy stats and change types with Shell Smash, Belly Drum, Psych Up, Transform, Mimic and the type-changing moves as official Gen 7", whose Mimic reads `failmimic` the same way.
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Play Protect's odds, Feint, Shadow Force and Destiny Bond as official Gen 7
 
 ## Play Lock-On, Foresight, Miracle Eye, Helping Hand, Heal Block, Embargo and Bestow as official Gen 7
@@ -586,7 +581,6 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classe
 From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classes' hits, added effects and HP fractions differ from Gen 7's ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)):
 - **The two-to-five-hit moves** hit 2, 3, 4 or 5 times, 2, 2, 1 and 1 times in 6 (`083_PokeBattle_MoveEffects.rb:5407`); Gen 7's 35%, 35%, 15% and 15%.
 - **Triple Kick** rolls accuracy for each hit under Skill Link (`:5385`, `!…SKILLLINK || !…LOADEDDICE`); Gen 7's Skill Link drops the roll.
-- **Twineedle** poisons with Corrosion past every check of `pbCanPoison?` (`:5356`), as Corrosion's moves under 005 and 006.
 - **Secret Power** under Misty Terrain lowers Special Attack only when it cannot (`:4376`), and under a terrain falls back to the battle environment's effect when the terrain's cannot land, and under Psychic Terrain always (`:4366`, `:4371`, `:4381`); Gen 7's plays only the terrain's under one: paralysis, sleep, −1 Special Attack or −1 Speed.
 - **Brave Bird, Wood Hammer, Double-Edge, Volt Tackle and Flare Blitz** take 1/3 of the damage as recoil, rounded (`:7391`, `:7440`, `:7472`), 117 for a hit of 350; Gen 7's take 33/100, 116.
 - **Wish** heals half the maximum HP rounded up (`:6215`); Gen 7's rounded down. **Synthesis, Moonlight and Morning Sun** heal a quarter under Strong Winds (`:6241`), and round 2/3, 1/4 and 1/2 down (`:6240`); Gen 7's heal a half under Delta Stream, and round ×2732/4096, ×0.25 and ×0.5 half down. **Heal Pulse** with Mega Launcher heals 3/4 rounded down (`:6443`); Gen 7's rounded half down.
@@ -599,11 +593,33 @@ From "Compare Z's move effects 080 to 0FF with Gen 7" (2026-12-12). These classe
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` cases.
 - Human-run: none.
 - Reuse: the package's Ash-Greninja hook on `PokeBattle_Move_0C0`; the `abilities` check's in-memory battle.
-- Neighbors: "Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7", whose Corrosion Twineedle joins; "Roll added effects and flinches with Shield Dust, Serene Grace, Stench and Disguise as official Gen 7", whose Serene Grace doubles Secret Power's chance.
+- Neighbors: "Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7", which plays Twineedle's Corrosion; "Roll added effects and flinches with Shield Dust, Serene Grace, Stench and Disguise as official Gen 7", whose Serene Grace doubles Secret Power's chance.
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Play Natural Gift, Knock Off, Bug Bite, Pluck, Incinerate and Recycle as official Gen 7
+
+## Play Zen Mode as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's Zen Mode does nothing: no battle code changes a form for it, and Z's Darmanitan has no Zen form, its form 1 being the Galarian one ([Species and Forms](../../pkmn/games/z/reference/species.md)). Gen 7's turns Darmanitan into its Zen form (Fire/Psychic, its own stats) at the end of a turn at half its HP or below, and back above half ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Give Darmanitan its official Zen form in a battle, with the form's types and stats from `@pkmn/dex` as the build reads them, and change into and out of it as Showdown does in Gen 7, as the package's Schooling and Shields Down do ([Package Design → Added Abilities](../../pkmn/games/z/explanation/package-design.md#added-abilities), step 7).
+- [ ] Add `z check abilities` cases, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: the Zen form drawn in a battle.
+- Reuse: `ZAbilities.change_form`; `official.py`'s form pairing.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Play the multi-hit and recoil moves, Secret Power, Wish, Synthesis and Heal Pulse as official Gen 7
+
+**Needs the author:**
+- Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
+- The owner noted (2026-12-12) that Añil's files show how to recreate a Pokémon's files: Añil's game holds Darmanitan's forms (`pkmn/games/anil/game/base/es-v4.14/Graphics/Pokemon/Front/DARMANITAN_1.png` to `_3`, and its follower graphics). The install generates new graphics only from Z's own files (`pkmn/games/z/CLAUDE.md`), so drawing Zen Darmanitan from Añil's is a third option for the owner to allow, not one this entry may take by itself.
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
@@ -617,7 +633,7 @@ The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, ea
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
 - Human-run: none.
 - Reuse: [Mega Evolution → In Battle](../../pkmn/games/z/reference/mega-evolution.md#in-battle); [Items and Shops → Competitive Held Items](../../pkmn/games/z/reference/items.md#competitive-held-items).
-- Neighbors: the shops entry.
+- Neighbors: the package's shops ([Package Design → Shops, Crafting and Prizes](../../pkmn/games/z/explanation/package-design.md#shops-crafting-and-prizes)).
 - Forbidden: a switch or count in code instead of the settings.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
@@ -881,4 +897,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Finish `z check abilities` within the bridge's reply timeout; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Deal hail and poison damage as official Gen 7; Compare Z's contact flags with Gen 7; Copy stats and change types with Shell Smash, Belly Drum, Psych Up, Transform, Mimic and the type-changing moves as official Gen 7; Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present, Magnitude, Heat Crash and Heavy Slam as official Gen 7; Play Hidden Power as official Gen 7; Play Protect's odds, Feint, Shadow Force and Destiny Bond as official Gen 7; Play Disable, Taunt, Encore, Sleep Talk and Assist as official Gen 7; Play Lock-On, Foresight, Miracle Eye, Helping Hand, Heal Block, Embargo and Bestow as official Gen 7; Play Natural Gift, Knock Off, Bug Bite, Pluck, Incinerate and Recycle as official Gen 7; Play the multi-hit and recoil moves, Secret Power, Wish, Synthesis and Heal Pulse as official Gen 7
+**After:** Compare Z's move effects from 100 up with Gen 7; Compare Z's move flags, targets and critical-hit ratios with Gen 7; Finish `z check abilities` within the bridge's reply timeout; Play Aftermath, Cursed Body, Effect Spore, Innards Out, Poison Touch and Weak Armor as official Gen 7; Skip what follows a hit under Sheer Force, Pickpocket, Berserk and Magician as official Gen 7; Roll added effects and flinches with Shield Dust, Serene Grace, Stench and Disguise as official Gen 7; Switch in with Download, Illuminate, Imposter, Forecast and the weather abilities as official Gen 7; Order moves with Prankster, Gale Wings and Queenly Majesty as official Gen 7; Aim moves with Lightning Rod, Storm Drain, Magic Bounce, Pressure and Protean as official Gen 7; Switch out with Emergency Exit as official Gen 7; Play Klutz, Soundproof's uproar and Water Bubble's cure as official Gen 7; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Play Early Bird, Flower Veil, Infiltrator, Soundproof's sleep and Synchronize as official Gen 7; Play Heatproof, Liquid Ooze, Multitype, Pickup, Shed Skin, Truant and the weather heals as official Gen 7; Play freeze as official Gen 7; Deal hail and poison damage as official Gen 7; Compare Z's contact flags with Gen 7; Play Spirit Shackle, Pollen Puff, Nuzzle, Dragon Rush, Heat Crash, Heavy Slam, Steam Eruption and the elemental fangs as official Gen 7; Play Dark Void, Relic Song, Corrosion, V-create, the one-hit KO moves and Earthquake as official Gen 7; Play Defog, Heal Bell, Aromatherapy, the Fusion moves and the status-doubled moves as official Gen 7; Copy stats and change types with Shell Smash, Belly Drum, Psych Up, Transform, Mimic and the type-changing moves as official Gen 7; Play the power of Round, Payback, Weather Ball, Solar Beam, Electro Ball, Gyro Ball, Crush Grip, Fury Cutter, Present and Magnitude as official Gen 7; Play Hidden Power as official Gen 7; Play Protect's odds, Feint, Shadow Force and Destiny Bond as official Gen 7; Play Disable, Taunt, Encore, Sleep Talk and Assist as official Gen 7; Play Lock-On, Foresight, Miracle Eye, Helping Hand, Heal Block, Embargo and Bestow as official Gen 7; Play Natural Gift, Knock Off, Bug Bite, Pluck, Incinerate and Recycle as official Gen 7; Play the multi-hit and recoil moves, Secret Power, Wish, Synthesis and Heal Pulse as official Gen 7; Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2
