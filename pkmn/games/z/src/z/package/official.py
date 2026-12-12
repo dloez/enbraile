@@ -72,6 +72,7 @@ const sound = flagged(dex.moves.all(), "sound");
 const defrost = flagged(dex.moves.all(), "defrost");
 const contact = flagged(dex.moves.all(), "contact");
 const minimize = flagged(dex.moves.all(), "minimize");
+const failMimic = flagged(dex.moves.all(), "failmimic");
 const thaws = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.thawsTarget)
@@ -103,7 +104,7 @@ const klutz = dex.items
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1157,6 +1158,13 @@ def build_flagged(
         f"{len(minimize)} moves that trample a Pokémon that used Minimize: {', '.join(minimize)}; "
         f"Z lacks: {', '.join(no_minimize)}"
     )
+    fail_mimic, no_fail_mimic = flagged_symbols(
+        showdown["failMimic"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(fail_mimic)} moves flagged failmimic that Mimic cannot copy: {', '.join(fail_mimic)}; "
+        f"Z lacks: {', '.join(no_fail_mimic)}"
+    )
     thaws, no_thaws = flagged_symbols(
         showdown["thaws"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1224,6 +1232,7 @@ def build_flagged(
         "defrost_moves": defrost,
         "contact_moves": contact,
         "minimize_moves": minimize,
+        "fail_mimic_moves": fail_mimic,
         "thaws_target_moves": thaws,
         "sheer_force_moves": sheer,
         "self_effect_moves": self_effect,
@@ -1319,6 +1328,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
         f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
+        f' "fail_mimic_moves": {json.dumps(data["fail_mimic_moves"])},\n'
         f' "thaws_target_moves": {json.dumps(data["thaws_target_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'

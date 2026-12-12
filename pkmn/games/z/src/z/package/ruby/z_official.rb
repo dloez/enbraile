@@ -36,6 +36,14 @@ module ZOfficial
                 [:POISON, "¡{1} se curó del envenenamiento!"], [:BURN, "¡{1} se curó de la quemadura!"],
                 [:FROZEN, "¡{1} se descongeló!"]]
   FUSION_PARTNERS = {:FUSIONBOLT => :FUSIONFLARE, :FUSIONFLARE => :FUSIONBOLT}
+  SHELL_SMASH = [[[:DEFENSE, :SPDEF], -1], [[:ATTACK, :SPATK, :SPEED], 2]]
+  TYPE_LOCKED_SPECIES = [:ARCEUS, :SILVALLY]
+  TYPE_LOCK_ABILITY = :MULTITYPE
+  TYPE_LOCK_READS = [["if isConst?(attacker.ability,PBAbilities,:MULTITYPE)", -2, "class PokeBattle_Move_05F"],
+                     ["if isConst?(attacker.ability,PBAbilities,:MULTITYPE)", -2, "class PokeBattle_Move_060"],
+                     ["if isConst?(opponent.ability,PBAbilities,:MULTITYPE)", -7, "class PokeBattle_Move_061"]]
+  TARGET_TYPE_CHANGES = ["PokeBattle_Move_061"]
+  CAMOUFLAGE_READ = [["if attacker.pbHasType?(type)", -2, ":PSYCHIC) if hasConst?(PBTypes,:PSYCHIC)"]]
 
   @species = {}
   @moves = {}
@@ -43,6 +51,10 @@ module ZOfficial
   @flagged = {}
   @minimize_moves = {}
   @thaws_target_moves = {}
+  @fail_mimic_moves = {}
+  @type_lock_reads = []
+  @camouflage_reads = []
+  @type_changing = []
   @thaw_reads = []
   @corrosion_reads = []
   @poison_type_reads = []
@@ -82,6 +94,7 @@ module ZOfficial
     install_hooks
     install_effect_hooks
     install_field_hooks
+    install_copy_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -145,6 +158,9 @@ module ZOfficial
   def self.load_effects
     ZOfficialData::MINIMIZE_MOVES.each { |name| @minimize_moves[constant(PBMoves, name)] = true }
     ZOfficialData::THAWS_TARGET_MOVES.each { |name| @thaws_target_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::FAIL_MIMIC_MOVES.each { |name| @fail_mimic_moves[constant(PBMoves, name)] = true }
+    @type_lock_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, TYPE_LOCK_READS)
+    @camouflage_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, CAMOUFLAGE_READ)
     @thaw_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, THAW_READ)
     @corrosion_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, CORROSION_READS)
     @poison_type_reads = ZAbilities.script_reads(ZAbilities::EFFECTS_SCRIPT, POISON_TYPE_READ)
@@ -281,6 +297,77 @@ module ZOfficial
     FUSION_PARTNERS.any? do |own, partner|
       isConst?(move.id, PBMoves, own) && isConst?(battle.z_official_last_successful, PBMoves, partner)
     end
+  end
+
+  def self.shell_smash(move, user)
+    changed = false
+    SHELL_SMASH.each do |names, change|
+      animate = true
+      names.each do |name|
+        stat = PBStats.const_get(name)
+        if change < 0 ? user.pbCanReduceStatStage?(stat, user, false, move) : user.pbCanIncreaseStatStage?(stat, user, false, move)
+          if change < 0
+            user.pbReduceStat(stat, -change, user, false, move, animate)
+          else
+            user.pbIncreaseStat(stat, change, user, false, move, animate)
+          end
+          animate = false
+          changed = true
+        elsif change < 0
+          user.pbCanReduceStatStage?(stat, user, true, move)
+        else
+          user.pbCanIncreaseStatStage?(stat, user, true, move)
+        end
+      end
+    end
+    changed
+  end
+
+  def self.copying(user, target, typed)
+    focus = target.effects[PBEffects::FocusEnergy]
+    added = target.effects[PBEffects::Type3]
+    result = yield
+    return result unless result == 0
+    user.effects[PBEffects::FocusEnergy] = focus
+    user.effects[PBEffects::Type3] = added if typed
+    result
+  end
+
+  def self.fails_mimic?(id)
+    @fail_mimic_moves.has_key?(id)
+  end
+
+  def self.type_locked?(battler)
+    TYPE_LOCKED_SPECIES.any? { |name| isConst?(battler.species, PBSpecies, name) }
+  end
+
+  def self.type_changed(move, user, target)
+    TARGET_TYPE_CHANGES.include?(move.class.name) ? target : user
+  end
+
+  def self.changing_type(battler)
+    @type_changing.push(battler)
+    begin
+      yield
+    ensure
+      @type_changing.pop
+    end
+  end
+
+  def self.type_lock_read(frame)
+    return nil if @type_changing.empty? || !ZAbilities.read?(@type_lock_reads, frame)
+    type_locked?(@type_changing.last)
+  end
+
+  def self.camouflage_read?(frame)
+    ZAbilities.read?(@camouflage_reads, frame)
+  end
+
+  def self.reflected_types(target)
+    typeless = getConst(PBTypes, :QMARKS)
+    types = [target.type1, target.type2].reject { |type| type == typeless }
+    return types unless types.empty?
+    target.effects[PBEffects::Type3] >= 0 ? [getConst(PBTypes, :NORMAL)] : []
   end
 
   def self.minimize?(id)
@@ -450,6 +537,10 @@ module ZOfficial
         if constant == ZOfficial::THAWING_MOVE && ZOfficial.thaw_read?(caller[0].to_s)
           return ZOfficial.thaws_target?(val)
         end
+        if constant == ZOfficial::TYPE_LOCK_ABILITY
+          locked = ZOfficial.type_lock_read(caller[0].to_s)
+          return locked unless locked.nil?
+        end
         z_official_is_const(val, mod, constant)
       end
       private :isConst?, :z_official_is_const
@@ -609,6 +700,99 @@ module ZOfficial
         damage = z_official_calc_damage(attacker, opponent, options)
         ZOfficial.move_hit(self, opponent)
         damage
+      end
+    end
+  end
+
+  def self.install_copy_hooks
+    PokeBattle_Move_035.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.shell_smash(self, attacker) ? 0 : -1
+      end
+    end
+    PokeBattle_Move_03A.class_eval do
+      alias_method :z_official_belly_drum, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return z_official_belly_drum(attacker, opponent, hitnum, alltargets, showanimation) unless attacker.totalhp == 1
+        @battle.pbDisplay(_INTL("¡Pero falló!"))
+        -1
+      end
+    end
+    PokeBattle_Move_055.class_eval do
+      alias_method :z_official_psych_up, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZOfficial.copying(attacker, opponent, false) do
+          z_official_psych_up(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
+    PokeBattle_Move_069.class_eval do
+      alias_method :z_official_transform, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZOfficial.copying(attacker, opponent, true) do
+          z_official_transform(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
+    PokeBattle_Move_05C.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        last = opponent.lastMoveUsed
+        if attacker.effects[PBEffects::Transform] || last <= 0 ||
+           isConst?(PBMoveData.new(last).type, PBTypes, :SHADOW) || ZOfficial.fails_mimic?(last) ||
+           attacker.moves.any? { |move| move.id == last }
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        index = (0...attacker.moves.length).find { |slot| attacker.moves[slot].id == @id }
+        if index.nil?
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.moves[index] = PokeBattle_Move.pbFromPBMove(@battle, PBMove.new(last))
+        @battle.pbDisplay(_INTL("¡{1} aprendió {2}!", attacker.pbThis, PBMoves.getName(last)))
+        0
+      end
+    end
+    PokeBattle_Move_05E.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        type = attacker.moves[0].type
+        if ZOfficial.type_locked?(attacker) || attacker.pbHasType?(type)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.type1 = type
+        attacker.type2 = type
+        attacker.effects[PBEffects::Type3] = -1
+        @battle.pbDisplay(_INTL("¡{1} se transformó en el tipo {2}!", attacker.pbThis, PBTypes.getName(type)))
+        0
+      end
+    end
+    [PokeBattle_Move_05F, PokeBattle_Move_060, PokeBattle_Move_061].each do |move_class|
+      move_class.class_eval do
+        alias_method :z_official_type_change, :pbEffect
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          ZOfficial.changing_type(ZOfficial.type_changed(self, attacker, opponent)) do
+            z_official_type_change(attacker, opponent, hitnum, alltargets, showanimation)
+          end
+        end
+      end
+    end
+    PokeBattle_Move_062.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        types = ZOfficial.reflected_types(opponent)
+        if ZOfficial.type_locked?(attacker) || types.empty?
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.type1 = types[0]
+        attacker.type2 = types[types.length - 1]
+        attacker.effects[PBEffects::Type3] = opponent.effects[PBEffects::Type3]
+        @battle.pbDisplay(_INTL("¡{1} ahora es del mismo tipo que {2}!", attacker.pbThis, opponent.pbThis(true)))
+        0
       end
     end
   end

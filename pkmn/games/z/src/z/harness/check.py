@@ -514,6 +514,36 @@ MOVE_FUSION_FACTORS = {
     "bolt_after_absorbed_flare": ("bolt", 1),
     "bolt_after_flare_round": ("bolt", 1),
 }
+MOVE_SHELL_SMASH = {
+    "plain": [[2, -1, 2, -1, 2], False, 0],
+    "raised": [[6, -1, 6, -1, 6], False, 3],
+    "capped": [[6, -6, 6, -6, 6], False, 5],
+}
+MOVE_COPIED = {
+    "psych_up_focused": [2, 2, ["NORMAL", "NORMAL", None], False],
+    "psych_up_unfocused": [0, 2, ["NORMAL", "NORMAL", None], False],
+    "transform_focused": [2, 2, ["GHOST", "POISON", "GRASS"], False],
+    "transform_unfocused": [0, 2, ["GHOST", "POISON", "GRASS"], False],
+}
+MOVE_MIMIC_CONTROLS = ("METRONOME", "EMBER")
+MOVE_TYPE_LOCK = {"arceus": [False, True], "silvally": [False, True], "multitype": [True, False]}
+MOVE_CONVERSION = {
+    "ember_first": [["FIRE", "FIRE", None], False],
+    "tackle_first": [["NORMAL", "NORMAL", None], True],
+    "conversion_first": [["NORMAL", "NORMAL", None], True],
+}
+MOVE_CAMOUFLAGE = {
+    "normal": [["NORMAL", "NORMAL", None], True],
+    "normal_flying": [["NORMAL", "NORMAL", None], False],
+    "normal_added": [["NORMAL", "NORMAL", None], False],
+    "cave": [["ROCK", "ROCK", None], False],
+}
+MOVE_REFLECT_TYPE = {
+    "same_types": [["NORMAL", "NORMAL", None], False],
+    "added": [["GHOST", "POISON", "GRASS"], False],
+    "typeless": [["NORMAL", "NORMAL", None], True],
+    "typeless_added": [["NORMAL", "NORMAL", "GRASS"], False],
+}
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -4958,6 +4988,122 @@ results["DOUBLED"] = [[:VENOSHOCK, :POISON], [:SMELLINGSALT, :PARALYSIS], [:WAKE
 end
 results
 """,
+    """
+failed = lambda { $z_check_log.any? { |line| line.include?("Pero falló") } }
+type_name = lambda { |type| type < 0 ? nil : getConstantName(PBTypes, type) }
+typing = lambda { |battler| [type_name.call(battler.type1), type_name.call(battler.type2), type_name.call(battler.effects[PBEffects::Type3])] }
+learn = lambda { |made, battler, slot, move| battler.moves[slot] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+smash = lambda do |raised, lowered|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  [:ATTACK, :SPATK, :SPEED].each { |name| user.stages[getConst(PBStats, name)] = raised }
+  [:DEFENSE, :SPDEF].each { |name| user.stages[getConst(PBStats, name)] = lowered }
+  $z_check_log = []
+  use.call(made, 0, :SHELLSMASH, -1)
+  [stages.call(user), failed.call, $z_check_log.select { |line| line.include?(" más!") }.size]
+end
+results["SHELL_SMASH"] = {"plain" => smash.call(0, 0), "raised" => smash.call(6, 0), "capped" => smash.call(6, -6)}
+drum = lambda do |species|
+  made = battle.call([species, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  user = made.battlers[0]
+  $z_check_log = []
+  use.call(made, 0, :BELLYDRUM, -1)
+  [user.totalhp, user.hp, user.stages[PBStats::ATTACK], user.isFainted?, failed.call]
+end
+results["BELLY_DRUM"] = {"shedinja" => drum.call(:SHEDINJA), "snorlax" => drum.call(:SNORLAX)}
+copy = lambda do |move, target_focus, user_focus|
+  made = battle.call([:SNORLAX, :GENGAR, :SNORLAX, :SNORLAX], level)
+  user, target = made.battlers[0], made.battlers[1]
+  target.effects[PBEffects::FocusEnergy] = target_focus
+  user.effects[PBEffects::FocusEnergy] = user_focus
+  target.effects[PBEffects::Type3] = getConst(PBTypes, :GRASS)
+  target.stages[PBStats::ATTACK] = 2
+  $z_check_log = []
+  use.call(made, 0, move, 1)
+  [user.effects[PBEffects::FocusEnergy], user.stages[PBStats::ATTACK], typing.call(user), failed.call]
+end
+results["COPIED"] = {
+  "psych_up_focused" => copy.call(:PSYCHUP, 2, 0),
+  "psych_up_unfocused" => copy.call(:PSYCHUP, 0, 2),
+  "transform_focused" => copy.call(:TRANSFORM, 2, 0),
+  "transform_unfocused" => copy.call(:TRANSFORM, 0, 2)
+}
+results["MIMIC"] = {mimic_moves}.map do |move|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  [:MIMIC, :SPLASH, :SPLASH, :SPLASH].each_with_index { |name, slot| learn.call(made, user, slot, name) }
+  target.lastMoveUsed = getConst(PBMoves, move)
+  $z_check_log = []
+  use.call(made, 0, :MIMIC, 1)
+  [move.to_s, getConstantName(PBMoves, user.moves[0].id), failed.call]
+end
+lock = lambda do |move, species, multitype|
+  soak = move == :SOAK
+  made = battle.call(soak ? [:SNORLAX, species, :SNORLAX, :SNORLAX] : [species, :GENGAR, :SNORLAX, :SNORLAX], level)
+  changed = made.battlers[soak ? 1 : 0]
+  changed.ability = ability.call(:MULTITYPE) if multitype
+  learn.call(made, made.battlers[0], 0, :EMBER)
+  made.battlers[1].lastMoveUsed = getConst(PBMoves, :TACKLE)
+  made.battlers[1].lastMoveUsedType = getConst(PBTypes, :NORMAL)
+  made.field.effects[PBEffects::ElectricTerrain] = 5
+  before = typing.call(changed)
+  $z_check_log = []
+  use.call(made, 0, move, 1)
+  [typing.call(changed) != before, failed.call]
+end
+results["TYPE_LOCK"] = [:CONVERSION, :CONVERSION2, :CAMOUFLAGE, :SOAK, :REFLECTTYPE].map do |move|
+  [move.to_s, {"arceus" => lock.call(move, :ARCEUS, false), "silvally" => lock.call(move, :SILVALLY, false),
+               "multitype" => lock.call(move, :SNORLAX, true)}]
+end
+convert = lambda do |first, second|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  learn.call(made, user, 0, first)
+  learn.call(made, user, 1, second)
+  $z_check_log = []
+  use.call(made, 0, :CONVERSION, -1)
+  [typing.call(user), failed.call]
+end
+results["CONVERSION"] = {
+  "ember_first" => convert.call(:EMBER, :TACKLE),
+  "tackle_first" => convert.call(:TACKLE, :EMBER),
+  "conversion_first" => convert.call(:CONVERSION, :EMBER)
+}
+camouflage = lambda do |setup|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  setup.call(made, user)
+  $z_check_log = []
+  use.call(made, 0, :CAMOUFLAGE, -1)
+  [typing.call(user), failed.call]
+end
+results["CAMOUFLAGE"] = {
+  "normal" => camouflage.call(lambda { |made, user| nil }),
+  "normal_flying" => camouflage.call(lambda { |made, user| user.type2 = getConst(PBTypes, :FLYING) }),
+  "normal_added" => camouflage.call(lambda { |made, user| user.effects[PBEffects::Type3] = getConst(PBTypes, :GHOST) }),
+  "cave" => camouflage.call(lambda { |made, user| made.environment = PBEnvironment::Cave })
+}
+reflect = lambda do |setup|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  setup.call(target)
+  $z_check_log = []
+  use.call(made, 0, :REFLECTTYPE, 1)
+  [typing.call(user), failed.call]
+end
+typeless = lambda { |target| target.type1 = target.type2 = getConst(PBTypes, :QMARKS) }
+results["REFLECT_TYPE"] = {
+  "same_types" => reflect.call(lambda { |target| nil }),
+  "added" => reflect.call(lambda do |target|
+    target.type1 = getConst(PBTypes, :GHOST)
+    target.type2 = getConst(PBTypes, :POISON)
+    target.effects[PBEffects::Type3] = getConst(PBTypes, :GRASS)
+  end),
+  "typeless" => reflect.call(typeless),
+  "typeless_added" => reflect.call(lambda { |target| typeless.call(target); target.effects[PBEffects::Type3] = getConst(PBTypes, :GRASS) })
+}
+results
+""",
 ]
 
 
@@ -6828,6 +6974,10 @@ def minimize_cases() -> list[str]:
     return [*official_data()["minimize_moves"], MOVE_MINIMIZE_CONTROL]
 
 
+def mimic_cases() -> list[str]:
+    return [*official_data()["fail_mimic_moves"], *MOVE_MIMIC_CONTROLS]
+
+
 def check_move_fangs(result: CheckResult, read: dict[str, Any]) -> None:
     statuses = read["move_status_ids"]
     chances = {move["move"]: move["effect_chance"] for move in official_data()["moves"]}
@@ -7084,6 +7234,69 @@ def check_move_doubled(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_shell_smash(result: CheckResult, read: dict[str, Any]) -> None:
+    smash = read["SHELL_SMASH"]
+    result.expect(
+        smash == MOVE_SHELL_SMASH,
+        f"Shell Smash from no stages, from +6 Attack, Special Attack and Speed, and with all five capped: "
+        f"stages (Attack, Defense, Special Attack, Special Defense, Speed), 'Pero falló' shown and stat "
+        f"messages {smash} "
+        f"(expected {MOVE_SHELL_SMASH})",
+    )
+
+
+def check_move_belly_drum(result: CheckResult, read: dict[str, Any]) -> None:
+    drum = read["BELLY_DRUM"]
+    total = drum["snorlax"][0]
+    wanted = {
+        "shedinja": [1, 1, 0, False, True],
+        "snorlax": [total, total - total // 2, 6, False, False],
+    }
+    result.expect(
+        drum == wanted,
+        f"Belly Drum by a Shedinja and a Snorlax: maximum HP, HP, Attack stage, fainted and 'Pero falló' "
+        f"shown {drum} (expected {wanted})",
+    )
+
+
+def check_move_copied(result: CheckResult, read: dict[str, Any]) -> None:
+    copied = read["COPIED"]
+    result.expect(
+        copied == MOVE_COPIED,
+        f"Psych Up and Transform at a Gengar with Grass added and +2 Attack, with and without Focus "
+        f"Energy each side: the user's Focus Energy, Attack stage, types and 'Pero falló' shown "
+        f"{copied} (expected {MOVE_COPIED})",
+    )
+
+
+def check_move_mimic(result: CheckResult, read: dict[str, Any]) -> None:
+    failing = set(official_data()["fail_mimic_moves"])
+    for name, slot, failed in read["MIMIC"]:
+        wanted = ("MIMIC", True) if name in failing else (name, False)
+        result.expect(
+            (slot, failed) == wanted,
+            f"Mimic after {name}: its slot holds {slot}, 'Pero falló' shown {failed} (expected {wanted})",
+        )
+
+
+def check_move_type_changes(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, cases in read["TYPE_LOCK"]:
+        result.expect(
+            cases == MOVE_TYPE_LOCK,
+            f"{name} on an Arceus and a Silvally without Multitype and a Snorlax with it: types changed and "
+            f"'Pero falló' shown {cases} (expected {MOVE_TYPE_LOCK})",
+        )
+    for key, wanted, label in (
+        ("CONVERSION", MOVE_CONVERSION, "Conversion with its moves in each order"),
+        ("CAMOUFLAGE", MOVE_CAMOUFLAGE, "Camouflage on no terrain"),
+        ("REFLECT_TYPE", MOVE_REFLECT_TYPE, "Reflect Type at each target"),
+    ):
+        result.expect(
+            read[key] == wanted,
+            f"{label}: the user's types and 'Pero falló' shown {read[key]} (expected {wanted})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7114,6 +7327,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace(
                 "{minimize_cases}", "[" + ", ".join(f":{name}" for name in minimize_cases()) + "]"
             )
+            .replace("{mimic_moves}", "[" + ", ".join(f":{name}" for name in mimic_cases()) + "]")
             .replace("{thaw_controls}", ", ".join(f'"{name}"' for name in MOVE_THAW_CONTROLS))
             .replace("{ohko_moves}", "[" + ", ".join(f":{name}" for name in MOVE_OHKO) + "]")
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
@@ -7194,6 +7408,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_cures(result, read)
     check_move_fusion(result, read)
     check_move_doubled(result, read)
+    check_move_shell_smash(result, read)
+    check_move_belly_drum(result, read)
+    check_move_copied(result, read)
+    check_move_mimic(result, read)
+    check_move_type_changes(result, read)
 
 
 NUZLOCKE_SOURCE = """

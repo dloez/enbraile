@@ -2192,6 +2192,7 @@ module ZAbilities
       def pbHasType?(type)
         return false if type == :ICE && ZAbilities.hail_defense_read?(caller[0].to_s)
         return false if ZOfficial.corroding?(type) && ZOfficial.corroded?(caller[0].to_s)
+        return ZAbilities.only_type?(self, type) if ZOfficial.camouflage_read?(caller[0].to_s)
         return z_abilities_has_type(type) unless ZAbilities.protean_holder?(self) &&
                                                  ZAbilities.protean_read?(caller[0].to_s)
         ZAbilities.only_type?(self, type)
