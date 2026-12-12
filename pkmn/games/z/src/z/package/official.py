@@ -74,6 +74,14 @@ const defrost = flagged(dex.moves.all(), "defrost");
 const contact = flagged(dex.moves.all(), "contact");
 const minimize = flagged(dex.moves.all(), "minimize");
 const failMimic = flagged(dex.moves.all(), "failmimic");
+const failEncore = flagged(dex.moves.all(), "failencore");
+const noSleepTalk = dex.moves
+  .all()
+  .filter((entry) => entry.num > 0 && (entry.flags.nosleeptalk || entry.flags.charge))
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
+const noAssist = flagged(dex.moves.all(), "noassist");
+const durations = {};
+for (const id of JSON.parse(process.argv[3])) durations[id] = dex.moves.get(id).condition.duration;
 const thaws = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.thawsTarget)
@@ -111,7 +119,7 @@ for (let index = 0; index < 64; index++) {
 }
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -121,6 +129,7 @@ ABILITY_FLAGS = (
     "noentrain",
     "cantsuppress",
 )
+DURATION_MOVES = ("disable", "taunt", "encore")
 LAST_GENERATION = 7
 LAST_VERSION_GROUP = 18
 LETS_GO = "19"
@@ -404,6 +413,7 @@ def read_showdown(asked: list[list[str]]) -> dict[str, Any]:
                     SHOWDOWN_READER,
                     str(Path(folder) / "package"),
                     json.dumps(ABILITY_FLAGS),
+                    json.dumps(DURATION_MOVES),
                 ],
                 input=json.dumps(asked),
                 capture_output=True,
@@ -1172,6 +1182,29 @@ def build_flagged(
         f"{len(fail_mimic)} moves flagged failmimic that Mimic cannot copy: {', '.join(fail_mimic)}; "
         f"Z lacks: {', '.join(no_fail_mimic)}"
     )
+    fail_encore, no_fail_encore = flagged_symbols(
+        showdown["failEncore"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(fail_encore)} moves flagged failencore that Encore fails on: "
+        f"{', '.join(fail_encore)}; Z lacks: {', '.join(no_fail_encore)}"
+    )
+    no_sleep_talk, lacked_sleep_talk = flagged_symbols(
+        showdown["noSleepTalk"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(no_sleep_talk)} moves flagged nosleeptalk or charge that Sleep Talk never calls: "
+        f"{', '.join(no_sleep_talk)}; Z lacks: {', '.join(lacked_sleep_talk)}"
+    )
+    no_assist, lacked_assist = flagged_symbols(
+        showdown["noAssist"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(no_assist)} moves flagged noassist that Assist never calls: "
+        f"{', '.join(no_assist)}; Z lacks: {', '.join(lacked_assist)}"
+    )
+    durations = [[name.upper(), showdown["durations"][name]] for name in DURATION_MOVES]
+    report("rounds each lasts: " + ", ".join(f"{name} {rounds}" for name, rounds in durations))
     thaws, no_thaws = flagged_symbols(
         showdown["thaws"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1244,6 +1277,10 @@ def build_flagged(
         "contact_moves": contact,
         "minimize_moves": minimize,
         "fail_mimic_moves": fail_mimic,
+        "fail_encore_moves": fail_encore,
+        "no_sleep_talk_moves": no_sleep_talk,
+        "no_assist_moves": no_assist,
+        "move_durations": durations,
         "thaws_target_moves": thaws,
         "sheer_force_moves": sheer,
         "self_effect_moves": self_effect,
@@ -1341,6 +1378,10 @@ def data_text(data: dict[str, Any]) -> str:
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
         f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
         f' "fail_mimic_moves": {json.dumps(data["fail_mimic_moves"])},\n'
+        f' "fail_encore_moves": {json.dumps(data["fail_encore_moves"])},\n'
+        f' "no_sleep_talk_moves": {json.dumps(data["no_sleep_talk_moves"])},\n'
+        f' "no_assist_moves": {json.dumps(data["no_assist_moves"])},\n'
+        f' "move_durations": {json.dumps(data["move_durations"])},\n'
         f' "thaws_target_moves": {json.dumps(data["thaws_target_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'

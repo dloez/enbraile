@@ -59,6 +59,10 @@ module ZOfficial
   STALL_TURNS = 2
   PROTECTIONS = [:Protect, :KingsShield, :SpikyShield, :BanefulBunker]
   SIDE_PROTECTIONS = [:CraftyShield, :MatBlock, :QuickGuard, :WideGuard]
+  DISABLE = "DISABLE"
+  TAUNT = "TAUNT"
+  ENCORE = "ENCORE"
+  CALLED_SLOTS = 4
 
   @species = {}
   @moves = {}
@@ -67,6 +71,10 @@ module ZOfficial
   @minimize_moves = {}
   @thaws_target_moves = {}
   @fail_mimic_moves = {}
+  @fail_encore_moves = {}
+  @no_sleep_talk_moves = {}
+  @no_assist_moves = {}
+  @durations = {}
   @hidden_power_types = []
   @hidden_power_stats = []
   @type_lock_reads = []
@@ -114,6 +122,7 @@ module ZOfficial
     install_copy_hooks
     install_power_hooks
     install_protect_hooks
+    install_call_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -178,6 +187,10 @@ module ZOfficial
     ZOfficialData::MINIMIZE_MOVES.each { |name| @minimize_moves[constant(PBMoves, name)] = true }
     ZOfficialData::THAWS_TARGET_MOVES.each { |name| @thaws_target_moves[constant(PBMoves, name)] = true }
     ZOfficialData::FAIL_MIMIC_MOVES.each { |name| @fail_mimic_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::FAIL_ENCORE_MOVES.each { |name| @fail_encore_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::NO_SLEEP_TALK_MOVES.each { |name| @no_sleep_talk_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::NO_ASSIST_MOVES.each { |name| @no_assist_moves[constant(PBMoves, name)] = true }
+    ZOfficialData::MOVE_DURATIONS.each { |name, rounds| @durations[name] = rounds }
     @hidden_power_types = ZOfficialData::HIDDEN_POWER_TYPES.map { |name| constant(PBTypes, name) }
     @hidden_power_stats = HIDDEN_POWER_STATS.map { |name| constant(PBStats, name) }
     @type_lock_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, TYPE_LOCK_READS)
@@ -264,7 +277,46 @@ module ZOfficial
 
   def self.payback_doubled?(battle, target)
     return false if target.turncount == 0
-    battle.choices[target.index][0] != 1 || target.hasMovedThisRound?
+    !will_move?(battle, target)
+  end
+
+  def self.will_move?(battle, battler)
+    battle.choices[battler.index][0] == 1 && !battler.hasMovedThisRound?
+  end
+
+  def self.disable_rounds(battle, target)
+    will_move?(battle, target) ? @durations[DISABLE] - 1 : @durations[DISABLE]
+  end
+
+  def self.taunt_rounds(battle, target)
+    target.turncount > 0 && !will_move?(battle, target) ? @durations[TAUNT] + 1 : @durations[TAUNT]
+  end
+
+  def self.encore_rounds(battle, target)
+    will_move?(battle, target) ? @durations[ENCORE] : @durations[ENCORE] + 1
+  end
+
+  def self.fails_encore?(id)
+    @fail_encore_moves.has_key?(id)
+  end
+
+  def self.sleep_talk_slots(user)
+    (0...CALLED_SLOTS).select do |slot|
+      id = user.moves[slot].id
+      id > 0 && !@no_sleep_talk_moves.has_key?(id)
+    end
+  end
+
+  def self.assist_moves(battle, user)
+    moves = []
+    battle.pbParty(user.index).each_with_index do |pokemon, index|
+      next if index == user.pokemonIndex || pokemon.nil? || pokemon.isEgg?
+      pokemon.moves.each do |move|
+        next if move.id == 0 || isConst?(move.type, PBTypes, :SHADOW) || @no_assist_moves.has_key?(move.id)
+        moves.push(move.id)
+      end
+    end
+    moves
   end
 
   def self.electro_ball_power(user, target)
@@ -1089,6 +1141,65 @@ module ZOfficial
     PokeBattle_Move_095.class_eval do
       def pbBaseDamage(basedmg, attacker, opponent)
         @calcbasedmg
+      end
+    end
+  end
+
+  def self.install_call_hooks
+    PokeBattle_Move_0B9.class_eval do
+      alias_method :z_official_disable, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        result = z_official_disable(attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.effects[PBEffects::Disable] = ZOfficial.disable_rounds(@battle, opponent) if result == 0
+        result
+      end
+    end
+    PokeBattle_Move_0BA.class_eval do
+      alias_method :z_official_taunt, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        result = z_official_taunt(attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.effects[PBEffects::Taunt] = ZOfficial.taunt_rounds(@battle, opponent) if result == 0
+        result
+      end
+    end
+    PokeBattle_Move_0BC.class_eval do
+      alias_method :z_official_encore, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.fails_encore?(opponent.lastMoveUsed)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        result = z_official_encore(attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.effects[PBEffects::Encore] = ZOfficial.encore_rounds(@battle, opponent) if result == 0
+        result
+      end
+    end
+    PokeBattle_Move_0B4.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZAbilities.drowsy_during(attacker) do
+          slots = ZOfficial.sleep_talk_slots(attacker)
+          if attacker.status != PBStatuses::SLEEP || slots.empty?
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            -1
+          else
+            pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+            slot = slots[@battle.pbRandom(slots.length)]
+            attacker.pbUseMoveSimple(attacker.moves[slot].id, slot, attacker.pbOppositeOpposing.index)
+            0
+          end
+        end
+      end
+    end
+    PokeBattle_Move_0B5.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        moves = ZOfficial.assist_moves(@battle, attacker)
+        if moves.empty?
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        attacker.pbUseMoveSimple(moves[@battle.pbRandom(moves.length)])
+        0
       end
     end
   end

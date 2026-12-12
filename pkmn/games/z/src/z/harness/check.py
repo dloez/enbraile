@@ -1,7 +1,7 @@
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -615,6 +615,30 @@ MOVE_BOND_MOVES = (
     "DESTINYBOND",
     "DESTINYBOND",
 )
+MOVE_LOCKS = ("DISABLE", "TAUNT", "ENCORE")
+MOVE_LOCK_CASES = (
+    ("waiting", 1, True, False),
+    ("moved", 1, True, True),
+    ("switching", 1, False, False),
+    ("new", 0, False, False),
+    ("new_waiting", 0, True, False),
+)
+MOVE_ENCORE_CONTROLS = ("TACKLE", "SPLASH")
+MOVE_SLEEP_TALK_CONTROLS = ("TACKLE", "SNORE")
+MOVE_SLEEP_TALK_RESTRICTED = ("TACKLE", "SLEEPTALK", "EMBER", "SPLASH")
+MOVE_ASSIST_CONTROLS = (
+    "RAZORWIND",
+    "SOLARBEAM",
+    "SOLARBLADE",
+    "FREEZESHOCK",
+    "ICEBURN",
+    "SKYATTACK",
+    "SKULLBASH",
+    "METALBURST",
+    "TACKLE",
+)
+MOVE_ASSIST_PARTY = ("TACKLE", "PROTECT", "RAZORWIND", "METALBURST")
+MOVE_ASSIST_OWN = "EMBER"
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5374,7 +5398,109 @@ results["DESTINY_BOND"] = {bond_moves}.map do |move|
 end
 results
 """,
+    """
+failed = lambda { $z_check_log.any? { |line| line.include?("Pero falló") } }
+learn = lambda { |made, battler, slot, move| battler.moves[slot] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+locking = lambda do |move, active, chose, moved|
+  made = battle.call(snorlax, level)
+  target = made.battlers[1]
+  learn.call(made, target, 0, :TACKLE)
+  target.lastMoveUsed = getConst(PBMoves, :TACKLE)
+  target.turncount = active
+  made.choices[1] = chose ? [1, 0, target.moves[0], 0] : [2, 0, nil, -1]
+  target.lastRoundMoved = moved ? made.turncount : -1
+  use.call(made, 0, move, 1)
+  target.effects[{:DISABLE => PBEffects::Disable, :TAUNT => PBEffects::Taunt, :ENCORE => PBEffects::Encore}[move]]
+end
+results["MOVE_LOCKS"] = {lock_moves}.map do |move|
+  [move, {lock_cases}.map { |name, active, chose, moved| [name, locking.call(move.to_sym, active, chose, moved)] }]
+end
+results["ENCORE"] = {encore_moves}.map do |move|
+  made = battle.call(snorlax, level)
+  target = made.battlers[1]
+  learn.call(made, target, 0, move.to_sym)
+  target.lastMoveUsed = getConst(PBMoves, move.to_sym)
+  $z_check_log = []
+  use.call(made, 0, :ENCORE, 1)
+  [move, target.effects[PBEffects::Encore] > 0, failed.call]
+end
+calling = lambda do |made, user, move|
+  user.instance_variable_set(:@z_check_called, [])
+  def user.pbUseMoveSimple(moveid, index = -1, target = -1)
+    @z_check_called.push([getConstantName(PBMoves, moveid), index])
+  end
+  made.instance_variable_set(:@z_check_rolls, [])
+  def made.pbRandom(x)
+    @z_check_rolls.push(x)
+    x - 1
+  end
+  $z_check_log = []
+  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).pbEffect(user, made.battlers[1])
+  [user.instance_variable_get(:@z_check_called), made.instance_variable_get(:@z_check_rolls), failed.call]
+end
+asleep = lambda do |user|
+  user.status = PBStatuses::SLEEP
+  user.statusCount = 2
+end
+results["SLEEP_TALK"] = {sleep_talk_moves}.map do |move|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  [move.to_sym, :SLEEPTALK, :SLEEPTALK, :SLEEPTALK].each_with_index { |name, slot| learn.call(made, user, slot, name) }
+  asleep.call(user)
+  [move, calling.call(made, user, :SLEEPTALK)]
+end
+made = battle.call(snorlax, level)
+user = made.battlers[0]
+{sleep_talk_restricted}.each_with_index { |name, slot| learn.call(made, user, slot, name.to_sym) }
+user.effects[PBEffects::Disable] = 3
+user.effects[PBEffects::DisableMove] = user.moves[0].id
+user.moves[2].pp = 0
+asleep.call(user)
+results["SLEEP_TALK_RESTRICTED"] = calling.call(made, user, :SLEEPTALK)
+made = battle.call(snorlax, level)
+results["SLEEP_TALK_AWAKE"] = calling.call(made, made.battlers[0], :SLEEPTALK)
+assisting = lambda do |moves|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  own, partner = made.pbParty(0)[0], made.pbParty(0)[1]
+  4.times do |slot|
+    own.moves[slot] = PBMove.new(slot == 0 ? getConst(PBMoves, :{assist_own}) : 0)
+    partner.moves[slot] = PBMove.new(slot < moves.length ? getConst(PBMoves, moves[slot].to_sym) : 0)
+  end
+  calling.call(made, user, :ASSIST)
+end
+results["ASSIST"] = {assist_moves}.map { |move| [move, assisting.call([move])] }
+results["ASSIST_PARTY"] = assisting.call({assist_party})
+results
+""",
 ]
+
+
+def ruby_names(names: Iterable[str]) -> str:
+    return "[" + ", ".join(f'"{name}"' for name in names) + "]"
+
+
+def lock_cases() -> str:
+    return (
+        "["
+        + ", ".join(
+            f'["{name}", {active}, {"true" if chose else "false"}, {"true" if moved else "false"}]'
+            for name, active, chose, moved in MOVE_LOCK_CASES
+        )
+        + "]"
+    )
+
+
+def encore_cases() -> list[str]:
+    return [*official_data()["fail_encore_moves"], *MOVE_ENCORE_CONTROLS]
+
+
+def sleep_talk_cases() -> list[str]:
+    return [*official_data()["no_sleep_talk_moves"], *MOVE_SLEEP_TALK_CONTROLS]
+
+
+def assist_cases() -> list[str]:
+    return [*official_data()["no_assist_moves"], *MOVE_ASSIST_CONTROLS]
 
 
 def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:
@@ -7823,6 +7949,88 @@ def check_move_destiny_bond(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def lock_rounds(move: str, active: int, waiting: bool) -> int:
+    rounds = dict(official_data()["move_durations"])[move]
+    if move == "DISABLE":
+        return rounds - 1 if waiting else rounds
+    if move == "TAUNT":
+        return rounds + 1 if active > 0 and not waiting else rounds
+    return rounds if waiting else rounds + 1
+
+
+def check_move_locks(result: CheckResult, read: dict[str, Any]) -> None:
+    got = {move: dict(cases) for move, cases in read["MOVE_LOCKS"]}
+    for move in MOVE_LOCKS:
+        for name, active, chose, moved in MOVE_LOCK_CASES:
+            wanted = lock_rounds(move, active, chose and not moved)
+            result.expect(
+                got[move][name] == wanted,
+                f"{move} on a target in for {active} rounds that chose "
+                f"{'a move' if chose else 'to switch'}{' and used it' if moved else ''}: "
+                f"lasts {got[move][name]} rounds (expected {wanted})",
+            )
+
+
+def check_move_encore(result: CheckResult, read: dict[str, Any]) -> None:
+    failing = set(official_data()["fail_encore_moves"])
+    for name, held, failed in read["ENCORE"]:
+        wanted = [name not in failing, name in failing]
+        result.expect(
+            [held, failed] == wanted,
+            f"Encore after {name}: held {held}, 'Pero falló' shown {failed} (expected {wanted})",
+        )
+
+
+def called_wanted(moves: Iterable[str], excluded: set[str], index: bool) -> list[Any]:
+    slots = [(slot, name) for slot, name in enumerate(moves) if name not in excluded]
+    if not slots:
+        return [[], [], True]
+    slot, name = slots[-1]
+    return [[[name, slot if index else -1]], [len(slots)], False]
+
+
+def check_move_sleep_talk(result: CheckResult, read: dict[str, Any]) -> None:
+    excluded = set(official_data()["no_sleep_talk_moves"])
+    for name, got in read["SLEEP_TALK"]:
+        wanted = called_wanted([name, *["SLEEPTALK"] * 3], excluded, True)
+        result.expect(
+            got == wanted,
+            f"Sleep Talk beside {name}: moves called, draws asked and 'Pero falló' shown {got} "
+            f"(expected {wanted})",
+        )
+    got = read["SLEEP_TALK_RESTRICTED"]
+    wanted = called_wanted(MOVE_SLEEP_TALK_RESTRICTED, excluded, True)
+    result.expect(
+        got == wanted,
+        f"Sleep Talk with {', '.join(MOVE_SLEEP_TALK_RESTRICTED)}, the first disabled and the third "
+        f"out of PP: moves called, draws asked and 'Pero falló' shown {got} (expected {wanted})",
+    )
+    got = read["SLEEP_TALK_AWAKE"]
+    result.expect(
+        got == [[], [], True],
+        f"Sleep Talk awake: moves called, draws asked and 'Pero falló' shown {got} "
+        f"(expected {[[], [], True]})",
+    )
+
+
+def check_move_assist(result: CheckResult, read: dict[str, Any]) -> None:
+    excluded = set(official_data()["no_assist_moves"])
+    for name, got in read["ASSIST"]:
+        wanted = called_wanted([name], excluded, False)
+        result.expect(
+            got == wanted,
+            f"Assist with a partner knowing {name} and the user {MOVE_ASSIST_OWN}: moves called, "
+            f"draws asked and 'Pero falló' shown {got} (expected {wanted})",
+        )
+    got = read["ASSIST_PARTY"]
+    wanted = called_wanted(MOVE_ASSIST_PARTY, excluded, False)
+    result.expect(
+        got == wanted,
+        f"Assist with a partner knowing {', '.join(MOVE_ASSIST_PARTY)}: moves called, draws asked "
+        f"and 'Pero falló' shown {got} (expected {wanted})",
+    )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7877,6 +8085,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{stall_cases}", stall_cases())
             .replace("{break_cases}", break_cases())
             .replace("{bond_moves}", "[" + ", ".join(f'"{name}"' for name in MOVE_BOND_MOVES) + "]")
+            .replace("{lock_moves}", ruby_names(MOVE_LOCKS))
+            .replace("{lock_cases}", lock_cases())
+            .replace("{encore_moves}", ruby_names(encore_cases()))
+            .replace("{sleep_talk_moves}", ruby_names(sleep_talk_cases()))
+            .replace("{sleep_talk_restricted}", ruby_names(MOVE_SLEEP_TALK_RESTRICTED))
+            .replace("{assist_own}", MOVE_ASSIST_OWN)
+            .replace("{assist_moves}", ruby_names(assist_cases()))
+            .replace("{assist_party}", ruby_names(MOVE_ASSIST_PARTY))
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -7972,6 +8188,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_stall(result, read)
     check_move_break_protect(result, read)
     check_move_destiny_bond(result, read)
+    check_move_locks(result, read)
+    check_move_encore(result, read)
+    check_move_sleep_talk(result, read)
+    check_move_assist(result, read)
 
 
 NUZLOCKE_SOURCE = """
