@@ -77,23 +77,6 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
-## Change move types with Normalize and Liquid Voice as official Gen 7
-
-From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's Normalize multiplies power by 1.5 (`082_PokeBattle_Move.rb:905`), where Gen 7's multiplies by 1.2 (4915/4096). Z's Liquid Voice turns every Normal-type move into a Water-type move with ×1.2 power (`:111`, `:897`), where Gen 7's turns sound-based moves of any type into Water-type moves with no power change ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
-
-**Do:**
-- [ ] Play Normalize's boost and Liquid Voice's type change as Showdown does in Gen 7, reading Liquid Voice's sound-based moves from Showdown's Gen 7 `sound` flag as the build reads its data (`src/z/package/official.py`).
-- [ ] Add `z check abilities` cases for both, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `@pkmn/dex` as the build reads it; `ZAbilities::MoveDamage`.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
 
 From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pbAccuracyCheck`, Z's Keen Eye ignores only raised evasion (`082_PokeBattle_Move.rb:622`). Tangled Feet multiplies evasion by 1.2 while confused (`:659`). Wonder Skin caps the accuracy factor of a foe's status move at 50% after the other modifiers, so the move hits at half its accuracy or less (`:655`). Gen 7 ignores lowered evasion too, doubles evasion while confused, and sets a status move's accuracy to 50% before the other modifiers, whoever uses it ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
@@ -110,7 +93,6 @@ From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pb
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Change move types with Normalize and Liquid Voice as official Gen 7
 
 ## Roll critical hits as official Gen 7
 

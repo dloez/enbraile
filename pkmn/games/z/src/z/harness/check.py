@@ -338,6 +338,7 @@ ABILITY_STAKEOUT = 2
 ABILITY_GRASS_PELT = 1.5
 ABILITY_PRISM_ARMOR = 0.75
 ABILITY_SHADOW_SHIELD = 0.5
+ABILITY_NORMALIZE = (4915, 4096)
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -2661,6 +2662,34 @@ results["SHADOWSHIELD"] = [true, false].map do |held|
   made.battlers[0].ability = ability.call(:MOLDBREAKER)
   read.push(damage.call(made, 0, :BODYSLAM, 1))
 end
+typed = lambda do |made, name|
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name)))
+  type = move.pbType(move.type, made.battlers[0], made.battlers[1])
+  dealt = move.pbCalcDamage(made.battlers[0], made.battlers[1])
+  [getConstantName(PBTypes, type), dealt, dealt > 0 ? move.pbBaseDamageMultiplier({base}, made.battlers[0], made.battlers[1]) : 0]
+end
+made = steady.call(snorlax, strong)
+results["NORMALIZE"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:NORMALIZE) : 0
+  read = {}
+  [:BODYSLAM, :PSYCHIC, :WEATHERBALL].each { |name| read[name.to_s] = typed.call(made, name) }
+  made.battlers[0].effects[PBEffects::Electrify] = true
+  read["electrify"] = typed.call(made, :BODYSLAM)
+  made.battlers[0].effects[PBEffects::Electrify] = false
+  read
+end
+made = steady.call(snorlax, strong)
+results["LIQUIDVOICE"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:LIQUIDVOICE) : 0
+  read = {"sound" => ZOfficialData::SOUND_MOVES.include?("HYPERVOICE")}
+  [:HYPERVOICE, :BUGBUZZ, :GROWL, :BODYSLAM, :SURF].each { |name| read[name.to_s] = typed.call(made, name) }
+  made.battlers[0].effects[PBEffects::Electrify] = true
+  read["electrify"] = typed.call(made, :HYPERVOICE)
+  made.battlers[0].effects[PBEffects::Electrify] = false
+  read
+end
 results["FULLMETALBODY"] = [true, false].map do |held|
   made = steady.call(snorlax, level)
   holder = made.battlers[0]
@@ -3302,6 +3331,42 @@ def check_ability_damage(result: CheckResult, read: dict[str, Any]) -> None:
         f"SHADOWSHIELD: Body Slam at full HP {full} (without it {plain}), one HP short {hurt} "
         f"({plain_hurt}), from Mold Breaker {breaker} ({plain_breaker})",
     )
+    check_ability_type_changes(result, read)
+
+
+def check_ability_type_changes(result: CheckResult, read: dict[str, Any]) -> None:
+    boost, base = ABILITY_NORMALIZE
+    held, plain = read["NORMALIZE"]
+    result.expect(
+        [held[k][0] for k in ("BODYSLAM", "PSYCHIC", "WEATHERBALL", "electrify")]
+        == ["NORMAL", "NORMAL", "NORMAL", "ELECTRIC"]
+        and [held[k][2] for k in ("BODYSLAM", "PSYCHIC", "WEATHERBALL", "electrify")]
+        == [boost, boost, base, boost]
+        and all(plain[k][2] == base for k in ("BODYSLAM", "PSYCHIC", "WEATHERBALL", "electrify"))
+        and scaled(held["BODYSLAM"][1], plain["BODYSLAM"][1], boost / base)
+        and scaled(held["electrify"][1], plain["electrify"][1], boost / base)
+        and held["WEATHERBALL"][1] == plain["WEATHERBALL"][1],
+        f"NORMALIZE ({boost}/{base}): type, damage and power multiplier of Body Slam {held['BODYSLAM']} "
+        f"(without it {plain['BODYSLAM']}), Psychic {held['PSYCHIC']} ({plain['PSYCHIC']}), Weather Ball "
+        f"{held['WEATHERBALL']} ({plain['WEATHERBALL']}), Body Slam under Electrify {held['electrify']} "
+        f"({plain['electrify']})",
+    )
+    held, plain = read["LIQUIDVOICE"]
+    names = ("HYPERVOICE", "BUGBUZZ", "GROWL", "BODYSLAM", "SURF", "electrify")
+    result.expect(
+        held["sound"]
+        and [held[k][0] for k in names]
+        == ["WATER", "WATER", "WATER", "NORMAL", "WATER", "ELECTRIC"]
+        and [plain[k][0] for k in names]
+        == ["NORMAL", "BUG", "NORMAL", "NORMAL", "WATER", "ELECTRIC"]
+        and held["HYPERVOICE"][1] == held["SURF"][1] > 0
+        and held["BODYSLAM"][1] == plain["BODYSLAM"][1],
+        f"LIQUIDVOICE: type and damage of Hyper Voice {held['HYPERVOICE'][:2]} (without it "
+        f"{plain['HYPERVOICE'][:2]}), Surf {held['SURF'][:2]}, Bug Buzz {held['BUGBUZZ'][0]} "
+        f"({plain['BUGBUZZ'][0]}), Growl {held['GROWL'][0]} ({plain['GROWL'][0]}), Body Slam "
+        f"{held['BODYSLAM'][:2]} ({plain['BODYSLAM'][:2]}), Hyper Voice under Electrify "
+        f"{held['electrify'][0]} ({plain['electrify'][0]})",
+    )
 
 
 def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
@@ -3896,6 +3961,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
         ABILITIES_SOURCE.replace("{uses}", str(ABILITY_FLINCH_USES))
         .replace("{forced}", str(ABILITY_FORCED_USES))
         .replace("{chain}", str(ABILITY_BATTERY_CHAIN))
+        .replace("{base}", str(ABILITY_NORMALIZE[1]))
         .replace("{flagged}", flagged)
         .replace("{dream_hp}", str(ABILITY_DREAM_HP))
     )

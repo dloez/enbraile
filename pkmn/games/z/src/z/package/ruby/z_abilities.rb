@@ -14,6 +14,7 @@ module ZAbilities
                  :pbReduceAccuracyStatIntimidate]
   DOUBLE_DROP_MOVES = ["PokeBattle_Move_04A", "PokeBattle_Move_13A"]
   BATTERY_BOOST = 5325
+  NORMALIZE_BOOST = 4915
   MODIFIER_BASE = 4096
   STAKEOUT_BOOST = 2
   GRASS_PELT_BOOST = 1.5
@@ -59,6 +60,7 @@ module ZAbilities
   @bad_dreams_reads = []
   @dance_frame = nil
   @dance_moves = {}
+  @sound_moves = {}
   @flags = {}
   @lacking = []
   @cores = {}
@@ -100,6 +102,9 @@ module ZAbilities
       if pbIsSpecial?(@type) && !partner.equal?(attacker) && partner.hasWorkingAbility(:BATTERY)
         damagemult = (damagemult * ZAbilities::BATTERY_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
       end
+      if @z_normalized
+        damagemult = (damagemult * ZAbilities::NORMALIZE_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
+      end
       damagemult
     end
 
@@ -118,6 +123,7 @@ module ZAbilities
   def self.install
     add_abilities
     ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::SOUND_MOVES.each { |name| @sound_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
@@ -562,6 +568,15 @@ module ZAbilities
     @dance_moves[move.id]
   end
 
+  def self.sound_move?(move)
+    @sound_moves[move.id]
+  end
+
+  def self.voiced_type(move, type, attacker)
+    return type unless attacker && attacker.hasWorkingAbility(:LIQUIDVOICE) && sound_move?(move)
+    getConst(PBTypes, :WATER)
+  end
+
   def self.dance_tried(move)
     return if @dance_frame.nil? || !@dance_frame.empty? || !dance_move?(move)
     move.extend(DanceRecord) unless move.is_a?(DanceRecord)
@@ -877,6 +892,7 @@ module ZAbilities
       alias_method :z_abilities_calc_damage, :pbCalcDamage
       def pbCalcDamage(attacker, opponent, options = 0)
         extend(ZAbilities::MoveDamage) unless is_a?(ZAbilities::MoveDamage)
+        @z_normalized = false
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent]
         begin
@@ -884,6 +900,22 @@ module ZAbilities
         ensure
           ZAbilities.calc = previous
         end
+      end
+
+      alias_method :z_abilities_modify_type, :pbModifyType
+      def pbModifyType(type, attacker, opponent)
+        type = z_abilities_modify_type(type, attacker, opponent)
+        @z_normalized = true if @powerboost && attacker && attacker.hasWorkingAbility(:NORMALIZE)
+        type
+      end
+
+      alias_method :z_abilities_type, :pbType
+      def pbType(type, attacker, opponent)
+        @z_normalized = false
+        type = ZAbilities.voiced_type(self, type, attacker)
+        type = ZAbilities.lacking_during(attacker, :LIQUIDVOICE) { z_abilities_type(type, attacker, opponent) }
+        @powerboost = false if @z_normalized
+        type
       end
 
       alias_method :z_abilities_type_modifier, :pbTypeModifier
