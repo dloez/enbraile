@@ -58,29 +58,6 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
-## Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
-
-From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's base-power multipliers differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
-- **Analytic** checks only the target (`082_PokeBattle_Move.rb:863`); Gen 7 checks every active Pokémon.
-- **Dark Aura, Fairy Aura and Aura Break** give 5461/4096, or 2730/4096 with Aura Break, and ignore Mold Breaker (`:910`, `:913`); Gen 7 gives 5448 or 3072, and they are `breakable` in Gen 7.
-- **Rivalry** has no ×0.75 against the other gender (`:868`).
-- **Sheer Force** boosts any move whose effect chance is above 0 (`:886`); Gen 7 boosts moves with `secondaries`. In the package's data this boosts Draco Meteor, Overheat, Leaf Storm, Psycho Boost, Fleur Cannon, Skull Bash, Smack Down, Thousand Arrows, Fell Stinger, Smart Strike, Psychic Fangs, Darkest Lariat and Accelerock, which Gen 7 does not, and misses Chatter and Spirit Shackle, which Gen 7 boosts. Re-read the list against the data before fixing it; `ZAbilities.wimp_out` uses the same test (`z_abilities.rb:429`).
-- **Technician** never boosts Struggle and reads the power before the auras' boost (`:802`).
-- **Tough Claws** gives 5461/4096 (`:889`); Gen 7 gives 5325.
-
-**Do:**
-- [ ] Play each as Showdown does in Gen 7, Sheer Force's moves read from Showdown's Gen 7 `secondaries` as the build reads its data.
-- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities::MoveDamage`; `@pkmn/dex` as the build reads it.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
 
 From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's stat and final-damage tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
@@ -102,7 +79,6 @@ From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's st
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
 
 ## Play Aftermath, Cursed Body, Effect Spore, Innards Out, Poison Touch and Weak Armor as official Gen 7
 

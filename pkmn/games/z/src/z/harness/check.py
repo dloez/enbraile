@@ -339,6 +339,10 @@ ABILITY_GRASS_PELT = 1.5
 ABILITY_PRISM_ARMOR = 0.75
 ABILITY_SHADOW_SHIELD = 0.5
 ABILITY_NORMALIZE = (4915, 4096)
+ABILITY_AURA = (5448, 3072)
+ABILITY_TECHNICIAN = 6144
+ABILITY_RIVALRY = (5120, 3072)
+ABILITY_HIT_BOOST = 5325
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -2696,6 +2700,85 @@ results["LIQUIDVOICE"] = [true, false].map do |held|
   made.battlers[0].effects[PBEffects::Electrify] = false
   read
 end
+boosted = lambda do |made, user, move, target|
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) if move.is_a?(Symbol)
+  dealt = move.pbCalcDamage(made.battlers[user], made.battlers[target])
+  [dealt, move.pbBaseDamageMultiplier({base}, made.battlers[user], made.battlers[target])]
+end
+made = steady.call(snorlax, strong)
+results["TECHNICIAN"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:TECHNICIAN) : 0
+  read = {}
+  [:TACKLE, :BODYSLAM, :BITE].each { |name| read[name.to_s] = boosted.call(made, 0, name, 1) }
+  read["STRUGGLE"] = boosted.call(made, 0, PokeBattle_Struggle.new(made, nil), 1)
+  made.battlers[1].ability = ability.call(:DARKAURA)
+  read["aura"] = boosted.call(made, 0, :BITE, 1)
+  made.battlers[3].ability = ability.call(:AURABREAK)
+  read["break"] = boosted.call(made, 0, :BITE, 1)
+  read
+end
+made = steady.call(snorlax, strong)
+results["ANALYTIC"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0; battler.lastRoundMoved = nil }
+  made.battlers[0].ability = held ? ability.call(:ANALYTIC) : 0
+  4.times { |index| made.choices[index][0] = 1 }
+  read = {"waiting" => boosted.call(made, 0, :BODYSLAM, 1)}
+  made.battlers[1].lastRoundMoved = made.turncount
+  read["target"] = boosted.call(made, 0, :BODYSLAM, 1)
+  [2, 3].each { |index| made.battlers[index].lastRoundMoved = made.turncount }
+  read["last"] = boosted.call(made, 0, :BODYSLAM, 1)
+  made.battlers.each { |battler| battler.lastRoundMoved = nil }
+  [1, 2, 3].each { |index| made.choices[index][0] = 0 }
+  read["chose"] = boosted.call(made, 0, :BODYSLAM, 1)
+  made.choices.each { |choice| choice[0] = 0 }
+  read
+end
+made = steady.call(snorlax, strong)
+results["RIVALRY"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:RIVALRY) : 0
+  made.battlers[0].gender = 0
+  read = {}
+  [["same", 0], ["other", 1], ["none", 2]].each do |key, gender|
+    made.battlers[1].gender = gender
+    read[key] = boosted.call(made, 0, :BODYSLAM, 1)
+  end
+  made.battlers[1].gender = 0
+  read["confused"] = PokeBattle_Confusion.new(made, nil).pbCalcDamage(made.battlers[0], made.battlers[0])
+  read
+end
+made = steady.call(snorlax, strong)
+results["SHEERFORCE"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:SHEERFORCE) : 0
+  read = {}
+  [:BODYSLAM, :CHATTERI, :DRACOMETEOR, :TACKLE].each do |name|
+    effect = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name))).addlEffect
+    read[name.to_s] = boosted.call(made, 0, name, 1) + [effect, ZOfficialData::SHEER_FORCE_MOVES.include?(name.to_s)]
+  end
+  read
+end
+made = steady.call(snorlax, strong)
+results["TOUGHCLAWS"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:TOUGHCLAWS) : 0
+  {"BODYSLAM" => boosted.call(made, 0, :BODYSLAM, 1), "PSYCHIC" => boosted.call(made, 0, :PSYCHIC, 1)}
+end
+made = steady.call(snorlax, strong)
+results["AURAS"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:DARKAURA) : 0
+  made.battlers[3].ability = held ? ability.call(:FAIRYAURA) : 0
+  read = {}
+  [:BITE, :MOONBLAST, :BODYSLAM].each { |name| read[name.to_s] = boosted.call(made, 0, name, 1) }
+  made.battlers[2].ability = ability.call(:AURABREAK)
+  read["break"] = boosted.call(made, 0, :BITE, 1)
+  made.battlers[2].ability = 0
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read["breaker"] = boosted.call(made, 0, :BITE, 1)
+  read
+end
 results["FULLMETALBODY"] = [true, false].map do |held|
   made = steady.call(snorlax, level)
   holder = made.battlers[0]
@@ -3424,6 +3507,101 @@ def check_ability_damage(result: CheckResult, read: dict[str, Any]) -> None:
         f"({plain_hurt}), from Mold Breaker {breaker} ({plain_breaker})",
     )
     check_ability_type_changes(result, read)
+    check_ability_power(result, read)
+    check_ability_auras(result, read)
+
+
+def check_ability_power(result: CheckResult, read: dict[str, Any]) -> None:
+    base = ABILITY_NORMALIZE[1]
+    boost = ABILITY_TECHNICIAN
+    aura, cut = ABILITY_AURA
+    held, plain = read["TECHNICIAN"]
+    result.expect(
+        [held[k][1] for k in ("TACKLE", "STRUGGLE", "BODYSLAM", "BITE", "aura", "break")]
+        == [boost, boost, base, boost, aura, round(cut * boost / base)]
+        and [plain[k][1] for k in ("TACKLE", "STRUGGLE", "BODYSLAM", "BITE", "aura", "break")]
+        == [base, base, base, base, aura, cut]
+        and all(
+            scaled(held[k][0], plain[k][0], boost / base)
+            for k in ("TACKLE", "STRUGGLE", "BITE", "break")
+        )
+        and held["aura"][0] == plain["aura"][0]
+        and held["BODYSLAM"][0] == plain["BODYSLAM"][0],
+        f"TECHNICIAN ({boost}/{base}): damage and power multiplier of Tackle {held['TACKLE']} (without it "
+        f"{plain['TACKLE']}), Struggle {held['STRUGGLE']} ({plain['STRUGGLE']}), Body Slam {held['BODYSLAM']} "
+        f"({plain['BODYSLAM']}), Bite {held['BITE']} ({plain['BITE']}), Bite under Dark Aura {held['aura']} "
+        f"({plain['aura']}), and with Aura Break too {held['break']} ({plain['break']})",
+    )
+    held, plain = read["ANALYTIC"]
+    keys = ("waiting", "target", "last", "chose")
+    result.expect(
+        [held[k][1] for k in keys] == [base, base, ABILITY_HIT_BOOST, ABILITY_HIT_BOOST]
+        and all(plain[k][1] == base for k in keys)
+        and held["target"][0] == plain["target"][0]
+        and scaled(held["last"][0], plain["last"][0], ABILITY_HIT_BOOST / base),
+        f"ANALYTIC ({ABILITY_HIT_BOOST}/{base}): damage and power multiplier of Body Slam with every other "
+        f"Pokémon still to move {held['waiting']} (without it {plain['waiting']}), with only the target moved "
+        f"{held['target']} ({plain['target']}), with every other one moved {held['last']} ({plain['last']}), "
+        f"with no other one choosing a move {held['chose']} ({plain['chose']})",
+    )
+    same, other = ABILITY_RIVALRY
+    held, plain = read["RIVALRY"]
+    result.expect(
+        [held[k][1] for k in ("same", "other", "none")] == [same, other, base]
+        and all(plain[k][1] == base for k in ("same", "other", "none"))
+        and scaled(held["same"][0], plain["same"][0], same / base)
+        and scaled(held["other"][0], plain["other"][0], other / base)
+        and held["none"][0] == plain["none"][0]
+        and held["confused"] == plain["confused"],
+        f"RIVALRY ({same} and {other}/{base}): damage and power multiplier of Body Slam on the same gender "
+        f"{held['same']} (without it {plain['same']}), the other {held['other']} ({plain['other']}), a "
+        f"genderless target {held['none']} ({plain['none']}); its confusion damage {held['confused']} "
+        f"({plain['confused']})",
+    )
+    held, plain = read["SHEERFORCE"]
+    names = ("BODYSLAM", "CHATTERI", "DRACOMETEOR", "TACKLE")
+    result.expect(
+        [held[k][1] for k in names] == [ABILITY_HIT_BOOST, ABILITY_HIT_BOOST, base, base]
+        and all(plain[k][1] == base for k in names)
+        and [held[k][3] for k in names] == [True, True, False, False]
+        and held["DRACOMETEOR"][2] > 0
+        and scaled(held["BODYSLAM"][0], plain["BODYSLAM"][0], ABILITY_HIT_BOOST / base)
+        and held["DRACOMETEOR"][0] == plain["DRACOMETEOR"][0],
+        f"SHEERFORCE ({ABILITY_HIT_BOOST}/{base}): damage, power multiplier, effect chance and whether "
+        f"sheer_force_moves lists it, of Body Slam {held['BODYSLAM']} (without it {plain['BODYSLAM']}), "
+        f"Chatter {held['CHATTERI']} ({plain['CHATTERI']}), Draco Meteor {held['DRACOMETEOR']} "
+        f"({plain['DRACOMETEOR']}), Tackle {held['TACKLE']} ({plain['TACKLE']})",
+    )
+    held, plain = read["TOUGHCLAWS"]
+    result.expect(
+        held["BODYSLAM"][1] == ABILITY_HIT_BOOST
+        and held["PSYCHIC"][1] == base
+        and all(plain[k][1] == base for k in ("BODYSLAM", "PSYCHIC"))
+        and scaled(held["BODYSLAM"][0], plain["BODYSLAM"][0], ABILITY_HIT_BOOST / base)
+        and held["PSYCHIC"][0] == plain["PSYCHIC"][0],
+        f"TOUGHCLAWS ({ABILITY_HIT_BOOST}/{base}): damage and power multiplier of Body Slam {held['BODYSLAM']} "
+        f"(without it {plain['BODYSLAM']}), Psychic {held['PSYCHIC']} ({plain['PSYCHIC']})",
+    )
+
+
+def check_ability_auras(result: CheckResult, read: dict[str, Any]) -> None:
+    base = ABILITY_NORMALIZE[1]
+    aura, cut = ABILITY_AURA
+    held, plain = read["AURAS"]
+    keys = ("BITE", "MOONBLAST", "BODYSLAM", "break", "breaker")
+    result.expect(
+        [held[k][1] for k in keys] == [aura, aura, base, cut, base]
+        and all(plain[k][1] == base for k in keys)
+        and scaled(held["BITE"][0], plain["BITE"][0], aura / base)
+        and scaled(held["MOONBLAST"][0], plain["MOONBLAST"][0], aura / base)
+        and scaled(held["break"][0], plain["break"][0], cut / base)
+        and held["breaker"][0] == plain["breaker"][0]
+        and held["BODYSLAM"][0] == plain["BODYSLAM"][0],
+        f"DARKAURA and FAIRYAURA ({aura}/{base}, {cut}/{base} with AURABREAK): damage and power multiplier "
+        f"of Bite {held['BITE']} (without them {plain['BITE']}), Moonblast {held['MOONBLAST']} "
+        f"({plain['MOONBLAST']}), Body Slam {held['BODYSLAM']} ({plain['BODYSLAM']}), Bite with Aura Break "
+        f"{held['break']} ({plain['break']}), Bite from Mold Breaker {held['breaker']} ({plain['breaker']})",
+    )
 
 
 def check_ability_type_changes(result: CheckResult, read: dict[str, Any]) -> None:

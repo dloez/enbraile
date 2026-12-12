@@ -114,6 +114,7 @@ def official_source() -> bytes:
     lines += ["  ]", f"  METRONOME_MOVES = {ruby_literal(data['metronome_moves'])}"]
     lines += [f"  DANCE_MOVES = {ruby_literal(data['dance_moves'])}"]
     lines += [f"  SOUND_MOVES = {ruby_literal(data['sound_moves'])}"]
+    lines += [f"  SHEER_FORCE_MOVES = {ruby_literal(data['sheer_force_moves'])}"]
     flags = [[flag, names] for flag, names in data["ability_flags"].items()]
     lines += [f"  ABILITY_FLAGS = {ruby_literal(flags)}", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]

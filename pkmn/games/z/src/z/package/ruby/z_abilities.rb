@@ -15,6 +15,19 @@ module ZAbilities
   DOUBLE_DROP_MOVES = ["PokeBattle_Move_04A", "PokeBattle_Move_13A"]
   BATTERY_BOOST = 5325
   NORMALIZE_BOOST = 4915
+  AURA_BOOST = 5448
+  AURA_BREAK_CUT = 3072
+  TECHNICIAN_BOOST = 6144
+  TECHNICIAN_POWER = 60
+  ANALYTIC_BOOST = 5325
+  RIVALRY_BOOST = 5120
+  RIVALRY_CUT = 3072
+  SHEER_FORCE_BOOST = 5325
+  TOUGH_CLAWS_BOOST = 5325
+  POWER_ABILITIES = [:TECHNICIAN, :ANALYTIC, :RIVALRY, :SHEERFORCE, :TOUGHCLAWS]
+  AURAS = [[:DARKAURA, :DARK], [:FAIRYAURA, :FAIRY]]
+  GENDERLESS = 2
+  CHOSE_MOVE = 1
   MODIFIER_BASE = 4096
   STAKEOUT_BOOST = 2
   GRASS_PELT_BOOST = 1.5
@@ -64,6 +77,7 @@ module ZAbilities
   @dance_frame = nil
   @dance_moves = {}
   @sound_moves = {}
+  @sheer_force_moves = {}
   @flags = {}
   @lacking = []
   @cores = {}
@@ -101,11 +115,14 @@ module ZAbilities
   end
 
   module MoveDamage
+    def pbBaseDamage(basedmg, attacker, opponent)
+      @z_power = super
+    end
+
     def pbBaseDamageMultiplier(damagemult, attacker, opponent)
       damagemult = super
-      partner = attacker.pbPartner
-      if pbIsSpecial?(@type) && !partner.equal?(attacker) && partner.hasWorkingAbility(:BATTERY)
-        damagemult = (damagemult * ZAbilities::BATTERY_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
+      ZAbilities.power_modifiers(self, attacker, opponent, @z_power_read, @z_type, @z_power).each do |modifier|
+        damagemult = (damagemult * modifier / ZAbilities::MODIFIER_BASE.to_f).round
       end
       if @z_normalized
         damagemult = (damagemult * ZAbilities::NORMALIZE_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
@@ -135,6 +152,7 @@ module ZAbilities
     add_abilities
     ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SOUND_MOVES.each { |name| @sound_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::SHEER_FORCE_MOVES.each { |name| @sheer_force_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
@@ -453,7 +471,7 @@ module ZAbilities
   def self.wimp_out(move, user, target, before)
     return if user.equal?(target) || !target.hasWorkingAbility(:WIMPOUT)
     return unless before * 2 > target.totalhp && target.hp * 2 <= target.totalhp
-    return if user.hasWorkingAbility(:SHEERFORCE) && move.addlEffect > 0
+    return if user.hasWorkingAbility(:SHEERFORCE) && sheer_force_move?(move)
     wimp_out_flag(target)
   end
 
@@ -581,6 +599,71 @@ module ZAbilities
 
   def self.sound_move?(move)
     @sound_moves[move.id]
+  end
+
+  def self.sheer_force_move?(move)
+    @sheer_force_moves[move.id]
+  end
+
+  def self.power_read(attacker, opponent, options)
+    return nil if options & PokeBattle_Move::SELFCONFUSE != 0
+    battle = attacker.battle
+    held = POWER_ABILITIES.select { |ability| attacker.hasWorkingAbility(ability) }
+    auras = []
+    unless attacker.hasMoldBreaker || opponent.equal?(attacker)
+      AURAS.each { |ability, type| auras.push(type) if battle.pbCheckGlobalAbility(ability) }
+    end
+    broken = !auras.empty? && !battle.pbCheckGlobalAbility(:AURABREAK).nil?
+    [held, auras, broken, moves_last?(attacker)]
+  end
+
+  def self.moves_last?(attacker)
+    battle = attacker.battle
+    battle.battlers.all? do |other|
+      other.equal?(attacker) || other.isFainted? || battle.choices[other.index][0] != CHOSE_MOVE ||
+        other.hasMovedThisRound?
+    end
+  end
+
+  def self.battery?(move, attacker)
+    partner = attacker.pbPartner
+    move.pbIsSpecial?(move.type) && !partner.equal?(attacker) && partner.hasWorkingAbility(:BATTERY)
+  end
+
+  def self.chained(modifier, other)
+    (modifier * other + MODIFIER_BASE / 2) / MODIFIER_BASE
+  end
+
+  def self.power_modifiers(move, attacker, opponent, read, type, power)
+    modifiers = []
+    modifiers.push(BATTERY_BOOST) if battery?(move, attacker)
+    return modifiers if read.nil?
+    held, auras, broken, last = read
+    if auras.any? { |aura| isConst?(type, PBTypes, aura) }
+      modifiers.push(broken ? AURA_BREAK_CUT : AURA_BOOST)
+    end
+    if held.include?(:TECHNICIAN) && power
+      chain = modifiers.inject(MODIFIER_BASE) { |modifier, other| chained(modifier, other) }
+      modifiers.push(TECHNICIAN_BOOST) if (power * chain + MODIFIER_BASE / 2 - 1) / MODIFIER_BASE <= TECHNICIAN_POWER
+    end
+    modifiers.push(ANALYTIC_BOOST) if held.include?(:ANALYTIC) && last
+    if held.include?(:RIVALRY) && attacker.gender != GENDERLESS && opponent.gender != GENDERLESS
+      modifiers.push(attacker.gender == opponent.gender ? RIVALRY_BOOST : RIVALRY_CUT)
+    end
+    modifiers.push(SHEER_FORCE_BOOST) if held.include?(:SHEERFORCE) && sheer_force_move?(move)
+    modifiers.push(TOUGH_CLAWS_BOOST) if held.include?(:TOUGHCLAWS) && move.isContactMove?
+    modifiers
+  end
+
+  def self.power_masked(attacker)
+    pairs = POWER_ABILITIES.map { |ability| [attacker, ability] }
+    attacker.battle.battlers.each { |battler| AURAS.each { |ability, _| pairs.push([battler, ability]) } }
+    pairs.each { |pair| @lacking.push(pair) }
+    begin
+      yield
+    ensure
+      pairs.size.times { @lacking.pop }
+    end
   end
 
   def self.voiced_type(move, type, attacker)
@@ -949,10 +1032,13 @@ module ZAbilities
       def pbCalcDamage(attacker, opponent, options = 0)
         extend(ZAbilities::MoveDamage) unless is_a?(ZAbilities::MoveDamage)
         @z_normalized = false
+        @z_type = -1
+        @z_power = nil
+        @z_power_read = ZAbilities.power_read(attacker, opponent, options)
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent]
         begin
-          z_abilities_calc_damage(attacker, opponent, options)
+          ZAbilities.power_masked(attacker) { z_abilities_calc_damage(attacker, opponent, options) }
         ensure
           ZAbilities.calc = previous
         end
@@ -971,7 +1057,7 @@ module ZAbilities
         type = ZAbilities.voiced_type(self, type, attacker)
         type = ZAbilities.lacking_during(attacker, :LIQUIDVOICE) { z_abilities_type(type, attacker, opponent) }
         @powerboost = false if @z_normalized
-        type
+        @z_type = type
       end
 
       alias_method :z_abilities_type_modifier, :pbTypeModifier
