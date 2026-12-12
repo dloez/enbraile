@@ -409,6 +409,29 @@ ABILITY_ROLLS = (
     ("SERENEGRACE_EMBER_19", 19, "SERENEGRACE", None, None, "EMBER", 0, 1),
     ("SERENEGRACE_EMBER_20", 20, "SERENEGRACE", None, None, "EMBER", 0, 0),
 )
+ABILITY_DOWNLOAD = (
+    ("stages", False),
+    ("stages", True),
+    ("second", False),
+    ("second", True),
+    ("alone", False),
+    ("alone", True),
+    ("wonder", False),
+    ("plain", False),
+)
+ABILITY_DOWNLOAD_DIFFERS = ("stages", "second", "alone")
+ABILITY_STAGE_BASE = 2
+ABILITY_IMPOSTER = (
+    ("fly", False),
+    ("fly", True),
+    ("carried", False),
+    ("carried", True),
+    ("substitute", False),
+    ("plain", False),
+)
+ABILITY_IMPOSTER_BLOCKED = ("substitute",)
+ABILITY_FORECAST_BASE = ("SANDSTORM", 0)
+ABILITY_FORECAST_OTHERS = ("RAINDANCE", "HAIL", "SUNNYDAY")
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -3733,6 +3756,88 @@ results["DISGUISE"] = [true, false].map do |held|
 end
 results
 """,
+    """
+switched = lambda do |made, index, own|
+  own ? made.battlers[index].z_abilities_switch_in(true) : made.battlers[index].pbAbilitiesOnSwitchIn(true)
+end
+results["DOWNLOAD"] = {download_cases}.map do |label, own|
+  made = battle.call(snorlax, level)
+  holder = made.battlers[0]
+  first = made.battlers[1]
+  second = made.battlers[3]
+  case label
+  when "stages"
+    [first, second].each do |foe|
+      foe.stages[PBStats::DEFENSE] = 6
+      foe.stages[PBStats::SPDEF] = -6
+    end
+  when "second"
+    second.defense = first.spdef
+    second.spdef = 1
+  when "alone"
+    first.hp = 0
+    second.hp = 0
+  when "wonder"
+    made.field.effects[PBEffects::WonderRoom] = 5
+    [first, second].each { |foe| foe.stages[PBStats::SPDEF] = 6 }
+  end
+  foes = [first, second].map do |foe|
+    [foe.instance_variable_get(:@defense), foe.instance_variable_get(:@spdef), foe.stages[PBStats::DEFENSE],
+     foe.stages[PBStats::SPDEF], foe.isFainted?]
+  end
+  holder.ability = ability.call(:DOWNLOAD)
+  switched.call(made, 0, own)
+  [label, own, foes, made.field.effects[PBEffects::WonderRoom] > 0,
+   [holder.stages[PBStats::ATTACK], holder.stages[PBStats::SPATK]], $z_check_log.dup]
+end
+results["ILLUMINATE"] = [false, true].map do |own|
+  made = battle.call(snorlax, level)
+  made.battlers[0].ability = ability.call(:ILLUMINATE)
+  switched.call(made, 0, own)
+  [own, [1, 3].map { |index| made.battlers[index].stages[PBStats::ACCURACY] }, $z_check_log.dup]
+end
+results["IMPOSTER"] = {imposter_cases}.map do |label, own|
+  made = battle.call([:DITTO, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[0]
+  choice = holder.pbOppositeOpposing
+  case label
+  when "fly"
+    choice.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
+  when "carried"
+    choice.effects[PBEffects::SkyDrop] = true
+  when "substitute"
+    choice.effects[PBEffects::Substitute] = 1
+  end
+  before = [choice.effects[PBEffects::TwoTurnAttack], choice.effects[PBEffects::SkyDrop]]
+  holder.ability = ability.call(:IMPOSTER)
+  switched.call(made, 0, own)
+  [label, own, holder.effects[PBEffects::Transform], holder.ability == choice.ability,
+   before == [choice.effects[PBEffects::TwoTurnAttack], choice.effects[PBEffects::SkyDrop]], $z_check_log.dup]
+end
+results["WEATHER"] = ZAbilities::WEATHER_SETTERS.map do |name, weather|
+  set = getConst(PBWeather, weather)
+  other = ZAbilities::WEATHER_SETTERS.map { |row| getConst(PBWeather, row[1]) }.find { |id| id != set }
+  [[set, false], [set, true], [other, false]].map do |before, own|
+    made = battle.call(snorlax, level)
+    made.weather = before
+    made.weatherduration = 1
+    made.battlers[1].ability = ability.call(name)
+    switched.call(made, 1, own)
+    [name.to_s, before == set, own, made.weather == set, made.weatherduration, $z_check_log.dup]
+  end
+end
+results["FORECAST"] = {forecast_cases}.map do |weather, form, own|
+  made = battle.call([:SNORLAX, :CASTFORM, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[1]
+  holder.ability = ability.call(:FORECAST)
+  holder.form = form
+  made.weather = getConst(PBWeather, weather)
+  $z_check_log = []
+  own ? holder.z_abilities_check_form : holder.pbCheckForm
+  [weather, form, own, holder.form, getConstantName(PBTypes, holder.type1), made.weather == getConst(PBWeather, weather)]
+end
+results
+""",
 ]
 
 
@@ -4665,6 +4770,102 @@ def roll_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def ruby_cases(cases: tuple[tuple[str, bool], ...]) -> str:
+    return "[" + ", ".join(f'["{label}", {str(own).lower()}]' for label, own in cases) + "]"
+
+
+def forecast_cases() -> str:
+    weather, base = ABILITY_FORECAST_BASE
+    rows = [(weather, base, False), (weather, base + 1, False), (weather, base, True)]
+    rows += [(other, base, own) for other in ABILITY_FORECAST_OTHERS for own in (False, True)]
+    return "[" + ", ".join(f"[:{w}, {form}, {str(own).lower()}]" for w, form, own in rows) + "]"
+
+
+def staged(stored: int, boost: int) -> int:
+    if boost >= 0:
+        return stored * (ABILITY_STAGE_BASE + boost) // ABILITY_STAGE_BASE
+    return stored * ABILITY_STAGE_BASE // (ABILITY_STAGE_BASE - boost)
+
+
+def download_wanted(foes: list[list[Any]], wonder: bool) -> list[int]:
+    alive = [foe for foe in foes if not foe[4]]
+    defense = sum(staged(d, sd if wonder else dd) for d, _, dd, sd, _ in alive)
+    spdef = sum(staged(s, dd if wonder else sd) for _, s, dd, sd, _ in alive)
+    if defense and defense >= spdef:
+        return [0, 1]
+    return [1, 0] if spdef else [0, 0]
+
+
+def download_z(foes: list[list[Any]]) -> list[int]:
+    alive = [foe for foe in foes if not foe[4]]
+    defense = sum(foe[0] for foe in alive)
+    spdef = foes[0][1] * len(alive)
+    return [1, 0] if spdef > defense else [0, 1]
+
+
+def check_ability_switch_in(result: CheckResult, read: dict[str, Any]) -> None:
+    rows = {(row[0], row[1]): row[2:] for row in read["DOWNLOAD"]}
+    for (label, own), (foes, wonder, stages, log) in rows.items():
+        wanted = download_z(foes) if own else download_wanted(foes, wonder)
+        result.expect(
+            stages == wanted,
+            f"DOWNLOAD, {label}{' (Z own)' if own else ''}: foes' Defense, Special Defense, their stages and "
+            f"fainted {foes}, Wonder Room {wonder}: Attack and Special Attack stages {stages} (wanted {wanted}): "
+            f"{' / '.join(log)}",
+        )
+    for label in ABILITY_DOWNLOAD_DIFFERS:
+        package, z_own = rows[(label, False)][2], rows[(label, True)][2]
+        result.expect(
+            package != z_own, f"DOWNLOAD, {label}: the package's {package} differs from Z's {z_own}"
+        )
+    (_, package, log), (_, z_own, z_log) = read["ILLUMINATE"]
+    result.expect(
+        package == [0, 0] and z_own != package,
+        f"ILLUMINATE: foes' accuracy stages after its switch-in {package} (Z's own {z_own}): "
+        f"{' / '.join(log)} | {' / '.join(z_log)}",
+    )
+    for label, own, transformed, copied, kept, log in read["IMPOSTER"]:
+        wanted = not own and label not in ABILITY_IMPOSTER_BLOCKED
+        result.expect(
+            transformed == wanted and copied == wanted and kept,
+            f"IMPOSTER, {label}{' (Z own)' if own else ''}: transformed {transformed} (wanted {wanted}), "
+            f"ability copied {copied}, the foe's two-turn move and Sky Drop kept {kept}: {' / '.join(log)}",
+        )
+    for own_weather, z_weather, other_weather in read["WEATHER"]:
+        name, _, _, held, kept, log = own_weather
+        z_held, z_rounds = z_weather[3:5]
+        set_held, rounds, set_log = other_weather[3:]
+        result.expect(
+            held
+            and kept == 1
+            and not log
+            and z_held
+            and z_rounds != kept
+            and set_held
+            and bool(set_log)
+            and rounds == z_rounds,
+            f"{name} in its own weather with 1 round left: weather kept {held}, rounds {kept}, messages {log} "
+            f"(Z's own: rounds {z_rounds}); from another weather: set {set_held}, rounds {rounds}: "
+            f"{' / '.join(set_log)}",
+        )
+    forecast = {(row[0], row[1], row[2]): row[3:] for row in read["FORECAST"]}
+    weather, base = ABILITY_FORECAST_BASE
+    for start in (base, base + 1):
+        form, type1, kept = forecast[(weather, start, False)]
+        result.expect(
+            form == base and kept,
+            f"FORECAST in {weather} from form {start}: form {form} ({type1}), weather kept {kept}",
+        )
+    z_form, z_type, _ = forecast[(weather, base, True)]
+    result.expect(z_form != base, f"FORECAST in {weather}, Z's own: form {z_form} ({z_type})")
+    for other in ABILITY_FORECAST_OTHERS:
+        package, z_own = forecast[(other, base, False)], forecast[(other, base, True)]
+        result.expect(
+            package == z_own and package[0] != base,
+            f"FORECAST in {other}: form and type {package[:2]} (Z's own {z_own[:2]})",
+        )
+
+
 def check_ability_rolls(result: CheckResult, read: dict[str, Any]) -> None:
     rolls = {row[0]: row[1:] for row in read["ROLLS"]}
     for label, roll, _, _, _, move, flinches, added in ABILITY_ROLLS:
@@ -4907,6 +5108,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
             .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
             .replace("{roll_cases}", roll_cases())
+            .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
+            .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
+            .replace("{forecast_cases}", forecast_cases())
         )
         read.update(eval_json(session, source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
@@ -4938,6 +5142,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_forms(result, read)
     check_ability_flinch(result, read)
     check_ability_rolls(result, read)
+    check_ability_switch_in(result, read)
 
 
 NUZLOCKE_SOURCE = """

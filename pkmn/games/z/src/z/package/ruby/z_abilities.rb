@@ -84,6 +84,12 @@ module ZAbilities
   FLINCH_CHANCE = 10
   SERENE_GRACE_FACTOR = 2
   SECRET_POWER = 0xA4
+  WEATHER_SETTERS = [[:DRIZZLE, :RAINDANCE], [:DROUGHT, :SUNNYDAY], [:SANDSTREAM, :SANDSTORM], [:SNOWWARNING, :HAIL]]
+  SWITCH_IN_REPLACED = [:TRACE, :DOWNLOAD, :ILLUMINATE]
+  DOWNLOAD_STATS = [[:@defense, :DEFENSE, :SPDEF], [:@spdef, :SPDEF, :DEFENSE]]
+  STAGE_BASE = 2
+  FORECAST_SPECIES = :CASTFORM
+  FORECAST_BASE_WEATHER = :SANDSTORM
 
   @names = {}
   @descriptions = {}
@@ -300,6 +306,70 @@ module ZAbilities
     battler.ability = foe.ability
     battle.pbDisplay(_INTL("¡{1} ha copiado la habilidad {3} de {2}!", battler.pbThis, foe.pbThis(true),
                            PBAbilities.getName(foe.ability)))
+  end
+
+  def self.switch_in(battler, onactive)
+    pairs = SWITCH_IN_REPLACED.map { |name| [battler, name] }
+    WEATHER_SETTERS.each do |name, weather|
+      pairs.push([battler, name]) if battler.battle.weather == getConst(PBWeather, weather)
+    end
+    result = masked_during(pairs) { imposter_reached(battler, onactive) { yield } }
+    download(battler) if onactive
+    result
+  end
+
+  def self.imposter_reached(battler, onactive)
+    return yield unless onactive && !battler.isFainted? && battler.hasWorkingAbility(:IMPOSTER) &&
+                        !battler.effects[PBEffects::Transform]
+    choice = battler.pbOppositeOpposing
+    two_turn = choice.effects[PBEffects::TwoTurnAttack]
+    sky_drop = choice.effects[PBEffects::SkyDrop]
+    choice.effects[PBEffects::TwoTurnAttack] = 0
+    choice.effects[PBEffects::SkyDrop] = false
+    begin
+      yield
+    ensure
+      choice.effects[PBEffects::TwoTurnAttack] = two_turn
+      choice.effects[PBEffects::SkyDrop] = sky_drop
+    end
+  end
+
+  def self.download_stat(foe, stored, stage, swapped)
+    value = foe.instance_variable_get(stored)
+    read = foe.battle.field.effects[PBEffects::WonderRoom] > 0 ? swapped : stage
+    boost = foe.stages[getConst(PBStats, read)]
+    return value * (STAGE_BASE + boost) / STAGE_BASE if boost >= 0
+    value * STAGE_BASE / (STAGE_BASE - boost)
+  end
+
+  def self.download(battler)
+    return if battler.isFainted? || !battler.hasWorkingAbility(:DOWNLOAD)
+    battle = battler.battle
+    foes = (0...4).select { |index| battler.pbIsOpposing?(index) && !battle.battlers[index].isFainted? }
+    defense, spdef = DOWNLOAD_STATS.map do |row|
+      foes.inject(0) { |sum, index| sum + download_stat(battle.battlers[index], *row) }
+    end
+    stat = if defense > 0 && defense >= spdef
+             PBStats::SPATK
+           elsif spdef > 0
+             PBStats::ATTACK
+           end
+    return if stat.nil?
+    battler.pbIncreaseStatWithCause(stat, 1, battler, PBAbilities.getName(battler.ability))
+  end
+
+  def self.forecast_based(battler)
+    battle = battler.battle
+    sand = getConst(PBWeather, FORECAST_BASE_WEATHER)
+    based = !battler.effects[PBEffects::Transform] && isConst?(battler.species, PBSpecies, FORECAST_SPECIES) &&
+            battler.hasWorkingAbility(:FORECAST) && battle.pbWeather == sand
+    return yield unless based
+    battle.weather = 0
+    begin
+      yield
+    ensure
+      battle.weather = sand
+    end
   end
 
   def self.announce(battler)
@@ -1181,13 +1251,18 @@ module ZAbilities
       alias_method :z_abilities_switch_in, :pbAbilitiesOnSwitchIn
       def pbAbilitiesOnSwitchIn(onactive)
         ZAbilities.trace(self)
-        result = ZAbilities.lacking_during(self, :TRACE) { z_abilities_switch_in(onactive) }
+        result = ZAbilities.switch_in(self, onactive) { z_abilities_switch_in(onactive) }
         if onactive && !isFainted?
           ZAbilities.announce(self)
           ZAbilities.change_by_hp(self)
         end
         ZAbilities.wimp_out_entry(self) if onactive
         result
+      end
+
+      alias_method :z_abilities_check_form, :pbCheckForm
+      def pbCheckForm
+        ZAbilities.forecast_based(self) { z_abilities_check_form }
       end
 
       alias_method :z_abilities_reset_form, :pbResetForm
