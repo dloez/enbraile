@@ -753,6 +753,7 @@ module ZAbilities
     pairs.push([target, :EFFECTSPORE])
     pairs.push([target, :WEAKARMOR])
     pairs.push([target, :BERSERK])
+    pairs.push([user, :EMERGENCYEXIT])
     pairs.push([user, :POISONTOUCH]) if target.hasWorkingAbility(:SHIELDDUST)
     mummy = mummy_masked(user, target)
     pairs.push([mummy, :MUMMY]) if mummy
@@ -935,15 +936,19 @@ module ZAbilities
   end
 
   def self.wimp_out(move, user, target, before)
-    return if user.equal?(target) || !target.hasWorkingAbility(:WIMPOUT)
+    return if user.equal?(target) || !wimp_holder?(target)
     return unless before * 2 > target.totalhp && target.hp * 2 <= target.totalhp
     return if sheer_forced?(move, user)
     wimp_out_flag(target)
   end
 
   def self.wimp_crossed?(battler, before)
-    return false if battler.isFainted? || !battler.hasWorkingAbility(:WIMPOUT)
+    return false if battler.isFainted? || !wimp_holder?(battler)
     before * 2 > battler.totalhp && battler.hp * 2 <= battler.totalhp
+  end
+
+  def self.wimp_holder?(battler)
+    battler.hasWorkingAbility(:WIMPOUT) || battler.z_abilities_has_working(:EMERGENCYEXIT)
   end
 
   def self.wimp_out_flag(holder)

@@ -3299,7 +3299,7 @@ wimp = lambda do |held, wild, start, act|
     x - 1
   end
   holder = made.battlers[1]
-  holder.ability = held ? ability.call(:WIMPOUT) : 0
+  holder.ability = held ? ability.call(held) : 0
   holder.hp = (holder.totalhp * start).floor
   $z_check_log = []
   hit = act.call(made, holder, parties[1]) || parties[1][0]
@@ -3345,7 +3345,7 @@ rocks = lambda do |made, holder, party|
   made.battlers[1].pbAbilitiesOnSwitchIn(true)
   entering
 end
-results["WIMPOUT"] = [true, false].map do |held|
+results["WIMPOUT"] = [:WIMPOUT, nil].map do |held|
   [wimp.call(held, false, 0.55, hit_by.call(nil, :TACKLE)), wimp.call(held, false, 0.45, hit_by.call(nil, :TACKLE)),
    wimp.call(held, false, 1.0, hit_by.call(nil, :TACKLE)), wimp.call(held, false, 0.52, hit_by.call(nil, :EMBER)),
    wimp.call(held, false, 0.52, hit_by.call(:SHEERFORCE, :EMBER)),
@@ -3356,6 +3356,20 @@ results["WIMPOUT"] = [true, false].map do |held|
    wimp.call(held, false, 0.55, sandstorm), wimp.call(held, false, 0.55, poisoned),
    wimp.call(held, false, 0.45, poisoned), wimp.call(held, true, 0.55, poisoned),
    wimp.call(held, false, 0.55, rocks)]
+end
+bug_hit = lambda do |foe_item|
+  lambda do |made, holder, party|
+    made.battlers[0].item = foe_item ? item.call(foe_item) : 0
+    use.call(made, 1, :XSCISSOR, 0)
+    nil
+  end
+end
+results["EMERGENCYEXIT"] = [:EMERGENCYEXIT, nil].map do |held|
+  [wimp.call(held, false, 0.55, hit_by.call(nil, :TACKLE)), wimp.call(held, false, 1.0, hit_by.call(nil, :TACKLE)),
+   wimp.call(held, true, 0.55, hit_by.call(nil, :TACKLE)),
+   wimp.call(held, false, 0.55, own_move.call(nil, :DOUBLEEDGE)),
+   wimp.call(held, false, 1.0, bug_hit.call(nil)), wimp.call(held, false, 0.55, bug_hit.call(:ROCKYHELMET)),
+   wimp.call(held, false, 0.55, poisoned), wimp.call(held, false, 0.55, rocks)]
 end
 results
 """,
@@ -4680,6 +4694,45 @@ def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
         result.expect(
             tuple(row[:3]) == want and tuple(plain_row[:3]) == plain_want,
             f"WIMPOUT {label}: party slot, at or below half, decision {row[:3]} "
+            f"(without it {plain_row[:3]}): {' / '.join(row[3])}",
+        )
+    held, plain = read["EMERGENCYEXIT"]
+    labels = (
+        "from above half",
+        "from full HP",
+        "wild, from above half",
+        "after its own Double-Edge's recoil",
+        "after its own X-Scissor from full HP",
+        "after its own X-Scissor into Rocky Helmet",
+        "after a round of poison",
+        "switched in onto Stealth Rock",
+    )
+    wanted = [
+        (2, True, 0),
+        (0, False, 0),
+        (0, True, 3),
+        (2, True, 0),
+        (0, False, 0),
+        (2, True, 0),
+        (2, True, 0),
+        (0, True, 0),
+    ]
+    unmoved = [
+        (0, True, 0),
+        (0, False, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (0, False, 0),
+        (0, True, 0),
+        (0, True, 0),
+        (2, True, 0),
+    ]
+    for label, row, plain_row, want, plain_want in zip(
+        labels, held, plain, wanted, unmoved, strict=True
+    ):
+        result.expect(
+            tuple(row[:3]) == want and tuple(plain_row[:3]) == plain_want,
+            f"EMERGENCYEXIT {label}: party slot, at or below half, decision {row[:3]} "
             f"(without it {plain_row[:3]}): {' / '.join(row[3])}",
         )
 
