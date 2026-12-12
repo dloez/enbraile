@@ -741,6 +741,46 @@ MOVE_WEATHER_HEAL_HOLDERS = (
 )
 MOVE_MEGA_LAUNCHER_HEAL = 3072
 MOVE_MODIFIER_BASE = 4096
+MOVE_GRAVITY_ACCURACY = 6840
+MOVE_GRAVITY_MOVES = (
+    "ZAPCANNON",
+    "SING",
+    "FOCUSBLAST",
+    "SLEEPPOWDER",
+    "HYDROPUMP",
+    "FIREBLAST",
+    "ROCKSLIDE",
+)
+MOVE_GRAVITY_CASES = (
+    ("without Gravity", False, 0, False),
+    ("under Gravity", True, 0, False),
+    ("under Gravity at +1 evasion", True, 1, False),
+    ("under Gravity at +2 evasion", True, 2, False),
+    ("under Gravity at -1 evasion", True, -1, False),
+    ("under Gravity at +1 evasion with Foresight", True, 1, True),
+)
+MOVE_GRASSY_TWO_TURNS = (None, "DIG", "DIVE", "FLY", "BOUNCE", "SHADOWFORCE")
+MOVE_GRASSY_SHARE = 16
+MOVE_MISTY_CASES = (
+    ("with no terrain", False, None, False, None),
+    ("under Misty Terrain", True, None, False, None),
+    ("under Misty Terrain at a Levitate holder", True, "LEVITATE", False, None),
+    (
+        "under Misty Terrain at a Levitate holder by a Mold Breaker holder",
+        True,
+        "LEVITATE",
+        True,
+        None,
+    ),
+    ("under Misty Terrain at a Pokémon in Dig", True, None, False, "DIG"),
+)
+MOVE_MISTY_TEXT = "Campo de Niebla"
+MOVE_PSYCHIC_CASES = (
+    ("at a foe", 1, None),
+    ("at an ally", 2, None),
+    ("at a foe in Dig", 1, "DIG"),
+)
+MOVE_PSYCHIC_TEXT = "Campo Psíquico"
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5806,6 +5846,60 @@ results["HEAL_PULSE"] = [false, true].map do |launcher|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+results["GRAVITY"] = {gravity_moves}.map do |move|
+  [move, {gravity_cases}.map do |name, gravity, evasion, foresight|
+    made = battle.call(snorlax, level)
+    made.field.effects[PBEffects::Gravity] = 5 if gravity
+    user, target = made.battlers[0], made.battlers[1]
+    target.stages[PBStats::EVASION] = evasion.to_i
+    target.effects[PBEffects::Foresight] = foresight
+    chosen = made_move.call(made, move.to_sym)
+    made.instance_variable_set(:@z_check_roll, 0)
+    def made.pbRandom(x)
+      @z_check_roll
+    end
+    hits = (0...{hundred}).select do |roll|
+      made.instance_variable_set(:@z_check_roll, roll)
+      chosen.pbAccuracyCheck(user, target)
+    end
+    [name, chosen.accuracy, hits.size, made.field.effects[PBEffects::Gravity]]
+  end]
+end
+results["GRASSY_HEAL"] = {grassy_two_turns}.map do |move|
+  made = battle.call(snorlax, level)
+  made.field.effects[PBEffects::GrassyTerrain] = 5
+  healed, control = made.battlers[0], made.battlers[1]
+  healed.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, move.to_sym) if move
+  made.battlers.each { |battler| battler.hp = battler.totalhp / 2 }
+  made.pbEndOfRoundPhase
+  [move, healed.totalhp, healed.hp - healed.totalhp / 2, control.totalhp, control.hp - control.totalhp / 2]
+end
+results["MISTY"] = {misty_cases}.map do |name, terrain, held, breaker, move|
+  made = battle.call(snorlax, level)
+  made.field.effects[PBEffects::MistyTerrain] = 5 if terrain
+  user, target = made.battlers[0], made.battlers[1]
+  target.ability = ability.call(held.to_sym) if held
+  user.ability = ability.call(:MOLDBREAKER) if breaker
+  target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, move.to_sym) if move
+  can = target.pbCanConfuse?(user, false, made_move.call(made, :CONFUSERAY))
+  [name, can, target.pbCanConfuseSelf?(false), target.effects[PBEffects::Confusion]]
+end
+made = battle.call(snorlax, level)
+made.field.effects[PBEffects::MistyTerrain] = 5
+use.call(made, 0, :CONFUSERAY, 1)
+results["MISTY_USED"] = [made.battlers[1].effects[PBEffects::Confusion], $z_check_log.dup]
+results["PSYCHIC_TERRAIN"] = {psychic_cases}.map do |name, index, move|
+  made = battle.call(snorlax, level)
+  made.field.effects[PBEffects::PsychicTerrain] = 5
+  target = made.battlers[index.to_i]
+  target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, move.to_sym) if move
+  use.call(made, 0, :QUICKATTACK, index.to_i)
+  [name, lost.call(made, index.to_i), $z_check_log.dup]
+end
+results
+""",
 ]
 
 
@@ -8636,6 +8730,61 @@ def check_move_heals(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def z_evasion(stage: int) -> float:
+    return (stage + 3) * 100.0 / 3 if stage >= 0 else 300.0 / (3 - stage)
+
+
+def check_move_gravity(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {name: (gravity, evasion, seen) for name, gravity, evasion, seen in MOVE_GRAVITY_CASES}
+    for move, reads in read["GRAVITY"]:
+        for name, accuracy, hits, left in reads:
+            gravity, evasion, seen = cases[name]
+            base = modified(accuracy, MOVE_GRAVITY_ACCURACY) if gravity else accuracy
+            threshold = base * z_evasion(0) / z_evasion(0 if seen else evasion)
+            wanted = sum(1 for roll in range(MOVE_ROLL_ODDS) if roll < threshold)
+            result.expect(
+                hits == wanted and (left > 0) == gravity,
+                f"{move} (accuracy {accuracy}) {name}: hits {hits} of {MOVE_ROLL_ODDS} rolls, "
+                f"Gravity left {left} (expected {wanted}, Gravity {'kept' if gravity else 'none'})",
+            )
+
+
+def check_move_terrains(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, total, healed, control_total, control in read["GRASSY_HEAL"]:
+        wanted = 0 if move else total // MOVE_GRASSY_SHARE
+        result.expect(
+            healed == wanted and control == control_total // MOVE_GRASSY_SHARE,
+            f"Grassy Terrain at the end of the round, {'in ' + move if move else 'grounded'}: "
+            f"healed {healed}, a grounded foe {control} (expected {wanted} and "
+            f"{control_total // MOVE_GRASSY_SHARE})",
+        )
+    cases = {name: case for name, *case in MOVE_MISTY_CASES}
+    for name, can, can_self, confusion in read["MISTY"]:
+        terrain, held, breaker, move = cases[name]
+        guarded = terrain and move is None and (held is None or breaker)
+        guarded_self = terrain and move is None and held is None
+        result.expect(
+            [can, can_self, confusion] == [not guarded, not guarded_self, 0],
+            f"Confusion {name}: by a move {can}, by itself {can_self}, confusion {confusion} "
+            f"(expected {not guarded}, {not guarded_self}, 0)",
+        )
+    confusion, log = read["MISTY_USED"]
+    result.expect(
+        confusion == 0 and any(MOVE_MISTY_TEXT in line for line in log),
+        f"Confuse Ray under Misty Terrain: confusion {confusion}, log {log} "
+        f"(expected 0 and a {MOVE_MISTY_TEXT} message)",
+    )
+    for name, lost, log in read["PSYCHIC_TERRAIN"]:
+        index, move = next((i, m) for n, i, m in MOVE_PSYCHIC_CASES if n == name)
+        blocked = index == 1 and move is None
+        said = any(MOVE_PSYCHIC_TEXT in line for line in log)
+        result.expect(
+            said == blocked and (lost == 0) == (blocked or move is not None),
+            f"Quick Attack under Psychic Terrain {name}: lost {lost}, terrain message {said} "
+            f"(expected {'blocked' if blocked else 'not blocked'}{', missed' if move else ''})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -8720,6 +8869,18 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{incinerate_berry}", MOVE_INCINERATE_BERRY)
             .replace("{recycle_items}", ruby_names(MOVE_RECYCLE_ITEMS))
             .replace("{multi_hit}", MOVE_MULTI_HIT)
+            .replace("{gravity_moves}", ruby_names(MOVE_GRAVITY_MOVES))
+            .replace("{gravity_cases}", flag_cases(MOVE_GRAVITY_CASES))
+            .replace(
+                "{grassy_two_turns}",
+                "["
+                + ", ".join(
+                    "nil" if name is None else f'"{name}"' for name in MOVE_GRASSY_TWO_TURNS
+                )
+                + "]",
+            )
+            .replace("{misty_cases}", flag_cases(MOVE_MISTY_CASES))
+            .replace("{psychic_cases}", flag_cases(MOVE_PSYCHIC_CASES))
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -8851,6 +9012,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_secret_power(result, read)
     check_move_recoil(result, read)
     check_move_heals(result, read)
+    check_move_gravity(result, read)
+    check_move_terrains(result, read)
 
 
 NUZLOCKE_SOURCE = """

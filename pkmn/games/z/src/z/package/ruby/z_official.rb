@@ -72,6 +72,12 @@ module ZOfficial
   SUN_WEATHERS = [:SUNNYDAY, :HARSHSUN]
   QUARTER_WEATHERS = [:RAINDANCE, :HEAVYRAIN, :SANDSTORM, :HAIL]
   MEGA_LAUNCHER_HEAL = 3072
+  GRAVITY_ACCURACY = 6840
+  GRASSY_HEAL_READ = [["if @field.effects[PBEffects::GrassyTerrain]>0 && !i.isAirborne?", 1,
+                       "hpgain=i.pbRecoverHP((i.totalhp/16).floor,true)"]]
+  PSYCHIC_GUARD_READ = [["if @battle.field.effects[PBEffects::PsychicTerrain]>0 && p>0 && !target.isAirborne?", 1,
+                         "Campo Psíquico protegió"]]
+  MISTY_CONFUSION_TEXT = "¡El Campo de Niebla evita que {1} se confunda!"
 
   @species = {}
   @moves = {}
@@ -94,6 +100,9 @@ module ZOfficial
   @poison_type_reads = []
   @v_create_reads = []
   @after_targets_reads = []
+  @grassy_heal_reads = []
+  @psychic_guard_reads = []
+  @success_checks = []
   @corroding = []
   @relic_pending = nil
   @move_uses = 0
@@ -135,6 +144,7 @@ module ZOfficial
     install_target_hooks
     install_item_hooks
     install_hit_hooks
+    install_terrain_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -212,6 +222,8 @@ module ZOfficial
     @poison_type_reads = ZAbilities.script_reads(ZAbilities::EFFECTS_SCRIPT, POISON_TYPE_READ)
     @v_create_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, V_CREATE_READ)
     @after_targets_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, AFTER_TARGETS_READ)
+    @grassy_heal_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, GRASSY_HEAL_READ)
+    @psychic_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, PSYCHIC_GUARD_READ)
   end
 
   def self.corrosion_read?(frame)
@@ -1486,6 +1498,71 @@ module ZOfficial
         opponent.pbRecoverHP(hpgain, true)
         @battle.pbDisplay(_INTL("¡{1} recuperó su salud!", opponent.pbThis))
         0
+      end
+    end
+  end
+
+  def self.terrain_guarding?(battle)
+    battle.field.effects[PBEffects::GrassyTerrain] > 0 || battle.field.effects[PBEffects::PsychicTerrain] > 0
+  end
+
+  def self.terrain_spared?(battler, frame)
+    field = battler.battle.field
+    if field.effects[PBEffects::GrassyTerrain] > 0 && ZAbilities.read?(@grassy_heal_reads, frame)
+      return semi_invulnerable?(battler)
+    end
+    return false unless field.effects[PBEffects::PsychicTerrain] > 0 && ZAbilities.read?(@psychic_guard_reads, frame)
+    user = @success_checks.last
+    semi_invulnerable?(battler) || (!user.nil? && !user.pbIsOpposing?(battler.index))
+  end
+
+  def self.success_checked(user)
+    @success_checks.push(user)
+    begin
+      yield
+    ensure
+      @success_checks.pop
+    end
+  end
+
+  def self.misted?(battler, attacker)
+    battler.battle.field.effects[PBEffects::MistyTerrain] > 0 &&
+      !battler.isAirborne?(!attacker.nil? && attacker.hasMoldBreaker) && !semi_invulnerable?(battler)
+  end
+
+  def self.misty_confusion(battler, show)
+    battler.battle.pbDisplay(_INTL(MISTY_CONFUSION_TEXT, battler.pbThis(true))) if show
+    false
+  end
+
+  def self.install_terrain_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_airborne, :isAirborne?
+      def isAirborne?(ignoreability = false)
+        return true if ZOfficial.terrain_guarding?(@battle) && ZOfficial.terrain_spared?(self, caller[0].to_s)
+        z_official_airborne(ignoreability)
+      end
+
+      alias_method :z_official_success_check, :pbSuccessCheck
+      def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        ZOfficial.success_checked(user) { z_official_success_check(thismove, user, target, turneffects, accuracy) }
+      end
+
+      alias_method :z_official_can_confuse, :pbCanConfuse?
+      def pbCanConfuse?(attacker = nil, showMessages = true, move = nil)
+        screened = @effects[PBEffects::Substitute] > 0 && (!move || !move.ignoresSubstitute?(attacker))
+        if isFainted? || @effects[PBEffects::Confusion] > 0 || screened || !ZOfficial.misted?(self, attacker)
+          return z_official_can_confuse(attacker, showMessages, move)
+        end
+        ZOfficial.misty_confusion(self, showMessages)
+      end
+
+      alias_method :z_official_can_confuse_self, :pbCanConfuseSelf?
+      def pbCanConfuseSelf?(showMessages)
+        if isFainted? || @effects[PBEffects::Confusion] > 0 || !ZOfficial.misted?(self, nil)
+          return z_official_can_confuse_self(showMessages)
+        end
+        ZOfficial.misty_confusion(self, showMessages)
       end
     end
   end

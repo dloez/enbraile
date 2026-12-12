@@ -1651,12 +1651,16 @@ module ZAbilities
     tangled = unbroken && opponent.hasWorkingAbility(:TANGLEDFEET) && opponent.effects[PBEffects::Confusion] > 0
     keen = attacker.hasWorkingAbility(:KEENEYE)
     evasion = opponent.stages[PBStats::EVASION]
+    field = attacker.battle.field
+    gravity = field.effects[PBEffects::Gravity]
     previous = @accuracy_held
-    @accuracy_held = [move, wonder, tangled]
+    @accuracy_held = [move, wonder, tangled, gravity > 0]
     opponent.stages[PBStats::EVASION] = 0 if keen
+    field.effects[PBEffects::Gravity] = 0
     begin
       lacking_during(opponent, :WONDERSKIN) { lacking_during(opponent, :TANGLEDFEET) { yield } }
     ensure
+      field.effects[PBEffects::Gravity] = gravity
       opponent.stages[PBStats::EVASION] = evasion if keen
       @accuracy_held = previous
     end
@@ -1666,8 +1670,11 @@ module ZAbilities
     held = @accuracy_held
     return value unless held && held[0].equal?(move) && value > 0
     value = WONDER_SKIN_ACCURACY if held[1]
-    value = (value * TANGLED_FEET_MODIFIER + MODIFIER_BASE / 2 - 1) / MODIFIER_BASE if held[2]
-    value
+    modifier = MODIFIER_BASE
+    modifier = chained(modifier, TANGLED_FEET_MODIFIER) if held[2]
+    modifier = chained(modifier, ZOfficial::GRAVITY_ACCURACY) if held[3]
+    return value if modifier == MODIFIER_BASE
+    (value * modifier + MODIFIER_BASE / 2 - 1) / MODIFIER_BASE
   end
 
   def self.critical_rolled(opponent)
