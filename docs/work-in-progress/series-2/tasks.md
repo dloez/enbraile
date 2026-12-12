@@ -898,14 +898,15 @@ The site computes the run's half of the points from the events: deaths and the d
 
 ## Show a general feed with reactions
 
-The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions (owner, 2026-12-12: comments dropped). Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions (owner, 2026-12-12: comments dropped). It shows on the home page only once a series that reports events has started, so it first appears when an admin starts series 2 (owner, 2026-12-12). Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
 
 **Do:**
 - [ ] Build the feed from every series' events; emoji reactions per entry; player and series filters.
+- [ ] Show the feed on the home page only while a series that reports events is `running` or `finished`; before series 2 starts, the home page shows no feed.
 
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
-- Human-run: two players react to a capture.
+- Human-run: two players react to a capture; the home page shows no feed while series 2 is a draft, and shows it once series 2 is started.
 - Reuse: the stored events.
 - Neighbors: the pkmn site's home page.
 - Forbidden: none.
