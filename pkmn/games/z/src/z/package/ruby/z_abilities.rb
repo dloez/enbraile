@@ -51,6 +51,7 @@ module ZAbilities
   ABSORB_HEAL_DIVISOR = 4
   WONDER_SKIN_ACCURACY = 50
   TANGLED_FEET_MODIFIER = 2048
+  CRITICAL_STAGE_ZERO_ODDS = [16, 24]
 
   @names = {}
   @descriptions = {}
@@ -71,6 +72,7 @@ module ZAbilities
   @wimp_quiet = 0
   @absorb = nil
   @accuracy_held = nil
+  @critical_rolling = false
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -688,6 +690,21 @@ module ZAbilities
     value
   end
 
+  def self.critical_rolled(opponent)
+    return false if opponent.pbOwnSide.effects[PBEffects::LuckyChant] > 0
+    previous = @critical_rolling
+    @critical_rolling = true
+    begin
+      yield
+    ensure
+      @critical_rolling = previous
+    end
+  end
+
+  def self.critical_odds(odds)
+    @critical_rolling && odds == CRITICAL_STAGE_ZERO_ODDS[0] ? CRITICAL_STAGE_ZERO_ODDS[1] : odds
+  end
+
   def self.dance(user, move, target_index)
     battle = user.battle
     target = target_index && target_index >= 0 ? battle.battlers[target_index] : nil
@@ -918,6 +935,11 @@ module ZAbilities
       def pbPrimordialWeather
         ZAbilities.primal_weather_ended(self)
       end
+
+      alias_method :z_abilities_random, :pbRandom
+      def pbRandom(x)
+        z_abilities_random(ZAbilities.critical_odds(x))
+      end
     end
   end
 
@@ -964,6 +986,11 @@ module ZAbilities
         ZAbilities.accuracy_rolled(self, attacker, opponent) do
           ZAbilities.sure_hits_broken(attacker, opponent) { z_abilities_accuracy_check(attacker, opponent) }
         end
+      end
+
+      alias_method :z_abilities_critical, :pbIsCritical?
+      def pbIsCritical?(attacker, opponent)
+        ZAbilities.critical_rolled(opponent) { z_abilities_critical(attacker, opponent) }
       end
 
       alias_method :z_abilities_type_immunity, :pbTypeImmunityByAbility

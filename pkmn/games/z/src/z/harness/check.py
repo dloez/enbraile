@@ -346,6 +346,9 @@ ABILITY_ABSORB_HEAL_DIVISOR = 4
 ABILITY_WONDER_SKIN_ACCURACY = 50
 ABILITY_TANGLED_FEET = (2048, 4096)
 ABILITY_STAGE_BASE = 3
+ABILITY_CRITICAL_ODDS = (16, 24)
+ABILITY_CRITICAL_ROLLS = 48
+ABILITY_CRITICAL_STAGE = (2, 2)
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -3245,6 +3248,42 @@ results["ACCURACY"] = [true, false].map do |held|
   end
   read
 end
+results["CRITICAL"] = begin
+  read = {}
+  made = battle.call(snorlax, level)
+  def made.rand(x)
+    $z_check_odds.push(x)
+    $z_check_roll % x
+  end
+  attacker = made.battlers[0]
+  opponent = made.battlers[1]
+  critical = lambda do |own|
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+    $z_check_odds = []
+    hits = (0...{critical_rolls}).select do |roll|
+      $z_check_roll = roll
+      own ? chosen.z_abilities_critical(attacker, opponent) : chosen.pbIsCritical?(attacker, opponent)
+    end
+    [hits.size, $z_check_odds.uniq]
+  end
+  read["stage0"] = critical.call(false)
+  read["z_stage0"] = critical.call(true)
+  attacker.effects[PBEffects::FocusEnergy] = {critical_stage}
+  read["stage2"] = critical.call(false)
+  attacker.effects[PBEffects::FocusEnergy] = 0
+  opponent.pbOwnSide.effects[PBEffects::LuckyChant] = 5
+  read["chant"] = critical.call(false)
+  attacker.ability = ability.call(:MERCILESS)
+  opponent.status = PBStatuses::POISON
+  read["MERCILESS_chant"] = critical.call(false)
+  read["MERCILESS_z_chant"] = critical.call(true)
+  opponent.pbOwnSide.effects[PBEffects::LuckyChant] = 0
+  read["MERCILESS"] = critical.call(false)
+  opponent.status = 0
+  read["MERCILESS_healthy"] = critical.call(false)
+  attacker.ability = 0
+  read
+end
 results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, description|
   [name, getConst(PBAbilities, name), PBAbilities.getName(id), pbGetMessage(MessageTypes::AbilityDescs, id)]
 end
@@ -3582,6 +3621,29 @@ def check_ability_accuracy(result: CheckResult, read: dict[str, Any]) -> None:
         f"{skin['ally']} (Z's own {skin['z_ally']}), from a foe at accuracy +1 {skin['raised']} (expected {raised}, "
         f"Z's own {skin['z_raised']}), from Mold Breaker {skin['breaker']}, Hydro Pump ({damaging}) "
         f"{skin['damaging']} (without it {plain['WONDERSKIN_foe'][1]}, {plain['WONDERSKIN_ally'][1]})",
+    )
+
+
+def check_ability_critical(result: CheckResult, read: dict[str, Any]) -> None:
+    critical = read["CRITICAL"]
+    rolls = ABILITY_CRITICAL_ROLLS
+    z_odds, odds = ABILITY_CRITICAL_ODDS
+    stage, stage_odds = ABILITY_CRITICAL_STAGE
+    result.expect(
+        critical["stage0"] == [rolls // odds, [odds]]
+        and critical["z_stage0"] == [rolls // z_odds, [z_odds]]
+        and critical["stage2"] == [rolls // stage_odds, [stage_odds]],
+        f"critical hits: Tackle in {rolls} rolls at stage 0 {critical['stage0']} (expected 1 in {odds}), "
+        f"Z's own {critical['z_stage0']} (1 in {z_odds}), at stage {stage} {critical['stage2']} "
+        f"(1 in {stage_odds}), as [hits, odds rolled]",
+    )
+    result.expect(
+        critical["chant"] == critical["MERCILESS_chant"] == [0, []]
+        and critical["MERCILESS_z_chant"] == critical["MERCILESS"] == [rolls, []]
+        and critical["MERCILESS_healthy"] == critical["stage0"],
+        f"MERCILESS: Tackle in {rolls} rolls at a poisoned target under Lucky Chant {critical['MERCILESS_chant']} "
+        f"(Z's own {critical['MERCILESS_z_chant']}), without Lucky Chant {critical['MERCILESS']}, at a healthy "
+        f"target {critical['MERCILESS_healthy']}; Lucky Chant without it {critical['chant']}, as [hits, odds rolled]",
     )
 
 
@@ -4079,6 +4141,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
         .replace("{base}", str(ABILITY_NORMALIZE[1]))
         .replace("{flagged}", flagged)
         .replace("{dream_hp}", str(ABILITY_DREAM_HP))
+        .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
+        .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
     )
     read = eval_json(session, source)
     check_ability_registry(result, read)
@@ -4088,6 +4152,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_dreams(result, read)
     check_ability_absorbing(result, read)
     check_ability_accuracy(result, read)
+    check_ability_critical(result, read)
     check_ability_knockout(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)

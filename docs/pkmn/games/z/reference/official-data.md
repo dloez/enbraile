@@ -1006,6 +1006,8 @@ Compared on 2026-12-12 as well: every ability test in `081_PokeBattle_BattlerEff
 | Wonder Skin | A status move from a foe has its accuracy stage factor capped at 50%, after the other modifiers, so it hits at half its accuracy or less (Thunder Wave 45%) (`:655`) | "accuracy changed to 50%", before the other modifiers, for a status move from any Pokémon, ally included |
 | Zen Mode | No effect: nothing in the battle code changes a form for it, and Z's Darmanitan has no Zen form (its form 1 is the Galarian one, [Species and Forms](species.md)) | Darmanitan becomes its Zen form at the end of a turn at half its HP or below, and back above half |
 
+Not an ability, found in the same comparison: Z's critical-hit chances by stage are 1/16, 1/8, 1/2, 1 and 1 (`:704`, `[16,8,2,1,1]`), where Showdown's Gen 7 are 1/24, 1/8, 1/2 and 1 (`critMult`, `[0, 24, 8, 2, 1]`): a move with no raised ratio lands a critical hit 1 time in 24, not 16. The package plays Showdown's ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects)).
+
 ## Evolutions
 
 Z's methods are its `PBEvolution` names with their parameter; the official ones are PokeAPI's trigger and conditions. A target in code type is one of Z's own species; a target past Gen 7 has no official Gen 7 row.
