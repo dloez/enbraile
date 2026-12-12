@@ -455,6 +455,8 @@ ABILITY_STAGE_BASE = 3
 ABILITY_CRITICAL_ODDS = (16, 24)
 ABILITY_CRITICAL_ROLLS = 48
 ABILITY_CRITICAL_STAGE = (2, 2)
+PARALYSIS_SPEED_CUT = (50, 100)
+CONFUSION_ODDS = (33, 100)
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -4052,6 +4054,34 @@ results["KLUTZ"] = {
   end,
   "ironball" => [speed_of.call(:KLUTZ, :IRONBALL, false), speed_of.call(nil, :IRONBALL, false)]
 }
+status_speed = lambda do |held, status|
+  holder = speed_battle.battlers[0]
+  holder.status = getConst(PBStatuses, status)
+  speed = speed_of.call(held, nil, false)
+  holder.status = 0
+  holder.ability = 0
+  speed
+end
+results["PARALYSIS"] = {
+  "plain" => speed_of.call(nil, nil, false),
+  "paralysed" => status_speed.call(nil, :PARALYSIS),
+  "QUICKFEET" => [status_speed.call(:QUICKFEET, :PARALYSIS), status_speed.call(:QUICKFEET, :BURN)]
+}
+confusion_battle = battle.call(snorlax, level)
+def confusion_battle.rand(x)
+  $z_check_odds.push(x)
+  $z_check_roll % x
+end
+confused = confusion_battle.battlers[0]
+$z_check_odds = []
+hurt = (0...{confusion_rolls}).select do |roll|
+  $z_check_roll = roll
+  fresh.call(confusion_battle)
+  confused.effects[PBEffects::Confusion] = 3
+  cast.call(confusion_battle, 0, :SPLASH, -1)
+  confused.hp < confused.totalhp
+end
+results["CONFUSION"] = [hurt, $z_check_odds.uniq]
 uproar = lambda do |held, read|
   made = steady.call(snorlax, level)
   sleeper = made.battlers[1]
@@ -5355,6 +5385,26 @@ def check_ability_klutz(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_ability_statuses(result: CheckResult, read: dict[str, Any]) -> None:
+    paralysis = read["PARALYSIS"]
+    plain = paralysis["plain"]
+    cut, base = PARALYSIS_SPEED_CUT
+    wanted = max(plain * cut // base, 1)
+    quick, quick_burned = paralysis["QUICKFEET"]
+    result.expect(
+        paralysis["paralysed"] == wanted and quick == quick_burned > plain,
+        f"paralysis: Speed {paralysis['paralysed']} (expected {wanted}, {cut}/{base} of {plain}); "
+        f"paralysed with Quick Feet {quick}, burned with it {quick_burned}",
+    )
+    hurt, odds = read["CONFUSION"]
+    chance, rolls = CONFUSION_ODDS
+    result.expect(
+        hurt == list(range(chance)) and rolls in odds,
+        f"confusion: hit itself at rolls {hurt[:3]}...{hurt[-3:]} ({len(hurt)} of {rolls}, expected below "
+        f"{chance}); odds rolled {odds}",
+    )
+
+
 def check_ability_uproar(result: CheckResult, read: dict[str, Any]) -> None:
     sleep = read["sleep"]
     held, plain = read["UPROAR"]
@@ -5646,6 +5696,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{dream_hp}", str(ABILITY_DREAM_HP))
             .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
             .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
+            .replace("{confusion_rolls}", str(CONFUSION_ODDS[1]))
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
@@ -5687,6 +5738,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_priority(result, read)
     check_ability_aiming(result, read)
     check_ability_klutz(result, read)
+    check_ability_statuses(result, read)
     check_ability_uproar(result, read)
     check_ability_water_bubble(result, read)
 

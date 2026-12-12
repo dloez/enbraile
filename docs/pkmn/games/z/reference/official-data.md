@@ -1009,6 +1009,8 @@ Compared on 2026-12-12 as well: every ability test in `081_PokeBattle_BattlerEff
 
 Not an ability, found in the same comparison: Z's critical-hit chances by stage are 1/16, 1/8, 1/2, 1 and 1 (`:704`, `[16,8,2,1,1]`), where Showdown's Gen 7 are 1/24, 1/8, 1/2 and 1 (`critMult`, `[0, 24, 8, 2, 1]`): a move with no raised ratio lands a critical hit 1 time in 24, not 16. The package plays Showdown's ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects)).
 
+Not abilities either, found in the comparison of `080_PokeBattle_Battler.rb`: Z quarters a paralysed Pokémon's Speed (`080:841`, `speedmult/4`), where Showdown's Gen 7 halves it, after every other Speed modifier and rounded down (`par`'s `onModifySpe`, `Math.floor(spe * 50 / 100)`), Quick Feet ignoring the drop in both; and a confused Pokémon hits itself half the time (`080:3078`, `pbRandom(2)==0`), where Showdown's Gen 7 does 33 times in 100 (`confusion`'s `randomChance(33, 100)`). The package plays Showdown's for both ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects)).
+
 ## Evolutions
 
 Z's methods are its `PBEvolution` names with their parameter; the official ones are PokeAPI's trigger and conditions. A target in code type is one of Z's own species; a target past Gen 7 has no official Gen 7 row.

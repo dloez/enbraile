@@ -95,6 +95,12 @@ module ZAbilities
   UPROAR_TURN = [["!self.hasWorkingAbility(:SOUNDPROOF)", -1, "# Wake up in an uproar"]]
   UPROAR_ROUND = [["!j.hasWorkingAbility(:SOUNDPROOF)", 1, "Alboroto ha despertado"]]
   IRON_BALL_SPEED = [["if isConst?(self.item,PBItems,:IRONBALL)", 1, "speedmult=(speedmult/2).round"]]
+  PARALYSIS_SPEED = [["if self.status==PBStatuses::PARALYSIS && !self.hasWorkingAbility(:QUICKFEET)", 1,
+                      "speedmult=(speedmult/4).round"]]
+  PARALYSIS_SPEED_CUT = [50, 100]
+  CONFUSION_ROLL = [["if @battle.pbRandom(2)==0", 1, "pbConfusionDamage"]]
+  CONFUSION_SIDES = 2
+  CONFUSION_ODDS = [33, 100]
 
   @names = {}
   @descriptions = {}
@@ -134,6 +140,8 @@ module ZAbilities
   @uproar_reads = []
   @iron_ball_reads = []
   @iron_ball = nil
+  @paralysis_reads = []
+  @confusion_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -228,6 +236,8 @@ module ZAbilities
     @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
     @uproar_reads = script_reads(BATTLER_SCRIPT, UPROAR_TURN).concat(script_reads(ROUND_SCRIPT, UPROAR_ROUND))
     @iron_ball_reads = script_reads(BATTLER_SCRIPT, IRON_BALL_SPEED)
+    @paralysis_reads = script_reads(BATTLER_SCRIPT, PARALYSIS_SPEED)
+    @confusion_reads = script_reads(BATTLER_SCRIPT, CONFUSION_ROLL)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -740,6 +750,23 @@ module ZAbilities
 
   def self.iron_ball?(item)
     item == @iron_ball
+  end
+
+  def self.paralysis_read?(frame)
+    read?(@paralysis_reads, frame)
+  end
+
+  def self.paralysed_speed(battler, speed)
+    return speed unless battler.status == PBStatuses::PARALYSIS && !battler.hasWorkingAbility(:QUICKFEET)
+    [speed * PARALYSIS_SPEED_CUT[0] / PARALYSIS_SPEED_CUT[1], 1].max
+  end
+
+  def self.confusion_read?(frame)
+    read?(@confusion_reads, frame)
+  end
+
+  def self.confusion_roll
+    yield(CONFUSION_ODDS[1]) < CONFUSION_ODDS[0] ? 0 : 1
   end
 
   def self.iron_ball_ignored?(battler, frame)
@@ -1554,6 +1581,9 @@ module ZAbilities
 
       alias_method :z_abilities_random, :pbRandom
       def pbRandom(x)
+        if x == ZAbilities::CONFUSION_SIDES && ZAbilities.confusion_read?(caller[0].to_s)
+          return ZAbilities.confusion_roll { |odds| z_abilities_random(odds) }
+        end
         return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
         ZAbilities.against_roll(x, caller[0].to_s) { z_abilities_random(ZAbilities.critical_odds(x)) }
       end
@@ -1649,7 +1679,13 @@ module ZAbilities
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
         return false if ability == :SOUNDPROOF && ZAbilities.uproar_read?(caller[0].to_s)
+        return true if ability == :QUICKFEET && ZAbilities.paralysis_read?(caller[0].to_s)
         z_abilities_has_working(ability, ignorefainted)
+      end
+
+      alias_method :z_abilities_speed, :pbSpeed
+      def pbSpeed
+        ZAbilities.paralysed_speed(self, z_abilities_speed)
       end
 
       alias_method :z_abilities_item, :item
