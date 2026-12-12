@@ -348,6 +348,19 @@ ABILITY_PARENTAL_BOND = (0.25, 0.5)
 ABILITY_FLUFFY = (2, 0.5)
 ABILITY_DEFENSE_BOOST = 1.5
 ABILITY_WATER_BUBBLE = 0.5
+ABILITY_AFTERMATH_DIVISOR = 4
+ABILITY_CURSED_BODY_ROUNDS = [3, 2, 1, 0]
+ABILITY_EFFECT_SPORE = (
+    ("0", "sleep"),
+    ("10", "sleep"),
+    ("11", "paralysis"),
+    ("20", "paralysis"),
+    ("21", "poison"),
+    ("29", "poison"),
+    ("30", None),
+    ("99", None),
+)
+ABILITY_WEAK_ARMOR = [-1, 2]
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -3263,6 +3276,99 @@ end
 results
 """,
     """
+rolled = lambda do |roll|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.pbRandom(x)
+    @z_check_roll.nil? ? x - 1 : @z_check_roll % x
+  end
+  made
+end
+deal = lambda do |made, move, damage|
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  made.battlers[0].pbEffectsOnDealingDamage(chosen, made.battlers[0], made.battlers[1], damage)
+  chosen
+end
+results["AFTERMATH"] = [true, false].map do |held|
+  read = {}
+  [["plain", nil, nil], ["breaker", :MOLDBREAKER, nil], ["breaker_damp", :MOLDBREAKER, :DAMP],
+   ["damp", nil, :DAMP], ["guard", :MAGICGUARD, nil]].each do |label, own, field|
+    made = rolled.call(nil)
+    made.battlers[0].ability = own ? ability.call(own) : 0
+    made.battlers[2].ability = field ? ability.call(field) : 0
+    made.battlers[1].ability = held ? ability.call(:AFTERMATH) : 0
+    made.battlers[1].hp = 0
+    deal.call(made, :TACKLE, 10)
+    read[label] = [lost.call(made, 0), made.battlers[0].totalhp, $z_check_log.dup]
+  end
+  read
+end
+results["CURSEDBODY"] = [true, false].map do |held|
+  made = rolled.call(0)
+  made.battlers[1].ability = held ? ability.call(:CURSEDBODY) : 0
+  chosen = deal.call(made, :TACKLE, 10)
+  user = made.battlers[0]
+  read = [user.effects[PBEffects::Disable], user.effects[PBEffects::DisableMove] == chosen.id, $z_check_log.dup]
+  made.instance_variable_set(:@z_check_roll, nil)
+  rounds = []
+  4.times do
+    made.pbEndOfRoundPhase
+    rounds.push(user.effects[PBEffects::Disable])
+  end
+  read.push(rounds)
+end
+results["EFFECTSPORE"] = [true, false].map do |held|
+  read = {}
+  spore = lambda do |roll, own, move|
+    made = rolled.call(roll)
+    made.battlers[1].ability = held ? ability.call(:EFFECTSPORE) : 0
+    made.battlers[0].ability = own ? ability.call(own) : 0
+    deal.call(made, move, 10)
+    made.battlers[0].status
+  end
+  [0, 10, 11, 20, 21, 29, 30, 99].each { |roll| read[roll.to_s] = spore.call(roll, nil, :TACKLE) }
+  read["OVERCOAT"] = spore.call(0, :OVERCOAT, :TACKLE)
+  read["EMBER"] = spore.call(0, nil, :EMBER)
+  read
+end
+results["INNARDSOUT"] = [true, false].map do |held|
+  read = {}
+  [["plain", nil], ["guard", :MAGICGUARD]].each do |label, own|
+    made = steady.call(snorlax, strong)
+    made.battlers[0].ability = own ? ability.call(own) : 0
+    made.battlers[1].ability = held ? ability.call(:INNARDSOUT) : 0
+    made.battlers[1].hp = 20
+    use.call(made, 0, :TACKLE, 1)
+    name = made.battlers[1].ability == 0 ? nil : getConstantName(PBAbilities, made.battlers[1].ability)
+    read[label] = [made.battlers[1].isFainted?, lost.call(made, 0), name, $z_check_log.dup]
+  end
+  read
+end
+results["POISONTOUCH"] = [true, false].map do |held|
+  read = {}
+  [["plain", nil], ["SHIELDDUST", :SHIELDDUST]].each do |label, own|
+    made = rolled.call(0)
+    made.battlers[0].ability = held ? ability.call(:POISONTOUCH) : 0
+    made.battlers[1].ability = own ? ability.call(own) : 0
+    deal.call(made, :TACKLE, 10)
+    read[label] = made.battlers[1].status
+  end
+  read
+end
+results["WEAKARMOR"] = [true, false].map do |held|
+  read = {}
+  [:TACKLE, :EMBER].each do |move|
+    made = rolled.call(nil)
+    made.battlers[1].ability = held ? ability.call(:WEAKARMOR) : 0
+    deal.call(made, move, 10)
+    holder = made.battlers[1]
+    read[move.to_s] = [holder.stages[PBStats::DEFENSE], holder.stages[PBStats::SPEED]]
+  end
+  read
+end
+results
+""",
+    """
 results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {forced}, :low, false),
                              bash.call(:DOUBLEIRONBASH, {forced}, :high, false),
                              bash.call(:DOUBLEKICK, {forced}, :low, false)]
@@ -4143,6 +4249,78 @@ def check_ability_knockout(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_ability_contact(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep, paralysis, poison = read["statuses"]
+    held, plain = read["AFTERMATH"]
+    hurt = ("plain", "breaker", "breaker_damp")
+    spared = ("damp", "guard")
+    result.expect(
+        all(held[k][0] == held[k][1] // ABILITY_AFTERMATH_DIVISOR for k in hurt)
+        and all(held[k][0] == 0 for k in spared)
+        and all(plain[k][0] == 0 for k in (*hurt, *spared)),
+        f"AFTERMATH (1/{ABILITY_AFTERMATH_DIVISOR} of the attacker's maximum HP) on a knocked-out holder: HP "
+        "the contact attacker lost of its maximum, "
+        + ", ".join(
+            f"{k} {held[k][0]}/{held[k][1]} (without it {plain[k][0]})" for k in (*hurt, *spared)
+        )
+        + f": {' / '.join(held['breaker_damp'][2])}",
+    )
+    (turns, same, log, rounds), (plain_turns, plain_same, _, plain_rounds) = read["CURSEDBODY"]
+    result.expect(
+        turns == ABILITY_CURSED_BODY_ROUNDS[0] + 1
+        and same
+        and rounds == ABILITY_CURSED_BODY_ROUNDS
+        and plain_turns == 0
+        and not plain_same
+        and plain_rounds == [0, 0, 0, 0],
+        f"CURSEDBODY: Disable counter {turns} on the attacker's Tackle {same}, after each of four rounds "
+        f"{rounds} (without it {plain_turns}, {plain_same}, {plain_rounds}): {' / '.join(log)}",
+    )
+    statuses = {"sleep": sleep, "paralysis": paralysis, "poison": poison, None: 0}
+    held, plain = read["EFFECTSPORE"]
+    result.expect(
+        all(held[roll] == statuses[status] for roll, status in ABILITY_EFFECT_SPORE)
+        and held["OVERCOAT"] == 0
+        and held["EMBER"] == 0
+        and all(value == 0 for value in plain.values()),
+        "EFFECTSPORE: the contact attacker's status for each roll of 100, "
+        + ", ".join(
+            f"{roll} {held[roll]} (wanted {statuses[status]})"
+            for roll, status in ABILITY_EFFECT_SPORE
+        )
+        + f"; an Overcoat attacker at 0 {held['OVERCOAT']}, Ember at 0 {held['EMBER']} "
+        f"(without it {sorted(set(plain.values()))})",
+    )
+    held, plain = read["INNARDSOUT"]
+    result.expect(
+        held["plain"][0]
+        and held["guard"][0]
+        and held["plain"][1] > 0
+        and held["guard"][1] == 0
+        and held["guard"][2] == "INNARDSOUT"
+        and plain["plain"][1] == 0
+        and plain["guard"][1] == 0,
+        f"INNARDSOUT on a holder Tackle knocks out: HP the attacker lost {held['plain'][1]}, with Magic Guard "
+        f"{held['guard'][1]} (without it {plain['plain'][1]}, {plain['guard'][1]}), the holder's ability read "
+        f"after {held['guard'][2]}: {' / '.join(held['plain'][3])} | {' / '.join(held['guard'][3])}",
+    )
+    held, plain = read["POISONTOUCH"]
+    result.expect(
+        held["plain"] == poison and held["SHIELDDUST"] == 0 and plain["plain"] == 0,
+        f"POISONTOUCH: the target's status after a contact hit {held['plain']}, a Shield Dust target's "
+        f"{held['SHIELDDUST']} (without it {plain['plain']}, {plain['SHIELDDUST']})",
+    )
+    held, plain = read["WEAKARMOR"]
+    result.expect(
+        held["TACKLE"] == ABILITY_WEAK_ARMOR
+        and held["EMBER"] == [0, 0]
+        and plain["TACKLE"] == [0, 0]
+        and plain["EMBER"] == [0, 0],
+        f"WEAKARMOR: the holder's Defense and Speed stages after Tackle {held['TACKLE']}, Ember {held['EMBER']} "
+        f"(without it {plain['TACKLE']}, {plain['EMBER']})",
+    )
+
+
 def check_ability_forms(result: CheckResult, read: dict[str, Any]) -> None:
     sleep, paralysis, poison = read["statuses"]
     held, plain, young, other = read["SCHOOLING"]
@@ -4515,6 +4693,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_accuracy(result, read)
     check_ability_critical(result, read)
     check_ability_knockout(result, read)
+    check_ability_contact(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)
     check_ability_flinch(result, read)

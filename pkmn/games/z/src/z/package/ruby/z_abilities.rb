@@ -70,6 +70,14 @@ module ZAbilities
   MARVEL_SCALE_BOOST = 1.5
   DEFENSE_SPECIAL = 0x122
   FLOWER_GIFT_SPECIES = :CHERRIM
+  BATTLER_SCRIPT = "PokeBattle_Battler"
+  INNARDS_OUT_TESTS = [["target.ability==PBAbilities::INNARDSOUT", 1, "!target.effects[PBEffects::GastroAcid]"],
+                       ["!target.effects[PBEffects::GastroAcid]", -1, "target.ability==PBAbilities::INNARDSOUT"]]
+  AFTERMATH_DIVISOR = 4
+  CURSED_BODY_TURNS = [3, 4]
+  EFFECT_SPORE_ROLLS = [[11, :sleep], [21, :paralysis], [30, :poison]]
+  EFFECT_SPORE_ODDS = 100
+  WEAK_ARMOR_SPEED = 2
 
   @names = {}
   @descriptions = {}
@@ -93,6 +101,8 @@ module ZAbilities
   @absorb = nil
   @accuracy_held = nil
   @critical_rolling = false
+  @innards_reads = []
+  @innards_guard = nil
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -175,6 +185,7 @@ module ZAbilities
     end
     @sleep_reads = round_reads(SLEEP_READ, SLEEP_TESTS)
     @bad_dreams_reads = round_reads(BAD_DREAMS_READ, BAD_DREAMS_LOSS)
+    @innards_reads = script_reads(BATTLER_SCRIPT, INNARDS_OUT_TESTS)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -202,15 +213,19 @@ module ZAbilities
   end
 
   def self.round_reads(read, tests)
-    index = $RGSS_SCRIPTS.index { |entry| entry[1] == ROUND_SCRIPT }
-    raise ArgumentError, "no #{ROUND_SCRIPT} script section" if index.nil?
+    script_reads(ROUND_SCRIPT, tests.map { |offset, marker| [read, offset, marker] })
+  end
+
+  def self.script_reads(script, tests)
+    index = $RGSS_SCRIPTS.index { |entry| entry[1] == script }
+    raise ArgumentError, "no #{script} script section" if index.nil?
     lines = Zlib::Inflate.inflate($RGSS_SCRIPTS[index][2]).split("\n")
-    tests.map do |offset, marker|
+    tests.map do |read, offset, marker|
       found = (0...lines.size).select do |number|
         lines[number].include?(read) && number + offset >= 0 && lines[number + offset].to_s.include?(marker)
       end
-      raise ArgumentError, "#{found.size} reads of #{read} beside #{marker} in #{ROUND_SCRIPT}" if found.size != 1
-      format("%03d:%s:%d:", index, ROUND_SCRIPT, found[0] + 1)
+      raise ArgumentError, "#{found.size} reads of #{read} beside #{marker} in #{script}" if found.size != 1
+      format("%03d:%s:%d:", index, script, found[0] + 1)
     end
   end
 
@@ -487,6 +502,110 @@ module ZAbilities
     return if user.hasWorkingItem(:PUNCHINGGLOVE) && move.isPunchingMove?
     return if target.damagestate.substitute || !target.hasWorkingAbility(:TANGLINGHAIR, true)
     user.pbReduceStatWithCause(PBStats::SPEED, 1, target, ability_name(target))
+  end
+
+  def self.contact_hit?(move, user, target, damage)
+    return false unless damage > 0 && move.isContactMove? && !target.damagestate.substitute
+    !(user.hasWorkingItem(:PUNCHINGGLOVE) && move.isPunchingMove?)
+  end
+
+  def self.broken_aftermath?(move, user, target, damage)
+    return false unless contact_hit?(move, user, target, damage) && user.hasMoldBreaker
+    target.hasWorkingAbility(:AFTERMATH, true) && target.isFainted? && !user.isFainted?
+  end
+
+  def self.aftermath(user)
+    return if user.hasWorkingAbility(:MAGICGUARD)
+    user.battle.scene.pbDamageAnimation(user, 0)
+    user.pbReduceHP((user.totalhp / AFTERMATH_DIVISOR).floor)
+    user.battle.pbDisplay(_INTL("¡{1} fue dañado por Resquicio del rival!", user.pbThis))
+  end
+
+  def self.dealing_masked_pairs(move, user, target, damage)
+    pairs = []
+    pairs.push([target, :AFTERMATH]) if broken_aftermath?(move, user, target, damage)
+    pairs.push([target, :EFFECTSPORE])
+    pairs.push([target, :WEAKARMOR])
+    pairs.push([user, :POISONTOUCH]) if target.hasWorkingAbility(:SHIELDDUST)
+    mummy = mummy_masked(user, target)
+    pairs.push([mummy, :MUMMY]) if mummy
+    pairs
+  end
+
+  def self.masked_during(pairs)
+    pairs.each { |pair| @lacking.push(pair) }
+    begin
+      yield
+    ensure
+      pairs.size.times { @lacking.pop }
+    end
+  end
+
+  def self.powder_immune?(battler)
+    battler.pbHasType?(:GRASS) || battler.hasWorkingAbility(:OVERCOAT) || battler.hasWorkingItem(:SAFETYGOGGLES)
+  end
+
+  def self.effect_spore(user, target)
+    return unless target.hasWorkingAbility(:EFFECTSPORE, true) && !powder_immune?(user)
+    roll = target.battle.pbRandom(EFFECT_SPORE_ODDS)
+    row = EFFECT_SPORE_ROLLS.find { |limit, _| roll < limit }
+    return if row.nil?
+    name = PBAbilities.getName(target.ability)
+    case row[1]
+    when :sleep
+      return unless user.pbCanSleep?(nil, false)
+      user.pbSleep(_INTL("¡{2} de {1} durmió a {3}!", target.pbThis, name, user.pbThis(true)))
+    when :paralysis
+      return unless user.pbCanParalyze?(nil, false)
+      user.pbParalyze(target, _INTL("¡{2} de {1} paralizó a {3}! ¡Quizás no pueda moverse!", target.pbThis, name,
+                                    user.pbThis(true)))
+    else
+      return unless user.pbCanPoison?(nil, false)
+      user.pbPoison(target, _INTL("¡{2} de {1} envenenó a {3}!", target.pbThis, name, user.pbThis(true)))
+    end
+  end
+
+  def self.weak_armor(move, user, target, damage)
+    return unless damage > 0 && !target.damagestate.substitute && target.hasWorkingAbility(:WEAKARMOR)
+    return unless move.pbIsPhysical?(move.pbType(move.type, user, target))
+    name = PBAbilities.getName(target.ability)
+    target.pbReduceStatWithCause(PBStats::DEFENSE, 1, target, name)
+    target.pbIncreaseStatWithCause(PBStats::SPEED, WEAK_ARMOR_SPEED, target, name)
+  end
+
+  def self.cursed_body(move, user, target, before)
+    return unless before <= 0 && user.effects[PBEffects::DisableMove] == move.id
+    return unless user.effects[PBEffects::Disable] == CURSED_BODY_TURNS[0]
+    user.effects[PBEffects::Disable] = CURSED_BODY_TURNS[1]
+  end
+
+  def self.dealing_damage(move, user, target, damage)
+    aftermath(user) if broken_aftermath?(move, user, target, damage)
+    disabled = user.effects[PBEffects::Disable]
+    result = masked_during(dealing_masked_pairs(move, user, target, damage)) { yield }
+    cursed_body(move, user, target, disabled)
+    effect_spore(user, target) if contact_hit?(move, user, target, damage)
+    weak_armor(move, user, target, damage)
+    result
+  end
+
+  def self.innards_guarded(user, target)
+    return yield unless user.hasWorkingAbility(:MAGICGUARD) && isConst?(target.ability, PBAbilities, :INNARDSOUT)
+    previous = @innards_guard
+    @innards_guard = target
+    begin
+      yield
+    ensure
+      @innards_guard = previous
+    end
+  end
+
+  def self.innards_guard?(battler)
+    !@innards_guard.nil? && @innards_guard.equal?(battler)
+  end
+
+  def self.innards_read?(frame)
+    @innards_reads.any? { |anchor| frame.index(anchor) == 0 }
   end
 
   def self.activated(battler)
@@ -1022,7 +1141,7 @@ module ZAbilities
         before = target.hp
         ZAbilities.wimp_mover_during(thismove, user) do
           result = ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
-            z_abilities_against_target(thismove, user, target, *args)
+            ZAbilities.innards_guarded(user, target) { z_abilities_against_target(thismove, user, target, *args) }
           end
           ZAbilities.wimp_out(thismove, user, target, before)
           ZAbilities.wimp_out_user(user)
@@ -1158,6 +1277,13 @@ module ZAbilities
 
   def self.install_battler_hooks
     PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_ability, :ability
+      def ability
+        value = z_abilities_ability
+        return value unless ZAbilities.innards_guard?(self) && ZAbilities.innards_read?(caller[0].to_s)
+        0
+      end
+
       alias_method :z_abilities_has_working, :hasWorkingAbility
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
@@ -1220,7 +1346,7 @@ module ZAbilities
 
       alias_method :z_abilities_dealing_damage, :pbEffectsOnDealingDamage
       def pbEffectsOnDealingDamage(move, user, target, damage)
-        result = ZAbilities.lacking_during(ZAbilities.mummy_masked(user, target), :MUMMY) do
+        result = ZAbilities.dealing_damage(move, user, target, damage) do
           z_abilities_dealing_damage(move, user, target, damage)
         end
         ZAbilities.tangling_hair(move, user, target, damage)
