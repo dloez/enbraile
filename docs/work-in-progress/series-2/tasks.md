@@ -376,6 +376,24 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 **Needs the author:**
 - Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
 
+## Compare Z's contact flags with Gen 7
+
+Found while closing "Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7" (2026-12-12). Z's `PBS/moves.txt` marks Razor Wind, Spirit Shackle and Final Gambit as contact moves (flag `a`), and `@pkmn/dex`'s Gen 7 data does not (`flags.contact`). Every ability and item that reads `isContactMove?` reads Z's flag: Tough Claws, which now plays Gen 7's 5325, still boosts Razor Wind and Spirit Shackle, and Rough Skin, Iron Barbs, Rocky Helmet, Static and the other contact abilities react to them. [Changes to Official Data](../../pkmn/games/z/reference/official-data.md) lists moves' flags and contact as not compared.
+
+**Do:**
+- [ ] Compare every Gen 1–7 move's contact flag in Z with `@pkmn/dex`'s Gen 7 `flags.contact` as the build reads it, and record the differences in Changes to Official Data.
+- [ ] Play the official flag for the moves that differ, read from the data file and not written by hand, and add `z check abilities` or `z check official` cases for it.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check official`; `z check abilities`.
+- Human-run: none.
+- Reuse: `@pkmn/dex` as the build reads it (`official.py`'s `flagged`); the package's `isContactMove?` hook (Long Reach).
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/reference/official-data.md`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Deal hail and poison damage as official Gen 7
+
 ## Enforce the Mega Evolution switch and one of each competitive item
 
 The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
@@ -652,4 +670,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Deal hail and poison damage as official Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7; Halve Speed under paralysis and hit itself in confusion as official Gen 7; Deal hail and poison damage as official Gen 7; Compare Z's contact flags with Gen 7
