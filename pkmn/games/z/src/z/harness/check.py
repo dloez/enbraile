@@ -16,6 +16,15 @@ from z.package.sources import (
     default_settings_bytes,
     official_data,
 )
+from z.package.sprites import (
+    BATTLERS,
+    CORE_FORMS,
+    MINIOR,
+    back_name,
+    front_name,
+    shipped_back,
+    shipped_front,
+)
 
 PACKAGE_VERSION = 1
 WINDOW_TITLE = f"Pokémon Z Randomlocke v{PACKAGE_VERSION}"
@@ -567,6 +576,7 @@ GROUPS = {
         "shops",
         "gym-rewards",
         "shinies",
+        "sprites",
     )
 }
 
@@ -6920,6 +6930,53 @@ def check_shinies(session: Session, result: CheckResult) -> None:
     check_shiny_autosave(session, result)
 
 
+SPRITES_SOURCE = f"""
+{list(CORE_FORMS)!r}.map do |form|
+  [false, true].map do |shiny|
+    [false, true].map do |back|
+      pbCheckPokemonBitmapFiles([{MINIOR}, back, false, shiny, form, false])
+    end
+  end
+end
+"""
+
+
+def sprite_file(resolved: Any) -> str | None:
+    if not isinstance(resolved, str):
+        return None
+    name = resolved.replace("\\", "/")
+    return name if name.lower().endswith(".png") else f"{name}.png"
+
+
+def check_sprites(session: Session, result: CheckResult) -> None:
+    target = game_dir(session.settings)
+    meteor = (target / BATTLERS / f"{MINIOR}.png").read_bytes()
+    meteor_back = (target / BATTLERS / f"{MINIOR}b.png").read_bytes()
+    read = eval_json(session, SPRITES_SOURCE)
+    for form, ((front, back), (shiny_front, shiny_back)) in zip(CORE_FORMS, read, strict=True):
+        for resolved, expected, plain_meteor, side in (
+            (front, front_name(form), meteor, "front"),
+            (back, back_name(form), meteor_back, "back"),
+        ):
+            drawn = sprite_file(resolved)
+            path = target / drawn if drawn else None
+            own = path is not None and path.is_file() and path.read_bytes() != plain_meteor
+            result.expect(
+                drawn == expected and own,
+                f"plain Minior form {form} {side}: draws {drawn}, a file of its own: {own}",
+            )
+        result.expect(
+            sprite_file(shiny_front) == shipped_front(form),
+            f"shiny Minior form {form} front: draws {sprite_file(shiny_front)}",
+        )
+        has_back = (target / shipped_back(form)).is_file()
+        wanted = shipped_back(form) if has_back else back_name(form)
+        result.expect(
+            sprite_file(shiny_back) == wanted,
+            f"shiny Minior form {form} back: draws {sprite_file(shiny_back)}",
+        )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -6945,6 +7002,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "shops": check_shops,
     "gym-rewards": check_gym_rewards,
     "shinies": check_shinies,
+    "sprites": check_sprites,
 }
 
 

@@ -2,24 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Draw Minior's Core forms with sprites made from the shiny ones
-
-Pokémon Z ships no sprite for a plain Minior's Core forms: `Graphics/Battlers/` holds only the shiny `774s_1`–`13` (front) and `774sb_1`, `774sb_7`–`13` (back), so a plain Minior in a Core draws the Meteor's `774.png` ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). The owner wants sprites made for them, an exact match not being needed (2026-12-12), and allows graphics the install generates from the game's own files ([`pkmn/games/z/CLAUDE.md`](../../../pkmn/games/z/CLAUDE.md)).
-
-**Do:**
-- [ ] Looked at on 2026-12-12 (first frame of each strip): `774s_1`–`7` are seven dark-bodied Cores, tinted teal, green, navy, brown, maroon, purple and olive; `774s_8`–`13` are bright Cores in orange, yellow, green, light blue, blue and violet, six of the seven official plain colours with red missing (`774s_8`, `9`, `11`, `12`, `13` are 4000×80 strips, the rest 9024×96). Have `z install` write `774_1`–`7` into the working copy: orange to violet copied from `774s_8`–`13` in that order, and red made by recolouring the orange strip, frames and outline kept.
-- [ ] Write `774b_1`–`7` the same way from the back strips that exist (`774sb_8`–`13`), red recoloured; say in Package Design which file each plain Core draws.
-- [ ] Add a `z check` that a plain Minior in each Core form draws a file of its own, not `774.png`, and take the item off What Still Cannot Match.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`; a screenshot of a plain Minior Core in battle.
-- Human-run: the owner looks at the seven Cores and finds them good enough.
-- Reuse: the install's overlay (`src/z/install/deploy.py`); the forms the build pairs (`official.py`).
-- Neighbors: Schooling's and Shields Down's form change (`ruby/z_abilities.rb`).
-- Forbidden: a graphic committed to the repository; a shipped graphic overwritten.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ## Find where Z's own effects of official abilities and moves differ from Gen 7
 
 The package restores official data and adds the abilities Z lacks, but the effects Z already scripts for official abilities and moves were never compared with Gen 7's: Z's Bad Dreams takes a sixth of the sleeper's HP (`084_PokeBattle_Battle.rb:4240`, `totalhp/6`), where Gen 7's takes an eighth, found by chance in the Comatose entry on 2026-12-12. Everything the game plays is to match official Gen 7 (owner, 2026-12-11 and 2026-12-12; [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
@@ -314,4 +296,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Draw Minior's Core forms with sprites made from the shiny ones; Find where Z's own effects of official abilities and moves differ from Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Find where Z's own effects of official abilities and moves differ from Gen 7

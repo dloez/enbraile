@@ -18,6 +18,7 @@ from z.install.windows import to_linux, user_profile
 from z.package.sources import VERSION as PACKAGE_VERSION
 from z.package.sources import package_files
 from z.package.sources import preload_scripts as package_preload_scripts
+from z.package.sprites import SpriteError, minior_core_sprites
 from z.settings import DEFAULT_GAME_SUBDIR, Settings
 
 STAMP_FILE = "z_stamp.json"
@@ -104,6 +105,7 @@ def deploy(
     else:
         report(f"base for {build.name} already in {target}")
     overlay = write_overlay(build, paths.base, target, harness=harness, plain=plain, report=report)
+    remove_stale(paths.base, target, stamp, overlay, report)
     stamp = DeployStamp(
         build=build.name,
         base_complete=True,
@@ -139,8 +141,12 @@ def copy_base(
     report(f"base copied in {time.monotonic() - started:.0f} s")
 
 
-def package_layer() -> OverlayLayer:
-    return OverlayLayer("package", package_files(), package_preload_scripts())
+def package_layer(base: Path) -> OverlayLayer:
+    try:
+        sprites = minior_core_sprites(base)
+    except SpriteError as error:
+        raise DeployError(f"the package's Minior sprites cannot be made: {error}") from error
+    return OverlayLayer("package", {**package_files(), **sprites}, package_preload_scripts())
 
 
 def bridge_layer(build: Build) -> OverlayLayer:
@@ -162,6 +168,9 @@ def overlay_files(
         clashes = sorted(set(layer.files) & (set(files) | {MKXP_CONFIG}))
         if clashes:
             raise DeployError(f"overlay layer {layer.name} rewrites {', '.join(clashes)}")
+        shipped = sorted(name for name in layer.files if (base / name).exists())
+        if shipped:
+            raise DeployError(f"overlay layer {layer.name} overwrites shipped {', '.join(shipped)}")
         files.update(layer.files)
         preload.extend(layer.preload)
     files[MKXP_CONFIG] = mkxp_config(base / MKXP_CONFIG, preload, frame_sync_off=frame_sync_off)
@@ -171,7 +180,7 @@ def overlay_files(
 def write_overlay(
     build: Build, base: Path, target: Path, *, harness: bool, plain: bool, report: Reporter
 ) -> dict[str, str]:
-    layers = [] if plain else [package_layer()]
+    layers = [] if plain else [package_layer(base)]
     if harness:
         layers.append(bridge_layer(build))
     files = overlay_files(base, layers, frame_sync_off=harness)
@@ -185,6 +194,22 @@ def write_overlay(
         written += 1
     report(f"overlay: {written} written, {len(files) - written} unchanged")
     return {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
+
+
+def remove_stale(
+    base: Path,
+    target: Path,
+    stamp: DeployStamp | None,
+    overlay: dict[str, str],
+    report: Reporter,
+) -> None:
+    previous = set() if stamp is None else set(stamp.overlay)
+    for name in sorted(previous - set(overlay)):
+        path = target / name
+        if (base / name).exists() or not path.is_file():
+            continue
+        path.unlink()
+        report(f"overlay {name} removed")
 
 
 def mkxp_config(shipped: Path, preload: list[str], *, frame_sync_off: bool) -> bytes:
