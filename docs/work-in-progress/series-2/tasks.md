@@ -61,8 +61,8 @@ Part of closing [Package Design → What Still Cannot Match](../../pkmn/games/z/
 Pokémon Z ships no sprite for a plain Minior's Core forms: `Graphics/Battlers/` holds only the shiny `774s_1`–`13` (front) and `774sb_1`, `774sb_7`–`13` (back), so a plain Minior in a Core draws the Meteor's `774.png` ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). The owner wants sprites made for them, an exact match not being needed (2026-12-12), and allows graphics the install generates from the game's own files ([`pkmn/games/z/CLAUDE.md`](../../../pkmn/games/z/CLAUDE.md)).
 
 **Do:**
-- [ ] Look first at whether Z's `774s_1`–`7` already are the seven Core colours under a shiny name; if so, have the plain Cores draw those and say so in Package Design.
-- [ ] Otherwise have `z install` write `774_1`–`7` and `774b_1`–`7` into the working copy, each made from a shiny Core strip recoloured to the form's official Core colour (red, orange, yellow, green, blue, indigo, violet), frames and outline kept; a form with no shiny back strip uses another form's.
+- [ ] Looked at on 2026-12-12 (first frame of each strip): `774s_1`–`7` are seven dark-bodied Cores, tinted teal, green, navy, brown, maroon, purple and olive; `774s_8`–`13` are bright Cores in orange, yellow, green, light blue, blue and violet, six of the seven official plain colours with red missing (`774s_8`, `9`, `11`, `12`, `13` are 4000×80 strips, the rest 9024×96). Have `z install` write `774_1`–`7` into the working copy: orange to violet copied from `774s_8`–`13` in that order, and red made by recolouring the orange strip, frames and outline kept.
+- [ ] Write `774b_1`–`7` the same way from the back strips that exist (`774sb_8`–`13`), red recoloured; say in Package Design which file each plain Core draws.
 - [ ] Add a `z check` that a plain Minior in each Core form draws a file of its own, not `774.png`, and take the item off What Still Cannot Match.
 
 **Acceptance:**
