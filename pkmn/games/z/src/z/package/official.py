@@ -81,9 +81,17 @@ const selfEffect = dex.moves
   )
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const bond = ["noparentalbond", "charge", "futuremove"].flatMap((flag) => flagged(dex.moves.all(), flag));
+const pressure = dex.moves
+  .all()
+  .filter((entry) => entry.num > 0 && (entry.target === "all" || entry.flags.mustpressure))
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
+const bounced = dex.moves
+  .all()
+  .filter((entry) => entry.num > 0 && entry.target === "foeSide" && entry.flags.reflectable)
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, pressure, bounced, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1048,7 +1056,7 @@ def flagged_symbols(
 
 def build_flagged(
     pbs: Path, report: Reporter, abilities: list[str], moves: list[dict[str, Any]]
-) -> tuple[list[str], list[str], list[str], list[str], list[str], dict[str, list[str]]]:
+) -> dict[str, Any]:
     showdown = read_showdown([])
     unresolved: list[str] = []
     z_moves = {row[1] for row in parse_rows(pbs / "moves.txt")}
@@ -1090,6 +1098,20 @@ def build_flagged(
         f"{len(bond)} moves flagged noparentalbond, charge or futuremove for Parental Bond: "
         f"{', '.join(bond)}; Z lacks: {', '.join(no_bond)}"
     )
+    pressure, no_pressure = flagged_symbols(
+        showdown["pressure"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(pressure)} moves on the whole field or flagged mustpressure for Pressure: "
+        f"{', '.join(pressure)}; Z lacks: {', '.join(no_pressure)}"
+    )
+    bounced, no_bounced = flagged_symbols(
+        showdown["bounced"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(bounced)} reflectable moves on the foe's side for Magic Bounce: "
+        f"{', '.join(bounced)}; Z lacks: {', '.join(no_bounced)}"
+    )
     z_abilities = {row[1] for row in parse_rows(pbs / "abilities.txt")} | set(abilities)
     absent = {showdown_id(name) for name in ABSENT_ABILITIES}
     flags: dict[str, list[str]] = {}
@@ -1103,7 +1125,16 @@ def build_flagged(
         )
     if unresolved:
         raise OfficialDataError(f"unresolved: @pkmn/dex flagged {', '.join(unresolved)}")
-    return dance, sound, sheer, self_effect, bond, flags
+    return {
+        "dance_moves": dance,
+        "sound_moves": sound,
+        "sheer_force_moves": sheer,
+        "self_effect_moves": self_effect,
+        "parental_bond_excluded": bond,
+        "pressure_moves": pressure,
+        "side_bounced_moves": bounced,
+        "ability_flags": flags,
+    }
 
 
 def mega_handlers(scripts: Path) -> dict[str, set[tuple[str, int]]]:
@@ -1190,6 +1221,8 @@ def data_text(data: dict[str, Any]) -> str:
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
         f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'
+        f' "pressure_moves": {json.dumps(data["pressure_moves"])},\n'
+        f' "side_bounced_moves": {json.dumps(data["side_bounced_moves"])},\n'
         f' "ability_flags": {json.dumps(data["ability_flags"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
         f' "legendaries": {json.dumps(data["legendaries"])}\n}}\n'
@@ -1201,9 +1234,7 @@ def build(report: Reporter) -> dict[str, Any]:
     species = build_species(DEFAULT_PBS, report, added)
     abilities = build_abilities(DEFAULT_PBS, report, added)
     moves, metronome = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
-    dance, sound, sheer, self_effect, bond, flags = build_flagged(
-        DEFAULT_PBS, report, abilities, moves
-    )
+    flagged = build_flagged(DEFAULT_PBS, report, abilities, moves)
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
@@ -1213,12 +1244,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": moves,
         "metronome_moves": metronome,
-        "dance_moves": dance,
-        "sound_moves": sound,
-        "sheer_force_moves": sheer,
-        "self_effect_moves": self_effect,
-        "parental_bond_excluded": bond,
-        "ability_flags": flags,
+        **flagged,
         "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),
         "legendaries": build_legendaries(DEFAULT_PBS, report),
     }

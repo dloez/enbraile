@@ -117,6 +117,8 @@ def official_source() -> bytes:
     lines += [f"  SHEER_FORCE_MOVES = {ruby_literal(data['sheer_force_moves'])}"]
     lines += [f"  SELF_EFFECT_MOVES = {ruby_literal(data['self_effect_moves'])}"]
     lines += [f"  PARENTAL_BOND_EXCLUDED = {ruby_literal(data['parental_bond_excluded'])}"]
+    lines += [f"  PRESSURE_MOVES = {ruby_literal(data['pressure_moves'])}"]
+    lines += [f"  SIDE_BOUNCED_MOVES = {ruby_literal(data['side_bounced_moves'])}"]
     flags = [[flag, names] for flag, names in data["ability_flags"].items()]
     lines += [f"  ABILITY_FLAGS = {ruby_literal(flags)}", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]

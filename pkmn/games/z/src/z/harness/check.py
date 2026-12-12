@@ -432,6 +432,19 @@ ABILITY_IMPOSTER = (
 ABILITY_IMPOSTER_BLOCKED = ("substitute",)
 ABILITY_FORECAST_BASE = ("SANDSTORM", 0)
 ABILITY_FORECAST_OTHERS = ("RAINDANCE", "HAIL", "SUNNYDAY")
+ABILITY_PRESSURE = (
+    ("HAZE", -1, (1, 3), 3),
+    ("HAZE", -1, (2,), 1),
+    ("IMPRISON", -1, (1, 3), 3),
+    ("SWORDSDANCE", -1, (1,), 1),
+    ("TACKLE", 1, (1,), 2),
+)
+ABILITY_PROTEAN = (
+    ("GRENINJA", "WATERGUN", None, ("WATER", "WATER", None), ("WATER", "DARK", None)),
+    ("GRENINJA", "TACKLE", None, ("NORMAL", "NORMAL", None), ("WATER", "DARK", None)),
+    ("SNORLAX", "TACKLE", "GRASS", ("NORMAL", "NORMAL", None), ("NORMAL", "NORMAL", "GRASS")),
+    ("SNORLAX", "TACKLE", None, ("NORMAL", "NORMAL", None), ("NORMAL", "NORMAL", None)),
+)
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -2584,7 +2597,7 @@ def scene.pbDisplayPausedMessage(msg)
   $z_check_log.push(msg.to_s)
 end
 [:pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh,
- :pbResetMoveIndex, :pbChangePokemon].each do |quiet|
+ :pbResetMoveIndex, :pbChangePokemon, :pbDrawField].each do |quiet|
   scene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
 end
 paused = $PokemonGlobal.pause_random_species
@@ -3948,6 +3961,65 @@ results["GALEWINGS"] = [true, false].map do |held|
 end
 results
 """,
+    """
+move_of = lambda { |made, name| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name))) }
+spend = lambda do |made, user, move, target|
+  battler = made.battlers[user]
+  battler.moves[0] = move_of.call(made, move)
+  before = battler.moves[0].pp
+  battler.pbUseMove([1, 0, battler.moves[0], target], false)
+  before - battler.moves[0].pp
+end
+results["DRAWING"] = [[:LIGHTNINGROD, :THUNDERSHOCK], [:STORMDRAIN, :WATERGUN]].map do |drawer, move|
+  [false, true].map do |breaker|
+    made = steady.call(snorlax, level)
+    made.battlers[0].ability = breaker ? ability.call(:MOLDBREAKER) : 0
+    made.battlers[3].ability = ability.call(drawer)
+    fresh.call(made)
+    use.call(made, 0, move, 1)
+    [lost.call(made, 1), lost.call(made, 3), made.battlers[3].stages[PBStats::SPATK], $z_check_log.dup]
+  end
+end
+results["MAGICBOUNCE"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
+  read = [[0, 0], [:MAGICBOUNCE, 0], [:MAGICBOUNCE, :MOLDBREAKER]].map do |held, breaker|
+    made = steady.call(snorlax, level)
+    made.battlers[1].ability = held == 0 ? 0 : ability.call(held)
+    made.battlers[0].ability = breaker == 0 ? 0 : ability.call(breaker)
+    fresh.call(made)
+    sides = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects.dup }
+    use.call(made, 0, move.to_sym, -1)
+    changed = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects != sides[battler] }
+    [changed, $z_check_log.dup]
+  end
+  [move, read]
+end
+pressure = lambda do |move, target, holders|
+  made = steady.call(snorlax, level)
+  holders.each { |index| made.battlers[index].ability = ability.call(:PRESSURE) }
+  fresh.call(made)
+  spend.call(made, 0, move, target)
+end
+results["PRESSURE"] = ZOfficialData::PRESSURE_MOVES.map do |move|
+  [move, pressure.call(move.to_sym, -1, [1]), pressure.call(move.to_sym, -1, [])]
+end
+results["PRESSURE_CASES"] = {pressure_cases}.map { |move, target, holders| pressure.call(move, target, holders) }
+results["PROTEAN"] = {protean_cases}.map do |species, move, third|
+  made = steady.call([species, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[0]
+  read = [true, false].map do |held|
+    holder.pbInitialize(holder.pokemon, 0, false)
+    holder.ability = held ? ability.call(:PROTEAN) : 0
+    holder.effects[PBEffects::Type3] = third ? getConst(PBTypes, third) : -1
+    fresh.call(made)
+    use.call(made, 0, move, 1)
+    types = [holder.type1, holder.type2].map { |type| getConstantName(PBTypes, type) }
+    types.push(holder.effects[PBEffects::Type3] >= 0 ? getConstantName(PBTypes, holder.effects[PBEffects::Type3]) : nil)
+    [types, $z_check_log.dup]
+  end
+  read
+end
+results
+""",
 ]
 
 
@@ -4884,6 +4956,22 @@ def ruby_cases(cases: tuple[tuple[str, bool], ...]) -> str:
     return "[" + ", ".join(f'["{label}", {str(own).lower()}]' for label, own in cases) + "]"
 
 
+def pressure_cases() -> str:
+    rows = [
+        f"[:{move}, {target}, [{', '.join(str(index) for index in holders)}]]"
+        for move, target, holders, _ in ABILITY_PRESSURE
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
+def protean_cases() -> str:
+    rows = [
+        f"[:{species}, :{move}, {f':{third}' if third else 'nil'}]"
+        for species, move, third, _, _ in ABILITY_PROTEAN
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
 def forecast_cases() -> str:
     weather, base = ABILITY_FORECAST_BASE
     rows = [(weather, base, False), (weather, base + 1, False), (weather, base, True)]
@@ -5053,6 +5141,49 @@ def check_ability_priority(result: CheckResult, read: dict[str, Any]) -> None:
         f"GALEWINGS: Z's own success check stops Peck one HP short at Quick Guard {not held['guard_short_own']} "
         f"(without it {not plain['guard_short_own']})",
     )
+
+
+def check_ability_aiming(result: CheckResult, read: dict[str, Any]) -> None:
+    for drawer, (plain, breaker) in zip(
+        ("LIGHTNINGROD", "STORMDRAIN"), read["DRAWING"], strict=True
+    ):
+        result.expect(
+            plain[0] == 0
+            and plain[1] == 0
+            and plain[2] == 1
+            and breaker[0] > 0
+            and breaker[1] == 0
+            and breaker[2] == 0,
+            f"{drawer}: the foe's HP lost, the holder's HP lost and Special Attack stage after a single-target "
+            f"move drawn {plain[:3]}, from a Mold Breaker user {breaker[:3]}: {' / '.join(breaker[3])}",
+        )
+    for move, (plain, held, breaker) in read["MAGICBOUNCE"]:
+        result.expect(
+            plain[0] == [False, True] and held[0] == [True, False] and breaker[0] == [False, True],
+            f"MAGICBOUNCE: {move} changed the user's and the foe's side {held[0]} (without it {plain[0]}, "
+            f"from a Mold Breaker user {breaker[0]}): {' / '.join(held[1])}",
+        )
+    for move, held, plain in read["PRESSURE"]:
+        result.expect(
+            held == 2 and plain == 1,
+            f"PRESSURE: {move} spent {held} PP against one foe with Pressure (without it {plain})",
+        )
+    for (move, target, holders, wanted), spent in zip(
+        ABILITY_PRESSURE, read["PRESSURE_CASES"], strict=True
+    ):
+        result.expect(
+            spent == wanted,
+            f"PRESSURE: {move} at {target} with Pressure on {list(holders)} spent {spent} PP, "
+            f"Showdown's {wanted}",
+        )
+    for (species, move, third, wanted, unheld), (held, plain) in zip(
+        ABILITY_PROTEAN, read["PROTEAN"], strict=True
+    ):
+        result.expect(
+            tuple(held[0]) == wanted and tuple(plain[0]) == unheld,
+            f"PROTEAN: {species} with {third or 'no'} third type after {move} is {held[0]} "
+            f"(without it {plain[0]}): {' / '.join(held[1])}",
+        )
 
 
 def check_ability_rolls(result: CheckResult, read: dict[str, Any]) -> None:
@@ -5300,6 +5431,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
             .replace("{forecast_cases}", forecast_cases())
+            .replace("{pressure_cases}", pressure_cases())
+            .replace("{protean_cases}", protean_cases())
         )
         read.update(eval_json(session, source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
@@ -5333,6 +5466,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_rolls(result, read)
     check_ability_switch_in(result, read)
     check_ability_priority(result, read)
+    check_ability_aiming(result, read)
 
 
 NUZLOCKE_SOURCE = """

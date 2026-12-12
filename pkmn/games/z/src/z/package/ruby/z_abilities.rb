@@ -90,6 +90,8 @@ module ZAbilities
   STAGE_BASE = 2
   FORECAST_SPECIES = :CASTFORM
   FORECAST_BASE_WEATHER = :SANDSTORM
+  PROTEAN_TEST = [["if !user.pbHasType?(movetype)", -1, "movetype=thismove.pbType(thismove.type,user,nil)"]]
+  DRAWING = [:LIGHTNINGROD, :STORMDRAIN]
 
   @names = {}
   @descriptions = {}
@@ -122,6 +124,9 @@ module ZAbilities
   @flinch_reads = []
   @disguise_reads = []
   @prankster = false
+  @pressure_moves = {}
+  @side_bounced_moves = {}
+  @protean_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -198,6 +203,8 @@ module ZAbilities
     ZOfficialData::SHEER_FORCE_MOVES.each { |name| @sheer_force_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SELF_EFFECT_MOVES.each { |name| @self_effect_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::PARENTAL_BOND_EXCLUDED.each { |name| @bond_excluded[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::PRESSURE_MOVES.each { |name| @pressure_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::SIDE_BOUNCED_MOVES.each { |name| @side_bounced_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
@@ -209,6 +216,7 @@ module ZAbilities
     @added_reads = script_reads(BATTLER_SCRIPT, ADDED_EFFECT_ROLL)
     @flinch_reads = script_reads(BATTLER_SCRIPT, FLINCH_ROLL)
     @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
+    @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -674,6 +682,45 @@ module ZAbilities
     return false unless user.hasWorkingAbility(:PRANKSTER)
     return @prankster if user.equal?(@user)
     user.effects[PBEffects::MagicCoat] == true
+  end
+
+  def self.drawing_held(user, battle)
+    return yield unless user.hasMoldBreaker
+    lacking_each(battle.battlers, DRAWING[0]) { lacking_each(battle.battlers, DRAWING[1]) { yield } }
+  end
+
+  def self.pressure(move, user)
+    return unless @pressure_moves.has_key?(move.id)
+    holders = (0...4).select do |index|
+      user.pbIsOpposing?(index) && user.battle.battlers[index].hasWorkingAbility(:PRESSURE)
+    end
+    holders.each do |index|
+      PBDebug.log("[Habilidad disparada] Presión de #{user.battle.battlers[index].pbThis} (sin objetivo)")
+      user.pbReducePP(move)
+    end
+  end
+
+  def self.side_bounced(move, user)
+    return user unless @side_bounced_moves.has_key?(move.id) && !user.hasMoldBreaker
+    holder = user.battle.pbPriority.find do |battler|
+      user.pbIsOpposing?(battler.index) && battler.hasWorkingAbility(:MAGICBOUNCE)
+    end
+    return user if holder.nil?
+    PBDebug.log("[Habilidad disparada] Espejo Mágico de #{holder.pbThis} devolvió #{move.name} de #{user.pbThis(true)}")
+    user.battle.pbDisplay(_INTL("¡{1} ha devuelto {2}!", holder.pbThis, move.name))
+    holder
+  end
+
+  def self.protean_holder?(battler)
+    @user.equal?(battler) && battler.hasWorkingAbility(:PROTEAN)
+  end
+
+  def self.protean_read?(frame)
+    read?(@protean_reads, frame)
+  end
+
+  def self.only_type?(battler, type)
+    battler.type1 == type && battler.type2 == type && battler.effects[PBEffects::Type3] < 0
   end
 
   def self.tangling_hair(move, user, target, damage)
@@ -1601,6 +1648,26 @@ module ZAbilities
           ZAbilities.prankster = boosted
           ZAbilities.wimp_undragged(@battle)
         end
+      end
+
+      alias_method :z_abilities_has_type, :pbHasType?
+      def pbHasType?(type)
+        return z_abilities_has_type(type) unless ZAbilities.protean_holder?(self) &&
+                                                 ZAbilities.protean_read?(caller[0].to_s)
+        ZAbilities.only_type?(self, type)
+      end
+
+      alias_method :z_abilities_change_target, :pbChangeTarget
+      def pbChangeTarget(thismove, userandtarget, targets)
+        ZAbilities.drawing_held(userandtarget[0], @battle) do
+          z_abilities_change_target(thismove, userandtarget, targets)
+        end
+      end
+
+      alias_method :z_abilities_change_user, :pbChangeUser
+      def pbChangeUser(thismove, user)
+        ZAbilities.pressure(thismove, user)
+        ZAbilities.side_bounced(thismove, z_abilities_change_user(thismove, user))
       end
 
       alias_method :z_abilities_success_check, :pbSuccessCheck
