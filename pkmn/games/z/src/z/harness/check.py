@@ -343,6 +343,9 @@ ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
 ABILITY_ABSORB_HEAL_DIVISOR = 4
+ABILITY_WONDER_SKIN_ACCURACY = 50
+ABILITY_TANGLED_FEET = (2048, 4096)
+ABILITY_STAGE_BASE = 3
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -3192,6 +3195,56 @@ results["ABSORBING"] = [true, false].map do |held|
   read["bare"] = [holder.stages[PBStats::SPATK], lost.call(made, 1), $z_check_log.dup]
   read
 end
+results["ACCURACY"] = [true, false].map do |held|
+  read = {}
+  made = battle.call(snorlax, level)
+  def made.pbRandom(x)
+    $z_check_roll
+  end
+  rolled = lambda do |user, move, target, own|
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+    attacker = made.battlers[user]
+    opponent = made.battlers[target]
+    hits = (0...100).select do |roll|
+      $z_check_roll = roll
+      own ? chosen.z_abilities_accuracy_check(attacker, opponent) : chosen.pbAccuracyCheck(attacker, opponent)
+    end
+    [chosen.accuracy, hits.size]
+  end
+  evasion = lambda { |stage| made.battlers[1].stages[PBStats::EVASION] = stage }
+  made.battlers[0].ability = held ? ability.call(:KEENEYE) : 0
+  [["lowered", -6, 0, false], ["raised", 6, 0, false], ["z_lowered", -6, 0, true],
+   ["gravity_raised", 6, 5, false], ["gravity", 0, 5, false]].each do |key, stage, gravity, own|
+    evasion.call(stage)
+    made.field.effects[PBEffects::Gravity] = gravity
+    read["KEENEYE_#{key}"] = rolled.call(0, :ZAPCANNON, 1, own)
+    read["KEENEYE_#{key}_stage"] = made.battlers[1].stages[PBStats::EVASION]
+  end
+  evasion.call(0)
+  made.field.effects[PBEffects::Gravity] = 0
+  made.battlers[0].ability = 0
+  made.battlers[1].ability = held ? ability.call(:TANGLEDFEET) : 0
+  [["confused", 3, 0, false], ["z_confused", 3, 0, true], ["breaker", 3, ability.call(:MOLDBREAKER), false],
+   ["calm", 0, 0, false]].each do |key, confusion, user_ability, own|
+    made.battlers[1].effects[PBEffects::Confusion] = confusion
+    made.battlers[0].ability = user_ability
+    read["TANGLEDFEET_#{key}"] = rolled.call(0, :ZAPCANNON, 1, own)
+  end
+  made.battlers[1].effects[PBEffects::Confusion] = 0
+  made.battlers[0].ability = 0
+  made.battlers[1].ability = held ? ability.call(:WONDERSKIN) : 0
+  [["foe", 0, :HYPNOSIS, 0, 0, false], ["ally", 3, :HYPNOSIS, 0, 0, false], ["z_ally", 3, :HYPNOSIS, 0, 0, true],
+   ["raised", 0, :HYPNOSIS, 1, 0, false], ["z_raised", 0, :HYPNOSIS, 1, 0, true],
+   ["breaker", 0, :HYPNOSIS, 0, ability.call(:MOLDBREAKER), false],
+   ["damaging", 0, :HYDROPUMP, 0, 0, false]].each do |key, user, move, stage, user_ability, own|
+    made.battlers[user].stages[PBStats::ACCURACY] = stage
+    made.battlers[user].ability = user_ability
+    read["WONDERSKIN_#{key}"] = rolled.call(user, move, 1, own)
+    made.battlers[user].stages[PBStats::ACCURACY] = 0
+    made.battlers[user].ability = 0
+  end
+  read
+end
 results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, description|
   [name, getConst(PBAbilities, name), PBAbilities.getName(id), pbGetMessage(MessageTypes::AbilityDescs, id)]
 end
@@ -3467,6 +3520,68 @@ def check_ability_absorbing(result: CheckResult, read: dict[str, Any]) -> None:
         f"from Mold Breaker {breaker_roll[:2]}, Water Gun from Mold Breaker {breaker[:2]}, once the holder "
         f"loses it {held['bare'][:2]} (a holder without it "
         f"{plain['drain'][:2]}, {plain['breaker_roll'][:2]}, {plain['breaker'][:2]}): {' / '.join(drain[2])}",
+    )
+
+
+def check_ability_accuracy(result: CheckResult, read: dict[str, Any]) -> None:
+    held, plain = read["ACCURACY"]
+    accuracy = held["KEENEYE_lowered"][0]
+    keen = {
+        key: held[f"KEENEYE_{key}"][1]
+        for key in ("lowered", "raised", "z_lowered", "gravity_raised", "gravity")
+    }
+    bare = {
+        key: plain[f"KEENEYE_{key}"][1]
+        for key in ("lowered", "raised", "gravity_raised", "gravity")
+    }
+    result.expect(
+        keen["lowered"] == keen["raised"] == accuracy
+        and keen["gravity_raised"] == keen["gravity"] > accuracy
+        and keen["z_lowered"] > accuracy
+        and bare["lowered"] > accuracy > bare["raised"]
+        and bare["gravity_raised"] < bare["gravity"]
+        and held["KEENEYE_lowered_stage"] == -6
+        and held["KEENEYE_gravity_raised_stage"] == 6,
+        f"KEENEYE: Zap Cannon ({accuracy}) hits in 100 rolls at evasion -6, +6, +6 under Gravity and 0 under "
+        f"Gravity {keen['lowered']}, {keen['raised']}, {keen['gravity_raised']}, {keen['gravity']}, Z's own at -6 "
+        f"{keen['z_lowered']} (without it {bare['lowered']}, {bare['raised']}, {bare['gravity_raised']}, "
+        f"{bare['gravity']}), the evasion stage kept {held['KEENEYE_lowered_stage']}",
+    )
+    accuracy = held["TANGLEDFEET_confused"][0]
+    numerator, denominator = ABILITY_TANGLED_FEET
+    halved = (accuracy * numerator + denominator // 2 - 1) // denominator
+    tangled = {
+        key: held[f"TANGLEDFEET_{key}"][1] for key in ("confused", "z_confused", "breaker", "calm")
+    }
+    result.expect(
+        tangled["confused"] == halved
+        and tangled["z_confused"] > halved
+        and tangled["breaker"] == tangled["calm"] == accuracy
+        and plain["TANGLEDFEET_confused"][1] == accuracy,
+        f"TANGLEDFEET: Zap Cannon ({accuracy}) hits in 100 rolls at a confused holder {tangled['confused']} "
+        f"(expected {halved}), Z's own {tangled['z_confused']}, from Mold Breaker {tangled['breaker']}, "
+        f"at a holder not confused {tangled['calm']} (a confused Pokémon without it "
+        f"{plain['TANGLEDFEET_confused'][1]})",
+    )
+    accuracy = held["WONDERSKIN_foe"][0]
+    damaging = held["WONDERSKIN_damaging"][0]
+    raised = -(-ABILITY_WONDER_SKIN_ACCURACY * (ABILITY_STAGE_BASE + 1) // ABILITY_STAGE_BASE)
+    skin = {
+        key: held[f"WONDERSKIN_{key}"][1]
+        for key in ("foe", "ally", "z_ally", "raised", "z_raised", "breaker", "damaging")
+    }
+    result.expect(
+        skin["foe"] == skin["ally"] == ABILITY_WONDER_SKIN_ACCURACY
+        and skin["z_ally"] == accuracy
+        and skin["raised"] == raised
+        and skin["z_raised"] < raised
+        and skin["breaker"] == accuracy
+        and skin["damaging"] == damaging
+        and plain["WONDERSKIN_foe"][1] == plain["WONDERSKIN_ally"][1] == accuracy,
+        f"WONDERSKIN: Hypnosis ({accuracy}) hits in 100 rolls from a foe {skin['foe']}, from the ally "
+        f"{skin['ally']} (Z's own {skin['z_ally']}), from a foe at accuracy +1 {skin['raised']} (expected {raised}, "
+        f"Z's own {skin['z_raised']}), from Mold Breaker {skin['breaker']}, Hydro Pump ({damaging}) "
+        f"{skin['damaging']} (without it {plain['WONDERSKIN_foe'][1]}, {plain['WONDERSKIN_ally'][1]})",
     )
 
 
@@ -3972,6 +4087,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_battle(result, read)
     check_ability_dreams(result, read)
     check_ability_absorbing(result, read)
+    check_ability_accuracy(result, read)
     check_ability_knockout(result, read)
     check_ability_flags(result, read)
     check_ability_forms(result, read)

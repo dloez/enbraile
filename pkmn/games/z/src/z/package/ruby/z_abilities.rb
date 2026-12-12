@@ -49,6 +49,8 @@ module ZAbilities
                         0xCB => [0x75, 0xD0], 0xCD => [], 0x14D => []}
   SKY_DROP_REACH = [0x08, 0x15, 0x77, 0x78, 0xCE, 0x11B, 0x11C]
   ABSORB_HEAL_DIVISOR = 4
+  WONDER_SKIN_ACCURACY = 50
+  TANGLED_FEET_MODIFIER = 2048
 
   @names = {}
   @descriptions = {}
@@ -68,6 +70,7 @@ module ZAbilities
   @wimp_hurt = nil
   @wimp_quiet = 0
   @absorb = nil
+  @accuracy_held = nil
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -117,6 +120,12 @@ module ZAbilities
         finaldamagemult = (finaldamagemult * ZAbilities::SHADOW_SHIELD_CUT).round
       end
       finaldamagemult
+    end
+  end
+
+  module MoveAccuracy
+    def pbModifyBaseAccuracy(baseaccuracy, attacker, opponent)
+      ZAbilities.base_accuracy(self, super)
     end
   end
 
@@ -654,6 +663,31 @@ module ZAbilities
     lacking_during(target, names[0]) { sure_hits_broken(user, target, names[1..-1], &block) }
   end
 
+  def self.accuracy_rolled(move, attacker, opponent)
+    unbroken = !attacker.hasMoldBreaker
+    wonder = unbroken && move.pbIsStatus? && opponent.hasWorkingAbility(:WONDERSKIN)
+    tangled = unbroken && opponent.hasWorkingAbility(:TANGLEDFEET) && opponent.effects[PBEffects::Confusion] > 0
+    keen = attacker.hasWorkingAbility(:KEENEYE)
+    evasion = opponent.stages[PBStats::EVASION]
+    previous = @accuracy_held
+    @accuracy_held = [move, wonder, tangled]
+    opponent.stages[PBStats::EVASION] = 0 if keen
+    begin
+      lacking_during(opponent, :WONDERSKIN) { lacking_during(opponent, :TANGLEDFEET) { yield } }
+    ensure
+      opponent.stages[PBStats::EVASION] = evasion if keen
+      @accuracy_held = previous
+    end
+  end
+
+  def self.base_accuracy(move, value)
+    held = @accuracy_held
+    return value unless held && held[0].equal?(move) && value > 0
+    value = WONDER_SKIN_ACCURACY if held[1]
+    value = (value * TANGLED_FEET_MODIFIER + MODIFIER_BASE / 2 - 1) / MODIFIER_BASE if held[2]
+    value
+  end
+
   def self.dance(user, move, target_index)
     battle = user.battle
     target = target_index && target_index >= 0 ? battle.battlers[target_index] : nil
@@ -926,7 +960,10 @@ module ZAbilities
 
       alias_method :z_abilities_accuracy_check, :pbAccuracyCheck
       def pbAccuracyCheck(attacker, opponent)
-        ZAbilities.sure_hits_broken(attacker, opponent) { z_abilities_accuracy_check(attacker, opponent) }
+        extend(ZAbilities::MoveAccuracy) unless is_a?(ZAbilities::MoveAccuracy)
+        ZAbilities.accuracy_rolled(self, attacker, opponent) do
+          ZAbilities.sure_hits_broken(attacker, opponent) { z_abilities_accuracy_check(attacker, opponent) }
+        end
       end
 
       alias_method :z_abilities_type_immunity, :pbTypeImmunityByAbility

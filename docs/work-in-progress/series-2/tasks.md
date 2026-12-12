@@ -77,23 +77,6 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
-## Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
-
-From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pbAccuracyCheck`, Z's Keen Eye ignores only raised evasion (`082_PokeBattle_Move.rb:622`). Tangled Feet multiplies evasion by 1.2 while confused (`:659`). Wonder Skin caps the accuracy factor of a foe's status move at 50% after the other modifiers, so the move hits at half its accuracy or less (`:655`). Gen 7 ignores lowered evasion too, doubles evasion while confused, and sets a status move's accuracy to 50% before the other modifiers, whoever uses it ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
-
-**Do:**
-- [ ] Play the three as Showdown does in Gen 7.
-- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: the `abilities` check's in-memory battle.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Roll critical hits as official Gen 7
 
 From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pbIsCritical?`, Z's Merciless makes a critical hit against a poisoned target before Lucky Chant is tested (`082_PokeBattle_Move.rb:699`, `:701`), where Gen 7's Lucky Chant still prevents it. Found in passing, and not an ability: Z's critical-hit chances by stage are 1/16, 1/8, 1/2 and 1 (`:704`), where Gen 7's are 1/24, 1/8, 1/2 and 1 (Showdown's `critMult`) ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
@@ -110,7 +93,6 @@ From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pb
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
 
 ## Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
 
