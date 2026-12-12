@@ -123,6 +123,7 @@ module ZOfficial
     install_power_hooks
     install_protect_hooks
     install_call_hooks
+    install_target_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -282,6 +283,21 @@ module ZOfficial
 
   def self.will_move?(battle, battler)
     battle.choices[battler.index][0] == 1 && !battler.hasMovedThisRound?
+  end
+
+  def self.locked_on?(battle, user)
+    battle.battlers.any? do |battler|
+      battler.effects[PBEffects::LockOn] > 0 && battler.effects[PBEffects::LockOnPos] == user.index
+    end
+  end
+
+  def self.identified?(target)
+    target.effects[PBEffects::Foresight] || target.effects[PBEffects::MiracleEye]
+  end
+
+  def self.helped?(battle, partner)
+    battle.doublebattle && !partner.isFainted? && !partner.effects[PBEffects::HelpingHand] &&
+      (partner.turncount == 0 || will_move?(battle, partner))
   end
 
   def self.disable_rounds(battle, target)
@@ -1200,6 +1216,61 @@ module ZOfficial
         pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
         attacker.pbUseMoveSimple(moves[@battle.pbRandom(moves.length)])
         0
+      end
+    end
+  end
+
+  def self.install_target_hooks
+    PokeBattle_Move_0A6.class_eval do
+      alias_method :z_official_lock_on, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.locked_on?(@battle, attacker)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        z_official_lock_on(attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
+    [PokeBattle_Move_0A7, PokeBattle_Move_0A8].each do |klass|
+      klass.class_eval do
+        alias_method :z_official_identify, :pbEffect
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          if ZOfficial.identified?(opponent)
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            return -1
+          end
+          z_official_identify(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
+    PokeBattle_Move_09C.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        unless ZOfficial.helped?(@battle, opponent)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.effects[PBEffects::HelpingHand] = true
+        @battle.pbDisplay(_INTL("¡{1} está listo para ayudar a {2}!", attacker.pbThis, opponent.pbThis(true)))
+        0
+      end
+    end
+    [PokeBattle_Move_0BB, PokeBattle_Move_0F8].each do |klass|
+      klass.class_eval do
+        alias_method :z_official_screened, :pbEffect
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          if opponent.effects[PBEffects::Substitute] > 0 && !ignoresSubstitute?(attacker)
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            return -1
+          end
+          z_official_screened(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
+    PokeBattle_Move_0F3.class_eval do
+      alias_method :z_official_bestow, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZOfficial.unsubstituted(opponent) { z_official_bestow(attacker, opponent, hitnum, alltargets, showanimation) }
       end
     end
   end

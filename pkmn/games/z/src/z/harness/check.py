@@ -639,6 +639,17 @@ MOVE_ASSIST_CONTROLS = (
 )
 MOVE_ASSIST_PARTY = ("TACKLE", "PROTECT", "RAZORWIND", "METALBURST")
 MOVE_ASSIST_OWN = "EMBER"
+MOVE_LOCK_ON = ("LOCKON", "MINDREADER")
+MOVE_LOCK_ON_USES = 3
+MOVE_IDENTIFY = ("FORESIGHT", "ODORSLEUTH", "MIRACLEEYE")
+MOVE_IDENTIFIED = (None, "Foresight", "MiracleEye")
+MOVE_SCREENED = ("HEALBLOCK", "EMBARGO")
+MOVE_THROUGH_SUBSTITUTE = ("BESTOW",)
+MOVE_SUBSTITUTE_CASES = (
+    ("with no substitute", False, False),
+    ("behind a substitute", True, False),
+    ("behind a substitute, used by an Infiltrator holder", True, True),
+)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5473,6 +5484,64 @@ results["ASSIST"] = {assist_moves}.map { |move| [move, assisting.call([move])] }
 results["ASSIST_PARTY"] = assisting.call({assist_party})
 results
 """,
+    """
+failed = lambda { $z_check_log.any? { |line| line.include?("Pero falló") } }
+results["LOCK_ON"] = {lock_on_moves}.map do |move|
+  made = battle.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  uses = (1..{lock_on_uses}).map do
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    used = [failed.call, target.effects[PBEffects::LockOn], target.effects[PBEffects::LockOnPos]]
+    made.pbEndOfRoundPhase
+    used
+  end
+  made = battle.call(snorlax, level)
+  made.battlers[1].effects[PBEffects::LockOn] = 1
+  made.battlers[1].effects[PBEffects::LockOnPos] = 2
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  [move, uses, [failed.call, made.battlers[1].effects[PBEffects::LockOnPos]]]
+end
+results["IDENTIFY"] = {identify_moves}.map do |move|
+  [move, {identified}.map do |held|
+    made = battle.call(snorlax, level)
+    target = made.battlers[1]
+    target.effects[PBEffects.const_get(held)] = true if held
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    [held, failed.call, target.effects[PBEffects::Foresight], target.effects[PBEffects::MiracleEye]]
+  end]
+end
+results["HELPING_HAND"] = {lock_cases}.map do |name, active, chose, moved|
+  made = battle.call(snorlax, level)
+  partner = made.battlers[2]
+  partner.turncount = active
+  made.choices[2] = chose ? [1, 0, partner.moves[0], 0] : [2, 0, nil, -1]
+  partner.lastRoundMoved = moved ? made.turncount : -1
+  $z_check_log = []
+  use.call(made, 0, :HELPINGHAND, 2)
+  [name, partner.effects[PBEffects::HelpingHand], failed.call]
+end
+results["SUBSTITUTE"] = ({screened} + {through}).map do |move|
+  [move, {substitute_cases}.map do |name, substituted, infiltrating|
+    made = battle.call(snorlax, level)
+    user, target = made.battlers[0], made.battlers[1]
+    user.ability = ability.call(:INFILTRATOR) if infiltrating
+    user.item = item.call(:LEFTOVERS)
+    target.effects[PBEffects::Substitute] = target.totalhp / 4 if substituted
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    landed = case move
+             when "HEALBLOCK" then target.effects[PBEffects::HealBlock] > 0
+             when "EMBARGO" then target.effects[PBEffects::Embargo] > 0
+             else target.item == item.call(:LEFTOVERS) && user.item == 0
+             end
+    [name, landed, failed.call, target.effects[PBEffects::Substitute]]
+  end]
+end
+results
+""",
 ]
 
 
@@ -5497,6 +5566,17 @@ def encore_cases() -> list[str]:
 
 def sleep_talk_cases() -> list[str]:
     return [*official_data()["no_sleep_talk_moves"], *MOVE_SLEEP_TALK_CONTROLS]
+
+
+def substitute_cases() -> str:
+    return (
+        "["
+        + ", ".join(
+            f'["{name}", {"true" if substituted else "false"}, {"true" if infiltrating else "false"}]'
+            for name, substituted, infiltrating in MOVE_SUBSTITUTE_CASES
+        )
+        + "]"
+    )
 
 
 def assist_cases() -> list[str]:
@@ -8031,6 +8111,70 @@ def check_move_assist(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_move_lock_on(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, uses, other in read["LOCK_ON"]:
+        locked = False
+        for number, (failed, rounds, position) in enumerate(uses, 1):
+            wanted = [True, 1, 0] if locked else [False, 2, 0]
+            result.expect(
+                [failed, rounds, position] == wanted,
+                f"{move} use {number} in a row: 'Pero falló' shown, lock rounds and holder "
+                f"{[failed, rounds, position]} (expected {wanted})",
+            )
+            locked = not locked
+        result.expect(
+            other == [False, 0],
+            f"{move} on a target the partner has locked on: 'Pero falló' shown and holder {other} "
+            f"(expected {[False, 0]})",
+        )
+
+
+def check_move_identify(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, cases in read["IDENTIFY"]:
+        for held, failed, foresight, miracle_eye in cases:
+            sets = "MiracleEye" if move == "MIRACLEEYE" else "Foresight"
+            wanted = [
+                held is not None,
+                held == "Foresight" or (held is None and sets == "Foresight"),
+                held == "MiracleEye" or (held is None and sets == "MiracleEye"),
+            ]
+            got = [failed, foresight, miracle_eye]
+            result.expect(
+                got == wanted,
+                f"{move} on a target under {held or 'neither'}: 'Pero falló' shown, Foresight and "
+                f"Miracle Eye {got} (expected {wanted})",
+            )
+
+
+def check_move_helping_hand(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {name: (active, chose, moved) for name, active, chose, moved in MOVE_LOCK_CASES}
+    for name, helped, failed in read["HELPING_HAND"]:
+        active, chose, moved = cases[name]
+        works = active == 0 or (chose and not moved)
+        result.expect(
+            [helped, failed] == [works, not works],
+            f"Helping Hand on a partner in for {active} rounds that chose "
+            f"{'a move' if chose else 'to switch'}{' and used it' if moved else ''}: helped {helped}, "
+            f"'Pero falló' shown {failed} (expected {[works, not works]})",
+        )
+
+
+def check_move_substitute(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {
+        name: (substituted, infiltrating)
+        for name, substituted, infiltrating in MOVE_SUBSTITUTE_CASES
+    }
+    for move, got in read["SUBSTITUTE"]:
+        for name, landed, failed, substitute in got:
+            substituted, infiltrating = cases[name]
+            works = not substituted or infiltrating or move in MOVE_THROUGH_SUBSTITUTE
+            result.expect(
+                [landed, failed, substitute > 0] == [works, not works, substituted],
+                f"{move} at a target {name}: landed {landed}, 'Pero falló' shown {failed}, substitute "
+                f"{substitute} (expected {[works, not works, substituted]})",
+            )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -8093,6 +8237,18 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{assist_own}", MOVE_ASSIST_OWN)
             .replace("{assist_moves}", ruby_names(assist_cases()))
             .replace("{assist_party}", ruby_names(MOVE_ASSIST_PARTY))
+            .replace("{lock_on_moves}", ruby_names(MOVE_LOCK_ON))
+            .replace("{lock_on_uses}", str(MOVE_LOCK_ON_USES))
+            .replace("{identify_moves}", ruby_names(MOVE_IDENTIFY))
+            .replace(
+                "{identified}",
+                "["
+                + ", ".join("nil" if held is None else f'"{held}"' for held in MOVE_IDENTIFIED)
+                + "]",
+            )
+            .replace("{screened}", ruby_names(MOVE_SCREENED))
+            .replace("{through}", ruby_names(MOVE_THROUGH_SUBSTITUTE))
+            .replace("{substitute_cases}", substitute_cases())
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -8192,6 +8348,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_encore(result, read)
     check_move_sleep_talk(result, read)
     check_move_assist(result, read)
+    check_move_lock_on(result, read)
+    check_move_identify(result, read)
+    check_move_helping_hand(result, read)
+    check_move_substitute(result, read)
 
 
 NUZLOCKE_SOURCE = """
