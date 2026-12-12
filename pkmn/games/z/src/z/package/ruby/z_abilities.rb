@@ -121,9 +121,10 @@ module ZAbilities
   @added_reads = []
   @flinch_reads = []
   @disguise_reads = []
+  @prankster = false
 
   class << self
-    attr_accessor :user, :calc, :drowsy, :dance_frame
+    attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
   end
 
   module WimpWindows
@@ -613,7 +614,7 @@ module ZAbilities
     value = move.priority
     if USENEWBATTLEMECHANICS
       value += 1 if user.hasWorkingAbility(:PRANKSTER) && move.pbIsStatus?
-      value += 1 if user.hasWorkingAbility(:GALEWINGS) && isConst?(move.type, PBTypes, :FLYING)
+      value += 1 if gale_wings?(user) && isConst?(move.type, PBTypes, :FLYING)
       if user.hasWorkingAbility(:TRIAGE) && move.isHealingMove? &&
          !TRIAGE_EXCLUDED.any? { |name| isConst?(move.id, PBMoves, name) }
         value += 3
@@ -626,7 +627,53 @@ module ZAbilities
     return nil if user.effects[PBEffects::TwoTurnAttack] > 0
     return nil unless user.pbIsOpposing?(target.index)
     return nil if user.hasMoldBreaker || priority(move, user) <= 0
-    [target, target.pbPartner].find { |battler| battler.hasWorkingAbility(:DAZZLING) }
+    [target, target.pbPartner].find do |battler|
+      battler.hasWorkingAbility(:DAZZLING) || battler.hasWorkingAbility(:QUEENLYMAJESTY)
+    end
+  end
+
+  def self.ordered_full?(battler)
+    full = battler.battle.instance_variable_get(:@z_full_hp)
+    return battler.hp == battler.totalhp if full.nil?
+    full.any? { |pokemon| pokemon.equal?(battler.pokemon) }
+  end
+
+  def self.gale_wings?(user)
+    user.hasWorkingAbility(:GALEWINGS) && ordered_full?(user)
+  end
+
+  def self.lacking_each(battlers, ability)
+    battlers.each { |battler| @lacking.push([battler, ability]) }
+    begin
+      yield
+    ensure
+      battlers.size.times { @lacking.pop }
+    end
+  end
+
+  def self.ordering(battle)
+    full = battle.battlers.select { |battler| battler.pokemon && battler.hp == battler.totalhp }
+    battle.instance_variable_set(:@z_full_hp, full.map { |battler| battler.pokemon })
+    lacking_each(battle.battlers.reject { |battler| full.include?(battler) }, :GALEWINGS) { yield }
+  end
+
+  def self.priority_held(user, target)
+    lacking_during(target, :QUEENLYMAJESTY) do
+      lacking_during(ordered_full?(user) ? nil : user, :GALEWINGS) { yield }
+    end
+  end
+
+  def self.prankster_boosted?(battler, previous, choice)
+    return @prankster if battler.equal?(previous)
+    move = choice.is_a?(Array) ? choice[2] : nil
+    !!(move && battler.hasWorkingAbility(:PRANKSTER) && move.pbIsStatus?)
+  end
+
+  def self.prankster_immune?(user, target)
+    return false unless user.pbIsOpposing?(target.index) && target.pbHasType?(:DARK)
+    return false unless user.hasWorkingAbility(:PRANKSTER)
+    return @prankster if user.equal?(@user)
+    user.effects[PBEffects::MagicCoat] == true
   end
 
   def self.tangling_hair(move, user, target, damage)
@@ -1412,6 +1459,12 @@ module ZAbilities
         ZAbilities.primal_weather_ended(self)
       end
 
+      alias_method :z_abilities_priority, :pbPriority
+      def pbPriority(ignorequickclaw = false, log = false)
+        return z_abilities_priority(ignorequickclaw, log) if @usepriority
+        ZAbilities.ordering(self) { z_abilities_priority(ignorequickclaw, log) }
+      end
+
       alias_method :z_abilities_random, :pbRandom
       def pbRandom(x)
         return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
@@ -1538,11 +1591,14 @@ module ZAbilities
       alias_method :z_abilities_use_move, :pbUseMove
       def pbUseMove(*args)
         previous = ZAbilities.user
+        boosted = ZAbilities.prankster
+        ZAbilities.prankster = ZAbilities.prankster_boosted?(self, previous, args[0])
         ZAbilities.user = self
         begin
           ZAbilities.drowsy_during(nil) { z_abilities_use_move(*args) }
         ensure
           ZAbilities.user = previous
+          ZAbilities.prankster = boosted
           ZAbilities.wimp_undragged(@battle)
         end
       end
@@ -1556,13 +1612,19 @@ module ZAbilities
           return false
         end
         drowsy = thismove.function == 0xDE ? target : nil
-        ZAbilities.wimp_quietly do
-          ZAbilities.drowsy_during(drowsy) do
-            ZAbilities.absorbing(thismove, user, target, accuracy) do
-              z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+        checked = ZAbilities.priority_held(user, target) do
+          ZAbilities.wimp_quietly do
+            ZAbilities.drowsy_during(drowsy) do
+              ZAbilities.absorbing(thismove, user, target, accuracy) do
+                z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+              end
             end
           end
         end
+        return checked unless checked && ZAbilities.prankster_immune?(user, target)
+        @battle.pbDisplay(_INTL("No afecta a\r\n{1}...", target.pbThis(true)))
+        PBDebug.log("[Movimiento falló] #{target.pbThis} es inmune a movimientos de Bromista por ser de tipo Siniestro")
+        false
       end
 
       alias_method :z_abilities_dealing_damage, :pbEffectsOnDealingDamage

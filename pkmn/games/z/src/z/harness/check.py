@@ -3838,6 +3838,116 @@ results["FORECAST"] = {forecast_cases}.map do |weather, form, own|
 end
 results
 """,
+    """
+move_of = lambda { |made, name| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name))) }
+z_checked = lambda do |made, user, move, target|
+  made.battlers[user].z_abilities_success_check(move_of.call(made, move), made.battlers[user], made.battlers[target], [], false)
+end
+results["QUEENLYMAJESTY"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:QUEENLYMAJESTY) : 0
+  read = []
+  [[1, :QUICKATTACK, 0], [1, :QUICKATTACK, 2], [1, :TACKLE, 0], [2, :QUICKATTACK, 0]].each do |user, move, target|
+    fresh.call(made)
+    use.call(made, user, move, target)
+    read.push(lost.call(made, target))
+  end
+  fresh.call(made)
+  made.battlers[1].ability = ability.call(:MOLDBREAKER)
+  use.call(made, 1, :QUICKATTACK, 0)
+  read.push(lost.call(made, 0))
+  made.battlers[1].ability = 0
+  read.push([z_checked.call(made, 1, :QUICKATTACK, 0), z_checked.call(made, 1, :QUICKATTACK, 2),
+             z_checked.call(made, 2, :QUICKATTACK, 0)])
+  fresh.call(made)
+  use.call(made, 1, :QUICKATTACK, 0)
+  read.push($z_check_log.dup)
+end
+results["PRANKSTER"] = [true, false].map do |held|
+  read = {}
+  made = steady.call([:SNORLAX, :UMBREON, :UMBREON, :SNORLAX], level)
+  holder = made.battlers[0]
+  holder.ability = held ? ability.call(:PRANKSTER) : 0
+  [["foe", 1], ["ally", 2], ["other", 3]].each do |label, target|
+    fresh.call(made)
+    use.call(made, 0, :THUNDERWAVE, target)
+    read[label] = made.battlers[target].status
+    read["log"] = $z_check_log.dup if label == "foe"
+  end
+  fresh.call(made)
+  use.call(made, 0, :TACKLE, 1)
+  read["tackle"] = lost.call(made, 1)
+  fresh.call(made)
+  use.call(made, 0, :SPIKES, -1)
+  read["spikes"] = made.battlers[1].pbOwnSide.effects[PBEffects::Spikes]
+  fresh.call(made)
+  holder.effects[PBEffects::MagicCoat] = true
+  use.call(made, 1, :THUNDERWAVE, 0)
+  holder.effects[PBEffects::MagicCoat] = false
+  read["coat"] = [made.battlers[1].status, holder.status]
+  called = steady.call([:SNORLAX, :UMBREON, :SNORLAX, :UMBREON], level)
+  sleeper = called.battlers[0]
+  sleeper.ability = held ? ability.call(:PRANKSTER) : 0
+  fresh.call(called)
+  sleeper.status = PBStatuses::SLEEP
+  sleeper.statusCount = 5
+  sleeper.moves[0] = move_of.call(called, :SLEEPTALK)
+  (1..3).each { |slot| sleeper.moves[slot] = move_of.call(called, :TACKLE) }
+  use.call(called, 0, :SLEEPTALK, -1)
+  read["called"] = lost.call(called, 1) + lost.call(called, 3)
+  read
+end
+order = lambda do |made, own|
+  made.choices[0] = [1, 0, move_of.call(made, :PECK), 1]
+  (1..3).each { |index| made.choices[index] = [1, 0, move_of.call(made, :TACKLE), index == 2 ? 1 : 0] }
+  made.instance_variable_set(:@usepriority, false)
+  ordered = own ? made.z_abilities_priority : made.pbPriority
+  ordered.map { |battler| battler.index }
+end
+results["GALEWINGS"] = [true, false].map do |held|
+  read = {}
+  made = steady.call(snorlax, [50, 100, 100, 100])
+  holder = made.battlers[0]
+  holder.ability = held ? ability.call(:GALEWINGS) : 0
+  fresh.call(made)
+  read["order_full"] = order.call(made, false)
+  holder.hp = holder.totalhp - 1
+  read["order_short"] = order.call(made, false)
+  read["order_short_own"] = order.call(made, true)
+  made.choices[0] = [1, 0, move_of.call(made, :TACKLE), 1]
+  fresh.call(made)
+  made.instance_variable_set(:@usepriority, false)
+  read["order_tackle"] = made.pbPriority.map { |battler| battler.index }
+  made.instance_variable_set(:@usepriority, false)
+  [["majesty", :QUEENLYMAJESTY, false], ["guard", nil, true]].each do |label, foe_ability, guard|
+    [["full", 0, nil], ["short", 1, nil], ["ordered_full", 1, 0], ["ordered_short", 0, 1]].each do |when_, short, ordered|
+      fresh_made = steady.call(snorlax, [50, 100, 100, 100])
+      user = fresh_made.battlers[0]
+      user.ability = holder.ability
+      fresh_made.battlers[1].ability = foe_ability ? ability.call(foe_ability) : 0
+      fresh_made.battlers[1].pbOwnSide.effects[PBEffects::QuickGuard] = guard
+      fresh.call(fresh_made)
+      unless ordered.nil?
+        user.hp = user.totalhp - ordered
+        order.call(fresh_made, false)
+        user.hp = user.totalhp
+      end
+      user.hp = user.totalhp - short
+      before = fresh_made.battlers[1].hp
+      use.call(fresh_made, 0, :PECK, 1)
+      read[label + "_" + when_] = before - fresh_made.battlers[1].hp
+      read[label + "_" + when_ + "_log"] = $z_check_log.dup
+    end
+  end
+  guard_made = steady.call(snorlax, [50, 100, 100, 100])
+  guard_made.battlers[0].ability = holder.ability
+  guard_made.battlers[1].pbOwnSide.effects[PBEffects::QuickGuard] = true
+  guard_made.battlers[0].hp = guard_made.battlers[0].totalhp - 1
+  read["guard_short_own"] = z_checked.call(guard_made, 0, :PECK, 1)
+  read
+end
+results
+""",
 ]
 
 
@@ -4866,6 +4976,85 @@ def check_ability_switch_in(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_ability_priority(result: CheckResult, read: dict[str, Any]) -> None:
+    held, plain = read["QUEENLYMAJESTY"]
+    z_held, z_plain = held[5], plain[5]
+    result.expect(
+        held[0] == 0
+        and held[1] == 0
+        and all(lost > 0 for lost in held[2:5])
+        and all(lost > 0 for lost in plain[:5])
+        and z_held == [False, True, False]
+        and all(z_plain),
+        f"QUEENLYMAJESTY: the foe's Quick Attack on the holder {held[0]}, on its ally {held[1]}, Tackle {held[2]}, "
+        f"the ally's Quick Attack {held[3]}, Mold Breaker's Quick Attack {held[4]} (without it {plain[:5]}); "
+        f"Z's own lets through the foe's on the holder, on its ally and the ally's {z_held} "
+        f"(without it {z_plain}): {' / '.join(held[6])}",
+    )
+    _, paralysis, _ = read["statuses"]
+    held, plain = read["PRANKSTER"]
+    result.expect(
+        held["foe"] == 0
+        and held["ally"] == paralysis
+        and held["other"] == paralysis
+        and all(plain[label] == paralysis for label in ("foe", "ally", "other")),
+        f"PRANKSTER: Thunder Wave's status on a Dark-type foe {held['foe']}, a Dark-type ally {held['ally']}, "
+        f"a foe of another type {held['other']} (without it {[plain[k] for k in ('foe', 'ally', 'other')]}): "
+        f"{' / '.join(held['log'])}",
+    )
+    result.expect(
+        held["tackle"] > 0 and plain["tackle"] > 0 and held["spikes"] == plain["spikes"] > 0,
+        f"PRANKSTER: Tackle on a Dark-type foe dealt {held['tackle']} (without it {plain['tackle']}); "
+        f"Spikes laid {held['spikes']} (without it {plain['spikes']})",
+    )
+    result.expect(
+        held["coat"] == [0, 0] and plain["coat"] == [paralysis, 0],
+        f"PRANKSTER: a Dark-type foe's Thunder Wave reflected by the holder's Magic Coat leaves the foe and the "
+        f"holder with status {held['coat']} (without it {plain['coat']})",
+    )
+    result.expect(
+        held["called"] == 0 and plain["called"] > 0,
+        f"PRANKSTER: the Tackle Sleep Talk calls on Dark-type foes dealt {held['called']} "
+        f"(without it {plain['called']})",
+    )
+    held, plain = read["GALEWINGS"]
+    result.expect(
+        held["order_full"][0] == 0
+        and held["order_short"][-1] == 0
+        and held["order_short_own"][0] == 0
+        and held["order_tackle"][-1] == 0
+        and all(
+            plain[key][-1] == 0
+            for key in ("order_full", "order_short", "order_short_own", "order_tackle")
+        ),
+        f"GALEWINGS, the slowest holder's place in the round with Peck: at full HP {held['order_full']}, "
+        f"one HP short {held['order_short']}, one HP short by Z's own {held['order_short_own']}; with Tackle "
+        f"{held['order_tackle']} (without it {[plain[k] for k in ('order_full', 'order_short', 'order_tackle')]})",
+    )
+    for label in ("majesty", "guard"):
+        blocked = {
+            when: held[f"{label}_{when}"]
+            for when in ("full", "short", "ordered_full", "ordered_short")
+        }
+        unblocked = {when: plain[f"{label}_{when}"] for when in blocked}
+        result.expect(
+            blocked["full"] == 0
+            and blocked["ordered_full"] == 0
+            and blocked["short"] > 0
+            and blocked["ordered_short"] > 0
+            and all(lost > 0 for lost in unblocked.values()),
+            f"GALEWINGS, Peck into {'Queenly Majesty' if label == 'majesty' else 'Quick Guard'}: damage at full HP "
+            f"{blocked['full']}, one HP short {blocked['short']}, one HP short after the round was ordered at full "
+            f"{blocked['ordered_full']}, at full after it was ordered one HP short {blocked['ordered_short']} "
+            f"(without it {list(unblocked.values())}): {' / '.join(held[f'{label}_full_log'])}",
+        )
+    result.expect(
+        held["guard_short_own"] is False and plain["guard_short_own"] is True,
+        f"GALEWINGS: Z's own success check stops Peck one HP short at Quick Guard {not held['guard_short_own']} "
+        f"(without it {not plain['guard_short_own']})",
+    )
+
+
 def check_ability_rolls(result: CheckResult, read: dict[str, Any]) -> None:
     rolls = {row[0]: row[1:] for row in read["ROLLS"]}
     for label, roll, _, _, _, move, flinches, added in ABILITY_ROLLS:
@@ -5143,6 +5332,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_flinch(result, read)
     check_ability_rolls(result, read)
     check_ability_switch_in(result, read)
+    check_ability_priority(result, read)
 
 
 NUZLOCKE_SOURCE = """
