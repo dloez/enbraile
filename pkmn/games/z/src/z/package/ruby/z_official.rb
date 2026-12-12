@@ -78,6 +78,23 @@ module ZOfficial
   PSYCHIC_GUARD_READ = [["if @battle.field.effects[PBEffects::PsychicTerrain]>0 && p>0 && !target.isAirborne?", 1,
                          "Campo Psíquico protegió"]]
   MISTY_CONFUSION_TEXT = "¡El Campo de Niebla evita que {1} se confunda!"
+  PLEDGES = [0x106, 0x107, 0x108]
+  PLEDGE_POWER = 150
+  PLEDGE_TURNS = 4
+  PLEDGE_SIDES = {
+    [0x106, 0x107] => [:SeaOfFire, false, "SeaOfFire", "¡Tu equipo se ve rodeado por un mar de llamas!",
+                       "¡El equipo rival se ve rodeado por un mar de llamas!"],
+    [0x107, 0x108] => [:Rainbow, true, "Rainbow", "¡Ha aparecido un arcoiris sobre tu equipo!",
+                       "¡Ha aparecido un arcoiris sobre el equipo rival!"],
+    [0x106, 0x108] => [:Swamp, false, "Swamp", "¡Ha aparecido un pantano alrededor de tu equipo!",
+                       "¡Ha aparecido un pantano alrededor del equipo rival!"]
+  }
+  PLEDGE_WAITING_TEXT = "{1} está esperando a {2}..."
+  SWAMP_SPEED = 1024
+  STAB_READ = [["if attacker.pbHasType?(type) && (options&IGNOREPKMNTYPES)==0", -1, "# STAB"]]
+  SEA_OF_FIRE_READS = [["if sides[i].effects[PBEffects::SeaOfFire]>0 &&", 1, "pbWeather!=PBWeather::RAINDANCE &&"],
+                       ["pbWeather!=PBWeather::RAINDANCE &&", -1, "if sides[i].effects[PBEffects::SeaOfFire]>0 &&"],
+                       ["pbWeather!=PBWeather::HEAVYRAIN", -2, "if sides[i].effects[PBEffects::SeaOfFire]>0 &&"]]
 
   @species = {}
   @moves = {}
@@ -103,6 +120,9 @@ module ZOfficial
   @grassy_heal_reads = []
   @psychic_guard_reads = []
   @success_checks = []
+  @stab_reads = []
+  @sea_of_fire_reads = []
+  @stab_forced = []
   @corroding = []
   @relic_pending = nil
   @move_uses = 0
@@ -145,6 +165,7 @@ module ZOfficial
     install_item_hooks
     install_hit_hooks
     install_terrain_hooks
+    install_pledge_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -224,6 +245,8 @@ module ZOfficial
     @after_targets_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, AFTER_TARGETS_READ)
     @grassy_heal_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, GRASSY_HEAL_READ)
     @psychic_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, PSYCHIC_GUARD_READ)
+    @stab_reads = ZAbilities.script_reads(ZAbilities::MOVE_SCRIPT, STAB_READ)
+    @sea_of_fire_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, SEA_OF_FIRE_READS)
   end
 
   def self.corrosion_read?(frame)
@@ -1563,6 +1586,130 @@ module ZOfficial
           return z_official_can_confuse_self(showMessages)
         end
         ZOfficial.misty_confusion(self, showMessages)
+      end
+    end
+  end
+
+  def self.pledge_waits?(move, user)
+    return false unless PLEDGES.include?(move.function) && user.effects[PBEffects::FirstPledge] == 0
+    battle = user.battle
+    partner = user.pbPartner
+    return false unless battle.doublebattle && partner && !partner.isFainted? && !partner.hasMovedThisRound?
+    choice = battle.choices[partner.index]
+    return false unless choice[0] == 1 && choice[2] && choice[2].id > 0
+    PLEDGES.include?(choice[2].function) && choice[2].function != move.function
+  end
+
+  def self.pledge_wait(move, user)
+    partner = user.pbPartner
+    partner.effects[PBEffects::FirstPledge] = move.function
+    partner.effects[PBEffects::MoveNext] = true
+    user.battle.pbDisplay(_INTL(PLEDGE_WAITING_TEXT, user.pbThis, partner.pbThis(true)))
+  end
+
+  def self.pledge_combined(move, attacker, opponent, first)
+    combined = PLEDGE_SIDES[[first, move.function].sort]
+    return if combined.nil? || opponent.nil? || opponent.damagestate.calcdamage <= 0
+    name, own, animation, player_text, foe_text = combined
+    side = own ? attacker.pbOwnSide : attacker.pbOpposingSide
+    effect = PBEffects.const_get(name)
+    return if side.effects[effect] > 0
+    side.effects[effect] = PLEDGE_TURNS
+    battle = attacker.battle
+    player = own != battle.pbIsOpposing?(attacker.index)
+    battle.pbDisplay(_INTL(player ? player_text : foe_text))
+    battle.pbCommonAnimation(player ? animation : animation + "Opp", nil, nil)
+  end
+
+  def self.stab_forced(battler)
+    @stab_forced.push(battler)
+    begin
+      yield
+    ensure
+      @stab_forced.pop
+    end
+  end
+
+  def self.stab_forcing?(battler)
+    !@stab_forced.empty? && @stab_forced.last.equal?(battler)
+  end
+
+  def self.stab_read?(frame)
+    ZAbilities.read?(@stab_reads, frame)
+  end
+
+  def self.swamped_speed(battler)
+    side = battler.pbOwnSide
+    swamp = side.effects[PBEffects::Swamp]
+    return yield if swamp <= 0
+    side.effects[PBEffects::Swamp] = 0
+    begin
+      speed = yield
+    ensure
+      side.effects[PBEffects::Swamp] = swamp
+    end
+    [modified(speed, SWAMP_SPEED), 1].max
+  end
+
+  def self.sea_of_fire_up?(battle)
+    battle.sides.any? { |side| side.effects[PBEffects::SeaOfFire] > 0 }
+  end
+
+  def self.sea_of_fire_read?(frame)
+    ZAbilities.read?(@sea_of_fire_reads, frame)
+  end
+
+  def self.round_ending(battle)
+    return yield if battle.instance_variable_defined?(:@battle)
+    battle.instance_variable_set(:@battle, battle)
+    begin
+      yield
+    ensure
+      battle.send(:remove_instance_variable, :@battle)
+    end
+  end
+
+  def self.install_pledge_hooks
+    [PokeBattle_Move_106, PokeBattle_Move_107, PokeBattle_Move_108].each do |move_class|
+      move_class.class_eval do
+        def pbBaseDamage(basedmg, attacker, opponent)
+          @doubledamage ? ZOfficial::PLEDGE_POWER : basedmg
+        end
+
+        def pbCalcDamage(attacker, opponent, options = 0)
+          return super(attacker, opponent, options) unless @doubledamage
+          ZOfficial.stab_forced(attacker) { super(attacker, opponent, options) }
+        end
+
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          first = attacker.effects[PBEffects::FirstPledge]
+          attacker.effects[PBEffects::FirstPledge] = 0
+          ret = super(attacker, opponent, hitnum, alltargets, showanimation)
+          ZOfficial.pledge_combined(self, attacker, opponent, first)
+          ret
+        end
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_pledge_against_target, :pbProcessMoveAgainstTarget
+      def pbProcessMoveAgainstTarget(thismove, user, target, *args)
+        if ZOfficial.pledge_waits?(thismove, user)
+          ZOfficial.pledge_wait(thismove, user)
+          return false
+        end
+        z_official_pledge_against_target(thismove, user, target, *args)
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_weather, :pbWeather
+      def pbWeather
+        return 0 if ZOfficial.sea_of_fire_up?(self) && ZOfficial.sea_of_fire_read?(caller[0].to_s)
+        z_official_weather
+      end
+
+      alias_method :z_official_pledge_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        ZOfficial.round_ending(self) { z_official_pledge_round }
       end
     end
   end

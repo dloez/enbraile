@@ -781,6 +781,44 @@ MOVE_PSYCHIC_CASES = (
     ("at a foe in Dig", 1, "DIG"),
 )
 MOVE_PSYCHIC_TEXT = "Campo Psíquico"
+MOVE_PLEDGES = ("GRASSPLEDGE", "FIREPLEDGE", "WATERPLEDGE")
+MOVE_PLEDGE_POWER = 150
+MOVE_PLEDGE_TURNS = 4
+MOVE_PLEDGE_COMBINED = (
+    (frozenset(("GRASSPLEDGE", "FIREPLEDGE")), "FIRE", "SeaOfFire", 1),
+    (frozenset(("FIREPLEDGE", "WATERPLEDGE")), "WATER", "Rainbow", 0),
+    (frozenset(("GRASSPLEDGE", "WATERPLEDGE")), "GRASS", "Swamp", 1),
+)
+MOVE_PLEDGE_CASES = (
+    ("combined", None),
+    ("at a protected target", "protect"),
+    ("at a target at +6 evasion", "evasion"),
+    ("with the first user fainted before the second", "fainted"),
+    ("with the effect already up", "up"),
+)
+MOVE_PLEDGE_UP = 2
+MOVE_PLEDGE_WAITING = "está esperando"
+MOVE_SEA_OF_FIRE_CASES = (
+    ("with no weather", None, None, False),
+    ("in rain", "RAINDANCE", None, False),
+    ("in heavy rain", "HEAVYRAIN", None, False),
+    ("at a Magic Guard holder", None, "MAGICGUARD", False),
+    ("at a Fire-type", None, None, True),
+)
+MOVE_SEA_OF_FIRE_SHARE = 8
+MOVE_SEA_OF_FIRE_PRIMAL = ("HEAVYRAIN", "PRIMORDIALSEA")
+MOVE_SWAMP_SPEED = 102
+MOVE_SWAMP_MODIFIER = 1024
+MOVE_SWAMP_CASES = (
+    ("plain", False, False),
+    ("in a swamp", True, False),
+    ("paralysed", False, True),
+    ("paralysed in a swamp", True, True),
+)
+MOVE_PARALYSIS_CUT = (50, 100)
+MOVE_RAINBOW_MOVES = (("EMBER", False), ("BITE", True), ("SECRETPOWER", False))
+MOVE_RAINBOW_FANG = "THUNDERFANG"
+MOVE_RAINBOW_FACTOR = 2
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5900,6 +5938,125 @@ results["PSYCHIC_TERRAIN"] = {psychic_cases}.map do |name, index, move|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+pledge_texts = ZOfficial::PLEDGE_SIDES.values.map { |row| row[3, 2] }.flatten
+pledge_effects = [:SeaOfFire, :Rainbow, :Swamp]
+pledge_sides = lambda do |made|
+  (0...2).map { |side| pledge_effects.map { |name| [name.to_s, made.sides[side].effects[PBEffects.const_get(name)]] } }
+end
+pledge_round = lambda do |first, second, typed, setup|
+  made = steady.call(snorlax, level)
+  user, partner, target = made.battlers[0], made.battlers[2], made.battlers[1]
+  opening = made_move.call(made, first.to_sym)
+  closing = made_move.call(made, second.to_sym)
+  opening.pp = -1
+  closing.pp = -1
+  made.choices[0] = [1, 0, opening, 1]
+  made.choices[2] = [1, 0, closing, 1]
+  target.effects[PBEffects::Protect] = true if setup == "protect"
+  target.stages[PBStats::EVASION] = 6 if setup == "evasion"
+  made.sides[0].effects[PBEffects::Rainbow] = {pledge_up} if setup == "up"
+  made.sides[1].effects[PBEffects::SeaOfFire] = {pledge_up} if setup == "up"
+  made.sides[1].effects[PBEffects::Swamp] = {pledge_up} if setup == "up"
+  before = pledge_sides.call(made)
+  user.pbUseMove([1, -1, opening, 1], false)
+  first_read = [lost.call(made, 1), partner.effects[PBEffects::MoveNext], partner.effects[PBEffects::FirstPledge],
+                $z_check_log.dup]
+  target.effects[PBEffects::Protect] = false
+  target.stages[PBStats::EVASION] = 0
+  target.hp = target.totalhp
+  user.hp = 0 if setup == "fainted"
+  $z_check_log = []
+  partner.pbUseMove([1, -1, closing, 1], false)
+  closed = [lost.call(made, 1), closing.pbBaseDamage(closing.basedamage, partner, target),
+            getConstantName(PBTypes, closing.pbType(closing.type, partner, target)), partner.effects[PBEffects::FirstPledge],
+            $z_check_log.any? { |line| pledge_texts.include?(line) }]
+  after = pledge_sides.call(made)
+  stab = typed ? [closing.pbCalcDamage(partner, target)] : []
+  if typed
+    partner.type1 = partner.type2 = getConst(PBTypes, typed.to_sym)
+    stab.push(closing.pbCalcDamage(partner, target))
+  end
+  [first_read, closed, before, after, format("%03X", opening.function), stab]
+end
+results["PLEDGES"] = {pledges}.map do |first|
+  [first, {pledges}.map do |second|
+    [second, {pledge_cases}.map do |name, setup|
+      [name, pledge_round.call(first, second, {pledge_typed}[[first, second].sort.join(",")], setup)]
+    end]
+  end]
+end
+results["PLEDGE_ALONE"] = {pledges}.map do |move|
+  [move, pledge_round.call("TACKLE", move, {pledge_own}[move], nil)]
+end
+results["SEA_OF_FIRE"] = {sea_cases}.map do |name, weather, held, fire|
+  made = battle.call(snorlax, level)
+  made.sides[1].effects[PBEffects::SeaOfFire] = {pledge_turns}
+  if weather
+    made.weather = getConst(PBWeather, weather.to_sym)
+    made.weatherduration = 5
+  end
+  made.battlers[1].ability = ability.call(held.to_sym) if held
+  made.battlers[1].type1 = made.battlers[1].type2 = getConst(PBTypes, :FIRE) if fire
+  made.battlers[2].ability = ability.call(:{primal_holder}) if weather == "{primal_weather}"
+  raised = nil
+  begin
+    made.pbEndOfRoundPhase
+  rescue StandardError => error
+    raised = error.class.name + ": " + error.message
+  end
+  [name, (0...4).map { |index| [made.battlers[index].totalhp, lost.call(made, index)] },
+   made.sides[1].effects[PBEffects::SeaOfFire], made.weather == (weather ? getConst(PBWeather, weather.to_sym) : 0), raised]
+end
+results["SWAMP"] = {swamp_cases}.map do |name, swamp, paralysed|
+  made = battle.call(snorlax, level)
+  speeder = made.battlers[1]
+  speeder.speed = {swamp_speed}
+  speeder.status = PBStatuses::PARALYSIS if paralysed
+  made.sides[1].effects[PBEffects::Swamp] = {pledge_turns} if swamp
+  [name, speeder.pbSpeed, made.sides[1].effects[PBEffects::Swamp]]
+end
+$z_check_added = 0
+added_at = lambda do |move, roll, rainbow, serene|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.rand(x)
+    x == {hundred} ? @z_check_roll : x - 1
+  end
+  user = made.battlers[0]
+  user.ability = serene ? ability.call(:SERENEGRACE) : 0
+  made.sides[0].effects[PBEffects::Rainbow] = {pledge_turns} if rainbow
+  chosen = made_move.call(made, move.to_sym)
+  chosen.pp = -1
+  def chosen.pbAdditionalEffect(attacker, opponent)
+    $z_check_added += 1
+  end
+  $z_check_added = 0
+  user.pbUseMove([1, -1, chosen, 1], false)
+  [$z_check_added, chosen.addlEffect]
+end
+results["RAINBOW"] = {rainbow_cases}.map do |move, rainbow, serene, roll|
+  [move, rainbow, serene, roll, added_at.call(move, roll.to_i, rainbow, serene)]
+end
+rainbow_fang = lambda do |rolls, serene|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_rolls, rolls.dup)
+  def made.rand(x)
+    return x - 1 unless x == {hundred}
+    @z_check_rolls.empty? ? x - 1 : @z_check_rolls.shift
+  end
+  made.battlers[0].ability = serene ? ability.call(:SERENEGRACE) : 0
+  made.sides[0].effects[PBEffects::Rainbow] = {pledge_turns}
+  use.call(made, 0, :{rainbow_fang}, 1)
+  target = made.battlers[1]
+  [target.status, target.effects[PBEffects::Flinch]]
+end
+results["RAINBOW_FANG"] = [PBStatuses::PARALYSIS, {rainbow_fang_cases}.map do |serene, status_roll, flinch_roll|
+  [serene, status_roll, flinch_roll, rainbow_fang.call([status_roll, flinch_roll], serene)]
+end]
+results
+""",
 ]
 
 
@@ -8785,6 +8942,207 @@ def check_move_terrains(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def pledge_combination(first: str, second: str) -> tuple[str, str, int] | None:
+    pair = frozenset((first, second))
+    return next(
+        (
+            (typed, effect, side)
+            for pledges, typed, effect, side in MOVE_PLEDGE_COMBINED
+            if pledges == pair
+        ),
+        None,
+    )
+
+
+def pledge_typed() -> str:
+    rows = [
+        f'"{",".join(sorted(pair))}" => "{typed}"' for pair, typed, _, _ in MOVE_PLEDGE_COMBINED
+    ]
+    return "{" + ", ".join(rows) + "}"
+
+
+def pledge_types() -> dict[str, str]:
+    return {
+        move["move"]: move["type"]
+        for move in official_data()["moves"]
+        if move["move"] in MOVE_PLEDGES
+    }
+
+
+def pledge_own() -> str:
+    return "{" + ", ".join(f'"{move}" => "{typed}"' for move, typed in pledge_types().items()) + "}"
+
+
+def rainbow_doubles(move: str, flinch: bool, rainbow: bool, serene: bool) -> bool:
+    return rainbow and move != "SECRETPOWER" and not (flinch and serene)
+
+
+def rainbow_threshold(chance: int, move: str, flinch: bool, rainbow: bool, serene: bool) -> int:
+    factor = MOVE_RAINBOW_FACTOR if serene else 1
+    if rainbow_doubles(move, flinch, rainbow, serene):
+        factor *= MOVE_RAINBOW_FACTOR
+    return chance * factor
+
+
+def move_chances() -> dict[str, int]:
+    return {move["move"]: move["effect_chance"] for move in official_data()["moves"]}
+
+
+def rainbow_cases() -> str:
+    chances = move_chances()
+    rows = []
+    for move, flinch in MOVE_RAINBOW_MOVES:
+        for rainbow in (False, True):
+            for serene in (False, True):
+                threshold = rainbow_threshold(chances[move], move, flinch, rainbow, serene)
+                rows += [
+                    f'["{move}", {str(rainbow).lower()}, {str(serene).lower()}, {roll}]'
+                    for roll in (threshold - 1, threshold)
+                ]
+    return "[" + ", ".join(rows) + "]"
+
+
+def rainbow_fang_cases() -> str:
+    chance = move_chances()[MOVE_RAINBOW_FANG]
+    rows = []
+    for serene in (False, True):
+        status = rainbow_threshold(chance, MOVE_RAINBOW_FANG, False, True, serene)
+        flinch = rainbow_threshold(chance, MOVE_RAINBOW_FANG, True, True, serene)
+        rows += [
+            f"[{str(serene).lower()}, {status - 1}, {flinch - 1}]",
+            f"[{str(serene).lower()}, {status}, {flinch}]",
+        ]
+    return "[" + ", ".join(rows) + "]"
+
+
+def check_move_pledges(result: CheckResult, read: dict[str, Any]) -> None:
+    powers = {move["move"]: move["power"] for move in official_data()["moves"]}
+    types = pledge_types()
+    for first, seconds in read["PLEDGES"]:
+        for second, cases in seconds:
+            combined = pledge_combination(first, second) if first != second else None
+            for name, (waited, closed, before, after, code, stab) in cases:
+                setup = next(case for label, case in MOVE_PLEDGE_CASES if label == name)
+                first_lost, move_next, first_pledge, first_log = waited
+                lost, power, typed, left_pledge, said = closed
+                if combined is None:
+                    hit = setup not in ("protect", "evasion")
+                    result.expect(
+                        [first_lost > 0, move_next, first_pledge] == [hit, False, 0]
+                        and power == powers[second]
+                        and typed == types[second]
+                        and said is False
+                        and after == before,
+                        f"{first} then {second} {name}: the first lost {first_lost}, MoveNext {move_next}, "
+                        f"FirstPledge {first_pledge}; the second power {power}, type {typed}, start text "
+                        f"{said}, sides {before} then {after} (expected no combination)",
+                    )
+                    continue
+                combined_type, effect, side = combined
+                wanted = [
+                    [
+                        [
+                            label,
+                            MOVE_PLEDGE_TURNS
+                            if label == effect and index == side and value == 0
+                            else value,
+                        ]
+                        for label, value in row
+                    ]
+                    for index, row in enumerate(before)
+                ]
+                fresh = next(value for label, value in before[side] if label == effect) == 0
+                waits = any(MOVE_PLEDGE_WAITING in line for line in first_log)
+                result.expect(
+                    first_lost == 0
+                    and move_next is True
+                    and first_pledge == int(code, 16)
+                    and waits,
+                    f"{first} then {second} {name}: the first lost {first_lost}, MoveNext {move_next}, "
+                    f"FirstPledge {first_pledge}, waiting text {waits} (expected 0, true, {int(code, 16)} "
+                    "and the waiting text)",
+                )
+                result.expect(
+                    lost > 0
+                    and power == MOVE_PLEDGE_POWER
+                    and typed == combined_type
+                    and left_pledge == 0
+                    and len(stab) == 2
+                    and stab[0] == stab[1]
+                    and said == fresh
+                    and after == wanted,
+                    f"{first} then {second} {name}: the second lost {lost}, power {power}, type {typed}, "
+                    f"damage as Normal and as {combined_type} {stab}, FirstPledge left {left_pledge}, "
+                    f"start text {said}, sides {before} then {after} (expected power {MOVE_PLEDGE_POWER}, "
+                    f"{combined_type}, STAB forced, {effect} on side {side} set to {MOVE_PLEDGE_TURNS} only "
+                    "when it was not up)",
+                )
+    for move, (waited, closed, before, after, _, stab) in read["PLEDGE_ALONE"]:
+        lost, power, typed, _, said = closed
+        result.expect(
+            waited[1] is False
+            and lost > 0
+            and power == powers[move]
+            and typed == types[move]
+            and len(stab) == 2
+            and stab[0] < stab[1]
+            and said is False
+            and after == before,
+            f"{move} after a partner's Tackle: power {power}, type {typed}, damage as Normal and as "
+            f"{types[move]} {stab}, start text {said} (expected {powers[move]}, its own type, "
+            "STAB only for its type, no side effect)",
+        )
+    cases = {name: case for name, *case in MOVE_SEA_OF_FIRE_CASES}
+    for name, battlers, left, kept, raised in read["SEA_OF_FIRE"]:
+        _, held, fire = cases[name]
+        spared = held is not None or fire
+        wanted = [
+            0,
+            0 if spared else battlers[1][0] // MOVE_SEA_OF_FIRE_SHARE,
+            0,
+            battlers[3][0] // MOVE_SEA_OF_FIRE_SHARE,
+        ]
+        got = [lost for _, lost in battlers]
+        result.expect(
+            raised is None and got == wanted and left == MOVE_PLEDGE_TURNS - 1 and kept is True,
+            f"the sea of fire {name}: lost {got}, left {left}, weather kept {kept}, raised {raised} "
+            f"(expected {wanted}, {MOVE_PLEDGE_TURNS - 1}, kept, nothing raised)",
+        )
+    swamps = {name: (swamp, paralysed) for name, swamp, paralysed in MOVE_SWAMP_CASES}
+    for name, speed, left in read["SWAMP"]:
+        swamp, paralysed = swamps[name]
+        wanted = MOVE_SWAMP_SPEED
+        if swamp:
+            wanted = max(modified(wanted, MOVE_SWAMP_MODIFIER), 1)
+        if paralysed:
+            wanted = max(wanted * MOVE_PARALYSIS_CUT[0] // MOVE_PARALYSIS_CUT[1], 1)
+        result.expect(
+            speed == wanted and left == (MOVE_PLEDGE_TURNS if swamp else 0),
+            f"Speed {MOVE_SWAMP_SPEED} {name}: {speed}, swamp left {left} (expected {wanted})",
+        )
+    chances = move_chances()
+    flinches = dict(MOVE_RAINBOW_MOVES)
+    for move, rainbow, serene, roll, (added, chance) in read["RAINBOW"]:
+        threshold = rainbow_threshold(chances[move], move, flinches[move], rainbow, serene)
+        wanted = 1 if int(roll) < threshold else 0
+        result.expect(
+            added == wanted and chance == chances[move],
+            f"{move} (chance {chance}){' under a rainbow' if rainbow else ''}"
+            f"{' with Serene Grace' if serene else ''} at roll {roll}: added effect {added} (expected {wanted})",
+        )
+    paralysis, fangs = read["RAINBOW_FANG"]
+    for serene, status_roll, flinch_roll, (status, flinched) in fangs:
+        chance = chances[MOVE_RAINBOW_FANG]
+        status_at = rainbow_threshold(chance, MOVE_RAINBOW_FANG, False, True, serene)
+        flinch_at = rainbow_threshold(chance, MOVE_RAINBOW_FANG, True, True, serene)
+        wanted = [paralysis if status_roll < status_at else 0, flinch_roll < flinch_at]
+        result.expect(
+            [status, flinched] == wanted,
+            f"{MOVE_RAINBOW_FANG} under a rainbow{' with Serene Grace' if serene else ''} at rolls "
+            f"{status_roll} and {flinch_roll}: status {status}, flinch {flinched} (expected {wanted})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -8881,6 +9239,20 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             )
             .replace("{misty_cases}", flag_cases(MOVE_MISTY_CASES))
             .replace("{psychic_cases}", flag_cases(MOVE_PSYCHIC_CASES))
+            .replace("{pledges}", ruby_names(MOVE_PLEDGES))
+            .replace("{pledge_cases}", flag_cases(MOVE_PLEDGE_CASES))
+            .replace("{pledge_typed}", pledge_typed())
+            .replace("{pledge_own}", pledge_own())
+            .replace("{pledge_up}", str(MOVE_PLEDGE_UP))
+            .replace("{pledge_turns}", str(MOVE_PLEDGE_TURNS))
+            .replace("{sea_cases}", flag_cases(MOVE_SEA_OF_FIRE_CASES))
+            .replace("{primal_weather}", MOVE_SEA_OF_FIRE_PRIMAL[0])
+            .replace("{primal_holder}", MOVE_SEA_OF_FIRE_PRIMAL[1])
+            .replace("{swamp_speed}", str(MOVE_SWAMP_SPEED))
+            .replace("{swamp_cases}", flag_cases(MOVE_SWAMP_CASES))
+            .replace("{rainbow_cases}", rainbow_cases())
+            .replace("{rainbow_fang}", MOVE_RAINBOW_FANG)
+            .replace("{rainbow_fang_cases}", rainbow_fang_cases())
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -9014,6 +9386,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_heals(result, read)
     check_move_gravity(result, read)
     check_move_terrains(result, read)
+    check_move_pledges(result, read)
 
 
 NUZLOCKE_SOURCE = """

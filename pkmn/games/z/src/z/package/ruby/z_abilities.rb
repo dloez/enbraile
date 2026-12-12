@@ -84,6 +84,9 @@ module ZAbilities
   FLINCH_CHANCE = 10
   SERENE_GRACE_FACTOR = 2
   SECRET_POWER = 0xA4
+  RAINBOW_FACTOR = 2
+  FLINCH_CLASSES = ["PokeBattle_Move_00F", "PokeBattle_Move_010", "PokeBattle_Move_011", "PokeBattle_Move_012",
+                    "PokeBattle_Move_078", "PokeBattle_Move_0C7"]
   MOVE_EFFECTS_SCRIPT = "PokeBattle_MoveEffects"
   FANG_SIDES = 10
   FANG_ODDS = 100
@@ -192,6 +195,8 @@ module ZAbilities
   @added_reads = []
   @flinch_reads = []
   @fang_reads = []
+  @fang_flinch_reads = []
+  @flinch_classes = []
   @disguise_reads = []
   @prankster = false
   @pressure_moves = {}
@@ -327,6 +332,8 @@ module ZAbilities
     @added_reads = script_reads(BATTLER_SCRIPT, ADDED_EFFECT_ROLL)
     @flinch_reads = script_reads(BATTLER_SCRIPT, FLINCH_ROLL)
     @fang_reads = script_reads(MOVE_EFFECTS_SCRIPT, FANG_ROLLS)
+    @fang_flinch_reads = (0...@fang_reads.size).select { |index| index % 2 == 1 }.map { |index| @fang_reads[index] }
+    @flinch_classes = FLINCH_CLASSES.map { |name| Object.const_get(name) }
     @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
     @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
     @uproar_reads = script_reads(BATTLER_SCRIPT, UPROAR_TURN).concat(script_reads(ROUND_SCRIPT, UPROAR_ROUND))
@@ -555,9 +562,19 @@ module ZAbilities
     FANG_CLASSES.include?(move.class.name)
   end
 
-  def self.doubled_chance(move, user)
+  def self.flinch_class?(move)
+    @flinch_classes.any? { |flinching| move.is_a?(flinching) }
+  end
+
+  def self.rainbow_doubles?(move, user, flinch)
+    user.pbOwnSide.effects[PBEffects::Rainbow] > 0 && move.function != SECRET_POWER &&
+      !(flinch && user.hasWorkingAbility(:SERENEGRACE))
+  end
+
+  def self.doubled_chance(move, user, flinch)
     chance = move.addlEffect
-    chance *= SERENE_GRACE_FACTOR if user.hasWorkingAbility(:SERENEGRACE) || user.pbOwnSide.effects[PBEffects::Rainbow] > 0
+    chance *= SERENE_GRACE_FACTOR if user.hasWorkingAbility(:SERENEGRACE)
+    chance *= RAINBOW_FACTOR if rainbow_doubles?(move, user, flinch)
     chance
   end
 
@@ -565,9 +582,9 @@ module ZAbilities
     against? && read?(@fang_reads, frame)
   end
 
-  def self.fang_roll
+  def self.fang_roll(frame)
     move, user, _ = @against.last
-    yield(FANG_ODDS) < doubled_chance(move, user) ? 0 : 1
+    yield(FANG_ODDS) < doubled_chance(move, user, read?(@fang_flinch_reads, frame)) ? 0 : 1
   end
 
   def self.against_roll(odds, frame)
@@ -577,6 +594,8 @@ module ZAbilities
       return 0 if fang?(move)
       roll = yield
       return roll / SERENE_GRACE_FACTOR if move.function == SECRET_POWER && user.hasWorkingAbility(:SERENEGRACE)
+      serene = user.hasWorkingAbility(:SERENEGRACE)
+      return roll / RAINBOW_FACTOR if serene && rainbow_doubles?(move, user, flinch_class?(move))
       return roll
     end
     return yield unless read?(@flinch_reads, frame)
@@ -2016,7 +2035,7 @@ module ZAbilities
           return ZAbilities.shed_skin_roll { |odds| z_abilities_random(odds) }
         end
         if x == ZAbilities::FANG_SIDES && ZAbilities.fang_read?(caller[0].to_s)
-          return ZAbilities.fang_roll { |odds| z_abilities_random(odds) }
+          return ZAbilities.fang_roll(caller[0].to_s) { |odds| z_abilities_random(odds) }
         end
         return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
         ZAbilities.against_roll(x, caller[0].to_s) { z_abilities_random(ZAbilities.critical_odds(x)) }
@@ -2133,7 +2152,7 @@ module ZAbilities
 
       alias_method :z_abilities_speed, :pbSpeed
       def pbSpeed
-        ZAbilities.paralysed_speed(self, z_abilities_speed)
+        ZAbilities.paralysed_speed(self, ZOfficial.swamped_speed(self) { z_abilities_speed })
       end
 
       alias_method :z_abilities_item, :item
@@ -2197,6 +2216,7 @@ module ZAbilities
 
       alias_method :z_abilities_has_type, :pbHasType?
       def pbHasType?(type)
+        return true if ZOfficial.stab_forcing?(self) && ZOfficial.stab_read?(caller[0].to_s)
         return false if type == :ICE && ZAbilities.hail_defense_read?(caller[0].to_s)
         return false if ZOfficial.corroding?(type) && ZOfficial.corroded?(caller[0].to_s)
         return ZAbilities.only_type?(self, type) if ZOfficial.camouflage_read?(caller[0].to_s)
