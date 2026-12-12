@@ -91,16 +91,6 @@ The admin series form tells an admin of a finished series "Only the rules can st
 
 **Touches:** `pkmn/site/src/pages/admin-series.tsx`
 
-### pkmn/games/z: Eviolite still boosts species whose only evolutions the package blocks
-
-The package blocks evolutions out of official Gen 1–7 at `pbCheckEvolutionEx` and leaves Z's evolution data as shipped ([Package Design → Evolutions](../pkmn/games/z/explanation/package-design.md#evolutions)). Eviolite and Super Eviolite read that data directly (`082_PokeBattle_Move.rb:792`, `1330`, `1341`; `080_PokeBattle_Battler.rb:814`: "has an evolution that itself evolves"), so a Pokémon whose only evolutions are now blocked (Primeape, Ursaring, Bisharp and the like) still gets the boost, which official Gen 7 does not give. Found by the validator of the evolution block; not seen in game.
-
-**Do:**
-- [ ] Confirm in game that a Primeape holding Eviolite gets the boost under the package.
-- [ ] Make the Eviolite checks see only the evolutions the package allows, reusing `ZEvolution.official?`, and extend `z check evolutions` to cover them.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
-
 ### pkmn/site: hold series 1's rules as settings
 
 Series 2's rules are settings the site holds as data, edited by admins and drawn on the series page ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series), "Settings"); series 1 has none, so its page shows only the written rulebook and its league reads constants in `shared/league.ts`. Convert series 1's rulebook ([Series 1 Rules](../pkmn/series/1/reference/rules.md)) into the same settings (owner, 2026-12-11), to be taken up once the series 2 idea is done.

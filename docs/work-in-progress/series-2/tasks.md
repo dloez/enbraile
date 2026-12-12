@@ -40,6 +40,25 @@ Schooling, Shields Down, RKS System and Battle Bond work in the game as in Gen 7
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 **After:** Add the official abilities that act on a knockout, copy or flee
 
+## Close what still cannot match official Gen 7
+
+Everything the game plays is to match the official Gen 7 data (owner, 2026-12-11 and 2026-12-12), and Package Design lists what still does not ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)): Comatose is not hurt by Nightmare or Bad Dreams, is not announced on switch-in and is still changed by Gastro Acid, Skill Swap, Role Play, Entrainment, Simple Beam, Worry Seed and Trace; Battery multiplies by 1.3, not 5325/4096; Stench adds its flinch to Double Iron Bash; Metronome still picks moves outside the official Gen 1–7 ones; Eviolite and Super Eviolite still boost a species whose only evolutions the package blocks (Z's `082_PokeBattle_Move.rb:792`, `1330`, `1341`; `080_PokeBattle_Battler.rb:814`).
+
+**Do:**
+- [ ] Take each item of What Still Cannot Match as it stands when this entry is taken, those above and any added since, and make the game match official Gen 7; the Eviolite checks see only the evolutions the package allows (`ZEvolution.official?`).
+- [ ] Add a `z check` case for each, in `abilities`, `evolutions` or `random-pools` as it fits, and empty the list in Package Design of what was closed.
+- [ ] Queue, unanswered, any item that cannot be closed without a decision.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`, `z check evolutions`, `z check random-pools` and `z check official`.
+- Human-run: none.
+- Reuse: `ZAbilities` and the `abilities` check's in-memory battle; `ZEvolution.official?`; the pools' move test (`ruby/z_random.rb`).
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**After:** Add the official abilities that change form
+
 ## Build each player's game on the site
 
 The site builds each player's zip with their own key and serves it from the series page; an admin can revoke a key ([Discovery → The Package's Build](discovery.md#the-packages-build)).
@@ -316,4 +335,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item
+**After:** Add the official abilities that act on a knockout, copy or flee; Add the official abilities that change form; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Close what still cannot match official Gen 7
