@@ -53,6 +53,7 @@ module ZOfficial
   FURY_CUTTER_DOUBLINGS = 2
   FURY_CUTTER_MAX = 160
   PRESENT_POWERS = {90 => 40, 140 => 80, 200 => 120}
+  HIDDEN_POWER_STATS = [:HP, :ATTACK, :DEFENSE, :SPEED, :SPATK, :SPDEF]
 
   @species = {}
   @moves = {}
@@ -61,6 +62,8 @@ module ZOfficial
   @minimize_moves = {}
   @thaws_target_moves = {}
   @fail_mimic_moves = {}
+  @hidden_power_types = []
+  @hidden_power_stats = []
   @type_lock_reads = []
   @camouflage_reads = []
   @type_changing = []
@@ -169,6 +172,8 @@ module ZOfficial
     ZOfficialData::MINIMIZE_MOVES.each { |name| @minimize_moves[constant(PBMoves, name)] = true }
     ZOfficialData::THAWS_TARGET_MOVES.each { |name| @thaws_target_moves[constant(PBMoves, name)] = true }
     ZOfficialData::FAIL_MIMIC_MOVES.each { |name| @fail_mimic_moves[constant(PBMoves, name)] = true }
+    @hidden_power_types = ZOfficialData::HIDDEN_POWER_TYPES.map { |name| constant(PBTypes, name) }
+    @hidden_power_stats = HIDDEN_POWER_STATS.map { |name| constant(PBStats, name) }
     @type_lock_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, TYPE_LOCK_READS)
     @camouflage_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, CAMOUFLAGE_READ)
     @thaw_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, THAW_READ)
@@ -852,7 +857,24 @@ module ZOfficial
     end
   end
 
+  def self.hidden_power(iv)
+    index = 0
+    @hidden_power_stats.each_with_index { |stat, bit| index |= (iv[stat] & 1) << bit }
+    [@hidden_power_types[index], PBMoveData.new(constant(PBMoves, :HIDDENPOWER)).basedamage]
+  end
+
   def self.install_power_hooks
+    Object.class_eval do
+      def pbHiddenPower(iv)
+        ZOfficial.hidden_power(iv)
+      end
+      private :pbHiddenPower
+    end
+    PokeBattle_Move_090.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        basedmg
+      end
+    end
     PokeBattle_Battler.class_eval do
       attr_accessor :z_official_round_raised
     end

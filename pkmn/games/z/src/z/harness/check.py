@@ -582,6 +582,8 @@ MOVE_FURY_CUTTER = (4, 160)
 MOVE_PRESENT_ROLLS = 10
 MOVE_PRESENT = ((2, None), (6, 40), (9, 80), (10, 120))
 MOVE_MAGNITUDE_POWER = 110
+MOVE_HIDDEN_POWER_ATTACK = (400, 100)
+MOVE_HIDDEN_POWER_IV = 30
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5261,6 +5263,21 @@ results["MAGNITUDE"] = {
   "dig_grassy" => shake.call(true, true, false),
   "grassy_technician" => shake.call(true, false, true)
 }
+hiding = battle.call(snorlax, level)
+hider, hidden = hiding.battlers[0], hiding.battlers[1]
+hider.attack, hider.spatk = {hidden_power_attack}
+hidden_stats = [:HP, :ATTACK, :DEFENSE, :SPEED, :SPATK, :SPDEF].map { |name| getConst(PBStats, name) }
+results["HIDDEN_POWER"] = (0...(1 << hidden_stats.length)).map do |index|
+  ivs = Array.new(hidden_stats.length, 0)
+  hidden_stats.each_with_index { |stat, bit| ivs[stat] = {hidden_power_iv} + ((index >> bit) & 1) }
+  ivs.each_with_index { |value, stat| hider.iv[stat] = value }
+  chosen = made_move.call(hiding, :HIDDENPOWER)
+  type = chosen.pbModifyType(chosen.type, hider, hidden)
+  power = chosen.pbBaseDamage(chosen.basedamage, hider, hidden)
+  shown = pbHiddenPower(ivs)
+  [getConstantName(PBTypes, type), power, chosen.instance_variable_get(:@category),
+   getConstantName(PBTypes, shown[0]), shown[1]]
+end
 results
 """,
 ]
@@ -7586,6 +7603,31 @@ def check_move_magnitude(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_hidden_power(result: CheckResult, read: dict[str, Any]) -> None:
+    data = official_data()
+    (move,) = [m for m in data["moves"] if m["move"] == "HIDDENPOWER"]
+    types = data["hidden_power_types"]
+    got = read["HIDDEN_POWER"]
+    wrong = [
+        index
+        for index, (played, power, category, shown, shown_power) in enumerate(got)
+        if played != types[index]
+        or shown != types[index]
+        or power != move["power"]
+        or shown_power != move["power"]
+        or category != move["category"]
+    ]
+    played = sorted({entry[0] for entry in got})
+    result.expect(
+        len(got) == len(types) and not wrong,
+        f"Hidden Power at the {len(got)} patterns of the IVs' low bits, with Attack "
+        f"{MOVE_HIDDEN_POWER_ATTACK[0]} over Special Attack {MOVE_HIDDEN_POWER_ATTACK[1]}: "
+        f"{len(wrong)} off @pkmn/dex's type, power {move['power']} or category "
+        f"{move['category']}, in battle or as the screens show it (patterns {wrong[:5]}); "
+        f"{len(played)} types played: {', '.join(played)}",
+    )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7635,6 +7677,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{fury_cutter_uses}", str(MOVE_FURY_CUTTER_USES))
             .replace("{present_rolls}", str(MOVE_PRESENT_ROLLS))
             .replace("{magnitude_power}", str(MOVE_MAGNITUDE_POWER))
+            .replace("{hidden_power_attack}", ", ".join(str(n) for n in MOVE_HIDDEN_POWER_ATTACK))
+            .replace("{hidden_power_iv}", str(MOVE_HIDDEN_POWER_IV))
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -7726,6 +7770,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_fury_cutter(result, read)
     check_move_present(result, read)
     check_move_magnitude(result, read)
+    check_move_hidden_power(result, read)
 
 
 NUZLOCKE_SOURCE = """

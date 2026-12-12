@@ -125,6 +125,7 @@ def official_source() -> bytes:
     lines += [f"  PRESSURE_MOVES = {ruby_literal(data['pressure_moves'])}"]
     lines += [f"  SIDE_BOUNCED_MOVES = {ruby_literal(data['side_bounced_moves'])}"]
     lines += [f"  KLUTZ_ITEMS = {ruby_literal(data['klutz_items'])}"]
+    lines += [f"  HIDDEN_POWER_TYPES = {ruby_literal(data['hidden_power_types'])}"]
     flags = [[flag, names] for flag, names in data["ability_flags"].items()]
     lines += [f"  ABILITY_FLAGS = {ruby_literal(flags)}", "  MOVES = ["]
     lines += [f"    {ruby_literal(row)}," for row in moves]

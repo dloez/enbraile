@@ -33,6 +33,7 @@ SHOWDOWN_FORMS = {"minior-red-meteor": "minior-meteor"}
 SHOWDOWN_SLOTS = {"0": (1, False), "1": (2, False), "H": (3, True)}
 SHOWDOWN_READER = """
 const dex = require(process.argv[1]).Dex.forGen(7);
+const HIDDEN_POWER_STATS = ["hp", "atk", "def", "spe", "spa", "spd"];
 const asked = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const species = {};
 for (const names of asked) {
@@ -102,9 +103,15 @@ const klutz = dex.items
   .all()
   .filter((entry) => entry.num > 0 && entry.ignoreKlutz)
   .map((entry) => ({name: entry.name, gen: entry.gen}));
+const hiddenPower = [];
+for (let index = 0; index < 64; index++) {
+  const ivs = {};
+  HIDDEN_POWER_STATS.forEach((stat, bit) => { ivs[stat] = (index >> bit) & 1; });
+  hiddenPower.push(dex.getHiddenPower(ivs).type);
+}
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1224,6 +1231,10 @@ def build_flagged(
             f"{len(flags[flag])} abilities flagged {flag}: {', '.join(flags[flag])}; "
             f"Z lacks: {', '.join(lacked)}"
         )
+    z_types = {data["InternalName"] for _, data in parse_pbs(pbs / "types.txt")}
+    hidden_power = [showdown_id(name).upper() for name in showdown["hiddenPower"]]
+    unresolved += [f"Hidden Power type {name}" for name in sorted(set(hidden_power) - z_types)]
+    report(f"Hidden Power's types by the low bits of the IVs: {', '.join(hidden_power)}")
     if unresolved:
         raise OfficialDataError(f"unresolved: @pkmn/dex flagged {', '.join(unresolved)}")
     return {
@@ -1240,6 +1251,7 @@ def build_flagged(
         "pressure_moves": pressure,
         "side_bounced_moves": bounced,
         "klutz_items": klutz,
+        "hidden_power_types": hidden_power,
         "ability_flags": flags,
     }
 
@@ -1336,6 +1348,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "pressure_moves": {json.dumps(data["pressure_moves"])},\n'
         f' "side_bounced_moves": {json.dumps(data["side_bounced_moves"])},\n'
         f' "klutz_items": {json.dumps(data["klutz_items"])},\n'
+        f' "hidden_power_types": {json.dumps(data["hidden_power_types"])},\n'
         f' "ability_flags": {json.dumps(data["ability_flags"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
         f' "legendaries": {json.dumps(data["legendaries"])}\n}}\n'
