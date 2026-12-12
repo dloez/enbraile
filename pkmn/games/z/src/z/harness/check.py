@@ -306,6 +306,13 @@ ABILITY_FLINCH_MARGIN = 0.05
 ABILITY_WEATHERS = ("PRIMORDIALSEA", "DESOLATELAND")
 ABILITY_DOUBLE_HIT = "DOUBLEKICK"
 ABILITY_FLINCH_MOVE = "DOUBLEIRONBASH"
+ABILITY_DAMAGE_MARGIN = 0.05
+ABILITY_BATTERY = 1.3
+ABILITY_STAKEOUT = 2
+ABILITY_GRASS_PELT = 1.5
+ABILITY_PRISM_ARMOR = 0.75
+ABILITY_SHADOW_SHIELD = 0.5
+ABILITY_ASLEEP_DOUBLE = 2
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -2391,6 +2398,177 @@ results["SYMBIOSIS"] = [true, false].map do |held|
   made.battlers[0].pbConsumeItem
   [made.battlers[0].item == item.call(:LEFTOVERS), made.battlers[2].item, $z_check_log.dup]
 end
+steady = lambda do |species, levels|
+  made = battle.call(species, levels)
+  def made.pbRandom(x)
+    x - 1
+  end
+  made.battlers.each { |battler| battler.turncount = 1 }
+  made
+end
+damage = lambda do |made, user, move, target|
+  PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).pbCalcDamage(made.battlers[user], made.battlers[target])
+end
+fresh = lambda do |made|
+  made.battlers.each do |battler|
+    battler.hp = battler.totalhp
+    battler.status = 0
+    battler.statusCount = 0
+    [PBStats::ATTACK, PBStats::DEFENSE, PBStats::SPEED, PBStats::SPATK, PBStats::SPDEF].each { |stat| battler.stages[stat] = 0 }
+  end
+  $z_check_log = []
+end
+lost = lambda { |made, index| made.battlers[index].totalhp - made.battlers[index].hp }
+strong = [100, 50, 100, 50]
+made = steady.call(snorlax, strong)
+results["BATTERY"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[2].ability = held ? ability.call(:BATTERY) : 0
+  [damage.call(made, 0, :PSYCHIC, 1), damage.call(made, 0, :BODYSLAM, 1), damage.call(made, 2, :PSYCHIC, 1)]
+end
+made = steady.call(snorlax, strong)
+results["STAKEOUT"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[0].ability = held ? ability.call(:STAKEOUT) : 0
+  made.battlers[1].turncount = 0
+  read = [damage.call(made, 0, :BODYSLAM, 1), damage.call(made, 0, :PSYCHIC, 1)]
+  made.battlers[1].turncount = 1
+  read.push(damage.call(made, 0, :BODYSLAM, 1))
+end
+made = steady.call(snorlax, strong)
+results["GRASSPELT"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:GRASSPELT) : 0
+  made.field.effects[PBEffects::GrassyTerrain] = 5
+  read = [damage.call(made, 0, :BODYSLAM, 1), damage.call(made, 0, :PSYCHIC, 1)]
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read.push(damage.call(made, 0, :BODYSLAM, 1))
+  made.battlers[0].ability = 0
+  made.field.effects[PBEffects::GrassyTerrain] = 0
+  read.push(damage.call(made, 0, :BODYSLAM, 1))
+end
+made = steady.call(snorlax, strong)
+results["PRISMARMOR"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:PRISMARMOR) : 0
+  read = [damage.call(made, 0, :KARATECHOP, 1), damage.call(made, 0, :BODYSLAM, 1)]
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read.push(damage.call(made, 0, :KARATECHOP, 1))
+end
+made = steady.call(snorlax, strong)
+results["SHADOWSHIELD"] = [true, false].map do |held|
+  made.battlers.each { |battler| battler.ability = 0 }
+  made.battlers[1].ability = held ? ability.call(:SHADOWSHIELD) : 0
+  read = [damage.call(made, 0, :BODYSLAM, 1)]
+  made.battlers[1].hp -= 1
+  read.push(damage.call(made, 0, :BODYSLAM, 1))
+  made.battlers[1].hp += 1
+  made.battlers[0].ability = ability.call(:MOLDBREAKER)
+  read.push(damage.call(made, 0, :BODYSLAM, 1))
+end
+results["FULLMETALBODY"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[0]
+  holder.ability = held ? ability.call(:FULLMETALBODY) : 0
+  read = []
+  fresh.call(made)
+  use.call(made, 1, :GROWL, -1)
+  read.push(holder.stages[PBStats::ATTACK])
+  fresh.call(made)
+  made.battlers[1].ability = ability.call(:MOLDBREAKER)
+  use.call(made, 1, :GROWL, -1)
+  read.push(holder.stages[PBStats::ATTACK])
+  fresh.call(made)
+  made.battlers[1].ability = ability.call(:INTIMIDATE)
+  holder.pbReduceAttackStatIntimidate(made.battlers[1])
+  read.push(holder.stages[PBStats::ATTACK])
+  made.battlers[1].ability = 0
+  fresh.call(made)
+  use.call(made, 1, :TICKLE, 0)
+  read.push(holder.stages[PBStats::ATTACK], holder.stages[PBStats::DEFENSE])
+  fresh.call(made)
+  use.call(made, 0, :SUPERPOWER, 1)
+  read.push(holder.stages[PBStats::ATTACK])
+  read.push($z_check_log.dup)
+end
+results["TANGLINGHAIR"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  made.battlers[1].ability = held ? ability.call(:TANGLINGHAIR) : 0
+  fresh.call(made)
+  use.call(made, 0, :TACKLE, 1)
+  contact = made.battlers[0].stages[PBStats::SPEED]
+  log = $z_check_log.dup
+  fresh.call(made)
+  use.call(made, 0, :WATERGUN, 1)
+  [contact, made.battlers[0].stages[PBStats::SPEED], log]
+end
+results["LONGREACH"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:LONGREACH) : 0
+  made.battlers[1].ability = ability.call(:GOOEY)
+  fresh.call(made)
+  use.call(made, 0, :TACKLE, 1)
+  move = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+  [made.battlers[0].stages[PBStats::SPEED], lost.call(made, 1), move.isContactMove?, $z_check_log.dup]
+end
+results["DAZZLING"] = [true, false].map do |held|
+  made = steady.call(snorlax, level)
+  made.battlers[0].ability = held ? ability.call(:DAZZLING) : 0
+  read = []
+  [[1, :QUICKATTACK, 0], [1, :QUICKATTACK, 2], [1, :TACKLE, 0], [2, :QUICKATTACK, 0]].each do |user, move, target|
+    fresh.call(made)
+    use.call(made, user, move, target)
+    read.push(lost.call(made, target))
+  end
+  fresh.call(made)
+  made.battlers[1].ability = ability.call(:MOLDBREAKER)
+  use.call(made, 1, :QUICKATTACK, 0)
+  read.push(lost.call(made, 0))
+  fresh.call(made)
+  made.battlers[1].ability = 0
+  use.call(made, 1, :QUICKATTACK, 0)
+  read.push($z_check_log.dup)
+end
+results["COMATOSE"] = [true, false].map do |held|
+  made = steady.call([:MACHOP, :SNORLAX, :SNORLAX, :SNORLAX], [100, 100, 50, 50])
+  holder = made.battlers[0]
+  holder.ability = held ? ability.call(:COMATOSE) : 0
+  read = {}
+  [:THUNDERWAVE, :SPORE, :TOXIC].each do |move|
+    fresh.call(made)
+    use.call(made, 1, move, 0)
+    read[move.to_s] = holder.status
+  end
+  fresh.call(made)
+  holder.hp = holder.totalhp / 2
+  use.call(made, 0, :REST, -1)
+  read["REST"] = [holder.status, holder.hp == holder.totalhp]
+  fresh.call(made)
+  use.call(made, 0, :SNORE, 1)
+  read["SNORE"] = lost.call(made, 1)
+  fresh.call(made)
+  holder.moves[0] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :SLEEPTALK)))
+  (1..3).each { |slot| holder.moves[slot] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE))) }
+  use.call(made, 0, :SLEEPTALK, -1)
+  read["SLEEPTALK"] = lost.call(made, 1) + lost.call(made, 3)
+  fresh.call(made)
+  use.call(made, 1, :DREAMEATER, 0)
+  read["DREAMEATER"] = lost.call(made, 0)
+  fresh.call(made)
+  [:HEX, :WAKEUPSLAP].each do |move|
+    read[move.to_s] = [damage.call(made, 1, move, 0)]
+    holder.ability = 0
+    read[move.to_s].push(damage.call(made, 1, move, 0))
+    holder.ability = held ? ability.call(:COMATOSE) : 0
+  end
+  use.call(made, 3, :WAKEUPSLAP, 0)
+  read["woken"] = [holder.status, holder.hasWorkingAbility(:COMATOSE)]
+  fresh.call(made)
+  use.call(made, 0, :TACKLE, 1)
+  read["moves"] = lost.call(made, 1)
+  read["log"] = $z_check_log.dup
+  read
+end
 bash = lambda do |move, uses, roll|
   made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
   target = made.battlers[1]
@@ -2425,7 +2603,7 @@ results["registered"] = ZOfficialData::ADDED_ABILITIES.map do |name, id, text, d
 end
 results["max_value"] = PBAbilities.maxValue
 results["unnamed"] = ((ZOfficialData::ADDED_ABILITIES.map { |row| row[1] }.min)..PBAbilities.maxValue).select { |id| PBAbilities.getName(id).to_s == "" }
-results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS]
+results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS, PBStatuses::POISON]
 results["items"] = [item.call(:LEFTOVERS)]
 results
 """
@@ -2450,7 +2628,7 @@ def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:
 
 
 def check_ability_effects(result: CheckResult, read: dict[str, Any]) -> None:
-    sleep, paralysis = read["statuses"]
+    sleep, paralysis, _ = read["statuses"]
     (leftovers,) = read["items"]
     for name in ABILITY_WEATHERS:
         (set_, damage, kept, after, log), (control_set, control_damage, *_) = read[name]
@@ -2500,6 +2678,113 @@ def check_ability_effects(result: CheckResult, read: dict[str, Any]) -> None:
             f"{name}: Leftovers passed {taken}, its holder keeps {left} "
             f"(without it {control_taken}, {control_left}): {' / '.join(log)}",
         )
+
+
+def scaled(value: int, base: int, factor: float) -> bool:
+    return base > 0 and abs(value / base - factor) <= ABILITY_DAMAGE_MARGIN
+
+
+def check_ability_damage(result: CheckResult, read: dict[str, Any]) -> None:
+    (special, physical, own), (plain, plain_physical, plain_own) = read["BATTERY"]
+    result.expect(
+        scaled(special, plain, ABILITY_BATTERY) and physical == plain_physical and own == plain_own,
+        f"BATTERY on the ally: Psychic {special} (without it {plain}), Body Slam {physical} "
+        f"({plain_physical}), the holder's own Psychic {own} ({plain_own})",
+    )
+    (switched, switched_special, stayed), (plain, plain_special, plain_stayed) = read["STAKEOUT"]
+    result.expect(
+        scaled(switched, stayed, ABILITY_STAKEOUT)
+        and scaled(switched_special, plain_special, ABILITY_STAKEOUT)
+        and plain == plain_stayed
+        and stayed == plain_stayed,
+        f"STAKEOUT: Body Slam on a foe switched in this round {switched}, Psychic {switched_special}, "
+        f"on one that was not {stayed} (without it {plain}, {plain_special}, {plain_stayed})",
+    )
+    held, plain_read = read["GRASSPELT"]
+    terrain, special, breaker, bare = held
+    plain, plain_special, plain_breaker, plain_bare = plain_read
+    result.expect(
+        scaled(plain, terrain, ABILITY_GRASS_PELT)
+        and special == plain_special
+        and breaker == plain_breaker
+        and bare == plain_bare,
+        f"GRASSPELT under Grassy Terrain: Body Slam {terrain} (without it {plain}), Psychic {special} "
+        f"({plain_special}), from Mold Breaker {breaker} ({plain_breaker}), with no terrain {bare} ({plain_bare})",
+    )
+    (strong, neutral, breaker), (plain, plain_neutral, plain_breaker) = read["PRISMARMOR"]
+    result.expect(
+        scaled(strong, plain, ABILITY_PRISM_ARMOR)
+        and neutral == plain_neutral
+        and scaled(breaker, plain_breaker, ABILITY_PRISM_ARMOR),
+        f"PRISMARMOR: super-effective Karate Chop {strong} (without it {plain}), Body Slam {neutral} "
+        f"({plain_neutral}), Karate Chop from Mold Breaker {breaker} ({plain_breaker})",
+    )
+    (full, hurt, breaker), (plain, plain_hurt, plain_breaker) = read["SHADOWSHIELD"]
+    result.expect(
+        scaled(full, plain, ABILITY_SHADOW_SHIELD)
+        and hurt == plain_hurt
+        and scaled(breaker, plain_breaker, ABILITY_SHADOW_SHIELD),
+        f"SHADOWSHIELD: Body Slam at full HP {full} (without it {plain}), one HP short {hurt} "
+        f"({plain_hurt}), from Mold Breaker {breaker} ({plain_breaker})",
+    )
+
+
+def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep, paralysis, poison = read["statuses"]
+    held, plain = read["FULLMETALBODY"]
+    result.expect(
+        held[:6] == [0, 0, 0, 0, 0, -1] and plain[:6] == [-1, -1, -1, -1, -1, -1],
+        f"FULLMETALBODY: Attack after Growl {held[0]}, Growl from Mold Breaker {held[1]}, Intimidate {held[2]}, "
+        f"Attack and Defense after Tickle {held[3]} and {held[4]}, its own Superpower {held[5]} "
+        f"(without it {plain[:6]}): {' / '.join(held[6])}",
+    )
+    (contact, other, log), (plain_contact, plain_other, _) = read["TANGLINGHAIR"]
+    result.expect(
+        contact == -1 and other == 0 and plain_contact == 0 and plain_other == 0,
+        f"TANGLINGHAIR: the attacker's Speed after Tackle {contact}, after Water Gun {other} "
+        f"(without it {plain_contact}, {plain_other}): {' / '.join(log)}",
+    )
+    (speed, hit, contact, log), (plain_speed, plain_hit, plain_contact, _) = read["LONGREACH"]
+    result.expect(
+        speed == 0 and hit > 0 and plain_speed == -1 and contact and plain_contact,
+        f"LONGREACH: its Speed after Tackle on Gooey {speed}, damage {hit} (without it {plain_speed}, "
+        f"{plain_hit}); Tackle still a contact move outside its use {contact}: {' / '.join(log)}",
+    )
+    held, plain = read["DAZZLING"]
+    result.expect(
+        held[0] == 0
+        and held[1] == 0
+        and all(lost > 0 for lost in held[2:5])
+        and all(lost > 0 for lost in plain[:5]),
+        f"DAZZLING: the foe's Quick Attack on the holder {held[0]}, on its ally {held[1]}, Tackle {held[2]}, "
+        f"the ally's Quick Attack {held[3]}, Mold Breaker's Quick Attack {held[4]} "
+        f"(without it {plain[:5]}): {' / '.join(held[5])}",
+    )
+    held, plain = read["COMATOSE"]
+    statuses = [held[name] for name in ("THUNDERWAVE", "SPORE", "TOXIC")]
+    plain_statuses = [plain[name] for name in ("THUNDERWAVE", "SPORE", "TOXIC")]
+    result.expect(
+        statuses == [0, 0, 0]
+        and plain_statuses == [paralysis, sleep, poison]
+        and held["REST"] == [0, False]
+        and plain["REST"] == [sleep, True],
+        f"COMATOSE: status after Thunder Wave, Spore and Toxic {statuses} (without it {plain_statuses}); "
+        f"Rest leaves status and full HP {held['REST']} ({plain['REST']})",
+    )
+    result.expect(
+        all(held[name] > 0 for name in ("SNORE", "SLEEPTALK", "DREAMEATER", "moves"))
+        and all(plain[name] == 0 for name in ("SNORE", "SLEEPTALK", "DREAMEATER"))
+        and scaled(*held["HEX"], ABILITY_ASLEEP_DOUBLE)
+        and scaled(*held["WAKEUPSLAP"], ABILITY_ASLEEP_DOUBLE)
+        and plain["HEX"][0] == plain["HEX"][1]
+        and plain["WAKEUPSLAP"][0] == plain["WAKEUPSLAP"][1]
+        and held["woken"] == [0, True],
+        f"COMATOSE counted as asleep: Snore dealt {held['SNORE']}, Sleep Talk {held['SLEEPTALK']}, "
+        f"Dream Eater {held['DREAMEATER']} (without it {plain['SNORE']}, {plain['SLEEPTALK']}, "
+        f"{plain['DREAMEATER']}); Hex with and without it {held['HEX']}, Wake-Up Slap {held['WAKEUPSLAP']} "
+        f"(a Pokémon without it {plain['HEX']}, {plain['WAKEUPSLAP']}), after it status and ability {held['woken']}; "
+        f"its own Tackle dealt {held['moves']}: {' / '.join(held['log'])}",
+    )
 
 
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
@@ -2709,6 +2994,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     read = eval_json(session, source)
     check_ability_registry(result, read)
     check_ability_effects(result, read)
+    check_ability_damage(result, read)
+    check_ability_battle(result, read)
     check_ability_flinch(result, read)
 
 

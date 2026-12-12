@@ -246,26 +246,16 @@ ADDED_ABILITIES = frozenset(
 )
 ABSENT_ABILITIES = frozenset(
     {
-        "battery",
         "battle-bond",
         "beast-boost",
-        "comatose",
         "dancer",
-        "dazzling",
-        "full-metal-body",
-        "grass-pelt",
-        "long-reach",
         "power-construct",
         "power-of-alchemy",
-        "prism-armor",
         "rks-system",
         "receiver",
         "schooling",
-        "shadow-shield",
         "shields-down",
         "soul-heart",
-        "stakeout",
-        "tangling-hair",
         "wimp-out",
     }
 )

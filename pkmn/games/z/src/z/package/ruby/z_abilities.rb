@@ -4,9 +4,52 @@ module ZAbilities
     [:HARSHSUN, :DESOLATELAND, "¡El sol vuelve a brillar como siempre!"],
     [:STRONGWINDS, :DELTASTREAM, "¡Las misteriosas turbulencias han amainado!"]
   ]
+  TRIAGE_EXCLUDED = [:AQUARING, :GRASSYTERRAIN, :INGRAIN, :LEECHSEED, :PAINSPLIT, :PRESENT]
+  STATUS_CHECKS = [:pbCanSleep?, :pbCanPoison?, :pbCanBurn?, :pbCanParalyze?, :pbCanFreeze?,
+                   :pbCanCaduco?, :pbCanHemorragia?]
+  SILENT_STATUS_CHECKS = [:pbCanSleepYawn?, :pbCanPoisonSynchronize?, :pbCanPoisonSpikes?,
+                          :pbCanBurnSynchronize?, :pbCanParalyzeSynchronize?,
+                          :pbCanCaducoSynchronize?, :pbCanHemorragiaSynchronize?]
+  INTIMIDATES = [:pbReduceAttackStatIntimidate, :pbReduceSAttackStatIntimidate,
+                 :pbReduceAccuracyStatIntimidate]
+  DOUBLE_DROP_MOVES = ["PokeBattle_Move_04A", "PokeBattle_Move_13A"]
+  BATTERY_BOOST = 1.3
+  STAKEOUT_BOOST = 2
+  GRASS_PELT_BOOST = 1.5
+  PRISM_ARMOR_CUT = 0.75
+  SHADOW_SHIELD_CUT = 0.5
 
   @names = {}
   @descriptions = {}
+  @user = nil
+  @calc = nil
+  @drowsy = nil
+
+  class << self
+    attr_accessor :user, :calc, :drowsy
+  end
+
+  module MoveDamage
+    def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+      damagemult = super
+      partner = attacker.pbPartner
+      if pbIsSpecial?(@type) && !partner.equal?(attacker) && partner.hasWorkingAbility(:BATTERY)
+        damagemult = (damagemult * ZAbilities::BATTERY_BOOST).round
+      end
+      damagemult
+    end
+
+    def pbModifyDamage(finaldamagemult, attacker, opponent)
+      finaldamagemult = super
+      if opponent.hasWorkingAbility(:PRISMARMOR) && opponent.damagestate.typemod > 8
+        finaldamagemult = (finaldamagemult * ZAbilities::PRISM_ARMOR_CUT).round
+      end
+      if opponent.hasWorkingAbility(:SHADOWSHIELD) && opponent.hp == opponent.totalhp
+        finaldamagemult = (finaldamagemult * ZAbilities::SHADOW_SHIELD_CUT).round
+      end
+      finaldamagemult
+    end
+  end
 
   def self.install
     add_abilities
@@ -52,11 +95,269 @@ module ZAbilities
     end
   end
 
+  def self.ability_name(battler)
+    PBAbilities.getName(battler.ability)
+  end
+
+  def self.long_reach?
+    !@user.nil? && @user.hasWorkingAbility(:LONGREACH)
+  end
+
+  def self.attack_stat(battler, value)
+    return value if @calc.nil?
+    attacker, opponent = @calc
+    return value unless attacker.equal?(battler) && !opponent.equal?(battler)
+    return value unless battler.hasWorkingAbility(:STAKEOUT) && opponent.turncount == 0
+    value * STAKEOUT_BOOST
+  end
+
+  def self.defense_stat(battler, value)
+    return value if @calc.nil?
+    attacker, opponent = @calc
+    return value unless opponent.equal?(battler) && battler.hasWorkingAbility(:GRASSPELT)
+    return value unless battler.battle.field.effects[PBEffects::GrassyTerrain] > 0
+    return value if !attacker.equal?(battler) && attacker.hasMoldBreaker
+    (value * GRASS_PELT_BOOST).round
+  end
+
+  def self.drowsy?(battler)
+    @drowsy.equal?(battler) && battler.hasWorkingAbility(:COMATOSE)
+  end
+
+  def self.drowsy_during(battler)
+    previous = @drowsy
+    @drowsy = battler
+    begin
+      yield
+    ensure
+      @drowsy = previous
+    end
+  end
+
+  def self.comatose?(battler)
+    !battler.isFainted? && battler.hasWorkingAbility(:COMATOSE)
+  end
+
+  def self.metal_body?(battler, attacker)
+    return false if battler.isFainted? || (attacker && attacker.index == battler.index)
+    battler.hasWorkingAbility(:FULLMETALBODY)
+  end
+
+  def self.priority(move, user)
+    value = move.priority
+    if USENEWBATTLEMECHANICS
+      value += 1 if user.hasWorkingAbility(:PRANKSTER) && move.pbIsStatus?
+      value += 1 if user.hasWorkingAbility(:GALEWINGS) && isConst?(move.type, PBTypes, :FLYING)
+      if user.hasWorkingAbility(:TRIAGE) && move.isHealingMove? &&
+         !TRIAGE_EXCLUDED.any? { |name| isConst?(move.id, PBMoves, name) }
+        value += 3
+      end
+    end
+    value
+  end
+
+  def self.dazzling_holder(move, user, target)
+    return nil if user.effects[PBEffects::TwoTurnAttack] > 0
+    return nil unless user.pbIsOpposing?(target.index)
+    return nil if user.hasMoldBreaker || priority(move, user) <= 0
+    [target, target.pbPartner].find { |battler| battler.hasWorkingAbility(:DAZZLING) }
+  end
+
+  def self.tangling_hair(move, user, target, damage)
+    return unless damage > 0 && move.isContactMove?
+    return if user.hasWorkingItem(:PUNCHINGGLOVE) && move.isPunchingMove?
+    return if target.damagestate.substitute || !target.hasWorkingAbility(:TANGLINGHAIR, true)
+    user.pbReduceStatWithCause(PBStats::SPEED, 1, target, ability_name(target))
+  end
+
   def self.install_hooks
+    install_battle_hooks
+    install_move_hooks
+    install_battler_hooks
+    install_status_hooks
+    install_asleep_hooks
+    install_stat_drop_hooks
+  end
+
+  def self.install_battle_hooks
     PokeBattle_Battle.class_eval do
       alias_method :z_abilities_primordial_weather, :pbPrimordialWeather
       def pbPrimordialWeather
         ZAbilities.primal_weather_ended(self)
+      end
+    end
+  end
+
+  def self.install_move_hooks
+    PokeBattle_Move.class_eval do
+      alias_method :z_abilities_calc_damage, :pbCalcDamage
+      def pbCalcDamage(attacker, opponent, options = 0)
+        extend(ZAbilities::MoveDamage) unless is_a?(ZAbilities::MoveDamage)
+        previous = ZAbilities.calc
+        ZAbilities.calc = [attacker, opponent]
+        begin
+          z_abilities_calc_damage(attacker, opponent, options)
+        ensure
+          ZAbilities.calc = previous
+        end
+      end
+
+      alias_method :z_abilities_contact, :isContactMove?
+      def isContactMove?
+        return false if ZAbilities.long_reach?
+        z_abilities_contact
+      end
+    end
+  end
+
+  def self.install_battler_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_attack, :attack
+      def attack
+        ZAbilities.attack_stat(self, z_abilities_attack)
+      end
+
+      alias_method :z_abilities_spatk, :spatk
+      def spatk
+        ZAbilities.attack_stat(self, z_abilities_spatk)
+      end
+
+      alias_method :z_abilities_defense, :defense
+      def defense
+        ZAbilities.defense_stat(self, z_abilities_defense)
+      end
+
+      alias_method :z_abilities_status, :status
+      def status
+        value = z_abilities_status
+        return PBStatuses::SLEEP if value == 0 && ZAbilities.drowsy?(self)
+        value
+      end
+
+      alias_method :z_abilities_use_move, :pbUseMove
+      def pbUseMove(*args)
+        previous = ZAbilities.user
+        ZAbilities.user = self
+        begin
+          ZAbilities.drowsy_during(nil) { z_abilities_use_move(*args) }
+        ensure
+          ZAbilities.user = previous
+        end
+      end
+
+      alias_method :z_abilities_success_check, :pbSuccessCheck
+      def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        holder = ZAbilities.dazzling_holder(thismove, user, target)
+        if holder
+          @battle.pbDisplay("¡#{ZAbilities.ability_name(holder)} impidió el ataque!")
+          PBDebug.log("[Movimiento falló] #{ZAbilities.ability_name(holder)} de #{holder.pbThis} bloqueó el ataque")
+          return false
+        end
+        drowsy = thismove.function == 0xDE ? target : nil
+        ZAbilities.drowsy_during(drowsy) do
+          z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+        end
+      end
+
+      alias_method :z_abilities_dealing_damage, :pbEffectsOnDealingDamage
+      def pbEffectsOnDealingDamage(move, user, target, damage)
+        result = z_abilities_dealing_damage(move, user, target, damage)
+        ZAbilities.tangling_hair(move, user, target, damage)
+        result
+      end
+    end
+  end
+
+  def self.install_status_hooks
+    [[STATUS_CHECKS, true], [SILENT_STATUS_CHECKS, false]].each do |names, speaks|
+      names.each { |name| guard_status_check(name, speaks) }
+    end
+  end
+
+  def self.guard_status_check(name, speaks)
+    original = "z_abilities_#{name}"
+    PokeBattle_Battler.class_eval do
+      alias_method original, name
+      define_method(name) do |*args|
+        if ZAbilities.comatose?(self)
+          @battle.pbDisplay("No afecta a #{pbThis(true)}...") if speaks && args[1]
+          return false
+        end
+        send(original, *args)
+      end
+    end
+  end
+
+  def self.install_asleep_hooks
+    PokeBattle_Move_011.class_eval do
+      alias_method :z_abilities_move_failed, :pbMoveFailed
+      def pbMoveFailed(attacker, opponent)
+        ZAbilities.drowsy_during(attacker) { z_abilities_move_failed(attacker, opponent) }
+      end
+    end
+    PokeBattle_Move_0B4.class_eval do
+      alias_method :z_abilities_effect, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ZAbilities.drowsy_during(attacker) do
+          z_abilities_effect(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+      end
+    end
+    [PokeBattle_Move_07D, PokeBattle_Move_07F].each do |move_class|
+      move_class.class_eval do
+        alias_method :z_abilities_base_damage, :pbBaseDamage
+        def pbBaseDamage(basedmg, attacker, opponent)
+          ZAbilities.drowsy_during(opponent) { z_abilities_base_damage(basedmg, attacker, opponent) }
+        end
+      end
+    end
+  end
+
+  def self.install_stat_drop_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_can_reduce, :pbCanReduceStatStage?
+      def pbCanReduceStatStage?(stat, attacker = nil, showMessages = false, move = nil, moldbreaker = false,
+                                ignoreContrary = false)
+        if ZAbilities.metal_body?(self, attacker)
+          unless z_abilities_can_reduce(stat, attacker, false, move, moldbreaker, ignoreContrary)
+            return z_abilities_can_reduce(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
+          end
+          if showMessages
+            @battle.pbDisplay("¡#{ZAbilities.ability_name(self)} de #{pbThis} evita la pérdida de características!")
+          end
+          return false
+        end
+        z_abilities_can_reduce(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
+      end
+    end
+    INTIMIDATES.each do |name|
+      original = "z_abilities_#{name}"
+      PokeBattle_Battler.class_eval do
+        alias_method original, name
+        define_method(name) do |opponent|
+          if ZAbilities.metal_body?(self, opponent) && @effects[PBEffects::Substitute] == 0 &&
+             !opponent.hasWorkingAbility(:CONTRARY) && pbOwnSide.effects[PBEffects::Mist] == 0
+            @battle.pbDisplay("¡#{ZAbilities.ability_name(self)} de #{pbThis} hizo ineficaz " \
+                              "#{ZAbilities.ability_name(opponent)} de #{opponent.pbThis(true)}!")
+            return false
+          end
+          send(original, opponent)
+        end
+      end
+    end
+    DOUBLE_DROP_MOVES.each do |class_name|
+      Object.const_get(class_name).class_eval do
+        alias_method :z_abilities_effect, :pbEffect
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          if ZAbilities.metal_body?(opponent, attacker) &&
+             (opponent.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(attacker)) &&
+             opponent.pbOwnSide.effects[PBEffects::Mist] == 0
+            @battle.pbDisplay("¡#{ZAbilities.ability_name(opponent)} de #{opponent.pbThis} " \
+                              "evita la pérdida de características!")
+            return -1
+          end
+          z_abilities_effect(attacker, opponent, hitnum, alltargets, showanimation)
+        end
       end
     end
   end
