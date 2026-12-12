@@ -885,7 +885,7 @@ The pkmn site's home page shows one live feed across series, not a series' own: 
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
 - Human-run: two players react to a capture; the home page shows no feed while series 2 is a draft, and shows it once series 2 is started.
-- Reuse: the stored events.
+- Reuse: the stored events; `PlayerBadge` for each player, their generated avatar and never their initial ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)).
 - Neighbors: the pkmn site's home page.
 - Forbidden: none.
 
