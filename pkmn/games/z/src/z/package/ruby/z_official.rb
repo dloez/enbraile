@@ -15,6 +15,20 @@ module ZOfficial
   THAWING_MOVE = :SCALD
   CONTACT_FLAG = 0x01
   THAW_FLAG = 0x40
+  CORROSION_TEST = "attacker.hasWorkingAbility(:CORROSION) && opponent.status==0"
+  CORROSION_READS = [[CORROSION_TEST, -3, "class PokeBattle_Move_005"], [CORROSION_TEST, -19, "class PokeBattle_Move_005"],
+                     [CORROSION_TEST, -3, "class PokeBattle_Move_006"], [CORROSION_TEST, -19, "class PokeBattle_Move_006"],
+                     [CORROSION_TEST, -12, "class PokeBattle_Move_0BE"]]
+  POISON_TYPE_READ = [["if (pbHasType?(:POISON) || pbHasType?(:STEEL)) && !hasWorkingItem(:RINGTARGET)", -11,
+                       "def pbCanPoison?("]]
+  CORRODED_TYPES = [:POISON, :STEEL]
+  V_CREATE_READ = [["attacker.pbPartner.pbReduceHP((attacker.pbPartner.totalhp/16).floor,true)", -5,
+                    "class PokeBattle_Move_03D"]]
+  AFTER_TARGETS_READ = [["if !user.isFainted?", -1, "# Pokémon switching caused by Roar"]]
+  OHKO_ICE_ACCURACY = 20
+  DIG = 0xCA
+  SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
+  TERRAIN_HALF = 2048
 
   @species = {}
   @moves = {}
@@ -23,6 +37,12 @@ module ZOfficial
   @minimize_moves = {}
   @thaws_target_moves = {}
   @thaw_reads = []
+  @corrosion_reads = []
+  @poison_type_reads = []
+  @v_create_reads = []
+  @after_targets_reads = []
+  @corroding = []
+  @relic_pending = nil
   @patched_dex = nil
 
   def self.species
@@ -50,6 +70,7 @@ module ZOfficial
     load_flags
     load_effects
     install_hooks
+    install_effect_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -114,6 +135,77 @@ module ZOfficial
     ZOfficialData::MINIMIZE_MOVES.each { |name| @minimize_moves[constant(PBMoves, name)] = true }
     ZOfficialData::THAWS_TARGET_MOVES.each { |name| @thaws_target_moves[constant(PBMoves, name)] = true }
     @thaw_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, THAW_READ)
+    @corrosion_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, CORROSION_READS)
+    @poison_type_reads = ZAbilities.script_reads(ZAbilities::EFFECTS_SCRIPT, POISON_TYPE_READ)
+    @v_create_reads = ZAbilities.script_reads(ZAbilities::MOVE_EFFECTS_SCRIPT, V_CREATE_READ)
+    @after_targets_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, AFTER_TARGETS_READ)
+  end
+
+  def self.corrosion_read?(frame)
+    ZAbilities.read?(@corrosion_reads, frame)
+  end
+
+  def self.corroding_during(attacker)
+    @corroding.push(!attacker.nil? && attacker.hasWorkingAbility(:CORROSION))
+    begin
+      yield
+    ensure
+      @corroding.pop
+    end
+  end
+
+  def self.corroding?(type)
+    @corroding.last == true && CORRODED_TYPES.include?(type)
+  end
+
+  def self.corroded?(frame)
+    ZAbilities.read?(@poison_type_reads, frame)
+  end
+
+  def self.v_create_read?(frame)
+    ZAbilities.read?(@v_create_reads, frame)
+  end
+
+  def self.relic_hit(move, user)
+    @relic_pending = [move, user]
+  end
+
+  def self.relic_pending?
+    !@relic_pending.nil?
+  end
+
+  def self.after_targets(frame)
+    return unless ZAbilities.read?(@after_targets_reads, frame)
+    move, user = @relic_pending
+    @relic_pending = nil
+    move.z_official_after_hit(user, nil, nil)
+  end
+
+  def self.dark_void_fails?(move, user)
+    isConst?(move.id, PBMoves, :DARKVOID) && !isConst?(user.species, PBSpecies, :DARKRAI)
+  end
+
+  def self.semi_invulnerable?(battler)
+    battler.effects[PBEffects::SkyDrop] ||
+      SEMI_INVULNERABLE.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
+  end
+
+  def self.digging?(battler)
+    PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == DIG
+  end
+
+  def self.terrain_weakened?(battle, user, target)
+    battle.field.effects[PBEffects::GrassyTerrain] > 0 && !target.isAirborne?(user.hasMoldBreaker) &&
+      !semi_invulnerable?(target)
+  end
+
+  def self.ohko_accuracy(move, user)
+    return move.accuracy unless isConst?(move.id, PBMoves, :SHEERCOLD) && !user.pbHasType?(:ICE)
+    OHKO_ICE_ACCURACY
+  end
+
+  def self.ohko_immune?(move, user, target)
+    target.level > user.level || (isConst?(move.id, PBMoves, :SHEERCOLD) && target.pbHasType?(:ICE))
   end
 
   def self.minimize?(id)
@@ -308,6 +400,57 @@ module ZOfficial
       def initialize(battle, move)
         z_official_initialize(battle, move)
         ZOfficial.apply_struggle(self)
+      end
+    end
+  end
+
+  def self.install_effect_hooks
+    PokeBattle_Move_003.class_eval do
+      alias_method :z_official_start_use, :pbOnStartUse
+      def pbOnStartUse(attacker)
+        return z_official_start_use(attacker) unless ZOfficial.dark_void_fails?(self, attacker)
+        @battle.pbDisplay(_INTL("¡Pero falló!"))
+        false
+      end
+
+      alias_method :z_official_after_hit, :pbEffectAfterHit
+      def pbEffectAfterHit(attacker, opponent, turneffects)
+        return z_official_after_hit(attacker, opponent, turneffects) unless isConst?(@id, PBMoves, :RELICSONG)
+        ZOfficial.relic_hit(self, attacker)
+      end
+    end
+    PokeBattle_Move_070.class_eval do
+      def pbAccuracyCheck(attacker, opponent)
+        if !attacker.hasMoldBreaker && opponent.hasWorkingAbility(:STURDY)
+          @battle.pbDisplay(_INTL("¡{1} se está protegiendo con {2}!", opponent.pbThis,
+                                  PBAbilities.getName(opponent.ability)))
+          return false
+        end
+        if ZOfficial.ohko_immune?(self, attacker, opponent)
+          @battle.pbDisplay(_INTL("¡{1} no se vió afectado!", opponent.pbThis))
+          return false
+        end
+        return true if attacker.hasWorkingAbility(:NOGUARD) || opponent.hasWorkingAbility(:NOGUARD)
+        @battle.pbRandom(100) < ZOfficial.ohko_accuracy(self, attacker) + attacker.level - opponent.level
+      end
+    end
+    PokeBattle_Move_076.class_eval do
+      def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+        damagemult = super
+        return damagemult unless ZOfficial.terrain_weakened?(@battle, attacker, opponent)
+        (damagemult * ZOfficial::TERRAIN_HALF + ZAbilities::MODIFIER_BASE / 2) / ZAbilities::MODIFIER_BASE
+      end
+
+      def pbModifyDamage(damagemult, attacker, opponent)
+        return damagemult unless ZOfficial.digging?(opponent)
+        (damagemult * 2.0).round
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_is_fainted, :isFainted?
+      def isFainted?
+        ZOfficial.after_targets(caller[0].to_s) if ZOfficial.relic_pending?
+        z_official_is_fainted
       end
     end
   end

@@ -1951,6 +1951,7 @@ module ZAbilities
       def pbReduceHP(*args)
         frame = caller[0].to_s
         return 0 if ZAbilities.disguise_read?(frame)
+        return 0 if ZOfficial.v_create_read?(frame)
         return 0 if ZAbilities.ooze_guarded?(self, frame)
         args[0] = ZAbilities.burn_loss(self, ZAbilities.bad_dreams_loss(self, args[0], frame), frame)
         args[0] = ZAbilities.toxic_loss(self, ZAbilities.poison_loss(self, args[0], frame), frame)
@@ -2105,6 +2106,7 @@ module ZAbilities
       alias_method :z_abilities_has_working, :hasWorkingAbility
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
+        return false if ability == :CORROSION && ZOfficial.corrosion_read?(caller[0].to_s)
         return false if ability == :TRUANT && ZAbilities.truant_masked?(caller[0].to_s)
         if ability == :PICKUP && ZAbilities.pickup_read?(caller[0].to_s)
           ZAbilities.pickup(self) if z_abilities_has_working(ability, ignorefainted)
@@ -2189,6 +2191,7 @@ module ZAbilities
       alias_method :z_abilities_has_type, :pbHasType?
       def pbHasType?(type)
         return false if type == :ICE && ZAbilities.hail_defense_read?(caller[0].to_s)
+        return false if ZOfficial.corroding?(type) && ZOfficial.corroded?(caller[0].to_s)
         return z_abilities_has_type(type) unless ZAbilities.protean_holder?(self) &&
                                                  ZAbilities.protean_read?(caller[0].to_s)
         ZAbilities.only_type?(self, type)
@@ -2285,7 +2288,8 @@ module ZAbilities
           @battle.pbDisplay("No afecta a #{pbThis(true)}...") if speaks && args[1]
           return false
         end
-        send(original, *args)
+        next send(original, *args) unless name == :pbCanPoison?
+        ZOfficial.corroding_during(args[0]) { send(original, *args) }
       end
     end
   end

@@ -469,6 +469,11 @@ MOVE_THAW_CONTROLS = ("SURF", "WATERGUN")
 MOVE_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY")
 MOVE_CHARGING = ("FLY", "BOUNCE")
 ZS_OWN_TRAMPLING = ("PHANTOMFORCE",)
+MOVE_OHKO = ("FISSURE", "GUILLOTINE", "HORNDRILL", "SHEERCOLD")
+MOVE_SHEER_COLD_ACCURACY = 20
+MOVE_CORRODED = ("steel", "poison")
+MOVE_V_CREATE_DROPS = [0, -1, 0, -1, -1]
+MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_technician": 0.5}
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -4704,6 +4709,125 @@ results["THAW"] = ZOfficialData::THAWS_TARGET_MOVES.map { |name| name }.push({th
 end
 results
 """,
+    """
+results["move_poison_id"] = PBStatuses::POISON
+fixed = lambda do |species, levels, roll|
+  made = battle.call(species, levels)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.pbRandom(x)
+    [@z_check_roll, x - 1].min
+  end
+  made
+end
+typed = lambda { |battler, type| battler.type1 = battler.type2 = getConst(PBTypes, type) }
+slept = lambda { |made| [1, 3].map { |index| made.battlers[index].status == PBStatuses::SLEEP } }
+void = lambda do |user, setup|
+  made = fixed.call([user, :SNORLAX, :SNORLAX, :SNORLAX], level, 0)
+  setup.call(made) if setup
+  $z_check_log = []
+  use.call(made, 0, :DARKVOID, 1)
+  [slept.call(made)[0], made.battlers[0].status == PBStatuses::SLEEP, $z_check_log.include?("¡Pero falló!")]
+end
+results["DARK_VOID"] = {
+  "snorlax" => void.call(:SNORLAX, nil),
+  "darkrai" => void.call(:DARKRAI, nil),
+  "mega_darkrai" => void.call(:DARKRAI, lambda { |made| made.battlers[0].form = 1 }),
+  "bounced" => void.call(:DARKRAI, lambda { |made| made.battlers[1].ability = ability.call(:MAGICBOUNCE) })
+}
+relic = lambda do |setup|
+  made = steady.call([:MELOETTA, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  first, second = made.battlers[1], made.battlers[3]
+  [:defense, :spdef, :speed].each { |stat| second.send("#{stat}=", first.send(stat)) }
+  second.instance_variable_set(:@totalhp, first.totalhp)
+  second.hp = first.totalhp
+  setup.call(made) if setup
+  $z_check_log = []
+  use.call(made, 0, :RELICSONG, 1)
+  changes = $z_check_log.select { |line| line.include?("se ha transformado") }.size
+  [made.battlers[0].form, changes, lost.call(made, 1), lost.call(made, 3)]
+end
+results["RELIC_SONG"] = {
+  "both" => relic.call(nil),
+  "one" => relic.call(lambda { |made| made.battlers[3].hp = 0 }),
+  "sheer_force" => relic.call(lambda { |made| made.battlers[0].ability = ability.call(:SHEERFORCE) })
+}
+corrode = lambda do |move, corrosion, setup|
+  made = fixed.call(snorlax, level, 0)
+  made.battlers[0].ability = ability.call(:CORROSION) if corrosion
+  target = made.battlers[1]
+  setup.call(made, target)
+  use.call(made, 0, move, 1)
+  target.status == PBStatuses::POISON
+end
+steel = lambda { |made, target| typed.call(target, :STEEL) }
+corrosion_cases = {
+  "steel" => steel,
+  "poison" => lambda { |made, target| typed.call(target, :POISON) },
+  "safeguard" => lambda { |made, target| target.pbOwnSide.effects[PBEffects::Safeguard] = 5 },
+  "misty" => lambda { |made, target| made.field.effects[PBEffects::MistyTerrain] = 5 },
+  "immunity" => lambda { |made, target| target.ability = ability.call(:IMMUNITY) },
+  "comatose" => lambda { |made, target| target.ability = ability.call(:COMATOSE) },
+  "substitute" => lambda { |made, target| target.effects[PBEffects::Substitute] = target.totalhp }
+}
+results["CORROSION"] = [:TOXIC, :POISONPOWDER, :TWINEEDLE].map do |move|
+  cases = {}
+  corrosion_cases.each { |name, setup| cases[name] = corrode.call(move, true, setup) }
+  cases["steel_without"] = corrode.call(move, false, steel)
+  [move.to_s, format("%03X", PBMoveData.new(getConst(PBMoves, move)).function), cases]
+end
+made = fixed.call(snorlax, level, 0)
+$z_check_log = []
+use.call(made, 0, :VCREATE, 1)
+results["V_CREATE"] = [lost.call(made, 2), lost.call(made, 1), stages.call(made.battlers[0])]
+ohko = lambda do |move, roll, setup|
+  made = fixed.call(snorlax, level, roll)
+  setup.call(made) if setup
+  $z_check_log = []
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  [chosen.pbAccuracyCheck(made.battlers[0], made.battlers[1]), $z_check_log.size]
+end
+user_ice = lambda { |made| typed.call(made.battlers[0], :ICE) }
+guarded = lambda { |index| lambda { |made| made.battlers[index].ability = ability.call(:NOGUARD) } }
+results["OHKO"] = {ohko_moves}.map do |move|
+  accuracy = PBMoveData.new(getConst(PBMoves, move)).accuracy
+  cold = move == :SHEERCOLD
+  low = cold ? {sheer_cold_accuracy} : accuracy
+  cases = {
+    "below" => ohko.call(move, low - 1, nil),
+    "at" => ohko.call(move, low, nil),
+    "ice_below" => ohko.call(move, accuracy - 1, user_ice),
+    "ice_at" => ohko.call(move, accuracy, user_ice),
+    "no_guard_user" => ohko.call(move, 99, guarded.call(0)),
+    "no_guard_target" => ohko.call(move, 99, guarded.call(1)),
+    "no_guard_higher" => ohko.call(move, 0, lambda { |made| guarded.call(0).call(made); made.battlers[1].level = 51 }),
+    "no_guard_sturdy" => ohko.call(move, 0, lambda do |made|
+      guarded.call(0).call(made)
+      made.battlers[1].ability = ability.call(:STURDY)
+    end),
+    "ice_target" => ohko.call(move, 0, lambda { |made| typed.call(made.battlers[1], :ICE) }),
+    "ice_target_no_guard" => ohko.call(move, 0, lambda do |made|
+      guarded.call(0).call(made)
+      typed.call(made.battlers[1], :ICE)
+    end)
+  }
+  [move.to_s, accuracy, cases]
+end
+quaking = steady.call(snorlax, strong)
+quake = lambda do |grassy, dig, technician|
+  quaking.battlers[0].ability = technician ? ability.call(:TECHNICIAN) : 0
+  quaking.field.effects[PBEffects::GrassyTerrain] = grassy ? 5 : 0
+  quaking.battlers[1].effects[PBEffects::TwoTurnAttack] = dig ? getConst(PBMoves, :DIG) : 0
+  damage.call(quaking, 0, :EARTHQUAKE, 1)
+end
+results["EARTHQUAKE"] = {
+  "plain" => quake.call(false, false, false),
+  "grassy" => quake.call(true, false, false),
+  "dig" => quake.call(false, true, false),
+  "dig_grassy" => quake.call(true, true, false),
+  "grassy_technician" => quake.call(true, false, true)
+}
+results
+""",
 ]
 
 
@@ -6692,6 +6816,88 @@ def check_move_thaw(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_move_dark_void(result: CheckResult, read: dict[str, Any]) -> None:
+    void = read["DARK_VOID"]
+    wanted = {
+        "snorlax": [False, False, True],
+        "darkrai": [True, False, False],
+        "mega_darkrai": [True, False, False],
+        "bounced": [False, True, False],
+    }
+    result.expect(
+        void == wanted,
+        f"Dark Void: the first foe asleep, user asleep and '¡Pero falló!' for each user {void} (expected {wanted})",
+    )
+
+
+def check_move_relic_song(result: CheckResult, read: dict[str, Any]) -> None:
+    relic = read["RELIC_SONG"]
+    both_form, both_changes, first, second = relic["both"]
+    one_form, one_changes, *_ = relic["one"]
+    sheer_form, sheer_changes, *_ = relic["sheer_force"]
+    result.expect(
+        [both_form, both_changes, one_form, one_changes, sheer_form, sheer_changes]
+        == [1, 1, 1, 1, 0, 0]
+        and first == second > 0,
+        f"Relic Song: Meloetta's form and form changes after hitting both foes {both_form}, {both_changes} "
+        f"(damage {first} and {second}), one foe {one_form}, {one_changes}, with Sheer Force {sheer_form}, "
+        f"{sheer_changes} (expected one change after both hits, equal damage, none with Sheer Force)",
+    )
+
+
+def check_move_corrosion(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, code, cases in read["CORROSION"]:
+        wanted = {key: key in MOVE_CORRODED for key in cases}
+        result.expect(
+            cases == wanted,
+            f"Corrosion with {name} ({code}): target poisoned {cases} (expected {wanted})",
+        )
+
+
+def check_move_v_create(result: CheckResult, read: dict[str, Any]) -> None:
+    ally, target, drops = read["V_CREATE"]
+    result.expect(
+        ally == 0 and target > 0 and drops == MOVE_V_CREATE_DROPS,
+        f"V-create: ally lost {ally} HP, target {target}, user's Attack, Defense, Sp. Atk, Sp. Def, Speed "
+        f"stages {drops} (expected 0, some, {MOVE_V_CREATE_DROPS})",
+    )
+
+
+def check_move_ohko(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, accuracy, cases in read["OHKO"]:
+        cold = name == "SHEERCOLD"
+        hits = {key: row[0] for key, row in cases.items()}
+        wanted = {
+            "below": True,
+            "at": False,
+            "ice_below": True,
+            "ice_at": False,
+            "no_guard_user": True,
+            "no_guard_target": True,
+            "no_guard_higher": False,
+            "no_guard_sturdy": False,
+            "ice_target": not cold,
+            "ice_target_no_guard": not cold,
+        }
+        low = MOVE_SHEER_COLD_ACCURACY if cold else accuracy
+        result.expect(
+            hits == wanted,
+            f"{name} at accuracy {accuracy} ({low} for a user that is not Ice-type): hits {hits} "
+            f"(expected {wanted})",
+        )
+
+
+def check_move_earthquake(result: CheckResult, read: dict[str, Any]) -> None:
+    quake = read["EARTHQUAKE"]
+    plain = quake["plain"]
+    for key, factor in MOVE_EARTHQUAKE_FACTORS.items():
+        wanted = plain * factor
+        result.expect(
+            abs(quake[key] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
+            f"Earthquake {key}: damage {quake[key]} against {plain} plain (expected x{factor})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -6723,6 +6929,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 "{minimize_cases}", "[" + ", ".join(f":{name}" for name in minimize_cases()) + "]"
             )
             .replace("{thaw_controls}", ", ".join(f'"{name}"' for name in MOVE_THAW_CONTROLS))
+            .replace("{ohko_moves}", "[" + ", ".join(f":{name}" for name in MOVE_OHKO) + "]")
+            .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
             .replace("{roll_cases}", roll_cases())
@@ -6790,6 +6998,12 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_nuzzle(result, read)
     check_move_minimize(result, read)
     check_move_thaw(result, read)
+    check_move_dark_void(result, read)
+    check_move_relic_song(result, read)
+    check_move_corrosion(result, read)
+    check_move_v_create(result, read)
+    check_move_ohko(result, read)
+    check_move_earthquake(result, read)
 
 
 NUZLOCKE_SOURCE = """
