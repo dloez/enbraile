@@ -29,6 +29,13 @@ module ZOfficial
   DIG = 0xCA
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   TERRAIN_HALF = 2048
+  DEFOG_TARGET_SIDE = [:Reflect, :LightScreen, :Mist, :Safeguard]
+  DEFOG_COUNTED_HAZARDS = [:Spikes, :ToxicSpikes]
+  DEFOG_SET_HAZARDS = [:StealthRock, :StickyWeb]
+  CURE_TEXTS = [[:PARALYSIS, "¡{1} se curó de la parálisis!"], [:SLEEP, "¡{1} se despertó!"],
+                [:POISON, "¡{1} se curó del envenenamiento!"], [:BURN, "¡{1} se curó de la quemadura!"],
+                [:FROZEN, "¡{1} se descongeló!"]]
+  FUSION_PARTNERS = {:FUSIONBOLT => :FUSIONFLARE, :FUSIONFLARE => :FUSIONBOLT}
 
   @species = {}
   @moves = {}
@@ -43,6 +50,9 @@ module ZOfficial
   @after_targets_reads = []
   @corroding = []
   @relic_pending = nil
+  @move_uses = 0
+  @running_move = nil
+  @running_hit = false
   @patched_dex = nil
 
   def self.species
@@ -71,6 +81,7 @@ module ZOfficial
     load_effects
     install_hooks
     install_effect_hooks
+    install_field_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -206,6 +217,70 @@ module ZOfficial
 
   def self.ohko_immune?(move, user, target)
     target.level > user.level || (isConst?(move.id, PBMoves, :SHEERCOLD) && target.pbHasType?(:ICE))
+  end
+
+  def self.defog(user, target)
+    side = target.pbOwnSide
+    DEFOG_TARGET_SIDE.each { |name| side.effects[PBEffects.const_get(name)] = 0 }
+    [side, user.pbOwnSide].each do |cleared|
+      DEFOG_COUNTED_HAZARDS.each { |name| cleared.effects[PBEffects.const_get(name)] = 0 }
+      DEFOG_SET_HAZARDS.each { |name| cleared.effects[PBEffects.const_get(name)] = false }
+    end
+  end
+
+  def self.cure_immune?(move, user, battler)
+    return false if user.hasMoldBreaker
+    return battler.hasWorkingAbility(:SOUNDPROOF) unless isConst?(move.id, PBMoves, :AROMATHERAPY)
+    !battler.equal?(user) && battler.hasWorkingAbility(:SAPSIPPER)
+  end
+
+  def self.cure_screened?(move, user, battler)
+    isConst?(move.id, PBMoves, :AROMATHERAPY) && !battler.equal?(user) && !user.hasMoldBreaker &&
+      battler.effects[PBEffects::Substitute] > 0 && !user.hasWorkingAbility(:INFILTRATOR)
+  end
+
+  def self.cure_message(battle, status, name)
+    CURE_TEXTS.each do |constant, text|
+      battle.pbDisplay(_INTL(text, name)) if status == PBStatuses.const_get(constant)
+    end
+  end
+
+  def self.unsubstituted(battler)
+    substitute = battler.effects[PBEffects::Substitute]
+    battler.effects[PBEffects::Substitute] = 0
+    begin
+      yield
+    ensure
+      battler.effects[PBEffects::Substitute] = substitute
+    end
+  end
+
+  def self.using_move(battle)
+    @move_uses += 1
+    outermost = @move_uses == 1
+    @running_move = nil if outermost
+    begin
+      yield
+    ensure
+      @move_uses -= 1
+    end
+    return unless outermost && !@running_move.nil?
+    battle.z_official_last_successful = @running_hit ? @running_move : nil
+  end
+
+  def self.move_runs(move)
+    @running_move = move.id
+    @running_hit = false
+  end
+
+  def self.move_hit(move, target)
+    @running_hit = true if move.id == @running_move && target.damagestate.calcdamage > 0
+  end
+
+  def self.fused?(move, battle)
+    FUSION_PARTNERS.any? do |own, partner|
+      isConst?(move.id, PBMoves, own) && isConst?(battle.z_official_last_successful, PBMoves, partner)
+    end
   end
 
   def self.minimize?(id)
@@ -391,6 +466,7 @@ module ZOfficial
       def pbFindUser(choice, targets)
         user = z_official_find_user(choice, targets)
         move = choice[2]
+        ZOfficial.move_runs(move)
         move.z_official_targets = targets if move.respond_to?(:z_official_targets=)
         user
       end
@@ -451,6 +527,88 @@ module ZOfficial
       def isFainted?
         ZOfficial.after_targets(caller[0].to_s) if ZOfficial.relic_pending?
         z_official_is_fainted
+      end
+    end
+  end
+
+  def self.install_field_hooks
+    PokeBattle_Move_049.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        return super(attacker, opponent, hitnum, alltargets, showanimation) if pbIsDamaging?
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        opponent.pbReduceStat(PBStats::EVASION, 1, attacker, false, self)
+        ZOfficial.defog(attacker, opponent)
+        0
+      end
+    end
+    PokeBattle_Move_019.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        if isConst?(@id, PBMoves, :AROMATHERAPY)
+          @battle.pbDisplay(_INTL("¡Un aroma tranquilizador impregnó la zona!"))
+        else
+          @battle.pbDisplay(_INTL("¡Ha repicado una campana!"))
+        end
+        active = []
+        @battle.battlers.each do |battler|
+          next if attacker.pbIsOpposing?(battler.index) || battler.isFainted?
+          active.push(battler.pokemonIndex)
+          if ZOfficial.cure_immune?(self, attacker, battler)
+            @battle.pbDisplay(_INTL("No afecta a {1}...", battler.pbThis(true)))
+            next
+          end
+          next if ZOfficial.cure_screened?(self, attacker, battler)
+          ZOfficial.cure_message(@battle, battler.status, battler.pbThis)
+          battler.pbCureStatus(false)
+        end
+        party = @battle.pbParty(attacker.index)
+        party.each_with_index do |pokemon, index|
+          next if active.include?(index) || !pokemon || pokemon.isEgg? || pokemon.hp <= 0
+          ZOfficial.cure_message(@battle, pokemon.status, pokemon.name)
+          pokemon.status = 0
+          pokemon.statusCount = 0
+        end
+        0
+      end
+    end
+    [PokeBattle_Move_079, PokeBattle_Move_07A].each do |move_class|
+      move_class.class_eval do
+        def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+          @doubled = ZOfficial.fused?(self, @battle)
+          return damagemult unless @doubled
+          (damagemult * 2.0).round
+        end
+      end
+    end
+    [PokeBattle_Move_07B, PokeBattle_Move_07C, PokeBattle_Move_07D, PokeBattle_Move_07F].each do |move_class|
+      move_class.class_eval do
+        alias_method :z_official_base_damage, :pbBaseDamage
+        def pbBaseDamage(basedmg, attacker, opponent)
+          ZOfficial.unsubstituted(opponent) { z_official_base_damage(basedmg, attacker, opponent) }
+        end
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      attr_accessor :z_official_last_successful
+
+      alias_method :z_official_end_of_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        z_official_end_of_round
+        @z_official_last_successful = nil
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_use_move, :pbUseMove
+      def pbUseMove(choice, specialusage = false)
+        ZOfficial.using_move(@battle) { z_official_use_move(choice, specialusage) }
+      end
+    end
+    PokeBattle_Move.class_eval do
+      alias_method :z_official_calc_damage, :pbCalcDamage
+      def pbCalcDamage(attacker, opponent, options = 0)
+        damage = z_official_calc_damage(attacker, opponent, options)
+        ZOfficial.move_hit(self, opponent)
+        damage
       end
     end
   end

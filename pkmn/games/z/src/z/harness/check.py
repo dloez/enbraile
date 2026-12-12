@@ -474,6 +474,46 @@ MOVE_SHEER_COLD_ACCURACY = 20
 MOVE_CORRODED = ("steel", "poison")
 MOVE_V_CREATE_DROPS = [0, -1, 0, -1, -1]
 MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_technician": 0.5}
+MOVE_DEFOG_SIDE = (
+    "Reflect",
+    "Light Screen",
+    "Mist",
+    "Safeguard",
+    "Spikes",
+    "Toxic Spikes",
+    "Stealth Rock",
+    "Sticky Web",
+)
+MOVE_DEFOG_HAZARDS = 4
+MOVE_CURED = {
+    "HEAL_BELL": {
+        "plain": [True, True, True, False, 0],
+        "ally_soundproof": [True, False, True, True, 0],
+        "user_soundproof": [False, True, True, True, 0],
+        "ally_soundproof_mold_breaker": [True, True, True, False, 0],
+        "ally_substitute": [True, True, True, False, 0],
+    },
+    "AROMATHERAPY": {
+        "plain": [True, True, True, False, 0],
+        "ally_sap_sipper": [True, False, True, True, 0],
+        "user_sap_sipper": [True, True, True, False, 0],
+        "ally_sap_sipper_mold_breaker": [True, True, True, False, 0],
+        "ally_substitute": [True, False, True, False, 0],
+        "ally_substitute_infiltrator": [True, True, True, False, 0],
+        "ally_substitute_mold_breaker": [True, True, True, False, 0],
+    },
+}
+MOVE_FUSION_FACTORS = {
+    "bolt_after_flare": ("bolt", 2),
+    "flare_after_bolt": ("flare", 2),
+    "bolt_after_flare_then_asleep": ("bolt", 2),
+    "bolt_after_bolt": ("bolt", 1),
+    "bolt_after_blue_flare": ("bolt", 1),
+    "flare_after_bolt_strike": ("flare", 1),
+    "bolt_after_flare_then_tackle": ("bolt", 1),
+    "bolt_after_absorbed_flare": ("bolt", 1),
+    "bolt_after_flare_round": ("bolt", 1),
+}
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -4828,6 +4868,96 @@ results["EARTHQUAKE"] = {
 }
 results
 """,
+    """
+side_names = [:Reflect, :LightScreen, :Mist, :Safeguard, :Spikes, :ToxicSpikes, :StealthRock, :StickyWeb]
+side_read = lambda { |side| side_names.map { |name| value = side.effects[PBEffects.const_get(name)]; value == true || (value.is_a?(Integer) && value > 0) } }
+fog = lambda do |target, mist|
+  made = battle.call(snorlax, level)
+  screens = mist ? [:Reflect, :LightScreen, :Mist, :Safeguard] : [:Reflect, :LightScreen, :Safeguard]
+  [made.battlers[0].pbOwnSide, made.battlers[1].pbOwnSide].each do |side|
+    screens.each { |name| side.effects[PBEffects.const_get(name)] = 5 }
+    [:Spikes, :ToxicSpikes].each { |name| side.effects[PBEffects.const_get(name)] = 1 }
+    [:StealthRock, :StickyWeb].each { |name| side.effects[PBEffects.const_get(name)] = true }
+  end
+  made.field.effects[PBEffects::GrassyTerrain] = 5
+  use.call(made, 0, :DEFOG, target)
+  [side_read.call(made.battlers[0].pbOwnSide), side_read.call(made.battlers[1].pbOwnSide),
+   made.field.effects[PBEffects::GrassyTerrain], made.battlers[target].stages[PBStats::EVASION]]
+end
+results["DEFOG"] = {"foe" => fog.call(1, true), "ally" => fog.call(2, true), "foe_without_mist" => fog.call(1, false)}
+cure = lambda do |move, setup|
+  made = battle.call(snorlax, level)
+  benched = make.call(:SNORLAX, 50)
+  benched.status = PBStatuses::BURN
+  made.pbParty(0).push(benched)
+  made.battlers[0].status = PBStatuses::POISON
+  made.battlers[2].status = PBStatuses::PARALYSIS
+  setup.call(made) if setup
+  $z_check_log = []
+  use.call(made, 0, move, -1)
+  [made.battlers[0].status == 0, made.battlers[2].status == 0, benched.status == 0,
+   $z_check_log.any? { |line| line.include?("No afecta a") }, made.battlers[2].stages[PBStats::ATTACK]]
+end
+holds = lambda { |index, name| lambda { |made| made.battlers[index].ability = ability.call(name) } }
+both = lambda { |first, second| lambda { |made| first.call(made); second.call(made) } }
+screened = lambda { |made| made.battlers[2].effects[PBEffects::Substitute] = made.battlers[2].totalhp / 4 }
+results["HEAL_BELL"] = {
+  "plain" => cure.call(:HEALBELL, nil),
+  "ally_soundproof" => cure.call(:HEALBELL, holds.call(2, :SOUNDPROOF)),
+  "user_soundproof" => cure.call(:HEALBELL, holds.call(0, :SOUNDPROOF)),
+  "ally_soundproof_mold_breaker" => cure.call(:HEALBELL, both.call(holds.call(2, :SOUNDPROOF), holds.call(0, :MOLDBREAKER))),
+  "ally_substitute" => cure.call(:HEALBELL, screened)
+}
+results["AROMATHERAPY"] = {
+  "plain" => cure.call(:AROMATHERAPY, nil),
+  "ally_sap_sipper" => cure.call(:AROMATHERAPY, holds.call(2, :SAPSIPPER)),
+  "user_sap_sipper" => cure.call(:AROMATHERAPY, holds.call(0, :SAPSIPPER)),
+  "ally_sap_sipper_mold_breaker" => cure.call(:AROMATHERAPY, both.call(holds.call(2, :SAPSIPPER), holds.call(0, :MOLDBREAKER))),
+  "ally_substitute" => cure.call(:AROMATHERAPY, screened),
+  "ally_substitute_infiltrator" => cure.call(:AROMATHERAPY, both.call(screened, holds.call(0, :INFILTRATOR))),
+  "ally_substitute_mold_breaker" => cure.call(:AROMATHERAPY, both.call(screened, holds.call(0, :MOLDBREAKER)))
+}
+fusing = steady.call(snorlax, strong)
+fuse = lambda do |move, steps|
+  fresh.call(fusing)
+  fusing.z_official_last_successful = nil
+  fusing.battlers[3].ability = 0
+  steps.each { |step| step.call(fusing) }
+  [damage.call(fusing, 2, move, 1), fusing.z_official_last_successful]
+end
+used = lambda { |user, move, target| lambda { |made| use.call(made, user, move, target) } }
+results["FUSION"] = {
+  "bolt" => fuse.call(:FUSIONBOLT, []),
+  "flare" => fuse.call(:FUSIONFLARE, []),
+  "bolt_after_flare" => fuse.call(:FUSIONBOLT, [used.call(0, :FUSIONFLARE, 1)]),
+  "flare_after_bolt" => fuse.call(:FUSIONFLARE, [used.call(0, :FUSIONBOLT, 1)]),
+  "bolt_after_bolt" => fuse.call(:FUSIONBOLT, [used.call(0, :FUSIONBOLT, 1)]),
+  "bolt_after_blue_flare" => fuse.call(:FUSIONBOLT, [used.call(0, :BLUEFLARE, 1)]),
+  "flare_after_bolt_strike" => fuse.call(:FUSIONFLARE, [used.call(0, :BOLTSTRIKE, 1)]),
+  "bolt_after_flare_then_tackle" => fuse.call(:FUSIONBOLT, [used.call(0, :FUSIONFLARE, 1), used.call(3, :TACKLE, 0)]),
+  "bolt_after_flare_then_asleep" => fuse.call(:FUSIONBOLT, [used.call(0, :FUSIONFLARE, 1), lambda do |made|
+    made.battlers[3].status = PBStatuses::SLEEP
+    made.battlers[3].statusCount = 3
+    cast.call(made, 3, :TACKLE, 0)
+  end]),
+  "bolt_after_absorbed_flare" => fuse.call(:FUSIONBOLT, [lambda { |made| made.battlers[3].ability = ability.call(:FLASHFIRE) },
+                                                         used.call(0, :FUSIONFLARE, 3)]),
+  "bolt_after_flare_round" => fuse.call(:FUSIONBOLT, [used.call(0, :FUSIONFLARE, 1), lambda { |made| made.pbEndOfRoundPhase }])
+}
+results["DOUBLED"] = [[:VENOSHOCK, :POISON], [:SMELLINGSALT, :PARALYSIS], [:WAKEUPSLAP, :SLEEP], [:HEX, :BURN]].map do |move, status|
+  made = battle.call(snorlax, level)
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  user, target = made.battlers[0], made.battlers[1]
+  power = lambda do |statused, substitute|
+    target.status = statused ? getConst(PBStatuses, status) : 0
+    target.effects[PBEffects::Substitute] = substitute ? target.totalhp / 4 : 0
+    [chosen.pbBaseDamage(chosen.basedamage, user, target), target.effects[PBEffects::Substitute] > 0 == substitute]
+  end
+  [move.to_s, format("%03X", chosen.function), power.call(false, false), power.call(true, false), power.call(true, true),
+   power.call(false, true)]
+end
+results
+""",
 ]
 
 
@@ -6898,6 +7028,62 @@ def check_move_earthquake(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
+    defog = read["DEFOG"]
+    kept = [True] * len(MOVE_DEFOG_SIDE)
+    hazards_cleared = [True] * (len(MOVE_DEFOG_SIDE) - MOVE_DEFOG_HAZARDS) + [
+        False
+    ] * MOVE_DEFOG_HAZARDS
+    cleared = [False] * len(MOVE_DEFOG_SIDE)
+    no_mist = list(hazards_cleared)
+    no_mist[MOVE_DEFOG_SIDE.index("Mist")] = False
+    wanted = {
+        "foe": [hazards_cleared, cleared, 5, 0],
+        "ally": [cleared, kept, 5, 0],
+        "foe_without_mist": [no_mist, cleared, 5, -1],
+    }
+    result.expect(
+        defog == wanted,
+        f"Defog at a foe and at an ally, Mist stopping the evasion drop, and at a foe with no Mist: "
+        f"the user's side, the foe's side ({', '.join(MOVE_DEFOG_SIDE)}), "
+        f"Grassy Terrain's rounds and the target's evasion stage {defog} (expected {wanted})",
+    )
+
+
+def check_move_cures(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, wanted in MOVE_CURED.items():
+        cured = read[name]
+        result.expect(
+            cured == wanted,
+            f"{name}: user, ally and benched Pokémon cured, 'No afecta a' shown and the ally's Attack stage "
+            f"{cured} (expected {wanted})",
+        )
+
+
+def check_move_fusion(result: CheckResult, read: dict[str, Any]) -> None:
+    fusion = read["FUSION"]
+    for key, (base, factor) in MOVE_FUSION_FACTORS.items():
+        plain = fusion[base][0]
+        wanted = plain * factor
+        result.expect(
+            abs(fusion[key][0] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
+            f"Fusion {key}: damage {fusion[key][0]} against {plain} plain, last successful move "
+            f"{fusion[key][1]} (expected x{factor})",
+        )
+
+
+def check_move_doubled(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, code, plain, statused, behind, substitute in read["DOUBLED"]:
+        powers = [plain[0], statused[0], behind[0], substitute[0]]
+        wanted = [plain[0], plain[0] * 2, plain[0] * 2, plain[0]]
+        kept = all(row[1] for row in (plain, statused, behind, substitute))
+        result.expect(
+            powers == wanted and kept,
+            f"{name} ({code}): power with no status, the status, the status behind a substitute and a "
+            f"substitute alone {powers}, substitute kept {kept} (expected {wanted}, True)",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7004,6 +7190,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_v_create(result, read)
     check_move_ohko(result, read)
     check_move_earthquake(result, read)
+    check_move_defog(result, read)
+    check_move_cures(result, read)
+    check_move_fusion(result, read)
+    check_move_doubled(result, read)
 
 
 NUZLOCKE_SOURCE = """
