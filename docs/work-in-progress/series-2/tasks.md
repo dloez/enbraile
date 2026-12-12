@@ -37,6 +37,24 @@ Pokémon Z ships no sprite for a plain Minior's Core forms: `Graphics/Battlers/`
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
+## Find where Z's own effects of official abilities and moves differ from Gen 7
+
+The package restores official data and adds the abilities Z lacks, but the effects Z already scripts for official abilities and moves were never compared with Gen 7's: Z's Bad Dreams takes a sixth of the sleeper's HP (`084_PokeBattle_Battle.rb:4240`, `totalhp/6`), where Gen 7's takes an eighth, found by chance in the Comatose entry on 2026-12-12. Everything the game plays is to match official Gen 7 (owner, 2026-12-11 and 2026-12-12; [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
+
+**Do:**
+- [ ] Make Bad Dreams take an eighth, with its `z check abilities` case.
+- [ ] Compare the effect Z scripts for each official Gen 1–7 ability, and for each move's function code beyond what [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects) already checks, with Showdown's Gen 7 (the fractions, chances, stages and conditions), and record every difference in Changes to Official Data.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing but Bad Dreams here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`); the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here beyond Bad Dreams.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
 ## Build each player's game on the site
 
 The site builds each player's zip with their own key and serves it from the series page; an admin can revoke a key ([Discovery → The Package's Build](discovery.md#the-packages-build)).
@@ -313,4 +331,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Switch Wimp Out on indirect damage as official Gen 7; Draw Minior's Core forms with sprites made from the shiny ones
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Switch Wimp Out on indirect damage as official Gen 7; Draw Minior's Core forms with sprites made from the shiny ones; Find where Z's own effects of official abilities and moves differ from Gen 7
