@@ -464,12 +464,11 @@ MOVE_FANGS = ("THUNDERFANG", "FIREFANG", "ICEFANG")
 MOVE_FANG_STATUSES = ("PARALYSIS", "BURN", "FROZEN")
 MOVE_ROLL_ODDS = 100
 MOVE_Z_FANG_SIDES = 10
-MOVE_MINIMIZE_CONTROL = "TACKLE"
+MOVE_MINIMIZE_CONTROLS = ("TACKLE", "PHANTOMFORCE")
 MOVE_MINIMIZE_FACTOR = 2
 MOVE_THAW_CONTROLS = ("SURF", "WATERGUN")
 MOVE_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY")
 MOVE_CHARGING = ("FLY", "BOUNCE")
-ZS_OWN_TRAMPLING = ("PHANTOMFORCE",)
 MOVE_OHKO = ("FISSURE", "GUILLOTINE", "HORNDRILL", "SHEERCOLD")
 MOVE_SHEER_COLD_ACCURACY = 20
 MOVE_CORRODED = ("steel", "poison")
@@ -587,7 +586,7 @@ MOVE_MAGNITUDE_POWER = 110
 MOVE_HIDDEN_POWER_ATTACK = (400, 100)
 MOVE_HIDDEN_POWER_IV = 30
 MOVE_STALL = (3, 729)
-MOVE_STALL_ROLLED = ("PROTECT", "DETECT", "ENDURE")
+MOVE_STALL_ROLLED = ("PROTECT", "DETECT", "ENDURE", "KINGSSHIELD", "SPIKYSHIELD", "BANEFULBUNKER")
 MOVE_STALL_CASES = {
     "protect": [("PROTECT", 1, "pass")] * 7,
     "detect_failed": [("DETECT", 1, "pass"), ("DETECT", 1, "fail"), ("DETECT", 1, "pass")],
@@ -600,7 +599,19 @@ MOVE_STALL_CASES = {
         ("ENDURE", 1, "pass"),
         ("ENDURE", 1, "fail"),
     ],
-    "bunker": [("BANEFULBUNKER", 1, "pass"), ("ENDURE", 1, "pass"), ("QUICKGUARD", 1, "pass")],
+    "shields": [
+        ("KINGSSHIELD", 1, "pass"),
+        ("SPIKYSHIELD", 1, "pass"),
+        ("BANEFULBUNKER", 1, "pass"),
+        ("ENDURE", 1, "pass"),
+        ("QUICKGUARD", 1, "pass"),
+        ("KINGSSHIELD", 1, "fail"),
+    ],
+    "shield_failed": [
+        ("SPIKYSHIELD", 1, "pass"),
+        ("BANEFULBUNKER", 1, "fail"),
+        ("KINGSSHIELD", 1, "pass"),
+    ],
 }
 MOVE_BREAK_CASES = (
     ("feint", "FEINT", None, True, True),
@@ -608,6 +619,18 @@ MOVE_BREAK_CASES = (
     ("feint_ghost", "FEINT", "GHOST", True, False),
     ("shadow_force", "SHADOWFORCE", "PSYCHIC", True, True),
     ("shadow_force_normal", "SHADOWFORCE", None, True, False),
+    ("phantom_force", "PHANTOMFORCE", "PSYCHIC", True, True),
+    ("phantom_force_normal", "PHANTOMFORCE", None, True, False),
+)
+MOVE_BREAK_CHARGING = ("SHADOWFORCE", "PHANTOMFORCE")
+MOVE_KINGS_SHIELD_DROP = 2
+MOVE_SPIKY_SHIELD_SHARE = 8
+MOVE_SHIELD_CASES = (
+    ("kings_shield", "KingsShield", "TACKLE", "SNORLAX", False, False),
+    ("kings_shield_substitute", "KingsShield", "TACKLE", "SNORLAX", False, True),
+    ("kings_shield_ranged", "KingsShield", "WATERGUN", "SNORLAX", False, False),
+    ("spiky_shield", "SpikyShield", "TACKLE", "SNORLAX", False, False),
+    ("spiky_shield_magic_guard", "SpikyShield", "TACKLE", "SNORLAX", True, False),
 )
 MOVE_BOND_MOVES = (
     "DESTINYBOND",
@@ -5066,6 +5089,7 @@ results["NUZZLE"] = [:NUZZLE, :THUNDER].map do |move|
 end
 results["MINIMIZE"] = {minimize_cases}.map do |move|
   made = steady.call(snorlax, strong)
+  made.battlers[1].type1 = made.battlers[1].type2 = getConst(PBTypes, :PSYCHIC)
   plain = damage.call(made, 0, move, 1)
   made.battlers[1].effects[PBEffects::Minimize] = true
   minimized = damage.call(made, 0, move, 1)
@@ -5568,6 +5592,7 @@ stall = lambda do |steps|
     made.instance_variable_set(:@turncount, made.turncount + gap)
     made.instance_variable_set(:@z_check_draw, draw)
     made.sides.each { |side| side.effects[PBEffects::QuickGuard] = side.effects[PBEffects::WideGuard] = false }
+    [:Protect, :KingsShield, :SpikyShield, :BanefulBunker].each { |name| user.effects[PBEffects.const_get(name)] = false }
     rolls = made.instance_variable_get(:@z_check_rolls)
     rolls.clear
     $z_check_log = []
@@ -5598,7 +5623,7 @@ breaking = lambda do |move, typed, guarded|
      target.effects[PBEffects::ProtectNegation], target.hp < target.totalhp]
   end
   charged = nil
-  if move == :SHADOWFORCE
+  if {break_charging}.include?(move)
     use.call(made, 0, move, 1)
     charged = read.call
   end
@@ -5607,6 +5632,20 @@ breaking = lambda do |move, typed, guarded|
 end
 results["BREAK_PROTECT"] = {break_cases}.map do |name, move, typed, guarded|
   [name, breaking.call(move.to_sym, typed && typed.to_sym, guarded)]
+end
+shielded = lambda do |shield, move, species, guarded, screened|
+  made = battle.call([species, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  attacker, target = made.battlers[0], made.battlers[1]
+  attacker.ability = ability.call(:MAGICGUARD) if guarded
+  attacker.effects[PBEffects::Substitute] = attacker.totalhp / 4 if screened
+  target.effects[PBEffects.const_get(shield)] = true
+  $z_check_log = []
+  use.call(made, 0, move, 1)
+  [attacker.stages[PBStats::ATTACK], attacker.totalhp - attacker.hp, attacker.totalhp, target.hp < target.totalhp,
+   $z_check_log.any? { |line| line.include?("ha sido dañado") }]
+end
+results["SHIELD_CONTACT"] = {shield_cases}.map do |name, shield, move, species, guarded, screened|
+  [name, shielded.call(shield, move.to_sym, species.to_sym, guarded, screened)]
 end
 made = battle.call(snorlax, level)
 bonder = made.battlers[0]
@@ -8058,7 +8097,7 @@ def official_symbol(identifier: str) -> str:
 
 
 def minimize_cases() -> list[str]:
-    return [*official_data()["minimize_moves"], MOVE_MINIMIZE_CONTROL]
+    return [*official_data()["minimize_moves"], *MOVE_MINIMIZE_CONTROLS]
 
 
 def mimic_cases() -> list[str]:
@@ -8154,7 +8193,7 @@ def check_move_nuzzle(result: CheckResult, read: dict[str, Any]) -> None:
 
 def check_move_minimize(result: CheckResult, read: dict[str, Any]) -> None:
     for name, plain, minimized, accuracy, doubled, hit in read["MINIMIZE"]:
-        trampling = name != MOVE_MINIMIZE_CONTROL
+        trampling = name not in MOVE_MINIMIZE_CONTROLS
         factor = MOVE_MINIMIZE_FACTOR if trampling else 1
         close = abs(minimized - plain * factor) <= plain * factor * ABILITY_DAMAGE_MARGIN
         result.expect(
@@ -8163,12 +8202,12 @@ def check_move_minimize(result: CheckResult, read: dict[str, Any]) -> None:
             f"tramples {accuracy} and {doubled}, hits at -6 accuracy {hit}",
         )
     official = {move["move"] for move in official_data()["moves"]}
-    wanted = sorted({*official_data()["minimize_moves"], *ZS_OWN_TRAMPLING} & official)
+    wanted = sorted(set(official_data()["minimize_moves"]) & official)
     got = sorted(read["TRAMPLING"])
     result.expect(
         got == wanted,
         f"Minimize: the official moves that trample it {got} (expected @pkmn/dex's minimize moves "
-        f"and Z's {', '.join(ZS_OWN_TRAMPLING)})",
+        f"alone)",
     )
 
 
@@ -8564,6 +8603,19 @@ def break_cases() -> str:
     )
 
 
+def shield_cases() -> str:
+    def ruby(value: str | bool) -> str:
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return f'"{value}"'
+
+    return (
+        "["
+        + ", ".join("[" + ", ".join(ruby(v) for v in case) + "]" for case in MOVE_SHIELD_CASES)
+        + "]"
+    )
+
+
 def stall_wanted(steps: list[tuple[str, int, str]], start: int) -> list[list[Any]]:
     factor, cap = MOVE_STALL
     count, last, turn = start, 0 if start > 1 else None, 0
@@ -8584,15 +8636,9 @@ def check_move_stall(result: CheckResult, read: dict[str, Any]) -> None:
     got = dict(read["STALL"])
     for name, steps in MOVE_STALL_CASES.items():
         played = got[name]
-        if name == "bunker":
-            bunker = played[0][2]
-            wanted = [["BANEFULBUNKER", [], bunker, False], *stall_wanted(steps[1:], bunker)]
-            ok = bunker > 1 and played == wanted
-        else:
-            wanted = stall_wanted(steps, 1)
-            ok = played == wanted
+        wanted = stall_wanted(steps, 1)
         result.expect(
-            ok,
+            played == wanted,
             f"stall odds, {name}: move, draws asked, count after and 'Pero falló' shown per round "
             f"{played} (expected {wanted})",
         )
@@ -8614,7 +8660,7 @@ def check_move_break_protect(result: CheckResult, read: dict[str, Any]) -> None:
             hits,
         ]
         wanted_charged = (
-            None if move != "SHADOWFORCE" else [guards, guards, True, 9, 9, False, False]
+            None if move not in MOVE_BREAK_CHARGING else [guards, guards, True, 9, 9, False, False]
         )
         result.expect(
             after == wanted_after and charged == wanted_charged,
@@ -8623,6 +8669,24 @@ def check_move_break_protect(result: CheckResult, read: dict[str, Any]) -> None:
             f"Mat Block, Quick Guard and Wide Guard, the ally's Protect, the target's count and live "
             f"count, ProtectNegation and hit {after}, after the charging turn {charged} "
             f"(expected {wanted_after}, {wanted_charged})",
+        )
+
+
+def check_move_shields(result: CheckResult, read: dict[str, Any]) -> None:
+    got = dict(read["SHIELD_CONTACT"])
+    for name, shield, move, species, guarded, screened in MOVE_SHIELD_CASES:
+        drop, lost, total, hit, hurt = got[name]
+        contact = move == "TACKLE"
+        kings = shield == "KingsShield"
+        spiky = shield == "SpikyShield" and contact and not guarded
+        wanted_drop = -MOVE_KINGS_SHIELD_DROP if kings and contact else 0
+        wanted_lost = max(total // MOVE_SPIKY_SHIELD_SHARE, 1) if spiky else 0
+        result.expect(
+            [drop, lost, hit, hurt] == [wanted_drop, wanted_lost, False, spiky],
+            f"{shield} against {move} from a {species}"
+            f"{' with Magic Guard' if guarded else ''}{' behind a substitute' if screened else ''}: "
+            f"Attack stage, HP lost of {total}, target hit and 'ha sido dañado' shown "
+            f"{[drop, lost, hit, hurt]} (expected {[wanted_drop, wanted_lost, False, spiky]})",
         )
 
 
@@ -9332,6 +9396,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{hidden_power_iv}", str(MOVE_HIDDEN_POWER_IV))
             .replace("{stall_cases}", stall_cases())
             .replace("{break_cases}", break_cases())
+            .replace(
+                "{break_charging}",
+                "[" + ", ".join(f":{name}" for name in MOVE_BREAK_CHARGING) + "]",
+            )
+            .replace("{shield_cases}", shield_cases())
             .replace("{bond_moves}", "[" + ", ".join(f'"{name}"' for name in MOVE_BOND_MOVES) + "]")
             .replace("{lock_moves}", ruby_names(MOVE_LOCKS))
             .replace("{lock_cases}", lock_cases())
@@ -9510,6 +9579,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_hidden_power(result, read)
     check_move_stall(result, read)
     check_move_break_protect(result, read)
+    check_move_shields(result, read)
     check_move_destiny_bond(result, read)
     check_move_locks(result, read)
     check_move_encore(result, read)

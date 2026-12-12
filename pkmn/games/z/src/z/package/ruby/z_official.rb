@@ -59,6 +59,10 @@ module ZOfficial
   STALL_TURNS = 2
   PROTECTIONS = [:Protect, :KingsShield, :SpikyShield, :BanefulBunker]
   SIDE_PROTECTIONS = [:CraftyShield, :MatBlock, :QuickGuard, :WideGuard]
+  SHIELDS = [[:PokeBattle_Move_14B, :KingsShield], [:PokeBattle_Move_14C, :SpikyShield], [:PokeBattle_Move_903, :BanefulBunker]]
+  KINGS_SHIELD_DROP = 2
+  KINGS_SHIELD_READ = [["user.pbReduceStat(PBStats::ATTACK,1,nil,false)", -2, "Escudo Real de"]]
+  SPIKY_SHIELD_GUARD_READ = [["&& !user.isFainted?", 2, "amt=user.pbReduceHP((user.totalhp/8).floor)"]]
   DISABLE = "DISABLE"
   TAUNT = "TAUNT"
   ENCORE = "ENCORE"
@@ -128,6 +132,8 @@ module ZOfficial
   @after_targets_reads = []
   @grassy_heal_reads = []
   @psychic_guard_reads = []
+  @kings_shield_reads = []
+  @spiky_shield_guard_reads = []
   @success_checks = []
   @stab_reads = []
   @sea_of_fire_reads = []
@@ -257,6 +263,8 @@ module ZOfficial
     @psychic_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, PSYCHIC_GUARD_READ)
     @stab_reads = ZAbilities.script_reads(ZAbilities::MOVE_SCRIPT, STAB_READ)
     @sea_of_fire_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, SEA_OF_FIRE_READS)
+    @kings_shield_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, KINGS_SHIELD_READ)
+    @spiky_shield_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, SPIKY_SHIELD_GUARD_READ)
   end
 
   def self.corrosion_read?(frame)
@@ -808,6 +816,7 @@ module ZOfficial
       alias_method :z_official_is_fainted, :isFainted?
       def isFainted?
         ZOfficial.after_targets(caller[0].to_s) if ZOfficial.relic_pending?
+        return true if ZOfficial.spiky_shield_checking?(self) && ZOfficial.spiky_shield_guarded?(self, caller[0].to_s)
         z_official_is_fainted
       end
     end
@@ -1039,6 +1048,28 @@ module ZOfficial
     target.z_official_stalled = nil
   end
 
+  def self.kings_shield_read?(frame)
+    ZAbilities.read?(@kings_shield_reads, frame)
+  end
+
+  def self.unscreened(battler)
+    screen = battler.effects[PBEffects::Substitute]
+    battler.effects[PBEffects::Substitute] = 0
+    begin
+      yield
+    ensure
+      battler.effects[PBEffects::Substitute] = screen
+    end
+  end
+
+  def self.spiky_shield_checking?(battler)
+    @success_checks.last.equal?(battler)
+  end
+
+  def self.spiky_shield_guarded?(battler, frame)
+    ZAbilities.read?(@spiky_shield_guard_reads, frame) && battler.hasWorkingAbility(:MAGICGUARD)
+  end
+
   def self.install_protect_hooks
     PokeBattle_Battler.class_eval do
       attr_accessor :z_official_stalled, :z_official_bonded
@@ -1093,14 +1124,30 @@ module ZOfficial
         end
       end
     end
-    [PokeBattle_Move_14B, PokeBattle_Move_14C, PokeBattle_Move_903].each do |move_class|
-      move_class.class_eval do
-        alias_method :z_official_shield, :pbEffect
+    SHIELDS.each do |move_class, shield|
+      Object.const_get(move_class).class_eval do
+        define_method(:z_official_shield) { PBEffects.const_get(shield) }
+
         def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
-          ret = z_official_shield(attacker, opponent, hitnum, alltargets, showanimation)
-          attacker.z_official_stalled = @battle.turncount if ret == 0
-          ret
+          effect = z_official_shield
+          if attacker.effects[effect]
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            return -1
+          end
+          return -1 if ZOfficial.stall_fails?(@battle, attacker, true)
+          pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+          attacker.effects[effect] = true
+          ZOfficial.stall(@battle, attacker)
+          @battle.pbDisplay(_INTL("¡{1} se está protegiendo!", attacker.pbThis))
+          0
         end
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_reduce_stat, :pbReduceStat
+      def pbReduceStat(stat, increment, attacker, showMessages, *rest)
+        return z_official_reduce_stat(stat, increment, attacker, showMessages, *rest) unless ZOfficial.kings_shield_read?(caller[0].to_s)
+        ZOfficial.unscreened(self) { z_official_reduce_stat(stat, ZOfficial::KINGS_SHIELD_DROP, attacker, showMessages, *rest) }
       end
     end
     PokeBattle_Move_0AD.class_eval do
@@ -1123,6 +1170,26 @@ module ZOfficial
         return 0 if attacker.effects[PBEffects::TwoTurnAttack] > 0
         ZOfficial.break_protect(opponent)
         super
+      end
+    end
+    PokeBattle_Move_14D.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if @immediate || attacker.effects[PBEffects::TwoTurnAttack] > 0
+          pbShowAnimation(@id, attacker, opponent, 1, alltargets, showanimation)
+          @battle.pbDisplay(_INTL("¡{1} desaparece en un abrir y cerrar de ojos!", attacker.pbThis))
+        end
+        if @immediate
+          @battle.pbCommonAnimation("UseItem", attacker, nil)
+          @battle.pbDisplay(_INTL("¡{1} ya está listo gracias a la Hierba Única!", attacker.pbThis))
+          attacker.pbConsumeItem
+        end
+        return 0 if attacker.effects[PBEffects::TwoTurnAttack] > 0
+        ZOfficial.break_protect(opponent)
+        super
+      end
+
+      def tramplesMinimize?(param = 1)
+        ZOfficial.minimize?(@id)
       end
     end
     PokeBattle_Move_0E7.class_eval do
