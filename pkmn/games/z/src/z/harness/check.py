@@ -4034,6 +4034,100 @@ results["PROTEAN"] = {protean_cases}.map do |species, move, third|
 end
 results
 """,
+    """
+speed_battle = battle.call(snorlax, level)
+speed_of = lambda do |held, name, embargo|
+  holder = speed_battle.battlers[0]
+  holder.ability = held ? ability.call(held) : 0
+  holder.item = name ? item.call(name) : 0
+  holder.effects[PBEffects::Embargo] = embargo ? 5 : 0
+  holder.pbSpeed
+end
+results["KLUTZ"] = {
+  "items" => ZOfficialData::KLUTZ_ITEMS,
+  "plain" => [speed_of.call(nil, nil, false), speed_of.call(:KLUTZ, nil, false)],
+  "held" => ZOfficialData::KLUTZ_ITEMS.map do |name|
+    [speed_of.call(:KLUTZ, name.to_sym, false), speed_of.call(nil, name.to_sym, false),
+     speed_of.call(:KLUTZ, name.to_sym, true)]
+  end,
+  "ironball" => [speed_of.call(:KLUTZ, :IRONBALL, false), speed_of.call(nil, :IRONBALL, false)]
+}
+uproar = lambda do |held, read|
+  made = steady.call(snorlax, level)
+  sleeper = made.battlers[1]
+  sleeper.ability = held ? ability.call(held) : 0
+  sleeper.status = PBStatuses::SLEEP
+  sleeper.statusCount = 3
+  made.battlers[0].effects[PBEffects::Uproar] = 3
+  $z_check_log = []
+  read == :turn ? sleeper.pbBeginTurn(nil) : made.pbEndOfRoundPhase
+  [sleeper.status, $z_check_log.dup]
+end
+results["UPROAR"] = [:SOUNDPROOF, nil].map do |held|
+  made = steady.call(snorlax, level)
+  made.battlers[1].ability = held ? ability.call(held) : 0
+  fresh.call(made)
+  use.call(made, 0, :GROWL, 1)
+  [uproar.call(held, :turn), uproar.call(held, :round), made.battlers[1].stages[PBStats::ATTACK]]
+end
+burned = lambda do |held|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(held) : 0
+  holder.status = PBStatuses::BURN
+  holder.statusCount = 0
+  $z_check_log = []
+  [made, holder]
+end
+raised = lambda do |block|
+  begin
+    block.call
+    nil
+  rescue StandardError => error
+    error.class.to_s
+  end
+end
+results["WATERBUBBLE_CURE"] = [:WATERBUBBLE, nil].map do |held|
+  read = {}
+  made, holder = burned.call(held)
+  holder.pbAbilityCureCheck
+  read["cure_check"] = [holder.status, $z_check_log.dup]
+  made, holder = burned.call(held)
+  use.call(made, 1, :TACKLE, 0)
+  read["own_tackle"] = [holder.status, lost.call(made, 0), $z_check_log.dup]
+  after_hit = lambda do |own|
+    made, holder = burned.call(held)
+    turneffects = []
+    turneffects[PBEffects::TotalDamage] = 10
+    tackle = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+    error = raised.call(lambda do
+      if own
+        holder.z_abilities_after_hit(holder, made.battlers[0], tackle, turneffects)
+      else
+        holder.pbEffectsAfterHit(holder, made.battlers[0], tackle, turneffects)
+      end
+    end)
+    [error, holder.status]
+  end
+  read["after_hit"] = after_hit.call(false)
+  read["z_after_hit"] = after_hit.call(true)
+  [nil, :MOLDBREAKER].each do |breaker|
+    made = battle.call(snorlax, level)
+    def made.pbRandom(x)
+      0
+    end
+    made.battlers[0].ability = breaker ? ability.call(breaker) : 0
+    made.battlers[1].ability = held ? ability.call(held) : 0
+    $z_check_log = []
+    use.call(made, 0, :EMBER, 1)
+    read[breaker ? "breaker_ember" : "ember"] = [made.battlers[1].status, lost.call(made, 1), $z_check_log.dup]
+  end
+  read
+end
+results["burn"] = PBStatuses::BURN
+results["sleep"] = PBStatuses::SLEEP
+results
+""",
 ]
 
 
@@ -5239,6 +5333,78 @@ def check_ability_aiming(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_ability_klutz(result: CheckResult, read: dict[str, Any]) -> None:
+    klutz = read["KLUTZ"]
+    plain, klutz_plain = klutz["plain"]
+    wanted = official_data()["klutz_items"]
+    result.expect(
+        klutz["items"] == wanted and plain == klutz_plain,
+        f"KLUTZ: the items it leaves working in game {klutz['items']}, the data file's {wanted}; "
+        f"Speed with no item {plain}, with Klutz {klutz_plain}",
+    )
+    for name, (held, unheld, embargoed) in zip(klutz["items"], klutz["held"], strict=True):
+        result.expect(
+            held == unheld < plain and embargoed == plain,
+            f"KLUTZ: Speed holding {name} with Klutz {held}, without it {unheld}, under Embargo with "
+            f"Klutz {embargoed} (no item {plain})",
+        )
+    held, unheld = klutz["ironball"]
+    result.expect(
+        held == plain and unheld < plain,
+        f"KLUTZ: Speed holding Iron Ball with Klutz {held}, without it {unheld} (no item {plain})",
+    )
+
+
+def check_ability_uproar(result: CheckResult, read: dict[str, Any]) -> None:
+    sleep = read["sleep"]
+    held, plain = read["UPROAR"]
+    for index, label in enumerate(("as its turn begins", "at the end of the round")):
+        status, log = held[index]
+        result.expect(
+            status == 0 and plain[index][0] == 0,
+            f"SOUNDPROOF: a sleeping holder beside an Uproar {label} is left with status {status} "
+            f"(asleep {sleep}; without it {plain[index][0]}): {' / '.join(log)}",
+        )
+    result.expect(
+        held[2] == 0 and plain[2] == -1,
+        f"SOUNDPROOF: the holder's Attack stage after a foe's Growl {held[2]} (without it {plain[2]})",
+    )
+
+
+def check_ability_water_bubble(result: CheckResult, read: dict[str, Any]) -> None:
+    burn = read["burn"]
+    held, plain = read["WATERBUBBLE_CURE"]
+    cases = (
+        ("cure_check", "after a cure check"),
+        ("own_tackle", "after its own Tackle"),
+        ("breaker_ember", "after a Mold Breaker foe's Ember on every lowest roll"),
+        ("ember", "after a foe's Ember on every lowest roll"),
+    )
+    for key, label in cases:
+        result.expect(
+            held[key][0] == 0 and plain[key][0] == burn,
+            f"WATERBUBBLE: the holder's status {label} {held[key][0]} (without it {plain[key][0]}, "
+            f"burned {burn}): {' / '.join(held[key][-1])}",
+        )
+    result.expect(
+        held["own_tackle"][1] > 0,
+        f"WATERBUBBLE: a burned holder's Tackle dealt {held['own_tackle'][1]}",
+    )
+    cured = held["cure_check"][1]
+    result.expect(
+        len(cured) == 1
+        and cured[0] in held["breaker_ember"][-1]
+        and cured[0] not in held["ember"][-1],
+        f"WATERBUBBLE: the cure's message {cured} shown after a Mold Breaker foe's Ember burned the "
+        f"holder, and not after a foe's Ember without it",
+    )
+    result.expect(
+        held["after_hit"][0] is None and held["z_after_hit"][0] is not None,
+        f"WATERBUBBLE: what follows a burned holder's hit raised {held['after_hit'][0]}, "
+        f"Z's own {held['z_after_hit'][0]}",
+    )
+
+
 def check_ability_rolls(result: CheckResult, read: dict[str, Any]) -> None:
     rolls = {row[0]: row[1:] for row in read["ROLLS"]}
     for label, roll, _, _, _, move, flinches, added in ABILITY_ROLLS:
@@ -5520,6 +5686,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_switch_in(result, read)
     check_ability_priority(result, read)
     check_ability_aiming(result, read)
+    check_ability_klutz(result, read)
+    check_ability_uproar(result, read)
+    check_ability_water_bubble(result, read)
 
 
 NUZLOCKE_SOURCE = """

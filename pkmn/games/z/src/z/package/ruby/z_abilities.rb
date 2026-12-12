@@ -92,6 +92,9 @@ module ZAbilities
   FORECAST_BASE_WEATHER = :SANDSTORM
   PROTEAN_TEST = [["if !user.pbHasType?(movetype)", -1, "movetype=thismove.pbType(thismove.type,user,nil)"]]
   DRAWING = [:LIGHTNINGROD, :STORMDRAIN]
+  UPROAR_TURN = [["!self.hasWorkingAbility(:SOUNDPROOF)", -1, "# Wake up in an uproar"]]
+  UPROAR_ROUND = [["!j.hasWorkingAbility(:SOUNDPROOF)", 1, "Alboroto ha despertado"]]
+  IRON_BALL_SPEED = [["if isConst?(self.item,PBItems,:IRONBALL)", 1, "speedmult=(speedmult/2).round"]]
 
   @names = {}
   @descriptions = {}
@@ -127,6 +130,10 @@ module ZAbilities
   @pressure_moves = {}
   @side_bounced_moves = {}
   @protean_reads = []
+  @klutz_items = {}
+  @uproar_reads = []
+  @iron_ball_reads = []
+  @iron_ball = nil
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -205,6 +212,8 @@ module ZAbilities
     ZOfficialData::PARENTAL_BOND_EXCLUDED.each { |name| @bond_excluded[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::PRESSURE_MOVES.each { |name| @pressure_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SIDE_BOUNCED_MOVES.each { |name| @side_bounced_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::KLUTZ_ITEMS.each { |name| @klutz_items[ZOfficial.constant(PBItems, name)] = true }
+    @iron_ball = getConst(PBItems, :IRONBALL)
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
@@ -217,6 +226,8 @@ module ZAbilities
     @flinch_reads = script_reads(BATTLER_SCRIPT, FLINCH_ROLL)
     @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
     @protean_reads = script_reads(BATTLER_SCRIPT, PROTEAN_TEST)
+    @uproar_reads = script_reads(BATTLER_SCRIPT, UPROAR_TURN).concat(script_reads(ROUND_SCRIPT, UPROAR_ROUND))
+    @iron_ball_reads = script_reads(BATTLER_SCRIPT, IRON_BALL_SPEED)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -719,6 +730,29 @@ module ZAbilities
     read?(@protean_reads, frame)
   end
 
+  def self.uproar_read?(frame)
+    read?(@uproar_reads, frame)
+  end
+
+  def self.klutz_item?(item)
+    @klutz_items.has_key?(item)
+  end
+
+  def self.iron_ball?(item)
+    item == @iron_ball
+  end
+
+  def self.iron_ball_ignored?(battler, frame)
+    read?(@iron_ball_reads, frame) && battler.hasWorkingAbility(:KLUTZ)
+  end
+
+  def self.water_bubble_cure(battler)
+    return if battler.isFainted? || battler.status != PBStatuses::BURN || !battler.hasWorkingAbility(:WATERBUBBLE)
+    PBDebug.log("[Habilidad disparada] #{ability_name(battler)} de #{battler.pbThis}")
+    battler.pbCureStatus(false)
+    battler.battle.pbDisplay("¡#{ability_name(battler)} de #{battler.pbThis} le curó la quemadura!")
+  end
+
   def self.only_type?(battler, type)
     battler.type1 == type && battler.type2 == type && battler.effects[PBEffects::Type3] < 0
   end
@@ -868,6 +902,7 @@ module ZAbilities
     pairs = []
     pairs.push([target, :PICKPOCKET]) if sheer_forced?(move, user) || !move.isContactMove?
     pairs.push([user, :MAGICIAN]) if gem_boosted?(user)
+    pairs.push([user, :WATERBUBBLE])
     pairs
   end
 
@@ -1613,7 +1648,27 @@ module ZAbilities
       alias_method :z_abilities_has_working, :hasWorkingAbility
       def hasWorkingAbility(ability, ignorefainted = false)
         return false if ZAbilities.lacking?(self, ability)
+        return false if ability == :SOUNDPROOF && ZAbilities.uproar_read?(caller[0].to_s)
         z_abilities_has_working(ability, ignorefainted)
+      end
+
+      alias_method :z_abilities_item, :item
+      def item
+        value = z_abilities_item
+        return value unless ZAbilities.iron_ball?(value) && ZAbilities.iron_ball_ignored?(self, caller[0].to_s)
+        0
+      end
+
+      alias_method :z_abilities_has_working_item, :hasWorkingItem
+      def hasWorkingItem(item, ignorefainted = false)
+        return z_abilities_has_working_item(item, ignorefainted) unless ZAbilities.klutz_item?(@item)
+        ZAbilities.lacking_during(self, :KLUTZ) { z_abilities_has_working_item(item, ignorefainted) }
+      end
+
+      alias_method :z_abilities_cure_check, :pbAbilityCureCheck
+      def pbAbilityCureCheck
+        z_abilities_cure_check
+        ZAbilities.water_bubble_cure(self)
       end
 
       alias_method :z_abilities_attack, :attack

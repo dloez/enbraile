@@ -89,9 +89,13 @@ const bounced = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.target === "foeSide" && entry.flags.reflectable)
   .map((entry) => ({name: entry.name, gen: entry.gen}));
+const klutz = dex.items
+  .all()
+  .filter((entry) => entry.num > 0 && entry.ignoreKlutz)
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, pressure, bounced, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, pressure, bounced, klutz, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1112,6 +1116,12 @@ def build_flagged(
         f"{len(bounced)} reflectable moves on the foe's side for Magic Bounce: "
         f"{', '.join(bounced)}; Z lacks: {', '.join(no_bounced)}"
     )
+    z_items = {row[1] for row in parse_rows(pbs / "items.txt")}
+    klutz, no_klutz = flagged_symbols(showdown["klutz"], z_items, z_items, set(), unresolved, {})
+    report(
+        f"{len(klutz)} items flagged ignoreKlutz that work under Klutz: {', '.join(klutz)}; "
+        f"Z lacks: {', '.join(no_klutz)}"
+    )
     z_abilities = {row[1] for row in parse_rows(pbs / "abilities.txt")} | set(abilities)
     absent = {showdown_id(name) for name in ABSENT_ABILITIES}
     flags: dict[str, list[str]] = {}
@@ -1133,6 +1143,7 @@ def build_flagged(
         "parental_bond_excluded": bond,
         "pressure_moves": pressure,
         "side_bounced_moves": bounced,
+        "klutz_items": klutz,
         "ability_flags": flags,
     }
 
@@ -1223,6 +1234,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'
         f' "pressure_moves": {json.dumps(data["pressure_moves"])},\n'
         f' "side_bounced_moves": {json.dumps(data["side_bounced_moves"])},\n'
+        f' "klutz_items": {json.dumps(data["klutz_items"])},\n'
         f' "ability_flags": {json.dumps(data["ability_flags"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
         f' "legendaries": {json.dumps(data["legendaries"])}\n}}\n'
