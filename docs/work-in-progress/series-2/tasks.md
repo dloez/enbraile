@@ -177,6 +177,218 @@ From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's st
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 **After:** Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
 
+## Play Aftermath, Cursed Body, Effect Spore, Innards Out, Poison Touch and Weak Armor as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's contact and being-hit tests in `080_PokeBattle_Battler.rb` differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Aftermath** spares a Mold Breaker user (`:1550`, `!user.hasMoldBreaker`); Gen 7's is not `breakable`, and the Mold Breaker user's move ignores a Damp on the field instead.
+- **Cursed Body** disables for 3 rounds counting the current one (`:1721`); Gen 7's lasts 4 turns counting the current one.
+- **Effect Spore** gives poison, sleep and paralysis 10% each (`:1566`); Gen 7 gives sleep 11%, paralysis 10%, poison 9%.
+- **Innards Out** hurts a Magic Guard user (`:3390`, `pbReduceHP`); Gen 7's Magic Guard prevents it.
+- **Poison Touch** poisons a Shield Dust holder (`:1682`); Gen 7's does not.
+- **Weak Armor** raises Speed by 1 (`:1786`); Gen 7 raises it by 2.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities`' hooks around `pbEffectsOnDealingDamage`; the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
+
+## Skip what follows a hit under Sheer Force, Pickpocket, Berserk and Magician as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). After the hit, Z's tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Sheer Force** skips Red Card, Eject Button, Shell Bell, Life Orb and Color Change for a move whose effect chance is above 0 (`080_PokeBattle_Battler.rb:1876`), the same wrong test as its boost; Gen 7 skips them for the moves it boosts (`secondaries`), and also skips Pickpocket and Berserk (`AfterMoveSecondary`).
+- **Pickpocket** takes the attacker's item after any damaging hit (`:1957`); Gen 7's only after a contact move, and not after a move Sheer Force boosts.
+- **Berserk** needs the holder below half its HP, the half rounded down (`:1749`, `target.hp<target.totalhp/2`); Gen 7's acts at exactly half too (`target.hp <= target.maxhp / 2`), and not after a move Sheer Force boosts.
+- **Magician** takes the target's item whenever the user holds none after a damaging hit (`:1934`), so also after a Gem the move consumed (`082_PokeBattle_Move.rb:980`); Gen 7's does not after a Gem boosted the move.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7, Sheer Force's moves read from the same `secondaries` data "Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7" reads.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: Sheer Force's moves as the boost's fix reads them; the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Play Aftermath, Cursed Body, Effect Spore, Innards Out, Poison Touch and Weak Armor as official Gen 7
+
+## Roll added effects and flinches with Shield Dust, Serene Grace, Stench and Disguise as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). In `pbProcessMoveAgainstTarget`, Z's tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Shield Dust** blocks added effects and flinching only when the holder also holds a Covert Cloak (`080_PokeBattle_Battler.rb:3252`, `:3282`, `!…SHIELDDUST) || !…COVERTCLOAK)`), so alone it does nothing; Gen 7's blocks every secondary alone.
+- **Serene Grace** does not double Secret Power's chance (`:3254`) or King's Rock's and Razor Fang's flinch; Gen 7's doubles both.
+- **Stench** flinches at 11 in 100 (`:3314`, `pbRandom(100) <= chance*100`); Gen 7's at 10%. Found in passing, and not an ability: King's Rock and Razor Fang roll on the same line, so they flinch at 11 in 100 too, where Gen 7's do at 10%.
+- **Disguise** takes 1/8 of the holder's maximum HP when it breaks (`:3234`); Gen 7's takes nothing (the 1/8 is Gen 8's).
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7, King's Rock's and Razor Fang's 10% included.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the package's Stench masking in `pbProcessMoveAgainstTarget` ([Package Design → Added Abilities](../../pkmn/games/z/explanation/package-design.md#added-abilities), step 4); the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Skip what follows a hit under Sheer Force, Pickpocket, Berserk and Magician as official Gen 7
+
+## Switch in with Download, Illuminate, Imposter, Forecast and the weather abilities as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's switch-in and form tests in `080_PokeBattle_Battler.rb` differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Download** compares the foes' defences without their stat stages, and with two foes adds the first one's Special Defense twice (`:1272`); Gen 7 reads each foe's own, with stages.
+- **Illuminate** lowers each foe's accuracy by one stage on switching in (`:1251`); Gen 7's has no battle effect.
+- **Imposter** does not transform while the Pokémon opposite is semi-invulnerable or in Sky Drop (`:1456`); Gen 7's does.
+- **Drizzle, Drought, Sand Stream and Snow Warning** set their own weather again to 5 rounds, or 8 with the rock (`:1124`, `:1137`, `:1150`, `:1163`); Gen 7's fail in their own weather, which keeps its rounds.
+- **Forecast** turns Castform into Z's form 4, Rock-type, in a sandstorm (`:995`); Gen 7's keeps it in its base form.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities`' hook on `pbAbilitiesOnSwitchIn` (Trace's); the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Roll added effects and flinches with Shield Dust, Serene Grace, Stench and Disguise as official Gen 7
+
+## Order moves with Prankster, Gale Wings and Queenly Majesty as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's priority tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Prankster** status moves hit Dark-type targets (`080_PokeBattle_Battler.rb:2771`); from Gen 7 a move Prankster raised fails against an opposing Dark-type target.
+- **Gale Wings** raises Flying-type moves at any HP (`080_PokeBattle_Battler.rb:2772`, and the round's order at `084_PokeBattle_Battle.rb:1208`); Gen 7's only at full HP. The package's `ZAbilities.priority` (`z_abilities.rb:371`, Dazzling's) copies Z's test.
+- **Queenly Majesty** stops a priority move aimed at the holder, its ally's included, and not one aimed at its ally (`080_PokeBattle_Battler.rb:2792`); Gen 7's stops a foe's priority move aimed at the holder or its ally, as the package's Dazzling does.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7, in both the move's success check and the round's order.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities.priority` and `dazzling_holder`; the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Switch in with Download, Illuminate, Imposter, Forecast and the weather abilities as official Gen 7
+
+## Aim moves with Lightning Rod, Storm Drain, Magic Bounce, Pressure and Protean as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's targeting and move-use tests in `080_PokeBattle_Battler.rb` differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Lightning Rod and Storm Drain** draw a single-target move also from a Mold Breaker user (`:2503`, `:2516`); Gen 7's are `breakable`, so they do not.
+- **Magic Bounce** never bounces Spikes, Toxic Spikes, Stealth Rock or Sticky Web: its test is in `pbChangeTarget` (`:2598`), which a move with no target never reaches; Gen 7's bounces them.
+- **Pressure** takes no extra PP for a move with no target in Z (`:2560`): Haze, Perish Song, Rain Dance and other moves on the whole field, Spikes, Stealth Rock, Toxic Spikes, Imprison and Snatch; Gen 7's takes one per foe with Pressure for moves on the whole field and for the five `mustpressure` moves.
+- **Protean** changes the holder's type only when it lacks the move's type (`:3661`), so a dual-typed holder keeps both; Gen 7's makes it the move's type alone.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: "Stop moves with the absorbing abilities as official Gen 7", which plays the two abilities' immunity and sure hit.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Order moves with Prankster, Gale Wings and Queenly Majesty as official Gen 7
+
+## Switch out with Emergency Exit as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's Emergency Exit switches its holder out, as U-turn, after the holder's own Bug-type contact move hits (`080_PokeBattle_Battler.rb:1709`), and does nothing at half HP. Gen 7's is Wimp Out under another name (Showdown's `onEmergencyExit` is Wimp Out's code): it switches the holder out when damage takes it from above half its HP to half or below ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Have Emergency Exit play as the package's Wimp Out ([Package Design → Added Abilities](../../pkmn/games/z/explanation/package-design.md#added-abilities), step 6), at the same points, and never on the holder's own Bug-type move.
+- [ ] Add `z check abilities` cases for both, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities`' Wimp Out (`wimp_out`, `wimp_out_flag` and the rest); the `abilities` check's Wimp Out cases.
+- Neighbors: none.
+- Forbidden: a second copy of Wimp Out's switching code.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Aim moves with Lightning Rod, Storm Drain, Magic Bounce, Pressure and Protean as official Gen 7
+
+## Play Klutz, Soundproof's uproar and Water Bubble's cure as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's item, sleep and burn tests in `080_PokeBattle_Battler.rb` differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Klutz** cancels Macho Brace's and the six Power items' Speed halving (`:801`) but not Iron Ball's (`:822`); in Gen 7 those seven keep halving (`ignoreKlutz`) and Klutz cancels Iron Ball's.
+- **Soundproof** keeps a sleeping holder from waking in an uproar (`:3851`; the end of the round tests it again at `084_PokeBattle_Battle.rb:4211`); Gen 7's Uproar wakes every sleeping Pokémon.
+- **Water Bubble** cures the holder's burn only after its own damaging move (`:1871`), and the message after the cure names `showMessages`, which `PokeBattle_Battler` does not define; Gen 7's cures a burn at once, whenever the holder has one.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Switch out with Emergency Exit as official Gen 7
+
+## Halve Speed under paralysis and hit itself in confusion as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12), found in passing, and not abilities: Z quarters a paralysed Pokémon's Speed (`080_PokeBattle_Battler.rb:841`, `speedmult/4`), where Gen 7 halves it (Showdown's `par`, `spe * 50 / 100`), and a confused Pokémon hits itself half the time (`080_PokeBattle_Battler.rb:3078`, `pbRandom(2)==0`), where Gen 7's does 33 times in 100 (`confusion`, `randomChance(33, 100)`).
+
+**Do:**
+- [ ] Play both as Showdown does in Gen 7, Quick Feet still ignoring the paralysis drop.
+- [ ] Add `z check` cases for both, and record them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) and in [Changes to Official Data](../../pkmn/games/z/reference/official-data.md).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` cases.
+- Human-run: none.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Play Klutz, Soundproof's uproar and Water Bubble's cure as official Gen 7
+
+## Play Zen Mode as official Gen 7
+
+From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's Zen Mode does nothing: no battle code changes a form for it, and Z's Darmanitan has no Zen form, its form 1 being the Galarian one ([Species and Forms](../../pkmn/games/z/reference/species.md)). Gen 7's turns Darmanitan into its Zen form (Fire/Psychic, its own stats) at the end of a turn at half its HP or below, and back above half ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Give Darmanitan its official Zen form in a battle, with the form's types and stats from `@pkmn/dex` as the build reads them, and change into and out of it as Showdown does in Gen 7, as the package's Schooling and Shields Down do ([Package Design → Added Abilities](../../pkmn/games/z/explanation/package-design.md#added-abilities), step 7).
+- [ ] Add `z check abilities` cases, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: the Zen form drawn in a battle.
+- Reuse: `ZAbilities.change_form`; `official.py`'s form pairing.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Halve Speed under paralysis and hit itself in confusion as official Gen 7
+
+**Needs the author:**
+Z has no form or sprite for Zen Darmanitan (its form 1 is Galarian): add it as a new form number with sprites the install generates from the game's own files, as Minior's Cores are (recommended, so the ability plays as in Gen 7), or leave Zen Mode without effect and record it under Package Design → What Still Cannot Match?
+
 ## Enforce the Mega Evolution switch and one of each competitive item
 
 The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
@@ -453,4 +665,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7; Halve Speed under paralysis and hit itself in confusion as official Gen 7
