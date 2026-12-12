@@ -544,6 +544,44 @@ MOVE_REFLECT_TYPE = {
     "typeless": [["NORMAL", "NORMAL", None], True],
     "typeless_added": [["NORMAL", "NORMAL", "GRASS"], False],
 }
+MOVE_ROUND_RAISED = {
+    "partner": [2],
+    "foe": [1],
+    "both": [1],
+    "ghost": [2],
+    "moved": [],
+}
+MOVE_PAYBACK_DOUBLED = {
+    "waiting": False,
+    "moved": True,
+    "item": True,
+    "switched_in": False,
+    "replaced": False,
+}
+MOVE_WEATHER_BALL_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY", "SANDSTORM", "STRONGWINDS")
+MOVE_WEATHER_BALL_DOUBLED = ("RAINDANCE", "SUNNYDAY", "SANDSTORM")
+MOVE_SOLAR_WEAKENED = ("RAINDANCE", "SANDSTORM")
+MOVE_SOLAR = ("SOLARBEAM", "SOLARBLADE")
+MOVE_SPEEDS = (
+    (100, 100),
+    (100, 101),
+    (100, 400),
+    (199, 100),
+    (200, 100),
+    (300, 100),
+    (400, 100),
+    (900, 100),
+)
+MOVE_ELECTRO_BALL_POWERS = (40, 60, 80, 120, 150)
+MOVE_GYRO_BALL = (25, 150)
+MOVE_CRUSH_GRIP = ("CRUSHGRIP", "WRINGOUT")
+MOVE_CRUSH_GRIP_POWER = 120
+MOVE_CRUSH_GRIP_TOTALS = range(200, 240)
+MOVE_FURY_CUTTER_USES = 5
+MOVE_FURY_CUTTER = (4, 160)
+MOVE_PRESENT_ROLLS = 10
+MOVE_PRESENT = ((2, None), (6, 40), (9, 80), (10, 120))
+MOVE_MAGNITUDE_POWER = 110
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -5104,6 +5142,127 @@ results["REFLECT_TYPE"] = {
 }
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+power = lambda do |made, move, user, target|
+  chosen = made_move.call(made, move)
+  chosen.pbBaseDamage(chosen.basedamage, made.battlers[user], made.battlers[target])
+end
+chose = lambda { |made, index, move| made.choices[index] = [1, 0, made_move.call(made, move), 1] }
+rounding = lambda do
+  made = battle.call(snorlax, level)
+  [400, 300, 200, 100].each_with_index { |speed, index| made.battlers[index].speed = speed }
+  4.times { |index| chose.call(made, index, :TACKLE) }
+  made
+end
+raised = lambda { |made| (0...4).select { |index| made.battlers[index].effects[PBEffects::MoveNext] } }
+round = lambda do |rounds, setup|
+  made = rounding.call
+  rounds.each { |index| chose.call(made, index, :ROUND) }
+  setup.call(made) if setup
+  chose.call(made, 0, :ROUND)
+  use.call(made, 0, :ROUND, 1)
+  [raised.call(made), (0...4).map { |index| power.call(made, :ROUND, index, 1) }]
+end
+ghost = lambda { |made| made.battlers[1].type1 = made.battlers[1].type2 = getConst(PBTypes, :GHOST) }
+results["ROUND"] = {
+  "base" => PBMoveData.new(getConst(PBMoves, :ROUND)).basedamage,
+  "partner" => round.call([2], nil),
+  "foe" => round.call([1], nil),
+  "both" => round.call([1, 2], nil),
+  "ghost" => round.call([2], ghost),
+  "moved" => round.call([2], lambda { |made| made.battlers[2].lastRoundMoved = made.turncount })
+}
+made = rounding.call
+[0, 2, 3].each { |index| chose.call(made, index, :ROUND) }
+use.call(made, 0, :ROUND, 1)
+use.call(made, 2, :ROUND, 1)
+results["ROUND_CHAIN"] = [raised.call(made), [2, 3].map { |index| power.call(made, :ROUND, index, 1) }]
+payback = lambda do |turncount, choice, moved|
+  made = battle.call(snorlax, level)
+  target = made.battlers[1]
+  target.turncount = turncount
+  made.choices[1] = choice == 1 ? [1, 0, made_move.call(made, :TACKLE), 0] : [choice, 0, nil, -1]
+  target.lastRoundMoved = made.turncount if moved
+  power.call(made, :PAYBACK, 0, 1)
+end
+results["PAYBACK"] = {
+  "base" => PBMoveData.new(getConst(PBMoves, :PAYBACK)).basedamage,
+  "waiting" => payback.call(1, 1, false),
+  "moved" => payback.call(1, 1, true),
+  "item" => payback.call(1, 3, false),
+  "switched_in" => payback.call(0, 2, false),
+  "replaced" => payback.call(0, 1, false)
+}
+results["WEATHER_BALL"] = {weather_ball_weathers}.map do |weather|
+  made = battle.call(snorlax, level)
+  made.weather = weather == "none" ? 0 : getConst(PBWeather, weather.to_sym)
+  user, target = made.battlers[0], made.battlers[1]
+  solar = {solar_moves}.map do |move|
+    made_move.call(made, move).pbBaseDamageMultiplier(ZAbilities::MODIFIER_BASE, user, target)
+  end
+  [weather, made.pbWeather, PBMoveData.new(getConst(PBMoves, :WEATHERBALL)).basedamage, power.call(made, :WEATHERBALL, 0, 1), solar]
+end
+results["SPEED_POWER"] = {move_speeds}.map do |pair|
+  made = battle.call(snorlax, level)
+  made.battlers[0].speed, made.battlers[1].speed = pair
+  [made.battlers[0].pbSpeed, made.battlers[1].pbSpeed, power.call(made, :ELECTROBALL, 0, 1), power.call(made, :GYROBALL, 0, 1)]
+end
+made = battle.call(snorlax, level)
+target = made.battlers[1]
+results["CRUSH_GRIP"] = {crush_grip_moves}.map do |move|
+  totals = {crush_grip_totals}.map do |total|
+    target.instance_variable_set(:@totalhp, total)
+    powers = (1..total).map do |hp|
+      target.hp = hp
+      power.call(made, move, 0, 1)
+    end
+    [total, powers]
+  end
+  [move.to_s, totals]
+end
+made = battle.call(snorlax, level)
+def made.pbRandom(x)
+  0
+end
+cutter = []
+{fury_cutter_uses}.times do
+  made.battlers[1].hp = made.battlers[1].totalhp
+  use.call(made, 0, :FURYCUTTER, 1)
+  cutter.push([made.battlers[0].effects[PBEffects::FuryCutter], power.call(made, :FURYCUTTER, 0, 1)])
+end
+results["FURY_CUTTER"] = [PBMoveData.new(getConst(PBMoves, :FURYCUTTER)).basedamage, cutter]
+results["PRESENT"] = (0...{present_rolls}).map do |roll|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.pbRandom(x)
+    [@z_check_roll, x - 1].min
+  end
+  user, target = made.battlers[0], made.battlers[1]
+  target.hp = target.totalhp / 2
+  before = target.hp
+  chosen = made_move.call(made, :PRESENT)
+  chosen.pbEffect(user, target)
+  [chosen.pbBaseDamage(0, user, target), target.hp > before]
+end
+shaking = steady.call(snorlax, strong)
+shake = lambda do |grassy, dig, technician|
+  shaking.battlers[0].ability = technician ? ability.call(:TECHNICIAN) : 0
+  shaking.field.effects[PBEffects::GrassyTerrain] = grassy ? 5 : 0
+  shaking.battlers[1].effects[PBEffects::TwoTurnAttack] = dig ? getConst(PBMoves, :DIG) : 0
+  chosen = made_move.call(shaking, :MAGNITUDE)
+  chosen.instance_variable_set(:@calcbasedmg, {magnitude_power})
+  chosen.pbCalcDamage(shaking.battlers[0], shaking.battlers[1])
+end
+results["MAGNITUDE"] = {
+  "plain" => shake.call(false, false, false),
+  "grassy" => shake.call(true, false, false),
+  "dig" => shake.call(false, true, false),
+  "dig_grassy" => shake.call(true, true, false),
+  "grassy_technician" => shake.call(true, false, true)
+}
+results
+""",
 ]
 
 
@@ -7297,6 +7456,136 @@ def check_move_type_changes(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_round(result: CheckResult, read: dict[str, Any]) -> None:
+    rounds = read["ROUND"]
+    base = rounds["base"]
+    for key, wanted in MOVE_ROUND_RAISED.items():
+        moved_up, powers = rounds[key]
+        wanted_powers = [base * 2 if index in wanted else base for index in range(4)]
+        result.expect(
+            moved_up == wanted and powers == wanted_powers,
+            f"Round {key}: moved up {moved_up}, powers {powers} (expected {wanted}, {wanted_powers})",
+        )
+    moved_up, powers = read["ROUND_CHAIN"]
+    result.expect(
+        moved_up == [2, 3] and powers == [base * 2, base * 2],
+        f"Round used by the user and then its partner: moved up {moved_up}, the partner's and the last "
+        f"foe's powers {powers} (expected [2, 3], both {base * 2})",
+    )
+
+
+def check_move_payback(result: CheckResult, read: dict[str, Any]) -> None:
+    payback = read["PAYBACK"]
+    base = payback["base"]
+    for key, doubled in MOVE_PAYBACK_DOUBLED.items():
+        wanted = base * 2 if doubled else base
+        result.expect(
+            payback[key] == wanted, f"Payback {key}: power {payback[key]} (expected {wanted})"
+        )
+
+
+def check_move_weather_ball(result: CheckResult, read: dict[str, Any]) -> None:
+    for weather, active, base, power, solar in read["WEATHER_BALL"]:
+        wanted = base * 2 if weather in MOVE_WEATHER_BALL_DOUBLED else base
+        half = ABILITY_NORMALIZE[1] // 2 if weather in MOVE_SOLAR_WEAKENED else ABILITY_NORMALIZE[1]
+        result.expect(
+            (active == 0) == (weather == "none")
+            and power == wanted
+            and solar == [half] * len(MOVE_SOLAR),
+            f"Weather Ball and {', '.join(MOVE_SOLAR)} in {weather} (weather {active}): power {power}, "
+            f"multipliers {solar} (expected {wanted}, {half})",
+        )
+
+
+def electro_ball_power(user: int, target: int) -> int:
+    ratio = user // target if target else 0
+    return MOVE_ELECTRO_BALL_POWERS[min(ratio, len(MOVE_ELECTRO_BALL_POWERS) - 1)]
+
+
+def gyro_ball_power(user: int, target: int) -> int:
+    ratio, cap = MOVE_GYRO_BALL
+    return min(ratio * target // user + 1, cap) if user else 1
+
+
+def check_move_speed_powers(result: CheckResult, read: dict[str, Any]) -> None:
+    for user, target, electro, gyro in read["SPEED_POWER"]:
+        wanted = [electro_ball_power(user, target), gyro_ball_power(user, target)]
+        result.expect(
+            [electro, gyro] == wanted,
+            f"Electro Ball and Gyro Ball at Speed {user} against {target}: {[electro, gyro]} "
+            f"(expected {wanted})",
+        )
+
+
+def crush_grip_power(hp: int, total: int) -> int:
+    base = ABILITY_NORMALIZE[1]
+    share = hp * base // total
+    return (MOVE_CRUSH_GRIP_POWER * 100 * share + base // 2 - 1) // base // 100 or 1
+
+
+def check_move_crush_grip(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, totals in read["CRUSH_GRIP"]:
+        wrong = [
+            (hp, total)
+            for total, powers in totals
+            for hp, power in enumerate(powers, start=1)
+            if power != crush_grip_power(hp, total)
+        ]
+        differs = sum(
+            1
+            for total, _ in totals
+            for hp in range(1, total + 1)
+            if crush_grip_power(hp, total) != max(MOVE_CRUSH_GRIP_POWER * hp // total, 1)
+        )
+        result.expect(
+            not wrong
+            and differs > 0
+            and [total for total, _ in totals] == list(MOVE_CRUSH_GRIP_TOTALS),
+            f"{name} at every HP of maximum HPs {MOVE_CRUSH_GRIP_TOTALS.start} to "
+            f"{MOVE_CRUSH_GRIP_TOTALS.stop - 1}: {len(wrong)} powers off Showdown's "
+            f"(HP and maximum {wrong[:5]}), {differs} where Showdown's rounding differs from rounding down",
+        )
+
+
+def check_move_fury_cutter(result: CheckResult, read: dict[str, Any]) -> None:
+    base, uses = read["FURY_CUTTER"]
+    multiplier, cap = MOVE_FURY_CUTTER
+    wanted = [min(base * min(2**use, multiplier), cap) for use in range(len(uses))]
+    powers = [power for _, power in uses]
+    result.expect(
+        powers == wanted and base << (uses[-1][0] - 1) > cap,
+        f"Fury Cutter hit after hit: counts and powers {uses} (expected powers {wanted})",
+    )
+
+
+def check_move_present(result: CheckResult, read: dict[str, Any]) -> None:
+    wanted: dict[Any, int] = {}
+    low = 0
+    for high, power in MOVE_PRESENT:
+        wanted[power] = high - low
+        low = high
+    got: dict[Any, int] = {}
+    for power, healed in read["PRESENT"]:
+        key = None if healed else power
+        got[key] = got.get(key, 0) + 1
+    result.expect(
+        got == wanted,
+        f"Present over its {MOVE_PRESENT_ROLLS} rolls: powers and heals (None) {got} (expected {wanted})",
+    )
+
+
+def check_move_magnitude(result: CheckResult, read: dict[str, Any]) -> None:
+    shake = read["MAGNITUDE"]
+    plain = shake["plain"]
+    for key, factor in MOVE_EARTHQUAKE_FACTORS.items():
+        wanted = plain * factor
+        result.expect(
+            abs(shake[key] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
+            f"Magnitude {MOVE_MAGNITUDE_POWER} {key}: damage {shake[key]} against {plain} plain "
+            f"(expected x{factor})",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -7330,6 +7619,22 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{mimic_moves}", "[" + ", ".join(f":{name}" for name in mimic_cases()) + "]")
             .replace("{thaw_controls}", ", ".join(f'"{name}"' for name in MOVE_THAW_CONTROLS))
             .replace("{ohko_moves}", "[" + ", ".join(f":{name}" for name in MOVE_OHKO) + "]")
+            .replace(
+                "{weather_ball_weathers}",
+                "[" + ", ".join(f'"{name}"' for name in MOVE_WEATHER_BALL_WEATHERS) + "]",
+            )
+            .replace("{solar_moves}", "[" + ", ".join(f":{name}" for name in MOVE_SOLAR) + "]")
+            .replace("{move_speeds}", "[" + ", ".join(f"[{a}, {b}]" for a, b in MOVE_SPEEDS) + "]")
+            .replace(
+                "{crush_grip_moves}", "[" + ", ".join(f":{name}" for name in MOVE_CRUSH_GRIP) + "]"
+            )
+            .replace(
+                "{crush_grip_totals}",
+                f"({MOVE_CRUSH_GRIP_TOTALS.start}...{MOVE_CRUSH_GRIP_TOTALS.stop})",
+            )
+            .replace("{fury_cutter_uses}", str(MOVE_FURY_CUTTER_USES))
+            .replace("{present_rolls}", str(MOVE_PRESENT_ROLLS))
+            .replace("{magnitude_power}", str(MOVE_MAGNITUDE_POWER))
             .replace("{sheer_cold_accuracy}", str(MOVE_SHEER_COLD_ACCURACY))
             .replace("{round_hps}", "[" + ", ".join(str(hp) for hp in ROUND_LOSS_HPS) + "]")
             .replace("{toxic_rounds}", "[" + ", ".join(str(n) for n in TOXIC_ROUNDS) + "]")
@@ -7413,6 +7718,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_copied(result, read)
     check_move_mimic(result, read)
     check_move_type_changes(result, read)
+    check_move_round(result, read)
+    check_move_payback(result, read)
+    check_move_weather_ball(result, read)
+    check_move_speed_powers(result, read)
+    check_move_crush_grip(result, read)
+    check_move_fury_cutter(result, read)
+    check_move_present(result, read)
+    check_move_magnitude(result, read)
 
 
 NUZLOCKE_SOURCE = """

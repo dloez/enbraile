@@ -44,6 +44,15 @@ module ZOfficial
                      ["if isConst?(opponent.ability,PBAbilities,:MULTITYPE)", -7, "class PokeBattle_Move_061"]]
   TARGET_TYPE_CHANGES = ["PokeBattle_Move_061"]
   CAMOUFLAGE_READ = [["if attacker.pbHasType?(type)", -2, ":PSYCHIC) if hasConst?(PBTypes,:PSYCHIC)"]]
+  ROUND = 0x83
+  ELECTRO_BALL_POWERS = [40, 60, 80, 120, 150]
+  GYRO_BALL_RATIO = 25
+  GYRO_BALL_MAX = 150
+  CRUSH_GRIP_POWER = 120
+  CRUSH_GRIP_PERCENT = 100
+  FURY_CUTTER_DOUBLINGS = 2
+  FURY_CUTTER_MAX = 160
+  PRESENT_POWERS = {90 => 40, 140 => 80, 200 => 120}
 
   @species = {}
   @moves = {}
@@ -95,6 +104,7 @@ module ZOfficial
     install_effect_hooks
     install_field_hooks
     install_copy_hooks
+    install_power_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -224,6 +234,49 @@ module ZOfficial
   def self.terrain_weakened?(battle, user, target)
     battle.field.effects[PBEffects::GrassyTerrain] > 0 && !target.isAirborne?(user.hasMoldBreaker) &&
       !semi_invulnerable?(target)
+  end
+
+  def self.round_raise(battle, user)
+    raised = battle.pbPriority.find do |battler|
+      !battler.equal?(user) && !battler.hasMovedThisRound? && battle.choices[battler.index][0] == 1 &&
+        battle.choices[battler.index][2] && battle.choices[battler.index][2].function == ROUND
+    end
+    return unless raised
+    raised.effects[PBEffects::MoveNext] = true
+    raised.effects[PBEffects::Quash] = false
+    raised.z_official_round_raised = battle.turncount
+  end
+
+  def self.round_raised?(battle, user)
+    user.z_official_round_raised == battle.turncount
+  end
+
+  def self.payback_doubled?(battle, target)
+    return false if target.turncount == 0
+    battle.choices[target.index][0] != 1 || target.hasMovedThisRound?
+  end
+
+  def self.electro_ball_power(user, target)
+    ratio = [user.pbSpeed, 1].max / [target.pbSpeed, 1].max
+    ELECTRO_BALL_POWERS[[ratio, ELECTRO_BALL_POWERS.size - 1].min]
+  end
+
+  def self.gyro_ball_power(user, target)
+    speed = user.pbSpeed
+    return 1 if speed <= 0
+    [GYRO_BALL_RATIO * target.pbSpeed / speed + 1, GYRO_BALL_MAX].min
+  end
+
+  def self.crush_grip_power(target)
+    base = ZAbilities::MODIFIER_BASE
+    share = target.hp * base / target.totalhp
+    power = (CRUSH_GRIP_POWER * (CRUSH_GRIP_PERCENT * share) + base / 2 - 1) / base / CRUSH_GRIP_PERCENT
+    power == 0 ? 1 : power
+  end
+
+  def self.fury_cutter_power(power, user)
+    doublings = [user.effects[PBEffects::FuryCutter] - 1, FURY_CUTTER_DOUBLINGS].min
+    [power << doublings, FURY_CUTTER_MAX].min
   end
 
   def self.ohko_accuracy(move, user)
@@ -601,16 +654,18 @@ module ZOfficial
         @battle.pbRandom(100) < ZOfficial.ohko_accuracy(self, attacker) + attacker.level - opponent.level
       end
     end
-    PokeBattle_Move_076.class_eval do
-      def pbBaseDamageMultiplier(damagemult, attacker, opponent)
-        damagemult = super
-        return damagemult unless ZOfficial.terrain_weakened?(@battle, attacker, opponent)
-        (damagemult * ZOfficial::TERRAIN_HALF + ZAbilities::MODIFIER_BASE / 2) / ZAbilities::MODIFIER_BASE
-      end
+    [PokeBattle_Move_076, PokeBattle_Move_095].each do |move_class|
+      move_class.class_eval do
+        def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+          damagemult = super
+          return damagemult unless ZOfficial.terrain_weakened?(@battle, attacker, opponent)
+          (damagemult * ZOfficial::TERRAIN_HALF + ZAbilities::MODIFIER_BASE / 2) / ZAbilities::MODIFIER_BASE
+        end
 
-      def pbModifyDamage(damagemult, attacker, opponent)
-        return damagemult unless ZOfficial.digging?(opponent)
-        (damagemult * 2.0).round
+        def pbModifyDamage(damagemult, attacker, opponent)
+          return damagemult unless ZOfficial.digging?(opponent)
+          (damagemult * 2.0).round
+        end
       end
     end
     PokeBattle_Battler.class_eval do
@@ -793,6 +848,77 @@ module ZOfficial
         attacker.effects[PBEffects::Type3] = opponent.effects[PBEffects::Type3]
         @battle.pbDisplay(_INTL("¡{1} ahora es del mismo tipo que {2}!", attacker.pbThis, opponent.pbThis(true)))
         0
+      end
+    end
+  end
+
+  def self.install_power_hooks
+    PokeBattle_Battler.class_eval do
+      attr_accessor :z_official_round_raised
+    end
+    PokeBattle_Move_083.class_eval do
+      def pbOnStartUse(attacker)
+        ZOfficial.round_raise(@battle, attacker)
+        super
+      end
+
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.round_raised?(@battle, attacker) ? basedmg * 2 : basedmg
+      end
+
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        super
+      end
+    end
+    PokeBattle_Move_084.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.payback_doubled?(@battle, opponent) ? basedmg * 2 : basedmg
+      end
+    end
+    PokeBattle_Move_087.class_eval do
+      alias_method :z_official_weather_power, :pbBaseDamage
+      def pbBaseDamage(basedmg, attacker, opponent)
+        return basedmg if @battle.pbWeather == PBWeather::STRONGWINDS
+        z_official_weather_power(basedmg, attacker, opponent)
+      end
+    end
+    PokeBattle_Move_0C4.class_eval do
+      alias_method :z_official_solar_multiplier, :pbBaseDamageMultiplier
+      def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+        return damagemult if @battle.pbWeather == PBWeather::STRONGWINDS
+        z_official_solar_multiplier(damagemult, attacker, opponent)
+      end
+    end
+    PokeBattle_Move_099.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.electro_ball_power(attacker, opponent)
+      end
+    end
+    PokeBattle_Move_08D.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.gyro_ball_power(attacker, opponent)
+      end
+    end
+    PokeBattle_Move_08C.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.crush_grip_power(opponent)
+      end
+    end
+    PokeBattle_Move_091.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        ZOfficial.fury_cutter_power(basedmg, attacker)
+      end
+    end
+    PokeBattle_Move_094.class_eval do
+      alias_method :z_official_present_power, :pbBaseDamage
+      def pbBaseDamage(basedmg, attacker, opponent)
+        power = z_official_present_power(basedmg, attacker, opponent)
+        ZOfficial::PRESENT_POWERS.fetch(power, power)
+      end
+    end
+    PokeBattle_Move_095.class_eval do
+      def pbBaseDamage(basedmg, attacker, opponent)
+        @calcbasedmg
       end
     end
   end
