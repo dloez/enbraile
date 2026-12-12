@@ -307,7 +307,22 @@ ABILITY_WEATHERS = ("PRIMORDIALSEA", "DESOLATELAND")
 ABILITY_DOUBLE_HIT = "DOUBLEKICK"
 ABILITY_FLINCH_MOVE = "DOUBLEIRONBASH"
 ABILITY_DAMAGE_MARGIN = 0.05
-ABILITY_BATTERY = 1.3
+ABILITY_BATTERY = (5325, 4096)
+ABILITY_BATTERY_CHAIN = 6144
+ABILITY_FLAG_CONTROL = "INTIMIDATE"
+ABILITY_FLAG_CASES = (
+    ("TRACE", "notrace"),
+    ("ROLEPLAY_TARGET", "failroleplay"),
+    ("ROLEPLAY_USER", "cantsuppress"),
+    ("ENTRAINMENT_USER", "noentrain"),
+    ("ENTRAINMENT_TARGET", "cantsuppress"),
+    ("SKILLSWAP_USER", "failskillswap"),
+    ("SKILLSWAP_TARGET", "failskillswap"),
+    ("SIMPLEBEAM", "cantsuppress"),
+    ("WORRYSEED", "cantsuppress"),
+    ("GASTROACID", "cantsuppress"),
+    ("MUMMY", "cantsuppress"),
+)
 ABILITY_STAKEOUT = 2
 ABILITY_GRASS_PELT = 1.5
 ABILITY_PRISM_ARMOR = 0.75
@@ -2425,7 +2440,10 @@ made = steady.call(snorlax, strong)
 results["BATTERY"] = [true, false].map do |held|
   made.battlers.each { |battler| battler.ability = 0 }
   made.battlers[2].ability = held ? ability.call(:BATTERY) : 0
-  [damage.call(made, 0, :PSYCHIC, 1), damage.call(made, 0, :BODYSLAM, 1), damage.call(made, 2, :PSYCHIC, 1)]
+  psychic = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :PSYCHIC)))
+  psychic.pbCalcDamage(made.battlers[0], made.battlers[1])
+  [damage.call(made, 0, :PSYCHIC, 1), damage.call(made, 0, :BODYSLAM, 1), damage.call(made, 2, :PSYCHIC, 1),
+   psychic.pbBaseDamageMultiplier({chain}, made.battlers[0], made.battlers[1])]
 end
 made = steady.call(snorlax, strong)
 results["STAKEOUT"] = [true, false].map do |held|
@@ -2535,6 +2553,10 @@ results["COMATOSE"] = [true, false].map do |held|
   holder = made.battlers[0]
   holder.ability = held ? ability.call(:COMATOSE) : 0
   read = {}
+  $z_check_log = []
+  holder.pbAbilitiesOnSwitchIn(true)
+  read["announced"] = $z_check_log.dup
+  read["name"] = PBAbilities.getName(ability.call(:COMATOSE))
   [:THUNDERWAVE, :SPORE, :TOXIC].each do |move|
     fresh.call(made)
     use.call(made, 1, move, 0)
@@ -2620,6 +2642,35 @@ results["RECEIVER"] = [:RECEIVER, :POWEROFALCHEMY, nil].map do |name|
   end
   read.push($z_check_log.dup)
 end
+partner = ability.call(:BLAZE)
+flag_ops = [
+  ["TRACE", :TRACE, :held, nil, lambda { |made, held| made.battlers[0].ability != ability.call(:TRACE) }],
+  ["ROLEPLAY_TARGET", :BLAZE, :held, :ROLEPLAY, lambda { |made, held| made.battlers[0].ability == held }],
+  ["ROLEPLAY_USER", :held, :BLAZE, :ROLEPLAY, lambda { |made, held| made.battlers[0].ability == partner }],
+  ["ENTRAINMENT_USER", :held, :BLAZE, :ENTRAINMENT, lambda { |made, held| made.battlers[1].ability == held }],
+  ["ENTRAINMENT_TARGET", :BLAZE, :held, :ENTRAINMENT, lambda { |made, held| made.battlers[1].ability == partner }],
+  ["SKILLSWAP_USER", :held, :BLAZE, :SKILLSWAP, lambda { |made, held| made.battlers[0].ability == partner }],
+  ["SKILLSWAP_TARGET", :BLAZE, :held, :SKILLSWAP, lambda { |made, held| made.battlers[1].ability == partner }],
+  ["SIMPLEBEAM", :BLAZE, :held, :SIMPLEBEAM, lambda { |made, held| made.battlers[1].ability == ability.call(:SIMPLE) }],
+  ["WORRYSEED", :BLAZE, :held, :WORRYSEED, lambda { |made, held| made.battlers[1].ability == ability.call(:INSOMNIA) }],
+  ["GASTROACID", :BLAZE, :held, :GASTROACID, lambda { |made, held| made.battlers[1].effects[PBEffects::GastroAcid] }],
+  ["MUMMY", :held, :MUMMY, :TACKLE, lambda { |made, held| made.battlers[0].ability == ability.call(:MUMMY) }]
+]
+results["flag_ops"] = flag_ops.map { |row| row[0] }
+results["FLAGS"] = {flagged}.map do |name|
+  held = ability.call(name)
+  [name.to_s] + flag_ops.map do |label, user_ability, target_ability, move, reader|
+    made = steady.call(snorlax, level)
+    made.battlers[0].ability = user_ability == :held ? held : ability.call(user_ability)
+    made.battlers[1].ability = target_ability == :held ? held : ability.call(target_ability)
+    if move
+      use.call(made, 0, move, 1)
+    else
+      made.battlers[0].pbAbilitiesOnSwitchIn(true)
+    end
+    reader.call(made, held) ? true : false
+  end
+end
 cast = lambda do |made, user, move, target|
   chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
   chosen.pp = -1
@@ -2690,8 +2741,9 @@ results["WIMPOUT"] = [true, false].map do |held|
    wimp.call(held, false, 0.52, :SHEERFORCE, :EMBER),
    wimp.call(held, true, 0.55, nil, :TACKLE)]
 end
-bash = lambda do |move, uses, roll|
+bash = lambda do |move, uses, roll, stench|
   made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  made.battlers[0].ability = ability.call(:STENCH) if stench
   target = made.battlers[1]
   def target.pbFlinch(attacker)
     $z_check_flinches += 1
@@ -2717,8 +2769,11 @@ bash = lambda do |move, uses, roll|
   kings_rock = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))).canKingsRock?
   [format("%03X", data.function), data.addlEffect, uses, $z_check_hits, $z_check_flinches, kings_rock]
 end
-results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {uses}, nil), bash.call(:DOUBLEIRONBASH, {forced}, :low),
-                             bash.call(:DOUBLEIRONBASH, {forced}, :high), bash.call(:DOUBLEKICK, {forced}, :low)]
+results["DOUBLEIRONBASH"] = [bash.call(:DOUBLEIRONBASH, {uses}, nil, false),
+                             bash.call(:DOUBLEIRONBASH, {forced}, :low, false),
+                             bash.call(:DOUBLEIRONBASH, {forced}, :high, false),
+                             bash.call(:DOUBLEKICK, {forced}, :low, false)]
+results["STENCH"] = [bash.call(:DOUBLEIRONBASH, {forced}, :low, true), bash.call(:DOUBLEKICK, {forced}, :low, true)]
 form_read = lambda do |battler|
   [battler.form, battler.pokemon.form, battler.attack,
    battler.ability == 0 ? nil : getConstantName(PBAbilities, battler.ability)]
@@ -2886,11 +2941,20 @@ def scaled(value: int, base: int, factor: float) -> bool:
 
 
 def check_ability_damage(result: CheckResult, read: dict[str, Any]) -> None:
-    (special, physical, own), (plain, plain_physical, plain_own) = read["BATTERY"]
+    (special, physical, own, chained), (plain, plain_physical, plain_own, unchained) = read[
+        "BATTERY"
+    ]
+    boost, base = ABILITY_BATTERY
+    wanted = (ABILITY_BATTERY_CHAIN * boost * 2 + base) // (2 * base)
     result.expect(
-        scaled(special, plain, ABILITY_BATTERY) and physical == plain_physical and own == plain_own,
+        scaled(special, plain, boost / base)
+        and physical == plain_physical
+        and own == plain_own
+        and chained == wanted
+        and unchained == ABILITY_BATTERY_CHAIN,
         f"BATTERY on the ally: Psychic {special} (without it {plain}), Body Slam {physical} "
-        f"({plain_physical}), the holder's own Psychic {own} ({plain_own})",
+        f"({plain_physical}), the holder's own Psychic {own} ({plain_own}); a power multiplier of "
+        f"{ABILITY_BATTERY_CHAIN} becomes {chained} (wanted {wanted}, {boost}/{base}; without it {unchained})",
     )
     (switched, switched_special, stayed), (plain, plain_special, plain_stayed) = read["STAKEOUT"]
     result.expect(
@@ -2985,6 +3049,13 @@ def check_ability_battle(result: CheckResult, read: dict[str, Any]) -> None:
         f"{plain['DREAMEATER']}); Hex with and without it {held['HEX']}, Wake-Up Slap {held['WAKEUPSLAP']} "
         f"(a Pokémon without it {plain['HEX']}, {plain['WAKEUPSLAP']}), after it status and ability {held['woken']}; "
         f"its own Tackle dealt {held['moves']}: {' / '.join(held['log'])}",
+    )
+    announced = [line for line in held["announced"] if held["name"] in line]
+    unannounced = [line for line in plain["announced"] if held["name"] in line]
+    result.expect(
+        len(announced) == 1 and not unannounced,
+        f"COMATOSE announced on switch-in: {' / '.join(held['announced'])} "
+        f"(without it {' / '.join(plain['announced']) or 'nothing'})",
     )
 
 
@@ -3158,6 +3229,30 @@ def check_ability_forms(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def flag_tested() -> list[str]:
+    data = official_data()
+    flagged = {name for names in data["ability_flags"].values() for name in names}
+    return [*sorted(flagged & set(data["abilities"])), ABILITY_FLAG_CONTROL]
+
+
+def check_ability_flags(result: CheckResult, read: dict[str, Any]) -> None:
+    flags = official_data()["ability_flags"]
+    ops = read["flag_ops"]
+    result.expect(
+        ops == [op for op, _ in ABILITY_FLAG_CASES], f"ability flag cases read: {', '.join(ops)}"
+    )
+    rows = {row[0]: row[1:] for row in read["FLAGS"]}
+    for index, (op, flag) in enumerate(ABILITY_FLAG_CASES):
+        took = sorted(name for name, row in rows.items() if row[index])
+        refused = sorted(name for name, row in rows.items() if not row[index])
+        wanted = sorted(name for name in rows if name in flags[flag])
+        result.expect(
+            refused == wanted and ABILITY_FLAG_CONTROL in took,
+            f"{op} refused for the abilities flagged {flag}: {', '.join(refused) or 'none'} "
+            f"(wanted {', '.join(wanted) or 'none'}); worked for {', '.join(took)}",
+        )
+
+
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
     chance = move["effect_chance"]
@@ -3185,6 +3280,15 @@ def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     result.expect(
         control[3] == 2 * control[2] and control[4] == 0,
         f"{ABILITY_DOUBLE_HIT} ({control[0]}) with every roll lowest: {control[4]} flinches in {control[3]} hits",
+    )
+    bash, kick = read["STENCH"]
+    result.expect(
+        bash[3] == 2 * bash[2]
+        and bash[4] == bash[3]
+        and kick[3] == 2 * kick[2]
+        and kick[4] == kick[3],
+        f"STENCH with every roll lowest: {ABILITY_FLINCH_MOVE} flinched {bash[4]} times in {bash[3]} hits, "
+        f"its own chance alone; {ABILITY_DOUBLE_HIT} {kick[4]} in {kick[3]}",
     )
 
 
@@ -3359,8 +3463,12 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
     if eval_json(session, "!!$PokemonGlobal") is not True:
         raise CheckError("no game is loaded")
-    source = ABILITIES_SOURCE.replace("{uses}", str(ABILITY_FLINCH_USES)).replace(
-        "{forced}", str(ABILITY_FORCED_USES)
+    flagged = "[" + ", ".join(f":{name}" for name in flag_tested()) + "]"
+    source = (
+        ABILITIES_SOURCE.replace("{uses}", str(ABILITY_FLINCH_USES))
+        .replace("{forced}", str(ABILITY_FORCED_USES))
+        .replace("{chain}", str(ABILITY_BATTERY_CHAIN))
+        .replace("{flagged}", flagged)
     )
     read = eval_json(session, source)
     check_ability_registry(result, read)
@@ -3368,6 +3476,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_damage(result, read)
     check_ability_battle(result, read)
     check_ability_knockout(result, read)
+    check_ability_flags(result, read)
     check_ability_forms(result, read)
     check_ability_flinch(result, read)
 

@@ -13,7 +13,8 @@ module ZAbilities
   INTIMIDATES = [:pbReduceAttackStatIntimidate, :pbReduceSAttackStatIntimidate,
                  :pbReduceAccuracyStatIntimidate]
   DOUBLE_DROP_MOVES = ["PokeBattle_Move_04A", "PokeBattle_Move_13A"]
-  BATTERY_BOOST = 1.3
+  BATTERY_BOOST = 5325
+  MODIFIER_BASE = 4096
   STAKEOUT_BOOST = 2
   GRASS_PELT_BOOST = 1.5
   PRISM_ARMOR_CUT = 0.75
@@ -28,6 +29,10 @@ module ZAbilities
   ASH_FORM = 3
   ASH_SHURIKEN_POWER = 20
   ASH_SHURIKEN_HITS = 3
+  ABILITY_MOVES = [["PokeBattle_Move_063", nil, "cantsuppress"], ["PokeBattle_Move_064", nil, "cantsuppress"],
+                   ["PokeBattle_Move_065", "cantsuppress", "failroleplay"],
+                   ["PokeBattle_Move_067", "failskillswap", "failskillswap"],
+                   ["PokeBattle_Move_068", nil, "cantsuppress"]]
 
   @names = {}
   @descriptions = {}
@@ -36,7 +41,8 @@ module ZAbilities
   @drowsy = nil
   @dance_frame = nil
   @dance_moves = {}
-  @receiver_blocked = {}
+  @flags = {}
+  @lacking = []
   @cores = {}
 
   class << self
@@ -58,7 +64,7 @@ module ZAbilities
       damagemult = super
       partner = attacker.pbPartner
       if pbIsSpecial?(@type) && !partner.equal?(attacker) && partner.hasWorkingAbility(:BATTERY)
-        damagemult = (damagemult * ZAbilities::BATTERY_BOOST).round
+        damagemult = (damagemult * ZAbilities::BATTERY_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
       end
       damagemult
     end
@@ -78,7 +84,11 @@ module ZAbilities
   def self.install
     add_abilities
     ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
-    ZOfficialData::RECEIVER_BLOCKED.each { |name| @receiver_blocked[ZOfficial.constant(PBAbilities, name)] = true }
+    ZOfficialData::ABILITY_FLAGS.each do |flag, names|
+      held = {}
+      names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
+      @flags[flag] = held
+    end
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -119,6 +129,59 @@ module ZAbilities
       battle.weather = 0
       battle.pbDisplayBrief(text)
     end
+  end
+
+  def self.flagged?(flag, ability)
+    @flags[flag].has_key?(ability)
+  end
+
+  def self.lacking?(battler, ability)
+    !@lacking.empty? && @lacking.any? { |held, name| held.equal?(battler) && name == ability }
+  end
+
+  def self.lacking_during(battler, ability)
+    return yield if battler.nil?
+    @lacking.push([battler, ability])
+    begin
+      yield
+    ensure
+      @lacking.pop
+    end
+  end
+
+  def self.ability_move_fails?(user_flag, target_flag, user, target)
+    (user_flag && flagged?(user_flag, user.ability)) || (target_flag && flagged?(target_flag, target.ability))
+  end
+
+  def self.entrainment_fails?(user, target)
+    user.ability == 0 || user.ability == target.ability || isConst?(target.ability, PBAbilities, :TRUANT) ||
+      flagged?("cantsuppress", target.ability) || flagged?("noentrain", user.ability)
+  end
+
+  def self.trace(battler)
+    return if battler.isFainted? || !battler.hasWorkingAbility(:TRACE)
+    battle = battler.battle
+    choices = (0...4).select do |index|
+      foe = battle.battlers[index]
+      battler.pbIsOpposing?(index) && !foe.isFainted? && foe.ability > 0 && !flagged?("notrace", foe.ability)
+    end
+    return if choices.empty?
+    foe = battle.battlers[choices[battle.pbRandom(choices.length)]]
+    battler.ability = foe.ability
+    battle.pbDisplay(_INTL("¡{1} ha copiado la habilidad {3} de {2}!", battler.pbThis, foe.pbThis(true),
+                           PBAbilities.getName(foe.ability)))
+  end
+
+  def self.announce(battler)
+    activated(battler) if comatose?(battler)
+  end
+
+  def self.stench_masked(move, user)
+    move.is_a?(PokeBattle_Move_00F) ? user : nil
+  end
+
+  def self.mummy_masked(user, target)
+    flagged?("cantsuppress", user.ability) ? target : nil
   end
 
   def self.ability_name(battler)
@@ -291,7 +354,7 @@ module ZAbilities
     return if partner.equal?(fainted)
     return unless partner.hasWorkingAbility(:RECEIVER) || partner.hasWorkingAbility(:POWEROFALCHEMY)
     ability = fainted.ability
-    return if ability <= 0 || @receiver_blocked[ability]
+    return if ability <= 0 || flagged?("noreceiver", ability)
     partner.ability = ability
     partner.battle.pbDisplay("¡#{partner.pbThis} ha copiado la habilidad #{PBAbilities.getName(ability)} " \
                              "de #{fainted.pbThis(true)}!")
@@ -371,14 +434,54 @@ module ZAbilities
     install_knockout_hooks
     install_dance_hooks
     install_form_hooks
+    install_ability_move_hooks
+  end
+
+  def self.install_ability_move_hooks
+    ABILITY_MOVES.each do |class_name, user_flag, target_flag|
+      Object.const_get(class_name).class_eval do
+        alias_method :z_abilities_effect, :pbEffect
+        define_method(:pbEffect) do |attacker, opponent, *rest|
+          if ZAbilities.ability_move_fails?(user_flag, target_flag, attacker, opponent)
+            @battle.pbDisplay(_INTL("¡Pero falló!"))
+            return -1
+          end
+          z_abilities_effect(attacker, opponent, *rest)
+        end
+      end
+    end
+    PokeBattle_Move_066.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if (opponent.effects[PBEffects::Substitute] > 0 && !ignoresSubstitute?(attacker)) ||
+           opponent.pbOwnSide.effects[PBEffects::CraftyShield] || ZAbilities.entrainment_fails?(attacker, opponent)
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        lost = opponent.ability
+        opponent.ability = attacker.ability
+        @battle.pbDisplay(_INTL("¡La habilidad de {1} ha cambiado a {2}!", opponent.pbThis,
+                                PBAbilities.getName(attacker.ability)))
+        if opponent.effects[PBEffects::Illusion] && isConst?(lost, PBAbilities, :ILLUSION)
+          opponent.effects[PBEffects::Illusion] = nil
+          @battle.scene.pbChangePokemon(opponent, opponent.pokemon)
+          @battle.pbDisplay(_INTL("¡{2} de {1} se ha acabado!", opponent.pbThis, PBAbilities.getName(lost)))
+        end
+        0
+      end
+    end
   end
 
   def self.install_form_hooks
     PokeBattle_Battler.class_eval do
       alias_method :z_abilities_switch_in, :pbAbilitiesOnSwitchIn
       def pbAbilitiesOnSwitchIn(onactive)
-        result = z_abilities_switch_in(onactive)
-        ZAbilities.change_by_hp(self) if onactive
+        ZAbilities.trace(self)
+        result = ZAbilities.lacking_during(self, :TRACE) { z_abilities_switch_in(onactive) }
+        if onactive && !isFainted?
+          ZAbilities.announce(self)
+          ZAbilities.change_by_hp(self)
+        end
         result
       end
 
@@ -440,7 +543,9 @@ module ZAbilities
       alias_method :z_abilities_against_target, :pbProcessMoveAgainstTarget
       def pbProcessMoveAgainstTarget(thismove, user, target, *args)
         before = target.hp
-        result = z_abilities_against_target(thismove, user, target, *args)
+        result = ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
+          z_abilities_against_target(thismove, user, target, *args)
+        end
         ZAbilities.wimp_out(thismove, user, target, before)
         result
       end
@@ -504,6 +609,12 @@ module ZAbilities
 
   def self.install_battler_hooks
     PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_has_working, :hasWorkingAbility
+      def hasWorkingAbility(ability, ignorefainted = false)
+        return false if ZAbilities.lacking?(self, ability)
+        z_abilities_has_working(ability, ignorefainted)
+      end
+
       alias_method :z_abilities_attack, :attack
       def attack
         ZAbilities.attack_stat(self, z_abilities_attack)
@@ -553,7 +664,9 @@ module ZAbilities
 
       alias_method :z_abilities_dealing_damage, :pbEffectsOnDealingDamage
       def pbEffectsOnDealingDamage(move, user, target, damage)
-        result = z_abilities_dealing_damage(move, user, target, damage)
+        result = ZAbilities.lacking_during(ZAbilities.mummy_masked(user, target), :MUMMY) do
+          z_abilities_dealing_damage(move, user, target, damage)
+        end
         ZAbilities.tangling_hair(move, user, target, damage)
         result
       end
