@@ -340,6 +340,7 @@ ABILITY_PRISM_ARMOR = 0.75
 ABILITY_SHADOW_SHIELD = 0.5
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
+ABILITY_BAD_DREAMS_DIVISOR = 8
 NUZLOCKE_LINE = "package nuzlocke ready"
 NUZLOCKE_DEATH_LINE = re.compile(r"package death (\d+): (\w+)")
 NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -3343,6 +3344,12 @@ def check_ability_dreams(result: CheckResult, read: dict[str, Any]) -> None:
             f"COMATOSE asleep to {label}: HP lost in the round {row[1]} (asleep {slept[1]}, awake {woke[1]}), "
             f"after it status {row[3]} and Comatose {row[5]}: {' / '.join(row[6])}",
         )
+    bad_dreams = ABILITY_DREAM_HP // ABILITY_BAD_DREAMS_DIVISOR
+    result.expect(
+        asleep[1][1] == bad_dreams,
+        f"BADDREAMS takes an eighth of a sleeper's {ABILITY_DREAM_HP} HP: lost {asleep[1][1]}, "
+        f"expected {bad_dreams}: {' / '.join(asleep[1][6])}",
+    )
     nightmare = [row[0] for row in (held[0], asleep[0], awake[0])]
     kept = [row[2] for row in (held[0], asleep[0], awake[0])]
     result.expect(

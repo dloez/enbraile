@@ -22,7 +22,7 @@ Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zoffici
 | Abilities | Regular and hidden as sets, so their slot order is not compared. Z's slots 0–1 are regular and 2–5 hidden (`getAbilityList`) |
 | Evolutions | Each Z method compared with the official one to the same target: the level, the item, the held item, the move known; happiness, trade, party, location and beauty by kind only. Every stone evolution but Eevee's also takes the stone's "Imbuida" version, so those are left out. Rows for a pre-evolution's other forms are left out: Alolan ones, which Z does not have ([Species and Forms](species.md)), and Spewpa's patterns but its default, Icy Snow |
 | Moves | Z's power 1 is a power its function code computes; its accuracy 0 never misses, as no accuracy officially; its effect chance 0 is an effect that always happens, as no chance or 100 officially, except on Double Iron Bash, under [Effects](#effects) |
-| Effects | Z's effects are function codes in scripts, not data. Four checks only: every Gen 1–7 move whose effect chance is 0 in Z against an official chance below 100, every Gen 1–7 move whose code is past Essentials v16's (above 158; the scripts' own note says new codes start at 159), every move whose code has no class in the running game, and every move whose code differs from the most common one among the moves sharing its official effect (`move_effect_id`). Each found was read in `083_PokeBattle_MoveEffects.rb`. The battle code of the other moves and of every ability was not audited |
+| Effects | Z's effects are function codes in scripts, not data. Four checks only: every Gen 1–7 move whose effect chance is 0 in Z against an official chance below 100, every Gen 1–7 move whose code is past Essentials v16's (above 158; the scripts' own note says new codes start at 159), every move whose code has no class in the running game, and every move whose code differs from the most common one among the moves sharing its official effect (`move_effect_id`). Each found was read in `083_PokeBattle_MoveEffects.rb`. The battle code of the other moves and of every ability was not audited, apart from Bad Dreams', found by chance on 2026-12-12 ([Ability Effects](#ability-effects)) |
 
 ## Summary
 
@@ -933,6 +933,14 @@ Regular abilities, then the hidden ones after a semicolon. A name in code type i
 | Stakataka | Sturdy; none | Beast Boost; none |
 | Blacephalon | Prankster; none | Beast Boost; none |
 
+### Ability Effects
+
+What Z's battle code does for an official ability, against Showdown's Gen 7 rule (`@pkmn/dex`'s Gen 7 text, at the version the cross-check reads). Line numbers are in `game/extracted/es-v2.19/scripts/`.
+
+| Ability | Z | Showdown's Gen 7 |
+|---------|---|------------------|
+| Bad Dreams | A sleeping foe loses a sixth of its maximum HP at the end of each round (`084_PokeBattle_Battle.rb:4240`, `(i.totalhp/6).floor`) | "lose 1/8 of their maximum HP, rounded down, at the end of each turn if they are asleep" |
+
 ## Evolutions
 
 Z's methods are its `PBEvolution` names with their parameter; the official ones are PokeAPI's trigger and conditions. A target in code type is one of Z's own species; a target past Gen 7 has no official Gen 7 row.
@@ -1366,6 +1374,6 @@ PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 value
 
 ## Not Checked
 
-- The battle code of moves and abilities beyond the function-code checks above: a move or ability whose handler Z rewrote without changing its data is not found here.
+- The battle code of moves and abilities beyond the function-code checks above and Bad Dreams: a move or ability whose handler Z rewrote without changing its data is not found here.
 - Moves' targets, flags and contact, and species' other data (growth rate, EV yield, catch rate, egg groups, gender ratio).
 - Official forms past Gen 7, and Z's forms of later species.

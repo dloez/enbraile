@@ -36,6 +36,9 @@ module ZAbilities
   ROUND_SCRIPT = "PokeBattle_Battle"
   SLEEP_READ = "i.status==PBStatuses::SLEEP"
   SLEEP_TESTS = [[-1, "i.effects[PBEffects::Nightmare]"], [1, ":BADDREAMS)"]]
+  BAD_DREAMS_LOSS = [[-2, ":BADDREAMS)"]]
+  BAD_DREAMS_READ = "i.pbReduceHP("
+  BAD_DREAMS_DIVISOR = 8
 
   @names = {}
   @descriptions = {}
@@ -44,6 +47,7 @@ module ZAbilities
   @drowsy = nil
   @round = false
   @sleep_reads = []
+  @bad_dreams_reads = []
   @dance_frame = nil
   @dance_moves = {}
   @flags = {}
@@ -109,7 +113,8 @@ module ZAbilities
       names.each { |name| held[ZOfficial.constant(PBAbilities, name)] = true }
       @flags[flag] = held
     end
-    @sleep_reads = sleep_reads
+    @sleep_reads = round_reads(SLEEP_READ, SLEEP_TESTS)
+    @bad_dreams_reads = round_reads(BAD_DREAMS_READ, BAD_DREAMS_LOSS)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -136,15 +141,15 @@ module ZAbilities
     end
   end
 
-  def self.sleep_reads
+  def self.round_reads(read, tests)
     index = $RGSS_SCRIPTS.index { |entry| entry[1] == ROUND_SCRIPT }
     raise ArgumentError, "no #{ROUND_SCRIPT} script section" if index.nil?
     lines = Zlib::Inflate.inflate($RGSS_SCRIPTS[index][2]).split("\n")
-    SLEEP_TESTS.map do |offset, marker|
+    tests.map do |offset, marker|
       found = (0...lines.size).select do |number|
-        lines[number].include?(SLEEP_READ) && number + offset >= 0 && lines[number + offset].to_s.include?(marker)
+        lines[number].include?(read) && number + offset >= 0 && lines[number + offset].to_s.include?(marker)
       end
-      raise ArgumentError, "#{found.size} sleep tests beside #{marker} in #{ROUND_SCRIPT}" if found.size != 1
+      raise ArgumentError, "#{found.size} reads of #{read} beside #{marker} in #{ROUND_SCRIPT}" if found.size != 1
       format("%03d:%s:%d:", index, ROUND_SCRIPT, found[0] + 1)
     end
   end
@@ -273,6 +278,11 @@ module ZAbilities
 
   def self.sleep_read?(frame)
     @sleep_reads.any? { |anchor| frame.index(anchor) == 0 }
+  end
+
+  def self.bad_dreams_loss(battler, amount, frame)
+    return amount unless @round && @bad_dreams_reads.any? { |anchor| frame.index(anchor) == 0 }
+    battler.totalhp / BAD_DREAMS_DIVISOR
   end
 
   def self.comatose?(battler)
@@ -745,6 +755,7 @@ module ZAbilities
 
       alias_method :z_abilities_reduce_hp, :pbReduceHP
       def pbReduceHP(*args)
+        args[0] = ZAbilities.bad_dreams_loss(self, args[0], caller[0].to_s)
         before = hp
         result = z_abilities_reduce_hp(*args)
         ZAbilities.wimp_hurt(self, before)

@@ -2,23 +2,135 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on: the rulebook is written ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the points formula is set ([Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points)); the points formula's game facts are checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md)); the Élite Azoth grunts are settled as story trainers ([Story and Fights → El Arma Definitiva's Dungeon](../../pkmn/games/z/reference/story.md#el-arma-definitivas-dungeon)); Pokémon Z's shinies are checked in game ([Shinies](../../pkmn/games/z/reference/shinies.md)); its species, forms and Megas are checked in game ([Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md)); its items, modes, randomizer and saves are checked in game ([Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)); the shiny rate is set ([Series 2 Rules → Shinies](../../pkmn/series/2/reference/rules.md#shinies)); how Z changes official species, moves and learnsets is checked in game ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package is scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)); the rules are held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); the package's new game starts set up for series 2 with no mode menu, and plays on official Gen 7 species and move data ([Package Design](../../pkmn/games/z/explanation/package-design.md)); left is building the rest, below. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Find where Z's own effects of official abilities and moves differ from Gen 7
+## Compare the abilities Z's move code tests with Gen 7
 
-The package restores official data and adds the abilities Z lacks, but the effects Z already scripts for official abilities and moves were never compared with Gen 7's: Z's Bad Dreams takes a sixth of the sleeper's HP (`084_PokeBattle_Battle.rb:4240`, `totalhp/6`), where Gen 7's takes an eighth, found by chance in the Comatose entry on 2026-12-12. Everything the game plays is to match official Gen 7 (owner, 2026-12-11 and 2026-12-12; [Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)).
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). The package restores official data and adds the abilities Z lacks, but the effects Z already scripts for official abilities were never compared with Gen 7's; Bad Dreams' sixth was found by chance and is fixed ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)). Everything the game plays is to match official Gen 7 (owner, 2026-12-11 and 2026-12-12). This part takes every test of an official Gen 1–7 ability in `082_PokeBattle_Move.rb` (damage, base power, accuracy, critical hits, type effectiveness and immunities; about 134 `hasWorkingAbility` calls); the abilities tested in `080_PokeBattle_Battler.rb`, in `081_PokeBattle_BattlerEffects.rb` and `084_PokeBattle_Battle.rb`, and inside move classes in `083_PokeBattle_MoveEffects.rb` are the parts below. Overworld effects (Pickup, Synchronize on wild natures and the like) are not compared: Showdown has none.
 
 **Do:**
-- [ ] Make Bad Dreams take an eighth, with its `z check abilities` case.
-- [ ] Compare the effect Z scripts for each official Gen 1–7 ability, and for each move's function code beyond what [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects) already checks, with Showdown's Gen 7 (the fractions, chances, stages and conditions), and record every difference in Changes to Official Data.
-- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing but Bad Dreams here.
+- [ ] Compare each such test with Showdown's Gen 7 rule (the fractions, chances, stages, multipliers and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them (`src/z/package/official.py`), and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
 
 **Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`; the differences listed with Z's line and Showdown's rule for each.
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
 - Human-run: none.
-- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`); the `abilities` check's in-memory battle.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
 - Neighbors: none.
-- Forbidden: a value written by hand; a difference fixed here beyond Bad Dreams.
+- Forbidden: a value written by hand; a difference fixed here.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+
+## Compare the abilities Z's battler code tests with Gen 7
+
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare the abilities Z's move code tests with Gen 7" is, for every test of an official Gen 1–7 ability in `080_PokeBattle_Battler.rb`: switch-in, using a move, being hit, contact and fainting (about 164 `hasWorkingAbility` calls).
+
+**Do:**
+- [ ] Compare each such test with Showdown's Gen 7 rule (the fractions, chances, stages, multipliers and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them (`src/z/package/official.py`), and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+**After:** Compare the abilities Z's move code tests with Gen 7
+
+## Compare the abilities Z's status, stat and round code tests with Gen 7
+
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare the abilities Z's move code tests with Gen 7" is, for every test of an official Gen 1–7 ability in `081_PokeBattle_BattlerEffects.rb` (statuses, confusion, stat stages; about 114 `hasWorkingAbility` calls) and `084_PokeBattle_Battle.rb` (the end of the round, weather, switching and escape; about 68), Bad Dreams' already fixed.
+
+**Do:**
+- [ ] Compare each such test with Showdown's Gen 7 rule (the fractions, chances, stages, multipliers and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them (`src/z/package/official.py`), and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+**After:** Compare the abilities Z's battler code tests with Gen 7
+
+## Compare Z's move effects 000 to 07F with Gen 7
+
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects) checks only which function code each move has, not what each code's class does. This part takes the classes `PokeBattle_Move_000` to `PokeBattle_Move_07F` in `083_PokeBattle_MoveEffects.rb` that official Gen 1–7 moves play in the package (each move's `function` in `src/z/package/data/official.json`), with the abilities those classes test.
+
+**Do:**
+- [ ] Compare each such class, for each official move on it, with Showdown's Gen 7 move (the fractions, chances, stages, durations and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them, and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+**After:** Compare the abilities Z's status, stat and round code tests with Gen 7
+
+## Compare Z's move effects 080 to 0FF with Gen 7
+
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare Z's move effects 000 to 07F with Gen 7" is, for the classes `PokeBattle_Move_080` to `PokeBattle_Move_0FF` that official Gen 1–7 moves play in the package.
+
+**Do:**
+- [ ] Compare each such class, for each official move on it, with Showdown's Gen 7 move (the fractions, chances, stages, durations and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them, and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+**After:** Compare Z's move effects 000 to 07F with Gen 7
+
+## Compare Z's move effects from 100 up with Gen 7
+
+Split from "Find where Z's own effects of official abilities and moves differ from Gen 7" (2026-12-12). As "Compare Z's move effects 000 to 07F with Gen 7" is, for the classes from `PokeBattle_Move_100` up that official Gen 1–7 moves play in the package: Essentials' 100 to 158, the codes past Essentials v16's (Z's own, such as 902, 903, 905 and 927) and the package's own (E00, Double Iron Bash's, already checked by `z check abilities`).
+
+**Do:**
+- [ ] Compare each such class, for each official move on it, with Showdown's Gen 7 move (the fractions, chances, stages, durations and conditions): `@pkmn/dex`'s Gen 7 texts as the build reads them, and the code of the Showdown server `pkmn/showdown/` pins where a text leaves a value out.
+- [ ] Record every difference in [Changes to Official Data → Effects](../../pkmn/games/z/reference/official-data.md#effects), with Z's line and Showdown's rule, and update what "How the Two Are Compared" and "Not Checked" say was covered.
+- [ ] Queue what differs as entries of one pass each, grouped by where Z's code deals with them; fix nothing here.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the differences listed with Z's line and Showdown's rule for each.
+- Human-run: none.
+- Reuse: `@pkmn/dex` and Showdown's Gen 7 data as the build reads them (`src/z/package/official.py`).
+- Neighbors: none.
+- Forbidden: a value written by hand; a difference fixed here.
+
+**Touches:** `docs/pkmn/games/z/reference/official-data.md`
+**After:** Compare Z's move effects 080 to 0FF with Gen 7
+
+## Enforce the Mega Evolution switch and one of each competitive item
+
+The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
+
+**Do:**
+- [ ] While `megaEvolution` is off, no Pokémon Mega Evolves in the game; with `oneCompetitiveEach` on, a mart sells each competitive item to the player once. `megasPerBattle` stays a rule the players honour, not enforced (owner, 2026-12-11).
+- [ ] Add `z check` runs for the two.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
+- Human-run: none.
+- Reuse: [Mega Evolution → In Battle](../../pkmn/games/z/reference/mega-evolution.md#in-battle); [Items and Shops → Competitive Held Items](../../pkmn/games/z/reference/items.md#competitive-held-items).
+- Neighbors: the shops entry.
+- Forbidden: a switch or count in code instead of the settings.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
 
 ## Build each player's game on the site
 
@@ -261,23 +373,6 @@ In series 2 the damage calc and the matchups grid cannot be pointed at a rival's
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
 **After:** Sync the game with the site
 
-## Enforce the Mega Evolution switch and one of each competitive item
-
-The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
-
-**Do:**
-- [ ] While `megaEvolution` is off, no Pokémon Mega Evolves in the game; with `oneCompetitiveEach` on, a mart sells each competitive item to the player once. `megasPerBattle` stays a rule the players honour, not enforced (owner, 2026-12-11).
-- [ ] Add `z check` runs for the two.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs.
-- Human-run: none.
-- Reuse: [Mega Evolution → In Battle](../../pkmn/games/z/reference/mega-evolution.md#in-battle); [Items and Shops → Competitive Held Items](../../pkmn/games/z/reference/items.md#competitive-held-items).
-- Neighbors: the shops entry.
-- Forbidden: a switch or count in code instead of the settings.
-
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/index.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Play series 2's package through the whole game
 
 Each package rule has its own `z check`, run mostly on a new game or a snapshot near the start; nothing has driven one save through the whole story with every hook installed together, where the package's wraps of Pokémon Z's own code meet maps, events and fights no check has reached (owner, 2026-12-11: test the modifications thoroughly before the series, as Añil had a check for each feature, [Randomlocke Design → How the Checks Run](../../pkmn/games/anil/explanation/randomlocke-design.md#how-the-checks-run)).
@@ -296,4 +391,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Find where Z's own effects of official abilities and moves differ from Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7
