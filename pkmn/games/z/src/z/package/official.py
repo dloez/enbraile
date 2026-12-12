@@ -72,10 +72,18 @@ const secondary = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && entry.secondaries)
   .map((entry) => ({name: entry.name, gen: entry.gen}));
+const selfEffect = dex.moves
+  .all()
+  .filter(
+    (entry) =>
+      entry.num > 0 &&
+      ((entry.secondaries && entry.secondaries.every((effect) => effect.self)) || (entry.self && entry.self.chance))
+  )
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
 const bond = ["noparentalbond", "charge", "futuremove"].flatMap((flag) => flagged(dex.moves.all(), flag));
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, bond, abilityFlags}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, secondary, selfEffect, bond, abilityFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1040,7 +1048,7 @@ def flagged_symbols(
 
 def build_flagged(
     pbs: Path, report: Reporter, abilities: list[str], moves: list[dict[str, Any]]
-) -> tuple[list[str], list[str], list[str], list[str], dict[str, list[str]]]:
+) -> tuple[list[str], list[str], list[str], list[str], list[str], dict[str, list[str]]]:
     showdown = read_showdown([])
     unresolved: list[str] = []
     z_moves = {row[1] for row in parse_rows(pbs / "moves.txt")}
@@ -1068,6 +1076,13 @@ def build_flagged(
         f"{len(sheer)} moves with secondaries for Sheer Force: {', '.join(sheer)}; "
         f"Z lacks: {', '.join(no_sheer)}"
     )
+    self_effect, no_self_effect = flagged_symbols(
+        showdown["selfEffect"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    report(
+        f"{len(self_effect)} moves whose secondaries are the user's own for Shield Dust: "
+        f"{', '.join(self_effect)}; Z lacks: {', '.join(no_self_effect)}"
+    )
     bond, no_bond = flagged_symbols(
         showdown["bond"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1088,7 +1103,7 @@ def build_flagged(
         )
     if unresolved:
         raise OfficialDataError(f"unresolved: @pkmn/dex flagged {', '.join(unresolved)}")
-    return dance, sound, sheer, bond, flags
+    return dance, sound, sheer, self_effect, bond, flags
 
 
 def mega_handlers(scripts: Path) -> dict[str, set[tuple[str, int]]]:
@@ -1173,6 +1188,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "dance_moves": {json.dumps(data["dance_moves"])},\n'
         f' "sound_moves": {json.dumps(data["sound_moves"])},\n'
         f' "sheer_force_moves": {json.dumps(data["sheer_force_moves"])},\n'
+        f' "self_effect_moves": {json.dumps(data["self_effect_moves"])},\n'
         f' "parental_bond_excluded": {json.dumps(data["parental_bond_excluded"])},\n'
         f' "ability_flags": {json.dumps(data["ability_flags"])},\n'
         f' "mega_stones": [\n{rows("mega_stones")}\n ],\n'
@@ -1185,7 +1201,9 @@ def build(report: Reporter) -> dict[str, Any]:
     species = build_species(DEFAULT_PBS, report, added)
     abilities = build_abilities(DEFAULT_PBS, report, added)
     moves, metronome = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
-    dance, sound, sheer, bond, flags = build_flagged(DEFAULT_PBS, report, abilities, moves)
+    dance, sound, sheer, self_effect, bond, flags = build_flagged(
+        DEFAULT_PBS, report, abilities, moves
+    )
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
@@ -1198,6 +1216,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "dance_moves": dance,
         "sound_moves": sound,
         "sheer_force_moves": sheer,
+        "self_effect_moves": self_effect,
         "parental_bond_excluded": bond,
         "ability_flags": flags,
         "mega_stones": build_mega_stones(DEFAULT_PBS, DEFAULT_SCRIPTS, species, report),

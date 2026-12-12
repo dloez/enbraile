@@ -383,6 +383,32 @@ ABILITY_BERSERK = (
     ("sheer", 0),
     ("sheer_plain", 1),
 )
+ABILITY_ROLLS = (
+    ("KINGSROCK_9", 9, None, "KINGSROCK", None, "TACKLE", 1, 0),
+    ("KINGSROCK_10", 10, None, "KINGSROCK", None, "TACKLE", 0, 0),
+    ("RAZORFANG_9", 9, None, "RAZORFANG", None, "TACKLE", 1, 0),
+    ("RAZORFANG_10", 10, None, "RAZORFANG", None, "TACKLE", 0, 0),
+    ("STENCH_9", 9, "STENCH", None, None, "TACKLE", 1, 0),
+    ("STENCH_10", 10, "STENCH", None, None, "TACKLE", 0, 0),
+    ("SERENEGRACE_KINGSROCK_19", 19, "SERENEGRACE", "KINGSROCK", None, "TACKLE", 1, 0),
+    ("SERENEGRACE_KINGSROCK_20", 20, "SERENEGRACE", "KINGSROCK", None, "TACKLE", 0, 0),
+    ("NONE_0", 0, None, None, None, "TACKLE", 0, 0),
+    ("SHIELDDUST_KINGSROCK_0", 0, None, "KINGSROCK", "SHIELDDUST", "TACKLE", 0, 0),
+    ("SHIELDDUST_BREAKER_KINGSROCK_0", 0, "MOLDBREAKER", "KINGSROCK", "SHIELDDUST", "TACKLE", 1, 0),
+    ("EMBER_0", 0, None, None, None, "EMBER", 0, 1),
+    ("SHIELDDUST_EMBER_0", 0, None, None, "SHIELDDUST", "EMBER", 0, 0),
+    ("SHIELDDUST_BREAKER_EMBER_0", 0, "MOLDBREAKER", None, "SHIELDDUST", "EMBER", 0, 1),
+    ("SERENEGRACE_NUZZLE_0", 0, "SERENEGRACE", None, None, "NUZZLE", 0, 1),
+    ("SERENEGRACE_SHIELDDUST_NUZZLE_0", 0, "SERENEGRACE", None, "SHIELDDUST", "NUZZLE", 0, 0),
+    ("KINGSROCK_FLAMECHARGE_0", 0, None, "KINGSROCK", None, "FLAMECHARGE", 1, 1),
+    ("SHIELDDUST_KINGSROCK_FLAMECHARGE_0", 0, None, "KINGSROCK", "SHIELDDUST", "FLAMECHARGE", 0, 1),
+    ("SECRETPOWER_29", 29, None, None, None, "SECRETPOWER", 0, 1),
+    ("SECRETPOWER_30", 30, None, None, None, "SECRETPOWER", 0, 0),
+    ("SERENEGRACE_SECRETPOWER_59", 59, "SERENEGRACE", None, None, "SECRETPOWER", 0, 1),
+    ("SERENEGRACE_SECRETPOWER_60", 60, "SERENEGRACE", None, None, "SECRETPOWER", 0, 0),
+    ("SERENEGRACE_EMBER_19", 19, "SERENEGRACE", None, None, "EMBER", 0, 1),
+    ("SERENEGRACE_EMBER_20", 20, "SERENEGRACE", None, None, "EMBER", 0, 0),
+)
 ABILITY_ASLEEP_DOUBLE = 2
 ABILITY_DREAM_HP = 300
 ABILITY_BAD_DREAMS_DIVISOR = 8
@@ -3670,6 +3696,43 @@ results["statuses"] = [PBStatuses::SLEEP, PBStatuses::PARALYSIS, PBStatuses::POI
 results["items"] = [item.call(:LEFTOVERS)]
 results
 """,
+    """
+results["ROLLS"] = {roll_cases}.map do |label, roll, own, own_item, held, move|
+  made = battle.call(snorlax, level)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.rand(x)
+    x == 100 ? @z_check_roll : x - 1
+  end
+  user = made.battlers[0]
+  target = made.battlers[1]
+  user.ability = own ? ability.call(own) : 0
+  user.item = own_item ? item.call(own_item) : 0
+  target.ability = held ? ability.call(held) : 0
+  def target.pbFlinch(attacker)
+    $z_check_flinches += 1
+    super
+  end
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.pp = -1
+  def chosen.pbAdditionalEffect(attacker, opponent)
+    $z_check_added += 1
+    super
+  end
+  $z_check_flinches = 0
+  $z_check_added = 0
+  user.pbUseMove([1, -1, chosen, 1], false)
+  [label, $z_check_flinches, $z_check_added, user.stages[PBStats::SPEED], lost.call(made, 1) > 0,
+   chosen.addlEffect, chosen.canKingsRock?, ZOfficialData::SELF_EFFECT_MOVES.include?(move.to_s)]
+end
+results["DISGUISE"] = [true, false].map do |held|
+  made = steady.call([:SNORLAX, :MIMIKYU, :SNORLAX, :SNORLAX], level)
+  holder = made.battlers[1]
+  holder.ability = held ? ability.call(:DISGUISE) : 0
+  use.call(made, 0, :EMBER, 1)
+  [holder.form, lost.call(made, 1), holder.totalhp, $z_check_log.dup]
+end
+results
+""",
 ]
 
 
@@ -4591,6 +4654,35 @@ def check_ability_flags(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def roll_cases() -> str:
+    def symbol(name: str | None) -> str:
+        return f":{name}" if name else "nil"
+
+    rows = [
+        f'["{label}", {roll}, {symbol(own)}, {symbol(own_item)}, {symbol(held)}, :{move}]'
+        for label, roll, own, own_item, held, move, *_ in ABILITY_ROLLS
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
+def check_ability_rolls(result: CheckResult, read: dict[str, Any]) -> None:
+    rolls = {row[0]: row[1:] for row in read["ROLLS"]}
+    for label, roll, _, _, _, move, flinches, added in ABILITY_ROLLS:
+        got_flinches, got_added, speed, hit, chance, kings_rock, self_effect = rolls[label]
+        result.expect(
+            hit and got_flinches == flinches and got_added == added,
+            f"{label}: {move} (effect chance {chance}, King's Rock {kings_rock}, self effect {self_effect}) "
+            f"at roll {roll}: flinched {got_flinches} (wanted {flinches}), added effect {got_added} "
+            f"(wanted {added}), user's Speed stage {speed}",
+        )
+    (form, lost, total, log), (plain_form, plain_lost, _, _) = read["DISGUISE"]
+    result.expect(
+        form == 1 and lost == 0 and plain_form == 0 and plain_lost > 0,
+        f"DISGUISE: Ember on a Mimikyu leaves it in form {form} having lost {lost}/{total} "
+        f"(without it form {plain_form}, lost {plain_lost}): {' / '.join(log)}",
+    )
+
+
 def check_ability_flinch(result: CheckResult, read: dict[str, Any]) -> None:
     move = next(m for m in official_data()["moves"] if m["move"] == ABILITY_FLINCH_MOVE)
     chance = move["effect_chance"]
@@ -4814,6 +4906,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{dream_hp}", str(ABILITY_DREAM_HP))
             .replace("{critical_rolls}", str(ABILITY_CRITICAL_ROLLS))
             .replace("{critical_stage}", str(ABILITY_CRITICAL_STAGE[0]))
+            .replace("{roll_cases}", roll_cases())
         )
         read.update(eval_json(session, source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
@@ -4844,6 +4937,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_flags(result, read)
     check_ability_forms(result, read)
     check_ability_flinch(result, read)
+    check_ability_rolls(result, read)
 
 
 NUZLOCKE_SOURCE = """

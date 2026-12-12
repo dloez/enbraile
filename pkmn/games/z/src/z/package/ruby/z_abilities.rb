@@ -78,6 +78,12 @@ module ZAbilities
   EFFECT_SPORE_ROLLS = [[11, :sleep], [21, :paralysis], [30, :poison]]
   EFFECT_SPORE_ODDS = 100
   WEAK_ARMOR_SPEED = 2
+  ADDED_EFFECT_ROLL = [["@battle.pbRandom(100)<addleffect", -1, "addleffect=100 if $DEBUG"]]
+  FLINCH_ROLL = [["canflinch && @battle.pbRandom(100)", 0, "<= chance*100"]]
+  DISGUISE_LOSS = [["target.pbReduceHP((target.totalhp/8).floor)", -1, "disfraz de {1} se ha roto"]]
+  FLINCH_CHANCE = 10
+  SERENE_GRACE_FACTOR = 2
+  SECRET_POWER = 0xA4
 
   @names = {}
   @descriptions = {}
@@ -91,6 +97,7 @@ module ZAbilities
   @dance_moves = {}
   @sound_moves = {}
   @sheer_force_moves = {}
+  @self_effect_moves = {}
   @bond_excluded = {}
   @flags = {}
   @lacking = []
@@ -104,6 +111,10 @@ module ZAbilities
   @innards_reads = []
   @innards_guard = nil
   @berserk = []
+  @against = []
+  @added_reads = []
+  @flinch_reads = []
+  @disguise_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame
@@ -178,6 +189,7 @@ module ZAbilities
     ZOfficialData::DANCE_MOVES.each { |name| @dance_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SOUND_MOVES.each { |name| @sound_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::SHEER_FORCE_MOVES.each { |name| @sheer_force_moves[ZOfficial.constant(PBMoves, name)] = true }
+    ZOfficialData::SELF_EFFECT_MOVES.each { |name| @self_effect_moves[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::PARENTAL_BOND_EXCLUDED.each { |name| @bond_excluded[ZOfficial.constant(PBMoves, name)] = true }
     ZOfficialData::ABILITY_FLAGS.each do |flag, names|
       held = {}
@@ -187,6 +199,9 @@ module ZAbilities
     @sleep_reads = round_reads(SLEEP_READ, SLEEP_TESTS)
     @bad_dreams_reads = round_reads(BAD_DREAMS_READ, BAD_DREAMS_LOSS)
     @innards_reads = script_reads(BATTLER_SCRIPT, INNARDS_OUT_TESTS)
+    @added_reads = script_reads(BATTLER_SCRIPT, ADDED_EFFECT_ROLL)
+    @flinch_reads = script_reads(BATTLER_SCRIPT, FLINCH_ROLL)
+    @disguise_reads = script_reads(BATTLER_SCRIPT, DISGUISE_LOSS)
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -293,6 +308,52 @@ module ZAbilities
 
   def self.stench_masked(move, user)
     move.is_a?(PokeBattle_Move_00F) ? user : nil
+  end
+
+  def self.against(move, user, target)
+    @against.push([move, user, target])
+    begin
+      yield
+    ensure
+      @against.pop
+    end
+  end
+
+  def self.against?
+    !@against.empty?
+  end
+
+  def self.read?(reads, frame)
+    reads.any? { |anchor| frame.index(anchor) == 0 }
+  end
+
+  def self.shield_dusted?(user, target)
+    !user.hasMoldBreaker && target.hasWorkingAbility(:SHIELDDUST)
+  end
+
+  def self.own_flinch?(move, user)
+    (user.hasWorkingAbility(:PENETRANTE) && move.hasHighCriticalRate?) ||
+      (user.hasWorkingAbility(:VOZVALQUIRIA) && move.isSoundBased?)
+  end
+
+  def self.against_roll(odds, frame)
+    move, user, target = @against.last
+    if read?(@added_reads, frame)
+      return odds * SERENE_GRACE_FACTOR if shield_dusted?(user, target) && !@self_effect_moves.has_key?(move.id)
+      roll = yield
+      return roll / SERENE_GRACE_FACTOR if move.function == SECRET_POWER && user.hasWorkingAbility(:SERENEGRACE)
+      return roll
+    end
+    return yield unless read?(@flinch_reads, frame)
+    return odds if shield_dusted?(user, target)
+    return yield if own_flinch?(move, user)
+    chance = FLINCH_CHANCE
+    chance *= SERENE_GRACE_FACTOR if user.hasWorkingAbility(:SERENEGRACE)
+    yield < chance ? 0 : odds
+  end
+
+  def self.disguise_read?(frame)
+    read?(@disguise_reads, frame)
   end
 
   def self.mummy_masked(user, target)
@@ -1214,7 +1275,9 @@ module ZAbilities
         ZAbilities.wimp_mover_during(thismove, user) do
           result = ZAbilities.berserk_during(target, args[0]) do
             ZAbilities.lacking_during(ZAbilities.stench_masked(thismove, user), :STENCH) do
-              ZAbilities.innards_guarded(user, target) { z_abilities_against_target(thismove, user, target, *args) }
+              ZAbilities.innards_guarded(user, target) do
+                ZAbilities.against(thismove, user, target) { z_abilities_against_target(thismove, user, target, *args) }
+              end
             end
           end
           ZAbilities.wimp_out(thismove, user, target, before)
@@ -1232,7 +1295,9 @@ module ZAbilities
 
       alias_method :z_abilities_reduce_hp, :pbReduceHP
       def pbReduceHP(*args)
-        args[0] = ZAbilities.bad_dreams_loss(self, args[0], caller[0].to_s)
+        frame = caller[0].to_s
+        return 0 if ZAbilities.disguise_read?(frame)
+        args[0] = ZAbilities.bad_dreams_loss(self, args[0], frame)
         before = hp
         result = z_abilities_reduce_hp(*args)
         ZAbilities.wimp_hurt(self, before)
@@ -1274,7 +1339,8 @@ module ZAbilities
 
       alias_method :z_abilities_random, :pbRandom
       def pbRandom(x)
-        z_abilities_random(ZAbilities.critical_odds(x))
+        return z_abilities_random(ZAbilities.critical_odds(x)) unless ZAbilities.against?
+        ZAbilities.against_roll(x, caller[0].to_s) { z_abilities_random(ZAbilities.critical_odds(x)) }
       end
     end
   end
