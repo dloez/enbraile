@@ -79,7 +79,7 @@ Of the 28 official Gen 1–7 abilities Z lacks (Power Construct aside, the abili
 
 ### Z's Own Effects
 
-Where a comparison found the effect Z scripts for an official ability differing from Showdown's Gen 7 rule ([Changes to Official Data → Ability Effects](../reference/official-data.md#ability-effects)), the package plays Showdown's:
+Of the effects Z scripts for official abilities that a comparison found differing from Showdown's Gen 7 rule ([Changes to Official Data → Ability Effects](../reference/official-data.md#ability-effects)), the package plays Showdown's for these:
 
 1. **Bad Dreams** takes an eighth of a sleeping foe's maximum HP at the end of each round, rounded down, where Z's takes a sixth (`084_PokeBattle_Battle.rb:4240`). The loss is inline in `pbEndOfRoundPhase`, so while the round runs the package's `pbReduceHP` replaces the amount it is called with from that line, which `ZAbilities` finds at boot in the game's own script text as the call to `i.pbReduceHP(` two lines below the Bad Dreams test, refusing a build where it is not found once. Z's `pbReduceHP` already takes at least 1 from a loss below 1, as Showdown's damage does. Z's own Gran Pesadilla, beside it, keeps its quarter: it is no official ability.
 
