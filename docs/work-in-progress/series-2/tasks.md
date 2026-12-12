@@ -20,6 +20,24 @@ Everything the game plays is to match the official Gen 7 data (owner, 2026-12-11
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
 
+## Draw Minior's Core forms with sprites made from the shiny ones
+
+Pokémon Z ships no sprite for a plain Minior's Core forms: `Graphics/Battlers/` holds only the shiny `774s_1`–`13` (front) and `774sb_1`, `774sb_7`–`13` (back), so a plain Minior in a Core draws the Meteor's `774.png` ([Package Design → What Still Cannot Match](../../pkmn/games/z/explanation/package-design.md#what-still-cannot-match)). The owner wants sprites made for them, an exact match not being needed (2026-12-12), and allows graphics the install generates from the game's own files ([`pkmn/games/z/CLAUDE.md`](../../../pkmn/games/z/CLAUDE.md)).
+
+**Do:**
+- [ ] Look first at whether Z's `774s_1`–`7` already are the seven Core colours under a shiny name; if so, have the plain Cores draw those and say so in Package Design.
+- [ ] Otherwise have `z install` write `774_1`–`7` and `774b_1`–`7` into the working copy, each made from a shiny Core strip recoloured to the form's official Core colour (red, orange, yellow, green, blue, indigo, violet), frames and outline kept; a form with no shiny back strip uses another form's.
+- [ ] Add a `z check` that a plain Minior in each Core form draws a file of its own, not `774.png`, and take the item off What Still Cannot Match.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`; a screenshot of a plain Minior Core in battle.
+- Human-run: the owner looks at the seven Cores and finds them good enough.
+- Reuse: the install's overlay (`src/z/install/deploy.py`); the forms the build pairs (`official.py`).
+- Neighbors: Schooling's and Shields Down's form change (`ruby/z_abilities.rb`).
+- Forbidden: a graphic committed to the repository; a shipped graphic overwritten.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
 ## Build each player's game on the site
 
 The site builds each player's zip with their own key and serves it from the series page; an admin can revoke a key ([Discovery → The Package's Build](discovery.md#the-packages-build)).
@@ -296,4 +314,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Close what still cannot match official Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Close what still cannot match official Gen 7; Draw Minior's Core forms with sprites made from the shiny ones
