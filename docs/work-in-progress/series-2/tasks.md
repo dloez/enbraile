@@ -96,6 +96,124 @@ Split from "Find where Z's own effects of official abilities and moves differ fr
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
 **After:** Compare Z's move effects 080 to 0FF with Gen 7
 
+## Stop moves with the absorbing abilities as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z stops a move with Dry Skin, Flash Fire, Lightning Rod, Motor Drive, Sap Sipper, Storm Drain, Volt Absorb or Water Absorb only in the damage calculation (`082_PokeBattle_Move.rb:372`, from `:1405`), after the type test and the accuracy roll (`080_PokeBattle_Battler.rb:2904`, `:2959`). So a holder its type makes immune gets no boost or healing, the move can miss, and Storm Drain's and Lightning Rod's sure hit (`082:609`, `:611`) also holds against a Mold Breaker user. Under Heal Block, Dry Skin, Volt Absorb and Water Absorb let the move hit (`082:423`). Gen 7 runs them before the type test and the accuracy check, and stops the move whether or not the holder heals ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Have damaging moves meet these abilities as Showdown plays them in Gen 7: before the type test and the accuracy roll, stopped under Heal Block, and none of it against a Mold Breaker user. Leave the status moves' own calls in `083_PokeBattle_MoveEffects.rb` to the move-effect entries.
+- [ ] Add `z check abilities` cases for a Ground-type Lightning Rod holder hit by an Electric move, a Water move against a Water Absorb holder under Heal Block, and a Water move against Storm Drain from a Mold Breaker user. List the abilities under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities`' hooks on `PokeBattle_Battler#pbSuccessCheck`; the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
+## Change move types with Normalize and Liquid Voice as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's Normalize multiplies power by 1.5 (`082_PokeBattle_Move.rb:905`), where Gen 7's multiplies by 1.2 (4915/4096). Z's Liquid Voice turns every Normal-type move into a Water-type move with ×1.2 power (`:111`, `:897`), where Gen 7's turns sound-based moves of any type into Water-type moves with no power change ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Play Normalize's boost and Liquid Voice's type change as Showdown does in Gen 7, reading Liquid Voice's sound-based moves from Showdown's Gen 7 `sound` flag as the build reads its data (`src/z/package/official.py`).
+- [ ] Add `z check abilities` cases for both, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `@pkmn/dex` as the build reads it; `ZAbilities::MoveDamage`.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Stop moves with the absorbing abilities as official Gen 7
+
+## Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pbAccuracyCheck`, Z's Keen Eye ignores only raised evasion (`082_PokeBattle_Move.rb:622`). Tangled Feet multiplies evasion by 1.2 while confused (`:659`). Wonder Skin caps the accuracy factor of a foe's status move at 50% after the other modifiers, so the move hits at half its accuracy or less (`:655`). Gen 7 ignores lowered evasion too, doubles evasion while confused, and sets a status move's accuracy to 50% before the other modifiers, whoever uses it ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Play the three as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Change move types with Normalize and Liquid Voice as official Gen 7
+
+## Roll critical hits as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). In `pbIsCritical?`, Z's Merciless makes a critical hit against a poisoned target before Lucky Chant is tested (`082_PokeBattle_Move.rb:699`, `:701`), where Gen 7's Lucky Chant still prevents it. Found in passing, and not an ability: Z's critical-hit chances by stage are 1/16, 1/8, 1/2 and 1 (`:704`), where Gen 7's are 1/24, 1/8, 1/2 and 1 (Showdown's `critMult`) ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
+
+**Do:**
+- [ ] Have Lucky Chant prevent Merciless's critical hits, and make the stage-0 chance 1/24, as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for both, and record them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) and in Changes to Official Data.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Roll accuracy with Keen Eye, Tangled Feet and Wonder Skin as official Gen 7
+
+## Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's base-power multipliers differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Analytic** checks only the target (`082_PokeBattle_Move.rb:863`); Gen 7 checks every active Pokémon.
+- **Dark Aura, Fairy Aura and Aura Break** give 5461/4096, or 2730/4096 with Aura Break, and ignore Mold Breaker (`:910`, `:913`); Gen 7 gives 5448 or 3072, and they are `breakable` in Gen 7.
+- **Rivalry** has no ×0.75 against the other gender (`:868`).
+- **Sheer Force** boosts any move whose effect chance is above 0 (`:886`); Gen 7 boosts moves with `secondaries`. In the package's data this boosts Draco Meteor, Overheat, Leaf Storm, Psycho Boost, Fleur Cannon, Skull Bash, Smack Down, Thousand Arrows, Fell Stinger, Smart Strike, Psychic Fangs, Darkest Lariat and Accelerock, which Gen 7 does not, and misses Chatter and Spirit Shackle, which Gen 7 boosts. Re-read the list against the data before fixing it; `ZAbilities.wimp_out` uses the same test (`z_abilities.rb:429`).
+- **Technician** never boosts Struggle and reads the power before the auras' boost (`:802`).
+- **Tough Claws** gives 5461/4096 (`:889`); Gen 7 gives 5325.
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7, Sheer Force's moves read from Showdown's Gen 7 `secondaries` as the build reads its data.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities::MoveDamage`; `@pkmn/dex` as the build reads it.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Roll critical hits as official Gen 7
+
+## Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
+
+From "Compare the abilities Z's move code tests with Gen 7" (2026-12-12). Z's stat and final-damage tests differ from Gen 7's ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)):
+- **Parental Bond's** second hit deals ×0.5 (`082_PokeBattle_Move.rb:1454`); Gen 7 deals ×0.25. Its exclusions (`:190`) leave in Rollout, Ice Ball, Future Sight, Doom Desire and a two-turn move's hitting turn.
+- **Fluffy** gives a Fire contact move ×2 (`:1473`, `elsif`); Gen 7 gives ×1.
+- **Marvel Scale** tests a physical move (`:1299`), so Psyshock, Psystrike and Secret Sword miss it.
+- **Flower Gift** works for any holder (`:1209`, `:1308`), gives its defence boost against Psyshock, and ignores a Mold Breaker ally; Gen 7 works for Cherrim only.
+- **Water Bubble** halves Fire against a Mold Breaker user (`:762`).
+
+**Do:**
+- [ ] Play each as Showdown does in Gen 7.
+- [ ] Add `z check abilities` cases for each, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities::MoveDamage`; the `abilities` check's in-memory battle.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Boost power with Analytic, the auras, Rivalry, Sheer Force, Technician and Tough Claws as official Gen 7
+
 ## Enforce the Mega Evolution switch and one of each competitive item
 
 The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.
@@ -372,4 +490,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7
+**After:** Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Enforce the Mega Evolution switch and one of each competitive item; Compare Z's move effects from 100 up with Gen 7; Weigh damage with Parental Bond, Fluffy, Marvel Scale, Flower Gift and Water Bubble as official Gen 7
