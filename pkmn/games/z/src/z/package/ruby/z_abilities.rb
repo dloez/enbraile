@@ -5,6 +5,7 @@ module ZAbilities
     [:STRONGWINDS, :DELTASTREAM, "¡Las misteriosas turbulencias han amainado!"]
   ]
   TRIAGE_EXCLUDED = [:AQUARING, :GRASSYTERRAIN, :INGRAIN, :LEECHSEED, :PAINSPLIT, :PRESENT]
+  CALLED_RAISES = [:PRANKSTER, :GALEWINGS, :TRIAGE]
   STATUS_CHECKS = [:pbCanSleep?, :pbCanPoison?, :pbCanBurn?, :pbCanParalyze?, :pbCanFreeze?,
                    :pbCanCaduco?, :pbCanHemorragia?]
   SILENT_STATUS_CHECKS = [:pbCanSleepYawn?, :pbCanPoisonSynchronize?, :pbCanPoisonSpikes?,
@@ -199,6 +200,7 @@ module ZAbilities
   @flinch_classes = []
   @disguise_reads = []
   @prankster = false
+  @calls = []
   @pressure_moves = {}
   @side_bounced_moves = {}
   @protean_reads = []
@@ -794,6 +796,8 @@ module ZAbilities
   end
 
   def self.priority(move, user)
+    called = called_priority(move, user)
+    return called if called
     value = move.priority
     if USENEWBATTLEMECHANICS
       value += 1 if user.hasWorkingAbility(:PRANKSTER) && move.pbIsStatus?
@@ -804,6 +808,40 @@ module ZAbilities
       end
     end
     value
+  end
+
+  def self.calling(user, previous, specialusage)
+    frame = @calls.last
+    called = specialusage && user.equal?(previous) && frame && frame[0].equal?(user) && frame[1]
+    @calls.push([user, nil, called ? frame[2] || priority(frame[1], user) : nil])
+    begin
+      yield
+    ensure
+      @calls.pop
+    end
+  end
+
+  def self.move_chosen(user, move)
+    frame = @calls.last
+    frame[1] = move if frame && frame[0].equal?(user)
+  end
+
+  def self.called_priority(move, user)
+    frame = @calls.last
+    return nil unless frame && frame[0].equal?(user) && frame[1].equal?(move)
+    frame[2]
+  end
+
+  def self.called_during(move, user)
+    called = called_priority(move, user)
+    return yield if called.nil?
+    own = move.priority
+    move.instance_variable_set(:@priority, called)
+    begin
+      masked_during(CALLED_RAISES.map { |name| [user, name] }) { yield }
+    ensure
+      move.instance_variable_set(:@priority, own)
+    end
   end
 
   def self.dazzling_holder(move, user, target)
@@ -2207,12 +2245,20 @@ module ZAbilities
         ZAbilities.prankster = ZAbilities.prankster_boosted?(self, previous, args[0])
         ZAbilities.user = self
         begin
-          ZAbilities.drowsy_during(nil) { z_abilities_use_move(*args) }
+          ZAbilities.calling(self, previous, args[1]) do
+            ZAbilities.drowsy_during(nil) { z_abilities_use_move(*args) }
+          end
         ensure
           ZAbilities.user = previous
           ZAbilities.prankster = boosted
           ZAbilities.wimp_undragged(@battle)
         end
+      end
+
+      alias_method :z_abilities_called_try, :pbTryUseMove
+      def pbTryUseMove(choice, thismove, turneffects)
+        ZAbilities.move_chosen(self, thismove)
+        z_abilities_called_try(choice, thismove, turneffects)
       end
 
       alias_method :z_abilities_has_type, :pbHasType?
@@ -2249,10 +2295,12 @@ module ZAbilities
         end
         drowsy = thismove.function == 0xDE ? target : nil
         checked = ZAbilities.priority_held(user, target) do
-          ZAbilities.wimp_quietly do
-            ZAbilities.drowsy_during(drowsy) do
-              ZAbilities.absorbing(thismove, user, target, accuracy) do
-                z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+          ZAbilities.called_during(thismove, user) do
+            ZAbilities.wimp_quietly do
+              ZAbilities.drowsy_during(drowsy) do
+                ZAbilities.absorbing(thismove, user, target, accuracy) do
+                  z_abilities_success_check(thismove, user, target, turneffects, accuracy)
+                end
               end
             end
           end

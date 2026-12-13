@@ -4643,6 +4643,45 @@ results["GALEWINGS"] = [true, false].map do |held|
   read["guard_short_own"] = z_checked.call(guard_made, 0, :PECK, 1)
   read
 end
+called_cases = [
+  ["majesty_prankster_tackle", :PRANKSTER, :SLEEPTALK, :TACKLE, :QUEENLYMAJESTY, false, false, true],
+  ["majesty_plain_tackle", nil, :SLEEPTALK, :TACKLE, :QUEENLYMAJESTY, false, false, false],
+  ["majesty_plain_quick", nil, :SLEEPTALK, :QUICKATTACK, :QUEENLYMAJESTY, false, false, false],
+  ["majesty_gale_peck", :GALEWINGS, :SLEEPTALK, :PECK, :QUEENLYMAJESTY, false, false, false],
+  ["majesty_triage_drain", :TRIAGE, :SLEEPTALK, :DRAINPUNCH, :QUEENLYMAJESTY, false, false, false],
+  ["dazzling_prankster_tackle", :PRANKSTER, :SLEEPTALK, :TACKLE, :DAZZLING, false, false, true],
+  ["dazzling_plain_quick", nil, :SLEEPTALK, :QUICKATTACK, :DAZZLING, false, false, false],
+  ["guard_prankster_tackle", :PRANKSTER, :SLEEPTALK, :TACKLE, nil, true, false, true],
+  ["guard_plain_quick", nil, :SLEEPTALK, :QUICKATTACK, nil, true, false, false],
+  ["guard_gale_peck", :GALEWINGS, :SLEEPTALK, :PECK, nil, true, false, false],
+  ["guard_triage_drain", :TRIAGE, :SLEEPTALK, :DRAINPUNCH, nil, true, false, false],
+  ["terrain_prankster_tackle", :PRANKSTER, :SLEEPTALK, :TACKLE, nil, false, true, true],
+  ["terrain_plain_quick", nil, :SLEEPTALK, :QUICKATTACK, nil, false, true, false],
+  ["terrain_gale_peck", :GALEWINGS, :SLEEPTALK, :PECK, nil, false, true, false],
+  ["terrain_triage_drain", :TRIAGE, :SLEEPTALK, :DRAINPUNCH, nil, false, true, false],
+  ["mirror_majesty_plain_quick", nil, :MIRRORMOVE, :QUICKATTACK, :QUEENLYMAJESTY, false, false, false],
+  ["mirror_guard_plain_quick", nil, :MIRRORMOVE, :QUICKATTACK, nil, true, false, false],
+]
+results["CALLED_PRIORITY"] = called_cases.map do |label, own, caller_move, move, foe_ability, guard, terrain, stopped|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  user.ability = own ? ability.call(own) : 0
+  [1, 3].each { |index| made.battlers[index].ability = foe_ability ? ability.call(foe_ability) : 0 }
+  made.battlers[1].pbOwnSide.effects[PBEffects::QuickGuard] = guard
+  made.field.effects[PBEffects::PsychicTerrain] = terrain ? 5 : 0
+  fresh.call(made)
+  if caller_move == :SLEEPTALK
+    user.status = PBStatuses::SLEEP
+    user.statusCount = 5
+    user.moves[0] = move_of.call(made, :SLEEPTALK)
+    (1..3).each { |slot| user.moves[slot] = move_of.call(made, move) }
+    use.call(made, 0, :SLEEPTALK, -1)
+  else
+    made.battlers[1].lastMoveUsed = getConst(PBMoves, move)
+    use.call(made, 0, caller_move, 1)
+  end
+  [label, stopped, lost.call(made, 1) + lost.call(made, 3), $z_check_log.dup]
+end
 results
 """,
     """
@@ -8124,6 +8163,12 @@ def check_ability_priority(result: CheckResult, read: dict[str, Any]) -> None:
         f"GALEWINGS: Z's own success check stops Peck one HP short at Quick Guard {not held['guard_short_own']} "
         f"(without it {not plain['guard_short_own']})",
     )
+    for label, stopped, dealt, log in read["CALLED_PRIORITY"]:
+        result.expect(
+            (dealt == 0) == stopped,
+            f"CALLED_PRIORITY {label}: the called move dealt {dealt}, "
+            f"{'stopped' if stopped else 'let through'} by its caller's priority: {' / '.join(log)}",
+        )
 
 
 def check_ability_aiming(result: CheckResult, read: dict[str, Any]) -> None:
