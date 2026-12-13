@@ -102,6 +102,8 @@ def official_source() -> bytes:
             m["effect_chance"],
             m["priority"],
             m["description"],
+            m["target"],
+            m["ghost_target"],
         ]
         for m in data["moves"]
     ]

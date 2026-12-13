@@ -139,6 +139,8 @@ module ZOfficial
   @species = {}
   @moves = {}
   @descriptions = {}
+  @targets = {}
+  @ghost_targets = {}
   @flagged = {}
   @minimize_moves = {}
   @thaws_target_moves = {}
@@ -633,11 +635,18 @@ module ZOfficial
   end
 
   def self.load_moves
-    ZOfficialData::MOVES.each do |name, function, power, type, category, accuracy, pp, chance, priority, description|
+    ZOfficialData::MOVES.each do |name, function, power, type, category, accuracy, pp, chance, priority, description,
+                                  target, ghost_target|
       id = constant(PBMoves, name)
       @moves[id] = [function, power, constant(PBTypes, type), category, accuracy, pp, chance, priority]
       @descriptions[id] = description
+      @targets[id] = constant(PBTargets, target) if target
+      @ghost_targets[id] = constant(PBTargets, ghost_target) if ghost_target
     end
+  end
+
+  def self.ghost_target(id)
+    @ghost_targets[id]
   end
 
   def self.load_flags
@@ -700,6 +709,7 @@ module ZOfficial
     data.instance_variable_set(:@totalpp, pp)
     data.instance_variable_set(:@addlEffect, chance)
     data.instance_variable_set(:@priority, priority)
+    data.instance_variable_set(:@target, @targets[id]) if @targets.has_key?(id)
   end
 
   def self.put_byte(data, offset, value)
@@ -788,12 +798,33 @@ module ZOfficial
       end
     end
     PokeBattle_Battler.class_eval do
+      alias_method :z_official_target, :pbTarget
+      def pbTarget(move)
+        ghost = ZOfficial.ghost_target(move.id)
+        return ghost if ghost && pbHasType?(:GHOST)
+        z_official_target(move)
+      end
+
+      alias_method :z_official_aimed_change_target, :pbChangeTarget
+      def pbChangeTarget(thismove, userandtarget, targets)
+        kept = thismove.target
+        aimed = pbTarget(thismove)
+        return z_official_aimed_change_target(thismove, userandtarget, targets) if aimed == kept
+        thismove.instance_variable_set(:@target, aimed)
+        begin
+          z_official_aimed_change_target(thismove, userandtarget, targets)
+        ensure
+          thismove.instance_variable_set(:@target, kept)
+        end
+      end
+
       alias_method :z_official_find_user, :pbFindUser
       def pbFindUser(choice, targets)
         user = z_official_find_user(choice, targets)
         move = choice[2]
         ZOfficial.move_runs(move)
         move.z_official_targets = targets if move.respond_to?(:z_official_targets=)
+        move.z_official_charged = false if move.respond_to?(:z_official_charged=)
         user
       end
     end
@@ -1383,6 +1414,18 @@ module ZOfficial
   end
 
   def self.install_target_hooks
+    PokeBattle_Move_0C3.class_eval do
+      attr_accessor :z_official_charged
+      alias_method :z_official_charge, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        unless @z_official_charged
+          @z_official_charged = true
+          return z_official_charge(attacker, opponent, hitnum, alltargets, showanimation)
+        end
+        return 0 if attacker.effects[PBEffects::TwoTurnAttack] > 0
+        super(attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
     PokeBattle_Move_0A6.class_eval do
       alias_method :z_official_lock_on, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
@@ -1989,17 +2032,14 @@ module ZOfficial
     PokeBattle_Move_140.class_eval do
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
         drops = [[PBStats::ATTACK, 1], [PBStats::SPATK, 1], [PBStats::SPEED, 1]]
-        didsomething = false
-        [attacker.pbOpposing1, attacker.pbOpposing2].each do |foe|
-          next if !foe || foe.isFainted? || foe.status != PBStatuses::POISON
-          next unless drops.any? { |stat, _| foe.pbCanReduceStatStage?(stat, attacker, false, self) }
-          pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation) unless didsomething
-          didsomething = true
-          ZOfficial.lowered?(self, attacker, foe, drops)
+        if opponent.status != PBStatuses::POISON ||
+           !drops.any? { |stat, _| opponent.pbCanReduceStatStage?(stat, attacker, false, self) }
+          @battle.pbDisplay(_INTL("¡Pero falló!"))
+          return -1
         end
-        return 0 if didsomething
-        @battle.pbDisplay(_INTL("¡Pero falló!"))
-        -1
+        pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.lowered?(self, attacker, opponent, drops)
+        0
       end
     end
     PokeBattle_Move_136.class_eval do

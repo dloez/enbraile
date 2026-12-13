@@ -1085,6 +1085,24 @@ MOVE_KINGS_ROCK_CASES = (
     ("dark-pulse", "RAZORFANG"),
 )
 MOVE_KINGS_ROCK_ODDS = 100
+MOVE_TARGET_CASES = (
+    ("cotton-spore", 1, "plain", (1, 3)),
+    ("venom-drench", 1, "poisoned", (1, 3)),
+    ("venom-drench", 1, "protect", (3,)),
+    ("razor-wind", 1, "plain", (1, 3)),
+    ("razor-wind", 1, "powerherb", (1, 3)),
+    ("razor-wind", 1, "wideguard", ()),
+    ("thousand-arrows", 1, "plain", (1, 3)),
+    ("thousand-arrows", 1, "wideguard", ()),
+    ("curse", 1, "ghost", (0, 1)),
+    ("curse", 3, "ghost", (0, 3)),
+    ("curse", -1, "ghost", (0, 3)),
+    ("curse", 1, "followme", (0, 3)),
+    ("curse", 3, "plain", (0,)),
+    ("nature-power", 1, "plain", (1,)),
+    ("nature-power", 3, "plain", (3,)),
+)
+MOVE_TARGET_CHARGE = ("torbellino", "Hierba")
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6857,6 +6875,30 @@ results["KINGS_ROCK_ROLL"] = {kings_rock_cases}.map do |move, held|
 end
 results
 """,
+    """
+probe = steady.call(snorlax, level)
+results["TARGETS_DATA"] = ZOfficialData::MOVES.map { |row| [row[0], PBMoveData.new(getConst(PBMoves, row[0])).target] }
+results["TARGETS_NAMES"] = PBTargets.constants.map { |name| [name.to_s, PBTargets.const_get(name)] }
+curse = PokeBattle_Move.pbFromPBMove(probe, PBMove.new(getConst(PBMoves, :CURSE)))
+plain_target = probe.battlers[0].pbTarget(curse)
+probe.battlers[0].type1 = probe.battlers[0].type2 = getConst(PBTypes, :GHOST)
+results["TARGETS_CURSE"] = [probe.battlers[0].pbTarget(curse), plain_target]
+results["TARGETS_HIT"] = {target_cases}.map do |move, chosen, setup|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  user.type1 = user.type2 = getConst(PBTypes, :GHOST) if ["ghost", "followme"].include?(setup)
+  made.battlers[3].effects[PBEffects::FollowMe] = 1 if setup == "followme"
+  user.item = item.call(:POWERHERB) if setup == "powerherb"
+  [1, 3].each { |index| made.battlers[index].status = PBStatuses::POISON } if ["poisoned", "protect"].include?(setup)
+  made.battlers[1].effects[PBEffects::Protect] = true if setup == "protect"
+  made.battlers[1].pbOwnSide.effects[PBEffects::WideGuard] = true if setup == "wideguard"
+  uses = move == "RAZORWIND" && setup != "powerherb" ? 2 : 1
+  uses.times { use.call(made, 0, move.to_sym, chosen.to_i) }
+  charges = {charge_texts}.map { |text| $z_check_log.count { |line| line.include?(text) } }
+  [move, chosen, setup, (0...4).map { |index| [lost.call(made, index), stages.call(made.battlers[index]), made.battlers[index].effects[PBEffects::Curse]] }, charges]
+end
+results
+""",
 ]
 
 
@@ -10034,7 +10076,7 @@ def check_move_stat_source(result: CheckResult, read: dict[str, Any]) -> None:
         )
     for first, second, foes, failed in read["VENOM_DRENCH"]:
         wanted = [[0 if state == "healthy" else -1] * 3 for state in (first, second)]
-        wanted_failed = first == second == "healthy"
+        wanted_failed = "healthy" in (first, second)
         result.expect(
             foes == wanted and failed == wanted_failed,
             f"Venom Drench on a {first} and a {second} foe: their Attack, Sp. Atk and Speed stages {foes}, "
@@ -10313,6 +10355,53 @@ def check_move_kings_rock(result: CheckResult, read: dict[str, Any]) -> None:
             rolled - plain == extra,
             f"{move} from a {held} holder: {rolled} rolls of {MOVE_KINGS_ROCK_ODDS}, without it {plain}, "
             f"HP lost {lost} (expected {extra} more)",
+        )
+
+
+def check_move_targets(result: CheckResult, read: dict[str, Any]) -> None:
+    names = dict(read["TARGETS_NAMES"])
+    no_targets = {
+        names[name] for name in ("NoTarget", "User", "UserSide", "BothSides", "OpposingSide")
+    }
+    entries = {move["move"]: move for move in official_data()["moves"]}
+    wrong = [
+        f"{move} {target}"
+        for move, target in read["TARGETS_DATA"]
+        if (
+            target not in no_targets
+            if entries[move]["target"] is None
+            else target != names[entries[move]["target"]]
+        )
+    ]
+    result.expect(
+        not wrong,
+        f"targets: {len(read['TARGETS_DATA'])} official moves' data read, against @pkmn/dex's "
+        f"paired target; differ: {wrong}",
+    )
+    ghost, plain = read["TARGETS_CURSE"]
+    wanted = names[entries[official_symbol("curse")]["ghost_target"]]
+    result.expect(
+        ghost == wanted and plain in no_targets,
+        f"Curse's target for a Ghost user {ghost}, for another {plain} (expected {wanted} and none)",
+    )
+    expected = {
+        (official_symbol(move), chosen, setup): affected
+        for move, chosen, setup, affected in MOVE_TARGET_CASES
+    }
+    for move, chosen, setup, battlers, charges in read["TARGETS_HIT"]:
+        affected = tuple(
+            index
+            for index, (lost, stages, cursed) in enumerate(battlers)
+            if lost > 0 or any(stages) or cursed
+        )
+        wanted = expected[(move, int(chosen), setup)]
+        charged = list(charges) == (
+            [1, int(setup == "powerherb")] if move == official_symbol("razor-wind") else [0, 0]
+        )
+        result.expect(
+            affected == wanted and charged,
+            f"{move} at battler {chosen} ({setup}) in a double battle: touched {list(affected)}, "
+            f"{battlers}, charge and Power Herb messages {charges} (expected {list(wanted)})",
         )
 
 
@@ -10671,6 +10760,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 flag_cases((official_symbol(move), held) for move, held in MOVE_KINGS_ROCK_CASES),
             )
             .replace("{kings_rock_odds}", str(MOVE_KINGS_ROCK_ODDS))
+            .replace(
+                "{target_cases}",
+                flag_cases(
+                    (official_symbol(move), chosen, setup)
+                    for move, chosen, setup, _ in MOVE_TARGET_CASES
+                ),
+            )
+            .replace("{charge_texts}", ruby_names(MOVE_TARGET_CHARGE))
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -10814,6 +10911,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_flags(result, read)
     check_move_power_flags(result, read)
     check_move_kings_rock(result, read)
+    check_move_targets(result, read)
 
 
 NUZLOCKE_SOURCE = """

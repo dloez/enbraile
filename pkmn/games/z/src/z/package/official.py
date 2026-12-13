@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_PBS = PROJECT_ROOT / "game" / "base" / "es-v2.19" / "PBS"
 DEFAULT_SCRIPTS = PROJECT_ROOT / "game" / "extracted" / "es-v2.19" / "scripts"
 MOVE_EFFECTS = "083_PokeBattle_MoveEffects.rb"
+TARGETS_SCRIPT = "077_PBTargets.rb"
 MEGA_SCRIPTS = ("123_Pokemon_MultipleForms.rb", "124_Pokemon_MegaEvolution.rb")
 DATA_FILE = Path(__file__).resolve().parent / "data" / "official.json"
 POKEAPI_COMMIT = "bc92d3b6029ef1abe9e7ad424c400b338f3c11fe"
@@ -31,6 +32,18 @@ SHOWDOWN_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
 SHOWDOWN_CATEGORY = {"Physical": 0, "Special": 1, "Status": 2}
 SHOWDOWN_FORMS = {"minior-red-meteor": "minior-meteor"}
 SHOWDOWN_SLOTS = {"0": (1, False), "1": (2, False), "H": (3, True)}
+SHOWDOWN_TARGETS = {
+    "normal": "SingleNonUser",
+    "any": "SingleNonUser",
+    "adjacentFoe": "SingleOpposing",
+    "randomNormal": "RandomOpposing",
+    "allAdjacentFoes": "AllOpposing",
+    "allAdjacent": "AllNonUsers",
+    "adjacentAlly": "Partner",
+    "adjacentAllyOrSelf": "UserOrPartner",
+}
+SHOWDOWN_NO_TARGETS = ("self", "scripted", "allySide", "allyTeam", "foeSide", "all")
+Z_NO_TARGETS = ("NoTarget", "User", "UserSide", "BothSides", "OpposingSide")
 SHOWDOWN_READER = """
 const dex = require(process.argv[1]).Dex.forGen(7);
 const HIDDEN_POWER_STATS = ["hp", "atk", "def", "spe", "spa", "spd"];
@@ -62,6 +75,8 @@ for (const move of dex.moves.all()) {
     accuracy: move.accuracy,
     pp: move.pp,
     priority: move.priority,
+    target: move.target,
+    nonGhostTarget: move.nonGhostTarget || null,
     metronome: (!move.isNonstandard || move.isNonstandard === "Unobtainable") && Boolean(move.flags.metronome),
     secondaries: move.secondaries || [],
   });
@@ -380,6 +395,7 @@ SECTION = re.compile(r"^\[(.+)\]\s*$")
 NOT_ALPHANUMERIC = re.compile(r"[^A-Z0-9]")
 NOT_ID = re.compile(r"[^a-z0-9]")
 CLASS_BLOCK = re.compile(r"#{20,}\n((?:#.*\n)+)#{20,}\nclass PokeBattle_Move_([0-9A-F]+) ")
+TARGET_VALUE = re.compile(r"^\s*(\w+)\s*=\s*0x([0-9A-Fa-f]+)", re.MULTILINE)
 CLASS_NAME = re.compile(r"^class PokeBattle_Move_([0-9A-F]+)\b", re.MULTILINE)
 NAME_SEPARATOR = re.compile(r"[/(),;:\n]|\by\b|\band\b")
 LINE_BREAK = re.compile(r"\u00ad?\s*\n\s*")
@@ -940,6 +956,19 @@ def named_classes(scripts: Path) -> dict[str, str]:
     return {name: next(iter(codes)) for name, codes in named.items()}
 
 
+def target_names(scripts: Path) -> dict[int, str]:
+    source = (scripts / TARGETS_SCRIPT).read_text(encoding="utf-8", errors="replace")
+    return {int(value, 16): name for name, value in TARGET_VALUE.findall(source)}
+
+
+def paired_target(showdown: str, z_target: str) -> str | None:
+    if showdown in SHOWDOWN_NO_TARGETS:
+        if z_target not in Z_NO_TARGETS:
+            raise KeyError(showdown)
+        return None
+    return SHOWDOWN_TARGETS[showdown]
+
+
 def flavor_texts(table: str, owner_key: str) -> dict[str, str]:
     earliest: dict[str, tuple[int, str]] = {}
     for row in fetch_csv(table):
@@ -1048,6 +1077,8 @@ def build_moves(
         return most_common(sharing, move_id)
 
     defined = set(named.values()) | defined_classes(scripts) | set(PACKAGE_FUNCTIONS.values())
+    z_targets = target_names(scripts)
+    retargeted: list[str] = []
     entries: list[dict[str, Any]] = []
     metronome: list[str] = []
     matched: set[str] = set()
@@ -1112,12 +1143,25 @@ def build_moves(
             if value != entry[field]:
                 taken.append(f"{symbol} {field} {entry[field]} to {value}")
                 entry[field] = value
+        z_target = z_targets[int(z_row[10], 16)]
+        try:
+            entry["target"] = paired_target(found["nonGhostTarget"] or found["target"], z_target)
+            entry["ghost_target"] = (
+                SHOWDOWN_TARGETS[found["target"]] if found["nonGhostTarget"] else None
+            )
+        except KeyError:
+            unresolved.append(f"@pkmn/dex target of {move['identifier']} against Z's {z_target}")
+            continue
+        if entry["target"] not in (None, z_target):
+            retargeted.append(f"{symbol} {z_target} to {entry['target']}")
+        if entry["ghost_target"] is not None:
+            retargeted.append(f"{symbol} for a Ghost user to {entry['ghost_target']}")
         entries.append(entry)
     if unresolved:
         raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
     report(
         f"{len(entries)} moves; function codes restored: {', '.join(restored)}; "
-        f"taken from @pkmn/dex: {', '.join(taken)}"
+        f"taken from @pkmn/dex: {', '.join(taken)}; targets from @pkmn/dex: {', '.join(retargeted)}"
     )
     uncalled = sorted(entry["move"] for entry in entries if entry["move"] not in metronome)
     lacked = sorted(
