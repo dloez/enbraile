@@ -1073,6 +1073,18 @@ MOVE_BOOST = 1.5
 MOVE_BULLET_CASES = ("barrage", "pollen-puff", "energy-ball", "body-slam")
 MOVE_CRITICAL_CASES = ("twineedle", "drill-peck", "spirit-shackle", "slash")
 MOVE_CRITICAL_ODDS = (24, 8)
+MOVE_KINGS_ROCK_CASES = (
+    ("tackle", "KINGSROCK"),
+    ("flamethrower", "KINGSROCK"),
+    ("dark-pulse", "KINGSROCK"),
+    ("thunder-fang", "KINGSROCK"),
+    ("waterfall", "KINGSROCK"),
+    ("noble-roar", "KINGSROCK"),
+    ("struggle", "KINGSROCK"),
+    ("flamethrower", "RAZORFANG"),
+    ("dark-pulse", "RAZORFANG"),
+)
+MOVE_KINGS_ROCK_ODDS = 100
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6819,6 +6831,32 @@ results["CRITICAL_STAGE"] = {critical_cases}.map do |move|
 end
 results
 """,
+    """
+probe = steady.call(snorlax, level)
+names = ZOfficialData::MOVES.map { |row| row[0] }
+flagged = names.select { |name| PokeBattle_Move.pbFromPBMove(probe, PBMove.new(getConst(PBMoves, name))).canKingsRock? }
+results["KINGS_ROCK_FLAG"] = [flagged, PokeBattle_Struggle.new(probe, nil).canKingsRock?]
+results["KINGS_ROCK_ROLL"] = {kings_rock_cases}.map do |move, held|
+  [move, held, [nil, held].map do |name|
+    made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+    def made.rand(x)
+      $z_check_odds.push(x)
+      0
+    end
+    made.battlers[0].item = name ? item.call(name.to_sym) : 0
+    chosen = if move == "STRUGGLE"
+               PokeBattle_Struggle.new(made, nil)
+             else
+               PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+             end
+    chosen.pp = -1
+    $z_check_odds = []
+    made.battlers[0].pbUseMove([1, -1, chosen, 1], false)
+    [$z_check_odds.count({kings_rock_odds}), made.battlers[1].totalhp - made.battlers[1].hp]
+  end]
+end
+results
+""",
 ]
 
 
@@ -10259,6 +10297,25 @@ def check_move_power_flags(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_kings_rock(result: CheckResult, read: dict[str, Any]) -> None:
+    wanted = official_data()["kings_rock_moves"]
+    moves, struggle_class = read["KINGS_ROCK_FLAG"]
+    struggle = official_symbol("struggle")
+    result.expect(
+        sorted(moves) == sorted(wanted) and struggle_class == (struggle in wanted),
+        f"King's Rock: {len(moves)} official moves roll it in game, {len(wanted)} by @pkmn/dex; "
+        f"differ: {sorted(set(moves) ^ set(wanted))}; Z's Struggle class rolls it {struggle_class} "
+        f"(expected {struggle in wanted})",
+    )
+    for move, held, ((plain, _), (rolled, lost)) in read["KINGS_ROCK_ROLL"]:
+        extra = int(move in wanted)
+        result.expect(
+            rolled - plain == extra,
+            f"{move} from a {held} holder: {rolled} rolls of {MOVE_KINGS_ROCK_ODDS}, without it {plain}, "
+            f"HP lost {lost} (expected {extra} more)",
+        )
+
+
 def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
     chart = dict(read["TYPE_CHART"])
     ground, fighting, flying = 0, 1, 2
@@ -10609,6 +10666,11 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 "{critical_cases}",
                 ruby_names(official_symbol(name) for name in MOVE_CRITICAL_CASES),
             )
+            .replace(
+                "{kings_rock_cases}",
+                flag_cases((official_symbol(move), held) for move, held in MOVE_KINGS_ROCK_CASES),
+            )
+            .replace("{kings_rock_odds}", str(MOVE_KINGS_ROCK_ODDS))
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -10751,6 +10813,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_waiting(result, read)
     check_move_flags(result, read)
     check_move_power_flags(result, read)
+    check_move_kings_rock(result, read)
 
 
 NUZLOCKE_SOURCE = """

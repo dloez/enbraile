@@ -127,7 +127,18 @@ const critical = dex.moves
   .all()
   .filter((entry) => entry.num > 0 && !entry.realMove && entry.critRatio > 1)
   .map((entry) => ({name: entry.name, gen: entry.gen, critRatio: entry.critRatio}));
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical}));
+const kingsRock = dex.moves
+  .all()
+  .filter(
+    (entry) =>
+      entry.num > 0 &&
+      !entry.realMove &&
+      !entry.isZ &&
+      entry.category !== "Status" &&
+      !(entry.secondaries || []).some((effect) => effect.volatileStatus === "flinch")
+  )
+  .map((entry) => ({name: entry.name, gen: entry.gen}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1221,6 +1232,14 @@ def build_flagged(
         f"{len(high_critical)} official moves with a high critical-hit ratio: "
         f"{', '.join(high_critical)}"
     )
+    kings_rock, _ = flagged_symbols(
+        showdown["kingsRock"], z_moves, official, absent_moves, unresolved, renamed
+    )
+    kings_rock = [symbol for symbol in kings_rock if symbol in official]
+    report(
+        f"{len(kings_rock)} official moves King's Rock and Razor Fang roll on: "
+        f"{', '.join(kings_rock)}"
+    )
     minimize, no_minimize = flagged_symbols(
         showdown["minimize"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1330,6 +1349,7 @@ def build_flagged(
         "contact_moves": contact,
         "move_flags": move_flags,
         "high_critical_moves": high_critical,
+        "kings_rock_moves": kings_rock,
         "minimize_moves": minimize,
         "fail_mimic_moves": fail_mimic,
         "fail_encore_moves": fail_encore,
@@ -1433,6 +1453,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
         f' "move_flags": {json.dumps(data["move_flags"])},\n'
         f' "high_critical_moves": {json.dumps(data["high_critical_moves"])},\n'
+        f' "kings_rock_moves": {json.dumps(data["kings_rock_moves"])},\n'
         f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
         f' "fail_mimic_moves": {json.dumps(data["fail_mimic_moves"])},\n'
         f' "fail_encore_moves": {json.dumps(data["fail_encore_moves"])},\n'

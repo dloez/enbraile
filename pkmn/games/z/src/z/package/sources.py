@@ -119,6 +119,7 @@ def official_source() -> bytes:
     move_flags = [[flag, names] for flag, names in data["move_flags"].items()]
     lines += [f"  MOVE_FLAGS = {ruby_literal(move_flags)}"]
     lines += [f"  HIGH_CRITICAL_MOVES = {ruby_literal(data['high_critical_moves'])}"]
+    lines += [f"  KINGS_ROCK_MOVES = {ruby_literal(data['kings_rock_moves'])}"]
     lines += [f"  MINIMIZE_MOVES = {ruby_literal(data['minimize_moves'])}"]
     lines += [f"  FAIL_MIMIC_MOVES = {ruby_literal(data['fail_mimic_moves'])}"]
     lines += [f"  FAIL_ENCORE_MOVES = {ruby_literal(data['fail_encore_moves'])}"]
