@@ -4777,6 +4777,27 @@ results["PROTEAN"] = {protean_cases}.map do |species, move, third|
   end
   read
 end
+protean_types = lambda do |battler|
+  types = [battler.type1, battler.type2].map { |type| getConstantName(PBTypes, type) }
+  types.push(battler.effects[PBEffects::Type3] >= 0 ? getConstantName(PBTypes, battler.effects[PBEffects::Type3]) : nil)
+end
+results["PROTEAN_PLEDGE"] = {protean_pledge_cases}.map do |move, other|
+  [move, [other, :TACKLE].map do |partnered|
+    made = steady.call([:GRENINJA, :SNORLAX, :SNORLAX, :SNORLAX], level)
+    holder, partner = made.battlers[0], made.battlers[2]
+    holder.ability = ability.call(:PROTEAN)
+    opening = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+    closing = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, partnered)))
+    opening.pp = -1
+    closing.pp = -1
+    made.choices[0] = [1, 0, opening, 1]
+    made.choices[2] = [1, 0, closing, 1]
+    fresh.call(made)
+    before = protean_types.call(holder)
+    holder.pbUseMove([1, -1, opening, 1], false)
+    [partnered.to_s, before, protean_types.call(holder), partner.effects[PBEffects::FirstPledge], $z_check_log.dup]
+  end]
+end
 results
 """,
     """
@@ -8210,6 +8231,14 @@ def protean_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def protean_pledge_cases() -> str:
+    rows = [
+        f"[:{move}, :{MOVE_PLEDGES[(index + 1) % len(MOVE_PLEDGES)]}]"
+        for index, move in enumerate(MOVE_PLEDGES)
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
 def forecast_cases() -> str:
     weather, base = ABILITY_FORECAST_BASE
     rows = [(weather, base, False), (weather, base + 1, False), (weather, base, True)]
@@ -8434,6 +8463,21 @@ def check_ability_aiming(result: CheckResult, read: dict[str, Any]) -> None:
             tuple(held[0]) == wanted and tuple(plain[0]) == unheld,
             f"PROTEAN: {species} with {third or 'no'} third type after {move} is {held[0]} "
             f"(without it {plain[0]}): {' / '.join(held[1])}",
+        )
+    types = pledge_types()
+    for move, (waited, alone) in read["PROTEAN_PLEDGE"]:
+        other, before, after, first, log = waited
+        result.expect(
+            after == before and first != 0,
+            f"PROTEAN_PLEDGE: a Protean Greninja's {move} waiting for {other} left it {after}, "
+            f"FirstPledge {first} (expected {before} as before, FirstPledge set): {' / '.join(log)}",
+        )
+        partnered, _, after, first, log = alone
+        wanted = [types[move], types[move], None]
+        result.expect(
+            after == wanted and first == 0,
+            f"PROTEAN_PLEDGE: a Protean Greninja's {move} beside {partnered} left it {after}, "
+            f"FirstPledge {first} (expected {wanted}, FirstPledge 0): {' / '.join(log)}",
         )
 
 
@@ -11145,6 +11189,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{forecast_cases}", forecast_cases())
             .replace("{pressure_cases}", pressure_cases())
             .replace("{protean_cases}", protean_cases())
+            .replace("{protean_pledge_cases}", protean_pledge_cases())
         )
         read.update(eval_json(session, source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(

@@ -998,6 +998,11 @@ module ZAbilities
     read?(@protean_reads, frame)
   end
 
+  def self.protean_waiting?(battler)
+    frame = @calls.last
+    !frame.nil? && frame[0].equal?(battler) && !frame[1].nil? && ZOfficial.pledge_waits?(frame[1], battler)
+  end
+
   def self.uproar_read?(frame)
     read?(@uproar_reads, frame)
   end
@@ -2335,6 +2340,7 @@ module ZAbilities
         return ZAbilities.only_type?(self, type) if ZOfficial.camouflage_read?(caller[0].to_s)
         return z_abilities_has_type(type) unless ZAbilities.protean_holder?(self) &&
                                                  ZAbilities.protean_read?(caller[0].to_s)
+        return true if ZAbilities.protean_waiting?(self)
         ZAbilities.only_type?(self, type)
       end
 
