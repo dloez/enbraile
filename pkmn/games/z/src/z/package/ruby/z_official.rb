@@ -496,7 +496,15 @@ module ZOfficial
   end
 
   def self.unchosen_during(user, move, turneffects)
-    held = unchosen_held(user, move, turneffects)
+    held_during(unchosen_held(user, move, turneffects)) { yield }
+  end
+
+  def self.choosable_during(user, slot)
+    taunted = user.moves[slot].function == ME_FIRST && user.effects[PBEffects::Taunt] > 0
+    held_during(taunted ? [[user, PBEffects::Taunt, 0]] : []) { yield }
+  end
+
+  def self.held_during(held)
     return yield if held.empty?
     kept = held.map { |entry| entry[0].effects[entry[1]] }
     held.each { |entry| entry[0].effects[entry[1]] = entry[2] }
@@ -1462,6 +1470,14 @@ module ZOfficial
 
       def pbTryUseMove(choice, thismove, turneffects)
         ZOfficial.unchosen_during(self, thismove, turneffects) { z_official_unchosen_try(choice, thismove, turneffects) }
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_choosable, :pbCanChooseMove?
+      def pbCanChooseMove?(idxPokemon, idxMove, showMessages, sleeptalk = false)
+        ZOfficial.choosable_during(@battlers[idxPokemon], idxMove) do
+          z_official_choosable(idxPokemon, idxMove, showMessages, sleeptalk)
+        end
       end
     end
     PokeBattle_Move_0B7.class_eval do

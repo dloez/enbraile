@@ -2,22 +2,6 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** one chain of fixes, each playing a group of the differences found as Showdown's Gen 7; the Mega Evolution switch and one of each competitive item, from the settings; the site's share (each player's build, the sync, the settings and updates reaching a running game, the finale's events, milestone saves, the run's and the battles' points, the feed, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: the admin's tools for a player's game (Zen Mode's missing form was answered on 2026-12-13). What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
-## Let Me First be chosen under Taunt as official Gen 7
-
-From "Let a chosen Me First past Taunt and a move chosen before Torment through as official Gen 7" (2026-12-13). Showdown's Gen 7 Taunt leaves Me First choosable (`onDisableMove` skips `move.id === 'mefirst'`), where Z's `pbCanChooseMove?` keeps every move of power 0 out under Taunt (`084_PokeBattle_Battle.rb:1050`), so a chosen Me First meets Taunt only when Taunt lands the round it was chosen. [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 46, names it as remaining.
-
-**Do:**
-- [ ] Let a taunted Pokémon choose Me First, keeping Z's message for every other move of power 0.
-- [ ] Add a `z check` case to the `abilities` check and update item 46.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` case.
-- Human-run: none.
-- Reuse: `ZOfficial::ME_FIRST`.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Let a locked move go on under Torment as official Gen 7
 
 From "Let a chosen Me First past Taunt and a move chosen before Torment through as official Gen 7" (2026-12-13). Showdown's Gen 7 Torment has only `onDisableMove`, so a Rollout, Outrage, Uproar or Bide its user is locked into goes on under it, where Z uses the move again through `pbTryUseMove` (`080_PokeBattle_Battler.rb:3444`–`3449`) and its Torment test stops it (`:3005`) from the round after Torment lands. [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 46, names it as remaining; tighten its "from the round after its first" while there, and its check text's "calls Tackle" for the Me First case, which reads only that the foe lost HP.
@@ -33,7 +17,6 @@ From "Let a chosen Me First past Taunt and a move chosen before Torment through 
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Let Me First be chosen under Taunt as official Gen 7
 
 ## Record the final damage multiplier's build choice in Package Design's Decisions
 

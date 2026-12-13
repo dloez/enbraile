@@ -688,6 +688,9 @@ MOVE_CALLED_PAST = {
         "debido al Tormento",
     ),
 }
+MOVE_TAUNT_CHOOSABLE = ("MEFIRST", "AGILITY", "TACKLE")
+MOVE_TAUNT_MESSAGE = "por la mofa"
+MOVE_TAUNT_TURNS = 3
 MOVE_ASSIST_CONTROLS = (
     "RAZORWIND",
     "SOLARBEAM",
@@ -6342,6 +6345,16 @@ end
 results["CALLED_PAST"] = {called_past_cases}.map do |label, way, setup, move|
   [label, past.call(way, setup, move.to_sym)]
 end
+made = battle.call(snorlax, level)
+user = made.battlers[0]
+{taunt_choosable}.each_with_index { |name, slot| learn.call(made, user, slot, name.to_sym) }
+user.effects[PBEffects::Taunt] = {taunt_turns}
+results["TAUNT_CHOOSABLE"] = {taunt_choosable}.zip((0...4).to_a).map do |name, slot|
+  $z_check_log = []
+  choosable = made.pbCanChooseMove?(0, slot, true)
+  move = user.moves[slot]
+  [name, choosable, move.basedamage, move.function == ZOfficial::ME_FIRST, $z_check_log.dup, user.effects[PBEffects::Taunt]]
+end
 assisting = lambda do |moves|
   made = battle.call(snorlax, level)
   user = made.battlers[0]
@@ -10233,6 +10246,18 @@ def check_move_called_past(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_taunt_choosable(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, choosable, power, me_first, log, taunt in read["TAUNT_CHOOSABLE"]:
+        wanted = power > 0 or me_first
+        said = wanted or any(MOVE_TAUNT_MESSAGE in line for line in log)
+        result.expect(
+            choosable == wanted and said and taunt == MOVE_TAUNT_TURNS,
+            f"TAUNT_CHOOSABLE {name} (power {power}, Me First {me_first}): choosable {choosable} "
+            f"(expected {wanted}{'' if wanted else f', saying {MOVE_TAUNT_MESSAGE!r}'}), "
+            f"Taunt {taunt} after: {' / '.join(log)}",
+        )
+
+
 def check_move_assist(result: CheckResult, read: dict[str, Any]) -> None:
     excluded = set(official_data()["no_assist_moves"])
     for name, got in read["ASSIST"]:
@@ -11466,6 +11491,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{sleep_talk_moves}", ruby_names(sleep_talk_cases()))
             .replace("{sleep_talk_restricted}", ruby_names(MOVE_SLEEP_TALK_RESTRICTED))
             .replace("{called_past_cases}", called_past_cases())
+            .replace("{taunt_choosable}", ruby_names(MOVE_TAUNT_CHOOSABLE))
+            .replace("{taunt_turns}", str(MOVE_TAUNT_TURNS))
             .replace("{assist_own}", MOVE_ASSIST_OWN)
             .replace("{assist_moves}", ruby_names(assist_cases()))
             .replace("{assist_party}", ruby_names(MOVE_ASSIST_PARTY))
@@ -11752,6 +11779,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_encore(result, read)
     check_move_sleep_talk(result, read)
     check_move_called_past(result, read)
+    check_move_taunt_choosable(result, read)
     check_move_assist(result, read)
     check_move_lock_on(result, read)
     check_move_lock_lifetime(result, read)
