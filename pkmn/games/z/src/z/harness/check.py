@@ -447,6 +447,14 @@ ABILITY_PRESSURE = (
     ("SWORDSDANCE", -1, (1,), 1),
     ("TACKLE", 1, (1,), 2),
 )
+ABILITY_SIDE_ORDER = (
+    ("foe 1 faster", (200, 20), False, False, 1),
+    ("foe 3 faster", (20, 200), False, False, 3),
+    ("equal Speed", (100, 100), False, False, 3),
+    ("foe 1 faster under Trick Room", (200, 20), True, False, 3),
+    ("foe 3 at 1000 under Trick Room, foe 1 at 900", (900, 1000), True, False, 1),
+    ("foe 1 faster, foe 3 first in the round's order", (200, 20), False, True, 1),
+)
 ABILITY_PROTEAN = (
     ("GRENINJA", "WATERGUN", None, ("WATER", "WATER", None), ("WATER", "DARK", None)),
     ("GRENINJA", "TACKLE", None, ("NORMAL", "NORMAL", None), ("WATER", "DARK", None)),
@@ -4799,9 +4807,11 @@ results["DRAWING"] = [[:LIGHTNINGROD, :THUNDERSHOCK], [:STORMDRAIN, :WATERGUN]].
   end
 end
 results["MAGICBOUNCE"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
-  read = [[0, 0], [:MAGICBOUNCE, 0], [:MAGICBOUNCE, :MOLDBREAKER]].map do |held, breaker|
+  cases = [[0, 0], [:MAGICBOUNCE, 0], [:MAGICBOUNCE, :MOLDBREAKER], [:MAGICCOAT, 0], [:MAGICCOAT, :MOLDBREAKER]]
+  read = cases.map do |held, breaker|
     made = steady.call(snorlax, level)
-    made.battlers[1].ability = held == 0 ? 0 : ability.call(held)
+    made.battlers[1].ability = held == 0 || held == :MAGICCOAT ? 0 : ability.call(held)
+    made.battlers[1].effects[PBEffects::MagicCoat] = held == :MAGICCOAT
     made.battlers[0].ability = breaker == 0 ? 0 : ability.call(breaker)
     fresh.call(made)
     sides = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects.dup }
@@ -4810,6 +4820,24 @@ results["MAGICBOUNCE"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
     [changed, $z_check_log.dup]
   end
   [move, read]
+end
+results["MAGICCOAT_SIDE_ORDER"] = {side_order_cases}.map do |label, speeds, trick_room, ordered|
+  made = steady.call([:SNORLAX, :SNORLAX, :SNORLAX, :BLISSEY], level)
+  made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+  made.battlers[3].ability = 0
+  made.battlers[3].effects[PBEffects::MagicCoat] = true
+  made.battlers[1].speed, made.battlers[3].speed = speeds
+  made.field.effects[PBEffects::TrickRoom] = trick_room ? 5 : 0
+  fresh.call(made)
+  if ordered
+    made.instance_variable_set(:@priority, [3, 1, 0, 2].map { |index| made.battlers[index] })
+    made.instance_variable_set(:@usepriority, true)
+  end
+  use.call(made, 0, :SPIKES, -1)
+  named = [1, 3].select do |index|
+    $z_check_log.any? { |line| line.include?("¡#{made.battlers[index].pbThis} ha devuelto") }
+  end
+  [label, named, made.battlers[0].pbOwnSide.effects[PBEffects::Spikes], $z_check_log.dup]
 end
 pressure = lambda do |move, target, holders|
   made = steady.call(snorlax, level)
@@ -5733,10 +5761,11 @@ results["BOUNCE_HELD"] = held_stops.keys.sort.map do |stop|
   end
   [stop, read]
 end
-results["SIDE_BOUNCE_HELD"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
+results["SIDE_BOUNCE_HELD"] = [:MAGICBOUNCE, :MAGICCOAT].product(ZOfficialData::SIDE_BOUNCED_MOVES).map do |sender, move|
   read = [[:FLY, true, 0], [nil, true, 0], [:FLY, false, 0], [:FLY, false, 1], [nil, false, 0]].map do |held, alone, roll|
     made = fixed.call(snorlax, level, roll)
-    made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+    made.battlers[1].ability = sender == :MAGICBOUNCE ? ability.call(:MAGICBOUNCE) : 0
+    made.battlers[1].effects[PBEffects::MagicCoat] = sender == :MAGICCOAT
     made.battlers[1].effects[PBEffects::TwoTurnAttack] = held ? getConst(PBMoves, held) : 0
     made.battlers[3].hp = 0 if alone
     $z_check_log = []
@@ -5745,7 +5774,7 @@ results["SIDE_BOUNCE_HELD"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
     changed = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects != sides[battler] }
     [changed, $z_check_log.select { |line| line.include?("ha devuelto") }.size]
   end
-  [move, read]
+  [sender, move, read]
 end
 results
 """,
@@ -8462,6 +8491,14 @@ def pressure_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def side_order_cases() -> str:
+    rows = [
+        f'["{label}", [{bounce}, {coat}], {str(trick_room).lower()}, {str(ordered).lower()}]'
+        for label, (bounce, coat), trick_room, ordered, _ in ABILITY_SIDE_ORDER
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
 def protean_cases() -> str:
     rows = [
         f"[:{species}, :{move}, {f':{third}' if third else 'nil'}]"
@@ -8687,11 +8724,24 @@ def check_ability_aiming(result: CheckResult, read: dict[str, Any]) -> None:
             f"{drawer}: the foe's HP lost, the holder's HP lost and Special Attack stage after a single-target "
             f"move drawn {plain[:3]}, from a Mold Breaker user {breaker[:3]}: {' / '.join(breaker[3])}",
         )
-    for move, (plain, held, breaker) in read["MAGICBOUNCE"]:
+    for move, (plain, held, breaker, coat, coat_breaker) in read["MAGICBOUNCE"]:
         result.expect(
             plain[0] == [False, True] and held[0] == [True, False] and breaker[0] == [False, True],
             f"MAGICBOUNCE: {move} changed the user's and the foe's side {held[0]} (without it {plain[0]}, "
             f"from a Mold Breaker user {breaker[0]}): {' / '.join(held[1])}",
+        )
+        result.expect(
+            coat[0] == [True, False] and coat_breaker[0] == [True, False],
+            f"MAGICCOAT: {move} changed the user's and the foe's side {coat[0]} (from a Mold Breaker user "
+            f"{coat_breaker[0]}): {' / '.join(coat[1])}",
+        )
+    for (label, *_, wanted), (_, named, spikes, log) in zip(
+        ABILITY_SIDE_ORDER, read["MAGICCOAT_SIDE_ORDER"], strict=True
+    ):
+        result.expect(
+            named == [wanted] and spikes == 1,
+            f"MAGICCOAT: Spikes at a Magic Bounce foe 1 beside a Magic Coat foe 3, {label}, sent back "
+            f"by {named}, the user's Spikes {spikes} (expected [{wanted}], 1): {' / '.join(log)}",
         )
     for move, held, plain in read["PRESSURE"]:
         result.expect(
@@ -9630,11 +9680,11 @@ def check_ability_bounce_held(result: CheckResult, read: dict[str, Any]) -> None
         ([True, False], 1),
         ([True, False], 1),
     ]
-    for move, cases in read["SIDE_BOUNCE_HELD"]:
+    for sender, move, cases in read["SIDE_BOUNCE_HELD"]:
         got = [(changed, sent_back) for changed, sent_back in cases]
         result.expect(
             got == wanted_side,
-            f"bounce held: {move} from a Magic Bounce foe's opponent, the user's and the foe's side changed and "
+            f"bounce held: {move} from a {sender} foe's opponent, the user's and the foe's side changed and "
             f"sent back for {labels}: {got} (expected {wanted_side})",
         )
 
@@ -11606,6 +11656,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{imposter_added}", ABILITY_IMPOSTER_ADDED)
             .replace("{forecast_cases}", forecast_cases())
             .replace("{pressure_cases}", pressure_cases())
+            .replace("{side_order_cases}", side_order_cases())
             .replace("{protean_cases}", protean_cases())
             .replace("{protean_pledge_cases}", protean_pledge_cases())
         )

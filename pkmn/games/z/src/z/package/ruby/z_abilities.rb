@@ -37,6 +37,10 @@ module ZAbilities
   BEAST_BOOST_STATS = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   BOUNCE_GUARDS = [:Protect, :SpikyShield, :BanefulBunker]
+  TRICK_ROOM_SPEED = 10000
+  SPEED_BITS = 13
+  COAT_SUB_ORDER = 2
+  ABILITY_SUB_ORDER = 7
   PERISH_SONG = 0xE5
   DANCE_SET_ASIDE = [:TwoTurnAttack, :HyperBeam, :Outrage, :Rollout, :Uproar, :Bide, :Encore]
   SCHOOLING_LEVEL = 20
@@ -926,14 +930,29 @@ module ZAbilities
   end
 
   def self.side_bounced(move, user)
-    return user unless @side_bounced_moves.has_key?(move.id) && !user.hasMoldBreaker
-    holder = user.battle.pbPriority.find do |battler|
-      user.pbIsOpposing?(battler.index) && battler.hasWorkingAbility(:MAGICBOUNCE)
-    end
-    return user if holder.nil? || side_held?(user)
-    PBDebug.log("[Habilidad disparada] Espejo Mágico de #{holder.pbThis} devolvió #{move.name} de #{user.pbThis(true)}")
+    return user unless @side_bounced_moves.has_key?(move.id)
+    handlers = side_bounce_handlers(user)
+    return user if handlers.empty? || side_held?(user)
+    holder = user.battle.battlers[handlers.min[2]]
+    PBDebug.log("[Habilidad disparada] #{holder.pbThis} devolvió #{move.name} de #{user.pbThis(true)}")
     user.battle.pbDisplay(_INTL("¡{1} ha devuelto {2}!", holder.pbThis, move.name))
     holder
+  end
+
+  def self.side_bounce_handlers(user)
+    battle = user.battle
+    handlers = []
+    battle.battlers.each do |battler|
+      next unless user.pbIsOpposing?(battler.index) && !battler.isFainted?
+      if battler.effects[PBEffects::MagicCoat]
+        speed = battler.pbSpeed
+        speed = TRICK_ROOM_SPEED - speed if battle.field.effects[PBEffects::TrickRoom] > 0
+        handlers.push([-(speed % (1 << SPEED_BITS)), COAT_SUB_ORDER, battler.index])
+      end
+      next if user.hasMoldBreaker || !battler.hasWorkingAbility(:MAGICBOUNCE)
+      handlers.push([-battler.speed, ABILITY_SUB_ORDER, battler.index])
+    end
+    handlers
   end
 
   def self.side_held?(user)
