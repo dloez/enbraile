@@ -2539,6 +2539,7 @@ module ZOfficial
     PokeBattle_Move_116.class_eval do
       def pbMoveFailed(attacker, opponent)
         return true unless ZOfficial.waiting?(@battle, opponent)
+        return true if opponent.effects[PBEffects::HyperBeam] > 0
         chosen = @battle.choices[opponent.index][2]
         chosen.pbIsStatus? && chosen.function != ZOfficial::ME_FIRST
       end

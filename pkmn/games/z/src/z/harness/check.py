@@ -1075,6 +1075,7 @@ MOVE_SUCKER_CASES = (
     ("me-first", "me-first"),
     ("status", "growl"),
     ("moved", "tackle"),
+    ("recharging", "tackle"),
 )
 MOVE_SUCKER_HITS = ("attack", "me-first")
 MOVE_ORDER_MOVES = ("after-you", "quash")
@@ -7082,6 +7083,7 @@ results["SUCKER_PUNCH"] = {sucker_cases}.map do |label, move|
   target = made.battlers[1]
   made.choices[1] = [1, 0, made_move.call(made, move.to_sym), 0]
   target.lastRoundMoved = made.turncount if label == "moved"
+  target.effects[PBEffects::HyperBeam] = 1 if label == "recharging"
   use.call(made, 0, :{sucker_punch}, 1)
   [label, lost.call(made, 1)]
 end
