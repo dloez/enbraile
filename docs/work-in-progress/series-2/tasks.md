@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7
-
-Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes) leaves out, in its three "Compared on 2026-12-12" paragraphs, the step of the damage formula of: Gust's and Twister's ×2 (base power in Z, `083:3286`, `083:3306`, damage in Showdown); Whirlpool's ×2 against Dive; Mud Sport's and Water Sport's ×0.33; and the terrains' multipliers. Item 48 of [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) now plays the final multiplier as Showdown's does, so a multiplier at the wrong step, rounded apart from the chain it belongs to, is what is left of the damage formula to compare. The same paragraph still lists Magnitude's ×2 against Dig as not compared, though the package plays it at Showdown's step (item 27, and the Decisions entry "Magnitude's Dig doubling moves from its base power to Z's final damage multiplier"). Big Root's step is left to "Play Liquid Ooze and Big Root on the draining moves as official Gen 7".
-
-**Do:**
-- [ ] Compare each multiplier's step and rounding in Z (`082_PokeBattle_Move.rb`, the classes' `pbBaseDamage`, `pbBaseDamageMultiplier` and `pbModifyDamage`) with the Showdown server commit `pkmn/showdown/Dockerfile` pins, and record each under Effect Classes as the other rows are, in place of its "Not compared" mention.
-- [ ] Move Magnitude's ×2 against Dig into what the package already plays.
-- [ ] For each difference found, queue an entry playing it as official Gen 7 at Showdown's step, as Magnitude's and Earthquake's were.
-
-**Acceptance:**
-- Claude-run: every claim read from the extracted scripts and the pinned server's code; the change is docs only.
-- Human-run: none.
-- Reuse: [Changes to Official Data → The Final Damage Multiplier](../../pkmn/games/z/reference/official-data.md#the-final-damage-multiplier) as the shape of a step compared.
-- Neighbors: "Compare Z's move effects 080 to 0FF with Gen 7" (`5585a3d`).
-- Forbidden: playing a difference in this entry; a value written by hand.
-
-**Touches:** `docs/pkmn/games/z/reference/official-data.md`
-
 ## Compare the damage step of the ability multipliers with Gen 7
 
 Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects) compared each ability test in `082_PokeBattle_Move.rb` for its multiplier, condition, the Pokémon it reads and Mold Breaker, but "Not compared: the step of the formula a multiplier applies at (base power, the stat or the final damage) and the rounding that follows from it"; [Not Checked](../../pkmn/games/z/reference/official-data.md#not-checked) repeats it, now with the final multiplier's own rounding taken out. A multiplier Z applies at another step than Showdown's (Technician's at base power, Huge Power's at the stat, Tinted Lens's at the final damage, and the rest) deals a different damage after rounding even where the factor matches.
@@ -96,6 +78,80 @@ Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Not C
 - Forbidden: playing a difference in this entry; a value written by hand.
 
 **Touches:** `docs/pkmn/games/z/reference/official-data.md`
+
+## Play Gust's and Twister's doubling at Showdown's step
+
+From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z's 077 and 078 double the base power against a target in Fly or Bounce before every base power multiplier (`083:3291`, `083:3311`), so Technician reads 80 and never boosts them. Showdown's Gen 7 doubles the damage against Fly (`fly`'s `onSourceModifyDamage`) and the base power chain against Bounce (`bounce`'s `onSourceBasePower`), and its Technician, at priority 19, reads 40 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), row "Gust, Twister").
+
+**Do:**
+- [ ] Make 077's and 078's `pbBaseDamage` answer the power undoubled; double the final damage multiplier against a target in Fly (`pbModifyDamage`) and the base power chain against one in Bounce (`pbBaseDamageMultiplier`), so the package's Technician reads the undoubled power.
+- [ ] Add `z check abilities` cases (37 against 38 at level 50, equal stats, top roll, against Fly; Technician against Bounce), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: Magnitude's and Earthquake's overrides in `z_official.rb` (`PokeBattle_Move_076`, `PokeBattle_Move_095`).
+- Neighbors: "Compare the damage step of the ability multipliers with Gen 7".
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+
+## Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7
+
+From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z applies the chained base power multiplier rounded half up (`082:1116`); Showdown's `runEvent` applies it through `modify`, rounded half down, and deals no damage at power 0 ([Changes to Official Data → The Base Power Multiplier](../../pkmn/games/z/reference/official-data.md#the-base-power-multiplier); Spark under Electric Terrain 98 against 97). Mud Sport and Water Sport chain ×0.33 as a decimal, before the terrains (`082:1078`–`082:1094`); Showdown chains ×1352/4096 at priority 1, after the terrains (row "Mud Sport, Water Sport").
+
+**Do:**
+- [ ] Apply the base power chain to the power rounded half down, as Showdown's `modify`, with no damage at power 0, as item 48 does for the final multiplier.
+- [ ] Chain Mud Sport's and Water Sport's 1352/4096 after the terrains, as `chainModify` does.
+- [ ] Add `z check abilities` cases (Spark under Electric Terrain; Thunder Punch under Mud Sport after Charge, 50), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: item 48's final-multiplier hook (`ZAbilities.final_damage`).
+- Neighbors: "Compare the damage step of the ability multipliers with Gen 7", whose multipliers all go through this rounding.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Play Gust's and Twister's doubling at Showdown's step
+
+## Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
+
+From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z's 044 halves Bulldoze's final damage multiplier under Grassy Terrain against any target (`083:1839`); Showdown's Gen 7 `grassyterrain` halves its base power only against a grounded target that is not semi-invulnerable. Z's Misty Terrain halves a Dragon move against a semi-invulnerable target that is not airborne (`082:1106`); Showdown's does not. Z doubles the Minimize trampling moves' base power chain (`082:1114`); Showdown's `minimize` doubles the damage (`onSourceModifyDamage`) ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Bulldoze", "Misty Terrain", "Minimize").
+
+**Do:**
+- [ ] Move Bulldoze's halving to its `pbBaseDamageMultiplier` under `ZOfficial.terrain_weakened?`, as Earthquake's is.
+- [ ] Leave Misty Terrain's halving out against a semi-invulnerable target.
+- [ ] Move Minimize's ×2 from the base power chain to the final damage multiplier.
+- [ ] Add `z check abilities` cases, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZOfficial.terrain_weakened?`, `ZOfficial.semi_invulnerable?`, the 076 and 095 overrides.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7
+
+## Chain the semi-invulnerable doublings in Showdown's order
+
+From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Whirlpool's and Surf's ×2 against Dive, and the package's Earthquake's and Magnitude's against Dig, double the final damage multiplier after all of Z's own (`082:1540`); Showdown's `dive` and `dig` handlers have no priority and are sorted among the other final multipliers by the holder's speed (`comparePriority`, `sim/battle.ts:409`), so with Expert Belt and Life Orb the chain is 12778 or 12777 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), the paragraph "Compared on 2026-12-13").
+
+**Do:**
+- [ ] Place the doubling in the final multiplier chain where Showdown's sort puts it against the attacker's item and the target's ability handlers, as item 48's chain is built.
+- [ ] Add `z check abilities` cases with Expert Belt and Life Orb, a faster and a slower target, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: item 48's final-multiplier hook.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
@@ -375,4 +431,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7; Compare the damage step of the ability multipliers with Gen 7; Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Compare the damage step of the ability multipliers with Gen 7; Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
