@@ -6627,6 +6627,9 @@ results["RECOIL"] = {recoil_moves}.map do |move|
   chosen.pbEffectAfterHit(user, target, turneffects)
   [move, user.totalhp, losses, live, user.totalhp - user.hp]
 end
+results
+""",
+    """
 made = battle.call(snorlax, level)
 wisher = made.battlers[0]
 results["WISH"] = {heal_totals}.map do |total|
