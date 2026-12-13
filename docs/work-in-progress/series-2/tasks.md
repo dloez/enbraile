@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Compare the damage step of the ability multipliers with Gen 7
-
-Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects) compared each ability test in `082_PokeBattle_Move.rb` for its multiplier, condition, the Pokémon it reads and Mold Breaker, but "Not compared: the step of the formula a multiplier applies at (base power, the stat or the final damage) and the rounding that follows from it"; [Not Checked](../../pkmn/games/z/reference/official-data.md#not-checked) repeats it, now with the final multiplier's own rounding taken out. A multiplier Z applies at another step than Showdown's (Technician's at base power, Huge Power's at the stat, Tinted Lens's at the final damage, and the rest) deals a different damage after rounding even where the factor matches.
-
-**Do:**
-- [ ] For every ability test compared there, compare the step it applies at and its rounding with the Showdown server commit `pkmn/showdown/Dockerfile` pins (`onBasePower`, `onModifyAtk` and the other stat events, `onModifyDamage` and `onSourceModifyDamage`), and record each that differs under Ability Effects, with Z's line.
-- [ ] Take the item out of Not Checked and the paragraph's "Not compared", or narrow it to what is left.
-- [ ] For each difference found, queue an entry playing it as official Gen 7 at Showdown's step.
-
-**Acceptance:**
-- Claude-run: every claim read from the extracted scripts and the pinned server's code; the change is docs only.
-- Human-run: none.
-- Reuse: [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), items 3, 7 and 8, which already play some of these at Showdown's step.
-- Neighbors: "Compare the abilities Z's move code tests with Gen 7" (`d1f4d32`).
-- Forbidden: playing a difference in this entry; a value written by hand.
-
-**Touches:** `docs/pkmn/games/z/reference/official-data.md`
-
 ## Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7
 
 Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes) leaves these out: Spit Up against a substitute and Foul Play under Unaware, "which the pass could not settle from the code"; Rapid Spin's clearing on a substitute, "which turns on whether Z counts damage to one"; Pursuit's hit on a Pokémon switching out, "played in the battle's own code"; and Rage's and Bide's counting of the damage taken. Sucker Punch, the third case the pass could not settle, has its own entry ("Make Sucker Punch fail against a recharging target as official Gen 7").
@@ -152,6 +134,79 @@ From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Spor
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 **After:** Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
+
+## Round the Attack and Defense multipliers as official Gen 7
+
+From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies its chained Attack and Defense multipliers to the stat rounded half up (`082:1254`, `082:1364`), and Hustle's ×1.5 and a sandstorm's ×1.5 to a Rock-type's Special Defense straight to the stat, rounded half up too (`082:1141`, `082:1278`); Showdown's `runEvent` applies the chained `ModifyAtk`, `ModifySpA`, `ModifyDef` and `ModifySpD` modifier through `modify`, rounded half down, after the stat's stage, and Hustle's and the sandstorm's `this.modify` round half down too ([Changes to Official Data → The Attack and Defense Multipliers](../../pkmn/games/z/reference/official-data.md#the-attack-and-defense-multipliers), row "Hustle"). A Guts holder's Attack of 81 is 122 in Z and 121 in Showdown's: a power-50 move at level 50 against Defense 81, top roll, deals 35 against 34.
+
+**Do:**
+- [ ] Apply the chained Attack and Defense multipliers to the stat after its stage rounded half down, as Showdown's `modify`, and Hustle's and the sandstorm's ×1.5 the same way.
+- [ ] Bring the package's Stakeout and Grass Pelt, which change the stat `pbCalcDamage` reads before its stage ([Package Design](../../pkmn/games/z/explanation/package-design.md), the Decision on Stakeout and Grass Pelt), into the same chain if the new mechanism allows it, and record the build choice.
+- [ ] Add `z check abilities` cases (Guts at Attack 81; Hustle at Attack 81; a Rock-type's Special Defense 81 in a sandstorm), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: item 48's way of keeping a chained multiplier and applying it half down (`ZAbilities.final_damage`); the stat readers `ZAbilities.attack_stat` and `ZAbilities.defense_stat`.
+- Neighbors: "Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7", the same rounding at the base power.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Chain the semi-invulnerable doublings in Showdown's order
+
+## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
+
+From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies all four in the base power multiplier (`082:762`, `:764`, `:767`, `:923`, `:937`); Showdown's Gen 7 Water Bubble halves the attacker's Attack or Special Attack for a Fire move and doubles the holder's for a Water move, Steelworker multiplies the holder's Attack or Special Attack by 1.5 for a Steel move, Thick Fat halves the attacker's for a Fire or Ice move, and Fur Coat doubles the holder's Defense ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), rows "Fur Coat", "Steelworker", "Thick Fat", "Water Bubble"). A power-50 Fire move at level 50, Special Attack 81 against Special Defense 81, top roll, deals 13 in Z against a Thick Fat or Water Bubble holder and 12 in Showdown's.
+
+**Do:**
+- [ ] Take the four out of the base power multiplier while `pbCalcDamage` runs and play them as Attack, Special Attack and Defense modifiers chained with the others, under the Mold Breaker rules Z's tests and the package's already apply.
+- [ ] Revise item 8's "Left as Z's" sentence in [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) for Water Bubble, and add `z check abilities` cases (the Fire move above against Thick Fat and Water Bubble; a power-50 Steel move at Attack 81 against Defense 81 with Steelworker, 34; a power-45 physical move at Attack 190 against Defense 80 on Fur Coat, 25).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities.lacking_during`, as item 7 takes Z's branches out; the stat chain of "Round the Attack and Defense multipliers as official Gen 7".
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Round the Attack and Defense multipliers as official Gen 7
+
+## Play Parental Bond's second hit right after the base damage as official Gen 7
+
+From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z weakens Parental Bond's second hit in the final damage multiplier (`082:1454`), where the package's further ×0.5 makes it ×0.25 ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 8); Showdown's Gen 7 applies the ×0.25 through `modify` right after the base damage's +2, before the weather, the critical hit, the random roll, STAB and the type (`modifyDamage`, `sim/battle-actions.ts:1796`; [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), row "Parental Bond"). A power-80 STAB move at level 50, Attack 80 against Defense 80, top roll: the package's second hit deals 14, Showdown's 13.
+
+**Do:**
+- [ ] Apply the second hit's ×0.25 to the damage right after the base damage, rounded half down, and take Z's ×0.5 and the package's further ×0.5 out of the final multiplier.
+- [ ] Revise item 8's "Left as Z's" sentence for the bond, and add `z check abilities` cases (the move above, 13), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: item 8's bond counter read and item 48's final-multiplier hook.
+- Neighbors: "Round the damage formula's own modifiers as official Gen 7", which rounds the steps after it.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
+
+## Round the damage formula's own modifiers as official Gen 7
+
+From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z rounds the spread ×0.75, the weather's ×1.5 and ×0.5, the critical hit's ×1.5, STAB's ×1.5, the type's resistance and the burn's ×0.5 half up (`082:1369`–`082:1420`); Showdown's Gen 7 `modifyDamage` rounds the spread, the weather, STAB and the burn half down through `modify`, truncates the critical hit and halves once per resistance, truncating each time ([Changes to Official Data → The Damage Modifiers](../../pkmn/games/z/reference/official-data.md#the-damage-modifiers)). A damage of 51 under STAB is 77 in Z and 76 in Showdown's; resisted twice, 13 and 12.
+
+**Do:**
+- [ ] Round each of those steps as Showdown's `modifyDamage` does.
+- [ ] Add `z check abilities` cases (each step on a damage of 51, the spread on 50), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: item 48's final-multiplier hook, which already takes over the step after these.
+- Neighbors: "Play Parental Bond's second hit right after the base damage as official Gen 7".
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Play Parental Bond's second hit right after the base damage as official Gen 7
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
@@ -431,4 +486,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Compare the damage step of the ability multipliers with Gen 7; Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
