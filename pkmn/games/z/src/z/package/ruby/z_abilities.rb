@@ -302,7 +302,10 @@ module ZAbilities
       if opponent.hasWorkingAbility(:SHADOWSHIELD) && opponent.hp == opponent.totalhp
         finaldamagemult = (finaldamagemult * ZAbilities::SHADOW_SHIELD_CUT).round
       end
-      ZOfficial.screened(self, attacker, opponent, finaldamagemult, @z_no_reflect)
+      finaldamagemult = ZOfficial.screened(self, attacker, opponent, finaldamagemult, @z_no_reflect)
+      return finaldamagemult unless @z_final_held
+      @z_final_modifier = finaldamagemult
+      ZAbilities::MODIFIER_BASE
     end
   end
 
@@ -1679,6 +1682,13 @@ module ZAbilities
     modifiers
   end
 
+  def self.final_damage(modifier, opponent, damage)
+    return damage if modifier.nil?
+    damage = [ZOfficial.modified(damage, modifier), 1].max
+    opponent.damagestate.calcdamage = damage
+    damage
+  end
+
   def self.power_masked(move, attacker, opponent)
     pairs = POWER_ABILITIES.map { |ability| [attacker, ability] }
     attacker.battle.battlers.each { |battler| AURAS.each { |ability, _| pairs.push([battler, ability]) } }
@@ -2163,15 +2173,19 @@ module ZAbilities
         @z_type = -1
         @z_power = nil
         @z_power_read = ZAbilities.power_read(attacker, opponent, options)
+        @z_final_modifier = nil
+        @z_final_held = true
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent, self]
         begin
-          ZAbilities.power_masked(self, attacker, opponent) do
+          damage = ZAbilities.power_masked(self, attacker, opponent) do
             z_abilities_calc_damage(attacker, opponent, options | PokeBattle_Move::NOREFLECT)
           end
         ensure
           ZAbilities.calc = previous
+          @z_final_held = false
         end
+        ZAbilities.final_damage(@z_final_modifier, opponent, damage)
       end
 
       alias_method :z_abilities_modify_type, :pbModifyType

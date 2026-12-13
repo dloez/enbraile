@@ -1654,6 +1654,10 @@ Compared on 2026-12-12, for the same 624 moves: `a` in `PBS/moves.txt` against `
 
 The package plays `@pkmn/dex`'s flag for each ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 22).
 
+## The Final Damage Multiplier
+
+Compared on 2026-12-13, against Showdown's `sim/battle.ts` and `sim/battle-actions.ts`. Z chains its final damage multipliers in 4096ths, each step rounded half up (`082:1434`–`082:1540`), as Showdown's `chainModify` chains the `ModifyDamage` event's, and then applies the chained multiplier to the damage rounded half up, `damage=(damage*finaldamagemult*1.0/0x1000).round` (`082:1541`). Showdown's Gen 7 `modifyDamage` applies it through `finalModify`, `tr((tr(value * modifier) + 2048 - 1) / 4096)`, rounded half down, and then gives at least 1 (`if (this.battle.gen !== 5 && !baseDamage) return 1`). So wherever the damage times the multiplier ends in exactly a half, Z's is 1 higher: 377 under a single-battle Reflect (×2048/4096) is 189 in Z and 188 in Showdown's, and 512 under a double-battle one (×2732/4096) 342 and 341; and a damage of 1 under a chained ×1024/4096 is 0 in Z and 1 in Showdown's. Every final multiplier goes through it: the screens, Life Orb, Expert Belt, the resist berries, Multiscale, Filter, Solid Rock, Friend Guard, Tinted Lens, Sniper, Parental Bond's second hit and the rest of the chain. The package plays Showdown's ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 48).
+
 ## Where the Sources Disagree
 
 PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 values for these; this page, about the game as shipped, takes neither as the official one. Series 2's package plays `@pkmn/dex`'s, but for Greninja, Zygarde (10) and Rockruff, whose extra ability is Showdown's special slot ([Package Design → Official Gen 7 Data](../explanation/package-design.md#official-gen-7-data)).
@@ -1686,6 +1690,6 @@ PokeAPI's tables at the pinned commit and `@pkmn/dex` give different Gen 7 value
 ## Not Checked
 
 - The battle code of moves beyond the function-code checks above and the classes of the official moves' codes ([Effect Classes](#effect-classes)), and of abilities beyond the tests in `082_PokeBattle_Move.rb`, `080_PokeBattle_Battler.rb`, `081_PokeBattle_BattlerEffects.rb`, `084_PokeBattle_Battle.rb` and those classes.
-- In the ability tests compared, the step of the damage formula each multiplier applies at and the rounding that follows from it.
+- In the ability tests compared, the step of the damage formula each multiplier applies at and the rounding that follows from it, but the final multiplier's own ([The Final Damage Multiplier](#the-final-damage-multiplier)).
 - The `@pkmn/dex` flags Z has no flag for (such as `bypasssub`, `charge`, `gravity`, `heal`, `nonsky`); and species' other data (growth rate, EV yield, catch rate, egg groups, gender ratio).
 - Official forms past Gen 7, and Z's forms of later species.

@@ -919,6 +919,14 @@ MOVE_SCREEN_DAMAGE_CASES = (
     ("the target's ally under Reflect", "BODYSLAM", 2, 0, "reflect", None, True),
     ("Reflect with the veil up", "BODYSLAM", 0, 1, "reflect", "veil", False),
 )
+MOVE_FINAL_TIE_CASES = (
+    ("Aurora Veil in a single battle", "BODYSLAM", "veil", "single"),
+    ("Aurora Veil in a double battle", "BODYSLAM", "veil", "double"),
+    ("Reflect in a single battle", "BODYSLAM", "reflect", "single"),
+    ("Light Screen in a double battle", "PSYCHIC", "lightscreen", "double"),
+)
+MOVE_FINAL_TIE_DAMAGE = range(100, 2000)
+MOVE_FINAL_TIE_TOP_STAT = 4000
 MOVE_SCREEN_BREAKS = {"brick-break": "GHOST", "psychic-fangs": "DARK"}
 MOVE_SCREEN_BREAK_SETUPS = ("hit", "miss", "immune", "ally", "protect", "fly")
 MOVE_SCREEN_KEPT = ("protect", "fly")
@@ -6697,6 +6705,38 @@ results["SCREEN_DAMAGE"] = {screen_damage_cases}.map do |name, move, user, targe
   screened = damage.call(made, user, move.to_sym, target)
   [name, plain, screened, made.battlers[target].damagestate.critical]
 end
+results["FINAL_TIE"] = {final_tie_cases}.map do |name, move, screen, battle_kind, ties|
+  made = steady.call(snorlax, strong)
+  made.doublebattle = battle_kind == "double"
+  user = made.battlers[0]
+  side = made.battlers[1].pbOwnSide
+  at = lambda do |stat|
+    user.attack = stat
+    user.spatk = stat
+    damage.call(made, 0, move.to_sym, 1)
+  end
+  plain = nil
+  ties.each do |tie|
+    low = 1
+    high = {final_tie_top}
+    while low < high
+      middle = (low + high) / 2
+      if at.call(middle) >= tie
+        high = middle
+      else
+        low = middle + 1
+      end
+    end
+    plain = at.call(low)
+    break if plain == tie
+  end
+  case screen
+  when "veil" then side.z_aurora_veil = {veil_turns}
+  when "reflect" then side.effects[PBEffects::Reflect] = {veil_screen}
+  else side.effects[PBEffects::LightScreen] = {veil_screen}
+  end
+  [name, plain, damage.call(made, 0, move.to_sym, 1), made.battlers[1].damagestate.calcdamage]
+end
 confused = lambda { |made| PokeBattle_Confusion.new(made, nil).pbCalcDamage(made.battlers[0], made.battlers[0]) }
 confusion_battle = steady.call(snorlax, strong)
 confusion_plain = confused.call(confusion_battle)
@@ -10486,8 +10526,20 @@ def screen_breaks() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
-def veil_weakened(plain: int, modifier: int) -> int:
-    return (2 * plain * modifier + MOVE_VEIL_BASE) // (2 * MOVE_VEIL_BASE)
+def final_ties(modifier: int) -> list[int]:
+    return [
+        plain
+        for plain in MOVE_FINAL_TIE_DAMAGE
+        if plain * modifier % MOVE_VEIL_BASE == MOVE_VEIL_BASE // 2
+    ]
+
+
+def final_tie_cases() -> str:
+    rows = []
+    for name, move, screen, kind in MOVE_FINAL_TIE_CASES:
+        ties = ", ".join(str(plain) for plain in final_ties(MOVE_VEIL_MODIFIERS[kind]))
+        rows.append(f'["{name}", "{move}", "{screen}", "{kind}", [{ties}]]')
+    return "[" + ", ".join(rows) + "]"
 
 
 def source_cases() -> str:
@@ -10994,7 +11046,7 @@ def check_move_aurora_veil(result: CheckResult, read: dict[str, Any]) -> None:
             case for case in MOVE_VEIL_DAMAGE_CASES if case[0] == name
         )
         modifier = MOVE_VEIL_MODIFIERS["single" if setup == "single" else "double"]
-        wanted = veil_weakened(plain, modifier) if reduced else plain
+        wanted = modified(plain, modifier) if reduced else plain
         result.expect(
             veiled == wanted
             and turns == MOVE_VEIL_TURNS
@@ -11024,12 +11076,23 @@ def check_move_screens(result: CheckResult, read: dict[str, Any]) -> None:
             case for case in MOVE_SCREEN_DAMAGE_CASES if case[0] == name
         )
         modifier = MOVE_VEIL_MODIFIERS["single" if setup == "single" else "double"]
-        wanted = veil_weakened(plain, modifier) if reduced else plain
+        wanted = modified(plain, modifier) if reduced else plain
         result.expect(
             screened == wanted and critical == (move == MOVE_VEIL_CRITICAL),
             f"{name}: {plain} without the screen, {screened} with it "
             f"(expected {wanted}{f', x{modifier}/{MOVE_VEIL_BASE}' if reduced else ', unweakened'}), "
             f"critical {critical}",
+        )
+    for name, plain, weakened, recorded in read["FINAL_TIE"]:
+        kind = next(case[3] for case in MOVE_FINAL_TIE_CASES if case[0] == name)
+        modifier = MOVE_VEIL_MODIFIERS[kind]
+        half_up = (plain * modifier + MOVE_VEIL_BASE // 2) // MOVE_VEIL_BASE
+        wanted = modified(plain, modifier)
+        result.expect(
+            plain in final_ties(modifier) and weakened == wanted and recorded == wanted,
+            f"{name} at a damage on a half: {plain} without it, {weakened} with it, {recorded} recorded "
+            f"(expected one of the damages where x{modifier}/{MOVE_VEIL_BASE} ends in a half, and "
+            f"{wanted} rounded half down where half up gives {half_up})",
         )
     plain, screened = read["SCREEN_CONFUSION"]
     result.expect(
@@ -11184,6 +11247,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 "{veil_breakers}", ruby_names(official_symbol(name) for name in MOVE_VEIL_BREAKERS)
             )
             .replace("{screen_damage_cases}", screen_damage_cases())
+            .replace("{final_tie_cases}", final_tie_cases())
+            .replace("{final_tie_top}", str(MOVE_FINAL_TIE_TOP_STAT))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
             .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
