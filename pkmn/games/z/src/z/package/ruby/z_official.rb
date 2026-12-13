@@ -38,6 +38,14 @@ module ZOfficial
   SKY_DOUBLING = 2
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   TERRAIN_HALF = 2048
+  TERRAIN_BOOST = 6144
+  CHARGE_BOOST = 8192
+  SPORT_CUT = 1352
+  MINIMIZE_BOOST = 8192
+  TERRAIN_POWERS = [[:ElectricTerrain, :ELECTRIC, TERRAIN_BOOST, true], [:GrassyTerrain, :GRASS, TERRAIN_BOOST, true],
+                    [:MistyTerrain, :DRAGON, TERRAIN_HALF, false], [:PsychicTerrain, :PSYCHIC, TERRAIN_BOOST, true]]
+  SPORTS = [[:WaterSport, :WaterSportField, :FIRE], [:MudSport, :MudSportField, :ELECTRIC]]
+  POWER_USER_EFFECTS = [:MeFirst, :HelpingHand, :Charge]
   DEFOG_TARGET_SIDE = [:Reflect, :LightScreen, :Mist, :Safeguard]
   DEFOG_COUNTED_HAZARDS = [:Spikes, :ToxicSpikes]
   DEFOG_SET_HAZARDS = [:StealthRock, :StickyWeb]
@@ -462,6 +470,56 @@ module ZOfficial
     damagemult = (damagemult * ME_FIRST_BOOST).round if @helped[1]
     boost = (ZAbilities::MODIFIER_BASE * HELPING_HAND_BOOST**@helped[2]).to_i
     (damagemult * boost / ZAbilities::MODIFIER_BASE.to_f).round
+  end
+
+  def self.chained_power(move, power, damagemult, attacker, opponent, type)
+    held = power_masked(attacker, opponent)
+    chain = damagemult
+    chain = ZAbilities.chained(chain, CHARGE_BOOST) if held[0][2] > 0 && isConst?(type, PBTypes, :ELECTRIC)
+    TERRAIN_POWERS.each_with_index do |terrain, index|
+      _, terrain_type, modifier, own = terrain
+      next unless held[3][index] > 0 && isConst?(type, PBTypes, terrain_type)
+      grounded = own ? !attacker.isAirborne? : !opponent.isAirborne?(attacker.hasMoldBreaker)
+      chain = ZAbilities.chained(chain, modifier) if grounded
+    end
+    SPORTS.each_with_index do |sport, index|
+      next unless isConst?(type, PBTypes, sport[2])
+      chain = ZAbilities.chained(chain, SPORT_CUT) if held[1][index] || held[2][index] > 0
+    end
+    chain = ZAbilities.chained(chain, MINIMIZE_BOOST) if held[4] && move.tramplesMinimize?(2)
+    modified(power, chain)
+  end
+
+  def self.power_masked(attacker, opponent)
+    battle = attacker.battle
+    users = POWER_USER_EFFECTS.map { |name| attacker.effects[PBEffects.const_get(name)] }
+    sporting = SPORTS.map do |sport|
+      battle.battlers.any? { |battler| battler.effects[PBEffects.const_get(sport[0])] && !battler.isFainted? }
+    end
+    sport_fields = SPORTS.map { |sport| battle.field.effects[PBEffects.const_get(sport[1])] }
+    terrains = TERRAIN_POWERS.map { |terrain| battle.field.effects[PBEffects.const_get(terrain[0])] }
+    minimized = opponent.effects[PBEffects::Minimize]
+    battler_sports = battle.battlers.map { |battler| SPORTS.map { |sport| battler.effects[PBEffects.const_get(sport[0])] } }
+    @power_mask = [battle, attacker, opponent, users, sport_fields, terrains, minimized, battler_sports]
+    POWER_USER_EFFECTS.each { |name| attacker.effects[PBEffects.const_get(name)] = name == :Charge ? 0 : false }
+    battle.battlers.each { |battler| SPORTS.each { |sport| battler.effects[PBEffects.const_get(sport[0])] = false } }
+    SPORTS.each { |sport| battle.field.effects[PBEffects.const_get(sport[1])] = 0 }
+    TERRAIN_POWERS.each { |terrain| battle.field.effects[PBEffects.const_get(terrain[0])] = 0 }
+    opponent.effects[PBEffects::Minimize] = false
+    [users, sporting, sport_fields, terrains, minimized]
+  end
+
+  def self.power_unmasked
+    return if @power_mask.nil?
+    battle, attacker, opponent, users, sport_fields, terrains, minimized, battler_sports = @power_mask
+    @power_mask = nil
+    POWER_USER_EFFECTS.each_with_index { |name, index| attacker.effects[PBEffects.const_get(name)] = users[index] }
+    battle.battlers.each_with_index do |battler, slot|
+      SPORTS.each_with_index { |sport, index| battler.effects[PBEffects.const_get(sport[0])] = battler_sports[slot][index] }
+    end
+    SPORTS.each_with_index { |sport, index| battle.field.effects[PBEffects.const_get(sport[1])] = sport_fields[index] }
+    TERRAIN_POWERS.each_with_index { |terrain, index| battle.field.effects[PBEffects.const_get(terrain[0])] = terrains[index] }
+    opponent.effects[PBEffects::Minimize] = minimized
   end
 
   def self.disable_rounds(battle, target)
@@ -1655,9 +1713,7 @@ module ZOfficial
     PokeBattle_Move.class_eval do
       alias_method :z_official_helped_damage, :pbCalcDamage
       def pbCalcDamage(attacker, opponent, options = 0)
-        if ZOfficial.helps(attacker) < 2 || (options & PokeBattle_Move::SELFCONFUSE) != 0
-          return z_official_helped_damage(attacker, opponent, options)
-        end
+        return z_official_helped_damage(attacker, opponent, options) if (options & PokeBattle_Move::SELFCONFUSE) != 0
         ZOfficial.helped_during(attacker) { z_official_helped_damage(attacker, opponent, options) }
       end
     end

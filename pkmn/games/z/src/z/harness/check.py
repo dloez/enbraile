@@ -491,6 +491,29 @@ MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_tec
 MOVE_GUST_DOUBLING = 2
 MOVE_GUST_POWER_FACTORS = {"bounce": 2, "technician": 1.5}
 MOVE_GUST_DAMAGE_DOUBLED = {"fly": "plain", "technician_fly": "technician"}
+MOVE_POWER_MODIFIERS = {
+    "MAGNET": 4915,
+    "CHARGE": 8192,
+    "ElectricTerrain": 6144,
+    "PsychicTerrain": 6144,
+    "MudSportField": 1352,
+    "WaterSportField": 1352,
+}
+MOVE_POWER_CASES = (
+    ("spark_electric_terrain", "SPARK", None, ("ElectricTerrain",)),
+    ("psybeam_psychic_terrain", "PSYBEAM", None, ("PsychicTerrain",)),
+    ("thunder_punch_charge_mud_sport", "THUNDERPUNCH", None, ("CHARGE", "MudSportField")),
+    ("fire_punch_water_sport", "FIREPUNCH", None, ("WaterSportField",)),
+    (
+        "power_85_magnet_electric_terrain_mud_sport",
+        "THUNDERPUNCH",
+        85,
+        ("MAGNET", "ElectricTerrain", "MudSportField"),
+    ),
+    ("power_1_mud_sport", "THUNDERPUNCH", 1, ("MudSportField",)),
+)
+MOVE_POWER_STATS = (50, 22)
+MOVE_POWER_SPAN = 4
 MOVE_DEFOG_SIDE = (
     "Reflect",
     "Light Screen",
@@ -5723,6 +5746,41 @@ results["GUST"] = [:GUST, :TWISTER].map do |move|
     "technician_bounce" => gust.call(move, :BOUNCE, true)
   }]
 end
+powering = steady.call(snorlax, level)
+power_user = powering.battlers[0]
+power_foe = powering.battlers[1]
+power_user.attack = {power_attack}
+power_user.spatk = {power_attack}
+power_foe.defense = {power_defense}
+power_foe.spdef = {power_defense}
+power_held = ["MAGNET", "CHARGE"]
+power_move = lambda do |move, power|
+  made = PokeBattle_Move.pbFromPBMove(powering, PBMove.new(getConst(PBMoves, move.to_sym)))
+  made.instance_variable_set(:@basedamage, power) if power
+  made
+end
+power_fields = lambda do |setup|
+  setup.reject { |effect| power_held.include?(effect) }.map { |effect| powering.field.effects[PBEffects.const_get(effect)] }
+end
+results["POWER_ROUNDING"] = {power_cases}.map do |name, move, power, setup|
+  chosen = power_move.call(move, power)
+  base = chosen.basedamage
+  setup.each do |effect|
+    case effect
+    when "MAGNET" then power_user.item = item.call(:MAGNET)
+    when "CHARGE" then power_user.effects[PBEffects::Charge] = 2
+    else powering.field.effects[PBEffects.const_get(effect)] = 5
+    end
+  end
+  before = [power_user.effects[PBEffects::Charge], power_fields.call(setup)]
+  dealt = chosen.pbCalcDamage(power_user, power_foe)
+  restored = [power_user.effects[PBEffects::Charge], power_fields.call(setup)] == before
+  power_user.item = 0
+  power_user.effects[PBEffects::Charge] = 0
+  setup.each { |effect| powering.field.effects[PBEffects.const_get(effect)] = 0 unless power_held.include?(effect) }
+  plain = (0..base * {power_span}).map { |points| points == 0 ? nil : power_move.call(move, points).pbCalcDamage(power_user, power_foe) }
+  [name, base, dealt, restored, plain]
+end
 results
 """,
     """
@@ -9830,6 +9888,39 @@ def check_move_gust(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def chained(modifier: int, other: int) -> int:
+    return (modifier * other + MOVE_MODIFIER_BASE // 2) // MOVE_MODIFIER_BASE
+
+
+def power_cases() -> str:
+    rows = []
+    for name, move, power, setup in MOVE_POWER_CASES:
+        held = "nil" if power is None else str(power)
+        rows.append(f'["{name}", "{move}", {held}, {ruby_names(setup)}]')
+    return "[" + ", ".join(rows) + "]"
+
+
+def check_move_power_rounding(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, base, dealt, restored, plain in read["POWER_ROUNDING"]:
+        setup = next(case[3] for case in MOVE_POWER_CASES if case[0] == name)
+        chain = MOVE_MODIFIER_BASE
+        for effect in setup:
+            chain = chained(chain, MOVE_POWER_MODIFIERS[effect])
+        wanted = modified(base, chain)
+        if wanted == 0:
+            expected = 0
+            telling = True
+        else:
+            expected = plain[wanted]
+            telling = plain[wanted - 1] != expected and plain[wanted + 1] != expected
+        result.expect(
+            dealt == expected and telling and restored,
+            f"POWER {name}: power {base} under {'/'.join(setup)} (chain {chain}) dealt {dealt}, "
+            f"expected power {wanted} half down, dealing {expected}; neighbours told apart {telling}, "
+            f"effects back after the calculation {restored}",
+        )
+
+
 def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
     defog = read["DEFOG"]
     kept = [True] * len(MOVE_DEFOG_SIDE)
@@ -11619,6 +11710,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{screen_damage_cases}", screen_damage_cases())
             .replace("{final_tie_cases}", final_tie_cases())
             .replace("{final_tie_top}", str(MOVE_FINAL_TIE_TOP_STAT))
+            .replace("{power_cases}", power_cases())
+            .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
+            .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
+            .replace("{power_span}", str(MOVE_POWER_SPAN))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
             .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
@@ -11814,6 +11909,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_ohko(result, read)
     check_move_earthquake(result, read)
     check_move_gust(result, read)
+    check_move_power_rounding(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)

@@ -291,7 +291,11 @@ module ZAbilities
       if @z_normalized
         damagemult = (damagemult * ZAbilities::NORMALIZE_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
       end
-      ZOfficial.helped_power(damagemult, attacker)
+      damagemult = ZOfficial.helped_power(damagemult, attacker)
+      return damagemult unless ZAbilities.calc && ZAbilities.calc[2].equal?(self)
+      power = ZOfficial.chained_power(self, @z_power, damagemult, attacker, opponent, @z_type)
+      @z_powerless = power == 0
+      @z_power > 0 ? power * ZAbilities::MODIFIER_BASE.to_f / @z_power : 0
     end
 
     def pbModifyDamage(finaldamagemult, attacker, opponent)
@@ -1739,7 +1743,11 @@ module ZAbilities
     modifiers
   end
 
-  def self.final_damage(modifier, opponent, damage)
+  def self.final_damage(modifier, opponent, damage, powerless)
+    if powerless
+      opponent.damagestate.calcdamage = 0
+      return 0
+    end
     return damage if modifier.nil?
     damage = [ZOfficial.modified(damage, modifier), 1].max
     opponent.damagestate.calcdamage = damage
@@ -2232,6 +2240,7 @@ module ZAbilities
         @z_power_read = ZAbilities.power_read(attacker, opponent, options)
         @z_final_modifier = nil
         @z_final_held = true
+        @z_powerless = false
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent, self]
         begin
@@ -2239,10 +2248,11 @@ module ZAbilities
             z_abilities_calc_damage(attacker, opponent, options | PokeBattle_Move::NOREFLECT)
           end
         ensure
+          ZOfficial.power_unmasked
           ZAbilities.calc = previous
           @z_final_held = false
         end
-        ZAbilities.final_damage(@z_final_modifier, opponent, damage)
+        ZAbilities.final_damage(@z_final_modifier, opponent, damage, @z_powerless)
       end
 
       alias_method :z_abilities_modify_type, :pbModifyType
@@ -2360,11 +2370,13 @@ module ZAbilities
 
       alias_method :z_abilities_attack, :attack
       def attack
+        ZOfficial.power_unmasked
         ZAbilities.attack_stat(self, z_abilities_attack)
       end
 
       alias_method :z_abilities_spatk, :spatk
       def spatk
+        ZOfficial.power_unmasked
         ZAbilities.attack_stat(self, z_abilities_spatk)
       end
 

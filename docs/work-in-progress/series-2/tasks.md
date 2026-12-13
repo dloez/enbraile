@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7
-
-From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z applies the chained base power multiplier rounded half up (`082:1116`); Showdown's `runEvent` applies it through `modify`, rounded half down, and deals no damage at power 0 ([Changes to Official Data → The Base Power Multiplier](../../pkmn/games/z/reference/official-data.md#the-base-power-multiplier); Spark under Electric Terrain 98 against 97). Mud Sport and Water Sport chain ×0.33 as a decimal, before the terrains (`082:1078`–`082:1094`); Showdown chains ×1352/4096 at priority 1, after the terrains (row "Mud Sport, Water Sport").
-
-**Do:**
-- [ ] Apply the base power chain to the power rounded half down, as Showdown's `modify`, with no damage at power 0, as item 48 does for the final multiplier.
-- [ ] Chain Mud Sport's and Water Sport's 1352/4096 after the terrains, as `chainModify` does.
-- [ ] Add `z check abilities` cases (Spark under Electric Terrain; Thunder Punch under Mud Sport after Charge, 50), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 48's final-multiplier hook (`ZAbilities.final_damage`).
-- Neighbors: "Compare the damage step of the ability multipliers with Gen 7", whose multipliers all go through this rounding.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
 
 From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z's 044 halves Bulldoze's final damage multiplier under Grassy Terrain against any target (`083:1839`); Showdown's Gen 7 `grassyterrain` halves its base power only against a grounded target that is not semi-invulnerable. Z's Misty Terrain halves a Dragon move against a semi-invulnerable target that is not airborne (`082:1106`); Showdown's does not. Z doubles the Minimize trampling moves' base power chain (`082:1114`); Showdown's `minimize` doubles the damage (`onSourceModifyDamage`) ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Bulldoze", "Misty Terrain", "Minimize").
@@ -62,7 +44,6 @@ From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Spor
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7
 
 ## Chain the semi-invulnerable doublings in Showdown's order
 
