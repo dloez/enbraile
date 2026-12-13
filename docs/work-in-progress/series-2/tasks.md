@@ -26,30 +26,13 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Play Parental Bond's second hit right after the base damage as official Gen 7
-
-From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z weakens Parental Bond's second hit in the final damage multiplier (`082:1454`), where the package's further ×0.5 makes it ×0.25 ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 8); Showdown's Gen 7 applies the ×0.25 through `modify` right after the base damage's +2, before the weather, the critical hit, the random roll, STAB and the type (`modifyDamage`, `sim/battle-actions.ts:1796`; [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), row "Parental Bond"). A power-80 STAB move at level 50, Attack 80 against Defense 80, top roll: the package's second hit deals 14, Showdown's 13.
-
-**Do:**
-- [ ] Apply the second hit's ×0.25 to the damage right after the base damage, rounded half down, and take Z's ×0.5 and the package's further ×0.5 out of the final multiplier.
-- [ ] Revise item 8's "Left as Z's" sentence for the bond, and add `z check abilities` cases (the move above, 13), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 8's bond counter read and item 48's final-multiplier hook.
-- Neighbors: "Round the damage formula's own modifiers as official Gen 7", which rounds the steps after it.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Round the damage formula's own modifiers as official Gen 7
 
 From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z rounds the spread ×0.75, the weather's ×1.5 and ×0.5, the critical hit's ×1.5, STAB's ×1.5, the type's resistance and the burn's ×0.5 half up (`082:1369`–`082:1420`); Showdown's Gen 7 `modifyDamage` rounds the spread, the weather, STAB and the burn half down through `modify`, truncates the critical hit and halves once per resistance, truncating each time ([Changes to Official Data → The Damage Modifiers](../../pkmn/games/z/reference/official-data.md#the-damage-modifiers)). A damage of 51 under STAB is 77 in Z and 76 in Showdown's; resisted twice, 13 and 12.
 
 **Do:**
 - [ ] Round each of those steps as Showdown's `modifyDamage` does.
-- [ ] Add `z check abilities` cases (each step on a damage of 51, the spread on 50), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+- [ ] Add `z check abilities` cases (each step on a damage of 51, the spread on 50; and Parental Bond's second hit of a power-80 STAB move at level 50, Attack 80 against Defense 80, top roll, 13, which "Play Parental Bond's second hit right after the base damage as official Gen 7" could not show while STAB rounded half up), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
@@ -59,7 +42,6 @@ From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Play Parental Bond's second hit right after the base damage as official Gen 7
 
 ## Play Pursuit's hit on a switching Pokémon as official Gen 7
 

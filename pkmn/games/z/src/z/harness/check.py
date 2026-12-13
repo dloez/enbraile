@@ -345,7 +345,10 @@ ABILITY_AURA = (5448, 3072)
 ABILITY_TECHNICIAN = 6144
 ABILITY_RIVALRY = (5120, 3072)
 ABILITY_HIT_BOOST = 5325
-ABILITY_PARENTAL_BOND = (0.25, 0.5)
+ABILITY_PARENTAL_BOND = 0.25
+ABILITY_BOND_SECOND = 1024
+ABILITY_BOND_STAB = 6144
+ABILITY_BOND_CASE = ("HEADBUTT", 80, 91, 80)
 ABILITY_FLUFFY = (2, 0.5)
 OFFICIAL_NO_CONTACT = ("SPIRITSHACKLE", "RAZORWIND", "FINALGAMBIT")
 ABILITY_DEFENSE_BOOST = 1.5
@@ -6187,6 +6190,11 @@ results["STAT_ABILITIES"] = {stat_held_cases}.map do |name, move, power, own, he
   stat_reset.call
   [name, dealt, held_dealt.call(move, power, varied, wanted, other)]
 end
+stat_reset.call
+stat_user.ability = ability.call(:PARENTALBOND)
+stat_user.effects[PBEffects::ParentalBond] = 1
+results["STAT_BOND"] = held_dealt.call({bond_case})
+stat_user.effects[PBEffects::ParentalBond] = 0
 results["STAT_CONFUSION"] = [:FURCOAT, nil].map do |held|
   stat_reset.call
   stat_user.ability = ability.call(held) if held
@@ -8257,7 +8265,7 @@ def check_ability_auras(result: CheckResult, read: dict[str, Any]) -> None:
 
 
 def check_ability_weighed(result: CheckResult, read: dict[str, Any]) -> None:
-    bond, z_bond = ABILITY_PARENTAL_BOND
+    bond = ABILITY_PARENTAL_BOND
     held, plain = read["PARENTALBOND"]
     excluded = ("SELFDESTRUCT", "ROLLOUT", "ICEBALL", "FUTURESIGHT", "DOOMDESIRE", "SOLARBEAM")
     first, second, cut = held["second"]
@@ -8266,12 +8274,12 @@ def check_ability_weighed(result: CheckResult, read: dict[str, Any]) -> None:
         and all(held[k] == [1, 0, True] for k in excluded)
         and all(plain[k][:2] == [1, 0] for k in ("TACKLE", *excluded))
         and scaled(second, first, bond)
-        and cut == round(ABILITY_NORMALIZE[1] * bond / z_bond),
+        and cut == ABILITY_NORMALIZE[1],
         f"PARENTALBOND: hits, the bond counter and whether parental_bond_excluded lists it, of Tackle "
         f"{held['TACKLE']} (without it {plain['TACKLE']}), "
         + ", ".join(f"{k} {held[k]} ({plain[k]})" for k in excluded)
         + f"; Body Slam's first hit {first}, second {second} (wanted ×{bond}), the package's own final "
-        f"multiplier on the second {cut}/{ABILITY_NORMALIZE[1]} over Z's ×{z_bond}",
+        f"multiplier on the second {cut}/{ABILITY_NORMALIZE[1]} (wanted none, the bond acting on the base damage)",
     )
     fire, contact = ABILITY_FLUFFY
     held, plain = read["FLUFFY"]
@@ -10378,6 +10386,11 @@ def stat_held_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def bond_case() -> str:
+    move, power, attack, defense = ABILITY_BOND_CASE
+    return f'"{move}", {power}, "attack", {attack}, {defense}'
+
+
 def stat_damage(power: int, attack: int, defense: int) -> int:
     return (2 * ABILITY_STAT_LEVEL // 5 + 2) * power * attack // defense // 50 + 2
 
@@ -10395,6 +10408,19 @@ def check_ability_stat_held(result: CheckResult, read: dict[str, Any]) -> None:
             f"the target {held}, dealt {dealt}; expected {varied} x{modifier}/{MOVE_MODIFIER_BASE}, {wanted}, "
             f"dealing {expected} (the game, without either ability, dealt {plain} at {wanted})",
         )
+
+    move, power, attack, defense = ABILITY_BOND_CASE
+    base = stat_damage(power, attack, defense)
+    wanted = modified(modified(base, ABILITY_BOND_SECOND), ABILITY_BOND_STAB)
+    rounded_up = (base * ABILITY_BOND_STAB + MOVE_MODIFIER_BASE // 2) // MOVE_MODIFIER_BASE
+    final = modified(rounded_up, ABILITY_BOND_SECOND)
+    result.expect(
+        read["STAT_BOND"] == wanted != final,
+        f"STAT parental_bond_second: power-{power} {move} with STAB at Attack {attack} against Defense {defense}, "
+        f"base damage {base}, Parental Bond's second hit dealt {read['STAT_BOND']}; expected "
+        f"×{ABILITY_BOND_SECOND}/{MOVE_MODIFIER_BASE} on the base damage, then STAB, {wanted} "
+        f"(the bond in the final multiplier after STAB rounded half up gives {final})",
+    )
 
     held, plain = read["STAT_CONFUSION"]
     result.expect(
@@ -12369,6 +12395,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{power_span}", str(MOVE_POWER_SPAN))
             .replace("{stat_cases}", stat_cases())
             .replace("{stat_held_cases}", stat_held_cases())
+            .replace("{bond_case}", bond_case())
             .replace("{stat_power}", str(ABILITY_STAT_POWER))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())

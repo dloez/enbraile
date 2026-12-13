@@ -81,7 +81,11 @@ module ZAbilities
   WONDER_SKIN_ACCURACY = 50
   TANGLED_FEET_MODIFIER = 2048
   CRITICAL_STAGE_ZERO_ODDS = [16, 24]
-  PARENTAL_BOND_SECOND_CUT = 0.5
+  PARENTAL_BOND_SECOND = 1024
+  BOND_BASE = [["damage=(((2.0*attacker.level/5+2).floor*basedmg*atk/defense).floor/50).floor+2", -1,
+                "##### Main damage calculation"]]
+  BOND_BASE_FLOORS = 3
+  BASE_DAMAGE_ADDED = 2
   FLUFFY_CONTACT_CUT = 0.5
   MARVEL_SCALE_BOOST = 1.5
   DEFENSE_SPECIAL = 0x122
@@ -186,7 +190,7 @@ module ZAbilities
   TOXIC_LOSS = [["i.pbReduceHP(((i.totalhp*i.effects[PBEffects::Toxic])/16).floor)", -3, ":ALQUIMIAVIL)"]]
   TOXIC_DIVISOR = 16
   FINAL_STEP = "finaldamagemult=(finaldamagemult*%s).round"
-  FINAL_STEPS = [["0.5", -1, "attacker.effects[PBEffects::ParentalBond]==1", :first, :showdown],
+  FINAL_STEPS = [["0.5", -1, "attacker.effects[PBEffects::ParentalBond]==1", nil, :dropped],
                  ["2.0", -1, "attacker.hasWorkingAbility(:TINTEDLENS)", :attacker, :showdown],
                  ["1.5", -1, "attacker.hasWorkingAbility(:SNIPER)", :attacker, :showdown],
                  ["1.25", -1, "attacker.hasWorkingAbility(:NEUROFORCE)", :attacker, :showdown],
@@ -241,6 +245,8 @@ module ZAbilities
   @sheer_force_moves = {}
   @self_effect_moves = {}
   @bond_excluded = {}
+  @bond_floors = nil
+  @bond_reads = []
   @flags = {}
   @lacking = []
   @cores = {}
@@ -361,9 +367,6 @@ module ZAbilities
       @z_doublings = 0
       modified = ZOfficial.trampled(self, opponent, super)
       finaldamagemult = ZAbilities.doublings_placed(self, attacker, opponent, finaldamagemult, modified)
-      if attacker.effects[PBEffects::ParentalBond] == 1
-        finaldamagemult = (finaldamagemult * ZAbilities::PARENTAL_BOND_SECOND_CUT).round
-      end
       if ZAbilities.fluffy_fire_contact?(self, attacker, opponent)
         finaldamagemult = (finaldamagemult * ZAbilities::FLUFFY_CONTACT_CUT).round
       end
@@ -438,6 +441,7 @@ module ZAbilities
     @toxic_reads = script_reads(ROUND_SCRIPT, TOXIC_LOSS)
     @final_reads = script_reads(MOVE_SCRIPT,
                                 FINAL_STEPS.map { |factor, offset, marker, _, _| [format(FINAL_STEP, factor), offset, marker] })
+    @bond_reads = script_reads(MOVE_SCRIPT, BOND_BASE)
     @stat_reads = script_reads(MOVE_SCRIPT, STAT_ROUNDS.map { |read, offset, marker, _| [read, offset, marker] })
     @power_reads = script_reads(MOVE_SCRIPT,
                                 POWER_STEPS.map { |read, factor, offset, marker, _, _, _| [format(read, factor), offset, marker] })
@@ -1858,10 +1862,32 @@ module ZAbilities
     index = @final_reads.index { |anchor| frame.index(anchor) == 0 }
     return value if index.nil?
     factor = final_factor(index)
+    return (product / factor).z_abilities_round if FINAL_STEPS[index][4] == :dropped
     step = FINAL_STEPS[index][4] == :showdown ? (factor * MODIFIER_BASE).floor : factor
     value = final_chained((product / factor).z_abilities_round, step)
     @final_record.push([index, step, value])
     value
+  end
+
+  def self.bond_counting(attacker)
+    previous = @bond_floors
+    @bond_floors = attacker.effects[PBEffects::ParentalBond] == 1 ? 0 : nil
+    previous
+  end
+
+  def self.bond_counted(previous)
+    @bond_floors = previous
+  end
+
+  def self.bond_watching?
+    !@bond_floors.nil?
+  end
+
+  def self.bond_floor(value, frame)
+    return value unless read?(@bond_reads, frame)
+    @bond_floors += 1
+    return value unless @bond_floors == BOND_BASE_FLOORS
+    ZOfficial.modified(value + BASE_DAMAGE_ADDED, PARENTAL_BOND_SECOND) - BASE_DAMAGE_ADDED
   end
 
   def self.power_step(product, value, frame)
@@ -1904,7 +1930,7 @@ module ZAbilities
     target_speed = handler_speed(opponent)
     holders = {:attacker => attacker, :target => opponent, :partner => opponent.pbPartner}
     first, rest = steps.partition do |_, holder|
-      holder == :first || handler_speed(holders[holder]) > target_speed
+      handler_speed(holders[holder]) > target_speed
     end
     chained = first.inject(MODIFIER_BASE) { |chain, step| final_chained(chain, step[0]) }
     rest.inject(chained * ZOfficial::DOUBLING**doublings) { |chain, step| final_chained(chain, step[0]) }
@@ -2409,6 +2435,15 @@ module ZAbilities
         value
       end
     end
+    [Fixnum, Float].each do |numeric|
+      numeric.class_eval do
+        alias_method :z_abilities_floor, :floor
+        def floor
+          value = z_abilities_floor
+          ZAbilities.bond_watching? ? ZAbilities.bond_floor(value, caller[0].to_s) : value
+        end
+      end
+    end
     PokeBattle_Move.class_eval do
       alias_method :z_abilities_calc_damage, :pbCalcDamage
       def pbCalcDamage(attacker, opponent, options = 0)
@@ -2425,6 +2460,7 @@ module ZAbilities
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_held(attacker, opponent)]
         recorded = ZAbilities.final_recording([])
+        counted = ZAbilities.bond_counting(attacker)
         begin
           damage = ZAbilities.power_masked(self, attacker, opponent) do
             z_abilities_calc_damage(attacker, opponent, options | PokeBattle_Move::NOREFLECT)
@@ -2433,6 +2469,7 @@ module ZAbilities
           ZOfficial.power_unmasked
           ZAbilities.calc = previous
           ZAbilities.final_recording(recorded)
+          ZAbilities.bond_counted(counted)
           @z_final_held = false
         end
         ZAbilities.final_damage(@z_final_modifier, opponent, damage, @z_powerless)
