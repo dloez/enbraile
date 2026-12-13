@@ -152,6 +152,14 @@ module ZOfficial
   FAILED_TEXT = "¡Pero falló!"
   FUTURE_FAILED_READ = [["pbDisplay(_INTL(\"#{FAILED_TEXT}\"))", -1, "if !moveuser"]]
   ME_FIRST = 0xB0
+  PURSUIT = 0x88
+  PURSUIT_CHOSEN_READ = [["if pbChoseMoveFunctionCode?(j.index,0x88)", 0, "# Pursuit"]]
+  PURSUIT_RECALL_READ = [["if !pbRecallAndReplace(i.index,index,newpokename)", -26, "self.lastMoveUser=i.index"]]
+  UTURN_SWITCH_READ = [["@battle.pbCanChooseNonActive?(i) &&", -1,
+                        "@battle.battlers[i].effects[PBEffects::Roar]=false"]]
+  EJECT_BUTTON_READ = [["hasWorkingItem(:EJECTBUTTON) && @battle.pbCanChooseNonActive?(target.index)", -1,
+                        "# Botón Escape"]]
+  DISABLE_SWITCHING_READ = [["!@battle.switching", 0, "# Persecución ignora"]]
 
   @species = {}
   @moves = {}
@@ -187,6 +195,12 @@ module ZOfficial
   @stab_forced = []
   @corroding = []
   @future_failed_reads = []
+  @pursuit_chosen_reads = []
+  @pursuit_recall_reads = []
+  @uturn_switch_reads = []
+  @eject_button_reads = []
+  @disable_switching_reads = []
+  @called_back = []
   @spitting = []
   @relic_pending = nil
   @move_uses = 0
@@ -234,6 +248,7 @@ module ZOfficial
     install_stat_hooks
     install_ground_hooks
     install_order_hooks
+    install_pursuit_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -318,6 +333,11 @@ module ZOfficial
     @kings_shield_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, KINGS_SHIELD_READ)
     @spiky_shield_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, SPIKY_SHIELD_GUARD_READ)
     @future_failed_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, FUTURE_FAILED_READ)
+    @pursuit_chosen_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, PURSUIT_CHOSEN_READ)
+    @pursuit_recall_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, PURSUIT_RECALL_READ)
+    @uturn_switch_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, UTURN_SWITCH_READ)
+    @eject_button_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, EJECT_BUTTON_READ)
+    @disable_switching_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, DISABLE_SWITCHING_READ)
   end
 
   def self.corrosion_read?(frame)
@@ -2781,5 +2801,110 @@ module ZOfficial
     attacker.battle.pbDisplay(_INTL("¡{1} ha sido transaformado en tipo {2}!", opponent.pbThis,
                                     PBTypes.getName(getConst(PBTypes, type))))
     0
+  end
+
+  def self.install_pursuit_hooks
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_switching, :switching
+      def switching
+        return false if @switching && ZOfficial.disable_switching_read?(caller[0].to_s)
+        z_official_switching
+      end
+
+      alias_method :z_official_chose_function, :pbChoseMoveFunctionCode?
+      def pbChoseMoveFunctionCode?(i, code)
+        unless code == ZOfficial::PURSUIT && ZOfficial.pursuit_chosen_read?(caller[0].to_s)
+          return z_official_chose_function(i, code)
+        end
+        ZOfficial.pursue(self, @battlers[@lastMoveUser])
+        false
+      end
+
+      alias_method :z_official_pursuit_recall, :pbRecallAndReplace
+      def pbRecallAndReplace(index, *rest)
+        if (@battlers[index].isFainted? || @decision > 0) && ZOfficial.pursuit_recall_read?(caller[0].to_s)
+          return false
+        end
+        z_official_pursuit_recall(index, *rest)
+      end
+
+      alias_method :z_official_pursuit_choosable, :pbCanChooseNonActive?
+      def pbCanChooseNonActive?(index)
+        able = z_official_pursuit_choosable(index)
+        return able unless able
+        frame = caller[0].to_s
+        return ZOfficial.pursued_switch?(self, @battlers[index]) if ZOfficial.uturn_switch_read?(frame)
+        return false if ZOfficial.called_back?(@battlers[index]) && ZOfficial.eject_button_read?(frame)
+        able
+      end
+    end
+  end
+
+  def self.pursuit_chosen_read?(frame)
+    ZAbilities.read?(@pursuit_chosen_reads, frame)
+  end
+
+  def self.pursuit_recall_read?(frame)
+    ZAbilities.read?(@pursuit_recall_reads, frame)
+  end
+
+  def self.uturn_switch_read?(frame)
+    ZAbilities.read?(@uturn_switch_reads, frame)
+  end
+
+  def self.eject_button_read?(frame)
+    ZAbilities.read?(@eject_button_reads, frame)
+  end
+
+  def self.disable_switching_read?(frame)
+    ZAbilities.read?(@disable_switching_reads, frame)
+  end
+
+  def self.called_back?(battler)
+    @called_back.any? { |called| called.equal?(battler) }
+  end
+
+  def self.pursued_switch?(battle, battler)
+    return true if battle.pbAllFainted?(battle.pbOpposingParty(battler.index))
+    pursue(battle, battler)
+    !battler.isFainted? && battle.decision == 0
+  end
+
+  def self.pursuit_encored?(battler, move)
+    battler.effects[PBEffects::Encore] > 0 && battler.effects[PBEffects::EncoreMove] != move.id
+  end
+
+  def self.pursuers(battle, target)
+    order = battle.instance_variable_get(:@usepriority) ? battle.pbPriority : battle.battlers
+    order.select do |battler|
+      choice = battle.choices[battler.index]
+      battler.pbIsOpposing?(target.index) && !battler.isFainted? && !battler.hasMovedThisRound? &&
+        !battler.effects[PBEffects::SkipTurn] && battle.z_official_chose_function(battler.index, PURSUIT) &&
+        !pursuit_encored?(battler, choice[2])
+    end
+  end
+
+  def self.pursue(battle, target)
+    return if target.isFainted? || battle.decision > 0
+    sources = pursuers(battle, target)
+    return if sources.empty?
+    switching = battle.switching
+    @called_back.push(target)
+    battle.instance_variable_set(:@switching, true)
+    begin
+      sources.each do |source|
+        next if source.isFainted?
+        if target.isFainted? || battle.decision > 0
+          source.lastRoundMoved = battle.turncount
+          next
+        end
+        target.effects[PBEffects::DestinyBond] = false
+        battle.choices[source.index][3] = target.index
+        source.pbUseMove(battle.choices[source.index])
+      end
+    ensure
+      battle.instance_variable_set(:@switching, switching)
+      @called_back.pop
+    end
   end
 end

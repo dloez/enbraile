@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Play Pursuit's hit on a switching Pokémon as official Gen 7
-
-From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z plays Pursuit in the attack phase's switching (`084:3221`), and Showdown's Gen 7 from `runPursuitActivation`; they differ five ways ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Pursuit"): Z does not pursue a Pokémon a move or ability switches out (U-turn, Volt Switch, Parting Shot, Baton Pass, Emergency Exit, Wimp Out, `080:3756`, `080:3781`); doubles only the first Pursuit used at a switch in a round (`@switching`, `084:3229`); does not pursue with an asleep or frozen user, which then hits the Pokémon sent in if it wakes or thaws (`084:3223`); leaves the switching Pokémon's Destiny Bond on (`084:3146`); and sends the chosen Pokémon in when Pursuit knocks out the one switching out (`084:3235`), where Showdown's cancels the switch and the place stays empty to the end of the round.
-
-**Do:**
-- [ ] Pursue at every switch but a drag, U-turn's, Volt Switch's, Parting Shot's, Baton Pass's, Emergency Exit's and Wimp Out's included, with each Pursuit doubled and sure to hit while its target is being called back, whatever the user's status, the move's own checks stopping it; take Destiny Bond off the Pokémon switching out first; and cancel the switch when Pursuit knocks it out, its place filled at the end of the round.
-- [ ] Add `z check abilities` cases (a U-turn pursued; two Pursuits at one switch in a double battle, each ×2; a pursued Destiny Bond holder; a pursued Pokémon knocked out), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: the package's Emergency Exit and Wimp Out switch (`ZAbilities.wimp_out_switch`, the `Uturn` effect).
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Rage's start, raise and end as official Gen 7
 
 From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z starts Rage only when the hit takes HP (`083:3862`), raises it when the holder's substitute takes a hit (`080:3320`) and only for a foe's hit (`080:3328`), and keeps it through a miss or a round its holder cannot move in while it chooses Rage, taking it off at the start of a round its holder chose another move (`084:3150`). Showdown's Gen 7 starts it on a hit on a substitute too, raises it for any other Pokémon's damaging move that reaches the holder, an ally's included, and not through a substitute, and takes it off whenever its holder tries to move, putting it back only by a Rage that hits ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Rage").

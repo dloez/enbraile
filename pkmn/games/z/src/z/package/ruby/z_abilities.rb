@@ -1688,6 +1688,7 @@ module ZAbilities
 
   def self.wimp_out_flag(holder)
     return false if holder.effects[PBEffects::Uturn] || holder.effects[PBEffects::Roar]
+    return false if ZOfficial.called_back?(holder)
     battle = holder.battle
     if !battle.opponent && battle.pbIsOpposing?(holder.index)
       return false if battle.cantescape || !battle.pbCanRun?(holder.index)
@@ -1708,6 +1709,8 @@ module ZAbilities
     battler.effects[PBEffects::Uturn] = false
     return false if battler.isFainted? || !battle.pbCanChooseNonActive?(index)
     return false if battle.pbAllFainted?(battle.pbOpposingParty(index))
+    ZOfficial.pursue(battle, battler)
+    return false if battler.isFainted? || battle.decision > 0
     battle.pbDisplay(_INTL("¡{1} regresó con {2}!", battler.pbThis, battle.pbGetOwner(index).name))
     newpoke = battle.pbSwitchInBetween(index, true, false)
     newpokename = newpoke

@@ -879,6 +879,8 @@ MOVE_CRUSH_GRIP = ("CRUSHGRIP", "WRINGOUT")
 MOVE_CRUSH_GRIP_POWER = 120
 MOVE_CRUSH_GRIP_TOTALS = range(200, 240)
 MOVE_FURY_CUTTER_USES = 5
+MOVE_PURSUIT_DOUBLING = 2
+MOVE_PURSUIT_CASES = ("double", "uturn", "destiny", "knocked", "disabled")
 MOVE_FURY_CUTTER = (4, 160)
 MOVE_PRESENT_ROLLS = 10
 MOVE_PRESENT = ((2, None), (6, 40), (9, 80), (10, 120))
@@ -7996,6 +7998,76 @@ results["TARGETS_HIT"] = {target_cases}.map do |move, chosen, setup|
 end
 results
 """,
+    """
+pursuit_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+pursuit_battle = lambda do
+  parties = [[], []]
+  6.times { |index| parties[index % 2].push(make.call(:SNORLAX, 50)) }
+  made = PokeBattle_Battle.new(scene, parties[0], parties[1], PokeBattle_Trainer.new("A", 1),
+                               PokeBattle_Trainer.new("B", 1))
+  made.doublebattle = true
+  made.internalbattle = false
+  scene.pbStartBattle(made)
+  4.times do |index|
+    battler = made.battlers[index]
+    battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
+    battler.ability = 0
+    battler.item = 0
+    battler.turncount = 1
+    made.choices[index] = [0, 0, nil, -1]
+  end
+  def made.pbRandom(x)
+    x - 1
+  end
+  $z_check_log = []
+  [made, parties[1]]
+end
+pursuit_reference = lambda do |made, user, target|
+  chosen = pursuit_move.call(made, :PURSUIT)
+  chosen.instance_variable_set(:@basedamage, chosen.basedamage * {pursuit_doubling})
+  chosen.pbCalcDamage(made.battlers[user], target)
+end
+pursue_with = lambda do |made, user, target|
+  made.battlers[user].moves[0] = pursuit_move.call(made, :PURSUIT)
+  made.choices[user] = [1, 0, made.battlers[user].moves[0], target]
+end
+results["PURSUIT"] = {pursuit_cases}.map do |label|
+  made, foes = pursuit_battle.call
+  switcher = made.battlers[1]
+  out = switcher.pokemon
+  reserve = foes[2]
+  switcher.stages[PBStats::EVASION] = 6
+  pursuers = label == "double" ? [0, 2] : [0]
+  references = pursuers.map { |user| pursuit_reference.call(made, user, switcher) }
+  if label == "uturn"
+    switcher.moves[0] = pursuit_move.call(made, :UTURN)
+    made.choices[1] = [1, 0, switcher.moves[0], 0]
+    switcher.speed = made.battlers[0].speed * 2
+    pursue_with.call(made, 0, 1)
+  else
+    made.choices[1] = [2, 2, nil, -1]
+    pursuers.each { |user| pursue_with.call(made, user, 3) }
+  end
+  switcher.effects[PBEffects::DestinyBond] = true if label == "destiny"
+  switcher.hp = 1 if label == "destiny" || label == "knocked"
+  if label == "disabled"
+    made.battlers[0].effects[PBEffects::Disable] = 4
+    made.battlers[0].effects[PBEffects::DisableMove] = made.battlers[0].moves[0].id
+  end
+  made.pbAttackPhase
+  read = {"label" => label, "lost" => out.totalhp - out.hp, "references" => references, "fainted" => out.hp == 0,
+          "entered" => made.battlers[1].pokemon.equal?(reserve), "reserve_full" => reserve.hp == reserve.totalhp,
+          "moved" => pursuers.map { |user| made.battlers[user].hasMovedThisRound? },
+          "flagged" => pursuers.map { |user| made.battlers[user].effects[PBEffects::Pursuit] },
+          "user_fainted" => made.battlers[0].isFainted?, "log" => $z_check_log.dup}
+  if label == "knocked"
+    made.pbEndOfRoundPhase
+    read["refilled"] = made.battlers[1].pokemon.equal?(reserve) && !made.battlers[1].isFainted?
+  end
+  read
+end
+results
+""",
 ]
 
 
@@ -10687,6 +10759,56 @@ def check_move_semi_doubling(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_pursuit(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {case["label"]: case for case in read["PURSUIT"]}
+    double = cases["double"]
+    result.expect(
+        double["lost"] == sum(double["references"])
+        and double["entered"]
+        and double["reserve_full"]
+        and double["moved"] == [True, True]
+        and double["flagged"] == [False, False],
+        f"PURSUIT double: two foes' Pursuit, aimed at the other slot, at a Snorlax switching out at evasion +6, "
+        f"took {double['lost']} HP (expected each ×{MOVE_PURSUIT_DOUBLING} and sure to hit, "
+        f"{' + '.join(str(n) for n in double['references'])}), the Pokémon sent in {double['entered']} "
+        f"at full HP {double['reserve_full']}, both pursuers moved {double['moved']}, "
+        f"left to skip a later turn {double['flagged']}",
+    )
+    uturn = cases["uturn"]
+    result.expect(
+        uturn["lost"] == uturn["references"][0]
+        and uturn["entered"]
+        and uturn["reserve_full"]
+        and uturn["moved"] == [True],
+        f"PURSUIT uturn: a foe's Pursuit at a faster Snorlax's U-turn, at evasion +6, took {uturn['lost']} HP "
+        f"from the U-turn user (expected ×{MOVE_PURSUIT_DOUBLING} and sure to hit, {uturn['references'][0]}), "
+        f"the Pokémon sent in {uturn['entered']} at full HP {uturn['reserve_full']}, the pursuer moved "
+        f"{uturn['moved']}",
+    )
+    destiny = cases["destiny"]
+    result.expect(
+        destiny["fainted"] and not destiny["user_fainted"] and not destiny["entered"],
+        f"PURSUIT destiny: a Destiny Bond holder at 1 HP pursued as it switches out fainted {destiny['fainted']}, "
+        f"the pursuer fainted {destiny['user_fainted']} (expected not, Destiny Bond taken off first), "
+        f"the Pokémon chosen sent in {destiny['entered']} (expected not)",
+    )
+    knocked = cases["knocked"]
+    result.expect(
+        knocked["fainted"] and not knocked["entered"] and knocked.get("refilled") is True,
+        f"PURSUIT knocked: a Snorlax at 1 HP pursued as it switches out fainted {knocked['fainted']}, "
+        f"the Pokémon chosen sent in during the round {knocked['entered']} (expected not, the switch cancelled), "
+        f"its place filled at the end of the round {knocked.get('refilled')}",
+    )
+
+    disabled = cases["disabled"]
+    result.expect(
+        disabled["lost"] == 0 and disabled["entered"] and disabled["moved"] == [True],
+        f"PURSUIT disabled: a foe whose Pursuit is disabled, at a Snorlax switching out, took {disabled['lost']} "
+        f"HP from it (expected 0, Disable stopping it as Showdown's onBeforeMove does), the Pokémon sent in "
+        f"{disabled['entered']}, the pursuer's move spent {disabled['moved']}",
+    )
+
+
 def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
     defog = read["DEFOG"]
     kept = [True] * len(MOVE_DEFOG_SIDE)
@@ -12390,6 +12512,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 f"({MOVE_CRUSH_GRIP_TOTALS.start}...{MOVE_CRUSH_GRIP_TOTALS.stop})",
             )
             .replace("{fury_cutter_uses}", str(MOVE_FURY_CUTTER_USES))
+            .replace("{pursuit_doubling}", str(MOVE_PURSUIT_DOUBLING))
+            .replace(
+                "{pursuit_cases}", "[" + ", ".join(f'"{name}"' for name in MOVE_PURSUIT_CASES) + "]"
+            )
             .replace("{present_rolls}", str(MOVE_PRESENT_ROLLS))
             .replace("{magnitude_power}", str(MOVE_MAGNITUDE_POWER))
             .replace("{hidden_power_attack}", ", ".join(str(n) for n in MOVE_HIDDEN_POWER_ATTACK))
@@ -12693,6 +12819,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_stat_rounding(result, read)
     check_ability_stat_held(result, read)
     check_damage_steps(result, read)
+    check_move_pursuit(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)
