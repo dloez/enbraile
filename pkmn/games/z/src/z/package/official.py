@@ -28,6 +28,12 @@ POKEAPI_CSV = (
 )
 SITE_LOCK = PROJECT_ROOT.parents[1] / "site" / "package-lock.json"
 SHOWDOWN_PACKAGE = "node_modules/@pkmn/dex"
+SHOWDOWN_DOCKERFILE = PROJECT_ROOT.parents[1] / "showdown" / "Dockerfile"
+SHOWDOWN_SOURCE = (
+    "https://raw.githubusercontent.com/smogon/pokemon-showdown/{commit}/data/mods/{mod}/{name}.ts"
+)
+SERVER_COMMIT = re.compile(r"^ARG SERVER_COMMIT=(\w+)$", re.MULTILINE)
+MOD_INHERIT = re.compile(r"\binherit: '(\w+)'")
 SHOWDOWN_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
 SHOWDOWN_CATEGORY = {"Physical": 0, "Special": 1, "Status": 2}
 SHOWDOWN_FORMS = {"minior-red-meteor": "minior-meteor"}
@@ -48,6 +54,16 @@ SHOWDOWN_READER = """
 const dex = require(process.argv[1]).Dex.forGen(7);
 const HIDDEN_POWER_STATS = ["hp", "atk", "def", "spe", "spa", "spd"];
 const asked = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const mods = JSON.parse(process.argv[5]).map((file) => require(file).Moves);
+const secondariesOf = (entry) => {
+  for (const mod of mods) {
+    const own = mod[entry.id];
+    if (own && (Object.hasOwn(own, "secondary") || Object.hasOwn(own, "secondaries"))) {
+      return own.secondaries || own.secondary ? entry.secondaries : null;
+    }
+  }
+  return entry.secondaries;
+};
 const species = {};
 for (const names of asked) {
   for (const name of names) {
@@ -78,7 +94,7 @@ for (const move of dex.moves.all()) {
     target: move.target,
     nonGhostTarget: move.nonGhostTarget || null,
     metronome: (!move.isNonstandard || move.isNonstandard === "Unobtainable") && Boolean(move.flags.metronome),
-    secondaries: move.secondaries || [],
+    secondaries: secondariesOf(move) || [],
   });
 }
 const flagged = (all, flag) =>
@@ -103,14 +119,15 @@ const thaws = dex.moves
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const secondary = dex.moves
   .all()
-  .filter((entry) => entry.num > 0 && entry.secondaries)
+  .filter((entry) => entry.num > 0 && secondariesOf(entry))
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const selfEffect = dex.moves
   .all()
   .filter(
     (entry) =>
       entry.num > 0 &&
-      ((entry.secondaries && entry.secondaries.every((effect) => effect.self)) || (entry.self && entry.self.chance))
+      ((secondariesOf(entry) && secondariesOf(entry).every((effect) => effect.self)) ||
+        (entry.self && entry.self.chance))
   )
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const bond = ["noparentalbond", "charge", "futuremove"].flatMap((flag) => flagged(dex.moves.all(), flag));
@@ -150,7 +167,7 @@ const kingsRock = dex.moves
       !entry.realMove &&
       !entry.isZ &&
       entry.category !== "Status" &&
-      !(entry.secondaries || []).some((effect) => effect.volatileStatus === "flinch")
+      !(secondariesOf(entry) || []).some((effect) => effect.volatileStatus === "flinch")
   )
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
@@ -449,10 +466,40 @@ def showdown_tarball() -> bytes:
     return data
 
 
+@cache
+def showdown_commit() -> str:
+    found = SERVER_COMMIT.search(SHOWDOWN_DOCKERFILE.read_text(encoding="utf-8"))
+    if found is None:
+        raise OfficialDataError(f"no SERVER_COMMIT in {SHOWDOWN_DOCKERFILE}")
+    return found.group(1)
+
+
+def showdown_source(mod: str, name: str) -> str:
+    url = SHOWDOWN_SOURCE.format(commit=showdown_commit(), mod=mod, name=name)
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return response.read().decode("utf-8")
+
+
+@cache
+def showdown_mods() -> tuple[tuple[str, str], ...]:
+    mods: list[tuple[str, str]] = []
+    mod: str | None = f"gen{LAST_GENERATION}"
+    while mod is not None:
+        mods.append((mod, showdown_source(mod, "moves")))
+        inherit = MOD_INHERIT.search(showdown_source(mod, "scripts"))
+        mod = inherit.group(1) if inherit else None
+    return tuple(mods)
+
+
 def read_showdown(asked: list[list[str]]) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as folder:
         with tarfile.open(fileobj=io.BytesIO(showdown_tarball()), mode="r:gz") as archive:
             archive.extractall(folder, filter="data")
+        mod_files = []
+        for mod, source in showdown_mods():
+            mod_file = Path(folder) / f"{mod}-moves.ts"
+            mod_file.write_text(source, encoding="utf-8")
+            mod_files.append(str(mod_file))
         try:
             run = subprocess.run(
                 [
@@ -463,6 +510,7 @@ def read_showdown(asked: list[list[str]]) -> dict[str, Any]:
                     json.dumps(ABILITY_FLAGS),
                     json.dumps(DURATION_MOVES),
                     json.dumps(MOVE_FLAGS),
+                    json.dumps(mod_files),
                 ],
                 input=json.dumps(asked),
                 capture_output=True,
@@ -1485,6 +1533,7 @@ def data_text(data: dict[str, Any]) -> str:
     return (
         f'{{\n "pokeapi": {json.dumps(data["pokeapi"])},\n'
         f' "pkmn_dex": {json.dumps(data["pkmn_dex"])},\n'
+        f' "showdown_server": {json.dumps(data["showdown_server"])},\n'
         f' "species": [\n{rows("species")}\n ],\n'
         f' "abilities": {json.dumps(data["abilities"])},\n'
         f' "ability_max_value": {data["ability_max_value"]},\n'
@@ -1527,6 +1576,7 @@ def build(report: Reporter) -> dict[str, Any]:
     data = {
         "pokeapi": POKEAPI_COMMIT,
         "pkmn_dex": showdown_package()[0],
+        "showdown_server": showdown_commit(),
         "species": species,
         "abilities": abilities,
         "ability_max_value": max_value,

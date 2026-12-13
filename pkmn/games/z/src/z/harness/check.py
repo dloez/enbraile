@@ -367,7 +367,7 @@ ABILITY_LIFE_ORB_DIVISOR = 10
 ABILITY_SHEER_FORCE_AFTER = (
     ("TACKLE", True),
     ("BODYSLAM", False),
-    ("RAPIDSPIN", False),
+    ("RAPIDSPIN", True),
     ("SMACKDOWN", True),
 )
 ABILITY_PICKPOCKET = (
@@ -3620,7 +3620,7 @@ results["SHEERFORCE"] = [true, false].map do |held|
   made.battlers.each { |battler| battler.ability = 0 }
   made.battlers[0].ability = held ? ability.call(:SHEERFORCE) : 0
   read = {}
-  [:BODYSLAM, :CHATTERI, :DRACOMETEOR, :TACKLE].each do |name|
+  [:BODYSLAM, :CHATTERI, :DRACOMETEOR, :RAPIDSPIN, :TACKLE].each do |name|
     effect = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, name))).addlEffect
     read[name.to_s] = boosted.call(made, 0, name, 1) + [effect, ZOfficialData::SHEER_FORCE_MOVES.include?(name.to_s)]
   end
@@ -7513,18 +7513,19 @@ def check_ability_power(result: CheckResult, read: dict[str, Any]) -> None:
         f"({plain['confused']})",
     )
     held, plain = read["SHEERFORCE"]
-    names = ("BODYSLAM", "CHATTERI", "DRACOMETEOR", "TACKLE")
+    names = ("BODYSLAM", "CHATTERI", "DRACOMETEOR", "RAPIDSPIN", "TACKLE")
     result.expect(
-        [held[k][1] for k in names] == [ABILITY_HIT_BOOST, ABILITY_HIT_BOOST, base, base]
+        [held[k][1] for k in names] == [ABILITY_HIT_BOOST, ABILITY_HIT_BOOST, base, base, base]
         and all(plain[k][1] == base for k in names)
-        and [held[k][3] for k in names] == [True, True, False, False]
+        and [held[k][3] for k in names] == [True, True, False, False, False]
         and held["DRACOMETEOR"][2] > 0
         and scaled(held["BODYSLAM"][0], plain["BODYSLAM"][0], ABILITY_HIT_BOOST / base)
         and held["DRACOMETEOR"][0] == plain["DRACOMETEOR"][0],
         f"SHEERFORCE ({ABILITY_HIT_BOOST}/{base}): damage, power multiplier, effect chance and whether "
         f"sheer_force_moves lists it, of Body Slam {held['BODYSLAM']} (without it {plain['BODYSLAM']}), "
         f"Chatter {held['CHATTERI']} ({plain['CHATTERI']}), Draco Meteor {held['DRACOMETEOR']} "
-        f"({plain['DRACOMETEOR']}), Tackle {held['TACKLE']} ({plain['TACKLE']})",
+        f"({plain['DRACOMETEOR']}), Rapid Spin {held['RAPIDSPIN']} ({plain['RAPIDSPIN']}), "
+        f"Tackle {held['TACKLE']} ({plain['TACKLE']})",
     )
     held, plain = read["TOUGHCLAWS"]
     result.expect(
