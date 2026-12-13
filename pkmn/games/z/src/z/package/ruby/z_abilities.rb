@@ -924,6 +924,65 @@ module ZAbilities
     holder
   end
 
+  def self.bounces?(move, user, target)
+    return false if target.isFainted? || !move.canMagicCoat?
+    return true if target.effects[PBEffects::MagicCoat]
+    !user.hasMoldBreaker && target.hasWorkingAbility(:MAGICBOUNCE)
+  end
+
+  def self.spread_bounces(user, move, targets)
+    plan = targets.instance_variable_get(:@z_abilities_bounces)
+    return plan if plan
+    return nil unless move.target == PBTargets::AllOpposing && targets.length == 1
+    foes = [targets[0]]
+    foes.push(targets[0].pbPartner) unless targets[0].pbPartner.isFainted?
+    holders = foes.select { |foe| bounces?(move, user, foe) }
+    return nil if holders.empty?
+    holders = holders.sort_by do |holder|
+      [holder.effects[PBEffects::MagicCoat] ? 0 : 1, foes.index(holder)]
+    end
+    sent = [user, user.pbPartner].reject { |battler| battler.isFainted? }.sort_by { |battler| battler.index }
+    entries = []
+    holders.each do |holder|
+      sent.each_with_index { |battler, position| entries.push([holder, battler, position == 0]) }
+    end
+    foes.each { |foe| entries.push([user, foe, false]) unless holders.include?(foe) }
+    targets.clear
+    entries.each { |entry| targets.push(entry[1]) }
+    targets.push(user)
+    plan = {:entries => entries, :step => 0}
+    targets.instance_variable_set(:@z_abilities_bounces, plan)
+    plan
+  end
+
+  def self.bounced_target(plan, user, move, userandtarget)
+    entry = plan[:entries][plan[:step]]
+    plan[:step] += 1
+    if entry.nil?
+      userandtarget[0] = userandtarget[1] = user
+      return false
+    end
+    mover, target, first = entry
+    userandtarget[0] = mover
+    userandtarget[1] = target
+    return yield if mover.equal?(user)
+    if first
+      if user.pbIsOpposing?(mover.index) && mover.hasWorkingAbility(:PRESSURE)
+        PBDebug.log("[Habilidad disparada] Presión de #{mover.pbThis} (en pbChangeTarget)")
+        user.pbReducePP(move)
+      end
+      PBDebug.log("[Habilidad disparada] #{mover.pbThis} devolvió #{move.name} de #{user.pbThis(true)}")
+      user.battle.pbDisplay(_INTL("¡{1} ha devuelto {2}!", mover.pbThis, move.name))
+    end
+    coated = target.effects[PBEffects::MagicCoat]
+    target.effects[PBEffects::MagicCoat] = false
+    begin
+      masked_during([[target, :MAGICBOUNCE], [target, :PRESSURE]]) { yield }
+    ensure
+      target.effects[PBEffects::MagicCoat] = coated
+    end
+  end
+
   def self.protean_holder?(battler)
     @user.equal?(battler) && battler.hasWorkingAbility(:PROTEAN)
   end
@@ -2276,6 +2335,15 @@ module ZAbilities
       def pbChangeTarget(thismove, userandtarget, targets)
         ZAbilities.drawing_held(userandtarget[0], @battle) do
           z_abilities_change_target(thismove, userandtarget, targets)
+        end
+      end
+
+      alias_method :z_abilities_bounced_change_target, :pbChangeTarget
+      def pbChangeTarget(thismove, userandtarget, targets)
+        plan = ZAbilities.spread_bounces(self, thismove, targets)
+        return z_abilities_bounced_change_target(thismove, userandtarget, targets) if plan.nil?
+        ZAbilities.bounced_target(plan, self, thismove, userandtarget) do
+          z_abilities_bounced_change_target(thismove, userandtarget, targets)
         end
       end
 

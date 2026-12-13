@@ -5389,13 +5389,13 @@ fixed = lambda do |species, levels, roll|
   made
 end
 typed = lambda { |battler, type| battler.type1 = battler.type2 = getConst(PBTypes, type) }
-slept = lambda { |made| [1, 3].map { |index| made.battlers[index].status == PBStatuses::SLEEP } }
 void = lambda do |user, setup|
   made = fixed.call([user, :SNORLAX, :SNORLAX, :SNORLAX], level, 0)
   setup.call(made) if setup
   $z_check_log = []
   use.call(made, 0, :DARKVOID, 1)
-  [slept.call(made)[0], made.battlers[0].status == PBStatuses::SLEEP, $z_check_log.include?("¡Pero falló!")]
+  asleep = made.battlers.map { |battler| battler.status == PBStatuses::SLEEP }
+  [asleep[1], asleep[0], $z_check_log.include?("¡Pero falló!"), asleep[2], asleep[3]]
 end
 results["DARK_VOID"] = {
   "snorlax" => void.call(:SNORLAX, nil),
@@ -5403,6 +5403,63 @@ results["DARK_VOID"] = {
   "mega_darkrai" => void.call(:DARKRAI, lambda { |made| made.battlers[0].form = 1 }),
   "bounced" => void.call(:DARKRAI, lambda { |made| made.battlers[1].ability = ability.call(:MAGICBOUNCE) })
 }
+spread_bounced = ZOfficialData::MOVES.map { |row| getConst(PBMoves, row[0].to_sym) }.select do |id|
+  data = PBMoveData.new(id)
+  data.target == PBTargets::AllOpposing && (data.flags & 0x04) != 0
+end
+bounce = lambda do |move, setup|
+  made = steady.call([:DARKRAI, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  setup.call(made)
+  $z_check_pairs = []
+  user = made.battlers[0]
+  def user.pbProcessMoveAgainstTarget(thismove, mover, target, *rest)
+    $z_check_pairs.push([mover.index, target.index])
+    super
+  end
+  cast.call(made, 0, getConstantName(PBMoves, move).to_sym, 1)
+  [$z_check_pairs.dup, $z_check_log.select { |line| line.include?("ha devuelto") }.size,
+   made.battlers.map { |battler| battler.lastMoveUsed == move }]
+end
+holding = lambda do |pairs|
+  lambda do |made|
+    pairs.each { |index, held| made.battlers[index].ability = ability.call(held) }
+  end
+end
+bounce_cases = {
+  "none" => holding.call([]),
+  "first" => holding.call([[1, :MAGICBOUNCE]]),
+  "second" => holding.call([[3, :MAGICBOUNCE]]),
+  "both" => holding.call([[1, :MAGICBOUNCE], [3, :MAGICBOUNCE]]),
+  "coat" => lambda { |made| made.battlers[1].effects[PBEffects::MagicCoat] = true },
+  "breaker" => holding.call([[0, :MOLDBREAKER], [1, :MAGICBOUNCE]]),
+  "breaker_coat" => lambda { |made|
+    made.battlers[0].ability = ability.call(:MOLDBREAKER)
+    made.battlers[1].effects[PBEffects::MagicCoat] = true
+  },
+  "sender_ally" => holding.call([[1, :MAGICBOUNCE], [2, :MAGICBOUNCE]]),
+  "sender_ally_coat" => lambda { |made|
+    made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+    made.battlers[2].effects[PBEffects::MagicCoat] = true
+  },
+  "fainted_foe" => lambda { |made|
+    made.battlers[1].hp = 0
+    made.battlers[3].ability = ability.call(:MAGICBOUNCE)
+  },
+  "fainted_ally" => lambda { |made|
+    made.battlers[2].hp = 0
+    made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+  },
+  "soundproof" => holding.call([[1, :MAGICBOUNCE], [2, :SOUNDPROOF]]),
+  "coat_second" => lambda { |made|
+    made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+    made.battlers[3].effects[PBEffects::MagicCoat] = true
+  }
+}
+results["SPREAD_BOUNCE"] = spread_bounced.map do |move|
+  chosen = PokeBattle_Move.pbFromPBMove(steady.call(snorlax, level), PBMove.new(move))
+  [getConstantName(PBMoves, move), chosen.isSoundBased?,
+   bounce_cases.keys.sort.map { |name| [name, bounce.call(move, bounce_cases[name])] }]
+end
 relic = lambda do |setup|
   made = steady.call([:MELOETTA, :SNORLAX, :SNORLAX, :SNORLAX], level)
   first, second = made.battlers[1], made.battlers[3]
@@ -8992,15 +9049,57 @@ def check_move_thaw(result: CheckResult, read: dict[str, Any]) -> None:
 def check_move_dark_void(result: CheckResult, read: dict[str, Any]) -> None:
     void = read["DARK_VOID"]
     wanted = {
-        "snorlax": [False, False, True],
-        "darkrai": [True, False, False],
-        "mega_darkrai": [True, False, False],
-        "bounced": [False, True, False],
+        "snorlax": [False, False, True, False, False],
+        "darkrai": [True, False, False, False, True],
+        "mega_darkrai": [True, False, False, False, True],
+        "bounced": [False, True, False, True, True],
     }
     result.expect(
         void == wanted,
-        f"Dark Void: the first foe asleep, user asleep and '¡Pero falló!' for each user {void} (expected {wanted})",
+        f"Dark Void: the first foe asleep, user asleep, '¡Pero falló!', user's ally asleep and second foe asleep "
+        f"for each user {void} (expected {wanted})",
     )
+
+
+def check_ability_spread_bounce(result: CheckResult, read: dict[str, Any]) -> None:
+    data = official_data()
+    reflectable = set(data["move_flags"]["reflectable"])
+    wanted_moves = [
+        move["move"]
+        for move in data["moves"]
+        if move["move"] in reflectable and move["target"] == "AllOpposing"
+    ]
+    got = {move: (sound, dict(cases)) for move, sound, cases in read["SPREAD_BOUNCE"]}
+    result.expect(
+        sorted(got) == sorted(wanted_moves),
+        f"spread bounce: the reflectable moves aimed at both foes {sorted(got)} (expected {sorted(wanted_moves)})",
+    )
+    plain = [[0, 1], [0, 3]]
+    first = [[1, 0], [1, 2], [0, 3]]
+    for move, (sound, cases) in got.items():
+        wanted = {
+            "none": (plain, 0),
+            "first": (first, 1),
+            "second": ([[3, 0], [3, 2], [0, 1]], 1),
+            "both": ([[1, 0], [1, 2], [3, 0], [3, 2]], 2),
+            "coat": (first, 1),
+            "breaker": (plain, 0),
+            "breaker_coat": (first, 1),
+            "sender_ally": (first, 1),
+            "sender_ally_coat": (first, 1),
+            "fainted_foe": ([[3, 0], [3, 2]], 1),
+            "fainted_ally": ([[1, 0], [0, 3]], 1),
+            "soundproof": ([[1, 0], [0, 3]] if sound else first, 1),
+            "coat_second": ([[3, 0], [3, 2], [1, 0], [1, 2]], 2),
+        }
+        read_cases = {name: (pairs, bounces) for name, (pairs, bounces, _) in cases.items()}
+        last = {name: used for name, (_, _, used) in cases.items()}
+        result.expect(
+            read_cases == wanted
+            and all(used == [True, False, False, False] for used in last.values()),
+            f"spread bounce: {move}'s (user, target) hits and bounce messages for each case {read_cases} "
+            f"(expected {wanted}), the move recorded as last used by battlers {last}",
+        )
 
 
 def check_move_relic_song(result: CheckResult, read: dict[str, Any]) -> None:
@@ -10900,6 +10999,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_minimize(result, read)
     check_move_thaw(result, read)
     check_move_dark_void(result, read)
+    check_ability_spread_bounce(result, read)
     check_move_relic_song(result, read)
     check_move_corrosion(result, read)
     check_move_v_create(result, read)
