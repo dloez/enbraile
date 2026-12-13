@@ -657,6 +657,20 @@ MOVE_LOCK_CASES = (
 MOVE_ENCORE_CONTROLS = ("TACKLE", "SPLASH")
 MOVE_SLEEP_TALK_CONTROLS = ("TACKLE", "SNORE")
 MOVE_SLEEP_TALK_RESTRICTED = ("TACKLE", "SLEEPTALK", "EMBER", "SPLASH")
+MOVE_CALLED_PAST = {
+    "sleep_talk_disabled": ("sleep_talk", "disabled", "TACKLE", True, None),
+    "sleep_talk_imprisoned": ("sleep_talk", "imprisoned", "TACKLE", True, None),
+    "sleep_talk_tormented": ("sleep_talk", "tormented", "TACKLE", True, None),
+    "egg_taunted": ("egg", "taunted", "AGILITY", True, None),
+    "future_disabled": ("future", "disabled", "FUTURESIGHT", True, None),
+    "future_imprisoned": ("future", "imprisoned", "FUTURESIGHT", True, None),
+    "sleep_talk_gravity": ("sleep_talk", "gravity", "JUMPKICK", False, "debido a la gravedad"),
+    "sleep_talk_heal_block": ("sleep_talk", "heal_block", "RECOVER", False, "debido a Anticura"),
+    "chosen_disabled": ("chosen", "disabled", "TACKLE", False, "está desactivado"),
+    "chosen_imprisoned": ("chosen", "imprisoned", "TACKLE", False, "porque está sellado"),
+    "chosen_tormented": ("chosen", "tormented", "TACKLE", False, "debido al Tormento"),
+    "chosen_taunted": ("chosen", "taunted", "AGILITY", False, "debido a la Mofa"),
+}
 MOVE_ASSIST_CONTROLS = (
     "RAZORWIND",
     "SOLARBEAM",
@@ -6052,6 +6066,70 @@ asleep.call(user)
 results["SLEEP_TALK_RESTRICTED"] = calling.call(made, user, :SLEEPTALK)
 made = battle.call(snorlax, level)
 results["SLEEP_TALK_AWAKE"] = calling.call(made, made.battlers[0], :SLEEPTALK)
+past_setups = {
+  "disabled" => lambda do |made, user, move|
+    user.effects[PBEffects::Disable] = 5
+    user.effects[PBEffects::DisableMove] = getConst(PBMoves, move)
+  end,
+  "imprisoned" => lambda do |made, user, move|
+    learn.call(made, made.battlers[1], 0, move)
+    made.battlers[1].effects[PBEffects::Imprison] = true
+  end,
+  "tormented" => lambda do |made, user, move|
+    user.effects[PBEffects::Torment] = true
+    user.lastMoveUsed = getConst(PBMoves, move)
+  end,
+  "taunted" => lambda { |made, user, move| user.effects[PBEffects::Taunt] = 3 },
+  "gravity" => lambda { |made, user, move| made.field.effects[PBEffects::Gravity] = 5 },
+  "heal_block" => lambda { |made, user, move| user.effects[PBEffects::HealBlock] = 5 }
+}
+past_through = lambda do |made, user, move|
+  case move
+  when :AGILITY then user.stages[PBStats::SPEED] > 0
+  when :RECOVER then user.hp > user.totalhp / 2
+  else lost.call(made, 1) + lost.call(made, 3) > 0
+  end
+end
+past = lambda do |way, setup, move|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  user.hp = user.totalhp / 2 if move == :RECOVER
+  case way
+  when "sleep_talk"
+    learn.call(made, user, 0, :SLEEPTALK)
+    (1..3).each { |slot| learn.call(made, user, slot, move) }
+    past_setups[setup].call(made, user, move)
+    asleep.call(user)
+    $z_check_log = []
+    use.call(made, 0, :SLEEPTALK, -1)
+  when "egg"
+    past_setups[setup].call(made, user, move)
+    PokeBattle_Move_306.send(:define_method, :rand) { |n| 0 }
+    begin
+      $z_check_log = []
+      use.call(made, 0, :TRUCOHUEVO, 1)
+    ensure
+      PokeBattle_Move_306.send(:remove_method, :rand)
+    end
+  when "future"
+    use.call(made, 0, move, 1)
+    past_setups[setup].call(made, user, move)
+    $z_check_log = []
+    rounds = 0
+    while made.battlers[1].effects[PBEffects::FutureSight] > 0 && rounds < 5
+      made.pbEndOfRoundPhase
+      rounds += 1
+    end
+  when "chosen"
+    past_setups[setup].call(made, user, move)
+    $z_check_log = []
+    cast.call(made, 0, move, move == :TACKLE ? 1 : -1)
+  end
+  [past_through.call(made, user, move), $z_check_log.dup]
+end
+results["CALLED_PAST"] = {called_past_cases}.map do |label, way, setup, move|
+  [label, past.call(way, setup, move.to_sym)]
+end
 assisting = lambda do |moves|
   made = battle.call(snorlax, level)
   user = made.battlers[0]
@@ -7057,6 +7135,14 @@ def substitute_cases() -> str:
         )
         + "]"
     )
+
+
+def called_past_cases() -> str:
+    rows = [
+        f'["{label}", "{way}", "{setup}", "{move}"]'
+        for label, (way, setup, move, _, _) in MOVE_CALLED_PAST.items()
+    ]
+    return "[" + ", ".join(rows) + "]"
 
 
 def assist_cases() -> list[str]:
@@ -9653,6 +9739,18 @@ def check_move_sleep_talk(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_move_called_past(result: CheckResult, read: dict[str, Any]) -> None:
+    for label, (through, log) in read["CALLED_PAST"]:
+        _, _, move, wanted, message = MOVE_CALLED_PAST[label]
+        said = message is None or any(message in line for line in log)
+        result.expect(
+            through == wanted and said,
+            f"CALLED_PAST {label}: {move} {'went through' if through else 'stopped'} "
+            f"(expected {'through' if wanted else 'stopped'}"
+            f"{'' if message is None else f', saying {message!r}'}): {' / '.join(log)}",
+        )
+
+
 def check_move_assist(result: CheckResult, read: dict[str, Any]) -> None:
     excluded = set(official_data()["no_assist_moves"])
     for name, got in read["ASSIST"]:
@@ -10777,6 +10875,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{encore_moves}", ruby_names(encore_cases()))
             .replace("{sleep_talk_moves}", ruby_names(sleep_talk_cases()))
             .replace("{sleep_talk_restricted}", ruby_names(MOVE_SLEEP_TALK_RESTRICTED))
+            .replace("{called_past_cases}", called_past_cases())
             .replace("{assist_own}", MOVE_ASSIST_OWN)
             .replace("{assist_moves}", ruby_names(assist_cases()))
             .replace("{assist_party}", ruby_names(MOVE_ASSIST_PARTY))
@@ -11051,6 +11150,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_locks(result, read)
     check_move_encore(result, read)
     check_move_sleep_talk(result, read)
+    check_move_called_past(result, read)
     check_move_assist(result, read)
     check_move_lock_on(result, read)
     check_move_identify(result, read)

@@ -422,6 +422,22 @@ module ZOfficial
     end
   end
 
+  def self.unchosen_during(user, turneffects)
+    return yield unless turneffects[PBEffects::SkipAccuracyCheck]
+    held = [[user, PBEffects::Torment, false]]
+    if ZAbilities.called?(user) || user.battle.futuresight
+      held.push([user, PBEffects::Taunt, 0], [user, PBEffects::Disable, 0])
+      [user.pbOpposing1, user.pbOpposing2].each { |foe| held.push([foe, PBEffects::Imprison, false]) }
+    end
+    kept = held.map { |entry| entry[0].effects[entry[1]] }
+    held.each { |entry| entry[0].effects[entry[1]] = entry[2] }
+    begin
+      yield
+    ensure
+      held.each_with_index { |entry, index| entry[0].effects[entry[1]] = kept[index] }
+    end
+  end
+
   def self.assist_moves(battle, user)
     moves = []
     battle.pbParty(user.index).each_with_index do |pokemon, index|
@@ -1355,6 +1371,12 @@ module ZOfficial
   end
 
   def self.install_call_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_unchosen_try, :pbTryUseMove
+      def pbTryUseMove(choice, thismove, turneffects)
+        ZOfficial.unchosen_during(self, turneffects) { z_official_unchosen_try(choice, thismove, turneffects) }
+      end
+    end
     PokeBattle_Move_0B9.class_eval do
       alias_method :z_official_disable, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)

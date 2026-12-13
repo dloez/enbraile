@@ -828,6 +828,11 @@ module ZAbilities
     frame[1] = move if frame && frame[0].equal?(user)
   end
 
+  def self.called?(user)
+    frame = @calls.last
+    !frame.nil? && frame[0].equal?(user) && !frame[2].nil?
+  end
+
   def self.called_priority(move, user)
     frame = @calls.last
     return nil unless frame && frame[0].equal?(user) && frame[1].equal?(move)
