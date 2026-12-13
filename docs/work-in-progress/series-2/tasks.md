@@ -26,23 +26,23 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Chain the final multipliers' items in 4096ths as official Gen 7
+## Chain the base power multiplier's decimal items in 4096ths as official Gen 7
 
-From "Chain the semi-invulnerable doublings in Showdown's order" (2026-12-13). Z chains its final damage multipliers as decimals, each step `(finaldamagemult*f).round` (`082:1454`–`082:1539`): Expert Belt ×1.2, Life Orb ×1.3, Metronome `1+0.2*n`, the resist berries ×0.5, and Tinted Lens, Sniper, Neuroforce, Multiscale, Fluffy, Solid Rock, Filter and Friend Guard with their own factors. Showdown's Gen 7 chains each through `chainModify` with a 4096ths numerator, `((previous * numerator) + 2048) >> 12` (`sim/battle.ts`). Where Z's decimal is not exactly that numerator over 4096, the chain differs: Life Orb alone is 5325 in Z (4096×1.3 = 5324.8) and 5324 in Showdown's (`chainModify([5324, 4096])`), and Expert Belt after a doubling is 9830 in both but drifts against other steps. [Changes to Official Data → The Final Damage Multiplier](../../pkmn/games/z/reference/official-data.md#the-final-damage-multiplier) says Z chains them "as Showdown's `chainModify`", which holds for the rounding but not for these factors.
+From "Chain the final multipliers' items in 4096ths as official Gen 7" (2026-12-13). Z's base power chain multiplies its item and ability steps by decimals, `damagemult=(damagemult*1.2).round` and `*1.3` (`082:811`–`082:1062`, the type-boosting items among them), where Showdown's Gen 7 `BasePower` handlers chain numerators over 4096 (`chainModify([4915, 4096])` and the like); wherever a decimal times 4096 is not whole, the chain can differ by its rounding, as the final multiplier's did ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 51).
 
 **Do:**
-- [ ] Compare each of Z's final-step factors with the Gen 7 handler's `chainModify` numerator on the pinned server, and record the differences in Changes to Official Data.
-- [ ] Chain the differing steps with Showdown's numerators, using item 48's kept final multiplier and the `FINAL_STEPS` record the doublings already use, and record the build choice.
-- [ ] Add `z check abilities` cases (Life Orb alone; Expert Belt; Metronome at each count), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+- [ ] Compare each decimal step of Z's base power chain with the Gen 7 handler's `chainModify` numerator on the pinned server, and record the differences in [Changes to Official Data → The Base Power Multiplier](../../pkmn/games/z/reference/official-data.md#the-base-power-multiplier).
+- [ ] Chain the differing steps with Showdown's numerators, as item 51 does at the final step, and record the build choice.
+- [ ] Add `z check abilities` cases for each differing step, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
 - Human-run: none.
-- Reuse: `ZAbilities::FINAL_STEPS`, `ZAbilities.final_steps`, item 48's `final_damage`.
-- Neighbors: "Round the Attack and Defense multipliers as official Gen 7".
+- Reuse: item 49's `pbBaseDamageMultiplier`; item 51's truncated-numerator rule.
+- Neighbors: "Round the damage formula's own modifiers as official Gen 7".
 - Forbidden: a value written by hand.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 
 ## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
 

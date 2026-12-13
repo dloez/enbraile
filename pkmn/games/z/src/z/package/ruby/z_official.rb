@@ -400,10 +400,6 @@ module ZOfficial
     doubled(move, finaldamagemult)
   end
 
-  def self.doubling_target?(battler)
-    battler.effects[PBEffects::Minimize] || digging?(battler) || diving?(battler) || flying?(battler)
-  end
-
   def self.doubled(move, damagemult)
     return damagemult * DOUBLING unless move.is_a?(ZAbilities::MoveDamage) && move.z_final_held
     move.z_doublings += 1

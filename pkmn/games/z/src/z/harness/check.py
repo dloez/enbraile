@@ -502,9 +502,23 @@ MOVE_SEMI_DOUBLINGS = (
     ("BODYSLAM", "SNORLAX", "minimize"),
 )
 MOVE_SEMI_HELD = {
-    "belt": ("EXPERTBELT", "FILTER", (("target", 0.75), ("attacker", 1.2))),
-    "orb": ("LIFEORB", "FRIENDGUARD", (("partner", 0.75), ("attacker", 1.3))),
+    "belt": ("EXPERTBELT", "FILTER", (("target", 3072), ("attacker", 4915))),
+    "orb": ("LIFEORB", "FRIENDGUARD", (("partner", 3072), ("attacker", 5324))),
 }
+MOVE_FINAL_ITEM_STEPS = {
+    "LIFEORB": (5324, 1.3),
+    "EXPERTBELT": (4915, 1.2),
+    "SNIPER": (6144, 1.5),
+    "FILTER": (3072, 0.75),
+}
+MOVE_METRONOME_MODIFIERS = (4096, 4915, 5734, 6553, 7372, 8192)
+MOVE_METRONOME_STEP = 0.2
+MOVE_METRONOME_COUNTS = range(7)
+MOVE_FINAL_ITEM_CASES = (
+    ("Life Orb alone", "BODYSLAM", ("LIFEORB", None, None)),
+    ("Expert Belt alone", "STORMTHROW", ("EXPERTBELT", None, None)),
+    ("Expert Belt after Sniper and Filter", "STORMTHROW", ("EXPERTBELT", "SNIPER", "FILTER")),
+)
 MOVE_SEMI_NOT_SUPER = ("BODYSLAM",)
 MOVE_SEMI_SPEEDS = {
     "faster": (50, 100, False),
@@ -5822,6 +5836,19 @@ results["SEMI_DOUBLING"] = {semi_doubling_cases}.map do |move, species, state, h
   end
   [move, state, held[0], speeds, plain, final.call, [user.pbSpeed, target.pbSpeed, target.pbPartner.pbSpeed]]
 end
+results["FINAL_ITEMS"] = {final_item_cases}.map do |name, move, held, count|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  target = made.battlers[1]
+  user.item = item.call(held[0].to_sym)
+  user.ability = held[1] ? ability.call(held[1].to_sym) : 0
+  target.ability = held[2] ? ability.call(held[2].to_sym) : 0
+  user.effects[PBEffects::Metronome] = count
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.pbOnStartUse(user)
+  chosen.pbCalcDamage(user, target)
+  [name, held, count, chosen.instance_variable_get(:@z_final_modifier)]
+end
 weakening = steady.call(snorlax, strong)
 weakening.battlers[0].attack = {power_attack}
 weakening.battlers[0].spatk = {power_attack}
@@ -10161,11 +10188,59 @@ def ruby_round(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def chained_steps(steps: list[float], start: int) -> int:
+def chained_steps(steps: list[int], start: int) -> int:
+    chain = start
+    for numerator in steps:
+        chain = chained(chain, numerator)
+    return chain
+
+
+def decimal_steps(steps: list[float], start: int) -> int:
     chain = start
     for factor in steps:
         chain = ruby_round(chain * factor)
     return chain
+
+
+def final_item_cases() -> str:
+    rows = [
+        f'["{name}", "{move}", [{", ".join("nil" if part is None else f'"{part}"' for part in held)}], 0]'
+        for name, move, held in MOVE_FINAL_ITEM_CASES
+    ]
+    rows.extend(
+        f'["Metronome at count {count}", "BODYSLAM", ["METRONOME", nil, nil], {count}]'
+        for count in MOVE_METRONOME_COUNTS
+    )
+    return "[" + ", ".join(rows) + "]"
+
+
+def final_item_wanted(held: list[Any], count: int) -> tuple[int, int]:
+    item, attacker, target = held
+    names = [name for name in (attacker, target) if name is not None]
+    showdown = [MOVE_FINAL_ITEM_STEPS[name][0] for name in names]
+    decimals = [MOVE_FINAL_ITEM_STEPS[name][1] for name in names]
+    if item == "METRONOME":
+        most = len(MOVE_METRONOME_MODIFIERS) - 1
+        showdown.append(MOVE_METRONOME_MODIFIERS[min(count, most)])
+        decimals.append(1 + MOVE_METRONOME_STEP * min(count, most))
+    else:
+        showdown.append(MOVE_FINAL_ITEM_STEPS[item][0])
+        decimals.append(MOVE_FINAL_ITEM_STEPS[item][1])
+    return (
+        chained_steps(showdown, MOVE_MODIFIER_BASE),
+        decimal_steps(decimals, MOVE_MODIFIER_BASE),
+    )
+
+
+def check_move_final_items(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, held, count, modifier in read["FINAL_ITEMS"]:
+        wanted, decimal = final_item_wanted(held, count)
+        result.expect(
+            modifier == wanted,
+            f"FINAL {name}: final multiplier {modifier}, expected {wanted} from Showdown's "
+            f"chainModify numerators ({decimal} from Z's decimals"
+            f"{', told apart' if decimal != wanted else ', the same'})",
+        )
 
 
 def check_move_semi_doubling(result: CheckResult, read: dict[str, Any]) -> None:
@@ -10180,9 +10255,9 @@ def check_move_semi_doubling(result: CheckResult, read: dict[str, Any]) -> None:
         }
         if trick:
             handler = {holder: MOVE_TRICK_ROOM_SPEED - speed for holder, speed in handler.items()}
-        first = [factor for holder, factor in steps if handler[holder] > handler["target"]]
-        rest = [factor for holder, factor in steps if handler[holder] <= handler["target"]]
-        z_order = chained_steps([factor for _, factor in steps], MOVE_MODIFIER_BASE)
+        first = [numerator for holder, numerator in steps if handler[holder] > handler["target"]]
+        rest = [numerator for holder, numerator in steps if handler[holder] <= handler["target"]]
+        z_order = chained_steps([numerator for _, numerator in steps], MOVE_MODIFIER_BASE)
         wanted = chained_steps(rest, chained_steps(first, MOVE_MODIFIER_BASE) * MOVE_SEMI_DOUBLING)
         result.expect(
             plain == z_order and doubled == wanted,
@@ -11987,6 +12062,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{weakened_cases}", weakened_cases())
             .replace("{semi_doubling_cases}", semi_doubling_cases())
             .replace("{semi_partner_speed}", str(MOVE_SEMI_PARTNER_SPEED))
+            .replace("{final_item_cases}", final_item_cases())
             .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
@@ -12188,6 +12264,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_earthquake(result, read)
     check_move_gust(result, read)
     check_move_semi_doubling(result, read)
+    check_move_final_items(result, read)
     check_move_terrain_weakened(result, read)
     check_move_power_rounding(result, read)
     check_ability_stat_rounding(result, read)
