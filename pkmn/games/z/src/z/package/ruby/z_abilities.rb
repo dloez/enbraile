@@ -206,6 +206,17 @@ module ZAbilities
                  ["1.3", -2, "attacker.hasWorkingItem(:LIFEORB)", :attacker, :showdown],
                  ["0.5", -1, "opponent.hasWorkingItem(:ROSELIBERRY)", :target, :showdown],
                  ["0.5", -2, "opponent.hasWorkingItem(:CHILANBERRY)", :target, :showdown]]
+  DAMAGE_STEPS = [["damage=(damage*0.75).round", -1, "if pbTargetsMultiple?(attacker)", :half_down],
+                  ["damage=(damage*1.5).round", -2, "when PBWeather::SUNNYDAY, PBWeather::HARSHSUN", :half_down],
+                  ["damage=(damage*0.5).round", -4, "when PBWeather::SUNNYDAY, PBWeather::HARSHSUN", :half_down],
+                  ["damage=(damage*0.5).round", -2, "when PBWeather::RAINDANCE, PBWeather::HEAVYRAIN", :half_down],
+                  ["damage=(damage*1.5).round", -4, "when PBWeather::RAINDANCE, PBWeather::HEAVYRAIN", :half_down],
+                  ["(damage*1.5).round : (damage*2.0).round", -1, "if opponent.damagestate.critical", :truncated],
+                  ["damage=(damage*1.5).round", -3, "if attacker.hasWorkingAbility(:ADAPTABILITY)", :half_down],
+                  ["damage=(damage*typemod/8.0).round", -1, "typemod=pbTypeModMessages(type,attacker,opponent)",
+                   :truncated],
+                  ["damage=(damage*0.5).round", -3, "if attacker.status==PBStatuses::BURN && pbIsPhysical?(type)",
+                   :half_down]]
   METRONOME_STEP = 0.2
   METRONOME_MOST = 5
   POWER_STEP = "damagemult=(damagemult*%s).round"
@@ -300,6 +311,7 @@ module ZAbilities
   @poison_reads = []
   @toxic_reads = []
   @final_reads = []
+  @damage_reads = []
   @final_record = nil
   @stat_reads = []
 
@@ -442,6 +454,7 @@ module ZAbilities
     @final_reads = script_reads(MOVE_SCRIPT,
                                 FINAL_STEPS.map { |factor, offset, marker, _, _| [format(FINAL_STEP, factor), offset, marker] })
     @bond_reads = script_reads(MOVE_SCRIPT, BOND_BASE)
+    @damage_reads = script_reads(MOVE_SCRIPT, DAMAGE_STEPS.map { |read, offset, marker, _| [read, offset, marker] })
     @stat_reads = script_reads(MOVE_SCRIPT, STAT_ROUNDS.map { |read, offset, marker, _| [read, offset, marker] })
     @power_reads = script_reads(MOVE_SCRIPT,
                                 POWER_STEPS.map { |read, factor, offset, marker, _, _, _| [format(read, factor), offset, marker] })
@@ -1869,6 +1882,12 @@ module ZAbilities
     value
   end
 
+  def self.damage_step(product, value, frame)
+    index = @damage_reads.index { |anchor| frame.index(anchor) == 0 }
+    return value if index.nil?
+    DAMAGE_STEPS[index][3] == :truncated ? product.to_i : (product - 0.5).ceil
+  end
+
   def self.bond_counting(attacker)
     previous = @bond_floors
     @bond_floors = attacker.effects[PBEffects::ParentalBond] == 1 ? 0 : nil
@@ -2429,6 +2448,7 @@ module ZAbilities
         value = ZAbilities.stat_round(self, value, caller[0].to_s) if ZAbilities.stat_rounding?(self)
         if ZAbilities.final_watching?
           frame = caller[0].to_s
+          value = ZAbilities.damage_step(self, value, frame)
           value = ZAbilities.power_step(self, value, frame)
           value = ZAbilities.final_step(self, value, frame)
         end

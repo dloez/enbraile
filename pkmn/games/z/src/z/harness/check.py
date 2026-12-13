@@ -350,6 +350,20 @@ ABILITY_BOND_SECOND = 1024
 ABILITY_BOND_STAB = 6144
 ABILITY_BOND_CASE = ("HEADBUTT", 80, 91, 80)
 ABILITY_FLUFFY = (2, 0.5)
+DAMAGE_STEP_STAT = 100
+DAMAGE_STEP_CASES = (
+    ("spread", "ROCKSLIDE", 110, "SNORLAX", None, ("modify", 3072)),
+    ("sun_fire", "FIREPUNCH", 112, "SNORLAX", "SUNNYDAY", ("modify", 6144)),
+    ("sun_water", "WATERFALL", 112, "SNORLAX", "SUNNYDAY", ("modify", 2048)),
+    ("rain_fire", "FIREPUNCH", 112, "SNORLAX", "RAINDANCE", ("modify", 2048)),
+    ("rain_water", "WATERFALL", 112, "SNORLAX", "RAINDANCE", ("modify", 6144)),
+    ("critical", "STORMTHROW", 112, "SQUIRTLE", None, ("critical", 0)),
+    ("stab", "HEADBUTT", 112, "SNORLAX", None, ("modify", 6144)),
+    ("resisted", "FIREPUNCH", 112, "SQUIRTLE", None, ("resisted", 1)),
+    ("resisted_twice", "FIREPUNCH", 112, "CORSOLA", None, ("resisted", 2)),
+    ("burn", "WATERFALL", 112, "SNORLAX", "BURN", ("modify", 2048)),
+)
+DAMAGE_STEP_BOND = ("HEADBUTT", 80, 80, 80)
 OFFICIAL_NO_CONTACT = ("SPIRITSHACKLE", "RAZORWIND", "FINALGAMBIT")
 ABILITY_DEFENSE_BOOST = 1.5
 ABILITY_WATER_BUBBLE = 0.5
@@ -6200,6 +6214,27 @@ results["STAT_CONFUSION"] = [:FURCOAT, nil].map do |held|
   stat_user.ability = ability.call(held) if held
   PokeBattle_Confusion.new(statting, nil).pbCalcDamage(stat_user, stat_user)
 end
+results["DAMAGE_STEPS"] = {damage_step_cases}.map do |name, move, power, foe_species, setup, attack, defense|
+  made = steady.call([:SNORLAX, foe_species.to_sym, :SNORLAX, foe_species.to_sym], level)
+  user = made.battlers[0]
+  foe = made.battlers[1]
+  user.attack = attack
+  user.spatk = attack
+  foe.defense = defense
+  foe.spdef = defense
+  case setup
+  when "SUNNYDAY", "RAINDANCE"
+    made.weather = getConst(PBWeather, setup.to_sym)
+    made.weatherduration = 5
+  when "BURN" then user.status = PBStatuses::BURN
+  when "PARENTALBOND"
+    user.ability = ability.call(:PARENTALBOND)
+    user.effects[PBEffects::ParentalBond] = 1
+  end
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.instance_variable_set(:@basedamage, power)
+  [name, chosen.pbCalcDamage(user, foe), foe.damagestate.critical, foe.damagestate.typemod]
+end
 stat_reset.call
 results
 """,
@@ -10391,6 +10426,63 @@ def bond_case() -> str:
     return f'"{move}", {power}, "attack", {attack}, {defense}'
 
 
+def damage_step_cases() -> str:
+    stat = DAMAGE_STEP_STAT
+    rows = [
+        f'["{name}", "{move}", {power}, "{foe}", {"nil" if setup is None else f'"{setup}"'}, {stat}, {stat}]'
+        for name, move, power, foe, setup, _ in DAMAGE_STEP_CASES
+    ]
+    move, power, attack, defense = DAMAGE_STEP_BOND
+    rows.append(
+        f'["parental_bond_second", "{move}", {power}, "SNORLAX", "PARENTALBOND", {attack}, {defense}]'
+    )
+    return "[" + ", ".join(rows) + "]"
+
+
+def damage_stepped(damage: int, step: tuple[str, int]) -> tuple[int, int]:
+    kind, value = step
+    if kind == "modify":
+        return modified(damage, value), (
+            damage * value + MOVE_MODIFIER_BASE // 2
+        ) // MOVE_MODIFIER_BASE
+    if kind == "critical":
+        return damage * 3 // 2, (damage * 3 + 1) // 2
+    wanted = damage
+    for _ in range(value):
+        wanted //= 2
+    return wanted, (damage * 2 + 2**value) // 2 ** (value + 1)
+
+
+def check_damage_steps(result: CheckResult, read: dict[str, Any]) -> None:
+    dealt = {
+        name: (damage, critical, typemod)
+        for name, damage, critical, typemod in read["DAMAGE_STEPS"]
+    }
+    for name, move, power, foe, setup, step in DAMAGE_STEP_CASES:
+        base = stat_damage(power, DAMAGE_STEP_STAT, DAMAGE_STEP_STAT)
+        wanted, rounded_up = damage_stepped(base, step)
+        damage, critical, typemod = dealt[name]
+        result.expect(
+            damage == wanted != rounded_up and critical == (step[0] == "critical"),
+            f"DAMAGE {name}: power-{power} {move} from a Snorlax at {foe}, Attack and Defense {DAMAGE_STEP_STAT}, "
+            f"under {setup or 'nothing'}, damage {base} before the step ({step[0]} {step[1]}), dealt {damage} "
+            f"(critical {critical}, typemod {typemod}); expected {wanted} as Showdown's Gen 7 modifyDamage rounds "
+            f"it, where rounding half up gives {rounded_up}",
+        )
+    move, power, attack, defense = DAMAGE_STEP_BOND
+    base = stat_damage(power, attack, defense)
+    second = modified(base, ABILITY_BOND_SECOND)
+    wanted, rounded_up = damage_stepped(second, ("modify", ABILITY_BOND_STAB))
+    damage = dealt["parental_bond_second"][0]
+    result.expect(
+        damage == wanted != rounded_up,
+        f"DAMAGE parental_bond_second: power-{power} {move} with STAB at Attack {attack} against Defense {defense}, "
+        f"base damage {base}, Parental Bond's second hit dealt {damage}; expected "
+        f"×{ABILITY_BOND_SECOND}/{MOVE_MODIFIER_BASE} on the base damage, {second}, then STAB rounded half down, "
+        f"{wanted} (STAB rounded half up gives {rounded_up})",
+    )
+
+
 def stat_damage(power: int, attack: int, defense: int) -> int:
     return (2 * ABILITY_STAT_LEVEL // 5 + 2) * power * attack // defense // 50 + 2
 
@@ -12396,6 +12488,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{stat_cases}", stat_cases())
             .replace("{stat_held_cases}", stat_held_cases())
             .replace("{bond_case}", bond_case())
+            .replace("{damage_step_cases}", damage_step_cases())
             .replace("{stat_power}", str(ABILITY_STAT_POWER))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
@@ -12599,6 +12692,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_power_items(result, read)
     check_ability_stat_rounding(result, read)
     check_ability_stat_held(result, read)
+    check_damage_steps(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)

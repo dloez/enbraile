@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Round the damage formula's own modifiers as official Gen 7
-
-From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z rounds the spread ×0.75, the weather's ×1.5 and ×0.5, the critical hit's ×1.5, STAB's ×1.5, the type's resistance and the burn's ×0.5 half up (`082:1369`–`082:1420`); Showdown's Gen 7 `modifyDamage` rounds the spread, the weather, STAB and the burn half down through `modify`, truncates the critical hit and halves once per resistance, truncating each time ([Changes to Official Data → The Damage Modifiers](../../pkmn/games/z/reference/official-data.md#the-damage-modifiers)). A damage of 51 under STAB is 77 in Z and 76 in Showdown's; resisted twice, 13 and 12.
-
-**Do:**
-- [ ] Round each of those steps as Showdown's `modifyDamage` does.
-- [ ] Add `z check abilities` cases (each step on a damage of 51, the spread on 50; and Parental Bond's second hit of a power-80 STAB move at level 50, Attack 80 against Defense 80, top roll, 13, which "Play Parental Bond's second hit right after the base damage as official Gen 7" could not show while STAB rounded half up), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 48's final-multiplier hook, which already takes over the step after these.
-- Neighbors: "Play Parental Bond's second hit right after the base damage as official Gen 7".
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Pursuit's hit on a switching Pokémon as official Gen 7
 
 From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z plays Pursuit in the attack phase's switching (`084:3221`), and Showdown's Gen 7 from `runPursuitActivation`; they differ five ways ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Pursuit"): Z does not pursue a Pokémon a move or ability switches out (U-turn, Volt Switch, Parting Shot, Baton Pass, Emergency Exit, Wimp Out, `080:3756`, `080:3781`); doubles only the first Pursuit used at a switch in a round (`@switching`, `084:3229`); does not pursue with an asleep or frozen user, which then hits the Pokémon sent in if it wakes or thaws (`084:3223`); leaves the switching Pokémon's Destiny Bond on (`084:3146`); and sends the chosen Pokémon in when Pursuit knocks out the one switching out (`084:3235`), where Showdown's cancels the switch and the place stays empty to the end of the round.
