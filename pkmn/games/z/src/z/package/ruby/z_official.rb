@@ -132,7 +132,7 @@ module ZOfficial
     0xDE => [1, 2, "¡{1} absorbió el Lodo Líquido!", "¡{1} ha perdido energía!"],
     0x14F => [3, 4, "¡{1} ha absorbido el lodo líquido!", "¡La energía de {1} ha sido absorbida!"]
   }
-  BIG_ROOT_HEAL = 1.3
+  BIG_ROOT_HEAL = 5324
   STOCKPILE_HEALS = [[1, 4], [1, 2], [1, 1]]
   STOCKPILE_STATS = [[:DEFENSE, :StockpileDef], [:SPDEF, :StockpileSpDef]]
   STOCKPILE_END_TEXT = "¡Desaparecieron los efectos de la reserva de {1}!"
@@ -2311,11 +2311,12 @@ module ZOfficial
     hpgain = drained(target, numerator, denominator)
     return if hpgain <= 0
     battle = user.battle
-    if target.hasWorkingAbility(:LIQUIDOOZE)
+    if target.hasWorkingAbility(:LIQUIDOOZE, true)
+      return if user.hasWorkingAbility(:MAGICGUARD)
       user.pbReduceHP(hpgain, true)
       battle.pbDisplay(_INTL(ooze_text, user.pbThis))
     elsif user.effects[PBEffects::HealBlock] == 0
-      hpgain = (hpgain * BIG_ROOT_HEAL).floor if user.hasWorkingItem(:BIGROOT)
+      hpgain = modified(hpgain, BIG_ROOT_HEAL) if user.hasWorkingItem(:BIGROOT)
       hpgain = (user.totalhp + 1) / 4 if user.hasWorkingItem(:RAIZANCESTRAL)
       user.pbRecoverHP(hpgain, true)
       battle.pbDisplay(_INTL(drain_text, target.pbThis))

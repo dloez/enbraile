@@ -1427,6 +1427,8 @@ Compared on 2026-12-12 too, the same way: the classes from `PokeBattle_Move_100`
 
 Found on 2026-12-12 while Aurora Veil was played, after the passes above: Reflect's and Light Screen's weakening, which sits in the damage formula (`082:1435`) rather than in their classes 0A2 and 0A3, and the point at which 10A clears the screens.
 
+Found on 2026-12-13 while the draining moves were played, after the passes above: the Liquid Ooze and Big Root steps of 0DD, 0DE and 14F, left by those passes as Z's, compared on the pinned server; Big Root's step on Leech Seed, Ingrain, Aqua Ring and Strength Sap is still not compared.
+
 | Move | Code | Z | Showdown's Gen 7 |
 |------|------|---|------------------|
 | Spirit Shackle | 000 | Plain damage (`083:111`) | Traps the target while the user stays in (`secondary` at 100, the `trapped` volatile) |
@@ -1488,6 +1490,9 @@ Found on 2026-12-12 while Aurora Veil was played, after the passes above: Reflec
 | Wish | 0D7 | Half the user's maximum HP, rounded up (`083:6215`) | Rounded down (`source.maxhp / 2`, truncated by `heal`) |
 | Synthesis, Moonlight, Morning Sun | 0D8 | A quarter under Strong Winds, as under any weather but sun (`083:6241`); 2/3, 1/4 and 1/2 of the maximum HP rounded down (`083:6240`) | A half under Delta Stream; ×2732/4096, ×0.25 and ×0.5 rounded half down (`modify(pokemon.maxhp, factor)`) |
 | Absorb, Mega Drain, Giga Drain, Leech Life, Horn Leech, Drain Punch, Parabolic Charge, Dream Eater | 0DD, 0DE | Heal half the HP the hit took, rounded down: `hplost/2` is integer division, so the `.round` changes nothing (`083:6376`, `083:6406`) | Rounded half up (`Math.round(targetDamage * drain[0] / drain[1])`, `sim/battle.ts:2188`) |
+| The draining moves into Liquid Ooze, the user with Magic Guard | 0DD, 0DE, 14F | The user loses the amount (`pbReduceHP`, `083:6378`, `083:6408`, `083:9595`) and the ooze message shows | Liquid Ooze deals the amount as the ability's damage (`onSourceTryHeal`, `this.damage`), which Magic Guard stops (`onDamage`, `effect.effectType !== 'Move'`); the heal is still cancelled, as the handler returns 0. On the pinned server a Magic Guard Clefable's Giga Drain into a Liquid Ooze Tentacruel loses and heals nothing |
+| The draining moves knocking out a Liquid Ooze holder | 0DD, 0DE, 14F | The user is healed: `hasWorkingAbility` is false at 0 HP (`080:662`), so the test of Liquid Ooze fails (`083:6377`, `083:6407`, `083:9594`) | The user is hurt: `spreadDamage` drains before the holder faints (`sim/battle.ts:2189`), and the holder, at 0 HP but still active, keeps its `onSourceTryHeal`. On the pinned server a Clefable's Giga Drain that knocks out a 3-HP Liquid Ooze Tentacruel costs the Clefable 2 HP |
+| The draining moves with Big Root | 0DD, 0DE, 14F | The heal ×1.3, rounded down (`(hpgain*1.3).floor`, `083:6381`, `083:6411`, `083:9598`) | ×5324/4096, rounded half down (`onTryHeal`, `chainModify([5324, 4096])`, applied by `modify`): a heal of 3 becomes 4, Z's 3, and one of 6 becomes 8, Z's 7. On the pinned server a Big Root Clefable's Giga Drain heals 4 from 6 HP taken, 8 from 12 and 6 from 10 |
 | Heal Pulse | 0DF | With Mega Launcher, 3/4 of the maximum HP rounded down (`083:6443`, integer division before `.round`) | Rounded half down (`modify(target.baseMaxhp, 0.75)`) |
 | Destiny Bond | 0E7 | Works when used again while the last is still on (`083:6642`) | Fails then (`onPrepareHit`, `removeVolatile('destinybond')`) |
 | Knock Off | 0F0 | ×1.5 against a target with no item too: the test is only that the item is not one it cannot lose (`083:6897`), and `pbIsUnlosableItem` answers false for no item (`084:489`) | ×1.5 only when the target holds an item it can lose (`onBasePower`) |

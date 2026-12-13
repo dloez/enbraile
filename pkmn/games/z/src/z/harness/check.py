@@ -1062,6 +1062,8 @@ MOVE_DRAIN_FRACTIONS = {"0DD": (1, 2), "0DE": (1, 2), "14F": (3, 4)}
 MOVE_DRAIN_HPS = (6, 7)
 MOVE_DRAIN_SUBSTITUTE = 3
 MOVE_DRAIN_USER_HP = 1
+MOVE_DRAIN_FAINTED_HP = 3
+MOVE_BIG_ROOT_HEAL = 5324
 MOVE_SPIT_UP_SETUPS = ("plain", "GHOST", "PROTECT")
 MOVE_SPIT_UP_HITS = ("plain",)
 MOVE_STOCKPILE_LAYERS = 2
@@ -6981,7 +6983,7 @@ results["REDIRECT"] = {redirect_moves}.map do |move|
     [setup, lost.call(made, 1), lost.call(made, 3), made.battlers[1].effects[PBEffects::FollowMe]]
   end]
 end
-drain_hit = lambda do |move, hp, substitute, ooze|
+drain_hit = lambda do |move, hp, substitute, ooze, setup|
   made = steady.call(snorlax, ooze ? level : strong)
   user, target = made.battlers[0], made.battlers[1]
   chosen = made_move.call(made, move.to_sym)
@@ -6990,19 +6992,27 @@ drain_hit = lambda do |move, hp, substitute, ooze|
     target.statusCount = 3
   end
   target.ability = ability.call(:LIQUIDOOZE) if ooze
+  user.ability = ability.call(:MAGICGUARD) if setup == "MAGICGUARD"
+  user.item = item.call(:BIGROOT) if setup == "BIGROOT"
   target.effects[PBEffects::Substitute] = substitute if substitute
   target.hp = hp if hp
   user.hp = ooze ? user.totalhp : {drain_user_hp}
   before = user.hp
   held = target.hp
+  $z_check_log = []
   chosen.pbEffect(user, target)
   dealt = substitute ? substitute - target.effects[PBEffects::Substitute] : held - target.hp
-  [move, format("%03X", chosen.function), hp, substitute, ooze, dealt, user.hp - before]
+  [move, format("%03X", chosen.function), hp, substitute, ooze, setup, dealt, user.hp - before,
+   $z_check_log.any? { |line| line.include?("Lodo") || line.include?("lodo") }]
 end
 results["DRAIN"] = {drain_moves}.map do |move|
-  cases = {drain_hps}.map { |hp| drain_hit.call(move, hp, nil, false) }
-  cases.push(drain_hit.call(move, nil, {drain_substitute}, false))
-  cases.push(drain_hit.call(move, nil, nil, true))
+  cases = {drain_hps}.map { |hp| drain_hit.call(move, hp, nil, false, nil) }
+  cases.push(drain_hit.call(move, nil, {drain_substitute}, false, nil))
+  cases.push(drain_hit.call(move, nil, nil, true, nil))
+  cases += {drain_hps}.map { |hp| drain_hit.call(move, hp, nil, false, "BIGROOT") }
+  cases.push(drain_hit.call(move, nil, nil, true, "BIGROOT"))
+  cases.push(drain_hit.call(move, nil, nil, true, "MAGICGUARD"))
+  cases.push(drain_hit.call(move, {drain_fainted_hp}, nil, true, nil))
 end
 results
 """,
@@ -11014,17 +11024,24 @@ def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
                 f"centre of attention kept {got} (expected {[draws, not draws, True]})",
             )
     for cases in read["DRAIN"]:
-        for move, function, hp, substitute, ooze, dealt, healed in cases:
+        for move, function, hp, substitute, ooze, setup, dealt, healed, oozed in cases:
             numerator, denominator = MOVE_DRAIN_FRACTIONS[function]
             rounder = ceiled if substitute else half_up
             amount = rounder(dealt, numerator, denominator)
-            wanted = -amount if ooze else amount
+            guarded = ooze and setup == "MAGICGUARD"
+            if ooze:
+                wanted = 0 if guarded else -amount
+            else:
+                wanted = modified(amount, MOVE_BIG_ROOT_HEAL) if setup == "BIGROOT" else amount
             pinned = substitute or hp
             result.expect(
-                healed == wanted and (pinned is None or dealt == pinned),
+                healed == wanted
+                and (pinned is None or dealt == pinned)
+                and oozed == (ooze and not guarded),
                 f"{move} dealing {dealt}{f' of {pinned}' if pinned else ''}"
-                f"{' to a substitute' if substitute else ''}{' into Liquid Ooze' if ooze else ''}: "
-                f"user's HP change {healed} (expected {wanted})",
+                f"{' to a substitute' if substitute else ''}{' into Liquid Ooze' if ooze else ''}"
+                f"{f' with {setup}' if setup else ''}: user's HP change {healed} (expected {wanted}), "
+                f"the ooze message shown {oozed} (expected {ooze and not guarded})",
             )
 
 
@@ -11273,6 +11290,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{drain_hps}", "[" + ", ".join(str(hp) for hp in MOVE_DRAIN_HPS) + "]")
             .replace("{drain_user_hp}", str(MOVE_DRAIN_USER_HP))
             .replace("{drain_substitute}", str(MOVE_DRAIN_SUBSTITUTE))
+            .replace("{drain_fainted_hp}", str(MOVE_DRAIN_FAINTED_HP))
             .replace("{stockpile}", official_symbol("stockpile"))
             .replace("{spit_up}", official_symbol("spit-up"))
             .replace("{swallow}", official_symbol("swallow"))
