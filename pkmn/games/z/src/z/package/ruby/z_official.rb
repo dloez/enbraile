@@ -255,6 +255,7 @@ module ZOfficial
     install_order_hooks
     install_pursuit_hooks
     install_rage_hooks
+    install_bide_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -2427,7 +2428,8 @@ module ZOfficial
     end
     PokeBattle_Move_110.class_eval do
       def pbEffectAfterHit(attacker, opponent, turneffects)
-        return if attacker.isFainted? || turneffects[PBEffects::TotalDamage] <= 0
+        return if attacker.isFainted?
+        return if turneffects[PBEffects::TotalDamage] <= 0 && !(opponent && opponent.damagestate.substitute)
         if attacker.effects[PBEffects::MultiTurn] > 0
           mtattack = PBMoves.getName(attacker.effects[PBEffects::MultiTurnAttack])
           mtuser = @battle.battlers[attacker.effects[PBEffects::MultiTurnUser]]
@@ -2944,6 +2946,17 @@ module ZOfficial
         ret = z_official_rage(attacker, opponent, hitnum, alltargets, showanimation)
         attacker.effects[PBEffects::Rage] = true if opponent && opponent.damagestate.calcdamage > 0
         ret
+      end
+    end
+  end
+
+  def self.install_bide_hooks
+    PokeBattle_Move.class_eval do
+      alias_method :z_official_bide_lost, :pbOnDamageLost
+      def pbOnDamageLost(damage, attacker, opponent)
+        target = opponent.effects[PBEffects::BideTarget]
+        z_official_bide_lost(damage, attacker, opponent)
+        opponent.effects[PBEffects::BideTarget] = target if damage <= 0
       end
     end
   end

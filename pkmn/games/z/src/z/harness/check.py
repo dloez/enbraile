@@ -7553,13 +7553,29 @@ results["FELL_STINGER"] = [true, false].map do |knocked|
   use.call(made, 0, :FELLSTINGER, 1)
   [knocked, made.battlers[1].isFainted?, made.battlers[0].stages[PBStats::ATTACK]]
 end
-spin = steady.call(snorlax, level)
-spinner = spin.battlers[0]
-spinner.pbOwnSide.effects[PBEffects::Spikes] = 3
-spinner.effects[PBEffects::LeechSeed] = 1
-use.call(spin, 0, :RAPIDSPIN, 1)
-results["RAPID_SPIN"] = [spinner.stages[PBStats::SPEED], spinner.pbOwnSide.effects[PBEffects::Spikes],
-                         spinner.effects[PBEffects::LeechSeed], spin.battlers[1].hp < spin.battlers[1].totalhp]
+results["RAPID_SPIN"] = [false, true].map do |substitute|
+  spin = steady.call(snorlax, level)
+  spinner = spin.battlers[0]
+  spinner.pbOwnSide.effects[PBEffects::Spikes] = 3
+  spinner.effects[PBEffects::LeechSeed] = 1
+  spin.battlers[1].effects[PBEffects::Substitute] = spin.battlers[1].totalhp / 4 if substitute
+  use.call(spin, 0, :RAPIDSPIN, 1)
+  [substitute, spinner.stages[PBStats::SPEED], spinner.pbOwnSide.effects[PBEffects::Spikes],
+   spinner.effects[PBEffects::LeechSeed], lost.call(spin, 1),
+   substitute && spin.battlers[1].effects[PBEffects::Substitute] < spin.battlers[1].totalhp / 4]
+end
+bide = steady.call(snorlax, level)
+4.times { |index| bide.choices[index] = [0, 0, nil, -1] }
+bider = bide.battlers[0]
+cast.call(bide, 0, :BIDE, 1)
+use.call(bide, 1, :TACKLE, 0)
+after_hit = [bider.effects[PBEffects::BideTarget], bider.effects[PBEffects::BideDamage]]
+bider.effects[PBEffects::Substitute] = bider.totalhp / 4
+use.call(bide, 3, :TACKLE, 0)
+after_substitute = [bider.effects[PBEffects::BideTarget], bider.effects[PBEffects::BideDamage],
+                    bider.effects[PBEffects::Substitute] < bider.totalhp / 4]
+2.times { cast.call(bide, 0, :BIDE, 1) }
+results["BIDE"] = [after_hit, after_substitute, lost.call(bide, 0), lost.call(bide, 1), lost.call(bide, 3)]
 results["PARTING_SHOT"] = {parting_cases}.map do |setup|
   made = steady.call(snorlax, level)
   def made.pbCanChooseNonActive?(index)
@@ -12056,11 +12072,28 @@ def check_move_stat_source(result: CheckResult, read: dict[str, Any]) -> None:
             f"Fell Stinger {'knocking out' if knocked else 'not knocking out'} its target: fainted {fainted}, "
             f"user's Attack stage {stage} (expected {knocked}, {wanted})",
         )
-    speed, spikes, seed, hit = read["RAPID_SPIN"]
+    for substitute, speed, spikes, seed, foe_lost, substitute_hit in read["RAPID_SPIN"]:
+        got = [speed, spikes, seed, foe_lost > 0, substitute_hit]
+        wanted = [0, 0, -1, not substitute, substitute]
+        result.expect(
+            got == wanted,
+            f"Rapid Spin {'on a substitute' if substitute else 'on the foe'}: user's Speed stage, own Spikes, "
+            f"Leech Seed, foe's HP taken and substitute hit {got} (expected {wanted}, cleared on a "
+            f"substitute's hit too as Showdown's onAfterSubDamage)",
+        )
+    after_hit, after_substitute, bider_lost, first_lost, second_lost = read["BIDE"]
     result.expect(
-        [speed, spikes, seed, hit] == [0, 0, -1, True],
-        f"Rapid Spin: user's Speed stage, own Spikes, Leech Seed and target hit {[speed, spikes, seed, hit]} "
-        f"(expected [0, 0, -1, True])",
+        after_hit[0] == 1
+        and after_hit[1] == bider_lost
+        and after_substitute[:2] == after_hit
+        and after_substitute[2]
+        and first_lost == 2 * bider_lost
+        and second_lost == 0,
+        f"Bide: target and stored damage {after_hit} after a foe's Tackle (expected [1, {bider_lost}]), "
+        f"{after_substitute[:2]} after the other foe's Tackle on its substitute (substitute hit "
+        f"{after_substitute[2]}; expected unchanged, only damage to the HP recording its source), and the "
+        f"release took {first_lost} HP from the first foe and {second_lost} from the second "
+        f"(expected {2 * bider_lost} and 0)",
     )
     for setup, stages, switching, ret in read["PARTING_SHOT"]:
         blocked = setup in MOVE_PARTING_BLOCKED
