@@ -2131,6 +2131,7 @@ module ZAbilities
     kept = effects.map { |effect| dancer.effects[effect] }
     current = dancer.currentMove
     effects.each { |effect| dancer.effects[effect] = 0 }
+    dancer.effects[PBEffects::Rage] = false
     begin
       yield
     ensure

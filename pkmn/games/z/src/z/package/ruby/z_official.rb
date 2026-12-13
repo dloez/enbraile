@@ -160,6 +160,9 @@ module ZOfficial
   EJECT_BUTTON_READ = [["hasWorkingItem(:EJECTBUTTON) && @battle.pbCanChooseNonActive?(target.index)", -1,
                         "# Botón Escape"]]
   DISABLE_SWITCHING_READ = [["!@battle.switching", 0, "# Persecución ignora"]]
+  RAGE_CHOSEN_READ = [["@battlers[i].effects[PBEffects::Rage]=false if !pbChoseMove?(i,:RAGE)", -1,
+                       "@battlers[i].turncount+=1"]]
+  RAGE_RAISE_READ = [["if target.effects[PBEffects::Rage] && target.pbIsOpposing?(user.index)", -1, "# Furia"]]
 
   @species = {}
   @moves = {}
@@ -201,6 +204,8 @@ module ZOfficial
   @eject_button_reads = []
   @disable_switching_reads = []
   @called_back = []
+  @rage_chosen_reads = []
+  @rage_raise_reads = []
   @spitting = []
   @relic_pending = nil
   @move_uses = 0
@@ -249,6 +254,7 @@ module ZOfficial
     install_ground_hooks
     install_order_hooks
     install_pursuit_hooks
+    install_rage_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -338,6 +344,8 @@ module ZOfficial
     @uturn_switch_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, UTURN_SWITCH_READ)
     @eject_button_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, EJECT_BUTTON_READ)
     @disable_switching_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, DISABLE_SWITCHING_READ)
+    @rage_chosen_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, RAGE_CHOSEN_READ)
+    @rage_raise_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, RAGE_RAISE_READ)
   end
 
   def self.corrosion_read?(frame)
@@ -2906,5 +2914,45 @@ module ZOfficial
       battle.instance_variable_set(:@switching, switching)
       @called_back.pop
     end
+  end
+
+  def self.install_rage_hooks
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_rage_chosen, :pbChoseMove?
+      def pbChoseMove?(i, move)
+        return true if move == :RAGE && ZOfficial.rage_chosen_read?(caller[0].to_s)
+        z_official_rage_chosen(i, move)
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_rage_opposing, :pbIsOpposing?
+      def pbIsOpposing?(i)
+        return z_official_rage_opposing(i) unless @effects[PBEffects::Rage]
+        return z_official_rage_opposing(i) unless ZOfficial.rage_raise_read?(caller[0].to_s)
+        i != @index && !@damagestate.substitute
+      end
+
+      alias_method :z_official_rage_use_move, :pbUseMove
+      def pbUseMove(choice, specialusage = false)
+        @effects[PBEffects::Rage] = false if !specialusage || choice[2].equal?(@battle.struggle)
+        z_official_rage_use_move(choice, specialusage)
+      end
+    end
+    PokeBattle_Move_093.class_eval do
+      alias_method :z_official_rage, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = z_official_rage(attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.effects[PBEffects::Rage] = true if opponent && opponent.damagestate.calcdamage > 0
+        ret
+      end
+    end
+  end
+
+  def self.rage_chosen_read?(frame)
+    ZAbilities.read?(@rage_chosen_reads, frame)
+  end
+
+  def self.rage_raise_read?(frame)
+    ZAbilities.read?(@rage_raise_reads, frame)
   end
 end

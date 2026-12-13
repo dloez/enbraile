@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Play Rage's start, raise and end as official Gen 7
-
-From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z starts Rage only when the hit takes HP (`083:3862`), raises it when the holder's substitute takes a hit (`080:3320`) and only for a foe's hit (`080:3328`), and keeps it through a miss or a round its holder cannot move in while it chooses Rage, taking it off at the start of a round its holder chose another move (`084:3150`). Showdown's Gen 7 starts it on a hit on a substitute too, raises it for any other Pokémon's damaging move that reaches the holder, an ally's included, and not through a substitute, and takes it off whenever its holder tries to move, putting it back only by a Rage that hits ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Rage").
-
-**Do:**
-- [ ] Play the four as Showdown's `rage` condition and `self` volatile do.
-- [ ] Add `z check abilities` cases (Rage on a substitute; a hit on the holder's substitute; an ally's hit; a missed Rage), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: none.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Rapid Spin's clearing and Bide's target on a hit that takes no HP as official Gen 7
 
 From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Rapid Spin clears nothing when its hit takes only a substitute's HP, as the package's class 110 runs only on the round's total damage above 0 and a substitute's hit adds none (`082:1565`, `080:3205`); Showdown's Gen 7 clears on a substitute's hit too (`onAfterSubDamage`). Bide strikes the last attacker of a hit that took no HP, on its substitute or its Disguise (`082:1722`–`1724`), where Showdown's records only damage to the HP ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Rapid Spin" and "Bide").

@@ -881,6 +881,7 @@ MOVE_CRUSH_GRIP_TOTALS = range(200, 240)
 MOVE_FURY_CUTTER_USES = 5
 MOVE_PURSUIT_DOUBLING = 2
 MOVE_PURSUIT_CASES = ("double", "uturn", "destiny", "knocked", "disabled")
+MOVE_RAGE_CASES = ("substitute", "hit", "behind", "ally", "missed", "other", "struggle")
 MOVE_FURY_CUTTER = (4, 160)
 MOVE_PRESENT_ROLLS = 10
 MOVE_PRESENT = ((2, None), (6, 40), (9, 80), (10, 120))
@@ -8068,6 +8069,50 @@ results["PURSUIT"] = {pursuit_cases}.map do |label|
 end
 results
 """,
+    """
+results["RAGE"] = {rage_cases}.map do |label|
+  made = steady.call(snorlax, level)
+  holder = made.battlers[0]
+  4.times { |index| made.choices[index] = [0, 0, nil, -1] }
+  holder.effects[PBEffects::Rage] = label != "substitute"
+  read = {"label" => label}
+  case label
+  when "substitute"
+    made.battlers[1].effects[PBEffects::Substitute] = made.battlers[1].totalhp / 4
+    cast.call(made, 0, :RAGE, 1)
+    read["foe_lost"] = lost.call(made, 1)
+    read["substitute_hit"] = made.battlers[1].effects[PBEffects::Substitute] < made.battlers[1].totalhp / 4
+  when "hit", "behind"
+    holder.effects[PBEffects::Substitute] = holder.totalhp / 4 if label == "behind"
+    cast.call(made, 1, :TACKLE, 0)
+  when "ally"
+    cast.call(made, 2, :TACKLE, 0)
+  when "missed"
+    made.battlers[1].stages[PBStats::EVASION] = 6
+    cast.call(made, 0, :RAGE, 1)
+    read["foe_lost"] = lost.call(made, 1)
+    read["after_miss"] = holder.effects[PBEffects::Rage]
+    cast.call(made, 1, :TACKLE, 0)
+  when "other"
+    made.battlers[1].speed = holder.speed * 2
+    holder.moves[0] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+    made.battlers[1].moves[0] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+    made.choices[0] = [1, 0, holder.moves[0], 1]
+    made.choices[1] = [1, 0, made.battlers[1].moves[0], 0]
+    made.pbAttackPhase
+    read["moved"] = [holder.hasMovedThisRound?, made.battlers[1].hasMovedThisRound?]
+  when "struggle"
+    made.choices[0] = [1, -1, made.struggle, 1]
+    holder.pbProcessTurn(made.choices[0])
+    read["foe_lost"] = lost.call(made, 1)
+  end
+  read["held"] = holder.effects[PBEffects::Rage]
+  read["attack"] = holder.stages[PBStats::ATTACK]
+  read["holder_lost"] = lost.call(made, 0)
+  read
+end
+results
+""",
 ]
 
 
@@ -10809,6 +10854,60 @@ def check_move_pursuit(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_move_rage(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = {case["label"]: case for case in read["RAGE"]}
+    substitute = cases["substitute"]
+    result.expect(
+        substitute["held"] and substitute["foe_lost"] == 0 and substitute["substitute_hit"],
+        f"RAGE substitute: a Rage that hits a foe's substitute, taking {substitute['foe_lost']} HP from the foe "
+        f"and its substitute hit {substitute['substitute_hit']}, started Rage {substitute['held']} "
+        f"(expected so, Showdown's self volatile applied on a substitute's hit)",
+    )
+    hit = cases["hit"]
+    result.expect(
+        hit["held"] and hit["attack"] == 1 and hit["holder_lost"] > 0,
+        f"RAGE hit: a foe's Tackle at a Rage holder took {hit['holder_lost']} HP and left its Attack stage "
+        f"at {hit['attack']} (expected +1), Rage kept {hit['held']}",
+    )
+    behind = cases["behind"]
+    result.expect(
+        behind["held"] and behind["attack"] == 0 and behind["holder_lost"] == 0,
+        f"RAGE behind: a foe's Tackle at a Rage holder's substitute took {behind['holder_lost']} HP from the holder "
+        f"and left its Attack stage at {behind['attack']} (expected 0, the rage condition's onHit not run "
+        f"through a substitute), Rage kept {behind['held']}",
+    )
+    ally = cases["ally"]
+    result.expect(
+        ally["held"] and ally["attack"] == 1 and ally["holder_lost"] > 0,
+        f"RAGE ally: an ally's Tackle at a Rage holder took {ally['holder_lost']} HP and left its Attack stage "
+        f"at {ally['attack']} (expected +1, any other Pokémon's damaging move raising it)",
+    )
+    missed = cases["missed"]
+    result.expect(
+        not missed["after_miss"]
+        and not missed["held"]
+        and missed["foe_lost"] == 0
+        and missed["attack"] == 0
+        and missed["holder_lost"] > 0,
+        f"RAGE missed: a Rage holder's Rage that missed a foe at evasion +6 (foe lost {missed['foe_lost']} HP) "
+        f"left Rage on {missed['after_miss']} (expected off, taken off as it tried to move), and a foe's Tackle "
+        f"after left its Attack stage at {missed['attack']} (expected 0)",
+    )
+    other = cases["other"]
+    result.expect(
+        other["moved"] == [True, True] and other["attack"] == 1 and not other["held"],
+        f"RAGE other: a Rage holder that chose Tackle, hit first by a faster foe's Tackle, had its Attack stage "
+        f"at {other['attack']} (expected +1, Rage kept until it tries to move), Rage still on after its own "
+        f"move {other['held']} (expected off), both moved {other['moved']}",
+    )
+    struggle = cases["struggle"]
+    result.expect(
+        not struggle["held"] and struggle["foe_lost"] > 0,
+        f"RAGE struggle: a Rage holder's Struggle, its turn's move, took {struggle['foe_lost']} HP from a foe and "
+        f"left Rage on {struggle['held']} (expected off, Struggle run through runMove as any chosen move)",
+    )
+
+
 def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
     defog = read["DEFOG"]
     kept = [True] * len(MOVE_DEFOG_SIDE)
@@ -12513,6 +12612,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             )
             .replace("{fury_cutter_uses}", str(MOVE_FURY_CUTTER_USES))
             .replace("{pursuit_doubling}", str(MOVE_PURSUIT_DOUBLING))
+            .replace("{rage_cases}", "[" + ", ".join(f'"{name}"' for name in MOVE_RAGE_CASES) + "]")
             .replace(
                 "{pursuit_cases}", "[" + ", ".join(f'"{name}"' for name in MOVE_PURSUIT_CASES) + "]"
             )
@@ -12820,6 +12920,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_stat_held(result, read)
     check_damage_steps(result, read)
     check_move_pursuit(result, read)
+    check_move_rage(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)
