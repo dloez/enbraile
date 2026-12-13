@@ -119,7 +119,11 @@ for (let index = 0; index < 64; index++) {
 }
 const abilityFlags = {};
 for (const flag of JSON.parse(process.argv[2])) abilityFlags[flag] = flagged(dex.abilities.all(), flag);
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags}));
+const moveFlags = {};
+for (const flag of JSON.parse(process.argv[4])) {
+  moveFlags[flag] = flagged(dex.moves.all().filter((entry) => !entry.realMove), flag);
+}
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -130,6 +134,7 @@ ABILITY_FLAGS = (
     "cantsuppress",
 )
 DURATION_MOVES = ("disable", "taunt", "encore")
+MOVE_FLAGS = ("protect", "reflectable", "snatch", "mirror", "powder")
 LAST_GENERATION = 7
 LAST_VERSION_GROUP = 18
 LETS_GO = "19"
@@ -414,6 +419,7 @@ def read_showdown(asked: list[list[str]]) -> dict[str, Any]:
                     str(Path(folder) / "package"),
                     json.dumps(ABILITY_FLAGS),
                     json.dumps(DURATION_MOVES),
+                    json.dumps(MOVE_FLAGS),
                 ],
                 input=json.dumps(asked),
                 capture_output=True,
@@ -1168,6 +1174,15 @@ def build_flagged(
     )
     contact = [symbol for symbol in contact if symbol in official]
     report(f"{len(contact)} official moves that make contact: {', '.join(contact)}")
+    move_flags: dict[str, list[str]] = {}
+    for flag in MOVE_FLAGS:
+        found, _ = flagged_symbols(
+            showdown["moveFlags"][flag], z_moves, official, absent_moves, unresolved, renamed
+        )
+        move_flags[flag] = [symbol for symbol in found if symbol in official]
+        report(
+            f"{len(move_flags[flag])} official moves flagged {flag}: {', '.join(move_flags[flag])}"
+        )
     minimize, no_minimize = flagged_symbols(
         showdown["minimize"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1275,6 +1290,7 @@ def build_flagged(
         "sound_moves": sound,
         "defrost_moves": defrost,
         "contact_moves": contact,
+        "move_flags": move_flags,
         "minimize_moves": minimize,
         "fail_mimic_moves": fail_mimic,
         "fail_encore_moves": fail_encore,
@@ -1376,6 +1392,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "sound_moves": {json.dumps(data["sound_moves"])},\n'
         f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
+        f' "move_flags": {json.dumps(data["move_flags"])},\n'
         f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
         f' "fail_mimic_moves": {json.dumps(data["fail_mimic_moves"])},\n'
         f' "fail_encore_moves": {json.dumps(data["fail_encore_moves"])},\n'

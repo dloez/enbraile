@@ -15,6 +15,7 @@ module ZOfficial
   THAWING_MOVE = :SCALD
   CONTACT_FLAG = 0x01
   THAW_FLAG = 0x40
+  MOVE_FLAG_BITS = {"protect" => 0x02, "reflectable" => 0x04, "snatch" => 0x08, "mirror" => 0x10, "powder" => 0x800}
   CORROSION_TEST = "attacker.hasWorkingAbility(:CORROSION) && opponent.status==0"
   CORROSION_READS = [[CORROSION_TEST, -3, "class PokeBattle_Move_005"], [CORROSION_TEST, -19, "class PokeBattle_Move_005"],
                      [CORROSION_TEST, -3, "class PokeBattle_Move_006"], [CORROSION_TEST, -19, "class PokeBattle_Move_006"],
@@ -637,7 +638,8 @@ module ZOfficial
   end
 
   def self.load_flags
-    [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES]].each do |flag, names|
+    flagged = ZOfficialData::MOVE_FLAGS.map { |name, names| [MOVE_FLAG_BITS.fetch(name), names] }
+    [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES]].concat(flagged).each do |flag, names|
       moves = {}
       names.each { |name| moves[constant(PBMoves, name)] = true }
       @flagged[flag] = moves
@@ -653,8 +655,10 @@ module ZOfficial
   end
 
   def self.apply_struggle(move)
-    return unless @flagged[CONTACT_FLAG][constant(PBMoves, "STRUGGLE")]
-    move.instance_variable_set(:@flags, move.flags | CONTACT_FLAG)
+    struggle = constant(PBMoves, "STRUGGLE")
+    @flagged.each do |flag, moves|
+      move.instance_variable_set(:@flags, move.flags | flag) if moves[struggle]
+    end
   end
 
   def self.message(type, id)

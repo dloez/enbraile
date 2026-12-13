@@ -1030,6 +1030,31 @@ MOVE_TYPE_ADD_CASES = (
     ("forests-curse", "SNORLAX", None, True),
     ("trick-or-treat", "SNORLAX", None, False),
 )
+MOVE_PROTECT_CASES = ("bestow", "block", "mean-look", "roar", "whirlwind", "memento", "struggle")
+MOVE_REFLECT_CASES = ("confide", "trick-or-treat")
+MOVE_SNATCH_CASES = ("aqua-ring", "misty-terrain", "trick-or-treat")
+MOVE_MIRROR_CASES = (
+    "chatter",
+    "feather-dance",
+    "feint",
+    "trick-or-treat",
+    "venom-drench",
+    "eerie-impulse",
+    "noble-roar",
+    "strength-sap",
+    "belch",
+)
+MOVE_POWDER_SETUPS = ("plain", "GRASS", "OVERCOAT")
+MOVE_POWDER_CASES = (
+    ("cotton-spore", "plain"),
+    ("cotton-spore", "GRASS"),
+    ("cotton-spore", "OVERCOAT"),
+    ("telekinesis", "GRASS"),
+    ("telekinesis", "OVERCOAT"),
+    ("leech-seed", "OVERCOAT"),
+    ("leech-seed", "GRASS"),
+)
+MOVE_SEED_IMMUNE = ("leech-seed", "GRASS")
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6673,6 +6698,70 @@ results["TYPE_ADD"] = {type_add_cases}.map do |move, species, held, seeded|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+ghost = lambda { |battler| battler.effects[PBEffects::Type3] == getConst(PBTypes, :GHOST) }
+readers = [["protect", lambda { |move| move.canProtectAgainst? }],
+           ["reflectable", lambda { |move| move.canMagicCoat? }],
+           ["snatch", lambda { |move| move.canSnatch? }],
+           ["mirror", lambda { |move| move.canMirrorMove? }],
+           ["powder", lambda { |move| move.isPowderMove? }]]
+probe = steady.call(snorlax, level)
+names = ZOfficialData::MOVES.map { |row| row[0] }
+results["MOVE_FLAGS"] = readers.map do |flag, reader|
+  [flag, names.select { |name| reader.call(made_move.call(probe, name)) },
+   reader.call(PokeBattle_Struggle.new(probe, nil))]
+end
+results["MIRROR_DATA"] = names.select { |name| (PBMoveData.new(getConst(PBMoves, name)).flags & 0x10) != 0 }
+results["PROTECT_FLAG"] = {protect_cases}.map do |move|
+  made = steady.call(snorlax, level)
+  target = made.battlers[1]
+  target.effects[PBEffects::Protect] = true
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  [move, $z_check_log.include?(_INTL("¡{1} se está protegiendo!", target.pbThis))]
+end
+results["REFLECT_FLAG"] = {reflect_cases}.map do |move|
+  made = steady.call(snorlax, level)
+  user, target = made.battlers[0], made.battlers[1]
+  target.effects[PBEffects::MagicCoat] = true
+  use.call(made, 0, move.to_sym, 1)
+  [move, [user, target].map { |battler| [battler.stages[PBStats::SPATK], ghost.call(battler)] }]
+end
+results["SNATCH_FLAG"] = {snatch_cases}.map do |move|
+  made = steady.call(snorlax, level)
+  user, snatcher = made.battlers[0], made.battlers[1]
+  snatcher.effects[PBEffects::Snatch] = true
+  target = PBMoveData.new(getConst(PBMoves, move.to_sym)).target == PBTargets::SingleNonUser ? 1 : -1
+  use.call(made, 0, move.to_sym, target)
+  [move, snatcher.effects[PBEffects::Snatch],
+   [user, snatcher].map { |battler| [battler.effects[PBEffects::AquaRing], ghost.call(battler)] },
+   made.field.effects[PBEffects::MistyTerrain]]
+end
+results["MIRROR_FLAG"] = {mirror_cases}.map do |move|
+  made = steady.call(snorlax, level)
+  made.battlers[1].lastMoveUsed = getConst(PBMoves, move.to_sym)
+  $z_check_log = []
+  use.call(made, 0, :MIRRORMOVE, 1)
+  [move, $z_check_log.include?(_INTL("¡El Movimiento Espejo falló!"))]
+end
+results["POWDER_FLAG"] = {powder_cases}.map do |move, setup|
+  made = steady.call(snorlax, level)
+  def made.pbRandom(x)
+    0
+  end
+  target = made.battlers[1]
+  case setup
+  when "GRASS" then target.type1 = target.type2 = getConst(PBTypes, :GRASS)
+  when "OVERCOAT" then target.ability = ability.call(:OVERCOAT)
+  end
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  [move, setup, target.stages[PBStats::SPEED], target.effects[PBEffects::Telekinesis], target.effects[PBEffects::LeechSeed],
+   $z_check_log.include?(_INTL("No ha afectado a\\r\\n{1}...", target.pbThis(true)))]
+end
+results
+""",
 ]
 
 
@@ -10011,6 +10100,72 @@ def check_move_waiting(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_flags(result: CheckResult, read: dict[str, Any]) -> None:
+    wanted = official_data()["move_flags"]
+    struggle = official_symbol("struggle")
+    for flag, moves, struggle_class in read["MOVE_FLAGS"]:
+        result.expect(
+            sorted(moves) == sorted(wanted[flag]) and struggle_class == (struggle in wanted[flag]),
+            f"{flag}: {len(moves)} official moves flagged in game, {len(wanted[flag])} in @pkmn/dex; "
+            f"differ: {sorted(set(moves) ^ set(wanted[flag]))}; Z's Struggle class flagged {struggle_class} "
+            f"(expected {struggle in wanted[flag]})",
+        )
+    mirror = sorted(read["MIRROR_DATA"])
+    result.expect(
+        mirror == sorted(wanted["mirror"]),
+        f"mirror in the move data Mirror Move reads: {len(mirror)} official moves, "
+        f"{len(wanted['mirror'])} in @pkmn/dex; differ: {sorted(set(mirror) ^ set(wanted['mirror']))}",
+    )
+    for move, protected in read["PROTECT_FLAG"]:
+        stopped = move in wanted["protect"]
+        result.expect(
+            protected == stopped,
+            f"{move} at a target under Protect: stopped {protected} (expected {stopped})",
+        )
+    for move, ((user_spatk, user_ghost), (target_spatk, target_ghost)) in read["REFLECT_FLAG"]:
+        reflected = move in wanted["reflectable"]
+        landed_user = user_spatk < 0 or user_ghost
+        landed_target = target_spatk < 0 or target_ghost
+        result.expect(
+            landed_user == reflected and landed_target != reflected,
+            f"{move} at a target under Magic Coat: on the user {landed_user} (Special Attack {user_spatk}, "
+            f"Ghost {user_ghost}), on the target {landed_target} (Special Attack {target_spatk}, Ghost "
+            f"{target_ghost}) (expected {'reflected' if reflected else 'not reflected'})",
+        )
+    for move, snatch_left, sides, misty in read["SNATCH_FLAG"]:
+        taken = move in wanted["snatch"]
+        (user_ring, user_ghost), (snatcher_ring, snatcher_ghost) = sides
+        if move == official_symbol("aqua-ring"):
+            landed = snatcher_ring and not user_ring if taken else user_ring and not snatcher_ring
+        elif move == official_symbol("trick-or-treat"):
+            landed = (
+                user_ghost and not snatcher_ghost if taken else snatcher_ghost and not user_ghost
+            )
+        else:
+            landed = misty > 0
+        result.expect(
+            snatch_left != taken and landed,
+            f"{move} beside a foe under Snatch: Snatch still on {snatch_left}, Aqua Ring on the user "
+            f"{user_ring} and the foe {snatcher_ring}, Ghost added to the user {user_ghost} and the foe "
+            f"{snatcher_ghost}, Misty Terrain {misty} (expected {'taken' if taken else 'not taken'})",
+        )
+    for move, failed in read["MIRROR_FLAG"]:
+        copied = move in wanted["mirror"]
+        result.expect(
+            failed != copied,
+            f"Mirror Move after {move}: failed {failed} (expected {'copied' if copied else 'failed'})",
+        )
+    immune = (official_symbol(MOVE_SEED_IMMUNE[0]), MOVE_SEED_IMMUNE[1])
+    for move, setup, speed, kinesis, seed, message in read["POWDER_FLAG"]:
+        stopped = move in wanted["powder"] and setup != MOVE_POWDER_SETUPS[0]
+        landed = speed < 0 or kinesis > 0 or seed >= 0
+        result.expect(
+            message == stopped and landed == (not stopped and (move, setup) != immune),
+            f"{move} at a {setup} target: powder immunity shown {message}, landed {landed} (Speed {speed}, "
+            f"Telekinesis {kinesis}, Leech Seed {seed}) (expected {'stopped' if stopped else 'not stopped'})",
+        )
+
+
 def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
     chart = dict(read["TYPE_CHART"])
     ground, fighting, flying = 0, 1, 2
@@ -10331,6 +10486,22 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                     for move, species, held, seeded in MOVE_TYPE_ADD_CASES
                 ),
             )
+            .replace(
+                "{protect_cases}", ruby_names(official_symbol(name) for name in MOVE_PROTECT_CASES)
+            )
+            .replace(
+                "{reflect_cases}", ruby_names(official_symbol(name) for name in MOVE_REFLECT_CASES)
+            )
+            .replace(
+                "{snatch_cases}", ruby_names(official_symbol(name) for name in MOVE_SNATCH_CASES)
+            )
+            .replace(
+                "{mirror_cases}", ruby_names(official_symbol(name) for name in MOVE_MIRROR_CASES)
+            )
+            .replace(
+                "{powder_cases}",
+                flag_cases((official_symbol(move), setup) for move, setup in MOVE_POWDER_CASES),
+            )
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -10471,6 +10642,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_ground(result, read)
     check_move_stockpile(result, read)
     check_move_waiting(result, read)
+    check_move_flags(result, read)
 
 
 NUZLOCKE_SOURCE = """
