@@ -686,6 +686,16 @@ MOVE_ASSIST_PARTY = ("TACKLE", "PROTECT", "RAZORWIND", "METALBURST")
 MOVE_ASSIST_OWN = "EMBER"
 MOVE_LOCK_ON = ("LOCKON", "MINDREADER")
 MOVE_LOCK_ON_USES = 3
+MOVE_LOCK_LIFETIME = {
+    "unlocked": (False, False),
+    "locked": (True, True),
+    "target_switched": (False, True),
+    "target_back": (True, True),
+    "baton_passed": (False, False),
+    "both_partners": (True, True),
+}
+MOVE_HELPING_HAND_USES = 3
+MOVE_HELPING_HAND_BOOST = 1.5
 MOVE_IDENTIFY = ("FORESIGHT", "ODORSLEUTH", "MIRACLEEYE")
 MOVE_IDENTIFIED = (None, "Foresight", "MiracleEye")
 MOVE_SCREENED = ("HEALBLOCK", "EMBARGO")
@@ -6163,6 +6173,38 @@ results["LOCK_ON"] = {lock_on_moves}.map do |move|
   use.call(made, 0, move.to_sym, 1)
   [move, uses, [failed.call, made.battlers[1].effects[PBEffects::LockOnPos]]]
 end
+lock_party = [:SNORLAX] * 6
+lock_level = [50] * 6
+strikes = lambda do |made, user, target|
+  aimed = made.battlers[target]
+  aimed.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
+  before = aimed.hp
+  use.call(made, user, :TACKLE, target)
+  aimed.effects[PBEffects::TwoTurnAttack] = 0
+  aimed.hp < before
+end
+results["LOCK_LIFETIME"] = {lock_on_moves}.map do |move|
+  [move, {lock_lifetime}.map do |name|
+    made = battle.call(lock_party, lock_level)
+    use.call(made, 0, move.to_sym, 1) unless name == "unlocked"
+    case name
+    when "target_switched"
+      made.battlers[1].pbInitialize(made.pbParty(1)[2], 2, false)
+    when "target_back"
+      made.battlers[1].pbInitialize(made.pbParty(1)[2], 2, false)
+      made.battlers[1].pbInitialize(made.pbParty(1)[0], 0, false)
+    when "baton_passed"
+      made.battlers[0].pbInitialize(made.pbParty(0)[2], 2, true)
+    when "both_partners"
+      use.call(made, 2, move.to_sym, 1)
+    end
+    struck = strikes.call(made, 0, 1)
+    struck &&= strikes.call(made, 2, 1) if name == "both_partners"
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    [name, struck, failed.call]
+  end]
+end
 results["IDENTIFY"] = {identify_moves}.map do |move|
   [move, {identified}.map do |held|
     made = battle.call(snorlax, level)
@@ -6181,7 +6223,26 @@ results["HELPING_HAND"] = {lock_cases}.map do |name, active, chose, moved|
   partner.lastRoundMoved = moved ? made.turncount : -1
   $z_check_log = []
   use.call(made, 0, :HELPINGHAND, 2)
-  [name, partner.effects[PBEffects::HelpingHand], failed.call]
+  [name, ZOfficial.helps(partner) > 0, failed.call]
+end
+results["HELPING_HAND_STACK"] = (0..{helping_hand_uses}).map do |uses|
+  made = steady.call(snorlax, level)
+  partner = made.battlers[2]
+  made.choices[2] = [1, 0, partner.moves[0], 0]
+  partner.lastRoundMoved = -1
+  failures = (1..uses).map do
+    $z_check_log = []
+    use.call(made, 0, :HELPINGHAND, 2)
+    failed.call
+  end
+  count = ZOfficial.helps(partner)
+  helped = damage.call(made, 2, :TACKLE, 1)
+  partner.effects[PBEffects::HelpingHand] = false
+  power = PBMoveData.new(getConst(PBMoves, :TACKLE)).basedamage
+  modifier = (ZAbilities::MODIFIER_BASE * {helping_hand_boost}**uses).to_i
+  plain = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE)))
+  plain.instance_variable_set(:@basedamage, (power * modifier + ZAbilities::MODIFIER_BASE / 2 - 1) / ZAbilities::MODIFIER_BASE)
+  [uses, failures, count, helped, plain.pbCalcDamage(partner, made.battlers[1])]
 end
 results["SUBSTITUTE"] = ({screened} + {through}).map do |move|
   [move, {substitute_cases}.map do |name, substituted, infiltrating|
@@ -9787,6 +9848,17 @@ def check_move_lock_on(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_lock_lifetime(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, cases in read["LOCK_LIFETIME"]:
+        for name, struck, failed in cases:
+            wanted = list(MOVE_LOCK_LIFETIME[name])
+            result.expect(
+                [struck, failed] == wanted,
+                f"{move}, {name}: Tackle hit the target in the air and the user's next {move} showed "
+                f"'Pero falló' {[struck, failed]} (expected {wanted})",
+            )
+
+
 def check_move_identify(result: CheckResult, read: dict[str, Any]) -> None:
     for move, cases in read["IDENTIFY"]:
         for held, failed, foresight, miracle_eye in cases:
@@ -9814,6 +9886,17 @@ def check_move_helping_hand(result: CheckResult, read: dict[str, Any]) -> None:
             f"Helping Hand on a partner in for {active} rounds that chose "
             f"{'a move' if chose else 'to switch'}{' and used it' if moved else ''}: helped {helped}, "
             f"'Pero falló' shown {failed} (expected {[works, not works]})",
+        )
+
+
+def check_move_helping_hand_stack(result: CheckResult, read: dict[str, Any]) -> None:
+    for uses, failures, count, helped, plain in read["HELPING_HAND_STACK"]:
+        wanted = [[False] * uses, uses, plain]
+        result.expect(
+            [failures, count, helped] == wanted,
+            f"Helping Hand used {uses} times on one partner: 'Pero falló' shown, helps held and the "
+            f"partner's Tackle {[failures, count, helped]} (expected {wanted}, the Tackle's damage at "
+            f"{MOVE_HELPING_HAND_BOOST}^{uses} of its power)",
         )
 
 
@@ -10881,6 +10964,9 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{assist_party}", ruby_names(MOVE_ASSIST_PARTY))
             .replace("{lock_on_moves}", ruby_names(MOVE_LOCK_ON))
             .replace("{lock_on_uses}", str(MOVE_LOCK_ON_USES))
+            .replace("{lock_lifetime}", ruby_names(tuple(MOVE_LOCK_LIFETIME)))
+            .replace("{helping_hand_uses}", str(MOVE_HELPING_HAND_USES))
+            .replace("{helping_hand_boost}", str(MOVE_HELPING_HAND_BOOST))
             .replace("{identify_moves}", ruby_names(MOVE_IDENTIFY))
             .replace(
                 "{identified}",
@@ -11153,8 +11239,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_called_past(result, read)
     check_move_assist(result, read)
     check_move_lock_on(result, read)
+    check_move_lock_lifetime(result, read)
     check_move_identify(result, read)
     check_move_helping_hand(result, read)
+    check_move_helping_hand_stack(result, read)
     check_move_substitute(result, read)
     check_move_natural_gift(result, read)
     check_move_knock_off(result, read)

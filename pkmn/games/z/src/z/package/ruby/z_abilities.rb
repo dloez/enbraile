@@ -285,7 +285,7 @@ module ZAbilities
       if @z_normalized
         damagemult = (damagemult * ZAbilities::NORMALIZE_BOOST / ZAbilities::MODIFIER_BASE.to_f).round
       end
-      damagemult
+      ZOfficial.helped_power(damagemult, attacker)
     end
 
     def pbModifyDamage(finaldamagemult, attacker, opponent)

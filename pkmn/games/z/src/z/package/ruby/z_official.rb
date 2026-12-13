@@ -11,6 +11,8 @@ module ZOfficial
   TRAPPING_SECONDARY = 0xE01
   ALLY_HEALING = 0xE02
   ALLY_HEAL_DIVISOR = 2
+  HELPING_HAND_BOOST = 1.5
+  ME_FIRST_BOOST = 1.5
   THAW_READ = [["isConst?(thismove.id,PBMoves,:SCALD)", -1, ":FIRE) ||"]]
   THAWING_MOVE = :SCALD
   CONTACT_FLAG = 0x01
@@ -152,6 +154,7 @@ module ZOfficial
   @hidden_power_types = []
   @hidden_power_stats = []
   @type_lock_reads = []
+  @helped = nil
   @camouflage_reads = []
   @type_changing = []
   @thaw_reads = []
@@ -384,9 +387,33 @@ module ZOfficial
     battle.choices[battler.index][0] == 1 && !battler.hasMovedThisRound?
   end
 
-  def self.locked_on?(battle, user)
-    battle.battlers.any? do |battler|
-      battler.effects[PBEffects::LockOn] > 0 && battler.effects[PBEffects::LockOnPos] == user.index
+  def self.locked_on?(user)
+    !user.z_official_lock.nil?
+  end
+
+  def self.lock_on(user, target)
+    user.z_official_lock = [target.pokemon, target.effects[PBEffects::LockOn]]
+  end
+
+  def self.locks_lapse(battle)
+    battle.battlers.each do |battler|
+      lock = battler.z_official_lock
+      next unless lock
+      lock[1] -= 1
+      battler.z_official_lock = nil if lock[1] <= 0
+    end
+  end
+
+  def self.lock_during(user, target)
+    held = [target.effects[PBEffects::LockOn], target.effects[PBEffects::LockOnPos]]
+    lock = user.z_official_lock
+    on = lock && target.pokemon && lock[0].equal?(target.pokemon)
+    target.effects[PBEffects::LockOn] = on ? lock[1] : 0
+    target.effects[PBEffects::LockOnPos] = on ? user.index : -1
+    begin
+      yield
+    ensure
+      target.effects[PBEffects::LockOn], target.effects[PBEffects::LockOnPos] = held
     end
   end
 
@@ -395,8 +422,33 @@ module ZOfficial
   end
 
   def self.helped?(battle, partner)
-    battle.doublebattle && !partner.isFainted? && !partner.effects[PBEffects::HelpingHand] &&
-      (partner.turncount == 0 || will_move?(battle, partner))
+    battle.doublebattle && !partner.isFainted? && (partner.turncount == 0 || will_move?(battle, partner))
+  end
+
+  def self.helps(battler)
+    count = battler.effects[PBEffects::HelpingHand]
+    count == true ? 1 : (count || 0)
+  end
+
+  def self.helped_during(attacker)
+    held = [attacker.effects[PBEffects::MeFirst], attacker.effects[PBEffects::HelpingHand]]
+    previous = @helped
+    @helped = [attacker, held[0], helps(attacker)]
+    attacker.effects[PBEffects::MeFirst] = false
+    attacker.effects[PBEffects::HelpingHand] = false
+    begin
+      yield
+    ensure
+      @helped = previous
+      attacker.effects[PBEffects::MeFirst], attacker.effects[PBEffects::HelpingHand] = held
+    end
+  end
+
+  def self.helped_power(damagemult, attacker)
+    return damagemult unless @helped && @helped[0].equal?(attacker)
+    damagemult = (damagemult * ME_FIRST_BOOST).round if @helped[1]
+    boost = (ZAbilities::MODIFIER_BASE * HELPING_HAND_BOOST**@helped[2]).to_i
+    (damagemult * boost / ZAbilities::MODIFIER_BASE.to_f).round
   end
 
   def self.disable_rounds(battle, target)
@@ -1451,11 +1503,36 @@ module ZOfficial
     PokeBattle_Move_0A6.class_eval do
       alias_method :z_official_lock_on, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
-        if ZOfficial.locked_on?(@battle, attacker)
+        if ZOfficial.locked_on?(attacker)
           @battle.pbDisplay(_INTL("¡Pero falló!"))
           return -1
         end
-        z_official_lock_on(attacker, opponent, hitnum, alltargets, showanimation)
+        ret = z_official_lock_on(attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.lock_on(attacker, opponent) if ret == 0
+        ret
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      attr_accessor :z_official_lock
+
+      alias_method :z_official_lock_init, :pbInitEffects
+      def pbInitEffects(batonpass)
+        z_official_lock_init(batonpass)
+        @z_official_lock = nil
+      end
+
+      alias_method :z_official_locked_success_check, :pbSuccessCheck
+      def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        ZOfficial.lock_during(user, target) do
+          z_official_locked_success_check(thismove, user, target, turneffects, accuracy)
+        end
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_lock_round, :pbEndOfRoundPhase
+      def pbEndOfRoundPhase
+        z_official_lock_round
+        ZOfficial.locks_lapse(self)
       end
     end
     [PokeBattle_Move_0A7, PokeBattle_Move_0A8].each do |klass|
@@ -1477,9 +1554,18 @@ module ZOfficial
           return -1
         end
         pbShowAnimation(@id, attacker, opponent, hitnum, alltargets, showanimation)
-        opponent.effects[PBEffects::HelpingHand] = true
+        opponent.effects[PBEffects::HelpingHand] = ZOfficial.helps(opponent) + 1
         @battle.pbDisplay(_INTL("¡{1} está listo para ayudar a {2}!", attacker.pbThis, opponent.pbThis(true)))
         0
+      end
+    end
+    PokeBattle_Move.class_eval do
+      alias_method :z_official_helped_damage, :pbCalcDamage
+      def pbCalcDamage(attacker, opponent, options = 0)
+        if ZOfficial.helps(attacker) < 2 || (options & PokeBattle_Move::SELFCONFUSE) != 0
+          return z_official_helped_damage(attacker, opponent, options)
+        end
+        ZOfficial.helped_during(attacker) { z_official_helped_damage(attacker, opponent, options) }
       end
     end
     [PokeBattle_Move_0BB, PokeBattle_Move_0F8].each do |klass|
