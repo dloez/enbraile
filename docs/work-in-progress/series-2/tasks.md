@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7
-
-Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes) leaves these out: Spit Up against a substitute and Foul Play under Unaware, "which the pass could not settle from the code"; Rapid Spin's clearing on a substitute, "which turns on whether Z counts damage to one"; Pursuit's hit on a Pokémon switching out, "played in the battle's own code"; and Rage's and Bide's counting of the damage taken. Sucker Punch, the third case the pass could not settle, has its own entry ("Make Sucker Punch fail against a recharging target as official Gen 7").
-
-**Do:**
-- [ ] Settle each on the Showdown server commit `pkmn/showdown/Dockerfile` pins and in Z's code, with an in-memory battle through `z eval` where the code alone does not settle it, and record each under Effect Classes in place of its "Not compared" mention.
-- [ ] For each difference found, queue an entry playing it as official Gen 7.
-
-**Acceptance:**
-- Claude-run: every claim read from the extracted scripts and the pinned server's code, or from the battle read in game; the change is docs only.
-- Human-run: none.
-- Reuse: the `abilities` check's in-memory battle, as the shape of a battle read through `z eval`.
-- Neighbors: "Compare Z's move effects from 100 up with Gen 7" (`3e9beda`).
-- Forbidden: playing a difference in this entry; a value written by hand.
-
-**Touches:** `docs/pkmn/games/z/reference/official-data.md`
-
 ## Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
 
 Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Not Checked](../../pkmn/games/z/reference/official-data.md#not-checked) lists "the `@pkmn/dex` flags Z has no flag for (such as `bypasssub`, `charge`, `gravity`, `heal`, `nonsky`)". The package reads some of them already, each for its own moves: `bypasssub` for Heal Block, Embargo and Bestow ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 31), `charge` for Sleep Talk (item 30), `gravity` for Flying Press (item 39) and `heal` for Triage (Ability Effects). Z decides the rest in code (`ignoresSubstitute?`, each class's `unusableInGravity?`, Heal Block's test in `pbTryUseMove`), and nobody has compared those against the flags for every official move. `nonsky` matters only in Sky Battles, which Showdown's Gen 7 formats do not play.
@@ -207,6 +190,57 @@ From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 **After:** Play Parental Bond's second hit right after the base damage as official Gen 7
+
+## Play Pursuit's hit on a switching Pokémon as official Gen 7
+
+From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z plays Pursuit in the attack phase's switching (`084:3221`), and Showdown's Gen 7 from `runPursuitActivation`; they differ five ways ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Pursuit"): Z does not pursue a Pokémon a move or ability switches out (U-turn, Volt Switch, Parting Shot, Baton Pass, Emergency Exit, Wimp Out, `080:3756`, `080:3781`); doubles only the first Pursuit used at a switch in a round (`@switching`, `084:3229`); does not pursue with an asleep or frozen user, which then hits the Pokémon sent in if it wakes or thaws (`084:3223`); leaves the switching Pokémon's Destiny Bond on (`084:3146`); and sends the chosen Pokémon in when Pursuit knocks out the one switching out (`084:3235`), where Showdown's cancels the switch and the place stays empty to the end of the round.
+
+**Do:**
+- [ ] Pursue at every switch but a drag, U-turn's, Volt Switch's, Parting Shot's, Baton Pass's, Emergency Exit's and Wimp Out's included, with each Pursuit doubled and sure to hit while its target is being called back, whatever the user's status, the move's own checks stopping it; take Destiny Bond off the Pokémon switching out first; and cancel the switch when Pursuit knocks it out, its place filled at the end of the round.
+- [ ] Add `z check abilities` cases (a U-turn pursued; two Pursuits at one switch in a double battle, each ×2; a pursued Destiny Bond holder; a pursued Pokémon knocked out), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: the package's Emergency Exit and Wimp Out switch (`ZAbilities.wimp_out_switch`, the `Uturn` effect).
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+
+## Play Rage's start, raise and end as official Gen 7
+
+From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Z starts Rage only when the hit takes HP (`083:3862`), raises it when the holder's substitute takes a hit (`080:3320`) and only for a foe's hit (`080:3328`), and keeps it through a miss or a round its holder cannot move in while it chooses Rage, taking it off at the start of a round its holder chose another move (`084:3150`). Showdown's Gen 7 starts it on a hit on a substitute too, raises it for any other Pokémon's damaging move that reaches the holder, an ally's included, and not through a substitute, and takes it off whenever its holder tries to move, putting it back only by a Rage that hits ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Rage").
+
+**Do:**
+- [ ] Play the four as Showdown's `rage` condition and `self` volatile do.
+- [ ] Add `z check abilities` cases (Rage on a substitute; a hit on the holder's substitute; an ally's hit; a missed Rage), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: none.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+
+## Play Rapid Spin's clearing and Bide's target on a hit that takes no HP as official Gen 7
+
+From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7" (2026-12-13). Rapid Spin clears nothing when its hit takes only a substitute's HP, as the package's class 110 runs only on the round's total damage above 0 and a substitute's hit adds none (`082:1565`, `080:3205`); Showdown's Gen 7 clears on a substitute's hit too (`onAfterSubDamage`). Bide strikes the last attacker of a hit that took no HP, on its substitute or its Disguise (`082:1722`–`1724`), where Showdown's records only damage to the HP ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Rapid Spin" and "Bide").
+
+**Do:**
+- [ ] Clear Rapid Spin's hazards, binding and Leech Seed on a substitute's hit too, and record Bide's target only for a hit that took HP.
+- [ ] Revise item 38's Rapid Spin sentence, add `z check abilities` cases (Rapid Spin on a substitute; Bide hit by one foe, then by another on its substitute), and list Bide under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: class 110's `pbEffectAfterHit` in `z_official.rb`.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
@@ -486,4 +520,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
