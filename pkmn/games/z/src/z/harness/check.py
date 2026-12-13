@@ -1055,6 +1055,24 @@ MOVE_POWDER_CASES = (
     ("leech-seed", "GRASS"),
 )
 MOVE_SEED_IMMUNE = ("leech-seed", "GRASS")
+MOVE_POWER_FLAGS = (
+    ("bite", "isBitingMove?"),
+    ("punch", "isPunchingMove?"),
+    ("sound", "isSoundBased?"),
+    ("pulse", "isPulseMove?"),
+    ("bullet", "isBombMove?"),
+)
+MOVE_BOOST_CASES = (
+    ("bug-bite", "STRONGJAW", "bite"),
+    ("crunch", "STRONGJAW", "bite"),
+    ("flash-cannon", "MEGALAUNCHER", "pulse"),
+    ("origin-pulse", "MEGALAUNCHER", "pulse"),
+    ("dark-pulse", "MEGALAUNCHER", "pulse"),
+)
+MOVE_BOOST = 1.5
+MOVE_BULLET_CASES = ("barrage", "pollen-puff", "energy-ball", "body-slam")
+MOVE_CRITICAL_CASES = ("twineedle", "drill-peck", "spirit-shackle", "slash")
+MOVE_CRITICAL_ODDS = (24, 8)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6762,6 +6780,45 @@ results["POWDER_FLAG"] = {powder_cases}.map do |move, setup|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+probe = steady.call(snorlax, level)
+names = ZOfficialData::MOVES.map { |row| row[0] }
+results["POWER_FLAGS"] = ({power_flags} + [["critical", "hasHighCriticalRate?"]]).map do |flag, reader|
+  [flag, names.select { |name| made_move.call(probe, name).send(reader) }, PokeBattle_Struggle.new(probe, nil).send(reader)]
+end
+results["POWER_BOOST"] = {boost_cases}.map do |move, held, _|
+  made = steady.call(snorlax, strong)
+  [move, held, [nil, held].map do |name|
+    made.battlers[0].ability = name ? ability.call(name.to_sym) : 0
+    made_move.call(made, move.to_sym).pbCalcDamage(made.battlers[0], made.battlers[1])
+  end]
+end
+results["BULLETPROOF"] = {bullet_cases}.map do |move|
+  made = steady.call(snorlax, level)
+  def made.pbRandom(x)
+    0
+  end
+  target = made.battlers[1]
+  target.ability = ability.call(:BULLETPROOF)
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  shown = _INTL("¡{2} de {1} hizo ineficaz {3}!", target.pbThis, PBAbilities.getName(target.ability),
+                PBMoves.getName(getConst(PBMoves, move.to_sym)))
+  [move, $z_check_log.include?(shown), target.totalhp - target.hp]
+end
+results["CRITICAL_STAGE"] = {critical_cases}.map do |move|
+  made = battle.call(snorlax, level)
+  def made.rand(x)
+    $z_check_odds.push(x)
+    x - 1
+  end
+  $z_check_odds = []
+  made_move.call(made, move.to_sym).pbIsCritical?(made.battlers[0], made.battlers[1])
+  [move, $z_check_odds.uniq]
+end
+results
+""",
 ]
 
 
@@ -10166,6 +10223,42 @@ def check_move_flags(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_power_flags(result: CheckResult, read: dict[str, Any]) -> None:
+    data = official_data()
+    wanted = {flag: data["move_flags"][flag] for flag, _ in MOVE_POWER_FLAGS}
+    wanted["critical"] = data["high_critical_moves"]
+    struggle = official_symbol("struggle")
+    for flag, moves, struggle_class in read["POWER_FLAGS"]:
+        result.expect(
+            sorted(moves) == sorted(wanted[flag]) and struggle_class == (struggle in wanted[flag]),
+            f"{flag}: {len(moves)} official moves flagged in game, {len(wanted[flag])} in @pkmn/dex; "
+            f"differ: {sorted(set(moves) ^ set(wanted[flag]))}; Z's Struggle class flagged {struggle_class} "
+            f"(expected {struggle in wanted[flag]})",
+        )
+    flags = {official_symbol(move): flag for move, _, flag in MOVE_BOOST_CASES}
+    for move, held, (plain, boosted) in read["POWER_BOOST"]:
+        raised = move in wanted[flags[move]]
+        result.expect(
+            scaled(boosted, plain, MOVE_BOOST) if raised else boosted == plain,
+            f"{move} from a {held} user: damage {boosted}, without it {plain} "
+            f"(expected {'×' + str(MOVE_BOOST) if raised else 'the same'})",
+        )
+    for move, shown, lost in read["BULLETPROOF"]:
+        stopped = move in wanted["bullet"]
+        result.expect(
+            shown == stopped and (lost == 0) == stopped,
+            f"{move} at a Bulletproof target: stopped {shown}, HP lost {lost} "
+            f"(expected {'stopped' if stopped else 'not stopped'})",
+        )
+    for move, odds in read["CRITICAL_STAGE"]:
+        high = move in wanted["critical"]
+        expected = [MOVE_CRITICAL_ODDS[1 if high else 0]]
+        result.expect(
+            odds == expected,
+            f"{move}: critical hit rolled 1 in {odds} (expected {expected}, stage {int(high)})",
+        )
+
+
 def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
     chart = dict(read["TYPE_CHART"])
     ground, fighting, flying = 0, 1, 2
@@ -10502,6 +10595,20 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 "{powder_cases}",
                 flag_cases((official_symbol(move), setup) for move, setup in MOVE_POWDER_CASES),
             )
+            .replace("{power_flags}", flag_cases(MOVE_POWER_FLAGS))
+            .replace(
+                "{boost_cases}",
+                flag_cases(
+                    (official_symbol(move), held, flag) for move, held, flag in MOVE_BOOST_CASES
+                ),
+            )
+            .replace(
+                "{bullet_cases}", ruby_names(official_symbol(name) for name in MOVE_BULLET_CASES)
+            )
+            .replace(
+                "{critical_cases}",
+                ruby_names(official_symbol(name) for name in MOVE_CRITICAL_CASES),
+            )
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -10643,6 +10750,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_stockpile(result, read)
     check_move_waiting(result, read)
     check_move_flags(result, read)
+    check_move_power_flags(result, read)
 
 
 NUZLOCKE_SOURCE = """

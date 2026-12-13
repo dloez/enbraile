@@ -15,7 +15,9 @@ module ZOfficial
   THAWING_MOVE = :SCALD
   CONTACT_FLAG = 0x01
   THAW_FLAG = 0x40
-  MOVE_FLAG_BITS = {"protect" => 0x02, "reflectable" => 0x04, "snatch" => 0x08, "mirror" => 0x10, "powder" => 0x800}
+  HIGH_CRITICAL_FLAG = 0x80
+  MOVE_FLAG_BITS = {"protect" => 0x02, "reflectable" => 0x04, "snatch" => 0x08, "mirror" => 0x10, "bite" => 0x100,
+                    "punch" => 0x200, "sound" => 0x400, "powder" => 0x800, "pulse" => 0x1000, "bullet" => 0x2000}
   CORROSION_TEST = "attacker.hasWorkingAbility(:CORROSION) && opponent.status==0"
   CORROSION_READS = [[CORROSION_TEST, -3, "class PokeBattle_Move_005"], [CORROSION_TEST, -19, "class PokeBattle_Move_005"],
                      [CORROSION_TEST, -3, "class PokeBattle_Move_006"], [CORROSION_TEST, -19, "class PokeBattle_Move_006"],
@@ -639,7 +641,8 @@ module ZOfficial
 
   def self.load_flags
     flagged = ZOfficialData::MOVE_FLAGS.map { |name, names| [MOVE_FLAG_BITS.fetch(name), names] }
-    [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES]].concat(flagged).each do |flag, names|
+    [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES],
+     [HIGH_CRITICAL_FLAG, ZOfficialData::HIGH_CRITICAL_MOVES]].concat(flagged).each do |flag, names|
       moves = {}
       names.each { |name| moves[constant(PBMoves, name)] = true }
       @flagged[flag] = moves

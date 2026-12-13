@@ -123,7 +123,11 @@ const moveFlags = {};
 for (const flag of JSON.parse(process.argv[4])) {
   moveFlags[flag] = flagged(dex.moves.all().filter((entry) => !entry.realMove), flag);
 }
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags}));
+const critical = dex.moves
+  .all()
+  .filter((entry) => entry.num > 0 && !entry.realMove && entry.critRatio > 1)
+  .map((entry) => ({name: entry.name, gen: entry.gen, critRatio: entry.critRatio}));
+process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -134,7 +138,19 @@ ABILITY_FLAGS = (
     "cantsuppress",
 )
 DURATION_MOVES = ("disable", "taunt", "encore")
-MOVE_FLAGS = ("protect", "reflectable", "snatch", "mirror", "powder")
+MOVE_FLAGS = (
+    "protect",
+    "reflectable",
+    "snatch",
+    "mirror",
+    "powder",
+    "bite",
+    "punch",
+    "sound",
+    "pulse",
+    "bullet",
+)
+HIGH_CRITICAL_RATIO = 2
 LAST_GENERATION = 7
 LAST_VERSION_GROUP = 18
 LETS_GO = "19"
@@ -1183,6 +1199,28 @@ def build_flagged(
         report(
             f"{len(move_flags[flag])} official moves flagged {flag}: {', '.join(move_flags[flag])}"
         )
+    ratios: dict[int, list[str]] = {}
+    for ratio in sorted({entry["critRatio"] for entry in showdown["critical"]}):
+        found, _ = flagged_symbols(
+            [entry for entry in showdown["critical"] if entry["critRatio"] == ratio],
+            z_moves,
+            official,
+            absent_moves,
+            unresolved,
+            renamed,
+        )
+        ratios[ratio] = [symbol for symbol in found if symbol in official]
+    unresolved += [
+        f"{symbol} (critRatio {ratio})"
+        for ratio, symbols in ratios.items()
+        if ratio != HIGH_CRITICAL_RATIO
+        for symbol in symbols
+    ]
+    high_critical = ratios.get(HIGH_CRITICAL_RATIO, [])
+    report(
+        f"{len(high_critical)} official moves with a high critical-hit ratio: "
+        f"{', '.join(high_critical)}"
+    )
     minimize, no_minimize = flagged_symbols(
         showdown["minimize"], z_moves, official, absent_moves, unresolved, renamed
     )
@@ -1291,6 +1329,7 @@ def build_flagged(
         "defrost_moves": defrost,
         "contact_moves": contact,
         "move_flags": move_flags,
+        "high_critical_moves": high_critical,
         "minimize_moves": minimize,
         "fail_mimic_moves": fail_mimic,
         "fail_encore_moves": fail_encore,
@@ -1393,6 +1432,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "defrost_moves": {json.dumps(data["defrost_moves"])},\n'
         f' "contact_moves": {json.dumps(data["contact_moves"])},\n'
         f' "move_flags": {json.dumps(data["move_flags"])},\n'
+        f' "high_critical_moves": {json.dumps(data["high_critical_moves"])},\n'
         f' "minimize_moves": {json.dumps(data["minimize_moves"])},\n'
         f' "fail_mimic_moves": {json.dumps(data["fail_mimic_moves"])},\n'
         f' "fail_encore_moves": {json.dumps(data["fail_encore_moves"])},\n'
