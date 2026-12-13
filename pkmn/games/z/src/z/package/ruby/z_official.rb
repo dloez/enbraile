@@ -41,7 +41,7 @@ module ZOfficial
   TERRAIN_BOOST = 6144
   CHARGE_BOOST = 8192
   SPORT_CUT = 1352
-  MINIMIZE_BOOST = 8192
+  MINIMIZE_DOUBLING = 2
   TERRAIN_POWERS = [[:ElectricTerrain, :ELECTRIC, TERRAIN_BOOST, true], [:GrassyTerrain, :GRASS, TERRAIN_BOOST, true],
                     [:MistyTerrain, :DRAGON, TERRAIN_HALF, false], [:PsychicTerrain, :PSYCHIC, TERRAIN_BOOST, true]]
   SPORTS = [[:WaterSport, :WaterSportField, :FIRE], [:MudSport, :MudSportField, :ELECTRIC]]
@@ -384,6 +384,16 @@ module ZOfficial
       !semi_invulnerable?(target)
   end
 
+  def self.terrain_halved(damagemult, battle, user, target)
+    return damagemult unless terrain_weakened?(battle, user, target)
+    ZAbilities.chained(damagemult, TERRAIN_HALF)
+  end
+
+  def self.trampled(move, target, finaldamagemult)
+    return finaldamagemult unless target.effects[PBEffects::Minimize] && move.tramplesMinimize?(2)
+    finaldamagemult * MINIMIZE_DOUBLING
+  end
+
   def self.round_raise(battle, user)
     raised = battle.pbPriority.find do |battler|
       !battler.equal?(user) && !battler.hasMovedThisRound? && battle.choices[battler.index][0] == 1 &&
@@ -479,14 +489,13 @@ module ZOfficial
     TERRAIN_POWERS.each_with_index do |terrain, index|
       _, terrain_type, modifier, own = terrain
       next unless held[3][index] > 0 && isConst?(type, PBTypes, terrain_type)
-      grounded = own ? !attacker.isAirborne? : !opponent.isAirborne?(attacker.hasMoldBreaker)
+      grounded = own ? !attacker.isAirborne? : !opponent.isAirborne?(attacker.hasMoldBreaker) && !semi_invulnerable?(opponent)
       chain = ZAbilities.chained(chain, modifier) if grounded
     end
     SPORTS.each_with_index do |sport, index|
       next unless isConst?(type, PBTypes, sport[2])
       chain = ZAbilities.chained(chain, SPORT_CUT) if held[1][index] || held[2][index] > 0
     end
-    chain = ZAbilities.chained(chain, MINIMIZE_BOOST) if held[4] && move.tramplesMinimize?(2)
     modified(power, chain)
   end
 
@@ -506,7 +515,7 @@ module ZOfficial
     SPORTS.each { |sport| battle.field.effects[PBEffects.const_get(sport[1])] = 0 }
     TERRAIN_POWERS.each { |terrain| battle.field.effects[PBEffects.const_get(terrain[0])] = 0 }
     opponent.effects[PBEffects::Minimize] = false
-    [users, sporting, sport_fields, terrains, minimized]
+    [users, sporting, sport_fields, terrains]
   end
 
   def self.power_unmasked
@@ -1036,15 +1045,22 @@ module ZOfficial
     [PokeBattle_Move_076, PokeBattle_Move_095].each do |move_class|
       move_class.class_eval do
         def pbBaseDamageMultiplier(damagemult, attacker, opponent)
-          damagemult = super
-          return damagemult unless ZOfficial.terrain_weakened?(@battle, attacker, opponent)
-          (damagemult * ZOfficial::TERRAIN_HALF + ZAbilities::MODIFIER_BASE / 2) / ZAbilities::MODIFIER_BASE
+          ZOfficial.terrain_halved(super, @battle, attacker, opponent)
         end
 
         def pbModifyDamage(damagemult, attacker, opponent)
           return damagemult unless ZOfficial.digging?(opponent)
           (damagemult * 2.0).round
         end
+      end
+    end
+    PokeBattle_Move_044.class_eval do
+      remove_method :pbModifyDamage
+
+      def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+        damagemult = super
+        return damagemult unless isConst?(@id, PBMoves, :BULLDOZE)
+        ZOfficial.terrain_halved(damagemult, @battle, attacker, opponent)
       end
     end
     [PokeBattle_Move_077, PokeBattle_Move_078].each do |move_class|

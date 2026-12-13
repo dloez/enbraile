@@ -26,28 +26,9 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
-
-From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z's 044 halves Bulldoze's final damage multiplier under Grassy Terrain against any target (`083:1839`); Showdown's Gen 7 `grassyterrain` halves its base power only against a grounded target that is not semi-invulnerable. Z's Misty Terrain halves a Dragon move against a semi-invulnerable target that is not airborne (`082:1106`); Showdown's does not. Z doubles the Minimize trampling moves' base power chain (`082:1114`); Showdown's `minimize` doubles the damage (`onSourceModifyDamage`) ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), rows "Bulldoze", "Misty Terrain", "Minimize").
-
-**Do:**
-- [ ] Move Bulldoze's halving to its `pbBaseDamageMultiplier` under `ZOfficial.terrain_weakened?`, as Earthquake's is.
-- [ ] Leave Misty Terrain's halving out against a semi-invulnerable target.
-- [ ] Move Minimize's ×2 from the base power chain to the final damage multiplier.
-- [ ] Add `z check abilities` cases, and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZOfficial.terrain_weakened?`, `ZOfficial.semi_invulnerable?`, the 076 and 095 overrides.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Chain the semi-invulnerable doublings in Showdown's order
 
-From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Whirlpool's and Surf's ×2 against Dive, the package's Earthquake's and Magnitude's against Dig, and the package's Gust's and Twister's against Fly (since "Play Gust's and Twister's doubling at Showdown's step", 2026-12-13), double the final damage multiplier after all of Z's own (`082:1540`); Showdown's `dive` and `dig` handlers have no priority and are sorted among the other final multipliers by the holder's speed (`comparePriority`, `sim/battle.ts:409`), so with Expert Belt and Life Orb the chain is 12778 or 12777 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), the paragraph "Compared on 2026-12-13").
+From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Whirlpool's and Surf's ×2 against Dive, the package's Earthquake's and Magnitude's against Dig, the package's Minimize trampling ×2 (since "Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step", 2026-12-13), and the package's Gust's and Twister's against Fly (since "Play Gust's and Twister's doubling at Showdown's step", 2026-12-13), double the final damage multiplier after all of Z's own (`082:1540`); Showdown's `dive` and `dig` handlers have no priority and are sorted among the other final multipliers by the holder's speed (`comparePriority`, `sim/battle.ts:409`), so with Expert Belt and Life Orb the chain is 12778 or 12777 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), the paragraph "Compared on 2026-12-13").
 
 **Do:**
 - [ ] Place the doubling in the final multiplier chain where Showdown's sort puts it against the attacker's item and the target's ability handlers, as item 48's chain is built.
@@ -61,7 +42,6 @@ From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Spor
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step
 
 ## Round the Attack and Defense multipliers as official Gen 7
 

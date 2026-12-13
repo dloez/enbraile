@@ -299,7 +299,7 @@ module ZAbilities
     end
 
     def pbModifyDamage(finaldamagemult, attacker, opponent)
-      finaldamagemult = super
+      finaldamagemult = ZOfficial.trampled(self, opponent, super)
       if attacker.effects[PBEffects::ParentalBond] == 1
         finaldamagemult = (finaldamagemult * ZAbilities::PARENTAL_BOND_SECOND_CUT).round
       end

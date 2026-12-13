@@ -491,6 +491,12 @@ MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_tec
 MOVE_GUST_DOUBLING = 2
 MOVE_GUST_POWER_FACTORS = {"bounce": 2, "technician": 1.5}
 MOVE_GUST_DAMAGE_DOUBLED = {"fly": "plain", "technician_fly": "technician"}
+MOVE_TERRAIN_HALF = 2048
+MOVE_WEAKENED_CASES = (
+    ("BULLDOZE", "GrassyTerrain", "DIG"),
+    ("DRAGONCLAW", "MistyTerrain", "BOUNCE"),
+    ("DRAGONCLAW", "MistyTerrain", "DIG"),
+)
 MOVE_POWER_MODIFIERS = {
     "MAGNET": 4915,
     "CHARGE": 8192,
@@ -5534,12 +5540,15 @@ results["MINIMIZE"] = {minimize_cases}.map do |move|
   made = steady.call(snorlax, strong)
   made.battlers[1].type1 = made.battlers[1].type2 = getConst(PBTypes, :PSYCHIC)
   plain = damage.call(made, 0, move, 1)
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.instance_variable_set(:@basedamage, chosen.basedamage * 2)
+  doubled = chosen.pbCalcDamage(made.battlers[0], made.battlers[1])
   made.battlers[1].effects[PBEffects::Minimize] = true
   minimized = damage.call(made, 0, move, 1)
   chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
   made.battlers[0].stages[PBStats::ACCURACY] = -6
   [move.to_s, plain, minimized, chosen.tramplesMinimize?(1), chosen.tramplesMinimize?(2),
-   chosen.pbAccuracyCheck(made.battlers[0], made.battlers[1])]
+   chosen.pbAccuracyCheck(made.battlers[0], made.battlers[1]), doubled]
 end
 probe = steady.call(snorlax, level)
 results["TRAMPLING"] = ZOfficialData::MOVES.map { |row| row[0] }.select do |name|
@@ -5745,6 +5754,25 @@ results["GUST"] = [:GUST, :TWISTER].map do |move|
     "technician_fly" => gust.call(move, :FLY, true),
     "technician_bounce" => gust.call(move, :BOUNCE, true)
   }]
+end
+weakening = steady.call(snorlax, strong)
+weaken = lambda do |move, field, charging, power|
+  weakening.field.effects[PBEffects.const_get(field)] = 5 if field
+  weakening.battlers[1].effects[PBEffects::TwoTurnAttack] = charging ? getConst(PBMoves, charging) : 0
+  chosen = PokeBattle_Move.pbFromPBMove(weakening, PBMove.new(getConst(PBMoves, move)))
+  chosen.instance_variable_set(:@basedamage, power) if power
+  dealt = chosen.pbCalcDamage(weakening.battlers[0], weakening.battlers[1])
+  weakening.field.effects[PBEffects.const_get(field)] = 0 if field
+  dealt
+end
+results["TERRAIN_WEAKENED"] = {weakened_cases}.map do |move, field, charging|
+  base = PokeBattle_Move.pbFromPBMove(weakening, PBMove.new(getConst(PBMoves, move))).basedamage
+  [move.to_s, base, {
+    "plain" => weaken.call(move, nil, nil, nil),
+    "terrain" => weaken.call(move, field, nil, nil),
+    "charging" => weaken.call(move, nil, charging, nil),
+    "charging_terrain" => weaken.call(move, field, charging, nil)
+  }, (1..base).map { |power| weaken.call(move, nil, nil, power) }]
 end
 powering = steady.call(snorlax, level)
 power_user = powering.battlers[0]
@@ -9633,15 +9661,26 @@ def check_move_nuzzle(result: CheckResult, read: dict[str, Any]) -> None:
 
 
 def check_move_minimize(result: CheckResult, read: dict[str, Any]) -> None:
-    for name, plain, minimized, accuracy, doubled, hit in read["MINIMIZE"]:
+    telling = []
+    for name, plain, minimized, accuracy, doubled, hit, power_doubled in read["MINIMIZE"]:
         trampling = name not in MOVE_MINIMIZE_CONTROLS
         factor = MOVE_MINIMIZE_FACTOR if trampling else 1
-        close = abs(minimized - plain * factor) <= plain * factor * ABILITY_DAMAGE_MARGIN
+        if trampling and power_doubled not in (plain, plain * factor):
+            telling.append(name)
         result.expect(
-            close and accuracy is trampling and doubled is trampling and hit is trampling,
-            f"Minimize against {name}: damage {plain} then {minimized} (expected x{factor}), "
-            f"tramples {accuracy} and {doubled}, hits at -6 accuracy {hit}",
+            minimized == plain * factor
+            and accuracy is trampling
+            and doubled is trampling
+            and hit is trampling,
+            f"Minimize against {name}: damage {plain} then {minimized} (expected x{factor} to the damage, "
+            f"{plain * factor}; doubling the power gives {power_doubled}), tramples {accuracy} and {doubled}, "
+            f"hits at -6 accuracy {hit}",
         )
+    result.expect(
+        bool(telling),
+        f"Minimize: trampling moves whose doubled power deals other than double damage {telling} "
+        f"(expected at least one, so the step is told apart)",
+    )
     official = {move["move"] for move in official_data()["moves"]}
     wanted = sorted(set(official_data()["minimize_moves"]) & official)
     got = sorted(read["TRAMPLING"])
@@ -9861,6 +9900,32 @@ def check_move_earthquake(result: CheckResult, read: dict[str, Any]) -> None:
         result.expect(
             abs(quake[key] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
             f"Earthquake {key}: damage {quake[key]} against {plain} plain (expected x{factor})",
+        )
+
+
+def weakened_cases() -> str:
+    rows = [
+        f'[:{move}, "{terrain}", :{charging}]' for move, terrain, charging in MOVE_WEAKENED_CASES
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
+def check_move_terrain_weakened(result: CheckResult, read: dict[str, Any]) -> None:
+    for (move, terrain, charging), (name, base, dealt, by_power) in zip(
+        MOVE_WEAKENED_CASES, read["TERRAIN_WEAKENED"], strict=True
+    ):
+        halved = modified(base, MOVE_TERRAIN_HALF)
+        wanted = by_power[halved - 1]
+        final = modified(dealt["plain"], MOVE_TERRAIN_HALF)
+        result.expect(
+            name == move and dealt["terrain"] == wanted and wanted != final,
+            f"{name} under {terrain}: damage {dealt['terrain']} against {dealt['plain']} plain (expected {wanted}, "
+            f"the damage at power {halved}, the halved base power; halving the damage would give {final})",
+        )
+        result.expect(
+            dealt["charging_terrain"] == dealt["charging"],
+            f"{name} under {terrain} at a target in {charging}: damage {dealt['charging_terrain']} against "
+            f"{dealt['charging']} without the terrain (expected no halving at a semi-invulnerable target)",
         )
 
 
@@ -11711,6 +11776,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{final_tie_cases}", final_tie_cases())
             .replace("{final_tie_top}", str(MOVE_FINAL_TIE_TOP_STAT))
             .replace("{power_cases}", power_cases())
+            .replace("{weakened_cases}", weakened_cases())
             .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
@@ -11909,6 +11975,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_ohko(result, read)
     check_move_earthquake(result, read)
     check_move_gust(result, read)
+    check_move_terrain_weakened(result, read)
     check_move_power_rounding(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
