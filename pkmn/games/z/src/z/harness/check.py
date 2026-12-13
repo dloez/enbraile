@@ -4745,6 +4745,29 @@ results["CALLED_PRIORITY"] = called_cases.map do |label, own, caller_move, move,
   end
   [label, stopped, lost.call(made, 1) + lost.call(made, 3), $z_check_log.dup]
 end
+bounced_cases = []
+[[:TAUNT, 1], [:GROWL, 1]].each do |move, target|
+  [:guard, :terrain, :DAZZLING, :QUEENLYMAJESTY].each do |blocker|
+    bounced_cases.push([move, target, blocker, :PRANKSTER, :MAGICBOUNCE, false])
+    bounced_cases.push([move, target, blocker, nil, :MAGICBOUNCE, false])
+    bounced_cases.push([move, target, blocker, :PRANKSTER, nil, true])
+    bounced_cases.push([move, target, blocker, nil, :PRANKSTER, true])
+  end
+end
+results["BOUNCED_PRIORITY"] = bounced_cases.map do |move, target, blocker, own, bouncer, coat|
+  made = steady.call(snorlax, level)
+  sender = made.battlers[0]
+  sender.ability = own ? ability.call(own) : 0
+  [1, 3].each { |index| made.battlers[index].ability = bouncer ? ability.call(bouncer) : 0 }
+  [1, 3].each { |index| made.battlers[index].effects[PBEffects::MagicCoat] = coat }
+  made.battlers[2].ability = blocker.is_a?(Symbol) && ![:guard, :terrain].include?(blocker) ? ability.call(blocker) : 0
+  sender.pbOwnSide.effects[PBEffects::QuickGuard] = blocker == :guard
+  made.field.effects[PBEffects::PsychicTerrain] = blocker == :terrain ? 5 : 0
+  fresh.call(made)
+  use.call(made, 0, move, target)
+  sent = [sender.effects[PBEffects::Taunt], sender.stages[PBStats::ATTACK], made.battlers[2].stages[PBStats::ATTACK]]
+  [move.to_s, blocker.to_s, own.to_s, bouncer.to_s, coat, own == :PRANKSTER, sent, $z_check_log.dup]
+end
 results
 """,
     """
@@ -8534,6 +8557,17 @@ def check_ability_priority(result: CheckResult, read: dict[str, Any]) -> None:
             (dealt == 0) == stopped,
             f"CALLED_PRIORITY {label}: the called move dealt {dealt}, "
             f"{'stopped' if stopped else 'let through'} by its caller's priority: {' / '.join(log)}",
+        )
+    for move, blocker, own, bouncer, coat, stopped, sent, log in read["BOUNCED_PRIORITY"]:
+        taunt, attack, partner = sent
+        landed = taunt > 0 if move == "TAUNT" else attack < 0 and partner < 0
+        quiet = taunt == 0 if move == "TAUNT" else attack == 0 and partner == 0
+        result.expect(
+            quiet if stopped else landed,
+            f"BOUNCED_PRIORITY {move} from a {own or 'plain'} sender, sent back by "
+            f"{'Magic Coat on a ' + (bouncer or 'plain') + ' foe' if coat else bouncer}, against {blocker} "
+            f"(Quick Guard on the sender's side, Psychic Terrain, or an ability on the sender's ally): the sender's Taunt, Attack stage and its ally's {sent}, "
+            f"{'stopped' if stopped else 'let through'} by the sender's priority: {' / '.join(log)}",
         )
 
 

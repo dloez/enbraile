@@ -842,8 +842,8 @@ module ZAbilities
     frame[2]
   end
 
-  def self.called_during(move, user)
-    called = called_priority(move, user)
+  def self.called_during(move, user, sender)
+    called = user.equal?(sender) ? called_priority(move, user) : priority(move, sender)
     return yield if called.nil?
     own = move.priority
     move.instance_variable_set(:@priority, called)
@@ -854,10 +854,10 @@ module ZAbilities
     end
   end
 
-  def self.dazzling_holder(move, user, target)
+  def self.dazzling_holder(move, user, target, sender)
     return nil if user.effects[PBEffects::TwoTurnAttack] > 0
     return nil unless user.pbIsOpposing?(target.index)
-    return nil if user.hasMoldBreaker || priority(move, user) <= 0
+    return nil if user.hasMoldBreaker || priority(move, sender) <= 0
     [target, target.pbPartner].find do |battler|
       battler.hasWorkingAbility(:DAZZLING) || battler.hasWorkingAbility(:QUEENLYMAJESTY)
     end
@@ -2385,7 +2385,7 @@ module ZAbilities
 
       alias_method :z_abilities_success_check, :pbSuccessCheck
       def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
-        holder = ZAbilities.dazzling_holder(thismove, user, target)
+        holder = ZAbilities.dazzling_holder(thismove, user, target, self)
         if holder
           @battle.pbDisplay("¡#{ZAbilities.ability_name(holder)} impidió el ataque!")
           PBDebug.log("[Movimiento falló] #{ZAbilities.ability_name(holder)} de #{holder.pbThis} bloqueó el ataque")
@@ -2393,7 +2393,7 @@ module ZAbilities
         end
         drowsy = thismove.function == 0xDE ? target : nil
         checked = ZAbilities.priority_held(user, target) do
-          ZAbilities.called_during(thismove, user) do
+          ZAbilities.called_during(thismove, user, self) do
             ZAbilities.wimp_quietly do
               ZAbilities.drowsy_during(drowsy) do
                 ZAbilities.absorbing(thismove, user, target, accuracy) do
