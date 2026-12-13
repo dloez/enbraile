@@ -302,7 +302,7 @@ module ZAbilities
       if opponent.hasWorkingAbility(:SHADOWSHIELD) && opponent.hp == opponent.totalhp
         finaldamagemult = (finaldamagemult * ZAbilities::SHADOW_SHIELD_CUT).round
       end
-      ZOfficial.veiled(self, attacker, opponent, finaldamagemult, @z_no_reflect)
+      ZOfficial.screened(self, attacker, opponent, finaldamagemult, @z_no_reflect)
     end
   end
 
@@ -1765,6 +1765,7 @@ module ZAbilities
     pending = @absorb
     return unless pending && pending[0].equal?(move) && pending[1].equal?(target)
     @absorb = nil
+    ZOfficial.shatter(move, target)
     throw(:z_absorbed, false) if absorb(move, type, user, target)
   end
 
@@ -2165,7 +2166,9 @@ module ZAbilities
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent, self]
         begin
-          ZAbilities.power_masked(self, attacker, opponent) { z_abilities_calc_damage(attacker, opponent, options) }
+          ZAbilities.power_masked(self, attacker, opponent) do
+            z_abilities_calc_damage(attacker, opponent, options | PokeBattle_Move::NOREFLECT)
+          end
         ensure
           ZAbilities.calc = previous
         end

@@ -906,6 +906,22 @@ MOVE_VEIL_DAMAGE_CASES = (
 )
 MOVE_VEIL_ROUNDS = (1, 2)
 MOVE_VEIL_BREAKERS = ("brick-break", "psychic-fangs")
+MOVE_SCREEN_DAMAGE_CASES = (
+    ("a physical move under Reflect", "BODYSLAM", 0, 1, "reflect", None, True),
+    ("a special move under Light Screen", "PSYCHIC", 0, 1, "lightscreen", None, True),
+    ("Reflect in a single battle", "BODYSLAM", 0, 1, "reflect", "single", True),
+    ("Light Screen in a single battle", "PSYCHIC", 0, 1, "lightscreen", "single", True),
+    ("a physical move under Light Screen", "BODYSLAM", 0, 1, "lightscreen", None, False),
+    ("a special move under Reflect", "PSYCHIC", 0, 1, "reflect", None, False),
+    ("a critical hit under Reflect", MOVE_VEIL_CRITICAL, 0, 1, "reflect", None, False),
+    ("an Infiltrator user under Reflect", "BODYSLAM", 0, 1, "reflect", "infiltrator", False),
+    ("Brick Break under Reflect", "BRICKBREAK", 0, 1, "reflect", None, False),
+    ("the target's ally under Reflect", "BODYSLAM", 2, 0, "reflect", None, True),
+    ("Reflect with the veil up", "BODYSLAM", 0, 1, "reflect", "veil", False),
+)
+MOVE_SCREEN_BREAKS = {"brick-break": "GHOST", "psychic-fangs": "DARK"}
+MOVE_SCREEN_BREAK_SETUPS = ("hit", "miss", "immune", "ally", "protect", "fly")
+MOVE_SCREEN_KEPT = ("protect", "fly")
 MOVE_SOURCE_STATS = ("ATTACK", "SPATK", "SPEED")
 MOVE_SOURCE_DROPS = {
     "STRENGTHSAP": ("ATTACK",),
@@ -6670,6 +6686,51 @@ results["AURORA_VEIL_BREAK"] = {veil_breakers}.map do |move|
   [move, made.sides.map { |side| side.z_aurora_veil }, lost.call(made, 1) > 0,
    $z_check_log.include?(ZOfficial::VEIL_BREAK_TEXTS[0])]
 end
+results["SCREEN_DAMAGE"] = {screen_damage_cases}.map do |name, move, user, target, screen, setup, reduced|
+  made = steady.call(snorlax, strong)
+  made.doublebattle = false if setup == "single"
+  made.battlers[user].ability = ability.call(:INFILTRATOR) if setup == "infiltrator"
+  side = made.battlers[target].pbOwnSide
+  side.z_aurora_veil = {veil_turns} if setup == "veil"
+  plain = damage.call(made, user, move.to_sym, target)
+  side.effects[screen == "reflect" ? PBEffects::Reflect : PBEffects::LightScreen] = {veil_screen}
+  screened = damage.call(made, user, move.to_sym, target)
+  [name, plain, screened, made.battlers[target].damagestate.critical]
+end
+confused = lambda { |made| PokeBattle_Confusion.new(made, nil).pbCalcDamage(made.battlers[0], made.battlers[0]) }
+confusion_battle = steady.call(snorlax, strong)
+confusion_plain = confused.call(confusion_battle)
+confusion_battle.sides[0].effects[PBEffects::Reflect] = {veil_screen}
+results["SCREEN_CONFUSION"] = [confusion_plain, confused.call(confusion_battle)]
+break_texts = ZOfficial::SCREEN_BREAK_TEXTS.flatten + ZOfficial::VEIL_BREAK_TEXTS
+broken = lambda do |made, move, target|
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.pp = -1
+  made.battlers[0].pbUseMove([1, -1, chosen, target], false)
+  lost.call(made, target)
+end
+results["SCREEN_BREAK"] = {screen_breaks}.map do |move, immune, setup|
+  target = setup == "ally" ? 2 : 1
+  made = steady.call(snorlax, level)
+  foe = made.battlers[target]
+  side = foe.pbOwnSide
+  side.effects[PBEffects::Reflect] = {veil_screen}
+  side.effects[PBEffects::LightScreen] = {veil_screen}
+  side.z_aurora_veil = {veil_turns}
+  case setup
+  when "miss" then made.battlers[0].stages[PBStats::ACCURACY] = -6
+  when "immune" then foe.type1 = foe.type2 = getConst(PBTypes, immune.to_sym)
+  when "protect" then foe.effects[PBEffects::Protect] = true
+  when "fly" then foe.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
+  end
+  hit = broken.call(made, move, target)
+  said = break_texts.map { |text| $z_check_log.index(text) }
+  left = [side.effects[PBEffects::Reflect], side.effects[PBEffects::LightScreen], side.z_aurora_veil]
+  log = $z_check_log.dup
+  foe.hp = foe.totalhp
+  plain = broken.call(made, move, target)
+  [move, setup, left, hit, plain, said, log]
+end
 results
 """,
     """
@@ -10406,6 +10467,25 @@ def veil_damage_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def screen_damage_cases() -> str:
+    rows = []
+    for name, move, user, target, screen, setup, reduced in MOVE_SCREEN_DAMAGE_CASES:
+        held = "nil" if setup is None else f'"{setup}"'
+        rows.append(
+            f'["{name}", "{move}", {user}, {target}, "{screen}", {held}, {str(reduced).lower()}]'
+        )
+    return "[" + ", ".join(rows) + "]"
+
+
+def screen_breaks() -> str:
+    rows = [
+        f'["{official_symbol(move)}", "{immune}", "{setup}"]'
+        for move, immune in MOVE_SCREEN_BREAKS.items()
+        for setup in MOVE_SCREEN_BREAK_SETUPS
+    ]
+    return "[" + ", ".join(rows) + "]"
+
+
 def veil_weakened(plain: int, modifier: int) -> int:
     return (2 * plain * modifier + MOVE_VEIL_BASE) // (2 * MOVE_VEIL_BASE)
 
@@ -10938,6 +11018,43 @@ def check_move_aurora_veil(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_screens(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, plain, screened, critical in read["SCREEN_DAMAGE"]:
+        _, move, _, _, _, setup, reduced = next(
+            case for case in MOVE_SCREEN_DAMAGE_CASES if case[0] == name
+        )
+        modifier = MOVE_VEIL_MODIFIERS["single" if setup == "single" else "double"]
+        wanted = veil_weakened(plain, modifier) if reduced else plain
+        result.expect(
+            screened == wanted and critical == (move == MOVE_VEIL_CRITICAL),
+            f"{name}: {plain} without the screen, {screened} with it "
+            f"(expected {wanted}{f', x{modifier}/{MOVE_VEIL_BASE}' if reduced else ', unweakened'}), "
+            f"critical {critical}",
+        )
+    plain, screened = read["SCREEN_CONFUSION"]
+    result.expect(
+        screened == plain,
+        f"a confused Pokémon hitting itself under Reflect: {plain} without it, {screened} with it "
+        f"(expected {plain}, unweakened)",
+    )
+    for move, setup, left, hit, plain, said, log in read["SCREEN_BREAK"]:
+        kept = setup in MOVE_SCREEN_KEPT
+        wanted_left = [MOVE_VEIL_SCREEN, MOVE_VEIL_SCREEN, MOVE_VEIL_TURNS] if kept else [0, 0, 0]
+        wanted_hit = plain if setup in ("hit", "ally") else 0
+        own = 1 if setup == "ally" else 0
+        shown = [said[own], said[2 + own], said[4 + own]]
+        others = [said[1 - own], said[3 - own], said[5 - own]]
+        if kept:
+            texts_right = shown == [None] * 3
+        else:
+            texts_right = None not in shown and shown == sorted(shown)
+        result.expect(
+            left == wanted_left and hit == wanted_hit and texts_right and others == [None] * 3,
+            f"{move} {setup}: Reflect, Light Screen and the veil left {left} (expected {wanted_left}), "
+            f"{hit} lost (expected {wanted_hit}), break texts at {said}; log {log}",
+        )
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -11066,6 +11183,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace(
                 "{veil_breakers}", ruby_names(official_symbol(name) for name in MOVE_VEIL_BREAKERS)
             )
+            .replace("{screen_damage_cases}", screen_damage_cases())
+            .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
             .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
             .replace("{parting_cases}", ruby_names(MOVE_PARTING_SETUPS))
@@ -11303,6 +11422,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_terrains(result, read)
     check_move_pledges(result, read)
     check_move_aurora_veil(result, read)
+    check_move_screens(result, read)
     check_move_stat_source(result, read)
     check_move_ground(result, read)
     check_move_stockpile(result, read)

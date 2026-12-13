@@ -107,13 +107,15 @@ module ZOfficial
                        ["pbWeather!=PBWeather::HEAVYRAIN", -2, "if sides[i].effects[PBEffects::SeaOfFire]>0 &&"]]
   VEIL_TURNS = 5
   VEIL_CLAY_TURNS = 8
-  VEIL_DOUBLE = 2732
-  VEIL_SINGLE = 2048
+  SCREEN_DOUBLE = 2732
+  SCREEN_SINGLE = 2048
   VEIL_SIDE_TEXTS = ["¡Velo Aurora subió la Defensa y Defensa Especial de tu equipo!",
                      "¡Velo Aurora subió la Defensa y Defensa Especial del equipo enemigo!"]
   VEIL_END_TEXTS = ["¡Los efectos de Velo Aurora de tu equipo se disiparon!",
                     "¡Los efectos de Velo Aurora del equipo enemigo se disiparon!"]
   VEIL_BREAK_TEXTS = ["¡Velo Aurora del equipo enemigo no funciona!", "¡Velo Aurora no funciona en tu equipo!"]
+  SCREEN_BREAK_TEXTS = [["¡Reflejo del equipo enemigo no funciona!", "¡Reflejo no funciona en tu equipo!"],
+                        ["¡Pantalla de Luz del equipo enemigo no funciona!", "¡Pantalla de Luz no funciona en tu equipo!"]]
   STAGE_MULTIPLIERS = [2, 2, 2, 2, 2, 2, 2, 3, 4, 5, 6, 7, 8]
   STAGE_DIVISORS = [8, 7, 6, 5, 4, 3, 2, 2, 2, 2, 2, 2, 2]
   STAGE_OFFSET = 6
@@ -1985,18 +1987,36 @@ module ZOfficial
     user.hasWorkingItem(:LIGHTCLAY) ? VEIL_CLAY_TURNS : VEIL_TURNS
   end
 
-  def self.veil_screened?(move, side)
+  def self.screen_up?(move, side)
     (side.effects[PBEffects::Reflect] > 0 && move.pbIsPhysical?(move.type)) ||
       (side.effects[PBEffects::LightScreen] > 0 && move.pbIsSpecial?(move.type))
   end
 
-  def self.veiled(move, attacker, opponent, finaldamagemult, no_reflect)
+  def self.screened(move, attacker, opponent, finaldamagemult, no_reflect)
     side = opponent.pbOwnSide
-    return finaldamagemult if side.z_aurora_veil <= 0 || attacker.equal?(opponent) || no_reflect
+    return finaldamagemult if attacker.equal?(opponent) || no_reflect
     return finaldamagemult if opponent.damagestate.critical || attacker.hasWorkingAbility(:INFILTRATOR)
-    return finaldamagemult if veil_screened?(move, side)
-    modifier = move.battle.doublebattle ? VEIL_DOUBLE : VEIL_SINGLE
+    return finaldamagemult unless side.z_aurora_veil > 0 || screen_up?(move, side)
+    modifier = move.battle.doublebattle ? SCREEN_DOUBLE : SCREEN_SINGLE
     (finaldamagemult * modifier / ZAbilities::MODIFIER_BASE.to_f).round
+  end
+
+  def self.shatter(move, target)
+    return unless move.is_a?(PokeBattle_Move_10A)
+    battle = move.battle
+    side = target.pbOwnSide
+    text = battle.pbIsOpposing?(target.index) ? 0 : 1
+    move.z_shattered = false
+    [PBEffects::Reflect, PBEffects::LightScreen].each_with_index do |effect, index|
+      next unless side.effects[effect] > 0
+      side.effects[effect] = 0
+      move.z_shattered = true
+      battle.pbDisplay(_INTL(SCREEN_BREAK_TEXTS[index][text]))
+    end
+    return unless side.z_aurora_veil > 0
+    side.z_aurora_veil = 0
+    move.z_shattered = true
+    battle.pbDisplay(_INTL(VEIL_BREAK_TEXTS[text]))
   end
 
   def self.veil_count_down(battle)
@@ -2030,21 +2050,21 @@ module ZOfficial
       end
     end
     PokeBattle_Move_10A.class_eval do
-      alias_method :z_official_veil_break, :pbEffect
-      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
-        ret = z_official_veil_break(attacker, opponent, hitnum, alltargets, showanimation)
-        side = attacker.pbOpposingSide
-        if side.z_aurora_veil > 0
-          side.z_aurora_veil = 0
-          @battle.pbDisplay(_INTL(ZOfficial::VEIL_BREAK_TEXTS[@battle.pbIsOpposing?(attacker.index) ? 1 : 0]))
-        end
-        ret
-      end
+      attr_accessor :z_shattered
 
-      alias_method :z_official_veil_animation, :pbShowAnimation
+      remove_method :pbEffect
+
       def pbShowAnimation(id, attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
-        hitnum = 1 if attacker.pbOpposingSide.z_aurora_veil > 0
-        z_official_veil_animation(id, attacker, opponent, hitnum, alltargets, showanimation)
+        hitnum = 1 if @z_shattered
+        @z_shattered = false
+        super(id, attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_shatter_success_check, :pbSuccessCheck
+      def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        thismove.z_shattered = false if thismove.is_a?(PokeBattle_Move_10A)
+        z_official_shatter_success_check(thismove, user, target, turneffects, accuracy)
       end
     end
     PokeBattle_Battle.class_eval do
