@@ -670,6 +670,15 @@ MOVE_CALLED_PAST = {
     "chosen_imprisoned": ("chosen", "imprisoned", "TACKLE", False, "porque está sellado"),
     "chosen_tormented": ("chosen", "tormented", "TACKLE", False, "debido al Tormento"),
     "chosen_taunted": ("chosen", "taunted", "AGILITY", False, "debido a la Mofa"),
+    "chosen_me_first_taunted": ("chosen", "taunted_foe_chose", "MEFIRST", True, None),
+    "chosen_torment_landed": ("chosen", "torment_landed", "TACKLE", True, None),
+    "chosen_torment_last_round": (
+        "chosen",
+        "torment_last_round",
+        "TACKLE",
+        False,
+        "debido al Tormento",
+    ),
 }
 MOVE_ASSIST_CONTROLS = (
     "RAZORWIND",
@@ -6239,6 +6248,20 @@ past_setups = {
     user.lastMoveUsed = getConst(PBMoves, move)
   end,
   "taunted" => lambda { |made, user, move| user.effects[PBEffects::Taunt] = 3 },
+  "taunted_foe_chose" => lambda do |made, user, move|
+    user.effects[PBEffects::Taunt] = 3
+    made.choices[1] = [1, 0, PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE))), 0]
+  end,
+  "torment_landed" => lambda do |made, user, move|
+    user.lastMoveUsed = getConst(PBMoves, move)
+    use.call(made, 1, :TORMENT, 0)
+  end,
+  "torment_last_round" => lambda do |made, user, move|
+    user.lastMoveUsed = getConst(PBMoves, move)
+    use.call(made, 1, :TORMENT, 0)
+    made.pbEndOfRoundPhase
+    made.instance_variable_set(:@turncount, made.turncount + 1)
+  end,
   "gravity" => lambda { |made, user, move| made.field.effects[PBEffects::Gravity] = 5 },
   "heal_block" => lambda { |made, user, move| user.effects[PBEffects::HealBlock] = 5 }
 }
@@ -6282,7 +6305,7 @@ past = lambda do |way, setup, move|
   when "chosen"
     past_setups[setup].call(made, user, move)
     $z_check_log = []
-    cast.call(made, 0, move, move == :TACKLE ? 1 : -1)
+    cast.call(made, 0, move, move == :AGILITY ? -1 : 1)
   end
   [past_through.call(made, user, move), $z_check_log.dup]
 end

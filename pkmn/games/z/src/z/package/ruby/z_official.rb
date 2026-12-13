@@ -476,13 +476,28 @@ module ZOfficial
     end
   end
 
-  def self.unchosen_during(user, turneffects)
-    return yield unless turneffects[PBEffects::SkipAccuracyCheck]
-    held = [[user, PBEffects::Torment, false]]
-    if ZAbilities.called?(user) || user.battle.futuresight
-      held.push([user, PBEffects::Taunt, 0], [user, PBEffects::Disable, 0])
-      [user.pbOpposing1, user.pbOpposing2].each { |foe| held.push([foe, PBEffects::Imprison, false]) }
+  def self.torment_landed(battle, target)
+    target.z_official_tormented = battle.turncount
+  end
+
+  def self.unchosen_held(user, move, turneffects)
+    held = []
+    if turneffects[PBEffects::SkipAccuracyCheck]
+      held.push([user, PBEffects::Torment, false])
+      if ZAbilities.called?(user) || user.battle.futuresight
+        held.push([user, PBEffects::Taunt, 0], [user, PBEffects::Disable, 0])
+        [user.pbOpposing1, user.pbOpposing2].each { |foe| held.push([foe, PBEffects::Imprison, false]) }
+      end
+    else
+      held.push([user, PBEffects::Taunt, 0]) if move.function == ME_FIRST
+      held.push([user, PBEffects::Torment, false]) if user.z_official_tormented == user.battle.turncount
     end
+    held
+  end
+
+  def self.unchosen_during(user, move, turneffects)
+    held = unchosen_held(user, move, turneffects)
+    return yield if held.empty?
     kept = held.map { |entry| entry[0].effects[entry[1]] }
     held.each { |entry| entry[0].effects[entry[1]] = entry[2] }
     begin
@@ -1427,8 +1442,18 @@ module ZOfficial
   def self.install_call_hooks
     PokeBattle_Battler.class_eval do
       alias_method :z_official_unchosen_try, :pbTryUseMove
+      attr_accessor :z_official_tormented
+
       def pbTryUseMove(choice, thismove, turneffects)
-        ZOfficial.unchosen_during(self, turneffects) { z_official_unchosen_try(choice, thismove, turneffects) }
+        ZOfficial.unchosen_during(self, thismove, turneffects) { z_official_unchosen_try(choice, thismove, turneffects) }
+      end
+    end
+    PokeBattle_Move_0B7.class_eval do
+      alias_method :z_official_torment, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        result = z_official_torment(attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.torment_landed(@battle, opponent) if result == 0
+        result
       end
     end
     PokeBattle_Move_0B9.class_eval do
