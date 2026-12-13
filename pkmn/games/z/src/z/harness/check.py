@@ -5823,6 +5823,10 @@ results["SEMI_DOUBLING"] = {semi_doubling_cases}.map do |move, species, state, h
   [move, state, held[0], speeds, plain, final.call, [user.pbSpeed, target.pbSpeed, target.pbPartner.pbSpeed]]
 end
 weakening = steady.call(snorlax, strong)
+weakening.battlers[0].attack = {power_attack}
+weakening.battlers[0].spatk = {power_attack}
+weakening.battlers[1].defense = {power_defense}
+weakening.battlers[1].spdef = {power_defense}
 weaken = lambda do |move, field, charging, power|
   weakening.field.effects[PBEffects.const_get(field)] = 5 if field
   weakening.battlers[1].effects[PBEffects::TwoTurnAttack] = charging ? getConst(PBMoves, charging) : 0
