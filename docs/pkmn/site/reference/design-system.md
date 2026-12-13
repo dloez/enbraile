@@ -110,6 +110,30 @@ Scales of one hue are built with opacity on the token (`bg-chart-2/10`, `/15`, `
 
 `scene-night-*` and `scene-route-*`, in `src/index.css`, are the colours of the two series scenes, used by `SceneArt` as `var(--scene-…)` fills and, for the ground, title shadow, chips and game box over a scene, through `SCENE_LOOK` (`bg-scene-night-panel`, `text-scene-night-sparkle`…). Night: five sky bands `sky-1`–`sky-5` (`#0d1430`…`#223262`), `star` (`var(--white)`), `star-dim`, `sparkle`, `moon`, `crater`, the `far` and `near` hills, `window` (`var(--yellow)`) and `lamp` (`var(--orange)`), plus `shadow` (the title's drop), `panel` (`rgba(10,16,38,0.8)`), `panel-edge` and `panel-sub`. Route: four sky bands `sky-1`–`sky-4`, `cloud` (`var(--white)`), `cloud-shade`, `hills`, `grass`, `grass-hi`, `tree`, `tree-hi`, `tree-shade`, `trunk`, `path`, `path-hi`, `path-edge`, the flowers (`flower` white, `flower-red` `var(--coral)`, `flower-heart` `var(--yellow)`), `panel` (`rgba(255,255,255,0.88)`) and `panel-sub` (`var(--ink)`). They are used only over a scene.
 
+### Feed
+
+The feed's colours (`src/feed/`, [The pkmn Site → Feed](../explanation/site.md#feed)), from `feed.dc.html`. Each post's banner is drawn on its kind's scene: `feed-<scene>-1` to `-4` its sky bands, top down (three for `black`), `-ground` the ground strip, `-edge` its top line and `-shadow` the title's drop, used as `var(--feed-…)` by `Backdrop` in `src/feed/art.tsx`.
+
+| Scene | Kind | Bands | `ground`, `edge`, `shadow` |
+|-------|------|-------|----------------------------|
+| `day` | Capture | `#0e2a22`, `#123528`, `#17402f`, `#1c4c37` | `#1f5a3a`, `var(--scene-route-tree-hi)`, `#061a12` |
+| `grave` | Death | `#120f1c`, `#1a1626`, `#231a2e`, `#2c2038` | `#1d2a22`, `#2f5a34`, `#05040a` |
+| `dusk` | Shiny | `#2a2140`, `#3a2c52`, `#4a3a5c`, `#5a4466` | `#241c36`, `var(--trophy-rim)`, `#10081e` |
+| `gym` | Gym | `#0e2648`, `#12305a`, `#18407a`, `#1f5296` | `#0a1a36`, `var(--cyan)`, `#06122a` |
+| `mega` | Mega Stone | `#22153c`, `#2a1a4a`, `#3a2466`, `#4b2f80` | `#1a0f30`, `var(--try)`, `#0e0820` |
+| `black` | Blackout | `var(--mult-0)`, `var(--ink)`, `#141a26` | `var(--background)`, `var(--cell)`, `#05070b` |
+
+| Token | Value | Role |
+|-------|-------|------|
+| `feed-death-rim`, `feed-gym-rim`, `feed-mega-rim` | `#6b3a3a`, `#2f6f86`, `#5d4a8a` | A death's, gym's and Mega Stone's post border; a capture's and a blackout's are `border`, a shiny's `trophy-rim`. `feed-death-rim` also borders a death's count box |
+| `feed-panel` | `rgba(10,16,38,0.86)` | The boxes over a banner (Level, Met at…) and the blackout's ball row |
+| `feed-panel-edge`, `feed-panel-sub` | `var(--scene-night-panel-edge)`, `var(--scene-night-panel-sub)` | A banner box's border and label |
+| `feed-mega-glow` | `#6a46a8` | The owned Mega Stone's aura, inside `feed-mega-3` and `feed-mega-4` |
+| `feed-mega-edge` | `#e6dcff` | The outline around an owned Mega Evolution's sprite |
+| `feed-stone` | `#2c2440` | The gravestones on a death's banner, crossed in `feed-grave-2` |
+
+Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`. The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a sprite marked `.feed-hop` and a trainer's face in the strip (`.feed-story` around `.feed-face`) hop on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those three only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
+
 ### Pixel art
 
 `pixel-rim` `#4a5470` and `pixel-red` `#e3403a` (the Poké Ball's outline and top), `pixel-case` `#3a4150` and `pixel-notch` `#2c3240` (the cartridge), used only by `PixelIcon`, beside `white`, `red` and `yellow`.

@@ -6,6 +6,7 @@ import { adminRoutes } from "./admin-routes.js";
 import { adminSeries } from "./admin-series.js";
 import { compressAnswers } from "./compress.js";
 import { db } from "./db.js";
+import { feed } from "./feed.js";
 import { games } from "./games.js";
 import { HomeUnavailable } from "./home.js";
 import { itemIconRoutes } from "./item-icons.js";
@@ -62,6 +63,7 @@ app.post("/join", async (c) => {
   return c.json({ ok: true });
 });
 
+app.route("/feed", feed);
 app.route("/games", games);
 app.route("/item-icons", itemIconRoutes);
 app.route("/players", players);

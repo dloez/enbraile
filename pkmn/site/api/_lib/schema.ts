@@ -11,6 +11,7 @@ import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
+import { FEED_KINDS, REACTIONS } from "../../shared/feed.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -622,4 +623,37 @@ export const quizVote = sqliteTable(
     votedAt: stamp("voted_at").notNull().default(now),
   },
   (table) => [primaryKey({ columns: [table.sessionId, table.userId, table.poll] })],
+);
+
+export const seriesEvent = sqliteTable(
+  "series_event",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id")
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: FEED_KINDS }).notNull(),
+    at: stamp("at").notNull(),
+    data: json<unknown>("data").notNull(),
+    createdAt: stamp("created_at").notNull().default(now),
+  },
+  (table) => [index("series_event_series_id_idx").on(table.seriesId, table.at), index("series_event_user_id_idx").on(table.userId), oneOf("series_event_kind", table.kind, FEED_KINDS)],
+);
+
+export const feedReaction = sqliteTable(
+  "feed_reaction",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => seriesEvent.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    glyph: text("glyph", { enum: REACTIONS }).notNull(),
+    reactedAt: stamp("reacted_at").notNull().default(now),
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.userId] }), oneOf("feed_reaction_glyph", table.glyph, REACTIONS)],
 );

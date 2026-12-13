@@ -1,0 +1,557 @@
+import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Dex } from "@pkmn/dex";
+import { Icons, Sprites } from "@pkmn/img";
+import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { MiniSeta, Mint } from "@/components/pc/bag";
+import { cn } from "@/lib/utils";
+import { dexName, typeLabel } from "../../shared/dex-text";
+import { REACTIONS, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
+import { messages } from "../../shared/i18n";
+import { BadgeArt, Backdrop, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
+
+function ordinalEn(n: number): string {
+  const tens = n % 100;
+  return n + (tens > 10 && tens < 14 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th");
+}
+
+const t = messages({
+  en: {
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout" } satisfies Record<FeedKind, string>,
+    caught: (species: string) => `caught a ${species}`,
+    caughtMany: (n: number) => `caught ${n} Pokémon`,
+    lost: (species: string) => `lost a ${species}`,
+    foundShiny: "found a shiny",
+    beat: (badge: number) => `beat Gym ${badge}`,
+    gotStone: "got a Mega Stone",
+    blackedOut: "blacked out",
+    newCatch: "New catch",
+    newCatches: (n: number) => `${n} new catches`,
+    level: "Level",
+    metAt: "Met at",
+    pc: "PC",
+    pcNo: (n: number) => `No. ${n}`,
+    inMemory: "In memory",
+    lv: (n: number) => `Lv ${n}`,
+    fellTo: "Fell to",
+    where: "Where",
+    deaths: (name: string) => `${name}'s deaths`,
+    shinyKick: "Shiny!",
+    shinyAlt: (species: string) => `Shiny ${species}`,
+    nthShiny: (n: number) => `${ordinalEn(n)} shiny`,
+    badge: (n: number) => `Badge ${n}`,
+    cleared: (n: number) => `Gym ${n} cleared`,
+    reward: "Reward",
+    team: "The team",
+    stoneKick: "Mega Stone",
+    lets: (species: string) => `Lets ${species} Mega Evolve`,
+    noneYet: (name: string, species: string) => `${name} has no ${species} yet`,
+    foundOn: "Found on",
+    inPc: "In the PC",
+    notCaught: "Not caught",
+    mega: (species: string) => `Mega ${species}`,
+    blackoutKick: "Blackout",
+    whitedOut: (name: string) => `${name} whited out!`,
+    blackouts: "Blackouts",
+    nthBlackout: (n: number) => `${ordinalEn(n)} of the run`,
+    fainted: (species: string) => `${species}, fainted`,
+    alsoCaught: "Also caught",
+    more: (n: number) => `+${n} more`,
+    less: "Show less",
+    reactionNames: { "🔥": "Fire", "👏": "Clap", "😂": "Laugh", "😭": "Cry", "💀": "Skull", "✨": "Sparkles" } satisfies Record<Reaction, string>,
+    pick: "Pick a reaction",
+    add: "Add a reaction",
+    first: "Be the first to react",
+    you: "You",
+    others: (n: number) => (n === 1 ? "1 other" : `${n} others`),
+    and: "and",
+  },
+  es: {
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota" },
+    caught: (species: string) => `capturó a ${species}`,
+    caughtMany: (n: number) => `capturó ${n} Pokémon`,
+    lost: (species: string) => `perdió a ${species}`,
+    foundShiny: "encontró un shiny",
+    beat: (badge: number) => `venció al Gimnasio ${badge}`,
+    gotStone: "consiguió una Megapiedra",
+    blackedOut: "se quedó sin Pokémon",
+    newCatch: "Nueva captura",
+    newCatches: (n: number) => `${n} capturas nuevas`,
+    level: "Nivel",
+    metAt: "Capturado en",
+    pc: "PC",
+    pcNo: (n: number) => `N.º ${n}`,
+    inMemory: "En memoria",
+    lv: (n: number) => `Nv ${n}`,
+    fellTo: "Cayó ante",
+    where: "Dónde",
+    deaths: (name: string) => `Muertes de ${name}`,
+    shinyKick: "¡Shiny!",
+    shinyAlt: (species: string) => `${species} shiny`,
+    nthShiny: (n: number) => `${n}.º shiny`,
+    badge: (n: number) => `Medalla ${n}`,
+    cleared: (n: number) => `Gimnasio ${n} superado`,
+    reward: "Premio",
+    team: "El equipo",
+    stoneKick: "Megapiedra",
+    lets: (species: string) => `Permite megaevolucionar a ${species}`,
+    noneYet: (name: string, species: string) => `${name} aún no tiene ${species}`,
+    foundOn: "Encontrada en",
+    inPc: "En el PC",
+    notCaught: "Sin capturar",
+    mega: (species: string) => `Mega-${species}`,
+    blackoutKick: "Derrota",
+    whitedOut: (name: string) => `¡${name} se quedó sin Pokémon!`,
+    blackouts: "Derrotas",
+    nthBlackout: (n: number) => `${n}.ª de la partida`,
+    fainted: (species: string) => `${species}, debilitado`,
+    alsoCaught: "También capturó",
+    more: (n: number) => `+${n} más`,
+    less: "Ver menos",
+    reactionNames: { "🔥": "Fuego", "👏": "Aplauso", "😂": "Risa", "😭": "Llanto", "💀": "Calavera", "✨": "Destellos" },
+    pick: "Elige una reacción",
+    add: "Añadir una reacción",
+    first: "Sé el primero en reaccionar",
+    you: "Tú",
+    others: (n: number) => (n === 1 ? "1 más" : `${n} más`),
+    and: "y",
+  },
+});
+
+const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: FeedScene }> = {
+  capture: { rim: "border-border", ink: "text-green", kick: "bg-green", scene: "day" },
+  death: { rim: "border-feed-death-rim", ink: "text-stat-up", kick: "bg-destructive", scene: "grave" },
+  shiny: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
+  gym: { rim: "border-feed-gym-rim", ink: "text-cyan", kick: "bg-cyan", scene: "gym" },
+  mega: { rim: "border-feed-mega-rim", ink: "text-try", kick: "bg-try", scene: "mega" },
+  blackout: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
+};
+
+function sprite(species: string, shiny = false): string {
+  return Sprites.getPokemon(species, { gen: "gen5", shiny }).url;
+}
+
+function itemName(name: string): string {
+  return dexName("items", Dex.items.get(name).id, name);
+}
+
+function ItemSprite({ name }: { name: string }) {
+  if (name === "Mini Seta")
+    return (
+      <span role="img" aria-label={name} title={name} className="grid size-11 place-items-center">
+        <MiniSeta className="size-9" />
+      </span>
+    );
+  if (name.endsWith(" Mint"))
+    return (
+      <span role="img" aria-label={itemName(name)} title={itemName(name)} className="grid size-11 place-items-center">
+        <Mint className="size-9" />
+      </span>
+    );
+  const item = Dex.items.get(name);
+  if (!item.exists) return null;
+  const icon = Icons.getItem(item.name);
+  return (
+    <span role="img" aria-label={itemName(name)} title={itemName(name)} className="grid size-11 place-items-center">
+      <span aria-hidden="true" className="block size-6 scale-[1.8] [image-rendering:pixelated]" style={{ background: `url(${icon.url}) no-repeat ${icon.left}px ${icon.top}px` }} />
+    </span>
+  );
+}
+
+function megaOf(stone: string, species: string): string {
+  const evolves = Dex.items.get(stone).megaStone;
+  return (evolves && Object.values(evolves)[0]) || `${species}-Mega`;
+}
+
+function typesOf(species: string): string[] {
+  const entry = Dex.species.get(species);
+  return entry.exists ? [...entry.types] : [];
+}
+
+function Box({ label, line = "border-feed-panel-edge", children }: { label: string; line?: string; children: ReactNode }) {
+  return (
+    <span className={cn("flex flex-col gap-0.5 rounded-xl border-3 bg-feed-panel px-3 pt-2 pb-2.25 text-left", line)}>
+      <span className="font-heading text-lg leading-none text-feed-panel-sub">{label}</span>
+      {children}
+    </span>
+  );
+}
+
+function BoxText({ className, children }: { className?: string; children: ReactNode }) {
+  return <span className={cn("font-heading text-2xl leading-[0.95] whitespace-nowrap text-white", className)}>{children}</span>;
+}
+
+function Lifted({ src, alt, className, imgClass, children }: { src: string; alt: string; className?: string; imgClass?: string; children?: ReactNode }) {
+  return (
+    <span className={cn("feed-hop relative size-37.5 sm:size-47.5", className)}>
+      {children}
+      <span aria-hidden="true" className="absolute inset-x-[14%] bottom-[6%] h-[12%] rounded-[50%] bg-edge" />
+      <img src={src} alt={alt} className={cn("relative block size-full object-contain [image-rendering:pixelated]", imgClass)} />
+    </span>
+  );
+}
+
+function Banner({ post }: { post: FeedPost }) {
+  const { event } = post;
+  const look = LOOK[event.kind];
+  const name = post.player.name;
+  let visual: ReactNode = null;
+  let kicker = "";
+  let title = "";
+  let sub = "";
+  let types: string[] = [];
+  let boxes: ReactNode = null;
+  let sparks: string | undefined;
+  if (event.kind === "capture") {
+    const d = event.data;
+    visual = <Lifted src={sprite(d.species)} alt={d.species} />;
+    kicker = post.also.length ? t.newCatches(post.also.length + 1) : t.newCatch;
+    title = d.nickname;
+    sub = d.species;
+    types = typesOf(d.species);
+    boxes = (
+      <>
+        <Box label={t.level}>
+          <BoxText>{d.level}</BoxText>
+        </Box>
+        <Box label={t.metAt}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        {d.pc !== null && (
+          <Box label={t.pc}>
+            <BoxText>{t.pcNo(d.pc)}</BoxText>
+          </Box>
+        )}
+      </>
+    );
+  } else if (event.kind === "death") {
+    const d = event.data;
+    visual = <Lifted src={sprite(d.species)} alt={d.species} className="animate-[feed-bob_1.2s_steps(2)_infinite_alternate]" imgClass="opacity-55 grayscale brightness-125" />;
+    kicker = t.inMemory;
+    title = d.nickname;
+    sub = `${d.species} · ${t.lv(d.level)}`;
+    boxes = (
+      <>
+        <Box label={t.fellTo}>
+          <BoxText>{d.foe}</BoxText>
+        </Box>
+        <Box label={t.where}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        {post.nth !== null && (
+          <Box label={t.deaths(name)} line="border-feed-death-rim">
+            <BoxText className="text-stat-up">{post.nth}</BoxText>
+          </Box>
+        )}
+      </>
+    );
+  } else if (event.kind === "shiny") {
+    const d = event.data;
+    visual = (
+      <Lifted src={sprite(d.species, true)} alt={t.shinyAlt(d.species)}>
+        <Halo />
+      </Lifted>
+    );
+    kicker = t.shinyKick;
+    title = d.species;
+    boxes = (
+      <>
+        <Box label={t.metAt}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        {post.nth !== null && (
+          <Box label={post.series.name} line="border-trophy-rim">
+            <BoxText className="text-yellow">{t.nthShiny(post.nth)}</BoxText>
+          </Box>
+        )}
+      </>
+    );
+  } else if (event.kind === "gym") {
+    const d = event.data;
+    visual = <BadgeArt className="size-27.5 animate-feed-bob sm:size-35" />;
+    kicker = t.badge(d.badge);
+    title = t.cleared(d.badge);
+    boxes = (
+      <>
+        {d.rewards.length > 0 && (
+          <Box label={t.reward}>
+            <span className="flex flex-wrap gap-1.5">
+              {d.rewards.map((reward, i) =>
+                Dex.items.get(reward).exists || reward === "Mini Seta" || reward.endsWith(" Mint") ? <ItemSprite key={i} name={reward} /> : <BoxText key={i}>{itemName(reward)}</BoxText>,
+              )}
+            </span>
+          </Box>
+        )}
+        {d.team.length > 0 && (
+          <Box label={t.team}>
+            <span className="flex gap-0.5">
+              {d.team.map((species, i) => (
+                <img key={i} src={sprite(species)} alt={species} className="block size-9 object-contain [image-rendering:pixelated] sm:size-11" />
+              ))}
+            </span>
+          </Box>
+        )}
+      </>
+    );
+  } else if (event.kind === "mega") {
+    const d = event.data;
+    const icon = Dex.items.get(d.stone).exists ? Icons.getItem(Dex.items.get(d.stone).name) : null;
+    visual = (
+      <span className="relative grid size-45 place-items-center sm:size-55">
+        {d.owned && <MegaGlow className="absolute inset-0 size-full animate-feed-glow" />}
+        <img
+          src={sprite(megaOf(d.stone, d.species))}
+          alt={t.mega(d.species)}
+          className={cn("relative block size-30 object-contain [image-rendering:pixelated] sm:size-37.5", d.owned ? "[filter:drop-shadow(2px_0_0_var(--feed-mega-edge))_drop-shadow(-2px_0_0_var(--feed-mega-edge))_drop-shadow(0_2px_0_var(--feed-mega-edge))_drop-shadow(0_-2px_0_var(--feed-mega-edge))]" : "grayscale brightness-[0.55]")}
+        />
+        {icon && (
+          <span role="img" aria-label={itemName(d.stone)} className="absolute top-0 left-0 z-2 grid size-14 animate-[feed-bob_0.7s_steps(2)_infinite_alternate] place-items-center sm:size-16">
+            <span aria-hidden="true" className="block size-6 scale-[2.4] [image-rendering:pixelated]" style={{ background: `url(${icon.url}) no-repeat ${icon.left}px ${icon.top}px` }} />
+          </span>
+        )}
+      </span>
+    );
+    kicker = t.stoneKick;
+    title = itemName(d.stone);
+    sub = d.owned ? t.lets(d.species) : t.noneYet(name, d.species);
+    sparks = d.owned ? "var(--try)" : undefined;
+    boxes = (
+      <>
+        <Box label={t.foundOn}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        <Box label={d.species}>
+          <BoxText className={d.owned ? "text-green" : "text-muted-foreground"}>{d.owned ? t.inPc : t.notCaught}</BoxText>
+        </Box>
+      </>
+    );
+  } else {
+    const d = event.data;
+    const ball = Icons.getItem("Poke Ball");
+    visual = (
+      <span className="flex flex-col items-center gap-2.5">
+        <span className="grid grid-cols-3 gap-1">
+          {d.party.map((species, i) => (
+            <img
+              key={i}
+              src={sprite(species)}
+              alt={t.fainted(species)}
+              className="block size-14 object-contain [image-rendering:pixelated] sm:size-17"
+              style={{ animation: `feed-faint 6s steps(1) ${i * 0.45}s infinite` }}
+            />
+          ))}
+        </span>
+        <span aria-hidden="true" className="flex gap-1 rounded-full bg-feed-panel px-2 py-1">
+          {d.party.map((_, i) => (
+            <span key={i} className="grid size-6.5 place-items-center" style={{ animation: `feed-ballfaint 6s steps(1) ${i * 0.45}s infinite` }}>
+              <span className="block size-6 [image-rendering:pixelated]" style={{ background: `url(${ball.url}) no-repeat ${ball.left}px ${ball.top}px` }} />
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+    kicker = t.blackoutKick;
+    title = t.whitedOut(name);
+    boxes = (
+      <>
+        <Box label={t.where}>
+          <BoxText>{d.where}</BoxText>
+        </Box>
+        {post.nth !== null && (
+          <Box label={t.blackouts}>
+            <BoxText>{t.nthBlackout(post.nth)}</BoxText>
+          </Box>
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="relative mx-3 overflow-hidden rounded-2xl border-4 border-cell bg-ink sm:mx-4.5">
+      <Backdrop scene={look.scene} sparks={sparks} />
+      <div className="relative flex flex-col flex-wrap items-center gap-3 px-3.5 py-4.5 sm:min-h-62.5 sm:flex-row sm:gap-7 sm:px-7 sm:py-5.5">
+        <div className="flex flex-none items-end justify-center gap-2.5 sm:w-57.5">{visual}</div>
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
+          <Kicker className={look.kick}>{kicker}</Kicker>
+          <span className="font-heading text-5xl leading-[0.85] text-white sm:text-6xl" style={{ textShadow: sceneShadow(look.scene) }}>
+            {title}
+          </span>
+          {(sub || types.length > 0) && (
+            <span className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 sm:justify-start">
+              {sub && <span className="text-base font-extrabold text-white [text-shadow:0_2px_0_var(--ink)]">{sub}</span>}
+              {types.map((type) => (
+                <span key={type} className="rounded-md border-2 border-ink px-2.25 pb-px font-heading text-lg leading-[1.15] text-white" style={{ background: `var(--type-${type.toLowerCase()})` }}>
+                  {typeLabel(type)}
+                </span>
+              ))}
+            </span>
+          )}
+          <span className="mt-1 flex flex-wrap justify-center gap-2 sm:justify-start">{boxes}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AlsoCaught({ also }: { also: CaptureData[] }) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? also : also.slice(0, 3);
+  return (
+    <div className="mx-3 mt-3 flex flex-col gap-1 rounded-[14px] bg-box px-3 pt-2.5 pb-2 sm:mx-4.5">
+      <span className="px-1 pb-0.5 font-heading text-xl leading-none text-muted-foreground">{t.alsoCaught}</span>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+        {shown.map((mon, i) => (
+          <li key={i} className="flex min-h-12 items-center gap-2.5 px-1">
+            <img src={sprite(mon.species)} alt={mon.species} className="feed-hop block size-12 flex-none object-contain [image-rendering:pixelated]" />
+            <span className="flex min-w-0 flex-1 flex-col leading-[1.15]">
+              <span className="truncate font-heading text-2xl text-white">{mon.nickname}</span>
+              <span className="truncate text-[0.8125rem] font-bold text-muted-foreground">
+                {mon.species} · {mon.map}
+              </span>
+            </span>
+            <span className="flex-none font-heading text-2xl text-subtle">{t.lv(mon.level)}</span>
+          </li>
+        ))}
+      </ul>
+      {also.length > 3 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="h-11 cursor-pointer self-start rounded-[10px] px-3 pb-0.5 font-heading text-2xl text-primary outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {open ? t.less : t.more(also.length - 3)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function whoLine(post: FeedPost): string {
+  const total = post.reactions.reduce((sum, r) => sum + r.count, 0);
+  const others = total - (post.mine ? 1 : 0);
+  const names = post.by.slice(0, Math.min(post.mine ? 1 : 2, others));
+  const rest = others - names.length;
+  const head = [...(post.mine ? [t.you] : []), ...names].join(", ");
+  return rest > 0 ? `${head} ${t.and} ${t.others(rest)}` : head;
+}
+
+function Reactions({ post, onReact }: { post: FeedPost; onReact: (glyph: Reaction | null) => void }) {
+  const [picking, setPicking] = useState(false);
+  const total = post.reactions.reduce((sum, r) => sum + r.count, 0);
+  const pick = (glyph: Reaction) => {
+    setPicking(false);
+    onReact(post.mine === glyph ? null : glyph);
+  };
+  return (
+    <div className="relative flex flex-wrap items-center gap-2 p-3.5 sm:px-4.5 sm:py-4">
+      {picking && (
+        <span
+          role="group"
+          aria-label={t.pick}
+          className="absolute bottom-full left-2.5 z-5 -mb-1 flex items-center gap-0.5 rounded-full border-3 border-cell-hi bg-ink p-1 shadow-[0_6px_0_var(--edge)] sm:left-3.5"
+        >
+          {REACTIONS.map((glyph) => (
+            <button
+              key={glyph}
+              type="button"
+              aria-label={t.reactionNames[glyph]}
+              aria-pressed={post.mine === glyph}
+              onClick={() => pick(glyph)}
+              className={cn(
+                "feed-chip size-12 flex-none cursor-pointer rounded-full text-[1.625rem] leading-none outline-none hover:-translate-y-0.75 hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50",
+                post.mine === glyph && "bg-cell",
+              )}
+            >
+              {glyph}
+            </button>
+          ))}
+        </span>
+      )}
+      {post.reactions.map((r) => (
+        <button
+          key={r.glyph}
+          type="button"
+          aria-pressed={post.mine === r.glyph}
+          aria-label={`${t.reactionNames[r.glyph]}, ${r.count}`}
+          onClick={() => pick(r.glyph)}
+          className={cn(
+            "feed-chip flex h-11 cursor-pointer items-center gap-2 rounded-full border-3 px-3.5 font-heading text-2xl outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+            post.mine === r.glyph ? "border-primary bg-primary/16 text-white" : "border-border bg-box text-subtle",
+          )}
+        >
+          <span aria-hidden="true" className="font-sans text-xl leading-none">
+            {r.glyph}
+          </span>
+          {r.count}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-label={t.add}
+        aria-expanded={picking}
+        onClick={() => setPicking(!picking)}
+        className={cn(
+          "feed-chip grid size-11 flex-none cursor-pointer place-items-center rounded-full border-3 border-dashed border-cell-hi text-subtle outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+          picking && "bg-cell",
+        )}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="12" r="8" />
+          <path d="M7.5 14c.9 1.1 2 1.6 3.5 1.6s2.6-.5 3.5-1.6M8.5 9.5v.5M13.5 9.5v.5M20 3v5M17.5 5.5h5" />
+        </svg>
+      </button>
+      {total > 0 ? (
+        <span className="min-w-0 flex-[1_1_10rem] truncate text-right text-sm font-bold text-muted-foreground">{whoLine(post)}</span>
+      ) : (
+        <span className="text-sm font-bold text-muted-foreground">{t.first}</span>
+      )}
+    </div>
+  );
+}
+
+function verbOf(post: FeedPost): string {
+  const { event } = post;
+  if (event.kind === "capture") return post.also.length ? t.caughtMany(post.also.length + 1) : t.caught(event.data.species);
+  if (event.kind === "death") return t.lost(event.data.species);
+  if (event.kind === "shiny") return t.foundShiny;
+  if (event.kind === "gym") return t.beat(event.data.badge);
+  if (event.kind === "mega") return t.gotStone;
+  return t.blackedOut;
+}
+
+export function Post({ post, when, onReact }: { post: FeedPost; when: string; onReact: (glyph: Reaction | null) => void }) {
+  const look = LOOK[post.event.kind];
+  return (
+    <article className={cn("flex flex-col overflow-hidden rounded-[20px] border-3 bg-card", look.rim)}>
+      <div className="flex items-center gap-3 px-3.5 py-3 sm:px-4.5 sm:py-3.5">
+        <PlayerBadge name={post.player.name} colour={playerColour(post.player.name)} size="lg" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="m-0 flex flex-wrap items-baseline gap-x-2">
+            <Link
+              to="/players/$player/series/$number"
+              params={{ player: post.player.id, number: String(post.series.number) }}
+              className="font-heading text-3xl leading-none text-white no-underline hover:text-primary"
+            >
+              {post.player.name}
+            </Link>
+            <span className="text-base font-bold text-subtle">{verbOf(post)}</span>
+          </p>
+          <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-bold text-muted-foreground">
+            <span className={cn("flex items-center gap-1.5", look.ink)}>
+              <Pixel paths={KIND_ICON[post.event.kind]} size={14} />
+              {t.kinds[post.event.kind]}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{post.series.name}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={post.at}>{when}</time>
+          </p>
+        </div>
+      </div>
+      <Banner post={post} />
+      {post.also.length > 0 && <AlsoCaught also={post.also} />}
+      <Reactions post={post} onReact={onReact} />
+    </article>
+  );
+}
+

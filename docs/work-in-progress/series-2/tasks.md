@@ -337,26 +337,6 @@ The site computes the run's half of the points from the events: deaths and the d
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
 **After:** Sync the game with the site; Report El Arma Definitiva, the Pokémon League and the credits
 
-## Show a general feed with reactions
-
-The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions (owner, 2026-12-12: comments dropped). It shows on the home page only once a series that reports events has started, so it first appears when an admin starts series 2 (owner, 2026-12-12). Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)). The owner provided the feed's board on 2026-12-13 (an export of the Site v2 Screens canvas's Feed page), frozen as `pkmn/site/design/feed.dc.html` with `nav.dc.html` and `assets/`; build from it. The owner asked (2026-12-13) for the feed to be built now, ahead of "Sync the game with the site": it stores the events in a table of its own, which `npm run seed` fills with known events of every kind for the local stack, and Sync later writes the game's events into that table.
-
-**Do:**
-- [ ] Add the series events table (one row per event: series, player, kind — capture, death, shiny, gym, Mega Stone, blackout — time, and its payload), with its migration, and extend `npm run seed` with events of every kind for series 1's players, so the local stack shows a feed before any game reports.
-- [ ] Build the feed from every series' events; emoji reactions per entry; player and series filters.
-- [ ] Record the frozen board in [The pkmn Site](../../pkmn/site/explanation/site.md)'s list of frozen copies, with its sign-off date.
-- [ ] Show the feed on the home page only while a series that reports events is `running` or `finished`; before series 2 starts, the home page shows no feed.
-- [ ] Group captures when the feed is built, never by upload batch (online play uploads after each autosave, offline play sends several events at once): a group is a run of captures by one player in one series, each within 45 minutes of the one before, with no other event of that player's (death, shiny, gym, Mega Stone, blackout) between them; other players' events do not break it. A group sits at its newest capture's time and moves up as it grows; its reactions belong to the group, keyed to its first capture. A lone capture stays a single post. The newest catch is drawn as a full capture post with an "Also caught" list under it (small sprite, nickname, species · route, level), showing the first three and a "+N more" toggle from four extra catches on (owner, 2026-12-12; the 45 minutes may be tuned later).
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
-- Human-run: two players react to a capture; a player's captures made close together, online and offline alike, show as one group that keeps its reactions as it grows; the home page shows no feed while series 2 is a draft, and shows it once series 2 is started.
-- Reuse: the stored events; `PlayerBadge` for each player, their generated avatar and never their initial ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)).
-- Neighbors: the pkmn site's home page.
-- Forbidden: none.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
-
 ## Map items and uncaught maps
 
 A page open from the start shows where items lie (not what they hold), and, per player, the maps where they have not caught yet ([Discovery → Wanted Tools](discovery.md#wanted-tools)).
@@ -374,6 +354,26 @@ A page open from the start shows where items lie (not what they hold), and, per 
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
 **After:** Sync the game with the site
+
+## Decide the feed's "Moment of the day" and the trainers' "Playing" status
+
+From "Show a general feed with reactions" (2026-12-13). The frozen board (`pkmn/site/design/feed.dc.html`) draws a "Moment of the day" and a "Playing" status on each trainer in the strip; the feed as built leaves both out, since the stored events supply no rule for either ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), the feed's build choices), and the strip shows each player's newest post time instead.
+
+**Do:**
+- [ ] Build each as the owner answers, or record that it stays out.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
+- Human-run: the owner sees the moment and the status as answered.
+- Reuse: `shared/feed.ts`'s posts and reactions.
+- Neighbors: "Sync the game with the site", which knows when a game last uploaded.
+- Forbidden: a rule invented without the owner's answer.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+
+**Needs the author:**
+- Should the feed show the board's "Moment of the day", and how is it picked (for example, the most-reacted post of the last 24 hours)?
+- Should the trainers strip show a "Playing" status, and where does it come from: the sync's last upload, or an event within some window?
 
 ## Play series 2's league in its own Showdown format
 

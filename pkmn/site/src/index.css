@@ -88,6 +88,16 @@
     --color-round-team: var(--round-team);
     --color-round-team-rim: var(--round-team-rim);
     --color-round-team-fill: var(--round-team-fill);
+    --color-feed-death-rim: var(--feed-death-rim);
+    --color-feed-gym-rim: var(--feed-gym-rim);
+    --color-feed-mega-rim: var(--feed-mega-rim);
+    --color-feed-panel: var(--feed-panel);
+    --color-feed-panel-edge: var(--feed-panel-edge);
+    --color-feed-panel-sub: var(--feed-panel-sub);
+    --animate-feed-live: feed-live 0.8s steps(2) infinite alternate;
+    --animate-feed-hop: feed-hop 0.5s steps(2) infinite alternate;
+    --animate-feed-bob: feed-bob 0.8s steps(2) infinite alternate;
+    --animate-feed-glow: feed-glow 1.6s steps(2) infinite alternate;
     --color-try: var(--try);
     --color-try-rim: var(--try-rim);
     --color-try-fill: var(--try-fill);
@@ -309,6 +319,56 @@
     --scene-route-flower-heart: var(--yellow);
     --scene-route-panel: rgba(255, 255, 255, 0.88);
     --scene-route-panel-sub: var(--ink);
+    --feed-day-1: #0e2a22;
+    --feed-day-2: #123528;
+    --feed-day-3: #17402f;
+    --feed-day-4: #1c4c37;
+    --feed-day-ground: #1f5a3a;
+    --feed-day-edge: var(--scene-route-tree-hi);
+    --feed-day-shadow: #061a12;
+    --feed-grave-1: #120f1c;
+    --feed-grave-2: #1a1626;
+    --feed-grave-3: #231a2e;
+    --feed-grave-4: #2c2038;
+    --feed-grave-ground: #1d2a22;
+    --feed-grave-edge: #2f5a34;
+    --feed-grave-shadow: #05040a;
+    --feed-dusk-1: #2a2140;
+    --feed-dusk-2: #3a2c52;
+    --feed-dusk-3: #4a3a5c;
+    --feed-dusk-4: #5a4466;
+    --feed-dusk-ground: #241c36;
+    --feed-dusk-edge: var(--trophy-rim);
+    --feed-dusk-shadow: #10081e;
+    --feed-gym-1: #0e2648;
+    --feed-gym-2: #12305a;
+    --feed-gym-3: #18407a;
+    --feed-gym-4: #1f5296;
+    --feed-gym-ground: #0a1a36;
+    --feed-gym-edge: var(--cyan);
+    --feed-gym-shadow: #06122a;
+    --feed-mega-1: #22153c;
+    --feed-mega-2: #2a1a4a;
+    --feed-mega-3: #3a2466;
+    --feed-mega-4: #4b2f80;
+    --feed-mega-ground: #1a0f30;
+    --feed-mega-edge: var(--try);
+    --feed-mega-shadow: #0e0820;
+    --feed-black-1: var(--mult-0);
+    --feed-black-2: var(--ink);
+    --feed-black-3: #141a26;
+    --feed-black-ground: var(--background);
+    --feed-black-edge: var(--cell);
+    --feed-black-shadow: #05070b;
+    --feed-death-rim: #6b3a3a;
+    --feed-gym-rim: #2f6f86;
+    --feed-mega-rim: #5d4a8a;
+    --feed-panel: rgba(10, 16, 38, 0.86);
+    --feed-panel-edge: var(--scene-night-panel-edge);
+    --feed-panel-sub: var(--scene-night-panel-sub);
+    --feed-mega-glow: #6a46a8;
+    --feed-mega-edge: #e6dcff;
+    --feed-stone: #2c2440;
     --pixel-rim: #4a5470;
     --pixel-red: #e3403a;
     --pixel-case: #3a4150;
@@ -519,7 +579,65 @@
     }
 }
 
+@keyframes feed-live {
+  0% { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+@keyframes feed-spark {
+  0% { opacity: 0; transform: scale(0.5); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes feed-hop {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-4px); }
+}
+@keyframes feed-bob {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-6px); }
+}
+@keyframes feed-hopx {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-10px); }
+}
+@keyframes feed-pop {
+  0% { opacity: 0; transform: scale(0.3); }
+  40% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes feed-glow {
+  0% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+@keyframes feed-faint {
+  0% { filter: none; opacity: 1; transform: none; }
+  12% { filter: brightness(3); opacity: 1; transform: none; }
+  16% { filter: none; opacity: 1; transform: translateX(-3px); }
+  20% { filter: brightness(3); transform: translateX(3px); }
+  24% { filter: grayscale(1) brightness(0.7); opacity: 0.4; transform: translateY(8px); }
+  94% { filter: grayscale(1) brightness(0.7); opacity: 0.4; transform: translateY(8px); }
+  100% { filter: none; opacity: 1; transform: none; }
+}
+@keyframes feed-ballfaint {
+  0% { filter: none; opacity: 1; }
+  24% { filter: grayscale(1) brightness(0.6); opacity: 0.55; }
+  94% { filter: grayscale(1) brightness(0.6); opacity: 0.55; }
+  100% { filter: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feed-hop:hover,
+  .feed-story:hover .feed-face {
+    animation: feed-hopx 0.25s steps(2) infinite alternate !important;
+  }
+  .feed-chip:active {
+    transform: scale(0.9);
+  }
+  .feed-chip[aria-pressed="true"] span {
+    display: inline-block;
+    animation: feed-hopx 0.3s steps(2) 2 alternate;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .feed *,
   .scene-art *,
   .pc-nudge,
   .cup-reveal * {

@@ -13,6 +13,7 @@ const rootRoute = createRootRoute({ component: SiteShell });
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  loader: () => prefetch("/feed"),
   component: HomePage,
 });
 

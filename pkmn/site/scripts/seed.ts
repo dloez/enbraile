@@ -12,7 +12,7 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, game, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, feedReaction, game, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
@@ -20,6 +20,7 @@ import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
 import { DEFAULT_SETTINGS } from "../shared/series-settings.js";
+import type { FeedEvent, Reaction } from "../shared/feed.js";
 import type { Snapshot } from "../shared/snapshot.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
 import { pokemonKey } from "../shared/tags.js";
@@ -728,6 +729,63 @@ async function seedTheSettings(): Promise<string | null> {
   return `series 2's default settings as version 1`;
 }
 
+const seedEvents: { player: string; minutesAgo: number; event: FeedEvent }[] = [
+  { player: "Red", minutesAgo: 300, event: { kind: "capture", data: { species: "Zoroark", nickname: "Zorro", level: 30, map: "Ruta 19", pc: 27 } } },
+  { player: "Blue", minutesAgo: 295, event: { kind: "capture", data: { species: "Pelipper", nickname: "Pico", level: 24, map: "Ruta 12", pc: 18 } } },
+  { player: "Red", minutesAgo: 290, event: { kind: "capture", data: { species: "Staraptor", nickname: "Garra", level: 28, map: "Ruta 17", pc: 28 } } },
+  { player: "Red", minutesAgo: 280, event: { kind: "capture", data: { species: "Drifblim", nickname: "Globo", level: 27, map: "Ruta 16", pc: 29 } } },
+  { player: "Red", minutesAgo: 270, event: { kind: "capture", data: { species: "Unfezant", nickname: "Plumas", level: 26, map: "Ruta 14", pc: 30 } } },
+  { player: "Blue", minutesAgo: 260, event: { kind: "capture", data: { species: "Dewgong", nickname: "Foca", level: 25, map: "Ruta 13", pc: 19 } } },
+  { player: "Red", minutesAgo: 255, event: { kind: "capture", data: { species: "Lampent", nickname: "Candil", level: 25, map: "Ruta 13", pc: 31 } } },
+  { player: "Red", minutesAgo: 240, event: { kind: "death", data: { species: "Magmortar", nickname: "Brasas", level: 31, foe: "Wild Steelix", map: "Ruta 18" } } },
+  { player: "Red", minutesAgo: 230, event: { kind: "capture", data: { species: "Gardevoir", nickname: "Mística", level: 24, map: "Ruta 15", pc: 32 } } },
+  { player: "Red", minutesAgo: 150, event: { kind: "capture", data: { species: "Hariyama", nickname: "Sumo", level: 29, map: "Ruta 20", pc: null } } },
+  { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["Mini Seta", "Adamant Mint"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Blue", minutesAgo: 90, event: { kind: "shiny", data: { species: "Luxio", map: "Bosque Errante" } } },
+  { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
+  { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
+  { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
+  { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
+  { player: "Blue", minutesAgo: 1600, event: { kind: "death", data: { species: "Sandslash", nickname: "Púas", level: 20, foe: "Wild Onix", map: "Cueva Roca" } } },
+  { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Budew", map: "Ruta 4" } } },
+  { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Egg"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
+];
+
+const seedReactions: { player: string; minutesAgo: number; by: string; glyph: Reaction }[] = [
+  { player: "Red", minutesAgo: 300, by: "Blue", glyph: "🔥" },
+  { player: "Red", minutesAgo: 300, by: "admin", glyph: "👏" },
+  { player: "Red", minutesAgo: 240, by: "Blue", glyph: "😭" },
+  { player: "Blue", minutesAgo: 90, by: "Red", glyph: "✨" },
+  { player: "Blue", minutesAgo: 90, by: "admin", glyph: "✨" },
+  { player: "Red", minutesAgo: 1560, by: "Blue", glyph: "😂" },
+];
+
+async function seedTheFeed(): Promise<string | null> {
+  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
+  if (!row) return null;
+  const [held] = await db.select({ id: seriesEvent.id }).from(seriesEvent).where(eq(seriesEvent.seriesId, row.id)).limit(1);
+  if (held) return null;
+  const now = Date.now();
+  const ids = new Map<string, string>();
+  const events = seedEvents.flatMap(({ player, minutesAgo, event }) => {
+    const userId = idOf(player);
+    if (!userId) return [];
+    const id = crypto.randomUUID();
+    ids.set(`${player} ${minutesAgo}`, id);
+    return [{ id, seriesId: row.id, userId, kind: event.kind, at: new Date(now - minutesAgo * 60_000), data: event.data }];
+  });
+  const reactions = seedReactions.flatMap(({ player, minutesAgo, by, glyph }) => {
+    const eventId = ids.get(`${player} ${minutesAgo}`);
+    const userId = idOf(by);
+    return eventId && userId ? [{ eventId, userId, glyph }] : [];
+  });
+  write((tx) => {
+    tx.insert(seriesEvent).values(events).run();
+    if (reactions.length) tx.insert(feedReaction).values(reactions).run();
+  });
+  return `${events.length} feed events of every kind for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions`;
+}
+
 async function main() {
   requireLocal("seed");
 
@@ -749,8 +807,9 @@ async function main() {
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
+  const seededFeed = await seedTheFeed();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}`,
   );
 }
 
