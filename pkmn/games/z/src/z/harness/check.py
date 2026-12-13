@@ -5662,6 +5662,84 @@ results["EARTHQUAKE"] = {
 results
 """,
     """
+fixed = lambda do |species, levels, roll|
+  made = battle.call(species, levels)
+  made.instance_variable_set(:@z_check_roll, roll)
+  def made.pbRandom(x)
+    [@z_check_roll, x - 1].min
+  end
+  made
+end
+flying = ZOfficialData::MOVES.map { |row| getConst(PBMoves, row[0].to_sym) }.select do |id|
+  id && ZAbilities::SEMI_INVULNERABLE.include?(PBMoveData.new(id).function)
+end
+charging = lambda { |id| lambda { |made, held| held.effects[PBEffects::TwoTurnAttack] = id } }
+held_stops = {
+  "none" => lambda { |made, held| nil },
+  "protect" => lambda { |made, held| held.effects[PBEffects::Protect] = true },
+  "spiky" => lambda { |made, held| held.effects[PBEffects::SpikyShield] = true },
+  "baneful" => lambda { |made, held| held.effects[PBEffects::BanefulBunker] = true },
+  "crafty" => lambda { |made, held| held.pbOwnSide.effects[PBEffects::CraftyShield] = true },
+  "quick" => lambda { |made, held|
+    held.pbOwnSide.effects[PBEffects::QuickGuard] = true
+    made.battlers[0].ability = ability.call(:PRANKSTER)
+  },
+  "psychic" => lambda { |made, held|
+    made.field.effects[PBEffects::PsychicTerrain] = 5
+    made.battlers[0].ability = ability.call(:PRANKSTER)
+  },
+  "noguard" => lambda { |made, held|
+    held.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
+    made.battlers[0].ability = ability.call(:NOGUARD)
+  }
+}
+flying.each { |id| held_stops[getConstantName(PBMoves, id)] = charging.call(id) }
+held_setup = lambda do |made, coat, stop|
+  holder = made.battlers[1]
+  if coat
+    holder.effects[PBEffects::MagicCoat] = true
+  else
+    holder.ability = ability.call(:MAGICBOUNCE)
+  end
+  held_stops[stop].call(made, holder)
+  fresh.call(made)
+end
+results["BOUNCE_HELD"] = held_stops.keys.sort.map do |stop|
+  read = [false, true].map do |coat|
+    made = steady.call(snorlax, level)
+    held_setup.call(made, coat, stop)
+    use.call(made, 0, :TAUNT, 1)
+    single = [made.battlers[0].effects[PBEffects::Taunt] > 0, made.battlers[1].effects[PBEffects::Taunt] > 0,
+              $z_check_log.select { |line| line.include?("ha devuelto") }.size, $z_check_log.dup]
+    spread = [false, true].map do |free|
+      made = steady.call(snorlax, level)
+      made.battlers[3].ability = ability.call(:MAGICBOUNCE) if free
+      held_setup.call(made, coat, stop)
+      use.call(made, 0, :GROWL, 1)
+      [made.battlers.map { |battler| battler.stages[PBStats::ATTACK] },
+       $z_check_log.select { |line| line.include?("ha devuelto") }.size, $z_check_log.dup]
+    end
+    [single, spread]
+  end
+  [stop, read]
+end
+results["SIDE_BOUNCE_HELD"] = ZOfficialData::SIDE_BOUNCED_MOVES.map do |move|
+  read = [[:FLY, true, 0], [nil, true, 0], [:FLY, false, 0], [:FLY, false, 1], [nil, false, 0]].map do |held, alone, roll|
+    made = fixed.call(snorlax, level, roll)
+    made.battlers[1].ability = ability.call(:MAGICBOUNCE)
+    made.battlers[1].effects[PBEffects::TwoTurnAttack] = held ? getConst(PBMoves, held) : 0
+    made.battlers[3].hp = 0 if alone
+    $z_check_log = []
+    sides = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects.dup }
+    use.call(made, 0, move.to_sym, -1)
+    changed = [0, 1].map { |battler| made.battlers[battler].pbOwnSide.effects != sides[battler] }
+    [changed, $z_check_log.select { |line| line.include?("ha devuelto") }.size]
+  end
+  [move, read]
+end
+results
+""",
+    """
 side_names = [:Reflect, :LightScreen, :Mist, :Safeguard, :Spikes, :ToxicSpikes, :StealthRock, :StickyWeb]
 side_read = lambda do |side|
   read = side_names.map { |name| value = side.effects[PBEffects.const_get(name)]; value == true || (value.is_a?(Integer) && value > 0) }
@@ -9460,6 +9538,77 @@ def check_ability_spread_bounce(result: CheckResult, read: dict[str, Any]) -> No
         )
 
 
+ABILITY_BOUNCE_HELD_SHOWN = {
+    "protect": "se está protegiendo",
+    "spiky": "se está protegiendo",
+    "baneful": "se está protegiendo",
+    "crafty": "Truco Defensa ha protegido",
+    "quick": "protegido por Anticipo",
+    "psychic": "Campo Psíquico protegió",
+}
+ABILITY_BOUNCE_HELD_SIDE = ("crafty", "quick", "psychic")
+ABILITY_BOUNCE_MISSED = "ha evitado el ataque"
+
+
+def check_ability_bounce_held(result: CheckResult, read: dict[str, Any]) -> None:
+    for stop, cases in read["BOUNCE_HELD"]:
+        for coat, (single, spread) in zip((False, True), cases, strict=True):
+            holder = "Magic Coat" if coat else "Magic Bounce"
+            sent_taunt, held_taunt, sent_back, log = single
+            if stop == "none":
+                wanted_single = (True, False, 1)
+            elif stop == "noguard":
+                wanted_single = (False, True, 0)
+            else:
+                wanted_single = (False, False, 0)
+            shown = ABILITY_BOUNCE_HELD_SHOWN.get(stop, ABILITY_BOUNCE_MISSED)
+            stopped = stop not in ("none", "noguard")
+            result.expect(
+                (sent_taunt, held_taunt, sent_back) == wanted_single
+                and (not stopped or any(shown in line for line in log)),
+                f"bounce held: Taunt at a {holder} foe ({stop}): sender taunted, foe taunted, sent back "
+                f"{(sent_taunt, held_taunt, sent_back)} (expected {wanted_single}, '{shown}' shown when "
+                f"stopped): {' / '.join(log)}",
+            )
+            for free, (stages, spread_back, spread_log) in zip((False, True), spread, strict=True):
+                side = stop in ABILITY_BOUNCE_HELD_SIDE
+                hit = -1 if stop == "noguard" else 0
+                if stop == "none":
+                    wanted = ([-2, 0, -2, 0], 2) if free else ([-1, 0, -1, -1], 1)
+                elif free and not side:
+                    wanted = ([-1, hit, -1, 0], 1)
+                else:
+                    wanted = ([0, hit, 0, 0 if side else -1], 0)
+                result.expect(
+                    (stages, spread_back) == wanted
+                    and (not stopped or any(shown in line for line in spread_log)),
+                    f"bounce held: Growl at a {holder} foe ({stop}) beside a "
+                    f"{'Magic Bounce' if free else 'plain'} foe: Attack stages {stages}, sent back {spread_back} "
+                    f"(expected {wanted}, '{shown}' shown when stopped): {' / '.join(spread_log)}",
+                )
+    labels = [
+        "alone, flying",
+        "alone, grounded",
+        "beside a foe, flying, aimed at it",
+        "beside a foe, flying, aimed at the other",
+        "beside a foe, grounded",
+    ]
+    wanted_side = [
+        ([False, True], 0),
+        ([True, False], 1),
+        ([False, True], 0),
+        ([True, False], 1),
+        ([True, False], 1),
+    ]
+    for move, cases in read["SIDE_BOUNCE_HELD"]:
+        got = [(changed, sent_back) for changed, sent_back in cases]
+        result.expect(
+            got == wanted_side,
+            f"bounce held: {move} from a Magic Bounce foe's opponent, the user's and the foe's side changed and "
+            f"sent back for {labels}: {got} (expected {wanted_side})",
+        )
+
+
 def check_move_relic_song(result: CheckResult, read: dict[str, Any]) -> None:
     relic = read["RELIC_SONG"]
     both_form, both_changes, first, second = relic["both"]
@@ -11490,6 +11639,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_thaw(result, read)
     check_move_dark_void(result, read)
     check_ability_spread_bounce(result, read)
+    check_ability_bounce_held(result, read)
     check_move_relic_song(result, read)
     check_move_corrosion(result, read)
     check_move_v_create(result, read)

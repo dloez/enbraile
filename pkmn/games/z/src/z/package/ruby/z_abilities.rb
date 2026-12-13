@@ -36,6 +36,8 @@ module ZAbilities
   SHADOW_SHIELD_CUT = 0.5
   BEAST_BOOST_STATS = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
+  BOUNCE_GUARDS = [:Protect, :SpikyShield, :BanefulBunker]
+  PERISH_SONG = 0xE5
   DANCE_SET_ASIDE = [:TwoTurnAttack, :HyperBeam, :Outrage, :Rollout, :Uproar, :Bide, :Encore]
   SCHOOLING_LEVEL = 20
   SCHOOL_FORM = 1
@@ -928,10 +930,45 @@ module ZAbilities
     holder = user.battle.pbPriority.find do |battler|
       user.pbIsOpposing?(battler.index) && battler.hasWorkingAbility(:MAGICBOUNCE)
     end
-    return user if holder.nil?
+    return user if holder.nil? || side_held?(user)
     PBDebug.log("[Habilidad disparada] Espejo Mágico de #{holder.pbThis} devolvió #{move.name} de #{user.pbThis(true)}")
     user.battle.pbDisplay(_INTL("¡{1} ha devuelto {2}!", holder.pbThis, move.name))
     holder
+  end
+
+  def self.side_held?(user)
+    foes = user.battle.battlers.select { |battler| user.pbIsOpposing?(battler.index) && !battler.isFainted? }
+    return false unless foes.any? { |foe| semi_invulnerable?(foe) }
+    aimed = foes.length == 1 ? foes[0] : foes[user.battle.pbRandom(foes.length)]
+    semi_invulnerable?(aimed)
+  end
+
+  def self.bounce_held?(move, user, target)
+    return true if semi_invulnerable?(target)
+    unless target.effects[PBEffects::ProtectNegation] || !move.canProtectAgainst?
+      return true if BOUNCE_GUARDS.any? { |name| target.effects[PBEffects.const_get(name)] }
+      return true if target.pbOwnSide.effects[PBEffects::QuickGuard] && priority(move, user) > 0
+    end
+    if target.pbOwnSide.effects[PBEffects::CraftyShield] && move.pbIsStatus? && move.function != PERISH_SONG
+      return true
+    end
+    user.pbIsOpposing?(target.index) && user.battle.field.effects[PBEffects::PsychicTerrain] > 0 &&
+      priority(move, user) > 0 && !target.isAirborne?
+  end
+
+  def self.bounces_held(move, user)
+    return yield unless move.canMagicCoat?
+    held = user.battle.battlers.select do |battler|
+      !battler.equal?(user) && !battler.isFainted? && bounce_held?(move, user, battler)
+    end
+    return yield if held.empty?
+    coats = held.map { |battler| battler.effects[PBEffects::MagicCoat] }
+    held.each { |battler| battler.effects[PBEffects::MagicCoat] = false }
+    begin
+      masked_during(held.map { |battler| [battler, :MAGICBOUNCE] }) { yield }
+    ensure
+      held.each_with_index { |battler, slot| battler.effects[PBEffects::MagicCoat] = coats[slot] }
+    end
   end
 
   def self.bounces?(move, user, target)
@@ -2370,10 +2407,12 @@ module ZAbilities
 
       alias_method :z_abilities_bounced_change_target, :pbChangeTarget
       def pbChangeTarget(thismove, userandtarget, targets)
-        plan = ZAbilities.spread_bounces(self, thismove, targets)
-        return z_abilities_bounced_change_target(thismove, userandtarget, targets) if plan.nil?
-        ZAbilities.bounced_target(plan, self, thismove, userandtarget) do
-          z_abilities_bounced_change_target(thismove, userandtarget, targets)
+        ZAbilities.bounces_held(thismove, self) do
+          plan = ZAbilities.spread_bounces(self, thismove, targets)
+          next z_abilities_bounced_change_target(thismove, userandtarget, targets) if plan.nil?
+          ZAbilities.bounced_target(plan, self, thismove, userandtarget) do
+            z_abilities_bounced_change_target(thismove, userandtarget, targets)
+          end
         end
       end
 
