@@ -490,9 +490,13 @@ module ZOfficial
       end
     else
       held.push([user, PBEffects::Taunt, 0]) if move.function == ME_FIRST
-      held.push([user, PBEffects::Torment, false]) if user.z_official_tormented == user.battle.turncount
+      held.push([user, PBEffects::Torment, false]) if user.z_official_tormented == user.battle.turncount || locked?(user)
     end
     held
+  end
+
+  def self.locked?(user)
+    [PBEffects::Outrage, PBEffects::Rollout, PBEffects::Uproar, PBEffects::Bide].any? { |effect| user.effects[effect] > 0 }
   end
 
   def self.unchosen_during(user, move, turneffects)

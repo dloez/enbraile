@@ -687,6 +687,10 @@ MOVE_CALLED_PAST = {
         False,
         "debido al Tormento",
     ),
+    "locked_outrage_tormented": ("chosen", "locked", "OUTRAGE", True, None),
+    "locked_rollout_tormented": ("chosen", "locked", "ROLLOUT", True, None),
+    "locked_uproar_tormented": ("chosen", "locked", "UPROAR", True, None),
+    "locked_bide_tormented": ("chosen", "locked", "BIDE", True, None),
 }
 MOVE_TAUNT_CHOOSABLE = ("MEFIRST", "AGILITY", "TACKLE")
 MOVE_TAUNT_MESSAGE = "por la mofa"
@@ -6295,6 +6299,14 @@ past_setups = {
     made.pbEndOfRoundPhase
     made.instance_variable_set(:@turncount, made.turncount + 1)
   end,
+  "locked" => lambda do |made, user, move|
+    user.stages[PBStats::ACCURACY] = 6
+    cast.call(made, 0, move, 1)
+    use.call(made, 1, :TORMENT, 0)
+    made.pbEndOfRoundPhase
+    made.instance_variable_set(:@turncount, made.turncount + 1)
+    [1, 3].each { |index| made.battlers[index].hp = made.battlers[index].totalhp }
+  end,
   "gravity" => lambda { |made, user, move| made.field.effects[PBEffects::Gravity] = 5 },
   "heal_block" => lambda { |made, user, move| user.effects[PBEffects::HealBlock] = 5 }
 }
@@ -6302,6 +6314,7 @@ past_through = lambda do |made, user, move|
   case move
   when :AGILITY then user.stages[PBStats::SPEED] > 0
   when :RECOVER then user.hp > user.totalhp / 2
+  when :BIDE then user.effects[PBEffects::Bide] == 1
   else lost.call(made, 1) + lost.call(made, 3) > 0
   end
 end
