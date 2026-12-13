@@ -928,6 +928,86 @@ MOVE_PARTING_SETUPS = (
     "floor",
 )
 MOVE_PARTING_BLOCKED = ("MIST", "CLEARBODY", "SOUNDPROOF", "floor")
+MOVE_GROUND_MOVES = ("smack-down", "thousand-arrows")
+MOVE_GROUND_SETUPS = (
+    "plain",
+    "FLYING",
+    "LEVITATE",
+    "FLY",
+    "BOUNCE",
+    "MAGNETRISE",
+    "TELEKINESIS",
+    "FLYING_IRONBALL",
+    "FLYING_INGRAIN",
+    "FLYING_GRAVITY",
+    "FLYING_ROOST",
+    "FLYING_SUBSTITUTE",
+)
+MOVE_GROUND_GROUNDED = (
+    "FLYING",
+    "LEVITATE",
+    "FLY",
+    "BOUNCE",
+    "MAGNETRISE",
+    "TELEKINESIS",
+)
+MOVE_GROUND_CHARGING = ("FLY", "BOUNCE")
+MOVE_ARROWS_TYPES = (
+    ("FLYING", "ELECTRIC"),
+    ("FLYING", "STEEL"),
+    ("FLYING", "FLYING"),
+    ("ELECTRIC", "ELECTRIC"),
+)
+MOVE_ARROWS_STATES = (
+    "airborne",
+    "LEVITATE",
+    "SMACKDOWN",
+    "GRAVITY",
+    "IRONBALL",
+    "RINGTARGET",
+    "ROOST",
+    "RINGTARGET_MAGNETRISE",
+    "RINGTARGET_TELEKINESIS",
+    "RINGTARGET_LEVITATE",
+    "RINGTARGET_LEVITATE_MOLDBREAKER",
+)
+MOVE_ARROWS_AIRBORNE = (
+    "airborne",
+    "LEVITATE",
+    "RINGTARGET_MAGNETRISE",
+    "RINGTARGET_TELEKINESIS",
+    "RINGTARGET_LEVITATE",
+)
+MOVE_PRESS_TYPES = (
+    ("NORMAL", "NORMAL"),
+    ("GRASS", "GRASS"),
+    ("STEEL", "STEEL"),
+    ("ELECTRIC", "FLYING"),
+    ("GHOST", "GHOST"),
+    ("ROCK", "STEEL"),
+    ("BUG", "FIGHTING"),
+)
+MOVE_PRESS_DAMAGE_TYPES = ("NORMAL", "GRASS", "STEEL")
+MOVE_TYPE_NEUTRAL = 8
+MOVE_TYPE_SINGLE = 2
+MOVE_TELEKINESIS_CASES = (
+    ("DIGLETT", "diglett"),
+    ("DUGTRIO", "dugtrio-alola"),
+    ("SANDYGAST", "sandygast"),
+    ("PALOSSAND", "palossand"),
+    ("GENGAR", "gengar-mega"),
+    ("GENGAR", "gengar"),
+    ("SNORLAX", "snorlax"),
+)
+MOVE_TELEKINESIS_IMMUNE = ("DIGLETT", "DUGTRIO", "SANDYGAST", "PALOSSAND")
+MOVE_TELEKINESIS_MEGA = ("GENGAR", "gengar-mega")
+MOVE_TELEKINESIS_STONE = "GENGARITA"
+MOVE_REDIRECT_MOVES = ("RAGEPOWDER", "FOLLOWME")
+MOVE_REDIRECT_SETUPS = ("plain", "GRASS", "OVERCOAT")
+MOVE_DRAIN_FRACTIONS = {"0DD": (1, 2), "0DE": (1, 2), "14F": (3, 4)}
+MOVE_DRAIN_HPS = (6, 7)
+MOVE_DRAIN_SUBSTITUTE = 3
+MOVE_DRAIN_USER_HP = 1
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6316,6 +6396,152 @@ results["PARTING_SHOT"] = {parting_cases}.map do |setup|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+type_id = lambda { |name| getConst(PBTypes, name.to_sym) }
+typed_as = lambda { |battler, types| battler.type1, battler.type2 = type_id.call(types[0]), type_id.call(types[1]) }
+results["TYPE_CHART"] = {chart_types}.map do |name|
+  [name, [:GROUND, :FIGHTING, :FLYING].map { |attack| PBTypes.getEffectiveness(getConst(PBTypes, attack), type_id.call(name)) }]
+end
+results["GROUND_POWER"] = {ground_moves}.map do |move|
+  made = steady.call(snorlax, strong)
+  user, target = made.battlers[0], made.battlers[1]
+  chosen = made_move.call(made, move.to_sym)
+  plain = damage.call(made, 0, move.to_sym, 1)
+  target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
+  flying = damage.call(made, 0, move.to_sym, 1)
+  [move, plain, flying, chosen.pbBaseDamage(chosen.basedamage, user, target), chosen.basedamage,
+   chosen.z_official_smack_down_power(chosen.basedamage, user, target)]
+end
+results["GROUNDING"] = {ground_moves}.map do |move|
+  [move, {ground_setups}.map do |setup|
+    made = steady.call(snorlax, level)
+    target = made.battlers[1]
+    typed_as.call(target, ["FLYING", "FLYING"]) if setup.index("FLYING") == 0
+    case setup
+    when "LEVITATE" then target.ability = ability.call(:LEVITATE)
+    when "FLY", "BOUNCE" then target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, setup.to_sym)
+    when "MAGNETRISE" then target.effects[PBEffects::MagnetRise] = 5
+    when "TELEKINESIS" then target.effects[PBEffects::Telekinesis] = 3
+    when "FLYING_IRONBALL" then target.item = item.call(:IRONBALL)
+    when "FLYING_INGRAIN" then target.effects[PBEffects::Ingrain] = true
+    when "FLYING_GRAVITY" then made.field.effects[PBEffects::Gravity] = 5
+    when "FLYING_ROOST" then target.effects[PBEffects::Roost] = true
+    when "FLYING_SUBSTITUTE" then target.effects[PBEffects::Substitute] = target.totalhp / 4
+    end
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, 1)
+    hit = target.hp < target.totalhp || setup == "FLYING_SUBSTITUTE"
+    [setup, target.effects[PBEffects::SmackDown], target.effects[PBEffects::TwoTurnAttack],
+     target.effects[PBEffects::MagnetRise], target.effects[PBEffects::Telekinesis], hit,
+     $z_check_log.count { |line| line == _INTL(ZOfficial::SMACK_DOWN_TEXT, target.pbThis) }]
+  end]
+end
+risen = steady.call(snorlax, level)
+use.call(risen, 0, :SMACKDOWN, 1)
+use.call(risen, 1, :MAGNETRISE, -1)
+results["SMACK_DOWN_RISE"] = [risen.battlers[1].effects[PBEffects::SmackDown], risen.battlers[1].effects[PBEffects::MagnetRise]]
+results["ARROWS_TYPE"] = {arrows_types}.map do |types|
+  [types, {arrows_states}.map do |state|
+    made = steady.call(snorlax, level)
+    user, target = made.battlers[0], made.battlers[1]
+    typed_as.call(target, types)
+    case state
+    when "LEVITATE" then target.ability = ability.call(:LEVITATE)
+    when "SMACKDOWN" then target.effects[PBEffects::SmackDown] = true
+    when "GRAVITY" then made.field.effects[PBEffects::Gravity] = 5
+    when "IRONBALL" then target.item = item.call(:IRONBALL)
+    when "ROOST" then target.effects[PBEffects::Roost] = true
+    end
+    target.item = item.call(:RINGTARGET) if state.index("RINGTARGET") == 0
+    target.effects[PBEffects::MagnetRise] = 5 if state == "RINGTARGET_MAGNETRISE"
+    target.effects[PBEffects::Telekinesis] = 3 if state == "RINGTARGET_TELEKINESIS"
+    target.ability = ability.call(:LEVITATE) if state.index("RINGTARGET_LEVITATE") == 0
+    user.ability = ability.call(:MOLDBREAKER) if state == "RINGTARGET_LEVITATE_MOLDBREAKER"
+    chosen = made_move.call(made, :{thousand_arrows})
+    [state, chosen.pbTypeModifier(chosen.type, user, target)]
+  end]
+end
+results["PRESS_TYPE"] = {press_types}.map do |types|
+  made = steady.call(snorlax, level)
+  typed_as.call(made.battlers[1], types)
+  chosen = made_move.call(made, :FLYINGPRESS)
+  [types, chosen.pbTypeModifier(chosen.type, made.battlers[0], made.battlers[1]),
+   chosen.pbModifyDamage(4096, made.battlers[0], made.battlers[1]),
+   chosen.z_official_flying_press_damage(4096, made.battlers[0], made.battlers[1])]
+end
+pressing = steady.call(snorlax, strong)
+results["PRESS_DAMAGE"] = {press_damage_types}.map do |name|
+  typed_as.call(pressing.battlers[1], [name, name])
+  pressing.battlers[0].item = 0
+  plain = damage.call(pressing, 0, :FLYINGPRESS, 1)
+  pressing.battlers[0].item = item.call(:EXPERTBELT)
+  [name, plain, damage.call(pressing, 0, :FLYINGPRESS, 1)]
+end
+results["PRESS_GRAVITY"] = [false, true].map do |gravity|
+  made = steady.call(snorlax, level)
+  made.field.effects[PBEffects::Gravity] = 5 if gravity
+  typed_as.call(made.battlers[1], ["GRASS", "GRASS"])
+  $z_check_log = []
+  use.call(made, 0, :FLYINGPRESS, 1)
+  [gravity, lost.call(made, 1), $z_check_log.any? { |line| line.include?("gravedad") },
+   $z_check_log.include?("¡Es super efectivo!")]
+end
+results["TELEKINESIS"] = {telekinesis_cases}.map do |species, pokemon, form|
+  made = steady.call([:SNORLAX, species.to_sym, :SNORLAX, :SNORLAX], level)
+  target = made.battlers[1]
+  target.pokemon.item = item.call(:{telekinesis_stone}) if species == "{telekinesis_mega}"
+  target.pokemon.form = form.to_i
+  target.form = form.to_i
+  $z_check_log = []
+  use.call(made, 0, :TELEKINESIS, 1)
+  [species, pokemon, target.pokemon.form, target.effects[PBEffects::Telekinesis],
+   $z_check_log.include?(_INTL("No afecta a {1}...", target.pbThis(true)))]
+end
+mega = steady.call([:SNORLAX, :{telekinesis_mega}, :SNORLAX, :SNORLAX], level)
+mega.battlers[1].pokemon.item = item.call(:{telekinesis_stone})
+mega.battlers[1].item = item.call(:{telekinesis_stone})
+mega.battlers[1].effects[PBEffects::Telekinesis] = 3
+mega.pbMegaEvolve(1)
+results["TELEKINESIS_MEGA"] = [mega.battlers[1].pokemon.form, mega.battlers[1].effects[PBEffects::Telekinesis]]
+results["REDIRECT"] = {redirect_moves}.map do |move|
+  [move, {redirect_setups}.map do |setup|
+    made = steady.call(snorlax, level)
+    user = made.battlers[0]
+    case setup
+    when "GRASS" then typed_as.call(user, ["GRASS", "GRASS"])
+    when "OVERCOAT" then user.ability = ability.call(:OVERCOAT)
+    end
+    use.call(made, 1, move.to_sym, -1)
+    use.call(made, 0, :TACKLE, 3)
+    [setup, lost.call(made, 1), lost.call(made, 3), made.battlers[1].effects[PBEffects::FollowMe]]
+  end]
+end
+drain_hit = lambda do |move, hp, substitute, ooze|
+  made = steady.call(snorlax, ooze ? level : strong)
+  user, target = made.battlers[0], made.battlers[1]
+  chosen = made_move.call(made, move.to_sym)
+  if chosen.function == 0xDE
+    target.status = PBStatuses::SLEEP
+    target.statusCount = 3
+  end
+  target.ability = ability.call(:LIQUIDOOZE) if ooze
+  target.effects[PBEffects::Substitute] = substitute if substitute
+  target.hp = hp if hp
+  user.hp = ooze ? user.totalhp : {drain_user_hp}
+  before = user.hp
+  held = target.hp
+  chosen.pbEffect(user, target)
+  dealt = substitute ? substitute - target.effects[PBEffects::Substitute] : held - target.hp
+  [move, format("%03X", chosen.function), hp, substitute, ooze, dealt, user.hp - before]
+end
+results["DRAIN"] = {drain_moves}.map do |move|
+  cases = {drain_hps}.map { |hp| drain_hit.call(move, hp, nil, false) }
+  cases.push(drain_hit.call(move, nil, {drain_substitute}, false))
+  cases.push(drain_hit.call(move, nil, nil, true))
+end
+results
+""",
 ]
 
 
@@ -9532,6 +9758,147 @@ def check_move_stat_source(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def ground_chart_types() -> list[str]:
+    names = {name for case in (*MOVE_ARROWS_TYPES, *MOVE_PRESS_TYPES) for name in case}
+    return sorted(names)
+
+
+def official_form(pokemon: str) -> int:
+    return next(
+        entry["form"] for entry in official_data()["species"] if entry["pokemon"] == pokemon
+    )
+
+
+def telekinesis_cases() -> str:
+    return flag_cases(
+        (species, pokemon, official_form(pokemon)) for species, pokemon in MOVE_TELEKINESIS_CASES
+    )
+
+
+def drain_moves() -> list[str]:
+    return [
+        move["move"]
+        for move in official_data()["moves"]
+        if move["function"] in MOVE_DRAIN_FRACTIONS
+    ]
+
+
+def combined_type_mod(chart: dict[str, list[int]], attack: int, types: Iterable[str]) -> int:
+    mods = [chart[name][attack] for name in dict.fromkeys(types)]
+    mods += [MOVE_TYPE_SINGLE] * (3 - len(mods))
+    return mods[0] * mods[1] * mods[2]
+
+
+def half_up(value: int, numerator: int, denominator: int) -> int:
+    return (2 * value * numerator + denominator) // (2 * denominator)
+
+
+def ceiled(value: int, numerator: int, denominator: int) -> int:
+    return -(-value * numerator // denominator)
+
+
+def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
+    chart = dict(read["TYPE_CHART"])
+    ground, fighting, flying = 0, 1, 2
+    for move, plain, in_flight, power, base, own in read["GROUND_POWER"]:
+        result.expect(
+            plain == in_flight and power == base and own == 2 * base,
+            f"{move} against a target in Fly: damage {in_flight} against {plain} out of it, power {power} of "
+            f"{base} (expected equal, {base}; Z's own power {own})",
+        )
+    for move, cases in read["GROUNDING"]:
+        for setup, smacked, charging, magnet, kinesis, hit, shown in cases:
+            grounded = setup in MOVE_GROUND_GROUNDED
+            got = [bool(smacked), charging == 0, magnet, kinesis, hit, shown]
+            wanted = [grounded, True, 0, 0, True, 1 if grounded else 0]
+            result.expect(
+                got == wanted,
+                f"{move} against a {setup} target: grounded, not charging, Magnet Rise, Telekinesis, hit and "
+                f"messages {got} (expected {wanted})",
+            )
+    smacked, magnet = read["SMACK_DOWN_RISE"]
+    result.expect(
+        not smacked and magnet > 0,
+        f"Magnet Rise after Smack Down on a Normal-type target: grounded {smacked}, Magnet Rise {magnet} "
+        f"(expected False, above 0)",
+    )
+    for types, states in read["ARROWS_TYPE"]:
+        for state, typemod in states:
+            neutral = "FLYING" in types and state in MOVE_ARROWS_AIRBORNE
+            listed = [name for name in types if not (name == "FLYING" and state == "ROOST")] or [
+                "NORMAL"
+            ]
+            lifted = {
+                name: [MOVE_TYPE_SINGLE if name == "FLYING" else chart[name][ground]]
+                for name in listed
+            }
+            wanted = MOVE_TYPE_NEUTRAL if neutral else combined_type_mod(lifted, 0, listed)
+            result.expect(
+                typemod == wanted,
+                f"Thousand Arrows against a {'/'.join(types)} target ({state}): type modifier {typemod} "
+                f"(expected {wanted})",
+            )
+    for types, typemod, damagemult, own in read["PRESS_TYPE"]:
+        wanted = (
+            combined_type_mod(chart, fighting, types)
+            * combined_type_mod(chart, flying, types)
+            // MOVE_TYPE_NEUTRAL
+        )
+        result.expect(
+            typemod == wanted and damagemult == 4096,
+            f"Flying Press against a {'/'.join(types)} target: type modifier {typemod}, final multiplier "
+            f"{damagemult} of 4096 (expected {wanted}, 4096; Z's own multiplier {own})",
+        )
+    pressed = {name: (plain, belted) for name, plain, belted in read["PRESS_DAMAGE"]}
+    normal, grass, steel = (pressed[name] for name in MOVE_PRESS_DAMAGE_TYPES)
+    result.expect(
+        grass[0] == normal[0] and grass[1] > grass[0] and steel[1] == steel[0],
+        f"Flying Press damage and with Expert Belt against Normal {normal}, Grass {grass} and Steel {steel} "
+        f"targets (expected Grass's as Normal's, the belt raising Grass's and not Steel's)",
+    )
+    for gravity, dealt, blocked, super_effective in read["PRESS_GRAVITY"]:
+        result.expect(
+            (dealt == 0) == gravity and blocked == gravity and super_effective != gravity,
+            f"Flying Press on a Grass-type target {'under' if gravity else 'without'} Gravity: damage {dealt}, "
+            f"Gravity message {blocked}, super-effective message {super_effective}",
+        )
+    for species, pokemon, form, kinesis, immune_text in read["TELEKINESIS"]:
+        immune = species in MOVE_TELEKINESIS_IMMUNE or (species, pokemon) == MOVE_TELEKINESIS_MEGA
+        result.expect(
+            (kinesis == 0) == immune and immune_text == immune,
+            f"Telekinesis on {pokemon} (form {form}): Telekinesis {kinesis}, 'No afecta' {immune_text} "
+            f"(expected {'immune' if immune else 'lifted'})",
+        )
+    form, kinesis = read["TELEKINESIS_MEGA"]
+    mega_form = official_form(MOVE_TELEKINESIS_MEGA[1])
+    result.expect(
+        form == mega_form and kinesis == 0,
+        f"Gengar Mega Evolving under Telekinesis: form {form}, Telekinesis {kinesis} (expected {mega_form}, 0)",
+    )
+    for move, cases in read["REDIRECT"]:
+        for setup, drawn, aimed, count in cases:
+            draws = move == "FOLLOWME" or setup == "plain"
+            got = [drawn > 0, aimed > 0, count > 0]
+            result.expect(
+                got == [draws, not draws, True],
+                f"{move} on a foe, then a {setup} user's Tackle at the other foe: drawn, hit where aimed, "
+                f"centre of attention kept {got} (expected {[draws, not draws, True]})",
+            )
+    for cases in read["DRAIN"]:
+        for move, function, hp, substitute, ooze, dealt, healed in cases:
+            numerator, denominator = MOVE_DRAIN_FRACTIONS[function]
+            rounder = ceiled if substitute else half_up
+            amount = rounder(dealt, numerator, denominator)
+            wanted = -amount if ooze else amount
+            pinned = substitute or hp
+            result.expect(
+                healed == wanted and (pinned is None or dealt == pinned),
+                f"{move} dealing {dealt}{f' of {pinned}' if pinned else ''}"
+                f"{' to a substitute' if substitute else ''}{' into Liquid Ooze' if ooze else ''}: "
+                f"user's HP change {healed} (expected {wanted})",
+            )
+
+
 def check_move_aurora_veil(result: CheckResult, read: dict[str, Any]) -> None:
     for name, sides, failed, log in read["AURORA_VEIL_USE"]:
         _, weather, held, setup = next(case for case in MOVE_VEIL_USE_CASES if case[0] == name)
@@ -9702,6 +10069,25 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{source_cases}", source_cases())
             .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
             .replace("{parting_cases}", ruby_names(MOVE_PARTING_SETUPS))
+            .replace("{chart_types}", ruby_names(ground_chart_types()))
+            .replace(
+                "{ground_moves}", ruby_names(official_symbol(name) for name in MOVE_GROUND_MOVES)
+            )
+            .replace("{ground_setups}", ruby_names(MOVE_GROUND_SETUPS))
+            .replace("{arrows_types}", flag_cases(MOVE_ARROWS_TYPES))
+            .replace("{arrows_states}", ruby_names(MOVE_ARROWS_STATES))
+            .replace("{thousand_arrows}", official_symbol("thousand-arrows"))
+            .replace("{press_types}", flag_cases(MOVE_PRESS_TYPES))
+            .replace("{press_damage_types}", ruby_names(MOVE_PRESS_DAMAGE_TYPES))
+            .replace("{telekinesis_cases}", telekinesis_cases())
+            .replace("{telekinesis_stone}", MOVE_TELEKINESIS_STONE)
+            .replace("{telekinesis_mega}", MOVE_TELEKINESIS_MEGA[0])
+            .replace("{redirect_moves}", ruby_names(MOVE_REDIRECT_MOVES))
+            .replace("{redirect_setups}", ruby_names(MOVE_REDIRECT_SETUPS))
+            .replace("{drain_moves}", ruby_names(drain_moves()))
+            .replace("{drain_hps}", "[" + ", ".join(str(hp) for hp in MOVE_DRAIN_HPS) + "]")
+            .replace("{drain_user_hp}", str(MOVE_DRAIN_USER_HP))
+            .replace("{drain_substitute}", str(MOVE_DRAIN_SUBSTITUTE))
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -9839,6 +10225,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_pledges(result, read)
     check_move_aurora_veil(result, read)
     check_move_stat_source(result, read)
+    check_move_ground(result, read)
 
 
 NUZLOCKE_SOURCE = """

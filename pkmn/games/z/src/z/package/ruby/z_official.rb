@@ -114,6 +114,17 @@ module ZOfficial
   TOXIC_THREAD_DROP = 1
   DIAMOND_STORM_RAISE = 2
   FELL_STINGER_RAISE = 3
+  SMACK_DOWN_TEXT = "¡{1} ha sido derribado y sufre daño!"
+  SMACK_DOWN_FLIGHTS = [0xC9, 0xCC]
+  NEUTRAL_TYPE_MOD = 8
+  TELEKINESIS_IMMUNE = [:DIGLETT, :DUGTRIO, :SANDYGAST, :PALOSSAND]
+  TELEKINESIS_MEGA_IMMUNE = :GENGAR
+  DRAINS = {
+    0xDD => [1, 2, "¡{1} absorbió el Lodo Líquido!", "¡{1} ha perdido energía!"],
+    0xDE => [1, 2, "¡{1} absorbió el Lodo Líquido!", "¡{1} ha perdido energía!"],
+    0x14F => [3, 4, "¡{1} ha absorbido el lodo líquido!", "¡La energía de {1} ha sido absorbida!"]
+  }
+  BIG_ROOT_HEAL = 1.3
 
   @species = {}
   @moves = {}
@@ -189,6 +200,7 @@ module ZOfficial
     install_pledge_hooks
     install_veil_hooks
     install_stat_hooks
+    install_ground_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -2046,6 +2058,170 @@ module ZOfficial
         if side.effects[PBEffects::StickyWeb]
           side.effects[PBEffects::StickyWeb] = false
           @battle.pbDisplay(_INTL("¡{1} se deshizo de la red pegajosa!", attacker.pbThis))
+        end
+      end
+    end
+  end
+
+  def self.flying_type?(battler)
+    battler.pbHasType?(:FLYING) && !battler.effects[PBEffects::Roost]
+  end
+
+  def self.held_down?(battler)
+    battler.hasWorkingItem(:IRONBALL) || battler.effects[PBEffects::Ingrain] ||
+      battler.battle.field.effects[PBEffects::Gravity] > 0
+  end
+
+  def self.smack_down(battler)
+    flying = SMACK_DOWN_FLIGHTS.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
+    battler.effects[PBEffects::TwoTurnAttack] = 0 if flying
+    if battler.effects[PBEffects::SmackDown]
+      battler.battle.pbDisplay(_INTL(SMACK_DOWN_TEXT, battler.pbThis)) if flying
+      return
+    end
+    applies = (flying_type?(battler) || battler.hasWorkingAbility(:LEVITATE)) && !held_down?(battler)
+    applies ||= flying
+    if battler.effects[PBEffects::MagnetRise] > 0
+      battler.effects[PBEffects::MagnetRise] = 0
+      applies = true
+    end
+    if battler.effects[PBEffects::Telekinesis] > 0
+      battler.effects[PBEffects::Telekinesis] = 0
+      applies = true
+    end
+    return unless applies
+    battler.effects[PBEffects::SmackDown] = true
+    battler.battle.pbDisplay(_INTL(SMACK_DOWN_TEXT, battler.pbThis))
+  end
+
+  def self.arrows_neutral?(type, attacker, target)
+    return false unless isConst?(type, PBTypes, :GROUND) && flying_type?(target)
+    return false if target.effects[PBEffects::SmackDown] || held_down?(target)
+    return true unless target.hasWorkingItem(:RINGTARGET)
+    lifted = target.effects[PBEffects::MagnetRise] > 0 || target.effects[PBEffects::Telekinesis] > 0
+    lifted || (target.hasWorkingAbility(:LEVITATE) && !attacker.hasMoldBreaker)
+  end
+
+  def self.telekinesis_immune?(battler)
+    pokemon = battler.pokemon
+    return false unless pokemon
+    return true if TELEKINESIS_IMMUNE.any? { |name| isConst?(pokemon.species, PBSpecies, name) }
+    isConst?(pokemon.species, PBSpecies, TELEKINESIS_MEGA_IMMUNE) && !MultipleForms.call("getUnmegaForm", pokemon).nil?
+  end
+
+  def self.powder_immune?(battler)
+    battler.pbHasType?(:GRASS) || battler.hasWorkingAbility(:OVERCOAT) || battler.hasWorkingItem(:SAFETYGOGGLES)
+  end
+
+  def self.drained(target, numerator, denominator)
+    lost = target.damagestate.hplost * numerator
+    return (lost + denominator - 1) / denominator if target.damagestate.substitute
+    (2 * lost + denominator) / (2 * denominator)
+  end
+
+  def self.drain(move, user, target)
+    numerator, denominator, ooze_text, drain_text = DRAINS[move.function]
+    hpgain = drained(target, numerator, denominator)
+    return if hpgain <= 0
+    battle = user.battle
+    if target.hasWorkingAbility(:LIQUIDOOZE)
+      user.pbReduceHP(hpgain, true)
+      battle.pbDisplay(_INTL(ooze_text, user.pbThis))
+    elsif user.effects[PBEffects::HealBlock] == 0
+      hpgain = (hpgain * BIG_ROOT_HEAL).floor if user.hasWorkingItem(:BIGROOT)
+      hpgain = (user.totalhp + 1) / 4 if user.hasWorkingItem(:RAIZANCESTRAL)
+      user.pbRecoverHP(hpgain, true)
+      battle.pbDisplay(_INTL(drain_text, target.pbThis))
+    end
+  end
+
+  def self.install_ground_hooks
+    PokeBattle_Move_11C.class_eval do
+      alias_method :z_official_smack_down_power, :pbBaseDamage
+      remove_method :pbBaseDamage
+
+      def pbTypeModifier(type, attacker, opponent)
+        typemod = super
+        ZOfficial.arrows_neutral?(type, attacker, opponent) ? ZOfficial::NEUTRAL_TYPE_MOD : typemod
+      end
+
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = super
+        if opponent.damagestate.calcdamage > 0 && !opponent.damagestate.substitute && !opponent.isFainted?
+          ZOfficial.smack_down(opponent)
+        end
+        ret
+      end
+    end
+    PokeBattle_Move_144.class_eval do
+      alias_method :z_official_flying_press_damage, :pbModifyDamage
+      remove_method :pbModifyDamage
+
+      def unusableInGravity?
+        true
+      end
+
+      def pbTypeModifier(type, attacker, opponent)
+        typemod = super
+        return typemod if typemod == 0
+        flying = PBTypes.getCombinedEffectiveness(getConst(PBTypes, :FLYING), opponent.type1, opponent.type2,
+                                                  opponent.effects[PBEffects::Type3])
+        typemod * flying / ZOfficial::NEUTRAL_TYPE_MOD
+      end
+    end
+    PokeBattle_Move_11A.class_eval do
+      alias_method :z_official_telekinesis, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.telekinesis_immune?(opponent)
+          @battle.pbDisplay(_INTL("No afecta a {1}...", opponent.pbThis(true)))
+          return -1
+        end
+        z_official_telekinesis(attacker, opponent, hitnum, alltargets, showanimation)
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_official_mega_evolve, :pbMegaEvolve
+      def pbMegaEvolve(index)
+        z_official_mega_evolve(index)
+        battler = @battlers[index]
+        battler.effects[PBEffects::Telekinesis] = 0 if battler && ZOfficial.telekinesis_immune?(battler)
+      end
+    end
+    PokeBattle_Move_117.class_eval do
+      alias_method :z_official_follow_me, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = z_official_follow_me(attacker, opponent, hitnum, alltargets, showanimation)
+        attacker.z_official_rage_powder = isConst?(@id, PBMoves, :RAGEPOWDER) if ret == 0
+        ret
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      attr_accessor :z_official_rage_powder
+
+      alias_method :z_official_change_target, :pbChangeTarget
+      def pbChangeTarget(thismove, userandtarget, targets)
+        user = userandtarget[0]
+        unless ZOfficial.powder_immune?(user)
+          return z_official_change_target(thismove, userandtarget, targets)
+        end
+        powdered = @battle.battlers.select do |battler|
+          battler.z_official_rage_powder && battler.effects[PBEffects::FollowMe] > 0 && user.pbIsOpposing?(battler.index)
+        end
+        counts = powdered.map { |battler| battler.effects[PBEffects::FollowMe] }
+        powdered.each { |battler| battler.effects[PBEffects::FollowMe] = 0 }
+        begin
+          z_official_change_target(thismove, userandtarget, targets)
+        ensure
+          powdered.each_with_index { |battler, index| battler.effects[PBEffects::FollowMe] = counts[index] }
+        end
+      end
+    end
+    [PokeBattle_Move_0DD, PokeBattle_Move_0DE, PokeBattle_Move_14F].each do |move_class|
+      move_class.class_eval do
+        def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+          ret = super
+          ZOfficial.drain(self, attacker, opponent) if opponent.damagestate.calcdamage > 0
+          ret
         end
       end
     end
