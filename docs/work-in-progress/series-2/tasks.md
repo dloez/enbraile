@@ -2,6 +2,22 @@
 
 Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** one chain of fixes, each playing a group of the differences found as Showdown's Gen 7; the Mega Evolution switch and one of each competitive item, from the settings; the site's share (each player's build, the sync, the settings and updates reaching a running game, the finale's events, milestone saves, the run's and the battles' points, the feed, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: the admin's tools for a player's game (Zen Mode's missing form was answered on 2026-12-13). What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
+## Pin the stats behind the terrain-weakening cases of `z check abilities`
+
+From "Round the Attack and Defense multipliers as official Gen 7" (2026-12-13). The Bulldoze and Dragon Claw terrain-weakening cases (`TERRAIN_WEAKENED` in `pkmn/games/z/src/z/harness/check.py`, checked by `check_move_terrain_weakened`) build their battle with `steady.call(snorlax, strong)`, whose Pokémon draw their stats at random, and require the damage at half the base power to differ from half the plain damage (`wanted != final`). On some draws the two coincide: on 2026-12-13 one run gave "BULLDOZE under GrassyTerrain: damage 59 against 118 plain (expected 59 …; halving the damage would give 59)" as a FAIL, while other runs of the same build passed.
+
+**Do:**
+- [ ] Set the user's Attack and Special Attack and the target's Defense and Special Defense to fixed values, as the Power Rounding and Attack and Defense rounding cases do, chosen so the two readings always differ, and update the `abilities` check description.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities` run twice with no FAIL.
+- Human-run: none.
+- Reuse: the stat setting of the Power Rounding cases.
+- Neighbors: none.
+- Forbidden: a value written by hand as an expected result.
+
+**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
 ## Play Zen Mode as official Gen 7
 
 From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's Zen Mode does nothing: no battle code changes a form for it, and Z's Darmanitan has no Zen form, its form 1 being the Galarian one ([Species and Forms](../../pkmn/games/z/reference/species.md)). Gen 7's turns Darmanitan into its Zen form (Fire/Psychic, its own stats) at the end of a turn at half its HP or below, and back above half ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects)).
@@ -26,24 +42,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Round the Attack and Defense multipliers as official Gen 7
-
-From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies its chained Attack and Defense multipliers to the stat rounded half up (`082:1254`, `082:1364`), and Hustle's ×1.5 and a sandstorm's ×1.5 to a Rock-type's Special Defense straight to the stat, rounded half up too (`082:1141`, `082:1278`); Showdown's `runEvent` applies the chained `ModifyAtk`, `ModifySpA`, `ModifyDef` and `ModifySpD` modifier through `modify`, rounded half down, after the stat's stage, and Hustle's and the sandstorm's `this.modify` round half down too ([Changes to Official Data → The Attack and Defense Multipliers](../../pkmn/games/z/reference/official-data.md#the-attack-and-defense-multipliers), row "Hustle"). A Guts holder's Attack of 81 is 122 in Z and 121 in Showdown's: a power-50 move at level 50 against Defense 81, top roll, deals 35 against 34.
-
-**Do:**
-- [ ] Apply the chained Attack and Defense multipliers to the stat after its stage rounded half down, as Showdown's `modify`, and Hustle's and the sandstorm's ×1.5 the same way.
-- [ ] Bring the package's Stakeout and Grass Pelt, which change the stat `pbCalcDamage` reads before its stage ([Package Design](../../pkmn/games/z/explanation/package-design.md), the Decision on Stakeout and Grass Pelt), into the same chain if the new mechanism allows it, and record the build choice.
-- [ ] Add `z check abilities` cases (Guts at Attack 81; Hustle at Attack 81; a Rock-type's Special Defense 81 in a sandstorm), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 48's way of keeping a chained multiplier and applying it half down (`ZAbilities.final_damage`); the stat readers `ZAbilities.attack_stat` and `ZAbilities.defense_stat`.
-- Neighbors: "Round the base power multiplier and chain Mud Sport and Water Sport as official Gen 7", the same rounding at the base power.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Chain the final multipliers' items in 4096ths as official Gen 7
 
 From "Chain the semi-invulnerable doublings in Showdown's order" (2026-12-13). Z chains its final damage multipliers as decimals, each step `(finaldamagemult*f).round` (`082:1454`–`082:1539`): Expert Belt ×1.2, Life Orb ×1.3, Metronome `1+0.2*n`, the resist berries ×0.5, and Tinted Lens, Sniper, Neuroforce, Multiscale, Fluffy, Solid Rock, Filter and Friend Guard with their own factors. Showdown's Gen 7 chains each through `chainModify` with a 4096ths numerator, `((previous * numerator) + 2048) >> 12` (`sim/battle.ts`). Where Z's decimal is not exactly that numerator over 4096, the chain differs: Life Orb alone is 5325 in Z (4096×1.3 = 5324.8) and 5324 in Showdown's (`chainModify([5324, 4096])`), and Expert Belt after a doubling is 9830 in both but drifts against other steps. [Changes to Official Data → The Final Damage Multiplier](../../pkmn/games/z/reference/official-data.md#the-final-damage-multiplier) says Z chains them "as Showdown's `chainModify`", which holds for the rounding but not for these factors.
@@ -61,7 +59,6 @@ From "Chain the semi-invulnerable doublings in Showdown's order" (2026-12-13). Z
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Round the Attack and Defense multipliers as official Gen 7
 
 ## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
 
@@ -79,7 +76,6 @@ From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Round the Attack and Defense multipliers as official Gen 7
 
 ## Play Parental Bond's second hit right after the base damage as official Gen 7
 

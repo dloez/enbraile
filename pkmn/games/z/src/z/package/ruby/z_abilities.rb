@@ -76,6 +76,11 @@ module ZAbilities
   FLUFFY_CONTACT_CUT = 0.5
   MARVEL_SCALE_BOOST = 1.5
   DEFENSE_SPECIAL = 0x122
+  BODY_PRESS = 0x175
+  STAT_ROUNDS = [["atk=(atk*1.5).round", -1, "attacker.hasWorkingAbility(:HUSTLE)", nil],
+                 ["atk=(atk*atkmult*1.0/0x1000).round", 1, "##### Calculate opponent's defense stat", :attack],
+                 ["defense=(defense*1.5).round", -1, "opponent.pbHasType?(:ROCK) && applysandstorm", nil],
+                 ["defense=(defense*defmult*1.0/0x1000).round", 1, "##### Main damage calculation", :defense]]
   FLOWER_GIFT_SPECIES = :CHERRIM
   BATTLER_SCRIPT = "PokeBattle_Battler"
   INNARDS_OUT_TESTS = [["target.ability==PBAbilities::INNARDSOUT", 1, "!target.effects[PBEffects::GastroAcid]"],
@@ -257,6 +262,7 @@ module ZAbilities
   @toxic_reads = []
   @final_reads = []
   @final_record = nil
+  @stat_reads = []
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -399,6 +405,7 @@ module ZAbilities
     @toxic_reads = script_reads(ROUND_SCRIPT, TOXIC_LOSS)
     @final_reads = script_reads(MOVE_SCRIPT,
                                 FINAL_STEPS.map { |factor, offset, marker, _| [format(FINAL_STEP, factor), offset, marker] })
+    @stat_reads = script_reads(MOVE_SCRIPT, STAT_ROUNDS.map { |read, offset, marker, _| [read, offset, marker] })
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -663,26 +670,45 @@ module ZAbilities
     !@user.nil? && @user.hasWorkingAbility(:LONGREACH)
   end
 
-  def self.attack_stat(battler, value)
-    return value if @calc.nil?
-    attacker, opponent = @calc
-    return value unless attacker.equal?(battler) && !opponent.equal?(battler)
-    return value unless battler.hasWorkingAbility(:STAKEOUT) && opponent.turncount == 0
-    value * STAKEOUT_BOOST
+  def self.stat_boosted?(attacker, opponent)
+    attacker.hasWorkingAbility(:STAKEOUT) || opponent.hasWorkingAbility(:GRASSPELT) ||
+      opponent.hasWorkingAbility(:MARVELSCALE)
   end
 
-  def self.defense_stat(battler, value)
-    return value if @calc.nil?
+  def self.stat_rounding?(product)
+    !@calc.nil? && (product % 1 == 0.5 || @calc[3])
+  end
+
+  def self.stat_round(product, value, frame)
+    index = @stat_reads.index { |anchor| frame.index(anchor) == 0 }
+    return value if index.nil?
     attacker, opponent, move = @calc
-    return value unless opponent.equal?(battler)
-    return value if !attacker.equal?(battler) && attacker.hasMoldBreaker
-    if battler.hasWorkingAbility(:GRASSPELT) && battler.battle.field.effects[PBEffects::GrassyTerrain] > 0
-      value = (value * GRASS_PELT_BOOST).round
+    case STAT_ROUNDS[index][3]
+    when :attack then product *= attack_stat(attacker, opponent, move)
+    when :defense then product *= defense_stat(attacker, opponent, move)
     end
-    if battler.hasWorkingAbility(:MARVELSCALE) && marvel_special?(move, battler)
-      value = (value * MARVEL_SCALE_BOOST).round
+    (product - 0.5).ceil
+  end
+
+  def self.attack_stat(attacker, opponent, move)
+    return 1 if attacker.equal?(opponent) || move.function == BODY_PRESS
+    attacker.hasWorkingAbility(:STAKEOUT) && opponent.turncount == 0 ? STAKEOUT_BOOST : 1
+  end
+
+  def self.defense_stat(attacker, opponent, move)
+    return 1 unless defense_read?(move)
+    return 1 if !attacker.equal?(opponent) && attacker.hasMoldBreaker
+    boost = 1
+    if opponent.hasWorkingAbility(:GRASSPELT) && opponent.battle.field.effects[PBEffects::GrassyTerrain] > 0
+      boost *= GRASS_PELT_BOOST
     end
-    value
+    boost *= MARVEL_SCALE_BOOST if opponent.hasWorkingAbility(:MARVELSCALE) && marvel_special?(move, opponent)
+    boost
+  end
+
+  def self.defense_read?(move)
+    type = move.z_type
+    type.nil? || type < 0 || !move.pbIsSpecial?(type) || move.function == DEFENSE_SPECIAL
   end
 
   def self.defense_special?(move, type)
@@ -2300,6 +2326,7 @@ module ZAbilities
       alias_method :z_abilities_round, :round
       def round(*args)
         value = z_abilities_round(*args)
+        value = ZAbilities.stat_round(self, value, caller[0].to_s) if ZAbilities.stat_rounding?(self)
         ZAbilities.final_step(self, value, caller[0].to_s) if ZAbilities.final_watching?
         value
       end
@@ -2318,7 +2345,7 @@ module ZAbilities
         @z_powerless = false
         @z_doublings = 0
         previous = ZAbilities.calc
-        ZAbilities.calc = [attacker, opponent, self]
+        ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_boosted?(attacker, opponent)]
         recorded = ZAbilities.final_recording(ZOfficial.doubling_target?(opponent) ? [] : nil)
         begin
           damage = ZAbilities.power_masked(self, attacker, opponent) do
@@ -2449,18 +2476,13 @@ module ZAbilities
       alias_method :z_abilities_attack, :attack
       def attack
         ZOfficial.power_unmasked
-        ZAbilities.attack_stat(self, z_abilities_attack)
+        z_abilities_attack
       end
 
       alias_method :z_abilities_spatk, :spatk
       def spatk
         ZOfficial.power_unmasked
-        ZAbilities.attack_stat(self, z_abilities_spatk)
-      end
-
-      alias_method :z_abilities_defense, :defense
-      def defense
-        ZAbilities.defense_stat(self, z_abilities_defense)
+        z_abilities_spatk
       end
 
       alias_method :z_abilities_status, :status

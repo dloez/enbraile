@@ -543,6 +543,22 @@ MOVE_POWER_CASES = (
 )
 MOVE_POWER_STATS = (50, 22)
 MOVE_POWER_SPAN = 4
+ABILITY_STAT_POWER = 50
+ABILITY_STAT_OTHER = {"attack": 20, "defense": 2000}
+ABILITY_STAT_MODIFIERS = {
+    "GUTS": 6144,
+    "HUSTLE": 6144,
+    "SANDSTORM": 6144,
+    "STAKEOUT": 8192,
+    "GRASSPELT": 6144,
+}
+ABILITY_STAT_CASES = (
+    ("guts", "WINGATTACK", 1, "attack", 81, "ATTACK", 0, ("GUTS",)),
+    ("hustle", "WINGATTACK", 1, "attack", 81, "ATTACK", 0, ("HUSTLE",)),
+    ("sandstorm_rock", "PSYCHIC", 3, "defense", 81, "SPDEF", 0, ("SANDSTORM",)),
+    ("stakeout_stage", "WINGATTACK", 1, "attack", 81, "ATTACK", 1, ("STAKEOUT",)),
+    ("grass_pelt_stage", "WINGATTACK", 1, "defense", 81, "DEFENSE", 1, ("GRASSPELT",)),
+)
 MOVE_DEFOG_SIDE = (
     "Reflect",
     "Light Screen",
@@ -5866,6 +5882,55 @@ end
 results
 """,
     """
+statting = steady.call([:SNORLAX, :SNORLAX, :SNORLAX, :GEODUDE], level)
+stat_user = statting.battlers[0]
+stat_reset = lambda do
+  statting.battlers.each do |battler|
+    battler.ability = 0
+    battler.status = 0
+    battler.turncount = 1
+    stage_names.each { |name| battler.stages[getConst(PBStats, name)] = 0 }
+  end
+  statting.weather = 0
+  statting.field.effects[PBEffects::GrassyTerrain] = 0
+end
+stat_dealt = lambda do |move, target, varied, value, other|
+  attack, defense = varied == "attack" ? [value, other] : [other, value]
+  stat_user.attack = attack
+  stat_user.spatk = attack
+  statting.battlers[target].defense = defense
+  statting.battlers[target].spdef = defense
+  chosen = PokeBattle_Move.pbFromPBMove(statting, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.instance_variable_set(:@basedamage, {stat_power})
+  chosen.pbCalcDamage(stat_user, statting.battlers[target])
+end
+results["STAT_ROUNDING"] = {stat_cases}.map do |name, move, target, varied, stat, staged, stage, setup, other, wanted|
+  stat_reset.call
+  foe = statting.battlers[target]
+  setup.each do |effect|
+    case effect
+    when "GUTS"
+      stat_user.ability = ability.call(:GUTS)
+      stat_user.status = PBStatuses::POISON
+    when "HUSTLE" then stat_user.ability = ability.call(:HUSTLE)
+    when "STAKEOUT"
+      stat_user.ability = ability.call(:STAKEOUT)
+      foe.turncount = 0
+    when "GRASSPELT"
+      foe.ability = ability.call(:GRASSPELT)
+      statting.field.effects[PBEffects::GrassyTerrain] = 5
+    when "SANDSTORM" then statting.weather = PBWeather::SANDSTORM
+    end
+  end
+  (varied == "attack" ? stat_user : foe).stages[getConst(PBStats, staged.to_sym)] = stage
+  dealt = stat_dealt.call(move, target, varied, stat, other)
+  stat_reset.call
+  plain = [wanted - 1, wanted, wanted + 1].map { |value| stat_dealt.call(move, target, varied, value, other) }
+  [name, dealt, plain]
+end
+results
+""",
+    """
 fixed = lambda do |species, levels, roll|
   made = battle.call(species, levels)
   made.instance_variable_set(:@z_check_roll, roll)
@@ -10019,6 +10084,40 @@ def power_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def stat_wanted(stat: int, stage: int, setup: Iterable[str]) -> tuple[int, int]:
+    staged = stat * (2 + stage) // 2 if stage >= 0 else stat * 2 // (2 - stage)
+    chain = MOVE_MODIFIER_BASE
+    for effect in setup:
+        chain = chained(chain, ABILITY_STAT_MODIFIERS[effect])
+    return modified(staged, chain), chain
+
+
+def stat_cases() -> str:
+    rows = []
+    for name, move, target, varied, stat, staged, stage, setup in ABILITY_STAT_CASES:
+        wanted, _ = stat_wanted(stat, stage, setup)
+        rows.append(
+            f'["{name}", "{move}", {target}, "{varied}", {stat}, "{staged}", {stage}, '
+            f"{ruby_names(setup)}, {ABILITY_STAT_OTHER[varied]}, {wanted}]"
+        )
+    return "[" + ", ".join(rows) + "]"
+
+
+def check_ability_stat_rounding(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, dealt, plain in read["STAT_ROUNDING"]:
+        case = next(case for case in ABILITY_STAT_CASES if case[0] == name)
+        _, move, _, varied, stat, staged, stage, setup = case
+        wanted, chain = stat_wanted(stat, stage, setup)
+        telling = plain[0] != plain[1] and plain[2] != plain[1]
+        result.expect(
+            dealt == plain[1] and telling,
+            f"STAT {name}: {move} with {varied} {stat}, {staged} stage {stage}, under {'/'.join(setup)} "
+            f"(x{chain}/{MOVE_MODIFIER_BASE}) dealt {dealt}, expected {varied} {wanted} after the stage, "
+            f"rounded half down, dealing {plain[1]}; at {wanted - 1} and {wanted + 1} {plain[0]} and "
+            f"{plain[2]}, told apart {telling}",
+        )
+
+
 def check_move_power_rounding(result: CheckResult, read: dict[str, Any]) -> None:
     for name, base, dealt, restored, plain in read["POWER_ROUNDING"]:
         setup = next(case[3] for case in MOVE_POWER_CASES if case[0] == name)
@@ -11887,6 +11986,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
+            .replace("{stat_cases}", stat_cases())
+            .replace("{stat_power}", str(ABILITY_STAT_POWER))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
             .replace("{venom_cases}", flag_cases(MOVE_VENOM_CASES))
@@ -12085,6 +12186,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_semi_doubling(result, read)
     check_move_terrain_weakened(result, read)
     check_move_power_rounding(result, read)
+    check_ability_stat_rounding(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)
