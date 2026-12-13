@@ -125,6 +125,12 @@ module ZOfficial
     0x14F => [3, 4, "¡{1} ha absorbido el lodo líquido!", "¡La energía de {1} ha sido absorbida!"]
   }
   BIG_ROOT_HEAL = 1.3
+  STOCKPILE_HEALS = [[1, 4], [1, 2], [1, 1]]
+  STOCKPILE_STATS = [[:DEFENSE, :StockpileDef], [:SPDEF, :StockpileSpDef]]
+  STOCKPILE_END_TEXT = "¡Desaparecieron los efectos de la reserva de {1}!"
+  FAILED_TEXT = "¡Pero falló!"
+  FUTURE_FAILED_READ = [["pbDisplay(_INTL(\"#{FAILED_TEXT}\"))", -1, "if !moveuser"]]
+  ME_FIRST = 0xB0
 
   @species = {}
   @moves = {}
@@ -156,6 +162,8 @@ module ZOfficial
   @sea_of_fire_reads = []
   @stab_forced = []
   @corroding = []
+  @future_failed_reads = []
+  @spitting = []
   @relic_pending = nil
   @move_uses = 0
   @running_move = nil
@@ -201,6 +209,7 @@ module ZOfficial
     install_veil_hooks
     install_stat_hooks
     install_ground_hooks
+    install_order_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -284,6 +293,7 @@ module ZOfficial
     @sea_of_fire_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, SEA_OF_FIRE_READS)
     @kings_shield_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, KINGS_SHIELD_READ)
     @spiky_shield_guard_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, SPIKY_SHIELD_GUARD_READ)
+    @future_failed_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, FUTURE_FAILED_READ)
   end
 
   def self.corrosion_read?(frame)
@@ -2225,5 +2235,189 @@ module ZOfficial
         end
       end
     end
+  end
+
+  def self.end_stockpile(battle, battler, move)
+    shown = true
+    STOCKPILE_STATS.each do |stat_name, effect_name|
+      stat = getConst(PBStats, stat_name)
+      effect = PBEffects.const_get(effect_name)
+      next if battler.effects[effect] == 0
+      next unless battler.pbCanReduceStatStage?(stat, battler, false, move)
+      battler.pbReduceStat(stat, battler.effects[effect], battler, false, move, shown)
+      shown = false
+    end
+    battler.effects[PBEffects::Stockpile] = 0
+    STOCKPILE_STATS.each { |_, effect_name| battler.effects[PBEffects.const_get(effect_name)] = 0 }
+    battle.pbDisplay(_INTL(STOCKPILE_END_TEXT, battler.pbThis))
+  end
+
+  def self.spitting(user, move)
+    @spitting.push([user, move])
+  end
+
+  def self.spat(battle)
+    until @spitting.empty?
+      user, move = @spitting.shift
+      end_stockpile(battle, user, move) unless user.isFainted?
+    end
+  end
+
+  def self.swallow_heal(user)
+    numerator, denominator = STOCKPILE_HEALS[user.effects[PBEffects::Stockpile] - 1]
+    modified(user.totalhp, numerator * ZAbilities::MODIFIER_BASE / denominator)
+  end
+
+  def self.future_failed?(frames)
+    ZAbilities.read?(@future_failed_reads, frames.find { |frame| frame.index(ZAbilities::OWN_FRAMES) != 0 }.to_s)
+  end
+
+  def self.future_struck(battle)
+    battle.battlers.find do |battler|
+      battler.effects[PBEffects::FutureSight] == 0 && battler.effects[PBEffects::FutureSightMove] > 0
+    end
+  end
+
+  def self.future_user(battle, target)
+    position = target.effects[PBEffects::FutureSightUserPos]
+    party_index = target.effects[PBEffects::FutureSightUser]
+    user = PokeBattle_Battler.new(battle, position)
+    user.pbInitDummyPokemon(battle.pbParty(position)[party_index], party_index)
+    def user.isFainted?
+      false
+    end
+    user
+  end
+
+  def self.waiting?(battle, target)
+    choice = battle.choices[target.index]
+    choice[0] == 1 && choice[2] && choice[2].id > 0 && !target.hasMovedThisRound?
+  end
+
+  def self.quash(battle, target)
+    battle.z_official_quashes += 1
+    target.z_official_quashed = battle.z_official_quashes
+    return unless battle.instance_variable_get(:@usepriority)
+    order = battle.pbPriority
+    slots = (0...order.size).select { |slot| order[slot] && order[slot].effects[PBEffects::Quash] }
+    quashed = slots.map { |slot| order[slot] }.sort_by { |battler| battler.z_official_quashed.to_i }
+    slots.each_with_index { |slot, index| order[slot] = quashed[index] }
+  end
+
+  def self.install_order_hooks
+    PokeBattle_Move_113.class_eval do
+      def pbOnStartUse(attacker)
+        ZOfficial.spitting(attacker, self) if attacker.effects[PBEffects::Stockpile] > 0
+        super
+      end
+
+      def pbEffectAfterHit(attacker, opponent, turneffects)
+      end
+    end
+    PokeBattle_Move_114.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if attacker.effects[PBEffects::Stockpile] == 0
+          @battle.pbDisplay(_INTL("¡Pero no consiguió tragar energía!"))
+          return -1
+        end
+        pbShowAnimation(@id, attacker, nil, hitnum, alltargets, showanimation)
+        healed = attacker.hp < attacker.totalhp && attacker.pbRecoverHP(ZOfficial.swallow_heal(attacker), true) > 0
+        if healed
+          @battle.pbDisplay(_INTL("{1} recuperó salud.", attacker.pbThis))
+        else
+          @battle.pbDisplay(_INTL("¡La salud de {1} está completa!", attacker.pbThis))
+        end
+        ZOfficial.end_stockpile(@battle, attacker, self)
+        healed ? 0 : -1
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      attr_accessor :z_official_quashed
+
+      alias_method :z_official_spit_use_move, :pbUseMove
+      def pbUseMove(choice, specialusage = false)
+        z_official_spit_use_move(choice, specialusage)
+        ZOfficial.spat(@battle)
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      attr_writer :z_official_quashes
+
+      def z_official_quashes
+        @z_official_quashes || 0
+      end
+
+      alias_method :z_official_display, :pbDisplay
+      def pbDisplay(msg)
+        unless msg == _INTL(ZOfficial::FAILED_TEXT) && ZOfficial.future_failed?(caller)
+          return z_official_display(msg)
+        end
+        target = ZOfficial.future_struck(self)
+        @futuresight = true
+        ZOfficial.future_user(self, target).pbUseMoveSimple(target.effects[PBEffects::FutureSightMove], -1, target.index)
+        @futuresight = false
+      end
+    end
+    PokeBattle_Move_116.class_eval do
+      def pbMoveFailed(attacker, opponent)
+        return true unless ZOfficial.waiting?(@battle, opponent)
+        chosen = @battle.choices[opponent.index][2]
+        chosen.pbIsStatus? && chosen.function != ZOfficial::ME_FIRST
+      end
+    end
+    [PokeBattle_Move_11D, PokeBattle_Move_11E].each do |move_class|
+      move_class.class_eval do
+        def pbMoveFailed(attacker, opponent)
+          !@battle.doublebattle || !ZOfficial.waiting?(@battle, opponent)
+        end
+      end
+    end
+    PokeBattle_Move_11E.class_eval do
+      alias_method :z_official_quash, :pbEffect
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        ret = z_official_quash(attacker, opponent, hitnum, alltargets, showanimation)
+        ZOfficial.quash(@battle, opponent) if ret == 0
+        ret
+      end
+    end
+    PokeBattle_Move_125.class_eval do
+      alias_method :z_official_last_resort, :pbMoveFailed
+      def pbMoveFailed(attacker, opponent)
+        return true unless attacker.moves.any? { |move| move && move.id == @id }
+        z_official_last_resort(attacker, opponent)
+      end
+    end
+    PokeBattle_Move_142.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if (opponent.effects[PBEffects::Substitute] > 0 && !ignoresSubstitute?(attacker)) ||
+           !hasConst?(PBTypes, :GHOST) || opponent.pbHasType?(:GHOST)
+          @battle.pbDisplay(_INTL(ZOfficial::FAILED_TEXT))
+          return -1
+        end
+        ZOfficial.add_type(self, attacker, opponent, hitnum, alltargets, showanimation, :GHOST)
+      end
+    end
+    PokeBattle_Move_143.class_eval do
+      def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if opponent.effects[PBEffects::Substitute] > 0 && !ignoresSubstitute?(attacker)
+          @battle.pbDisplay(_INTL(ZOfficial::FAILED_TEXT))
+          return -1
+        end
+        return -1 if pbTypeImmunityByAbility(pbType(@type, attacker, opponent), attacker, opponent)
+        if !hasConst?(PBTypes, :GRASS) || opponent.pbHasType?(:GRASS)
+          @battle.pbDisplay(_INTL(ZOfficial::FAILED_TEXT))
+          return -1
+        end
+        ZOfficial.add_type(self, attacker, opponent, hitnum, alltargets, showanimation, :GRASS)
+      end
+    end
+  end
+
+  def self.add_type(move, attacker, opponent, hitnum, alltargets, showanimation, type)
+    move.pbShowAnimation(move.id, attacker, opponent, hitnum, alltargets, showanimation)
+    opponent.effects[PBEffects::Type3] = getConst(PBTypes, type)
+    attacker.battle.pbDisplay(_INTL("¡{1} ha sido transaformado en tipo {2}!", opponent.pbThis,
+                                    PBTypes.getName(getConst(PBTypes, type))))
+    0
   end
 end

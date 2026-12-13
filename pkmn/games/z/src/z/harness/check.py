@@ -1008,6 +1008,28 @@ MOVE_DRAIN_FRACTIONS = {"0DD": (1, 2), "0DE": (1, 2), "14F": (3, 4)}
 MOVE_DRAIN_HPS = (6, 7)
 MOVE_DRAIN_SUBSTITUTE = 3
 MOVE_DRAIN_USER_HP = 1
+MOVE_SPIT_UP_SETUPS = ("plain", "GHOST", "PROTECT")
+MOVE_SPIT_UP_HITS = ("plain",)
+MOVE_STOCKPILE_LAYERS = 2
+MOVE_SWALLOW_HEALS = ((1, 4), (1, 2), (1, 1))
+MOVE_SWALLOW_TOTALS = range(400, 404)
+MOVE_FUTURE_MOVES = ("future-sight", "doom-desire")
+MOVE_SUCKER_CASES = (
+    ("attack", "tackle"),
+    ("me-first", "me-first"),
+    ("status", "growl"),
+    ("moved", "tackle"),
+)
+MOVE_SUCKER_HITS = ("attack", "me-first")
+MOVE_ORDER_MOVES = ("after-you", "quash")
+MOVE_QUASH_SPEEDS = (400, 200, 300, 100)
+MOVE_QUASH_USES = ((0, 3), (2, 1))
+MOVE_TYPE_ADD_CASES = (
+    ("trick-or-treat", "ARCEUS", "MULTITYPE", False),
+    ("forests-curse", "ARCEUS", "MULTITYPE", False),
+    ("forests-curse", "SNORLAX", None, True),
+    ("trick-or-treat", "SNORLAX", None, False),
+)
 SLEEP_TURNS = (2, 5)
 REST_SLEEP = 3
 EARLY_BIRD_STEP = 2
@@ -6542,6 +6564,115 @@ results["DRAIN"] = {drain_moves}.map do |move|
 end
 results
 """,
+    """
+made_move = lambda { |made, move| PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+both_stages = lambda { |battler| [battler.stages[PBStats::DEFENSE], battler.stages[PBStats::SPDEF]] }
+stockpiled = lambda do |layers, raised|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  [PBStats::DEFENSE, PBStats::SPDEF].each { |stat| user.stages[stat] = 6 } unless raised
+  layers.times { use.call(made, 0, :{stockpile}, -1) }
+  made
+end
+ended = lambda { |user| $z_check_log.count { |line| line == _INTL(ZOfficial::STOCKPILE_END_TEXT, user.pbThis) } }
+results["SPIT_UP"] = {spit_up_setups}.map do |setup|
+  made = stockpiled.call({stockpile_layers}, true)
+  user, target = made.battlers[0], made.battlers[1]
+  case setup
+  when "GHOST" then target.type1 = target.type2 = getConst(PBTypes, :GHOST)
+  when "PROTECT" then target.effects[PBEffects::Protect] = true
+  end
+  layers = user.effects[PBEffects::Stockpile]
+  raised = both_stages.call(user)
+  $z_check_log = []
+  use.call(made, 0, :{spit_up}, 1)
+  [setup, layers, raised, lost.call(made, 1), user.effects[PBEffects::Stockpile], both_stages.call(user), ended.call(user)]
+end
+results["SWALLOW"] = (1..{swallow_layers}).map do |layers|
+  {swallow_totals}.map do |total|
+    made = stockpiled.call(layers, true)
+    user = made.battlers[0]
+    user.instance_variable_set(:@totalhp, total)
+    user.hp = 1
+    $z_check_log = []
+    use.call(made, 0, :{swallow}, -1)
+    [layers, total, user.hp - 1, user.effects[PBEffects::Stockpile], both_stages.call(user), ended.call(user)]
+  end
+end
+results["SWALLOW_FULL"] = [true, false].map do |raised|
+  made = stockpiled.call(1, raised)
+  user = made.battlers[0]
+  before = both_stages.call(user)
+  $z_check_log = []
+  use.call(made, 0, :{swallow}, -1)
+  [raised, before, user.hp == user.totalhp, user.effects[PBEffects::Stockpile], both_stages.call(user), ended.call(user)]
+end
+results["FUTURE"] = {future_moves}.map do |move|
+  [move, [false, true].map do |fainted|
+    made = steady.call(snorlax, level)
+    use.call(made, 0, move.to_sym, 1)
+    target = made.battlers[1]
+    if fainted
+      made.battlers[0].hp = 0
+      made.battlers[0].pokemon.hp = 0
+    end
+    $z_check_log = []
+    rounds = 0
+    while target.effects[PBEffects::FutureSight] > 0 && rounds < 5
+      made.pbEndOfRoundPhase
+      rounds += 1
+    end
+    [fainted, rounds, lost.call(made, 1), $z_check_log.include?(_INTL(ZOfficial::FAILED_TEXT))]
+  end]
+end
+results["SUCKER_PUNCH"] = {sucker_cases}.map do |label, move|
+  made = steady.call(snorlax, level)
+  target = made.battlers[1]
+  made.choices[1] = [1, 0, made_move.call(made, move.to_sym), 0]
+  target.lastRoundMoved = made.turncount if label == "moved"
+  use.call(made, 0, :{sucker_punch}, 1)
+  [label, lost.call(made, 1)]
+end
+results["ORDER_SINGLE"] = {order_moves}.map do |move|
+  [move, [true, false].map do |double|
+    made = steady.call(snorlax, level)
+    made.doublebattle = double
+    made.choices[1] = [1, 0, made_move.call(made, :TACKLE), 0]
+    use.call(made, 0, move.to_sym, 1)
+    [double, made.battlers[1].effects[PBEffects::MoveNext], made.battlers[1].effects[PBEffects::Quash]]
+  end]
+end
+quashing = steady.call(snorlax, level)
+{quash_speeds}.each_with_index { |speed, index| quashing.battlers[index].speed = speed.to_i }
+$z_check_order = []
+quashing.battlers.each do |battler|
+  def battler.pbProcessTurn(choice)
+    $z_check_order.push(@index)
+    super
+  end
+end
+4.times { |index| quashing.choices[index] = [1, 0, made_move.call(quashing, :GROWL), 0] }
+{quash_uses}.each { |user, target| quashing.choices[user.to_i] = [1, 0, made_move.call(quashing, :{quash}), target.to_i] }
+quashing.pbAttackPhase
+results["QUASH_ORDER"] = [$z_check_order, (0...4).map { |index| quashing.battlers[index].effects[PBEffects::Quash] }]
+results["LAST_RESORT"] = [true, false].map do |knows|
+  made = steady.call(snorlax, level)
+  user = made.battlers[0]
+  user.moves[0] = made_move.call(made, knows ? :{last_resort} : :TACKLE)
+  user.moves.each { |move| user.movesUsed.push(move.id) if move && move.id > 0 }
+  use.call(made, 0, :{last_resort}, 1)
+  [knows, lost.call(made, 1)]
+end
+results["TYPE_ADD"] = {type_add_cases}.map do |move, species, held, seeded|
+  made = steady.call([:SNORLAX, species.to_sym, :SNORLAX, :SNORLAX], level)
+  target = made.battlers[1]
+  target.ability = ability.call(held.to_sym) if held
+  target.effects[PBEffects::LeechSeed] = 0 if seeded
+  use.call(made, 0, move.to_sym, 1)
+  [move, species, held, seeded, target.effects[PBEffects::Type3], PBMoveData.new(getConst(PBMoves, move.to_sym)).type]
+end
+results
+""",
 ]
 
 
@@ -9797,6 +9928,89 @@ def ceiled(value: int, numerator: int, denominator: int) -> int:
     return -(-value * numerator // denominator)
 
 
+def check_move_stockpile(result: CheckResult, read: dict[str, Any]) -> None:
+    for setup, layers, raised, dealt, left, stages, ended in read["SPIT_UP"]:
+        hits = setup in MOVE_SPIT_UP_HITS
+        result.expect(
+            layers == MOVE_STOCKPILE_LAYERS
+            and raised == [layers, layers]
+            and (dealt > 0) == hits
+            and left == 0
+            and stages == [0, 0]
+            and ended == 1,
+            f"Spit Up from {layers} stockpiles raising Defense and Special Defense to {raised}, at a {setup} "
+            f"target: damage {dealt}, stockpiles left {left}, stages {stages}, end messages {ended} "
+            f"(expected {'some' if hits else 'no'} damage, 0, [0, 0], 1)",
+        )
+    for layers, total, healed, left, stages, ended in (
+        case for cases in read["SWALLOW"] for case in cases
+    ):
+        numerator, denominator = MOVE_SWALLOW_HEALS[layers - 1]
+        wanted = min((total * numerator * 4096 // denominator + 2047) // 4096, total - 1)
+        result.expect(
+            healed == wanted and left == 0 and stages == [0, 0] and ended == 1,
+            f"Swallow from {layers} stockpiles at 1 of {total} HP: healed {healed}, stockpiles left {left}, "
+            f"stages {stages}, end messages {ended} (expected {wanted}, rounded half down; Z's own amount "
+            f"{total * numerator // denominator}; 0, [0, 0], 1)",
+        )
+    for raised, before, full, left, stages, ended in read["SWALLOW_FULL"]:
+        wanted = [0, 0] if raised else before
+        result.expect(
+            full and left == 0 and stages == wanted and ended == 1,
+            f"Swallow at full HP from 1 stockpile {'raising' if raised else 'not raising'} the stages {before}: "
+            f"full {full}, stockpiles left {left}, stages {stages}, end messages {ended} "
+            f"(expected full, 0, {wanted}, 1)",
+        )
+
+
+def check_move_waiting(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, cases in read["FUTURE"]:
+        for fainted, rounds, dealt, failed in cases:
+            result.expect(
+                dealt > 0 and not failed,
+                f"{move} from a user {'fainted' if fainted else 'still in'} when it lands after {rounds} rounds: "
+                f"damage {dealt}, '¡Pero falló!' {failed} (expected some damage, no failure)",
+            )
+    for label, dealt in read["SUCKER_PUNCH"]:
+        hits = label in MOVE_SUCKER_HITS
+        result.expect(
+            (dealt > 0) == hits,
+            f"Sucker Punch against a target {label}: damage {dealt} (expected {'some' if hits else 'none'})",
+        )
+    for move, cases in read["ORDER_SINGLE"]:
+        for double, move_next, quashed in cases:
+            moved = move_next if move == official_symbol("after-you") else quashed
+            result.expect(
+                bool(moved) == double,
+                f"{move} in a {'double' if double else 'single'} battle: MoveNext {move_next}, Quash {quashed} "
+                f"(expected {'set' if double else 'failed'})",
+            )
+    order, quashed = read["QUASH_ORDER"]
+    targets = [target for _, target in MOVE_QUASH_USES]
+    free = sorted(
+        (index for index in range(4) if index not in targets),
+        key=lambda index: -MOVE_QUASH_SPEEDS[index],
+    )
+    wanted = [*free, *targets]
+    result.expect(
+        order == wanted and quashed == [index in targets for index in range(4)],
+        f"Quash on {targets} in that order, speeds {list(MOVE_QUASH_SPEEDS)}: moved {order}, quashed {quashed} "
+        f"(expected {wanted}, the quashed in the order they were quashed)",
+    )
+    for knows, dealt in read["LAST_RESORT"]:
+        result.expect(
+            (dealt > 0) == knows,
+            f"Last Resort from a user {'knowing' if knows else 'not knowing'} it, every other move used: "
+            f"damage {dealt} (expected {'some' if knows else 'none'})",
+        )
+    for move, species, held, seeded, added, wanted in read["TYPE_ADD"]:
+        result.expect(
+            added == wanted,
+            f"{move} on {species}{f' with {held}' if held else ''}{' under Leech Seed' if seeded else ''}: "
+            f"added type {added} (expected {wanted})",
+        )
+
+
 def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
     chart = dict(read["TYPE_CHART"])
     ground, fighting, flying = 0, 1, 2
@@ -10088,6 +10302,35 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{drain_hps}", "[" + ", ".join(str(hp) for hp in MOVE_DRAIN_HPS) + "]")
             .replace("{drain_user_hp}", str(MOVE_DRAIN_USER_HP))
             .replace("{drain_substitute}", str(MOVE_DRAIN_SUBSTITUTE))
+            .replace("{stockpile}", official_symbol("stockpile"))
+            .replace("{spit_up}", official_symbol("spit-up"))
+            .replace("{swallow}", official_symbol("swallow"))
+            .replace("{spit_up_setups}", ruby_names(MOVE_SPIT_UP_SETUPS))
+            .replace("{stockpile_layers}", str(MOVE_STOCKPILE_LAYERS))
+            .replace("{swallow_layers}", str(len(MOVE_SWALLOW_HEALS)))
+            .replace("{swallow_totals}", ruby_range(MOVE_SWALLOW_TOTALS))
+            .replace(
+                "{future_moves}", ruby_names(official_symbol(name) for name in MOVE_FUTURE_MOVES)
+            )
+            .replace(
+                "{sucker_cases}",
+                flag_cases((label, official_symbol(move)) for label, move in MOVE_SUCKER_CASES),
+            )
+            .replace("{sucker_punch}", official_symbol("sucker-punch"))
+            .replace(
+                "{order_moves}", ruby_names(official_symbol(name) for name in MOVE_ORDER_MOVES)
+            )
+            .replace("{quash_speeds}", flag_cases([MOVE_QUASH_SPEEDS])[1:-1])
+            .replace("{quash_uses}", flag_cases(MOVE_QUASH_USES))
+            .replace("{quash}", official_symbol("quash"))
+            .replace("{last_resort}", official_symbol("last-resort"))
+            .replace(
+                "{type_add_cases}",
+                flag_cases(
+                    (official_symbol(move), species, held, seeded)
+                    for move, species, held, seeded in MOVE_TYPE_ADD_CASES
+                ),
+            )
             .replace("{triple_kick_cases}", flag_cases(MOVE_TRIPLE_KICK_CASES))
             .replace("{secret_power_cases}", flag_cases(MOVE_SECRET_POWER_CASES))
             .replace("{secret_power_environment}", MOVE_SECRET_POWER_ENVIRONMENT)
@@ -10226,6 +10469,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_aurora_veil(result, read)
     check_move_stat_source(result, read)
     check_move_ground(result, read)
+    check_move_stockpile(result, read)
+    check_move_waiting(result, read)
 
 
 NUZLOCKE_SOURCE = """
