@@ -5697,6 +5697,7 @@ held_stops = {
     made.field.effects[PBEffects::PsychicTerrain] = 5
     made.battlers[0].ability = ability.call(:PRANKSTER)
   },
+  "wide" => lambda { |made, held| held.pbOwnSide.effects[PBEffects::WideGuard] = true },
   "noguard" => lambda { |made, held|
     held.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, :FLY)
     made.battlers[0].ability = ability.call(:NOGUARD)
@@ -9568,8 +9569,10 @@ ABILITY_BOUNCE_HELD_SHOWN = {
     "crafty": "Truco Defensa ha protegido",
     "quick": "protegido por Anticipo",
     "psychic": "Campo Psíquico protegió",
+    "wide": "protegido por Vastaguardia",
 }
-ABILITY_BOUNCE_HELD_SIDE = ("crafty", "quick", "psychic")
+ABILITY_BOUNCE_HELD_SIDE = ("crafty", "quick", "psychic", "wide")
+ABILITY_BOUNCE_HELD_SPREAD_ONLY = ("wide",)
 ABILITY_BOUNCE_MISSED = "ha evitado el ataque"
 
 
@@ -9578,7 +9581,7 @@ def check_ability_bounce_held(result: CheckResult, read: dict[str, Any]) -> None
         for coat, (single, spread) in zip((False, True), cases, strict=True):
             holder = "Magic Coat" if coat else "Magic Bounce"
             sent_taunt, held_taunt, sent_back, log = single
-            if stop == "none":
+            if stop == "none" or stop in ABILITY_BOUNCE_HELD_SPREAD_ONLY:
                 wanted_single = (True, False, 1)
             elif stop == "noguard":
                 wanted_single = (False, True, 0)
@@ -9588,7 +9591,11 @@ def check_ability_bounce_held(result: CheckResult, read: dict[str, Any]) -> None
             stopped = stop not in ("none", "noguard")
             result.expect(
                 (sent_taunt, held_taunt, sent_back) == wanted_single
-                and (not stopped or any(shown in line for line in log)),
+                and (
+                    not stopped
+                    or stop in ABILITY_BOUNCE_HELD_SPREAD_ONLY
+                    or any(shown in line for line in log)
+                ),
                 f"bounce held: Taunt at a {holder} foe ({stop}): sender taunted, foe taunted, sent back "
                 f"{(sent_taunt, held_taunt, sent_back)} (expected {wanted_single}, '{shown}' shown when "
                 f"stopped): {' / '.join(log)}",

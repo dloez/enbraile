@@ -949,6 +949,7 @@ module ZAbilities
       return true if BOUNCE_GUARDS.any? { |name| target.effects[PBEffects.const_get(name)] }
       return true if target.pbOwnSide.effects[PBEffects::QuickGuard] && priority(move, user) > 0
     end
+    return true if ZOfficial.wide_guarded?(move, target)
     if target.pbOwnSide.effects[PBEffects::CraftyShield] && move.pbIsStatus? && move.function != PERISH_SONG
       return true
     end

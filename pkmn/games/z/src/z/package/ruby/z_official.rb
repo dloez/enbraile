@@ -1224,9 +1224,25 @@ module ZOfficial
     ZAbilities.read?(@spiky_shield_guard_reads, frame) && battler.hasWorkingAbility(:MAGICGUARD)
   end
 
+  def self.wide_guarded?(move, target)
+    target.pbOwnSide.effects[PBEffects::WideGuard] && PBTargets.hasMultipleTargets?(move) &&
+      !target.effects[PBEffects::ProtectNegation]
+  end
+
   def self.install_protect_hooks
     PokeBattle_Battler.class_eval do
       attr_accessor :z_official_stalled, :z_official_bonded
+
+      alias_method :z_official_wide_success_check, :pbSuccessCheck
+      def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        guarded = user.effects[PBEffects::TwoTurnAttack] == 0 && thismove.pbIsStatus?
+        if guarded && ZOfficial.wide_guarded?(thismove, target)
+          @battle.pbDisplay(_INTL("¡{1} ha sido protegido por Vastaguardia!", target.pbThis))
+          PBDebug.log("[Movimiento falló] La Vastaguardia del lado del oponente ha detenido el ataque")
+          return false
+        end
+        z_official_wide_success_check(thismove, user, target, turneffects, accuracy)
+      end
 
       alias_method :z_official_begin_turn, :pbBeginTurn
       def pbBeginTurn(choice)
