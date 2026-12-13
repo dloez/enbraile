@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
-
-Found by the mid-run gardener of 2026-12-13. [Changes to Official Data → Not Checked](../../pkmn/games/z/reference/official-data.md#not-checked) lists "the `@pkmn/dex` flags Z has no flag for (such as `bypasssub`, `charge`, `gravity`, `heal`, `nonsky`)". The package reads some of them already, each for its own moves: `bypasssub` for Heal Block, Embargo and Bestow ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 31), `charge` for Sleep Talk (item 30), `gravity` for Flying Press (item 39) and `heal` for Triage (Ability Effects). Z decides the rest in code (`ignoresSubstitute?`, each class's `unusableInGravity?`, Heal Block's test in `pbTryUseMove`), and nobody has compared those against the flags for every official move. `nonsky` matters only in Sky Battles, which Showdown's Gen 7 formats do not play.
-
-**Do:**
-- [ ] For every official move the package plays, compare whether it goes past a substitute, is unusable under Gravity and is stopped by Heal Block in Z against `@pkmn/dex`'s Gen 7 `bypasssub`, `gravity` and `heal`, and record each that differs, under Flags, Targets and Critical-Hit Ratios.
-- [ ] Narrow the Not Checked item to what is left.
-- [ ] For each difference found, queue an entry playing it from the flag, read by the build into `official.json` as the other flags are.
-
-**Acceptance:**
-- Claude-run: every figure read from `src/z/package/data/official.json`, `@pkmn/dex` and the extracted scripts; the change is docs only.
-- Human-run: none.
-- Reuse: `official.py`'s reading of `@pkmn/dex` flags.
-- Neighbors: "Compare Z's move flags, targets and critical-hit ratios with Gen 7" (`2f7acf2`).
-- Forbidden: playing a difference in this entry; a value written by hand.
-
-**Touches:** `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Gust's and Twister's doubling at Showdown's step
 
 From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Z's 077 and 078 double the base power against a target in Fly or Bounce before every base power multiplier (`083:3291`, `083:3311`), so Technician reads 80 and never boosts them. Showdown's Gen 7 doubles the damage against Fly (`fly`'s `onSourceModifyDamage`) and the base power chain against Bounce (`bounce`'s `onSourceBasePower`), and its Technician, at priority 19, reads 40 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), row "Gust, Twister").
@@ -241,6 +223,43 @@ From "Settle Spit Up, Foul Play, Rapid Spin, Pursuit, Rage and Bide against Gen 
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+
+## Stop Telekinesis and Quash at a substitute as official Gen 7
+
+From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z's Telekinesis (11A) and Quash (11E) go past a substitute, as neither class tests one (`083:8531`, `083:8629`, `083:8638`); neither has `@pkmn/dex`'s Gen 7 `bypasssub`, so Showdown's substitute stops both (`onTryPrimaryHit`) ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
+
+**Do:**
+- [ ] Have the build write `bypasssub` among `move_flags`' flags into `official.json`, as it does `protect` and the others.
+- [ ] Fail Telekinesis and Quash with Z's "¡Pero falló!" at a target behind a substitute when the move is not in the `bypasssub` list and `ignoresSubstitute?` is false (an Infiltrator user), as the package's Heal Block and Embargo do (item 31).
+- [ ] Add `z check abilities` cases (each at a substitute; each with an Infiltrator user), and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `uv run python -m z.package.official`; `z check abilities`.
+- Human-run: none.
+- Reuse: the package's substitute test of 0BB and 0F8 (item 31); `official.py`'s `MOVE_FLAGS`.
+- Neighbors: none.
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+
+## Play Gravity and Heal Block from the gravity and heal flags as official Gen 7
+
+From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z stops a move under Gravity or Heal Block only at its use (`080:2990`, `080:3000`); its `pbCanChooseMove?` (`084:962`) tests neither, so the move can be chosen and the turn is lost, where Showdown's Gen 7 `onDisableMove` also takes every move flagged `gravity` or `heal` out of the choice. Heal Block stops Aqua Ring and Ingrain in Z, their classes answering `isHealingMove?` (`083:6293`, `083:6317`), while the heal each sets up goes on under Heal Block at the end of the round (`084:3701`, `084:3712`); neither has `heal`, so Showdown's lets them be used and its `onTryHeal` stops their heal ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
+
+**Do:**
+- [ ] Have the build write `gravity` and `heal` among `move_flags`' flags into `official.json`.
+- [ ] Make `pbCanChooseMove?` refuse a move in the `gravity` list under Gravity and one in the `heal` list under Heal Block, with Z's messages; make Gravity's and Heal Block's tests at use read the same lists, so Aqua Ring and Ingrain are usable under Heal Block; and stop Aqua Ring's and Ingrain's heal at the end of the round under Heal Block.
+- [ ] Add `z check abilities` cases (a gravity move refused at the choice; Aqua Ring used under Heal Block and its heal stopped), and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `uv run python -m z.package.official`; `z check abilities`.
+- Human-run: none.
+- Reuse: the package's `pbCanChooseMove?` wrapper (`ZOfficial.choosable_during`); class 144's `unusableInGravity?`; `official.py`'s `MOVE_FLAGS`.
+- Neighbors: "Stop Telekinesis and Quash at a substitute as official Gen 7".
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Stop Telekinesis and Quash at a substitute as official Gen 7
 
 ## Enforce the Mega Evolution switch and one of each competitive item
 
@@ -520,4 +539,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7
