@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Chain the semi-invulnerable doublings in Showdown's order
-
-From "Compare the damage step of Gust, Twister, Whirlpool, Mud Sport, Water Sport and the terrains with Gen 7" (2026-12-13). Whirlpool's and Surf's ×2 against Dive, the package's Earthquake's and Magnitude's against Dig, the package's Minimize trampling ×2 (since "Play Bulldoze's, Misty Terrain's and Minimize's multipliers at Showdown's step", 2026-12-13), and the package's Gust's and Twister's against Fly (since "Play Gust's and Twister's doubling at Showdown's step", 2026-12-13), double the final damage multiplier after all of Z's own (`082:1540`); Showdown's `dive` and `dig` handlers have no priority and are sorted among the other final multipliers by the holder's speed (`comparePriority`, `sim/battle.ts:409`), so with Expert Belt and Life Orb the chain is 12778 or 12777 ([Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes), the paragraph "Compared on 2026-12-13").
-
-**Do:**
-- [ ] Place the doubling in the final multiplier chain where Showdown's sort puts it against the attacker's item and the target's ability handlers, as item 48's chain is built.
-- [ ] Add `z check abilities` cases with Expert Belt and Life Orb, a faster and a slower target, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 48's final-multiplier hook.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Round the Attack and Defense multipliers as official Gen 7
 
 From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies its chained Attack and Defense multipliers to the stat rounded half up (`082:1254`, `082:1364`), and Hustle's ×1.5 and a sandstorm's ×1.5 to a Rock-type's Special Defense straight to the stat, rounded half up too (`082:1141`, `082:1278`); Showdown's `runEvent` applies the chained `ModifyAtk`, `ModifySpA`, `ModifyDef` and `ModifySpD` modifier through `modify`, rounded half down, after the stat's stage, and Hustle's and the sandstorm's `this.modify` round half down too ([Changes to Official Data → The Attack and Defense Multipliers](../../pkmn/games/z/reference/official-data.md#the-attack-and-defense-multipliers), row "Hustle"). A Guts holder's Attack of 81 is 122 in Z and 121 in Showdown's: a power-50 move at level 50 against Defense 81, top roll, deals 35 against 34.
@@ -60,7 +43,25 @@ From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Chain the semi-invulnerable doublings in Showdown's order
+
+## Chain the final multipliers' items in 4096ths as official Gen 7
+
+From "Chain the semi-invulnerable doublings in Showdown's order" (2026-12-13). Z chains its final damage multipliers as decimals, each step `(finaldamagemult*f).round` (`082:1454`–`082:1539`): Expert Belt ×1.2, Life Orb ×1.3, Metronome `1+0.2*n`, the resist berries ×0.5, and Tinted Lens, Sniper, Neuroforce, Multiscale, Fluffy, Solid Rock, Filter and Friend Guard with their own factors. Showdown's Gen 7 chains each through `chainModify` with a 4096ths numerator, `((previous * numerator) + 2048) >> 12` (`sim/battle.ts`). Where Z's decimal is not exactly that numerator over 4096, the chain differs: Life Orb alone is 5325 in Z (4096×1.3 = 5324.8) and 5324 in Showdown's (`chainModify([5324, 4096])`), and Expert Belt after a doubling is 9830 in both but drifts against other steps. [Changes to Official Data → The Final Damage Multiplier](../../pkmn/games/z/reference/official-data.md#the-final-damage-multiplier) says Z chains them "as Showdown's `chainModify`", which holds for the rounding but not for these factors.
+
+**Do:**
+- [ ] Compare each of Z's final-step factors with the Gen 7 handler's `chainModify` numerator on the pinned server, and record the differences in Changes to Official Data.
+- [ ] Chain the differing steps with Showdown's numerators, using item 48's kept final multiplier and the `FINAL_STEPS` record the doublings already use, and record the build choice.
+- [ ] Add `z check abilities` cases (Life Orb alone; Expert Belt; Metronome at each count), and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
+- Human-run: none.
+- Reuse: `ZAbilities::FINAL_STEPS`, `ZAbilities.final_steps`, item 48's `final_damage`.
+- Neighbors: "Round the Attack and Defense multipliers as official Gen 7".
+- Forbidden: a value written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
+**After:** Round the Attack and Defense multipliers as official Gen 7
 
 ## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
 

@@ -491,6 +491,29 @@ MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_tec
 MOVE_GUST_DOUBLING = 2
 MOVE_GUST_POWER_FACTORS = {"bounce": 2, "technician": 1.5}
 MOVE_GUST_DAMAGE_DOUBLED = {"fly": "plain", "technician_fly": "technician"}
+MOVE_SEMI_DOUBLING = 2
+MOVE_SEMI_DOUBLINGS = (
+    ("EARTHQUAKE", "ARCANINE", "DIG"),
+    ("MAGNITUDE", "ARCANINE", "DIG"),
+    ("SURF", "ARCANINE", "DIVE"),
+    ("WHIRLPOOL", "ARCANINE", "DIVE"),
+    ("GUST", "VENUSAUR", "FLY"),
+    ("TWISTER", "DRAGONITE", "FLY"),
+    ("BODYSLAM", "SNORLAX", "minimize"),
+)
+MOVE_SEMI_HELD = {
+    "belt": ("EXPERTBELT", "FILTER", (("target", 0.75), ("attacker", 1.2))),
+    "orb": ("LIFEORB", "FRIENDGUARD", (("partner", 0.75), ("attacker", 1.3))),
+}
+MOVE_SEMI_NOT_SUPER = ("BODYSLAM",)
+MOVE_SEMI_SPEEDS = {
+    "faster": (50, 100, False),
+    "slower": (100, 50, False),
+    "tie": (80, 80, False),
+    "trick_room": (50, 100, True),
+}
+MOVE_SEMI_PARTNER_SPEED = 1
+MOVE_TRICK_ROOM_SPEED = 10000
 MOVE_TERRAIN_HALF = 2048
 MOVE_WEAKENED_CASES = (
     ("BULLDOZE", "GrassyTerrain", "DIG"),
@@ -5755,6 +5778,34 @@ results["GUST"] = [:GUST, :TWISTER].map do |move|
     "technician_bounce" => gust.call(move, :BOUNCE, true)
   }]
 end
+results
+""",
+    """
+results["SEMI_DOUBLING"] = {semi_doubling_cases}.map do |move, species, state, held, speeds|
+  made = steady.call([:SNORLAX, species.to_sym, :SNORLAX, :SNORLAX], level)
+  user = made.battlers[0]
+  target = made.battlers[1]
+  user.item = item.call(held[0].to_sym)
+  (held[1] == "FILTER" ? target : target.pbPartner).ability = ability.call(held[1].to_sym)
+  user.speed = speeds[0]
+  target.speed = speeds[1]
+  made.battlers[2].speed = {semi_partner_speed}
+  target.pbPartner.speed = {semi_partner_speed}
+  made.field.effects[PBEffects::TrickRoom] = 5 if speeds[2]
+  final = lambda do
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+    chosen.pbOnStartUse(user)
+    chosen.pbCalcDamage(user, target)
+    chosen.instance_variable_get(:@z_final_modifier)
+  end
+  plain = final.call
+  if state == "minimize"
+    target.effects[PBEffects::Minimize] = true
+  else
+    target.effects[PBEffects::TwoTurnAttack] = getConst(PBMoves, state.to_sym)
+  end
+  [move, state, held[0], speeds, plain, final.call, [user.pbSpeed, target.pbSpeed, target.pbPartner.pbSpeed]]
+end
 weakening = steady.call(snorlax, strong)
 weaken = lambda do |move, field, charging, power|
   weakening.field.effects[PBEffects.const_get(field)] = 5 if field
@@ -5774,6 +5825,9 @@ results["TERRAIN_WEAKENED"] = {weakened_cases}.map do |move, field, charging|
     "charging_terrain" => weaken.call(move, field, charging, nil)
   }, (1..base).map { |power| weaken.call(move, nil, nil, power) }]
 end
+results
+""",
+    """
 powering = steady.call(snorlax, level)
 power_user = powering.battlers[0]
 power_foe = powering.battlers[1]
@@ -9986,6 +10040,57 @@ def check_move_power_rounding(result: CheckResult, read: dict[str, Any]) -> None
         )
 
 
+def semi_doubling_cases() -> str:
+    rows = []
+    for move, species, state in MOVE_SEMI_DOUBLINGS:
+        for held, (item, ability, _) in MOVE_SEMI_HELD.items():
+            if held == "belt" and move in MOVE_SEMI_NOT_SUPER:
+                continue
+            for user, target, trick in MOVE_SEMI_SPEEDS.values():
+                rows.append(
+                    f'["{move}", "{species}", "{state}", ["{item}", "{ability}"], '
+                    f"[{user}, {target}, {'true' if trick else 'false'}]]"
+                )
+    return "[" + ", ".join(rows) + "]"
+
+
+def ruby_round(value: float) -> int:
+    return math.floor(value + 0.5)
+
+
+def chained_steps(steps: list[float], start: int) -> int:
+    chain = start
+    for factor in steps:
+        chain = ruby_round(chain * factor)
+    return chain
+
+
+def check_move_semi_doubling(result: CheckResult, read: dict[str, Any]) -> None:
+    held_by_item = {item: steps for item, _, steps in MOVE_SEMI_HELD.values()}
+    for move, state, item, speeds, plain, doubled, read_speeds in read["SEMI_DOUBLING"]:
+        steps = held_by_item[item]
+        user, target, trick = speeds
+        handler = {
+            "attacker": user,
+            "target": target,
+            "partner": MOVE_SEMI_PARTNER_SPEED,
+        }
+        if trick:
+            handler = {holder: MOVE_TRICK_ROOM_SPEED - speed for holder, speed in handler.items()}
+        first = [factor for holder, factor in steps if handler[holder] > handler["target"]]
+        rest = [factor for holder, factor in steps if handler[holder] <= handler["target"]]
+        z_order = chained_steps([factor for _, factor in steps], MOVE_MODIFIER_BASE)
+        wanted = chained_steps(rest, chained_steps(first, MOVE_MODIFIER_BASE) * MOVE_SEMI_DOUBLING)
+        result.expect(
+            plain == z_order and doubled == wanted,
+            f"{move} against {state}, {item}, attacker {user} and target {target}"
+            f"{' under Trick Room' if trick else ''} (Speed read {read_speeds}): final multiplier "
+            f"{plain} without the doubling, {doubled} with it (expected {z_order} in Z's order, and "
+            f"{wanted} with the x{MOVE_SEMI_DOUBLING} after {len(first)} faster-held step(s); "
+            f"{z_order * MOVE_SEMI_DOUBLING} with it last)",
+        )
+
+
 def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
     defog = read["DEFOG"]
     kept = [True] * len(MOVE_DEFOG_SIDE)
@@ -11777,6 +11882,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{final_tie_top}", str(MOVE_FINAL_TIE_TOP_STAT))
             .replace("{power_cases}", power_cases())
             .replace("{weakened_cases}", weakened_cases())
+            .replace("{semi_doubling_cases}", semi_doubling_cases())
+            .replace("{semi_partner_speed}", str(MOVE_SEMI_PARTNER_SPEED))
             .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
@@ -11975,6 +12082,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_ohko(result, read)
     check_move_earthquake(result, read)
     check_move_gust(result, read)
+    check_move_semi_doubling(result, read)
     check_move_terrain_weakened(result, read)
     check_move_power_rounding(result, read)
     check_move_defog(result, read)

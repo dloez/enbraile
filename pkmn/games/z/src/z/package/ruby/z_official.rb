@@ -35,13 +35,15 @@ module ZOfficial
   DIG = 0xCA
   FLY = 0xC9
   BOUNCE = 0xCC
+  DIVE = 0xCB
   SKY_DOUBLING = 2
+  DOUBLING = 2
+  DIVE_CLASSES = ["PokeBattle_Move_075", "PokeBattle_Move_0D0"]
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   TERRAIN_HALF = 2048
   TERRAIN_BOOST = 6144
   CHARGE_BOOST = 8192
   SPORT_CUT = 1352
-  MINIMIZE_DOUBLING = 2
   TERRAIN_POWERS = [[:ElectricTerrain, :ELECTRIC, TERRAIN_BOOST, true], [:GrassyTerrain, :GRASS, TERRAIN_BOOST, true],
                     [:MistyTerrain, :DRAGON, TERRAIN_HALF, false], [:PsychicTerrain, :PSYCHIC, TERRAIN_BOOST, true]]
   SPORTS = [[:WaterSport, :WaterSportField, :FIRE], [:MudSport, :MudSportField, :ELECTRIC]]
@@ -375,6 +377,10 @@ module ZOfficial
     PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == FLY
   end
 
+  def self.diving?(battler)
+    PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == DIVE
+  end
+
   def self.bouncing?(battler)
     PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == BOUNCE
   end
@@ -391,7 +397,17 @@ module ZOfficial
 
   def self.trampled(move, target, finaldamagemult)
     return finaldamagemult unless target.effects[PBEffects::Minimize] && move.tramplesMinimize?(2)
-    finaldamagemult * MINIMIZE_DOUBLING
+    doubled(move, finaldamagemult)
+  end
+
+  def self.doubling_target?(battler)
+    battler.effects[PBEffects::Minimize] || digging?(battler) || diving?(battler) || flying?(battler)
+  end
+
+  def self.doubled(move, damagemult)
+    return damagemult * DOUBLING unless move.is_a?(ZAbilities::MoveDamage) && move.z_final_held
+    move.z_doublings += 1
+    damagemult
   end
 
   def self.round_raise(battle, user)
@@ -1050,7 +1066,15 @@ module ZOfficial
 
         def pbModifyDamage(damagemult, attacker, opponent)
           return damagemult unless ZOfficial.digging?(opponent)
-          (damagemult * 2.0).round
+          ZOfficial.doubled(self, damagemult)
+        end
+      end
+    end
+    DIVE_CLASSES.each do |class_name|
+      Object.const_get(class_name).class_eval do
+        def pbModifyDamage(damagemult, attacker, opponent)
+          return damagemult unless ZOfficial.diving?(opponent)
+          ZOfficial.doubled(self, damagemult)
         end
       end
     end
@@ -1078,7 +1102,7 @@ module ZOfficial
         def pbModifyDamage(damagemult, attacker, opponent)
           damagemult = super
           return damagemult unless ZOfficial.flying?(opponent)
-          damagemult * ZOfficial::SKY_DOUBLING
+          ZOfficial.doubled(self, damagemult)
         end
       end
     end

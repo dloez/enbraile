@@ -171,6 +171,23 @@ module ZAbilities
   POISON_DIVISOR = 8
   TOXIC_LOSS = [["i.pbReduceHP(((i.totalhp*i.effects[PBEffects::Toxic])/16).floor)", -3, ":ALQUIMIAVIL)"]]
   TOXIC_DIVISOR = 16
+  FINAL_STEP = "finaldamagemult=(finaldamagemult*%s).round"
+  FINAL_STEPS = [["0.5", -1, "attacker.effects[PBEffects::ParentalBond]==1", :first],
+                 ["2.0", -1, "attacker.hasWorkingAbility(:TINTEDLENS)", :attacker],
+                 ["1.5", -1, "attacker.hasWorkingAbility(:SNIPER)", :attacker],
+                 ["1.25", -1, "attacker.hasWorkingAbility(:NEUROFORCE)", :attacker],
+                 ["0.5", -1, "opponent.hasWorkingAbility(:MULTISCALE)", :target],
+                 ["2.0", -2, "opponent.hasWorkingAbility(:FLUFFY)", :target],
+                 ["0.5", -4, "opponent.hasWorkingAbility(:FLUFFY)", :target],
+                 ["0.75", -3, "opponent.hasWorkingAbility(:SOLIDROCK)", :target],
+                 ["0.75", -1, "opponent.pbPartner.hasWorkingAbility(:FRIENDGUARD)", :partner],
+                 ["met", -2, "attacker.hasWorkingItem(:METRONOME)", :attacker],
+                 ["1.2", -2, "attacker.hasWorkingItem(:EXPERTBELT)", :attacker],
+                 ["1.30", -2, "attacker.hasWorkingItem(:MASCARACRUEL)", :attacker],
+                 ["1.40", -1, "attacker.hasWorkingItem(:ANILLODESANGRE)", :attacker],
+                 ["1.3", -2, "attacker.hasWorkingItem(:LIFEORB)", :attacker],
+                 ["0.5", -1, "opponent.hasWorkingItem(:ROSELIBERRY)", :target],
+                 ["0.5", -2, "opponent.hasWorkingItem(:CHILANBERRY)", :target]]
 
   @names = {}
   @descriptions = {}
@@ -238,6 +255,8 @@ module ZAbilities
   @hail_defense_reads = []
   @poison_reads = []
   @toxic_reads = []
+  @final_reads = []
+  @final_record = nil
 
   class << self
     attr_accessor :user, :calc, :drowsy, :dance_frame, :prankster
@@ -277,7 +296,8 @@ module ZAbilities
   end
 
   module MoveDamage
-    attr_reader :z_type
+    attr_reader :z_type, :z_final_held
+    attr_accessor :z_doublings
 
     def pbBaseDamage(basedmg, attacker, opponent)
       @z_power = super
@@ -299,7 +319,9 @@ module ZAbilities
     end
 
     def pbModifyDamage(finaldamagemult, attacker, opponent)
-      finaldamagemult = ZOfficial.trampled(self, opponent, super)
+      @z_doublings = 0
+      modified = ZOfficial.trampled(self, opponent, super)
+      finaldamagemult = ZAbilities.doublings_placed(self, attacker, opponent, finaldamagemult, modified)
       if attacker.effects[PBEffects::ParentalBond] == 1
         finaldamagemult = (finaldamagemult * ZAbilities::PARENTAL_BOND_SECOND_CUT).round
       end
@@ -375,6 +397,8 @@ module ZAbilities
     @hail_defense_reads = script_reads(MOVE_SCRIPT, HAIL_DEFENSE)
     @poison_reads = script_reads(ROUND_SCRIPT, POISON_LOSS)
     @toxic_reads = script_reads(ROUND_SCRIPT, TOXIC_LOSS)
+    @final_reads = script_reads(MOVE_SCRIPT,
+                                FINAL_STEPS.map { |factor, offset, marker, _| [format(FINAL_STEP, factor), offset, marker] })
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -943,16 +967,17 @@ module ZAbilities
     holder
   end
 
+  def self.handler_speed(battler)
+    speed = battler.pbSpeed
+    speed = TRICK_ROOM_SPEED - speed if battler.battle.field.effects[PBEffects::TrickRoom] > 0
+    speed % (1 << SPEED_BITS)
+  end
+
   def self.side_bounce_handlers(user)
-    battle = user.battle
     handlers = []
-    battle.battlers.each do |battler|
+    user.battle.battlers.each do |battler|
       next unless user.pbIsOpposing?(battler.index) && !battler.isFainted?
-      if battler.effects[PBEffects::MagicCoat]
-        speed = battler.pbSpeed
-        speed = TRICK_ROOM_SPEED - speed if battle.field.effects[PBEffects::TrickRoom] > 0
-        handlers.push([-(speed % (1 << SPEED_BITS)), COAT_SUB_ORDER, battler.index])
-      end
+      handlers.push([-handler_speed(battler), COAT_SUB_ORDER, battler.index]) if battler.effects[PBEffects::MagicCoat]
       next if user.hasMoldBreaker || !battler.hasWorkingAbility(:MAGICBOUNCE)
       handlers.push([-battler.speed, ABILITY_SUB_ORDER, battler.index])
     end
@@ -1743,6 +1768,48 @@ module ZAbilities
     modifiers
   end
 
+  def self.final_recording(record)
+    previous = @final_record
+    @final_record = record
+    previous
+  end
+
+  def self.final_watching?
+    !@final_record.nil?
+  end
+
+  def self.final_step(product, value, frame)
+    index = @final_reads.index { |anchor| frame.index(anchor) == 0 }
+    @final_record.push([index, product, value]) unless index.nil?
+  end
+
+  def self.final_steps(record, finaldamagemult)
+    chained = MODIFIER_BASE
+    steps = record.map do |index, product, value|
+      factor = FINAL_STEPS[index][0] == "met" ? product / chained : FINAL_STEPS[index][0].to_f
+      chained = value
+      [factor, FINAL_STEPS[index][3]]
+    end
+    chained == finaldamagemult ? steps : nil
+  end
+
+  def self.doublings_placed(move, attacker, opponent, finaldamagemult, modified)
+    doublings = move.z_doublings
+    return modified if doublings == 0
+    steps = modified == finaldamagemult && !@final_record.nil? ? final_steps(@final_record, finaldamagemult) : nil
+    if steps.nil?
+      PBDebug.log("[Daño final] la cadena de Z no se pudo reconstruir; el x#{ZOfficial::DOUBLING} va al final")
+      return modified * ZOfficial::DOUBLING**doublings
+    end
+    target_speed = handler_speed(opponent)
+    holders = {:attacker => attacker, :target => opponent, :partner => opponent.pbPartner}
+    first, rest = steps.partition do |_, holder|
+      holder == :first || handler_speed(holders[holder]) > target_speed
+    end
+    chained = first.inject(MODIFIER_BASE) { |chain, step| (chain * step[0]).round }
+    rest.inject(chained * ZOfficial::DOUBLING**doublings) { |chain, step| (chain * step[0]).round }
+  end
+
   def self.final_damage(modifier, opponent, damage, powerless)
     if powerless
       opponent.damagestate.calcdamage = 0
@@ -2229,6 +2296,14 @@ module ZAbilities
   end
 
   def self.install_move_hooks
+    Float.class_eval do
+      alias_method :z_abilities_round, :round
+      def round(*args)
+        value = z_abilities_round(*args)
+        ZAbilities.final_step(self, value, caller[0].to_s) if ZAbilities.final_watching?
+        value
+      end
+    end
     PokeBattle_Move.class_eval do
       alias_method :z_abilities_calc_damage, :pbCalcDamage
       def pbCalcDamage(attacker, opponent, options = 0)
@@ -2241,8 +2316,10 @@ module ZAbilities
         @z_final_modifier = nil
         @z_final_held = true
         @z_powerless = false
+        @z_doublings = 0
         previous = ZAbilities.calc
         ZAbilities.calc = [attacker, opponent, self]
+        recorded = ZAbilities.final_recording(ZOfficial.doubling_target?(opponent) ? [] : nil)
         begin
           damage = ZAbilities.power_masked(self, attacker, opponent) do
             z_abilities_calc_damage(attacker, opponent, options | PokeBattle_Move::NOREFLECT)
@@ -2250,6 +2327,7 @@ module ZAbilities
         ensure
           ZOfficial.power_unmasked
           ZAbilities.calc = previous
+          ZAbilities.final_recording(recorded)
           @z_final_held = false
         end
         ZAbilities.final_damage(@z_final_modifier, opponent, damage, @z_powerless)
