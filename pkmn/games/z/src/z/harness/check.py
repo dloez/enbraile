@@ -488,6 +488,9 @@ MOVE_SHEER_COLD_ACCURACY = 20
 MOVE_CORRODED = ("steel", "poison")
 MOVE_V_CREATE_DROPS = [0, -1, 0, -1, -1]
 MOVE_EARTHQUAKE_FACTORS = {"grassy": 0.5, "dig": 2, "dig_grassy": 2, "grassy_technician": 0.5}
+MOVE_GUST_DOUBLING = 2
+MOVE_GUST_POWER_FACTORS = {"bounce": 2, "technician": 1.5}
+MOVE_GUST_DAMAGE_DOUBLED = {"fly": "plain", "technician_fly": "technician"}
 MOVE_DEFOG_SIDE = (
     "Reflect",
     "Light Screen",
@@ -5703,6 +5706,23 @@ results["EARTHQUAKE"] = {
   "dig_grassy" => quake.call(true, true, false),
   "grassy_technician" => quake.call(true, false, true)
 }
+gusting = steady.call(snorlax, level)
+gusting.battlers[1].spdef = gusting.battlers[0].spatk
+gust = lambda do |move, flight, technician|
+  gusting.battlers[0].ability = technician ? ability.call(:TECHNICIAN) : 0
+  gusting.battlers[1].effects[PBEffects::TwoTurnAttack] = flight ? getConst(PBMoves, flight) : 0
+  damage.call(gusting, 0, move, 1)
+end
+results["GUST"] = [:GUST, :TWISTER].map do |move|
+  [move.to_s, {
+    "plain" => gust.call(move, nil, false),
+    "fly" => gust.call(move, :FLY, false),
+    "bounce" => gust.call(move, :BOUNCE, false),
+    "technician" => gust.call(move, nil, true),
+    "technician_fly" => gust.call(move, :FLY, true),
+    "technician_bounce" => gust.call(move, :BOUNCE, true)
+  }]
+end
 results
 """,
     """
@@ -9786,6 +9806,30 @@ def check_move_earthquake(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_gust(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, gust in read["GUST"]:
+        plain = gust["plain"]
+        for key, factor in MOVE_GUST_POWER_FACTORS.items():
+            wanted = plain * factor
+            result.expect(
+                abs(gust[key] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
+                f"{move} {key}: damage {gust[key]} against {plain} plain (expected x{factor})",
+            )
+        for key, base in MOVE_GUST_DAMAGE_DOUBLED.items():
+            wanted = gust[base] * MOVE_GUST_DOUBLING
+            result.expect(
+                gust[key] == wanted,
+                f"{move} {key}: damage {gust[key]} against {gust[base]} {base} "
+                f"(expected x{MOVE_GUST_DOUBLING} to the damage, {wanted})",
+            )
+        wanted = gust["bounce"] * ABILITY_TECHNICIAN / MOVE_MODIFIER_BASE
+        result.expect(
+            abs(gust["technician_bounce"] - wanted) <= wanted * ABILITY_DAMAGE_MARGIN,
+            f"{move} technician_bounce: damage {gust['technician_bounce']} against {gust['bounce']} "
+            f"bounce (expected Technician's x{ABILITY_TECHNICIAN}/{MOVE_MODIFIER_BASE} on the undoubled power)",
+        )
+
+
 def check_move_defog(result: CheckResult, read: dict[str, Any]) -> None:
     defog = read["DEFOG"]
     kept = [True] * len(MOVE_DEFOG_SIDE)
@@ -11769,6 +11813,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_v_create(result, read)
     check_move_ohko(result, read)
     check_move_earthquake(result, read)
+    check_move_gust(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)

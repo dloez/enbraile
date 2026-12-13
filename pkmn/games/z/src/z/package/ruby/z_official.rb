@@ -33,6 +33,9 @@ module ZOfficial
   AFTER_TARGETS_READ = [["if !user.isFainted?", -1, "# Pokémon switching caused by Roar"]]
   OHKO_ICE_ACCURACY = 20
   DIG = 0xCA
+  FLY = 0xC9
+  BOUNCE = 0xCC
+  SKY_DOUBLING = 2
   SEMI_INVULNERABLE = [0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0x14D]
   TERRAIN_HALF = 2048
   DEFOG_TARGET_SIDE = [:Reflect, :LightScreen, :Mist, :Safeguard]
@@ -358,6 +361,14 @@ module ZOfficial
 
   def self.digging?(battler)
     PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == DIG
+  end
+
+  def self.flying?(battler)
+    PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == FLY
+  end
+
+  def self.bouncing?(battler)
+    PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function == BOUNCE
   end
 
   def self.terrain_weakened?(battle, user, target)
@@ -975,6 +986,25 @@ module ZOfficial
         def pbModifyDamage(damagemult, attacker, opponent)
           return damagemult unless ZOfficial.digging?(opponent)
           (damagemult * 2.0).round
+        end
+      end
+    end
+    [PokeBattle_Move_077, PokeBattle_Move_078].each do |move_class|
+      move_class.class_eval do
+        def pbBaseDamage(basedmg, attacker, opponent)
+          basedmg
+        end
+
+        def pbBaseDamageMultiplier(damagemult, attacker, opponent)
+          damagemult = super
+          return damagemult unless ZOfficial.bouncing?(opponent)
+          damagemult * ZOfficial::SKY_DOUBLING
+        end
+
+        def pbModifyDamage(damagemult, attacker, opponent)
+          damagemult = super
+          return damagemult unless ZOfficial.flying?(opponent)
+          damagemult * ZOfficial::SKY_DOUBLING
         end
       end
     end
