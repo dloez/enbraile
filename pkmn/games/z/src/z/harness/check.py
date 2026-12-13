@@ -430,8 +430,14 @@ ABILITY_IMPOSTER = (
     ("carried", True),
     ("substitute", False),
     ("plain", False),
+    ("plain", True),
+    ("unfocused", False),
+    ("unfocused", True),
 )
 ABILITY_IMPOSTER_BLOCKED = ("substitute",)
+ABILITY_IMPOSTER_Z_BLOCKED = ("fly", "carried", "substitute")
+ABILITY_IMPOSTER_FOCUS = 2
+ABILITY_IMPOSTER_ADDED = "GRASS"
 ABILITY_FORECAST_BASE = ("SANDSTORM", 0)
 ABILITY_FORECAST_OTHERS = ("RAINDANCE", "HAIL", "SUNNYDAY")
 ABILITY_PRESSURE = (
@@ -4505,11 +4511,17 @@ results["IMPOSTER"] = {imposter_cases}.map do |label, own|
   when "substitute"
     choice.effects[PBEffects::Substitute] = 1
   end
+  focused = label == "unfocused" ? holder : choice
+  focused.effects[PBEffects::FocusEnergy] = {imposter_focus}
+  choice.effects[PBEffects::Type3] = getConst(PBTypes, :{imposter_added})
   before = [choice.effects[PBEffects::TwoTurnAttack], choice.effects[PBEffects::SkyDrop]]
+  own_focus = holder.effects[PBEffects::FocusEnergy]
+  copied = [choice.effects[PBEffects::FocusEnergy], choice.effects[PBEffects::Type3]]
   holder.ability = ability.call(:IMPOSTER)
   switched.call(made, 0, own)
   [label, own, holder.effects[PBEffects::Transform], holder.ability == choice.ability,
-   before == [choice.effects[PBEffects::TwoTurnAttack], choice.effects[PBEffects::SkyDrop]], $z_check_log.dup]
+   before == [choice.effects[PBEffects::TwoTurnAttack], choice.effects[PBEffects::SkyDrop]], $z_check_log.dup,
+   own_focus, copied, [holder.effects[PBEffects::FocusEnergy], holder.effects[PBEffects::Type3]]]
 end
 results["WEATHER"] = ZAbilities::WEATHER_SETTERS.map do |name, weather|
   set = getConst(PBWeather, weather)
@@ -8101,12 +8113,19 @@ def check_ability_switch_in(result: CheckResult, read: dict[str, Any]) -> None:
         f"ILLUMINATE: foes' accuracy stages after its switch-in {package} (Z's own {z_own}): "
         f"{' / '.join(log)} | {' / '.join(z_log)}",
     )
-    for label, own, transformed, copied, kept, log in read["IMPOSTER"]:
-        wanted = not own and label not in ABILITY_IMPOSTER_BLOCKED
+    imposter = read["IMPOSTER"]
+    for label, own, transformed, copied, kept, log, own_focus, foe_effects, effects in imposter:
+        wanted = label not in (ABILITY_IMPOSTER_Z_BLOCKED if own else ABILITY_IMPOSTER_BLOCKED)
         result.expect(
             transformed == wanted and copied == wanted and kept,
             f"IMPOSTER, {label}{' (Z own)' if own else ''}: transformed {transformed} (wanted {wanted}), "
             f"ability copied {copied}, the foe's two-turn move and Sky Drop kept {kept}: {' / '.join(log)}",
+        )
+        effects_wanted = foe_effects if wanted and not own else [own_focus, -1]
+        result.expect(
+            effects == effects_wanted,
+            f"IMPOSTER, {label}{' (Z own)' if own else ''}: Focus Energy and added type {effects} "
+            f"(wanted {effects_wanted}; its own Focus Energy {own_focus}, the foe's and its added type {foe_effects})",
         )
     for own_weather, z_weather, other_weather in read["WEATHER"]:
         name, _, _, held, kept, log = own_weather
@@ -10936,6 +10955,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{roll_cases}", roll_cases())
             .replace("{download_cases}", ruby_cases(ABILITY_DOWNLOAD))
             .replace("{imposter_cases}", ruby_cases(ABILITY_IMPOSTER))
+            .replace("{imposter_focus}", str(ABILITY_IMPOSTER_FOCUS))
+            .replace("{imposter_added}", ABILITY_IMPOSTER_ADDED)
             .replace("{forecast_cases}", forecast_cases())
             .replace("{pressure_cases}", pressure_cases())
             .replace("{protean_cases}", protean_cases())

@@ -481,7 +481,9 @@ module ZAbilities
     choice.effects[PBEffects::TwoTurnAttack] = 0
     choice.effects[PBEffects::SkyDrop] = false
     begin
-      yield
+      result = yield
+      ZOfficial.copying(battler, choice, true) { battler.effects[PBEffects::Transform] ? 0 : -1 }
+      result
     ensure
       choice.effects[PBEffects::TwoTurnAttack] = two_turn
       choice.effects[PBEffects::SkyDrop] = sky_drop
