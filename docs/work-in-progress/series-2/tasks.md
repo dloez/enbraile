@@ -227,7 +227,7 @@ After each autosave the game sends its events since the last confirmed one and i
 
 **Do:**
 - [ ] The game writes the state JSON (party, PC, bag, badges, counters, wild tables met) and the event lines to the outbox; sends; drops what the site confirms.
-- [ ] The site's endpoint checks the key's signature, stores events idempotently, replaces the state, answers with the last event held.
+- [ ] The site's endpoint checks the key's signature, stores events idempotently in the series events table the feed reads ("Show a general feed with reactions"), replaces the state, answers with the last event held.
 - [ ] The series page shows each player's live PC, death counter and last sync.
 - [ ] Add `z check` runs for an online upload and an offline backlog.
 
@@ -357,10 +357,12 @@ The site computes the run's half of the points from the events: deaths and the d
 
 ## Show a general feed with reactions
 
-The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions (owner, 2026-12-12: comments dropped). It shows on the home page only once a series that reports events has started, so it first appears when an admin starts series 2 (owner, 2026-12-12). Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+The pkmn site's home page shows one live feed across series, not a series' own: catches, deaths, shinies, gyms, Mega Stones obtained and blackouts from the events, each naming its series, filterable by player and series, with emoji reactions (owner, 2026-12-12: comments dropped). It shows on the home page only once a series that reports events has started, so it first appears when an admin starts series 2 (owner, 2026-12-12). Series 2 is its first source ([Discovery → The Package's Build](discovery.md#the-packages-build)). The owner provided the feed's board on 2026-12-13 (an export of the Site v2 Screens canvas's Feed page), frozen as `pkmn/site/design/feed.dc.html` with `nav.dc.html` and `assets/`; build from it. The owner asked (2026-12-13) for the feed to be built now, ahead of "Sync the game with the site": it stores the events in a table of its own, which `npm run seed` fills with known events of every kind for the local stack, and Sync later writes the game's events into that table.
 
 **Do:**
+- [ ] Add the series events table (one row per event: series, player, kind — capture, death, shiny, gym, Mega Stone, blackout — time, and its payload), with its migration, and extend `npm run seed` with events of every kind for series 1's players, so the local stack shows a feed before any game reports.
 - [ ] Build the feed from every series' events; emoji reactions per entry; player and series filters.
+- [ ] Record the frozen board in [The pkmn Site](../../pkmn/site/explanation/site.md)'s list of frozen copies, with its sign-off date.
 - [ ] Show the feed on the home page only while a series that reports events is `running` or `finished`; before series 2 starts, the home page shows no feed.
 - [ ] Group captures when the feed is built, never by upload batch (online play uploads after each autosave, offline play sends several events at once): a group is a run of captures by one player in one series, each within 45 minutes of the one before, with no other event of that player's (death, shiny, gym, Mega Stone, blackout) between them; other players' events do not break it. A group sits at its newest capture's time and moves up as it grows; its reactions belong to the group, keyed to its first capture. A lone capture stays a single post. The newest catch is drawn as a full capture post with an "Also caught" list under it (small sprite, nickname, species · route, level), showing the first three and a "+N more" toggle from four extra catches on (owner, 2026-12-12; the 45 minutes may be tuned later).
 
@@ -372,7 +374,6 @@ The pkmn site's home page shows one live feed across series, not a series' own: 
 - Forbidden: none.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site; Report El Arma Definitiva, the Pokémon League and the credits
 
 ## Map items and uncaught maps
 

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feed</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="27afa5eb-27c0-44ab-a5bf-59939d63540c" data-page="Feed.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#5ad1f0}a:hover{color:#9be4f7}
+@keyframes live{0%{opacity:1}100%{opacity:0.2}}
+@keyframes spark{0%{opacity:0;transform:scale(0.5)}100%{opacity:1;transform:scale(1)}}
+@keyframes hop{0%{transform:translateY(0)}100%{transform:translateY(-4px)}}
+@keyframes bob{0%{transform:translateY(0)}100%{transform:translateY(-6px)}}
+@keyframes pop{0%{opacity:0;transform:scale(0.3)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.2)}}
+@keyframes dot{0%{opacity:0.25}100%{opacity:1}}
+@keyframes ballfaint{0%{filter:none;opacity:1}24%{filter:grayscale(1) brightness(0.6);opacity:0.55}94%{filter:grayscale(1) brightness(0.6);opacity:0.55}100%{filter:none;opacity:1}}
+@keyframes glow{0%{opacity:0.7}100%{opacity:1}}
+@keyframes faint{0%{filter:none;opacity:1;transform:none}12%{filter:brightness(3);opacity:1;transform:none}16%{filter:none;opacity:1;transform:translateX(-3px)}20%{filter:brightness(3);transform:translateX(3px)}24%{filter:grayscale(1) brightness(0.7);opacity:0.4;transform:translateY(8px)}94%{filter:grayscale(1) brightness(0.7);opacity:0.4;transform:translateY(8px)}100%{filter:none;opacity:1;transform:none}}
+@keyframes hopx{0%{transform:translateY(0)}100%{transform:translateY(-10px)}}
+@keyframes wob{0%{transform:rotate(-6deg)}100%{transform:rotate(6deg)}}
+.fd-hop:hover{animation:hopx 0.25s steps(2) infinite alternate!important}
+.fd-story:hover .fd-face{animation:hopx 0.25s steps(2) infinite alternate}
+.fd-chip:active,.fd-pick:active{transform:scale(0.9)}
+.fd-chip[aria-pressed="true"] span{display:inline-block;animation:hopx 0.3s steps(2) 2 alternate}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.fd-opt:not([aria-pressed="true"]):hover{background:#2c3549!important;color:#ffffff!important}
+.fd-story:not([aria-pressed="true"]):hover{background:#222a3b!important}
+.fd-chip:hover{border-color:#5ad1f0!important}
+.fd-quiet:hover{background:#2c3549!important}
+.fd-go:hover{background:#ef5148!important}
+.fd-new:hover{background:#9be4f7!important}
+.fd-name:hover{color:#9be4f7!important}
+.fd-row:hover{background:#2c3549!important}
+.fd-pick:hover{background:#2c3549!important;transform:translateY(-3px)}
+.fd-field:focus{border-color:#5ad1f0!important}
+.fd-scroll{scrollbar-width:none}.fd-scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: {{rootW}}; min-height: {{rootH}}; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Nunito', system-ui, sans-serif; font-synthesis: none; font-size: 16px; line-height: 1.45; color: #eef1f7; background-color: #161b26; background-image: radial-gradient(#232b3c 1.5px, transparent 1.5px); background-size: 20px 20px">
+
+<div style="flex: none; position: relative; z-index: 30"><dc-import name="Nav" section="none" phone="{{ phone }}" hint-size="100%,75px"></dc-import></div>
+
+<main style="flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: {{mainPad}}">
+
+
+
+<div style="flex: 1; min-width: 0; max-width: 880px; display: flex; flex-direction: column; gap: {{colGap}}">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+<h1 style="margin: 0; font-family: 'Jersey 10', sans-serif; font-weight: 400; font-size: {{h1Size}}; line-height: 1">Feed</h1>
+<span style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 8px; border: 3px solid #343f58; background: #10141d; font-family: 'Jersey 10', sans-serif; font-size: 22px; color: #7be08a"><span aria-hidden="true" style="width: 10px; height: 10px; background: #7be08a; animation: live 0.8s steps(2) infinite alternate"></span>Live</span>
+<span style="flex: 1"></span>
+<div role="group" aria-label="Series" style="display: flex; padding: 3px; border-radius: 999px; background: #10141d">
+<sc-for list="{{seriesOpts}}" as="o" hint-placeholder-count="2">
+<button type="button" class="fd-opt" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}" style="height: 44px; padding: 0 16px 2px; border: none; border-radius: 999px; background: {{o.bg}}; color: {{o.fg}}; font-family: 'Jersey 10', sans-serif; font-size: 22px; white-space: nowrap; cursor: pointer">{{o.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div role="group" aria-label="Trainers" class="fd-scroll" style="display: flex; gap: 4px; margin: {{storyMargin}}; padding: {{storyPad}}; overflow-x: auto; border-radius: {{storyRadius}}; border: {{storyLine}}; background: {{storyBg}}">
+<sc-for list="{{stories}}" as="t" hint-placeholder-count="7">
+<button type="button" class="fd-story" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="flex: 1 0 78px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border: none; border-radius: 14px; background: {{t.bg}}; color: #ffffff; cursor: pointer">
+<span class="fd-face" style="position: relative; width: 56px; height: 56px; box-sizing: border-box; border-radius: 16px; border: 4px solid #10141d; box-shadow: 0 0 0 3px {{t.ring}}; background: {{t.colour}}; display: grid; place-items: center; font-family: 'Jersey 10', sans-serif; font-size: 34px; color: #10141d">
+<sc-if value="{{t.all}}" hint-placeholder-val="{{ false }}"><svg width="32" height="32" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h4v1H4zM2 1h2v1H2zM8 1h2v1H8zM1 2h1v1H1zM10 2h1v1H10zM1 3h1v1H1zM10 3h1v1H10zM0 4h1v1H0zM5 4h2v1H5zM11 4h1v1H11zM0 5h5v1H0zM7 5h5v1H7zM0 6h1v1H0zM4 6h1v1H4zM7 6h1v1H7zM11 6h1v1H11zM0 7h1v1H0zM5 7h2v1H5zM11 7h1v1H11zM1 8h1v1H1zM10 8h1v1H10zM1 9h1v1H1zM10 9h1v1H10zM2 10h2v1H2zM8 10h2v1H8zM4 11h4v1H4z" fill="#4a5470"></path><path d="M4 1h4v1H4zM2 2h1v1H2zM4 2h6v1H4zM2 3h8v1H2zM1 4h4v1H1zM7 4h4v1H7z" fill="#e3403a"></path><path d="M3 2h1v1H3zM5 5h2v1H5zM1 6h3v1H1zM5 6h2v1H5zM8 6h3v1H8zM1 7h4v1H1zM7 7h4v1H7zM2 8h8v1H2zM2 9h8v1H2zM4 10h4v1H4z" fill="#ffffff"></path></svg></sc-if>
+<sc-if value="{{t.one}}" hint-placeholder-val="{{ true }}"><img src="{{t.avatar}}" alt="" style="width: 100%; height: 100%; display: block; border-radius: 12px; filter: drop-shadow(2px 0 0 #10141d) drop-shadow(-2px 0 0 #10141d) drop-shadow(0 2px 0 #10141d) drop-shadow(0 -2px 0 #10141d)"></sc-if>
+<sc-if value="{{t.playing}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; right: -9px; bottom: -9px; width: 14px; height: 14px; box-sizing: content-box; border: 3px solid #10141d; border-radius: 999px; background: #7be08a; animation: live 0.8s steps(2) infinite alternate"></span></sc-if>
+</span>
+<span style="display: flex; flex-direction: column; align-items: center; line-height: 1"><span style="font-family: 'Jersey 10', sans-serif; font-size: 22px">{{t.label}}</span><span style="font-size: 12px; font-weight: 700; color: {{t.statusInk}}; white-space: nowrap">{{t.status}}</span></span>
+</button>
+</sc-for>
+</div>
+
+<div aria-label="Highlights" role="group" class="fd-scroll" style="display: flex; gap: 10px; margin: {{hlMargin}}; padding: {{hlPad}}; overflow-x: auto">
+<section style="flex: {{hlFlex}}; width: 230px; display: flex; flex-direction: column; gap: 8px; padding: 12px; box-sizing: border-box; border-radius: 16px; border: 3px solid #8a7330; background: #222a3b">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 40px; height: 40px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 10px; border: 3px solid #10141d; box-shadow: 0 0 0 2px #ffd34d; background: #ffd34d; display: grid; place-items: center"><img src="./assets/c8916f52e10abe58045e03b5ce0c4867.svg" alt="" style="width: 100%; height: 100%; display: block"></span>
+<span style="display: flex; flex-direction: column; line-height: 1"><span style="font-family: 'Jersey 10', sans-serif; font-size: 26px">You</span><span style="font-size: 12px; font-weight: 700; color: #a3acbf">Series 2 · Gym 5</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<span style="display: flex; flex-direction: column; padding: 4px 8px 6px; border-radius: 8px; background: #1b2232"><span style="font-family: 'Jersey 10', sans-serif; font-size: 24px; line-height: 1">31</span><span style="font-size: 11px; font-weight: 700; color: #a3acbf">Caught</span></span>
+<span style="display: flex; flex-direction: column; padding: 4px 8px 6px; border-radius: 8px; background: #1b2232"><span style="font-family: 'Jersey 10', sans-serif; font-size: 24px; line-height: 1; color: #ff9d94">3</span><span style="font-size: 11px; font-weight: 700; color: #a3acbf">Deaths</span></span>
+<span style="display: flex; flex-direction: column; padding: 4px 8px 6px; border-radius: 8px; background: #1b2232"><span style="font-family: 'Jersey 10', sans-serif; font-size: 24px; line-height: 1; color: #5ad1f0">14</span><span style="font-size: 11px; font-weight: 700; color: #a3acbf">Reactions</span></span>
+</div>
+</section>
+<section style="flex: {{hlFlex}}; width: 250px; display: flex; flex-direction: column; gap: 6px; padding: 12px; box-sizing: border-box; border-radius: 16px; border: 3px solid #343f58; background: #222a3b">
+<h2 style="margin: 0 0 2px; display: flex; align-items: center; gap: 8px; font-family: 'Jersey 10', sans-serif; font-weight: 400; font-size: 24px; line-height: 1"><svg width="16" height="16" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 1h4v1H4zM3 2h6v1H3zM2 3h8v7H2zM1 10h10v1H1z" fill="#ff6a5e"></path><path d="M5 4h2v5H5zM4 5h4v1H4z" fill="#10141d"></path></svg>Graveyard</h2>
+<sc-for list="{{gravesTop}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px">
+<span aria-hidden="true" style="width: 26px; height: 26px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 6px; border: 3px solid #10141d; box-shadow: 0 0 0 2px {{g.colour}}; background: {{g.colour}}; display: grid; place-items: center"><img src="{{g.avatar}}" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1px 0 0 #10141d) drop-shadow(-1px 0 0 #10141d) drop-shadow(0 1px 0 #10141d) drop-shadow(0 -1px 0 #10141d)"></span>
+<span style="width: 50px; flex: none; font-family: 'Jersey 10', sans-serif; font-size: 20px">{{g.player}}</span>
+<span aria-hidden="true" style="flex: 1; height: 10px; border-radius: 4px; background: #10141d; overflow: hidden"><span style="display: block; height: 100%; width: {{g.w}}; background: #ff6a5e"></span></span>
+<span style="width: 18px; text-align: right; font-family: 'Jersey 10', sans-serif; font-size: 22px; color: #ff9d94">{{g.n}}</span>
+</div>
+</sc-for>
+</section>
+<section style="flex: {{hlFlex}}; width: 210px; display: flex; flex-direction: column; gap: 8px; padding: 12px; box-sizing: border-box; border-radius: 16px; border: 3px solid #8a7330; background: #222a3b">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font-family: 'Jersey 10', sans-serif; font-weight: 400; font-size: 24px; line-height: 1; color: #ffd34d"><svg width="16" height="16" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h2v12H5zM0 5h12v2H0zM4 3h4v6H4zM3 4h6v4H3z" fill="#ffd34d"></path><path d="M5 5h2v2H5z" fill="#ffffff"></path></svg>Shinies</h2>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{shinies}}" as="h" hint-placeholder-count="3">
+<span title="{{h.title}}" style="position: relative; flex: 1; display: grid; place-items: center; padding: 4px 0 0; border-radius: 10px; background: #1b2232"><img src="{{h.sprite}}" alt="{{h.title}}" width="48" height="48" style="display: block; image-rendering: pixelated"><span style="position: absolute; right: 3px; bottom: 3px; display: flex"><span aria-hidden="true" style="width: 22px; height: 22px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 5px; border: 3px solid #10141d; box-shadow: 0 0 0 2px {{h.colour}}; background: {{h.colour}}; display: grid; place-items: center"><img src="{{h.avatar}}" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1px 0 0 #10141d) drop-shadow(-1px 0 0 #10141d) drop-shadow(0 1px 0 #10141d) drop-shadow(0 -1px 0 #10141d)"></span></span></span>
+</sc-for>
+</div>
+</section>
+</div>
+
+<sc-if value="{{hasEntries}}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="fd-moment" style="position: relative; overflow: hidden; border-radius: 22px; border: 4px solid #ffd34d; box-shadow: 0 8px 0 #0a0d14">
+<span aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column"><span style="flex: 3; background: #2a2140"></span><span style="flex: 2; background: #3a2c52"></span><span style="flex: 1; background: #4a3a5c"></span><span style="flex: 3; background: #241c36"></span></span>
+<sc-for list="{{heroSparks}}" as="k" hint-placeholder-count="0"><svg aria-hidden="true" width="{{k.s}}" height="{{k.s}}" viewBox="0 0 5 5" shape-rendering="crispEdges" style="position: absolute; left: {{k.x}}; top: {{k.y}}; animation: spark {{k.t}} steps(2) {{k.dl}} infinite alternate"><path d="M2 0h1v5H2zM0 2h5v1H0z" fill="#ffd34d"></path><path d="M2 2h1v1H2z" fill="#ffffff"></path></svg></sc-for>
+<div style="position: relative; display: flex; flex-direction: {{heroDir}}; align-items: center; gap: {{heroGap}}; padding: {{heroPad}}">
+<span style="position: relative; flex: none; width: {{heroSpr}}; height: {{heroSpr}}; display: grid; place-items: center"><span aria-hidden="true" style="position: absolute; left: 10%; right: 10%; bottom: 4%; height: 16%; border-radius: 50%; background: rgba(0,0,0,0.35)"></span><img src="./assets/400818873bc8669b104a24b072d7bb56.png" alt="Shiny Luxio" style="position: relative; display: block; width: 100%; height: 100%; image-rendering: pixelated; animation: bob 0.6s steps(2) infinite alternate"></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: {{heroAlign}}; gap: 10px; text-align: {{heroText}}">
+<span style="display: flex; align-items: center; gap: 8px; padding: 2px 12px 3px; border-radius: 8px; background: #ffd34d; font-family: 'Jersey 10', sans-serif; font-size: 22px; color: #10141d"><svg width="14" height="14" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h2v12H5zM0 5h12v2H0zM4 3h4v6H4zM3 4h6v4H3z" fill="#10141d"></path></svg>Moment of the day</span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 40px; height: 40px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 9px; border: 3px solid #10141d; box-shadow: 0 0 0 3px #7be08a; background: #7be08a; display: grid; place-items: center"><img src="./assets/525983946c6756de73a90940d6686624.svg" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1.5px 0 0 #10141d) drop-shadow(-1.5px 0 0 #10141d) drop-shadow(0 1.5px 0 #10141d) drop-shadow(0 -1.5px 0 #10141d)"></span><span style="font-family: 'Jersey 10', sans-serif; font-size: 30px; line-height: 1; color: #ffffff; text-shadow: 0 3px 0 #10141d">Javi</span></span>
+<h2 id="fd-moment" style="margin: 0; font-family: 'Jersey 10', sans-serif; font-weight: 400; font-size: {{heroSize}}; line-height: 0.9; color: #ffffff; text-shadow: 0 5px 0 #10141d">A shiny Luxio!</h2>
+<span style="display: flex; flex-wrap: wrap; align-items: center; justify-content: {{heroAlign}}; gap: 8px; font-size: 14px; font-weight: 700; color: #e6dcff">
+<span style="display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 32px; border-radius: 999px; background: rgba(16,20,29,0.82); font-family: 'Nunito', sans-serif; font-size: 15px; color: #ffffff">✨ 🔥 <span style="font-family: 'Jersey 10', sans-serif; font-size: 22px">8</span></span>
+<span>Bosque Errante · 1 h ago</span>
+</span>
+</div>
+</div>
+</section>
+
+<sc-if value="{{fresh}}" hint-placeholder-val="{{ true }}">
+<button type="button" class="fd-new" onClick="{{showFresh}}" style="align-self: center; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 2px 8px; border: none; border-radius: 999px; background: #5ad1f0; box-shadow: 0 3px 0 rgba(0,0,0,0.35); color: #10141d; font-family: 'Jersey 10', sans-serif; font-size: 24px; cursor: pointer; animation: hop 0.5s steps(2) infinite alternate">
+<span aria-hidden="true" style="display: flex"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 7px; border: 3px solid #10141d; box-shadow: 0 0 0 2px #ff8a80; background: #ff8a80; display: grid; place-items: center"><img src="./assets/a44c5e95792631d988e33b3de41114c6.svg" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1px 0 0 #10141d) drop-shadow(-1px 0 0 #10141d) drop-shadow(0 1px 0 #10141d) drop-shadow(0 -1px 0 #10141d)"></span><span style="margin-left: -6px; display: flex"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 7px; border: 3px solid #10141d; box-shadow: 0 0 0 2px #5ad1f0; background: #5ad1f0; display: grid; place-items: center"><img src="./assets/821d03b98ff674c437479215109fdd6d.svg" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1px 0 0 #10141d) drop-shadow(-1px 0 0 #10141d) drop-shadow(0 1px 0 #10141d) drop-shadow(0 -1px 0 #10141d)"></span></span></span>2 new posts</button>
+</sc-if>
+
+<sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+<section aria-label="{{d.label}}" style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 12px; font-family: 'Jersey 10', sans-serif; font-weight: 400; font-size: 26px; line-height: 1; color: #a3acbf"><span aria-hidden="true" style="flex: 1; height: 3px; background: #2c3549"></span>{{d.label}}<span aria-hidden="true" style="flex: 1; height: 3px; background: #2c3549"></span></h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{d.entries}}" as="e" hint-placeholder-count="4">
+<li>
+<article class="fd-post" style="display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; border: 3px solid {{e.line}}; background: #222a3b">
+
+<div style="display: flex; align-items: center; gap: 12px; padding: {{headPad}}">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 12px; border: 3px solid #10141d; box-shadow: 0 0 0 3px {{e.colour}}; background: {{e.colour}}; display: grid; place-items: center"><img src="{{e.avatar}}" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1.5px 0 0 #10141d) drop-shadow(-1.5px 0 0 #10141d) drop-shadow(0 1.5px 0 #10141d) drop-shadow(0 -1.5px 0 #10141d)"></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<p style="margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px">
+<a href="TrainerJourney.dc.html" class="fd-name" style="font-family: 'Jersey 10', sans-serif; font-size: 30px; line-height: 1; color: #ffffff; text-decoration: none">{{e.player}}</a>
+<span style="font-weight: 700; font-size: 16px; color: #c3cad8">{{e.verb}}</span>
+</p>
+<p style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: 14px; font-weight: 700; color: #a3acbf">
+<span style="display: flex; align-items: center; gap: 6px; color: {{e.ink}}"><svg width="14" height="14" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><sc-for list="{{e.icon}}" as="p" hint-placeholder-count="2"><path d="{{p.d}}" fill="{{p.c}}"></path></sc-for></svg>{{e.kindName}}</span><span aria-hidden="true">·</span><span>{{e.series}}</span><span aria-hidden="true">·</span><time>{{e.when}}</time>
+</p>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; margin: 0 {{bannerM}}; border-radius: 16px; border: 4px solid #2c3549; background: #10141d">
+<span aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column"><sc-for list="{{e.bands}}" as="b" hint-placeholder-count="4"><span style="flex: {{b.f}}; background: {{b.c}}"></span></sc-for></span>
+<sc-if value="{{e.dGround}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: {{e.ground}}; border-top: 4px solid {{e.groundEdge}}"></span></sc-if>
+<sc-if value="{{e.dBurst}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="300" height="300" viewBox="0 0 13 13" shape-rendering="crispEdges" style="position: absolute; left: {{burstX}}; top: 50%; margin: -150px 0 0 -150px; opacity: 0.3"><path d="M6 0h1v13H6zM0 6h13v1H0zM5 2h3v9H5zM2 5h9v3H2zM4 4h5v5H4z" fill="#ffd34d"></path></svg></sc-if>
+<sc-for list="{{e.sparks}}" as="k" hint-placeholder-count="0"><svg aria-hidden="true" width="{{k.s}}" height="{{k.s}}" viewBox="0 0 5 5" shape-rendering="crispEdges" style="position: absolute; left: {{k.x}}; top: {{k.y}}; animation: spark {{k.t}} steps(2) {{k.dl}} infinite alternate"><path d="M2 0h1v5H2zM0 2h5v1H0z" fill="{{k.c}}"></path><path d="M2 2h1v1H2z" fill="#ffffff"></path></svg></sc-for>
+<sc-for list="{{e.graves}}" as="g" hint-placeholder-count="0"><svg aria-hidden="true" width="{{g.w}}" height="{{g.h}}" viewBox="0 0 9 10" shape-rendering="crispEdges" style="position: absolute; left: {{g.x}}; bottom: {{g.b}}"><path d="M3 0h3v1H3zM2 1h5v1H2zM1 2h7v8H1z" fill="#2c2440"></path><path d="M4 3h1v4H4zM3 4h3v1H3z" fill="#1a1626"></path></svg></sc-for>
+
+<div style="position: relative; display: flex; flex-wrap: wrap; flex-direction: {{rowDir}}; align-items: center; gap: {{bannerGap}}; padding: {{bannerPad}}; min-height: {{bannerH}}; box-sizing: border-box">
+
+<sc-if value="{{e.hasVis}}" hint-placeholder-val="{{ true }}"><div style="flex: none; width: {{visW}}; display: flex; align-items: flex-end; justify-content: center; gap: 10px">
+<sc-if value="{{e.vSingle}}" hint-placeholder-val="{{ true }}"><span class="fd-hop" style="position: relative; width: {{bigSpr}}; height: {{bigSpr}}; animation: {{e.anim}}"><sc-for list="{{e.halo}}" as="k" hint-placeholder-count="0"><svg aria-hidden="true" width="{{k.s}}" height="{{k.s}}" viewBox="0 0 7 7" shape-rendering="crispEdges" style="position: absolute; z-index: 2; left: {{k.x}}; top: {{k.y}}; animation: pop {{k.t}} steps(3) {{k.dl}} infinite"><path d="M3 0h1v7H3zM0 3h7v1H0zM2 2h3v3H2z" fill="#ffd34d"></path><path d="M3 2h1v3H3zM2 3h3v1H2z" fill="#ffffff"></path></svg></sc-for><span aria-hidden="true" style="position: absolute; left: 14%; right: 14%; bottom: 6%; height: 12%; border-radius: 50%; background: rgba(0,0,0,0.28)"></span><img src="{{e.sprite}}" alt="{{e.alt}}" style="position: relative; display: block; width: 100%; height: 100%; image-rendering: pixelated; filter: {{e.filter}}; opacity: {{e.fade}}"></span></sc-if>
+
+<sc-if value="{{e.vMega}}" hint-placeholder-val="{{ false }}"><span class="fd-mega" style="position: relative; width: {{megaBox}}; height: {{megaBox}}; display: grid; place-items: center"><sc-if value="{{e.owned}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 24 24" shape-rendering="crispEdges" style="position: absolute; inset: 0; animation: glow 1.6s steps(2) infinite alternate"><path d="M9 0h6v1H9zM6 1h12v1H6zM5 2h14v1H5zM4 3h16v1H4zM3 4h18v1H3zM2 5h20v1H2zM1 6h22v1H1zM1 7h22v1H1zM1 8h22v1H1zM0 9h24v1H0zM0 10h24v1H0zM0 11h24v1H0zM0 12h24v1H0zM0 13h24v1H0zM0 14h24v1H0zM1 15h22v1H1zM1 16h22v1H1zM1 17h22v1H1zM2 18h20v1H2zM3 19h18v1H3zM4 20h16v1H4zM5 21h14v1H5zM6 22h12v1H6zM9 23h6v1H9z" fill="#3a2466"></path><path d="M9 3h6v1H9zM7 4h10v1H7zM6 5h12v1H6zM5 6h14v1H5zM4 7h16v1H4zM4 8h16v1H4zM3 9h18v1H3zM3 10h18v1H3zM3 11h18v1H3zM3 12h18v1H3zM3 13h18v1H3zM3 14h18v1H3zM4 15h16v1H4zM4 16h16v1H4zM5 17h14v1H5zM6 18h12v1H6zM7 19h10v1H7zM9 20h6v1H9z" fill="#4b2f80"></path><path d="M10 6h4v1H10zM8 7h8v1H8zM7 8h10v1H7zM7 9h10v1H7zM6 10h12v1H6zM6 11h12v1H6zM6 12h12v1H6zM6 13h12v1H6zM7 14h10v1H7zM7 15h10v1H7zM8 16h8v1H8zM10 17h4v1H10z" fill="#6a46a8"></path></svg></sc-if><img class="fd-mon" src="{{e.megaSprite}}" alt="Mega {{e.species}}" style="position: relative; display: block; width: {{megaSpr}}; height: {{megaSpr}}; image-rendering: pixelated; filter: {{e.megaFilter}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 7 7" shape-rendering="crispEdges" style="position: absolute; z-index: 3; left: {{stoneSpark}}; top: 2px; animation: pop 1.4s steps(3) infinite"><path d="M3 0h1v7H3zM0 3h7v1H0zM2 2h3v3H2z" fill="#ffffff"></path></svg><img src="{{e.stoneSrc}}" alt="{{e.title}}" style="position: absolute; z-index: 2; left: 0; top: 0; display: block; width: {{stoneSpr}}; height: {{stoneSpr}}; image-rendering: pixelated; animation: bob 0.7s steps(2) infinite alternate"></span></sc-if>
+<sc-if value="{{e.vBadge}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="{{badgeSz}}" height="{{badgeSz}}" viewBox="0 0 12 12" shape-rendering="crispEdges" style="animation: bob 0.8s steps(2) infinite alternate"><path d="M3 0h6v1H3zM1 1h10v2H1zM0 3h12v6H0zM1 9h10v2H1zM3 11h6v1H3z" fill="#10141d"></path><path d="M3 1h6v1H3zM2 2h8v1H2zM1 3h10v6H1zM2 9h8v1H2zM3 10h6v1H3z" fill="#5ad1f0"></path><path d="M4 3h4v1H4zM3 4h6v4H3zM4 8h4v1H4z" fill="#ffd34d"></path><path d="M5 5h2v2H5z" fill="#ff9d70"></path><path d="M3 2h2v1H3zM2 3h1v2H2z" fill="#ffffff"></path></svg></sc-if>
+<sc-if value="{{e.vParty}}" hint-placeholder-val="{{ false }}"><span style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="display: grid; grid-template-columns: repeat(3, {{partySpr}}); gap: 4px"><sc-for list="{{e.party}}" as="m" hint-placeholder-count="6"><img class="fd-mon" src="{{m.src}}" alt="{{m.species}}, fainted" style="display: block; width: {{partySpr}}; height: {{partySpr}}; image-rendering: pixelated; animation: faint 6s steps(1) {{m.dl}} infinite"></sc-for></span><span aria-hidden="true" style="display: flex; gap: 4px; padding: 4px 8px; border-radius: 999px; background: rgba(10,16,38,0.86)"><sc-for list="{{e.party}}" as="m" hint-placeholder-count="6"><img src="{{m.ball}}" alt="" style="display: block; width: 26px; height: 26px; image-rendering: pixelated; animation: ballfaint 6s steps(1) {{m.dl}} infinite"></sc-for></span></span></sc-if>
+<sc-if value="{{e.vNone}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="{{badgeSz}}" height="{{badgeSz}}" viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M1 1h10v1H1zM1 10h10v1H1zM1 2h1v8H1zM10 2h1v8H10z" fill="#44506d"></path><path d="M3 3h1v1H3zM4 4h1v1H4zM5 5h2v2H5zM7 4h1v1H7zM8 3h1v1H8zM4 7h1v1H4zM3 8h1v1H3zM7 7h1v1H7zM8 8h1v1H8z" fill="#44506d"></path></svg></sc-if>
+</div></sc-if>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: {{txtAlign}}; gap: 8px; text-align: {{txtText}}">
+<span class="fd-kick" style="padding: 1px 10px 2px; border-radius: 6px; border: 3px solid #10141d; background: {{e.kickBg}}; font-family: 'Jersey 10', sans-serif; font-size: 20px; line-height: 1.1; color: {{e.kickInk}}">{{e.kicker}}</span>
+<span style="font-family: 'Jersey 10', sans-serif; font-size: {{titleSize}}; line-height: 0.85; color: #ffffff; text-shadow: {{e.shadow}}">{{e.title}}<sc-if value="{{e.dCursor}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display: inline-block; width: 0.4em; height: 0.75em; margin-left: 6px; background: #ffffff; animation: live 0.6s steps(2) infinite alternate"></span></sc-if></span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; justify-content: {{txtAlign}}; gap: 6px 10px">
+<sc-if value="{{e.sub}}" hint-placeholder-val="{{ true }}"><span style="font-weight: 800; font-size: 16px; color: #ffffff; text-shadow: 0 2px 0 #10141d">{{e.sub}}</span></sc-if>
+<sc-for list="{{e.types}}" as="ty" hint-placeholder-count="0"><span style="padding: 0 9px 1px; border-radius: 6px; border: 2px solid #10141d; background: {{ty.c}}; font-family: 'Jersey 10', sans-serif; font-size: 18px; line-height: 1.15; color: #ffffff">{{ty.n}}</span></sc-for>
+</span>
+<span style="display: flex; flex-wrap: wrap; justify-content: {{txtAlign}}; gap: 8px; margin-top: 4px">
+<sc-for list="{{e.boxes}}" as="x" hint-placeholder-count="3">
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; box-sizing: border-box; border-radius: 12px; border: 3px solid {{x.line}}; background: rgba(10,16,38,0.86); text-align: left">
+<span style="font-family: 'Jersey 10', sans-serif; font-size: 17px; line-height: 1; color: #b9c8ec">{{x.label}}</span>
+<sc-if value="{{x.text}}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 6px"><sc-if value="{{x.icon}}" hint-placeholder-val="{{ false }}"><img src="{{x.icon}}" alt="" style="display: block; width: 32px; height: 32px; margin: -4px 0 -4px -4px; image-rendering: pixelated"></sc-if><span style="font-family: 'Jersey 10', sans-serif; font-size: 26px; line-height: 0.95; color: {{x.ink}}; white-space: nowrap">{{x.text}}</span></span></sc-if>
+<sc-if value="{{x.hasIcons}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 6px"><sc-for list="{{x.icons}}" as="ic" hint-placeholder-count="1"><img src="{{ic.src}}" alt="{{ic.name}}" title="{{ic.name}}" style="display: block; width: {{iconSz}}; height: {{iconSz}}; image-rendering: pixelated"></sc-for></span></sc-if>
+<sc-if value="{{x.hasSprites}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 2px"><sc-for list="{{x.sprites}}" as="m" hint-placeholder-count="6"><img src="{{m.src}}" alt="{{m.species}}" style="display: block; width: {{teamSpr}}; height: {{teamSpr}}; image-rendering: pixelated"></sc-for></span></sc-if>
+<sc-if value="{{x.hasPips}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display: flex; gap: 3px; padding-top: 2px"><sc-for list="{{x.pips}}" as="q" hint-placeholder-count="7"><svg width="14" height="16" viewBox="0 0 9 10" shape-rendering="crispEdges"><path d="M3 0h3v1H3zM2 1h5v1H2zM1 2h7v7H1zM0 9h9v1H0z" fill="{{q.c}}"></path></svg></sc-for></span></sc-if>
+</span>
+</sc-for>
+</span>
+</div>
+
+</div>
+</div>
+
+<sc-if value="{{e.hasAlso}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; margin: 12px {{bannerM}} 0; padding: 10px 12px 8px; border-radius: 14px; background: #1b2232">
+<span style="padding: 0 4px 2px; font-family: 'Jersey 10', sans-serif; font-size: 20px; line-height: 1; color: #a3acbf">Also caught</span>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{e.also}}" as="m" hint-placeholder-count="3">
+<li style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 4px">
+<img class="fd-hop" src="{{m.src}}" alt="{{m.species}}" style="flex: none; display: block; width: 48px; height: 48px; image-rendering: pixelated">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15">
+<span style="font-family: 'Jersey 10', sans-serif; font-size: 24px; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.nick}}</span>
+<span style="font-size: 13px; font-weight: 700; color: #a3acbf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.species}} · {{m.map}}</span>
+</span>
+<span style="flex: none; font-family: 'Jersey 10', sans-serif; font-size: 22px; color: #c3cad8">Lv {{m.level}}</span>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{e.hasMore}}" hint-placeholder-val="{{ false }}"><button type="button" class="fd-quiet" aria-expanded="{{e.expanded}}" onClick="{{e.toggleMore}}" style="align-self: flex-start; height: 44px; padding: 0 12px 2px; border: none; border-radius: 10px; background: transparent; color: #5ad1f0; font-family: 'Jersey 10', sans-serif; font-size: 22px; cursor: pointer">{{e.moreLabel}}</button></sc-if>
+</div>
+</sc-if>
+
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: {{reactPad}}">
+<sc-if value="{{e.picking}}" hint-placeholder-val="{{ false }}">
+<span role="group" aria-label="Pick a reaction" style="position: absolute; left: {{pickLeft}}; bottom: 100%; z-index: 5; margin-bottom: -4px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; border: 3px solid #44506d; background: #10141d; box-shadow: 0 6px 0 rgba(0,0,0,0.35)">
+<sc-for list="{{e.choices}}" as="c" hint-placeholder-count="6">
+<button type="button" class="fd-pick" aria-label="{{c.label}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="width: 48px; height: 48px; flex: none; border: none; border-radius: 999px; background: {{c.bg}}; font-family: 'Nunito', sans-serif; font-size: 26px; line-height: 1; cursor: pointer; transition: transform 0.1s steps(2)">{{c.glyph}}</button>
+</sc-for>
+</span>
+</sc-if>
+<sc-for list="{{e.chips}}" as="r" hint-placeholder-count="2">
+<button type="button" class="fd-chip" aria-pressed="{{r.pressed}}" aria-label="{{r.label}}" onClick="{{r.toggle}}" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; box-sizing: border-box; border-radius: 999px; border: 3px solid {{r.line}}; background: {{r.bg}}; color: {{r.fg}}; font-family: 'Jersey 10', sans-serif; font-size: 24px; cursor: pointer"><span aria-hidden="true" style="font-family: 'Nunito', sans-serif; font-size: 20px; line-height: 1">{{r.glyph}}</span>{{r.n}}</button>
+</sc-for>
+<button type="button" class="fd-chip" aria-label="Add a reaction" aria-expanded="{{e.picking}}" onClick="{{e.togglePicker}}" style="width: 44px; height: 44px; flex: none; box-sizing: border-box; border-radius: 999px; border: 3px dashed #44506d; background: {{e.addBg}}; color: #c3cad8; display: grid; place-items: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="12" r="8"></circle><path d="M7.5 14c.9 1.1 2 1.6 3.5 1.6s2.6-.5 3.5-1.6M8.5 9.5v.5M13.5 9.5v.5M20 3v5M17.5 5.5h5"></path></svg></button>
+<sc-if value="{{e.hasReacts}}" hint-placeholder-val="{{ true }}"><span style="flex: 1 1 160px; min-width: 0; text-align: right; font-size: 14px; font-weight: 700; color: #a3acbf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.who}}</span></sc-if>
+<sc-if value="{{e.noReacts}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; font-weight: 700; color: #a3acbf">Be the first to react</span></sc-if>
+</div>
+
+</article>
+</li>
+</sc-for>
+</ul>
+</section>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{noEntries}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; border-radius: 18px; border: 3px dashed #44506d">
+<svg width="48" height="48" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h4v1H4zM2 1h2v1H2zM8 1h2v1H8zM1 2h1v2H1zM10 2h1v2H10zM0 4h1v4H0zM11 4h1v4H11zM1 8h1v2H1zM10 8h1v2H10zM2 10h2v1H2zM8 10h2v1H8zM4 11h4v1H4zM1 5h4v1H1zM7 5h4v1H7zM5 4h2v1H5zM5 7h2v1H5zM4 6h1v1H4zM7 6h1v1H7z" fill="#44506d"></path></svg>
+<span style="font-family: 'Jersey 10', sans-serif; font-size: 32px; line-height: 1; color: #c3cad8">No posts yet</span>
+<sc-if value="{{filtered}}" hint-placeholder-val="{{ false }}"><button type="button" class="fd-quiet" onClick="{{clear}}" style="height: 44px; padding: 0 18px 2px; border: none; border-radius: 999px; background: rgba(255,255,255,0.1); box-shadow: 0 3px 0 rgba(0,0,0,0.35); color: #ffffff; font-family: 'Jersey 10', sans-serif; font-size: 24px; cursor: pointer">Clear filters</button></sc-if>
+</div>
+</sc-if>
+
+</div>
+
+
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phone":{"editor":"boolean","default":false},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":5800}}'>
+const BLOB = '/_blob/';
+const P = {
+  D: ['Dloez', '#ffd34d', 'Playing', true, 'c8916f52e10abe58045e03b5ce0c4867'],
+  V: ['Vicky', '#5ad1f0', 'Playing', true, '821d03b98ff674c437479215109fdd6d'],
+  J: ['Javi', '#7be08a', '1 h ago', false, '525983946c6756de73a90940d6686624'],
+  I: ['Inop', '#ff8a80', 'Playing', true, 'a44c5e95792631d988e33b3de41114c6'],
+  T: ['Tole', '#c39bff', '3 h ago', false, '5cbc9094f259810963129b728d4f5d97'],
+  E: ['Elfo', '#ffb347', 'Yesterday', false, 'bf4565dc545f683e9e3162de0471d544']
+};
+const TYPE = {Normal: '#7d7f7d', Fire: '#d62223', Water: '#2575dc', Grass: '#358a22', Electric: '#b98c00', Ice: '#1f95b3', Fighting: '#d46a00', Poison: '#8139b8', Ground: '#915121', Flying: '#4f88c2', Psychic: '#d93a6c', Bug: '#76840f', Rock: '#857f57', Ghost: '#704170', Dragon: '#4a58d0', Dark: '#624d4e', Steel: '#4a8499', Fairy: '#c44fc4'};
+const BALL_OUT = 'M4 0h4v1H4zM2 1h2v1H2zM8 1h2v1H8zM1 2h1v1H1zM10 2h1v1H10zM1 3h1v1H1zM10 3h1v1H10zM0 4h1v1H0zM5 4h2v1H5zM11 4h1v1H11zM0 5h5v1H0zM7 5h5v1H7zM0 6h1v1H0zM4 6h1v1H4zM7 6h1v1H7zM11 6h1v1H11zM0 7h1v1H0zM5 7h2v1H5zM11 7h1v1H11zM1 8h1v1H1zM10 8h1v1H10zM1 9h1v1H1zM10 9h1v1H10zM2 10h2v1H2zM8 10h2v1H8zM4 11h4v1H4z';
+const BALL_RED = 'M4 1h4v1H4zM2 2h1v1H2zM4 2h6v1H4zM2 3h8v1H2zM1 4h4v1H1zM7 4h4v1H7z';
+const BALL_WHITE = 'M3 2h1v1H3zM5 5h2v1H5zM1 6h3v1H1zM5 6h2v1H5zM8 6h3v1H8zM1 7h4v1H1zM7 7h4v1H7zM2 8h8v1H2zM2 9h8v1H2zM4 10h4v1H4z';
+const KINDS = {
+  catch: {name: 'Capture', line: '#343f58', ink: '#7be08a', icon: [{d: BALL_OUT, c: '#4a5470'}, {d: BALL_RED, c: '#e3403a'}, {d: BALL_WHITE, c: '#ffffff'}]},
+  death: {name: 'Death', line: '#6b3a3a', ink: '#ff9d94', icon: [{d: 'M4 1h4v1H4zM3 2h6v1H3zM2 3h8v7H2zM1 10h10v1H1z', c: '#ff6a5e'}, {d: 'M5 4h2v5H5zM4 5h4v1H4z', c: '#10141d'}]},
+  shiny: {name: 'Shiny', line: '#8a7330', ink: '#ffd34d', icon: [{d: 'M5 0h2v12H5zM0 5h12v2H0zM4 3h4v6H4zM3 4h6v4H3z', c: '#ffd34d'}, {d: 'M5 5h2v2H5z', c: '#ffffff'}]},
+  gym: {name: 'Gym', line: '#2f6f86', ink: '#5ad1f0', icon: [{d: 'M3 1h6v1H3zM2 2h8v1H2zM1 3h10v6H1zM2 9h8v1H2zM3 10h6v1H3z', c: '#5ad1f0'}, {d: 'M4 3h4v1H4zM3 4h6v4H3zM4 8h4v1H4z', c: '#ffd34d'}]},
+  mega: {name: 'Mega Stone', line: '#5d4a8a', ink: '#c39bff', icon: [{d: 'M4 1h4v1H4zM2 2h8v1H2zM1 3h10v6H1zM2 9h8v1H2zM4 10h4v1H4z', c: '#5a8fe0'}, {d: 'M4 3h4v1H4zM3 4h2v4H3zM7 4h2v1H7zM5 7h4v1H5z', c: '#c39bff'}]},
+  blackout: {name: 'Blackout', line: '#343f58', ink: '#c3cad8', icon: [{d: 'M1 1h10v1H1zM1 10h10v1H1zM1 2h1v8H1zM10 2h1v8H10z', c: '#a3acbf'}, {d: 'M3 3h1v1H3zM4 4h1v1H4zM5 5h2v2H5zM7 4h1v1H7zM8 3h1v1H8zM4 7h1v1H4zM3 8h1v1H3zM7 7h1v1H7zM8 8h1v1H8z', c: '#a3acbf'}]}
+};
+const SPARKS = [['8%', '14%', 10, 0.9, 0], ['20%', '58%', 15, 1.3, 0.4], ['32%', '12%', 10, 1.1, 0.8], ['66%', '22%', 10, 1.5, 0.2], ['76%', '54%', 15, 1, 0.6], ['88%', '30%', 10, 1.4, 1], ['93%', '10%', 10, 1.2, 0.3]];
+const GLYPHS = [['🔥', 'Fire'], ['👏', 'Clap'], ['😂', 'Laugh'], ['😭', 'Cry'], ['💀', 'Skull'], ['✨', 'Sparkles']];
+const BADGE_COLS = ['#ff6a5e', '#7be08a', '#ffb347', '#c39bff', '#5ad1f0'];
+const EVENTS = [
+  {id: 1, day: 'Today', who: 'V', kind: 'catch', verb: 'caught a Gardevoir', when: '12 min ago', nick: 'Mística', species: 'Gardevoir', types: ['Psychic', 'Fairy'], level: 24, map: 'Ruta 15', pcNo: 23, sprite: 'ad7eec8fe5fac11dbe76aa7c4baf26cf',
+    reactions: {'👏': 3, '🔥': 2}, mine: [], by: ['J', 'T', 'I', 'E']},
+  {id: 2, day: 'Today', who: 'I', kind: 'death', verb: 'lost a Magmortar', when: '38 min ago', nick: 'Brasas', species: 'Magmortar', level: 31, foe: 'Wild Steelix', map: 'Ruta 18', deaths: 7, sprite: '86935b6ccfe3bb7e2635ec1e2470e94e',
+    reactions: {'💀': 4, '😭': 2}, mine: ['😭'], by: ['E', 'J', 'V', 'T']},
+  {id: 3, day: 'Today', who: 'J', kind: 'shiny', verb: 'found a shiny', when: '1 h ago', species: 'Luxio', map: 'Bosque Errante', shinyNo: '3rd shiny', sprite: '400818873bc8669b104a24b072d7bb56',
+    reactions: {'✨': 5, '🔥': 3}, mine: ['✨'], by: ['V', 'T', 'I', 'E']},
+  {id: 4, day: 'Today', who: 'D', kind: 'gym', verb: 'beat Gym 5', when: '2 h ago', badgeNo: 5, reward: [['76addac47362a001b15778226679d40c', 'Egg']],
+    team: [['feb2ab657a51426a183b6beaf1579a18', 'Walrein'], ['557d8315299b199f56848444fb11a42d', 'Snorlax'], ['38cf8ada830b8ee04d27b6ee77f18e5d', 'Archeops'], ['e87434b6eb8f4457ce261019a22a5bc7', 'Quilava'], ['0d9a7ee1f7cc36d764858df9adf21ae6', 'Steelix'], ['583a1530f5f7f3a30678df2a4866bd39', 'Claydol']],
+    reactions: {'👏': 4}, mine: [], by: ['V', 'J', 'T', 'E']},
+  {id: 5, day: 'Today', who: 'T', kind: 'group', verb: 'caught 5 Pokémon', when: '3 h ago',
+    group: [['c00e7acc4c19e1f6c08f561ae70ccae3', 'Zorro', 'Zoroark', 'Ruta 19', 30, ['Dark']], ['d1e56154533ddad771b7f5ec0649a978', 'Pico', 'Staraptor', 'Ruta 17', 28, ['Normal', 'Flying']], ['2a9a80642e89024eacde96f1973397ff', 'Globo', 'Drifblim', 'Ruta 16', 27, ['Ghost', 'Flying']], ['fc9c3fdcc7c1bdfcb843aaf6a6ae13e8', 'Plumas', 'Unfezant', 'Ruta 14', 26, ['Normal', 'Flying']], ['ee14f6e3cf1a82e03e26ac67894f2b65', 'Candil', 'Lampent', 'Ruta 13', 25, ['Ghost', 'Fire']]], pcNo: 31,
+    reactions: {'🔥': 2}, mine: [], by: ['I', 'V']},
+  {id: 6, day: 'Today', who: 'T', kind: 'mega', verb: 'got a Mega Stone', when: '4 h ago', stone: 'Gyaradosite', species: 'Gyarados', owned: false, map: 'Ruta 11', sprite: '89a1562203bfc204e753d7b27121540a', megaSprite: '83a0deee26a13eed74d69636661d259f',
+    reactions: {'🔥': 3}, mine: [], by: ['J', 'E', 'V']},
+  {id: 10, day: 'Today', who: 'V', kind: 'mega', verb: 'got a Mega Stone', when: '5 h ago', stone: 'Gardevoirite', species: 'Gardevoir', owned: true, map: 'Ciudad Romantis', sprite: 'ad7eec8fe5fac11dbe76aa7c4baf26cf', megaSprite: '5b53729f429238dc338b8f3929ca964f',
+    reactions: {'🔥': 4, '😭': 1}, mine: ['🔥'], by: ['J', 'T', 'I', 'E']},
+  {id: 7, day: 'Yesterday', who: 'E', kind: 'blackout', verb: 'blacked out', when: '21:40', where: 'Gym 4', blackouts: 2,
+    party: [['2ed05f876a3261519fd0faa5a78c7a6d', 'Hariyama', 'ace4947846588290321844828d91aa61'], ['6ac25302bf9efa3bd14740852450314e', 'Crustle', '39a6472569f172e79f7bc2d27e3e465a'], ['c7c15307f21a4baf86bd0e6db37f2078', 'Swalot', '9e799bccceb32b329e3f60c47cfc3ac3'], ['a3f0c6e7ee9eb5b81c12b54c9e0e4ed5', 'Medicham', 'f9c542ff16c42971f280f29854809a29'], ['ee14f6e3cf1a82e03e26ac67894f2b65', 'Lampent', '5fb6f81d60b4b7d869fd00c2997c5f30'], ['4a33cf8d9d0f34bcc7029cf086d4b291', 'Hypno', '7a3540e569ce4592ce10a790cd151aad']],
+    reactions: {'😂': 5, '💀': 1}, mine: ['😂'], by: ['I', 'J', 'V', 'T']},
+  {id: 9, day: 'Yesterday', who: 'V', kind: 'gym', verb: 'beat Gym 5', when: '20:15', badgeNo: 5, reward: [['01e5098f3ce869bfdb152d66e42a155f', 'Mini Seta'], ['50d873bfebaa1fe30eb3bc54e159712b', 'Adamant Mint']],
+    team: [['ad7eec8fe5fac11dbe76aa7c4baf26cf', 'Gardevoir'], ['52e03be970d9aa9fb6db9d4e251c95c2', 'Pelipper'], ['feafb352590c4c5d14419b676fe84bb6', 'Dewgong'], ['fc9c3fdcc7c1bdfcb843aaf6a6ae13e8', 'Unfezant'], ['2ed05f876a3261519fd0faa5a78c7a6d', 'Hariyama'], ['583a1530f5f7f3a30678df2a4866bd39', 'Claydol']],
+    reactions: {'👏': 3}, mine: ['👏'], by: ['T', 'I']},
+  {id: 8, day: 'Yesterday', who: 'J', kind: 'death', verb: 'lost a Poliwhirl', when: '17:30', nick: 'Charco', species: 'Poliwhirl', level: 22, foe: 'A trainer', map: 'Ruta 9', deaths: 5, sprite: 'b82a5f88764c486a184ad80678d8cd3b',
+    reactions: {'😭': 1}, mine: [], by: ['V']}
+];
+const GRAVES = [['I', 7], ['J', 5], ['T', 5], ['D', 3], ['E', 2], ['V', 1]];
+const SHINIES = [['J', 'Luxio', '400818873bc8669b104a24b072d7bb56'], ['J', 'Budew', '0a555e70921a8bb89337d329e1f6e226'], ['V', 'Pelipper', '8b35940e504ff1b3021e988e91b7b32f']];
+function ordinal(n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); }
+
+const OUTLINE = '0 -3px 0 #10141d, 3px 0 0 #10141d, 0 3px 0 #10141d, -3px 0 0 #10141d, 3px 3px 0 #10141d, -3px -3px 0 #10141d, 3px -3px 0 #10141d, -3px 3px 0 #10141d, 0 6px 0 #10141d';
+const SCENES = {
+  day: {bands: [{f: 3, c: '#0e2a22'}, {f: 2, c: '#123528'}, {f: 2, c: '#17402f'}, {f: 2, c: '#1c4c37'}], ground: '#1f5a3a', groundEdge: '#4fa556', shadow: '0 5px 0 #061a12'},
+  grave: {bands: [{f: 3, c: '#120f1c'}, {f: 2, c: '#1a1626'}, {f: 2, c: '#231a2e'}, {f: 2, c: '#2c2038'}], ground: '#1d2a22', groundEdge: '#2f5a34', shadow: '0 5px 0 #05040a'},
+  dusk: {bands: [{f: 3, c: '#2a2140'}, {f: 2, c: '#3a2c52'}, {f: 2, c: '#4a3a5c'}, {f: 2, c: '#5a4466'}], ground: '#241c36', groundEdge: '#8a7330', shadow: '0 5px 0 #10081e'},
+  gym: {bands: [{f: 3, c: '#0e2648'}, {f: 2, c: '#12305a'}, {f: 2, c: '#18407a'}, {f: 2, c: '#1f5296'}], ground: '#0a1a36', groundEdge: '#5ad1f0', shadow: '0 5px 0 #06122a'},
+  mega: {bands: [{f: 3, c: '#22153c'}, {f: 2, c: '#2a1a4a'}, {f: 2, c: '#3a2466'}, {f: 2, c: '#4b2f80'}], ground: '#1a0f30', groundEdge: '#c39bff', shadow: '0 5px 0 #0e0820'},
+  black: {bands: [{f: 3, c: '#0b0e15'}, {f: 2, c: '#10141d'}, {f: 2, c: '#141a26'}], ground: '#161b26', groundEdge: '#2c3549', shadow: '0 5px 0 #05070b'}
+};
+const HALO = [['2%', '14%', 21, 0], ['78%', '6%', 28, 0.25], ['88%', '52%', 21, 0.5], ['-4%', '58%', 28, 0.75], ['40%', '-6%', 21, 1], ['60%', '76%', 21, 1.25]];
+const GRAVE_STONES = [['6%', 12, 30, 34], ['18%', 8, 22, 26], ['72%', 10, 26, 30], ['86%', 14, 34, 38], ['94%', 6, 20, 24]];
+function box(label, text, ink, line, icon) { return {label, text: text || '', ink: ink || '#ffffff', line: line || '#34406a', icon: icon || '', hasIcons: false, icons: [], hasSprites: false, sprites: [], hasPips: false, pips: []}; }
+function buildMedia(e, P, BLOB, sparks) {
+  const base = {sprite: e.sprite ? BLOB + e.sprite : '', megaSprite: e.megaSprite ? BLOB + e.megaSprite : '', stoneSrc: BLOB + 'eb0296217f26d6f63385edd6af339589', species: e.species || '', alt: e.species || '', filter: 'none', fade: 1, anim: 'none',
+    hasVis: true, owned: true, notOwned: false, megaFilter: 'none', vSingle: false, vGroup: false, vMega: false, vBadge: false, vNone: false, vParty: false, party: [], halo: [], rings: [], dBurst: false, dCursor: false, sparks: [], graves: [], group: [], types: [], sub: ''};
+  const scene = (k) => ({bands: SCENES[k].bands, ground: SCENES[k].ground, groundEdge: SCENES[k].groundEdge, dGround: !!SCENES[k].ground, shadow: SCENES[k].shadow});
+  if (e.kind === 'catch') return Object.assign(base, scene('day'), {vSingle: true, kicker: 'New catch', kickBg: '#7be08a', kickInk: '#10141d', title: e.nick, sub: e.species,
+    types: e.types.map((t) => ({n: t, c: TYPE[t]})), boxes: [box('Level', String(e.level)), box('Met at', e.map), box('PC', 'No. ' + e.pcNo)]});
+  if (e.kind === 'group') {
+    const [b0, nick, species, map, level, types] = e.group[0];
+    return Object.assign(base, scene('day'), {vSingle: true, sprite: BLOB + b0, species, alt: species, kicker: e.group.length + ' new catches', kickBg: '#7be08a', kickInk: '#10141d', title: nick, sub: species,
+      types: types.map((t) => ({n: t, c: TYPE[t]})), boxes: [box('Level', String(level)), box('Met at', map), box('PC', 'No. ' + e.pcNo)]});
+  }
+  if (e.kind === 'death') {
+    const count = box(P[e.who][0] + "'s deaths", String(e.deaths), '#ff9d94', '#6b3a3a');
+    return Object.assign(base, scene('grave'), {vSingle: true, filter: 'grayscale(1) brightness(1.25)', fade: 0.55, anim: 'bob 1.2s steps(2) infinite alternate',
+      graves: GRAVE_STONES.map(([x, b, w, h]) => ({x, b: b + 'px', w: String(w), h: String(h)})),
+      kicker: 'In memory', kickBg: '#ff6a5e', kickInk: '#10141d', title: e.nick, sub: e.species + ' · Lv ' + e.level,
+      boxes: [box('Fell to', e.foe), box('Where', e.map), count]});
+  }
+  if (e.kind === 'shiny') return Object.assign(base, scene('dusk'), {vSingle: true, alt: 'Shiny ' + e.species, anim: 'none',
+    halo: HALO.map(([x, y, sz, dl]) => ({x, y, s: String(sz), t: '1.6s', dl: dl + 's'})), kicker: 'Shiny!', kickBg: '#ffd34d', kickInk: '#10141d', title: e.species, sub: '',
+    boxes: [box('Met at', e.map), box('Series 2', e.shinyNo, '#ffd34d', '#8a7330')]});
+  if (e.kind === 'gym') {
+    const team = box('The team', '');
+    team.hasSprites = true; team.sprites = e.team.map(([b, species]) => ({src: BLOB + b, species}));
+    const reward = box('Reward', '');
+    reward.hasIcons = true; reward.icons = e.reward.map(([b, name]) => ({src: BLOB + b, name}));
+    return Object.assign(base, scene('gym'), {vBadge: true, kicker: 'Badge ' + e.badgeNo, kickBg: '#5ad1f0', kickInk: '#10141d', title: 'Gym ' + e.badgeNo + ' cleared',
+      boxes: [reward, team]});
+  }
+  if (e.kind === 'mega') {
+    const owned = e.owned;
+    return Object.assign(base, scene('mega'), {vMega: true, owned, notOwned: !owned, megaFilter: owned ? 'drop-shadow(2px 0 0 #e6dcff) drop-shadow(-2px 0 0 #e6dcff) drop-shadow(0 2px 0 #e6dcff) drop-shadow(0 -2px 0 #e6dcff)' : 'grayscale(1) brightness(0.55)',
+      kicker: 'Mega Stone', kickBg: '#c39bff', kickInk: '#10141d', title: e.stone, sub: owned ? 'Lets ' + e.species + ' Mega Evolve' : P[e.who][0] + ' has no ' + e.species + ' yet',
+      sparks: owned ? sparks.slice(0, 4).map((k) => Object.assign({}, k, {c: '#c39bff'})) : [],
+      boxes: [box('Found on', e.map), box(e.species, owned ? 'In the PC' : 'Not caught', owned ? '#7be08a' : '#a3acbf')]});
+  }
+  return Object.assign(base, scene('black'), {vParty: true, party: e.party.map(([b, species, ball], i) => ({src: BLOB + b, species, ball: BLOB + ball, dl: (i * 0.45) + 's'})), kicker: 'Blackout', kickBg: '#c3cad8', kickInk: '#10141d', title: P[e.who][0] + ' whited out!',
+    boxes: [box('Where', e.where), box('Blackouts', ordinal(e.blackouts) + ' of the run')]});
+}
+class Component extends DCLogic {
+  alsoOf(e) {
+    const rest = e.kind === 'group' ? e.group.slice(1) : [];
+    const open = !!((this.state || {}).more || {})[e.id];
+    const shown = open ? rest : rest.slice(0, 3);
+    return {hasAlso: rest.length > 0, also: shown.map(([b, nick, species, map, level]) => ({src: BLOB + b, nick, species, map, level})),
+      hasMore: rest.length > 3, expanded: open ? 'true' : 'false', moreLabel: open ? 'Show less' : '+' + (rest.length - 3) + ' more',
+      toggleMore: () => this.setState({more: Object.assign({}, (this.state || {}).more, {[e.id]: !open})})};
+  }
+  media(e) { return buildMedia(e, P, BLOB, SPARKS.map(([x, y, sz, t, dl]) => ({x, y, s: String(sz), t: t + 's', dl: dl + 's'}))); }
+  renderVals() {
+    const p = this.props;
+    const s = this.state || {};
+    const phone = !!p.phone;
+    const fSeries = s.series || 'all';
+    const fWho = s.who || 'all';
+    const mineMap = s.mine || {};
+    const source = p.empty ? [] : EVENTS;
+    const shown = source.filter((e) => fWho === 'all' || e.who === fWho);
+    const person = (k) => ({player: P[k][0], colour: P[k][1], avatar: BLOB + P[k][4]});
+    const seriesOpts = [['all', 'All series'], ['2', 'Series 2']].map(([k, label]) => {
+      const on = fSeries === k;
+      return {label, pressed: on ? 'true' : 'false', bg: on ? '#d93a30' : 'transparent', fg: on ? '#ffffff' : '#c3cad8', pick: () => this.setState({series: k})};
+    });
+    const stories = [['all', 'Everyone']].concat(Object.keys(P).map((k) => [k, P[k][0]])).map(([k, label]) => {
+      const on = fWho === k;
+      const all = k === 'all';
+      const playing = !all && P[k][3];
+      return {label, all, one: !all, avatar: all ? '' : BLOB + P[k][4], colour: all ? '#1b2232' : P[k][1], playing,
+        status: all ? '3 playing' : P[k][2], statusInk: all || playing ? '#7be08a' : '#a3acbf',
+        ring: on ? '#d93a30' : playing ? '#7be08a' : '#44506d',
+        pressed: on ? 'true' : 'false', bg: on ? '#2c3549' : 'transparent', pick: () => this.setState({who: k})};
+    });
+    const sparks = SPARKS.map(([x, y, sz, t, dl]) => ({x, y, s: String(sz), t: t + 's', dl: dl + 's'}));
+    const entry = (e) => {
+      const k = KINDS[e.kind === 'group' ? 'catch' : e.kind];
+      const mine = mineMap[e.id] !== undefined ? mineMap[e.id] : (e.mine[0] || null);
+      const picking = s.picker === e.id;
+      const setMine = (g) => () => this.setState({picker: null, mine: Object.assign({}, mineMap, {[e.id]: mine === g ? null : g})});
+      const counts = Object.assign({}, e.reactions);
+      if (e.mine[0]) counts[e.mine[0]] -= 1;
+      if (mine) counts[mine] = (counts[mine] || 0) + 1;
+      const total = Object.keys(counts).reduce((a, g) => a + counts[g], 0);
+      const others = total - (mine ? 1 : 0);
+      const names = e.by.slice(0, Math.min(mine ? 1 : 2, others)).map((w) => P[w][0]);
+      const rest = others - names.length;
+      const who = (mine ? ['You'] : []).concat(names).join(', ') + (rest > 0 ? ' and ' + rest + (rest === 1 ? ' other' : ' others') : '');
+      return Object.assign(person(e.who), {
+        kindName: k.name, icon: k.icon, line: k.line, ink: k.ink, verb: e.verb, series: 'Series 2', when: e.when,
+        ...this.media(e),
+        ...this.alsoOf(e),
+        hasReacts: total > 0, noReacts: total === 0, who,
+        chips: GLYPHS.map(([g, label]) => ({g, label})).filter((x) => counts[x.g] > 0).sort((x, y) => counts[y.g] - counts[x.g]).map((x) => ({
+          glyph: x.g, n: counts[x.g], label: x.label + ', ' + counts[x.g], pressed: mine === x.g ? 'true' : 'false',
+          line: mine === x.g ? '#5ad1f0' : '#343f58', bg: mine === x.g ? 'rgba(90,209,240,0.16)' : '#1b2232', fg: mine === x.g ? '#ffffff' : '#c3cad8',
+          toggle: setMine(x.g)})),
+        picking, addBg: picking ? '#2c3549' : 'transparent',
+        togglePicker: () => this.setState({picker: picking ? null : e.id}),
+        choices: GLYPHS.map(([g, label]) => ({glyph: g, label, pressed: mine === g ? 'true' : 'false', bg: mine === g ? '#2c3549' : 'transparent', pick: setMine(g)}))
+      });
+    };
+    const days = [];
+    shown.forEach((e) => {
+      let d = days.find((x) => x.label === e.day);
+      if (!d) { d = {label: e.day, entries: []}; days.push(d); }
+      d.entries.push(entry(e));
+    });
+    const graves = GRAVES.map(([k, n]) => Object.assign(person(k), {n, w: Math.round(n / GRAVES[0][1] * 100) + '%'}));
+    return {
+      phone, wide: !phone, days, seriesOpts, stories,
+      hasEntries: shown.length > 0, noEntries: shown.length === 0,
+      fresh: !s.seen, showFresh: () => this.setState({seen: true}),
+      filtered: fWho !== 'all' || fSeries !== 'all',
+      clear: () => this.setState({who: 'all', series: 'all'}),
+      graves, gravesTop: graves.slice(0, 3),
+      shinies: SHINIES.map(([k, name, blob]) => Object.assign(person(k), {title: 'Shiny ' + name + ', ' + P[k][0], sprite: BLOB + blob})),
+      heroSparks: sparks,
+      hlMargin: phone ? '0 -16px' : '0', hlPad: phone ? '0 16px' : '0', hlFlex: phone ? 'none' : '1 1 0',
+      rootW: phone ? '390px' : '1440px', rootH: phone ? '7300px' : '5800px',
+      mainPad: phone ? '22px 16px 32px' : '36px 40px 48px', colGap: phone ? '16px' : '20px',
+      h1Size: phone ? '48px' : '60px',
+      storyMargin: phone ? '0 -16px' : '0', storyPad: phone ? '0 12px' : '6px',
+      storyRadius: phone ? '0' : '18px', storyLine: phone ? 'none' : '3px solid #343f58', storyBg: phone ? 'transparent' : '#1b2232',
+      heroDir: phone ? 'column' : 'row', heroGap: phone ? '8px' : '28px', heroPad: phone ? '20px 16px 22px' : '26px 32px',
+      heroSpr: phone ? '140px' : '176px', heroAlign: phone ? 'center' : 'flex-start', heroText: phone ? 'center' : 'left', heroSize: phone ? '40px' : '54px',
+      headPad: phone ? '12px 14px' : '14px 18px',
+      reactPad: phone ? '14px 14px 14px' : '16px 18px 16px', pickLeft: phone ? '10px' : '14px',
+      boxSize: phone ? '22px' : '28px', boxInset: phone ? '12px' : '20px',
+      rowDir: phone ? 'column' : 'row', bannerM: phone ? '12px' : '18px', bannerGap: phone ? '12px' : '28px',
+      bannerPad: phone ? '18px 14px 18px' : '22px 28px', bannerH: phone ? '0' : '250px', visW: phone ? 'auto' : '230px',
+      txtAlign: phone ? 'center' : 'flex-start', txtText: phone ? 'center' : 'left', titleSize: phone ? '42px' : '56px',
+      bigSpr: phone ? '150px' : '190px', groupSpr: phone ? '76px' : '96px', stoneSpr: phone ? '56px' : '64px', megaSpr: phone ? '120px' : '150px', megaBox: phone ? '180px' : '220px', stoneSpark: phone ? '40px' : '46px',
+      badgeSz: phone ? '110' : '140', teamSpr: phone ? '36px' : '44px', tileGap: phone ? '8px' : '14px', tilePad: phone ? '8px 4px 10px' : '12px 10px 14px', tileSpr: phone ? '72px' : '112px', tileName: phone ? '22px' : '30px', iconSz: phone ? '40px' : '44px', partySpr: phone ? '56px' : '68px', burstX: phone ? '50%' : '130px'
+    };
+  }
+}
+</script>
+</body>
+</html>

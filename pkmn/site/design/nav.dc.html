@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Header</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="27afa5eb-27c0-44ab-a5bf-59939d63540c" data-page="Nav.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.nv-sec:not([aria-current]):hover{background:#222a3b!important;color:#ffffff!important}
+.nv-btn:hover{background:#222a3b!important}
+.nv-field:hover{border-color:#44506d!important}
+.nv-row:hover{background:#2c3549!important;color:#ffffff!important}
+.nv-hit:hover{background:#2c3549!important}
+</style>
+</helmet>
+<header style="position: relative; z-index: 30; width: 100%; box-sizing: border-box; background: #10141d; border-bottom: 3px solid #2c3549; font-family: 'Nunito', system-ui, sans-serif; font-synthesis: none; color: #eef1f7">
+<div style="box-sizing: border-box; width: 100%; max-width: 2200px; margin: 0 auto; display: grid; grid-template-columns: {{cols}}; align-items: center; column-gap: {{colGap}}; row-gap: 10px; padding: {{pad}}; height: {{height}}">
+
+<div style="display: flex; min-width: 0; align-items: center; gap: {{leftGap}}">
+<a href="Main.dc.html" aria-label="Home" style="flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px">
+<svg width="32" height="32" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h4v1H4zM2 1h2v1H2zM8 1h2v1H8zM1 2h1v1H1zM10 2h1v1H10zM1 3h1v1H1zM10 3h1v1H10zM0 4h1v1H0zM5 4h2v1H5zM11 4h1v1H11zM0 5h5v1H0zM7 5h5v1H7zM0 6h1v1H0zM4 6h1v1H4zM7 6h1v1H7zM11 6h1v1H11zM0 7h1v1H0zM5 7h2v1H5zM11 7h1v1H11zM1 8h1v1H1zM10 8h1v1H10zM1 9h1v1H1zM10 9h1v1H10zM2 10h2v1H2zM8 10h2v1H8zM4 11h4v1H4z" fill="#4a5470"></path><path d="M4 1h4v1H4zM2 2h1v1H2zM4 2h6v1H4zM2 3h8v1H2zM1 4h4v1H1zM7 4h4v1H7z" fill="#e3403a"></path><path d="M3 2h1v1H3zM5 5h2v1H5zM1 6h3v1H1zM5 6h2v1H5zM8 6h3v1H8zM1 7h4v1H1zM7 7h4v1H7zM2 8h8v1H2zM2 9h8v1H2zM4 10h4v1H4z" fill="#ffffff"></path></svg>
+</a>
+<nav aria-label="Sections" style="display: flex; min-width: 0; align-items: center; gap: {{secGap}}">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="3">
+<a href="{{s.href}}" class="nv-sec" aria-current="{{s.current}}" style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 {{secPad}} 2px; border-radius: 999px; background: {{s.bg}}; color: {{s.fg}}; font-family: 'Jersey 10', sans-serif; font-size: {{secSize}}; white-space: nowrap; text-decoration: none">{{s.label}}<sc-if value="{{s.count}}" hint-placeholder-val="{{ false }}"><span title="2 teams to build" style="height: 22px; min-width: 22px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: #ffd34d; color: #10141d; font-size: 18px; line-height: 22px; text-align: center">2</span></sc-if></a>
+</sc-for>
+</nav>
+</div>
+
+<div style="position: relative; min-width: 0; grid-column: {{searchCol}}; grid-row: {{searchRow}}">
+<label class="nv-field" style="display: flex; height: 48px; box-sizing: border-box; align-items: center; gap: 12px; padding: 0 8px 0 18px; border-radius: 999px; border: 3px solid {{fieldLine}}; background: #222a3b">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a3acbf" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search the site, Pokémon, moves, items and abilities</span>
+<input type="search" role="combobox" aria-expanded="{{searching}}" autocomplete="off" value="{{query}}" placeholder="Search trainers, teams, Pokémon, moves…" style="min-width: 0; flex: 1; border: none; background: transparent; color: #eef1f7; font-family: 'Nunito', sans-serif; font-size: 15px; outline: none">
+<sc-if value="{{wide}}" hint-placeholder-val="{{ true }}"><kbd style="flex: none; border-radius: 10px; background: #2c3549; padding: 4px 10px; font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 700; color: #c3cad8">Ctrl K</kbd></sc-if>
+</label>
+<sc-if value="{{searching}}" hint-placeholder-val="{{ false }}">
+<ul role="listbox" aria-label="Search the site, Pokémon, moves, items and abilities" style="position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 8px 0 0; padding: 6px; list-style: none; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; border-radius: 18px; border: 3px solid #44506d; background: #10141d; box-shadow: 0 8px 0 rgba(0,0,0,0.35)">
+<sc-for list="{{hits}}" as="h" hint-placeholder-count="6">
+<sc-if value="{{h.heading}}" hint-placeholder-val="{{ false }}"><li role="presentation" style="padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #a3acbf">{{h.group}}</li></sc-if>
+<li role="option" class="nv-hit" aria-selected="{{h.active}}" style="display: flex; min-height: 48px; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; background: {{h.bg}}; cursor: pointer">
+<span style="width: 40px; height: 40px; flex: none; display: grid; place-items: center"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 3px; background: {{h.c}}"></span></span>
+<span style="display: flex; min-width: 0; flex: 1; flex-direction: column; line-height: 1.25">
+<span style="font-family: 'Jersey 10', sans-serif; font-size: 24px; line-height: 1; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.name}}</span>
+<sc-if value="{{h.alt}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #a3acbf">{{h.alt}}</span></sc-if>
+</span>
+<span style="display: flex; flex: none; flex-direction: column; align-items: flex-end; font-size: 12px; line-height: 1.25">
+<span style="font-weight: 700; color: #c3cad8">{{h.kind}}</span>
+<sc-if value="{{h.ext}}" hint-placeholder-val="{{ false }}"><span style="color: #a3acbf">{{h.ext}} ↗</span></sc-if>
+</span>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: {{rightGap}}; grid-column: {{rightCol}}; grid-row: 1">
+<button type="button" class="nv-btn" aria-label="Language: English" title="Language" style="flex: none; width: 44px; height: 44px; border: none; border-radius: 999px; background: transparent; display: grid; place-items: center; cursor: pointer"><img src="./assets/bc7e30d2765c1784f0f3705476835294.svg" alt="" width="32" height="24" style="display: block; image-rendering: pixelated"></button>
+<div style="position: relative">
+<button type="button" class="nv-btn" aria-label="{{accountLabel}}" aria-expanded="{{accountOpen}}" onClick="{{toggleAccount}}" style="width: {{accountSize}}; height: {{accountSize}}; flex: none; border: none; border-radius: 999px; background: {{accountBg}}; display: grid; place-items: center; cursor: pointer">
+<sc-if value="{{admin}}" hint-placeholder-val="{{ false }}"><span style="width: 36px; height: 36px; box-sizing: border-box; border-radius: 8px; border: 3px solid #10141d; background: #ffd34d; display: grid; place-items: center; font-family: 'Jersey 10', sans-serif; font-size: 24px; color: #10141d">A</span></sc-if>
+<sc-if value="{{player}}" hint-placeholder-val="{{ true }}"><span title="Dloez" style="width: 36px; height: 36px; box-sizing: border-box; overflow: hidden; border-radius: 8px; border: 3px solid #10141d; box-shadow: 0 0 0 2px #ffd34d; background: #ffd34d; display: grid; place-items: center"><img src="./assets/c8916f52e10abe58045e03b5ce0c4867.svg" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1.5px 0 0 #10141d) drop-shadow(-1.5px 0 0 #10141d) drop-shadow(0 1.5px 0 #10141d) drop-shadow(0 -1.5px 0 #10141d)"></span></sc-if>
+</button>
+<sc-if value="{{accountOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; right: 0; top: 100%; z-index: 40; margin-top: 8px; width: 256px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 14px; border: 3px solid #343f58; background: #222a3b">
+<sc-if value="{{admin}}" hint-placeholder-val="{{ false }}"><span style="display: flex; min-height: 48px; align-items: center; gap: 12px; padding: 0 10px; font-family: 'Jersey 10', sans-serif; font-size: 24px; color: #ffd34d">Admin</span></sc-if>
+<sc-if value="{{player}}" hint-placeholder-val="{{ true }}"><a href="Profile.dc.html" class="nv-row" style="display: flex; min-height: 48px; align-items: center; gap: 12px; padding: 0 10px; border-radius: 10px; color: #ffffff; font-family: 'Jersey 10', sans-serif; font-size: 24px; text-decoration: none">
+<span style="width: 32px; height: 32px; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 7px; border: 3px solid #10141d; box-shadow: 0 0 0 2px #ffd34d; background: #ffd34d; display: grid; place-items: center"><img src="./assets/c8916f52e10abe58045e03b5ce0c4867.svg" alt="" style="width: 100%; height: 100%; display: block; filter: drop-shadow(1.5px 0 0 #10141d) drop-shadow(-1.5px 0 0 #10141d) drop-shadow(0 1.5px 0 #10141d) drop-shadow(0 -1.5px 0 #10141d)"></span>
+<span style="display: flex; min-width: 0; flex-direction: column; line-height: 1"><span>Dloez</span><span style="font-size: 16px; color: #a3acbf">Your profile</span></span>
+</a></sc-if>
+<button type="button" class="nv-row" style="display: flex; min-height: 48px; align-items: center; gap: 12px; padding: 0 10px; border: none; border-radius: 10px; background: transparent; color: #a3acbf; font-family: 'Jersey 10', sans-serif; font-size: 24px; text-align: left; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 4h4v16h-4"></path><path d="M10 8l-4 4 4 4M6 12h10"></path></svg>Sign out</button>
+</div>
+</sc-if>
+</div>
+</div>
+
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"section":{"editor":"select","options":["series","pc","teams","admin","none"],"default":"series"},"admin":{"editor":"boolean","default":false},"phone":{"editor":"boolean","default":false},"toBuild":{"editor":"boolean","default":true},"query":{"editor":"text","default":""},"account":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":75}}'>
+const HITS = [
+  {group: 'On the site', name: 'Javi', kind: 'Trainer', c: '#5ad1f0'},
+  {group: 'On the site', name: 'Who has Intimidate · Series 2', kind: 'Ability search', c: '#7be08a'},
+  {group: 'Pokédex', name: 'Gyarados', alt: 'Gyarados', kind: 'Pokémon', c: '#d93a30', ext: 'Pokémon DB'},
+  {group: 'Pokédex', name: 'Intimidate', alt: 'Intimidación', kind: 'Ability', c: '#7be08a', ext: 'WikiDex'},
+  {group: 'Pokédex', name: 'Ice Fang', alt: 'Colmillo Hielo', kind: 'Move', c: '#5ad1f0', ext: 'WikiDex'}
+];
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const admin = !!p.admin;
+    const phone = !!p.phone;
+    const section = p.section ?? 'series';
+    const toBuild = (p.toBuild ?? true) && !admin;
+    const query = p.query ?? '';
+    const accountOpen = this.state && this.state.account !== undefined ? this.state.account : !!p.account;
+    const list = admin
+      ? [{k: 'series', label: 'Series', href: 'SeriesList.dc.html'}, {k: 'teams', label: 'Teams', href: 'TeamsList.dc.html'}, {k: 'admin', label: 'Admin', href: 'AdminHome.dc.html'}]
+      : [{k: 'series', label: 'Series', href: 'SeriesList.dc.html'}, {k: 'pc', label: 'PC', href: 'Pc.dc.html'}, {k: 'teams', label: 'Teams', href: 'TeamsList.dc.html'}];
+    const sections = list.map((s) => ({
+      label: s.label, href: s.href,
+      current: s.k === section ? 'page' : null,
+      bg: s.k === section ? '#2c3549' : 'transparent',
+      fg: s.k === section ? '#ffffff' : '#a3acbf',
+      count: toBuild && s.k === 'teams'
+    }));
+    const hits = HITS.map((h, i) => ({
+      group: h.group, name: h.name, alt: h.alt || null, kind: h.kind, c: h.c, ext: h.ext || null,
+      heading: i === 0 || HITS[i - 1].group !== h.group,
+      active: i === 0, bg: i === 0 ? '#2c3549' : 'transparent'
+    }));
+    return {
+      sections, hits, admin, player: !admin, query,
+      searching: query.length > 0, wide: !phone,
+      fieldLine: query.length > 0 ? '#5ad1f0' : '#343f58',
+      cols: phone ? 'minmax(0,1fr) auto' : 'minmax(0,1fr) minmax(0,40rem) minmax(0,1fr)',
+      colGap: phone ? '8px' : '24px',
+      pad: phone ? '10px 12px' : '0 32px',
+      height: phone ? 'auto' : '72px',
+      leftGap: phone ? '6px' : '12px',
+      secGap: phone ? '2px' : '4px',
+      secPad: phone ? '12px' : '16px',
+      secSize: phone ? '22px' : '24px',
+      searchCol: phone ? '1 / span 2' : '2',
+      searchRow: phone ? '2' : '1',
+      rightCol: phone ? '2' : '3',
+      rightGap: phone ? '4px' : '10px',
+      accountSize: phone ? '44px' : '48px',
+      accountOpen, accountBg: accountOpen ? '#222a3b' : 'transparent',
+      accountLabel: admin ? 'Account: Admin' : 'Account: Dloez',
+      toggleAccount: () => this.setState({account: !accountOpen})
+    };
+  }
+}
+</script>
+</body>
+</html>
