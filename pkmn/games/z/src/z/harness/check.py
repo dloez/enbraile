@@ -555,6 +555,167 @@ MOVE_POWER_CASES = (
     ),
     ("power_1_mud_sport", "THUNDERPUNCH", 1, ("MudSportField",)),
 )
+MOVE_POWER_ITEM_STEPS = {
+    "IRONFIST": (4915, 1.2),
+    "RECKLESS": (4915, 1.2),
+    "SANDFORCE": (5325, 1.3),
+    "AERILATE": (4915, 1.2),
+    "PIELELECTRICA": (4915, 1.2),
+    "COLEOPTERO": (None, 1.2),
+    "STRONGJAW": (6144, 1.5),
+    "HEATPROOF": (2048, 0.5),
+    "CADUCO": (None, 1.5),
+    "SUPEREVIOLITE": (6144, 1.5),
+    "FIREGEM": (5325, 1.3),
+    "CHARCOAL": (4915, 1.2),
+    "MAGNET": (4915, 1.2),
+    "FLAMEPLATE": (4915, 1.25),
+    "TABLANEUTRA": (None, 1.25),
+    "ROCKINCENSE": (4915, 1.2),
+    "ROSEINCENSE": (4915, 1.2),
+    "SEAINCENSE": (4915, 1.2),
+    "WAVEINCENSE": (4915, 1.2),
+    "ODDINCENSE": (4915, 1.2),
+    "MUSCLEBAND": (4505, 1.1),
+    "WISEGLASSES": (4505, 1.1),
+    "LUSTROUSORB": (4915, 1.2),
+    "ADAMANTORB": (4915, 1.2),
+    "GRISEOUSORB": (4915, 1.2),
+}
+MOVE_POWER_ITEM_CASES = (
+    ("Muscle Band alone", "SNORLAX", "BODYSLAM", (None, "MUSCLEBAND"), None, None, ("MUSCLEBAND",)),
+    ("Wise Glasses alone", "SNORLAX", "SWIFT", (None, "WISEGLASSES"), None, None, ("WISEGLASSES",)),
+    (
+        "Muscle Band after Iron Fist",
+        "SNORLAX",
+        "MEGAPUNCH",
+        ("IRONFIST", "MUSCLEBAND"),
+        None,
+        None,
+        ("IRONFIST", "MUSCLEBAND"),
+    ),
+    (
+        "Flame Plate alone",
+        "SNORLAX",
+        "FLAMETHROWER",
+        (None, "FLAMEPLATE"),
+        None,
+        None,
+        ("FLAMEPLATE",),
+    ),
+    (
+        "Tabla Neutra alone",
+        "SNORLAX",
+        "BODYSLAM",
+        (None, "TABLANEUTRA"),
+        None,
+        None,
+        ("TABLANEUTRA",),
+    ),
+    (
+        "Charcoal after Iron Fist and Heatproof",
+        "SNORLAX",
+        "FIREPUNCH",
+        ("IRONFIST", "CHARCOAL"),
+        "HEATPROOF",
+        None,
+        ("IRONFIST", "HEATPROOF", "CHARCOAL"),
+    ),
+    (
+        "Fire Gem after Strong Jaw",
+        "SNORLAX",
+        "FIREFANG",
+        ("STRONGJAW", "FIREGEM"),
+        None,
+        None,
+        ("STRONGJAW", "FIREGEM"),
+    ),
+    (
+        "Sand Force after Super Eviolite",
+        "GEODUDE",
+        "ROCKTHROW",
+        ("SANDFORCE", "SUPEREVIOLITE"),
+        None,
+        "SANDSTORM",
+        ("SUPEREVIOLITE", "SANDFORCE"),
+    ),
+    ("Reckless alone", "SNORLAX", "DOUBLEEDGE", ("RECKLESS", None), None, None, ("RECKLESS",)),
+    ("Aerilate alone", "SNORLAX", "BODYSLAM", ("AERILATE", None), None, None, ("AERILATE",)),
+    (
+        "Galvanize after Magnet",
+        "SNORLAX",
+        "BODYSLAM",
+        ("PIELELECTRICA", "MAGNET"),
+        None,
+        None,
+        ("PIELELECTRICA", "MAGNET"),
+    ),
+    ("Coleoptero alone", "SNORLAX", "BODYSLAM", ("COLEOPTERO", None), None, None, ("COLEOPTERO",)),
+    (
+        "Rock Incense after Reckless and Caduco",
+        "SNORLAX",
+        "HEADSMASH",
+        ("RECKLESS", "ROCKINCENSE"),
+        "CADUCO",
+        None,
+        ("RECKLESS", "CADUCO", "ROCKINCENSE"),
+    ),
+    (
+        "Rose Incense after Reckless and Caduco",
+        "SNORLAX",
+        "WOODHAMMER",
+        ("RECKLESS", "ROSEINCENSE"),
+        "CADUCO",
+        None,
+        ("RECKLESS", "CADUCO", "ROSEINCENSE"),
+    ),
+    (
+        "Sea Incense after Iron Fist and Caduco",
+        "SNORLAX",
+        "PUNOJET",
+        ("IRONFIST", "SEAINCENSE"),
+        "CADUCO",
+        None,
+        ("IRONFIST", "CADUCO", "SEAINCENSE"),
+    ),
+    (
+        "Wave Incense after Iron Fist and Caduco",
+        "SNORLAX",
+        "PUNOJET",
+        ("IRONFIST", "WAVEINCENSE"),
+        "CADUCO",
+        None,
+        ("IRONFIST", "CADUCO", "WAVEINCENSE"),
+    ),
+    ("Odd Incense alone", "SNORLAX", "PSYCHIC", (None, "ODDINCENSE"), None, None, ("ODDINCENSE",)),
+    (
+        "Lustrous Orb after Iron Fist and Caduco",
+        "PALKIA",
+        "PUNOJET",
+        ("IRONFIST", "LUSTROUSORB"),
+        "CADUCO",
+        None,
+        ("IRONFIST", "CADUCO", "LUSTROUSORB"),
+    ),
+    (
+        "Adamant Orb after Iron Fist and Caduco",
+        "DIALGA",
+        "METEORMASH",
+        ("IRONFIST", "ADAMANTORB"),
+        "CADUCO",
+        None,
+        ("IRONFIST", "CADUCO", "ADAMANTORB"),
+    ),
+    (
+        "Griseous Orb after Iron Fist and Caduco",
+        "GIRATINA",
+        "SHADOWPUNCH",
+        ("IRONFIST", "GRISEOUSORB"),
+        "CADUCO",
+        None,
+        ("IRONFIST", "CADUCO", "GRISEOUSORB"),
+    ),
+)
 MOVE_POWER_STATS = (50, 22)
 MOVE_POWER_SPAN = 4
 ABILITY_STAT_POWER = 50
@@ -5913,6 +6074,31 @@ end
 results
 """,
     """
+results["POWER_ITEMS"] = {power_item_cases}.map do |name, species, move, (own, held_item, foe, weather)|
+  made = steady.call([species.to_sym, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  user = made.battlers[0]
+  target = made.battlers[1]
+  user.ability = own ? ability.call(own.to_sym) : 0
+  user.item = held_item ? item.call(held_item.to_sym) : 0
+  if foe == "CADUCO"
+    target.status = getConst(PBStatuses, :CADUCO)
+    target.hp = target.totalhp / 2
+  else
+    target.ability = foe ? ability.call(foe.to_sym) : 0
+  end
+  made.weather = weather ? getConst(PBWeather, weather.to_sym) : 0
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.extend(ZAbilities::MoveDamage)
+  def chosen.pbBaseDamageMultiplier(damagemult, attacker, opponent)
+    @z_check_chain = damagemult
+    super
+  end
+  chosen.pbCalcDamage(user, target)
+  [name, chosen.instance_variable_get(:@z_check_chain)]
+end
+results
+""",
+    """
 statting = steady.call([:SNORLAX, :SNORLAX, :SNORLAX, :GEODUDE], level)
 stat_user = statting.battlers[0]
 stat_reset = lambda do
@@ -10149,6 +10335,36 @@ def check_ability_stat_rounding(result: CheckResult, read: dict[str, Any]) -> No
         )
 
 
+def power_item_cases() -> str:
+    rows = []
+    for name, species, move, held, foe, weather, _ in MOVE_POWER_ITEM_CASES:
+        parts = ", ".join("nil" if part is None else f'"{part}"' for part in (*held, foe, weather))
+        rows.append(f'["{name}", "{species}", "{move}", [{parts}]]')
+    return "[" + ", ".join(rows) + "]"
+
+
+def power_item_wanted(steps: Iterable[str]) -> tuple[int, int]:
+    chain = MOVE_MODIFIER_BASE
+    decimal = MOVE_MODIFIER_BASE
+    for step in steps:
+        numerator, factor = MOVE_POWER_ITEM_STEPS[step]
+        chain = ruby_round(chain * factor) if numerator is None else chained(chain, numerator)
+        decimal = ruby_round(decimal * factor)
+    return chain, decimal
+
+
+def check_move_power_items(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, chain in read["POWER_ITEMS"]:
+        steps = next(case[6] for case in MOVE_POWER_ITEM_CASES if case[0] == name)
+        wanted, decimal = power_item_wanted(steps)
+        result.expect(
+            chain == wanted,
+            f"POWER ITEMS {name}: base power multiplier {chain} through {'/'.join(steps)}, expected {wanted} "
+            f"from Showdown's chainModify numerators, Z's own steps keeping their decimals ({decimal} from Z's decimals"
+            f"{', told apart' if decimal != wanted else ', the same'})",
+        )
+
+
 def check_move_power_rounding(result: CheckResult, read: dict[str, Any]) -> None:
     for name, base, dealt, restored, plain in read["POWER_ROUNDING"]:
         setup = next(case[3] for case in MOVE_POWER_CASES if case[0] == name)
@@ -12063,6 +12279,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{semi_doubling_cases}", semi_doubling_cases())
             .replace("{semi_partner_speed}", str(MOVE_SEMI_PARTNER_SPEED))
             .replace("{final_item_cases}", final_item_cases())
+            .replace("{power_item_cases}", power_item_cases())
             .replace("{power_attack}", str(MOVE_POWER_STATS[0]))
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
@@ -12267,6 +12484,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_final_items(result, read)
     check_move_terrain_weakened(result, read)
     check_move_power_rounding(result, read)
+    check_move_power_items(result, read)
     check_ability_stat_rounding(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)

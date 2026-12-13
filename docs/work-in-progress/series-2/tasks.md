@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Chain the base power multiplier's decimal items in 4096ths as official Gen 7
-
-From "Chain the final multipliers' items in 4096ths as official Gen 7" (2026-12-13). Z's base power chain multiplies its item and ability steps by decimals, `damagemult=(damagemult*1.2).round` and `*1.3` (`082:811`–`082:1062`, the type-boosting items among them), where Showdown's Gen 7 `BasePower` handlers chain numerators over 4096 (`chainModify([4915, 4096])` and the like); wherever a decimal times 4096 is not whole, the chain can differ by its rounding, as the final multiplier's did ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 51).
-
-**Do:**
-- [ ] Compare each decimal step of Z's base power chain with the Gen 7 handler's `chainModify` numerator on the pinned server, and record the differences in [Changes to Official Data → The Base Power Multiplier](../../pkmn/games/z/reference/official-data.md#the-base-power-multiplier).
-- [ ] Chain the differing steps with Showdown's numerators, as item 51 does at the final step, and record the build choice.
-- [ ] Add `z check abilities` cases for each differing step, and list it under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: item 49's `pbBaseDamageMultiplier`; item 51's truncated-numerator rule.
-- Neighbors: "Round the damage formula's own modifiers as official Gen 7".
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
 
 From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies all four in the base power multiplier (`082:762`, `:764`, `:767`, `:923`, `:937`); Showdown's Gen 7 Water Bubble halves the attacker's Attack or Special Attack for a Fire move and doubles the holder's for a Water move, Steelworker multiplies the holder's Attack or Special Attack by 1.5 for a Steel move, Thick Fat halves the attacker's for a Fire or Ice move, and Fur Coat doubles the holder's Defense ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), rows "Fur Coat", "Steelworker", "Thick Fat", "Water Bubble"). A power-50 Fire move at level 50, Special Attack 81 against Special Defense 81, top roll, deals 13 in Z against a Thick Fat or Water Bubble holder and 12 in Showdown's.

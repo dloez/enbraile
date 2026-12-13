@@ -195,6 +195,28 @@ module ZAbilities
                  ["0.5", -2, "opponent.hasWorkingItem(:CHILANBERRY)", :target, :showdown]]
   METRONOME_STEP = 0.2
   METRONOME_MOST = 5
+  POWER_STEP = "damagemult=(damagemult*%s).round"
+  POWER_GEM = "damagemult=(USENEWBATTLEMECHANICS) ? (damagemult*%s).round"
+  POWER_STEPS = [[POWER_STEP, "1.2", -1, "attacker.hasWorkingAbility(:IRONFIST) && isPunchingMove?", 4915, :ability, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingAbility(:RECKLESS) && isRecoilMove?", 4915, :ability, []],
+                 [POWER_STEP, "1.3", -5, "attacker.hasWorkingAbility(:SANDFORCE) &&", 5325, :ability, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingAbility(:PIELHELADA)) && @powerboost", 4915, :ability,
+                  [:COLEOPTERO, :LIQUIDVOICE, :PIELMALDITA, :PIELHERBACEA]],
+                 [POWER_GEM, "1.3", 0, "USENEWBATTLEMECHANICS", 5325, :item, []],
+                 [POWER_STEP, "1.2", -1, "(attacker.hasWorkingItem(:BLACKGLASSES) && isConst?(type,PBTypes,:DARK))",
+                  4915, :item, [:Tela]],
+                 [POWER_STEP, "1.25", -1, "(attacker.hasWorkingItem(:PIXIEPLATE) && isConst?(type,PBTypes,:FAIRY))",
+                  4915, :item, [:TABLANEUTRA]],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingItem(:ROCKINCENSE)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingItem(:ROSEINCENSE)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingItem(:SEAINCENSE)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingItem(:WAVEINCENSE)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -1, "attacker.hasWorkingItem(:ODDINCENSE)", 4915, :item, []],
+                 [POWER_STEP, "1.1", -1, "attacker.hasWorkingItem(:MUSCLEBAND)", 4505, :item, []],
+                 [POWER_STEP, "1.1", -1, "attacker.hasWorkingItem(:WISEGLASSES)", 4505, :item, []],
+                 [POWER_STEP, "1.2", -3, "attacker.hasWorkingItem(:LUSTROUSORB)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -3, "attacker.hasWorkingItem(:ADAMANTORB)", 4915, :item, []],
+                 [POWER_STEP, "1.2", -3, "attacker.hasWorkingItem(:GRISEOUSORB)", 4915, :item, []]]
 
   @names = {}
   @descriptions = {}
@@ -408,6 +430,8 @@ module ZAbilities
     @final_reads = script_reads(MOVE_SCRIPT,
                                 FINAL_STEPS.map { |factor, offset, marker, _, _| [format(FINAL_STEP, factor), offset, marker] })
     @stat_reads = script_reads(MOVE_SCRIPT, STAT_ROUNDS.map { |read, offset, marker, _| [read, offset, marker] })
+    @power_reads = script_reads(MOVE_SCRIPT,
+                                POWER_STEPS.map { |read, factor, offset, marker, _, _, _| [format(read, factor), offset, marker] })
     install_hooks
     ZPackage.log("abilities added: #{ZOfficialData::ADDED_ABILITIES.map { |row| row[0] }.join(", ")}; " \
                  "maxValue #{PBAbilities.maxValue}")
@@ -1816,6 +1840,16 @@ module ZAbilities
     value
   end
 
+  def self.power_step(product, value, frame)
+    index = @power_reads.index { |anchor| frame.index(anchor) == 0 }
+    return value if index.nil?
+    _, factor, _, _, numerator, kind, own = POWER_STEPS[index]
+    attacker = @calc[0]
+    held = kind == :ability ? :hasWorkingAbility : :hasWorkingItem
+    return value if own.any? { |name| attacker.send(held, name) }
+    chained((product / factor.to_f).z_abilities_round, numerator)
+  end
+
   def self.final_factor(index)
     factor = FINAL_STEPS[index][0]
     return factor.to_f unless factor == "met"
@@ -2343,7 +2377,11 @@ module ZAbilities
       def round(*args)
         value = z_abilities_round(*args)
         value = ZAbilities.stat_round(self, value, caller[0].to_s) if ZAbilities.stat_rounding?(self)
-        value = ZAbilities.final_step(self, value, caller[0].to_s) if ZAbilities.final_watching?
+        if ZAbilities.final_watching?
+          frame = caller[0].to_s
+          value = ZAbilities.power_step(self, value, frame)
+          value = ZAbilities.final_step(self, value, frame)
+        end
         value
       end
     end
