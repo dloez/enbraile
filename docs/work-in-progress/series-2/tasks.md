@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
-
-From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z applies all four in the base power multiplier (`082:762`, `:764`, `:767`, `:923`, `:937`); Showdown's Gen 7 Water Bubble halves the attacker's Attack or Special Attack for a Fire move and doubles the holder's for a Water move, Steelworker multiplies the holder's Attack or Special Attack by 1.5 for a Steel move, Thick Fat halves the attacker's for a Fire or Ice move, and Fur Coat doubles the holder's Defense ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), rows "Fur Coat", "Steelworker", "Thick Fat", "Water Bubble"). A power-50 Fire move at level 50, Special Attack 81 against Special Defense 81, top roll, deals 13 in Z against a Thick Fat or Water Bubble holder and 12 in Showdown's.
-
-**Do:**
-- [ ] Take the four out of the base power multiplier while `pbCalcDamage` runs and play them as Attack, Special Attack and Defense modifiers chained with the others, under the Mold Breaker rules Z's tests and the package's already apply.
-- [ ] Revise item 8's "Left as Z's" sentence in [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) for Water Bubble, and add `z check abilities` cases (the Fire move above against Thick Fat and Water Bubble; a power-50 Steel move at Attack 81 against Defense 81 with Steelworker, 34; a power-45 physical move at Attack 190 against Defense 80 on Fur Coat, 25).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities`.
-- Human-run: none.
-- Reuse: `ZAbilities.lacking_during`, as item 7 takes Z's branches out; the stat chain of "Round the Attack and Defense multipliers as official Gen 7".
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Parental Bond's second hit right after the base damage as official Gen 7
 
 From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13). Z weakens Parental Bond's second hit in the final damage multiplier (`082:1454`), where the package's further ×0.5 makes it ×0.25 ([Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects), item 8); Showdown's Gen 7 applies the ×0.25 through `modify` right after the base damage's +2, before the weather, the critical hit, the random roll, STAB and the type (`modifyDamage`, `sim/battle-actions.ts:1796`; [Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), row "Parental Bond"). A power-80 STAB move at level 50, Attack 80 against Defense 80, top roll: the package's second hit deals 14, Showdown's 13.
@@ -59,7 +42,6 @@ From "Compare the damage step of the ability multipliers with Gen 7" (2026-12-13
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Play Water Bubble's, Steelworker's, Thick Fat's and Fur Coat's multipliers on the stats as official Gen 7
 
 ## Round the damage formula's own modifiers as official Gen 7
 

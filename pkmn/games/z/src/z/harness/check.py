@@ -734,6 +734,29 @@ ABILITY_STAT_CASES = (
     ("stakeout_stage", "WINGATTACK", 1, "attack", 81, "ATTACK", 1, ("STAKEOUT",)),
     ("grass_pelt_stage", "WINGATTACK", 1, "defense", 81, "DEFENSE", 1, ("GRASSPELT",)),
 )
+ABILITY_STAT_LEVEL = 50
+ABILITY_STAT_HELD_CASES = (
+    ("thick_fat_fire", "FLAMETHROWER", 50, None, "THICKFAT", "attack", 81, 81, 2048),
+    ("thick_fat_ice", "ICEBEAM", 50, None, "THICKFAT", "attack", 81, 81, 2048),
+    ("thick_fat_breaker", "FLAMETHROWER", 50, "MOLDBREAKER", "THICKFAT", "attack", 81, 81, 4096),
+    ("water_bubble_fire", "FLAMETHROWER", 50, None, "WATERBUBBLE", "attack", 81, 81, 2048),
+    (
+        "water_bubble_breaker",
+        "FLAMETHROWER",
+        50,
+        "MOLDBREAKER",
+        "WATERBUBBLE",
+        "attack",
+        81,
+        81,
+        4096,
+    ),
+    ("water_bubble_water", "WATERPULSE", 50, "WATERBUBBLE", None, "attack", 81, 81, 8192),
+    ("steelworker", "IRONHEAD", 50, "STEELWORKER", None, "attack", 81, 81, 6144),
+    ("fur_coat", "WINGATTACK", 45, None, "FURCOAT", "defense", 80, 190, 8192),
+    ("fur_coat_psyshock", "PSYSHOCK", 45, None, "FURCOAT", "defense", 80, 190, 8192),
+    ("fur_coat_breaker", "WINGATTACK", 45, "MOLDBREAKER", "FURCOAT", "defense", 80, 190, 4096),
+)
 MOVE_DEFOG_SIDE = (
     "Reflect",
     "Light Screen",
@@ -6145,6 +6168,31 @@ results["STAT_ROUNDING"] = {stat_cases}.map do |name, move, target, varied, stat
   plain = [wanted - 1, wanted, wanted + 1].map { |value| stat_dealt.call(move, target, varied, value, other) }
   [name, dealt, plain]
 end
+held_dealt = lambda do |move, power, varied, value, other|
+  attack, defense = varied == "attack" ? [value, other] : [other, value]
+  foe = statting.battlers[1]
+  stat_user.attack = attack
+  stat_user.spatk = attack
+  foe.defense = defense
+  foe.spdef = defense
+  chosen = PokeBattle_Move.pbFromPBMove(statting, PBMove.new(getConst(PBMoves, move.to_sym)))
+  chosen.instance_variable_set(:@basedamage, power)
+  chosen.pbCalcDamage(stat_user, foe)
+end
+results["STAT_ABILITIES"] = {stat_held_cases}.map do |name, move, power, own, held, varied, stat, other, wanted|
+  stat_reset.call
+  stat_user.ability = ability.call(own.to_sym) if own
+  statting.battlers[1].ability = ability.call(held.to_sym) if held
+  dealt = held_dealt.call(move, power, varied, stat, other)
+  stat_reset.call
+  [name, dealt, held_dealt.call(move, power, varied, wanted, other)]
+end
+results["STAT_CONFUSION"] = [:FURCOAT, nil].map do |held|
+  stat_reset.call
+  stat_user.ability = ability.call(held) if held
+  PokeBattle_Confusion.new(statting, nil).pbCalcDamage(stat_user, stat_user)
+end
+stat_reset.call
 results
 """,
     """
@@ -10320,6 +10368,42 @@ def stat_cases() -> str:
     return "[" + ", ".join(rows) + "]"
 
 
+def stat_held_cases() -> str:
+    rows = []
+    for name, move, power, own, held, varied, stat, other, modifier in ABILITY_STAT_HELD_CASES:
+        names = ", ".join("nil" if part is None else f'"{part}"' for part in (own, held))
+        rows.append(
+            f'["{name}", "{move}", {power}, {names}, "{varied}", {stat}, {other}, {modified(stat, modifier)}]'
+        )
+    return "[" + ", ".join(rows) + "]"
+
+
+def stat_damage(power: int, attack: int, defense: int) -> int:
+    return (2 * ABILITY_STAT_LEVEL // 5 + 2) * power * attack // defense // 50 + 2
+
+
+def check_ability_stat_held(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, dealt, plain in read["STAT_ABILITIES"]:
+        case = next(case for case in ABILITY_STAT_HELD_CASES if case[0] == name)
+        _, move, power, own, held, varied, stat, other, modifier = case
+        wanted = modified(stat, modifier)
+        attack, defense = (wanted, other) if varied == "attack" else (other, wanted)
+        expected = stat_damage(power, attack, defense)
+        result.expect(
+            dealt == plain == expected,
+            f"STAT {name}: power-{power} {move}, its {varied} side's stat {stat} and the other side's {other}, the user holding {own}, "
+            f"the target {held}, dealt {dealt}; expected {varied} x{modifier}/{MOVE_MODIFIER_BASE}, {wanted}, "
+            f"dealing {expected} (the game, without either ability, dealt {plain} at {wanted})",
+        )
+
+    held, plain = read["STAT_CONFUSION"]
+    result.expect(
+        held == plain,
+        f"STAT fur_coat_confusion: a Fur Coat holder's confusion hit on itself dealt {held}, without it {plain} "
+        "(expected the same: confusion damage reads no ability)",
+    )
+
+
 def check_ability_stat_rounding(result: CheckResult, read: dict[str, Any]) -> None:
     for name, dealt, plain in read["STAT_ROUNDING"]:
         case = next(case for case in ABILITY_STAT_CASES if case[0] == name)
@@ -12284,6 +12368,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{power_defense}", str(MOVE_POWER_STATS[1]))
             .replace("{power_span}", str(MOVE_POWER_SPAN))
             .replace("{stat_cases}", stat_cases())
+            .replace("{stat_held_cases}", stat_held_cases())
             .replace("{stat_power}", str(ABILITY_STAT_POWER))
             .replace("{screen_breaks}", screen_breaks())
             .replace("{source_cases}", source_cases())
@@ -12486,6 +12571,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_power_rounding(result, read)
     check_move_power_items(result, read)
     check_ability_stat_rounding(result, read)
+    check_ability_stat_held(result, read)
     check_move_defog(result, read)
     check_move_cures(result, read)
     check_move_fusion(result, read)

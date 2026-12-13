@@ -32,6 +32,15 @@ module ZAbilities
   MODIFIER_BASE = 4096
   STAKEOUT_BOOST = 2
   GRASS_PELT_BOOST = 1.5
+  WATER_BUBBLE_BOOST = 2
+  WATER_BUBBLE_CUT = 0.5
+  STEELWORKER_BOOST = 1.5
+  THICK_FAT_CUT = 0.5
+  FUR_COAT_BOOST = 2
+  STAT_ATTACK_ABILITIES = [:STAKEOUT, :WATERBUBBLE, :STEELWORKER]
+  STAT_DEFENSE_ABILITIES = [:GRASSPELT, :MARVELSCALE, :WATERBUBBLE, :THICKFAT, :FURCOAT]
+  STAT_MASKED_ATTACK = [:WATERBUBBLE, :STEELWORKER]
+  STAT_MASKED_DEFENSE = [:WATERBUBBLE, :THICKFAT, :FURCOAT]
   PRISM_ARMOR_CUT = 0.75
   SHADOW_SHIELD_CUT = 0.5
   BEAST_BOOST_STATS = [:ATTACK, :DEFENSE, :SPATK, :SPDEF, :SPEED]
@@ -696,9 +705,10 @@ module ZAbilities
     !@user.nil? && @user.hasWorkingAbility(:LONGREACH)
   end
 
-  def self.stat_boosted?(attacker, opponent)
-    attacker.hasWorkingAbility(:STAKEOUT) || opponent.hasWorkingAbility(:GRASSPELT) ||
-      opponent.hasWorkingAbility(:MARVELSCALE)
+  def self.stat_held(attacker, opponent)
+    own = STAT_ATTACK_ABILITIES.select { |ability| attacker.hasWorkingAbility(ability) }
+    foes = STAT_DEFENSE_ABILITIES.select { |ability| opponent.hasWorkingAbility(ability) }
+    own.empty? && foes.empty? ? nil : [own, foes]
   end
 
   def self.stat_rounding?(product)
@@ -717,18 +727,31 @@ module ZAbilities
   end
 
   def self.attack_stat(attacker, opponent, move)
-    return 1 if attacker.equal?(opponent) || move.function == BODY_PRESS
-    attacker.hasWorkingAbility(:STAKEOUT) && opponent.turncount == 0 ? STAKEOUT_BOOST : 1
+    return 1 if @calc[3].nil? || attacker.equal?(opponent) || move.function == BODY_PRESS
+    own, foes = @calc[3]
+    type = move.z_type
+    boost = 1
+    boost *= STAKEOUT_BOOST if own.include?(:STAKEOUT) && opponent.turncount == 0
+    boost *= WATER_BUBBLE_BOOST if own.include?(:WATERBUBBLE) && isConst?(type, PBTypes, :WATER)
+    boost *= STEELWORKER_BOOST if own.include?(:STEELWORKER) && isConst?(type, PBTypes, :STEEL)
+    return boost if attacker.hasMoldBreaker
+    boost *= WATER_BUBBLE_CUT if foes.include?(:WATERBUBBLE) && isConst?(type, PBTypes, :FIRE)
+    if foes.include?(:THICKFAT) && (isConst?(type, PBTypes, :FIRE) || isConst?(type, PBTypes, :ICE))
+      boost *= THICK_FAT_CUT
+    end
+    boost
   end
 
   def self.defense_stat(attacker, opponent, move)
-    return 1 unless defense_read?(move)
+    return 1 if @calc[3].nil? || !defense_read?(move)
     return 1 if !attacker.equal?(opponent) && attacker.hasMoldBreaker
+    foes = @calc[3][1]
     boost = 1
-    if opponent.hasWorkingAbility(:GRASSPELT) && opponent.battle.field.effects[PBEffects::GrassyTerrain] > 0
+    if foes.include?(:GRASSPELT) && opponent.battle.field.effects[PBEffects::GrassyTerrain] > 0
       boost *= GRASS_PELT_BOOST
     end
-    boost *= MARVEL_SCALE_BOOST if opponent.hasWorkingAbility(:MARVELSCALE) && marvel_special?(move, opponent)
+    boost *= MARVEL_SCALE_BOOST if foes.include?(:MARVELSCALE) && marvel_special?(move, opponent)
+    boost *= FUR_COAT_BOOST if foes.include?(:FURCOAT) && !attacker.equal?(opponent)
     boost
   end
 
@@ -767,7 +790,8 @@ module ZAbilities
       partner = attacker.pbPartner
       pairs.push([partner, :FLOWERGIFT]) if attacker.hasMoldBreaker && !partner.equal?(attacker)
     end
-    pairs.push([opponent, :WATERBUBBLE]) if attacker.hasMoldBreaker && !opponent.equal?(attacker)
+    STAT_MASKED_ATTACK.each { |ability| pairs.push([attacker, ability]) }
+    STAT_MASKED_DEFENSE.each { |ability| pairs.push([opponent, ability]) }
   end
 
   def self.drowsy?(battler)
@@ -2399,7 +2423,7 @@ module ZAbilities
         @z_powerless = false
         @z_doublings = 0
         previous = ZAbilities.calc
-        ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_boosted?(attacker, opponent)]
+        ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_held(attacker, opponent)]
         recorded = ZAbilities.final_recording([])
         begin
           damage = ZAbilities.power_masked(self, attacker, opponent) do
