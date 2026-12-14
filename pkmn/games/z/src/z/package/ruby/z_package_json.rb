@@ -5,6 +5,27 @@ module ZPackageJSON
   UNESCAPES = { "\"" => "\"", "\\" => "\\", "/" => "/", "n" => "\n", "r" => "\r", "t" => "\t", "b" => "\b", "f" => "\f" }
   NUMBER = /\A-?\d+(\.\d+)?([eE][+-]?\d+)?/
 
+  ESCAPES = { "\"" => "\\\"", "\\" => "\\\\", "\n" => "\\n", "\r" => "\\r", "\t" => "\\t", "\b" => "\\b", "\f" => "\\f" }
+
+  def self.encode(value)
+    case value
+    when nil then "null"
+    when true then "true"
+    when false then "false"
+    when Integer then value.to_s
+    when Float then value.finite? ? value.to_s : "null"
+    when String then encode_string(value)
+    when Symbol then encode_string(value.to_s)
+    when Array then "[" + value.map { |item| encode(item) }.join(",") + "]"
+    when Hash then "{" + value.map { |key, item| encode_string(key.to_s) + ":" + encode(item) }.join(",") + "}"
+    else raise ArgumentError, "cannot encode #{value.class}"
+    end
+  end
+
+  def self.encode_string(text)
+    "\"" + text.gsub(/[\x00-\x1f"\\]/) { |char| ESCAPES[char] || sprintf("\\u%04x", char[0]) } + "\""
+  end
+
   def self.decode(text)
     parser = Parser.new(text)
     value = parser.value

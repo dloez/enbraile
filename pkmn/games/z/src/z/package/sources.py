@@ -1,4 +1,5 @@
 import json
+import re
 from importlib.resources import files
 from typing import Any
 
@@ -22,12 +23,14 @@ PRELOAD_ORDER = (
     "z_shops.rb",
     "z_rewards.rb",
     "z_shinies.rb",
+    "z_sync.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"
 OFFICIAL_FILE = "z_official_data.rb"
 OFFICIAL_DATA = "official.json"
 SETTINGS_FILE = "z_settings.json"
+PLAYER_FILE = "z_player.json"
 DEFAULT_SETTINGS = "default_settings.json"
 
 
@@ -81,6 +84,25 @@ def draw_rows(data: dict[str, Any]) -> tuple[list[list[Any]], list[list[Any]]]:
     ]
     megas = [[s["species"], s["form"]] for s in data["species"] if s["mega"]]
     return draws, megas
+
+
+def showdown_id(text: str) -> str:
+    return re.sub("[^a-z0-9]", "", text.lower())
+
+
+def showdown_row(entry: dict[str, Any]) -> list[Any]:
+    name = entry["pokemon"]
+    inner = showdown_id(entry["species"])
+    base, _, rest = name.partition("-")
+    if entry["form"] == 0:
+        return [
+            entry["species"],
+            0,
+            inner if rest and showdown_id(base) == inner else showdown_id(name),
+            "",
+        ]
+    suffix = "-".join(part.capitalize() for part in rest.split("-")) if rest else ""
+    return [entry["species"], entry["form"], showdown_id(name), suffix]
 
 
 def official_source() -> bytes:
@@ -146,6 +168,8 @@ def official_source() -> bytes:
     stones = [[s["stone"], s["species"], s["form"]] for s in data["mega_stones"]]
     lines += ["  ]", "  MEGA_STONES = ["]
     lines += [f"    {ruby_literal(row)}," for row in stones]
+    lines += ["  ]", "  SHOWDOWN_SPECIES = ["]
+    lines += [f"    {ruby_literal(showdown_row(s))}," for s in data["species"]]
     lines += ["  ]", f"  LEGENDARIES = {ruby_literal(data['legendaries'])}", "end", ""]
     return "\n".join(lines).encode()
 

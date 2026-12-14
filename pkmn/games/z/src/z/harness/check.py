@@ -1,6 +1,8 @@
 import json
 import math
+import os
 import re
+import sqlite3
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -12,6 +14,7 @@ from z.harness.lock import read_lock
 from z.install.deploy import game_dir, read_stamp
 from z.install.windows import window_title
 from z.package.sources import (
+    PLAYER_FILE,
     SETTINGS_FILE,
     default_settings,
     default_settings_bytes,
@@ -1816,6 +1819,26 @@ GROUPS = {
         "sprites",
     )
 }
+SYNC_LINE = "package sync ready"
+SYNC_SITE = os.environ.get("Z_SYNC_SITE", "http://localhost:5173")
+SYNC_DB = Path(
+    os.environ.get("Z_SYNC_DB", Path(__file__).resolve().parents[5] / "site" / "data" / "pkmn.db")
+)
+SYNC_OFFLINE_SITE = "http://127.0.0.1:9"
+SYNC_SERIES = 3
+SYNC_KEY_ID = "seed-key-red-id"
+SYNC_KEY = "seed-key-red"
+SYNC_PLAYER = "Red"
+SYNC_NICKNAMES = ("Sincro", "Atrasado")
+SYNC_PARTY_ROOM = 4
+SYNC_WAIT_SECONDS = 30.0
+SYNC_HMAC_VECTOR = (
+    "Jefe",
+    "what do ya want for nothing?",
+    "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+)
+SYNC_FULL_PC = 30 * 30
+SYNC_MOST_BYTES = 4 * 1024 * 1024
 
 
 class CheckError(Exception):
@@ -14356,6 +14379,295 @@ def check_autosave(session: Session, result: CheckResult) -> None:
         result.see(f"party, deaths and badges put back and saved again ({cleaned})")
 
 
+SYNC_SETUP_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+scene = PokeBattle_DebugSceneNoGraphics.new
+(class << scene; self; end).send(:define_method, :pbNameEntry) { |*args| $z_check_sync["name"] }
+$z_check_sync = {
+  "name" => nil,
+  "made" => [],
+  "deaths" => $PokemonGlobal.z_deaths,
+  "catch" => lambda do |name|
+    pause_random_species
+    begin
+      pokemon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 7)
+    ensure
+      paused ? pause_random_species : resume_random_species
+    end
+    $z_check_sync["name"] = name
+    $z_check_sync["made"].push(pokemon)
+    PokeBattle_Battle.new(scene, [pokemon], [pokemon], $Trainer, nil).pbStorePokemon(pokemon)
+    ZAutosave.event(ZAutosave::CAPTURE)
+    ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+  end
+}
+[ZSync.uploads, ZSync.failures]
+"""
+
+SYNC_STATUS_SOURCE = """
+{
+  "uploads" => ZSync.uploads,
+  "failures" => ZSync.failures,
+  "busy" => !ZSync.upload.nil?,
+  "due" => ZSync.due,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "pending" => ZSync.pending.size,
+  "saves" => ZAutosave.saves,
+  "party" => ZSync.living_team.size,
+  "answer" => ZSync.answers.last
+}
+"""
+
+SYNC_TIMING_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  one = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 50)
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+started = Time.now
+text = ZPackageJSON.encode(Array.new(%d) { ZSync.sheet_pokemon(one) })
+built = Time.now
+digest = ZSync.hmac_hex("key", text)
+signed = Time.now
+most = "x" * %d
+limit = Time.now
+ZSync.hmac_hex("key", most)
+[text.size, ((built - started) * 1000).round, ((signed - built) * 1000).round, digest.size,
+ most.size, ((Time.now - limit) * 1000).round]
+"""
+
+SYNC_CLEANUP_SOURCE = """
+state = $z_check_sync
+if state
+  storage = $PokemonStorage
+  state["made"].each do |made|
+    $Trainer.party.delete_if { |mon| mon.equal?(made) }
+    storage.maxBoxes.times do |box|
+      storage.maxPokemon(box).times { |slot| storage[box, slot] = nil if storage[box, slot].equal?(made) }
+    end
+  end
+  $PokemonGlobal.z_deaths = state["deaths"]
+end
+$z_check_sync = nil
+ZSync.client = nil
+ZAutosave.due.clear
+ZSync.drop_pending
+pbSave
+$Trainer.party.size
+"""
+
+
+def sync_player_file(session: Session, site: str | None) -> None:
+    path = game_dir(session.settings) / PLAYER_FILE
+    if site is None:
+        path.unlink(missing_ok=True)
+    else:
+        player = {"site": site, "series": SYNC_SERIES, "id": SYNC_KEY_ID, "key": SYNC_KEY}
+        path.write_text(json.dumps(player))
+    eval_json(session, "ZSync.read_player\nZSync.player.nil?")
+
+
+def sync_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, SYNC_STATUS_SOURCE)
+
+
+def wait_for_sync(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = sync_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_rows(sql: str, *args: Any) -> list[sqlite3.Row]:
+    with sqlite3.connect(f"file:{SYNC_DB}?mode=ro", uri=True) as db:
+        db.row_factory = sqlite3.Row
+        return db.execute(sql, args).fetchall()
+
+
+def site_events(ids: list[str]) -> dict[str, sqlite3.Row]:
+    rows = site_rows(
+        "select e.id, e.kind, e.at, e.data from series_event e join series s on s.id = e.series_id"
+        ' join "user" u on u.id = e.user_id where s.number = ? and u.name = ?',
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    return {row["id"].rsplit(".", 1)[1]: row for row in rows if row["id"].rsplit(".", 1)[1] in ids}
+
+
+def site_state() -> sqlite3.Row | None:
+    rows = site_rows(
+        "select p.state, p.state_at, p.last_event, p.synced_at from player_state p"
+        ' join series s on s.id = p.series_id join "user" u on u.id = p.user_id'
+        " where s.number = ? and u.name = ?",
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    return rows[0] if rows else None
+
+
+def sync_upload_lines(session: Session, since: int) -> list[str]:
+    return log_lines(session, "package sync upload ")[since:]
+
+
+def check_sync_ready(session: Session, result: CheckResult) -> dict[str, Any]:
+    count = len(log_lines(session, SYNC_LINE))
+    result.expect(count == 1, f"{count} '{SYNC_LINE}' log lines")
+    ready = eval_json(
+        session,
+        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, $Trainer.party.size]",
+    )
+    if ready[0] is not True or ready[1] is not True or ready[2] is not True:
+        raise CheckError(f"no game set up by the package idle on a map: {ready[:3]}")
+    if ready[3] > SYNC_PARTY_ROOM:
+        raise CheckError(f"the party holds more than {SYNC_PARTY_ROOM}: the check adds 2")
+    if not SYNC_DB.is_file() or site_state() is None:
+        raise CheckError(
+            f"no local site database with the seed's Series {SYNC_SERIES} at {SYNC_DB}:"
+            " run the site and `npm run seed`"
+        )
+    sync_player_file(session, SYNC_SITE)
+    status = wait_for_sync(
+        session, lambda s: not s["busy"] and not s["due"] and not s["outbox"], SYNC_WAIT_SECONDS
+    )
+    if status["busy"] or status["due"] or status["outbox"]:
+        raise CheckError(f"an earlier upload is still waiting: {status}")
+    return status
+
+
+def check_sync_signing(session: Session, result: CheckResult) -> None:
+    key, data, want = SYNC_HMAC_VECTOR
+    got = eval_json(session, f"ZSync.hmac_hex({json.dumps(key)}, {json.dumps(data)})")
+    result.expect(got == want, f"HMAC-SHA256 of RFC 4231's case 2 through CNG: {got}")
+    size, built, signed, length, most, limit = eval_json(
+        session, SYNC_TIMING_SOURCE % (SYNC_FULL_PC, SYNC_MOST_BYTES)
+    )
+    result.expect(
+        length == 64,
+        f"{SYNC_FULL_PC} Pokémon of state ({size} bytes) built in {built} ms and signed in"
+        f" {signed} ms; {most} bytes, the route's limit, signed in {limit} ms",
+    )
+
+
+def check_sync_stored(
+    result: CheckResult, events: list[list[Any]], label: str, started: float
+) -> None:
+    stored = site_events([event[0] for event in events])
+    for event_id, kind, at, data in events:
+        row = stored.get(event_id)
+        result.expect(
+            row is not None
+            and row["kind"] == kind
+            and row["at"] == at * 1000
+            and json.loads(row["data"]) == data,
+            f"{label}: the site holds {kind} {event_id} at {at} with {data}: "
+            f"{dict(row) if row else None}",
+        )
+    state = site_state()
+    held = json.loads(state["state"]) if state else {}
+    result.expect(
+        state is not None and state["synced_at"] >= started * 1000,
+        f"{label}: the player's state synced at {state['synced_at'] if state else None}",
+    )
+    result.see(
+        f"{label}: the state holds {len(held.get('pokemon', []))} Pokémon, party "
+        f"{held.get('party')}, {len(held.get('fainted', []))} fainted, last event "
+        f"{state['last_event'] if state else None}"
+    )
+
+
+def check_sync(session: Session, result: CheckResult) -> None:
+    status = check_sync_ready(session, result)
+    check_sync_signing(session, result)
+    try:
+        eval_json(session, SYNC_SETUP_SOURCE)
+        started = time.time()
+        since = len(log_lines(session, "package sync upload "))
+        caught = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[0]}")')
+        result.expect(
+            len(caught) == 1 and caught[0][1] == "capture" and caught[0][3]["nickname"] == "Sincro",
+            f"one capture event held until the autosave: {caught}",
+        )
+        done = wait_for_sync(
+            session,
+            lambda s: (
+                s["uploads"] > status["uploads"]
+                and not s["outbox"]
+                and not s["busy"]
+                and not s["due"]
+            ),
+            SYNC_WAIT_SECONDS,
+        )
+        lines = sync_upload_lines(session, since)
+        result.expect(
+            done["uploads"] == status["uploads"] + 1
+            and not done["outbox"]
+            and any(" by curl:" in line for line in lines),
+            f"online: one upload by curl.exe answered {done['answer']}, outbox {done['outbox']}",
+        )
+        check_sync_stored(result, caught, "online", started)
+        state = site_state()
+        held = json.loads(state["state"]) if state else {}
+        result.expect(
+            held.get("party") == done["party"]
+            and any(p.get("nickname") == "Sincro" for p in held.get("pokemon", [])),
+            f"online: the state's party {held.get('party')} is the live {done['party']}, the"
+            " capture in it",
+        )
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        since = len(log_lines(session, "package sync upload "))
+        before = sync_status(session)
+        died = eval_json(
+            session,
+            '$z_check_sync["made"][0].hp = 0\n'
+            "ZSync.pending.map { |e| [e['id'], e['kind'], e['at'], e['data']] }",
+        )
+        wait_for_sync(
+            session,
+            lambda s: s["failures"] > before["failures"] and not s["busy"],
+            SYNC_WAIT_SECONDS,
+        )
+        late = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[1]}")')
+        wait_for_sync(session, lambda s: s["saves"] >= before["saves"] + 2, AUTOSAVE_WAIT_SECONDS)
+        backlog = died + late
+        offline = sync_status(session)
+        result.expect(
+            offline["uploads"] == before["uploads"]
+            and offline["outbox"] == [event[0] for event in backlog]
+            and offline["failures"] > before["failures"],
+            f"offline: {offline['failures']} failed uploads, the outbox holds"
+            f" {offline['outbox']} ({[event[1] for event in backlog]})",
+        )
+        result.expect(
+            not site_events([event[0] for event in backlog]),
+            "offline: the site holds none of the backlog",
+        )
+        eval_json(session, "ZSync.client = :winhttp")
+        started = time.time()
+        sync_player_file(session, SYNC_SITE)
+        done = wait_for_sync(
+            session,
+            lambda s: s["uploads"] > offline["uploads"] and not s["outbox"] and not s["busy"],
+            SYNC_WAIT_SECONDS,
+        )
+        lines = sync_upload_lines(session, since)
+        result.expect(
+            not done["outbox"] and any(" by winhttp:" in line for line in lines),
+            f"back online: the backlog sent through the WinHTTP fallback, answered"
+            f" {done['answer']}, outbox {done['outbox']}",
+        )
+        check_sync_stored(result, backlog, "back online", started)
+    finally:
+        party = eval_json(session, SYNC_CLEANUP_SOURCE)
+        sync_player_file(session, None)
+        result.see(f"Pokémon, deaths and {PLAYER_FILE} put back and saved again (party {party})")
+
+
 STRONG_SOURCE = """
 r = {}
 said = []
@@ -16713,6 +17025,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "gym-rewards": check_gym_rewards,
     "shinies": check_shinies,
     "sprites": check_sprites,
+    "sync": check_sync,
 }
 
 

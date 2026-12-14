@@ -61,6 +61,7 @@ module ZNuzlocke
     pokemon.z_dead = true
     $PokemonGlobal.z_deaths = deaths + 1
     ZPackage.log("death #{deaths}: #{species_name(pokemon)} on map #{$game_map ? $game_map.map_id : 0}")
+    ZSync.died(pokemon)
     ZAutosave.event(ZAutosave::DEATH)
   end
 

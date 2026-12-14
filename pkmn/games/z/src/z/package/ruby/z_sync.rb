@@ -1,0 +1,584 @@
+module ZSync
+  PLAYER_FILE = "z_player.json"
+  SYNC_PATH = "/api/series/%d/sync"
+  KEY_HEADER = "X-Z-Key"
+  SIGNATURE_HEADER = "X-Z-Signature"
+  MOST_EVENTS = 500
+  TEXT_MOST = 60
+  OUTSIDE_BATTLE = "Fuera de combate"
+  EGG_PLUS_REWARD = "Huevo+"
+  EGG_REWARD = "Huevo"
+  CURL = "curl.exe"
+  CSCRIPT = "cscript.exe"
+  CURL_SECONDS = 60
+  GIVE_UP_SECONDS = 120
+  RETRY_SECONDS = [15, 30, 60, 120, 300]
+  CREATE_NO_WINDOW = 0x08000000
+  WAIT_TIMEOUT = 258
+  HMAC_FLAG = 8
+  UTF8 = 65001
+  CLIENT_SCRIPT = <<-JS
+var a = WScript.Arguments;
+try {
+  var body = new ActiveXObject("ADODB.Stream");
+  body.Type = 1;
+  body.Open();
+  body.LoadFromFile(a(3));
+  var bytes = body.Read();
+  body.Close();
+  var request = new ActiveXObject("WinHttp.WinHttpRequest.5.1");
+  request.SetTimeouts(#{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000});
+  request.Open("POST", a(0), false);
+  request.SetRequestHeader("Content-Type", "application/json");
+  request.SetRequestHeader("#{KEY_HEADER}", a(1));
+  request.SetRequestHeader("#{SIGNATURE_HEADER}", a(2));
+  request.Send(bytes);
+  if (request.Status != 200) WScript.Quit(2);
+  var answer = new ActiveXObject("ADODB.Stream");
+  answer.Type = 1;
+  answer.Open();
+  answer.Write(request.ResponseBody);
+  answer.SaveToFile(a(4), 2);
+  answer.Close();
+  WScript.Quit(0);
+} catch (error) {
+  WScript.Quit(1);
+}
+  JS
+
+  @apis = {}
+  @player = nil
+  @pending = []
+  @pending_game = nil
+  @outbox = nil
+  @outbox_path = nil
+  @battle = nil
+  @upload = nil
+  @due = false
+  @retry_frame = 0
+  @failures = 0
+  @uploads = 0
+  @answers = []
+  @client = nil
+  @showdown = {}
+  @names = {}
+
+  class << self
+    attr_accessor :client
+    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due
+  end
+
+  def self.install
+    ZOfficialData::SHOWDOWN_SPECIES.each { |name, form, id, suffix| @showdown[[name, form]] = [id, suffix] }
+    read_player
+    install_hooks
+    ZPackage.log("sync ready: #{@player ? "series #{@player['series']} at #{@player['site']}" : "off, no #{PLAYER_FILE}"}")
+  end
+
+  def self.read_player
+    @player = nil
+    return unless File.exist?(PLAYER_FILE)
+    file = ZPackageJSON.decode(File.open(PLAYER_FILE, "rb") { |io| io.read })
+    unless file.is_a?(Hash) && file["site"].is_a?(String) && file["series"].is_a?(Integer) &&
+           file["id"].is_a?(String) && file["key"].is_a?(String)
+      raise ArgumentError, "#{PLAYER_FILE} is not { site, series, id, key }"
+    end
+    @player = file
+    @failures = 0
+    @retry_frame = 0
+  end
+
+  def self.on?
+    ZPackage.applied?
+  end
+
+  def self.api(dll, name, args, ret)
+    @apis[[dll, name]] ||= Win32API.new(dll, name, args, ret)
+  end
+
+  def self.now
+    Time.now.to_i
+  end
+
+  def self.map_id
+    $game_map ? $game_map.map_id : 0
+  end
+
+  def self.text(value)
+    value = value.to_s.strip
+    value = "?" if value.empty?
+    value.length > TEXT_MOST ? value.unpack("U*")[0, TEXT_MOST].pack("U*") : value
+  end
+
+  def self.map_name(map = map_id)
+    text(pbGetMapNameFromId(map))
+  rescue Exception
+    "Mapa #{map}"
+  end
+
+  def self.constant(mod, value)
+    @names[[mod, value]] ||= begin
+      getConstantName(mod, value)
+    rescue Exception
+      value.to_s
+    end
+  end
+
+  def self.showdown(pokemon)
+    name = constant(PBSpecies, pokemon.species)
+    @showdown[[name, pokemon.form]] || @showdown[[name, 0]] || [name.downcase.gsub(/[^a-z0-9]/, ""), ""]
+  end
+
+  def self.species_name(pokemon)
+    suffix = pokemon.form == 0 ? "" : (@showdown[[constant(PBSpecies, pokemon.species), pokemon.form]] || [nil, ""])[1]
+    text(PBSpecies.getName(pokemon.species) + (suffix.empty? ? "" : "-#{suffix}"))
+  end
+
+  def self.living_team
+    $Trainer.party.reject { |pokemon| pokemon.nil? || pokemon.isEgg? || ZNuzlocke.dead?(pokemon) }
+  end
+
+  def self.all_pokemon
+    found = $Trainer.party.compact
+    storage = $PokemonStorage
+    storage.maxBoxes.times do |box|
+      storage.maxPokemon(box).times do |slot|
+        pokemon = storage[box, slot]
+        found.push(pokemon) if pokemon
+      end
+    end
+    found.reject { |pokemon| pokemon.isEgg? }
+  end
+
+  def self.next_id
+    count = ($PokemonGlobal.z_sync_events || 0) + 1
+    $PokemonGlobal.z_sync_events = count
+    "#{count}-#{now.to_s(36)}"
+  end
+
+  def self.event(kind, data)
+    return unless on? && @player
+    drop_pending unless @pending_game.equal?($PokemonGlobal)
+    @pending_game = $PokemonGlobal
+    entry = { "id" => next_id, "kind" => kind, "at" => now, "data" => data }
+    @pending.push(entry)
+    ZPackage.log("sync event #{entry['id']} #{kind}: #{ZPackageJSON.encode(data)}")
+  rescue Exception => error
+    ZPackage.log_exception("sync event #{kind}", error)
+  end
+
+  def self.captured(pokemon)
+    event("capture", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
+                     "map" => map_name, "pc" => all_pokemon.size)
+  end
+
+  def self.foe
+    battle = @battle
+    return OUTSIDE_BATTLE unless battle
+    if battle.opponent
+      trainer = battle.opponent.is_a?(Array) ? battle.opponent[0] : battle.opponent
+      return text(trainer.fullname)
+    end
+    wild = battle.party2.compact.find { |pokemon| !pokemon.isEgg? }
+    wild ? species_name(wild) : OUTSIDE_BATTLE
+  end
+
+  def self.died(pokemon)
+    event("death", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
+                   "foe" => foe, "map" => map_name)
+  end
+
+  def self.shiny(pokemon)
+    event("shiny", "species" => species_name(pokemon), "map" => map_name)
+  end
+
+  def self.reward_names(granted)
+    case granted[0]
+    when ZRewards::EGG_PLUS then [EGG_PLUS_REWARD]
+    when ZRewards::NORMAL_EGG then [EGG_REWARD]
+    when ZRewards::MEGA_STONE then [constant(PBItems, granted[1])]
+    when ZRewards::SETA_AND_MINT then [ZRewards::SETA, granted[1] && constant(PBItems, granted[1])].compact
+    else []
+    end
+  end
+
+  def self.gym(badge, granted)
+    event("gym", "badge" => badge, "rewards" => reward_names(granted),
+                 "team" => living_team.map { |pokemon| species_name(pokemon) })
+  end
+
+  def self.mega_stone(item)
+    row = ZOfficialData::MEGA_STONES.find { |stone, _species, _form| ZOfficial.constant(PBItems, stone) == item }
+    return unless row
+    species = ZOfficial.constant(PBSpecies, row[1])
+    owned = all_pokemon.any? { |pokemon| pokemon.species == species && !ZNuzlocke.dead?(pokemon) }
+    event("mega", "stone" => constant(PBItems, item), "species" => text(PBSpecies.getName(species)),
+                  "owned" => owned, "map" => map_name)
+  end
+
+  def self.blackout
+    event("blackout", "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
+  end
+
+  def self.battling(battle)
+    outer = @battle
+    @battle = battle
+    begin
+      yield
+    ensure
+      @battle = outer
+    end
+  end
+
+  def self.spread(values)
+    return nil unless values.is_a?(Array) && values.size >= 6
+    { "hp" => values[0], "atk" => values[1], "def" => values[2], "spa" => values[4], "spd" => values[5], "spe" => values[3] }
+  end
+
+  def self.type_name(type)
+    constant(PBTypes, type).capitalize
+  end
+
+  def self.sheet_pokemon(pokemon)
+    id, _suffix = showdown(pokemon)
+    types = [pokemon.type1, pokemon.type2].uniq.map { |type| type_name(type) }
+    {
+      "species" => id,
+      "gameSpecies" => constant(PBSpecies, pokemon.species),
+      "nickname" => pokemon.name,
+      "gender" => ["M", "F", "N"][pokemon.gender] || "N",
+      "shiny" => pokemon.isShiny? ? true : false,
+      "level" => pokemon.level,
+      "nature" => constant(PBNatures, pokemon.nature).downcase,
+      "ability" => constant(PBAbilities, pokemon.ability).downcase,
+      "abilities" => nil,
+      "types" => types,
+      "ivs" => spread(pokemon.iv),
+      "evs" => spread(pokemon.ev),
+      "stats" => { "hp" => pokemon.totalhp, "atk" => pokemon.attack, "def" => pokemon.defense,
+                   "spa" => pokemon.spatk, "spd" => pokemon.spdef, "spe" => pokemon.speed },
+      "moves" => { "current" => pokemon.moves.select { |move| move && move.id > 0 }.map { |move| constant(PBMoves, move.id).downcase },
+                   "relearner" => [], "tms" => [] },
+      "personalId" => pokemon.personalID
+    }
+  end
+
+  def self.machine_move(item)
+    move = pbGetMachine(item)
+    move && move > 0 ? constant(PBMoves, move).downcase : nil
+  rescue Exception
+    nil
+  end
+
+  def self.bag
+    items = []
+    tms = []
+    $PokemonBag.pockets.each_with_index do |pocket, index|
+      next unless pocket.is_a?(Array) && index > 0
+      pocket.each do |item, quantity|
+        next unless item && item > 0 && quantity && quantity > 0
+        move = pbIsMachine?(item) ? machine_move(item) : nil
+        if move
+          tms.push("item" => constant(PBItems, item), "move" => move)
+        else
+          items.push("item" => constant(PBItems, item), "showdown" => nil, "pocket" => index, "quantity" => quantity)
+        end
+      end
+    end
+    [items, tms]
+  end
+
+  def self.wild
+    tables = $PokemonGlobal.z_draw_wild || {}
+    tables.keys.sort.map do |map|
+      species = []
+      tables[map].each_value do |entry|
+        id = (@showdown[[constant(PBSpecies, entry[0]), entry[1]]] || [constant(PBSpecies, entry[0]).downcase])[0]
+        species.push(id) unless species.include?(id)
+      end
+      { "map" => map, "species" => species }
+    end
+  end
+
+  def self.state
+    living = []
+    fainted = []
+    party = 0
+    $Trainer.party.compact.each do |pokemon|
+      next if pokemon.isEgg?
+      if ZNuzlocke.dead?(pokemon)
+        fainted.push(sheet_pokemon(pokemon))
+      else
+        living.push(sheet_pokemon(pokemon))
+        party += 1
+      end
+    end
+    all_pokemon[$Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
+      (ZNuzlocke.dead?(pokemon) ? fainted : living).push(sheet_pokemon(pokemon))
+    end
+    items, tms = bag
+    {
+      "pokemon" => living,
+      "items" => items,
+      "tms" => tms,
+      "party" => party,
+      "fainted" => fainted,
+      "trainer" => { "name" => $Trainer.name, "id" => $Trainer.publicID,
+                     "money" => $Trainer.money, "badges" => $Trainer.badges.map { |badge| badge ? true : false } },
+      "playTime" => Graphics.frame_count / Graphics.frame_rate,
+      "counters" => { "deaths" => ZNuzlocke.deaths, "shinies" => ZShinies.count,
+                      "saves" => $game_system.save_count, "events" => $PokemonGlobal.z_sync_events || 0 },
+      "wild" => wild
+    }
+  end
+
+  def self.base
+    ZAutosave.save_file.sub(/\.rxdata\z/i, "").gsub("/", "\\")
+  end
+
+  def self.outbox_file
+    "#{base}.z_outbox.json"
+  end
+
+  def self.state_file
+    "#{base}.z_state.json"
+  end
+
+  def self.body_file
+    "#{base}.z_upload.json"
+  end
+
+  def self.answer_file
+    "#{base}.z_answer.json"
+  end
+
+  def self.script_file
+    "#{base}.z_upload.js"
+  end
+
+  def self.outbox
+    path = outbox_file
+    return @outbox if @outbox && @outbox_path == path
+    @outbox_path = path
+    @outbox = File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : []
+    @outbox = [] unless @outbox.is_a?(Array)
+    @due = true if File.exist?(state_file)
+    @outbox
+  end
+
+  def self.write(path, text)
+    temp = "#{path}.tmp"
+    File.open(temp, "wb") { |io| io.write(text) }
+    File.delete(path) if File.exist?(path)
+    File.rename(temp, path)
+  end
+
+  def self.write_outbox
+    write(outbox_file, ZPackageJSON.encode(outbox))
+  end
+
+  def self.saved
+    return unless on? && @player
+    box = outbox
+    drop_pending unless @pending_game.equal?($PokemonGlobal)
+    @pending.each { |entry| box.push(entry) }
+    @pending = []
+    write_outbox
+    state_text = ZPackageJSON.encode(state)
+    write(state_file, "{\"at\":#{now},\"state\":#{state_text}}")
+    @due = true
+    ZPackage.log("sync outbox #{box.size} events, state #{state_text.size} bytes into #{state_file}")
+  rescue Exception => error
+    ZPackage.log_exception("sync save", error)
+  end
+
+  def self.drop_pending
+    @pending = []
+  end
+
+  def self.body
+    state_text = File.open(state_file, "rb") { |io| io.read }
+    match = /\A\{"at":(\d+),"state":/.match(state_text)
+    raise ArgumentError, "#{state_file} is not one sync wrote" unless match
+    sent = outbox[0, MOST_EVENTS]
+    ["{\"at\":#{match[1]},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
+  end
+
+  def self.hmac_hex(key, data)
+    status = 0
+    algorithm = "\0" * 4
+    status = api("bcrypt", "BCryptOpenAlgorithmProvider", "PPLL", "L").call(algorithm, wide("SHA256"), 0, HMAC_FLAG)
+    raise "BCryptOpenAlgorithmProvider #{status}" unless status == 0
+    provider = algorithm.unpack("L")[0]
+    begin
+      length = "\0" * 4
+      got = "\0" * 4
+      status = api("bcrypt", "BCryptGetProperty", "LPPLPL", "L").call(provider, wide("ObjectLength"), length, 4, got, 0)
+      raise "BCryptGetProperty #{status}" unless status == 0
+      object = "\0" * length.unpack("L")[0]
+      handle = "\0" * 4
+      status = api("bcrypt", "BCryptCreateHash", "LPPLPLL", "L").call(provider, handle, object, object.size, key, key.size, 0)
+      raise "BCryptCreateHash #{status}" unless status == 0
+      hash = handle.unpack("L")[0]
+      begin
+        status = api("bcrypt", "BCryptHashData", "LPLL", "L").call(hash, data, data.size, 0)
+        raise "BCryptHashData #{status}" unless status == 0
+        digest = "\0" * 32
+        status = api("bcrypt", "BCryptFinishHash", "LPLL", "L").call(hash, digest, 32, 0)
+        raise "BCryptFinishHash #{status}" unless status == 0
+        digest.unpack("H*")[0]
+      ensure
+        api("bcrypt", "BCryptDestroyHash", "L", "L").call(hash)
+      end
+    ensure
+      api("bcrypt", "BCryptCloseAlgorithmProvider", "LL", "L").call(provider, 0)
+    end
+  end
+
+  def self.wide(text)
+    units = []
+    text.unpack("U*").each do |code|
+      if code > 0xFFFF
+        code -= 0x10000
+        units.push(0xD800 + (code >> 10), 0xDC00 + (code & 0x3FF))
+      else
+        units.push(code)
+      end
+    end
+    units.push(0)
+    units.pack("v*")
+  end
+
+  def self.system_program(name)
+    root = ENV["SystemRoot"] || ENV["windir"] || "C:\\Windows"
+    path = "#{root}\\System32\\#{name}"
+    File.exist?(path) ? path : nil
+  end
+
+  def self.quote(text)
+    "\"#{text}\""
+  end
+
+  def self.url
+    "#{@player['site'].sub(/\/+\z/, '')}#{sprintf(SYNC_PATH, @player['series'])}"
+  end
+
+  def self.command(signature)
+    curl = @client == :winhttp ? nil : system_program(CURL)
+    if curl
+      return [:curl, [quote(curl), "-s", "-f", "-m", CURL_SECONDS.to_s, "-X", "POST",
+                      "-H", quote("Content-Type: application/json"), "-H", quote("#{KEY_HEADER}: #{@player['id']}"),
+                      "-H", quote("#{SIGNATURE_HEADER}: #{signature}"), "--data-binary", quote("@#{body_file}"),
+                      "-o", quote(answer_file), quote(url)].join(" ")]
+    end
+    cscript = system_program(CSCRIPT)
+    raise "neither #{CURL} nor #{CSCRIPT} in System32" unless cscript
+    write(script_file, CLIENT_SCRIPT) unless File.exist?(script_file) && File.open(script_file, "rb") { |io| io.read } == CLIENT_SCRIPT
+    [:winhttp, [quote(cscript), "//nologo", "//B", quote(script_file), quote(url), quote(@player["id"]),
+                quote(signature), quote(body_file), quote(answer_file)].join(" ")]
+  end
+
+  def self.launch(line)
+    startup = [68].pack("L") + "\0" * 64
+    info = "\0" * 16
+    made = api("kernel32", "CreateProcessW", "LPLLLLLLPP", "L").call(0, wide(line), 0, 0, 0, CREATE_NO_WINDOW, 0, 0, startup, info)
+    raise "CreateProcessW failed: #{api('kernel32', 'GetLastError', '', 'L').call}" if made == 0
+    process, thread = info.unpack("LL")
+    api("kernel32", "CloseHandle", "L", "L").call(thread)
+    process
+  end
+
+  def self.start
+    return unless @player && outbox
+    text, sent = body
+    started = Time.now
+    signature = hmac_hex(@player["key"], text)
+    signed_ms = ((Time.now - started) * 1000).round
+    File.delete(answer_file) if File.exist?(answer_file)
+    write(body_file, text)
+    client, line = command(signature)
+    @upload = { "process" => launch(line), "client" => client, "sent" => sent, "frame" => Graphics.frame_count }
+    @due = false
+    ZPackage.log("sync upload #{@uploads + 1} by #{client}: #{sent.size} events, #{text.size} bytes, signed in #{signed_ms} ms")
+  rescue Exception => error
+    @upload = nil
+    failed("start", error.message)
+  end
+
+  def self.failed(where, message)
+    @failures += 1
+    wait = RETRY_SECONDS[[@failures, RETRY_SECONDS.size].min - 1]
+    @retry_frame = Graphics.frame_count + wait * Graphics.frame_rate
+    @due = true
+    ZPackage.log("sync upload failed (#{where}: #{message}), #{@failures} in a row, retry in #{wait} s")
+  end
+
+  def self.retry_now
+    @retry_frame = 0
+  end
+
+  def self.confirm(answer)
+    last = answer["last"]
+    box = outbox
+    index = last ? box.index { |entry| entry["id"] == last } : nil
+    dropped = index ? box.slice!(0..index) : []
+    write_outbox
+    @failures = 0
+    @uploads += 1
+    @answers.push(answer)
+    @due = true unless box.empty?
+    refused = answer["refused"].is_a?(Array) ? answer["refused"] : []
+    ZPackage.log("sync upload #{@uploads} answered: last #{last.inspect}, #{dropped.size} dropped, " \
+                 "#{refused.size} refused #{refused.inspect}, #{box.size} left")
+  end
+
+  def self.finish
+    process = @upload["process"]
+    code = "\0" * 4
+    api("kernel32", "GetExitCodeProcess", "LP", "L").call(process, code)
+    api("kernel32", "CloseHandle", "L", "L").call(process)
+    exit = code.unpack("L")[0]
+    client = @upload["client"]
+    @upload = nil
+    return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
+    answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
+    return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
+    confirm(answer)
+  rescue Exception => error
+    @upload = nil
+    failed("answer", "#{error.class}: #{error.message}")
+  end
+
+  def self.poll
+    process = @upload["process"]
+    if api("kernel32", "WaitForSingleObject", "LL", "L").call(process, 0) != WAIT_TIMEOUT
+      finish
+    elsif Graphics.frame_count - @upload["frame"] > GIVE_UP_SECONDS * Graphics.frame_rate
+      api("kernel32", "TerminateProcess", "LL", "L").call(process, 1)
+      finish
+    end
+  end
+
+  def self.update
+    return unless on? && @player
+    if @upload
+      poll
+    elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
+      start
+    end
+  rescue Exception => error
+    ZPackage.log_exception("sync update", error)
+  end
+
+  def self.install_hooks
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events)
+    PokeBattle_Battle.class_eval do
+      alias_method :z_sync_start_battle, :pbStartBattle
+      def pbStartBattle(canlose = false)
+        decision = ZSync.battling(self) { z_sync_start_battle(canlose) }
+        ZSync.blackout if decision == ZAutosave::LOST && ZSync.on?
+        decision
+      end
+    end
+  end
+end

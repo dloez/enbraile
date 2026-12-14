@@ -75,12 +75,14 @@ module ZAutosave
 
   def self.map_update
     return unless on?
+    ZSync.update
     badges_changed
     ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle
     kinds = @due.join(", ")
     if saves_refused?
       @due = []
+      ZSync.drop_pending
       ZPackage.log("autosave skipped, saves refused: #{kinds}")
       return
     end
@@ -90,6 +92,7 @@ module ZAutosave
       @saves += 1
       @failing = false
       ZPackage.log("autosave #{@saves} into #{save_file} after #{kinds}")
+      ZSync.saved
     elsif !@failing
       @failing = true
       ZPackage.log("autosave failed into #{save_file} after #{kinds}")

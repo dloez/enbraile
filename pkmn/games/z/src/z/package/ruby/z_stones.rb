@@ -79,13 +79,30 @@ module ZStones
     rolled
   end
 
+  def self.stored(item)
+    item = item_id(item)
+    return unless ZPackage.applied? && ZDraw.mega_stone?(item)
+    obtained = ($PokemonGlobal.z_stones_obtained ||= [])
+    return if obtained.include?(item)
+    obtained.push(item)
+    ZSync.mega_stone(item)
+  end
+
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_placed_stones)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_placed_stones, :z_stones_obtained)
     PokeBattle_Battle.class_eval do
       alias_method :z_stones_can_mega_evolve?, :pbCanMegaEvolve?
       def pbCanMegaEvolve?(index)
         return false if ZStones.mega_off?
         z_stones_can_mega_evolve?(index)
+      end
+    end
+    PokemonBag.class_eval do
+      alias_method :z_stones_store_item, :pbStoreItem
+      def pbStoreItem(item, qty = 1)
+        stored = z_stones_store_item(item, qty)
+        ZStones.stored(item) if stored
+        stored
       end
     end
     class << Kernel

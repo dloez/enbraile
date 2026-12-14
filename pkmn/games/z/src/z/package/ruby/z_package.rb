@@ -38,6 +38,8 @@ module ZPackage
                   "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
+  SYNC_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío de la partida al sitio (%s). " \
+               "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -108,6 +110,7 @@ module ZPackage
     follow_shop_rules
     offer_gym_rewards
     roll_shinies
+    sync_with_site
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -245,6 +248,13 @@ module ZPackage
   rescue Exception => error
     log_exception("shinies", error)
     raise sprintf(SHINIES_ERROR, error.message)
+  end
+
+  def self.sync_with_site
+    ZSync.install
+  rescue Exception => error
+    log_exception("sync", error)
+    raise sprintf(SYNC_ERROR, error.message)
   end
 
   def self.applied?

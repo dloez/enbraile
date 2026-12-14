@@ -77,6 +77,7 @@ module ZShinies
     $PokemonGlobal.z_egg_drought = 0
     ZPackage.log("shiny #{count}: #{species_name(pokemon)} on map #{$game_map ? $game_map.map_id : 0}, " \
                  "odds back to wild #{threshold(WILD)} and egg #{threshold(EGG)}")
+    ZSync.shiny(pokemon)
     ZAutosave.event(ZAutosave::SHINY)
   end
 

@@ -158,6 +158,7 @@ module ZRewards
     if options.empty?
       given[gym] = [NOTHING]
       ZPackage.log("gym reward #{gym}: nothing on offer")
+      ZSync.gym(gym, [NOTHING])
       return
     end
     commands = options.map { |option| label(option) }
@@ -170,6 +171,7 @@ module ZRewards
       next unless granted
       given[gym] = granted
       ZPackage.log("gym reward #{gym}: #{describe(granted)}")
+      ZSync.gym(gym, granted)
       ZAutosave.event(ZAutosave::REWARD)
       return granted
     end

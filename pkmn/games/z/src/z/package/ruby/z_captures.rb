@@ -137,6 +137,11 @@ module ZCaptures
     refused
   end
 
+  def self.caught(pokemon)
+    return unless on? && ZSync.all_pokemon.any? { |held| held.equal?(pokemon) }
+    ZSync.captured(pokemon)
+  end
+
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_encounters, :z_captures_started)
     PokemonBag.class_eval do
@@ -164,6 +169,14 @@ module ZCaptures
         decision = z_captures_start_battle(canlose)
         ZCaptures.finish(encounter, map, decision)
         decision
+      end
+    end
+    PokeBattle_BattleCommon.module_eval do
+      alias_method :z_captures_store_pokemon, :pbStorePokemon
+      def pbStorePokemon(pokemon)
+        stored = z_captures_store_pokemon(pokemon)
+        ZCaptures.caught(pokemon)
+        stored
       end
     end
     PokeBattle_Scene.class_eval do
