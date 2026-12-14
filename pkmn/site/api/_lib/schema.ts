@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import Database from "better-sqlite3";
-import { type AnySQLiteColumn, check, customType, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { type AnySQLiteColumn, check, customType, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
@@ -144,6 +144,24 @@ export const seriesPlayer = sqliteTable(
     needsSave: flag("needs_save").notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.seriesId, table.userId] }), index("series_player_user_id_idx").on(table.userId)],
+);
+
+export const playerKey = sqliteTable(
+  "player_key",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id").notNull(),
+    userId: text("user_id").notNull(),
+    secret: text("secret").notNull().unique(),
+    createdAt: stamp("created_at").notNull().default(now),
+    revokedAt: stamp("revoked_at"),
+    revokedBy: text("revoked_by").references(() => user.id, { onDelete: "restrict" }),
+  },
+  (table) => [
+    foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
+    uniqueIndex("player_key_held_idx").on(table.seriesId, table.userId).where(sql`${table.revokedAt} is null`),
+    index("player_key_user_id_idx").on(table.userId),
+  ],
 );
 
 export const milestone = sqliteTable(

@@ -1,7 +1,8 @@
 import { db } from "./db.js";
 import { deleteObject, objectsUnder } from "./files.js";
 import { iconKey } from "./item-icons.js";
-import { game, showdownBattle, snapshot } from "./schema.js";
+import { extrasPrefix } from "./player-keys.js";
+import { game, series, showdownBattle, snapshot } from "./schema.js";
 
 const staleMs = 24 * 60 * 60 * 1000;
 
@@ -20,9 +21,11 @@ async function namedKeys(): Promise<Set<string>> {
 export async function sweepFiles(): Promise<{ deleted: string[]; kept: number }> {
   const objects = await objectsUnder("");
   const named = await namedKeys();
+  const extras = (await db.select({ id: series.id }).from(series)).map((row) => extrasPrefix(row.id));
   const now = Date.now();
   const deleted: string[] = [];
   for (const object of objects) {
+    if (extras.some((prefix) => object.key.startsWith(prefix))) continue;
     if (named.has(object.key) || !object.modified || now - object.modified.getTime() < staleMs) continue;
     if ((await namedKeys()).has(object.key)) continue;
     await deleteObject(object.key);

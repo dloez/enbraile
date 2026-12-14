@@ -133,7 +133,7 @@ export function directoryEntries(data: Uint8Array, count: number): ZipEntry[] {
   return entries;
 }
 
-function storedBytes(data: Uint8Array, entry: ZipEntry, dataStart = 0): Uint8Array {
+export function storedBytes(data: Uint8Array, entry: ZipEntry, dataStart = 0): Uint8Array {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const offset = entry.offset - dataStart;
   if (offset < 0 || offset + 30 > data.byteLength || view.getUint32(offset, true) !== 0x04034b50) throw new ZipError({ en: `a broken entry ${entry.name}`, es: `una entrada rota ${entry.name}` });

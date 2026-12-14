@@ -13,6 +13,7 @@ import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 import { heldOf } from "./settings.js";
+import { buildFor } from "./player-keys.js";
 
 const t = says({
   en: {
@@ -90,7 +91,28 @@ seriesRoutes.get("/:number/download", async (c) => {
   if (!user.admin && !(await plays(row.id, user.id))) return c.json({ error: t(c).gameDownload }, 403);
   const chosen = await gameOf(row);
   if (!chosen?.fileKey || !chosen.fileName) return c.json({ error: t(c).noFile }, 404);
+  if (chosen.releaseKey) return c.json({ url: `/api/series/${row.number}/download/zip` });
   return c.json({ url: await downloadUrl(chosen.fileKey, chosen.fileName) });
+});
+
+seriesRoutes.get("/:number/download/zip", async (c) => {
+  const user = await viewer(c.req.raw);
+  if (!user) return c.json({ error: t(c).signIn }, 401);
+  const row = await findShown(c.req.param("number"), !!user.admin);
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const player = await plays(row.id, user.id);
+  if (!user.admin && !player) return c.json({ error: t(c).gameDownload }, 403);
+  const chosen = await gameOf(row);
+  if (!chosen?.fileKey || !chosen.fileName || chosen.fileSize === null || !chosen.releaseKey) return c.json({ error: t(c).noFile }, 404);
+  const built = await buildFor(c, row, { fileKey: chosen.fileKey, fileSize: chosen.fileSize, releaseKey: chosen.releaseKey }, player ? user.id : null);
+  return new Response(built.body, {
+    headers: {
+      "content-type": "application/zip",
+      "content-length": String(built.length),
+      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(chosen.fileName)}`,
+      "cache-control": "no-store",
+    },
+  });
 });
 
 seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {

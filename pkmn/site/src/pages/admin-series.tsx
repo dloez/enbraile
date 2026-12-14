@@ -13,6 +13,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
+import { KeysEditor } from "@/series/keys";
 import { SettingsEditor } from "@/series/settings";
 import { type AdminSettings, adminSettings } from "../../shared/series-settings";
 import { type Game, gameList } from "../../shared/games";
@@ -497,6 +498,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
           </section>
 
           <SettingsEditor seriesId={series.id} first={settings} sectionClass={sectionClass} headingClass={headingClass} />
+
+          <KeysEditor key={series.playerIds.join()} seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
 
           <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} others={others} onChange={change} />
         </div>

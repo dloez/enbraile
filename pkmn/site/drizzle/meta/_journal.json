@@ -50,6 +50,13 @@
       "when": 1797211018411,
       "tag": "0006_game-release",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797264989544,
+      "tag": "0007_player-keys",
+      "breakpoints": true
     }
   ]
 }
