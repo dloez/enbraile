@@ -51,6 +51,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 - **Natures are changed only with mints found or chosen as a gym reward,** never bought; the marts sell none (package).
 - **Abilities are changed with Mini Setas,** as in series 1: one Mini Seta changes one Pokémon's ability.
+- **The random abilities leave out the ones that work only on their own species (package):** Forecast, Flower Gift, Zen Mode, Stance Change, Shields Down, Schooling, Disguise, Battle Bond, Multitype and RKS System, and Power Construct, which Pokémon Z lacks. Every other official Gen 1–7 ability can be drawn, Plus, Minus, Harvest, Honey Gather and Contrary included, but Wonder Guard: Shedinja always has Wonder Guard as its one ability, and no other Pokémon gets it.
 - **Moves are changed as in series 1.**
 
 ## Shinies

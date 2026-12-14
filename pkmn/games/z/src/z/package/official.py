@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
@@ -32,6 +33,7 @@ SHOWDOWN_DOCKERFILE = PROJECT_ROOT.parents[1] / "showdown" / "Dockerfile"
 SHOWDOWN_SOURCE = (
     "https://raw.githubusercontent.com/smogon/pokemon-showdown/{commit}/data/mods/{mod}/{name}.ts"
 )
+SHOWDOWN_DATA = "https://raw.githubusercontent.com/smogon/pokemon-showdown/{commit}/data/{name}.ts"
 SERVER_COMMIT = re.compile(r"^ARG SERVER_COMMIT=(\w+)$", re.MULTILINE)
 MOD_INHERIT = re.compile(r"\binherit: '(\w+)'")
 SHOWDOWN_STATS = ("hp", "atk", "def", "spe", "spa", "spd")
@@ -389,6 +391,20 @@ ADDED_ABILITIES = frozenset(
     }
 )
 ABSENT_ABILITIES = frozenset({"power-construct"})
+SPECIES_BOUND_ABILITIES = {
+    "forecast": ("abilities", "forecast", "'castform'"),
+    "flower-gift": ("abilities", "flowergift", "'cherrim'"),
+    "zen-mode": ("abilities", "zenmode", "'darmanitan'"),
+    "stance-change": ("abilities", "stancechange", "'aegislash'"),
+    "shields-down": ("abilities", "shieldsdown", "'minior'"),
+    "schooling": ("abilities", "schooling", "'wishiwashi'"),
+    "disguise": ("abilities", "disguise", "'mimikyu'"),
+    "battle-bond": ("abilities", "battlebond", "'greninjabond'"),
+    "multitype": ("conditions", "arceus", "'multitype'"),
+    "rks-system": ("conditions", "silvally", "'rkssystem'"),
+}
+OWN_SPECIES_ABILITIES = frozenset({"wonder-guard"})
+HTTP_NOT_FOUND = 404
 STONE_CATEGORY = "mega-stones"
 STONE_ALIASES = {
     "manectite": "MANECTRITA",
@@ -486,6 +502,26 @@ def showdown_source(mod: str, name: str) -> str:
     url = SHOWDOWN_SOURCE.format(commit=showdown_commit(), mod=mod, name=name)
     with urllib.request.urlopen(url, timeout=60) as response:
         return response.read().decode("utf-8")
+
+
+@cache
+def showdown_data(name: str) -> tuple[str, ...]:
+    sources: list[str] = []
+    for mod, _ in showdown_mods():
+        try:
+            sources.append(showdown_source(mod, name))
+        except urllib.error.HTTPError as error:
+            if error.code != HTTP_NOT_FOUND:
+                raise
+    url = SHOWDOWN_DATA.format(commit=showdown_commit(), name=name)
+    with urllib.request.urlopen(url, timeout=60) as response:
+        sources.append(response.read().decode("utf-8"))
+    return tuple(sources)
+
+
+def showdown_entry(source: str, key: str) -> str | None:
+    found = re.search(rf"^\t{key}: \{{\n(.*?)^\t\}},$", source, re.MULTILINE | re.DOTALL)
+    return found.group(1) if found else None
 
 
 @cache
@@ -851,6 +887,56 @@ def build_abilities(
     renamed = sorted(f"{symbol} as {id}" for symbol, id in showdown.items() if symbol.lower() != id)
     report(f"abilities Showdown names otherwise than Z: {', '.join(renamed)}")
     return [*held, *(entry["ability"] for entry in added)], showdown
+
+
+def build_random_abilities(
+    abilities: list[str],
+    showdown_abilities: dict[str, str],
+    species: list[dict[str, Any]],
+    report: Reporter,
+) -> dict[str, list[Any]]:
+    symbol_of = {found: symbol for symbol, found in showdown_abilities.items()}
+    unresolved: list[str] = []
+    untested: list[str] = []
+    bound: list[str] = []
+    for identifier, (name, key, needle) in SPECIES_BOUND_ABILITIES.items():
+        symbol = symbol_of.get(showdown_id(identifier))
+        if symbol is None or symbol not in abilities:
+            unresolved.append(identifier)
+            continue
+        entries = [showdown_entry(source, key) for source in showdown_data(name)]
+        if not any(entry is not None and needle in entry.lower() for entry in entries):
+            untested.append(f"{identifier} ({name} {key} without {needle})")
+        bound.append(symbol)
+    own = [symbol_of.get(showdown_id(identifier)) for identifier in sorted(OWN_SPECIES_ABILITIES)]
+    unresolved += [
+        identifier
+        for identifier, symbol in zip(sorted(OWN_SPECIES_ABILITIES), own, strict=True)
+        if symbol is None or symbol not in abilities
+    ]
+    if unresolved:
+        raise OfficialDataError(f"abilities kept out of the draw not held: {', '.join(unresolved)}")
+    if untested:
+        raise OfficialDataError(
+            f"abilities Showdown no longer ties to their species: {', '.join(untested)}"
+        )
+    kept = [symbol for symbol in own if symbol is not None]
+    holders = [
+        [entry["species"], entry["form"]]
+        for entry in species
+        if any(symbol in kept for symbol in [*(entry["abilities"] or []), *entry["hidden"]])
+    ]
+    drawn = [symbol for symbol in abilities if symbol not in bound and symbol not in kept]
+    report(
+        f"{len(drawn)} of {len(abilities)} abilities in the random draw; tied to their species "
+        f"by Showdown: {', '.join(bound)}; kept to their own species: {', '.join(kept)}, "
+        f"held by {', '.join(f'{name} form {form}' for name, form in holders)}"
+    )
+    return {
+        "species_bound_abilities": bound,
+        "own_species_abilities": kept,
+        "own_species_holders": holders,
+    }
 
 
 def added_abilities(pbs: Path) -> tuple[list[dict[str, Any]], int]:
@@ -1585,6 +1671,9 @@ def data_text(data: dict[str, Any]) -> str:
         f' "species": [\n{rows("species")}\n ],\n'
         f' "abilities": {json.dumps(data["abilities"])},\n'
         f' "showdown_abilities": {json.dumps(data["showdown_abilities"])},\n'
+        f' "species_bound_abilities": {json.dumps(data["species_bound_abilities"])},\n'
+        f' "own_species_abilities": {json.dumps(data["own_species_abilities"])},\n'
+        f' "own_species_holders": {json.dumps(data["own_species_holders"])},\n'
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ],\n'
@@ -1629,6 +1718,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "species": species,
         "abilities": abilities,
         "showdown_abilities": showdown_abilities,
+        **build_random_abilities(abilities, showdown_abilities, species, report),
         "ability_max_value": max_value,
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": moves,

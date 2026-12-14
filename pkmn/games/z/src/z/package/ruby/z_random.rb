@@ -13,11 +13,17 @@ module ZRandom
   REGULAR_SLOTS = 2
 
   @abilities = {}
+  @ability_pool = []
+  @own_species = {}
   @banned_items = {}
   @metronome = []
 
   def self.abilities
     @abilities
+  end
+
+  def self.ability_pool
+    @ability_pool
   end
 
   def self.banned_items
@@ -29,7 +35,18 @@ module ZRandom
   end
 
   def self.install
-    ZOfficialData::ABILITIES.each { |name| @abilities[ZOfficial.constant(PBAbilities, name)] = true }
+    left_out = {}
+    ZOfficialData::SPECIES_BOUND_ABILITIES.each { |name| left_out[name] = true }
+    ZOfficialData::OWN_SPECIES_ABILITIES.each { |name| left_out[name] = true }
+    ZOfficialData::ABILITIES.each do |name|
+      next if left_out[name]
+      ability = ZOfficial.constant(PBAbilities, name)
+      @abilities[ability] = true
+      @ability_pool.push(ability)
+    end
+    ZOfficialData::OWN_SPECIES_HOLDERS.each do |name, form|
+      @own_species[[ZOfficial.constant(PBSpecies, name), form]] = true
+    end
     KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
@@ -38,7 +55,7 @@ module ZRandom
       @metronome.push(move) if ZOfficial.moves.key?(move)
     end
     install_hooks
-    ZPackage.log("random pools held to the rules: #{@abilities.size} abilities, " \
+    ZPackage.log("random pools held to the rules: #{@ability_pool.size} abilities, " \
                  "#{ZOfficial.moves.size} moves, #{@banned_items.size} items kept out, " \
                  "#{@metronome.size} moves for Metronome")
   end
@@ -47,8 +64,37 @@ module ZRandom
     ZPackage.applied?
   end
 
-  def self.official_ability?(ability)
-    !on? || @abilities[ability] == true
+  def self.drawable_ability?(ability)
+    @abilities[ability] == true
+  end
+
+  def self.own_species?(species, form)
+    @own_species[[species, form]] == true
+  end
+
+  def self.draw_ability(taken)
+    pool = @ability_pool.reject { |ability| taken.include?(ability) }
+    pool[rand(pool.size)]
+  end
+
+  def self.ability_list(stored, own, species, form)
+    return own.map { |ability, slot| [ability, slot] } if own_species?(species, form)
+    return redraw(stored) if stored
+    taken = []
+    (0...own.length).map do |slot|
+      ability = draw_ability(taken)
+      taken.push(ability)
+      own[slot][0] = ability
+      [ability, slot]
+    end
+  end
+
+  def self.redraw(list)
+    list.each do |entry|
+      next if drawable_ability?(entry[0])
+      entry[0] = draw_ability(list.map { |ability, _| ability })
+    end
+    list
   end
 
   def self.official_move?(move)
@@ -121,10 +167,19 @@ module ZRandom
     PokeBattle_Pokemon.class_eval do
       alias_method :z_random_generate_random_ability, :generate_random_ability
       def generate_random_ability(current_abs = [])
-        loop do
-          ability = z_random_generate_random_ability(current_abs)
-          return ability if ZRandom.official_ability?(ability)
-        end
+        return z_random_generate_random_ability(current_abs) unless ZRandom.on?
+        ZRandom.draw_ability(current_abs)
+      end
+
+      alias_method :z_random_ability_full_random, :ability_full_random
+      def ability_full_random(ret)
+        return z_random_ability_full_random(ret) unless ZRandom.on?
+        $PokemonGlobal.random_abs_pokemon ||= {}
+        forms = ($PokemonGlobal.random_abs_pokemon[@species] ||= {})
+        by_form = MultipleForms.hasFunction?(self, "getAbilityList") &&
+                  RandomizedChallenge::DIFFERENT_FORMS_HAVE_DIFFERENT_ABILITIES
+        index = by_form ? form : 0
+        forms[index] = ZRandom.ability_list(forms[index], ret, @species, form)
       end
     end
     class << RandomizedChallenge

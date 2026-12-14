@@ -97,6 +97,14 @@ RANDOM_LINE = "package random pools held to the rules"
 RANDOM_BUILT = 30
 RANDOM_ABILITY_DRAWS = 1000
 RANDOM_MOVE_DRAWS = 300
+RANDOM_POOL_DRAWS = 5000
+RANDOM_TAKEN_DRAWS = 300
+RANDOM_TAKEN = 5
+RETURNED_ABILITIES = ("PLUS", "MINUS", "HARVEST", "HONEYGATHER", "CONTRARY")
+Z_OWN_ABILITY = "FORMAILUSORIA"
+PLANTED_SPECIES = "PIDGEY"
+SHEDINJA_FROM = ("NINCADA", 20)
+SHEDINJA_LEVEL = 30
 RANDOM_REFRESH_TYPES = ("WATER", "FAIRY", "STEEL", "ROCK", "POISON")
 RANDOM_ITEM_DRAWS = 3000
 RANDOM_HELD_DRAWS = 1000
@@ -3242,7 +3250,172 @@ def check_random_pools(session: Session, result: CheckResult) -> None:
         f"of them allowed by Z's own move check, {len(let_in)} by the package's; "
         f"{len(changed)} official moves judged differently",
     )
+    check_random_abilities(session, result, data)
     check_random_metronome(session, result, data, moves)
+
+
+def random_abilities_source(planted: list[str], holder: str) -> str:
+    return f"""{RANDOM_STAND_IN_SOURCE}
+form_stand_in = lambda do |id, form|
+  mon = PokeBattle_Pokemon.allocate
+  mon.instance_variable_set(:@species, id)
+  mon.instance_variable_set(:@form, form)
+  mon.forceForm(form)
+  mon.instance_variable_set(:@personalID, 0)
+  mon
+end
+lists = ($PokemonGlobal.random_abs_pokemon ||= {{}})
+lists.keys.each do |species|
+  lists[species].keys.each {{ |form| form_stand_in.call(species, form).getAbilityList }}
+end
+stored = []
+lists.each do |species, forms|
+  forms.each {{ |form, list| stored.push([species, form, list.map {{ |ability, _| ability }}]) }}
+end
+pool = ZRandom.ability_pool.map {{ |ability| ability }}
+planted_species = getConst(PBSpecies, :{PLANTED_SPECIES})
+mon = stand_in.call(planted_species)
+drawn = Array.new({RANDOM_POOL_DRAWS}) {{ mon.generate_random_ability }}
+taken = pool[0, {RANDOM_TAKEN}]
+taken_drawn = Array.new({RANDOM_TAKEN_DRAWS}) {{ mon.generate_random_ability(taken.map {{ |ability| ability }}) }}
+planted = {ruby_list(planted)}.map {{ |name| getConst(PBAbilities, name) }}
+saved = lists[planted_species] ? Marshal.load(Marshal.dump(lists[planted_species])) : nil
+lists[planted_species] = {{0 => (0...planted.size).map {{ |slot| [planted[slot], slot] }}}}
+first = mon.getAbilityList.map {{ |ability, slot| [ability, slot] }}
+second = mon.getAbilityList.map {{ |ability, slot| [ability, slot] }}
+if saved then lists[planted_species] = saved else lists.delete(planted_species) end
+shedinja = getConst(PBSpecies, :{holder})
+saved = lists[shedinja] ? Marshal.load(Marshal.dump(lists[shedinja])) : nil
+lists[shedinja] = {{0 => [[getConst(PBAbilities, :PLUS), 0]]}}
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  made = PokeBattle_Pokemon.new(shedinja, {SHEDINJA_LEVEL})
+  before = PokeBattle_Pokemon.new(getConst(PBSpecies, :{SHEDINJA_FROM[0]}), {SHEDINJA_FROM[1]})
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+evolved = before.clone
+evolved.species = shedinja
+evolved.calcStats
+dex = ZRandom.dex_abilities(shedinja)
+kept = lists[shedinja][0].map {{ |ability, slot| [ability, slot] }}
+if saved then lists[shedinja] = saved else lists.delete(shedinja) end
+[pool, getConst(PBAbilities, :{Z_OWN_ABILITY}), stored, drawn, taken, taken_drawn, planted, first, second,
+ [made.species, made.ability, made.totalhp], [before.species, evolved.species, evolved.ability, evolved.totalhp],
+ dex, kept, shedinja]
+"""
+
+
+def check_random_abilities(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    bound = data["species_bound_abilities"]
+    own = data["own_species_abilities"]
+    holders = data["own_species_holders"]
+    result.expect(
+        len(holders) == 1 and holders[0][1] == 0,
+        f"species kept to their own abilities: {holders}",
+    )
+    holder = next(
+        entry for entry in data["species"] if [entry["species"], entry["form"]] == holders[0]
+    )
+    names = set(data["abilities"]) | {Z_OWN_ABILITY, *RETURNED_ABILITIES}
+    ids = constant_ids(session, "PBAbilities", names)
+    left_out = {ids[name] for name in [*bound, *own]}
+    expected = {ids[name] for name in data["abilities"]} - left_out
+    returned = {ids[name] for name in RETURNED_ABILITIES}
+    (
+        pool,
+        z_own,
+        stored,
+        drawn,
+        taken,
+        taken_drawn,
+        planted,
+        first,
+        second,
+        made,
+        evolved,
+        dex,
+        kept,
+        holder_id,
+    ) = eval_json(
+        session, random_abilities_source([*bound, *own, *RETURNED_ABILITIES], holder["species"])
+    )
+    pool_set = set(pool)
+    result.expect(
+        pool_set == expected
+        and len(pool) == len(pool_set)
+        and returned <= pool_set
+        and z_own not in pool_set
+        and not left_out & pool_set,
+        f"ability pool in game: {len(pool)}, equal to the data file's {len(data['abilities'])} "
+        f"abilities less {len(bound)} tied to their species and {len(own)} kept to their own: "
+        f"{pool_set == expected}; {', '.join(RETURNED_ABILITIES)} in it: {returned <= pool_set}; "
+        f"{Z_OWN_ABILITY} out: {z_own not in pool_set}",
+    )
+    outside = sorted(set(drawn) - pool_set)
+    missed = sorted(name for name in RETURNED_ABILITIES if ids[name] not in drawn)
+    result.expect(
+        not outside and not missed,
+        f"{len(drawn)} random abilities drawn: {len(set(drawn))} distinct, {len(outside)} outside "
+        f"the pool, {len(RETURNED_ABILITIES) - len(missed)} of {', '.join(RETURNED_ABILITIES)} drawn"
+        + (f"; missed: {', '.join(missed)}" if missed else ""),
+    )
+    repeated = sorted(set(taken_drawn) & set(taken))
+    result.expect(
+        not repeated and set(taken_drawn) <= pool_set,
+        f"{len(taken_drawn)} drawn beside {len(taken)} taken abilities: {len(repeated)} repeated",
+    )
+    holder_ids = {ids[name] for name in [*holder["abilities"], *holder["hidden"]]}
+    wrong_stored = [
+        f"{species} form {form}: {abilities}"
+        for species, form, abilities in stored
+        if not (
+            set(abilities) == holder_ids
+            if [species, form] == [holder_id, holders[0][1]]
+            else set(abilities) <= pool_set
+        )
+    ]
+    result.expect(
+        bool(stored) and not wrong_stored,
+        f"abilities kept in the save, read through getAbilityList: {len(stored)} species-forms, "
+        f"{len(wrong_stored)} with an ability outside the pool"
+        + (f": {wrong_stored[:SHOWN_MISMATCHES]}" if wrong_stored else ""),
+    )
+    kept_slots = len(bound) + len(own)
+    redrawn = [ability for ability, _ in first[:kept_slots]]
+    unchanged = [ability for ability, _ in first[kept_slots:]] == planted[kept_slots:]
+    result.expect(
+        first == second
+        and set(redrawn) <= pool_set
+        and unchanged
+        and len({ability for ability, _ in first}) == len(first)
+        and [slot for _, slot in first] == list(range(len(planted))),
+        f"a stored list of {len(planted)} planted: the {kept_slots} out of the draw drawn again "
+        f"from the pool: {set(redrawn) <= pool_set}; {', '.join(RETURNED_ABILITIES)} kept: "
+        f"{unchanged}; the same on a second read: {first == second}",
+    )
+    own_ids = [ids[name] for name in [*holder["abilities"], *holder["hidden"]]]
+    result.expect(
+        made[0] == holder_id and [made[1]] == own_ids and made[2] == 1,
+        f"{holder['species']} built at level {SHEDINJA_LEVEL} over a stored random list: "
+        f"ability {made[1]}, {made[2]} HP",
+    )
+    result.expect(
+        evolved[1] == holder_id and [evolved[2]] == own_ids and evolved[3] == 1,
+        f"{SHEDINJA_FROM[0]} at level {SHEDINJA_FROM[1]} made {holder['species']} as the "
+        f"evolution scene makes it: ability {evolved[2]}, {evolved[3]} HP",
+    )
+    result.expect(
+        dex
+        == [[ids[name] for name in holder["abilities"]], [ids[name] for name in holder["hidden"]]]
+        and kept
+        == [
+            [ability, slot]
+            for slot, ability in enumerate(ids[name] for name in holder["abilities"])
+        ],
+        f"{holder['species']}'s Advanced Pokédex abilities {dex} and stored list {kept}",
+    )
 
 
 def metronome_source() -> str:
