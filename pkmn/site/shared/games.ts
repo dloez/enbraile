@@ -43,14 +43,38 @@ export const uploadAbort = openUpload;
 
 export const uploadAborted = z.object({});
 
+export const BASE_BUILDS: Record<string, string> = {
+  "es-v2.19": "332d37f831595d84f46c8aed025ca3d6a1ac2d9ebff246965ca87da0f05db6c6",
+};
+
+export const RELEASE_MANIFEST = "z_release.json";
+
+export const releaseManifest = z.object({
+  build: z.string().min(1),
+  packageVersion: z.int().positive(),
+  commit: z.string(),
+  files: z.array(z.string().min(1)),
+});
+
+export const gameRelease = z.object({
+  fileName: z.string(),
+  fileSize: z.number(),
+  uploadedAt: z.string(),
+  build: z.string(),
+  packageVersion: z.int(),
+  commit: z.string(),
+});
+
 export const game = z.object({
   id: z.string(),
   name: z.string(),
   fileName: z.string().nullable(),
   fileSize: z.number().nullable(),
   uploadedAt: z.string().nullable(),
+  baseBuild: z.string().nullable(),
   itemIcons: z.int().nullable(),
   costs: gameCosts,
+  release: gameRelease.nullable(),
 });
 
 export const gameList = z.array(game);
@@ -58,6 +82,10 @@ export const gameList = z.array(game);
 export const downloadLink = z.object({ url: z.string() });
 
 export type Game = z.infer<typeof game>;
+
+export type ReleaseManifest = z.infer<typeof releaseManifest>;
+
+export type GameRelease = z.infer<typeof gameRelease>;
 
 export type GameCosts = z.infer<typeof gameCosts>;
 

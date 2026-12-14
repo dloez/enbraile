@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Keep series 2's base game and package release on the site
-
-Admins upload the base game and a package release; the site keeps them in the bucket, so each player's zip can be assembled from them ([Discovery → The Package's Build](discovery.md#the-packages-build)). The release is the zip `z release` builds: game files at paths relative to the game's folder, the release winning over the base, and `z_release.json` naming its base build and `packageVersion` ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), "The package release").
-
-**Do:**
-- [ ] An admin uploads the base game zip and a package release zip for series 2's game at `/admin/games`, kept in the bucket through the existing multipart upload; the site reads the release's `z_release.json` and shows its build and package version, and refuses a release whose build does not match the base.
-- [ ] Extend `npm run seed` with a small stand-in base and release.
-- [ ] Update The pkmn Site's docs.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; both uploads driven through `verify-site` and read back from the database and the bucket.
-- Human-run: none.
-- Reuse: the site's game uploads at `/admin/games` (`api/_lib/games.ts`, `shared/games.ts`), the bucket (`api/_lib/files.ts`), the zip reader `item-icons.ts` already uses on the game's zip (`api/_lib/export/zip.ts`).
-- Neighbors: the series page's Download, which serves the game's one zip today.
-- Forbidden: the game itself in the repository.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
-
 ## Build each player's game on the site
 
 The site builds each player's zip with their own key and serves it from the series page; an admin can revoke a key ([Discovery → The Package's Build](discovery.md#the-packages-build)). The base game and package release are already in the bucket ("Keep series 2's base game and package release on the site").
@@ -61,7 +43,6 @@ The site builds each player's zip with their own key and serves it from the seri
 - Forbidden: a key shared between players; the game itself in the repository.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Keep series 2's base game and package release on the site
 
 ## Sync the game with the site
 

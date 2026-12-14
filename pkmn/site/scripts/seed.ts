@@ -19,7 +19,8 @@ import { DEFAULT_POOL } from "../shared/pool.js";
 import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
-import { DEFAULT_SETTINGS } from "../shared/series-settings.js";
+import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
+import { RELEASE_MANIFEST } from "../shared/games.js";
 import type { FeedEvent, Reaction } from "../shared/feed.js";
 import type { Snapshot } from "../shared/snapshot.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
@@ -48,6 +49,8 @@ const testPlayers = [
   { name: "Leaf", allowed: false },
 ];
 const seedGame = { name: "Pokémon Añil + Randomlocke", fileName: "anil-stand-in.zip" };
+
+const seedZGame = { name: "Pokémon Z + Randomlocke", fileName: "z-stand-in.zip", releaseName: "z-release-stand-in.zip", build: "es-v2.19", folder: "Pokemon Z v2.19" };
 const seedSeries = {
   number: 1,
   name: "Series 1",
@@ -212,6 +215,43 @@ async function seedTheGame() {
     uploadedAt: new Date(),
   });
   await refreshItemIcons(id, key, null);
+}
+
+async function seedTheZGame(): Promise<string | null> {
+  const [existing] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
+  if (existing) return null;
+  const id = crypto.randomUUID();
+  const baseKey = `games/${id}/${crypto.randomUUID()}.zip`;
+  const base = standInZip([
+    { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
+    { name: `${seedZGame.folder}/mkxp.json`, data: Buffer.from("{}\n") },
+  ]);
+  await uploadZip(baseKey, base);
+  const settings = Buffer.from(`${JSON.stringify(settingsFileOf(1, DEFAULT_SETTINGS), null, 2)}\n`);
+  const files = { "mkxp.json": Buffer.from('{"preloadScript": []}\n'), "z_settings.json": settings };
+  const manifest = { build: seedZGame.build, packageVersion: 1, commit: "stand-in", files: Object.keys(files).sort() };
+  const releaseKey = `releases/${id}/${crypto.randomUUID()}.zip`;
+  const release = standInZip([
+    ...Object.entries(files).map(([name, data]) => ({ name, data })),
+    { name: RELEASE_MANIFEST, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
+  ]);
+  await uploadZip(releaseKey, release);
+  const now = new Date();
+  await db.insert(game).values({
+    id,
+    name: seedZGame.name,
+    fileKey: baseKey,
+    fileName: seedZGame.fileName,
+    fileSize: base.length,
+    uploadedAt: now,
+    baseBuild: seedZGame.build,
+    releaseKey,
+    releaseName: seedZGame.releaseName,
+    releaseSize: release.length,
+    releaseUploadedAt: now,
+    releaseManifest: manifest,
+  });
+  return `the game ${seedZGame.name} with a stand-in base of build ${seedZGame.build} and a stand-in package release over it`;
 }
 
 async function seedTheSeries() {
@@ -792,6 +832,7 @@ async function main() {
   known.set(admin.name, await testAdmin(admin.name, admin.password));
   for (const { name, allowed } of testPlayers) known.set(name.toLowerCase(), await testPlayer(name, allowed));
   await seedTheGame();
+  const seededZGame = await seedTheZGame();
   await seedTheSeries();
   const seededSnapshot = await seedTheSnapshot();
   const seededTeam = await seedTheTeam();
@@ -809,7 +850,7 @@ async function main() {
   const seededWrapped = await seedTheWrapped();
   const seededFeed = await seedTheFeed();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}`,
   );
 }
 

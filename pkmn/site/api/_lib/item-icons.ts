@@ -4,8 +4,9 @@ import { PNG } from "pngjs";
 import type { ItemIcons } from "../../shared/items.js";
 import { db } from "./db.js";
 import DATA from "./export/data.json" with { type: "json" };
-import { directoryEntries, readEntry, type ZipEntry, zipDirectory } from "./export/zip.js";
+import { readEntry, type ZipEntry } from "./export/zip.js";
 import { deleteObject, objectSize, putObject, readObject, readRange } from "./files.js";
+import { entryPath, LOCAL_HEADER_ROOM, storedEntries } from "./stored-zip.js";
 import { game } from "./schema.js";
 import { says } from "./i18n.js";
 
@@ -21,10 +22,8 @@ const t = says({
 });
 
 const ITEM_ICON = /(?:^|\/)Graphics\/Items\/([^/]+)\.png$/i;
-const TAIL = 0xffff + 22 + 20;
 const NEAR = 1024 * 1024;
 const COLUMNS = 32;
-const LOCAL_HEADER_ROOM = 30 + 0xffff * 2;
 
 const showdownItems = (DATA as unknown as { showdown: { items: Record<string, string> } }).showdown.items;
 
@@ -33,13 +32,7 @@ export function iconKey(gameId: string, version: string): string {
 }
 
 async function iconEntries(key: string, size: number): Promise<ZipEntry[]> {
-  const tailStart = Math.max(0, size - TAIL);
-  const tail = await readRange(key, tailStart, size);
-  let directory = zipDirectory(tail, tailStart);
-  if ("record" in directory) directory = zipDirectory(tail, tailStart, await readRange(key, directory.record, directory.record + 56));
-  if ("record" in directory) throw new Error("The game zip's directory could not be found");
-  const bytes = await readRange(key, directory.start, directory.start + directory.size);
-  return directoryEntries(bytes, directory.count).filter((entry) => ITEM_ICON.test(entry.name.replace(/\\/g, "/")));
+  return (await storedEntries(key, size)).filter((entry) => ITEM_ICON.test(entryPath(entry)));
 }
 
 function groups(entries: ZipEntry[]): ZipEntry[][] {
@@ -61,7 +54,7 @@ async function iconFiles(key: string, size: number): Promise<Map<string, Uint8Ar
     const last = group[group.length - 1];
     const bytes = await readRange(key, start, Math.min(size, last.offset + last.compressedSize + LOCAL_HEADER_ROOM));
     for (const entry of group) {
-      const stem = ITEM_ICON.exec(entry.name.replace(/\\/g, "/"))?.[1];
+      const stem = ITEM_ICON.exec(entryPath(entry))?.[1];
       if (stem && !files.has(stem)) files.set(stem, readEntry(bytes, entry, start));
     }
   }

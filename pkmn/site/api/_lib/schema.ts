@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import Database from "better-sqlite3";
 import { type AnySQLiteColumn, check, customType, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
-import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE } from "../../shared/games.js";
+import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
@@ -80,9 +80,15 @@ export const game = sqliteTable("game", {
   fileName: text("file_name"),
   fileSize: integer("file_size"),
   uploadedAt: stamp("uploaded_at"),
+  baseBuild: text("base_build"),
   itemIcons: json<ItemIcons>("item_icons"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
+  releaseKey: text("release_key"),
+  releaseName: text("release_name"),
+  releaseSize: integer("release_size"),
+  releaseUploadedAt: stamp("release_uploaded_at"),
+  releaseManifest: json<ReleaseManifest>("release_manifest"),
   createdAt: stamp("created_at").notNull().default(now),
 });
 

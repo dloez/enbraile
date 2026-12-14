@@ -48,7 +48,7 @@ node -e 'console.table(new (require("better-sqlite3"))("../../home/site/data/hom
 docker compose exec -T minio sh -c 'mc alias set l http://localhost:9000 minioadmin minioadmin >/dev/null && mc ls --recursive l/pkmn-site'
 ```
 
-`mc stat` and `mc cat` on a `l/pkmn-site/<key>` path show one object. A game's zip is under `games/<game id>/`, and the `game` table's `file_key` names the current one. A save zip is under `saves/<series id>/<player id>/`, and each `snapshot` row's `file_key` names the one it holds and its `rolled_key` the rolled zip it hands back, beside it as `<uuid>-rolled.zip`; the snapshots and whose they are:
+`mc stat` and `mc cat` on a `l/pkmn-site/<key>` path show one object. A game's zip is under `games/<game id>/`, and the `game` table's `file_key` names the current one; its package release is under `releases/<game id>/`, named by `release_key`. A save zip is under `saves/<series id>/<player id>/`, and each `snapshot` row's `file_key` names the one it holds and its `rolled_key` the rolled zip it hands back, beside it as `<uuid>-rolled.zip`; the snapshots and whose they are:
 
 ```sh
 node -e 'console.table(new (require("better-sqlite3"))("data/pkmn.db").prepare(process.argv[1]).all())' 'select u.name, m.name, s.pokemon, s.fainted, s.file_key, s.rolled_key from snapshot s join save v on v.id = s.save_id join "user" u on u.id = v.user_id join milestone m on m.id = s.milestone_id'

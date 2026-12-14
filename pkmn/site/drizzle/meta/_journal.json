@@ -43,6 +43,13 @@
       "when": 1797208521301,
       "tag": "0005_uncounted-deaths",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797211018411,
+      "tag": "0006_game-release",
+      "breakpoints": true
     }
   ]
 }
