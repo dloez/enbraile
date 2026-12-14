@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { GameIconsProvider } from "@/lib/item-icons";
 import { cn } from "@/lib/utils";
+import { syncedAgo } from "@/lib/records";
 import { PcFrame } from "@/components/page-frames";
 import { SnapshotPc } from "@/components/pc/pc-box";
 import { AddToTeam, useOwnTeams } from "@/teams/components/add-to-team";
@@ -32,6 +33,7 @@ const t = messages({
     pc: (name: string) => `${name}'s PC`,
     you: "You",
     snapshot: "Snapshot",
+    live: "Live",
   },
   es: {
     failed: "Algo ha salido mal",
@@ -43,12 +45,15 @@ const t = messages({
     pc: (name: string) => `PC de ${name}`,
     you: "Tú",
     snapshot: "Captura",
+    live: "En directo",
   },
 });
 
 const FROM = "/players/$player/series/$number/pc";
 
 const SHOWDOWN_GEN = 9;
+
+const LIVE = "\u0000live";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
@@ -98,23 +103,24 @@ export function PcPage() {
   }
   if (!page) return <PcFrame />;
   const builds = mine ? page.snapshotId : null;
-  const box = page.snapshotId ?? page.milestone ?? "pc";
-  const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? "", target);
-  const choiceKey = (target: Mon) => `${page.milestone}:${target.index}`;
+  const shownAt = page.milestone ?? (page.live?.shown ? LIVE : "");
+  const box = page.snapshotId ?? page.milestone ?? (page.live?.shown ? `live:${page.player.id}` : "pc");
+  const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? box, target);
+  const choiceKey = (target: Mon) => `${shownAt}:${target.index}`;
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, seriesSets);
   const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);
 
   function pick(milestone: string) {
-    void navigate({ to: FROM, params: { player, number }, search: { snapshot: milestone } });
+    void navigate({ to: FROM, params: { player, number }, search: milestone === LIVE ? {} : { snapshot: milestone } });
   }
 
   return (
     <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
-      <PcHead page={page} onPick={pick} />
+      <PcHead page={page} shown={shownAt} onPick={pick} />
       {page.pc && mons ? (
         <GameIconsProvider game={page.series.gameId}>
           <SnapshotPc
-            key={page.milestone}
+            key={shownAt}
             mons={mons}
             series={page.series.number}
             initial={mon}
@@ -168,7 +174,7 @@ export function PcPage() {
   );
 }
 
-function PcHead({ page, onPick }: { page: Pc; onPick: (milestone: string) => void }) {
+function PcHead({ page, shown, onPick }: { page: Pc; shown: string; onPick: (milestone: string) => void }) {
   const { data } = authClient.useSession();
   const you = data?.user.id === page.player.id;
 
@@ -208,10 +214,11 @@ function PcHead({ page, onPick }: { page: Pc; onPick: (milestone: string) => voi
           label={t.snapshot}
           size="lg"
           className="max-w-full flex-wrap"
-          options={page.milestones.map((m) => ({ value: m.name, label: m.name, disabled: !m.taken }))}
-          value={page.milestone ?? ""}
+          options={[...page.milestones.map((m) => ({ value: m.name, label: m.name, disabled: !m.taken })), ...(page.live ? [{ value: LIVE, label: t.live }] : [])]}
+          value={shown}
           onChange={onPick}
         />
+        {page.live?.shown && <span className="font-heading text-lg leading-none text-muted-foreground">{syncedAgo(page.live.syncedAt)}</span>}
       </div>
     </div>
   );

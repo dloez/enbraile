@@ -1,4 +1,31 @@
-import { type Lang, locale } from "../../shared/i18n";
+import { type Lang, locale, messages } from "../../shared/i18n";
+
+const t = messages({
+  en: {
+    never: "Never synced",
+    now: "Synced just now",
+    minutes: (n: number) => `Synced ${n} min ago`,
+    hours: (n: number) => `Synced ${n} h ago`,
+    on: (date: string) => `Synced ${date}`,
+  },
+  es: {
+    never: "Sin sincronizar",
+    now: "Sincronizado ahora mismo",
+    minutes: (n: number) => `Sincronizado hace ${n} min`,
+    hours: (n: number) => `Sincronizado hace ${n} h`,
+    on: (date: string) => `Sincronizado el ${date}`,
+  },
+});
+
+export function syncedAgo(at: string | null, now: Date = new Date()): string {
+  if (at === null) return t.never;
+  const date = new Date(at);
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return t.now;
+  if (minutes < 60) return t.minutes(minutes);
+  if (minutes < 24 * 60) return t.hours(Math.floor(minutes / 60));
+  return t.on(date.toLocaleDateString(locale, { day: "numeric", month: "short" }));
+}
 
 export function playTime(seconds: number | null): string {
   if (seconds === null) return "—";

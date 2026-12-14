@@ -5,7 +5,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { SnapshotDownload } from "./snapshot-download";
-import { playTime } from "@/lib/records";
+import { playTime, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import type { Trainer } from "../../shared/series";
@@ -25,6 +25,7 @@ const t = messages({
     fainted: "Fainted",
     journey: "Time",
     openPc: (name: string, milestone: string) => `Open ${name}'s PC at ${milestone}`,
+    openLivePc: (name: string) => `Open ${name}'s live PC`,
     openTeams: (name: string) => `Open ${name}'s teams`,
     fallenOf: (name: string) => `${name}'s fallen`,
     journeyOf: (name: string) => `${name}'s journey`,
@@ -46,6 +47,7 @@ const t = messages({
     fainted: "Debilitados",
     journey: "Tiempo",
     openPc: (name: string, milestone: string) => `Abrir el PC de ${name} en ${milestone}`,
+    openLivePc: (name: string) => `Abrir el PC en directo de ${name}`,
     openTeams: (name: string) => `Abrir los equipos de ${name}`,
     fallenOf: (name: string) => `Caídos de ${name}`,
     journeyOf: (name: string) => `Viaje de ${name}`,
@@ -204,6 +206,7 @@ type Props = {
 export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, milestone, onPick, onUpload, onChanged }: Props) {
   const colour = playerColour(trainer.name);
   const shown = milestone ? trainer.snapshots.find((s) => s.milestone === milestone) : trainer.snapshots.at(-1);
+  const live = milestone ? null : trainer.live;
   const [editing, setEditing] = useState(false);
   const number = String(seriesNumber);
 
@@ -222,6 +225,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
               <span className="truncate font-heading text-[1.625rem] leading-none sm:text-[1.75rem]">{trainer.name}</span>
               <span className={cn("hidden truncate font-heading text-lg leading-none sm:block", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
               {shown?.lives && <Lives lives={shown.lives} className="hidden truncate text-lg leading-none sm:block" />}
+              {trainer.live && <Synced at={trainer.live.syncedAt} className="hidden truncate text-lg leading-none sm:block" />}
             </span>
           </Link>
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base leading-5.5 text-ink">{t.you}</span>}
@@ -229,14 +233,25 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
         <span className="flex flex-col items-end gap-0.5 sm:hidden">
           <span className={cn("font-heading text-xl", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
           {shown?.lives && <Lives lives={shown.lives} className="text-lg leading-none" />}
+          {trainer.live && <Synced at={trainer.live.syncedAt} className="text-lg leading-none" />}
         </span>
 
         <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
 
         <span className="col-span-2 grid grid-cols-4 gap-2 sm:contents">
-          <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />
-          <Stat label={t.fainted} value={shown?.fainted} alarm to={{ player: trainer.id, number, hash: "fallen", label: t.fallenOf(trainer.name) }} />
-          <Stat label={t.journey} value={shown ? playTime(shown.playTime) : undefined} to={{ player: trainer.id, number, hash: "journey", label: t.journeyOf(trainer.name) }} />
+          {live ? (
+            <>
+              <Stat label={t.pc} value={live.pokemon ?? undefined} to={{ player: trainer.id, number, label: t.openLivePc(trainer.name) }} />
+              <Stat label={t.fainted} value={live.deaths} alarm />
+              <Stat label={t.journey} value={live.syncedAt === null ? undefined : playTime(live.playTime)} />
+            </>
+          ) : (
+            <>
+              <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />
+              <Stat label={t.fainted} value={shown?.fainted} alarm to={{ player: trainer.id, number, hash: "fallen", label: t.fallenOf(trainer.name) }} />
+              <Stat label={t.journey} value={shown ? playTime(shown.playTime) : undefined} to={{ player: trainer.id, number, hash: "journey", label: t.journeyOf(trainer.name) }} />
+            </>
+          )}
           <Stat label={t.teams} value={milestone && !shown ? undefined : trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
         </span>
 
@@ -279,10 +294,14 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, stops, you, last, 
 const quiet =
   "grid size-9 flex-none cursor-pointer place-items-center rounded-lg text-faint outline-none hover:bg-cell hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50";
 
-type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot: string });
+type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot?: string });
 
 function Lives({ lives, className }: { lives: { left: number; start: number | null }; className?: string }) {
   return <span className={cn("font-heading", lives.left === 0 ? "text-destructive" : "text-muted-foreground", className)}>{t.lives(lives.left, lives.start)}</span>;
+}
+
+function Synced({ at, className }: { at: string | null; className?: string }) {
+  return <span className={cn("font-heading", at === null ? "text-faint" : "text-muted-foreground", className)}>{syncedAgo(at)}</span>;
 }
 
 function Stat({ label, value, alarm, to }: { label: string; value?: number | string; alarm?: boolean; to?: StatLink }) {
@@ -315,7 +334,7 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
       </Link>
     );
   return (
-    <Link to="/players/$player/series/$number/pc" params={{ player: to.player, number: to.number }} search={{ snapshot: to.snapshot }} aria-label={to.label} className={link}>
+    <Link to="/players/$player/series/$number/pc" params={{ player: to.player, number: to.number }} search={to.snapshot === undefined ? {} : { snapshot: to.snapshot }} aria-label={to.label} className={link}>
       {body}
     </Link>
   );

@@ -9,6 +9,7 @@ export const pcPage = z.object({
   series: z.object({ number: z.number().int(), name: z.string(), gameId: z.string().nullable() }),
   milestones: z.array(pcMilestone),
   milestone: z.string().nullable(),
+  live: z.object({ syncedAt: z.string(), shown: z.boolean() }).nullable(),
   snapshotId: z.string().nullable(),
   pc: pcView.nullable(),
   missing: exportReport.nullable(),

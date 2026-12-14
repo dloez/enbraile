@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { faintedSchema, sheetSchema } from "./snapshot.js";
+import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
 
@@ -44,6 +44,31 @@ export const syncAnswer = z.object({
   last: syncEventId.nullable(),
   refused: z.array(syncEventId),
 });
+
+export function snapshotOfState(state: SyncState): Snapshot {
+  const pockets = new Map<number, Snapshot["bag"][number]["items"]>();
+  for (const entry of state.items) {
+    if (entry.pocket === null || entry.pocket < 1 || entry.pocket > 8) continue;
+    pockets.set(entry.pocket, [...(pockets.get(entry.pocket) ?? []), { item: entry.item, showdown: entry.showdown, quantity: entry.quantity }]);
+  }
+  return {
+    pokemon: state.pokemon,
+    items: state.items,
+    tms: state.tms,
+    fainted: state.fainted,
+    bag: [...pockets.entries()].sort(([a], [b]) => a - b).map(([pocket, items]) => ({ pocket, items })),
+    trainer: { name: state.trainer.name, id: null, publicId: state.trainer.id, money: state.trainer.money, badges: state.trainer.badges },
+    playTime: state.playTime,
+    lives: null,
+    pokedex: { seen: null, owned: null },
+    records: { trainerBattlesWon: null, trainerBattlesLost: null, wildBattlesWon: null, wildBattlesLost: null, blackouts: null },
+    hallOfFame: null,
+    usedEncounters: [],
+    saveSlot: null,
+    randomlockeVersion: null,
+    notices: [],
+  };
+}
 
 export type SyncEvent = z.infer<typeof syncEvent>;
 

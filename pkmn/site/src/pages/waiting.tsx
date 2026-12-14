@@ -80,7 +80,7 @@ export function WaitingPage({ player, owed = [], onUploaded }: { player: { id: s
               onUploaded?.();
             }}
             seriesNumber={uploading.number}
-            trainer={{ id: player.id, name: player.name, canUpload: true, progress: null, teams: 0, snapshots: [] }}
+            trainer={{ id: player.id, name: player.name, canUpload: true, progress: null, teams: 0, snapshots: [], live: null }}
             forOther={false}
             milestones={uploading.milestones.map((m) => m.name)}
             onSaved={() => undefined}

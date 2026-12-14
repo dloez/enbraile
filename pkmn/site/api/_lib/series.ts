@@ -14,6 +14,8 @@ import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js
 import { says } from "./i18n.js";
 import { heldOf } from "./settings.js";
 import { buildFor } from "./player-keys.js";
+import { liveOf, stateOf } from "./live.js";
+import { snapshotOfState } from "../../shared/sync.js";
 
 const t = says({
   en: {
@@ -66,6 +68,7 @@ seriesRoutes.get("/:number", async (c) => {
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const chosen = await gameOf(row);
   const [{ rules, rulesEs }] = await db.select({ rules: series.rules, rulesEs: series.rulesEs }).from(series).where(eq(series.id, row.id));
+  const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
   const page: SeriesPage = {
     number: row.number,
     name: row.name,
@@ -77,7 +80,7 @@ seriesRoutes.get("/:number", async (c) => {
     rulesEs,
     settings: await heldOf(row.id),
     milestones: await milestonesOf(row.id),
-    trainers: (await trainersOf(row.id, user)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
+    trainers: (await trainersOf(row.id, user)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id), live: live ? live(trainer.id) : null })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
   };
   return c.json(page);
@@ -133,17 +136,21 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     .orderBy(asc(milestone.position));
   const taken = stored.map((m) => ({ milestone: m.milestone, snapshotId: m.snapshotId !== null && seen(row.id, playerId, m.milestoneId) ? m.snapshotId : null }));
   const asked = c.req.query("snapshot");
-  const chosen = asked === undefined ? taken.findLast((m) => m.snapshotId !== null) : taken.find((m) => m.milestone === asked);
+  const state = row.ingestion === "automatic" ? await stateOf(row.id, playerId) : undefined;
+  const live = asked === undefined && state !== undefined;
+  const chosen = live ? undefined : asked === undefined ? taken.findLast((m) => m.snapshotId !== null) : taken.find((m) => m.milestone === asked);
   if (asked !== undefined && !chosen?.snapshotId) return c.json({ error: t(c).noSnapshotAt(asked) }, 404);
   const [held] = chosen?.snapshotId ? await db.select({ data: snapshot.data, missing: snapshot.missing }).from(snapshot).where(eq(snapshot.id, chosen.snapshotId)) : [];
+  const data = live ? snapshotOfState(state.state) : held?.data;
   const shown = seesSpreads(reader, playerId);
   const page: PcPage = {
     player,
     series: { number: row.number, name: row.name, gameId: row.gameId },
     milestones: taken.map((m) => ({ name: m.milestone, taken: m.snapshotId !== null })),
     milestone: held ? (chosen?.milestone ?? null) : null,
+    live: state ? { syncedAt: state.syncedAt.toISOString(), shown: live } : null,
     snapshotId: held ? (chosen?.snapshotId ?? null) : null,
-    pc: held ? (await import("../../shared/describe.js")).describePc(shown ? held.data : withoutBuild(withoutSpreads(held.data)), !shown, !shown) : null,
+    pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutBuild(withoutSpreads(data)), !shown, !shown) : null,
     missing: held?.missing ?? null,
   };
   return c.json(page);

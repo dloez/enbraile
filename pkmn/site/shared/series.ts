@@ -118,6 +118,8 @@ export const trainerSnapshot = z.object({
 
 export const trainerSources = z.object({ progress: setByHand.nullable() });
 
+export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable() });
+
 export const trainer = z.object({
   id: z.string(),
   name: z.string(),
@@ -125,6 +127,7 @@ export const trainer = z.object({
   progress: z.string().nullable(),
   teams: z.int(),
   snapshots: z.array(trainerSnapshot),
+  live: trainerLive.nullable(),
   sources: trainerSources.optional(),
 });
 
@@ -184,6 +187,8 @@ export type SeriesPage = z.infer<typeof seriesPage>;
 export type OwedSeries = z.infer<typeof owedSeries>;
 
 export type Trainer = z.infer<typeof trainer>;
+
+export type TrainerLive = z.infer<typeof trainerLive>;
 
 export type TrainerSnapshot = z.infer<typeof trainerSnapshot>;
 
