@@ -1,7 +1,7 @@
 import { and, asc, count, eq, getTableColumns, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
-import { type AdminSeries, CHECKLIST_TEXT, startChecklist } from "../../shared/series.js";
+import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
 import { readerOf } from "./reader.js";
@@ -221,6 +221,11 @@ export async function savesSeenBy(reader: Viewer, seriesIds: readonly string[]):
   return (seriesId, owner, milestoneId) => rules.get(seriesId)?.(owner, milestoneId) ?? false;
 }
 
+export function liveSeen(seen: SeenSave, seriesId: string, owner: string, takenAt: readonly string[]): boolean {
+  const latest = takenAt.at(-1);
+  return latest === undefined || seen(seriesId, owner, latest);
+}
+
 export async function leaguesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<(seriesId: string) => boolean> {
   const ids = [...new Set(seriesIds)];
   if (reader.admin || ids.length === 0) return () => true;
@@ -254,7 +259,7 @@ export async function milestonesOf(seriesId: string) {
     .orderBy(asc(milestone.position));
 }
 
-export async function trainersOf(seriesId: string, reader: Viewer) {
+export async function trainersOf(seriesId: string, reader: Viewer, live: ((userId: string) => TrainerLive) | null) {
   const players = await db
     .select({ id: user.id, name: user.name })
     .from(seriesPlayer)
@@ -326,6 +331,7 @@ export async function trainersOf(seriesId: string, reader: Viewer) {
       progress: handProgress ?? snapshots.at(-1)?.milestone ?? null,
       teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
+      live: live && liveSeen(seen, seriesId, player.id, taken.filter((row) => row.userId === player.id).map((row) => row.milestoneId)) ? live(player.id) : null,
       ...(reader.admin ? { sources: { progress: handProgress === null ? null : byHand(own?.progressSetBy ?? null, own?.progressSetAt ?? null) } } : {}),
     };
   });

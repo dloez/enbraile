@@ -161,6 +161,7 @@ The weights come from the simulation of 2026-12-11 ([Competition Format → Deci
 
 - **Every player's whole PC is public,** everything in it, as on the site.
 - **Each player knows their rival before building their team.**
+- **A player's live PC is seen when their latest save is.** The PC the game keeps sending is hidden wherever the saves rule hides that player's saves ([The pkmn Site → Whose saves a reader sees](../../../site/explanation/site.md#snapshots)): from a reader whose own saves are a round behind, and also, once the player has saved at a closed round's gym, until that round's match has a result, and in a closed cup while the player's cup run lasts. An open round or cup adds no hiding of its own.
 
 ## Fair Play
 

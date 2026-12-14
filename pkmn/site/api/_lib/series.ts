@@ -8,7 +8,7 @@ import type { OwedSeries, SeriesBanner, SeriesPage } from "../../shared/series.j
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findShown, gameOf, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findShown, gameOf, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -80,7 +80,7 @@ seriesRoutes.get("/:number", async (c) => {
     rulesEs,
     settings: await heldOf(row.id),
     milestones: await milestonesOf(row.id),
-    trainers: (await trainersOf(row.id, user)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id), live: live ? live(trainer.id) : null })),
+    trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
   };
   return c.json(page);
@@ -136,7 +136,8 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     .orderBy(asc(milestone.position));
   const taken = stored.map((m) => ({ milestone: m.milestone, snapshotId: m.snapshotId !== null && seen(row.id, playerId, m.milestoneId) ? m.snapshotId : null }));
   const asked = c.req.query("snapshot");
-  const state = row.ingestion === "automatic" ? await stateOf(row.id, playerId) : undefined;
+  const takenAt = stored.flatMap((m) => (m.snapshotId === null ? [] : [m.milestoneId]));
+  const state = row.ingestion === "automatic" && liveSeen(seen, row.id, playerId, takenAt) ? await stateOf(row.id, playerId) : undefined;
   const live = asked === undefined && state !== undefined;
   const chosen = live ? undefined : asked === undefined ? taken.findLast((m) => m.snapshotId !== null) : taken.find((m) => m.milestone === asked);
   if (asked !== undefined && !chosen?.snapshotId) return c.json({ error: t(c).noSnapshotAt(asked) }, 404);
