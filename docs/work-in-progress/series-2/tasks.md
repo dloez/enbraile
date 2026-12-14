@@ -26,23 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Settle Rapid Spin's clearing on a hit on a Disguise against Gen 7
-
-From "Play Rapid Spin's clearing and Bide's target on a hit that takes no HP as official Gen 7" (2026-12-14). The package's class 110 clears on a hit that took HP or broke a substitute, and clears nothing on a hit a Disguise took ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), the Rapid Spin and Bide build choice). Showdown's Gen 7 Disguise `onDamage` returns 0, which may still count as a hit, so its `rapidspin` `onAfterHit` may run there; this was not checked against the pinned server.
-
-**Do:**
-- [ ] Read the pinned server's `rapidspin` and `disguise` (and `spreadMoveHit`'s handling of a 0 from `onDamage`) and record in [Changes to Official Data → Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes) whether Rapid Spin clears on a Disguise's hit in Gen 7.
-- [ ] If it does, clear on that hit too, add a `z check abilities` case beside the Rapid Spin ones, and update item 38 and the build choice.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities` if code changes.
-- Human-run: none.
-- Reuse: class 110's `pbEffectAfterHit` in `z_official.rb`.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Enforce the Mega Evolution switch and one of each competitive item
 
 The settings hold `megaEvolution`, `megasPerBattle` and `oneCompetitiveEach`, each `live` ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"), and the rulebook says each setting reaches a running game ([Series 2 Rules → Settings](../../pkmn/series/2/reference/rules.md#settings)); the package enforces the first and the last, and no entry reads them yet.

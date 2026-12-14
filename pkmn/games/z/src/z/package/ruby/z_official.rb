@@ -2493,7 +2493,7 @@ module ZOfficial
     PokeBattle_Move_110.class_eval do
       def pbEffectAfterHit(attacker, opponent, turneffects)
         return if attacker.isFainted?
-        return if turneffects[PBEffects::TotalDamage] <= 0 && !(opponent && opponent.damagestate.substitute)
+        return if turneffects[PBEffects::TotalDamage] <= 0 && !(opponent && opponent.damagestate.calcdamage > 0)
         if attacker.effects[PBEffects::MultiTurn] > 0
           mtattack = PBMoves.getName(attacker.effects[PBEffects::MultiTurnAttack])
           mtuser = @battle.battlers[attacker.effects[PBEffects::MultiTurnUser]]

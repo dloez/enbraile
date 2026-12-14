@@ -7560,16 +7560,21 @@ results["FELL_STINGER"] = [true, false].map do |knocked|
   use.call(made, 0, :FELLSTINGER, 1)
   [knocked, made.battlers[1].isFainted?, made.battlers[0].stages[PBStats::ATTACK]]
 end
-results["RAPID_SPIN"] = [false, true].map do |substitute|
-  spin = steady.call(snorlax, level)
-  spinner = spin.battlers[0]
+results["RAPID_SPIN"] = ["foe", "substitute", "disguise"].map do |setup|
+  disguise = setup == "disguise"
+  spin = steady.call(disguise ? [:SNORLAX, :MIMIKYU, :SNORLAX, :SNORLAX] : snorlax, level)
+  spinner, foe = spin.battlers[0], spin.battlers[1]
   spinner.pbOwnSide.effects[PBEffects::Spikes] = 3
   spinner.effects[PBEffects::LeechSeed] = 1
-  spin.battlers[1].effects[PBEffects::Substitute] = spin.battlers[1].totalhp / 4 if substitute
+  foe.effects[PBEffects::Substitute] = foe.totalhp / 4 if setup == "substitute"
+  if disguise
+    foe.ability = ability.call(:DISGUISE)
+    foe.type1 = foe.type2 = getConst(PBTypes, :NORMAL)
+  end
   use.call(spin, 0, :RAPIDSPIN, 1)
-  [substitute, spinner.stages[PBStats::SPEED], spinner.pbOwnSide.effects[PBEffects::Spikes],
+  [setup, spinner.stages[PBStats::SPEED], spinner.pbOwnSide.effects[PBEffects::Spikes],
    spinner.effects[PBEffects::LeechSeed], lost.call(spin, 1),
-   substitute && spin.battlers[1].effects[PBEffects::Substitute] < spin.battlers[1].totalhp / 4]
+   setup == "substitute" && foe.effects[PBEffects::Substitute] < foe.totalhp / 4, foe.form]
 end
 bide = steady.call(snorlax, level)
 4.times { |index| bide.choices[index] = [0, 0, nil, -1] }
@@ -12113,14 +12118,14 @@ def check_move_stat_source(result: CheckResult, read: dict[str, Any]) -> None:
             f"Fell Stinger {'knocking out' if knocked else 'not knocking out'} its target: fainted {fainted}, "
             f"user's Attack stage {stage} (expected {knocked}, {wanted})",
         )
-    for substitute, speed, spikes, seed, foe_lost, substitute_hit in read["RAPID_SPIN"]:
-        got = [speed, spikes, seed, foe_lost > 0, substitute_hit]
-        wanted = [0, 0, -1, not substitute, substitute]
+    for setup, speed, spikes, seed, foe_lost, substitute_hit, form in read["RAPID_SPIN"]:
+        got = [speed, spikes, seed, foe_lost > 0, substitute_hit, form]
+        wanted = [0, 0, -1, setup == "foe", setup == "substitute", 1 if setup == "disguise" else 0]
         result.expect(
             got == wanted,
-            f"Rapid Spin {'on a substitute' if substitute else 'on the foe'}: user's Speed stage, own Spikes, "
-            f"Leech Seed, foe's HP taken and substitute hit {got} (expected {wanted}, cleared on a "
-            f"substitute's hit too as Showdown's onAfterSubDamage)",
+            f"Rapid Spin on a {setup}: user's Speed stage, own Spikes, Leech Seed, foe's HP taken, substitute "
+            f"hit and foe's form {got} (expected {wanted}, cleared on a substitute's hit as Showdown's "
+            f"onAfterSubDamage and on a Disguise's, whose 0 still runs onAfterHit)",
         )
     after_hit, after_substitute, bider_lost, first_lost, second_lost = read["BIDE"]
     result.expect(
