@@ -86,7 +86,7 @@ const seedState: SyncState = {
   fainted: [],
   trainer: { name: "Red", id: 12345, money: 3000, badges: [true] },
   playTime: 5400,
-  counters: { deaths: 0, captures: 3 },
+  counters: { deaths: 0, shinies: 1, saves: 4, events: 3 },
   wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
 };
 
