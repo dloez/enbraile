@@ -256,7 +256,7 @@ Scoped with the owner on 2026-12-14.
 ### Rivals' PCs
 
 - **Every player's whole PC is public, everything in it, as on the site today, and each player knows their rival before building their team.** _(meeting, 2026-12-10, §9)_ This overrides the poll's lean towards a limited view (3 limited, 2 all, 1 none) and follows the earlier note that watching rivals' PCs is crucial.
-- **Whether rivals see a player's live PC is a setting of the series, open or not,** open by default as the meeting decided; not open, a rival sees only the snapshots the saves rule shows them. _(owner, 2026-12-14)_
+- **A player's live PC is open or hidden as the league's rounds and cup already decide for saves,** not always open: it follows the saves rule ([The pkmn Site → Whose saves a reader sees](../../pkmn/site/explanation/site.md)), so an open round or cup shows it and a closed one hides it from whom it hides that player's saves, and what makes a round or the cup closed is the configuration that already decides it. _(owner, 2026-12-14)_
 
 ### Spirit and Fair Play
 

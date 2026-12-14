@@ -45,22 +45,22 @@ Added by the gardener on 2026-12-14. The state the game sends (`ZSync.sheet_poke
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/shared/sync.ts`, `pkmn/site/shared/snapshot.ts`, `pkmn/site/api/_lib/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 
-## Make rivals' view of the live PC a setting
+## Hide the live PC wherever the saves rule hides a player's saves
 
-The live PC and the live values of the series page's rows are shown to every signed-in reader of an automatic series, with no round or cup hiding (The pkmn Site → Decisions, "A series' live PC and its rows' live values are shown to every signed-in reader"). The owner wants that open or not per series ([Discovery → Rivals' PCs](discovery.md#rivals-pcs), owner, 2026-12-14).
+The live PC and the live values of the series page's rows are shown to every signed-in reader of an automatic series, with no round or cup hiding (The pkmn Site → Decisions, "A series' live PC and its rows' live values are shown to every signed-in reader"; Whose saves a reader sees: "a synced state is no snapshot and is not checked"). The owner wants it open or hidden as the league's rounds and cup already decide for saves, through the configuration that already makes a round or the cup open or closed ([Discovery → Rivals' PCs](discovery.md#rivals-pcs), owner, 2026-12-14). As it stands, a closed round hides a player's later snapshots from their opponent "so moving on does not give the box away", and the live PC gives it away.
 
 **Do:**
-- [ ] Add a switch to the settings' structure (`SETTING_META` and `DEFAULT_SETTINGS` in `pkmn/site/shared/series-settings.ts`), on by default; write the package's file again with `npm run default-settings`; list it in the rulebook's Settings and under Rivals' PCs, with its dated decision in series 2's `competition-format.md`.
-- [ ] With the switch off, the live PC and the rows' live values reach only the player themselves and admins; every other reader sees the latest snapshot the saves rule shows them, as in a manual series. Rewrite site.md's decision and its Live play and The live PC paragraphs to match.
+- [ ] Check the live PC and the rows' live values with the saves rule (`savesSeen` in `pkmn/site/shared/league.ts`, read by `savesSeenBy` in `api/_lib/series-data.ts`) as it checks the player's latest snapshot: where a reader may not see the player's saves past a milestone, they get the latest snapshot they may see instead of the live values, as in a manual series. Where the live state stands relative to the milestones (the latest snapshot's milestone, or what the state's badges reach) is a build decision, recorded in The pkmn Site's Decisions.
+- [ ] Replace site.md's decision that the live PC is shown to every reader, and its Live play, The live PC and Whose saves a reader sees paragraphs, with what holds now; list the live PC in the rulebook's Rivals' PCs as following the same rule.
 
 **Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` with the switch on and off, as the seed's Red, Blue and an admin.
-- Human-run: an admin turns the switch off on the series' settings, and another player no longer sees a rival's live PC.
-- Reuse: the series settings' editor and `settingsFileOf`; the saves rule's check in `api/_lib/series.ts`; `liveOf` in `api/_lib/live.ts`.
-- Neighbors: "Keep the calc and matchups away from rivals in series 2", which adds a setting to the same structure.
-- Forbidden: a value written by hand into `default_settings.json`.
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` as the seed's Red, Blue and an admin, with a closed round whose match has no result hiding Red's live PC from Blue, and an open round showing it.
+- Human-run: in a closed round, a player cannot see their opponent's live PC until their match has a result.
+- Reuse: `savesSeen`, `savesSeenBy`; `liveOf` in `api/_lib/live.ts`; the PC route's fallback to the latest snapshot.
+- Neighbors: the series page's Trainers rows and the PC page.
+- Forbidden: a second visibility rule beside `savesSeen`; a new setting.
 
-**Touches:** `pkmn/site/shared/series-settings.ts`, `pkmn/site/api/_lib/`, `pkmn/site/src/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/index.md`
+**Touches:** `pkmn/site/shared/league.ts`, `pkmn/site/api/_lib/`, `pkmn/site/src/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 
 ## Bring the sync's docs and seed in line with what landed
 
