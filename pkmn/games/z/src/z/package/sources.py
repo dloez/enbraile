@@ -173,6 +173,8 @@ def official_source() -> bytes:
     showdown_moves = [[m["move"], m["showdown"]] for m in data["moves"]]
     lines += ["  ]", f"  SHOWDOWN_MOVES = {ruby_literal(showdown_moves)}"]
     lines += [f"  SHOWDOWN_ABILITIES = {ruby_literal(sorted(data['showdown_abilities'].items()))}"]
+    stone_ids = sorted({(s["stone"], s["showdown"]) for s in data["mega_stones"] if s["showdown"]})
+    lines += [f"  SHOWDOWN_STONES = {ruby_literal([list(row) for row in stone_ids])}"]
     lines += [f"  LEGENDARIES = {ruby_literal(data['legendaries'])}", "end", ""]
     return "\n".join(lines).encode()
 

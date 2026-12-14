@@ -171,7 +171,7 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
     if (set.item) {
       const item = describeItem({ item: toID(set.item), quantity: 1 });
       if (!item.known) left.push(t.unknownItem(name, set.item));
-      else if (itemsLeft(stock.sheet, slots, source, item.id) <= 0) left.push(t.noneLeft(name, item.name));
+      else if (itemsLeft(stock, slots, source, item.id) <= 0) left.push(t.noneLeft(name, item.name));
       else member.item = item.id;
     }
 

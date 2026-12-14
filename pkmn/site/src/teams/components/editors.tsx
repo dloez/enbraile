@@ -7,7 +7,7 @@ import { UnknownMark } from "@/components/marks";
 import { cn } from "@/lib/utils";
 import { currentAbility, displayName, STAT_LABELS, type Ability, type Mon } from "../../../shared/mon";
 import { describeAbility, describeItem } from "../../../shared/describe";
-import { fightItems } from "../../../shared/items";
+import { FIGHT_POCKETS, fightItems } from "../../../shared/items";
 import { ANY_ABILITIES, ANY_ITEMS, memberMon, NATURES, speciesAbilities } from "@/teams/dex";
 import { formatMoney, heldCount, mintsLeft, moneyLeft, naturePrice, ownMon, ownOf, setasLeft, type Member, type Slots, type Stocks } from "@/teams/team";
 import type { Sheet } from "@/teams/schema";
@@ -143,7 +143,8 @@ export function ItemEditor({ sheet, slots, stocks, slot, owner, back, onBack, on
   const name = displayName(mon);
   const own = ownOf(member);
   const free = own === null;
-  const items = useMemo(() => (free ? ANY_ITEMS : fightItems(sheet.items).map(describeItem).filter((i) => i.known)), [sheet, free]);
+  const pockets = own ? stocks.get(own.source)?.pockets : undefined;
+  const items = useMemo(() => (free ? ANY_ITEMS : fightItems(sheet.items, pockets ?? FIGHT_POCKETS).map(describeItem).filter((i) => i.known)), [sheet, pockets, free]);
   const holding = member.item ? items.find((i) => i.id === member.item) : undefined;
   const [pocket, setPocket] = useState<PocketId>(holding?.pocket ?? "items");
   const [query, setQuery] = useState("");

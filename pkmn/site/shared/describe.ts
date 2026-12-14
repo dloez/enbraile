@@ -237,11 +237,16 @@ function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHi
   return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden, buildHidden)]));
 }
 
-export function describePc(sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] }, spreadHidden = false, buildHidden = false): PcView {
+export function describePc(
+  sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] },
+  pockets: readonly number[],
+  spreadHidden = false,
+  buildHidden = false,
+): PcView {
   const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden, buildHidden));
   return packPc(
     [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden, buildHidden)],
-    fightItems(sheet.items).map(describeItem),
+    fightItems(sheet.items, pockets).map(describeItem),
     sheet.tms.map(describeTm),
     setasOf(sheet.items),
     sheet.trainer?.money ?? null,

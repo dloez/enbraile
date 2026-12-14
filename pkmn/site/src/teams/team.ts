@@ -3,7 +3,7 @@ import { locale } from "../../shared/i18n";
 import { fightItems, setasOf } from "../../shared/items";
 import type { Sheet } from "@/teams/schema";
 import { FREE_LEVEL, FREE_NATURE, isFree, MAX_IV, MOVE_SLOTS, type FreeMember, type OwnMember, type ShownMember, type ShownSlots } from "../../shared/team";
-import { ownMon, type Stocks } from "../../shared/member-mon";
+import { ownMon, type Stock, type Stocks } from "../../shared/member-mon";
 
 export { emptySlots, isFree, lastFilled, spreadShown, MAX_TEAM_SIZE, MOVE_SLOTS, nextTeamName, PICK_SIZE, resized, TEAM_SIZE, TEAM_SIZES } from "../../shared/team";
 
@@ -102,18 +102,18 @@ export function heldCount(slots: Slots, source: string, item: string, except?: n
   return slots.filter((member, slot) => slot !== except && ownOf(member)?.source === source && member?.item === item).length;
 }
 
-export function quantityOf(sheet: Sheet, item: string): number {
-  return fightItems(sheet.items).find((entry) => entry.item === item)?.quantity ?? 0;
+export function quantityOf(stock: Stock, item: string): number {
+  return fightItems(stock.sheet.items, stock.pockets).find((entry) => entry.item === item)?.quantity ?? 0;
 }
 
-export function itemsLeft(sheet: Sheet, slots: Slots, source: string, item: string, except?: number): number {
-  return quantityOf(sheet, item) - heldCount(slots, source, item, except);
+export function itemsLeft(stock: Stock, slots: Slots, source: string, item: string, except?: number): number {
+  return quantityOf(stock, item) - heldCount(slots, source, item, except);
 }
 
-export function giveItem(sheet: Sheet, slots: Slots, slot: number, item: string): Slots | null {
+export function giveItem(stock: Stock | undefined, slots: Slots, slot: number, item: string): Slots | null {
   const member = slots[slot];
   if (!member) return null;
-  if (!isFree(member) && itemsLeft(sheet, slots, member.source, item, slot) <= 0) return null;
+  if (!isFree(member) && (!stock || itemsLeft(stock, slots, member.source, item, slot) <= 0)) return null;
   return change(slots, slot, (member) => ({ ...member, item }));
 }
 

@@ -27,6 +27,7 @@ import {
   type TeamWait,
 } from "../../shared/team.js";
 import { DEFAULT_COSTS } from "../../shared/games.js";
+import { fightPocketsOf } from "../../shared/items.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
@@ -614,6 +615,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
       missing: snapshot.missing,
       abilitySetas: game.abilitySetas,
       mintPrice: game.mintPrice,
+      baseBuild: game.baseBuild,
     })
     .from(teamSource)
     .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
@@ -658,6 +660,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         snapshot: shown ? data : withoutBuild(withoutSpreads(data), members),
         missing: s.missing,
         costs: s.abilitySetas === null || s.mintPrice === null ? DEFAULT_COSTS : { abilitySetas: s.abilitySetas, mintPrice: s.mintPrice },
+        fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
         buildsShown: shown ? null : [...members],
       };

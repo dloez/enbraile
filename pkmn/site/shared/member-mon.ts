@@ -13,6 +13,7 @@ export interface Stock {
   money: number | null;
   mints: ReadonlyMap<string, number>;
   costs: GameCosts;
+  pockets: readonly number[];
 }
 
 export type Stocks = ReadonlyMap<string, Stock>;
@@ -35,6 +36,7 @@ export function stockOf(source: TeamSource): Stock {
     money: source.snapshot.trainer.money,
     mints: mintsOf(source),
     costs: source.costs ?? DEFAULT_COSTS,
+    pockets: source.fightPockets,
   };
 }
 

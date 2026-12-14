@@ -156,6 +156,7 @@ export const teamSource = teamSourceRow.extend({
   snapshot: snapshotSchema,
   missing: exportReport.nullable(),
   costs: gameCosts,
+  fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),
   buildsShown: z.array(z.int()).nullable(),
 });

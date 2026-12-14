@@ -1839,6 +1839,8 @@ SYNC_HMAC_VECTOR = (
 )
 SYNC_FULL_PC = 30 * 30
 SYNC_ITEMS = (("LEFTOVERS", "leftovers"), ("TM01", None), ("TM02", None), ("TM03", None))
+SYNC_BAG_STONE = "GENGARITA"
+SYNC_STONE_POCKET = 6
 SHOWDOWN_ID = re.compile(r"^[a-z0-9]+$")
 SYNC_MOST_BYTES = 4 * 1024 * 1024
 
@@ -14680,6 +14682,15 @@ def check_sync_sheet(result: CheckResult, held: dict[str, Any]) -> None:
                 items.get(item) == showdown,
                 f"the bag's {item} with Showdown id {items.get(item)}",
             )
+    want = {row["stone"]: row["showdown"] for row in official_data()["mega_stones"]}
+    stone = next((e for e in held.get("items", []) if e["item"] == SYNC_BAG_STONE), {})
+    result.expect(
+        bool(want.get(SYNC_BAG_STONE))
+        and stone.get("showdown") == want[SYNC_BAG_STONE]
+        and stone.get("pocket") == SYNC_STONE_POCKET,
+        f"the bag's {SYNC_BAG_STONE} in pocket {stone.get('pocket')} with Showdown id"
+        f" {stone.get('showdown')}, the data file's {want.get(SYNC_BAG_STONE)}",
+    )
 
 
 def check_sync_rolls(session: Session, result: CheckResult, held: dict[str, Any]) -> None:
@@ -14707,7 +14718,8 @@ def check_sync(session: Session, result: CheckResult) -> None:
     check_sync_signing(session, result)
     try:
         _, _, random_tms = eval_json(
-            session, SYNC_SETUP_SOURCE % ruby_list([name for name, _ in SYNC_ITEMS])
+            session,
+            SYNC_SETUP_SOURCE % ruby_list([*(name for name, _ in SYNC_ITEMS), SYNC_BAG_STONE]),
         )
         result.expect(random_tms is True, f"random TM compatibility on: {random_tms}")
         started = time.time()

@@ -262,6 +262,11 @@ try {
     @ability_ids[ability]
   end
 
+  def self.stone_id(item)
+    @stone_ids ||= showdown_table(PBItems, ZOfficialData::SHOWDOWN_STONES)
+    @stone_ids[item]
+  end
+
   def self.move_ids(moves)
     found = []
     moves.each do |move|
@@ -353,7 +358,7 @@ try {
         if move
           tms.push("item" => constant(PBItems, item), "move" => move_id(move)) if move_id(move)
         else
-          items.push("item" => constant(PBItems, item), "showdown" => nil, "pocket" => index, "quantity" => quantity)
+          items.push("item" => constant(PBItems, item), "showdown" => stone_id(item), "pocket" => index, "quantity" => quantity)
         end
       end
     end

@@ -96,7 +96,7 @@ The values above are illustrative; `bag` always holds all eight pockets.
 | `pocket` | integer or null | Its pocket in `items.dat`, 1 to 8 as in [`bag[]`](#bag); null for an old export's item the site's data does not know |
 | `quantity` | integer | The bag's quantity, plus 1 for each Pokémon holding it, permafainted ones included, plus the PC item storage's |
 
-Every pocket goes in, TMs and HMs too. The PC's bag and the team builder use only the fight items: those with a Showdown ID in pocket 1 (Objetos) or 5 (Bayas), the Mini Seta (`TINYMUSHROOM`) aside, which they count apart (`fightItems` and `setasOf` in `shared/items.ts`).
+Every pocket goes in, TMs and HMs too. The PC's bag and the team builder use only the fight items: those with a Showdown ID in pocket 1 (Objetos) or 5 (Bayas), and in a Pokémon Z game's snapshot in pocket 6 (Megapiedras) too ([The pkmn Site → Decisions](../explanation/site.md#decisions)), the Mini Seta (`TINYMUSHROOM`) aside, which they count apart (`fightItems` and `setasOf` in `shared/items.ts`).
 
 ## `tms[]`
 

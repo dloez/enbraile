@@ -87,7 +87,7 @@ export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedS
   }
   if (set.item) {
     const item = describeItem({ item: set.item, quantity: 1 });
-    if (itemsLeft(stock.sheet, next, member.source, set.item, slot) > 0) built.item = set.item;
+    if (itemsLeft(stock, next, member.source, set.item, slot) > 0) built.item = set.item;
     else left.push(t.noneLeft(name, item.name));
   }
   next[slot] = built;

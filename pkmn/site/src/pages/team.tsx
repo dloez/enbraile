@@ -600,7 +600,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           back={backLabel(panel)}
           onBack={back}
           onGive={(item) => {
-            save(giveItem(sheet, slots, panel.slot, item));
+            save(giveItem(own, slots, panel.slot, item));
             back();
           }}
           onTake={() => {

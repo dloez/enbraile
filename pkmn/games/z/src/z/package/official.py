@@ -171,7 +171,11 @@ const kingsRock = dex.moves
   )
   .map((entry) => ({name: entry.name, gen: entry.gen}));
 const abilities = dex.abilities.all().filter((entry) => entry.num > 0).map((entry) => ({name: entry.name, num: entry.num}));
-process.stdout.write(JSON.stringify({species, moves, abilities, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
+const megaStones = dex.items
+  .all()
+  .filter((entry) => entry.megaStone)
+  .map((entry) => ({id: entry.id, species: Object.keys(entry.megaStone).map((name) => dex.species.get(name).baseSpecies)}));
+process.stdout.write(JSON.stringify({species, moves, abilities, megaStones, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -1513,7 +1517,12 @@ def build_mega_stones(
     resolved = resolve_names(official, "item_names", "item_id", z_items, STONE_ALIASES)
     givers = mega_handlers(scripts)
     official_species = {entry["species"] for entry in species}
+    showdown_stones = {
+        found["id"]: {showdown_id(name) for name in found["species"]}
+        for found in read_showdown([])["megaStones"]
+    }
     unresolved: list[str] = []
+    lacked: list[str] = []
     stones: list[dict[str, Any]] = []
     for item_id, identifier in official.items():
         symbol = resolved[item_id]
@@ -1527,14 +1536,26 @@ def build_mega_stones(
         if symbol not in givers:
             unresolved.append(f"stone {identifier}: Z's {symbol} gives no Mega form")
             continue
+        showdown: str | None = showdown_id(identifier)
+        if showdown not in showdown_stones:
+            lacked.append(symbol)
+            showdown = None
         for name, form in sorted(givers[symbol]):
-            if name in official_species:
-                stones.append({"stone": symbol, "species": name, "form": form})
+            if name not in official_species:
+                continue
+            if showdown is not None and showdown_id(name) not in showdown_stones[showdown]:
+                unresolved.append(
+                    f"stone {identifier}: @pkmn/dex gives {showdown} to another species"
+                )
+                continue
+            stones.append({"stone": symbol, "species": name, "form": form, "showdown": showdown})
     if unresolved:
         raise OfficialDataError(f"unresolved: {'; '.join(unresolved)}")
     stones.sort(key=lambda entry: (entry["species"], entry["form"]))
     held = {entry["species"] for entry in stones}
     report(f"{len(stones)} official Mega Stones Z holds for {len(held)} Gen 1-7 species")
+    if lacked:
+        report(f"Mega Stones @pkmn/dex lacks, with no Showdown id: {', '.join(sorted(lacked))}")
     return stones
 
 
