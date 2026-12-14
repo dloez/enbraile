@@ -15112,6 +15112,128 @@ def check_site_settings(session: Session, result: CheckResult) -> None:
         )
 
 
+OLD_SETTINGS_UPLOAD = "ZSync.instance_variable_set(:@due, true)\nZSync.uploads"
+
+
+def site_versions() -> sqlite3.Row:
+    rows = site_rows(
+        "select p.settings_version, p.answered_version, p.old_settings_at, p.synced_at"
+        ' from player_state p join series s on s.id = p.series_id join "user" u on u.id = p.user_id'
+        " where s.number = ? and u.name = ?",
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    if not rows:
+        raise CheckError(f"no state of {SYNC_PLAYER} in the local site's Series {SYNC_SERIES}")
+    return rows[0]
+
+
+def old_settings_upload(session: Session) -> dict[str, Any]:
+    uploads = eval_json(session, OLD_SETTINGS_UPLOAD)
+    return wait_for_sync(
+        session, lambda s: s["uploads"] > uploads and not s["busy"], SYNC_WAIT_SECONDS
+    )
+
+
+def versions_text(row: sqlite3.Row) -> str:
+    return (
+        f"running {row['settings_version']}, answered {row['answered_version']},"
+        f" flagged since {row['old_settings_at']}"
+    )
+
+
+def check_old_settings(session: Session, result: CheckResult) -> None:
+    before = site_versions()
+    check_sync_ready(session, result)
+    added = None
+    try:
+        series_id, version, settings = site_settings_held()
+        eval_json(session, f'ZAutosave.event("{SITE_SETTINGS_SAVE}")')
+        first = wait_for_settings(
+            session, lambda s: s["version"] == version and not s["busy"], SYNC_WAIT_SECONDS
+        )
+        if first["version"] != version:
+            raise CheckError(f"the site's version {version} never reached the game: {first}")
+        old_settings_upload(session)
+        level = site_versions()
+        result.expect(
+            level["settings_version"] == version
+            and level["answered_version"] == version
+            and level["old_settings_at"] is None,
+            f"on the site's version {version}: {versions_text(level)}",
+        )
+        added = version + 1
+        site_write(
+            "insert into series_settings (series_id, version, settings) values (?, ?, ?)",
+            series_id,
+            added,
+            json.dumps(settings),
+        )
+        eval_json(session, "$game_temp.in_battle = true")
+        told = old_settings_upload(session)
+        row = site_versions()
+        result.expect(
+            (told["answer"] or {}).get("settings") == added
+            and row["settings_version"] == version
+            and row["answered_version"] == added
+            and row["old_settings_at"] is None,
+            f"version {added} written, an upload on {version} before any answer named it is not"
+            f" flagged: answered {told['answer']}, {versions_text(row)}",
+        )
+        held = wait_for_settings(
+            session, lambda s: s["pending"] == added and not s["busy"], SITE_SETTINGS_FETCH_SECONDS
+        )
+        result.see(f"held in a battle: version {held['version']} in use, {held['pending']} pending")
+        pushed = old_settings_upload(session)
+        flagged = site_versions()
+        result.expect(
+            pushed["uploads"] == told["uploads"] + 1
+            and pushed["failures"] == told["failures"]
+            and (pushed["answer"] or {}).get("settings") == added
+            and flagged["synced_at"] > row["synced_at"]
+            and flagged["settings_version"] == version
+            and flagged["old_settings_at"] is not None,
+            f"an upload on {version} after the answer named {added} is accepted (answered"
+            f" {pushed['answer']}, synced at {flagged['synced_at']}) and flags the player:"
+            f" {versions_text(flagged)}",
+        )
+        eval_json(session, "$game_temp.in_battle = false")
+        done = wait_for_settings(session, lambda s: s["version"] == added, SYNC_WAIT_SECONDS)
+        old_settings_upload(session)
+        cleared = site_versions()
+        result.expect(
+            done["version"] == added
+            and cleared["settings_version"] == added
+            and cleared["old_settings_at"] is None,
+            f"version {added} applied in game ({done['version']}), the next upload clears the flag:"
+            f" {versions_text(cleared)}",
+        )
+    finally:
+        if added is not None:
+            site_write(
+                "delete from series_settings where version = ? and series_id ="
+                " (select id from series where number = ?)",
+                added,
+                SYNC_SERIES,
+            )
+        site_write(
+            "update player_state set settings_version = ?, answered_version = ?,"
+            " old_settings_at = ? where series_id = (select id from series where number = ?)"
+            ' and user_id = (select id from "user" where name = ?)',
+            before["settings_version"],
+            before["answered_version"],
+            before["old_settings_at"],
+            SYNC_SERIES,
+            SYNC_PLAYER,
+        )
+        eval_json(session, SITE_SETTINGS_TRAINERS_PUT_BACK)
+        sync_player_file(session, None)
+        result.see(
+            f"the site's version {added} deleted, {SYNC_PLAYER}'s versions and flag put back,"
+            f" the battle flag, {PLAYER_FILE} and the package's settings put back"
+        )
+
+
 STRONG_SOURCE = """
 r = {}
 said = []
@@ -17471,6 +17593,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "sprites": check_sprites,
     "sync": check_sync,
     "site-settings": check_site_settings,
+    "old-settings": check_old_settings,
 }
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { AdminDeathsFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesListFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
+import { AdminDeathsFrame, AdminGameFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesListFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
 
 function lazyPage(load: () => Promise<ComponentType>, Frame: ComponentType) {
   let loaded: ComponentType | null = null;
@@ -34,5 +34,6 @@ export const adminHomePage = lazyPage(() => import("@/pages/admin").then((m) => 
 export const adminSeriesListPage = lazyPage(() => import("@/pages/admin-series-list").then((m) => m.AdminSeriesListPage), AdminSeriesListFrame);
 export const adminSeriesPage = lazyPage(() => import("@/pages/admin-series").then((m) => m.AdminSeriesPage), AdminSeriesFrame);
 export const adminDeathsPage = lazyPage(() => import("@/pages/admin-deaths").then((m) => m.AdminDeathsPage), AdminDeathsFrame);
+export const adminGamePage = lazyPage(() => import("@/pages/admin-game").then((m) => m.AdminGamePage), AdminGameFrame);
 export const adminPlayersPage = lazyPage(() => import("@/pages/admin-players").then((m) => m.AdminPlayersPage), AdminPlayersFrame);
 export const adminGamesPage = lazyPage(() => import("@/pages/admin-games").then((m) => m.AdminGamesPage), AdminGamesFrame);

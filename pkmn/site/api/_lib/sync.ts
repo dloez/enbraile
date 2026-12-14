@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { feedEvent } from "../../shared/feed.js";
 import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncAnswer, syncUpload, withItemIds } from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
-import { playerKey, playerState, series, seriesEvent } from "./schema.js";
+import { playerKey, playerState, series, seriesEvent, seriesSettings } from "./schema.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
@@ -52,6 +52,12 @@ async function heldKey(keyId: string) {
     .innerJoin(series, eq(series.id, playerKey.seriesId))
     .where(and(eq(playerKey.id, keyId), isNull(playerKey.revokedAt)));
   return key ?? null;
+}
+
+function oldSettingsOf(running: number, current: number | null, answered: number | null, since: Date | null, now: Date): Date | null {
+  if (current === null || running >= current) return null;
+  if (answered !== null && running < answered) return since ?? now;
+  return since;
 }
 
 function heldAt(seconds: number, now: number): Date {
@@ -102,26 +108,30 @@ sync.post("/:number/sync", async (c) => {
   });
   const stateAt = heldAt(upload.data.at, now);
   const sentLast = upload.data.events.at(-1)?.id ?? null;
-  const last = write((tx) => {
+  const running = upload.data.settings;
+  const answer = write((tx) => {
     for (const row of rows) tx.insert(seriesEvent).values(row).onConflictDoNothing({ target: seriesEvent.id }).run();
+    const current =
+      tx.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, key.seriesId)).orderBy(desc(seriesSettings.version)).limit(1).get()?.version ?? null;
     const held = tx
-      .select({ stateAt: playerState.stateAt, lastEvent: playerState.lastEvent })
+      .select({ stateAt: playerState.stateAt, lastEvent: playerState.lastEvent, answeredVersion: playerState.answeredVersion, oldSettingsAt: playerState.oldSettingsAt })
       .from(playerState)
       .where(and(eq(playerState.seriesId, key.seriesId), eq(playerState.userId, key.userId)))
       .get();
     const lastEvent = sentLast ?? held?.lastEvent ?? null;
     const newer = !held || stateAt.getTime() >= held.stateAt.getTime();
+    const oldSettingsAt = oldSettingsOf(running, current, held?.answeredVersion ?? null, held?.oldSettingsAt ?? null, new Date(now));
+    const versions = { settingsVersion: running, answeredVersion: current, oldSettingsAt };
     tx.insert(playerState)
-      .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now) })
+      .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now), ...versions })
       .onConflictDoUpdate({
         target: [playerState.seriesId, playerState.userId],
-        set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now) } : { lastEvent, syncedAt: new Date(now) },
+        set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now), ...versions } : { lastEvent, syncedAt: new Date(now), ...versions },
       })
       .run();
-    return lastEvent;
+    return { last: lastEvent, refused, settings: current } satisfies SyncAnswer;
   });
-  const held = await heldOf(key.seriesId);
-  return c.json({ last, refused, settings: held?.version ?? null } satisfies SyncAnswer);
+  return c.json(answer);
 });
 
 sync.get("/:number/sync/settings", async (c) => {

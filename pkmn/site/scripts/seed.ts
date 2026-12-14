@@ -809,10 +809,10 @@ async function seedTheBuildSeries(): Promise<string | null> {
     tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
     tx.insert(seriesSettings).values([1, 2].map((version) => ({ seriesId: id, version, settings: DEFAULT_SETTINGS, changedBy: null }))).run();
     tx.insert(playerKey).values({ id: buildSeries.keyId, seriesId: id, userId: keyed.id, secret: `seed-key-${keyed.name.toLowerCase()}` }).run();
-    tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now }).run();
+    tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, settingsVersion: 1, answeredVersion: 2, oldSettingsAt: now }).run();
   });
   await putObject(`${extrasPrefix(id, extra.id)}${buildSeries.extra.path}`, Buffer.from(buildSeries.extra.text), "text/plain");
-  return `${buildSeries.name} finished on ${seedZGame.name}, sent by the game, with ${buildSeries.players.join(" and ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
+  return `${buildSeries.name} finished on ${seedZGame.name}, sent by the game, with ${buildSeries.players.join(" and ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
 }
 
 async function seedTheSettings(): Promise<string | null> {

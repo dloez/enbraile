@@ -254,6 +254,16 @@ export function AdminGamesFrame() {
   );
 }
 
+export function AdminGameFrame() {
+  return (
+    <main className={adminPage}>
+      <AdminNav />
+      <Placeholder className="h-40 rounded-2xl" />
+      <Placeholder className="h-72 rounded-2xl" />
+    </main>
+  );
+}
+
 export function AdminDeathsFrame() {
   return (
     <main className={adminPage}>

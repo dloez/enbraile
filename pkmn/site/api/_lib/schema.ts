@@ -174,6 +174,9 @@ export const playerState = sqliteTable(
     stateAt: stamp("state_at").notNull(),
     lastEvent: text("last_event"),
     syncedAt: stamp("synced_at").notNull(),
+    settingsVersion: integer("settings_version"),
+    answeredVersion: integer("answered_version"),
+    oldSettingsAt: stamp("old_settings_at"),
   },
   (table) => [
     primaryKey({ columns: [table.seriesId, table.userId] }),

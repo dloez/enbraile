@@ -1,0 +1,257 @@
+import { Link, useParams } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useState } from "react";
+import { knownSpriteOfName } from "@/analysis/sprite";
+import { AdminNav } from "@/components/admin-nav";
+import { adminPage, AdminGameFrame } from "@/components/page-frames";
+import { MonSprite } from "@/components/pc/mon-sprite";
+import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { api } from "@/lib/api";
+import { setAt } from "@/lib/admin-format";
+import { money, playTime, syncedAgo } from "@/lib/records";
+import { cn } from "@/lib/utils";
+import { messages } from "../../shared/i18n";
+import { type AdminGame, adminGame, type GameFlag } from "../../shared/sync";
+
+const t = messages({
+  en: {
+    failed: "Something went wrong",
+    title: (name: string, series: string) => `${name}'s game in ${series}`,
+    game: "Game",
+    neverSynced: "This player's game has not synced yet.",
+    lastSync: "Last sync",
+    stateAt: "State written",
+    settings: "Settings",
+    version: (n: number | null) => (n === null ? "—" : `v${n}`),
+    of: (current: number | null) => (current === null ? "The series holds no settings" : `Current v${current}`),
+    answered: (n: number | null) => (n === null ? "No version answered yet" : `Last answer named v${n}`),
+    lastEvent: "Last event",
+    flags: "Flags",
+    noFlags: "No flags",
+    oldSettings: "Uploads on old settings",
+    oldSettingsNote: (running: number, current: number, since: string) => `Runs v${running}, current v${current} · since ${since}`,
+    state: "State",
+    trainer: "Trainer",
+    money: "Money",
+    badges: "Badges",
+    time: "Play time",
+    living: "Living",
+    fainted: "Fainted",
+    items: "Items",
+    party: "Party",
+    emptyParty: "No living Pokémon in the party",
+    lv: (n: number | null) => (n === null ? "" : `Lv ${n}`),
+    counters: "The game's own counters",
+    livePc: "Live PC",
+    deaths: "Deaths",
+  },
+  es: {
+    failed: "Algo ha fallado",
+    title: (name: string, series: string) => `Partida de ${name} en ${series}`,
+    game: "Partida",
+    neverSynced: "La partida de este jugador aún no se ha sincronizado.",
+    lastSync: "Última sincronización",
+    stateAt: "Estado escrito",
+    settings: "Ajustes",
+    version: (n: number | null) => (n === null ? "—" : `v${n}`),
+    of: (current: number | null) => (current === null ? "La serie no tiene ajustes" : `Actual v${current}`),
+    answered: (n: number | null) => (n === null ? "Aún no se ha respondido ninguna versión" : `La última respuesta dio la v${n}`),
+    lastEvent: "Último evento",
+    flags: "Avisos",
+    noFlags: "Sin avisos",
+    oldSettings: "Sube con ajustes antiguos",
+    oldSettingsNote: (running: number, current: number, since: string) => `Juega con la v${running}, la actual es la v${current} · desde el ${since}`,
+    state: "Estado",
+    trainer: "Entrenador",
+    money: "Dinero",
+    badges: "Medallas",
+    time: "Tiempo de juego",
+    living: "Vivos",
+    fainted: "Caídos",
+    items: "Objetos",
+    party: "Equipo",
+    emptyParty: "No hay Pokémon vivos en el equipo",
+    lv: (n: number | null) => (n === null ? "" : `Nv ${n}`),
+    counters: "Contadores del propio juego",
+    livePc: "PC en directo",
+    deaths: "Muertes",
+  },
+});
+
+const sectionClass = "flex flex-col gap-3 rounded-2xl border-3 bg-card p-4 sm:px-5.5 sm:py-5";
+
+const headingClass = "m-0 font-heading text-3xl leading-none font-normal sm:text-[2.125rem]";
+
+const linkClass = "font-heading text-xl text-primary no-underline hover:underline";
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : t.failed;
+}
+
+function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border-2 border-cell bg-box px-3 py-2">
+      <dt className="font-heading text-lg leading-none text-muted-foreground">{label}</dt>
+      <dd className={cn("m-0 truncate font-heading text-2xl leading-tight text-white tabular-nums", className)}>{children}</dd>
+    </div>
+  );
+}
+
+function Flag({ flag }: { flag: GameFlag }) {
+  return (
+    <li className="flex flex-col gap-0.5 rounded-xl border-2 border-destructive bg-box px-3.5 py-2.5">
+      <span className="font-heading text-2xl leading-none text-destructive">{t.oldSettings}</span>
+      <span className="text-[0.8125rem] font-bold text-muted-foreground">{t.oldSettingsNote(flag.running, flag.current, setAt(flag.since))}</span>
+    </li>
+  );
+}
+
+function GameSection({ loaded }: { loaded: AdminGame }) {
+  const game = loaded.game;
+  if (!game) return <p className="m-0 text-sm text-muted-foreground">{t.neverSynced}</p>;
+  const behind = loaded.current !== null && (game.settings === null || game.settings < loaded.current);
+  return (
+    <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <Fact label={t.lastSync}>
+        <time dateTime={game.syncedAt} title={setAt(game.syncedAt)}>
+          {syncedAgo(game.syncedAt)}
+        </time>
+      </Fact>
+      <Fact label={t.stateAt}>
+        <time dateTime={game.stateAt}>{setAt(game.stateAt)}</time>
+      </Fact>
+      <Fact label={t.settings} className={behind ? "text-destructive" : "text-stat-up"}>
+        {t.version(game.settings)}
+        <span className="ml-2 font-sans text-[0.8125rem] font-bold text-muted-foreground">{t.of(loaded.current)}</span>
+      </Fact>
+      <Fact label={t.lastEvent}>{game.lastEvent ?? "—"}</Fact>
+      <p className="m-0 text-[0.8125rem] text-subtle sm:col-span-2 lg:col-span-4">{t.answered(game.answered)}</p>
+    </dl>
+  );
+}
+
+function StateSection({ game }: { game: NonNullable<AdminGame["game"]> }) {
+  const { state } = game;
+  const counters = Object.entries(state.counters);
+  return (
+    <>
+      <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <Fact label={t.trainer}>{state.trainer.name ?? "—"}</Fact>
+        <Fact label={t.money}>{money(state.trainer.money)}</Fact>
+        <Fact label={t.badges}>
+          {state.trainer.badges.filter(Boolean).length}/{state.trainer.badges.length}
+        </Fact>
+        <Fact label={t.time}>{playTime(state.playTime)}</Fact>
+        <Fact label={t.living}>{state.living}</Fact>
+        <Fact label={t.fainted}>{state.fainted}</Fact>
+        <Fact label={t.items}>{state.items}</Fact>
+      </dl>
+      <h3 className="m-0 font-heading text-2xl font-normal text-muted-foreground">{t.party}</h3>
+      {state.party.length === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">{t.emptyParty}</p>
+      ) : (
+        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-6">
+          {state.party.map((mon, index) => (
+            <li key={index} className="flex min-w-0 items-center gap-2 rounded-xl border-2 border-cell bg-box p-2">
+              <MonSprite mon={{ sprite: knownSpriteOfName(mon.species) }} className="size-12 flex-none" />
+              <span className="flex min-w-0 flex-col">
+                <span className={cn("truncate font-heading text-xl leading-tight", mon.shiny && "text-warning")}>{mon.nickname ?? mon.species}</span>
+                <span className="truncate text-xs font-bold text-muted-foreground">
+                  {mon.species} {t.lv(mon.level)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {counters.length > 0 && (
+        <p className="m-0 text-[0.8125rem] text-subtle">
+          {t.counters}: {counters.map(([name, value]) => `${name} ${value}`).join(" · ")}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function AdminGamePage() {
+  const { id, player } = useParams({ from: "/admin/series/$id/players/$player" });
+  const path = `/admin/series/${encodeURIComponent(id)}/players/${encodeURIComponent(player)}/game`;
+  const [loaded, setLoaded] = useState<AdminGame | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoaded(null);
+    setError(null);
+    api(path, adminGame).then(setLoaded, (caught: unknown) => setError(message(caught)));
+  }, [path]);
+
+  if (!loaded && error) {
+    return (
+      <main className={adminPage}>
+        <AdminNav />
+        <p role="alert" className="m-0 text-destructive">
+          {error}
+        </p>
+      </main>
+    );
+  }
+  if (!loaded) return <AdminGameFrame />;
+  return (
+    <main className={adminPage}>
+      <h1 className="sr-only">{t.title(loaded.player.name, loaded.series.name)}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4.5">
+        <AdminNav />
+        <span className="min-w-0 truncate font-heading text-2xl text-white max-sm:hidden sm:text-[1.625rem]">
+          <span aria-hidden="true" className="mr-4 text-faint">
+            ›
+          </span>
+          <Link to="/admin/series/$id" params={{ id: loaded.series.id }} className="text-white no-underline hover:text-primary">
+            {loaded.series.name}
+          </Link>
+          <span aria-hidden="true" className="mx-4 text-faint">
+            ›
+          </span>
+          {loaded.player.name}
+        </span>
+      </div>
+      <section aria-labelledby="game-title" className={sectionClass}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <PlayerBadge name={loaded.player.name} colour={playerColour(loaded.player.name)} size="xs" />
+          <h2 id="game-title" className={cn(headingClass, "flex-1")}>
+            {t.game}
+          </h2>
+          {loaded.game && (
+            <Link to="/players/$player/series/$number/pc" params={{ player: loaded.player.id, number: String(loaded.series.number) }} className={linkClass}>
+              {t.livePc}
+            </Link>
+          )}
+          <Link to="/admin/series/$id/players/$player/deaths" params={{ id: loaded.series.id, player: loaded.player.id }} className={linkClass}>
+            {t.deaths}
+          </Link>
+        </div>
+        <GameSection loaded={loaded} />
+      </section>
+      <section aria-labelledby="flags-title" className={sectionClass}>
+        <h2 id="flags-title" className={headingClass}>
+          {t.flags}
+        </h2>
+        {loaded.flags.length === 0 ? (
+          <div className="flex min-h-15 items-center justify-center rounded-xl border-3 border-dashed font-heading text-2xl text-muted-foreground sm:min-h-18 sm:text-[1.625rem]">{t.noFlags}</div>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {loaded.flags.map((flag) => (
+              <Flag key={flag.kind} flag={flag} />
+            ))}
+          </ul>
+        )}
+      </section>
+      {loaded.game && (
+        <section aria-labelledby="state-title" className={sectionClass}>
+          <h2 id="state-title" className={headingClass}>
+            {t.state}
+          </h2>
+          <StateSection game={loaded.game} />
+        </section>
+      )}
+    </main>
+  );
+}

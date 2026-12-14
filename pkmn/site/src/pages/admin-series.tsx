@@ -57,6 +57,7 @@ const t = messages({
     arrive: "Snapshots arrive",
     scene: "Scene",
     players: "Players",
+    gamesOf: "Each player's game, its state, settings and flags:",
     deathsOf: "Deaths, to mark one as not counting:",
     of: (picked: number, all: number) => `${picked} of ${all}`,
     nobodyAllowed: "Nobody is allowed yet",
@@ -120,6 +121,7 @@ const t = messages({
     arrive: "Las capturas llegan",
     scene: "Escena",
     players: "Jugadores",
+    gamesOf: "La partida de cada jugador, su estado, ajustes y avisos:",
     deathsOf: "Muertes, para marcar una como que no cuenta:",
     of: (picked: number, all: number) => `${picked} de ${all}`,
     nobodyAllowed: "Aún no hay nadie admitido",
@@ -451,6 +453,18 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   );
                 })}
               </ul>
+            )}
+            {series.state !== "draft" && series.ingestion === "automatic" && series.playerIds.length > 0 && (
+              <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+                {t.gamesOf}
+                {players
+                  .filter((p) => series.playerIds.includes(p.id))
+                  .map((p) => (
+                    <Link key={p.id} to="/admin/series/$id/players/$player" params={{ id: series.id, player: p.id }} className="font-heading text-xl text-primary no-underline hover:underline">
+                      {p.name}
+                    </Link>
+                  ))}
+              </p>
             )}
             {series.state !== "draft" && series.playerIds.length > 0 && (
               <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">

@@ -38,6 +38,7 @@ export const syncState = sheetSchema.extend({
 
 export const syncUpload = z.object({
   at: z.int().positive(),
+  settings: z.int().min(0),
   events: z.array(syncEvent).max(SYNC_MOST_EVENTS),
   state: syncState,
 });
@@ -46,6 +47,33 @@ export const syncAnswer = z.object({
   last: syncEventId.nullable(),
   refused: z.array(syncEventId),
   settings: z.int().positive().nullable(),
+});
+
+export const gameFlag = z.discriminatedUnion("kind", [z.object({ kind: z.literal("oldSettings"), since: z.string(), running: z.int(), current: z.int() })]);
+
+export const adminGame = z.object({
+  series: z.object({ id: z.string(), number: z.int(), name: z.string() }),
+  player: z.object({ id: z.string(), name: z.string() }),
+  current: z.int().nullable(),
+  game: z
+    .object({
+      syncedAt: z.string(),
+      stateAt: z.string(),
+      lastEvent: syncEventId.nullable(),
+      settings: z.int().nullable(),
+      answered: z.int().nullable(),
+      state: z.object({
+        trainer: syncState.shape.trainer,
+        playTime: z.number().nullable(),
+        party: z.array(z.object({ species: z.string(), nickname: z.string().nullable(), level: z.int().nullable(), shiny: z.boolean() })),
+        living: z.int(),
+        fainted: z.int(),
+        items: z.int(),
+        counters: z.record(z.string(), z.int()),
+      }),
+    })
+    .nullable(),
+  flags: z.array(gameFlag),
 });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
@@ -84,3 +112,7 @@ export type SyncState = z.infer<typeof syncState>;
 export type SyncUpload = z.infer<typeof syncUpload>;
 
 export type SyncAnswer = z.infer<typeof syncAnswer>;
+
+export type GameFlag = z.infer<typeof gameFlag>;
+
+export type AdminGame = z.infer<typeof adminGame>;

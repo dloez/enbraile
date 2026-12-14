@@ -517,7 +517,7 @@ try {
     match = /\A\{"at":(\d+),"state":/.match(state_text)
     raise ArgumentError, "#{state_file} is not one sync wrote" unless match
     sent = outbox[0, MOST_EVENTS]
-    ["{\"at\":#{match[1]},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
+    ["{\"at\":#{match[1]},\"settings\":#{ZPackage.settings_version},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
   end
 
   def self.hmac_hex(key, data)
