@@ -1,20 +1,30 @@
-import { and, desc, eq } from "drizzle-orm";
-import { Hono } from "hono";
-import type { AdminGame, GameFlag } from "../../shared/sync.js";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { type Context, Hono } from "hono";
+import { type AdminGame, type GameFlag, gameActionInput } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
-import { db } from "./db.js";
+import { body } from "./body.js";
+import { db, write } from "./db.js";
 import { says } from "./i18n.js";
-import { playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { readerOf } from "./reader.js";
+import { gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
   en: {
     noSeries: "No such series",
     noPlayer: "No such player in this series",
+    signIn: "Sign in first",
+    notAction: "Not an action the game takes",
+    notFainted: "That Pokémon is not among the player's fainted ones in the last sync",
+    waiting: "A revive of that Pokémon already waits for the game",
   },
   es: {
     noSeries: "Esa serie no existe",
     noPlayer: "Ese jugador no está en esta serie",
+    signIn: "Inicia sesión primero",
+    notAction: "No es una acción que acepte el juego",
+    notFainted: "Ese Pokémon no está entre los caídos del jugador en la última sincronización",
+    waiting: "Ya hay una reanimación de ese Pokémon esperando al juego",
   },
 });
 
@@ -22,15 +32,21 @@ export const adminGame = new Hono();
 
 adminGame.use(requireAdmin);
 
-adminGame.get("/:id/players/:player/game", async (c) => {
-  const [seriesRow] = await db.select({ id: series.id, number: series.number, name: series.name }).from(series).where(eq(series.id, c.req.param("id")));
+type Found = { series: AdminGame["series"]; player: AdminGame["player"] };
+
+async function found(c: Context): Promise<Found | Response> {
+  const [seriesRow] = await db.select({ id: series.id, number: series.number, name: series.name }).from(series).where(eq(series.id, c.req.param("id") ?? ""));
   if (!seriesRow) return c.json({ error: t(c).noSeries }, 404);
   const [playerRow] = await db
     .select({ id: user.id, name: user.name })
     .from(seriesPlayer)
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
-    .where(and(eq(seriesPlayer.seriesId, seriesRow.id), eq(seriesPlayer.userId, c.req.param("player"))));
+    .where(and(eq(seriesPlayer.seriesId, seriesRow.id), eq(seriesPlayer.userId, c.req.param("player") ?? "")));
   if (!playerRow) return c.json({ error: t(c).noPlayer }, 404);
+  return { series: seriesRow, player: playerRow };
+}
+
+async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<AdminGame> {
   const current = (await heldOf(seriesRow.id))?.version ?? null;
   const [row] = await db
     .select()
@@ -66,5 +82,76 @@ adminGame.get("/:id/players/:player/game", async (c) => {
         },
       }
     : null;
-  return c.json({ series: seriesRow, player: playerRow, current, game, flags } satisfies AdminGame);
+  const actionRows = await db
+    .select()
+    .from(gameAction)
+    .where(and(eq(gameAction.seriesId, seriesRow.id), eq(gameAction.userId, playerRow.id)))
+    .orderBy(desc(gameAction.queuedAt));
+  const adminIds = [...new Set(actionRows.map((action) => action.queuedBy))];
+  const admins = adminIds.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, adminIds)) : [];
+  const names = new Map(admins.map((admin) => [admin.id, admin.name]));
+  const waiting = new Set(actionRows.flatMap((action) => (action.outcome === null ? [action.personalId] : [])));
+  const fainted = (row?.state.fainted ?? []).map((mon) => ({
+    species: mon.species,
+    nickname: mon.nickname,
+    level: mon.level,
+    personalId: mon.personalId,
+    waiting: mon.personalId !== null && waiting.has(mon.personalId),
+  }));
+  const actions = actionRows.map((action) => ({
+    id: action.id,
+    kind: action.kind,
+    pokemon: action.pokemon,
+    by: names.get(action.queuedBy) ?? "?",
+    at: action.queuedAt.toISOString(),
+    outcome: action.outcome,
+    closedAt: action.closedAt?.toISOString() ?? null,
+    reason: action.reason,
+  }));
+  return { series: seriesRow, player: playerRow, current, game, flags, fainted, actions };
+}
+
+adminGame.get("/:id/players/:player/game", async (c) => {
+  const where = await found(c);
+  if (where instanceof Response) return where;
+  return c.json(await gameOf(where));
+});
+
+adminGame.post("/:id/players/:player/game/actions", async (c) => {
+  const where = await found(c);
+  if (where instanceof Response) return where;
+  const reader = await readerOf(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const input = await body(c.req.raw, gameActionInput);
+  if (!input) return c.json({ error: t(c).notAction }, 400);
+  const queued = write((tx) => {
+    const held = tx
+      .select({ state: playerState.state })
+      .from(playerState)
+      .where(and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id)))
+      .get();
+    const mon = held?.state.fainted.find((one) => one.personalId === input.personalId);
+    if (!mon) return "notFainted" as const;
+    const already = tx
+      .select({ id: gameAction.id })
+      .from(gameAction)
+      .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, input.personalId), isNull(gameAction.outcome)))
+      .get();
+    if (already) return "waiting" as const;
+    tx.insert(gameAction)
+      .values({
+        id: crypto.randomUUID(),
+        seriesId: where.series.id,
+        userId: where.player.id,
+        kind: input.kind,
+        personalId: input.personalId,
+        pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level },
+        queuedBy: reader.id,
+      })
+      .run();
+    return null;
+  });
+  if (queued === "notFainted") return c.json({ error: t(c).notFainted }, 404);
+  if (queued === "waiting") return c.json({ error: t(c).waiting }, 409);
+  return c.json(await gameOf(where), 201);
 });

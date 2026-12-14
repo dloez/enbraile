@@ -25,6 +25,7 @@ PRELOAD_ORDER = (
     "z_shinies.rb",
     "z_sync.rb",
     "z_settings.rb",
+    "z_actions.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"

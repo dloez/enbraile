@@ -81,6 +81,11 @@ module ZNuzlocke
     on? && pokemon.z_dead == true
   end
 
+  def self.revive(pokemon)
+    pokemon.z_dead = false
+    pokemon.heal
+  end
+
   def self.refused?(item, pokemon)
     revive?(item) && dead?(pokemon)
   end

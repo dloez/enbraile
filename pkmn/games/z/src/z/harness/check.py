@@ -1866,6 +1866,11 @@ SITE_SETTINGS_HOLD_SECONDS = 2.0
 SITE_SETTINGS_FETCH_SECONDS = 90.0
 SITE_SETTINGS_FORGED = 999
 SITE_SETTINGS_SAVE = "settings check"
+REVIVE_NICKNAME = "Revivo"
+REVIVE_ADMIN = "admin"
+REVIVE_NOTICE = "Un admin ha revivido a Revivo."
+REVIVE_HOLD_SECONDS = 2.0
+REVIVE_WAIT_SECONDS = 90.0
 
 
 class CheckError(Exception):
@@ -18007,6 +18012,294 @@ def check_sprites(session: Session, result: CheckResult) -> None:
         )
 
 
+REVIVE_SETUP_SOURCE = """
+$z_check_notices ||= []
+meta = class << ZActions; self; end
+meta.send(:alias_method, :z_check_announce, :announce) unless meta.method_defined?(:z_check_announce)
+meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 9)
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+mon.name = "%s"
+$z_check_revive = { "mon" => mon, "deaths" => $PokemonGlobal.z_deaths,
+                    "done" => ($PokemonGlobal.z_actions_done || []).dup }
+$Trainer.party.push(mon)
+mon.hp = 0
+[mon.personalID, ZNuzlocke.dead?(mon), mon.hp]
+"""
+
+REVIVE_STATUS_SOURCE = """
+mon = $z_check_revive["mon"]
+{
+  "dead" => ZNuzlocke.dead?(mon),
+  "hp" => mon.hp,
+  "total" => mon.totalhp,
+  "offered" => ZActions.offered,
+  "pending" => ZActions.pending.map { |action| action["id"] },
+  "fetches" => ZActions.fetches,
+  "applied" => ZActions.applied.dup,
+  "refused" => ZActions.refused.size,
+  "done" => ($PokemonGlobal.z_actions_done || []).dup,
+  "notices" => ($z_check_notices || []).dup,
+  "uploads" => ZSync.uploads,
+  "failures" => ZSync.failures,
+  "busy" => !ZSync.upload.nil?,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "pending_events" => ZSync.pending.size,
+  "due" => ZAutosave.due.dup
+}
+"""
+
+REVIVE_REPLAY_SOURCE = """
+text = File.open(ZSync.fetch_answer_file("actions"), "rb") { |io| io.read }
+headers = File.open(ZSync.fetch_headers_file("actions"), "rb") { |io| io.read }
+signature = ZSettings::SIGNATURE.match(headers)[1]
+before = ZActions.refused.size
+fetches = ZActions.fetches
+r = {}
+r["replayed"] = ZActions.fetched(text, headers)
+r["pending"] = ZActions.pending.size
+ZActions.offer(%s)
+r["fetch_due"] = ZActions.fetch_due?
+r["forged"] = ZActions.fetched(text.sub(/"personalId":-?\\d+/, '"personalId":1'), headers)
+r["wrong"] = ZActions.fetched(text, headers.sub(signature, "0" * 64))
+r["unsigned"] = ZActions.fetched(text, "HTTP/1.1 200 OK\\r\\n")
+r["refused"] = ZActions.refused.size - before
+r["fetches"] = ZActions.fetches - fetches
+r["body"] = text
+r
+"""
+
+REVIVE_CLEANUP_SOURCE = """
+state = $z_check_revive
+if state
+  $Trainer.party.delete_if { |mon| mon.equal?(state["mon"]) }
+  $PokemonGlobal.z_deaths = state["deaths"]
+  $PokemonGlobal.z_actions_done = state["done"]
+end
+meta = class << ZActions; self; end
+if meta.method_defined?(:z_check_announce)
+  meta.send(:alias_method, :announce, :z_check_announce)
+  meta.send(:remove_method, :z_check_announce)
+end
+$z_check_revive = nil
+$game_temp.in_battle = false
+ZActions.forget
+ZSync.client = nil
+ZAutosave.due.clear
+ZSync.drop_pending
+pbSave
+$Trainer.party.size
+"""
+
+
+def revive_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, REVIVE_STATUS_SOURCE)
+
+
+def wait_for_revive(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = revive_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def revive_upload(session: Session) -> dict[str, Any]:
+    uploads = eval_json(session, OLD_SETTINGS_UPLOAD)
+    return wait_for_revive(
+        session,
+        lambda s: s["uploads"] > uploads and not s["busy"] and not s["outbox"],
+        REVIVE_WAIT_SECONDS,
+    )
+
+
+def queue_revive(personal_id: int, label: str) -> str:
+    rows = site_rows(
+        'select sp.series_id, sp.user_id, (select id from "user" where name = ?) as admin'
+        ' from series_player sp join series s on s.id = sp.series_id join "user" u'
+        " on u.id = sp.user_id where s.number = ? and u.name = ?",
+        REVIVE_ADMIN,
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    if not rows or rows[0]["admin"] is None:
+        raise CheckError(
+            f"no {SYNC_PLAYER} in Series {SYNC_SERIES} or no {REVIVE_ADMIN} on the site"
+        )
+    action = f"check-{label}-{int(time.time())}"
+    site_write(
+        "insert into game_action (id, series_id, user_id, kind, personal_id, pokemon, queued_by)"
+        " values (?, ?, ?, 'revive', ?, ?, ?)",
+        action,
+        rows[0]["series_id"],
+        rows[0]["user_id"],
+        personal_id,
+        json.dumps({"species": "pikachu", "nickname": REVIVE_NICKNAME, "level": 9}),
+        rows[0]["admin"],
+    )
+    return action
+
+
+def site_action(action: str) -> dict[str, Any]:
+    rows = site_rows("select * from game_action where id = ?", action)
+    return dict(rows[0]) if rows else {}
+
+
+def check_admin_revive(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    actions: list[str] = []
+    try:
+        personal_id, dead, hp = eval_json(session, REVIVE_SETUP_SOURCE % REVIVE_NICKNAME)
+        result.expect(dead is True and hp == 0, f"{REVIVE_NICKNAME} dead at {hp} HP: {dead}")
+        synced = wait_for_revive(
+            session,
+            lambda s: (
+                not s["outbox"] and not s["busy"] and not s["due"] and not s["pending_events"]
+            ),
+            REVIVE_WAIT_SECONDS,
+        )
+        state = site_state()
+        held = json.loads(state["state"]) if state else {}
+        result.expect(
+            any(mon.get("personalId") == personal_id for mon in held.get("fainted", [])),
+            f"the death uploaded: the site's state holds {REVIVE_NICKNAME} ({personal_id}) among"
+            f" {len(held.get('fainted', []))} fainted; outbox {synced['outbox']}",
+        )
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        before = revive_status(session)
+        action = queue_revive(personal_id, "revive")
+        actions.append(action)
+        eval_json(session, OLD_SETTINGS_UPLOAD)
+        offline = wait_for_revive(
+            session,
+            lambda s: s["failures"] > before["failures"] and not s["busy"],
+            REVIVE_WAIT_SECONDS,
+        )
+        result.expect(
+            offline["dead"] is True
+            and offline["fetches"] == before["fetches"]
+            and not offline["pending"],
+            f"queued as {action} while offline: {offline['failures']} failed uploads, no fetch,"
+            f" {REVIVE_NICKNAME} still dead",
+        )
+        eval_json(session, "$game_temp.in_battle = true\nZSync.client = :winhttp\nZSync.retry_now")
+        sync_player_file(session, SYNC_SITE)
+        eval_json(session, OLD_SETTINGS_UPLOAD)
+        since = len(bridge_log(session))
+        fetched = wait_for_revive(
+            session, lambda s: action in s["pending"] and not s["busy"], REVIVE_WAIT_SECONDS
+        )
+        time.sleep(REVIVE_HOLD_SECONDS)
+        held_back = revive_status(session)
+        result.expect(
+            action in fetched["offered"]
+            and fetched["pending"] == [action]
+            and held_back["dead"] is True
+            and action not in held_back["applied"],
+            f"back online the answer offers {fetched['offered']}, the fetch takes {fetched['pending']};"
+            f" in a battle {REVIVE_NICKNAME} stays dead",
+        )
+        due = eval_json(
+            session,
+            'ZAutosave.due.push("check")\n$game_temp.in_battle = false\nZActions.update\n'
+            'kept = ZNuzlocke.dead?($z_check_revive["mon"])\nZAutosave.due.delete("check")\nkept',
+        )
+        result.expect(due is True, f"with an autosave due, still dead: {due}")
+        applied = wait_for_revive(
+            session,
+            lambda s: action in s["applied"] and not s["outbox"] and not s["busy"] and not s["due"],
+            REVIVE_WAIT_SECONDS,
+        )
+        row = site_action(action)
+        events = site_rows("select kind, data from series_event where id = ?", row.get("event_id"))
+        result.expect(
+            applied["dead"] is False
+            and applied["hp"] == applied["total"]
+            and REVIVE_NOTICE in applied["notices"]
+            and action in applied["done"],
+            f"applied: {REVIVE_NICKNAME} alive at {applied['hp']}/{applied['total']} HP, notices"
+            f" {applied['notices']}, kept done in the save's data",
+        )
+        result.expect(
+            row.get("outcome") == "applied"
+            and len(events) == 1
+            and events[0]["kind"] == "revive"
+            and json.loads(events[0]["data"]).get("action") == action,
+            f"the site marks {action} {row.get('outcome')} by event {row.get('event_id')}:"
+            f" {[dict(e) for e in events]}",
+        )
+        fetch_lines = [
+            line for line in bridge_log(session)[since:] if "package sync actions fetch " in line
+        ]
+        result.see(f"fetches: {fetch_lines}")
+        again = revive_upload(session)
+        result.expect(
+            action not in again["offered"],
+            f"the next answer no longer offers it: {again['offered']}",
+        )
+        replay = eval_json(session, REVIVE_REPLAY_SOURCE % json.dumps([action]))
+        result.expect(
+            replay["replayed"] is True and replay["pending"] == 0 and replay["fetch_due"] is False,
+            f"the same signed body replayed takes nothing, and offering {action} again fetches"
+            f" nothing: {[replay[k] for k in ('replayed', 'pending', 'fetch_due')]}",
+        )
+        result.expect(
+            replay["forged"] is False
+            and replay["wrong"] is False
+            and replay["unsigned"] is False
+            and replay["refused"] == 3,
+            f"a forged body, a wrong signature and an answer with none refused: {replay['refused']}",
+        )
+        time.sleep(REVIVE_HOLD_SECONDS)
+        once = revive_status(session)
+        lines = [
+            line
+            for line in bridge_log(session)[since:]
+            if f"package admin action {action}: " in line
+        ]
+        result.expect(
+            once["applied"].count(action) == 1 and len(lines) == 1,
+            f"applied once: {lines}",
+        )
+        alive = queue_revive(personal_id, "alive")
+        actions.append(alive)
+        revive_upload(session)
+        dropped = wait_for_revive(
+            session,
+            lambda s: alive in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
+            REVIVE_WAIT_SECONDS,
+        )
+        row = site_action(alive)
+        result.expect(
+            alive in dropped["done"]
+            and alive not in dropped["applied"]
+            and row.get("outcome") == "unapplied"
+            and row.get("reason") == "not fallen",
+            f"a revive of a living Pokémon is not applied and leaves the queue: {row.get('outcome')},"
+            f" {row.get('reason')}",
+        )
+    finally:
+        party = eval_json(session, REVIVE_CLEANUP_SOURCE)
+        for action in actions:
+            event = site_action(action).get("event_id")
+            site_write("delete from game_action where id = ?", action)
+            if event:
+                site_write("delete from series_event where id = ?", event)
+        sync_player_file(session, None)
+        result.see(
+            f"{REVIVE_NICKNAME}, the deaths, the done actions, the site's actions {actions} and"
+            f" their revive event and {PLAYER_FILE} put back and saved again (party {party})"
+        )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -18038,6 +18331,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "sync": check_sync,
     "site-settings": check_site_settings,
     "old-settings": check_old_settings,
+    "admin-revive": check_admin_revive,
 }
 
 

@@ -23,7 +23,8 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 ## Nuzlocke
 
-- **Fainted means dead (package).** Nothing revives a fainted Pokémon.
+- **Fainted means dead (package).** Nothing revives a fainted Pokémon in play.
+- **An admin may revive a Pokémon to settle a case,** such as a total wipe or a death the rules did not mean. The admin picks one of the player's fallen Pokémon on the site; the game takes the revive at its next connection and brings the Pokémon back at full health with "Un admin ha revivido a <nombre>." once the player is on the map and out of battle (package), and the feed shows it as an admin change. A revive does not take the death off the count: that is the site's separate correction, below.
 - **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a limit, 30 for now; reaching it weighs heavily on the player's points ([Points](#points)) but never stops the run.
 - **The site keeps the death count,** from the deaths the game reports, never from the counter the game keeps. An admin who finds a death that should not count marks it as not counting on the site, which takes it off the player's count and points and shows the correction in the feed; nothing is sent to the game, and the admin can undo it.
 - **Only the first encounter on each map counts (package),** from the first Poké Ball the player gets, as in series 1. A wild battle fled, won or lost uses the map as a catch does, and Poké Balls are then refused there. Gifts, shinies and duplicates leave the map's encounter unused: a duplicate (a Pokémon whose evolutionary family the player already owns) means catching the next one. A shiny may still be caught on a used map.

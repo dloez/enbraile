@@ -4,7 +4,7 @@ import { countedDeath, deathCounts, FEED_POSTS, feedEvent, type FeedEvent, type 
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
-import { feedReaction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { feedReaction, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { viewer } from "./series-data.js";
 
 const t = says({
@@ -115,7 +115,10 @@ feed.get("/", async (c) => {
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
-  const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors])].filter((id) => !names.has(id));
+  const revived = posts.flatMap((post) => post.events.flatMap((event) => (event.event.kind === "revive" ? [event.event.data.action] : [])));
+  const reviverRows = revived.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy }).from(gameAction).where(inArray(gameAction.id, revived)) : [];
+  const revivers = new Map(reviverRows.map((row) => [row.id, row.by]));
+  const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors, ...revivers.values()])].filter((id) => !names.has(id));
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);
   const nameOf = (id: string) => names.get(id) ?? "?";
   const reply: FeedPost[] = posts.map((post) => {
@@ -139,6 +142,7 @@ feed.get("/", async (c) => {
       by: held.filter((one) => one.userId !== reader.id).map((one) => nameOf(one.userId)),
       uncounted: first.event.kind === "death" && first.uncounted !== null,
       correction: post.correction ? { by: post.correction.by ? nameOf(post.correction.by) : "?" } : null,
+      admin: first.event.kind === "revive" ? nameOf(revivers.get(first.event.data.action) ?? "") : null,
     };
   });
   const own = events.filter((event) => event.userId === reader.id);

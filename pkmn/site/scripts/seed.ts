@@ -12,7 +12,7 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, feedReaction, game, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
@@ -839,6 +839,7 @@ const seedEvents: { player: string; minutesAgo: number; event: FeedEvent }[] = [
   { player: "Blue", minutesAgo: 90, event: { kind: "shiny", data: { species: "Luxio", map: "Bosque Errante" } } },
   { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
   { player: "Blue", minutesAgo: 40, event: { kind: "wipe", data: { map: "Ciudad Luminalia", party: ["Pelipper", "Dewgong", "Luxio"] } } },
+  { player: "Blue", minutesAgo: 30, event: { kind: "revive", data: { action: "seed-revive-blue", species: "Dewgong", nickname: "Foca", level: 25 } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
   { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
@@ -875,11 +876,30 @@ async function seedTheFeed(): Promise<string | null> {
     const userId = idOf(by);
     return eventId && userId ? [{ eventId, userId, glyph }] : [];
   });
+  const reviveEvent = ids.get("Blue 30");
+  const reviver = idOf(admin.name);
+  const revived = idOf("Blue");
   write((tx) => {
     tx.insert(seriesEvent).values(events).run();
     if (reactions.length) tx.insert(feedReaction).values(reactions).run();
+    if (reviveEvent && reviver && revived)
+      tx.insert(gameAction)
+        .values({
+          id: "seed-revive-blue",
+          seriesId: row.id,
+          userId: revived,
+          kind: "revive",
+          personalId: 4242,
+          pokemon: { species: "Dewgong", nickname: "Foca", level: 25 },
+          queuedBy: reviver,
+          queuedAt: new Date(now - 35 * 60_000),
+          outcome: "applied",
+          closedAt: new Date(now - 30 * 60_000),
+          eventId: reviveEvent,
+        })
+        .run();
   });
-  return `${events.length} feed events of every kind for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions`;
+  return `${events.length} feed events of every kind for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive applied, queued by ${admin.name}`;
 }
 
 async function main() {

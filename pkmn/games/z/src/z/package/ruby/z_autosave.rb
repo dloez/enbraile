@@ -11,6 +11,7 @@ module ZAutosave
   EGG = "egg"
   MEGA = "mega stone"
   WIPE = "wipe"
+  ADMIN = "admin action"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -79,6 +80,7 @@ module ZAutosave
     return unless on?
     ZSync.update
     ZSettings.update
+    ZActions.update
     badges_changed
     ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle

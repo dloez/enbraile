@@ -15,6 +15,14 @@ export const SYNC_GEN = 7;
 
 export const syncEventId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
+export const GAME_ACTION_KINDS = ["revive"] as const;
+
+export const GAME_ACTION_OUTCOMES = ["applied", "unapplied"] as const;
+
+export const UNAPPLIED_KIND = "unapplied";
+
+export const unappliedData = z.object({ action: syncEventId, reason: z.string().min(1).max(60) });
+
 export const syncEvent = z.object({
   id: syncEventId,
   kind: z.string().min(1).max(32),
@@ -47,7 +55,16 @@ export const syncAnswer = z.object({
   last: syncEventId.nullable(),
   refused: z.array(syncEventId),
   settings: z.int().positive().nullable(),
+  actions: z.array(syncEventId),
 });
+
+export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });
+
+export const syncActions = z.object({ actions: z.array(syncAction) });
+
+export const actionPokemon = z.object({ species: z.string().nullable(), nickname: z.string().nullable(), level: z.int().nullable() });
+
+export const gameActionInput = z.object({ kind: z.literal("revive"), personalId: z.int() });
 
 export const gameFlag = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wipe"), since: z.string() }),
@@ -77,6 +94,19 @@ export const adminGame = z.object({
     })
     .nullable(),
   flags: z.array(gameFlag),
+  fainted: z.array(actionPokemon.extend({ personalId: z.int().nullable(), waiting: z.boolean() })),
+  actions: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(GAME_ACTION_KINDS),
+      pokemon: actionPokemon,
+      by: z.string(),
+      at: z.string(),
+      outcome: z.enum(GAME_ACTION_OUTCOMES).nullable(),
+      closedAt: z.string().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
 });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
@@ -117,5 +147,9 @@ export type SyncUpload = z.infer<typeof syncUpload>;
 export type SyncAnswer = z.infer<typeof syncAnswer>;
 
 export type GameFlag = z.infer<typeof gameFlag>;
+
+export type SyncActions = z.infer<typeof syncActions>;
+
+export type ActionPokemon = z.infer<typeof actionPokemon>;
 
 export type AdminGame = z.infer<typeof adminGame>;

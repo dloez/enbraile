@@ -5,6 +5,7 @@ import { AdminNav } from "@/components/admin-nav";
 import { adminPage, AdminGameFrame } from "@/components/page-frames";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { setAt } from "@/lib/admin-format";
 import { money, playTime, syncedAgo } from "@/lib/records";
@@ -45,6 +46,16 @@ const t = messages({
     counters: "The game's own counters",
     livePc: "Live PC",
     deaths: "Deaths",
+    actions: "Actions",
+    actionsNote: "A revive reaches the game with its next upload's answer and applies on an idle map, outside battle, with a notice in game.",
+    noFainted: "No fainted Pokémon in the last sync",
+    revive: "Revive",
+    waiting: "Waiting",
+    queued: "Queued",
+    revived: (name: string) => `Revive ${name}`,
+    outcome: { waiting: "Waiting for the game", applied: "Applied", unapplied: "Not applied" },
+    actionNote: (by: string, at: string) => `${by} · ${at}`,
+    closed: (at: string) => `closed ${at}`,
   },
   es: {
     failed: "Algo ha fallado",
@@ -78,6 +89,16 @@ const t = messages({
     counters: "Contadores del propio juego",
     livePc: "PC en directo",
     deaths: "Muertes",
+    actions: "Acciones",
+    actionsNote: "Una reanimación llega al juego con la respuesta a su próxima subida y se aplica en el mapa, fuera de combate, con un aviso en el juego.",
+    noFainted: "No hay Pokémon caídos en la última sincronización",
+    revive: "Reanimar",
+    waiting: "En espera",
+    queued: "En cola",
+    revived: (name: string) => `Reanimar a ${name}`,
+    outcome: { waiting: "Esperando al juego", applied: "Aplicada", unapplied: "No aplicada" },
+    actionNote: (by: string, at: string) => `${by} · ${at}`,
+    closed: (at: string) => `cerrada el ${at}`,
   },
 });
 
@@ -178,11 +199,79 @@ function StateSection({ game }: { game: NonNullable<AdminGame["game"]> }) {
   );
 }
 
+function ActionsSection({ loaded, busy, onRevive }: { loaded: AdminGame; busy: number | null; onRevive: (personalId: number) => void }) {
+  return (
+    <>
+      <p className="m-0 text-[0.8125rem] text-subtle sm:text-sm">{t.actionsNote}</p>
+      {loaded.fainted.length === 0 ? (
+        <div className="flex min-h-15 items-center justify-center rounded-xl border-3 border-dashed font-heading text-2xl text-muted-foreground sm:min-h-18 sm:text-[1.625rem]">{t.noFainted}</div>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {loaded.fainted.map((mon, index) => {
+            const name = mon.nickname ?? mon.species ?? "?";
+            return (
+              <li key={mon.personalId ?? `i${index}`} className="flex flex-col gap-2.5 rounded-xl border-2 border-feed-death-rim bg-box p-3 sm:min-h-16.5 sm:flex-row sm:items-center sm:gap-3.5 sm:py-2 sm:pr-3 sm:pl-3.5">
+                <MonSprite mon={{ sprite: knownSpriteOfName(mon.species ?? "") }} className="size-12 flex-none opacity-55 grayscale" />
+                <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
+                  <span className="truncate font-heading text-[1.5625rem] leading-none sm:text-[1.75rem]">{name}</span>
+                  <span className="flex-none text-[0.8125rem] font-bold text-muted-foreground">
+                    {mon.species ?? "?"} {t.lv(mon.level)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={t.revived(name)}
+                  disabled={busy !== null || mon.waiting || mon.personalId === null}
+                  onClick={() => mon.personalId !== null && onRevive(mon.personalId)}
+                  className={buttonVariants({ variant: "go", className: "min-w-36 px-4 text-[1.3125rem]" })}
+                >
+                  {mon.waiting ? t.waiting : t.revive}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {loaded.actions.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {loaded.actions.map((action) => (
+            <li key={action.id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 rounded-xl border-2 border-cell bg-box px-3.5 py-2">
+              <span className="font-heading text-xl leading-none">
+                {t.revive} · {action.pokemon.nickname ?? action.pokemon.species ?? "?"}
+              </span>
+              <span className={cn("text-[0.8125rem] font-bold", action.outcome === "applied" ? "text-green" : action.outcome === "unapplied" ? "text-destructive" : "text-warning")}>
+                {t.outcome[action.outcome ?? "waiting"]}
+                {action.reason ? ` · ${action.reason}` : ""}
+              </span>
+              <span className="text-xs font-bold text-muted-foreground">
+                {t.queued} {t.actionNote(action.by, setAt(action.at))}
+                {action.closedAt ? ` · ${t.closed(setAt(action.closedAt))}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export function AdminGamePage() {
   const { id, player } = useParams({ from: "/admin/series/$id/players/$player" });
   const path = `/admin/series/${encodeURIComponent(id)}/players/${encodeURIComponent(player)}/game`;
   const [loaded, setLoaded] = useState<AdminGame | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+
+  async function revive(personalId: number) {
+    setBusy(personalId);
+    setError(null);
+    try {
+      setLoaded(await api(`${path}/actions`, adminGame, { body: { kind: "revive", personalId } }));
+    } catch (caught) {
+      setError(message(caught));
+    }
+    setBusy(null);
+  }
 
   useEffect(() => {
     setLoaded(null);
@@ -249,6 +338,17 @@ export function AdminGamePage() {
             ))}
           </ul>
         )}
+      </section>
+      <section aria-labelledby="actions-title" className={sectionClass}>
+        <h2 id="actions-title" className={headingClass}>
+          {t.actions}
+        </h2>
+        {error && (
+          <p role="alert" className="m-0 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <ActionsSection loaded={loaded} busy={busy} onRevive={(personalId) => void revive(personalId)} />
       </section>
       {loaded.game && (
         <section aria-labelledby="state-title" className={sectionClass}>

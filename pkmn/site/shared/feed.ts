@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe"] as const;
+export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive"] as const;
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
@@ -30,6 +30,8 @@ export const blackoutData = z.object({ where: text, party: z.array(text).max(6) 
 
 export const wipeData = z.object({ map: text, party: z.array(text).max(6) });
 
+export const reviveData = z.object({ action: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), species: text, nickname: text, level: z.int().min(1).max(100) });
+
 export const feedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("capture"), data: captureData }),
   z.object({ kind: z.literal("death"), data: deathData }),
@@ -38,6 +40,7 @@ export const feedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("mega"), data: megaData }),
   z.object({ kind: z.literal("blackout"), data: blackoutData }),
   z.object({ kind: z.literal("wipe"), data: wipeData }),
+  z.object({ kind: z.literal("revive"), data: reviveData }),
 ]);
 
 export type FeedEvent = z.infer<typeof feedEvent>;
@@ -61,6 +64,7 @@ export const feedPost = z.object({
   by: z.array(z.string()),
   uncounted: z.boolean(),
   correction: z.object({ by: z.string() }).nullable(),
+  admin: z.string().nullable(),
 });
 
 export type FeedPost = z.infer<typeof feedPost>;

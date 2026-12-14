@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -27,6 +27,7 @@ const t = messages({
     gotStone: "got a Mega Stone",
     blackedOut: "blacked out",
     wipedOut: "lost every Pokémon",
+    revivedVerb: (species: string) => `got ${species} back`,
     newCatch: "New catch",
     newCatches: (n: number) => `${n} new catches`,
     level: "Level",
@@ -68,6 +69,8 @@ const t = messages({
     allFallen: (name: string) => `${name} has no Pokémon left`,
     wipeCase: "The case",
     adminReviews: "An admin reviews it",
+    reviveKick: "Revived by an admin",
+    revivedBy: "Revived by",
     alsoCaught: "Also caught",
     more: (n: number) => `+${n} more`,
     less: "Show less",
@@ -80,7 +83,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -89,6 +92,7 @@ const t = messages({
     gotStone: "consiguió una Megapiedra",
     blackedOut: "se quedó sin Pokémon",
     wipedOut: "perdió a todos sus Pokémon",
+    revivedVerb: (species: string) => `recuperó a ${species}`,
     newCatch: "Nueva captura",
     newCatches: (n: number) => `${n} capturas nuevas`,
     level: "Nivel",
@@ -130,6 +134,8 @@ const t = messages({
     allFallen: (name: string) => `A ${name} no le queda ningún Pokémon`,
     wipeCase: "El caso",
     adminReviews: "Lo revisa un admin",
+    reviveKick: "Reanimado por un admin",
+    revivedBy: "Reanimado por",
     alsoCaught: "También capturó",
     more: (n: number) => `+${n} más`,
     less: "Ver menos",
@@ -151,6 +157,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   mega: { rim: "border-feed-mega-rim", ink: "text-try", kick: "bg-try", scene: "mega" },
   blackout: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
   wipe: { rim: "border-feed-death-rim", ink: "text-stat-up", kick: "bg-destructive", scene: "black" },
+  revive: { rim: "border-border", ink: "text-green", kick: "bg-green", scene: "day" },
 };
 
 function sprite(species: string, shiny = false): string {
@@ -393,6 +400,18 @@ function Banner({ post }: { post: FeedPost }) {
         </Box>
       </>
     );
+  } else if (event.kind === "revive") {
+    const d = event.data;
+    visual = <Lifted src={sprite(d.species)} alt={d.species} />;
+    kicker = t.reviveKick;
+    title = d.nickname;
+    sub = `${d.species} · ${t.lv(d.level)}`;
+    types = typesOf(d.species);
+    boxes = (
+      <Box label={t.revivedBy}>
+        <BoxText>{post.admin ?? "?"}</BoxText>
+      </Box>
+    );
   } else {
     const d = event.data;
     const ball = Icons.getItem("Poke Ball");
@@ -586,6 +605,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "gym") return t.beat(event.data.badge);
   if (event.kind === "mega") return t.gotStone;
   if (event.kind === "wipe") return t.wipedOut;
+  if (event.kind === "revive") return t.revivedVerb(event.data.species);
   return t.blackedOut;
 }
 
@@ -609,7 +629,7 @@ export function Post({ post, when, onReact }: { post: FeedPost; when: string; on
           <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-bold text-muted-foreground">
             <span className={cn("flex items-center gap-1.5", look.ink)}>
               <Pixel paths={KIND_ICON[post.event.kind]} size={14} />
-              {post.correction ? t.adminChange : t.kinds[post.event.kind]}
+              {post.correction || post.event.kind === "revive" ? t.adminChange : t.kinds[post.event.kind]}
             </span>
             <span aria-hidden="true">·</span>
             <span>{post.series.name}</span>

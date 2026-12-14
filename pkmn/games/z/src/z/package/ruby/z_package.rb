@@ -117,6 +117,7 @@ module ZPackage
     roll_shinies
     sync_with_site
     follow_site_settings
+    take_admin_actions
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -267,6 +268,12 @@ module ZPackage
     ZSettings.install
   rescue Exception => error
     log_exception("site settings", error)
+  end
+
+  def self.take_admin_actions
+    ZActions.install
+  rescue Exception => error
+    log_exception("admin actions", error)
   end
 
   def self.applied?

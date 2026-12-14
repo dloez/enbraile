@@ -240,6 +240,11 @@ try {
     event("wipe", "map" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
   end
 
+  def self.revived(action, pokemon)
+    event("revive", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
+                    "level" => pokemon.level)
+  end
+
   def self.battling(battle)
     outer = @battle
     @battle = battle
@@ -458,12 +463,16 @@ try {
     "#{base}.z_upload.js"
   end
 
-  def self.settings_answer_file
-    "#{base}.z_settings_answer.json"
+  def self.fetch_answer_file(kind)
+    "#{base}.z_#{kind}_answer.json"
   end
 
-  def self.settings_headers_file
-    "#{base}.z_settings_headers.txt"
+  def self.fetch_headers_file(kind)
+    "#{base}.z_#{kind}_headers.txt"
+  end
+
+  def self.fetcher(kind)
+    kind == "settings" ? ZSettings : ZActions
   end
 
   def self.outbox
@@ -630,28 +639,31 @@ try {
     failed("start", error.message)
   end
 
-  def self.fetch_settings
-    ZSettings.fetching
-    path = ZSettings.path
+  def self.fetch(kind)
+    target = fetcher(kind)
+    target.fetching
+    path = target.path
     signature = hmac_hex(@player["key"], path)
-    [settings_answer_file, settings_headers_file].each { |file| File.delete(file) if File.exist?(file) }
-    client, line = command(signature, url(path), nil, settings_answer_file, settings_headers_file)
-    @upload = { "process" => launch(line), "client" => client, "kind" => "settings", "frame" => Graphics.frame_count }
-    ZPackage.log("sync settings fetch #{ZSettings.fetches} by #{client}")
+    answer = fetch_answer_file(kind)
+    headers = fetch_headers_file(kind)
+    [answer, headers].each { |file| File.delete(file) if File.exist?(file) }
+    client, line = command(signature, url(path), nil, answer, headers)
+    @upload = { "process" => launch(line), "client" => client, "kind" => kind, "frame" => Graphics.frame_count }
+    ZPackage.log("sync #{kind} fetch #{target.fetches} by #{client}")
   rescue Exception => error
     @upload = nil
-    ZPackage.log("sync settings fetch failed (start: #{error.message})")
+    ZPackage.log("sync #{kind} fetch failed (start: #{error.message})")
   end
 
-  def self.settings_fetched(client, exit)
-    unless exit == 0 && File.exist?(settings_answer_file) && File.exist?(settings_headers_file)
-      return ZPackage.log("sync settings fetch failed (#{client}: exit #{exit})")
+  def self.fetch_finished(kind, client, exit)
+    answer = fetch_answer_file(kind)
+    headers = fetch_headers_file(kind)
+    unless exit == 0 && File.exist?(answer) && File.exist?(headers)
+      return ZPackage.log("sync #{kind} fetch failed (#{client}: exit #{exit})")
     end
-    text = File.open(settings_answer_file, "rb") { |io| io.read }
-    headers = File.open(settings_headers_file, "rb") { |io| io.read }
-    ZSettings.fetched(text, headers)
+    fetcher(kind).fetched(File.open(answer, "rb") { |io| io.read }, File.open(headers, "rb") { |io| io.read })
   rescue Exception => error
-    ZPackage.log("sync settings fetch failed (answer: #{error.class}: #{error.message})")
+    ZPackage.log("sync #{kind} fetch failed (answer: #{error.class}: #{error.message})")
   end
 
   def self.failed(where, message)
@@ -677,6 +689,7 @@ try {
     @answers.push(answer)
     @due = true unless box.empty?
     ZSettings.offer(answer["settings"])
+    ZActions.offer(answer["actions"])
     refused = answer["refused"].is_a?(Array) ? answer["refused"] : []
     ZPackage.log("sync upload #{@uploads} answered: last #{last.inspect}, #{dropped.size} dropped, " \
                  "#{refused.size} refused #{refused.inspect}, #{box.size} left")
@@ -691,7 +704,7 @@ try {
     client = @upload["client"]
     kind = @upload["kind"]
     @upload = nil
-    return settings_fetched(client, exit) if kind == "settings"
+    return fetch_finished(kind, client, exit) if kind
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
     answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
     return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
@@ -716,7 +729,9 @@ try {
     if @upload
       poll
     elsif ZSettings.fetch_due?
-      fetch_settings
+      fetch("settings")
+    elsif ZActions.fetch_due?
+      fetch("actions")
     elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
       start
     elsif ZNuzlocke.wiped_out? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)

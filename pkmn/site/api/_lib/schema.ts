@@ -12,7 +12,7 @@ import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../s
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { FEED_KINDS, REACTIONS } from "../../shared/feed.js";
-import type { SyncState } from "../../shared/sync.js";
+import { type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -182,6 +182,33 @@ export const playerState = sqliteTable(
     primaryKey({ columns: [table.seriesId, table.userId] }),
     foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
     index("player_state_user_id_idx").on(table.userId),
+  ],
+);
+
+export const gameAction = sqliteTable(
+  "game_action",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id").notNull(),
+    userId: text("user_id").notNull(),
+    kind: text("kind", { enum: GAME_ACTION_KINDS }).notNull(),
+    personalId: integer("personal_id").notNull(),
+    pokemon: json<ActionPokemon>("pokemon").notNull(),
+    queuedBy: text("queued_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    queuedAt: stamp("queued_at").notNull().default(now),
+    outcome: text("outcome", { enum: GAME_ACTION_OUTCOMES }),
+    closedAt: stamp("closed_at"),
+    eventId: text("event_id"),
+    reason: text("reason"),
+  },
+  (table) => [
+    foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
+    index("game_action_player_idx").on(table.seriesId, table.userId),
+    index("game_action_user_id_idx").on(table.userId),
+    oneOf("game_action_kind", table.kind, GAME_ACTION_KINDS),
+    oneOf("game_action_outcome", table.outcome, GAME_ACTION_OUTCOMES),
   ],
 );
 
