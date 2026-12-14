@@ -14392,6 +14392,10 @@ def check_autosave(session: Session, result: CheckResult) -> None:
 
 SYNC_SETUP_SOURCE = """
 paused = $PokemonGlobal.pause_random_species
+obtained = ($PokemonGlobal.z_stones_obtained ||= [])
+kept = obtained.dup
+stone = getConst(PBItems, :%s)
+obtained.push(stone) unless obtained.include?(stone)
 given = %s.map do |name|
   item = getConst(PBItems, name)
   count = $PokemonBag.pbQuantity(item)
@@ -14403,6 +14407,7 @@ scene = PokeBattle_DebugSceneNoGraphics.new
 $z_check_sync = {
   "name" => nil,
   "given" => given,
+  "obtained" => kept,
   "made" => [],
   "deaths" => $PokemonGlobal.z_deaths,
   "catch" => lambda do |name|
@@ -14485,7 +14490,6 @@ table = $PokemonGlobal.z_placed_stones
 placed = ZStones.placed.find { |item| !ZStones.on? || table[item] }
 given = ZStones.on? ? table[placed] : placed
 obtained = ($PokemonGlobal.z_stones_obtained ||= [])
-state["obtained"] = obtained.dup
 state["stone"] = [given, $PokemonBag.pbQuantity(given)]
 state["outfit"] = $Trainer.outfit
 obtained.delete(given)
@@ -14513,8 +14517,8 @@ if state
     stone, count = state["stone"]
     extra = $PokemonBag.pbQuantity(stone) - count
     $PokemonBag.pbDeleteItem(stone, extra) if extra > 0
-    $PokemonGlobal.z_stones_obtained = state["obtained"]
   end
+  $PokemonGlobal.z_stones_obtained = state["obtained"]
   storage = $PokemonStorage
   state["made"].each do |made|
     $Trainer.party.delete_if { |mon| mon.equal?(made) }
@@ -14749,7 +14753,8 @@ def check_sync(session: Session, result: CheckResult) -> None:
     try:
         _, _, random_tms = eval_json(
             session,
-            SYNC_SETUP_SOURCE % ruby_list([*(name for name, _ in SYNC_ITEMS), SYNC_BAG_STONE]),
+            SYNC_SETUP_SOURCE
+            % (SYNC_BAG_STONE, ruby_list([*(name for name, _ in SYNC_ITEMS), SYNC_BAG_STONE])),
         )
         result.expect(random_tms is True, f"random TM compatibility on: {random_tms}")
         started = time.time()

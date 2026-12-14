@@ -26,22 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Keep `z check sync`'s bag Mega Stone from raising a feed event
-
-Found closing "Apply the site's settings in a running game" (2026-12-14). `z check sync` gives the bag a Gengarita (`SYNC_BAG_STONE`, `pkmn/games/z/src/z/harness/check.py`) to see its Showdown id in the state. In a save that never obtained one, storing it goes through `ZStones.stored`, which raises a `mega` event and makes an autosave due, so the check sees one upload more than it expects and fails on its first run in that save.
-
-**Do:**
-- [ ] Mark the bag stone obtained (`$PokemonGlobal.z_stones_obtained`) before the check stores it, and put the list back afterwards, as the offline phase's placed stone already does.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check sync` passes on its first run in a save that never obtained a Gengarita.
-- Human-run: none.
-- Reuse: the offline phase's stone setup and cleanup in `check.py`.
-- Neighbors: `z check placed-stones`, `z check gym-rewards`.
-- Forbidden: none.
-
-**Touches:** `pkmn/games/z/src/z/harness/check.py`
-
 ## Show a player's game on an admin page and flag uploads on old settings
 
 Admins read a player's game in one place: their state from the sync, their last sync, the settings version their game applies, and its flags ([Discovery → Admin Tools](discovery.md#admin-tools)). Every upload carries the settings version the game applies; an upload on an older version than its last answer named (pushing without pulling) is accepted and flags the player.
