@@ -36,6 +36,11 @@ const t = messages({
     fellTo: "Fell to",
     where: "Where",
     deaths: (name: string) => `${name}'s deaths`,
+    notCounted: "Not counted",
+    notCountedKick: "Death not counted",
+    changedBy: "Changed by",
+    adminChange: "Admin change",
+    uncountedVerb: (species: string) => `had the loss of a ${species} taken off their deaths`,
     shinyKick: "Shiny!",
     shinyAlt: (species: string) => `Shiny ${species}`,
     nthShiny: (n: number) => `${ordinalEn(n)} shiny`,
@@ -86,6 +91,11 @@ const t = messages({
     fellTo: "Cayó ante",
     where: "Dónde",
     deaths: (name: string) => `Muertes de ${name}`,
+    notCounted: "No cuenta",
+    notCountedKick: "Muerte que no cuenta",
+    changedBy: "Cambiado por",
+    adminChange: "Cambio de admin",
+    uncountedVerb: (species: string) => `ya no suma entre sus muertes la de ${species}`,
     shinyKick: "¡Shiny!",
     shinyAlt: (species: string) => `${species} shiny`,
     nthShiny: (n: number) => `${n}.º shiny`,
@@ -227,7 +237,7 @@ function Banner({ post }: { post: FeedPost }) {
   } else if (event.kind === "death") {
     const d = event.data;
     visual = <Lifted src={sprite(d.species)} alt={d.species} className="animate-[feed-bob_1.2s_steps(2)_infinite_alternate]" imgClass="opacity-55 grayscale brightness-125" />;
-    kicker = t.inMemory;
+    kicker = post.correction ? t.notCountedKick : t.inMemory;
     title = d.nickname;
     sub = `${d.species} · ${t.lv(d.level)}`;
     boxes = (
@@ -241,6 +251,16 @@ function Banner({ post }: { post: FeedPost }) {
         {post.nth !== null && (
           <Box label={t.deaths(name)} line="border-feed-death-rim">
             <BoxText className="text-stat-up">{post.nth}</BoxText>
+          </Box>
+        )}
+        {post.uncounted && !post.correction && (
+          <Box label={t.deaths(name)}>
+            <BoxText className="text-muted-foreground">{t.notCounted}</BoxText>
+          </Box>
+        )}
+        {post.correction && (
+          <Box label={t.changedBy}>
+            <BoxText>{post.correction.by}</BoxText>
           </Box>
         )}
       </>
@@ -511,6 +531,7 @@ function Reactions({ post, onReact }: { post: FeedPost; onReact: (glyph: Reactio
 
 function verbOf(post: FeedPost): string {
   const { event } = post;
+  if (post.correction && event.kind === "death") return t.uncountedVerb(event.data.species);
   if (event.kind === "capture") return post.also.length ? t.caughtMany(post.also.length + 1) : t.caught(event.data.species);
   if (event.kind === "death") return t.lost(event.data.species);
   if (event.kind === "shiny") return t.foundShiny;
@@ -522,7 +543,7 @@ function verbOf(post: FeedPost): string {
 export function Post({ post, when, onReact }: { post: FeedPost; when: string; onReact: (glyph: Reaction | null) => void }) {
   const look = LOOK[post.event.kind];
   return (
-    <article className={cn("flex flex-col overflow-hidden rounded-[20px] border-3 bg-card", look.rim)}>
+    <article className={cn("flex flex-col overflow-hidden rounded-[20px] border-3 bg-card", look.rim, post.correction && "pb-3.5 sm:pb-4")}>
       <div className="flex items-center gap-3 px-3.5 py-3 sm:px-4.5 sm:py-3.5">
         <PlayerBadge name={post.player.name} colour={playerColour(post.player.name)} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -539,7 +560,7 @@ export function Post({ post, when, onReact }: { post: FeedPost; when: string; on
           <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-bold text-muted-foreground">
             <span className={cn("flex items-center gap-1.5", look.ink)}>
               <Pixel paths={KIND_ICON[post.event.kind]} size={14} />
-              {t.kinds[post.event.kind]}
+              {post.correction ? t.adminChange : t.kinds[post.event.kind]}
             </span>
             <span aria-hidden="true">·</span>
             <span>{post.series.name}</span>
@@ -550,7 +571,7 @@ export function Post({ post, when, onReact }: { post: FeedPost; when: string; on
       </div>
       <Banner post={post} />
       {post.also.length > 0 && <AlsoCaught also={post.also} />}
-      <Reactions post={post} onReact={onReact} />
+      {!post.correction && <Reactions post={post} onReact={onReact} />}
     </article>
   );
 }

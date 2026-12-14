@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
 import { formFieldClass, formLabelClass, Segmented } from "@/components/controls";
@@ -56,6 +56,7 @@ const t = messages({
     arrive: "Snapshots arrive",
     scene: "Scene",
     players: "Players",
+    deathsOf: "Deaths, to mark one as not counting:",
     of: (picked: number, all: number) => `${picked} of ${all}`,
     nobodyAllowed: "Nobody is allowed yet",
     pool: "Default pool",
@@ -118,6 +119,7 @@ const t = messages({
     arrive: "Las capturas llegan",
     scene: "Escena",
     players: "Jugadores",
+    deathsOf: "Muertes, para marcar una como que no cuenta:",
     of: (picked: number, all: number) => `${picked} de ${all}`,
     nobodyAllowed: "Aún no hay nadie admitido",
     pool: "Reserva por defecto",
@@ -448,6 +450,23 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   );
                 })}
               </ul>
+            )}
+            {series.state !== "draft" && series.playerIds.length > 0 && (
+              <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+                {t.deathsOf}
+                {players
+                  .filter((p) => series.playerIds.includes(p.id))
+                  .map((p) => (
+                    <Link
+                      key={p.id}
+                      to="/admin/series/$id/players/$player/deaths"
+                      params={{ id: series.id, player: p.id }}
+                      className="font-heading text-xl text-primary no-underline hover:underline"
+                    >
+                      {p.name}
+                    </Link>
+                  ))}
+              </p>
             )}
           </section>
 

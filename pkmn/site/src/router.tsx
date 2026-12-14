@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminDeathsPage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { MOVE_RULES, type MoveRule } from "../shared/pool";
@@ -219,6 +219,16 @@ const adminSeriesRoute = createRoute({
   component: adminSeriesPage.Page,
 });
 
+const adminDeathsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/series/$id/players/$player/deaths",
+  loader: ({ params }) => {
+    adminDeathsPage.load();
+    prefetch(`/admin/series/${encodeURIComponent(params.id)}/players/${encodeURIComponent(params.player)}/deaths`);
+  },
+  component: adminDeathsPage.Page,
+});
+
 const adminMcpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin/mcp",
@@ -247,6 +257,7 @@ const routeTree = rootRoute.addChildren([
   adminPlayersRoute,
   adminSeriesListRoute,
   adminSeriesRoute,
+  adminDeathsRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent", defaultPreloadStaleTime: 0 });

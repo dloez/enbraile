@@ -72,6 +72,7 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **The level caps are each gym leader's highest level in Pokémon Z's data, with no cap after gym 12** ([Rules → Level Cap](../reference/rules.md#level-cap)). The rule names the leader's highest level as each cap's default; the figures are read from `Data/trainers.dat` ([Level Caps](../../../games/z/reference/level-caps.md#each-leaders-highest-level)) and are the settings' defaults, and an unset cap still means the leader's level. _(Claude, 2026-12-11, from the rule's default)_
 - **An item banned from the random item pools is banned from the marts too.** The marts had kept the wings, the power items and the EV berries, which the pools leave out. _(owner, 2026-12-12)_
 - **The gym reward's Mega Stone is not named in the menu;** the player learns which stone it is only after choosing it. _(owner, 2026-12-12)_
+- **The death count is the site's, counted from the death events the game reports; an admin corrects it on the site by marking a death as not counting, and nothing goes to the game.** The feed shows each correction. **Why:** the game runs on the player's machine, and the site's own record is the one an admin can correct ([Discovery → Admin Tools](../../../../work-in-progress/series-2/discovery.md#admin-tools)). _(owner, 2026-12-14)_
 
 ## Open
 

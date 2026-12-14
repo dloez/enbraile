@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
+import { countedDeath, deathCounts, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
@@ -34,15 +34,29 @@ async function reportingSeries(): Promise<FeedSeries[]> {
   return rows;
 }
 
-function parsed(row: { id: string; seriesId: string; userId: string; kind: string; at: Date; data: unknown }): StoredEvent | null {
+export const eventColumns = {
+  id: seriesEvent.id,
+  seriesId: seriesEvent.seriesId,
+  userId: seriesEvent.userId,
+  kind: seriesEvent.kind,
+  at: seriesEvent.at,
+  data: seriesEvent.data,
+  uncountedBy: seriesEvent.uncountedBy,
+  uncountedAt: seriesEvent.uncountedAt,
+};
+
+type EventRow = { id: string; seriesId: string; userId: string; kind: string; at: Date; data: unknown; uncountedBy: string | null; uncountedAt: Date | null };
+
+export function parsed(row: EventRow): StoredEvent | null {
   const event = feedEvent.safeParse({ kind: row.kind, data: row.data });
-  return event.success ? { id: row.id, seriesId: row.seriesId, userId: row.userId, at: row.at, event: event.data } : null;
+  const uncounted = row.uncountedAt ? { by: row.uncountedBy, at: row.uncountedAt } : null;
+  return event.success ? { id: row.id, seriesId: row.seriesId, userId: row.userId, at: row.at, event: event.data, uncounted } : null;
 }
 
 async function eventsOf(seriesIds: string[]): Promise<StoredEvent[]> {
   if (seriesIds.length === 0) return [];
   const rows = await db
-    .select({ id: seriesEvent.id, seriesId: seriesEvent.seriesId, userId: seriesEvent.userId, kind: seriesEvent.kind, at: seriesEvent.at, data: seriesEvent.data })
+    .select(eventColumns)
     .from(seriesEvent)
     .where(inArray(seriesEvent.seriesId, seriesIds));
   return rows.map(parsed).filter((event) => event !== null);
@@ -87,7 +101,7 @@ feed.get("/", async (c) => {
   const names = new Map([...memberRows, ...authorRows].map((row) => [row.id, row.name]));
   const all = postsOf(events);
   const last = new Map<string, Date>();
-  for (const post of all) if (!last.has(post.userId)) last.set(post.userId, post.at);
+  for (const post of all) if (!post.correction && !last.has(post.userId)) last.set(post.userId, post.at);
   const posts = all.filter((post) => !player || post.userId === player).slice(0, FEED_POSTS);
   const shownEvents = posts.flatMap((post) => post.events.map((event) => event.id));
   const ownEvents = events.filter((event) => event.userId === reader.id).map((event) => event.id);
@@ -100,12 +114,13 @@ feed.get("/", async (c) => {
     : [];
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
-  const reactorIds = [...new Set(reactionRows.map((row) => row.userId))].filter((id) => !names.has(id));
+  const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
+  const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors])].filter((id) => !names.has(id));
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);
   const nameOf = (id: string) => names.get(id) ?? "?";
   const reply: FeedPost[] = posts.map((post) => {
     const [first, ...rest] = post.events.toReversed();
-    const held = reactionsOf(post, byEvent);
+    const held = post.correction ? [] : reactionsOf(post, byEvent);
     const counts = new Map<Reaction, number>();
     for (const one of held) counts.set(one.glyph, (counts.get(one.glyph) ?? 0) + 1);
     const home = seriesById.get(post.seriesId);
@@ -122,15 +137,16 @@ feed.get("/", async (c) => {
         .sort((a, b) => b.count - a.count),
       mine: held.find((one) => one.userId === reader.id)?.glyph ?? null,
       by: held.filter((one) => one.userId !== reader.id).map((one) => nameOf(one.userId)),
+      uncounted: first.event.kind === "death" && first.uncounted !== null,
+      correction: post.correction ? { by: post.correction.by ? nameOf(post.correction.by) : "?" } : null,
     };
   });
   const own = events.filter((event) => event.userId === reader.id);
   const newest = own.toSorted((a, b) => b.at.getTime() - a.at.getTime())[0];
   const badges = own.flatMap((event) => (event.event.kind === "gym" && event.seriesId === newest?.seriesId ? [event.event.data.badge] : []));
-  const ownPosts = all.filter((post) => post.userId === reader.id);
+  const ownPosts = all.filter((post) => post.userId === reader.id && !post.correction);
   const received = ownPosts.reduce((sum, post) => sum + reactionsOf(post, byEvent).length, 0);
-  const deaths = new Map<string, number>();
-  for (const event of events) if (event.event.kind === "death") deaths.set(event.userId, (deaths.get(event.userId) ?? 0) + 1);
+  const deaths = deathCounts(events);
   const answer: FeedReply = {
     shown: reporting.length > 0,
     series: reporting.map((row) => ({ number: row.number, name: row.name })),
@@ -144,7 +160,7 @@ feed.get("/", async (c) => {
           series: seriesById.get(newest.seriesId)?.name ?? "",
           badge: badges.length ? Math.max(...badges) : null,
           caught: own.filter((event) => event.event.kind === "capture").length,
-          deaths: own.filter((event) => event.event.kind === "death").length,
+          deaths: own.filter(countedDeath).length,
           reactions: received,
         }
       : null,
@@ -171,7 +187,7 @@ feed.put("/posts/:key/reaction", async (c) => {
   const reporting = await reportingSeries();
   if (!target || !reporting.some((row) => row.id === target.seriesId)) return c.json({ error: t(c).noPost }, 404);
   const rows = await db
-    .select({ id: seriesEvent.id, seriesId: seriesEvent.seriesId, userId: seriesEvent.userId, kind: seriesEvent.kind, at: seriesEvent.at, data: seriesEvent.data })
+    .select(eventColumns)
     .from(seriesEvent)
     .where(and(eq(seriesEvent.seriesId, target.seriesId), eq(seriesEvent.userId, target.userId)));
   const post = postsOf(rows.map(parsed).filter((event) => event !== null)).find((one) => one.key === key);

@@ -25,6 +25,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 - **Fainted means dead (package).** Nothing revives a fainted Pokémon.
 - **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a limit, 30 for now; reaching it weighs heavily on the player's points ([Points](#points)) but never stops the run.
+- **The site keeps the death count,** from the deaths the game reports, never from the counter the game keeps. An admin who finds a death that should not count marks it as not counting on the site, which takes it off the player's count and points and shows the correction in the feed; nothing is sent to the game, and the admin can undo it.
 - **Only the first encounter on each map counts (package),** from the first Poké Ball the player gets, as in series 1. A wild battle fled, won or lost uses the map as a catch does, and Poké Balls are then refused there. Gifts, shinies and duplicates leave the map's encounter unused: a duplicate (a Pokémon whose evolutionary family the player already owns) means catching the next one. A shiny may still be caught on a used map.
 - **A legendary is a Pokémon like any other (package).** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
 - **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused. The prison's lent Pokémon is given with no name required.

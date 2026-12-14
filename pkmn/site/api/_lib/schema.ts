@@ -639,6 +639,8 @@ export const seriesEvent = sqliteTable(
     at: stamp("at").notNull(),
     data: json<unknown>("data").notNull(),
     createdAt: stamp("created_at").notNull().default(now),
+    uncountedBy: text("uncounted_by").references(() => user.id, { onDelete: "restrict" }),
+    uncountedAt: stamp("uncounted_at"),
   },
   (table) => [index("series_event_series_id_idx").on(table.seriesId, table.at), index("series_event_user_id_idx").on(table.userId), oneOf("series_event_kind", table.kind, FEED_KINDS)],
 );

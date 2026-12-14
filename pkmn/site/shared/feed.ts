@@ -56,6 +56,8 @@ export const feedPost = z.object({
   reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int() })),
   mine: z.enum(REACTIONS).nullable(),
   by: z.array(z.string()),
+  uncounted: z.boolean(),
+  correction: z.object({ by: z.string() }).nullable(),
 });
 
 export type FeedPost = z.infer<typeof feedPost>;
@@ -74,9 +76,23 @@ export type FeedReply = z.infer<typeof feedReply>;
 
 export const reactionInput = z.object({ glyph: z.enum(REACTIONS).nullable() });
 
-export type StoredEvent = { id: string; seriesId: string; userId: string; at: Date; event: FeedEvent };
+export type Uncounted = { by: string | null; at: Date };
 
-export type GroupedPost = { key: string; seriesId: string; userId: string; at: Date; events: StoredEvent[]; nth: number | null };
+export type StoredEvent = { id: string; seriesId: string; userId: string; at: Date; event: FeedEvent; uncounted: Uncounted | null };
+
+export type GroupedPost = { key: string; seriesId: string; userId: string; at: Date; events: StoredEvent[]; nth: number | null; correction: { by: string | null } | null };
+
+export const CORRECTION_SUFFIX = ":uncounted";
+
+export function countedDeath(event: StoredEvent): boolean {
+  return event.event.kind === "death" && event.uncounted === null;
+}
+
+export function deathCounts(events: readonly StoredEvent[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const event of events) if (countedDeath(event)) counts.set(event.userId, (counts.get(event.userId) ?? 0) + 1);
+  return counts;
+}
 
 function inOrder(a: StoredEvent, b: StoredEvent): number {
   return a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -100,11 +116,30 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
         open.at = event.at;
         continue;
       }
-      const nth = kind === "death" || kind === "shiny" || kind === "blackout" ? (counts[kind] = (counts[kind] ?? 0) + 1) : null;
-      const post: GroupedPost = { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth };
+      const numbered = kind === "shiny" || kind === "blackout" || countedDeath(event);
+      const nth = numbered ? (counts[kind] = (counts[kind] ?? 0) + 1) : null;
+      const post: GroupedPost = { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth, correction: null };
       posts.push(post);
+      if (kind === "death" && event.uncounted)
+        posts.push({ key: `${event.id}${CORRECTION_SUFFIX}`, seriesId: event.seriesId, userId: event.userId, at: event.uncounted.at, events: [event], nth: null, correction: { by: event.uncounted.by } });
       open = kind === "capture" ? post : null;
     }
   }
   return posts.sort((a, b) => b.at.getTime() - a.at.getTime() || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 }
+
+export const adminDeaths = z.object({
+  series: z.object({ id: z.string(), number: z.int(), name: z.string() }),
+  player: feedPlayer,
+  counted: z.int(),
+  deaths: z.array(
+    z.object({
+      id: z.string(),
+      at: z.string(),
+      data: deathData,
+      uncounted: z.object({ by: z.string(), at: z.string() }).nullable(),
+    }),
+  ),
+});
+
+export type AdminDeaths = z.infer<typeof adminDeaths>;

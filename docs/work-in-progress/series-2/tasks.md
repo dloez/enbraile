@@ -26,25 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Mark a death as not counting from the admin page
-
-An admin corrects a player's death count on the site, never in the game: a death event marked as not counting leaves the player's count and points, and the feed shows the correction ([Discovery → Admin Tools](discovery.md#admin-tools)). The death count is the site's, counted from `series_event` death events alone; the counter the game keeps is never read for it.
-
-**Do:**
-- [ ] Let an admin mark a death event as not counting, and undo it, from an admin page listing a player's death events in a series; record who did it and when.
-- [ ] Count a player's deaths from their death events not marked so, wherever the site shows or scores a death count.
-- [ ] Show each correction in the feed as an admin change to that player.
-- [ ] Record the rule in [The pkmn Site](../../pkmn/site/explanation/site.md) and the rulebook's Nuzlocke ([Series 2 Rules](../../pkmn/series/2/reference/rules.md#nuzlocke)).
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` on the seeded events: a seeded death marked as not counting leaves the count and shows in the feed, and undoing it restores both.
-- Human-run: an admin marks a death as not counting and the player's count drops by one, with the correction in the feed.
-- Reuse: `series_event` and the feed (`shared/feed.ts`, `api/_lib/feed.ts`); the admin pages' auth.
-- Neighbors: the admin's hatched eggs override on the league standings.
-- Forbidden: a death count read from the game's own counter; a change sent to the game.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
-
 ## Settle Rapid Spin's clearing on a hit on a Disguise against Gen 7
 
 From "Play Rapid Spin's clearing and Bide's target on a hit that takes no HP as official Gen 7" (2026-12-14). The package's class 110 clears on a hit that took HP or broke a substitute, and clears nothing on a hit a Disguise took ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), the Rapid Spin and Bide build choice). Showdown's Gen 7 Disguise `onDamage` returns 0, which may still count as a hit, so its `rapidspin` `onAfterHit` may run there; this was not checked against the pinned server.
@@ -379,4 +360,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page; Mark a death as not counting from the admin page
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page
