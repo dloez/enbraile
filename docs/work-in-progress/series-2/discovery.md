@@ -229,6 +229,7 @@ Scoped with the owner on 2026-12-14.
 - **Which rewards a gym offers is a setting in the series' configuration** ([Configuration](#configuration)), so the Mega Stone reward can be kept or dropped without changing the game. Whether to keep it is not decided: with the placed stones rolled, finds alone give nearly every player several usable Megas. Whether the player picks the reward in the game, on the site or both is for the package's scoping. _(owner, 2026-12-11)_
 - **The Mini Seta is an ability change,** as in series 1, where an NPC changes a Pokémon's ability for one Tiny Mushroom. _(owner, 2026-12-10)_ Z has it: two NPCs change a party member's ability for one Tiny Mushroom, the hidden ability included ([Items and Shops → Ability Change](../../pkmn/games/z/reference/items.md#ability-change-mini-seta), checked in game).
 
+- **A Mega Stone taken as a gym reward posts twice in the feed, in the gym's rewards and as its own Mega post,** as the package sends it. _(owner, 2026-12-14)_
 ### Battles Among the Players
 
 - **The league and the cup are doubles, four of six (VGC), open sheet.** _(meeting, 2026-12-10, §8; doubles in the cup locked, the owner, 2026-12-10)_ How many are brought may change later.
@@ -252,6 +253,7 @@ Scoped with the owner on 2026-12-14.
 ### After the Pokémon League
 
 - **Nothing can improve a PC once the Pokémon League is beaten:** no captures, and nothing else that grows the PC. A player may still enter the game. This replaces series 1's postgame (its item hunt, legendary sidequest and quitting to save a Pokémon). _(owner, 2026-12-10)_
+- **What enforces it is the series' end: once the series is marked finished, the site ingests nothing more from the game.** The game does not refuse captures, gifts, eggs or trades after the credits, and the site does not flag them from the events. _(owner, 2026-12-14)_
 
 ### Rivals' PCs
 
