@@ -3,26 +3,32 @@ import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { feedEvent } from "../../shared/feed.js";
 import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncAnswer, syncUpload, withItemIds } from "../../shared/sync.js";
+import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { playerKey, playerState, series, seriesEvent } from "./schema.js";
+import { heldOf } from "./settings.js";
 
 const t = says({
   en: {
-    unsigned: "This upload is not signed with a held key",
+    unsigned: "This request is not signed with a held key",
     tooBig: "This upload is too big",
     notOpen: "This series takes no uploads from the game",
     badUpload: "This upload is not one the site reads",
+    noSettings: "This series holds no settings",
   },
   es: {
-    unsigned: "Esta subida no está firmada con una clave vigente",
+    unsigned: "Esta petición no está firmada con una clave vigente",
     tooBig: "Esta subida es demasiado grande",
     notOpen: "Esta serie no acepta subidas del juego",
     badUpload: "El sitio no puede leer esta subida",
+    noSettings: "Esta serie no tiene ajustes",
   },
 });
 
 export const SYNC_PATH = /^\/api\/series\/[^/]+\/sync$/;
+
+export const SYNC_SETTINGS_PATH = /^\/api\/series\/[^/]+\/sync\/settings$/;
 
 function storedEventId(seriesId: string, userId: string, id: string): string {
   return `${seriesId}.${userId}.${id}`;
@@ -32,6 +38,20 @@ function signedBy(secret: string, raw: Uint8Array, signature: string): boolean {
   if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
   const want = createHmac("sha256", secret).update(raw).digest();
   return timingSafeEqual(want, Buffer.from(signature, "hex"));
+}
+
+function signatureOf(secret: string, text: string): string {
+  return createHmac("sha256", secret).update(text, "utf8").digest("hex");
+}
+
+async function heldKey(keyId: string) {
+  if (!keyId) return null;
+  const [key] = await db
+    .select({ secret: playerKey.secret, seriesId: playerKey.seriesId, userId: playerKey.userId, number: series.number, ingestion: series.ingestion, state: series.state })
+    .from(playerKey)
+    .innerJoin(series, eq(series.id, playerKey.seriesId))
+    .where(and(eq(playerKey.id, keyId), isNull(playerKey.revokedAt)));
+  return key ?? null;
 }
 
 function heldAt(seconds: number, now: number): Date {
@@ -52,13 +72,7 @@ sync.post("/:number/sync", async (c) => {
   const signature = c.req.header(SYNC_SIGNATURE_HEADER) ?? "";
   const raw = await rawBody(c.req.raw);
   if (!raw) return c.json({ error: t(c).tooBig }, 413);
-  const [key] = keyId
-    ? await db
-        .select({ secret: playerKey.secret, seriesId: playerKey.seriesId, userId: playerKey.userId, number: series.number, ingestion: series.ingestion, state: series.state })
-        .from(playerKey)
-        .innerJoin(series, eq(series.id, playerKey.seriesId))
-        .where(and(eq(playerKey.id, keyId), isNull(playerKey.revokedAt)))
-    : [];
+  const key = await heldKey(keyId);
   if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
   if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
   let data: unknown;
@@ -106,6 +120,18 @@ sync.post("/:number/sync", async (c) => {
       .run();
     return lastEvent;
   });
-  return c.json({ last, refused } satisfies SyncAnswer);
+  const held = await heldOf(key.seriesId);
+  return c.json({ last, refused, settings: held?.version ?? null } satisfies SyncAnswer);
+});
+
+sync.get("/:number/sync/settings", async (c) => {
+  const key = await heldKey(c.req.header(SYNC_KEY_HEADER) ?? "");
+  const signature = c.req.header(SYNC_SIGNATURE_HEADER) ?? "";
+  if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, new TextEncoder().encode(c.req.path), signature)) return c.json({ error: t(c).unsigned }, 401);
+  if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
+  const held = await heldOf(key.seriesId);
+  if (!held) return c.json({ error: t(c).noSettings }, 404);
+  const text = JSON.stringify(settingsFileOf(held.version, held.settings));
+  return c.body(text, 200, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store", [SYNC_SIGNATURE_HEADER]: signatureOf(key.secret, text) });
 });
 

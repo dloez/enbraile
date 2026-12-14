@@ -20,19 +20,24 @@ module ZSync
   CLIENT_SCRIPT = <<-JS
 var a = WScript.Arguments;
 try {
-  var body = new ActiveXObject("ADODB.Stream");
-  body.Type = 1;
-  body.Open();
-  body.LoadFromFile(a(3));
-  var bytes = body.Read();
-  body.Close();
+  var post = a(3) != "-";
   var request = new ActiveXObject("WinHttp.WinHttpRequest.5.1");
   request.SetTimeouts(#{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000}, #{CURL_SECONDS * 1000});
-  request.Open("POST", a(0), false);
-  request.SetRequestHeader("Content-Type", "application/json");
+  request.Open(post ? "POST" : "GET", a(0), false);
   request.SetRequestHeader("#{KEY_HEADER}", a(1));
   request.SetRequestHeader("#{SIGNATURE_HEADER}", a(2));
-  request.Send(bytes);
+  if (post) {
+    var body = new ActiveXObject("ADODB.Stream");
+    body.Type = 1;
+    body.Open();
+    body.LoadFromFile(a(3));
+    var bytes = body.Read();
+    body.Close();
+    request.SetRequestHeader("Content-Type", "application/json");
+    request.Send(bytes);
+  } else {
+    request.Send();
+  }
   if (request.Status != 200) WScript.Quit(2);
   var answer = new ActiveXObject("ADODB.Stream");
   answer.Type = 1;
@@ -40,6 +45,11 @@ try {
   answer.Write(request.ResponseBody);
   answer.SaveToFile(a(4), 2);
   answer.Close();
+  if (a(5) != "-") {
+    var headers = new ActiveXObject("Scripting.FileSystemObject").CreateTextFile(a(5), true);
+    headers.Write(request.GetAllResponseHeaders());
+    headers.Close();
+  }
   WScript.Quit(0);
 } catch (error) {
   WScript.Quit(1);
@@ -442,6 +452,14 @@ try {
     "#{base}.z_upload.js"
   end
 
+  def self.settings_answer_file
+    "#{base}.z_settings_answer.json"
+  end
+
+  def self.settings_headers_file
+    "#{base}.z_settings_headers.txt"
+  end
+
   def self.outbox
     path = outbox_file
     return @outbox if @outbox && @outbox_path == path
@@ -557,23 +575,26 @@ try {
     "\"#{text}\""
   end
 
-  def self.url
-    "#{@player['site'].sub(/\/+\z/, '')}#{sprintf(SYNC_PATH, @player['series'])}"
+  def self.url(path = sprintf(SYNC_PATH, @player["series"]))
+    "#{@player['site'].sub(/\/+\z/, '')}#{path}"
   end
 
-  def self.command(signature)
+  def self.command(signature, address = url, body = body_file, answer = answer_file, headers = nil)
     curl = @client == :winhttp ? nil : system_program(CURL)
     if curl
-      return [:curl, [quote(curl), "-s", "-f", "-m", CURL_SECONDS.to_s, "-X", "POST",
-                      "-H", quote("Content-Type: application/json"), "-H", quote("#{KEY_HEADER}: #{@player['id']}"),
-                      "-H", quote("#{SIGNATURE_HEADER}: #{signature}"), "--data-binary", quote("@#{body_file}"),
-                      "-o", quote(answer_file), quote(url)].join(" ")]
+      parts = [quote(curl), "-s", "-f", "-m", CURL_SECONDS.to_s]
+      parts.push("-X", "POST", "-H", quote("Content-Type: application/json")) if body
+      parts.push("-H", quote("#{KEY_HEADER}: #{@player['id']}"), "-H", quote("#{SIGNATURE_HEADER}: #{signature}"))
+      parts.push("--data-binary", quote("@#{body}")) if body
+      parts.push("-D", quote(headers)) if headers
+      parts.push("-o", quote(answer), quote(address))
+      return [:curl, parts.join(" ")]
     end
     cscript = system_program(CSCRIPT)
     raise "neither #{CURL} nor #{CSCRIPT} in System32" unless cscript
     write(script_file, CLIENT_SCRIPT) unless File.exist?(script_file) && File.open(script_file, "rb") { |io| io.read } == CLIENT_SCRIPT
-    [:winhttp, [quote(cscript), "//nologo", "//B", quote(script_file), quote(url), quote(@player["id"]),
-                quote(signature), quote(body_file), quote(answer_file)].join(" ")]
+    [:winhttp, [quote(cscript), "//nologo", "//B", quote(script_file), quote(address), quote(@player["id"]),
+                quote(signature), quote(body || "-"), quote(answer), quote(headers || "-")].join(" ")]
   end
 
   def self.launch(line)
@@ -603,6 +624,30 @@ try {
     failed("start", error.message)
   end
 
+  def self.fetch_settings
+    ZSettings.fetching
+    path = ZSettings.path
+    signature = hmac_hex(@player["key"], path)
+    [settings_answer_file, settings_headers_file].each { |file| File.delete(file) if File.exist?(file) }
+    client, line = command(signature, url(path), nil, settings_answer_file, settings_headers_file)
+    @upload = { "process" => launch(line), "client" => client, "kind" => "settings", "frame" => Graphics.frame_count }
+    ZPackage.log("sync settings fetch #{ZSettings.fetches} by #{client}")
+  rescue Exception => error
+    @upload = nil
+    ZPackage.log("sync settings fetch failed (start: #{error.message})")
+  end
+
+  def self.settings_fetched(client, exit)
+    unless exit == 0 && File.exist?(settings_answer_file) && File.exist?(settings_headers_file)
+      return ZPackage.log("sync settings fetch failed (#{client}: exit #{exit})")
+    end
+    text = File.open(settings_answer_file, "rb") { |io| io.read }
+    headers = File.open(settings_headers_file, "rb") { |io| io.read }
+    ZSettings.fetched(text, headers)
+  rescue Exception => error
+    ZPackage.log("sync settings fetch failed (answer: #{error.class}: #{error.message})")
+  end
+
   def self.failed(where, message)
     @failures += 1
     wait = RETRY_SECONDS[[@failures, RETRY_SECONDS.size].min - 1]
@@ -625,6 +670,7 @@ try {
     @uploads += 1
     @answers.push(answer)
     @due = true unless box.empty?
+    ZSettings.offer(answer["settings"])
     refused = answer["refused"].is_a?(Array) ? answer["refused"] : []
     ZPackage.log("sync upload #{@uploads} answered: last #{last.inspect}, #{dropped.size} dropped, " \
                  "#{refused.size} refused #{refused.inspect}, #{box.size} left")
@@ -637,7 +683,9 @@ try {
     api("kernel32", "CloseHandle", "L", "L").call(process)
     exit = code.unpack("L")[0]
     client = @upload["client"]
+    kind = @upload["kind"]
     @upload = nil
+    return settings_fetched(client, exit) if kind == "settings"
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
     answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
     return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
@@ -661,6 +709,8 @@ try {
     return unless on? && @player
     if @upload
       poll
+    elsif ZSettings.fetch_due?
+      fetch_settings
     elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
       start
     end

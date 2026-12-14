@@ -5,7 +5,7 @@ import { knowsCookies, sessionCookies } from "./home.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
 import { fromShowdownServer } from "./showdown.js";
-import { SYNC_PATH } from "./sync.js";
+import { SYNC_PATH, SYNC_SETTINGS_PATH } from "./sync.js";
 
 type Rule = { rate: number; burst: number };
 
@@ -117,7 +117,7 @@ function readsReader(path: string): boolean {
   if (path.startsWith("/api/auth/")) return false;
   if (path.startsWith("/api/oauth/")) return path === "/api/oauth/consent";
   if (path.startsWith("/api/showdown/players/") || path === "/api/showdown/battles") return false;
-  if (SYNC_PATH.test(path)) return false;
+  if (SYNC_PATH.test(path) || SYNC_SETTINGS_PATH.test(path)) return false;
   return true;
 }
 

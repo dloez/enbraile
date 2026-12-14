@@ -77,6 +77,7 @@ module ZAutosave
   def self.map_update
     return unless on?
     ZSync.update
+    ZSettings.update
     badges_changed
     ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle

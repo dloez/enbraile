@@ -85,6 +85,11 @@ module ZPackage
     @settings_version
   end
 
+  def self.use_settings(file)
+    @settings = file["settings"]
+    @settings_version = file["version"]
+  end
+
   def self.scripts_loaded?
     Object.method_defined?(:mainFunctionDebug) || Object.private_method_defined?(:mainFunctionDebug)
   end
@@ -111,6 +116,7 @@ module ZPackage
     offer_gym_rewards
     roll_shinies
     sync_with_site
+    follow_site_settings
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -255,6 +261,12 @@ module ZPackage
   rescue Exception => error
     log_exception("sync", error)
     raise sprintf(SYNC_ERROR, error.message)
+  end
+
+  def self.follow_site_settings
+    ZSettings.install
+  rescue Exception => error
+    log_exception("site settings", error)
   end
 
   def self.applied?

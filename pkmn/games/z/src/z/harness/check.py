@@ -1843,6 +1843,13 @@ SYNC_BAG_STONE = "GENGARITA"
 SYNC_STONE_POCKET = 6
 SHOWDOWN_ID = re.compile(r"^[a-z0-9]+$")
 SYNC_MOST_BYTES = 4 * 1024 * 1024
+SITE_SETTINGS_DEATHS_STEP = 7
+SITE_SETTINGS_LOW_WINDOW = (0, 400)
+SITE_SETTINGS_HIGH_WINDOW = (480, 600)
+SITE_SETTINGS_HOLD_SECONDS = 2.0
+SITE_SETTINGS_FETCH_SECONDS = 90.0
+SITE_SETTINGS_FORGED = 999
+SITE_SETTINGS_SAVE = "settings check"
 
 
 class CheckError(Exception):
@@ -14526,14 +14533,37 @@ $Trainer.party.size
 """
 
 
+SITE_SETTINGS_STAND_IN = """
+$z_check_notices ||= []
+meta = class << ZSettings; self; end
+meta.send(:alias_method, :z_check_announce, :announce) unless meta.method_defined?(:z_check_announce)
+meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
+true
+"""
+
+SITE_SETTINGS_PUT_BACK = """
+ZSettings.forget
+meta = class << ZSettings; self; end
+if meta.method_defined?(:z_check_announce)
+  meta.send(:alias_method, :announce, :z_check_announce)
+  meta.send(:remove_method, :z_check_announce)
+end
+$z_check_notices = nil
+ZPackage.settings_version
+"""
+
+
 def sync_player_file(session: Session, site: str | None) -> None:
     path = game_dir(session.settings) / PLAYER_FILE
     if site is None:
         path.unlink(missing_ok=True)
     else:
+        eval_json(session, SITE_SETTINGS_STAND_IN)
         player = {"site": site, "series": SYNC_SERIES, "id": SYNC_KEY_ID, "key": SYNC_KEY}
         path.write_text(json.dumps(player))
     eval_json(session, "ZSync.read_player\nZSync.player.nil?")
+    if site is None:
+        eval_json(session, SITE_SETTINGS_PUT_BACK)
 
 
 def sync_status(session: Session) -> dict[str, Any]:
@@ -14815,7 +14845,265 @@ def check_sync(session: Session, result: CheckResult) -> None:
         sync_player_file(session, None)
         result.see(
             f"Pokémon, deaths, the stone, the obtained stones and {PLAYER_FILE} put back and saved"
-            f" again (party {party})"
+            f" again (party {party}), the package's settings back in use"
+        )
+
+
+SITE_SETTINGS_STATUS_SOURCE = """
+{
+  "version" => ZPackage.settings_version,
+  "deathLimit" => ZPackage.settings["deathLimit"],
+  "window" => ZDraw.window(ZDraw.badges),
+  "badges" => ZDraw.badges,
+  "offered" => ZSettings.offered,
+  "pending" => ZSettings.pending ? ZSettings.pending["version"] : nil,
+  "fetches" => ZSettings.fetches,
+  "applied" => ZSettings.applied,
+  "refused" => ZSettings.refused.size,
+  "notices" => ($z_check_notices || []).dup,
+  "stored" => File.exist?(ZSettings.stored_file),
+  "busy" => !ZSync.upload.nil?,
+  "due" => ZAutosave.due.dup
+}
+"""
+
+SITE_SETTINGS_REFUSALS_SOURCE = f"""
+path = ZSettings.stored_file
+text = File.open(path, "rb") {{ |io| io.read }}
+match = ZSettings::STORED.match(text)
+body = text[match[0].size...-1]
+signature = match[1]
+forged = body.sub(/"deathLimit":\\d+/, '"deathLimit":{SITE_SETTINGS_FORGED}')
+refused = ZSettings.refused.size
+r = {{}}
+r["good"] = !ZSettings.accept("check", body, signature).nil?
+r["forged"] = ZSettings.accept("check", forged, signature).nil?
+r["wrong"] = ZSettings.accept("check", body, "0" * 64).nil?
+r["unsigned"] = ZSettings.fetched(body, "HTTP/1.1 200 OK\\r\\n") == false
+r["refused"] = ZSettings.refused.size - refused
+held = ZPackage.settings_version
+begin
+  ZSync.write(path, text.sub(body, forged))
+  ZPackage.use_settings(ZSettings.instance_variable_get(:@base))
+  ZSettings.read_stored
+  r["stored_forged"] = [ZPackage.settings_version, ZPackage.settings["deathLimit"]]
+ensure
+  ZSync.write(path, text)
+  ZSettings.read_stored
+end
+r["stored_good"] = ZPackage.settings_version
+r["held"] = held
+r
+"""
+
+SITE_SETTINGS_TRAINERS_SOURCE = """
+$z_check_trainers ||= ($PokemonGlobal.z_draw_trainers || {}).dup
+totals = {}
+ZDraw.draws.each { |species, form, total, _last| totals[[species, form]] = total }
+data = load_data("Data/trainers.dat").select { |t| t[3].none? { |poke| ZDraw.mega_stone?(poke[TPITEM]) } }
+trainer = data[%d]
+key = [ZDraw::TRAINER, trainer[0], trainer[1].to_s, trainer[4], ZDraw.badges]
+($PokemonGlobal.z_draw_trainers ||= {}).delete(key) if %s
+loaded = pbLoadTrainer(trainer[0], trainer[1], trainer[4])
+[[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
+ loaded[2].map { |poke| [getConstantName(PBSpecies, poke.species), poke.form, totals[[poke.species, poke.form]]] },
+ $PokemonGlobal.z_draw_trainers[key]]
+"""
+
+SITE_SETTINGS_TRAINERS_PUT_BACK = """
+$PokemonGlobal.z_draw_trainers = $z_check_trainers if $z_check_trainers
+$z_check_trainers = nil
+$game_temp.in_battle = false
+ZSync.client = nil
+true
+"""
+
+
+def site_settings_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, SITE_SETTINGS_STATUS_SOURCE)
+
+
+def wait_for_settings(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = site_settings_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_settings_held() -> tuple[str, int, dict[str, Any]]:
+    rows = site_rows(
+        "select ss.series_id, ss.version, ss.settings from series_settings ss"
+        " join series s on s.id = ss.series_id where s.number = ? order by ss.version desc limit 1",
+        SYNC_SERIES,
+    )
+    if not rows:
+        raise CheckError(
+            f"the local site's Series {SYNC_SERIES} holds no settings: run `npm run seed`"
+        )
+    return rows[0]["series_id"], rows[0]["version"], json.loads(rows[0]["settings"])
+
+
+def site_write(sql: str, *args: Any) -> None:
+    db = sqlite3.connect(SYNC_DB, timeout=10)
+    try:
+        with db:
+            db.execute(sql, args)
+    finally:
+        db.close()
+
+
+def changed_windows(
+    windows: list[dict[str, Any]], badges: int
+) -> tuple[list[dict[str, Any]], tuple[int, int]]:
+    rows = sorted(windows, key=lambda row: row["badges"])
+    index = max([0, *(i for i, row in enumerate(rows) if row["badges"] <= badges)])
+    low, high = (
+        SITE_SETTINGS_HIGH_WINDOW
+        if rows[index]["max"] < SITE_SETTINGS_HIGH_WINDOW[0]
+        else SITE_SETTINGS_LOW_WINDOW
+    )
+    rows[index] = {**rows[index], "min": low, "max": high}
+    return rows, (low, high)
+
+
+def check_site_settings_refusals(session: Session, result: CheckResult) -> None:
+    r = eval_json(session, SITE_SETTINGS_REFUSALS_SOURCE)
+    result.expect(
+        r["good"] is True
+        and r["forged"] is True
+        and r["wrong"] is True
+        and r["unsigned"] is True
+        and r["refused"] == 3,
+        f"the stored copy's own bytes and signature accepted; the same signature over a death limit"
+        f" of {SITE_SETTINGS_FORGED}, a wrong signature and an answer with none refused: {r}",
+    )
+    result.expect(
+        r["stored_forged"][0] != r["held"]
+        and r["stored_forged"][1] != SITE_SETTINGS_FORGED
+        and r["stored_good"] == r["held"],
+        f"a forged stored copy is not read (version {r['stored_forged'][0]}, death limit"
+        f" {r['stored_forged'][1]}); the real one is again (version {r['stored_good']})",
+    )
+
+
+def check_site_settings(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    added = None
+    try:
+        series_id, version, settings = site_settings_held()
+        eval_json(session, f'ZAutosave.event("{SITE_SETTINGS_SAVE}")')
+        first = wait_for_settings(
+            session, lambda s: s["version"] == version and not s["busy"], SYNC_WAIT_SECONDS
+        )
+        result.expect(
+            first["version"] == version and first["stored"] and len(first["notices"]) <= 1,
+            f"the first answer's version {first['offered']} fetched and applied: version"
+            f" {first['version']}, stored {first['stored']}, notices {first['notices']}",
+        )
+        if first["version"] != version:
+            raise CheckError(f"the site's version {version} never reached the game: {first}")
+        check_site_settings_refusals(session, result)
+        name, met, pinned = eval_json(session, SITE_SETTINGS_TRAINERS_SOURCE % (0, "true"))
+        result.see(f"{name} met at window {pinned}: {[m[0] for m in met]}")
+        windows, window = changed_windows(settings["windows"], first["badges"])
+        deaths = settings["deathLimit"] + SITE_SETTINGS_DEATHS_STEP
+        added = version + 1
+        site_write(
+            "insert into series_settings (series_id, version, settings) values (?, ?, ?)",
+            series_id,
+            added,
+            json.dumps({**settings, "deathLimit": deaths, "windows": windows}),
+        )
+        since = len(bridge_log(session))
+        eval_json(
+            session,
+            "$game_temp.in_battle = true\nZSync.client = :winhttp\nZSync.instance_variable_set(:@due, true)",
+        )
+        held = wait_for_settings(
+            session,
+            lambda s: s["pending"] == added and not s["busy"],
+            SITE_SETTINGS_FETCH_SECONDS,
+        )
+        time.sleep(SITE_SETTINGS_HOLD_SECONDS)
+        still = site_settings_status(session)
+        fetched = [
+            line
+            for line in bridge_log(session)[since:]
+            if f"package sync settings fetch {held['fetches']} by " in line
+        ]
+        result.expect(
+            len(fetched) == 1 and fetched[0].endswith(" by winhttp"),
+            f"the fetch through the WinHTTP fallback: {fetched}",
+        )
+        result.expect(
+            held["offered"] == added
+            and held["pending"] == added
+            and still["version"] == version
+            and still["deathLimit"] == settings["deathLimit"],
+            f"death limit {deaths} at version {added}: offered {held['offered']}, fetched and"
+            f" pending {held['pending']}, while in a battle still version {still['version']} at"
+            f" death limit {still['deathLimit']}",
+        )
+        due = eval_json(
+            session,
+            'ZAutosave.due.push("check")\n$game_temp.in_battle = false\nZSettings.update\n'
+            'kept = ZPackage.settings_version\nZAutosave.due.delete("check")\nkept',
+        )
+        result.expect(due == version, f"with an autosave due, still version {due}")
+        done = wait_for_settings(session, lambda s: s["version"] == added, SYNC_WAIT_SECONDS)
+        lines = [
+            line
+            for line in bridge_log(session)[since:]
+            if f"package settings version {added} applied over {version}" in line
+        ]
+        result.expect(
+            done["version"] == added
+            and done["deathLimit"] == deaths
+            and done["window"] == list(window)
+            and len(lines) == 1
+            and "deathLimit" in lines[0]
+            and "windows" in lines[0],
+            f"the running game at version {done['version']}: death limit {done['deathLimit']},"
+            f" window {done['window']} at {done['badges']} badges; {lines}",
+        )
+        result.expect(
+            any(str(added) in notice for notice in done["notices"]),
+            f"the notice shown: {done['notices'][-1:]}",
+        )
+        stored = eval_json(
+            session,
+            'text = File.open(ZSettings.stored_file, "rb") { |io| io.read }\n'
+            'ZPackageJSON.decode(text)["file"]["version"]',
+        )
+        result.expect(stored == added, f"the copy beside the save holds version {stored}")
+        _, again, kept = eval_json(session, SITE_SETTINGS_TRAINERS_SOURCE % (0, "false"))
+        result.expect(
+            again == met and kept == pinned,
+            f"{name}, met before, keeps its team and its window {kept}: {[m[0] for m in again]}",
+        )
+        other, fresh, fresh_window = eval_json(session, SITE_SETTINGS_TRAINERS_SOURCE % (1, "true"))
+        result.expect(
+            fresh_window == list(window)
+            and all(m[2] is not None and window[0] <= m[2] <= window[1] for m in fresh),
+            f"{other}, met afterwards, drawn in window {fresh_window}: {fresh}",
+        )
+    finally:
+        if added is not None:
+            site_write(
+                "delete from series_settings where version = ? and series_id ="
+                " (select id from series where number = ?)",
+                added,
+                SYNC_SERIES,
+            )
+        eval_json(session, SITE_SETTINGS_TRAINERS_PUT_BACK)
+        sync_player_file(session, None)
+        result.see(
+            f"the site's version {added} deleted, the met trainers, {PLAYER_FILE} and the"
+            " package's settings put back"
         )
 
 
@@ -17177,6 +17465,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "shinies": check_shinies,
     "sprites": check_sprites,
     "sync": check_sync,
+    "site-settings": check_site_settings,
 }
 
 

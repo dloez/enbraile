@@ -136,8 +136,8 @@ module ZDraw
     forms
   end
 
-  def self.pool(badges, catchable)
-    low, high = window(badges)
+  def self.pool(badges, catchable, fixed = nil)
+    low, high = fixed || window(badges)
     cap = catchable ? catch_max : nil
     key = [low, high, cap]
     return @pools[key] if @pools[key]
@@ -151,8 +151,8 @@ module ZDraw
     [species, choices[number(extend_parts(parts, 1), choices.size, with_seed)]]
   end
 
-  def self.pick(parts, badges, catchable, with_seed = seed)
-    species_list, forms = pool(badges, catchable)
+  def self.pick(parts, badges, catchable, with_seed = seed, fixed = nil)
+    species_list, forms = pool(badges, catchable, fixed)
     raise ArgumentError, "no species in the window for #{badges} badges" if species_list.empty?
     pick_from(species_list, forms, parts, with_seed)
   end
@@ -199,7 +199,7 @@ module ZDraw
     if @context
       parts = extend_parts(@context["parts"], @context["count"])
       @context["count"] += 1
-      pick = pick(parts, @context["badges"], false)
+      pick = pick(parts, @context["badges"], false, seed, @context["window"])
       @context["forms"][pokemon.object_id] = pick[1]
       return pick
     end
@@ -316,12 +316,17 @@ module ZDraw
     return yield unless on?
     count = badges
     parts = [TRAINER, trainer_id(trainerid), name.to_s, partyid, count]
-    @context = { "parts" => parts, "count" => 0, "badges" => count, "forms" => {} }
+    @context = { "parts" => parts, "count" => 0, "badges" => count, "forms" => {}, "window" => trainer_window(parts, count) }
     trainer = yield
     finish_trainer(trainer, parts) if trainer.is_a?(Array) && trainer[2].is_a?(Array)
     trainer
   ensure
     @context = nil
+  end
+
+  def self.trainer_window(parts, count)
+    $PokemonGlobal.z_draw_trainers ||= {}
+    $PokemonGlobal.z_draw_trainers[parts] ||= window(count)
   end
 
   def self.finish_trainer(trainer, parts)
@@ -372,7 +377,7 @@ module ZDraw
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_draw_seed, :z_draw_wild, :z_draw_nests)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_draw_seed, :z_draw_wild, :z_draw_nests, :z_draw_trainers)
     PokeBattle_Pokemon.class_eval do
       alias_method :z_draw_initialize, :initialize
       def initialize(species, level, player = nil, withMoves = true)

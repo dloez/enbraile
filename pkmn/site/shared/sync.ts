@@ -45,6 +45,7 @@ export const syncUpload = z.object({
 export const syncAnswer = z.object({
   last: syncEventId.nullable(),
   refused: z.array(syncEventId),
+  settings: z.int().positive().nullable(),
 });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
