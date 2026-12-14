@@ -12,7 +12,7 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, feedReaction, game, playerKey, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, feedReaction, game, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
@@ -24,6 +24,7 @@ import { RELEASE_MANIFEST } from "../shared/games.js";
 import { extrasPrefix } from "../api/_lib/player-keys.js";
 import type { FeedEvent, Reaction } from "../shared/feed.js";
 import type { Snapshot } from "../shared/snapshot.js";
+import type { SyncState } from "../shared/sync.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
 import { pokemonKey } from "../shared/tags.js";
 import { partSizeFor, uploadParts } from "../shared/upload.js";
@@ -71,7 +72,23 @@ const seedSeries = {
     ["Tournament", "tournament"],
   ] satisfies [string, MilestoneMark][],
 };
-const buildSeries = { number: 3, name: "Series 3", players: ["Red", "Blue"], keyed: "Red", extra: { player: "Red", path: "Graphics/Characters/follower.txt", text: "A stand-in for a per-player extra file.\n" } };
+const buildSeries = { number: 3, name: "Series 3", players: ["Red", "Blue"], keyed: "Red", keyId: "seed-key-red-id", extra: { player: "Red", path: "Graphics/Characters/follower.txt", text: "A stand-in for a per-player extra file.\n" } };
+
+const seedState: SyncState = {
+  pokemon: [
+    { species: "chespin", nickname: "Erizo", gender: "M", shiny: false, level: 12, nature: "adamant", ability: "overgrow", abilities: null, types: ["Grass"], ivs: null, evs: null, stats: null },
+    { species: "fletchling", nickname: "Pico", gender: "F", shiny: false, level: 10, nature: "jolly", ability: "bigpecks", abilities: null, types: ["Normal", "Flying"], ivs: null, evs: null, stats: null },
+    { species: "zigzagoon", nickname: "Rayas", gender: "M", shiny: true, level: 8, nature: "timid", ability: "pickup", abilities: null, types: ["Normal"], ivs: null, evs: null, stats: null },
+  ],
+  items: [{ item: "POTION", showdown: null, pocket: 2, quantity: 3 }],
+  tms: [],
+  party: 2,
+  fainted: [],
+  trainer: { name: "Red", id: 12345, money: 3000, badges: [true] },
+  playTime: 5400,
+  counters: { deaths: 0, captures: 3 },
+  wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
+};
 
 const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], milestone: "Tournament", extraPlayTime: 7200 };
 
@@ -781,7 +798,7 @@ async function seedTheBuildSeries(): Promise<string | null> {
       name: buildSeries.name,
       gameId: zGame.id,
       scene: "route",
-      ingestion: "manual",
+      ingestion: "automatic",
       rules: first.rules,
       rulesEs: first.rulesEs,
       pool: first.pool,
@@ -791,10 +808,11 @@ async function seedTheBuildSeries(): Promise<string | null> {
     }).run();
     tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
     tx.insert(seriesSettings).values([1, 2].map((version) => ({ seriesId: id, version, settings: DEFAULT_SETTINGS, changedBy: null }))).run();
-    tx.insert(playerKey).values({ id: crypto.randomUUID(), seriesId: id, userId: keyed.id, secret: `seed-key-${keyed.name.toLowerCase()}` }).run();
+    tx.insert(playerKey).values({ id: buildSeries.keyId, seriesId: id, userId: keyed.id, secret: `seed-key-${keyed.name.toLowerCase()}` }).run();
+    tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now }).run();
   });
   await putObject(`${extrasPrefix(id, extra.id)}${buildSeries.extra.path}`, Buffer.from(buildSeries.extra.text), "text/plain");
-  return `${buildSeries.name} finished on ${seedZGame.name} with ${buildSeries.players.join(" and ")}, its settings at version 2, ${buildSeries.keyed}'s key and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
+  return `${buildSeries.name} finished on ${seedZGame.name}, sent by the game, with ${buildSeries.players.join(" and ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
 }
 
 async function seedTheSettings(): Promise<string | null> {

@@ -57,6 +57,13 @@
       "when": 1797264989544,
       "tag": "0007_player-keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797266068173,
+      "tag": "0008_player-state",
+      "breakpoints": true
     }
   ]
 }

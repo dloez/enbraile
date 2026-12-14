@@ -1,0 +1,105 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import { feedEvent } from "../../shared/feed.js";
+import { SYNC_FUTURE_MS, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncAnswer, syncUpload } from "../../shared/sync.js";
+import { db, write } from "./db.js";
+import { says } from "./i18n.js";
+import { playerKey, playerState, series, seriesEvent } from "./schema.js";
+
+const t = says({
+  en: {
+    unsigned: "This upload is not signed with a held key",
+    tooBig: "This upload is too big",
+    notOpen: "This series takes no uploads from the game",
+    badUpload: "This upload is not one the site reads",
+  },
+  es: {
+    unsigned: "Esta subida no está firmada con una clave vigente",
+    tooBig: "Esta subida es demasiado grande",
+    notOpen: "Esta serie no acepta subidas del juego",
+    badUpload: "El sitio no puede leer esta subida",
+  },
+});
+
+export const SYNC_PATH = /^\/api\/series\/[^/]+\/sync$/;
+
+function storedEventId(seriesId: string, userId: string, id: string): string {
+  return `${seriesId}.${userId}.${id}`;
+}
+
+function signedBy(secret: string, raw: Uint8Array, signature: string): boolean {
+  if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
+  const want = createHmac("sha256", secret).update(raw).digest();
+  return timingSafeEqual(want, Buffer.from(signature, "hex"));
+}
+
+function heldAt(seconds: number, now: number): Date {
+  return new Date(Math.min(seconds * 1000, now + SYNC_FUTURE_MS));
+}
+
+async function rawBody(request: Request): Promise<Uint8Array | null> {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > SYNC_MOST_BYTES) return null;
+  const raw = new Uint8Array(await request.arrayBuffer());
+  return raw.length > SYNC_MOST_BYTES ? null : raw;
+}
+
+export const sync = new Hono();
+
+sync.post("/:number/sync", async (c) => {
+  const keyId = c.req.header(SYNC_KEY_HEADER) ?? "";
+  const signature = c.req.header(SYNC_SIGNATURE_HEADER) ?? "";
+  const raw = await rawBody(c.req.raw);
+  if (!raw) return c.json({ error: t(c).tooBig }, 413);
+  const [key] = keyId
+    ? await db
+        .select({ secret: playerKey.secret, seriesId: playerKey.seriesId, userId: playerKey.userId, number: series.number, ingestion: series.ingestion, state: series.state })
+        .from(playerKey)
+        .innerJoin(series, eq(series.id, playerKey.seriesId))
+        .where(and(eq(playerKey.id, keyId), isNull(playerKey.revokedAt)))
+    : [];
+  if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
+  if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
+  let data: unknown;
+  try {
+    data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
+  } catch {
+    return c.json({ error: t(c).badUpload }, 400);
+  }
+  const upload = syncUpload.safeParse(data);
+  if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
+  const now = Date.now();
+  const refused: string[] = [];
+  const rows = upload.data.events.flatMap((event) => {
+    const read = feedEvent.safeParse({ kind: event.kind, data: event.data });
+    if (!read.success) {
+      refused.push(event.id);
+      return [];
+    }
+    return [{ id: storedEventId(key.seriesId, key.userId, event.id), seriesId: key.seriesId, userId: key.userId, kind: read.data.kind, at: heldAt(event.at, now), data: read.data.data }];
+  });
+  if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
+  const stateAt = heldAt(upload.data.at, now);
+  const sentLast = upload.data.events.at(-1)?.id ?? null;
+  const last = write((tx) => {
+    for (const row of rows) tx.insert(seriesEvent).values(row).onConflictDoNothing({ target: seriesEvent.id }).run();
+    const held = tx
+      .select({ stateAt: playerState.stateAt, lastEvent: playerState.lastEvent })
+      .from(playerState)
+      .where(and(eq(playerState.seriesId, key.seriesId), eq(playerState.userId, key.userId)))
+      .get();
+    const lastEvent = sentLast ?? held?.lastEvent ?? null;
+    const newer = !held || stateAt.getTime() >= held.stateAt.getTime();
+    tx.insert(playerState)
+      .values({ seriesId: key.seriesId, userId: key.userId, state: upload.data.state, stateAt, lastEvent, syncedAt: new Date(now) })
+      .onConflictDoUpdate({
+        target: [playerState.seriesId, playerState.userId],
+        set: newer ? { state: upload.data.state, stateAt, lastEvent, syncedAt: new Date(now) } : { lastEvent, syncedAt: new Date(now) },
+      })
+      .run();
+    return lastEvent;
+  });
+  return c.json({ last, refused } satisfies SyncAnswer);
+});
+

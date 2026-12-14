@@ -1,6 +1,6 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** Zen Mode, waiting on the author; the site's share (the sync, the settings and updates reaching a running game, the admin's tools, the finale's events, milestone saves, the run's and the battles' points, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: the admin's tools for a player's game (Zen Mode's missing form was answered on 2026-12-13). What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)), and it receives the game's signed uploads ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync"). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** Zen Mode, waiting on the author; the site's share (the sync's game side and its series page, the settings and updates reaching a running game, the admin's tools, the finale's events, milestone saves, the run's and the battles' points, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: the admin's tools for a player's game (Zen Mode's missing form was answered on 2026-12-13). What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Play Zen Mode as official Gen 7
 
@@ -26,24 +26,41 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Sync the game with the site
+## Send the game's events and state to the site
 
-After each autosave the game sends its events since the last confirmed one and its own state JSON, signed with its key, through `curl.exe` in the background (WinINet where missing); the site stores the events, replaces the state and confirms; offline uploads wait in an outbox ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+After each autosave the game sends its events since the last confirmed one and its own state JSON to `POST /api/series/<n>/sync`, signed with its key, through `curl.exe` in the background (WinINet where missing); offline uploads wait in an outbox beside the save ([Discovery → The Package's Build](discovery.md#the-packages-build); the route, its headers, the HMAC-SHA256 signature over the raw body under `z_player.json`'s secret string, and the shapes `syncUpload`/`syncAnswer` in `pkmn/site/shared/sync.ts`: [The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync").
 
 **Do:**
-- [ ] The game writes the state JSON (party, PC, bag, badges, counters, wild tables met) and the event lines to the outbox; sends; drops what the site confirms.
-- [ ] The site's endpoint checks the key's signature, stores events idempotently in the series events table the feed reads ("Show a general feed with reactions"), replaces the state, answers with the last event held.
-- [ ] The series page shows each player's live PC, death count and last sync; the death count is counted from the stored death events alone, never from the counter in the game's state ([Discovery → Admin Tools](discovery.md#admin-tools)).
-- [ ] Add `z check` runs for an online upload and an offline backlog.
+- [ ] Capture each feed event's payload (`capture`, `death`, `shiny`, `gym`, `mega`, `blackout`, with `feedEvent`'s data in `pkmn/site/shared/feed.ts`) where it is raised (`z_nuzlocke.rb`, `z_captures.rb`, `z_rewards.rb`, `z_shinies.rb`, `z_stones.rb`), not in `ZAutosave.event`, which keeps only a de-duplicated kind; stamp each with the game's clock when it happens, so an offline backlog keeps the feed's 45-minute capture grouping; give each an id unique within the run that never depends on `rand` after the randomizer's `srand`, so a reload cannot repeat one.
+- [ ] Append events to the outbox only in `ZAutosave.map_update`'s `saved` branch, so the outbox never holds an event the save does not; write the state JSON (`syncState`: party first then PC in `pokemon`, `party`, `fainted`, bag, badges, counters, wild tables met).
+- [ ] Sign with HMAC-SHA256 without freezing the game: Ruby 1.8.7 has no digest library, so use Windows' CNG or CryptoAPI through `Win32API`, or pure Ruby only if timed fast enough on a full-PC state; record the choice in Package Design's Decisions.
+- [ ] Send one upload at a time through `curl.exe` launched in the background (WinINet fallback), poll the process's exit rather than reading a half-written response file, and drop every outbox event up to the answer's `last`, refused ones included.
+- [ ] Add `z check` runs for an online upload and an offline backlog against the local site (the seed's Series 3, key id `seed-key-red-id`, secret `seed-key-red`); check how the existing autosave check gets a real save, since `saves_refused?` skips it.
 
 **Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; a `z check` sends to the local site and the series page shows the capture.
-- Human-run: the owner catches a Pokémon in game and sees it on the site within seconds; then plays offline, reconnects, and sees the backlog arrive.
-- Reuse: the series' `ingestion: automatic`; the Showdown's shared-secret caller as a precedent for non-browser writes.
-- Neighbors: the site's snapshot pages.
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check` runs send to the local site, and its database holds the capture.
+- Reuse: `ZAutosave`; `ZPackage.read_settings`'s file handling beside the save; the bridge's `Win32API` use.
+- Neighbors: the site's sync route.
 - Forbidden: the site parsing Z's Marshal saves; a request that blocks the game.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`
+
+## Show each player's live PC, deaths and last sync on the series page
+
+The series page shows each player's live PC from their synced state (`player_state`), their death count and their last sync ([Discovery → Admin Tools](discovery.md#admin-tools)).
+
+**Do:**
+- [ ] The series page shows each player's live PC from `player_state.state`, reusing the PC components through a snapshot built from the state; their death count, counted from stored death events alone with `deathCounts` in `pkmn/site/shared/feed.ts`, never from the game's `counters`; and their last sync (`synced_at`).
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`; a `z check` sends to the local site and the series page shows the capture.
+- Human-run: the owner catches a Pokémon in game and sees it on the site within seconds; then plays offline, reconnects, and sees the backlog arrive.
+- Reuse: the PC page's components; `deathCounts`.
+- Neighbors: the site's snapshot pages.
+- Forbidden: none.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**After:** Send the game's events and state to the site
 
 ## Apply the site's settings in a running game
 
@@ -62,7 +79,7 @@ Each upload's answer carries the settings version; on a newer one the game fetch
 - Forbidden: an unsigned settings file accepted.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site
+**After:** Send the game's events and state to the site
 
 ## Show a player's game on an admin page and flag uploads on old settings
 
@@ -159,7 +176,7 @@ At start, when online, the game installs a newer package and restarts; the site 
 - Forbidden: an update applied without hash checks.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site
+**After:** Send the game's events and state to the site
 
 ## Report El Arma Definitiva, the Pokémon League and the credits
 
@@ -178,7 +195,7 @@ The run's points close a 13th stretch at El Arma Definitiva, reached when the pl
 - Forbidden: none.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site
+**After:** Send the game's events and state to the site
 
 ## Keep milestone saves and snapshots for series 2
 
@@ -197,7 +214,7 @@ At each milestone the game uploads its save as a backup and the site takes the s
 - Forbidden: every save kept.
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site; Report El Arma Definitiva, the Pokémon League and the credits
+**After:** Send the game's events and state to the site; Report El Arma Definitiva, the Pokémon League and the credits
 
 ## Score series 2's run from the game's events
 
@@ -215,7 +232,7 @@ The site computes the run's half of the points from the events: deaths and the d
 - Forbidden: a weight in code instead of the settings.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site; Report El Arma Definitiva, the Pokémon League and the credits
+**After:** Send the game's events and state to the site; Report El Arma Definitiva, the Pokémon League and the credits
 
 ## Map items and uncaught maps
 
@@ -233,7 +250,7 @@ A page open from the start shows where items lie (not what they hold), and, per 
 - Forbidden: the game's files in the repository.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Sync the game with the site
+**After:** Send the game's events and state to the site
 
 ## Play series 2's league in its own Showdown format
 
@@ -286,7 +303,7 @@ In series 2 the damage calc and the matchups grid cannot be pointed at a rival's
 - Forbidden: none.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Sync the game with the site
+**After:** Show each player's live PC, deaths and last sync on the series page
 
 ## Play series 2's package through the whole game
 
@@ -306,4 +323,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page
+**After:** Send the game's events and state to the site; Show each player's live PC, deaths and last sync on the series page; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page

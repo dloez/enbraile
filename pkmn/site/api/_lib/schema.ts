@@ -12,6 +12,7 @@ import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../s
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { FEED_KINDS, REACTIONS } from "../../shared/feed.js";
+import type { SyncState } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -161,6 +162,23 @@ export const playerKey = sqliteTable(
     foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
     uniqueIndex("player_key_held_idx").on(table.seriesId, table.userId).where(sql`${table.revokedAt} is null`),
     index("player_key_user_id_idx").on(table.userId),
+  ],
+);
+
+export const playerState = sqliteTable(
+  "player_state",
+  {
+    seriesId: text("series_id").notNull(),
+    userId: text("user_id").notNull(),
+    state: json<SyncState>("state").notNull(),
+    stateAt: stamp("state_at").notNull(),
+    lastEvent: text("last_event"),
+    syncedAt: stamp("synced_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.seriesId, table.userId] }),
+    foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
+    index("player_state_user_id_idx").on(table.userId),
   ],
 );
 
