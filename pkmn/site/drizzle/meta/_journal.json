@@ -99,6 +99,13 @@
       "when": 1797290762863,
       "tag": "0013_package-minimum",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797291769121,
+      "tag": "0014_trainer-event",
+      "breakpoints": true
     }
   ]
 }

@@ -1851,6 +1851,7 @@ SYNC_KEY_ID = "seed-key-red-id"
 SYNC_KEY = "seed-key-red"
 SYNC_PLAYER = "Red"
 SYNC_NICKNAMES = ("Sincro", "Atrasado")
+SYNC_TRAINER = ("CRISANTO2", "Crisanto", 1)
 SYNC_PARTY_ROOM = 4
 SYNC_WAIT_SECONDS = 30.0
 SYNC_HMAC_VECTOR = (
@@ -14885,6 +14886,25 @@ $z_check_sync = {
   "obtained" => kept,
   "made" => [],
   "deaths" => $PokemonGlobal.z_deaths,
+  "trainers" => ($PokemonGlobal.z_draw_trainers || {}).dup,
+  "beat" => lambda do |type, name, party|
+    pause_random_species
+    begin
+      own = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 7)
+    ensure
+      paused ? pause_random_species : resume_random_species
+    end
+    loaded = pbLoadTrainer(getConst(PBTrainers, type), name, party)
+    made = PokeBattle_Battle.new(scene, [own], loaded[2], $Trainer, loaded[0])
+    PokeBattle_Battle.send(:alias_method, :z_check_sync_battle, :z_autosave_start_battle)
+    PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = 1 }
+    begin
+      decision = made.pbStartBattle(false)
+    ensure
+      PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_sync_battle)
+    end
+    [decision, ZAutosave.due.dup, ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }]
+  end,
   "catch" => lambda do |name|
     pause_random_species
     begin
@@ -15002,6 +15022,7 @@ if state
     end
   end
   $PokemonGlobal.z_deaths = state["deaths"]
+  $PokemonGlobal.z_draw_trainers = state["trainers"]
 end
 $z_check_sync = nil
 ZSync.client = nil
@@ -15234,10 +15255,26 @@ def check_sync(session: Session, result: CheckResult) -> None:
         result.expect(random_tms is True, f"random TM compatibility on: {random_tms}")
         started = time.time()
         since = len(log_lines(session, "package sync upload "))
-        caught = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[0]}")')
+        decision, due, caught = eval_json(
+            session,
+            f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[0]}")\n'
+            f'$z_check_sync["beat"].call("{SYNC_TRAINER[0]}", "{SYNC_TRAINER[1]}", {SYNC_TRAINER[2]})',
+        )
         result.expect(
-            len(caught) == 1 and caught[0][1] == "capture" and caught[0][3]["nickname"] == "Sincro",
-            f"one capture event held until the autosave: {caught}",
+            len(caught) == 2 and caught[0][1] == "capture" and caught[0][3]["nickname"] == "Sincro",
+            f"one capture event held until the autosave: {caught[:1]}",
+        )
+        trainer = caught[1][3] if len(caught) == 2 else {}
+        result.expect(
+            decision == 1
+            and "trainer beaten" in due
+            and len(caught) == 2
+            and caught[1][1] == "trainer"
+            and [trainer.get("type"), trainer.get("name"), trainer.get("party")]
+            == list(SYNC_TRAINER)
+            and bool(trainer.get("map")),
+            f"{SYNC_TRAINER[1]} ({SYNC_TRAINER[0]}, party {SYNC_TRAINER[2]}) loaded and beaten:"
+            f" decision {decision}, autosave due {due}, held {caught[1:]}",
         )
         done = wait_for_sync(
             session,

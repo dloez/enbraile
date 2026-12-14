@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { countedDeath, deathCounts, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
+import { countedDeath, deathCounts, FEED_KINDS, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
@@ -58,7 +58,7 @@ async function eventsOf(seriesIds: string[]): Promise<StoredEvent[]> {
   const rows = await db
     .select(eventColumns)
     .from(seriesEvent)
-    .where(inArray(seriesEvent.seriesId, seriesIds));
+    .where(and(inArray(seriesEvent.seriesId, seriesIds), inArray(seriesEvent.kind, FEED_KINDS)));
   return rows.map(parsed).filter((event) => event !== null);
 }
 
@@ -193,7 +193,7 @@ feed.put("/posts/:key/reaction", async (c) => {
   const rows = await db
     .select(eventColumns)
     .from(seriesEvent)
-    .where(and(eq(seriesEvent.seriesId, target.seriesId), eq(seriesEvent.userId, target.userId)));
+    .where(and(eq(seriesEvent.seriesId, target.seriesId), eq(seriesEvent.userId, target.userId), inArray(seriesEvent.kind, FEED_KINDS)));
   const post = postsOf(rows.map(parsed).filter((event) => event !== null)).find((one) => one.key === key);
   if (!post) return c.json({ error: t(c).noPost }, 404);
   const ids = post.events.map((event) => event.id);

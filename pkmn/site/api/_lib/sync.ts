@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { feedEvent } from "../../shared/feed.js";
+import { seriesEventOf } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
 import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncActions, type SyncAnswer, syncUpload, UNAPPLIED_KIND, unappliedData, withItemIds } from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
@@ -122,7 +122,7 @@ sync.post("/:number/sync", async (c) => {
       else refused.push(event.id);
       return [];
     }
-    const read = feedEvent.safeParse({ kind: event.kind, data: event.data });
+    const read = seriesEventOf.safeParse({ kind: event.kind, data: event.data });
     if (!read.success) {
       refused.push(event.id);
       return [];

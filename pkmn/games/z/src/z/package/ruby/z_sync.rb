@@ -246,6 +246,29 @@ try {
     event("blackout", "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
   end
 
+  def self.trainer_loaded(trainer, trainerid, name, partyid)
+    return unless trainer.is_a?(Array) && trainer[0].is_a?(PokeBattle_Trainer)
+    type = trainerid.is_a?(Integer) ? constant(PBTrainers, trainerid) : trainerid.to_s
+    trainer[0].z_sync_trainer = [type, name.to_s, partyid.to_i]
+  rescue Exception => error
+    ZPackage.log_exception("sync trainer loaded", error)
+  end
+
+  def self.beaten(battle)
+    return unless on? && @player
+    opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
+    opponents.compact.each do |trainer|
+      type, name, party = trainer.z_sync_trainer
+      if type
+        event("trainer", "type" => type, "name" => text(name), "party" => party, "map" => map_name)
+      else
+        ZPackage.log("sync trainer beaten not loaded by pbLoadTrainer: #{text(trainer.fullname)}")
+      end
+    end
+  rescue Exception => error
+    ZPackage.log_exception("sync trainer beaten", error)
+  end
+
   def self.wiped
     event("wipe", "map" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
   end
@@ -785,13 +808,24 @@ try {
 
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events)
+    PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)
         decision = ZSync.battling(self) { z_sync_start_battle(canlose) }
         ZSync.blackout if decision == ZAutosave::LOST && ZSync.on?
+        ZSync.beaten(self) if decision == ZAutosave::WON && opponent
         decision
       end
+    end
+    Object.class_eval do
+      alias_method :z_sync_load_trainer, :pbLoadTrainer
+      def pbLoadTrainer(trainerid, trainername, partyid = 0)
+        trainer = z_sync_load_trainer(trainerid, trainername, partyid)
+        ZSync.trainer_loaded(trainer, trainerid, trainername, partyid)
+        trainer
+      end
+      private :pbLoadTrainer, :z_sync_load_trainer
     end
   end
 end

@@ -4,6 +4,10 @@ export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
+export const TRAINER_KIND = "trainer";
+
+export const EVENT_KINDS = [...FEED_KINDS, TRAINER_KIND] as const;
+
 export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as const;
 
 export type Reaction = (typeof REACTIONS)[number];
@@ -44,6 +48,12 @@ export const feedEvent = z.discriminatedUnion("kind", [
 ]);
 
 export type FeedEvent = z.infer<typeof feedEvent>;
+
+export const trainerData = z.object({ type: z.string().regex(/^[A-Za-z0-9_]{1,40}$/), name: text, party: z.int().min(0), map: text });
+
+export const seriesEventOf = z.discriminatedUnion("kind", [...feedEvent.options, z.object({ kind: z.literal(TRAINER_KIND), data: trainerData })]);
+
+export type SeriesEventOf = z.infer<typeof seriesEventOf>;
 
 export type CaptureData = z.infer<typeof captureData>;
 

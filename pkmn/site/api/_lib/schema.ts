@@ -11,7 +11,7 @@ import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
-import { FEED_KINDS, REACTIONS } from "../../shared/feed.js";
+import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
 import { type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
@@ -709,14 +709,14 @@ export const seriesEvent = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: FEED_KINDS }).notNull(),
+    kind: text("kind", { enum: EVENT_KINDS }).notNull(),
     at: stamp("at").notNull(),
     data: json<unknown>("data").notNull(),
     createdAt: stamp("created_at").notNull().default(now),
     uncountedBy: text("uncounted_by").references(() => user.id, { onDelete: "restrict" }),
     uncountedAt: stamp("uncounted_at"),
   },
-  (table) => [index("series_event_series_id_idx").on(table.seriesId, table.at), index("series_event_user_id_idx").on(table.userId), oneOf("series_event_kind", table.kind, FEED_KINDS)],
+  (table) => [index("series_event_series_id_idx").on(table.seriesId, table.at), index("series_event_user_id_idx").on(table.userId), oneOf("series_event_kind", table.kind, EVENT_KINDS)],
 );
 
 export const feedReaction = sqliteTable(
