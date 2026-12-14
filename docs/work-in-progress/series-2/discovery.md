@@ -256,6 +256,7 @@ Scoped with the owner on 2026-12-14.
 ### Rivals' PCs
 
 - **Every player's whole PC is public, everything in it, as on the site today, and each player knows their rival before building their team.** _(meeting, 2026-12-10, §9)_ This overrides the poll's lean towards a limited view (3 limited, 2 all, 1 none) and follows the earlier note that watching rivals' PCs is crucial.
+- **Whether rivals see a player's live PC is a setting of the series, open or not,** open by default as the meeting decided; not open, a rival sees only the snapshots the saves rule shows them. _(owner, 2026-12-14)_
 
 ### Spirit and Fair Play
 

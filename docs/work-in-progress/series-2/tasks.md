@@ -45,6 +45,23 @@ Added by the gardener on 2026-12-14. The state the game sends (`ZSync.sheet_poke
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/shared/sync.ts`, `pkmn/site/shared/snapshot.ts`, `pkmn/site/api/_lib/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 
+## Make rivals' view of the live PC a setting
+
+The live PC and the live values of the series page's rows are shown to every signed-in reader of an automatic series, with no round or cup hiding (The pkmn Site → Decisions, "A series' live PC and its rows' live values are shown to every signed-in reader"). The owner wants that open or not per series ([Discovery → Rivals' PCs](discovery.md#rivals-pcs), owner, 2026-12-14).
+
+**Do:**
+- [ ] Add a switch to the settings' structure (`SETTING_META` and `DEFAULT_SETTINGS` in `pkmn/site/shared/series-settings.ts`), on by default; write the package's file again with `npm run default-settings`; list it in the rulebook's Settings and under Rivals' PCs, with its dated decision in series 2's `competition-format.md`.
+- [ ] With the switch off, the live PC and the rows' live values reach only the player themselves and admins; every other reader sees the latest snapshot the saves rule shows them, as in a manual series. Rewrite site.md's decision and its Live play and The live PC paragraphs to match.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` with the switch on and off, as the seed's Red, Blue and an admin.
+- Human-run: an admin turns the switch off on the series' settings, and another player no longer sees a rival's live PC.
+- Reuse: the series settings' editor and `settingsFileOf`; the saves rule's check in `api/_lib/series.ts`; `liveOf` in `api/_lib/live.ts`.
+- Neighbors: "Keep the calc and matchups away from rivals in series 2", which adds a setting to the same structure.
+- Forbidden: a value written by hand into `default_settings.json`.
+
+**Touches:** `pkmn/site/shared/series-settings.ts`, `pkmn/site/api/_lib/`, `pkmn/site/src/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/index.md`
+
 ## Bring the sync's docs and seed in line with what landed
 
 Added by the gardener on 2026-12-14, from validating the run that landed the sync (`97d15fb..1ebc32b`):
