@@ -21,7 +21,7 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 **Touches:** `pkmn/games/z/CLAUDE.md`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 **Needs the author:**
-- Z already ships Zen Darmanitan's battle strips as its form 2 (`Graphics/Battlers/555_2.png`, `555b_2`, `555s_2`, `555sb_2`), and `555_2.png` is byte-identical to Añil's `DARMANITAN_1.png`; the owner's choice of 2026-12-13 to draw it from Añil's files was made before this was known. Keep Añil's copies as a new form 4, as built on branch `wq/zen-mode`, or play Zen Mode on Z's own form 2 and drop the exception for Añil's files?
+- Graphics, answered (owner, 2026-12-14): keep Añil's copies as form 4, as built on branch `wq/zen-mode`; Z's own identical form-2 strips are not used.
 - Z's `ABILITYBLACKLIST` (`247_RandomMain.rb:22`), which the package's random abilities keep (Package Design → The Random Pools, item 1; Decision of 2026-12-12), holds Zen Mode, so no Pokémon in a package game ever holds it and the form change never happens in play. Take Zen Mode off the blacklist for the package, or keep it blacklisted and say so in item 49?
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
@@ -267,26 +267,6 @@ A page open from the start shows where items lie (not what they hold), and, per 
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`
 **After:** Sync the game with the site
-
-## Decide the feed's "Moment of the day" and the trainers' "Playing" status
-
-From "Show a general feed with reactions" (2026-12-13). The frozen board (`pkmn/site/design/feed.dc.html`) draws a "Moment of the day" and a "Playing" status on each trainer in the strip; the feed as built leaves both out, since the stored events supply no rule for either ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), the feed's build choices), and the strip shows each player's newest post time instead.
-
-**Do:**
-- [ ] Build each as the owner answers, or record that it stays out.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
-- Human-run: the owner sees the moment and the status as answered.
-- Reuse: `shared/feed.ts`'s posts and reactions.
-- Neighbors: "Sync the game with the site", which knows when a game last uploaded.
-- Forbidden: a rule invented without the owner's answer.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
-
-**Needs the author:**
-- Should the feed show the board's "Moment of the day", and how is it picked (for example, the most-reacted post of the last 24 hours)?
-- Should the trainers strip show a "Playing" status, and where does it come from: the sync's last upload, or an event within some window?
 
 ## Play series 2's league in its own Showdown format
 
