@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -26,6 +26,7 @@ const t = messages({
     beat: (badge: number) => `beat Gym ${badge}`,
     gotStone: "got a Mega Stone",
     blackedOut: "blacked out",
+    wipedOut: "lost every Pokémon",
     newCatch: "New catch",
     newCatches: (n: number) => `${n} new catches`,
     level: "Level",
@@ -63,6 +64,10 @@ const t = messages({
     blackouts: "Blackouts",
     nthBlackout: (n: number) => `${ordinalEn(n)} of the run`,
     fainted: (species: string) => `${species}, fainted`,
+    wipeKick: "Every Pokémon fallen",
+    allFallen: (name: string) => `${name} has no Pokémon left`,
+    wipeCase: "The case",
+    adminReviews: "An admin reviews it",
     alsoCaught: "Also caught",
     more: (n: number) => `+${n} more`,
     less: "Show less",
@@ -75,7 +80,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -83,6 +88,7 @@ const t = messages({
     beat: (badge: number) => `venció al Gimnasio ${badge}`,
     gotStone: "consiguió una Megapiedra",
     blackedOut: "se quedó sin Pokémon",
+    wipedOut: "perdió a todos sus Pokémon",
     newCatch: "Nueva captura",
     newCatches: (n: number) => `${n} capturas nuevas`,
     level: "Nivel",
@@ -120,6 +126,10 @@ const t = messages({
     blackouts: "Derrotas",
     nthBlackout: (n: number) => `${n}.ª de la partida`,
     fainted: (species: string) => `${species}, debilitado`,
+    wipeKick: "Todos han caído",
+    allFallen: (name: string) => `A ${name} no le queda ningún Pokémon`,
+    wipeCase: "El caso",
+    adminReviews: "Lo revisa un admin",
     alsoCaught: "También capturó",
     more: (n: number) => `+${n} más`,
     less: "Ver menos",
@@ -140,6 +150,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   gym: { rim: "border-feed-gym-rim", ink: "text-cyan", kick: "bg-cyan", scene: "gym" },
   mega: { rim: "border-feed-mega-rim", ink: "text-try", kick: "bg-try", scene: "mega" },
   blackout: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
+  wipe: { rim: "border-feed-death-rim", ink: "text-stat-up", kick: "bg-destructive", scene: "black" },
 };
 
 function sprite(species: string, shiny = false): string {
@@ -361,6 +372,27 @@ function Banner({ post }: { post: FeedPost }) {
         </Box>
       </>
     );
+  } else if (event.kind === "wipe") {
+    const d = event.data;
+    visual = (
+      <span className="grid grid-cols-3 gap-1">
+        {d.party.map((species, i) => (
+          <img key={i} src={sprite(species)} alt={t.fainted(species)} className="block size-14 object-contain opacity-55 grayscale brightness-125 [image-rendering:pixelated] sm:size-17" />
+        ))}
+      </span>
+    );
+    kicker = t.wipeKick;
+    title = t.allFallen(name);
+    boxes = (
+      <>
+        <Box label={t.where}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        <Box label={t.wipeCase} line="border-feed-death-rim">
+          <BoxText>{t.adminReviews}</BoxText>
+        </Box>
+      </>
+    );
   } else {
     const d = event.data;
     const ball = Icons.getItem("Poke Ball");
@@ -553,6 +585,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "shiny") return t.foundShiny;
   if (event.kind === "gym") return t.beat(event.data.badge);
   if (event.kind === "mega") return t.gotStone;
+  if (event.kind === "wipe") return t.wipedOut;
   return t.blackedOut;
 }
 

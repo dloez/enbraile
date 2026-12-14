@@ -74,6 +74,7 @@ All settled at the group's meeting of 2026-12-10 or by the owner's answers the s
 - **The gym reward's Mega Stone is not named in the menu;** the player learns which stone it is only after choosing it. _(owner, 2026-12-12)_
 - **A player's live PC is open or hidden as the league's rounds and cup already decide for saves,** not always open: a closed round or cup hides it from whom it hides that player's saves, and an open one adds no hiding of its own. **Why:** a closed round hides a player's later saves from their opponent so that moving on does not give the box away, and a live PC open to all would give it away ([Discovery → Rivals' PCs](../../../../work-in-progress/series-2/discovery.md#rivals-pcs)). _(owner, 2026-12-14)_
 - **The death count is the site's, counted from the death events the game reports; an admin corrects it on the site by marking a death as not counting, and nothing goes to the game.** The feed shows each correction. **Why:** the game runs on the player's machine, and the site's own record is the one an admin can correct ([Discovery → Admin Tools](../../../../work-in-progress/series-2/discovery.md#admin-tools)). _(owner, 2026-12-14)_
+- **A player with a total wipe sees a message instead of the crash, standing on the map with no battles while the game keeps syncing; the wipe is reported as an event, shown in the feed and flagged to admins.** **Why:** the next battle otherwise stops the game on an error, and an admin's revive or gift has to reach a running game. _(owner, 2026-12-14)_
 
 ## Open
 

@@ -27,6 +27,8 @@ const t = messages({
     lastEvent: "Last event",
     flags: "Flags",
     noFlags: "No flags",
+    wipe: "Every Pokémon has fallen",
+    wipeNote: (since: string) => `Nothing alive in the party or the PC · since ${since}`,
     oldSettings: "Uploads on old settings",
     oldSettingsNote: (running: number, current: number, since: string) => `Runs v${running}, current v${current} · since ${since}`,
     state: "State",
@@ -58,6 +60,8 @@ const t = messages({
     lastEvent: "Último evento",
     flags: "Avisos",
     noFlags: "Sin avisos",
+    wipe: "Todos sus Pokémon han caído",
+    wipeNote: (since: string) => `Nada vivo en el equipo ni en el PC · desde el ${since}`,
     oldSettings: "Sube con ajustes antiguos",
     oldSettingsNote: (running: number, current: number, since: string) => `Juega con la v${running}, la actual es la v${current} · desde el ${since}`,
     state: "Estado",
@@ -99,8 +103,10 @@ function Fact({ label, children, className }: { label: string; children: ReactNo
 function Flag({ flag }: { flag: GameFlag }) {
   return (
     <li className="flex flex-col gap-0.5 rounded-xl border-2 border-destructive bg-box px-3.5 py-2.5">
-      <span className="font-heading text-2xl leading-none text-destructive">{t.oldSettings}</span>
-      <span className="text-[0.8125rem] font-bold text-muted-foreground">{t.oldSettingsNote(flag.running, flag.current, setAt(flag.since))}</span>
+      <span className="font-heading text-2xl leading-none text-destructive">{flag.kind === "wipe" ? t.wipe : t.oldSettings}</span>
+      <span className="text-[0.8125rem] font-bold text-muted-foreground">
+        {flag.kind === "wipe" ? t.wipeNote(setAt(flag.since)) : t.oldSettingsNote(flag.running, flag.current, setAt(flag.since))}
+      </span>
     </li>
   );
 }

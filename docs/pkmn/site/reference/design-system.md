@@ -132,7 +132,7 @@ The feed's colours (`src/feed/`, [The pkmn Site → Feed](../explanation/site.md
 | `feed-mega-edge` | `#e6dcff` | The outline around an owned Mega Evolution's sprite |
 | `feed-stone` | `#2c2440` | The gravestones on a death's banner, crossed in `feed-grave-2` |
 
-Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`. The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a sprite marked `.feed-hop` and a trainer's face in the strip (`.feed-story` around `.feed-face`) hop on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those three only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
+Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`, wipe `stat-up` (kicker `destructive`, on the blackout's scene). The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a sprite marked `.feed-hop` and a trainer's face in the strip (`.feed-story` around `.feed-face`) hop on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those three only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
 
 ### Pixel art
 

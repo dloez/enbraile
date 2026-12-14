@@ -49,7 +49,10 @@ export const syncAnswer = z.object({
   settings: z.int().positive().nullable(),
 });
 
-export const gameFlag = z.discriminatedUnion("kind", [z.object({ kind: z.literal("oldSettings"), since: z.string(), running: z.int(), current: z.int() })]);
+export const gameFlag = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("wipe"), since: z.string() }),
+  z.object({ kind: z.literal("oldSettings"), since: z.string(), running: z.int(), current: z.int() }),
+]);
 
 export const adminGame = z.object({
   series: z.object({ id: z.string(), number: z.int(), name: z.string() }),

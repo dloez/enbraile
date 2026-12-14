@@ -13,6 +13,7 @@ module ZSync
   CURL_SECONDS = 60
   GIVE_UP_SECONDS = 120
   RETRY_SECONDS = [15, 30, 60, 120, 300]
+  WIPED_OUT_SECONDS = 60
   CREATE_NO_WINDOW = 0x08000000
   WAIT_TIMEOUT = 258
   HMAC_FLAG = 8
@@ -66,6 +67,7 @@ try {
   @upload = nil
   @due = false
   @retry_frame = 0
+  @wiped_out_frame = 0
   @failures = 0
   @uploads = 0
   @answers = []
@@ -232,6 +234,10 @@ try {
 
   def self.blackout
     event("blackout", "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
+  end
+
+  def self.wiped
+    event("wipe", "map" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
   end
 
   def self.battling(battle)
@@ -712,6 +718,10 @@ try {
     elsif ZSettings.fetch_due?
       fetch_settings
     elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
+      start
+    elsif ZNuzlocke.wiped_out? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
+      @wiped_out_frame = Graphics.frame_count + WIPED_OUT_SECONDS * Graphics.frame_rate
+      ZPackage.log("sync upload while every Pokémon has fallen, again in #{WIPED_OUT_SECONDS} s")
       start
     end
   rescue Exception => error

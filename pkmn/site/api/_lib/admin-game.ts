@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AdminGame, GameFlag } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
-import { playerState, series, seriesPlayer, user } from "./schema.js";
+import { playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
@@ -36,8 +36,18 @@ adminGame.get("/:id/players/:player/game", async (c) => {
     .select()
     .from(playerState)
     .where(and(eq(playerState.seriesId, seriesRow.id), eq(playerState.userId, playerRow.id)));
-  const flags: GameFlag[] =
-    row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings", since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : [];
+  const [wipe] = row
+    ? await db
+        .select({ at: seriesEvent.at })
+        .from(seriesEvent)
+        .where(and(eq(seriesEvent.seriesId, seriesRow.id), eq(seriesEvent.userId, playerRow.id), eq(seriesEvent.kind, "wipe")))
+        .orderBy(desc(seriesEvent.at))
+        .limit(1)
+    : [];
+  const flags: GameFlag[] = [
+    ...(wipe && row && row.state.pokemon.length === 0 ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
+    ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
+  ];
   const game: AdminGame["game"] = row
     ? {
         syncedAt: row.syncedAt.toISOString(),

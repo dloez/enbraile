@@ -54,6 +54,10 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
     { d: NONE_FRAME, fill: "var(--muted-foreground)" },
     { d: NONE_X, fill: "var(--muted-foreground)" },
   ],
+  wipe: [
+    { d: NONE_FRAME, fill: "var(--destructive)" },
+    { d: NONE_X, fill: "var(--destructive)" },
+  ],
 };
 
 export function Pixel({ paths, size, view = 12, className, style }: { paths: Paths; size?: number | string; view?: number; className?: string; style?: CSSProperties }) {

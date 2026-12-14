@@ -838,6 +838,7 @@ const seedEvents: { player: string; minutesAgo: number; event: FeedEvent }[] = [
   { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["TINYMUSHROOM", "ADAMANTMINT"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
   { player: "Blue", minutesAgo: 90, event: { kind: "shiny", data: { species: "Luxio", map: "Bosque Errante" } } },
   { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
+  { player: "Blue", minutesAgo: 40, event: { kind: "wipe", data: { map: "Ciudad Luminalia", party: ["Pelipper", "Dewgong", "Luxio"] } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
   { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },

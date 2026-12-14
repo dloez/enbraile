@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout"] as const;
+export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe"] as const;
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
@@ -28,6 +28,8 @@ export const megaData = z.object({ stone: text, species: text, owned: z.boolean(
 
 export const blackoutData = z.object({ where: text, party: z.array(text).max(6) });
 
+export const wipeData = z.object({ map: text, party: z.array(text).max(6) });
+
 export const feedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("capture"), data: captureData }),
   z.object({ kind: z.literal("death"), data: deathData }),
@@ -35,6 +37,7 @@ export const feedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("gym"), data: gymData }),
   z.object({ kind: z.literal("mega"), data: megaData }),
   z.object({ kind: z.literal("blackout"), data: blackoutData }),
+  z.object({ kind: z.literal("wipe"), data: wipeData }),
 ]);
 
 export type FeedEvent = z.infer<typeof feedEvent>;

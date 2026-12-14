@@ -1502,6 +1502,10 @@ NUZLOCKE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas"
 NUZLOCKE_FIELD_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB", "Cenizas")
 NUZLOCKE_BATTLE_REVIVES = ("REVIVE", "MAXREVIVE", "REVIVALHERB")
 NUZLOCKE_NO_EFFECT = "No tendrá ningún efecto."
+NUZLOCKE_WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
+NUZLOCKE_TOTAL_WIPE_LINE = "party and PC wiped: battles held back"
+NUZLOCKE_HELD_LINE = "battle held back, every Pokémon fallen"
+NUZLOCKE_LIVING_LINE = "a Pokémon lives again: battles allowed"
 NUZLOCKE_RANDOM_DRAWS = 2000
 NUZLOCKE_HELD_DRAWS = 500
 NUZLOCKE_BALL_DRAWS = 20
@@ -13444,6 +13448,63 @@ begin
       wipes.push([jailed, idle, living, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }])
     end
     r["wipe"] = wipes
+    wiped_before = $PokemonGlobal.z_wiped_out
+    due_before = ZAutosave.due.include?(ZAutosave::WIPE)
+    calls = []
+    ZNuzlocke::HELD_BATTLES.each do |name, inner, refused|
+      Object.send(:alias_method, "z_check_#{inner}".to_sym, inner)
+      Object.send(:define_method, inner) { |*args| calls.push(name.to_s); "fought" }
+    end
+    storage = class << ZNuzlocke; self; end
+    storage.send(:alias_method, :z_check_living_in_storage, :living_in_storage)
+    storage.send(:define_method, :living_in_storage) { $z_check_living }
+    battles = lambda do
+      ZNuzlocke::HELD_BATTLES.map do |name, inner, refused|
+        calls.clear
+        [name.to_s, send(name, 1, 2), calls.dup]
+      end
+    end
+    begin
+      out = {}
+      $Trainer.party = [dead]
+      $PokemonGlobal.z_wiped_out = false
+      ZNuzlocke.instance_variable_set(:@told, nil)
+      ZAutosave.due.delete(ZAutosave::WIPE)
+      $z_check_living = 0
+      $PokemonGlobal.z_prison = true
+      $z_check_said = []
+      opened.clear
+      ZNuzlocke.after_wipe
+      out["prison"] = [ZNuzlocke.wiped_out?, $z_check_said.dup, opened.dup]
+      $PokemonGlobal.z_prison = false
+      ZNuzlocke.after_wipe
+      out["wiped"] = [ZNuzlocke.map_idle?, ZNuzlocke.wiped_out?, $z_check_said.dup, opened.dup, ZAutosave.due.include?(ZAutosave::WIPE)]
+      $z_check_said = []
+      ZNuzlocke.after_wipe
+      out["again"] = [ZNuzlocke.wiped_out?, $z_check_said.dup]
+      out["held"] = battles.call
+      $Trainer.party = [dead, make.call(:SQUIRTLE, 20)]
+      out["living"] = battles.call
+      ZNuzlocke.after_wipe
+      out["living_after"] = ZNuzlocke.wiped_out?
+      $Trainer.party = [dead]
+      $PokemonGlobal.z_wiped_out = true
+      $z_check_living = 1
+      $z_check_said = []
+      opened.clear
+      ZNuzlocke.after_wipe
+      out["pc"] = [ZNuzlocke.wiped_out?, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }]
+      r["total_wipe"] = out
+    ensure
+      ZNuzlocke::HELD_BATTLES.each do |name, inner, refused|
+        Object.send(:alias_method, inner, "z_check_#{inner}".to_sym)
+        Object.send(:private, inner)
+      end
+      storage.send(:alias_method, :living_in_storage, :z_check_living_in_storage)
+      $PokemonGlobal.z_wiped_out = wiped_before
+      ZNuzlocke.instance_variable_set(:@told, nil)
+      ZAutosave.due.delete(ZAutosave::WIPE) unless due_before
+    end
   ensure
     $Trainer.party = saved_party
     $PokemonStorage[box, slot] = nil
@@ -13613,6 +13674,56 @@ def check_nuzlocke_wipe(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_nuzlocke_total_wipe(result: CheckResult, read: dict[str, Any], logged: list[str]) -> None:
+    out = read["total_wipe"]
+    wiped_out, said, opened = out["prison"]
+    result.expect(
+        not wiped_out and not said and not opened,
+        f"party and PC wiped in the prison: held {wiped_out}, said {said}, storage opened {opened}",
+    )
+    idle, wiped_out, said, opened, due = out["wiped"]
+    result.expect(
+        idle and wiped_out and said == [NUZLOCKE_WIPED_OUT] and not opened and due,
+        f"party and PC wiped on an idle map ({idle}): held {wiped_out}, said {said}, "
+        f"storage opened {opened}, autosave due {due}",
+    )
+    wiped_out, said = out["again"]
+    result.expect(
+        wiped_out and not said, f"the next idle frame still held ({wiped_out}), said {said}"
+    )
+    for name, answered, called in out["held"]:
+        refused = 2 if name == "customTrainerBattle" else False
+        result.expect(
+            answered == refused and not called,
+            f"{name} while every Pokémon has fallen: answered {answered!r}, battle reached {called}",
+        )
+    for name, answered, called in out["living"]:
+        result.expect(
+            answered == "fought" and called == [name],
+            f"{name} with a living Pokémon in the party: answered {answered!r}, battle reached {called}",
+        )
+    result.expect(
+        out["living_after"] is False,
+        f"a living Pokémon in the party lifts the hold: held {out['living_after']}",
+    )
+    wiped_out, opened, said, party = out["pc"]
+    result.expect(
+        not wiped_out and opened == [2, 2] and party == [False, True],
+        f"a living Pokémon back in the PC lifts the hold ({wiped_out}) and opens storage {opened} "
+        f"until one is taken ({party}), after {said[:1]}",
+    )
+    counts = [
+        sum(1 for line in logged if NUZLOCKE_TOTAL_WIPE_LINE in line),
+        sum(1 for line in logged if NUZLOCKE_HELD_LINE in line),
+        sum(1 for line in logged if NUZLOCKE_LIVING_LINE in line),
+    ]
+    result.expect(
+        counts == [1, len(out["held"]), 2],
+        f"'{NUZLOCKE_TOTAL_WIPE_LINE}', '{NUZLOCKE_HELD_LINE}' and '{NUZLOCKE_LIVING_LINE}' "
+        f"log lines: {counts}",
+    )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -13625,11 +13736,13 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
         )
     deaths_before = eval_json(session, "$PokemonGlobal.z_deaths")
     logged = len(log_lines(session, "package death "))
+    wipe_logged = len(log_lines(session, "package "))
     read = eval_json(session, nuzlocke_source())
     check_nuzlocke_items(result, read)
     check_nuzlocke_deaths(result, read)
     check_nuzlocke_prison(result, read)
     check_nuzlocke_wipe(result, read)
+    check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_after"] == read["party_before"] and deaths_after == deaths_before,

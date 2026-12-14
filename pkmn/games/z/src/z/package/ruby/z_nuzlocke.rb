@@ -7,8 +7,20 @@ module ZNuzlocke
   NOT_USED = 0
   NO_EFFECT = "No tendrá ningún efecto."
   WIPED = "Todos los Pokémon de tu equipo están debilitados. Saca del PC un Pokémon que siga en pie para continuar."
+  WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
+  HELD_BATTLES = [
+    [:pbWildBattle, :z_nuzlocke_wild_battle, false],
+    [:pbDoubleWildBattle, :z_nuzlocke_double_wild_battle, false],
+    [:pbTrainerBattle, :z_nuzlocke_trainer_battle, false],
+    [:pbDoubleTrainerBattle, :z_nuzlocke_double_trainer_battle, false],
+    [:pbBossFight, :z_nuzlocke_boss_fight, false],
+    [:customTrainerBattle, :z_nuzlocke_custom_trainer_battle, 2],
+    [:start_battle_with_trainer, :z_nuzlocke_tower_battle, false],
+    [:pbOrganizedBattleEx, :z_nuzlocke_organized_battle, false]
+  ]
 
   @revives = {}
+  @told = nil
 
   def self.revives
     @revives
@@ -115,15 +127,50 @@ module ZNuzlocke
     count
   end
 
+  def self.wiped_out?
+    on? && $PokemonGlobal && $PokemonGlobal.z_wiped_out == true
+  end
+
+  def self.battles_held?
+    wiped_out? && $Trainer && wiped?
+  end
+
+  def self.held_battle(name)
+    ZPackage.log("battle held back, every Pokémon fallen: #{name}")
+  end
+
+  def self.wipe_out
+    unless wiped_out?
+      $PokemonGlobal.z_wiped_out = true
+      ZPackage.log("party and PC wiped: battles held back")
+      ZSync.wiped
+      ZAutosave.event(ZAutosave::WIPE)
+    end
+    return if @told.equal?($PokemonGlobal)
+    @told = $PokemonGlobal
+    Kernel.pbMessage(_INTL(WIPED_OUT))
+  end
+
+  def self.living_again
+    $PokemonGlobal.z_wiped_out = false
+    @told = nil
+    ZPackage.log("a Pokémon lives again: battles allowed")
+  end
+
   def self.map_idle?
     !$game_temp.message_window_showing && !$game_temp.player_transferring && !$game_temp.transition_processing &&
       !$game_temp.in_menu && !$game_system.map_interpreter.running? && !$game_player.moving?
   end
 
   def self.after_wipe
-    return unless on? && $Trainer && !in_prison? && map_idle? && wiped?
+    return unless on? && $Trainer && !in_prison? && map_idle?
+    unless wiped?
+      living_again if wiped_out?
+      return
+    end
     living = living_in_storage
-    return if living == 0
+    return wipe_out if living == 0
+    living_again if wiped_out?
     ZPackage.log("party wiped with #{living} living in the PC: storage opened")
     loop do
       Kernel.pbMessage(_INTL(WIPED))
@@ -138,6 +185,7 @@ module ZNuzlocke
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_deaths)
     PokemonGlobalMetadata.send(:attr_accessor, :z_prison)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_wiped_out)
     PokeBattle_Pokemon.class_eval do
       attr_accessor :z_dead
 
@@ -213,6 +261,19 @@ module ZNuzlocke
         z_nuzlocke_party_changer
       end
       private :pbPokemonMart, :z_nuzlocke_pokemon_mart, :pbPartyChanger, :z_nuzlocke_party_changer
+    end
+    HELD_BATTLES.each do |name, inner, refused|
+      Object.class_eval do
+        alias_method inner, name
+        define_method(name) do |*args|
+          if ZNuzlocke.battles_held?
+            ZNuzlocke.held_battle(name)
+            next refused
+          end
+          send(inner, *args)
+        end
+        private name, inner
+      end
     end
     ItemCraft_Screen.class_eval do
       alias_method :z_nuzlocke_initialize, :initialize
