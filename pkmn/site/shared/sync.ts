@@ -46,6 +46,7 @@ export const syncState = sheetSchema.extend({
 
 export const syncUpload = z.object({
   at: z.int().positive(),
+  package: z.int().positive(),
   settings: z.int().min(0),
   events: z.array(syncEvent).max(SYNC_MOST_EVENTS),
   state: syncState,
@@ -56,6 +57,7 @@ export const syncAnswer = z.object({
   refused: z.array(syncEventId),
   settings: z.int().positive().nullable(),
   actions: z.array(syncEventId),
+  outdated: z.int().positive().nullable(),
 });
 
 export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });
@@ -75,11 +77,13 @@ export const adminGame = z.object({
   series: z.object({ id: z.string(), number: z.int(), name: z.string() }),
   player: z.object({ id: z.string(), name: z.string() }),
   current: z.int().nullable(),
+  minimum: z.int().nullable(),
   game: z
     .object({
       syncedAt: z.string(),
       stateAt: z.string(),
       lastEvent: syncEventId.nullable(),
+      package: z.int().nullable(),
       settings: z.int().nullable(),
       answered: z.int().nullable(),
       state: z.object({

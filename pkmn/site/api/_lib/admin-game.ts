@@ -48,6 +48,8 @@ async function found(c: Context): Promise<Found | Response> {
 
 async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<AdminGame> {
   const current = (await heldOf(seriesRow.id))?.version ?? null;
+  const [kept] = await db.select({ minimum: series.minPackageVersion }).from(series).where(eq(series.id, seriesRow.id));
+  const minimum = kept?.minimum ?? null;
   const [row] = await db
     .select()
     .from(playerState)
@@ -69,6 +71,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
         syncedAt: row.syncedAt.toISOString(),
         stateAt: row.stateAt.toISOString(),
         lastEvent: row.lastEvent,
+        package: row.packageVersion,
         settings: row.settingsVersion,
         answered: row.answeredVersion,
         state: {
@@ -108,7 +111,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     closedAt: action.closedAt?.toISOString() ?? null,
     reason: action.reason,
   }));
-  return { series: seriesRow, player: playerRow, current, game, flags, fainted, actions };
+  return { series: seriesRow, player: playerRow, current, minimum, game, flags, fainted, actions };
 }
 
 adminGame.get("/:id/players/:player/game", async (c) => {

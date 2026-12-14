@@ -18326,6 +18326,212 @@ def check_admin_revive(session: Session, result: CheckResult) -> None:
         )
 
 
+OUTDATED_SAVE = "outdated check"
+OUTDATED_WHERE = "Comprobación"
+OUTDATED_HOLD_SECONDS = 3.0
+OUTDATED_HOLD_OFF = (290, 300)
+
+OUTDATED_SETUP_SOURCE = """
+$z_check_notices = []
+meta = class << ZSync; self; end
+meta.send(:alias_method, :z_check_announce, :announce) unless meta.method_defined?(:z_check_announce)
+meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
+ZPackage::VERSION
+"""
+
+OUTDATED_STATUS_SOURCE = """
+{
+  "uploads" => ZSync.uploads,
+  "refusals" => ZSync.refusals,
+  "outdated" => ZSync.outdated,
+  "failures" => ZSync.failures,
+  "busy" => !ZSync.upload.nil?,
+  "due" => ZSync.due,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "pending" => ZSync.pending.size,
+  "autosave_due" => ZAutosave.due.dup,
+  "hold" => (ZSync.instance_variable_get(:@retry_frame) - Graphics.frame_count) / Graphics.frame_rate,
+  "notices" => ($z_check_notices || []).dup,
+  "answer" => ZSync.answers.last
+}
+"""
+
+OUTDATED_EVENT_SOURCE = f"""
+ZSync.event("blackout", "where" => "{OUTDATED_WHERE}", "party" => [])
+ZAutosave.event("{OUTDATED_SAVE}")
+ZSync.pending.size
+"""
+
+OUTDATED_AGAIN = "ZSync.instance_variable_set(:@due, true)\nZSync.retry_now\nZSync.refusals"
+
+OUTDATED_CLEANUP_SOURCE = """
+meta = class << ZSync; self; end
+if meta.method_defined?(:z_check_announce)
+  meta.send(:alias_method, :announce, :z_check_announce)
+  meta.send(:remove_method, :z_check_announce)
+end
+$z_check_notices = nil
+ZSync.retry_now
+ZSync.refusals
+"""
+
+
+def outdated_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, OUTDATED_STATUS_SOURCE)
+
+
+def wait_for_outdated(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = outdated_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_package() -> sqlite3.Row:
+    rows = site_rows(
+        "select s.min_package_version, p.package_version, p.state_at, p.synced_at, p.last_event"
+        ' from player_state p join series s on s.id = p.series_id join "user" u on u.id = p.user_id'
+        " where s.number = ? and u.name = ?",
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    if not rows:
+        raise CheckError(f"no state of {SYNC_PLAYER} in the local site's Series {SYNC_SERIES}")
+    return rows[0]
+
+
+def set_site_minimum(minimum: int | None) -> None:
+    site_write("update series set min_package_version = ? where number = ?", minimum, SYNC_SERIES)
+
+
+def check_outdated_package(session: Session, result: CheckResult) -> None:
+    before = site_package()
+    check_sync_ready(session, result)
+    events: list[str] = []
+    try:
+        version = eval_json(session, OUTDATED_SETUP_SOURCE)
+        minimum = version + 1
+        set_site_minimum(minimum)
+        held = site_package()
+        start = outdated_status(session)
+        since = len(bridge_log(session))
+        eval_json(session, OUTDATED_EVENT_SOURCE)
+        refused = wait_for_outdated(
+            session,
+            lambda s: s["refusals"] > start["refusals"] and not s["busy"],
+            SYNC_WAIT_SECONDS,
+        )
+        events = [event for event in refused["outbox"] if event not in start["outbox"]]
+        after = site_package()
+        result.expect(
+            refused["refusals"] == start["refusals"] + 1
+            and refused["outdated"] == minimum
+            and (refused["answer"] or {}).get("outdated") == minimum
+            and (refused["answer"] or {}).get("last") is None
+            and refused["uploads"] == start["uploads"]
+            and refused["failures"] == start["failures"],
+            f"package v{version} against the site's minimum v{minimum}: refused with"
+            f" {refused['answer']}, {refused['uploads'] - start['uploads']} uploads answered,"
+            f" {refused['failures'] - start['failures']} failures counted",
+        )
+        result.expect(
+            len(events) == 1 and refused["due"] is True,
+            f"its event kept in the outbox for later: {events}, outbox {refused['outbox']}",
+        )
+        result.expect(
+            not site_events(events)
+            and after["state_at"] == held["state_at"]
+            and after["synced_at"] == held["synced_at"]
+            and after["last_event"] == held["last_event"]
+            and after["package_version"] == held["package_version"],
+            f"the site stored nothing: no event, state at {after['state_at']}, synced at"
+            f" {after['synced_at']}, package v{after['package_version']} as before",
+        )
+        result.expect(
+            OUTDATED_HOLD_OFF[0] <= refused["hold"] <= OUTDATED_HOLD_OFF[1],
+            f"the next upload held off {refused['hold']} s",
+        )
+        noticed = wait_for_outdated(
+            session, lambda s: bool(s["notices"]) and not s["autosave_due"], SYNC_WAIT_SECONDS
+        )
+        result.expect(
+            len(noticed["notices"]) == 1
+            and f"v{version}" in noticed["notices"][0]
+            and f"v{minimum}" in noticed["notices"][0]
+            and "Reinicia el juego" in noticed["notices"][0],
+            f"the notice shown on the map: {noticed['notices']}",
+        )
+        time.sleep(OUTDATED_HOLD_SECONDS)
+        held_off = outdated_status(session)
+        result.expect(
+            held_off["refusals"] == refused["refusals"]
+            and held_off["uploads"] == refused["uploads"]
+            and not held_off["busy"],
+            f"{OUTDATED_HOLD_SECONDS} s later no upload went: {held_off['refusals']} refusals",
+        )
+        count = eval_json(session, OUTDATED_AGAIN)
+        again = wait_for_outdated(
+            session, lambda s: s["refusals"] > count and not s["busy"], SYNC_WAIT_SECONDS
+        )
+        time.sleep(OUTDATED_HOLD_SECONDS)
+        once = outdated_status(session)
+        result.expect(
+            again["refusals"] == count + 1
+            and again["failures"] == start["failures"]
+            and events[0] in again["outbox"]
+            and len(once["notices"]) == 1,
+            f"refused again with the hold-off cut short: the event still kept, the notice"
+            f" not shown again ({len(once['notices'])})",
+        )
+        lines = [
+            line
+            for line in bridge_log(session)[since:]
+            if "package sync upload refused: " in line or "package sync outdated notice" in line
+        ]
+        result.see(f"log: {lines}")
+        set_site_minimum(version)
+        eval_json(session, OUTDATED_AGAIN)
+        taken = wait_for_outdated(
+            session,
+            lambda s: s["uploads"] > again["uploads"] and not s["busy"] and not s["outbox"],
+            SYNC_WAIT_SECONDS,
+        )
+        stored = site_events(events)
+        updated = site_package()
+        result.expect(
+            taken["outdated"] is None
+            and (taken["answer"] or {}).get("outdated") is None
+            and not taken["outbox"]
+            and set(stored) == set(events)
+            and updated["package_version"] == version,
+            f"with the minimum at v{version} the next upload is taken: answered"
+            f" {taken['answer']}, event stored {sorted(stored)}, the site records package"
+            f" v{updated['package_version']}",
+        )
+    finally:
+        eval_json(session, OUTDATED_CLEANUP_SOURCE)
+        set_site_minimum(before["min_package_version"])
+        site_write(
+            "update player_state set package_version = ? where series_id ="
+            " (select id from series where number = ?)"
+            ' and user_id = (select id from "user" where name = ?)',
+            before["package_version"],
+            SYNC_SERIES,
+            SYNC_PLAYER,
+        )
+        for row in site_events(events).values():
+            site_write("delete from series_event where id = ?", row["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"the site's minimum ({before['min_package_version'] or 'none'}), Red's package version, the"
+            f" events {events}, ZSync's notice and {PLAYER_FILE} put back"
+        )
+
+
 UPDATE_STAND_IN = """
 $z_check_restarts = 0
 $z_check_title = true
@@ -18699,6 +18905,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "site-settings": check_site_settings,
     "old-settings": check_old_settings,
     "admin-revive": check_admin_revive,
+    "outdated-package": check_outdated_package,
     "package-update": check_package_update,
 }
 

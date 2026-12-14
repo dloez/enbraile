@@ -18,8 +18,14 @@ export const adminKeys = z.object({ builds: z.boolean(), players: z.array(adminK
 
 export const keyRevoked = z.object({});
 
+export const packageMinimum = z.object({ release: z.int().nullable(), minimum: z.int().nullable() });
+
+export const packageMinimumInput = z.object({ minimum: z.int().positive().nullable() });
+
 export type PlayerFile = z.infer<typeof playerFile>;
 
 export type AdminKey = z.infer<typeof adminKey>;
 
 export type AdminKeys = z.infer<typeof adminKeys>;
+
+export type PackageMinimum = z.infer<typeof packageMinimum>;

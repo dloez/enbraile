@@ -66,7 +66,7 @@ export function waitingActions(tx: Reader, seriesId: string, userId: string) {
 async function heldKey(keyId: string) {
   if (!keyId) return null;
   const [key] = await db
-    .select({ secret: playerKey.secret, seriesId: playerKey.seriesId, userId: playerKey.userId, number: series.number, ingestion: series.ingestion, state: series.state })
+    .select({ secret: playerKey.secret, seriesId: playerKey.seriesId, userId: playerKey.userId, number: series.number, ingestion: series.ingestion, state: series.state, minimum: series.minPackageVersion })
     .from(playerKey)
     .innerJoin(series, eq(series.id, playerKey.seriesId))
     .where(and(eq(playerKey.id, keyId), isNull(playerKey.revokedAt)));
@@ -108,6 +108,10 @@ sync.post("/:number/sync", async (c) => {
   }
   const upload = syncUpload.safeParse(data);
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
+  if (key.minimum !== null && upload.data.package < key.minimum) {
+    console.warn(`sync: refused an upload of package v${upload.data.package}, below v${key.minimum}, of player ${key.userId} in series ${key.number}`);
+    return c.json({ last: null, refused: [], settings: null, actions: [], outdated: key.minimum } satisfies SyncAnswer);
+  }
   const now = Date.now();
   const refused: string[] = [];
   const unapplied: { id: string; action: string; reason: string; at: Date }[] = [];
@@ -168,7 +172,7 @@ sync.post("/:number/sync", async (c) => {
     const lastEvent = sentLast ?? held?.lastEvent ?? null;
     const newer = !held || stateAt.getTime() >= held.stateAt.getTime();
     const oldSettingsAt = oldSettingsOf(running, current, held?.answeredVersion ?? null, held?.oldSettingsAt ?? null, new Date(now));
-    const versions = { settingsVersion: running, answeredVersion: current, oldSettingsAt };
+    const versions = { packageVersion: upload.data.package, settingsVersion: running, answeredVersion: current, oldSettingsAt };
     tx.insert(playerState)
       .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now), ...versions })
       .onConflictDoUpdate({
@@ -177,7 +181,7 @@ sync.post("/:number/sync", async (c) => {
       })
       .run();
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
-    return { last: lastEvent, refused, settings: current, actions } satisfies SyncAnswer;
+    return { last: lastEvent, refused, settings: current, actions, outdated: null } satisfies SyncAnswer;
   });
   if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
   return c.json(answer);

@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { type AdminKey, PLAYER_FILE, type PlayerFile, SETTINGS_FILE } from "../../shared/player-keys.js";
+import { type AdminKey, type PackageMinimum, packageMinimumInput, PLAYER_FILE, type PlayerFile, SETTINGS_FILE } from "../../shared/player-keys.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
+import { body } from "./body.js";
 import { db } from "./db.js";
 import { objectsUnder, readObject } from "./files.js";
 import { says } from "./i18n.js";
@@ -18,11 +19,17 @@ const t = says({
     noSeries: "No such series",
     notPlayer: "Not a player of this series",
     noKey: "This player holds no key",
+    badMinimum: "A minimum is a package version, or none",
+    noRelease: "This series' game holds no package release",
+    aboveRelease: (release: number) => `The minimum cannot be above the release's version, v${release}: no update would reach it`,
   },
   es: {
     noSeries: "Esa serie no existe",
     notPlayer: "No es jugador de esta serie",
     noKey: "Este jugador no tiene clave",
+    badMinimum: "Un mínimo es una versión del paquete, o ninguno",
+    noRelease: "El juego de esta serie no tiene release del paquete",
+    aboveRelease: (release: number) => `El mínimo no puede superar la versión de la release, la v${release}: ninguna actualización llegaría a él`,
   },
 });
 
@@ -91,7 +98,11 @@ export const adminKeys = new Hono();
 adminKeys.use(requireAdmin);
 
 async function seriesOf(id: string) {
-  const [row] = await db.select({ id: series.id, releaseKey: game.releaseKey }).from(series).leftJoin(game, eq(game.id, series.gameId)).where(eq(series.id, id));
+  const [row] = await db
+    .select({ id: series.id, releaseKey: game.releaseKey, manifest: game.releaseManifest, minimum: series.minPackageVersion })
+    .from(series)
+    .leftJoin(game, eq(game.id, series.gameId))
+    .where(eq(series.id, id));
   return row;
 }
 
@@ -140,4 +151,26 @@ adminKeys.post("/:id/keys/:player/revoke", async (c) => {
     .returning({ id: playerKey.id });
   if (!revoked) return c.json({ error: t(c).noKey }, 404);
   return c.json({});
+});
+
+function packageOf(row: { releaseKey: string | null; manifest: { packageVersion: number } | null; minimum: number | null }): PackageMinimum {
+  return { release: row.releaseKey && row.manifest ? row.manifest.packageVersion : null, minimum: row.minimum };
+}
+
+adminKeys.get("/:id/package", async (c) => {
+  const row = await seriesOf(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  return c.json(packageOf(row));
+});
+
+adminKeys.put("/:id/package", async (c) => {
+  const row = await seriesOf(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const input = await body(c.req.raw, packageMinimumInput);
+  if (!input) return c.json({ error: t(c).badMinimum }, 400);
+  const { release } = packageOf(row);
+  if (release === null) return c.json({ error: t(c).noRelease }, 409);
+  if (input.minimum !== null && input.minimum > release) return c.json({ error: t(c).aboveRelease(release) }, 409);
+  await db.update(series).set({ minPackageVersion: input.minimum }).where(eq(series.id, row.id));
+  return c.json(packageOf({ ...row, minimum: input.minimum }));
 });

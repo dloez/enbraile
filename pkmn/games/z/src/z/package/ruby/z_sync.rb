@@ -14,6 +14,9 @@ module ZSync
   GIVE_UP_SECONDS = 120
   RETRY_SECONDS = [15, 30, 60, 120, 300]
   WIPED_OUT_SECONDS = 60
+  OUTDATED_SECONDS = 300
+  OUTDATED_NOTICE = "El sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
+                    "Reinicia el juego para actualizarlo: lo que juegues hasta entonces se enviará después."
   CREATE_NO_WINDOW = 0x08000000
   WAIT_TIMEOUT = 258
   HMAC_FLAG = 8
@@ -70,6 +73,10 @@ try {
   @wiped_out_frame = 0
   @failures = 0
   @uploads = 0
+  @refusals = 0
+  @outdated = nil
+  @outdated_notice = false
+  @outdated_noticed = false
   @answers = []
   @client = nil
   @showdown = {}
@@ -81,7 +88,7 @@ try {
 
   class << self
     attr_accessor :client
-    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due
+    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated
   end
 
   def self.install
@@ -102,6 +109,9 @@ try {
     @player = file
     @failures = 0
     @retry_frame = 0
+    @outdated = nil
+    @outdated_notice = false
+    @outdated_noticed = false
   end
 
   def self.on?
@@ -532,7 +542,7 @@ try {
     match = /\A\{"at":(\d+),"state":/.match(state_text)
     raise ArgumentError, "#{state_file} is not one sync wrote" unless match
     sent = outbox[0, MOST_EVENTS]
-    ["{\"at\":#{match[1]},\"settings\":#{ZPackage.settings_version},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
+    ["{\"at\":#{match[1]},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
   end
 
   def self.hmac_hex(key, data)
@@ -689,6 +699,7 @@ try {
     dropped = index ? box.slice!(0..index) : []
     write_outbox
     @failures = 0
+    @outdated = nil
     @uploads += 1
     @answers.push(answer)
     @due = true unless box.empty?
@@ -697,6 +708,29 @@ try {
     refused = answer["refused"].is_a?(Array) ? answer["refused"] : []
     ZPackage.log("sync upload #{@uploads} answered: last #{last.inspect}, #{dropped.size} dropped, " \
                  "#{refused.size} refused #{refused.inspect}, #{box.size} left")
+  end
+
+  def self.refused_outdated(answer)
+    @refusals += 1
+    @outdated = answer["outdated"]
+    @answers.push(answer)
+    @retry_frame = Graphics.frame_count + OUTDATED_SECONDS * Graphics.frame_rate
+    @due = true
+    @outdated_notice = true unless @outdated_noticed
+    ZPackage.log("sync upload refused: package v#{ZPackage::VERSION} below the site's minimum v#{@outdated}, " \
+                 "#{@refusals} refused, #{outbox.size} kept, again in #{OUTDATED_SECONDS} s")
+  end
+
+  def self.announce(text)
+    Kernel.pbMessage(text)
+  end
+
+  def self.notice_outdated
+    return unless @outdated_notice && ZAutosave.due.empty? && ZNuzlocke.map_idle? && !$game_temp.in_battle
+    @outdated_notice = false
+    @outdated_noticed = true
+    ZPackage.log("sync outdated notice shown: v#{ZPackage::VERSION} below v#{@outdated}")
+    announce(sprintf(OUTDATED_NOTICE, ZPackage::VERSION, @outdated))
   end
 
   def self.finish
@@ -712,6 +746,7 @@ try {
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
     answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
     return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
+    return refused_outdated(answer) if answer["outdated"].is_a?(Integer)
     confirm(answer)
   rescue Exception => error
     @upload = nil
@@ -730,6 +765,7 @@ try {
 
   def self.update
     return unless on? && @player
+    notice_outdated
     if @upload
       poll
     elsif ZSettings.fetch_due?

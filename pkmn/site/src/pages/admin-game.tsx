@@ -21,6 +21,8 @@ const t = messages({
     neverSynced: "This player's game has not synced yet.",
     lastSync: "Last sync",
     stateAt: "State written",
+    package: "Package",
+    minimum: (n: number | null) => (n === null ? "No minimum" : `Minimum v${n}`),
     settings: "Settings",
     version: (n: number | null) => (n === null ? "—" : `v${n}`),
     of: (current: number | null) => (current === null ? "The series holds no settings" : `Current v${current}`),
@@ -64,6 +66,8 @@ const t = messages({
     neverSynced: "La partida de este jugador aún no se ha sincronizado.",
     lastSync: "Última sincronización",
     stateAt: "Estado escrito",
+    package: "Paquete",
+    minimum: (n: number | null) => (n === null ? "Sin mínimo" : `Mínimo v${n}`),
     settings: "Ajustes",
     version: (n: number | null) => (n === null ? "—" : `v${n}`),
     of: (current: number | null) => (current === null ? "La serie no tiene ajustes" : `Actual v${current}`),
@@ -136,8 +140,9 @@ function GameSection({ loaded }: { loaded: AdminGame }) {
   const game = loaded.game;
   if (!game) return <p className="m-0 text-sm text-muted-foreground">{t.neverSynced}</p>;
   const behind = loaded.current !== null && (game.settings === null || game.settings < loaded.current);
+  const outdated = loaded.minimum !== null && (game.package === null || game.package < loaded.minimum);
   return (
-    <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
       <Fact label={t.lastSync}>
         <time dateTime={game.syncedAt} title={setAt(game.syncedAt)}>
           {syncedAgo(game.syncedAt)}
@@ -150,8 +155,12 @@ function GameSection({ loaded }: { loaded: AdminGame }) {
         {t.version(game.settings)}
         <span className="ml-2 font-sans text-[0.8125rem] font-bold text-muted-foreground">{t.of(loaded.current)}</span>
       </Fact>
+      <Fact label={t.package} className={outdated ? "text-destructive" : undefined}>
+        {t.version(game.package)}
+        <span className="ml-2 font-sans text-[0.8125rem] font-bold text-muted-foreground">{t.minimum(loaded.minimum)}</span>
+      </Fact>
       <Fact label={t.lastEvent}>{game.lastEvent ?? "—"}</Fact>
-      <p className="m-0 text-[0.8125rem] text-subtle sm:col-span-2 lg:col-span-4">{t.answered(game.answered)}</p>
+      <p className="m-0 text-[0.8125rem] text-subtle sm:col-span-2 lg:col-span-5">{t.answered(game.answered)}</p>
     </dl>
   );
 }
