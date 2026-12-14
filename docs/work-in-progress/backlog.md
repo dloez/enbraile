@@ -118,6 +118,22 @@ Series 2's rules are settings the site holds as data, edited by admins and drawn
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/1/`
 
+### pkmn/games/z: make `z check abilities`' Relic Song check steady
+
+Found by series 2's work queue (2026-12-14). `check_move_relic_song` (`pkmn/games/z/src/z/harness/check.py`, reading `results["RELIC_SONG"]`) fails on some runs and passes on others, on the unmodified package too: that day, eight runs in a row of its "one foe" case on the base package left Meloetta's form at 1 three times and 0 five times, with the "se ha transformado" message shown each time (the pass's own runs, not repeated by the queue).
+
+**Do:**
+- [ ] Find what puts the form back, or what the test misses, and make the case deterministic.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check abilities` passing its Relic Song case on repeated runs.
+- Human-run: none.
+- Reuse: the case's own setup in `check.py`.
+- Neighbors: Relic Song in Package Design → Z's Own Effects.
+- Forbidden: none.
+
+**Touches:** `pkmn/games/z/src/z/harness/check.py`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building

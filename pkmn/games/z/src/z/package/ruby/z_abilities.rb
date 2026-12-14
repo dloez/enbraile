@@ -165,6 +165,12 @@ module ZAbilities
   MULTITYPE_TEST = [["isConst?(pkmn.ability,PBAbilities,:MULTITYPE)", 0, "pkmn.ability"]]
   MULTITYPE_SPECIES = :ARCEUS
   PICKUP_TEST = [["i.hasWorkingAbility(:PICKUP) && i.item<=0", 0, "i.item<=0"]]
+  HARVEST_INITIAL = [["i.pokemon.itemInitial=item if i.pokemon.itemInitial==0", -6, ":HARVEST)"]]
+  CONTRARY_MESSAGES = [["PBAbilities.getName(self.ability))) if upanim", -1, "if ignoreContrary"],
+                       ["PBAbilities.getName(self.ability))) if showanim", -1, "if ignoreContrary"],
+                       ["PBAbilities.getName(self.ability))) if downanim", 2, '"StatDown",self,nil) if downanim']]
+  BELLY_DRUM_TEST = [["!attacker.pbCanIncreaseStatStage?(PBStats::ATTACK,attacker,false,self)", -1,
+                      "attacker.hp<=(attacker.totalhp/2).floor"]]
   SHED_SKIN_ROLL = [["pbRandom(10)<3", 0, ":SHEDSKIN)"]]
   SHED_SKIN_SIDES = 10
   SHED_SKIN_ODDS = [33, 100]
@@ -301,6 +307,9 @@ module ZAbilities
   @multitype_reads = []
   @unlosable = 0
   @pickup_reads = []
+  @harvest_reads = []
+  @contrary_message_reads = []
+  @belly_drum_reads = []
   @shed_skin_reads = []
   @truant_reads = []
   @move_try_reads = []
@@ -443,6 +452,9 @@ module ZAbilities
     @ooze_message_reads = script_reads(ROUND_SCRIPT, OOZE_MESSAGE)
     @multitype_reads = script_reads(ROUND_SCRIPT, MULTITYPE_TEST)
     @pickup_reads = script_reads(ROUND_SCRIPT, PICKUP_TEST)
+    @harvest_reads = script_reads(ROUND_SCRIPT, HARVEST_INITIAL)
+    @contrary_message_reads = script_reads(EFFECTS_SCRIPT, CONTRARY_MESSAGES)
+    @belly_drum_reads = script_reads(MOVE_EFFECTS_SCRIPT, BELLY_DRUM_TEST)
     @shed_skin_reads = script_reads(ROUND_SCRIPT, SHED_SKIN_ROLL)
     @truant_reads = script_reads(BATTLER_SCRIPT, TRUANT_TEST).concat(script_reads(ROUND_SCRIPT, TRUANT_ROUND))
     @move_try_reads = script_reads(BATTLER_SCRIPT, MOVE_TRY)
@@ -1323,6 +1335,23 @@ module ZAbilities
     read?(@pickup_reads, frame)
   end
 
+  def self.harvest_read?(frame)
+    read?(@harvest_reads, frame)
+  end
+
+  def self.contrary_message?(frames)
+    read?(@contrary_message_reads, frames.find { |frame| frame.index(OWN_FRAMES) != 0 }.to_s)
+  end
+
+  def self.contrary?(battler, attacker, moldbreaker, ignore)
+    !moldbreaker && !ignore && (!attacker || attacker.index == battler.index || !attacker.hasMoldBreaker) &&
+      battler.hasWorkingAbility(:CONTRARY)
+  end
+
+  def self.belly_drum_read?(frame)
+    read?(@belly_drum_reads, frame)
+  end
+
   def self.pickup(battler)
     return if battler.item > 0
     battle = battler.battle
@@ -2147,6 +2176,8 @@ module ZAbilities
     install_status_hooks
     install_asleep_hooks
     install_stat_drop_hooks
+    install_contrary_hooks
+    install_harvest_hooks
     install_knockout_hooks
     install_dance_hooks
     install_form_hooks
@@ -2168,6 +2199,7 @@ module ZAbilities
       alias_method :z_abilities_display, :pbDisplay
       def pbDisplay(msg)
         return if ZAbilities.ooze_quiet && ZAbilities.ooze_quieted?(caller)
+        return if ZAbilities.contrary_message?(caller)
         z_abilities_display(msg)
       end
 
@@ -2815,6 +2847,37 @@ module ZAbilities
         def pbBaseDamage(basedmg, attacker, opponent)
           ZAbilities.drowsy_during(opponent) { z_abilities_base_damage(basedmg, attacker, opponent) }
         end
+      end
+    end
+  end
+
+  def self.install_contrary_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_abilities_can_increase, :pbCanIncreaseStatStage?
+      def pbCanIncreaseStatStage?(stat, attacker = nil, showMessages = false, move = nil, moldbreaker = false,
+                                  ignoreContrary = false)
+        if ZAbilities.contrary?(self, attacker, moldbreaker, ignoreContrary)
+          if ZAbilities.belly_drum_read?(caller[0].to_s)
+            return z_abilities_can_increase(stat, attacker, showMessages, move, moldbreaker, true)
+          end
+          return pbCanReduceStatStage?(stat, attacker, showMessages, move, moldbreaker, true)
+        end
+        z_abilities_can_increase(stat, attacker, showMessages, move, moldbreaker, ignoreContrary)
+      end
+
+      def downanim
+        false
+      end
+      private :downanim
+    end
+  end
+
+  def self.install_harvest_hooks
+    PokeBattle_Pokemon.class_eval do
+      alias_method :z_abilities_item_initial, :itemInitial=
+      def itemInitial=(value)
+        return if ZAbilities.harvest_read?(caller[0].to_s)
+        z_abilities_item_initial(value)
       end
     end
   end

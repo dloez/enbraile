@@ -1510,6 +1510,8 @@ NUZLOCKE_RANDOM_DRAWS = 2000
 NUZLOCKE_HELD_DRAWS = 500
 NUZLOCKE_BALL_DRAWS = 20
 NUZLOCKE_PICKUPS = 2000
+CONTRARY_MESSAGE = "activado!"
+CONTRARY_FAILED = "¡Pero falló!"
 NUZLOCKE_PARTY_ROOM = 4
 NUZLOCKE_PRISON_MAPS = (221, 254)
 NUZLOCKE_MART = ("POKEBALL", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -8297,6 +8299,54 @@ results["ROUND_HEAL_BLOCK"] = {round_heal_moves}.map do |move, effect|
 end
 results
 """,
+    """
+contrary = lambda do |stage, step|
+  made = battle.call(snorlax, level)
+  holder = made.battlers[0]
+  holder.ability = ability.call(:CONTRARY)
+  holder.stages[PBStats::ATTACK] = stage
+  $z_check_log = []
+  begin
+    step.call(made, holder)
+  rescue Exception => error
+    next [error.class.to_s, error.message, $z_check_log.dup]
+  end
+  [holder.stages[PBStats::ATTACK], holder.hp == holder.totalhp, $z_check_log.dup]
+end
+attack = PBStats::ATTACK
+results["CONTRARY"] = {
+  "cause" => contrary.call(0, lambda { |made, holder| holder.pbIncreaseStatWithCause(attack, 1, holder, "Baya") }),
+  "raise" => contrary.call(0, lambda { |made, holder| holder.pbIncreaseStat(attack, 2, holder, true) }),
+  "drop" => contrary.call(0, lambda { |made, holder| holder.pbReduceStat(attack, 1, made.battlers[1], true) }),
+  "lowest" => contrary.call(-6, lambda do |made, holder|
+    $z_check_log.push(holder.pbCanIncreaseStatStage?(attack, holder, false).to_s)
+  end),
+  "drum_lowest" => contrary.call(-6, lambda { |made, holder| use.call(made, 0, :BELLYDRUM, -1) }),
+  "drum_highest" => contrary.call(6, lambda { |made, holder| use.call(made, 0, :BELLYDRUM, -1) }),
+  "veiled" => contrary.call(0, lambda do |made, holder|
+    holder.type1 = getConst(PBTypes, :GRASS)
+    holder.type2 = getConst(PBTypes, :GRASS)
+    holder.pbPartner.ability = ability.call(:FLOWERVEIL)
+    $z_check_log.push(holder.pbCanIncreaseStatStage?(attack, made.battlers[1], false).to_s)
+  end)
+}
+harvested = lambda do |initial|
+  made = battle.call(snorlax, level)
+  def made.pbRandom(x)
+    0
+  end
+  holder = made.battlers[0]
+  holder.ability = ability.call(:HARVEST)
+  holder.pokemon.itemInitial = initial
+  holder.item = item.call(:ORANBERRY)
+  holder.pbConsumeItem
+  $z_check_log = []
+  made.pbEndOfRoundPhase
+  [holder.item, holder.pokemon.itemInitial, $z_check_log.dup]
+end
+results["HARVEST"] = [[0, item.call(:ORANBERRY)].map { |initial| harvested.call(initial) }, item.call(:ORANBERRY)]
+results
+""",
 ]
 
 
@@ -9851,6 +9901,53 @@ def check_ability_pickup(result: CheckResult, read: dict[str, Any]) -> None:
         f"PICKUP: picks up an item used this round {picked['round'][0]} (expected {oran}), one used a round "
         f"earlier {picked['earlier'][0]} (expected 0), and of two used this round, on rolls 0 and 1, {rolls} "
         f"(expected {[oran, sitrus]}): {' / '.join(picked['round'][1])}",
+    )
+
+
+def check_ability_contrary(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = read["CONTRARY"]
+    wanted = {
+        "cause": (-1, True),
+        "raise": (-2, True),
+        "drop": (1, True),
+        "lowest": (-6, True),
+        "drum_lowest": (-6, False),
+        "drum_highest": (6, True),
+        "veiled": (0, True),
+    }
+    for case, (stage, full) in wanted.items():
+        held, whole, log = cases[case]
+        shown = [line for line in log if CONTRARY_MESSAGE in line]
+        result.expect(
+            (held, whole) == (stage, full) and not shown,
+            f"CONTRARY {case}: Attack stage {held}, HP {'full' if whole else 'cut'} "
+            f"(expected {stage}, {'full' if full else 'cut'}), no '{CONTRARY_MESSAGE}' message: "
+            f"{' / '.join(str(line) for line in log)}",
+        )
+    veiled = cases["veiled"][2][-1]
+    result.expect(
+        veiled == "false",
+        f"CONTRARY: a foe's raise on a Grass-type holder whose partner has Flower Veil can be made {veiled} "
+        "(expected false, as Flower Veil stops the drop Contrary makes of it)",
+    )
+    can = cases["lowest"][2][-1]
+    result.expect(
+        can == "false", f"CONTRARY: a raise at Attack -6 can be made {can} (expected false)"
+    )
+    failed = [case for case in ("drum_lowest", "drum_highest") if CONTRARY_FAILED in cases[case][2]]
+    result.expect(
+        failed == ["drum_highest"],
+        f"CONTRARY: Belly Drum fails at {failed} (expected only at +6, as Showdown tests atk >= 6 first)",
+    )
+
+
+def check_ability_harvest(result: CheckResult, read: dict[str, Any]) -> None:
+    (empty, held), berry = read["HARVEST"]
+    result.expect(
+        empty[0] == berry and empty[1] == 0 and held[0] == berry and held[1] == berry,
+        f"HARVEST: a berry eaten and harvested is held again ({empty[0]}, {held[0]}, expected {berry}), "
+        f"and the item kept after the battle is what it began with: {empty[1]} with none (expected 0), "
+        f"{held[1]} with the berry (expected {berry}): {' / '.join(empty[2])}",
     )
 
 
@@ -13136,6 +13233,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_liquid_ooze(result, read)
     check_ability_multitype(result, read)
     check_ability_pickup(result, read)
+    check_ability_contrary(result, read)
+    check_ability_harvest(result, read)
     check_ability_shed_skin(result, read)
     check_ability_truant(result, read)
     check_freeze(result, read)
