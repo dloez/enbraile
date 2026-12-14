@@ -62,6 +62,10 @@ try {
   @client = nil
   @showdown = {}
   @names = {}
+  @move_ids = nil
+  @ability_ids = nil
+  @state_text = nil
+  @state_game = nil
 
   class << self
     attr_accessor :client
@@ -239,8 +243,77 @@ try {
     constant(PBTypes, type).capitalize
   end
 
-  def self.sheet_pokemon(pokemon)
+  def self.showdown_table(mod, rows)
+    table = {}
+    rows.each do |name, id|
+      value = getConst(mod, name)
+      table[value] = id if value.is_a?(Integer)
+    end
+    table
+  end
+
+  def self.move_id(move)
+    @move_ids ||= showdown_table(PBMoves, ZOfficialData::SHOWDOWN_MOVES)
+    @move_ids[move]
+  end
+
+  def self.ability_id(ability)
+    @ability_ids ||= showdown_table(PBAbilities, ZOfficialData::SHOWDOWN_ABILITIES)
+    @ability_ids[ability]
+  end
+
+  def self.move_ids(moves)
+    found = []
+    moves.each do |move|
+      id = move_id(move)
+      found.push(id) if id && !found.include?(id)
+    end
+    found
+  end
+
+  def self.abilities(pokemon)
+    base = []
+    hidden = []
+    pokemon.getAbilityList.each do |ability, index|
+      id = ability_id(ability)
+      return nil unless id
+      list = index.to_i >= 2 ? hidden : base
+      list.push(id) unless list.include?(id)
+    end
+    { "base" => base, "hidden" => hidden }
+  rescue Exception
+    nil
+  end
+
+  def self.learnset(pokemon)
+    moves = []
+    (pokemon.firstmoves || []).each { |move| moves.push(move) }
+    levels = {}
+    pokemon.getMoveList.each do |level, move|
+      moves.push(move)
+      id = move_id(move)
+      levels[id] = level if id && level.is_a?(Integer) && !(levels[id] && levels[id] <= level)
+    end
+    [move_ids(moves), levels]
+  end
+
+  def self.machine_moves(pokemon, machines, relearner, current, rolled)
+    key = [pokemon.species, pokemon.form]
+    compatible = (rolled[key] ||= {})
+    found = []
+    machines.each do |move|
+      compatible[move] = pokemon.isCompatibleWithMove?(move) ? true : false unless compatible.has_key?(move)
+      id = move_id(move)
+      next if id.nil? || relearner.include?(id) || found.include?(id)
+      found.push(id) if current.include?(id) || compatible[move]
+    end
+    found
+  end
+
+  def self.sheet_pokemon(pokemon, machines = [], rolled = {})
     id, _suffix = showdown(pokemon)
+    current = move_ids(pokemon.moves.select { |move| move && move.id > 0 }.map { |move| move.id })
+    relearner, levels = learnset(pokemon)
     types = [pokemon.type1, pokemon.type2].uniq.map { |type| type_name(type) }
     {
       "species" => id,
@@ -250,24 +323,23 @@ try {
       "shiny" => pokemon.isShiny? ? true : false,
       "level" => pokemon.level,
       "nature" => constant(PBNatures, pokemon.nature).downcase,
-      "ability" => constant(PBAbilities, pokemon.ability).downcase,
-      "abilities" => nil,
+      "ability" => ability_id(pokemon.ability),
+      "abilities" => abilities(pokemon),
       "types" => types,
       "ivs" => spread(pokemon.iv),
       "evs" => spread(pokemon.ev),
       "stats" => { "hp" => pokemon.totalhp, "atk" => pokemon.attack, "def" => pokemon.defense,
                    "spa" => pokemon.spatk, "spd" => pokemon.spdef, "spe" => pokemon.speed },
-      "moves" => { "current" => pokemon.moves.select { |move| move && move.id > 0 }.map { |move| constant(PBMoves, move.id).downcase },
-                   "relearner" => [], "tms" => [] },
+      "moves" => { "current" => current, "relearner" => relearner,
+                   "tms" => machine_moves(pokemon, machines, relearner, current, rolled), "levels" => levels },
       "personalId" => pokemon.personalID
     }
   end
 
   def self.machine_move(item)
-    move = pbGetMachine(item)
-    move && move > 0 ? constant(PBMoves, move).downcase : nil
-  rescue Exception
-    nil
+    return nil unless pbIsMachine?(item)
+    move = $ItemData[item][ITEMMACHINE]
+    move.is_a?(Integer) && move > 0 ? move : nil
   end
 
   def self.bag
@@ -277,9 +349,9 @@ try {
       next unless pocket.is_a?(Array) && index > 0
       pocket.each do |item, quantity|
         next unless item && item > 0 && quantity && quantity > 0
-        move = pbIsMachine?(item) ? machine_move(item) : nil
+        move = machine_move(item)
         if move
-          tms.push("item" => constant(PBItems, item), "move" => move)
+          tms.push("item" => constant(PBItems, item), "move" => move_id(move)) if move_id(move)
         else
           items.push("item" => constant(PBItems, item), "showdown" => nil, "pocket" => index, "quantity" => quantity)
         end
@@ -304,19 +376,28 @@ try {
     living = []
     fainted = []
     party = 0
+    items, tms = bag
+    machines = []
+    $PokemonBag.pockets.each_with_index do |pocket, index|
+      next unless pocket.is_a?(Array) && index > 0
+      pocket.each do |item, quantity|
+        move = item && item > 0 && quantity && quantity > 0 ? machine_move(item) : nil
+        machines.push(move) if move && !machines.include?(move)
+      end
+    end
+    rolled = {}
     $Trainer.party.compact.each do |pokemon|
       next if pokemon.isEgg?
       if ZNuzlocke.dead?(pokemon)
-        fainted.push(sheet_pokemon(pokemon))
+        fainted.push(sheet_pokemon(pokemon, machines, rolled))
       else
-        living.push(sheet_pokemon(pokemon))
+        living.push(sheet_pokemon(pokemon, machines, rolled))
         party += 1
       end
     end
     all_pokemon[$Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
-      (ZNuzlocke.dead?(pokemon) ? fainted : living).push(sheet_pokemon(pokemon))
+      (ZNuzlocke.dead?(pokemon) ? fainted : living).push(sheet_pokemon(pokemon, machines, rolled))
     end
-    items, tms = bag
     {
       "pokemon" => living,
       "items" => items,
@@ -377,14 +458,26 @@ try {
     write(outbox_file, ZPackageJSON.encode(outbox))
   end
 
+  def self.saving
+    @state_text = nil
+    return unless on? && @player
+    @state_text = ZPackageJSON.encode(state)
+    @state_game = $PokemonGlobal
+  rescue Exception => error
+    @state_text = nil
+    ZPackage.log_exception("sync state", error)
+  end
+
   def self.saved
     return unless on? && @player
+    state_text = @state_game.equal?($PokemonGlobal) ? @state_text : nil
+    @state_text = nil
+    raise ArgumentError, "no state built before the save" unless state_text
     box = outbox
     drop_pending unless @pending_game.equal?($PokemonGlobal)
     @pending.each { |entry| box.push(entry) }
     @pending = []
     write_outbox
-    state_text = ZPackageJSON.encode(state)
     write(state_file, "{\"at\":#{now},\"state\":#{state_text}}")
     @due = true
     ZPackage.log("sync outbox #{box.size} events, state #{state_text.size} bytes into #{state_file}")

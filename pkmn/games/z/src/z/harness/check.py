@@ -1838,6 +1838,8 @@ SYNC_HMAC_VECTOR = (
     "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
 )
 SYNC_FULL_PC = 30 * 30
+SYNC_ITEMS = (("LEFTOVERS", "leftovers"), ("TM01", None), ("TM02", None), ("TM03", None))
+SHOWDOWN_ID = re.compile(r"^[a-z0-9]+$")
 SYNC_MOST_BYTES = 4 * 1024 * 1024
 
 
@@ -14381,10 +14383,17 @@ def check_autosave(session: Session, result: CheckResult) -> None:
 
 SYNC_SETUP_SOURCE = """
 paused = $PokemonGlobal.pause_random_species
+given = %s.map do |name|
+  item = getConst(PBItems, name)
+  count = $PokemonBag.pbQuantity(item)
+  $PokemonBag.pbStoreItem(item, 1)
+  [item, count]
+end
 scene = PokeBattle_DebugSceneNoGraphics.new
 (class << scene; self; end).send(:define_method, :pbNameEntry) { |*args| $z_check_sync["name"] }
 $z_check_sync = {
   "name" => nil,
+  "given" => given,
   "made" => [],
   "deaths" => $PokemonGlobal.z_deaths,
   "catch" => lambda do |name|
@@ -14401,7 +14410,30 @@ $z_check_sync = {
     ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
   end
 }
-[ZSync.uploads, ZSync.failures]
+[ZSync.uploads, ZSync.failures, random_enabled? && random_tm_compat_on?]
+"""
+
+SYNC_ROLLS_SOURCE = """
+objects = []
+File.open(ZAutosave.save_file, "rb") { |io| objects << Marshal.load(io) until io.eof? }
+global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+saved = (global && global.tm_compatibility_random) || {}
+live = $PokemonGlobal.tm_compatibility_random || {}
+machines = []
+$PokemonBag.pockets.each_with_index do |pocket, index|
+  next unless pocket.is_a?(Array) && index > 0
+  pocket.each do |item, quantity|
+    move = quantity > 0 ? ZSync.machine_move(item) : nil
+    machines.push(move) if move && !machines.include?(move)
+  end
+end
+ZSync.all_pokemon.select { |pokemon| MultipleForms.call("getMoveCompatibility", pokemon).nil? }.map do |pokemon|
+  pairs = saved[pokemon.species] || []
+  counts = machines.map { |move| pairs.select { |pair| pair[0] == move }.size }
+  compatible = machines.select { |move| pairs.any? { |pair| pair[0] == move && pair[1] } }
+  [pokemon.personalID, ZSync.move_ids(machines), ZSync.move_ids(compatible), counts.min || 0,
+   counts.max || 0, pairs.size == (live[pokemon.species] || []).size]
+end
 """
 
 SYNC_STATUS_SOURCE = """
@@ -14464,6 +14496,10 @@ end
 SYNC_CLEANUP_SOURCE = """
 state = $z_check_sync
 if state
+  state["given"].each do |item, count|
+    extra = $PokemonBag.pbQuantity(item) - count
+    $PokemonBag.pbDeleteItem(item, extra) if extra > 0
+  end
   if state["stone"]
     stone, count = state["stone"]
     extra = $PokemonBag.pbQuantity(stone) - count
@@ -14610,11 +14646,70 @@ def check_sync_stored(
     )
 
 
+def check_sync_sheet(result: CheckResult, held: dict[str, Any]) -> None:
+    caught = next((p for p in held.get("pokemon", []) if p.get("nickname") == "Sincro"), {})
+    moves = caught.get("moves") or {}
+    abilities = caught.get("abilities") or {}
+    named = [
+        *moves.get("current", []),
+        *moves.get("relearner", []),
+        *moves.get("tms", []),
+        *abilities.get("base", []),
+        *abilities.get("hidden", []),
+        caught.get("ability") or "",
+    ]
+    result.expect(
+        bool(moves.get("relearner"))
+        and bool(moves.get("levels"))
+        and set(moves["levels"]) <= set(moves["relearner"])
+        and bool(abilities.get("base"))
+        and all(SHOWDOWN_ID.match(name) for name in named),
+        f"the capture's learnset {moves.get('relearner')} at {moves.get('levels')}, TM moves"
+        f" {moves.get('tms')}, abilities {abilities or None}, current {caught.get('ability')}",
+    )
+    items = {entry["item"]: entry["showdown"] for entry in held.get("items", [])}
+    tms = {entry["item"]: entry["move"] for entry in held.get("tms", [])}
+    for item, showdown in SYNC_ITEMS:
+        if showdown is None:
+            result.expect(
+                item in tms and bool(SHOWDOWN_ID.match(tms[item] or "")),
+                f"the bag's {item} under tms teaching {tms.get(item)}",
+            )
+        else:
+            result.expect(
+                items.get(item) == showdown,
+                f"the bag's {item} with Showdown id {items.get(item)}",
+            )
+
+
+def check_sync_rolls(session: Session, result: CheckResult, held: dict[str, Any]) -> None:
+    sent = {p.get("personalId"): p for p in [*held.get("pokemon", []), *held.get("fainted", [])]}
+    rows = eval_json(session, SYNC_ROLLS_SOURCE)
+    wrong = []
+    for personal, machines, compatible, fewest, most, kept in rows:
+        mon = sent.get(personal)
+        moves = (mon or {}).get("moves") or {}
+        relearner = set(moves.get("relearner", []))
+        current = set(moves.get("current", []))
+        want = {m for m in machines if m not in relearner and (m in current or m in compatible)}
+        if mon is None or set(moves.get("tms", [])) != want or fewest != 1 or most != 1 or not kept:
+            wrong.append([personal, sorted(want), moves.get("tms"), fewest, most, kept])
+    result.expect(
+        bool(rows) and not wrong,
+        f"{len(rows)} Pokémon's sent TM moves are the rolls the save on disk holds, each bag TM"
+        f" rolled once before the save and none since"
+        + (f": {wrong[:SHOWN_MISMATCHES]}" if wrong else ""),
+    )
+
+
 def check_sync(session: Session, result: CheckResult) -> None:
     status = check_sync_ready(session, result)
     check_sync_signing(session, result)
     try:
-        eval_json(session, SYNC_SETUP_SOURCE)
+        _, _, random_tms = eval_json(
+            session, SYNC_SETUP_SOURCE % ruby_list([name for name, _ in SYNC_ITEMS])
+        )
+        result.expect(random_tms is True, f"random TM compatibility on: {random_tms}")
         started = time.time()
         since = len(log_lines(session, "package sync upload "))
         caught = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[0]}")')
@@ -14648,6 +14743,8 @@ def check_sync(session: Session, result: CheckResult) -> None:
             f"online: the state's party {held.get('party')} is the live {done['party']}, the"
             " capture in it",
         )
+        check_sync_sheet(result, held)
+        check_sync_rolls(session, result, held)
         sync_player_file(session, SYNC_OFFLINE_SITE)
         since = len(log_lines(session, "package sync upload "))
         before = sync_status(session)

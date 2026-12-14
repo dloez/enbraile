@@ -87,6 +87,7 @@ module ZAutosave
       ZPackage.log("autosave skipped, saves refused: #{kinds}")
       return
     end
+    ZSync.saving
     saved = send(:pbSave)
     if saved
       @due = []

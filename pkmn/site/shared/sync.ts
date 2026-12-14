@@ -11,6 +11,8 @@ export const SYNC_MOST_EVENTS = 500;
 
 export const SYNC_FUTURE_MS = 5 * 60 * 1000;
 
+export const SYNC_GEN = 7;
+
 export const syncEventId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const syncEvent = z.object({
@@ -44,6 +46,10 @@ export const syncAnswer = z.object({
   last: syncEventId.nullable(),
   refused: z.array(syncEventId),
 });
+
+export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
+  return { ...state, items: state.items.map((entry) => ({ ...entry, showdown: entry.showdown ?? showdownItem(entry.item) })) };
+}
 
 export function snapshotOfState(state: SyncState): Snapshot {
   const pockets = new Map<number, Snapshot["bag"][number]["items"]>();

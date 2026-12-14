@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { feedEvent } from "../../shared/feed.js";
-import { SYNC_FUTURE_MS, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncAnswer, syncUpload } from "../../shared/sync.js";
+import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncAnswer, syncUpload, withItemIds } from "../../shared/sync.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { playerKey, playerState, series, seriesEvent } from "./schema.js";
@@ -80,6 +80,12 @@ sync.post("/:number/sync", async (c) => {
     return [{ id: storedEventId(key.seriesId, key.userId, event.id), seriesId: key.seriesId, userId: key.userId, kind: read.data.kind, at: heldAt(event.at, now), data: read.data.data }];
   });
   if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
+  const { available, dexFor } = await import("../../shared/dex.js");
+  const items = dexFor(SYNC_GEN).items;
+  const state = withItemIds(upload.data.state, (item) => {
+    const found = items.get(item);
+    return available(found) ? found.id : null;
+  });
   const stateAt = heldAt(upload.data.at, now);
   const sentLast = upload.data.events.at(-1)?.id ?? null;
   const last = write((tx) => {
@@ -92,10 +98,10 @@ sync.post("/:number/sync", async (c) => {
     const lastEvent = sentLast ?? held?.lastEvent ?? null;
     const newer = !held || stateAt.getTime() >= held.stateAt.getTime();
     tx.insert(playerState)
-      .values({ seriesId: key.seriesId, userId: key.userId, state: upload.data.state, stateAt, lastEvent, syncedAt: new Date(now) })
+      .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now) })
       .onConflictDoUpdate({
         target: [playerState.seriesId, playerState.userId],
-        set: newer ? { state: upload.data.state, stateAt, lastEvent, syncedAt: new Date(now) } : { lastEvent, syncedAt: new Date(now) },
+        set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now) } : { lastEvent, syncedAt: new Date(now) },
       })
       .run();
     return lastEvent;

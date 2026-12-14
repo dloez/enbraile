@@ -170,7 +170,8 @@ const kingsRock = dex.moves
       !(secondariesOf(entry) || []).some((effect) => effect.volatileStatus === "flinch")
   )
   .map((entry) => ({name: entry.name, gen: entry.gen}));
-process.stdout.write(JSON.stringify({species, moves, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
+const abilities = dex.abilities.all().filter((entry) => entry.num > 0).map((entry) => ({name: entry.name, num: entry.num}));
+process.stdout.write(JSON.stringify({species, moves, abilities, dance, sound, defrost, contact, minimize, failMimic, failEncore, noSleepTalk, noAssist, durations, thaws, secondary, selfEffect, bond, pressure, bounced, klutz, hiddenPower, abilityFlags, moveFlags, critical, kingsRock}));
 """
 ABILITY_FLAGS = (
     "noreceiver",
@@ -788,7 +789,9 @@ def build_species(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> l
     return entries
 
 
-def build_abilities(pbs: Path, report: Reporter, added: list[dict[str, Any]]) -> list[str]:
+def build_abilities(
+    pbs: Path, report: Reporter, added: list[dict[str, Any]]
+) -> tuple[list[str], dict[str, str]]:
     rows = parse_rows(pbs / "abilities.txt")
     z_abilities = {row[1]: row[2] for row in rows}
     number_of = {row[1]: int(row[0]) for row in rows}
@@ -823,7 +826,27 @@ def build_abilities(pbs: Path, report: Reporter, added: list[dict[str, Any]]) ->
         f"{len(held)} of {len(official)} official Gen 1-7 abilities held by Z, "
         f"{len(added)} added by the package: {', '.join(entry['ability'] for entry in added)}"
     )
-    return [*held, *(entry["ability"] for entry in added)]
+    identifier_of = {symbol: official[ability] for ability, symbol in symbol_of.items() if symbol}
+    identifier_of.update({entry["ability"]: entry["official"] for entry in added})
+    number_of_official = {name: int(ability) for ability, name in official.items()}
+    showdown_abilities = read_showdown([])["abilities"]
+    by_id = {showdown_id(found["name"]): found["name"] for found in showdown_abilities}
+    by_num = {found["num"]: found["name"] for found in showdown_abilities}
+    showdown: dict[str, str] = {}
+    for symbol in [*held, *(entry["ability"] for entry in added)]:
+        identifier = identifier_of[symbol]
+        name = by_id.get(showdown_id(identifier)) or by_num.get(
+            number_of_official.get(identifier, 0)
+        )
+        if name is None:
+            unresolved.append(identifier)
+        else:
+            showdown[symbol] = showdown_id(name)
+    if unresolved:
+        raise OfficialDataError(f"abilities not in @pkmn/dex: {', '.join(sorted(unresolved))}")
+    renamed = sorted(f"{symbol} as {id}" for symbol, id in showdown.items() if symbol.lower() != id)
+    report(f"abilities Showdown names otherwise than Z: {', '.join(renamed)}")
+    return [*held, *(entry["ability"] for entry in added)], showdown
 
 
 def added_abilities(pbs: Path) -> tuple[list[dict[str, Any]], int]:
@@ -1171,6 +1194,7 @@ def build_moves(
             unresolved.append(f"move {move['identifier']} not in @pkmn/dex")
             continue
         matched.add(found["name"])
+        entry["showdown"] = showdown_id(found["name"])
         if found["metronome"]:
             metronome.append(symbol)
         own = {
@@ -1539,6 +1563,7 @@ def data_text(data: dict[str, Any]) -> str:
         f' "showdown_server": {json.dumps(data["showdown_server"])},\n'
         f' "species": [\n{rows("species")}\n ],\n'
         f' "abilities": {json.dumps(data["abilities"])},\n'
+        f' "showdown_abilities": {json.dumps(data["showdown_abilities"])},\n'
         f' "ability_max_value": {data["ability_max_value"]},\n'
         f' "added_abilities": [\n{rows("added_abilities")}\n ],\n'
         f' "moves": [\n{rows("moves")}\n ],\n'
@@ -1573,7 +1598,7 @@ def data_text(data: dict[str, Any]) -> str:
 def build(report: Reporter) -> dict[str, Any]:
     added, max_value = added_abilities(DEFAULT_PBS)
     species = build_species(DEFAULT_PBS, report, added)
-    abilities = build_abilities(DEFAULT_PBS, report, added)
+    abilities, showdown_abilities = build_abilities(DEFAULT_PBS, report, added)
     moves, metronome = build_moves(DEFAULT_PBS, DEFAULT_SCRIPTS, report)
     flagged = build_flagged(DEFAULT_PBS, report, abilities, moves)
     data = {
@@ -1582,6 +1607,7 @@ def build(report: Reporter) -> dict[str, Any]:
         "showdown_server": showdown_commit(),
         "species": species,
         "abilities": abilities,
+        "showdown_abilities": showdown_abilities,
         "ability_max_value": max_value,
         "added_abilities": [{k: v for k, v in e.items() if k != "official_id"} for e in added],
         "moves": moves,
