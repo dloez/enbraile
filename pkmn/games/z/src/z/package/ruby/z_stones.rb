@@ -86,6 +86,7 @@ module ZStones
     return if obtained.include?(item)
     obtained.push(item)
     ZSync.mega_stone(item)
+    ZAutosave.event(ZAutosave::MEGA)
   end
 
   def self.install_hooks

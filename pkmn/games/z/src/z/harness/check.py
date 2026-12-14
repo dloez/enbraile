@@ -14438,9 +14438,38 @@ ZSync.hmac_hex("key", most)
  most.size, ((Time.now - limit) * 1000).round]
 """
 
+SYNC_STONE_SOURCE = """
+state = $z_check_sync
+table = $PokemonGlobal.z_placed_stones
+placed = ZStones.placed.find { |item| !ZStones.on? || table[item] }
+given = ZStones.on? ? table[placed] : placed
+obtained = ($PokemonGlobal.z_stones_obtained ||= [])
+state["obtained"] = obtained.dup
+state["stone"] = [given, $PokemonBag.pbQuantity(given)]
+state["outfit"] = $Trainer.outfit
+obtained.delete(given)
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_sync_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |*args| 0 }
+begin
+  picked = Kernel.pbItemBall(placed)
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_sync_message)
+  $Trainer.outfit = state["outfit"]
+end
+[picked, getConstantName(PBItems, placed), getConstantName(PBItems, given), ZAutosave.due.dup,
+ ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }]
+"""
+
 SYNC_CLEANUP_SOURCE = """
 state = $z_check_sync
 if state
+  if state["stone"]
+    stone, count = state["stone"]
+    extra = $PokemonBag.pbQuantity(stone) - count
+    $PokemonBag.pbDeleteItem(stone, extra) if extra > 0
+    $PokemonGlobal.z_stones_obtained = state["obtained"]
+  end
   storage = $PokemonStorage
   state["made"].each do |made|
     $Trainer.party.delete_if { |mon| mon.equal?(made) }
@@ -14634,7 +14663,17 @@ def check_sync(session: Session, result: CheckResult) -> None:
         )
         late = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[1]}")')
         wait_for_sync(session, lambda s: s["saves"] >= before["saves"] + 2, AUTOSAVE_WAIT_SECONDS)
-        backlog = died + late
+        picked, placed, given, due, stone = eval_json(session, SYNC_STONE_SOURCE)
+        result.expect(
+            picked is True
+            and due == ["mega stone"]
+            and len(stone) == 1
+            and stone[0][1] == "mega"
+            and stone[0][3]["stone"] == given,
+            f"the placed {placed} picked up as {given}: autosave due {due}, held {stone}",
+        )
+        wait_for_sync(session, lambda s: s["saves"] >= before["saves"] + 3, AUTOSAVE_WAIT_SECONDS)
+        backlog = died + late + stone
         offline = sync_status(session)
         result.expect(
             offline["uploads"] == before["uploads"]
@@ -14665,7 +14704,10 @@ def check_sync(session: Session, result: CheckResult) -> None:
     finally:
         party = eval_json(session, SYNC_CLEANUP_SOURCE)
         sync_player_file(session, None)
-        result.see(f"Pokémon, deaths and {PLAYER_FILE} put back and saved again (party {party})")
+        result.see(
+            f"Pokémon, deaths, the stone, the obtained stones and {PLAYER_FILE} put back and saved"
+            f" again (party {party})"
+        )
 
 
 STRONG_SOURCE = """

@@ -9,6 +9,7 @@ module ZAutosave
   REWARD = "reward"
   HATCH = "hatch"
   EGG = "egg"
+  MEGA = "mega stone"
   WON = 1
   LOST = 2
   CAUGHT = 4
