@@ -26,6 +26,25 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
+## Mark a death as not counting from the admin page
+
+An admin corrects a player's death count on the site, never in the game: a death event marked as not counting leaves the player's count and points, and the feed shows the correction ([Discovery → Admin Tools](discovery.md#admin-tools)). The death count is the site's, counted from `series_event` death events alone; the counter the game keeps is never read for it.
+
+**Do:**
+- [ ] Let an admin mark a death event as not counting, and undo it, from an admin page listing a player's death events in a series; record who did it and when.
+- [ ] Count a player's deaths from their death events not marked so, wherever the site shows or scores a death count.
+- [ ] Show each correction in the feed as an admin change to that player.
+- [ ] Record the rule in [The pkmn Site](../../pkmn/site/explanation/site.md) and the rulebook's Nuzlocke ([Series 2 Rules](../../pkmn/series/2/reference/rules.md#nuzlocke)).
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site` on the seeded events: a seeded death marked as not counting leaves the count and shows in the feed, and undoing it restores both.
+- Human-run: an admin marks a death as not counting and the player's count drops by one, with the correction in the feed.
+- Reuse: `series_event` and the feed (`shared/feed.ts`, `api/_lib/feed.ts`); the admin pages' auth.
+- Neighbors: the admin's hatched eggs override on the league standings.
+- Forbidden: a death count read from the game's own counter; a change sent to the game.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+
 ## Play Gravity and Heal Block from the gravity and heal flags as official Gen 7
 
 From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z stops a move under Gravity or Heal Block only at its use (`080:2990`, `080:3000`); its `pbCanChooseMove?` (`084:962`) tests neither, so the move can be chosen and the turn is lost, where Showdown's Gen 7 `onDisableMove` also takes every move flagged `gravity` or `heal` out of the choice. Heal Block stops Aqua Ring and Ingrain in Z, their classes answering `isHealingMove?` (`083:6293`, `083:6317`), while the heal each sets up goes on under Heal Block at the end of the round (`084:3701`, `084:3712`); neither has `heal`, so Showdown's lets them be used and its `onTryHeal` stops their heal ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
@@ -104,7 +123,7 @@ After each autosave the game sends its events since the last confirmed one and i
 **Do:**
 - [ ] The game writes the state JSON (party, PC, bag, badges, counters, wild tables met) and the event lines to the outbox; sends; drops what the site confirms.
 - [ ] The site's endpoint checks the key's signature, stores events idempotently in the series events table the feed reads ("Show a general feed with reactions"), replaces the state, answers with the last event held.
-- [ ] The series page shows each player's live PC, death counter and last sync.
+- [ ] The series page shows each player's live PC, death count and last sync; the death count is counted from the stored death events alone, never from the counter in the game's state ([Discovery → Admin Tools](discovery.md#admin-tools)).
 - [ ] Add `z check` runs for an online upload and an offline backlog.
 
 **Acceptance:**
@@ -116,26 +135,6 @@ After each autosave the game sends its events since the last confirmed one and i
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
 **After:** Build each player's game on the site
-
-## Scope the admin's tools for a player's game
-
-The rulebook has an admin settle a total wipe ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)), and Discovery says no special code is written for it ([Discovery → The Package's Build](discovery.md#the-packages-build)); so an admin has no way to act on a player's game but editing its save by hand, and a wiped player's next battle stops the game on an error ([Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke)). The owner wants this scoped (2026-12-11): which actions an admin has (revive a Pokémon, give an item, give a Pokémon, correct the death counter), how they reach a running game, what a wiped player sees meanwhile, and what the others see of each action.
-
-**Do:**
-- [ ] Scope it with the owner through `/scope` on this idea, write the answers into Discovery, and replace this entry with the entries that build it.
-
-**Acceptance:**
-- Claude-run: none: this entry writes no code.
-- Human-run: the owner answers the scoping questions.
-- Reuse: the sync channel and the signed settings as the way from the site to a running game.
-- Neighbors: "Apply the site's settings in a running game".
-- Forbidden: an admin action built before it is scoped.
-
-**Touches:** `docs/work-in-progress/series-2/discovery.md`
-**After:** Sync the game with the site
-
-**Needs the author:**
-- Which actions does an admin have on a player's game, how do they reach it, what does a wiped player see until then, and what do the other players see of each action? To be answered in a `/scope` session.
 
 ## Apply the site's settings in a running game
 
@@ -155,6 +154,84 @@ Each upload's answer carries the settings version; on a newer one the game fetch
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
 **After:** Sync the game with the site
+
+## Show a player's game on an admin page and flag uploads on old settings
+
+Admins read a player's game in one place: their state from the sync, their last sync, the settings version their game applies, and its flags ([Discovery → Admin Tools](discovery.md#admin-tools)). Every upload carries the settings version the game applies; an upload on an older version than its last answer named (pushing without pulling) is accepted and flags the player.
+
+**Do:**
+- [ ] Send the applied settings version with every upload; keep it per player on the site.
+- [ ] Flag a player whose upload carries an older version than the one the site's previous answer gave them; clear the flag once an upload carries the current one.
+- [ ] Add the admin page for a player's game: state, last sync, settings version against the current one, and the flags.
+- [ ] Add a `z check` that an upload on old settings is accepted and flags the player.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`; the admin page driven through `verify-site`.
+- Human-run: an admin changes a setting; a game that uploads before pulling shows flagged on the admin page, and unflagged after it pulls.
+- Reuse: the sync endpoint and its answer; the settings' `{ version, applies, settings }` (`pkmn/site/api/_lib/settings.ts`).
+- Neighbors: the admin overview.
+- Forbidden: refusing an upload for its settings version.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**After:** Apply the site's settings in a running game
+
+## Keep a wiped player on the map and flag the wipe
+
+A total wipe, nothing alive in the party or the PC, today stops the game at its next battle ([Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke)). Instead the player sees a message, stays on the map with no battles, and the game keeps syncing so an admin's action can reach it ([Discovery → Admin Tools](discovery.md#admin-tools)).
+
+**Do:**
+- [ ] On a total wipe on an idle map, outside the prison, show "Todos tus Pokémon han caído. Un admin revisará tu caso." and start no wild encounter or trainer battle until a living Pokémon is back.
+- [ ] Report the wipe as an event; show it in the feed and flag the player on the admin page for their game.
+- [ ] Add `z check nuzlocke` cases for the wipe and for play resuming once a Pokémon lives again.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; `z check nuzlocke`.
+- Human-run: a player whose every Pokémon has fallen sees the message, walks into tall grass with no battle, and shows flagged on the admin page.
+- Reuse: [The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke)'s wiped-party step and idle-map test; the sync's events.
+- Neighbors: the wiped party with a living Pokémon in the PC.
+- Forbidden: closing the game or sending it to the title.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**After:** Show a player's game on an admin page and flag uploads on old settings
+
+## Revive a player's Pokémon from the admin page
+
+The first admin action end to end: an admin queues a revive on the admin page for a player's game; the next upload's answer says an action waits; the game fetches it signed by the site, revives the Pokémon at the next safe moment with a notice, and reports it back as an event, so it applies once; the feed shows it ([Discovery → Admin Tools](discovery.md#admin-tools)).
+
+**Do:**
+- [ ] Queue a revive of one fainted Pokémon on the admin page; deliver it through the upload answer, signed as the settings are.
+- [ ] Apply it after an autosave, on an idle map, never mid-battle, with "Un admin ha revivido a <nombre>."; report it as an event and drop it from the queue.
+- [ ] Show the revive in the feed as an admin change; record in the rulebook that an admin may revive a Pokémon to settle a case.
+- [ ] Add a `z check` that a queued revive reaches a running game once, offline included.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`; the admin action driven through `verify-site`.
+- Human-run: an admin revives a wiped player's Pokémon; the player's game shows the notice, the Pokémon is alive and battles start again; the feed shows the revive.
+- Reuse: the settings' signed fetch and safe-moment apply ("Apply the site's settings in a running game").
+- Neighbors: the settings' notice.
+- Forbidden: an unsigned action accepted; an action applied twice.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**After:** Keep a wiped player on the map and flag the wipe
+
+## Give a player an item or a Pokémon from the admin page
+
+The other two admin actions, through the revive's path: an item to the bag, a Pokémon to the party or, if full, the PC, each with a notice, reported back once and shown in the feed ([Discovery → Admin Tools](discovery.md#admin-tools)).
+
+**Do:**
+- [ ] Queue a gift of an item, or of a Pokémon built on the admin page, and deliver and apply it as a revive is.
+- [ ] Show each gift in the feed as an admin change; record in the rulebook that an admin may give items and Pokémon.
+- [ ] Add `z check` cases for an item and for a Pokémon into a full party.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check` cases; the actions driven through `verify-site`.
+- Human-run: an admin gives a player an item and a Pokémon; the player's game shows both with their notices; the feed shows both.
+- Reuse: the revive's queue, delivery and report.
+- Neighbors: "Revive a player's Pokémon from the admin page".
+- Forbidden: a gift that skips the strong-Pokémon limit or the nickname rule without the package's own checks.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**After:** Revive a player's Pokémon from the admin page
 
 ## Update the game by itself
 
@@ -320,4 +397,4 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7
+**After:** Enforce the Mega Evolution switch and one of each competitive item; Build each player's game on the site; Sync the game with the site; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page; Mark a death as not counting from the admin page

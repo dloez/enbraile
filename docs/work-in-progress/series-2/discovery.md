@@ -159,7 +159,22 @@ Scoped with the owner on 2026-12-11; each item is the owner's answer unless mark
 - **A death counter, counting up:** each fainted Pokémon adds one, with a limit of 30 for now. _(owner, 2026-12-10)_
 - **Reaching the limit weighs heavily on the points but never stops the run:** how much is the points formula's to say ([Points](#points)); the player always keeps playing the locke. _(owner, 2026-12-10)_
 - **The locke is scored gym by gym.** Pokémon Z has more than 8 gyms (the owner's word, unchecked); each gym closes a stretch. _(owner, 2026-12-10)_ A 13th stretch after gym 12 closes at a milestone that is not a gym, El Arma Definitiva, and scores like a gym's ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). _(owner, 2026-12-11)_
-- **A total wipe puts the player out, as in series 1, but recoverably:** the save is never lost, and an admin fixes the case as they decide. No special code is written for it. _(owner, 2026-12-10)_
+- **A total wipe puts the player out, as in series 1, but recoverably:** the save is never lost, and an admin fixes the case as they decide. _(owner, 2026-12-10)_ The tools for it are [Admin Tools](#admin-tools); the earlier "no special code is written for it" is replaced. _(owner, 2026-12-14)_
+
+### Admin Tools
+
+Scoped with the owner on 2026-12-14.
+
+- **Q: What is an admin's role on a player's game? A: the one who gets a stuck player playing again, from reading the game to pushing its settings to changing its state.** _(owner, 2026-12-14)_ **Why:** the save stays on the player's machine, and today only a hand edit of it can change anything.
+- **Q: Which actions reach a player's game? A: reviving a fainted Pokémon, giving an item and giving a Pokémon.** A revive is an admin settling a case, not an exception to "nothing revives a fainted Pokémon" in play. _(owner, 2026-12-14)_
+- **Q: How does an action reach a running game? A: as the settings do.** The admin queues it on the site; the next upload's answer says an action waits; the game fetches it signed by the site, applies it at the next safe moment (after an autosave, on an idle map, never mid-battle) with a notice, and reports it back as an event, so it applies once; an offline player gets it at the next connection. _(owner, 2026-12-14)_
+- **Q: What does a player with a total wipe see? A: a message instead of the crash, standing on the map with no battles while the game keeps syncing.** No wild encounter or trainer battle starts until a living Pokémon is back; the wipe is reported as an event, shown in the feed and flagged to admins. _(owner, 2026-12-14)_ **Why:** the next battle otherwise stops the game on an error, and the admin's revive or gift has to reach a running game.
+- **Q: Is the death count the game's or the site's? A: the site's, counted from death events alone.** The counter the game keeps is never read for points or the series page; an admin corrects the count on the site by marking a death event as not counting, and nothing goes to the game. _(owner, 2026-12-14)_ **Why:** the game runs on the player's machine; the site's own record is the one an admin can correct.
+- **Q: How much does the site guard against a modified game? A: no more than below: the players are trusted.** _(owner, 2026-12-14)_ **Why:** the group plays in good faith, as the rulebook already trusts players not to close the game mid-battle.
+- **Q: Does the site know which settings a game runs? A: yes: every upload carries the settings version the game applies, kept per player.** _(owner, 2026-12-14)_
+- **Q: What of a game that uploads on older settings than its last answer named (pushing without pulling)? A: the upload is accepted and the player is flagged to admins,** with the version they run and the current one. _(owner, 2026-12-14)_ **Why:** refusing would stall an honest player whose fetch failed.
+- **Q: Where do admins read all this? A: an admin page for a player's game:** their state from the sync, last sync, settings version, and the wipe and old-settings flags, beside the actions. _(owner, 2026-12-14)_
+- **Q: What do the other players see? A: every admin change to a player in the feed** (a revive, a gift, a death marked as not counting), for transparency. _(owner, 2026-12-14)_
 
 ### Points
 
