@@ -7,6 +7,20 @@ module ZShops
            "RELAXEDMINT", "MODESTMINT", "MILDMINT", "RASHMINT", "QUIETMINT", "CALMMINT", "GENTLEMINT",
            "CAREFULMINT", "SASSYMINT", "TIMIDMINT", "HASTYMINT", "JOLLYMINT", "NAIVEMINT", "SERIOUSMINT"]
   OUTSIDE_RULES = ["EMBRIONM"]
+  COMPETITIVE = ["BUGGEM", "DARKGEM", "DRAGONGEM", "ELECTRICGEM", "FIGHTINGGEM", "FIREGEM", "FLYINGGEM",
+                 "GHOSTGEM", "GRASSGEM", "GROUNDGEM", "ICEGEM", "NORMALGEM", "POISONGEM", "PSYCHICGEM",
+                 "ROCKGEM", "STEELGEM", "WATERGEM",
+                 "AIRBALLOON", "ASSAULTVEST", "BIGROOT", "BRIGHTPOWDER", "CHOICEBAND", "CHOICESCARF",
+                 "CHOICESPECS", "CORAZAASALTO", "EJECTBUTTON", "EVIOLITE", "EXPERTBELT", "FLAMEORB",
+                 "FOCUSSASH", "KINGSROCK", "LEFTOVERS", "LIFEORB", "MENTALHERB", "MUSCLEBAND", "POWERHERB",
+                 "QUICKCLAW", "RAZORCLAW", "RAZORFANG", "REDCARD", "ROCKYHELMET", "SCOPELENS", "TOXICORB",
+                 "WEAKNESSPOLICY", "WHITEHERB", "WIDELENS", "WISEGLASSES", "ZOOMLENS",
+                 "FULLINCENSE", "LAXINCENSE", "LUCKINCENSE", "ODDINCENSE", "PUREINCENSE", "ROCKINCENSE",
+                 "ROSEINCENSE", "SEAINCENSE", "WAVEINCENSE",
+                 "BABIRIBERRY", "CHARTIBERRY", "CHILANBERRY", "CHOPLEBERRY", "COBABERRY", "COLBURBERRY",
+                 "HABANBERRY", "KASIBBERRY", "OCCABERRY", "PASSHOBERRY", "PAYAPABERRY", "RINDOBERRY",
+                 "SHUCABERRY", "TANGABERRY", "WACANBERRY", "YACHEBERRY"]
+  ONE_EACH = "oneCompetitiveEach"
   MART_BANS = "martBans"
   CRAFTING_BANS = "craftingBans"
   LEAGUE_STONE = "leagueStone"
@@ -42,6 +56,8 @@ module ZShops
   @mints = {}
   @iv_ev = {}
   @named = {}
+  @competitive = {}
+  @buying = false
 
   def self.mart_kinds
     build_kinds if @mart_kinds.empty?
@@ -61,9 +77,10 @@ module ZShops
     ZRandom::KEPT_OUT.each { |names| kept_out.update(ids(names)) }
     @named = { "vitamins" => kept_out, "shinyPotion" => ids(ZRandom::SHINY_POTION),
                "outsideRules" => ids(OUTSIDE_RULES) }
+    @competitive = ids(COMPETITIVE)
     install_hooks
     ZPackage.log("shops ready: #{MINTS.size} mints, #{@iv_ev.size} IV and EV items, " \
-                 "#{@named['outsideRules'].size} items outside the rules named")
+                 "#{@named['outsideRules'].size} items outside the rules, #{@competitive.size} competitive items named")
   end
 
   def self.build_kinds
@@ -134,9 +151,52 @@ module ZShops
     item.to_s
   end
 
+  def self.competitive
+    @competitive
+  end
+
+  def self.bought
+    $PokemonGlobal.z_bought ||= {}
+  end
+
+  def self.one_each?
+    on? && ZPackage.settings[ONE_EACH] == true
+  end
+
+  def self.sold_out?(item)
+    id = item_id(item)
+    one_each? && @competitive[id] == true && bought[id].to_i > 0
+  end
+
+  def self.buying
+    @buying = true
+    yield
+  ensure
+    @buying = false
+  end
+
+  def self.count_bought(item, change)
+    return unless @buying && on?
+    id = item_id(item)
+    bought[id] = bought[id].to_i + change
+    ZPackage.log("bought #{name(id)}: #{bought[id]} in all") if change > 0 && @competitive[id]
+  end
+
+  def self.buy_limit(item, maximum)
+    one_each? && @competitive[item_id(item)] == true && maximum > 1 ? 1 : maximum
+  end
+
+  def self.prune(stock)
+    return unless stock.is_a?(Array)
+    gone = stock.select { |item| sold_out?(item) }
+    return if gone.empty?
+    stock.reject! { |item| sold_out?(item) }
+    ZPackage.log("sold out for this save: #{gone.map { |item| name(item) }.join(', ')}")
+  end
+
   def self.mart_stock(stock)
     return stock unless on?
-    kept = stock.reject { |item| mart_banned?(item) }
+    kept = stock.reject { |item| mart_banned?(item) || sold_out?(item) }
     ZPackage.log("mart stock held to the rules: #{stock.size - kept.size} of #{stock.size} items out") if kept.size < stock.size
     kept
   end
@@ -307,6 +367,40 @@ module ZShops
 
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_league_stone)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_bought)
+    PokemonMartScreen.class_eval do
+      alias_method :z_shops_buy_screen, :pbBuyScreen
+      def pbBuyScreen
+        ZShops.buying { z_shops_buy_screen }
+      end
+    end
+    PokemonMartAdapter.class_eval do
+      alias_method :z_shops_add_item, :addItem
+      def addItem(item)
+        added = z_shops_add_item(item)
+        ZShops.count_bought(item, 1) if added
+        added
+      end
+
+      alias_method :z_shops_remove_item, :removeItem
+      def removeItem(item)
+        removed = z_shops_remove_item(item)
+        ZShops.count_bought(item, -1) if removed
+        removed
+      end
+    end
+    PokemonMartScene.class_eval do
+      alias_method :z_shops_choose_buy_item, :pbChooseBuyItem
+      def pbChooseBuyItem
+        ZShops.prune(@stock)
+        z_shops_choose_buy_item
+      end
+
+      alias_method :z_shops_choose_number, :pbChooseNumber
+      def pbChooseNumber(helptext, item, maximum)
+        z_shops_choose_number(helptext, item, @buying ? ZShops.buy_limit(item, maximum) : maximum)
+      end
+    end
     Interpreter.class_eval do
       alias_method :z_shops_setup, :setup
       def setup(list, event_id, map_id = nil)

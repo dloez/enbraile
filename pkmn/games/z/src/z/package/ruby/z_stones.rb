@@ -8,6 +8,8 @@ module ZStones
             "LUCARITA", "LUCARIONITEZ", "ZYGARDITA", "MAGEARNITE", "GRENINJITAASH", "GRIMMSNARLITA",
             "CHESNAUGHTITA", "DELPHOXITA", "GRENINJITA"]
 
+  MEGA_EVOLUTION = "megaEvolution"
+
   @stones = []
   @placed = []
 
@@ -31,6 +33,10 @@ module ZStones
 
   def self.on?
     ZPackage.applied? && $PokemonGlobal.z_placed_stones.is_a?(Hash)
+  end
+
+  def self.mega_off?
+    ZPackage.applied? && ZPackage.settings[MEGA_EVOLUTION] == false
   end
 
   def self.pool
@@ -75,6 +81,13 @@ module ZStones
 
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_placed_stones)
+    PokeBattle_Battle.class_eval do
+      alias_method :z_stones_can_mega_evolve?, :pbCanMegaEvolve?
+      def pbCanMegaEvolve?(index)
+        return false if ZStones.mega_off?
+        z_stones_can_mega_evolve?(index)
+      end
+    end
     class << Kernel
       alias_method :z_stones_item_ball, :pbItemBall
       def pbItemBall(item, quantity = 1)

@@ -1705,6 +1705,88 @@ SHINIES_POTION_SWITCH = 457
 SHINIES_URSARING_SWITCH = 482
 SHINIES_RELEASE_REFUSED = "No puedes soltar un Pokémon shiny."
 SHINIES_RELEASE_QUESTION = "¿Soltar a este Pokémon?"
+MEGAS_PLAYER = ("AGGRON", "AGGRONITA")
+MEGAS_FOE = ("GENGAR", "GENGARITA")
+MEGAS_LEVEL = 50
+MEGAS_SWITCH = 34
+COMPETITIVE_ITEMS = (
+    "BUGGEM",
+    "DARKGEM",
+    "DRAGONGEM",
+    "ELECTRICGEM",
+    "FIGHTINGGEM",
+    "FIREGEM",
+    "FLYINGGEM",
+    "GHOSTGEM",
+    "GRASSGEM",
+    "GROUNDGEM",
+    "ICEGEM",
+    "NORMALGEM",
+    "POISONGEM",
+    "PSYCHICGEM",
+    "ROCKGEM",
+    "STEELGEM",
+    "WATERGEM",
+    "AIRBALLOON",
+    "ASSAULTVEST",
+    "BIGROOT",
+    "BRIGHTPOWDER",
+    "CHOICEBAND",
+    "CHOICESCARF",
+    "CHOICESPECS",
+    "CORAZAASALTO",
+    "EJECTBUTTON",
+    "EVIOLITE",
+    "EXPERTBELT",
+    "FLAMEORB",
+    "FOCUSSASH",
+    "KINGSROCK",
+    "LEFTOVERS",
+    "LIFEORB",
+    "MENTALHERB",
+    "MUSCLEBAND",
+    "POWERHERB",
+    "QUICKCLAW",
+    "RAZORCLAW",
+    "RAZORFANG",
+    "REDCARD",
+    "ROCKYHELMET",
+    "SCOPELENS",
+    "TOXICORB",
+    "WEAKNESSPOLICY",
+    "WHITEHERB",
+    "WIDELENS",
+    "WISEGLASSES",
+    "ZOOMLENS",
+    "FULLINCENSE",
+    "LAXINCENSE",
+    "LUCKINCENSE",
+    "ODDINCENSE",
+    "PUREINCENSE",
+    "ROCKINCENSE",
+    "ROSEINCENSE",
+    "SEAINCENSE",
+    "WAVEINCENSE",
+    "BABIRIBERRY",
+    "CHARTIBERRY",
+    "CHILANBERRY",
+    "CHOPLEBERRY",
+    "COBABERRY",
+    "COLBURBERRY",
+    "HABANBERRY",
+    "KASIBBERRY",
+    "OCCABERRY",
+    "PASSHOBERRY",
+    "PAYAPABERRY",
+    "RINDOBERRY",
+    "SHUCABERRY",
+    "TANGABERRY",
+    "WACANBERRY",
+    "YACHEBERRY",
+)
+COMPETITIVE_SOLD = ("FOCUSSASH", "LEFTOVERS", "POKEBALL", "SUPERREPEL")
+COMPETITIVE_WANTED = 3
+COMPETITIVE_FULL_AFTER = 2
 GROUPS = {
     "newgame": (
         "package",
@@ -1727,6 +1809,8 @@ GROUPS = {
         "strong-party",
         "level-caps",
         "shops",
+        "competitive",
+        "megas",
         "gym-rewards",
         "shinies",
         "sprites",
@@ -15357,6 +15441,358 @@ def check_shops(session: Session, result: CheckResult) -> None:
     check_shop_gifts(result, read)
 
 
+COMPETITIVE_SOURCE = """
+r = {}
+name = lambda { |id| id.is_a?(Integer) ? getConstantName(PBItems, id) : id.to_s }
+item = lambda { |n| getID(PBItems, n) }
+settings = ZPackage.settings
+saved_one = settings["oneCompetitiveEach"]
+r["setting"] = saved_one
+r["competitive"] = ZShops.competitive.keys.map { |id| name.call(id) }.sort
+r["held"] = {listed}.select { |n| (getID(PBItems, n) rescue 0).to_i > 0 }
+sold = {}
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map)) rescue next
+  data.events.keys.sort.each do |id|
+    data.events[id].pages.each do |page|
+      text = nil
+      page.list.each do |command|
+        if command.code == 355
+          text = command.parameters[0].to_s
+        elsif command.code == 655 && text
+          text += command.parameters[0].to_s
+        else
+          text.scan(/:(\\w+)/).each { |m| sold[m[0]] = true } if text && text.include?("pbPokemonMart")
+          text = nil
+        end
+      end
+    end
+  end
+end
+r["sold"] = sold.keys.select { |n| (getID(PBItems, n) rescue 0).to_i > 0 }.sort
+sample = {sample}
+tracked = sample.map { |n| item.call(n) }
+counts = lambda { sample.map { |n| ZShops.bought[item.call(n)].to_i } }
+bag_before = tracked.map { |id| $PokemonBag.pbQuantity(id) }
+bag = lambda { (0...tracked.size).map { |index| $PokemonBag.pbQuantity(tracked[index]) - bag_before[index] } }
+bought_before = $PokemonGlobal.z_bought
+money = $Trainer.money
+marted = nil
+mart = lambda do
+  marted = nil
+  send(:pbPokemonMart, sample.map { |n| n.to_sym })
+  marted
+end
+picks = []
+wanted = {wanted}
+seen = []
+said = []
+visit = lambda do |choices|
+  picks = choices.dup
+  seen = []
+  said = []
+  stock = mart.call.map { |n| item.call(n) }
+  scene = PokemonMartScene.new
+  eigen = class << scene; self; end
+  eigen.send(:define_method, :pbStartBuyScene) { |shown, adapter| @stock = shown; @adapter = adapter; @buying = true }
+  eigen.send(:define_method, :pbEndBuyScene) { nil }
+  eigen.send(:define_method, :z_shops_choose_buy_item) do
+    seen.push(["stock", @stock.map { |id| name.call(id) }])
+    pick = picks.shift
+    pick.nil? ? 0 : item.call(pick)
+  end
+  eigen.send(:define_method, :z_shops_choose_number) do |help, id, most|
+    seen.push(["most", name.call(id), most])
+    [wanted, most].min
+  end
+  eigen.send(:define_method, :pbDisplayPaused) { |message| said.push(message.to_s) }
+  eigen.send(:define_method, :pbDisplay) { |message, *rest| said.push(message.to_s) }
+  eigen.send(:define_method, :pbConfirm) { |message| true }
+  PokemonMartScreen.new(scene, stock).pbBuyScreen
+  [seen.dup, said.dup]
+end
+stores = 0
+full_after = nil
+Object.send(:alias_method, :z_check_pokemon_mart, :z_nuzlocke_pokemon_mart)
+Object.send(:define_method, :z_nuzlocke_pokemon_mart) { |stock, *rest| marted = stock.map { |id| name.call(id) } }
+PokemonBag.send(:alias_method, :z_check_store_item, :pbStoreItem)
+PokemonBag.send(:define_method, :pbStoreItem) do |*args|
+  stores += 1
+  full_after && stores > full_after ? false : z_check_store_item(*args)
+end
+rows = []
+begin
+  $PokemonGlobal.z_bought = nil
+  $Trainer.money = 999999
+  settings["oneCompetitiveEach"] = true
+  rows.push(["fresh", mart.call, counts.call, bag.call])
+  rows.push(["visit", visit.call(["FOCUSSASH", "POKEBALL", nil]), counts.call, bag.call])
+  rows.push(["next visit", mart.call, counts.call, bag.call])
+  PokemonMartAdapter.new.removeItem(item.call("FOCUSSASH"))
+  rows.push(["taken out of the bag", mart.call, counts.call, bag.call])
+  stores = 0
+  full_after = {full_after}
+  rows.push(["bag full", visit.call(["POKEBALL", "LEFTOVERS", nil]), counts.call, bag.call])
+  full_after = nil
+  settings["oneCompetitiveEach"] = false
+  rows.push(["off", visit.call(["FOCUSSASH", nil]), counts.call, bag.call])
+  settings["oneCompetitiveEach"] = true
+  rows.push(["on again", mart.call, counts.call, bag.call])
+ensure
+  settings["oneCompetitiveEach"] = saved_one
+  $PokemonGlobal.z_bought = bought_before
+  $Trainer.money = money
+  PokemonBag.send(:alias_method, :pbStoreItem, :z_check_store_item)
+  Object.send(:alias_method, :z_nuzlocke_pokemon_mart, :z_check_pokemon_mart)
+  Object.send(:private, :z_nuzlocke_pokemon_mart)
+  tracked.each_with_index do |id, index|
+    change = $PokemonBag.pbQuantity(id) - bag_before[index]
+    $PokemonBag.pbDeleteItem(id, change) if change > 0
+    $PokemonBag.pbStoreItem(id, -change) if change < 0
+  end
+end
+r["rows"] = rows
+r["bag_back"] = bag.call
+r["bought_back"] = $PokemonGlobal.z_bought.equal?(bought_before)
+r
+"""
+
+
+def competitive_source() -> str:
+    replacements = {
+        "{listed}": ruby_list(list(COMPETITIVE_ITEMS)),
+        "{sample}": ruby_list(list(COMPETITIVE_SOLD)),
+        "{wanted}": str(COMPETITIVE_WANTED),
+        "{full_after}": str(COMPETITIVE_FULL_AFTER),
+    }
+    source = COMPETITIVE_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def competitive_counts(**bought: int) -> list[int]:
+    return [bought.get(item, 0) for item in COMPETITIVE_SOLD]
+
+
+def check_competitive(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, SHOPS_LINE))
+    result.expect(count == 1, f"{count} '{SHOPS_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    before = len(bridge_log(session))
+    read = eval_json(session, competitive_source())
+    listed = sorted(COMPETITIVE_ITEMS)
+    result.expect(read["setting"] is True, f"oneCompetitiveEach reads {read['setting']}")
+    result.expect(
+        read["competitive"] == listed,
+        f"the package names {len(read['competitive'])} competitive items, the check "
+        f"{len(listed)}; missing {sorted(set(listed) - set(read['competitive']))}, "
+        f"extra {sorted(set(read['competitive']) - set(listed))}",
+    )
+    result.expect(
+        len(read["held"]) == len(listed),
+        f"{len(read['held'])} of the {len(listed)} held by the game",
+    )
+    sold = set(read["sold"])
+    unsold = [item for item in COMPETITIVE_ITEMS if item not in sold]
+    result.expect(
+        not unsold,
+        f"every competitive item is sold by a mart of some map; not sold: {unsold}",
+    )
+    result.see(
+        f"marts list {len(sold)} items; {len(sold - set(listed))} are not competitive: "
+        + ", ".join(sorted(sold - set(listed)))
+    )
+    rows = {row[0]: row[1:] for row in read["rows"]}
+    sample = list(COMPETITIVE_SOLD)
+    after_sash = [item for item in sample if item != "FOCUSSASH"]
+    nothing = competitive_counts()
+    fresh = rows["fresh"]
+    result.expect(
+        fresh == [sample, nothing, nothing],
+        f"with nothing bought a mart of {', '.join(sample)} sells {fresh[0]}, counts {fresh[1]}",
+    )
+    (seen, said), counts, bag = rows["visit"]
+    most_balls = seen[3][2] if len(seen) > 3 else None
+    result.expect(
+        seen[:3] == [["stock", sample], ["most", "FOCUSSASH", 1], ["stock", after_sash]]
+        and isinstance(most_balls, int)
+        and most_balls >= COMPETITIVE_WANTED
+        and seen[4:] == [["stock", after_sash]],
+        f"buying {COMPETITIVE_WANTED} Focus Sashes then {COMPETITIVE_WANTED} Poké Balls: {seen}",
+    )
+    one_sash = competitive_counts(FOCUSSASH=1, POKEBALL=COMPETITIVE_WANTED)
+    result.expect(
+        counts == one_sash and bag == one_sash,
+        f"after that visit the counts are {counts} and the bag gained {bag}; said {said}",
+    )
+    stock, counts, bag = rows["next visit"]
+    result.expect(
+        stock == after_sash and counts == one_sash,
+        f"on the next visit the mart sells {stock}",
+    )
+    stock, counts, bag = rows["taken out of the bag"]
+    result.expect(
+        stock == after_sash
+        and counts == one_sash
+        and bag == competitive_counts(POKEBALL=COMPETITIVE_WANTED),
+        f"with the Focus Sash taken out of the bag outside a buy, counts {counts}, mart {stock}",
+    )
+    (seen, said), counts, bag = rows["bag full"]
+    full = "No tienes espacio en la Mochila."
+    result.expect(
+        [step for step in seen if step[0] == "most"][1:] == [["most", "LEFTOVERS", 1]]
+        and said.count(full) == 2
+        and counts == one_sash
+        and bag == competitive_counts(POKEBALL=COMPETITIVE_WANTED),
+        f"with the bag full after {COMPETITIVE_FULL_AFTER} items: {seen}, said {said}, "
+        f"counts {counts}, bag {bag}",
+    )
+    (seen, said), counts, bag = rows["off"]
+    most_sashes = seen[1][2] if len(seen) > 1 else None
+    two_sash = competitive_counts(FOCUSSASH=1 + COMPETITIVE_WANTED, POKEBALL=COMPETITIVE_WANTED)
+    result.expect(
+        seen[:1] == [["stock", sample]]
+        and isinstance(most_sashes, int)
+        and most_sashes >= COMPETITIVE_WANTED
+        and counts == two_sash,
+        f"with oneCompetitiveEach off: {seen}, counts {counts}",
+    )
+    stock, counts, bag = rows["on again"]
+    result.expect(stock == after_sash, f"with it on again the mart sells {stock}")
+    result.expect(
+        read["bag_back"] == nothing and read["bought_back"] is True,
+        f"bag and purchases put back: {read['bag_back']}, {read['bought_back']}",
+    )
+    logged = bridge_log(session)[before:]
+    lines = [line for line in logged if "package bought " in line or "package sold out" in line]
+    result.expect(
+        any("package bought FOCUSSASH: 1 in all" in line for line in lines)
+        and any("package sold out for this save: FOCUSSASH" in line for line in lines)
+        and not any("package bought POKEBALL" in line for line in lines),
+        f"log: {[line.split('package ', 1)[-1] for line in lines]}",
+    )
+
+
+MEGAS_SOURCE = """
+r = {}
+settings = ZPackage.settings
+saved = settings["megaEvolution"]
+had = settings.has_key?("megaEvolution")
+r["setting"] = saved
+switch_before = $game_switches[{switch}]
+ring = PokeBattle_Battle::MEGARINGS.map { |n| hasConst?(PBItems, n) ? getConst(PBItems, n) : nil }.compact[0]
+ring_before = $PokemonBag.pbQuantity(ring)
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, held|
+  pause_random_species
+  begin
+    made = PokeBattle_Pokemon.new(getConst(PBSpecies, species), {level})
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  made.setItem(getConst(PBItems, held))
+  made
+end
+scene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbDisplayPausedMessage, :pbRefresh, :pbAnimation, :pbCommonAnimation,
+ :pbChangePokemon, :pbHPChanged].each do |quiet|
+  scene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+mine = make.call(:{mine}, :{mine_stone})
+foe = make.call(:{foe}, :{foe_stone})
+battle = PokeBattle_Battle.new(scene, [mine], [foe], PokeBattle_Trainer.new("A", 1), PokeBattle_Trainer.new("B", 1))
+battle.internalbattle = true
+scene.pbStartBattle(battle)
+battle.battlers[0].pbInitialize(mine, 0, false)
+battle.battlers[1].pbInitialize(foe, 0, false)
+read = lambda { [battle.pbCanMegaEvolve?(0), battle.pbCanMegaEvolve?(1), battle.pbEnemyShouldMegaEvolve?(1)] }
+begin
+  $game_switches[{switch}] = false
+  $PokemonBag.pbStoreItem(ring) if ring_before == 0
+  settings["megaEvolution"] = true
+  r["on"] = read.call
+  settings["megaEvolution"] = false
+  r["off"] = read.call
+  settings.delete("megaEvolution")
+  r["unset"] = read.call
+  settings["megaEvolution"] = true
+  $game_switches[{switch}] = true
+  r["switch"] = read.call
+  $game_switches[{switch}] = false
+  $PokemonBag.pbDeleteItem(ring, $PokemonBag.pbQuantity(ring))
+  r["no_ring"] = read.call
+  $PokemonBag.pbStoreItem(ring)
+  settings["megaEvolution"] = true
+  battle.pbRegisterMegaEvolution(0)
+  battle.pbMegaEvolve(0)
+  r["evolved"] = [battle.battlers[0].isMega?, battle.battlers[0].form]
+ensure
+  if had
+    settings["megaEvolution"] = saved
+  else
+    settings.delete("megaEvolution")
+  end
+  $game_switches[{switch}] = switch_before
+  held = $PokemonBag.pbQuantity(ring)
+  $PokemonBag.pbDeleteItem(ring, held - ring_before) if held > ring_before
+  $PokemonBag.pbStoreItem(ring, ring_before - held) if held < ring_before
+end
+r["ring"] = getConstantName(PBItems, ring)
+r["ring_back"] = $PokemonBag.pbQuantity(ring) == ring_before
+r["back"] = settings["megaEvolution"] == saved && $game_switches[{switch}] == switch_before
+r
+"""
+
+
+def megas_source() -> str:
+    replacements = {
+        "{switch}": str(MEGAS_SWITCH),
+        "{level}": str(MEGAS_LEVEL),
+        "{mine}": MEGAS_PLAYER[0],
+        "{mine_stone}": MEGAS_PLAYER[1],
+        "{foe}": MEGAS_FOE[0],
+        "{foe_stone}": MEGAS_FOE[1],
+    }
+    source = MEGAS_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def check_megas(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, megas_source())
+    mine = f"the player's {MEGAS_PLAYER[0]} with {MEGAS_PLAYER[1]}"
+    foe = f"a trainer's {MEGAS_FOE[0]} with {MEGAS_FOE[1]}"
+    result.see(f"in a trainer battle built in memory: {mine} and {read['ring']} in the bag, {foe}")
+    result.expect(read["setting"] is True, f"megaEvolution reads {read['setting']}")
+    cases = (
+        ("on", [True, True, True], "with megaEvolution on both can Mega Evolve"),
+        ("off", [False, False, False], "with megaEvolution off neither can, nor does the AI"),
+        ("unset", [True, True, True], "with megaEvolution unset, Z's own check decides"),
+        (
+            "switch",
+            [False, False, False],
+            f"with S{MEGAS_SWITCH} on, Z's own switch still stops both",
+        ),
+        ("no_ring", [False, True, True], f"with no {read['ring']} only the trainer can"),
+    )
+    for key, wanted, line in cases:
+        result.expect(read[key] == wanted, f"{line}: player, trainer, AI {read[key]}")
+    result.expect(
+        read["evolved"][0] is True,
+        f"with megaEvolution on the player's Mega Evolves: Mega {read['evolved'][0]}, "
+        f"form {read['evolved'][1]}",
+    )
+    result.expect(
+        read["back"] is True and read["ring_back"] is True,
+        f"setting, S{MEGAS_SWITCH} and the ring put back: {read['back']}, {read['ring_back']}",
+    )
+
+
 REWARDS_SOURCE = """
 r = {}
 said = []
@@ -16272,6 +16708,8 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
     "shops": check_shops,
+    "competitive": check_competitive,
+    "megas": check_megas,
     "gym-rewards": check_gym_rewards,
     "shinies": check_shinies,
     "sprites": check_sprites,
