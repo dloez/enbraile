@@ -64,6 +64,13 @@
       "when": 1797266068173,
       "tag": "0008_player-state",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797275726424,
+      "tag": "0009_no-rival-calc",
+      "breakpoints": true
     }
   ]
 }

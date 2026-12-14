@@ -174,6 +174,7 @@ export const teamPage = z.object({
   canClone: z.boolean(),
   canFix: z.boolean(),
   canRename: z.boolean(),
+  calcBarred: z.boolean(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   sources: z.array(teamSource),
   homeSeries: z.int().nullable(),

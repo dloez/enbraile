@@ -33,6 +33,7 @@ const t = messages({
     loading: "Loading…",
     empty: (names: string) => `No Pokémon to compare in ${names}`,
     pickTwo: "Pick at least two teams with Pokémon",
+    barred: (names: string) => `Left out of Head to head and Matchups, which the series' rules keep off a rival's team or PC: ${names}`,
     scoreboard: "Scoreboard",
     teams: "Teams",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
@@ -70,6 +71,7 @@ const t = messages({
     loading: "Cargando…",
     empty: (names: string) => `No hay Pokémon que comparar en ${names}`,
     pickTwo: "Elige al menos dos equipos con Pokémon",
+    barred: (names: string) => `Fuera de Cara a cara y Enfrentamientos, que las reglas de la serie no dejan usar contra el equipo o el PC de un rival: ${names}`,
     scoreboard: "Marcador",
     teams: "Equipos",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
@@ -108,6 +110,7 @@ interface Compared {
   name: string;
   owner: { id: string; name: string };
   size: number;
+  barred: boolean;
   team: Member[];
   analysis: Analysis;
 }
@@ -149,9 +152,11 @@ function compare(pages: readonly TeamPage[]) {
     const text = showdownTeam(liveSlots(page.slots, stocks), stocks);
     const team = buildTeam(filters.gen, parsePaste(text, MAX_TEAM_SIZE)).team;
     if (team.length === 0) empty.push(page.name);
-    else teams.push({ id: page.id, name: page.name, owner: page.owner, size: page.slots.length, team, analysis: analyze(team, pool) });
+    else teams.push({ id: page.id, name: page.name, owner: page.owner, size: page.slots.length, barred: page.calcBarred, team, analysis: analyze(team, pool) });
   }
-  return { filters, teams, empty, rows: teams.length >= MIN_COMPARED ? scoreboard(filters.gen, teams) : [] };
+  const open = teams.filter((team) => !team.barred);
+  const barred = teams.filter((team) => team.barred).map((team) => team.name);
+  return { filters, teams, open, barred, empty, rows: teams.length >= MIN_COMPARED ? scoreboard(filters.gen, teams) : [] };
 }
 
 export function CompareDialog({ ids, onClose }: { ids: readonly string[] | null; onClose: () => void }) {
@@ -209,22 +214,27 @@ function Comparison({ ids, wide }: { ids: readonly string[]; wide: boolean }) {
               {t.empty(result.empty.join(", "))}
             </p>
           )}
+          {result.teams.length >= MIN_COMPARED && result.barred.length > 0 && (
+            <p className="m-0 text-sm font-bold text-warning">
+              {t.barred(result.barred.join(", "))}
+            </p>
+          )}
           {result.teams.length < MIN_COMPARED ? (
             <p className="m-auto font-heading text-2xl text-muted-foreground">{t.pickTwo}</p>
           ) : wide ? (
             <>
               <div className="flex min-h-full items-start gap-6">
                 <WideScoreboard teams={result.teams} rows={result.rows} />
-                <HeadToHead teams={result.teams} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />
+                {result.open.length > 0 && <HeadToHead teams={result.open} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />}
               </div>
-              <Matchups teams={result.teams} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />
+              {result.open.length >= MIN_COMPARED && <Matchups teams={result.open} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />}
             </>
           ) : (
             <>
               <TeamHeads teams={result.teams} />
               <PhoneScoreboard teams={result.teams} rows={result.rows} />
-              <HeadToHead teams={result.teams} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />
-              <Matchups teams={result.teams} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />
+              {result.open.length > 0 && <HeadToHead teams={result.open} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />}
+              {result.open.length >= MIN_COMPARED && <Matchups teams={result.open} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />}
             </>
           )}
         </div>

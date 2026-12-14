@@ -32,10 +32,11 @@ import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { requireAdmin } from "./admin.js";
-import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { speciesList } from "./snapshot-parts.js";
+import { heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
@@ -586,6 +587,13 @@ teams.get("/to-build", async (c) => {
   return c.json({ count });
 });
 
+async function rivalBarred(reader: Viewer): Promise<{ ids: Set<string>; numbers: Set<number> }> {
+  const rows = await db.select({ id: series.id, number: series.number }).from(seriesPlayer).innerJoin(series, eq(series.id, seriesPlayer.seriesId)).where(eq(seriesPlayer.userId, reader.id));
+  const held = await Promise.all(rows.map((row) => heldOf(row.id)));
+  const barred = rows.filter((_, at) => held[at]?.settings.noRivalCalc === true);
+  return { ids: new Set(barred.map((row) => row.id)), numbers: new Set(barred.map((row) => row.number)) };
+}
+
 export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage | null> {
   const [row] = await db
     .select({
@@ -634,6 +642,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;
+  const barred = await rivalBarred(reader);
   const cut = new Map(sources.filter((s) => !seen(s.seriesId, s.playerId, s.milestoneId)).map((s) => [s.id, membersOf(row.slots, s.id, s.data)] as const));
   const slots = cut.size === 0 ? row.slots : row.slots.map((member) => (member && !isFree(member) && cut.has(member.source) ? renumbered(member, cut.get(member.source)?.at) : member));
   const page: TeamPage = {
@@ -649,6 +658,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     canClone: locked && (mine || !!reader.admin),
     canFix: !!reader.admin && locked && league !== null && cut.size === 0,
     canRename: mine && cut.size === 0,
+    calcBarred: (!mine && league !== null && barred.numbers.has(league.series)) || sources.some((s) => barred.ids.has(s.seriesId) && s.playerId !== reader.id),
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);

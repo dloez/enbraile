@@ -28,6 +28,7 @@
     "oneCompetitiveEach": "live",
     "roundGyms": "live",
     "battleLevel": "live",
+    "noRivalCalc": "live",
     "stretchPoints": "live",
     "stretchDeath": "live",
     "stretchDeathsMax": "live",
@@ -145,6 +146,7 @@
       12
     ],
     "battleLevel": 50,
+    "noRivalCalc": true,
     "stretchPoints": 10,
     "stretchDeath": 1,
     "stretchDeathsMax": 4,
