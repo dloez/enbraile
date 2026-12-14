@@ -536,9 +536,13 @@ try {
   end
 
   def self.hmac_hex(key, data)
+    digest_hex(data, key)
+  end
+
+  def self.digest_hex(data, key = nil)
     status = 0
     algorithm = "\0" * 4
-    status = api("bcrypt", "BCryptOpenAlgorithmProvider", "PPLL", "L").call(algorithm, wide("SHA256"), 0, HMAC_FLAG)
+    status = api("bcrypt", "BCryptOpenAlgorithmProvider", "PPLL", "L").call(algorithm, wide("SHA256"), 0, key ? HMAC_FLAG : 0)
     raise "BCryptOpenAlgorithmProvider #{status}" unless status == 0
     provider = algorithm.unpack("L")[0]
     begin
@@ -548,7 +552,7 @@ try {
       raise "BCryptGetProperty #{status}" unless status == 0
       object = "\0" * length.unpack("L")[0]
       handle = "\0" * 4
-      status = api("bcrypt", "BCryptCreateHash", "LPPLPLL", "L").call(provider, handle, object, object.size, key, key.size, 0)
+      status = api("bcrypt", "BCryptCreateHash", "LPPLPLL", "L").call(provider, handle, object, object.size, key, key ? key.size : 0, 0)
       raise "BCryptCreateHash #{status}" unless status == 0
       hash = handle.unpack("L")[0]
       begin
@@ -594,7 +598,7 @@ try {
     "#{@player['site'].sub(/\/+\z/, '')}#{path}"
   end
 
-  def self.command(signature, address = url, body = body_file, answer = answer_file, headers = nil)
+  def self.command(signature, address = url, body = body_file, answer = answer_file, headers = nil, script = script_file)
     curl = @client == :winhttp ? nil : system_program(CURL)
     if curl
       parts = [quote(curl), "-s", "-f", "-m", CURL_SECONDS.to_s]
@@ -607,15 +611,15 @@ try {
     end
     cscript = system_program(CSCRIPT)
     raise "neither #{CURL} nor #{CSCRIPT} in System32" unless cscript
-    write(script_file, CLIENT_SCRIPT) unless File.exist?(script_file) && File.open(script_file, "rb") { |io| io.read } == CLIENT_SCRIPT
-    [:winhttp, [quote(cscript), "//nologo", "//B", quote(script_file), quote(address), quote(@player["id"]),
+    write(script, CLIENT_SCRIPT) unless File.exist?(script) && File.open(script, "rb") { |io| io.read } == CLIENT_SCRIPT
+    [:winhttp, [quote(cscript), "//nologo", "//B", quote(script), quote(address), quote(@player["id"]),
                 quote(signature), quote(body || "-"), quote(answer), quote(headers || "-")].join(" ")]
   end
 
-  def self.launch(line)
+  def self.launch(line, flags = CREATE_NO_WINDOW)
     startup = [68].pack("L") + "\0" * 64
     info = "\0" * 16
-    made = api("kernel32", "CreateProcessW", "LPLLLLLLPP", "L").call(0, wide(line), 0, 0, 0, CREATE_NO_WINDOW, 0, 0, startup, info)
+    made = api("kernel32", "CreateProcessW", "LPLLLLLLPP", "L").call(0, wide(line), 0, 0, 0, flags, 0, 0, startup, info)
     raise "CreateProcessW failed: #{api('kernel32', 'GetLastError', '', 'L').call}" if made == 0
     process, thread = info.unpack("LL")
     api("kernel32", "CloseHandle", "L", "L").call(thread)

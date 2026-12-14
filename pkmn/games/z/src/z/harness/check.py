@@ -1,11 +1,16 @@
+import hashlib
+import hmac
 import json
 import math
 import os
 import re
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -1866,6 +1871,27 @@ SITE_SETTINGS_HOLD_SECONDS = 2.0
 SITE_SETTINGS_FETCH_SECONDS = 90.0
 SITE_SETTINGS_FORGED = 999
 SITE_SETTINGS_SAVE = "settings check"
+UPDATE_PATH = f"/api/series/{SYNC_SERIES}/sync/release"
+UPDATE_RELEASE_FILE = "z_release.json"
+UPDATE_MKXP_FILE = "mkxp.json"
+UPDATE_WAIT_SECONDS = 180.0
+UPDATE_S3 = os.environ.get("Z_SYNC_S3", "http://localhost:9000")
+UPDATE_S3_BUCKET = os.environ.get("Z_SYNC_S3_BUCKET", "pkmn-site")
+UPDATE_S3_REGION = "us-east-1"
+UPDATE_S3_KEYS = ("minioadmin", "minioadmin")
+UPDATE_EXTRA_FOLDER = "z_check"
+UPDATE_EXTRA = f"{UPDATE_EXTRA_FOLDER}/bytes.bin"
+UPDATE_EXTRA_BYTES = bytes(range(256)) * 16 + b"\r\n\x00\x1a"
+UPDATE_UNSAFE_PATHS = (
+    PLAYER_FILE,
+    "Game.rxdata",
+    "../z_settings.json",
+    "Graphics/./x.png",
+    "/z_settings.json",
+    "C:/z_settings.json",
+    "Graphics\\x.png",
+    "Graphics//x.png",
+)
 REVIVE_NICKNAME = "Revivo"
 REVIVE_ADMIN = "admin"
 REVIVE_NOTICE = "Un admin ha revivido a Revivo."
@@ -18300,6 +18326,347 @@ def check_admin_revive(session: Session, result: CheckResult) -> None:
         )
 
 
+UPDATE_STAND_IN = """
+$z_check_restarts = 0
+$z_check_title = true
+$z_check_body = nil
+meta = class << ZUpdate; self; end
+unless meta.method_defined?(:z_check_restart)
+  meta.send(:alias_method, :z_check_restart, :restart)
+  meta.send(:alias_method, :z_check_title, :title?)
+  meta.send(:alias_method, :z_check_read, :read)
+end
+meta.send(:define_method, :restart) do
+  @restart_due = false
+  $z_check_restarts += 1
+end
+meta.send(:define_method, :title?) { $z_check_title }
+meta.send(:define_method, :read) do |path|
+  data = z_check_read(path)
+  next data unless $z_check_body && path == file(ZUpdate::BODY_FILE)
+  if $z_check_body == "flip"
+    data = data.dup
+    data[0] = (data[0] ^ 1).chr
+    data
+  else
+    data[0, data.size - 1]
+  end
+end
+true
+"""
+
+UPDATE_PUT_BACK = """
+ZUpdate.reset
+meta = class << ZUpdate; self; end
+if meta.method_defined?(:z_check_restart)
+  meta.send(:alias_method, :restart, :z_check_restart)
+  meta.send(:alias_method, :title?, :z_check_title)
+  meta.send(:alias_method, :read, :z_check_read)
+  meta.send(:remove_method, :z_check_restart)
+  meta.send(:remove_method, :z_check_title)
+  meta.send(:remove_method, :z_check_read)
+end
+$z_check_restarts = nil
+$z_check_title = nil
+$z_check_body = nil
+ZSync.client = nil
+true
+"""
+
+UPDATE_START_SOURCE = """
+ZUpdate.reset
+$z_check_restarts = 0
+$z_check_title = %s
+$z_check_body = %s
+ZSync.client = %s
+ZUpdate.start
+true
+"""
+
+UPDATE_STATUS_SOURCE = """
+{ "outcome" => ZUpdate.outcome, "reason" => ZUpdate.reason, "busy" => !ZUpdate.step.nil?,
+  "written" => ZUpdate.written, "client" => ZUpdate.client.to_s, "rounds" => ZUpdate.rounds,
+  "restarts" => $z_check_restarts, "version" => ZPackage::VERSION }
+"""
+
+UPDATE_REFUSALS_SOURCE = """
+good = [%s]
+base = { "build" => "b", "packageVersion" => 9, "commit" => "c",
+         "files" => [{ "path" => "z_release.json", "sha256" => "0" * 64, "size" => 1 }] }
+unsafe = good.map do |path|
+  files = [{ "path" => path, "sha256" => "0" * 64, "size" => 1 }, base["files"][0]]
+  ZUpdate.manifest_problem(base.merge("files" => files))
+end
+text = ZPackageJSON.encode(base)
+right = ZSync.hmac_hex(ZSync.player["key"], text)
+{ "base" => ZUpdate.manifest_problem(base),
+  "unsafe" => unsafe,
+  "no_release" => ZUpdate.manifest_problem(base.merge("files" => [])),
+  "bad_hash" => ZUpdate.manifest_problem(base.merge("files" => [base["files"][0].merge("sha256" => "x")])),
+  "signed" => ZUpdate.signed(text, "X-Z-Signature: " + right + "\\r\\n"),
+  "forged" => ZUpdate.signed(text + " ", "X-Z-Signature: " + right + "\\r\\n"),
+  "unsigned" => ZUpdate.signed(text, "Content-Type: application/json\\r\\n") }
+"""
+
+
+def update_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, UPDATE_STATUS_SOURCE)
+
+
+def run_update(
+    session: Session, *, title: bool, body: str | None = None, winhttp: bool = False
+) -> tuple[dict[str, Any], list[str]]:
+    since = len(bridge_log(session))
+    eval_json(
+        session,
+        UPDATE_START_SOURCE
+        % (
+            "true" if title else "false",
+            json.dumps(body) if body else "nil",
+            ":winhttp" if winhttp else "nil",
+        ),
+    )
+    deadline = time.monotonic() + UPDATE_WAIT_SECONDS
+    while True:
+        status = update_status(session)
+        if (status["outcome"] and not status["busy"]) or time.monotonic() >= deadline:
+            break
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+    lines = [line for line in bridge_log(session)[since:] if "package update " in line]
+    return status, lines
+
+
+def s3_request(method: str, key: str, body: bytes = b"") -> None:
+    path = urllib.parse.quote(f"/{UPDATE_S3_BUCKET}/{key}", safe="/-_.~")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    payload = hashlib.sha256(body).hexdigest()
+    headers = {
+        "host": urllib.parse.urlparse(UPDATE_S3).netloc,
+        "x-amz-content-sha256": payload,
+        "x-amz-date": stamp,
+    }
+    names = ";".join(sorted(headers))
+    canonical = "\n".join(
+        [method, path, "", *(f"{name}:{headers[name]}" for name in sorted(headers)), "", names]
+        + [payload]
+    )
+    scope = f"{stamp[:8]}/{UPDATE_S3_REGION}/s3/aws4_request"
+    text = f"AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{hashlib.sha256(canonical.encode()).hexdigest()}"
+    access, secret = UPDATE_S3_KEYS
+    signing = f"AWS4{secret}".encode()
+    for part in (stamp[:8], UPDATE_S3_REGION, "s3", "aws4_request"):
+        signing = hmac.new(signing, part.encode(), hashlib.sha256).digest()
+    signature = hmac.new(signing, text.encode(), hashlib.sha256).hexdigest()
+    request = urllib.request.Request(
+        f"{UPDATE_S3}{path}",
+        data=body if method == "PUT" else None,
+        method=method,
+        headers={
+            "x-amz-content-sha256": payload,
+            "x-amz-date": stamp,
+            "Authorization": f"AWS4-HMAC-SHA256 Credential={access}/{scope},"
+            f" SignedHeaders={names}, Signature={signature}",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=SYNC_WAIT_SECONDS):
+        pass
+
+
+def red_extra_key() -> str:
+    rows = site_rows(
+        'select s.id as series, u.id as player from series s, "user" u'
+        " where s.number = ? and u.name = ?",
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    if not rows:
+        raise CheckError(f"no {SYNC_PLAYER} or Series {SYNC_SERIES} in the local site")
+    return f"extras/{rows[0]['series']}/{rows[0]['player']}/{UPDATE_EXTRA}"
+
+
+def site_release_manifest() -> tuple[dict[str, Any], bytes]:
+    signature = hmac.new(SYNC_KEY.encode(), UPDATE_PATH.encode(), hashlib.sha256).hexdigest()
+    request = urllib.request.Request(
+        f"{SYNC_SITE}{UPDATE_PATH}",
+        headers={"X-Z-Key": SYNC_KEY_ID, "X-Z-Signature": signature},
+    )
+    with urllib.request.urlopen(request, timeout=SYNC_WAIT_SECONDS) as answer:
+        text = answer.read()
+    return json.loads(text), text
+
+
+def game_release_row() -> tuple[str, str]:
+    rows = site_rows(
+        "select g.id, g.release_manifest from game g join series s on s.game_id = g.id"
+        " where s.number = ?",
+        SYNC_SERIES,
+    )
+    if not rows or rows[0]["release_manifest"] is None:
+        raise CheckError(
+            f"the local site's Series {SYNC_SERIES} has no game with a package release:"
+            " run `npm run seed`"
+        )
+    return rows[0]["id"], rows[0]["release_manifest"]
+
+
+def files_held(target: Path, paths: list[str]) -> dict[str, bytes | None]:
+    return {
+        path: (target / path).read_bytes() if (target / path).is_file() else None for path in paths
+    }
+
+
+def put_files_back(target: Path, held: dict[str, bytes | None]) -> None:
+    for path, data in held.items():
+        if data is None:
+            (target / path).unlink(missing_ok=True)
+        elif not (target / path).is_file() or (target / path).read_bytes() != data:
+            (target / path).write_bytes(data)
+
+
+def files_matching(target: Path, manifest: dict[str, Any]) -> list[str]:
+    wrong = []
+    for entry in manifest["files"]:
+        path = target / entry["path"]
+        data = path.read_bytes() if path.is_file() else None
+        if (
+            data is None
+            or len(data) != entry["size"]
+            or hashlib.sha256(data).hexdigest() != entry["sha256"]
+        ):
+            wrong.append(entry["path"])
+    return wrong
+
+
+def check_update_written(
+    result: CheckResult,
+    target: Path,
+    manifest: dict[str, Any],
+    status: dict[str, Any],
+    label: str,
+) -> None:
+    written = status["written"]
+    order_ok = (
+        len(written) == len(manifest["files"])
+        and written[-1] == UPDATE_RELEASE_FILE
+        and (UPDATE_MKXP_FILE not in written or written[-2] == UPDATE_MKXP_FILE)
+    )
+    wrong = files_matching(target, manifest)
+    result.expect(
+        status["outcome"] == "written" and order_ok and not wrong,
+        f"{label}: {status['outcome']} ({status['reason']}); written in order {written};"
+        f" files on disk not matching the manifest's hashes: {wrong}",
+    )
+
+
+def check_update_refusals(session: Session, result: CheckResult) -> None:
+    r = eval_json(
+        session, UPDATE_REFUSALS_SOURCE % ", ".join(json.dumps(p) for p in UPDATE_UNSAFE_PATHS)
+    )
+    result.expect(
+        r["base"] is None and all(isinstance(reason, str) for reason in r["unsafe"]),
+        f"a manifest naming {', '.join(UPDATE_UNSAFE_PATHS)} refused: {r['unsafe']}",
+    )
+    result.expect(
+        isinstance(r["no_release"], str) and isinstance(r["bad_hash"], str),
+        f"one without {UPDATE_RELEASE_FILE} and one with a malformed hash refused:"
+        f" {r['no_release']}; {r['bad_hash']}",
+    )
+    result.expect(
+        r["signed"] is None and isinstance(r["forged"], str) and isinstance(r["unsigned"], str),
+        f"the key's signature taken; changed bytes and no signature refused:"
+        f" {r['forged']}; {r['unsigned']}",
+    )
+
+
+def check_package_update(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    target = game_dir(session.settings)
+    player = (target / PLAYER_FILE).read_bytes()
+    game_id, original = game_release_row()
+    extra = red_extra_key()
+    held: dict[str, bytes | None] = {}
+    folder_made = not (target / UPDATE_EXTRA_FOLDER).exists()
+    eval_json(session, UPDATE_STAND_IN)
+    try:
+        check_update_refusals(session, result)
+        served, _ = site_release_manifest()
+        running = eval_json(session, "ZPackage::VERSION")
+        status, lines = run_update(session, title=True)
+        result.expect(
+            status["outcome"] == "current" and status["rounds"] == 1 and status["restarts"] == 0,
+            f"the site's v{served['packageVersion']} against the running v{running}:"
+            f" {status['outcome']} ({status['reason']}), no body fetched",
+        )
+        newer = {**json.loads(original), "packageVersion": running + 1}
+        site_write("update game set release_manifest = ? where id = ?", json.dumps(newer), game_id)
+        s3_request("PUT", extra, UPDATE_EXTRA_BYTES)
+        manifest, text = site_release_manifest()
+        paths = [entry["path"] for entry in manifest["files"]]
+        held = files_held(target, paths)
+        result.expect(
+            UPDATE_EXTRA in paths,
+            f"Red's extra {UPDATE_EXTRA}, {len(UPDATE_EXTRA_BYTES)} bytes of every value from 0"
+            f" to 255, in the manifest",
+        )
+        result.see(
+            f"stand-in release v{manifest['packageVersion']}: {len(paths)} files,"
+            f" {sum(entry['size'] for entry in manifest['files'])} bytes ({', '.join(paths)});"
+            f" manifest {hashlib.sha256(text).hexdigest()[:12]}"
+        )
+        for body in ("flip", "short"):
+            status, lines = run_update(session, title=True, body=body)
+            untouched = files_held(target, paths) == held
+            result.expect(
+                status["outcome"] == "refused"
+                and not status["written"]
+                and status["restarts"] == 0
+                and untouched,
+                f"a body {'with one byte changed' if body == 'flip' else 'one byte short'}:"
+                f" {status['outcome']} ({status['reason']}), nothing written ({untouched}),"
+                " no restart",
+            )
+        status, lines = run_update(session, title=True, winhttp=True)
+        check_update_written(result, target, manifest, status, "at the title, by WinHTTP")
+        fetched = [line for line in lines if "fetched by" in line]
+        result.expect(
+            status["client"] == "winhttp"
+            and len(fetched) == 2
+            and all("by winhttp" in line for line in fetched)
+            and status["restarts"] == 1,
+            f"manifest and body through the WinHTTP fallback, every byte matching, and the"
+            f" restart reached {status['restarts']} time: {fetched}",
+        )
+        status, lines = run_update(session, title=True)
+        result.expect(
+            status["outcome"] == "installed" and status["restarts"] == 0,
+            f"started again with v{manifest['packageVersion']} written:"
+            f" {status['outcome']} ({status['reason']}), no body fetched, no restart",
+        )
+        put_files_back(target, held)
+        status, lines = run_update(session, title=False)
+        check_update_written(result, target, manifest, status, "with a game loaded, by curl")
+        result.expect(
+            status["client"] == "curl" and status["restarts"] == 0,
+            f"by {status['client']}, and no restart with a game loaded: {status['reason']}",
+        )
+        kept = (target / PLAYER_FILE).read_bytes() == player
+        result.expect(kept, f"{PLAYER_FILE} left as it was: {kept}")
+    finally:
+        try:
+            eval_json(session, UPDATE_PUT_BACK)
+        finally:
+            site_write("update game set release_manifest = ? where id = ?", original, game_id)
+            s3_request("DELETE", extra)
+            put_files_back(target, held)
+            if folder_made and (target / UPDATE_EXTRA_FOLDER).is_dir():
+                (target / UPDATE_EXTRA_FOLDER).rmdir()
+        sync_player_file(session, None)
+        result.see(
+            f"the site's release manifest and {UPDATE_EXTRA}, the {len(held)} files written,"
+            f" {PLAYER_FILE} and ZUpdate put back"
+        )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -18332,6 +18699,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "site-settings": check_site_settings,
     "old-settings": check_old_settings,
     "admin-revive": check_admin_revive,
+    "package-update": check_package_update,
 }
 
 

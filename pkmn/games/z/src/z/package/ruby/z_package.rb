@@ -97,6 +97,7 @@ module ZPackage
   def self.install
     return if @installed || !scripts_loaded?
     @installed = true
+    update_package
     read_settings
     add_abilities
     apply_official_data
@@ -123,6 +124,7 @@ module ZPackage
     log("v#{VERSION} installed, settings version #{@settings_version}")
   rescue Exception => error
     log_exception("install", error)
+    ZUpdate.settle
     raise
   end
 
@@ -270,6 +272,12 @@ module ZPackage
     log_exception("site settings", error)
   end
 
+  def self.update_package
+    ZUpdate.install
+  rescue Exception => error
+    log_exception("package update", error)
+  end
+
   def self.take_admin_actions
     ZActions.install
   rescue Exception => error
@@ -373,6 +381,7 @@ module Graphics
     alias_method :z_package_update, :update
     def update(*args)
       ZPackage.install
+      ZUpdate.update
       z_package_update(*args)
     end
   end
