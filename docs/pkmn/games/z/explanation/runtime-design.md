@@ -15,7 +15,7 @@ v2.19's scripts have 255 sections, as v2.18's did, and every section Wonder's do
 
 ## What the Runtime Does
 
-From WSL, `uv run z install --harness` verifies the archive into `pkmn/games/z/game/`, extracts its scripts, copies the game to the Windows working copy and writes the package and the bridge over it. `uv run z run` launches the game held at its first tick under a pinned clock and seed; `z state`, `z eval`, `z stack`, `z shot` and `z rng` read it; `z advance` and `z press` drive it as the driver; `z control take` hands it to the keyboard; `z snapshot save|restore|list` take and restore snapshots; `z run --snapshot` boots into one; `z check` checks a new game against the package; `z stop` kills it. In-game saves go to the harness's data root, never to the player's own save folder.
+From WSL, `uv run z install --harness` verifies the archive into `pkmn/games/z/game/`, extracts its scripts, copies the game to the Windows working copy and writes the package and the bridge over it. `uv run z run` launches the game held at its first tick under a pinned clock and seed; `z state`, `z eval`, `z stack`, `z shot` and `z rng` read it; `z advance` and `z press` drive it as the driver; `z control take` hands it to the keyboard; `z snapshot save|restore|list` take and restore snapshots; `z run --snapshot` boots into one; `z check` checks a new game against the package; `z release` zips the package for the site ([How to Install the Game → Build the package release](../how-to/install-the-game.md#3-build-the-package-release-for-the-site)); `z stop` kills it. In-game saves go to the harness's data root, never to the player's own save folder.
 
 ## Decisions
 

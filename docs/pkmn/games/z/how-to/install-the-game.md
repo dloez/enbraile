@@ -1,6 +1,6 @@
 # How to Install the Game
 
-Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, with the bridge for the harness or without it. How install works is in [Runtime Design](../explanation/runtime-design.md), the package in [Package Design](../explanation/package-design.md).
+Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, with the bridge for the harness or without it, and build the package release the site sends players. How install works is in [Runtime Design](../explanation/runtime-design.md), the package in [Package Design](../explanation/package-design.md).
 
 ## Prerequisites
 
@@ -36,8 +36,19 @@ The first run copies the archive into `game/archives/` if it is not there, unpac
 - `--full` copies the base to the working copy again, for a broken working copy.
 - `--no-cache` ignores `game/` and copies the archive from Downloads afresh.
 
+### 3. Build the package release (for the site)
+
+The package release is what the site sends players over the base game: the package's files, Minior's Core sprites and the game's `mkxp.json` with the package's preloads, as `install` without `--harness` writes them, in one zip. From `pkmn/games/z/`:
+
+```sh
+uv run z release
+```
+
+It needs `game/base/es-v2.19/` as step 2 leaves it (it fetches it the same way when missing) and no working copy or game session. It writes `game/releases/es-v2.19-package-v1.zip`, or the path given with `--out`. The zip's paths are relative to the game's folder; beside the game files it holds `z_release.json`, naming the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes) and the game files. Its `z_settings.json` is the package's default settings ([Package Design → Decisions](../explanation/package-design.md#decisions), "The package release").
+
 ## Verification
 
 - A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 48 unchanged`.
 - `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 1.
 - The game window's title is "Pokémon Z Randomlocke v1"; with `--plain` it is "Pokemon Z".
+- `uv run z release` prints `release written: …, build es-v2.19, package v1, 37 game files and z_release.json`, and `unzip -l` of the zip lists those 38 entries.
