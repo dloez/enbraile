@@ -90,6 +90,7 @@ module ZAbilities
   MARVEL_SCALE_BOOST = 1.5
   DEFENSE_SPECIAL = 0x122
   BODY_PRESS = 0x175
+  FUTURE_ATTACK = 0x111
   STAT_ROUNDS = [["atk=(atk*1.5).round", -1, "attacker.hasWorkingAbility(:HUSTLE)", nil],
                  ["atk=(atk*atkmult*1.0/0x1000).round", 1, "##### Calculate opponent's defense stat", :attack],
                  ["defense=(defense*1.5).round", -1, "opponent.pbHasType?(:ROCK) && applysandstorm", nil],
@@ -2027,6 +2028,13 @@ module ZAbilities
     SEMI_INVULNERABLE.include?(PBMoveData.new(battler.effects[PBEffects::TwoTurnAttack]).function)
   end
 
+  def self.future_guarded?(move, user, target)
+    return false unless user.battle.futuresight && move.function == FUTURE_ATTACK
+    return false unless target.hasWorkingAbility(:WONDERGUARD)
+    type = move.pbType(move.type, user, target)
+    type >= 0 && move.pbTypeModifier(type, user, target) <= ZOfficial::NEUTRAL_TYPE_MOD
+  end
+
   def self.absorbing_row(move, type, user, target)
     return nil if move.basedamage == 0 || user.index == target.index || user.hasMoldBreaker
     ABSORBING.find { |name, absorbed, _| target.hasWorkingAbility(name) && isConst?(type, PBTypes, absorbed) }
@@ -2728,6 +2736,11 @@ module ZAbilities
 
       alias_method :z_abilities_success_check, :pbSuccessCheck
       def pbSuccessCheck(thismove, user, target, turneffects, accuracy = true)
+        if ZAbilities.future_guarded?(thismove, user, target)
+          @battle.pbDisplay(_INTL("¡{1} evitó el daño usando Superguarda!", target.pbThis))
+          PBDebug.log("[Habilidad disparada] Superguarda de #{target.pbThis}")
+          return false
+        end
         holder = ZAbilities.dazzling_holder(thismove, user, target, self)
         if holder
           @battle.pbDisplay("¡#{ZAbilities.ability_name(holder)} impidió el ataque!")

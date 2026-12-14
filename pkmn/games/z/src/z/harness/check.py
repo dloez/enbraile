@@ -1520,6 +1520,8 @@ NUZLOCKE_BALL_DRAWS = 20
 NUZLOCKE_PICKUPS = 2000
 CONTRARY_MESSAGE = "activado!"
 CONTRARY_FAILED = "¡Pero falló!"
+WONDER_GUARD_MESSAGE = "evitó el daño usando Superguarda"
+WONDER_GUARD_FUTURE = (("future-sight", "FIGHTING"), ("doom-desire", "ROCK"))
 NUZLOCKE_PARTY_ROOM = 4
 NUZLOCKE_PRISON_MAPS = (221, 254)
 NUZLOCKE_MART = ("POKEBALL", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
@@ -8520,6 +8522,35 @@ end
 results["HARVEST"] = [[0, item.call(:ORANBERRY)].map { |initial| harvested.call(initial) }, item.call(:ORANBERRY)]
 results
 """,
+    """
+guarded = lambda do |move, types, breaker|
+  made = steady.call([:SNORLAX, :SHEDINJA, :SNORLAX, :SNORLAX], level)
+  target = made.battlers[1]
+  made.battlers[0].ability = ability.call(:MOLDBREAKER) if breaker
+  target.ability = ability.call(:WONDERGUARD)
+  if types
+    target.type1 = getConst(PBTypes, types.to_sym)
+    target.type2 = getConst(PBTypes, types.to_sym)
+  end
+  $z_check_log = []
+  use.call(made, 0, move.to_sym, 1)
+  rounds = 0
+  while target.effects[PBEffects::FutureSight] > 0 && rounds < 5
+    made.pbEndOfRoundPhase
+    rounds += 1
+  end
+  [lost.call(made, 1), $z_check_log.dup]
+end
+results["WONDERGUARD"] = {
+  "super" => guarded.call("EMBER", nil, false),
+  "neutral" => guarded.call("WATERGUN", nil, false),
+  "breaker" => guarded.call("WATERGUN", nil, true),
+  "future" => {wonder_future_cases}.map do |move, types|
+    [move, guarded.call(move, nil, false), guarded.call(move, nil, true), guarded.call(move, types, false)]
+  end
+}
+results
+""",
 ]
 
 
@@ -10122,6 +10153,29 @@ def check_ability_harvest(result: CheckResult, read: dict[str, Any]) -> None:
         f"and the item kept after the battle is what it began with: {empty[1]} with none (expected 0), "
         f"{held[1]} with the berry (expected {berry}): {' / '.join(empty[2])}",
     )
+
+
+def check_ability_wonder_guard(result: CheckResult, read: dict[str, Any]) -> None:
+    cases = read["WONDERGUARD"]
+    rows = [
+        ("a super-effective Ember", cases["super"], False),
+        ("a neutral Water Gun", cases["neutral"], True),
+        ("a Mold Breaker user's neutral Water Gun", cases["breaker"], False),
+    ]
+    for move, neutral, breaker, effective in cases["future"]:
+        rows += [
+            (f"a neutral delayed {move}", neutral, True),
+            (f"a Mold Breaker user's neutral delayed {move}", breaker, True),
+            (f"a super-effective delayed {move}", effective, False),
+        ]
+    for label, (lost, log), stopped in rows:
+        shown = any(WONDER_GUARD_MESSAGE in line for line in log)
+        result.expect(
+            (lost == 0 and shown) if stopped else (lost > 0 and not shown),
+            f"WONDERGUARD: {label} takes {lost} HP from a Wonder Guard holder, its message "
+            f"{'shown' if shown else 'not shown'} (expected {'stopped' if stopped else 'a hit'}): "
+            f"{' / '.join(log)}",
+        )
 
 
 def check_ability_shed_skin(result: CheckResult, read: dict[str, Any]) -> None:
@@ -13358,6 +13412,10 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{side_order_cases}", side_order_cases())
             .replace("{protean_cases}", protean_cases())
             .replace("{protean_pledge_cases}", protean_pledge_cases())
+            .replace(
+                "{wonder_future_cases}",
+                flag_cases((official_symbol(move), types) for move, types in WONDER_GUARD_FUTURE),
+            )
         )
         read.update(eval_json(session, source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
@@ -13408,6 +13466,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_ability_pickup(result, read)
     check_ability_contrary(result, read)
     check_ability_harvest(result, read)
+    check_ability_wonder_guard(result, read)
     check_ability_shed_skin(result, read)
     check_ability_truant(result, read)
     check_freeze(result, read)
