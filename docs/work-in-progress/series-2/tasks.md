@@ -45,24 +45,6 @@ An admin corrects a player's death count on the site, never in the game: a death
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
 
-## Play Gravity and Heal Block from the gravity and heal flags as official Gen 7
-
-From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z stops a move under Gravity or Heal Block only at its use (`080:2990`, `080:3000`); its `pbCanChooseMove?` (`084:962`) tests neither, so the move can be chosen and the turn is lost, where Showdown's Gen 7 `onDisableMove` also takes every move flagged `gravity` or `heal` out of the choice. Heal Block stops Aqua Ring and Ingrain in Z, their classes answering `isHealingMove?` (`083:6293`, `083:6317`), while the heal each sets up goes on under Heal Block at the end of the round (`084:3701`, `084:3712`); neither has `heal`, so Showdown's lets them be used and its `onTryHeal` stops their heal ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
-
-**Do:**
-- [ ] Have the build write `gravity` and `heal` among `move_flags`' flags into `official.json`.
-- [ ] Make `pbCanChooseMove?` refuse a move in the `gravity` list under Gravity and one in the `heal` list under Heal Block, with Z's messages; make Gravity's and Heal Block's tests at use read the same lists, so Aqua Ring and Ingrain are usable under Heal Block; and stop Aqua Ring's and Ingrain's heal at the end of the round under Heal Block.
-- [ ] Add `z check abilities` cases (a gravity move refused at the choice; Aqua Ring used under Heal Block and its heal stopped), and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `uv run python -m z.package.official`; `z check abilities`.
-- Human-run: none.
-- Reuse: the package's `pbCanChooseMove?` wrapper (`ZOfficial.choosable_during`); class 144's `unusableInGravity?`; `official.py`'s `MOVE_FLAGS`.
-- Neighbors: "Stop Telekinesis and Quash at a substitute as official Gen 7".
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Settle Rapid Spin's clearing on a hit on a Disguise against Gen 7
 
 From "Play Rapid Spin's clearing and Bide's target on a hit that takes no HP as official Gen 7" (2026-12-14). The package's class 110 clears on a hit that took HP or broke a substitute, and clears nothing on a hit a Disguise took ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), the Rapid Spin and Bide build choice). Showdown's Gen 7 Disguise `onDamage` returns 0, which may still count as a hit, so its `rapidspin` `onAfterHit` may run there; this was not checked against the pinned server.

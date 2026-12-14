@@ -193,6 +193,8 @@ MOVE_FLAGS = (
     "pulse",
     "bullet",
     "bypasssub",
+    "gravity",
+    "heal",
 )
 HIGH_CRITICAL_RATIO = 2
 LAST_GENERATION = 7

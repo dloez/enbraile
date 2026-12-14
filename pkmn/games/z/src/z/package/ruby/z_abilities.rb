@@ -2186,7 +2186,8 @@ module ZAbilities
     PokeBattle_Battler.class_eval do
       alias_method :z_abilities_recover_hp, :pbRecoverHP
       def pbRecoverHP(amt, anim = false)
-        return 0 if ZAbilities.weather_heal_blocked?(self, caller[0].to_s)
+        frame = caller[0].to_s
+        return 0 if ZAbilities.weather_heal_blocked?(self, frame) || ZOfficial.round_heal_blocked?(self, frame)
         z_abilities_recover_hp(amt, anim)
       end
 

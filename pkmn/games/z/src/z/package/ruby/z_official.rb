@@ -151,6 +151,13 @@ module ZOfficial
   STOCKPILE_END_TEXT = "¡Desaparecieron los efectos de la reserva de {1}!"
   FAILED_TEXT = "¡Pero falló!"
   BYPASS_SUBSTITUTE_FLAG = "bypasssub"
+  GRAVITY_FLAG = "gravity"
+  HEAL_FLAG = "heal"
+  LISTED_FLAGS = [BYPASS_SUBSTITUTE_FLAG, GRAVITY_FLAG, HEAL_FLAG]
+  GRAVITY_TEXT = "¡{1} no pudo usar {2} debido a la gravedad!"
+  HEAL_BLOCK_TEXT = "¡{1} no puede usar {2} debido a Anticura!"
+  ROUND_HEAL_READS = [["hpgain=i.pbRecoverHP(hpgain,true)", -4, "if i.effects[PBEffects::AquaRing]"],
+                      ["hpgain=i.pbRecoverHP(hpgain,true)", -4, "if i.effects[PBEffects::Ingrain]"]]
   FUTURE_FAILED_READ = [["pbDisplay(_INTL(\"#{FAILED_TEXT}\"))", -1, "if !moveuser"]]
   ME_FIRST = 0xB0
   PURSUIT = 0x88
@@ -171,7 +178,8 @@ module ZOfficial
   @targets = {}
   @ghost_targets = {}
   @flagged = {}
-  @bypass_substitute = {}
+  @listed = {}
+  @round_heal_reads = []
   @minimize_moves = {}
   @thaws_target_moves = {}
   @fail_mimic_moves = {}
@@ -214,6 +222,16 @@ module ZOfficial
   @running_move = nil
   @running_hit = false
   @patched_dex = nil
+
+  module ListedMove
+    def unusableInGravity?
+      ZOfficial.listed?(GRAVITY_FLAG, @id)
+    end
+
+    def isHealingMove?
+      ZOfficial.listed?(HEAL_FLAG, @id)
+    end
+  end
 
   def self.species
     @species
@@ -349,6 +367,11 @@ module ZOfficial
     @disable_switching_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, DISABLE_SWITCHING_READ)
     @rage_chosen_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, RAGE_CHOSEN_READ)
     @rage_raise_reads = ZAbilities.script_reads(ZAbilities::BATTLER_SCRIPT, RAGE_RAISE_READ)
+    @round_heal_reads = ZAbilities.script_reads(ZAbilities::ROUND_SCRIPT, ROUND_HEAL_READS)
+  end
+
+  def self.round_heal_blocked?(battler, frame)
+    battler.effects[PBEffects::HealBlock] > 0 && ZAbilities.read?(@round_heal_reads, frame)
   end
 
   def self.corrosion_read?(frame)
@@ -624,6 +647,18 @@ module ZOfficial
     held_during(unchosen_held(user, move, turneffects)) { yield }
   end
 
+  def self.flag_refused?(battle, user, slot, show)
+    move = user.moves[slot]
+    text = if battle.field.effects[PBEffects::Gravity] > 0 && move.unusableInGravity?
+             GRAVITY_TEXT
+           elsif user.effects[PBEffects::HealBlock] > 0 && move.isHealingMove?
+             HEAL_BLOCK_TEXT
+           end
+    return false if text.nil?
+    battle.pbDisplayPaused(_INTL(text, user.pbThis, move.name)) if show
+    true
+  end
+
   def self.choosable_during(user, slot)
     taunted = user.moves[slot].function == ME_FIRST && user.effects[PBEffects::Taunt] > 0
     held_during(taunted ? [[user, PBEffects::Taunt, 0]] : []) { yield }
@@ -877,8 +912,20 @@ module ZOfficial
       names.each { |name| moves[constant(PBMoves, name)] = true }
       @flagged[flag] = moves
     end
-    bypassing = ZOfficialData::MOVE_FLAGS.find { |name, _| name == BYPASS_SUBSTITUTE_FLAG }
-    bypassing[1].each { |name| @bypass_substitute[constant(PBMoves, name)] = true }
+    LISTED_FLAGS.each do |flag|
+      listed = ZOfficialData::MOVE_FLAGS.find { |name, _| name == flag }
+      moves = {}
+      listed[1].each { |name| moves[constant(PBMoves, name)] = true }
+      @listed[flag] = moves
+    end
+  end
+
+  def self.listed?(flag, id)
+    @listed[flag].has_key?(id)
+  end
+
+  def self.official_move?(id)
+    @moves.has_key?(id)
   end
 
   def self.apply_flags(data, id)
@@ -1012,6 +1059,12 @@ module ZOfficial
       private :isConst?, :z_official_is_const
     end
     PokeBattle_Move.class_eval do
+      alias_method :z_official_initialize, :initialize
+      def initialize(battle, move)
+        z_official_initialize(battle, move)
+        extend(ZOfficial::ListedMove) if ZOfficial.official_move?(@id)
+      end
+
       alias_method :z_official_tramples_minimize, :tramplesMinimize?
       def tramplesMinimize?(param = 1)
         return true if ZOfficial.minimize?(@id)
@@ -1637,9 +1690,11 @@ module ZOfficial
     PokeBattle_Battle.class_eval do
       alias_method :z_official_choosable, :pbCanChooseMove?
       def pbCanChooseMove?(idxPokemon, idxMove, showMessages, sleeptalk = false)
-        ZOfficial.choosable_during(@battlers[idxPokemon], idxMove) do
+        choosable = ZOfficial.choosable_during(@battlers[idxPokemon], idxMove) do
           z_official_choosable(idxPokemon, idxMove, showMessages, sleeptalk)
         end
+        return choosable if !choosable || sleeptalk
+        !ZOfficial.flag_refused?(self, @battlers[idxPokemon], idxMove, showMessages)
       end
     end
     PokeBattle_Move_0B7.class_eval do
@@ -2303,7 +2358,7 @@ module ZOfficial
   end
 
   def self.substitute_stops?(move, user, target)
-    screened?(move, user, target) && !@bypass_substitute[move.id]
+    screened?(move, user, target) && !listed?(BYPASS_SUBSTITUTE_FLAG, move.id)
   end
 
   def self.lowered?(move, user, target, drops)
@@ -2566,10 +2621,6 @@ module ZOfficial
     PokeBattle_Move_144.class_eval do
       alias_method :z_official_flying_press_damage, :pbModifyDamage
       remove_method :pbModifyDamage
-
-      def unusableInGravity?
-        true
-      end
 
       def pbTypeModifier(type, attacker, opponent)
         typemod = super

@@ -1012,6 +1012,10 @@ MOVE_HELPING_HAND_BOOST = 1.5
 MOVE_IDENTIFY = ("FORESIGHT", "ODORSLEUTH", "MIRACLEEYE")
 MOVE_IDENTIFIED = (None, "Foresight", "MiracleEye")
 MOVE_SCREENED = ("HEALBLOCK", "EMBARGO", "TELEKINESIS", "QUASH")
+MOVE_FLAG_ROUNDS = 5
+MOVE_FLAG_MESSAGES = {"gravity": "debido a la gravedad", "heal": "debido a Anticura"}
+MOVE_ROUND_HEALS = (("AQUARING", "AquaRing"), ("INGRAIN", "Ingrain"))
+MOVE_ROUND_HEAL_SHARE = 16
 MOVE_THROUGH_SUBSTITUTE = ("BESTOW",)
 MOVE_SUBSTITUTE_CASES = (
     ("with no substitute", False, False),
@@ -7872,7 +7876,9 @@ readers = [["protect", lambda { |move| move.canProtectAgainst? }],
            ["reflectable", lambda { |move| move.canMagicCoat? }],
            ["snatch", lambda { |move| move.canSnatch? }],
            ["mirror", lambda { |move| move.canMirrorMove? }],
-           ["powder", lambda { |move| move.isPowderMove? }]]
+           ["powder", lambda { |move| move.isPowderMove? }],
+           ["gravity", lambda { |move| move.unusableInGravity? }],
+           ["heal", lambda { |move| move.isHealingMove? }]]
 probe = steady.call(snorlax, level)
 names = ZOfficialData::MOVES.map { |row| row[0] }
 results["MOVE_FLAGS"] = readers.map do |flag, reader|
@@ -8129,6 +8135,38 @@ results["RAGE"] = {rage_cases}.map do |label|
   read["attack"] = holder.stages[PBStats::ATTACK]
   read["holder_lost"] = lost.call(made, 0)
   read
+end
+results
+""",
+    """
+learn = lambda { |made, battler, slot, move| battler.moves[slot] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move))) }
+names = ZOfficialData::MOVES.map { |row| row[0] }
+choosing = lambda do |setup|
+  made = battle.call(snorlax, level)
+  user = made.battlers[0]
+  made.field.effects[PBEffects::Gravity] = {flag_rounds} if setup == "gravity"
+  user.effects[PBEffects::HealBlock] = {flag_rounds} if setup == "heal"
+  names.map do |name|
+    learn.call(made, user, 0, name.to_sym)
+    $z_check_log = []
+    next nil if made.pbCanChooseMove?(0, 0, true)
+    [name, $z_check_log.dup, made.pbCanChooseMove?(0, 0, false, true)]
+  end.compact
+end
+results["FLAG_CHOOSABLE"] = [nil, "gravity", "heal"].map { |setup| [setup, choosing.call(setup)] }
+results["ROUND_HEAL_BLOCK"] = {round_heal_moves}.map do |move, effect|
+  [move, [false, true].map do |blocked|
+    made = battle.call(snorlax, level)
+    user = made.battlers[0]
+    user.effects[PBEffects::HealBlock] = {flag_rounds} if blocked
+    $z_check_log = []
+    use.call(made, 0, move.to_sym, -1)
+    set = user.effects[getConst(PBEffects, effect.to_sym)]
+    stopped = $z_check_log.any? { |line| line.include?("{heal_block_message}") }
+    user.hp = user.totalhp / 2
+    made.pbEndOfRoundPhase
+    [blocked, set, stopped, user.totalhp, user.hp - user.totalhp / 2]
+  end]
 end
 results
 """,
@@ -12232,6 +12270,42 @@ def check_move_waiting(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+def check_move_flag_choosable(result: CheckResult, read: dict[str, Any]) -> None:
+    wanted = official_data()["move_flags"]
+    refused = {setup: {row[0]: row for row in rows} for setup, rows in read["FLAG_CHOOSABLE"]}
+    plain = set(refused[None])
+    for flag, message in MOVE_FLAG_MESSAGES.items():
+        listed = set(wanted[flag])
+        added = set(refused[flag]) - plain
+        silent = sorted(
+            name
+            for name in listed & set(refused[flag])
+            if not any(message in line for line in refused[flag][name][1])
+        )
+        drawn_refused = sorted(
+            name for name in listed & set(refused[flag]) if not refused[flag][name][2]
+        )
+        result.expect(
+            added == listed and not listed & plain and not silent and not drawn_refused,
+            f"under {flag}: {len(added)} official moves refused at the choice that are choosable "
+            f"without it, {len(listed)} in `{flag}`; differ: {sorted(added ^ listed)}; listed and "
+            f"refused without it too: {sorted(listed & plain)}; refused without {message!r}: "
+            f"{silent}; refused for Sleep Talk's draw: {drawn_refused}",
+        )
+
+
+def check_move_round_heal_block(result: CheckResult, read: dict[str, Any]) -> None:
+    for move, rows in read["ROUND_HEAL_BLOCK"]:
+        for blocked, set_up, stopped, total, healed in rows:
+            wanted = 0 if blocked else total // MOVE_ROUND_HEAL_SHARE
+            result.expect(
+                set_up and not stopped and healed == wanted,
+                f"{move} used {'under' if blocked else 'without'} Heal Block: set up {set_up}, Heal "
+                f"Block's message {stopped}; healed {healed} at the end of the round "
+                f"(expected set up, no message, {wanted})",
+            )
+
+
 def check_move_flags(result: CheckResult, read: dict[str, Any]) -> None:
     wanted = official_data()["move_flags"]
     struggle = official_symbol("struggle")
@@ -12671,6 +12745,14 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{sleep_talk_restricted}", ruby_names(MOVE_SLEEP_TALK_RESTRICTED))
             .replace("{called_past_cases}", called_past_cases())
             .replace("{taunt_choosable}", ruby_names(MOVE_TAUNT_CHOOSABLE))
+            .replace("{flag_rounds}", str(MOVE_FLAG_ROUNDS))
+            .replace(
+                "{round_heal_moves}",
+                "["
+                + ", ".join(f'["{move}", "{effect}"]' for move, effect in MOVE_ROUND_HEALS)
+                + "]",
+            )
+            .replace("{heal_block_message}", MOVE_FLAG_MESSAGES["heal"])
             .replace("{taunt_turns}", str(MOVE_TAUNT_TURNS))
             .replace("{assist_own}", MOVE_ASSIST_OWN)
             .replace("{assist_moves}", ruby_names(assist_cases()))
@@ -13011,6 +13093,8 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_stockpile(result, read)
     check_move_waiting(result, read)
     check_move_flags(result, read)
+    check_move_flag_choosable(result, read)
+    check_move_round_heal_block(result, read)
     check_move_power_flags(result, read)
     check_move_kings_rock(result, read)
     check_move_targets(result, read)
