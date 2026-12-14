@@ -97,7 +97,7 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 - **The game autosaves, locally,** so players have less reason to restart; the saves are sent to the site for the snapshots, and the site keeps backups of them. _(owner, 2026-12-10)_
 - **Series 2 is the first played automatically: the game and the site talk to each other.** The package and the site should validate every rule they can, and grant rewards as they are earned (an egg given when the player earns it, not a stock of eggs at the start as in series 1). _(owner, 2026-12-10)_ Preparing this comes first once the questions are answered.
 
-- **Zen Mode stays without effect:** Z's `ABILITYBLACKLIST` keeps it out of the package's random abilities, so no Pokémon ever holds it, and the Zen form built on branch `wq/zen-mode` is dropped rather than merged. _(owner, 2026-12-14)_
+- **Every ability is allowed in the random draw: Z's `ABILITYBLACKLIST` does not apply to series 2,** so Plus, Minus, Zen Mode, Wonder Guard, Stance Change, Disguise, Forecast, Harvest, Multitype, Honey Gather and Contrary can be drawn; Z's own Forma Ilusoria stays out as the random pools hold to official abilities. Zen Mode's form, built on branch `wq/zen-mode`, is carried over with it. _(owner, 2026-12-14; replaces the same day's drop of Zen Mode)_
 ### Configuration
 
 - **Every rule is configurable,** and the game picks up the current configuration by itself (for example by pulling it at start). Numbers such as the death limit are the current setting, not fixed in the game. _(owner, 2026-12-10)_
