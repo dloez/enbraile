@@ -211,22 +211,6 @@ Added by the gardener on 2026-12-14. The owner's bullet of 2026-12-11 under "Rep
 **Needs the author:**
 - A Mega Stone taken as a gym reward: one feed post (the gym's, with the stone among its rewards) or two (the gym's and a Mega post), as built?
 
-## Draw a gym reward's Mini Seta and mint in the feed with their own art
-
-Added by the gardener on 2026-12-14. The game names rewards by game id (Package Design → The Sync, Decisions: "items (a Mega Stone, the rewards) by game id"), so a Mini Seta arrives as `TINYMUSHROOM` (`ZRewards::SETA`) and a mint as, say, `ADAMANTMINT` (`ZShops::MINTS`). The feed draws its own Mini Seta art only for the literal name "Mini Seta" and its mint art only for a name ending " Mint" (`ItemSprite` in `pkmn/site/src/feed/post.tsx`), as the seed's events spell them. `@pkmn/dex` holds neither `TINYMUSHROOM` nor `ADAMANTMINT` (`Dex.items.get(...).exists` is false for both, read on 2026-12-14), so the feed writes both as text (`itemName`) where the art belongs.
-
-**Do:**
-- [ ] Make the feed draw the Mini Seta art and the mint art for the rewards the game sends, either in the feed or by the game sending the names the feed reads. Record which in Package Design's or The pkmn Site's Decisions.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; a gym event with a Mini Seta and a mint as the game sends it, drawn through `verify-site`.
-- Human-run: none.
-- Reuse: `ItemSprite`, `MiniSeta` and `Mint` in `pkmn/site/src/feed/post.tsx`.
-- Neighbors: the seed's gym events in `pkmn/site/scripts/seed.ts`.
-- Forbidden: none.
-
-**Touches:** `pkmn/site/src/feed/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Keep milestone saves and snapshots for series 2
 
 At each milestone the game uploads its save as a backup and the site takes the snapshot from the state JSON, so the league's PC freeze at a round's gym and the cup's freeze work for series 2 ([Series 2 Rules → The League](../../pkmn/series/2/reference/rules.md#the-league)).

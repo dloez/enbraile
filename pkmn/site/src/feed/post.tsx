@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { dexName, typeLabel } from "../../shared/dex-text";
 import { REACTIONS, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
 import { messages } from "../../shared/i18n";
+import { MINI_SETA, mintNature } from "../../shared/items";
 import { BadgeArt, Backdrop, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
 
 function ordinalEn(n: number): string {
@@ -47,6 +48,8 @@ const t = messages({
     badge: (n: number) => `Badge ${n}`,
     cleared: (n: number) => `Gym ${n} cleared`,
     reward: "Reward",
+    miniSeta: "Mini Seta",
+    mint: (nature: string) => `${nature} Mint`,
     team: "The team",
     stoneKick: "Mega Stone",
     lets: (species: string) => `Lets ${species} Mega Evolve`,
@@ -102,6 +105,8 @@ const t = messages({
     badge: (n: number) => `Medalla ${n}`,
     cleared: (n: number) => `Gimnasio ${n} superado`,
     reward: "Premio",
+    miniSeta: "Mini Seta",
+    mint: (nature: string) => `Menta ${nature}`,
     team: "El equipo",
     stoneKick: "Megapiedra",
     lets: (species: string) => `Permite megaevolucionar a ${species}`,
@@ -141,20 +146,31 @@ function sprite(species: string, shiny = false): string {
   return Sprites.getPokemon(species, { gen: "gen5", shiny }).url;
 }
 
+function mintOf(name: string): string | null {
+  const nature = Dex.natures.get(mintNature(name) ?? "");
+  return nature.exists ? t.mint(dexName("natures", nature.id, nature.name)) : null;
+}
+
 function itemName(name: string): string {
-  return dexName("items", Dex.items.get(name).id, name);
+  if (name === MINI_SETA) return t.miniSeta;
+  return mintOf(name) ?? dexName("items", Dex.items.get(name).id, name);
+}
+
+function hasItemArt(name: string): boolean {
+  return name === MINI_SETA || mintOf(name) !== null || Dex.items.get(name).exists;
 }
 
 function ItemSprite({ name }: { name: string }) {
-  if (name === "Mini Seta")
+  if (name === MINI_SETA)
     return (
-      <span role="img" aria-label={name} title={name} className="grid size-11 place-items-center">
+      <span role="img" aria-label={t.miniSeta} title={t.miniSeta} className="grid size-11 place-items-center">
         <MiniSeta className="size-9" />
       </span>
     );
-  if (name.endsWith(" Mint"))
+  const mint = mintOf(name);
+  if (mint)
     return (
-      <span role="img" aria-label={itemName(name)} title={itemName(name)} className="grid size-11 place-items-center">
+      <span role="img" aria-label={mint} title={mint} className="grid size-11 place-items-center">
         <Mint className="size-9" />
       </span>
     );
@@ -297,7 +313,7 @@ function Banner({ post }: { post: FeedPost }) {
           <Box label={t.reward}>
             <span className="flex flex-wrap gap-1.5">
               {d.rewards.map((reward, i) =>
-                Dex.items.get(reward).exists || reward === "Mini Seta" || reward.endsWith(" Mint") ? <ItemSprite key={i} name={reward} /> : <BoxText key={i}>{itemName(reward)}</BoxText>,
+                hasItemArt(reward) ? <ItemSprite key={i} name={reward} /> : <BoxText key={i}>{itemName(reward)}</BoxText>,
               )}
             </span>
           </Box>

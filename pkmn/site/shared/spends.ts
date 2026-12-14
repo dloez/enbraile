@@ -1,5 +1,5 @@
 import type { GameCosts } from "./games.js";
-import { MINI_SETA } from "./items.js";
+import { MINI_SETA, mintNature } from "./items.js";
 import type { SheetPokemon, Snapshot } from "./snapshot.js";
 import { isFree, type TeamSlots } from "./team.js";
 
@@ -14,12 +14,6 @@ export type LedgerTeam = { id: string; lockedAt: Date; slots: TeamSlots };
 type Bought = { ability?: string; nature?: string };
 
 export type Spend = { position: number; setas: number; mints: Map<string, number>; money: number; bought: Map<number, Bought> };
-
-const MINT = /^([a-z]+)mint$/;
-
-function mintNature(item: string): string | null {
-  return MINT.exec(item.toLowerCase())?.[1] ?? null;
-}
 
 function take(items: Snapshot["items"], matches: (item: string) => boolean, count: number): Snapshot["items"] {
   let left = count;

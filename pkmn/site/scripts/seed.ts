@@ -835,7 +835,7 @@ const seedEvents: { player: string; minutesAgo: number; event: FeedEvent }[] = [
   { player: "Red", minutesAgo: 240, event: { kind: "death", data: { species: "Magmortar", nickname: "Brasas", level: 31, foe: "Wild Steelix", map: "Ruta 18" } } },
   { player: "Red", minutesAgo: 230, event: { kind: "capture", data: { species: "Gardevoir", nickname: "Mística", level: 24, map: "Ruta 15", pc: 32 } } },
   { player: "Red", minutesAgo: 150, event: { kind: "capture", data: { species: "Hariyama", nickname: "Sumo", level: 29, map: "Ruta 20", pc: null } } },
-  { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["Mini Seta", "Adamant Mint"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["TINYMUSHROOM", "ADAMANTMINT"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
   { player: "Blue", minutesAgo: 90, event: { kind: "shiny", data: { species: "Luxio", map: "Bosque Errante" } } },
   { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },

@@ -4,6 +4,12 @@ import type { SheetItem } from "./snapshot.js";
 
 export const MINI_SETA = "TINYMUSHROOM";
 
+const MINT = /^([a-z]+)mint$/;
+
+export function mintNature(item: string): string | null {
+  return MINT.exec(item.toLowerCase())?.[1] ?? null;
+}
+
 export const FIGHT_POCKETS: readonly number[] = [1, 5];
 
 export const MEGA_STONE_POCKET = 6;
