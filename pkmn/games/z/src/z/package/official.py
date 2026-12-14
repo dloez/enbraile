@@ -192,6 +192,7 @@ MOVE_FLAGS = (
     "sound",
     "pulse",
     "bullet",
+    "bypasssub",
 )
 HIGH_CRITICAL_RATIO = 2
 LAST_GENERATION = 7

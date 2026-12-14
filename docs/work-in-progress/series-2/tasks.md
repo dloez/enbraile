@@ -26,24 +26,6 @@ From "Compare the abilities Z's battler code tests with Gen 7" (2026-12-12). Z's
 
 **Attempted once:** 2026-12-13, built and checked in game (gate, `z check abilities`, `z check sprites`, `z check official` pass); the validator failed round 2 only on a line reference (`:21` for `:22`), fixed after the verdict but unvalidated. The work is kept on branch `wq/zen-mode`.
 
-## Stop Telekinesis and Quash at a substitute as official Gen 7
-
-From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z's Telekinesis (11A) and Quash (11E) go past a substitute, as neither class tests one (`083:8531`, `083:8629`, `083:8638`); neither has `@pkmn/dex`'s Gen 7 `bypasssub`, so Showdown's substitute stops both (`onTryPrimaryHit`) ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
-
-**Do:**
-- [ ] Have the build write `bypasssub` among `move_flags`' flags into `official.json`, as it does `protect` and the others.
-- [ ] Fail Telekinesis and Quash with Z's "¡Pero falló!" at a target behind a substitute when the move is not in the `bypasssub` list and `ignoresSubstitute?` is false (an Infiltrator user), as the package's Heal Block and Embargo do (item 31).
-- [ ] Add `z check abilities` cases (each at a substitute; each with an Infiltrator user), and list them under [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects).
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `uv run python -m z.package.official`; `z check abilities`.
-- Human-run: none.
-- Reuse: the package's substitute test of 0BB and 0F8 (item 31); `official.py`'s `MOVE_FLAGS`.
-- Neighbors: none.
-- Forbidden: a value written by hand.
-
-**Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-
 ## Play Gravity and Heal Block from the gravity and heal flags as official Gen 7
 
 From "Compare which moves go past a substitute and which Gravity and Heal Block stop with Gen 7" (2026-12-13). Z stops a move under Gravity or Heal Block only at its use (`080:2990`, `080:3000`); its `pbCanChooseMove?` (`084:962`) tests neither, so the move can be chosen and the turn is lost, where Showdown's Gen 7 `onDisableMove` also takes every move flagged `gravity` or `heal` out of the choice. Heal Block stops Aqua Ring and Ingrain in Z, their classes answering `isHealingMove?` (`083:6293`, `083:6317`), while the heal each sets up goes on under Heal Block at the end of the round (`084:3701`, `084:3712`); neither has `heal`, so Showdown's lets them be used and its `onTryHeal` stops their heal ([Changes to Official Data → Flags, Targets and Critical-Hit Ratios](../../pkmn/games/z/reference/official-data.md#flags-targets-and-critical-hit-ratios), "Substitute, Gravity and Heal Block").
@@ -61,7 +43,6 @@ From "Compare which moves go past a substitute and which Gravity and Heal Block 
 - Forbidden: a value written by hand.
 
 **Touches:** `pkmn/games/z/src/z/package/official.py`, `pkmn/games/z/src/z/package/sources.py`, `pkmn/games/z/src/z/package/data/official.json`, `pkmn/games/z/src/z/package/ruby/z_official.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/official-data.md`
-**After:** Stop Telekinesis and Quash at a substitute as official Gen 7
 
 ## Settle Rapid Spin's clearing on a hit on a Disguise against Gen 7
 

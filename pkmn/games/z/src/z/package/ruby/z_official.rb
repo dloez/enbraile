@@ -150,6 +150,7 @@ module ZOfficial
   STOCKPILE_STATS = [[:DEFENSE, :StockpileDef], [:SPDEF, :StockpileSpDef]]
   STOCKPILE_END_TEXT = "¡Desaparecieron los efectos de la reserva de {1}!"
   FAILED_TEXT = "¡Pero falló!"
+  BYPASS_SUBSTITUTE_FLAG = "bypasssub"
   FUTURE_FAILED_READ = [["pbDisplay(_INTL(\"#{FAILED_TEXT}\"))", -1, "if !moveuser"]]
   ME_FIRST = 0xB0
   PURSUIT = 0x88
@@ -170,6 +171,7 @@ module ZOfficial
   @targets = {}
   @ghost_targets = {}
   @flagged = {}
+  @bypass_substitute = {}
   @minimize_moves = {}
   @thaws_target_moves = {}
   @fail_mimic_moves = {}
@@ -866,7 +868,8 @@ module ZOfficial
   end
 
   def self.load_flags
-    flagged = ZOfficialData::MOVE_FLAGS.map { |name, names| [MOVE_FLAG_BITS.fetch(name), names] }
+    flagged = ZOfficialData::MOVE_FLAGS.select { |name, _| MOVE_FLAG_BITS.has_key?(name) }
+    flagged = flagged.map { |name, names| [MOVE_FLAG_BITS.fetch(name), names] }
     [[CONTACT_FLAG, ZOfficialData::CONTACT_MOVES], [THAW_FLAG, ZOfficialData::DEFROST_MOVES],
      [HIGH_CRITICAL_FLAG, ZOfficialData::HIGH_CRITICAL_MOVES],
      [KINGS_ROCK_FLAG, ZOfficialData::KINGS_ROCK_MOVES]].concat(flagged).each do |flag, names|
@@ -874,6 +877,8 @@ module ZOfficial
       names.each { |name| moves[constant(PBMoves, name)] = true }
       @flagged[flag] = moves
     end
+    bypassing = ZOfficialData::MOVE_FLAGS.find { |name, _| name == BYPASS_SUBSTITUTE_FLAG }
+    bypassing[1].each { |name| @bypass_substitute[constant(PBMoves, name)] = true }
   end
 
   def self.apply_flags(data, id)
@@ -2297,6 +2302,10 @@ module ZOfficial
     target.effects[PBEffects::Substitute] > 0 && !move.ignoresSubstitute?(user)
   end
 
+  def self.substitute_stops?(move, user, target)
+    screened?(move, user, target) && !@bypass_substitute[move.id]
+  end
+
   def self.lowered?(move, user, target, drops)
     showanim = true
     lowered = false
@@ -2573,6 +2582,10 @@ module ZOfficial
     PokeBattle_Move_11A.class_eval do
       alias_method :z_official_telekinesis, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.substitute_stops?(self, attacker, opponent)
+          @battle.pbDisplay(_INTL(ZOfficial::FAILED_TEXT))
+          return -1
+        end
         if ZOfficial.telekinesis_immune?(opponent)
           @battle.pbDisplay(_INTL("No afecta a {1}...", opponent.pbThis(true)))
           return -1
@@ -2767,6 +2780,10 @@ module ZOfficial
     PokeBattle_Move_11E.class_eval do
       alias_method :z_official_quash, :pbEffect
       def pbEffect(attacker, opponent, hitnum = 0, alltargets = nil, showanimation = true)
+        if ZOfficial.substitute_stops?(self, attacker, opponent)
+          @battle.pbDisplay(_INTL(ZOfficial::FAILED_TEXT))
+          return -1
+        end
         ret = z_official_quash(attacker, opponent, hitnum, alltargets, showanimation)
         ZOfficial.quash(@battle, opponent) if ret == 0
         ret

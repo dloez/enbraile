@@ -1011,7 +1011,7 @@ MOVE_HELPING_HAND_USES = 3
 MOVE_HELPING_HAND_BOOST = 1.5
 MOVE_IDENTIFY = ("FORESIGHT", "ODORSLEUTH", "MIRACLEEYE")
 MOVE_IDENTIFIED = (None, "Foresight", "MiracleEye")
-MOVE_SCREENED = ("HEALBLOCK", "EMBARGO")
+MOVE_SCREENED = ("HEALBLOCK", "EMBARGO", "TELEKINESIS", "QUASH")
 MOVE_THROUGH_SUBSTITUTE = ("BESTOW",)
 MOVE_SUBSTITUTE_CASES = (
     ("with no substitute", False, False),
@@ -7015,11 +7015,14 @@ results["SUBSTITUTE"] = ({screened} + {through}).map do |move|
     user.ability = ability.call(:INFILTRATOR) if infiltrating
     user.item = item.call(:LEFTOVERS)
     target.effects[PBEffects::Substitute] = target.totalhp / 4 if substituted
+    made.choices[1] = [1, 0, PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :TACKLE))), 0]
     $z_check_log = []
     use.call(made, 0, move.to_sym, 1)
     landed = case move
              when "HEALBLOCK" then target.effects[PBEffects::HealBlock] > 0
              when "EMBARGO" then target.effects[PBEffects::Embargo] > 0
+             when "TELEKINESIS" then target.effects[PBEffects::Telekinesis] > 0
+             when "QUASH" then target.effects[PBEffects::Quash]
              else target.item == item.call(:LEFTOVERS) && user.item == 0
              end
     [name, landed, failed.call, target.effects[PBEffects::Substitute]]

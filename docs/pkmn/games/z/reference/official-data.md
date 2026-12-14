@@ -1677,8 +1677,8 @@ Struggle is `SingleNonUser` (00) where Gen 7's is `randomNormal`, but Z never gi
 
 | Move | Code | Z | Gen 7 |
 |------|------|---|-------|
-| Telekinesis | 11A | Goes past a substitute: the class tests none (`083:8531`) | No `bypasssub`: a substitute stops it |
-| Quash | 11E | Goes past a substitute: the class tests none (`083:8629`, `083:8638`) | No `bypasssub`: a substitute stops it |
+| Telekinesis | 11A | Goes past a substitute: the class tests none (`083:8531`) | No `bypasssub`: a substitute stops it; the package plays Gen 7's, reading `bypasssub` from `official.json` (item 31) |
+| Quash | 11E | Goes past a substitute: the class tests none (`083:8629`, `083:8638`) | No `bypasssub`: a substitute stops it; the package plays Gen 7's, reading `bypasssub` from `official.json` (item 31) |
 | Aqua Ring, Ingrain | 0DA, 0DB | Heal Block stops their use, their classes answering `isHealingMove?` (`083:6293`, `083:6317`), while the heal each sets up goes on under Heal Block at the end of the round (`084:3701`, `084:3712`, through `pbRecoverHP`, which does not test it) | No `heal`: usable under Heal Block, while the heal each sets up at the end of the turn, through `this.heal`, is stopped by Heal Block's `onTryHeal` |
 
 The other moves match.
