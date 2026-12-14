@@ -1,12 +1,14 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { feedEvent } from "../../shared/feed.js";
+import type { ReleaseManifest } from "../../shared/games.js";
 import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncActions, type SyncAnswer, syncUpload, UNAPPLIED_KIND, unappliedData, withItemIds } from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
-import { gameAction, playerKey, playerState, series, seriesEvent, seriesSettings } from "./schema.js";
+import { updateFor } from "./player-keys.js";
+import { game, gameAction, playerKey, playerState, series, seriesEvent, seriesSettings } from "./schema.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
@@ -16,6 +18,8 @@ const t = says({
     notOpen: "This series takes no uploads from the game",
     badUpload: "This upload is not one the site reads",
     noSettings: "This series holds no settings",
+    noRelease: "This series' game holds no package release",
+    releaseChanged: "The release changed since this manifest was fetched",
   },
   es: {
     unsigned: "Esta petición no está firmada con una clave vigente",
@@ -23,6 +27,8 @@ const t = says({
     notOpen: "Esta serie no acepta subidas del juego",
     badUpload: "El sitio no puede leer esta subida",
     noSettings: "Esta serie no tiene ajustes",
+    noRelease: "El juego de esta serie no tiene release del paquete",
+    releaseChanged: "La release ha cambiado desde que se pidió este manifiesto",
   },
 });
 
@@ -31,6 +37,8 @@ export const SYNC_PATH = /^\/api\/series\/[^/]+\/sync$/;
 export const SYNC_SETTINGS_PATH = /^\/api\/series\/[^/]+\/sync\/settings$/;
 
 export const SYNC_ACTIONS_PATH = /^\/api\/series\/[^/]+\/sync\/actions$/;
+
+export const SYNC_RELEASE_PATH = /^\/api\/series\/[^/]+\/sync\/release(?:\/[0-9a-f]{64})?$/;
 
 function storedEventId(seriesId: string, userId: string, id: string): string {
   return `${seriesId}.${userId}.${id}`;
@@ -202,3 +210,36 @@ sync.get("/:number/sync/actions", async (c) => {
   return signedJson(c, key.secret, JSON.stringify({ actions } satisfies SyncActions));
 });
 
+async function playerUpdate(seriesId: string, userId: string) {
+  const [row] = await db
+    .select({ releaseKey: game.releaseKey, manifest: game.releaseManifest })
+    .from(series)
+    .innerJoin(game, eq(game.id, series.gameId))
+    .where(eq(series.id, seriesId));
+  if (!row?.releaseKey || !row.manifest) return null;
+  const files = await updateFor(seriesId, row.releaseKey, userId);
+  const manifest: ReleaseManifest = {
+    build: row.manifest.build,
+    packageVersion: row.manifest.packageVersion,
+    commit: row.manifest.commit,
+    files: files.map((file) => ({ path: file.path, sha256: createHash("sha256").update(file.data).digest("hex"), size: file.data.length })),
+  };
+  return { text: JSON.stringify(manifest), files };
+}
+
+sync.get("/:number/sync/release", async (c) => {
+  const key = await signedGet(c);
+  if (key instanceof Response) return key;
+  const update = await playerUpdate(key.seriesId, key.userId);
+  if (!update) return c.json({ error: t(c).noRelease }, 404);
+  return signedJson(c, key.secret, update.text);
+});
+
+sync.get("/:number/sync/release/:manifest{[0-9a-f]{64}}", async (c) => {
+  const key = await signedGet(c);
+  if (key instanceof Response) return key;
+  const update = await playerUpdate(key.seriesId, key.userId);
+  if (!update) return c.json({ error: t(c).noRelease }, 404);
+  if (createHash("sha256").update(update.text, "utf8").digest("hex") !== c.req.param("manifest")) return c.json({ error: t(c).releaseChanged }, 409);
+  return c.body(Buffer.concat(update.files.map((file) => file.data)), 200, { "content-type": "application/octet-stream", "cache-control": "private, no-store" });
+});

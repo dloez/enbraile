@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { crc32 } from "node:zlib";
 import { Dex } from "@pkmn/dex";
@@ -20,7 +21,7 @@ import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
 import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
-import { RELEASE_MANIFEST } from "../shared/games.js";
+import { RELEASE_MANIFEST, type ReleaseManifest } from "../shared/games.js";
 import { extrasPrefix } from "../api/_lib/player-keys.js";
 import type { FeedEvent, Reaction } from "../shared/feed.js";
 import type { Snapshot } from "../shared/snapshot.js";
@@ -249,7 +250,14 @@ async function seedTheZGame(): Promise<string | null> {
   await uploadZip(baseKey, base);
   const settings = Buffer.from(`${JSON.stringify(settingsFileOf(1, DEFAULT_SETTINGS), null, 2)}\n`);
   const files = { "mkxp.json": Buffer.from('{"preloadScript": []}\n'), "z_settings.json": settings };
-  const manifest = { build: seedZGame.build, packageVersion: 1, commit: "stand-in", files: Object.keys(files).sort() };
+  const manifest: ReleaseManifest = {
+    build: seedZGame.build,
+    packageVersion: 1,
+    commit: "stand-in",
+    files: Object.entries(files)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([path, data]) => ({ path, sha256: createHash("sha256").update(data).digest("hex"), size: data.length })),
+  };
   const releaseKey = `releases/${id}/${crypto.randomUUID()}.zip`;
   const release = standInZip([
     ...Object.entries(files).map(([name, data]) => ({ name, data })),

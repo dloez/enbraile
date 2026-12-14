@@ -8,7 +8,7 @@ import { db } from "./db.js";
 import { objectsUnder, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { siteOrigin } from "./oauth.js";
-import { type BuildFile, type PlayerBuild, playerBuild } from "./player-build.js";
+import { type BuildFile, type PlayerBuild, playerBuild, updateFiles } from "./player-build.js";
 import { readerOf } from "./reader.js";
 import { game, playerKey, series, seriesPlayer, user } from "./schema.js";
 import { heldOf } from "./settings.js";
@@ -60,21 +60,30 @@ function jsonFile(path: string, value: unknown): BuildFile {
 
 export type BuildGame = { fileKey: string; fileSize: number; releaseKey: string };
 
+async function addedFor(seriesId: string, player: string | null): Promise<BuildFile[]> {
+  const added: BuildFile[] = [];
+  const held = await heldOf(seriesId);
+  if (held) added.push(jsonFile(SETTINGS_FILE, settingsFileOf(held.version, held.settings)));
+  if (player) added.push(...(await extrasOf(seriesId, player)).filter((file) => file.path !== PLAYER_FILE && file.path !== SETTINGS_FILE));
+  return added;
+}
+
 export async function buildFor(
   c: Context,
   row: { id: string; number: number },
   built: BuildGame,
   player: string | null,
 ): Promise<PlayerBuild> {
-  const added: BuildFile[] = [];
-  const held = await heldOf(row.id);
-  if (held) added.push(jsonFile(SETTINGS_FILE, settingsFileOf(held.version, held.settings)));
+  const added = await addedFor(row.id, player);
   if (player) {
-    added.push(...(await extrasOf(row.id, player)).filter((file) => file.path !== PLAYER_FILE && file.path !== SETTINGS_FILE));
     const key = await keyOf(row.id, player);
     added.push(jsonFile(PLAYER_FILE, { site: siteOrigin(c), series: row.number, id: key.id, key: key.secret } satisfies PlayerFile));
   }
   return playerBuild({ baseKey: built.fileKey, baseSize: built.fileSize, releaseKey: built.releaseKey, added });
+}
+
+export async function updateFor(seriesId: string, releaseKey: string, player: string): Promise<BuildFile[]> {
+  return updateFiles(releaseKey, await addedFor(seriesId, player));
 }
 
 export const adminKeys = new Hono();

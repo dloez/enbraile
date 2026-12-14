@@ -1,3 +1,4 @@
+import hashlib
 import json
 import zipfile
 from pathlib import Path
@@ -24,7 +25,14 @@ def manifest_bytes(build: Build, files: dict[str, bytes]) -> bytes:
         "build": build.name,
         "packageVersion": PACKAGE_VERSION,
         "commit": project_commit(),
-        "files": sorted(files),
+        "files": [
+            {
+                "path": name,
+                "sha256": hashlib.sha256(files[name]).hexdigest(),
+                "size": len(files[name]),
+            }
+            for name in sorted(files)
+        ],
     }
     return (json.dumps(manifest, indent=2) + "\n").encode()
 

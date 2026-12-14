@@ -1,5 +1,5 @@
 import { crc32, deflateRawSync } from "node:zlib";
-import { storedBytes, type ZipEntry } from "./export/zip.js";
+import { readEntry, storedBytes, type ZipEntry, zipEntries } from "./export/zip.js";
 import { readObject, readRange } from "./files.js";
 import { entryPath, storedDirectory, topFolder } from "./stored-zip.js";
 
@@ -30,6 +30,18 @@ type Written = {
 };
 
 export type PlayerBuild = { length: number; body: ReadableStream<Uint8Array> };
+
+export async function updateFiles(releaseKey: string, added: BuildFile[]): Promise<BuildFile[]> {
+  const release = await readObject(releaseKey);
+  const addedPaths = new Set(added.map((file) => file.path));
+  const fromRelease = zipEntries(release)
+    .filter((entry) => {
+      const path = entryPath(entry);
+      return !path.endsWith("/") && !addedPaths.has(path);
+    })
+    .map((entry) => ({ path: entryPath(entry), data: readEntry(release, entry) }));
+  return [...fromRelease, ...added].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
 
 const encoder = new TextEncoder();
 

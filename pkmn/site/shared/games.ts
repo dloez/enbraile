@@ -49,11 +49,17 @@ export const BASE_BUILDS: Record<string, string> = {
 
 export const RELEASE_MANIFEST = "z_release.json";
 
+export const releaseFile = z.object({
+  path: z.string().min(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  size: z.int().min(0),
+});
+
 export const releaseManifest = z.object({
   build: z.string().min(1),
   packageVersion: z.int().positive(),
   commit: z.string(),
-  files: z.array(z.string().min(1)),
+  files: z.array(releaseFile),
 });
 
 export const gameRelease = z.object({
@@ -84,6 +90,8 @@ export const downloadLink = z.object({ url: z.string() });
 export type Game = z.infer<typeof game>;
 
 export type ReleaseManifest = z.infer<typeof releaseManifest>;
+
+export type ReleaseFile = z.infer<typeof releaseFile>;
 
 export type GameRelease = z.infer<typeof gameRelease>;
 

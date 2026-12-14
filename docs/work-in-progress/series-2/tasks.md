@@ -43,25 +43,47 @@ The gardener noted on 2026-12-14 that the landed revive takes one kind only. Its
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/api/_lib/`, `pkmn/site/shared/`, `pkmn/site/src/pages/admin-game.tsx`, `pkmn/site/src/feed/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/index.md`
 **After:** Settle what an admin may give a player
 
-## Update the game by itself
+## Install a newer package at start and restart
 
-At start, when online, the game installs a newer package and restarts; the site refuses uploads below an admin-set minimum version ([Discovery → The Package's Build](discovery.md#the-packages-build)).
+The game's half of updating itself: at start, when online, the game installs a newer package and restarts ([Discovery → The Package's Build](discovery.md#the-packages-build)). Split by the pass of 2026-12-14 from "Update the game by itself".
 
-The gardener noted on 2026-12-14 what this starts from. A release already carries `z_release.json` (`releaseManifest`, `pkmn/site/shared/games.ts:52`, written by `pkmn/games/z/src/z/install/release.py`) with its build, `packageVersion`, commit and file list, but no hashes. An upload names no package version: it is `{ at, settings, events, state }` (`syncUpload`, `pkmn/site/shared/sync.ts`). The game reads an answer only when the request exits 0, and retries any other end after 15, 30, 60, 120 and then every 300 s ([Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync), step 4), so a refusal has to be an answer the game reads, not a retried failure. Since the revive, that answer is `{ last, refused, settings, actions }`, and the signed `GET` the settings and the admin actions share (`ZSync.fetch(kind)`, `z_sync.rb`) is the game's existing way to fetch a body the site signs.
+The site serves it ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The package update"): `GET /api/series/<n>/sync/release`, signed and answered as the settings fetch is, gives the player's manifest `{ build, packageVersion, commit, files }`, each file `{ path, sha256, size }`, the release's files, its `z_release.json`, the series' `z_settings.json` and the player's extras; `GET /api/series/<n>/sync/release/<SHA-256 of the manifest's bytes>` gives the files' bytes back to back in that order, unsigned, or 409 when the manifest changed. The game's signed fetch is `ZSync.fetch(kind)` in `z_sync.rb`, through `curl.exe -s -f` or the WinHTTP fallback in `cscript.exe`; that fallback has only fetched JSON so far, so a binary body through it needs checking. The game reads its Ruby from `mkxp.json`'s `preloadScript` list, so a file a release drops is no longer loaded even if left on disk. The harness tracks the game by its Windows process ID (`GameLock.game_pid`, `z.harness.lock`) and loads the bridge through the working copy's own `mkxp.json`, which a release's `mkxp.json` lacks, so a check that lets the game restart into the release loses its session.
 
 **Do:**
-- [ ] Serve a release manifest with file hashes; download, verify and swap the package files, then restart.
-- [ ] Refuse uploads under the minimum with an answer the game shows.
-- [ ] Add a `z check` updating from one release to the next.
+- [ ] At start, with `z_player.json` and online, fetch the signed manifest; when its `packageVersion` is above the running one, fetch the body, check every file's size and SHA-256 against the manifest, then write the files, `z_release.json` last, and restart the game. Offline, or on any failure, start as before and never block the title for long.
+- [ ] Never write `z_player.json` or a save.
+- [ ] Add a `z check` updating from one release to the next: a stand-in release with a higher package version served by the local site, every file checked and written, and the restart reached.
 
 **Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`.
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `z check`.
 - Human-run: the owner publishes a new release and their game updates at the next start.
-- Reuse: the per-player build; `releaseManifest` and `z_release.json`; the signed fetch (`ZSync.fetch`).
-- Neighbors: none.
+- Reuse: the signed fetch (`ZSync.fetch`) and its signature check (`ZSettings`); CNG through `bcrypt.dll` for SHA-256.
+- Neighbors: [Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync), [The Site's Settings](../../pkmn/games/z/explanation/package-design.md#the-sites-settings).
 - Forbidden: an update applied without hash checks.
 
-**Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/install/`, `pkmn/games/z/src/z/cli.py`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/api/_lib/`, `pkmn/site/shared/`, `pkmn/site/src/pages/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/install/`, `pkmn/games/z/src/z/cli.py`, `pkmn/games/z/src/z/harness/`, `docs/pkmn/games/z/`
+
+## Refuse uploads below an admin-set package minimum
+
+The site refuses uploads from package versions below a minimum an admin sets ([Discovery → The Package's Build](discovery.md#the-packages-build)). Split by the pass of 2026-12-14 from "Update the game by itself".
+
+An upload names no package version: it is `{ at, settings, events, state }` (`syncUpload`, `pkmn/site/shared/sync.ts`). The game reads an answer only when the request exits 0, and `curl.exe` runs with `-f`, so any 4xx is a failure the game retries after 15, 30, 60, 120 and then every 300 s ([Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync), step 4); a refusal has to be a 200 answer the game reads, one that confirms no event (`last` drops events from the outbox) and stores nothing, with a hold-off so the game does not upload again every frame. The answer's `refused` already means refused event ids, so the refusal needs a field of its own.
+
+**Do:**
+- [ ] Send the running package version with each upload.
+- [ ] Let an admin set a series' minimum package version, and show each player's version on their game page.
+- [ ] Answer an upload below the minimum with a refusal the game reads and shows, telling the player to restart the game to update, keeping its outbox for after the update.
+- [ ] Add a `z check` for the refusal against the local site.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; the `z check`; the admin pages driven through `verify-site`.
+- Human-run: an admin raises the minimum; a game below it shows the refusal and, once updated, uploads again.
+- Reuse: the sync's answer and its old-settings flag (`oldSettingsOf`, `api/_lib/sync.ts`); the player's game page (`src/pages/admin-game.tsx`).
+- Neighbors: [The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync" and "A player's game".
+- Forbidden: a refusal the game treats as a failed upload, or one that drops its events.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/api/_lib/`, `pkmn/site/shared/`, `pkmn/site/src/pages/`, `pkmn/site/src/series/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`
+**After:** Install a newer package at start and restart
 
 ## Report each story trainer beaten to the site
 
@@ -247,7 +269,7 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Give a player an item or a Pokémon from the admin page; Report each story trainer beaten to the site; Ingest nothing from a finished series; Map items and uncaught maps
+**After:** Refuse uploads below an admin-set package minimum; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Give a player an item or a Pokémon from the admin page; Report each story trainer beaten to the site; Ingest nothing from a finished series; Map items and uncaught maps
 
 ## Settle whether the Mega Stone stays a gym reward
 

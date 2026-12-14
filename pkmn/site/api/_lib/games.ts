@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
@@ -17,6 +18,7 @@ import { partRange, partSizeFor } from "../../shared/upload.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
+import { readEntry } from "./export/zip.js";
 import {
   abortUpload,
   abortUploadsUnder,
@@ -25,6 +27,7 @@ import {
   downloadUrl,
   objectSize,
   partUrl,
+  readObject,
   startUpload,
 } from "./files.js";
 import { refreshItemIcons } from "./item-icons.js";
@@ -48,6 +51,7 @@ const t = says({
     noManifest: "The release holds no z_release.json",
     badManifest: "The release's z_release.json cannot be read",
     missingFiles: (files: string) => `The release lacks files its z_release.json names: ${files}`,
+    wrongFiles: (files: string) => `The release's files do not match the sizes and hashes its z_release.json gives: ${files}`,
     wrongBuild: (release: string, base: string) => `The release is for build ${release}, the base game is ${base}`,
   },
   es: {
@@ -65,6 +69,7 @@ const t = says({
     noManifest: "La release no trae z_release.json",
     badManifest: "No se puede leer el z_release.json de la release",
     missingFiles: (files: string) => `A la release le faltan archivos que nombra su z_release.json: ${files}`,
+    wrongFiles: (files: string) => `Los archivos de la release no coinciden con los tamaños y hashes de su z_release.json: ${files}`,
     wrongBuild: (release: string, base: string) => `La release es de la versión ${release} y el juego base es ${base}`,
   },
 });
@@ -124,9 +129,21 @@ async function manifestOf(key: string, size: number, baseBuild: string | null): 
   }
   const manifest = releaseManifest.safeParse(parsed);
   if (!manifest.success) return (c) => t(c).badManifest;
-  const paths = new Set(entries.map(entryPath));
-  const missing = manifest.data.files.filter((file) => !paths.has(file));
+  const byPath = new Map(entries.map((entry) => [entryPath(entry), entry]));
+  const missing = manifest.data.files.filter((file) => !byPath.has(file.path)).map((file) => file.path);
   if (missing.length) return (c) => t(c).missingFiles(missing.slice(0, 5).join(", "));
+  const data = await readObject(key);
+  const wrong = manifest.data.files
+    .filter((file) => {
+      try {
+        const bytes = readEntry(data, byPath.get(file.path)!);
+        return bytes.length !== file.size || createHash("sha256").update(bytes).digest("hex") !== file.sha256;
+      } catch {
+        return true;
+      }
+    })
+    .map((file) => file.path);
+  if (wrong.length) return (c) => t(c).wrongFiles(wrong.slice(0, 5).join(", "));
   if (!baseBuild) return (c) => t(c).noBaseBuild;
   if (manifest.data.build !== baseBuild) return (c) => t(c).wrongBuild(manifest.data.build, baseBuild);
   return manifest.data;
