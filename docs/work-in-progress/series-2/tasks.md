@@ -1,6 +1,6 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)), and it receives the uploads the game signs and sends after each autosave ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync"; [Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** Zen Mode, waiting on the author; the site's share (the sync's series page, the settings and updates reaching a running game, the admin's tools, the finale's events, milestone saves, the run's and the battles' points, the maps, series 2's Showdown format and the calc limits); and last, the package played through the whole game. Waiting on the author: the admin's tools for a player's game (Zen Mode's missing form was answered on 2026-12-13). What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)), and it receives the uploads the game signs and sends after each autosave ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync"; [Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. **Left, in this order:** Zen Mode, waiting on the author; the site's share (the sync's series page and the learnsets, abilities and items its state lacks, the settings and updates reaching a running game, the admin's tools, the docs and seed the sync left behind, the trainers beaten and the finale's events, a Mega Stone's autosave, the PC after the League, the feed's gym rewards, milestone saves, the run's and the battles' points, the maps, series 2's Showdown format and the calc limits); then the package played through the whole game; and last, series 2 opened on the production site. Waiting on the author: Zen Mode and the random abilities' blacklist (its graphics were answered on 2026-12-14); whether a gym reward's Mega Stone also posts on its own in the feed; how the PC is held after the League; series 2's start date and players. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
 
 ## Play Zen Mode as official Gen 7
 
@@ -40,7 +40,48 @@ The series page shows each player's live PC from their synced state (`player_sta
 - Neighbors: the site's snapshot pages.
 - Forbidden: none.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+
+## Send each Pokémon's learnset, abilities and battle items in the synced state
+
+Added by the gardener on 2026-12-14. The state the game sends (`ZSync.sheet_pokemon` and `ZSync.bag` in `pkmn/games/z/src/z/package/ruby/z_sync.rb`) sets every Pokémon's `moves.relearner` and `moves.tms` to `[]` and its `abilities` to `null`, and sends every bag item with `showdown: null`. A snapshot's `relearner` is the Pokémon's first moves and its whole rolled learnset, `tms` the moves of the bag's TMs it can learn, and `abilities` the abilities it can have under the randomizer ([Snapshot Format](../../pkmn/site/reference/snapshot.md), the Pokémon's fields). The Team Builder's move picker offers a member's `relearner` and `tms` (`pkmn/site/src/teams/components/move-picker.tsx:82`), its abilities come from the snapshot's (`pkmn/site/shared/mon.ts`, `src/teams/sets.ts`), and its battle items skip any bag item without a Showdown id (`pkmn/site/shared/items.ts:25`). So any snapshot built from the state, whether the live PC or a milestone, gives a series 2 league team only the moves each Pokémon knows now, no ability to change to and no item. Series 2 keeps series 1's rule that abilities and moves are as easy to change as before ([Discovery → Series 1's Rules](discovery.md#series-1s-rules)). Package Design → The Sync, item 3, says the state carries "moves" without saying the two lists are empty.
+
+**Do:**
+- [ ] Send each Pokémon's run learnset as `relearner` (with `levels`), the moves of the bag's TMs it can learn as `tms`, and its randomized abilities as `abilities`, read from what the save keeps (`random_moves`, `random_abs_pokemon`, `tm_moves`, which `z check random-pools` reads), the way a save zip's snapshot holds them.
+- [ ] Give each battle item its Showdown id, either from the game or from the site's item data when the state becomes a snapshot. Record which in Package Design or The pkmn Site's Decisions.
+- [ ] Extend `z check sync` so the stored state holds a Pokémon's learnset, TM moves and abilities, and a bag battle item with its Showdown id.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; `z check sync`; a team built through `verify-site` from a state-built snapshot offers the Pokémon's learnset moves, its Mini Seta abilities and its bag's battle items.
+- Human-run: the owner opens a synced Pokémon's Moves tab on the site and sees its "Can learn" list, then adds it to a team and gives it an item from the bag.
+- Reuse: `syncState` (`pkmn/site/shared/sync.ts`) and `pokemonSchema`'s `moves` and `abilities` (`pkmn/site/shared/snapshot.ts`); the save export's item mapping as the model (`api/_lib/export/export.ts`, `showdown.items` from `export/data.json`, which is Añil's data, not Z's); the snapshot built from the state ("Show each player's live PC, deaths and last sync on the series page").
+- Neighbors: the save export's `relearner`, `tms` and `abilities` ([Save Export](../../pkmn/site/explanation/save-export.md)).
+- Forbidden: the site parsing Z's saves; a learnset written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/shared/sync.ts`, `pkmn/site/shared/snapshot.ts`, `pkmn/site/api/_lib/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**After:** Show each player's live PC, deaths and last sync on the series page
+
+## Bring the sync's docs and seed in line with what landed
+
+Added by the gardener on 2026-12-14, from validating the run that landed the sync (`97d15fb..1ebc32b`):
+- `docs/pkmn/site/explanation/site.md:650` still says "the sync work adds the player's key and the signature" to the settings route. The sync landed without touching that route, and "Apply the site's settings in a running game" now owns it.
+- The Site row of `docs/pkmn/index.md` says nothing of the site receiving the game's uploads. The Pokémon Z row says the game sends them.
+- Package Design's Decisions say "the series page reads `pokemon` as the live PC". No page reads the state yet ("Show each player's live PC, deaths and last sync on the series page").
+- The seed's synced state (`seedState` in `pkmn/site/scripts/seed.ts`) has `counters` `{ deaths, captures }`. The game sends `deaths`, `shinies`, `saves` and `events` (`ZSync.state`).
+- [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md) has no step for the sync route, though `z check sync` relies on the seeded Series 3 it leaves.
+
+**Do:**
+- [ ] Fix each line above that is still wrong when this entry is picked up: say what is true now, and point a line about later work to its entry.
+- [ ] Give the seed's state the game's counter keys, and add a verify step that posts a signed upload as the seed's Red and reads `player_state` and `series_event` back.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; `npm run seed` on a reset stack; the new verify step run through `verify-site`.
+- Human-run: none.
+- Reuse: `syncUpload` (`pkmn/site/shared/sync.ts`); the seeded key `seed-key-red-id`.
+- Neighbors: the Keys verify step in How to Verify the Site.
+- Forbidden: none.
+
+**Touches:** `docs/pkmn/site/explanation/site.md`, `docs/pkmn/site/how-to/verify-the-site.md`, `docs/pkmn/index.md`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/scripts/seed.ts`
 
 ## Apply the site's settings in a running game
 
@@ -58,7 +99,7 @@ Each upload's answer carries the settings version; on a newer one the game fetch
 - Neighbors: `z check settings`.
 - Forbidden: an unsigned settings file accepted.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 
 ## Show a player's game on an admin page and flag uploads on old settings
 
@@ -77,7 +118,7 @@ Admins read a player's game in one place: their state from the sync, their last 
 - Neighbors: the admin overview.
 - Forbidden: refusing an upload for its settings version.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 **After:** Apply the site's settings in a running game
 
 ## Keep a wiped player on the map and flag the wipe
@@ -96,7 +137,7 @@ A total wipe, nothing alive in the party or the PC, today stops the game at its 
 - Neighbors: the wiped party with a living Pokémon in the PC.
 - Forbidden: closing the game or sending it to the title.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 **After:** Show a player's game on an admin page and flag uploads on old settings
 
 ## Revive a player's Pokémon from the admin page
@@ -116,7 +157,7 @@ The first admin action end to end: an admin queues a revive on the admin page fo
 - Neighbors: the settings' notice.
 - Forbidden: an unsigned action accepted; an action applied twice.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 **After:** Keep a wiped player on the map and flag the wipe
 
 ## Give a player an item or a Pokémon from the admin page
@@ -135,7 +176,7 @@ The other two admin actions, through the revive's path: an item to the bag, a Po
 - Neighbors: "Revive a player's Pokémon from the admin page".
 - Forbidden: a gift that skips the strong-Pokémon limit or the nickname rule without the package's own checks.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 **After:** Revive a player's Pokémon from the admin page
 
 ## Update the game by itself
@@ -154,16 +195,51 @@ At start, when online, the game installs a newer package and restarts; the site 
 - Neighbors: none.
 - Forbidden: an update applied without hash checks.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+
+## Autosave after a Mega Stone is obtained
+
+Added by the gardener on 2026-12-14. Every event the sync sends waits in memory until the next autosave writes it to the outbox ([Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync), items 1 and 2). Every kind but one makes an autosave due (`ZAutosave.event`). A Mega Stone obtained does not: `ZStones.stored` raises the `mega` event and marks the stone obtained in the save (`z_stones_obtained`), and makes no autosave due. A hand save, which Z keeps (Package Design → The Nuzlocke's check, "the game saved by hand"), followed by quitting before any other event's autosave keeps the stone marked and loses its event. The stone is never reported again. Discovery has the game autosave right after every event ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site").
+
+**Do:**
+- [ ] Make an autosave due when a Mega Stone is first obtained, as for the other events, with its own kind in `ZAutosave`.
+- [ ] Extend `z check sync` (or `autosave`) with a placed stone picked up: its `mega` event in the outbox after the autosave and on the site after the upload.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the check named above.
+- Human-run: none.
+- Reuse: `ZAutosave.event`; `ZStones.stored`.
+- Neighbors: the shiny's `ZAutosave.event(ZAutosave::SHINY)` beside its sync event.
+- Forbidden: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_autosave.rb`, `pkmn/games/z/src/z/package/ruby/z_stones.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
+## Report each story trainer beaten to the site
+
+Added by the gardener on 2026-12-14. The run's points give 0.05 per story trainer beaten, each trainer once, and 1 more per mini-boss on the series' list. Gym leaders, rematches and the Pokémon League do not count as story trainers ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points), [Mini-Bosses](../../pkmn/series/2/reference/rules.md#mini-bosses)). Discovery lists "trainer beaten" among the events after which the game autosaves and uploads ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site"). The package does autosave after one (`ZAutosave::TRAINER_BEATEN`, `z_autosave.rb:47`), but `ZSync` raises only the feed's six kinds. The site refuses any other kind (`feedEvent` in `pkmn/site/api/_lib/sync.ts`; `series_event`'s kind is checked against `FEED_KINDS`) and still confirms it, so the game drops it. Nothing the site holds today says which trainers a player has beaten. Every trainer a player beats before this lands is lost to the scoring.
+
+**Do:**
+- [ ] Raise a "trainer beaten" event when a trainer battle is won, naming the trainer well enough for the site to tell each trainer once, a gym leader, a rematch and the Pokémon League from a story trainer, and a mini-boss by the list's names. How it names them is a build choice, recorded in Package Design.
+- [ ] Store it on the site in `series_event` beside the feed's kinds, so the run's points read it, without drawing it in the feed. Update The pkmn Site's Events paragraph.
+- [ ] Extend `z check sync` with a trainer battle won and its event stored.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; `z check sync`; the feed through `verify-site` shows no post for the stored event.
+- Human-run: the owner beats a story trainer in game and finds its row in `series_event`.
+- Reuse: the sync's events and outbox (`ZSync.event`); `series_event` ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), "The feed's build choices": "so the sync and the run's points read the same rows").
+- Neighbors: the `blackout` event, raised from the same `pbStartBattle` wrap.
+- Forbidden: a trainer list written by hand in code instead of the settings' mini-boss list.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/shared/feed.ts`, `pkmn/site/shared/sync.ts`, `pkmn/site/api/_lib/`, `pkmn/site/drizzle/`, `pkmn/site/src/feed/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 
 ## Report El Arma Definitiva, the Pokémon League and the credits
 
-The run's points close a 13th stretch at El Arma Definitiva, reached when the player answers Sí to the guard of map 486, count the Pokémon League's best try by block, with a lost try costing no blackout, and take Hall of Fame at the credits ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points), [The Pokémon League](../../pkmn/series/2/reference/rules.md#the-pokémon-league)). The events the game sends are a capture, death, shiny, gym, reward, egg, wild battle, trainer beaten and blackout ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site"), none of which names these, so the scoring and milestone entries have nothing to read them from.
+The run's points close a 13th stretch at El Arma Definitiva, reached when the player answers Sí to the guard of map 486, count the Pokémon League's best try by block, with a lost try costing no blackout, and take Hall of Fame at the credits ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points), [The Pokémon League](../../pkmn/series/2/reference/rules.md#the-pokémon-league)). The game autosaves after a capture, death, shiny, gym, reward, egg, wild battle, trainer beaten and blackout ([Discovery → The Package's Build](discovery.md#the-packages-build), "Reaching the site"). It sends the site only the feed's kinds, though: capture, death, shiny, gym, mega and blackout ([Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync), item 1; corrected by the gardener, 2026-12-14). None of those names these milestones, so the scoring and milestone entries have nothing to read them from. "Trainer beaten" reaches the site only once "Report each story trainer beaten to the site" lands.
 
 **Do:**
 - [ ] Send reaching El Arma Definitiva, each Pokémon League fight won or lost with its block, and the credits, so the site can read them, autosaving after each as after the other events; whether as new kinds of event or read from "trainer beaten", "blackout" and the state is a build choice, recorded in Package Design.
 - [ ] Add `z check` runs for them.
-- [ ] Report a Mega Stone obtained (a placed stone picked up, the League's purchase; the gym reward's stone already comes with the reward event), which the feed shows as its "Mega" (owner, 2026-12-11).
+- [x] Report a Mega Stone obtained (a placed stone picked up, the League's purchase; the gym reward's stone already comes with the reward event), which the feed shows as its "Mega" (owner, 2026-12-11). Done in `1ebc32b` (`ZStones.stored`, the `mega` event), sent but not covered by any `z check` case, and it also sends a gym reward's stone; see "Settle whether a gym reward's Mega Stone posts on its own in the feed".
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/` if the site's events change; the `z check` runs.
@@ -172,7 +248,61 @@ The run's points close a 13th stretch at El Arma Definitiva, reached when the pl
 - Neighbors: the scoring and milestone entries.
 - Forbidden: none.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+
+## Decide how nothing improves a PC after the Pokémon League
+
+Added by the gardener on 2026-12-14. The rulebook says the League "is beaten when the credits roll. From then nothing can improve a PC: no captures and nothing else that grows the PC" ([Series 2 Rules → The Pokémon League](../../pkmn/series/2/reference/rules.md#the-pokémon-league)). Discovery wants the package and the site to "validate every rule they can" ([Discovery → The Package](discovery.md#the-package)). Package Design describes nothing that holds the PC after the credits, and no entry adds it.
+
+**Do:**
+- [ ] As the author answers, then the build that answer names, with its `z check` and Package Design and the rulebook updated.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the check the build adds.
+- Human-run: none.
+- Reuse: the one-capture-per-map refusal ([Package Design → One Capture per Map](../../pkmn/games/z/explanation/package-design.md#one-capture-per-map)); the credits as "Report El Arma Definitiva, the Pokémon League and the credits" reports them.
+- Neighbors: the capture refusal's Poké Ball message.
+- Forbidden: none.
+
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
+**After:** Report El Arma Definitiva, the Pokémon League and the credits
+**Needs the author:**
+- After the credits, should the game refuse captures, gifts, eggs and trades itself, should the site flag them from the events, or are the players trusted with it?
+- If the game refuses: which ways of growing the PC count besides a capture (a gift, an egg hatched, a trade)?
+
+## Settle whether a gym reward's Mega Stone posts on its own in the feed
+
+Added by the gardener on 2026-12-14. The owner's bullet of 2026-12-11 under "Report El Arma Definitiva, the Pokémon League and the credits" kept a gym reward's stone out of the "Mega" event, since it "already comes with the reward event". The package raises the `mega` event whenever a stone first enters the bag, a reward included (`ZStones.stored` from `PokemonBag#pbStoreItem`, which `ZRewards` reaches through `Kernel.pbReceiveItem`, `z_rewards.rb:195`). Package Design → The Sync, item 1, says so: "from an item ball, a gift, a shop or a reward". A Mega Stone chosen at a gym therefore shows in the feed twice, in the gym's rewards and as a Mega post.
+
+**Do:**
+- [ ] As the author answers: leave it, or raise no `mega` event for a stone a gym reward grants, with `z check gym-rewards` or `sync` covering the case, and Package Design's item 1 updated.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the check named above.
+- Human-run: none.
+- Reuse: `ZStones.stored`; `ZRewards`.
+- Neighbors: none.
+- Forbidden: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_stones.rb`, `pkmn/games/z/src/z/package/ruby/z_rewards.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Needs the author:**
+- A Mega Stone taken as a gym reward: one feed post (the gym's, with the stone among its rewards) or two (the gym's and a Mega post), as built?
+
+## Draw a gym reward's Mini Seta and mint in the feed with their own art
+
+Added by the gardener on 2026-12-14. The game names rewards by game id (Package Design → The Sync, Decisions: "items (a Mega Stone, the rewards) by game id"), so a Mini Seta arrives as `TINYMUSHROOM` (`ZRewards::SETA`) and a mint as, say, `ADAMANTMINT` (`ZShops::MINTS`). The feed draws its own Mini Seta art only for the literal name "Mini Seta" and its mint art only for a name ending " Mint" (`ItemSprite` in `pkmn/site/src/feed/post.tsx`), as the seed's events spell them. `@pkmn/dex` holds neither `TINYMUSHROOM` nor `ADAMANTMINT` (`Dex.items.get(...).exists` is false for both, read on 2026-12-14), so the feed writes both as text (`itemName`) where the art belongs.
+
+**Do:**
+- [ ] Make the feed draw the Mini Seta art and the mint art for the rewards the game sends, either in the feed or by the game sending the names the feed reads. Record which in Package Design's or The pkmn Site's Decisions.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; a gym event with a Mini Seta and a mint as the game sends it, drawn through `verify-site`.
+- Human-run: none.
+- Reuse: `ItemSprite`, `MiniSeta` and `Mint` in `pkmn/site/src/feed/post.tsx`.
+- Neighbors: the seed's gym events in `pkmn/site/scripts/seed.ts`.
+- Forbidden: none.
+
+**Touches:** `pkmn/site/src/feed/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ## Keep milestone saves and snapshots for series 2
 
@@ -190,7 +320,7 @@ At each milestone the game uploads its save as a backup and the site takes the s
 - Neighbors: series 1's snapshot pages.
 - Forbidden: every save kept.
 
-**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 **After:** Report El Arma Definitiva, the Pokémon League and the credits
 
 ## Score series 2's run from the game's events
@@ -208,8 +338,8 @@ The site computes the run's half of the points from the events: deaths and the d
 - Neighbors: the league's points views.
 - Forbidden: a weight in code instead of the settings.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
-**After:** Report El Arma Definitiva, the Pokémon League and the credits
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**After:** Report El Arma Definitiva, the Pokémon League and the credits; Report each story trainer beaten to the site
 
 ## Map items and uncaught maps
 
@@ -219,6 +349,8 @@ A page open from the start shows where items lie (not what they hold), and, per 
 - [ ] Read item ball locations from Z's data into the site.
 - [ ] Mark each player's maps with and without a capture from the state.
 
+The gardener noted on 2026-12-14 that the synced state holds each map's wild table met (`wild`, by map id) but not the per-map captures the package keeps (`z_encounters`), and a capture event names its map by name, not id (`ZSync.captured`). So marking the maps needs the game to send its captures by map id, hence `pkmn/games/z/` in Touches. It also leans on the backlog's open question "should maps that share a name share one capture?".
+
 **Acceptance:**
 - Claude-run: `npm run gate` from `pkmn/site/`; driven through `verify-site`.
 - Human-run: the owner finds an item on the map in game where the page shows it.
@@ -226,7 +358,7 @@ A page open from the start shows where items lie (not what they hold), and, per 
 - Neighbors: none.
 - Forbidden: the game's files in the repository.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`
+**Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
 
 ## Play series 2's league in its own Showdown format
 
@@ -243,7 +375,7 @@ Series 2's league runs on the site from its settings: rounds after the configure
 - Neighbors: series 1's league.
 - Forbidden: series 1's presets changed.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/showdown/`, `docs/pkmn/showdown/`
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/showdown/`, `docs/pkmn/showdown/`, `docs/pkmn/index.md`
 **After:** Keep milestone saves and snapshots for series 2
 
 ## Score series 2's battles and run its cup on the site
@@ -261,7 +393,7 @@ The rulebook gives 10 points per league match won and 2 per game won, 30, 20 and
 - Neighbors: series 1's league and cup.
 - Forbidden: a weight in code instead of the settings; series 1's points or cup changed.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 **After:** Score series 2's run from the game's events; Play series 2's league in its own Showdown format
 
 ## Keep the calc and matchups away from rivals in series 2
@@ -278,7 +410,7 @@ In series 2 the damage calc and the matchups grid cannot be pointed at a rival's
 - Neighbors: none.
 - Forbidden: none.
 
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `pkmn/games/z/src/z/package/default_settings.json`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/index.md`
 **After:** Show each player's live PC, deaths and last sync on the series page
 
 ## Play series 2's package through the whole game
@@ -299,4 +431,24 @@ Each package rule has its own `z check`, run mostly on a new game or a snapshot 
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Show each player's live PC, deaths and last sync on the series page; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page
+**After:** Show each player's live PC, deaths and last sync on the series page; Apply the site's settings in a running game; Update the game by itself; Report El Arma Definitiva, the Pokémon League and the credits; Keep milestone saves and snapshots for series 2; Score series 2's battles and run its cup on the site; Keep the calc and matchups away from rivals in series 2; Play Zen Mode as official Gen 7; Give a player an item or a Pokémon from the admin page; Send each Pokémon's learnset, abilities and battle items in the synced state; Report each story trainer beaten to the site; Settle whether a gym reward's Mega Stone posts on its own in the feed; Autosave after a Mega Stone is obtained; Decide how nothing improves a PC after the Pokémon League
+
+## Open series 2 on the production site
+
+Added by the gardener on 2026-12-14. No entry starts series 2 where the group plays it. The site already has the steps: an admin keeps the Pokémon Z game, its base build and its package release at `/admin/games`, creates and starts a series at `/admin/series`, and sets its players and settings there. Each player then downloads their own zip with their key ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), [Games](../../pkmn/site/explanation/site.md#games)). The sync takes uploads only from an `automatic` series that is running or finished. The home page shows the feed only once such a series is running ([The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series").
+
+**Do:**
+- [ ] On production, with the package release built by `z release` from the commit the play-through passed: series 2 on the Pokémon Z game, `automatic`, its six players, the settings at the rulebook's values, started on the author's date. Each player downloads their zip, and the first upload of each reaches the site.
+- [ ] Note the release and the start in Package Design's or The pkmn Site's Decisions, as the cut-over notes production steps.
+
+**Acceptance:**
+- Claude-run: none (production is checked by hand).
+- Human-run: the owner starts series 2 on `pkmn.enbraile.vip`, each player downloads and starts their game, and the home page's feed shows each player's first capture.
+- Reuse: the admin pages above; `z release` ([How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md)).
+- Neighbors: series 1's start.
+- Forbidden: a release the play-through did not pass.
+
+**Touches:** `docs/pkmn/site/explanation/site.md`, `docs/pkmn/games/z/explanation/package-design.md`
+**After:** Play series 2's package through the whole game
+**Needs the author:**
+- On which date does series 2 start, and who are its six players?
