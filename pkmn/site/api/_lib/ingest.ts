@@ -6,7 +6,7 @@ import { exportZipSlot } from "./export/save-zip.js";
 import { deleteObject, putObject, readObject } from "./files.js";
 import { giveCupTeams } from "./cup.js";
 import { giveRoundTeams } from "./rounds.js";
-import { save, seriesPlayer, snapshot } from "./schema.js";
+import { save, snapshot } from "./schema.js";
 
 export type RawSave = {
   seriesId: string;
@@ -125,7 +125,7 @@ type Kept = {
   takenAt: Date;
 };
 
-function keep(seriesId: string, userId: string, milestoneId: string, saveId: string, kept: Kept, replace: boolean) {
+function keep(milestoneId: string, saveId: string, kept: Kept, replace: boolean) {
   const values = { ...kept, pokemon: kept.data.pokemon.length, fainted: kept.data.fainted.length, movedBy: null, movedAt: null };
   return write((tx) => {
     const existing = tx
@@ -137,10 +137,6 @@ function keep(seriesId: string, userId: string, milestoneId: string, saveId: str
     tx.insert(snapshot)
       .values({ id: crypto.randomUUID(), saveId, milestoneId, ...values })
       .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values })
-      .run();
-    tx.update(seriesPlayer)
-      .set({ needsSave: false })
-      .where(and(eq(seriesPlayer.seriesId, seriesId), eq(seriesPlayer.userId, userId), eq(seriesPlayer.needsSave, true)))
       .run();
     return { stored: true, existing };
   });
@@ -172,7 +168,7 @@ export async function ingest(raw: RawSave): Promise<Ingested> {
   };
   let previous: { fileKey: string; rolledKey: string | null } | undefined;
   try {
-    previous = keep(raw.seriesId, raw.userId, raw.milestoneId, saveId, kept, true).existing;
+    previous = keep(raw.milestoneId, saveId, kept, true).existing;
   } catch (error) {
     if (rolledKey) await deleteObject(rolledKey).catch(() => undefined);
     throw error;
@@ -219,7 +215,7 @@ export async function keepGameMilestone(raw: GameMilestone): Promise<boolean> {
   };
   let stored = false;
   try {
-    stored = keep(raw.seriesId, raw.userId, raw.milestoneId, saveId, kept, false).stored;
+    stored = keep(raw.milestoneId, saveId, kept, false).stored;
   } finally {
     if (!stored) await deleteObject(fileKey).catch(() => undefined);
   }

@@ -6,7 +6,6 @@ document.documentElement.lang = lang;
 
 prefetch("/me");
 prefetch("/series");
-prefetch("/series/owed");
 
 await loadDexText();
 await import("./boot");

@@ -1,0 +1,1 @@
+ALTER TABLE `series_player` DROP COLUMN `needs_save`;

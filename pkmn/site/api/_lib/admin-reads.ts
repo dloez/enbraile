@@ -92,7 +92,7 @@ adminReads.get("/users", async (c) => {
     .from(user)
     .orderBy(asc(user.createdAt));
   const memberships = await db
-    .select({ userId: seriesPlayer.userId, series: series.number, state: series.state, needsSave: seriesPlayer.needsSave })
+    .select({ userId: seriesPlayer.userId, series: series.number, state: series.state })
     .from(seriesPlayer)
     .innerJoin(series, eq(series.id, seriesPlayer.seriesId))
     .orderBy(asc(series.number));
@@ -107,7 +107,7 @@ adminReads.get("/users", async (c) => {
       role: row.admin ? "admin" : row.allowed ? "player" : row.requestedAt ? "waiting" : "signedInOnly",
       requestedAt: at(row.requestedAt),
       createdAt: row.createdAt.toISOString(),
-      series: memberships.filter((m) => m.userId === row.id).map((m) => ({ number: m.series, state: m.state, owesSave: m.needsSave })),
+      series: memberships.filter((m) => m.userId === row.id).map((m) => ({ number: m.series, state: m.state })),
     })),
   );
 });
@@ -200,7 +200,7 @@ adminReads.get("/league/:number", async (c) => {
   const [saves, tries, enrolled] = await Promise.all([
     db.select().from(save).where(eq(save.seriesId, found.id)),
     db.select().from(leagueTry).where(eq(leagueTry.seriesId, found.id)).orderBy(asc(leagueTry.loggedAt)),
-    db.select({ userId: seriesPlayer.userId, needsSave: seriesPlayer.needsSave }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, found.id)),
+    db.select({ userId: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, found.id)),
   ]);
 
   return c.json({
@@ -209,7 +209,6 @@ adminReads.get("/league/:number", async (c) => {
       const held = saves.find((s) => s.userId === row.userId);
       return {
         player: person(row.userId),
-        owesSave: row.needsSave,
         hatched: held?.hatchedSet == null ? null : { count: held.hatchedSet, imported: held.hatchedImported, by: person(held.hatchedSetBy), at: at(held.hatchedSetAt) },
       };
     }),

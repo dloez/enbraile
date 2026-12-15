@@ -192,7 +192,7 @@ adminSeries.put("/:id/players", async (c) => {
   if (added.length > 0)
     await db
       .insert(seriesPlayer)
-      .values(added.map((userId) => ({ seriesId: row.id, userId, needsSave: row.ingestion === "manual" })))
+      .values(added.map((userId) => ({ seriesId: row.id, userId })))
       .onConflictDoNothing();
   return c.json(await adminView(row));
 });
@@ -248,16 +248,14 @@ adminSeries.post("/:id/start", async (c) => {
   const missing = view.checklist.filter((item) => !item.done);
   if (missing.length > 0) return c.json({ error: t(c).missing(missing.map((item) => item.label.toLowerCase())) }, 409);
   try {
-    const started = write((tx) => {
-      const done = tx
+    const started = write((tx) =>
+      tx
         .update(series)
         .set({ state: "running", startedAt: new Date() })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
         .returning()
-        .get();
-      if (done?.ingestion === "manual") tx.update(seriesPlayer).set({ needsSave: true }).where(eq(seriesPlayer.seriesId, row.id)).run();
-      return done;
-    });
+        .get(),
+    );
     if (!started) return c.json({ error: t(c).draftStarts }, 409);
     return c.json(await adminView(started));
   } catch (error) {
