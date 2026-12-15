@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, seriesRulesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { BOX_RULES, type BoxRule } from "../shared/pool";
@@ -37,6 +37,16 @@ const seriesRoute = createRoute({
     prefetch(`/series/${encodeURIComponent(params.number)}/quiz`);
   },
   component: seriesPage.Page,
+});
+
+const seriesRulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/series/$number/rules",
+  loader: ({ params }) => {
+    seriesRulesPage.load();
+    prefetch(`/series/${encodeURIComponent(params.number)}/rules`);
+  },
+  component: seriesRulesPage.Page,
 });
 
 export type LeagueSearch = { view?: Exclude<LeagueView, "overview"> };
@@ -269,6 +279,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   seriesListRoute,
   seriesRoute,
+  seriesRulesRoute,
   leagueRoute,
   leagueMatchRoute,
   playerProfileRoute,

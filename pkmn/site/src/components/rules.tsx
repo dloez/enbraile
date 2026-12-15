@@ -138,7 +138,7 @@ function Index({ entries, active, className }: { entries: Entry[]; active: strin
   );
 }
 
-export function Rules({ rules }: { rules: string }) {
+export function Rules({ rules, title = t.rules, note, id }: { rules: string; title?: string; note?: string; id?: string }) {
   const entries = useMemo(() => contents(rules), [rules]);
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
@@ -155,10 +155,11 @@ export function Rules({ rules }: { rules: string }) {
   }, [entries]);
   if (rules.trim() === "") return null;
   return (
-    <section aria-labelledby="rules-title" className={cn(readPage, "flex-none gap-3 pt-2 pb-10 sm:gap-3.5 sm:pb-14")}>
+    <section id={id} aria-labelledby="rules-title" className={cn(readPage, "flex-none scroll-mt-4 gap-3 pt-2 pb-10 sm:gap-3.5 sm:pb-14")}>
       <h2 id="rules-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
-        {t.rules}
+        {title}
       </h2>
+      {note && <p className="m-0 text-muted-foreground">{note}</p>}
       <div className="flex items-start gap-6 xl:gap-8">
         {entries.length > 0 && (
           <nav

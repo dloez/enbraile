@@ -309,6 +309,17 @@ export async function findShown(param: string, reader: Viewer): Promise<SeriesRo
   return row;
 }
 
+export async function findRules(param: string, reader: Viewer): Promise<FullSeriesRow | undefined> {
+  const number = Number(param);
+  if (!Number.isInteger(number)) return undefined;
+  const openDraft = and(eq(series.state, "draft"), eq(series.hidden, false));
+  const [row] = await db
+    .select()
+    .from(series)
+    .where(and(eq(series.number, number), reader.admin ? undefined : or(seriesShown(reader), openDraft)));
+  return row;
+}
+
 export async function seesSeries(reader: Viewer, row: Pick<SeriesRow, "id" | "state" | "hidden">): Promise<boolean> {
   if (reader.admin) return true;
   if (row.state === "draft") return false;

@@ -6,14 +6,14 @@ Terms of series 2 that are new or mean something different from [series 1's](../
 |------|-----------|---------------|
 | Death Counter | The count of a player's fainted Pokémon over the whole run; it never resets. Reaching its threshold (30 for now) costs points once and makes each later death cost more, but does not end the run | Contador de muertes |
 | Death Threshold | The count of deaths, 30 for now, whose reaching costs points once and past which each death costs more; not a limit, since the run goes on ([Rules → The Run's Points](rules.md#the-runs-points)) | Umbral de muertes |
-| Strong Pokémon | A Pokémon of 550 to 600 base stat total in its current form; a team holds at most two | Poke tocho |
+| Strong Pokémon | A Pokémon of 570 to 600 base stat total in its current form; a team holds at most two | Poke tocho |
 | Egg | Every egg of the run, a gym reward's, a shiny hatch's bonus egg or a gift: its Pokémon is drawn from base stat total 0 up to the current window's highest, with no species the player owns | Huevo |
 | Gym Reward | The reward each gym gives, chosen by the player among the bundles on offer at that gym: by default an egg, a Mega Stone (from gym 7) or a Mini Seta with a chosen mint | |
 | Mini Seta | Tiny Mushroom: one changes one Pokémon's ability | Tiny Mushroom |
-| Pokémon League | In series 2's rules, Pokémon Z's finale, its 8 fights from the Reyes Eternos through to the credits, not its mid-story Elite Four | Liga Pokémon |
-| PvE Points | The half of the points from the run: the locke, stretch by stretch, and the Pokémon League's best try | Run points |
+| El Arma Definitiva | In series 2's rules, Pokémon Z's finale, its 8 fights from the Reyes Eternos through to the credits, neither the dungeon before them nor the mid-story Elite Four. The series' other docs and the site's code also call it the Pokémon League | Liga Pokémon |
+| PvE Points | The half of the points from the run: the locke, stretch by stretch, and El Arma Definitiva's best try | Run points |
 | Stretch | The part of the run closed by a milestone: each of the 12 gyms, then El Arma Definitiva; scored on its own | Tramo |
-| El Arma Definitiva | The milestone after gym 12 that is not a gym: entering the Pokémon League at the guard of the hall of the four. It closes the 13th stretch, as series 1's Victory Road came before its League | |
+| El Arma Definitiva (milestone) | The milestone after gym 12 that is not a gym: entering the final fights at the guard of the hall of the four. It closes the 13th stretch, as series 1's Victory Road came before its League | |
 | PvP Points | The half of the points from the battles among the players: the league rounds and the cup | |
 | Package | Series 2's own build of Pokémon Z, which enforces rules, reports to the site and pulls the series' settings | Paquete |
 | Setting | A number or switch of the rules the game pulls from the site, changeable during the series | Configuración |

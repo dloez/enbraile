@@ -84,7 +84,7 @@
       }
     ],
     "catchMax": 600,
-    "strongFrom": 550,
+    "strongFrom": 570,
     "strongPerTeam": 2,
     "levelCaps": [
       null,

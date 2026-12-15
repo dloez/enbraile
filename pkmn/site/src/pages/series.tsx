@@ -8,7 +8,6 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
-import { SettingsView } from "@/series/settings";
 import { SnapshotDownload } from "@/series/snapshot-download";
 import { WrappedEntry } from "@/series/wrapped-entry";
 import { SelectField } from "@/components/select-field";
@@ -27,6 +26,7 @@ const t = messages({
     failed: "Something went wrong",
     download: "Download",
     items: "Items",
+    rules: "Rules",
     trainers: "Trainers",
     upload: "Upload snapshot",
     snapshots: "Snapshots",
@@ -36,6 +36,7 @@ const t = messages({
     failed: "Algo ha fallado",
     download: "Descargar",
     items: "Objetos",
+    rules: "Reglas",
     trainers: "Entrenadores",
     upload: "Subir captura",
     snapshots: "Capturas",
@@ -88,8 +89,7 @@ export function SeriesPage() {
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
         <Trainers series={series} onChanged={reload} />
       </main>
-      <SettingsView held={series.settings} rewardItems={series.rewardItems} />
-      <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />
+      {!series.settings && <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />}
     </>
   );
 }
@@ -142,6 +142,12 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
                 <PixelIcon name="download" className="size-4" />
                 {t.download}
               </button>
+            )}
+            {series.settings && (
+              <Link to="/series/$number/rules" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>
+                <PixelIcon name="menu" className="size-4" />
+                {t.rules}
+              </Link>
             )}
             {series.itemMaps && (
               <Link to="/series/$number/items" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>

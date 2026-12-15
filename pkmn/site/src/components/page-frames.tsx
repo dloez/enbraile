@@ -109,6 +109,19 @@ export function SeriesFrame() {
   );
 }
 
+export function SeriesRulesFrame() {
+  return (
+    <>
+      <Placeholder className="h-45 sm:h-52" />
+      <main className={cn(readPage, "flex-none gap-5 pt-5 pb-10 sm:pt-6")}>
+        <Placeholder className="h-11 w-full max-w-160 rounded-xl" />
+        <Placeholder className="h-120 rounded-2xl" />
+        <Placeholder className="h-120 rounded-2xl" />
+      </main>
+    </>
+  );
+}
+
 export function ProfileFrame() {
   return (
     <main className={cn(toolPage, "gap-7 pt-5.5 pb-9 sm:gap-8 sm:pt-9 sm:pb-12")}>

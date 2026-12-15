@@ -5,10 +5,12 @@ import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import type { SeriesBanner, SeriesPage } from "../../shared/series.js";
+import type { SeriesRulesPage } from "../../shared/series-rules.js";
+import { buildGen } from "../../shared/games.js";
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findRules, findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -77,6 +79,34 @@ seriesRoutes.get("/:number", async (c) => {
     trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
     itemMaps: await hasItemMaps(row.gameId),
+  };
+  return c.json(page);
+});
+
+seriesRoutes.get("/:number/rules", async (c) => {
+  c.header("cache-control", "private, no-store");
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const row = await findRules(c.req.param("number"), reader);
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const chosen = await gameOf(row);
+  const held = await heldOf(row.id);
+  const page: SeriesRulesPage = {
+    number: row.number,
+    name: row.name,
+    scene: row.scene,
+    state: row.state,
+    hidden: row.hidden,
+    game: chosen
+      ? { name: chosen.name, build: chosen.baseBuild, gen: buildGen(chosen.baseBuild), packageVersion: chosen.releaseManifest?.packageVersion ?? null, fileSize: chosen.fileSize }
+      : null,
+    rules: row.rules,
+    rulesEs: row.rulesEs,
+    settings: held,
+    rewardItems: rewardItemsOf(chosen?.items, held),
+    milestones: await milestonesOf(row.id),
+    showdown: row.showdown,
+    battleLevel: row.battleLevel,
   };
   return c.json(page);
 });
