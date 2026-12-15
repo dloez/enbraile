@@ -55,6 +55,7 @@ import {
   wins,
   type LeagueClock,
 } from "../../shared/league.js";
+import type { TeamPool } from "../../shared/pool.js";
 import type { SheetPokemon } from "../../shared/snapshot.js";
 import { abilityLook, describeMember, itemName, moveLook, speciesTypes } from "../../shared/species.js";
 import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from "../../shared/team.js";
@@ -63,6 +64,7 @@ import { body } from "./body.js";
 import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
 import { readClock } from "./clock.js";
 import { db, type Tx, write } from "./db.js";
+import { seriesPool } from "./series-pool.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
@@ -855,7 +857,7 @@ async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<
   return { slots };
 }
 
-function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: SeriesRow["pool"], by: string): string {
+function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: TeamPool, by: string): string {
   if ("id" in picked) {
     lockTryTeam(tx, picked.id, by);
     return picked.id;
@@ -893,7 +895,7 @@ league.post("/:number/league/tries", async (c) => {
   if (input.fell.length !== members.length) return c.json({ error: t(c).badTry }, 400);
   if (fellProblem(input.combatsWon, input.fell)) return c.json({ error: t(c).fell }, 400);
   write((tx) => {
-    const teamId = placeTryTeam(c, tx, input.team, player, row.pool, reader.id);
+    const teamId = placeTryTeam(c, tx, input.team, player, seriesPool(tx, row.id), reader.id);
     tx.insert(leagueTry)
       .values({
       id: crypto.randomUUID(),
@@ -941,7 +943,7 @@ league.put("/:number/league/tries/:id", (c) =>
     write((tx) => {
       let teamId = held.teamId;
       if (picked) {
-        teamId = placeTryTeam(c, tx, picked, held.playerId, row.pool, reader.id);
+        teamId = placeTryTeam(c, tx, picked, held.playerId, seriesPool(tx, row.id), reader.id);
         if (held.teamId && held.teamId !== teamId) {
           const other = tx
             .select({ id: leagueTry.id })

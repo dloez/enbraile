@@ -1,7 +1,7 @@
 {
   "version": 0,
   "applies": {
-    "deathLimit": "live",
+    "deathThreshold": "live",
     "windows": "live",
     "catchMax": "live",
     "strongFrom": "live",
@@ -39,8 +39,8 @@
     "leagueBestTry": "live",
     "leagueDeath": "live",
     "leagueDeathsMax": "live",
-    "deathLimitPenalty": "live",
-    "deathAfterLimit": "live",
+    "deathThresholdPenalty": "live",
+    "deathAfterThreshold": "live",
     "matchWin": "live",
     "gameWin": "live",
     "cupChampion": "live",
@@ -48,7 +48,7 @@
     "cupSemifinal": "live"
   },
   "settings": {
-    "deathLimit": 30,
+    "deathThreshold": 30,
     "windows": [
       {
         "badges": 0,
@@ -200,8 +200,8 @@
     "leagueBestTry": 20,
     "leagueDeath": 1,
     "leagueDeathsMax": 8,
-    "deathLimitPenalty": 35,
-    "deathAfterLimit": 2,
+    "deathThresholdPenalty": 35,
+    "deathAfterThreshold": 2,
     "matchWin": 10,
     "gameWin": 2,
     "cupChampion": 30,

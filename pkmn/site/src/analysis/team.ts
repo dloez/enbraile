@@ -77,7 +77,7 @@ const t = messages({
       noSE: (types: string) => `No super-effective coverage vs: ${types}.`,
       split: (phys: number, spec: number, lopsided: boolean) =>
         `Attack split: ${phys} physical / ${spec} special moves${lopsided ? " — easy to wall with one defensive profile" : ""}.`,
-      noAnswer: (list: string) => `No switch-in better than an average neutral Pokémon of the pool vs: ${list}.`,
+      noAnswer: (list: string) => `No switch-in better than an average neutral available Pokémon vs: ${list}.`,
       bestAnswer: (type: string, who: string, d: string) => `${type} (best ${who} ${d})`,
       lowPressure: (types: string) => `Weak weighted pressure (< 1.0) vs: ${types}.`,
       cores: (n: number, list: string) => `${n} mutual defensive ${n === 1 ? "pair" : "pairs"}. Strongest: ${list}`,
@@ -155,7 +155,7 @@ const t = messages({
       noSE: (types: string) => `Sin cobertura supereficaz contra: ${types}.`,
       split: (phys: number, spec: number, lopsided: boolean) =>
         `Reparto de ataques: ${phys} movimientos físicos / ${spec} especiales${lopsided ? " — fácil de parar con un solo perfil defensivo" : ""}.`,
-      noAnswer: (list: string) => `Ningún relevo mejor que un Pokémon neutro medio de la reserva contra: ${list}.`,
+      noAnswer: (list: string) => `Ningún relevo mejor que un Pokémon disponible neutro medio contra: ${list}.`,
       bestAnswer: (type: string, who: string, d: string) => `${type} (mejor ${who} ${d})`,
       lowPressure: (types: string) => `Presión ponderada baja (< 1,0) contra: ${types}.`,
       cores: (n: number, list: string) =>

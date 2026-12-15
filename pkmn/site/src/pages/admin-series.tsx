@@ -6,7 +6,6 @@ import { HiddenChip } from "@/components/marks";
 import { adminPage, AdminSeriesFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
-import { PoolBar } from "@/components/pool-bar";
 import { SCENE_LOOK, SCENE_TITLE_ROOM, SceneArt } from "@/components/scene";
 import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,10 +16,10 @@ import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
 import { SettingsEditor } from "@/series/settings";
-import { type AdminSettings, adminSettings } from "../../shared/series-settings";
-import { type Game, gameList } from "../../shared/games";
+import { type AdminSettings, adminSettings, DEFAULT_SETTINGS } from "../../shared/series-settings";
+import { type Game, gameList, playsPackage } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
-import { MOVE_RULE_LABELS, MOVE_RULES } from "../../shared/pool";
+import { poolLabel, seriesPoolOf } from "../../shared/pool";
 import { type Player, playerList } from "../../shared/players";
 import { SHOWDOWN_FORMATS, showdownPreset } from "../../shared/showdown";
 import {
@@ -74,10 +73,14 @@ const t = messages({
     deathsOf: "Deaths, to mark one as not counting:",
     of: (picked: number, all: number) => `${picked} of ${all}`,
     nobodyAllowed: "Nobody is allowed yet",
-    pool: "Default pool",
-    poolNote: "A new team from this series' snapshots starts with this pool; its owner can change it.",
-    moves: "Moves",
-    movesNote: "Which of a snapshot Pokémon's moves its team may pick: known only, or with its learnset up to its level, up to Lv 50 or at any level, and its bag TMs.",
+    pool: "Pokémon available when building a team",
+    poolNote: "A new team from this series starts with them; its owner can change them. They follow the format, the game's generation on its card at Games and, in a series with settings, the highest base stat total.",
+    fixed: "Fixed since the series started.",
+    showdownFixed: "Fixed since the series started.",
+    showdownSaved: "Saved with the series' Save; fixed once it starts.",
+    noSettings: "This series holds no settings. A series whose game the package plays holds series 2's settings from the save that gives it that game.",
+    settingsComing: "Saving with this game gives the series series 2's settings, as version 1.",
+    settingsGoing: "Saving with this game drops the series' settings: only a game the package plays holds them.",
     saveAndStart: "Save and start",
     beforeStart: "Before it starts",
     running: "Running",
@@ -85,8 +88,8 @@ const t = messages({
     checklist: "Checklist",
     done: "Done",
     missing: "Missing",
-    runningNote: "Players, milestones and rules can still change. The game, scene, Showdown format and pool stay as they started.",
-    finishedNote: "Only the rules can still change.",
+    runningNote: "Players, milestones, settings and rules can still change. The game, scene, Showdown format and who sees it stay as they started.",
+    finishedNote: "Only the rules and the settings can still change.",
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
     startNote: "Starting saves first, then opens the series to its players. Only one series runs at a time.",
@@ -150,10 +153,14 @@ const t = messages({
     deathsOf: "Muertes, para marcar una como que no cuenta:",
     of: (picked: number, all: number) => `${picked} de ${all}`,
     nobodyAllowed: "Aún no hay nadie admitido",
-    pool: "Reserva por defecto",
-    poolNote: "Un equipo nuevo con capturas de esta serie empieza con esta reserva; su dueño puede cambiarla.",
-    moves: "Movimientos",
-    movesNote: "Qué movimientos de un Pokémon de una captura puede elegir su equipo: solo los que conoce, o también su lista de aprendizaje hasta su nivel, hasta el Nv. 50 o a cualquier nivel, y las MT de su mochila.",
+    pool: "Pokémon disponibles al crear un equipo",
+    poolNote: "Un equipo nuevo de esta serie empieza con ellos; su dueño puede cambiarlos. Siguen el formato, la generación del juego en su tarjeta de Juegos y, en una serie con ajustes, el total de estadísticas base máximo.",
+    fixed: "Fijos desde que empezó la serie.",
+    showdownFixed: "Fijo desde que empezó la serie.",
+    showdownSaved: "Se guarda con Guardar de la serie; queda fijo al empezar.",
+    noSettings: "Esta serie no tiene ajustes. Una serie cuyo juego usa el paquete tiene los ajustes de la serie 2 desde que se guarda con ese juego.",
+    settingsComing: "Guardar con este juego le da a la serie los ajustes de la serie 2, como versión 1.",
+    settingsGoing: "Guardar con este juego le quita a la serie sus ajustes: solo los tiene un juego que usa el paquete.",
     saveAndStart: "Guardar y empezar",
     beforeStart: "Antes de empezar",
     running: "En curso",
@@ -161,8 +168,8 @@ const t = messages({
     checklist: "Lista de comprobación",
     done: "Hecho",
     missing: "Falta",
-    runningNote: "Los jugadores, los hitos y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown y la reserva se quedan como empezaron.",
-    finishedNote: "Solo las reglas pueden cambiar aún.",
+    runningNote: "Los jugadores, los hitos, los ajustes y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown y quién la ve se quedan como empezaron.",
+    finishedNote: "Solo las reglas y los ajustes pueden cambiar aún.",
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
     startNote: "Empezar primero guarda y luego abre la serie a sus jugadores. Solo puede haber una serie en curso a la vez.",
@@ -232,7 +239,6 @@ function draftOf(series: AdminSeries): Draft {
     siteSpends: series.siteSpends,
     rules: series.rules,
     rulesEs: series.rulesEs,
-    pool: series.pool,
     hidden: series.hidden,
     playerIds: series.playerIds,
     milestones: series.milestones,
@@ -288,7 +294,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState<"delete" | "finish" | null>(null);
-  const [roundGyms, setRoundGyms] = useState<number[] | null>(settings.held?.settings.roundGyms ?? null);
+  const [held, setHeld] = useState<AdminSettings>(settings);
+  const [settingsKey, setSettingsKey] = useState(0);
 
   const editable = series.state === "draft";
   const running = series.state === "running";
@@ -299,6 +306,11 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   };
   const chosen = games.find((g) => g.id === draft.gameId);
   const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
+  const packaged = chosen !== undefined && playsPackage(chosen.baseBuild, chosen.release !== null);
+  const governing = editable ? (packaged ? (held.held?.settings ?? DEFAULT_SETTINGS) : null) : (held.held?.settings ?? null);
+  const catchMax = governing?.catchMax ?? null;
+  const roundGyms = governing?.roundGyms ?? null;
+  const pool = seriesPoolOf({ format: draft.showdownFormat, gameGen: chosen?.poolGen ?? null, catchMax });
   const deletable = editable || series.hidden;
   const ready = checklist.every((item) => item.done);
 
@@ -312,6 +324,11 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
         setSeries(updated);
         setDraft(draftOf(updated));
         setSaved(true);
+        const next = await api(`/admin/series/${series.id}/settings`, adminSettings).catch(() => null);
+        if (next && next.held?.version !== held.held?.version) {
+          setHeld(next);
+          setSettingsKey((k) => k + 1);
+        }
       }
     } catch (caught) {
       setError(message(caught));
@@ -361,9 +378,12 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
           <section aria-labelledby="series-details" className={sectionClass}>
-            <h2 id="series-details" className={headingClass}>
-              {t.series}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id="series-details" className={headingClass}>
+                {t.series}
+              </h2>
+              {!editable && <span className="text-[0.8125rem] text-muted-foreground">{t.fixed}</span>}
+            </div>
             <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3.5">
               <div className={formLabelClass}>
                 {t.number}
@@ -416,6 +436,18 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                     <span className="text-[0.8125rem] text-muted-foreground">{t.spendNotes[spendMode(draft)]}</span>
                   </>
                 )}
+                <span id="seen-by-label" className="mt-2 font-heading text-xl text-muted-foreground">
+                  {t.seenBy}
+                </span>
+                <Segmented
+                  labelledBy="seen-by-label"
+                  size="lg"
+                  options={SEEN_BY.map((seen) => ({ value: seen, label: t.seenByOptions[seen], disabled: !editable && (seen === "hidden") !== draft.hidden }))}
+                  value={draft.hidden ? "hidden" : "everyone"}
+                  onChange={(seen) => editable && change({ hidden: seen === "hidden" })}
+                  className="self-stretch sm:self-start"
+                />
+                <span className="text-[0.8125rem] text-muted-foreground">{t.seenByNotes[draft.hidden ? "hidden" : "everyone"]}</span>
               </div>
               <div className="flex flex-col gap-1.5">
                 <span id="scene-label" className="font-heading text-xl text-muted-foreground">
@@ -443,34 +475,6 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                     </button>
                   ))}
                 </div>
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <span id="showdown-label" className="font-heading text-xl text-muted-foreground">
-                  {t.showdown}
-                </span>
-                <Segmented
-                  labelledBy="showdown-label"
-                  size="lg"
-                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
-                  value={draft.showdownFormat}
-                  onChange={(showdownFormat) => editable && change({ showdownFormat })}
-                  className="self-stretch sm:self-start"
-                />
-                <span className="text-[0.8125rem] text-muted-foreground">{t.showdownNote(showdownPreset(draft.showdownFormat, "closed"))}</span>
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <span id="seen-by-label" className="font-heading text-xl text-muted-foreground">
-                  {t.seenBy}
-                </span>
-                <Segmented
-                  labelledBy="seen-by-label"
-                  size="lg"
-                  options={SEEN_BY.map((seen) => ({ value: seen, label: t.seenByOptions[seen], disabled: !editable && (seen === "hidden") !== draft.hidden }))}
-                  value={draft.hidden ? "hidden" : "everyone"}
-                  onChange={(seen) => editable && change({ hidden: seen === "hidden" })}
-                  className="self-stretch sm:self-start"
-                />
-                <span className="text-[0.8125rem] text-muted-foreground">{t.seenByNotes[draft.hidden ? "hidden" : "everyone"]}</span>
               </div>
             </div>
           </section>
@@ -547,37 +551,55 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             )}
           </section>
 
+          <KeysEditor key={series.playerIds.join()} seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
+
           <Milestones milestones={draft.milestones} roundGyms={roundGyms} locked={finished} onChange={(milestones) => change({ milestones })} />
 
-          <section aria-labelledby="series-pool" className={sectionClass}>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 id="series-pool" className={headingClass}>
-                {t.pool}
-              </h2>
-              <span className="text-[0.8125rem] text-muted-foreground">{t.poolNote}</span>
-            </div>
-            <PoolBar filters={draft.pool} onChange={editable ? (pool) => change({ pool }) : undefined} />
-            <div className="flex flex-col gap-1.5">
-              <span id="moves-label" className="font-heading text-xl text-muted-foreground">
-                {t.moves}
-              </span>
-              <Segmented
-                labelledBy="moves-label"
-                size="lg"
-                options={MOVE_RULES.map((rule) => ({ value: rule, label: MOVE_RULE_LABELS[rule], disabled: !editable && rule !== draft.pool.moves }))}
-                value={draft.pool.moves}
-                onChange={(moves) => editable && change({ pool: { ...draft.pool, moves } })}
-                className="self-stretch sm:self-start"
-              />
-              <span className="text-[0.8125rem] text-muted-foreground">{t.movesNote}</span>
-            </div>
-          </section>
-
-          <SettingsEditor seriesId={series.id} first={settings} sectionClass={sectionClass} headingClass={headingClass} onHeld={(held) => setRoundGyms(held.held?.settings.roundGyms ?? null)} />
+          <SettingsEditor
+            key={settingsKey}
+            seriesId={series.id}
+            first={held}
+            sectionClass={sectionClass}
+            headingClass={headingClass}
+            absentNote={editable && packaged ? t.settingsComing : t.noSettings}
+            notice={editable && !packaged && held.held ? t.settingsGoing : null}
+            onHeld={setHeld}
+            showdown={
+              <div className="flex flex-col gap-1.5">
+                <span id="showdown-label" className="font-heading text-xl text-muted-foreground">
+                  {t.showdown}
+                </span>
+                <Segmented
+                  labelledBy="showdown-label"
+                  size="lg"
+                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
+                  value={draft.showdownFormat}
+                  onChange={(showdownFormat) => editable && change({ showdownFormat })}
+                  className="self-start max-sm:hidden"
+                />
+                <SelectField
+                  label={t.showdown}
+                  disabled={!editable}
+                  value={draft.showdownFormat}
+                  onChange={(value) => change({ showdownFormat: value as SeriesInput["showdownFormat"] })}
+                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format] }))}
+                  className="min-h-11.5 w-full justify-between sm:hidden"
+                />
+                <span className="text-[0.8125rem] text-muted-foreground">
+                  {t.showdownNote(showdownPreset(draft.showdownFormat, "closed"))} {editable ? t.showdownSaved : t.showdownFixed}
+                </span>
+              </div>
+            }
+            pool={
+              <div className="flex flex-col gap-1">
+                <span className="text-[0.9375rem] font-bold text-subtle">{t.pool}</span>
+                <span className="font-heading text-xl text-white">{poolLabel(pool)}</span>
+                <span className="text-[0.8125rem] text-muted-foreground">{t.poolNote}</span>
+              </div>
+            }
+          />
 
           <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
-
-          <KeysEditor key={series.playerIds.join()} seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
 
           <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} others={others} onChange={change} />
         </div>

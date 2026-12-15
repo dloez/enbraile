@@ -4,7 +4,7 @@ import { type AnySQLiteColumn, check, customType, foreignKey, index, integer, pr
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
-import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
+import { DEFAULT_FREE_POOL, DEFAULT_POOL, DEFAULT_POOL_GEN, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
 import type { ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
@@ -88,6 +88,7 @@ export const game = sqliteTable("game", {
   itemMaps: json<ItemMap[]>("item_maps"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
+  poolGen: integer("pool_gen").notNull().default(DEFAULT_POOL_GEN),
   releaseKey: text("release_key"),
   releaseName: text("release_name"),
   releaseSize: integer("release_size"),
@@ -110,7 +111,6 @@ export const series = sqliteTable(
     minPackageVersion: integer("min_package_version"),
     rules: text("rules").notNull().default(""),
     rulesEs: text("rules_es").notNull().default(""),
-    pool: json<TeamPool>("pool").notNull().default(DEFAULT_POOL),
     state: text("state", { enum: SERIES_STATES }).notNull().default("draft"),
     hidden: flag("hidden").notNull().default(false),
     startedAt: stamp("started_at"),

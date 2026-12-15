@@ -3,6 +3,7 @@ import { AdminNav } from "@/components/admin-nav";
 import { buttonClass, formFieldClass, formLabelClass } from "@/components/controls";
 import { adminPage, AdminGamesFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
+import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { formatSize, joinedOn } from "@/lib/admin-format";
@@ -10,6 +11,7 @@ import { sendFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import { downloadLink, game, gameCosts, gameList, MAX_COST, type Game } from "../../shared/games";
 import { locale, messages } from "../../shared/i18n";
+import { type PoolGen, POOL_GENS } from "../../shared/pool";
 import { type AdminSeries, adminSeriesList } from "../../shared/series";
 
 const t = messages({
@@ -53,6 +55,11 @@ const t = messages({
     uploadRelease: "Upload release",
     replaceRelease: "Replace release",
     uploadReleaseOf: (name: string) => `Upload the package release of ${name}`,
+    poolOf: (name: string) => `Pokémon of ${name}`,
+    pool: "Pokémon of the game",
+    poolGen: "Species and moves up to",
+    gen: (n: number) => `Gen ${n}`,
+    poolNote: "The newest generation the game's species and moves come from: the team builder offers Pokémon and moves up to it in a series on this game, never past its Showdown format's.",
     costsNote: (max: string) =>
       `What the team builder charges a snapshot's Pokémon for a new ability and for a new nature, a mint of that nature from the bag first. 0 to 99 Mini Setas, 0 to ${max} money.`,
   },
@@ -96,6 +103,11 @@ const t = messages({
     uploadRelease: "Subir release",
     replaceRelease: "Cambiar release",
     uploadReleaseOf: (name: string) => `Subir la release del paquete de ${name}`,
+    poolOf: (name: string) => `Pokémon de ${name}`,
+    pool: "Pokémon del juego",
+    poolGen: "Especies y movimientos hasta",
+    gen: (n: number) => `Gen ${n}`,
+    poolNote: "La generación más reciente de la que vienen las especies y los movimientos del juego: el constructor de equipos ofrece Pokémon y movimientos hasta ella en una serie de este juego, nunca más allá de la de su formato de Showdown.",
     costsNote: (max: string) =>
       `Lo que cobra el constructor de equipos a un Pokémon de una captura por una habilidad nueva y por una naturaleza nueva, antes una menta de esa naturaleza de la mochila. De 0 a 99 Mini Setas, de 0 a ${max} de dinero.`,
   },
@@ -315,6 +327,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
         <ReleaseBox game={current} baseBuild={current.baseBuild} uploading={uploading} onUpload={(file) => void upload(file, `/games/${current.id}/release`)} />
       )}
       <CostsForm game={current} onChange={onChange} />
+      <PoolGenForm game={current} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-2.5">
         <label
           className={cn(
@@ -459,6 +472,51 @@ function CostsForm({ game: current, onChange }: { game: Game; onChange: (updated
       <p className="m-0 text-[0.8125rem] text-muted-foreground">
         {t.costsNote(MAX_COST.toLocaleString(locale))}
       </p>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function PoolGenForm({ game: current, onChange }: { game: Game; onChange: (updated: Game) => void }) {
+  const [gen, setGen] = useState<PoolGen>(current.poolGen);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api(`/games/${current.id}/pool`, game, { method: "PUT", body: { poolGen: gen } }));
+    } catch (caught) {
+      setError(message(caught));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={submit} aria-label={t.poolOf(current.name)} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
+      <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.pool}</h3>
+      <div className="flex flex-wrap items-end gap-2.5">
+        <div className={cn(formLabelClass, "flex-[1_1_9rem]")}>
+          {t.poolGen}
+          <SelectField
+            label={t.poolGen}
+            value={String(gen)}
+            onChange={(value) => setGen(Number(value) as PoolGen)}
+            options={POOL_GENS.map((n) => ({ value: String(n), label: t.gen(n) }))}
+            className="min-h-11.5 w-full justify-between"
+          />
+        </div>
+        <button type="submit" disabled={busy || gen === current.poolGen} className={cn(buttonClass, "min-h-11.5 px-4.5")}>
+          {t.save}
+        </button>
+      </div>
+      <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.poolNote}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-destructive">
           {error}

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { CUP_TEAM_SIZE, type CupMatch, GAMES_TO_WIN, cupDraw, type CupProblem, cupProblem, type LeagueMode } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { type Reader, type Tx, write } from "./db.js";
+import { seriesPool } from "./series-pool.js";
 import { insertTeam } from "./teams.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
 
@@ -107,7 +108,7 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
   if (stale.length > 0) tx.delete(team).where(inArray(team.id, stale.map((one) => one.id))).run();
   const sheets = tournamentSheets(tx, seriesId);
   if (sheets.size === 0) return;
-  const row = tx.select({ pool: series.pool, number: series.number }).from(series).where(eq(series.id, seriesId)).get();
+  const row = tx.select({ number: series.number }).from(series).where(eq(series.id, seriesId)).get();
   for (const owner of entrants) {
     const sheet = sheets.get(owner);
     if (!sheet) continue;
@@ -122,7 +123,7 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
       name: `Series ${row!.number} cup`,
       anyPokemon: false,
       slots: emptySlots(CUP_TEAM_SIZE),
-      pool: row!.pool,
+      pool: seriesPool(tx, seriesId),
       sources: [sheet],
       cupId: held.id,
     });

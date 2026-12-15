@@ -19,7 +19,7 @@ export const runStretch = z.object({ points: z.number(), deaths: z.int(), traine
 export const runPoints = z.object({
   total: z.number(),
   deaths: z.int(),
-  limitReached: z.boolean(),
+  thresholdReached: z.boolean(),
   stretches: z.array(runStretch),
   league: z.object({ points: z.number(), firstBlock: z.int(), secondBlock: z.int(), deaths: z.int() }).nullable(),
 });
@@ -58,7 +58,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   const bosses = new Set(settings.miniBosses);
   const beaten = new Set<string>();
   const bossesBeaten = new Set<string>();
-  const limit = settings.deathLimit;
+  const threshold = settings.deathThreshold;
   let open = 0;
   let inLeague = false;
   let deaths = 0;
@@ -66,7 +66,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   let firstTry = new Set<number>();
   let secondTry = new Set<number>();
 
-  const deathCost = (under: number) => (limit === 0 || deaths <= limit ? under : hundredths(settings.deathAfterLimit));
+  const deathCost = (under: number) => (threshold === 0 || deaths <= threshold ? under : hundredths(settings.deathAfterThreshold));
   const nextIsLeagueFight = (from: number) => {
     for (let index = from + 1; index < ordered.length; index++) {
       const kind = ordered[index]!.event.kind;
@@ -153,12 +153,12 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   });
   const won = league.firstBlock + (league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0);
   const leagueH = inLeague ? Math.round((hundredths(settings.leagueBestTry) * won) / LEAGUE_FIGHTS) - league.cost : 0;
-  const limitReached = limit > 0 && deaths >= limit;
-  const total = closed.reduce((sum, { h }) => sum + h, 0) + leagueH - (limitReached ? hundredths(settings.deathLimitPenalty) : 0);
+  const thresholdReached = threshold > 0 && deaths >= threshold;
+  const total = closed.reduce((sum, { h }) => sum + h, 0) + leagueH - (thresholdReached ? hundredths(settings.deathThresholdPenalty) : 0);
   return {
     total: points(total),
     deaths,
-    limitReached,
+    thresholdReached,
     stretches: closed.map(({ h, stretch }) => ({ points: points(h), deaths: stretch.deaths, trainers: stretch.trainers, miniBosses: stretch.miniBosses, blackouts: stretch.blackouts })),
     league: inLeague ? { points: points(leagueH), firstBlock: league.firstBlock, secondBlock: league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0, deaths: league.deaths } : null,
   };

@@ -25,7 +25,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 - **Fainted means dead (package).** Nothing revives a fainted Pokémon in play.
 - **An admin may revive a Pokémon to settle a case,** such as a total wipe or a death the rules did not mean. The admin picks one of the player's fallen Pokémon on the site; the game takes the revive at its next connection and brings the Pokémon back at full health with "Un admin ha revivido a <nombre>." once the player is on the map and out of battle (package), and the feed shows it as an admin change. A revive does not take the death off the count: that is the site's separate correction, below.
-- **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a limit, 30 for now; reaching it weighs heavily on the player's points ([Points](#points)) but never stops the run.
+- **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a threshold, 30 for now: reaching it costs points once and makes each later death cost more ([Points](#points)), but never stops the run.
 - **The site keeps the death count,** from the deaths the game reports, never from the counter the game keeps. An admin who finds a death that should not count marks it as not counting on the site, which takes it off the player's count and points and shows the correction in the feed; nothing is sent to the game, and the admin can undo it.
 - **Only the first encounter on each map counts (package),** from the first Poké Ball the player gets, as in series 1. A wild battle fled, won or lost uses the map as a catch does, and Poké Balls are then refused there. Gifts, shinies and duplicates leave the map's encounter unused: a duplicate (a Pokémon whose evolutionary family the player already owns) means catching the next one. A shiny may still be caught on a used map.
 - **A legendary is a Pokémon like any other (package).** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
@@ -134,7 +134,7 @@ The run is played in 13 stretches, each closed by a milestone: the 12 gyms, then
 
 For each stretch closed:
 
-- **10 points,** minus **1 per death** in that stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death limit).
+- **10 points,** minus **1 per death** in that stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death threshold).
 - **0.05 points per story trainer beaten,** each trainer once; gym leaders, rematches and the Pokémon League are not story trainers here. The ten Élite Azoth grunts of El Arma Definitiva's dungeon, fought before the League, are story trainers.
 - **1 more point per mini-boss beaten,** from the series' mini-boss list.
 - **3 points off per blackout,** on top of its deaths.
@@ -144,9 +144,9 @@ The Pokémon League:
 - **20 points for the best try,** split evenly over its 8 combats (2.5 each).
 - **1 point off per death in it,** counting at most 8 over all tries. A lost try costs only its deaths, never a blackout.
 
-The death limit:
+The death threshold:
 
-- **Reaching 30 deaths costs 35 points once.** Each counted death after it costs 2 instead of 1.
+- **Reaching 30 deaths costs 35 points once.** Each counted death after it costs 2 instead of 1. The threshold is not a limit: the run goes on past it.
 
 ### The Battles' Points
 
@@ -176,7 +176,7 @@ The weights come from the simulation of 2026-12-11 ([Competition Format → Deci
 
 ## Settings
 
-Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death limit, a list for the round gyms), and the game pulls it. The settings are the death limit; the base-stat-total windows by badges, the 600 line, the 550 line and the 2 strong Pokémon per team; a level cap per gym, by default its leader's highest level, which an unset cap also means; the shiny rates and their rise (base 164, rise 55 per gym, at most 328, eggs 655, rising 219 per egg up to 1,310, each in 65,536, the two rises' switches, the bonus egg's switch and the cap of 6); Mega Evolution's switch, one Mega per battle, the one stone bought at the Pokémon League and the roll of the placed stones; the gym rewards on offer and the gym the Mega Stone reward starts at, 7; what the marts never sell and which recipes and prizes are removed, by the kinds named above, and one of each competitive item; the gyms that open a round, the battles' level and whether the site's damage calc and matchups grid stay off a rival's team or PC; and every weight of the points formula, with the mini-boss list. Each setting reaches a running game, except the roll of the placed stones, which applies to new games only; the calc's switch is the site's alone. Every change is a new version of the whole set, which the game fetches; the site keeps each version with who changed it and when ([The pkmn Site → Series](../../../site/explanation/site.md#series)). An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
+Every number and switch of these rules is a series setting, held by the site as data: admins edit it there, the series page shows each setting as what it is (a check for Mega Evolution, a number for the death threshold, a list for the round gyms), and the game pulls it. The settings are the death threshold; the base-stat-total windows by badges, the 600 line, the 550 line and the 2 strong Pokémon per team; a level cap per gym, by default its leader's highest level, which an unset cap also means; the shiny rates and their rise (base 164, rise 55 per gym, at most 328, eggs 655, rising 219 per egg up to 1,310, each in 65,536, the two rises' switches, the bonus egg's switch and the cap of 6); Mega Evolution's switch, one Mega per battle, the one stone bought at the Pokémon League and the roll of the placed stones; the gym rewards on offer and the gym the Mega Stone reward starts at, 7; what the marts never sell and which recipes and prizes are removed, by the kinds named above, and one of each competitive item; the gyms that open a round, the battles' level and whether the site's damage calc and matchups grid stay off a rival's team or PC; and every weight of the points formula, with the mini-boss list. Each setting reaches a running game, except the roll of the placed stones, which applies to new games only; the calc's switch is the site's alone. Every change is a new version of the whole set, which the game fetches; the site keeps each version with who changed it and when ([The pkmn Site → Series](../../../site/explanation/site.md#series)). An admin may change one during the series; the change is recorded in [Competition Format → Decisions](../explanation/competition-format.md#decisions).
 
 ## Open
 

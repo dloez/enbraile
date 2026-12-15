@@ -1,14 +1,17 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
+import { playsPackage } from "../../shared/games.js";
+import { DEFAULT_SETTINGS } from "../../shared/series-settings.js";
 import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput, settledMarks } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
-import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
+import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, seriesSettings, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
 import { heldOf } from "./settings.js";
 import { deleteHiddenSeries } from "./hidden-delete.js";
 import { says } from "./i18n.js";
+import { readerOf } from "./reader.js";
 
 const FINISHED_REASON = "series finished";
 
@@ -112,14 +115,14 @@ adminSeries.put("/:id", async (c) => {
   if (row.state !== "draft") return c.json({ error: t(c).draftEdited }, 409);
   const sent = await body(c.req.raw, seriesInput);
   if (!sent) return c.json({ error: t(c).fillAll }, 400);
-  const input = { ...sent, milestones: settledMarks(sent.milestones, (await heldOf(row.id))?.settings.roundGyms ?? null) };
+  const [chosen] = sent.gameId ? await db.select({ baseBuild: game.baseBuild, releaseKey: game.releaseKey }).from(game).where(eq(game.id, sent.gameId)) : [];
+  if (sent.gameId && !chosen) return c.json({ error: t(c).noGame }, 400);
+  const packaged = chosen !== undefined && playsPackage(chosen.baseBuild, chosen.releaseKey !== null);
+  const input = { ...sent, milestones: settledMarks(sent.milestones, packaged ? DEFAULT_SETTINGS.roundGyms : null) };
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);
-  if (input.gameId) {
-    const [found] = await db.select({ id: game.id }).from(game).where(eq(game.id, input.gameId));
-    if (!found) return c.json({ error: t(c).noGame }, 400);
-  }
+  const reader = await readerOf(c.req.raw);
   const playerIds = [...new Set(input.playerIds)];
   if (!(await allAllowed(playerIds))) return c.json({ error: t(c).allowlist }, 400);
   try {
@@ -136,7 +139,6 @@ adminSeries.put("/:id", async (c) => {
           siteSpends: input.siteSpends,
           rules: input.rules,
           rulesEs: input.rulesEs,
-          pool: input.pool,
           hidden: input.hidden,
         })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
@@ -145,10 +147,16 @@ adminSeries.put("/:id", async (c) => {
       if (!saved) return undefined;
       tx.delete(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id)).run();
       if (playerIds.length > 0) tx.insert(seriesPlayer).values(playerIds.map((userId) => ({ seriesId: row.id, userId }))).run();
+      const held = packaged
+        ? tx.select({ settings: seriesSettings.settings }).from(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).orderBy(desc(seriesSettings.version)).limit(1).get()
+        : undefined;
+      if (!packaged) tx.delete(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).run();
+      else if (!held) tx.insert(seriesSettings).values({ seriesId: row.id, version: 1, settings: DEFAULT_SETTINGS, changedBy: reader?.id ?? null }).run();
+      const marked = settledMarks(sent.milestones, packaged ? (held?.settings ?? DEFAULT_SETTINGS).roundGyms : null);
       tx.delete(milestone).where(eq(milestone.seriesId, row.id)).run();
-      if (input.milestones.length > 0) {
+      if (marked.length > 0) {
         tx.insert(milestone)
-          .values(input.milestones.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })))
+          .values(marked.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })))
           .run();
       }
       return saved;

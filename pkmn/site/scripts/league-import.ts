@@ -3,6 +3,7 @@ import { toID } from "@pkmn/dex";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as z from "zod";
 import { client, db, write } from "../api/_lib/db.js";
+import { seriesPool } from "../api/_lib/series-pool.js";
 import { importMatch } from "../api/_lib/match.js";
 import { leagueRound, leagueTry, milestone, save, series, seriesPlayer, team, user } from "../api/_lib/schema.js";
 import { insertTeam } from "../api/_lib/teams.js";
@@ -179,7 +180,7 @@ async function main() {
 
   const siteId = production ? await mappedAccounts(data.players) : await testAccounts(data.players);
 
-  const [target] = await db.select({ id: series.id, name: series.name, pool: series.pool }).from(series).where(eq(series.number, seriesNumber));
+  const [target] = await db.select({ id: series.id, name: series.name }).from(series).where(eq(series.number, seriesNumber));
   if (!target) throw new Error(`No series ${seriesNumber}`);
   const rounds = await db
     .select({ id: milestone.id, name: milestone.name })
@@ -279,7 +280,7 @@ async function main() {
                     name: `${rounds[day.n - 1]!.name} team`,
                     anyPokemon: true,
                     slots: built.slots,
-                    pool: target.pool,
+                    pool: seriesPool(db, target.id),
                     sources: [],
                     matchId: match.id,
                     locked: { at: built.at, by: null },
@@ -329,7 +330,7 @@ async function main() {
           name: `Pokémon League try ${one.try_number}`,
           anyPokemon: true,
           slots: read.slots,
-          pool: target.pool,
+          pool: seriesPool(db, target.id),
           sources: [],
           locked: { at: new Date(one.at), by: null },
           private: false,

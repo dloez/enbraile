@@ -141,6 +141,20 @@
       "when": 1797329391876,
       "tag": "0019_drop-needs-save",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797332069552,
+      "tag": "0020_game-pool-gen",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797332076456,
+      "tag": "0021_death-threshold",
+      "breakpoints": true
     }
   ]
 }

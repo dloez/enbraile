@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { messages } from "./i18n.js";
+import { type ShowdownFormat } from "./showdown.js";
 
 const t = messages({
   en: {
@@ -38,6 +39,14 @@ export const MAX_BST = 800;
 
 const poolGen = z.literal(POOL_GENS);
 
+export type PoolGen = (typeof POOL_GENS)[number];
+
+export const DEFAULT_POOL_GEN: PoolGen = 9;
+
+export const gamePool = z.object({ poolGen });
+
+export const FORMAT_GENS: Readonly<Record<ShowdownFormat, PoolGen>> = { gen9: 9, gen7Doubles: 7 };
+
 export const MOVE_RULES = ["known", "level", "fifty", "any"] as const;
 
 export type MoveRule = (typeof MOVE_RULES)[number];
@@ -58,6 +67,15 @@ export const teamPool = z.object({
 export type TeamPool = z.infer<typeof teamPool>;
 
 export const DEFAULT_POOL: TeamPool = { gen: 9, speciesGen: 5, movesGen: 5, noLegendary: false, noMythical: false, fullyEvolved: true, maxBst: MAX_BST, moves: "any" };
+
+export type PoolSources = { format: ShowdownFormat; gameGen: PoolGen | null; catchMax: number | null };
+
+export function seriesPoolOf({ format, gameGen, catchMax }: PoolSources): TeamPool {
+  const gen = FORMAT_GENS[format];
+  const upTo = Math.min(gameGen ?? gen, gen) as PoolGen;
+  const maxBst = Math.min(Math.max(catchMax ?? MAX_BST, MIN_BST), MAX_BST);
+  return { gen, speciesGen: upTo, movesGen: upTo, noLegendary: false, noMythical: false, fullyEvolved: true, maxBst, moves: "any" };
+}
 
 export const freePool = z.object({
   speciesGen: poolGen,

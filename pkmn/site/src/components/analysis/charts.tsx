@@ -8,7 +8,7 @@ import { messages } from "../../../shared/i18n";
 const t = messages({
   en: {
     map: "Archetype map",
-    mapAside: "bulk × offense percentile in the pool",
+    mapAside: "bulk × offense percentile among available Pokémon",
     mapLabel: "Team members, team average and archetype prototypes on bulk and offense percentiles",
     point: (who: string, bulk: number, offense: number, speed: number) => `${who}: bulk ${bulk}, offense ${offense}, speed ${speed}`,
     average: "Team average",
@@ -16,14 +16,14 @@ const t = messages({
     offense: "Offense →",
     median: "Median",
     p75: "75th percentile",
-    fastest: "Fastest in pool",
+    fastest: "Fastest available",
     speed: "Speed",
     speedAside: "final Speed",
-    benchmarks: (level: number) => `Pool benchmarks at level ${level}, 252 Spe, neutral nature`,
+    benchmarks: (level: number) => `Available Pokémon benchmarks at level ${level}, 252 Spe, neutral nature`,
   },
   es: {
     map: "Mapa de arquetipos",
-    mapAside: "percentil de aguante × ofensiva en la reserva",
+    mapAside: "percentil de aguante × ofensiva entre los Pokémon disponibles",
     mapLabel: "Miembros del equipo, media del equipo y prototipos de arquetipo según sus percentiles de aguante y ofensiva",
     point: (who: string, bulk: number, offense: number, speed: number) => `${who}: aguante ${bulk}, ofensiva ${offense}, velocidad ${speed}`,
     average: "Media del equipo",
@@ -31,10 +31,10 @@ const t = messages({
     offense: "Ofensiva →",
     median: "Mediana",
     p75: "Percentil 75",
-    fastest: "Más rápido de la reserva",
+    fastest: "Más rápido de los disponibles",
     speed: "Velocidad",
     speedAside: "Velocidad final",
-    benchmarks: (level: number) => `Referencias de la reserva a nivel ${level}, 252 Vel, naturaleza neutra`,
+    benchmarks: (level: number) => `Referencias de los Pokémon disponibles a nivel ${level}, 252 Vel, naturaleza neutra`,
   },
 });
 

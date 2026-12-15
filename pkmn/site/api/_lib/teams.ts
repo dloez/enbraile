@@ -31,6 +31,7 @@ import { fightPocketsOf } from "../../shared/items.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
+import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { hiddenPairs, leagueTeam, mainRunning, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
@@ -406,17 +407,17 @@ async function latestSnapshot(userId: string): Promise<string | undefined> {
   return row?.id;
 }
 
-async function seriesPool(sources: readonly string[]): Promise<TeamPool> {
+async function newTeamPool(sources: readonly string[]): Promise<TeamPool> {
   const [first] = sources;
   const [row] = first
     ? await db
-        .select({ pool: series.pool })
+        .select({ id: series.id })
         .from(snapshot)
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .innerJoin(series, eq(series.id, save.seriesId))
         .where(eq(snapshot.id, first))
-    : await db.select({ pool: series.pool }).from(series).where(mainRunning());
-  return row?.pool ?? DEFAULT_POOL;
+    : await db.select({ id: series.id }).from(series).where(mainRunning());
+  return row ? seriesPool(db, row.id) : DEFAULT_POOL;
 }
 
 async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<boolean> {
@@ -767,7 +768,7 @@ teams.post("/", async (c) => {
   const slots = input.slots ?? emptySlots();
   if (!backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
   const names = await db.select({ name: team.name }).from(team).where(eq(team.ownerId, reader.id));
-  const pool = input.pool ?? (await seriesPool(sources));
+  const pool = input.pool ?? (await newTeamPool(sources));
   const id = crypto.randomUUID();
   write((tx) => insertTeam(tx, { id, ownerId: reader.id, name: input.name ?? nextTeamName(names.map((n) => n.name), t(c).team), anyPokemon, slots, pool, freePool: input.freePool, sources }));
   return c.json({ id });

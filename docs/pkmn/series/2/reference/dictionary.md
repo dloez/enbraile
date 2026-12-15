@@ -4,7 +4,8 @@ Terms of series 2 that are new or mean something different from [series 1's](../
 
 | Term | Definition | Also Known As |
 |------|-----------|---------------|
-| Death Counter | The count of a player's fainted Pokémon over the whole run; it never resets. Reaching its limit (30 for now) weighs heavily on the points but does not end the run | Contador de muertes |
+| Death Counter | The count of a player's fainted Pokémon over the whole run; it never resets. Reaching its threshold (30 for now) costs points once and makes each later death cost more, but does not end the run | Contador de muertes |
+| Death Threshold | The count of deaths, 30 for now, whose reaching costs points once and past which each death costs more; not a limit, since the run goes on ([Rules → The Run's Points](rules.md#the-runs-points)) | Umbral de muertes |
 | Strong Pokémon | A Pokémon of 550 to 600 base stat total in its current form; a team holds at most two | Poke tocho |
 | Egg+ | The gym reward egg: its Pokémon is drawn, when the reward is chosen, from the base-stat-total range that gym's badge newly unlocked, with no species the player owns | Huevo+ |
 | Normal Egg | Any egg that is not an Egg+, hatching a Pokémon of the current window | |

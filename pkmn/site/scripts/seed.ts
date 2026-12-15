@@ -17,7 +17,7 @@ import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { cup, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
-import { DEFAULT_POOL } from "../shared/pool.js";
+import { seriesPool } from "../api/_lib/series-pool.js";
 import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import { type MilestoneMark, settledMarks } from "../shared/series.js";
@@ -316,6 +316,7 @@ async function seedTheGame() {
     fileName: seedGame.fileName,
     fileSize: zip.length,
     uploadedAt: new Date(),
+    poolGen: 5,
   });
   await refreshItemIcons(id, key, null);
 }
@@ -361,6 +362,7 @@ async function seedTheZGame(): Promise<string | null> {
     releaseSize: release.length,
     releaseUploadedAt: now,
     releaseManifest: manifest,
+    poolGen: 7,
   });
   await refreshItemMaps(id, baseKey, seedZGame.build);
   return `the game ${seedZGame.name} with a stand-in base of build ${seedZGame.build} and a stand-in package release over it`;
@@ -384,7 +386,6 @@ async function seedTheSeries() {
       ingestion: "manual",
       siteSpends: false,
       rules,
-      pool: DEFAULT_POOL,
       state: "running",
       startedAt: new Date(),
     }).run();
@@ -467,7 +468,7 @@ async function seedTheEarlierSnapshot(seriesId: string, userId: string, laterId:
 }
 
 async function seedTheTeam(): Promise<string | null> {
-  const [row] = await db.select({ id: series.id, pool: series.pool }).from(series).where(eq(series.number, seedSeries.number));
+  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, seedSeries.number));
   const [player] = rowsOf([seedSnapshot.player]);
   if (!row || !player) throw new Error(`${seedSeries.name} or ${seedSnapshot.player} is missing`);
   const [made] = await db.select({ id: team.id }).from(team).where(eq(team.ownerId, player.id));
@@ -504,7 +505,7 @@ async function seedTheTeam(): Promise<string | null> {
   });
   const id = crypto.randomUUID();
   write((tx) => {
-    tx.insert(team).values({ id, ownerId: player.id, name: seedTeam.name, slots, pool: row.pool }).run();
+    tx.insert(team).values({ id, ownerId: player.id, name: seedTeam.name, slots, pool: seriesPool(tx, row.id) }).run();
     tx.insert(teamSource).values({ teamId: id, snapshotId: latest.id, position: 0 }).run();
   });
   return `${seedSnapshot.player}'s ${seedTeam.name} of ${Math.min(seedTeam.members, latest.data.pokemon.length)} on their ${latest.milestone} snapshot`;
@@ -661,7 +662,6 @@ async function seedTheFinishedSeries(): Promise<string | null> {
       ingestion: "manual",
       rules: first.rules,
       rulesEs: first.rulesEs,
-      pool: first.pool,
       state: "finished",
       startedAt: now,
       finishedAt: now,
@@ -894,7 +894,6 @@ async function seedTheBuildSeries(): Promise<string | null> {
       ingestion: "automatic",
       rules: first.rules,
       rulesEs: first.rulesEs,
-      pool: first.pool,
       state: "finished",
       startedAt: now,
       finishedAt: now,
@@ -929,7 +928,6 @@ async function seedTheHiddenSeries(): Promise<string | null> {
       ingestion: "automatic",
       rules: first.rules,
       rulesEs: first.rulesEs,
-      pool: first.pool,
       state: "running",
       hidden: true,
       startedAt: now,

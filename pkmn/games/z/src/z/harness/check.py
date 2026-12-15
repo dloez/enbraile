@@ -15412,7 +15412,7 @@ def check_sync(session: Session, result: CheckResult) -> None:
 SITE_SETTINGS_STATUS_SOURCE = """
 {
   "version" => ZPackage.settings_version,
-  "deathLimit" => ZPackage.settings["deathLimit"],
+  "deathThreshold" => ZPackage.settings["deathThreshold"],
   "window" => ZDraw.window(ZDraw.badges),
   "badges" => ZDraw.badges,
   "offered" => ZSettings.offered,
@@ -15433,7 +15433,7 @@ text = File.open(path, "rb") {{ |io| io.read }}
 match = ZSettings::STORED.match(text)
 body = text[match[0].size...-1]
 signature = match[1]
-forged = body.sub(/"deathLimit":\\d+/, '"deathLimit":{SITE_SETTINGS_FORGED}')
+forged = body.sub(/"deathThreshold":\\d+/, '"deathThreshold":{SITE_SETTINGS_FORGED}')
 refused = ZSettings.refused.size
 r = {{}}
 r["good"] = !ZSettings.accept("check", body, signature).nil?
@@ -15446,7 +15446,7 @@ begin
   ZSync.write(path, text.sub(body, forged))
   ZPackage.use_settings(ZSettings.instance_variable_get(:@base))
   ZSettings.read_stored
-  r["stored_forged"] = [ZPackage.settings_version, ZPackage.settings["deathLimit"]]
+  r["stored_forged"] = [ZPackage.settings_version, ZPackage.settings["deathThreshold"]]
 ensure
   ZSync.write(path, text)
   ZSettings.read_stored
@@ -15538,14 +15538,14 @@ def check_site_settings_refusals(session: Session, result: CheckResult) -> None:
         and r["wrong"] is True
         and r["unsigned"] is True
         and r["refused"] == 3,
-        f"the stored copy's own bytes and signature accepted; the same signature over a death limit"
+        f"the stored copy's own bytes and signature accepted; the same signature over a death threshold"
         f" of {SITE_SETTINGS_FORGED}, a wrong signature and an answer with none refused: {r}",
     )
     result.expect(
         r["stored_forged"][0] != r["held"]
         and r["stored_forged"][1] != SITE_SETTINGS_FORGED
         and r["stored_good"] == r["held"],
-        f"a forged stored copy is not read (version {r['stored_forged'][0]}, death limit"
+        f"a forged stored copy is not read (version {r['stored_forged'][0]}, death threshold"
         f" {r['stored_forged'][1]}); the real one is again (version {r['stored_good']})",
     )
 
@@ -15570,13 +15570,13 @@ def check_site_settings(session: Session, result: CheckResult) -> None:
         name, met, pinned = eval_json(session, SITE_SETTINGS_TRAINERS_SOURCE % (0, "true"))
         result.see(f"{name} met at window {pinned}: {[m[0] for m in met]}")
         windows, window = changed_windows(settings["windows"], first["badges"])
-        deaths = settings["deathLimit"] + SITE_SETTINGS_DEATHS_STEP
+        deaths = settings["deathThreshold"] + SITE_SETTINGS_DEATHS_STEP
         added = version + 1
         site_write(
             "insert into series_settings (series_id, version, settings) values (?, ?, ?)",
             series_id,
             added,
-            json.dumps({**settings, "deathLimit": deaths, "windows": windows}),
+            json.dumps({**settings, "deathThreshold": deaths, "windows": windows}),
         )
         since = len(bridge_log(session))
         eval_json(
@@ -15603,10 +15603,10 @@ def check_site_settings(session: Session, result: CheckResult) -> None:
             held["offered"] == added
             and held["pending"] == added
             and still["version"] == version
-            and still["deathLimit"] == settings["deathLimit"],
-            f"death limit {deaths} at version {added}: offered {held['offered']}, fetched and"
+            and still["deathThreshold"] == settings["deathThreshold"],
+            f"death threshold {deaths} at version {added}: offered {held['offered']}, fetched and"
             f" pending {held['pending']}, while in a battle still version {still['version']} at"
-            f" death limit {still['deathLimit']}",
+            f" death threshold {still['deathThreshold']}",
         )
         due = eval_json(
             session,
@@ -15622,12 +15622,12 @@ def check_site_settings(session: Session, result: CheckResult) -> None:
         ]
         result.expect(
             done["version"] == added
-            and done["deathLimit"] == deaths
+            and done["deathThreshold"] == deaths
             and done["window"] == list(window)
             and len(lines) == 1
-            and "deathLimit" in lines[0]
+            and "deathThreshold" in lines[0]
             and "windows" in lines[0],
-            f"the running game at version {done['version']}: death limit {done['deathLimit']},"
+            f"the running game at version {done['version']}: death threshold {done['deathThreshold']},"
             f" window {done['window']} at {done['badges']} badges; {lines}",
         )
         result.expect(

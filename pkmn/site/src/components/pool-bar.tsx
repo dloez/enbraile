@@ -9,7 +9,7 @@ import { MAX_BST, MIN_BST, POOL_GENS, type FreePool } from "../../shared/pool";
 const t = messages({
   en: {
     gen: (g: number) => `Gen ${g}`,
-    pool: "Pool",
+    pool: "Available Pokémon",
     data: "Data",
     generation: "Generation",
     speciesUpTo: "Species up to",
@@ -19,7 +19,7 @@ const t = messages({
     fullyEvolved: "Fully evolved",
     maxBst: "Max BST",
     maxBstLabel: "Max base stat total",
-    inPool: "Pokémon in the pool",
+    inPool: "available Pokémon",
     filter: "Any Pokémon filter",
     pick: "Pick from",
     tms: "TMs",
@@ -28,7 +28,7 @@ const t = messages({
   },
   es: {
     gen: (g: number) => `Gen. ${g}`,
-    pool: "Reserva",
+    pool: "Pokémon disponibles",
     data: "Datos",
     generation: "Generación",
     speciesUpTo: "Especies hasta",
@@ -38,7 +38,7 @@ const t = messages({
     fullyEvolved: "Totalmente evolucionados",
     maxBst: "BST máx.",
     maxBstLabel: "Total máximo de estadísticas base",
-    inPool: "Pokémon en la reserva",
+    inPool: "Pokémon disponibles",
     filter: "Filtro de Cualquier Pokémon",
     pick: "Elegir de",
     tms: "MT",

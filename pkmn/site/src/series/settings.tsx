@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { formFieldClass } from "@/components/controls";
 import { readPage } from "@/components/page";
 import { PixelIcon } from "@/components/pixel-icon";
@@ -10,7 +10,6 @@ import {
   type AdminSettings,
   adminSettings,
   type BstWindow,
-  DEFAULT_SETTINGS,
   GYMS,
   type HeldSettings,
   SETTING_GROUPS,
@@ -28,9 +27,10 @@ const t = messages({
     settings: "Settings",
     note: "Every number and switch the game and the site read for this series. The rules below say what each means.",
     adminNote: "What the game reads and the series page shows. A save that changes something becomes a new version; record why in the series' Competition Format → Decisions.",
-    none: "This series holds no settings.",
-    hold: "Hold series 2's settings",
+    seriesSettings: "Series settings",
+    showdown: "Showdown",
     save: "Save settings",
+    saveNote: "Saves both groups' settings as one new version, in any state. The league's format saves with the series' Save.",
     saved: "Saved",
     failed: "Something went wrong",
     history: "Changes",
@@ -50,9 +50,10 @@ const t = messages({
     settings: "Ajustes",
     note: "Cada número y cada interruptor que el juego y la web leen en esta serie. Las reglas de abajo dicen qué significa cada uno.",
     adminNote: "Lo que lee el juego y muestra la página de la serie. Guardar un cambio crea una versión nueva; anota el porqué en Competition Format → Decisions de la serie.",
-    none: "Esta serie no tiene ajustes.",
-    hold: "Usar los ajustes de la serie 2",
+    seriesSettings: "Ajustes de la serie",
+    showdown: "Showdown",
     save: "Guardar ajustes",
+    saveNote: "Guarda los ajustes de los dos grupos como una versión nueva, en cualquier estado. El formato de la liga se guarda con Guardar de la serie.",
     saved: "Guardado",
     failed: "Algo ha fallado",
     history: "Cambios",
@@ -337,7 +338,7 @@ function Editor({ settingKey, value, onChange }: { settingKey: SettingKey; value
       return (
         <div className="flex flex-col gap-1.5">
           <span className="text-[0.8125rem] text-muted-foreground">{t.capsNote}</span>
-          <ol className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1.5 p-0 text-sm sm:grid-cols-3">
+          <ol className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1.5 p-0 text-sm sm:grid-cols-3 xl:grid-cols-2">
             {caps.map((cap, index) => (
               <li key={index} className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap text-muted-foreground">{settingText.gym(index + 1)}</span>
@@ -392,17 +393,43 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
 
+const SHOWDOWN_SETTINGS: readonly SettingKey[] = ["battleLevel", "strongPerTeam"];
+
+function SettingRow({ settingKey, value, onChange }: { settingKey: SettingKey; value: SeriesSettings[SettingKey]; onChange: (value: SeriesSettings[SettingKey]) => void }) {
+  return (
+    <div className={cn("flex gap-3", wide(SETTING_META[settingKey]) ? "flex-col" : "items-center justify-between")}>
+      <span className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold text-subtle">
+        {settingText.labels[settingKey]}
+        <AppliesTag settingKey={settingKey} />
+      </span>
+      <Editor settingKey={settingKey} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+const subheadingClass = "m-0 font-heading text-[1.625rem] leading-none font-normal text-white sm:text-[1.75rem]";
+
+const boxClass = "m-0 flex min-w-0 flex-col gap-2 rounded-xl border-3 bg-box p-3";
+
 export function SettingsEditor({
   seriesId,
   first,
   sectionClass,
   headingClass,
+  absentNote,
+  notice,
+  showdown,
+  pool,
   onHeld,
 }: {
   seriesId: string;
   first: AdminSettings;
   sectionClass: string;
   headingClass: string;
+  absentNote: string;
+  notice: string | null;
+  showdown: ReactNode;
+  pool: ReactNode;
   onHeld: (held: AdminSettings) => void;
 }) {
   const [held, setHeld] = useState(first);
@@ -429,6 +456,19 @@ export function SettingsEditor({
     setBusy(false);
   }
 
+  const row = (key: SettingKey) =>
+    draft && (
+      <SettingRow
+        key={key}
+        settingKey={key}
+        value={draft[key]}
+        onChange={(value) => {
+          setSaved(false);
+          setDraft({ ...draft, [key]: value });
+        }}
+      />
+    );
+
   return (
     <section aria-labelledby="series-settings" className={sectionClass}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -437,42 +477,48 @@ export function SettingsEditor({
         </h2>
         {held.held && <span className="font-heading text-xl text-muted-foreground sm:text-[1.375rem]">{settingText.version(held.held.version)}</span>}
       </div>
-      <span className="text-[0.8125rem] text-muted-foreground">{draft ? t.adminNote : t.none}</span>
+      <span className="text-[0.8125rem] text-muted-foreground">{draft ? t.adminNote : absentNote}</span>
+      {notice && <span className="text-[0.8125rem] font-bold text-warning">{notice}</span>}
+      <div key={generation} className="flex flex-col gap-5">
+        {draft && (
+          <section aria-labelledby="series-settings-rules" className="flex flex-col gap-3">
+            <h3 id="series-settings-rules" className={subheadingClass}>
+              {t.seriesSettings}
+            </h3>
+            <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+              {SETTING_GROUPS.map((group) => {
+                const keys = SETTING_KEYS.filter((key) => SETTING_META[key].group === group && !SHOWDOWN_SETTINGS.includes(key));
+                return (
+                  keys.length > 0 && (
+                    <fieldset key={group} className={boxClass}>
+                      <legend className="px-1 font-heading text-xl text-primary">{settingText.groups[group]}</legend>
+                      {keys.map(row)}
+                    </fieldset>
+                  )
+                );
+              })}
+            </div>
+          </section>
+        )}
+        <section aria-labelledby="series-settings-showdown" className="flex flex-col gap-3">
+          <h3 id="series-settings-showdown" className={subheadingClass}>
+            {t.showdown}
+          </h3>
+          <div className={cn(boxClass, "gap-3")}>
+            {showdown}
+            {draft && SHOWDOWN_SETTINGS.map(row)}
+            {pool}
+          </div>
+        </section>
+      </div>
       {error && (
         <p role="alert" className="m-0 text-sm text-destructive">
           {error}
         </p>
       )}
-      {!draft ? (
-        <button type="button" disabled={busy} onClick={() => void save(DEFAULT_SETTINGS)} className={buttonVariants({ className: "min-h-12 self-start text-[1.5rem]" })}>
-          {t.hold}
-        </button>
-      ) : (
-        <>
-          <div key={generation} className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-            {SETTING_GROUPS.map((group) => (
-              <fieldset key={group} className="m-0 flex min-w-0 flex-col gap-2 rounded-xl border-3 bg-box p-3">
-                <legend className="px-1 font-heading text-xl text-primary">{settingText.groups[group]}</legend>
-                {SETTING_KEYS.filter((key) => SETTING_META[key].group === group).map((key) => (
-                  <div key={key} className={cn("flex gap-3", wide(SETTING_META[key]) ? "flex-col" : "items-center justify-between")}>
-                    <span className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold text-subtle">
-                      {settingText.labels[key]}
-                      <AppliesTag settingKey={key} />
-                    </span>
-                    <Editor
-                      settingKey={key}
-                      value={draft[key]}
-                      onChange={(value) => {
-                        setSaved(false);
-                        setDraft({ ...draft, [key]: value });
-                      }}
-                    />
-                  </div>
-                ))}
-              </fieldset>
-            ))}
-          </div>
-          <button type="button" disabled={busy || !valid} onClick={() => void save(draft)} className={buttonVariants({ className: "min-h-12 self-start text-[1.5rem]" })}>
+      {draft && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" disabled={busy || !valid} onClick={() => void save(draft)} className={buttonVariants({ className: "min-h-12 text-[1.5rem]" })}>
             {saved && !busy ? (
               <span role="status" className="flex items-center gap-2 text-green">
                 <PixelIcon name="check" className="size-3.5" />
@@ -482,7 +528,8 @@ export function SettingsEditor({
               t.save
             )}
           </button>
-        </>
+          <span className="min-w-0 flex-1 text-[0.8125rem] text-muted-foreground">{t.saveNote}</span>
+        </div>
       )}
       {held.history.length > 0 && (
         <details className="rounded-xl border-3 bg-box">

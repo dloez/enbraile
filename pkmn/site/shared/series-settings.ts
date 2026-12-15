@@ -38,7 +38,7 @@ const weight = (step = 1): NumberMeta => ({ kind: "number", min: 0, max: 1000, s
 const check: CheckMeta = { kind: "check" };
 
 export const SETTING_META = {
-  deathLimit: { group: "nuzlocke", applies: "live", ...count(999) },
+  deathThreshold: { group: "nuzlocke", applies: "live", ...count(999) },
   windows: { group: "randomizer", applies: "live", kind: "windows", max: 800 },
   catchMax: { group: "randomizer", applies: "live", ...count(800) },
   strongFrom: { group: "randomizer", applies: "live", ...count(800) },
@@ -76,8 +76,8 @@ export const SETTING_META = {
   leagueBestTry: { group: "points", applies: "live", ...weight() },
   leagueDeath: { group: "points", applies: "live", ...weight() },
   leagueDeathsMax: { group: "points", applies: "live", ...count(99) },
-  deathLimitPenalty: { group: "points", applies: "live", ...weight() },
-  deathAfterLimit: { group: "points", applies: "live", ...weight() },
+  deathThresholdPenalty: { group: "points", applies: "live", ...weight() },
+  deathAfterThreshold: { group: "points", applies: "live", ...weight() },
   matchWin: { group: "points", applies: "live", ...weight() },
   gameWin: { group: "points", applies: "live", ...weight() },
   cupChampion: { group: "points", applies: "live", ...weight() },
@@ -148,7 +148,7 @@ export const seriesSettings = z
   .refine((s) => (s.strongFrom as number) <= (s.catchMax as number)) as unknown as z.ZodType<SeriesSettings>;
 
 export const DEFAULT_SETTINGS: SeriesSettings = {
-  deathLimit: 30,
+  deathThreshold: 30,
   windows: [
     { badges: 0, min: 0, max: 420 },
     { badges: 2, min: 0, max: 460 },
@@ -237,8 +237,8 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   leagueBestTry: 20,
   leagueDeath: 1,
   leagueDeathsMax: 8,
-  deathLimitPenalty: 35,
-  deathAfterLimit: 2,
+  deathThresholdPenalty: 35,
+  deathAfterThreshold: 2,
   matchWin: 10,
   gameWin: 2,
   cupChampion: 30,
@@ -299,7 +299,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       points: "Points",
     },
     labels: {
-      deathLimit: "Death limit",
+      deathThreshold: "Death threshold",
       windows: "Base stat total windows",
       catchMax: "Highest base stat total",
       strongFrom: "Strong from",
@@ -337,8 +337,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       leagueBestTry: "Pokémon League best try",
       leagueDeath: "Per death in the Pokémon League",
       leagueDeathsMax: "Pokémon League deaths counted",
-      deathLimitPenalty: "Reaching the death limit",
-      deathAfterLimit: "Per death past the limit",
+      deathThresholdPenalty: "Reaching the death threshold",
+      deathAfterThreshold: "Per death past the threshold",
       matchWin: "Per match won",
       gameWin: "Per game won",
       cupChampion: "Cup champion",
@@ -377,7 +377,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       points: "Puntos",
     },
     labels: {
-      deathLimit: "Límite de muertes",
+      deathThreshold: "Umbral de muertes",
       windows: "Ventanas de estadísticas base",
       catchMax: "Total de estadísticas base máximo",
       strongFrom: "Fuerte desde",
@@ -415,8 +415,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       leagueBestTry: "Mejor intento de la Liga Pokémon",
       leagueDeath: "Por muerte en la Liga Pokémon",
       leagueDeathsMax: "Muertes contadas en la Liga Pokémon",
-      deathLimitPenalty: "Llegar al límite de muertes",
-      deathAfterLimit: "Por muerte pasado el límite",
+      deathThresholdPenalty: "Llegar al umbral de muertes",
+      deathAfterThreshold: "Por muerte pasado el umbral",
       matchWin: "Por enfrentamiento ganado",
       gameWin: "Por partida ganada",
       cupChampion: "Campeón de la copa",

@@ -453,7 +453,6 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     siteSpends: row.siteSpends,
     rules: row.rules,
     rulesEs: row.rulesEs,
-    pool: row.pool,
     state: row.state,
     hidden: row.hidden,
     playerIds: players.map((p) => p.id),

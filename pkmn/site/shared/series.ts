@@ -2,7 +2,6 @@ import * as z from "zod";
 import { messages, type Messages } from "./i18n.js";
 
 type ChecklistText = { rules: string; game: string; milestone: string; finished: (series: string) => string };
-import { teamPool } from "./pool.js";
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
 import { runPoints } from "./run-points.js";
@@ -72,7 +71,6 @@ export const seriesInput = z.object({
   siteSpends: z.boolean(),
   rules: z.string().max(100_000),
   rulesEs: z.string().max(100_000),
-  pool: teamPool,
   hidden: z.boolean(),
   playerIds: z.array(z.string().min(1)).max(100),
   milestones: z.array(milestoneInput).max(30),
@@ -101,7 +99,6 @@ export const adminSeries = z.object({
   siteSpends: z.boolean(),
   rules: z.string(),
   rulesEs: z.string(),
-  pool: teamPool,
   state: seriesState,
   hidden: z.boolean(),
   playerIds: z.array(z.string()),

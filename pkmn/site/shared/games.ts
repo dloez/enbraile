@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { POOL_GENS } from "./pool.js";
 
 export const gameName = z.string().trim().min(1).max(100);
 
@@ -47,6 +48,10 @@ export const BASE_BUILDS: Record<string, string> = {
   "es-v2.19": "332d37f831595d84f46c8aed025ca3d6a1ac2d9ebff246965ca87da0f05db6c6",
 };
 
+export function playsPackage(baseBuild: string | null, hasRelease: boolean): boolean {
+  return hasRelease && baseBuild !== null && Object.hasOwn(BASE_BUILDS, baseBuild);
+}
+
 export const RELEASE_MANIFEST = "z_release.json";
 
 export const releaseFile = z.object({
@@ -81,6 +86,7 @@ export const game = z.object({
   itemIcons: z.int().nullable(),
   itemSpots: z.int().nullable(),
   costs: gameCosts,
+  poolGen: z.literal(POOL_GENS),
   release: gameRelease.nullable(),
 });
 

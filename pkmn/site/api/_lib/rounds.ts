@@ -2,7 +2,8 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drawRound, type LeagueMode, metIn, type Pair, type PairsInput, pairsProblem, type PairsProblem, ROUND_TEAM_SIZE } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
 import { type Tx, write } from "./db.js";
-import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, series, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
+import { seriesPool } from "./series-pool.js";
+import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
 import { insertTeam } from "./teams.js";
 
 export type RoundRefusal = "noRound" | "allOpen" | "cupOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
@@ -64,8 +65,7 @@ function writePairs(tx: Tx, roundId: string, pairs: readonly Pair[]): void {
 }
 
 export function giveRoundTeams(tx: Tx, seriesId: string): void {
-  const row = tx.select({ pool: series.pool }).from(series).where(eq(series.id, seriesId)).get();
-  if (!row) return;
+  const pool = seriesPool(tx, seriesId);
   const rounds = tx
     .select({ id: leagueRound.id, milestoneId: leagueRound.milestoneId, milestone: milestone.name })
     .from(leagueRound)
@@ -112,7 +112,7 @@ export function giveRoundTeams(tx: Tx, seriesId: string): void {
         name: `${round.milestone} team`,
         anyPokemon: false,
         slots: emptySlots(ROUND_TEAM_SIZE),
-        pool: row.pool,
+        pool,
         sources: [sheet.id],
         matchId: match.id,
       });
