@@ -3,12 +3,12 @@ import { type ReactNode, useState } from "react";
 import { spriteOfName } from "@/analysis/sprite";
 import { iconButtonClass } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import { BADGES, drawn, type ExampleMon, familyOut, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
+import { BADGES, drawn, type ExampleMon, familyOut, FINALE, finaleScore, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
 import { t } from "@/rules/text";
 import { oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
-import { followsLeaders, GYMS, LEADER_LEVELS, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
+import { fightTotals, followsLeaders, GYMS, LEADER_LEVELS, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
 
@@ -189,6 +189,42 @@ function Score({ title, rows }: { title: string; rows: [string, number, "+" | "�
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+function Finale({ settings }: { settings: SeriesSettings }) {
+  const totals = fightTotals(settings.leagueFights);
+  const { won, lost, score } = finaleScore(settings);
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.points.finale}</h4>
+      <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+        <table className="w-full self-start border-collapse">
+          <thead>
+            <tr className="text-sm text-muted-foreground">
+              <th scope="col" className="pb-1 text-left font-bold">{t.points.fight}</th>
+              <th scope="col" className="pb-1 pl-4 text-right font-bold">{t.points.fightGives}</th>
+              <th scope="col" className="pb-1 pl-4 text-right font-bold">{t.points.fightTotal}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {settings.leagueFights.map((value, index) => (
+              <tr key={index} className="border-t-2 border-cell">
+                <th scope="row" className="py-1.5 text-left font-normal">
+                  {index + 1}. {settingText.fights[index]}
+                </th>
+                <td className={cn("py-1.5 pl-4 text-right font-heading text-2xl leading-none tabular-nums", value > 0 ? "text-green" : "text-muted-foreground")}>{value > 0 ? `+${figure(value)}` : "0"}</td>
+                <td className="py-1.5 pl-4 text-right font-heading text-2xl leading-none text-white tabular-nums">{figure(totals[index]!)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="flex min-w-0 flex-col gap-3">
+          <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
+          <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(won), figure(lost), figure(score))}</Example>
+        </div>
+      </div>
     </div>
   );
 }
@@ -407,7 +443,6 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
               [t.points.trainer, settings.storyTrainer, "+"],
               [t.points.boss, settings.miniBoss, "+"],
               [t.points.blackout, settings.blackout, "−"],
-              [t.points.league, settings.leagueBestTry, "+"],
               [t.points.leagueDeath(settings.leagueDeathsMax), settings.leagueDeath, "−"],
               ...(settings.deathThreshold > 0
                 ? ([
@@ -428,6 +463,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
             ]}
           />
         </div>
+        <Finale settings={settings} />
         <Bosses types={settings.miniBosses} />
       </Card>
     </div>

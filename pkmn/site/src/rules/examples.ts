@@ -1,5 +1,5 @@
 import type { BstWindow, SeriesSettings } from "../../shared/series-settings";
-import { GYMS } from "../../shared/series-settings";
+import { fightTotals, GYMS } from "../../shared/series-settings";
 
 export type ExampleMon = { name: string; total: number; top: number };
 
@@ -88,6 +88,14 @@ export function stretchScore(settings: SeriesSettings): number {
   const deaths = Math.min(STRETCH.deaths, settings.stretchDeathsMax) * settings.stretchDeath;
   const score = settings.stretchPoints - deaths + STRETCH.trainers * settings.storyTrainer + STRETCH.miniBosses * settings.miniBoss;
   return Math.round(score * 100) / 100;
+}
+
+export const FINALE = { deaths: 6, more: 3 } as const;
+
+export function finaleScore(settings: SeriesSettings): { won: number; lost: number; score: number } {
+  const won = fightTotals(settings.leagueFights).at(-1) ?? 0;
+  const lost = Math.min(FINALE.deaths + FINALE.more, settings.leagueDeathsMax) * settings.leagueDeath;
+  return { won, lost, score: won - lost };
 }
 
 export const BADGES = Array.from({ length: GYMS + 1 }, (_, badges) => badges);

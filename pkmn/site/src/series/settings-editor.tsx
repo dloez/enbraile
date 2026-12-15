@@ -15,6 +15,7 @@ import { type GameItem, gameItemLabel, gameItemSearch, seriesItems } from "../..
 import {
   type AdminSettings,
   type BstWindow,
+  fightTotals,
   followsLeaders,
   GYMS,
   type GymReward,
@@ -120,7 +121,9 @@ const t = messages({
       story: "Story trainer beaten",
       miniBoss: "Mini-boss beaten",
       miniBosses: "Trainers that count as mini-bosses",
-      bestTry: "Best League try",
+      fights: "Each fight won at El Arma Definitiva",
+      fightsNote: "Only the best try counts: the best of the first five fights and, once those are beaten, the best of the last three. Winning a fight again gives nothing more.",
+      fightsTotal: (n: string) => `${n} in all`,
       match: "League match won",
       game: "League game won",
       cup: "Cup champion",
@@ -129,7 +132,7 @@ const t = messages({
       death: "Each death in a stretch",
       upTo: "up to",
       aStretch: "per stretch,",
-      leagueDeath: "Each death in the League",
+      leagueDeath: "Each death from entering El Arma Definitiva to the credits",
       wipe: "Total wipe",
       after: "On reaching a number of deaths",
       deaths: "deaths:",
@@ -224,7 +227,9 @@ const t = messages({
       story: "Entrenador de la historia vencido",
       miniBoss: "Minijefe vencido",
       miniBosses: "Entrenadores que cuentan como minijefes",
-      bestTry: "Mejor intento de la Liga",
+      fights: "Cada combate ganado en El Arma Definitiva",
+      fightsNote: "Solo cuenta el mejor intento: el mejor de los cinco primeros combates y, una vez superados, el mejor de los tres últimos. Volver a ganar un combate no da nada más.",
+      fightsTotal: (n: string) => `${n} en total`,
       match: "Enfrentamiento ganado",
       game: "Partida ganada",
       cup: "Campeón de la copa",
@@ -233,7 +238,7 @@ const t = messages({
       death: "Cada muerte en un tramo",
       upTo: "hasta",
       aStretch: "por tramo,",
-      leagueDeath: "Cada muerte en la Liga",
+      leagueDeath: "Cada muerte desde que entras en El Arma Definitiva hasta los créditos",
       wipe: "Derrota total",
       after: "Al llegar a un número de muertes",
       deaths: "muertes:",
@@ -259,6 +264,7 @@ type Part =
   | { toggle: SettingKey }
   | { chips: SettingKey; mark: "on" | "off" }
   | { caps: SettingKey }
+  | { fights: SettingKey }
   | { follow: SettingKey }
   | { pick: SettingKey }
   | { windows: SettingKey }
@@ -383,7 +389,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
           { label: w.story, parts: [{ num: "storyTrainer", sign: "+" }] },
           { label: w.miniBoss, parts: [{ num: "miniBoss", sign: "+" }] },
           { label: w.miniBosses, block: true, parts: [{ trainers: "miniBosses" }] },
-          { label: w.bestTry, parts: [{ num: "leagueBestTry", sign: "+" }] },
+          { label: w.fights, block: true, parts: [{ fights: "leagueFights" }] },
           { label: w.match, parts: [{ num: "matchWin", sign: "+" }] },
           { label: w.game, parts: [{ num: "gameWin", sign: "+" }] },
           { label: w.cup, parts: [{ num: "cupChampion", sign: "+" }] },
@@ -407,7 +413,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
 
 function keysOf(row: Part[]): SettingKey[] {
   return row.flatMap((part) => {
-    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
+    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "fights" in part ? part.fights : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
     return key ? [key] : [];
   });
 }
@@ -426,6 +432,7 @@ function brief(key: SettingKey, value: SeriesSettings[SettingKey], of: SeriesSet
   if (meta.kind === "number") return "odds" in meta && meta.odds ? settingText.inScale(value as number) : figure(value as number);
   if (meta.kind === "check") return value ? t.on : t.off;
   if (meta.kind === "choice") return settingText.options[value as keyof typeof settingText.options] ?? String(value);
+  if (meta.kind === "fights") return (value as number[]).map(figure).join(" · ");
   return t.changed;
 }
 
@@ -465,6 +472,13 @@ function changeOf(key: SettingKey, saved: SeriesSettings, draft: SeriesSettings,
     const gyms = now.flatMap((cap, index) => (cap === was[index] ? [] : [index]));
     const cap = (value: number | null | undefined, index: number) => `${settingText.gym(index + 1)} ${value === null || value === undefined ? t.leader : value}`;
     return { was: gyms.map((index) => cap(was[index], index)).join(", "), now: gyms.map((index) => cap(now[index], index)).join(", ") };
+  }
+  if (meta.kind === "fights") {
+    const was = saved[key] as number[];
+    const now = draft[key] as number[];
+    const moved = now.flatMap((value, index) => (value === was[index] ? [] : [index]));
+    const fight = (value: number | undefined, index: number) => `${settingText.fights[index]} ${value === undefined || Number.isNaN(value) ? "—" : figure(value)}`;
+    return { was: moved.map((index) => fight(was[index], index)).join(", "), now: moved.map((index) => fight(now[index], index)).join(", ") };
   }
   return { was: valueText(key, saved[key], saved), now: valueText(key, draft[key], draft) };
 }
@@ -918,6 +932,37 @@ function PartView({ part, draft, locked, items, set }: { part: Part; draft: Seri
             />
           </label>
         ))}
+      </span>
+    );
+  }
+  if ("fights" in part) {
+    const meta = SETTING_META[part.fights] as SettingMeta;
+    if (meta.kind !== "fights") return null;
+    const points = draft[part.fights] as number[];
+    const totals = fightTotals(points);
+    return (
+      <span className="flex w-full flex-col gap-2.5">
+        <span className="grid w-full grid-cols-2 gap-x-3 gap-y-2.5 @min-[44rem]:grid-cols-4">
+          {points.map((value, index) => (
+            <label key={index} className="flex min-w-0 flex-col gap-1">
+              <span className="text-[0.8125rem] leading-tight text-subtle">
+                {index + 1}. {settingText.fights[index]}
+              </span>
+              <span className="flex items-center gap-2">
+                <NumberField
+                  label={`${index + 1}. ${settingText.fights[index]}`}
+                  value={value}
+                  min={0}
+                  max={meta.max}
+                  sign="+"
+                  onChange={(next) => set(part.fights, points.map((one, i) => (i === index ? (next ?? Number.NaN) : one)) as never)}
+                />
+                <span className="text-[0.8125rem] text-muted-foreground tabular-nums">{w.fightsTotal(Number.isNaN(totals[index]) ? "—" : figure(totals[index]!))}</span>
+              </span>
+            </label>
+          ))}
+        </span>
+        <span className="max-w-[75ch] text-[0.8125rem] leading-snug font-normal text-muted-foreground">{w.fightsNote}</span>
       </span>
     );
   }

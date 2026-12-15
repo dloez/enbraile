@@ -191,8 +191,8 @@ El Arma Definitiva:
   |---|---|---|---|---|---|---|---|---|
   | Points | 2 | 4 | 6 | 8 | 11 | 13 | 15 | 20 |
 
-  Only the best try counts, so a fight won again gives nothing more: the best try of the first five fights, plus, once those are beaten, the best try of the last three. _Not on the site yet: today each fight gives 2.5._
-- **1 point off per death from the first entry to the credits,** in the fights or between tries, counting at most 8 in all. A lost try costs only its deaths, never a blackout. _Not on the site yet: today a death between tries costs nothing and counts only toward the death threshold._
+  Only the best try counts, so a fight won again gives nothing more: the best try of the first five fights, plus, once those are beaten, the best try of the last three.
+- **1 point off per death from the first entry to the credits,** in the fights or between tries, counting at most 8 in all. A lost try costs only its deaths, never a blackout.
 - **After the credits nothing counts,** toward the points or the death threshold: the game sends nothing more but the PC the player submits. _Not in the package yet: today it goes on sending until the series ends._
 
 The death threshold:

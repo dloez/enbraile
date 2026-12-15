@@ -12,6 +12,10 @@ export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
 export const GYMS = 12;
 
+export const LEAGUE_FIGHTS = 8;
+
+export const FIRST_BLOCK_FIGHTS = 5;
+
 export const SHINY_SCALE = 65_536;
 
 export const TRAINER_TYPE = /^[A-Z0-9_]{1,40}$/;
@@ -51,6 +55,7 @@ export const CRAFTING_BANS = ["shinyPotion", "ivEvItems", "outsideRules", "mints
 type NumberMeta = { kind: "number"; min: number; max: number; step: number; of?: number; odds?: boolean };
 type CheckMeta = { kind: "check" };
 type CapsMeta = { kind: "caps"; max: number };
+type FightsMeta = { kind: "fights"; max: number };
 type WindowsMeta = { kind: "windows"; max: number };
 type ChoicesMeta = { kind: "choices"; options: readonly string[] };
 
@@ -58,7 +63,7 @@ type ChoiceMeta = { kind: "choice"; options: readonly string[] };
 type TrainersMeta = { kind: "trainers"; max: number };
 type RewardsMeta = { kind: "rewards"; max: number };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | ChoiceMeta | TrainersMeta | RewardsMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | ChoiceMeta | TrainersMeta | RewardsMeta | FightsMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
@@ -103,7 +108,7 @@ export const SETTING_META = {
   miniBoss: { group: "points", applies: "live", ...weight() },
   miniBosses: { group: "points", applies: "live", kind: "trainers", max: 100 },
   blackout: { group: "points", applies: "live", ...weight() },
-  leagueBestTry: { group: "points", applies: "live", ...weight() },
+  leagueFights: { group: "points", applies: "live", kind: "fights", max: 1000 },
   leagueDeath: { group: "points", applies: "live", ...weight() },
   leagueDeathsMax: { group: "points", applies: "live", ...count(99) },
   deathThresholdPenalty: { group: "points", applies: "live", ...weight() },
@@ -141,7 +146,9 @@ type ValueOf<M> = M extends NumberMeta
             ? string[]
             : M extends RewardsMeta
               ? GymReward[]
-              : never;
+              : M extends FightsMeta
+                ? number[]
+                : never;
 
 export type SeriesSettings = { -readonly [K in SettingKey]: ValueOf<(typeof SETTING_META)[K]> };
 
@@ -155,6 +162,8 @@ function schemaOf(meta: SettingMeta): z.ZodType {
       return z.boolean();
     case "caps":
       return z.array(z.number().int().min(1).max(meta.max).nullable()).length(GYMS);
+    case "fights":
+      return z.array(z.number().int().min(0).max(meta.max)).length(LEAGUE_FIGHTS);
     case "windows":
       return z
         .array(bstWindow)
@@ -290,7 +299,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
     "URANO",
   ],
   blackout: 3,
-  leagueBestTry: 20,
+  leagueFights: [2, 2, 2, 2, 3, 2, 2, 5],
   leagueDeath: 1,
   leagueDeathsMax: 8,
   deathThresholdPenalty: 35,
@@ -330,6 +339,10 @@ export type AdminSettings = z.infer<typeof adminSettings>;
 
 export const settingsInput = z.object({ settings: seriesSettings });
 
+export function fightTotals(points: readonly number[]): number[] {
+  return points.map((_, index) => points.slice(0, index + 1).reduce((sum, value) => sum + value, 0));
+}
+
 export type SettingText = {
   groups: Record<SettingGroup, string>;
   labels: Record<SettingKey, string>;
@@ -339,6 +352,7 @@ export type SettingText = {
   gyms: (from: number, until: number) => string;
   applies: Record<SettingApplies, string>;
   gym: (n: number) => string;
+  fights: readonly string[];
   fromBadges: (n: number) => string;
   inScale: (n: number) => string;
   version: (n: number) => string;
@@ -389,9 +403,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       miniBoss: "Per mini-boss",
       miniBosses: "Mini-bosses",
       blackout: "Per blackout",
-      leagueBestTry: "El Arma Definitiva best try",
-      leagueDeath: "Per death in El Arma Definitiva",
-      leagueDeathsMax: "El Arma Definitiva deaths counted",
+      leagueFights: "Per fight won at El Arma Definitiva",
+      leagueDeath: "Per death from entering El Arma Definitiva to the credits",
+      leagueDeathsMax: "Deaths counted from entering El Arma Definitiva to the credits",
       deathThresholdPenalty: "Reaching the death threshold",
       deathAfterThreshold: "Per death past the threshold",
       matchWin: "Per match won",
@@ -417,6 +431,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
     gyms: (from, until) => (from === until ? `gym ${from}` : `gyms ${from}–${until}`),
     applies: { live: "Live", newGame: "New games" },
     gym: (n) => `Gym ${n}`,
+    fights: ["Tornasola", "Aure", "Primula", "Malvo", "Malvo, of the Red line", "Alca", "The weapon", "Alca, last fight"],
     fromBadges: (n) => (n === 0 ? "From the start" : `From ${n} badges`),
     inScale: (n) => `1 in ${n === 0 ? "∞" : Math.round(SHINY_SCALE / n)}`,
     version: (n) => `Version ${n}`,
@@ -465,9 +480,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       miniBoss: "Por minijefe",
       miniBosses: "Minijefes",
       blackout: "Por derrota total",
-      leagueBestTry: "Mejor intento de El Arma Definitiva",
-      leagueDeath: "Por muerte en El Arma Definitiva",
-      leagueDeathsMax: "Muertes contadas en El Arma Definitiva",
+      leagueFights: "Por combate ganado en El Arma Definitiva",
+      leagueDeath: "Por muerte desde que entras en El Arma Definitiva hasta los créditos",
+      leagueDeathsMax: "Muertes contadas desde que entras en El Arma Definitiva hasta los créditos",
       deathThresholdPenalty: "Llegar al umbral de muertes",
       deathAfterThreshold: "Por muerte pasado el umbral",
       matchWin: "Por enfrentamiento ganado",
@@ -493,6 +508,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
     gyms: (from, until) => (from === until ? `gimnasio ${from}` : `gimnasios ${from}–${until}`),
     applies: { live: "Al momento", newGame: "Partidas nuevas" },
     gym: (n) => `Gimnasio ${n}`,
+    fights: ["Tornasola", "Aure", "Primula", "Malvo", "Malvo, del linaje Rojo", "Alca", "El arma", "Alca, último combate"],
     fromBadges: (n) => (n === 0 ? "Desde el inicio" : `Desde ${n} medallas`),
     inScale: (n) => `1 entre ${n === 0 ? "∞" : Math.round(SHINY_SCALE / n)}`,
     version: (n) => `Versión ${n}`,

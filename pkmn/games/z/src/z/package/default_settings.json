@@ -33,7 +33,7 @@
     "miniBoss": "live",
     "miniBosses": "live",
     "blackout": "live",
-    "leagueBestTry": "live",
+    "leagueFights": "live",
     "leagueDeath": "live",
     "leagueDeathsMax": "live",
     "deathThresholdPenalty": "live",
@@ -213,7 +213,16 @@
       "URANO"
     ],
     "blackout": 3,
-    "leagueBestTry": 20,
+    "leagueFights": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      5
+    ],
     "leagueDeath": 1,
     "leagueDeathsMax": 8,
     "deathThresholdPenalty": 35,

@@ -1,12 +1,8 @@
 import * as z from "zod";
 import type { SeriesEventOf } from "./feed.js";
-import { GYMS, type SeriesSettings } from "./series-settings.js";
+import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
 
 export const STRETCHES = GYMS + 1;
-
-export const LEAGUE_FIGHTS = 8;
-
-export const FIRST_BLOCK_FIGHTS = 5;
 
 export const LEAGUE_TRAINERS = ["ALTOMANDOF1", "ALTOMANDOF2", "ALTOMANDOF3", "ALTOMANDOF4", "MALVOFINAL", "ALCAFINAL1", "ALCAFINAL2", "ALCAFINAL3"] as const;
 
@@ -67,18 +63,11 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   let secondTry = new Set<number>();
 
   const deathCost = (under: number) => (threshold === 0 || deaths <= threshold ? under : hundredths(settings.deathAfterThreshold));
-  const nextIsLeagueFight = (from: number) => {
-    for (let index = from + 1; index < ordered.length; index++) {
-      const kind = ordered[index]!.event.kind;
-      if (kind !== "death") return kind === "league";
-    }
-    return false;
-  };
   const closeTo = (stretches: number) => {
     open = Math.max(open, Math.min(stretches, STRETCHES));
   };
 
-  for (const [index, { event, uncounted }] of ordered.entries()) {
+  for (const { event, uncounted } of ordered) {
     if (event.kind === "credits") break;
     switch (event.kind) {
       case "death": {
@@ -91,7 +80,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
             stretch.counted++;
             stretch.cost += deathCost(hundredths(settings.stretchDeath));
           }
-        } else if (nextIsLeagueFight(index)) {
+        } else {
           league.deaths++;
           if (league.counted < settings.leagueDeathsMax) {
             league.counted++;
@@ -152,7 +141,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
     return { h, stretch };
   });
   const won = league.firstBlock + (league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0);
-  const leagueH = inLeague ? Math.round((hundredths(settings.leagueBestTry) * won) / LEAGUE_FIGHTS) - league.cost : 0;
+  const leagueH = inLeague ? settings.leagueFights.slice(0, won).reduce((sum, weight) => sum + hundredths(weight), 0) - league.cost : 0;
   const thresholdReached = threshold > 0 && deaths >= threshold;
   const total = closed.reduce((sum, { h }) => sum + h, 0) + leagueH - (thresholdReached ? hundredths(settings.deathThresholdPenalty) : 0);
   return {
