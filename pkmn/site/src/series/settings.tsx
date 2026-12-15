@@ -44,7 +44,7 @@ const t = messages({
     min: "Lowest",
     max: "Highest",
     capsNote: "Empty or —: the leader's highest level, from the game's data.",
-    namesNote: "One per line.",
+    trainersNote: "One trainer type of the game's data per line, as CRISANTO2.",
   },
   es: {
     settings: "Ajustes",
@@ -66,7 +66,7 @@ const t = messages({
     min: "Mínimo",
     max: "Máximo",
     capsNote: "Vacío o —: el nivel más alto del líder, según los datos del juego.",
-    namesNote: "Uno por línea.",
+    trainersNote: "Un tipo de entrenador de los datos del juego por línea, como CRISANTO2.",
   },
 });
 
@@ -130,7 +130,7 @@ function Value({ meta, value }: { meta: SettingMeta; value: SeriesSettings[Setti
           ))}
         </ul>
       );
-    case "names":
+    case "trainers":
       return (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {(value as string[]).map((name) => (
@@ -168,7 +168,7 @@ function Value({ meta, value }: { meta: SettingMeta; value: SeriesSettings[Setti
   }
 }
 
-const wide = (meta: SettingMeta) => meta.kind === "caps" || meta.kind === "windows" || meta.kind === "names";
+const wide = (meta: SettingMeta) => meta.kind === "caps" || meta.kind === "windows" || meta.kind === "trainers";
 
 export function SettingsView({ held }: { held: HeldSettings | null }) {
   if (!held) return null;
@@ -247,7 +247,7 @@ function NumberInput({
   );
 }
 
-function NamesInput({ label, value, onChange }: { label: string; value: string[]; onChange: (value: string[]) => void }) {
+function TrainersInput({ label, value, onChange }: { label: string; value: string[]; onChange: (value: string[]) => void }) {
   const [text, setText] = useState(value.join("\n"));
   return (
     <div className="flex flex-col gap-1">
@@ -260,13 +260,13 @@ function NamesInput({ label, value, onChange }: { label: string; value: string[]
           onChange(
             event.target.value
               .split("\n")
-              .map((line) => line.trim())
+              .map((line) => line.trim().toUpperCase())
               .filter((line) => line !== ""),
           );
         }}
         className="min-h-40 resize-y rounded-xl border-3 bg-ink px-3 py-2.5 text-sm leading-relaxed text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-ring/30"
       />
-      <span className="text-[0.8125rem] text-muted-foreground">{t.namesNote}</span>
+      <span className="text-[0.8125rem] text-muted-foreground">{t.trainersNote}</span>
     </div>
   );
 }
@@ -330,8 +330,8 @@ function Editor({ settingKey, value, onChange }: { settingKey: SettingKey; value
         </ul>
       );
     }
-    case "names":
-      return <NamesInput label={label} value={value as string[]} onChange={(next) => onChange(next as never)} />;
+    case "trainers":
+      return <TrainersInput label={label} value={value as string[]} onChange={(next) => onChange(next as never)} />;
     case "caps": {
       const caps = value as (number | null)[];
       return (

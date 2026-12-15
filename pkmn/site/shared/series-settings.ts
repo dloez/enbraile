@@ -13,6 +13,8 @@ export const GYMS = 12;
 
 export const SHINY_SCALE = 65_536;
 
+export const TRAINER_TYPE = /^[A-Z0-9_]{1,40}$/;
+
 export const GYM_REWARDS = ["eggPlus", "megaStone", "setaAndMint"] as const;
 
 export const MART_BANS = ["healing", "battleItems", "vitamins", "mints", "megaStones"] as const;
@@ -25,9 +27,9 @@ type GymsMeta = { kind: "gyms" };
 type CapsMeta = { kind: "caps"; max: number };
 type WindowsMeta = { kind: "windows"; max: number };
 type ChoicesMeta = { kind: "choices"; options: readonly string[] };
-type NamesMeta = { kind: "names"; max: number };
+type TrainersMeta = { kind: "trainers"; max: number };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | GymsMeta | CapsMeta | WindowsMeta | ChoicesMeta | NamesMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | GymsMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
@@ -69,7 +71,7 @@ export const SETTING_META = {
   stretchDeathsMax: { group: "points", applies: "live", ...count(99) },
   storyTrainer: { group: "points", applies: "live", ...weight(0.01) },
   miniBoss: { group: "points", applies: "live", ...weight() },
-  miniBosses: { group: "points", applies: "live", kind: "names", max: 100 },
+  miniBosses: { group: "points", applies: "live", kind: "trainers", max: 100 },
   blackout: { group: "points", applies: "live", ...weight() },
   leagueBestTry: { group: "points", applies: "live", ...weight() },
   leagueDeath: { group: "points", applies: "live", ...weight() },
@@ -103,7 +105,7 @@ type ValueOf<M> = M extends NumberMeta
           ? BstWindow[]
           : M extends { kind: "choices"; options: readonly (infer O)[] }
             ? O[]
-            : M extends NamesMeta
+            : M extends TrainersMeta
               ? string[]
               : never;
 
@@ -132,9 +134,9 @@ function schemaOf(meta: SettingMeta): z.ZodType {
         .refine((windows) => windows[0]!.badges === 0 && windows.every((w, index) => w.min <= w.max && (index === 0 || w.badges > windows[index - 1]!.badges)));
     case "choices":
       return z.array(z.enum(meta.options as [string, ...string[]])).refine((picked) => new Set(picked).size === picked.length);
-    case "names":
+    case "trainers":
       return z
-        .array(z.string().trim().min(1).max(100))
+        .array(z.string().regex(TRAINER_TYPE))
         .max(meta.max)
         .refine((names) => new Set(names).size === names.length);
   }
@@ -188,35 +190,48 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   storyTrainer: 0.05,
   miniBoss: 1,
   miniBosses: [
-    "Crisanto (from his second fight)",
-    "Melia (from her second fight)",
-    "Núbila",
-    "Wolfram",
-    "Genos",
-    "Mirra (the Heraldo del Oro included)",
-    "Merlot",
-    "Lanto",
-    "AZ (with Angeline once)",
-    "Tileo",
-    "Drácena",
-    "Narciso",
-    "Malva",
-    "Cintia",
-    "Olivier",
-    "Alca",
-    "Primula",
-    "Tornasola",
-    "Lysson",
-    "Angeline",
-    "Cornelio",
-    "Malvo in Ciudad Yantra",
-    "Pinot",
-    "Rey de los Acertijos",
-    "Espino",
-    "Plumanegra",
-    "Loto",
-    "Ginia",
-    "Urano",
+    "CRISANTO2",
+    "CRISANTO3",
+    "CRISANTO4",
+    "CRISANTO5",
+    "MELIA2",
+    "MELIA3",
+    "MELIA4",
+    "MELIA5",
+    "NUBILA1",
+    "NUBILA2",
+    "WOLFRAM1",
+    "WOLFRAM2",
+    "GENOS1",
+    "MIRRA1",
+    "MIRRA2",
+    "MIRRA3",
+    "MIRRA4",
+    "MERLOT",
+    "LANTO1",
+    "LANTO2",
+    "AZ1",
+    "AZ2",
+    "AZ3",
+    "ALTOMANDO1",
+    "ALTOMANDO2",
+    "ALTOMANDO3",
+    "ALTOMANDO4",
+    "CINTIA",
+    "OLIVIER",
+    "ALCACADUCA",
+    "PRIMULATORNASOLA",
+    "LYSSON",
+    "ANGELINE",
+    "GRANMONJE",
+    "MALVO1",
+    "PINOT",
+    "REYACERTIJOS",
+    "ESPINO",
+    "PLUMANEGRA",
+    "LOTOFINAL",
+    "GINIA",
+    "URANO",
   ],
   blackout: 3,
   leagueBestTry: 20,

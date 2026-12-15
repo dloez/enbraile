@@ -1,0 +1,165 @@
+import * as z from "zod";
+import type { SeriesEventOf } from "./feed.js";
+import { GYMS, type SeriesSettings } from "./series-settings.js";
+
+export const STRETCHES = GYMS + 1;
+
+export const LEAGUE_FIGHTS = 8;
+
+export const FIRST_BLOCK_FIGHTS = 5;
+
+export const LEAGUE_TRAINERS = ["ALTOMANDOF1", "ALTOMANDOF2", "ALTOMANDOF3", "ALTOMANDOF4", "MALVOFINAL", "ALCAFINAL1", "ALCAFINAL2", "ALCAFINAL3"] as const;
+
+export const RUN_EVENT_KINDS = ["death", "blackout", "gym", "trainer", "arma", "league", "credits"] as const;
+
+const LEADER = /^LIDER\d+R?$/;
+
+export const runStretch = z.object({ points: z.number(), deaths: z.int(), trainers: z.int(), miniBosses: z.int(), blackouts: z.int() });
+
+export const runPoints = z.object({
+  total: z.number(),
+  deaths: z.int(),
+  limitReached: z.boolean(),
+  stretches: z.array(runStretch),
+  league: z.object({ points: z.number(), firstBlock: z.int(), secondBlock: z.int(), deaths: z.int() }).nullable(),
+});
+
+export type RunPoints = z.infer<typeof runPoints>;
+
+export type RunEvent = { id: string; at: Date; event: SeriesEventOf; uncounted: boolean };
+
+export function storyTrainer(type: string): boolean {
+  return !LEADER.test(type) && !(LEAGUE_TRAINERS as readonly string[]).includes(type);
+}
+
+function sequenceOf(id: string): number | null {
+  const match = /(?:^|\.)(\d+)-[0-9a-z]+$/.exec(id);
+  return match ? Number(match[1]) : null;
+}
+
+export function runOrder(a: RunEvent, b: RunEvent): number {
+  const byTime = a.at.getTime() - b.at.getTime();
+  if (byTime !== 0) return byTime;
+  const sa = sequenceOf(a.id);
+  const sb = sequenceOf(b.id);
+  if (sa !== null && sb !== null && sa !== sb) return sa - sb;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+const hundredths = (weight: number) => Math.round(weight * 100);
+
+const points = (h: number) => h / 100;
+
+type Stretch = { deaths: number; counted: number; cost: number; trainers: number; miniBosses: number; blackouts: number };
+
+export function runPointsOf(events: readonly RunEvent[], settings: SeriesSettings): RunPoints {
+  const ordered = events.toSorted(runOrder);
+  const stretches: Stretch[] = Array.from({ length: STRETCHES }, () => ({ deaths: 0, counted: 0, cost: 0, trainers: 0, miniBosses: 0, blackouts: 0 }));
+  const bosses = new Set(settings.miniBosses);
+  const beaten = new Set<string>();
+  const bossesBeaten = new Set<string>();
+  const limit = settings.deathLimit;
+  let open = 0;
+  let inLeague = false;
+  let deaths = 0;
+  let league = { deaths: 0, counted: 0, cost: 0, firstBlock: 0, secondBlock: 0 };
+  let firstTry = new Set<number>();
+  let secondTry = new Set<number>();
+
+  const deathCost = (under: number) => (limit === 0 || deaths <= limit ? under : hundredths(settings.deathAfterLimit));
+  const nextIsLeagueFight = (from: number) => {
+    for (let index = from + 1; index < ordered.length; index++) {
+      const kind = ordered[index]!.event.kind;
+      if (kind !== "death") return kind === "league";
+    }
+    return false;
+  };
+  const closeTo = (stretches: number) => {
+    open = Math.max(open, Math.min(stretches, STRETCHES));
+  };
+
+  for (const [index, { event, uncounted }] of ordered.entries()) {
+    if (event.kind === "credits") break;
+    switch (event.kind) {
+      case "death": {
+        if (uncounted) break;
+        deaths++;
+        if (!inLeague) {
+          const stretch = stretches[open]!;
+          stretch.deaths++;
+          if (stretch.counted < settings.stretchDeathsMax) {
+            stretch.counted++;
+            stretch.cost += deathCost(hundredths(settings.stretchDeath));
+          }
+        } else if (nextIsLeagueFight(index)) {
+          league.deaths++;
+          if (league.counted < settings.leagueDeathsMax) {
+            league.counted++;
+            league.cost += deathCost(hundredths(settings.leagueDeath));
+          }
+        }
+        break;
+      }
+      case "blackout":
+        if (!inLeague && !event.data.league) stretches[open]!.blackouts++;
+        break;
+      case "gym":
+        if (!inLeague) closeTo(Math.min(event.data.badge, GYMS));
+        break;
+      case "trainer": {
+        if (inLeague) break;
+        const { type, name, party } = event.data;
+        const key = `${type}\u0000${name}\u0000${party}`;
+        if (!beaten.has(key)) {
+          beaten.add(key);
+          if (storyTrainer(type)) stretches[open]!.trainers++;
+        }
+        if (bosses.has(type) && !bossesBeaten.has(type)) {
+          bossesBeaten.add(type);
+          stretches[open]!.miniBosses++;
+        }
+        break;
+      }
+      case "arma":
+        closeTo(STRETCHES);
+        inLeague = true;
+        firstTry = new Set();
+        break;
+      case "league": {
+        if (!inLeague) break;
+        const { fight, block, won } = event.data;
+        if (block === 1) {
+          if (won) {
+            firstTry.add(fight);
+            league = { ...league, firstBlock: Math.max(league.firstBlock, Math.min(firstTry.size, FIRST_BLOCK_FIGHTS)) };
+          } else firstTry = new Set();
+        } else if (won) {
+          secondTry.add(fight);
+          league = { ...league, secondBlock: Math.max(league.secondBlock, Math.min(secondTry.size, LEAGUE_FIGHTS - FIRST_BLOCK_FIGHTS)) };
+        } else secondTry = new Set();
+        break;
+      }
+    }
+  }
+
+  const closed = stretches.slice(0, open).map((stretch) => {
+    const h =
+      hundredths(settings.stretchPoints) -
+      stretch.cost +
+      stretch.trainers * hundredths(settings.storyTrainer) +
+      stretch.miniBosses * hundredths(settings.miniBoss) -
+      stretch.blackouts * hundredths(settings.blackout);
+    return { h, stretch };
+  });
+  const won = league.firstBlock + (league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0);
+  const leagueH = inLeague ? Math.round((hundredths(settings.leagueBestTry) * won) / LEAGUE_FIGHTS) - league.cost : 0;
+  const limitReached = limit > 0 && deaths >= limit;
+  const total = closed.reduce((sum, { h }) => sum + h, 0) + leagueH - (limitReached ? hundredths(settings.deathLimitPenalty) : 0);
+  return {
+    total: points(total),
+    deaths,
+    limitReached,
+    stretches: closed.map(({ h, stretch }) => ({ points: points(h), deaths: stretch.deaths, trainers: stretch.trainers, miniBosses: stretch.miniBosses, blackouts: stretch.blackouts })),
+    league: inLeague ? { points: points(leagueH), firstBlock: league.firstBlock, secondBlock: league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0, deaths: league.deaths } : null,
+  };
+}

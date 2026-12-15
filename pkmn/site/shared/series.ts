@@ -5,6 +5,7 @@ type ChecklistText = { rules: string; game: string; milestone: string; finished:
 import { teamPool } from "./pool.js";
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
+import { runPoints } from "./run-points.js";
 
 export const SCENES = ["night", "route"] as const;
 
@@ -118,7 +119,7 @@ export const trainerSnapshot = z.object({
 
 export const trainerSources = z.object({ progress: setByHand.nullable() });
 
-export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable() });
+export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable(), run: runPoints.nullable() });
 
 export const trainer = z.object({
   id: z.string(),
