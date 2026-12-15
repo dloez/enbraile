@@ -261,6 +261,21 @@ Scoped with the owner on 2026-12-14.
 - **Every player's whole PC is public, everything in it, as on the site today, and each player knows their rival before building their team.** _(meeting, 2026-12-10, §9)_ This overrides the poll's lean towards a limited view (3 limited, 2 all, 1 none) and follows the earlier note that watching rivals' PCs is crucial.
 - **A player's live PC is open or hidden as the league's rounds and cup already decide for saves,** not always open: it follows the saves rule ([The pkmn Site → Whose saves a reader sees](../../pkmn/site/explanation/site.md)), so an open round or cup shows it and a closed one hides it from whom it hides that player's saves, and what makes a round or the cup closed is the configuration that already decides it. _(owner, 2026-12-14)_
 
+### Series Gates and the Rulebook
+
+Scoped with the owner on 2026-12-15. They replace the waiting page's old owed-save step, removed that day ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)).
+
+- **Q: What is a series gate? A: a step a player passes before acting in one series, turned on or off by an admin while the series is a draft; gates combine freely and more may come later.** _(owner, 2026-12-15)_ Two to start: the rules exam and, in a manual series, the mid-series save. Admins pass every gate; a hidden test series has them like any other. When both apply, the exam comes first, then the save. _(owner, 2026-12-15)_
+- **Q: What does the mid-series save gate ask? A: a player added to a running manual series either uploads a save or says they start from the beginning of the game.** _(owner, 2026-12-15)_ The fresh start is recorded on their place in the series with its date and shown to admins; the player then reaches the series with no snapshot. They cannot undo it; an admin can reset it. _(owner, 2026-12-15)_
+- **Q: What is the exam? A: multiple-choice questions focused on teaching the most important rules, each linked to the rule section it teaches.** _(owner, 2026-12-15)_
+  - The questions are kept on the site, on the series' admin page; every question and answer is written in every language the site supports, and admins can add more. A base set is pregenerated for series 2 from its rulebook. _(owner, 2026-12-15)_
+  - To pass, every question must be answered right; after a try each wrong answer shows why and its rule section, and the player retries freely, questions and answers shuffled. _(owner, 2026-12-15)_
+  - Until a player passes, the series shows them nothing but the exam, with each question's rule section shown inline: no rules page, download, upload, team from its snapshots, league action or quiz, held by the API. _(owner, 2026-12-15)_
+  - A pass is kept for that series; editing the questions or the rules clears nothing. An admin can reset one player's pass or everyone's. _(owner, 2026-12-15)_
+- **Q: Where does the rulebook players read come from? A: the repository's `rules.md`, the one source as `pkmn/CLAUDE.md` says, with a Spanish `rules.es.md` beside it.** _(owner, 2026-12-15)_ Each deploy bundles every series' rulebook into the site; the series' admin page shows when the bundled rulebook differs from the series' and loads it at an admin's press, with repository links turned into site links, so an admin chooses when players see a change. _(owner, 2026-12-15)_ No shell or cluster command is ever a step (root `CLAUDE.md`, "Platform-agnostic").
+- **Q: How is the rulebook read? A: what a player can and cannot do comes first and is easy to tell apart from the context (why, examples, game detail), which follows it or folds open under it; this comes before everything else in this part.** _(owner, 2026-12-15)_ An in-page search box on the rules page filters as one types, lists the matching sections with the match marked and jumps to them, ignoring accents. _(owner, 2026-12-15)_
+- **Q: How much does the rulebook cover? A: everything the package does, as explicitly as possible, with an example wherever Gen 7 or the package acts differently from what a player expects (pure Gen 7 shown with Eviolite).** Claude drafts it in English and Spanish; the owner reads it and proposes corrections afterwards. _(owner, 2026-12-15)_
+
 ### Spirit and Fair Play
 
 - **Less competition, more fun.** _(meeting, 2026-12-10, §10)_

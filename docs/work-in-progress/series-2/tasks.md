@@ -1,6 +1,133 @@
 # Series 2 — Tasks
 
-Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)), and it receives the uploads the game signs and sends after each autosave ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync"; [Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync)). The series page shows each synced player's live PC, deaths counted from the stored events, and last sync ([The pkmn Site](../../pkmn/site/explanation/site.md)). The synced state carries each Pokémon's learnset, its TM moves, rolled in game before each save, its abilities and its bag's battle items. The live PC is hidden wherever the saves rule hides the player's latest snapshot. The team builder offers a Pokémon Z game's Mega Stones, their Showdown ids from the official data. A series setting keeps Compare's calc and matchups off a rival's team or PC. An admin page shows each player's game and flags uploads made on old settings. A player who loses every Pokémon stays on the map, fights nothing, and is flagged for an admin. Contrary and Harvest play as Showdown's Gen 7 does, without Z's crashes. A running game fetches the site's signed settings when the sync's answer offers a newer version, and applies them at the next quiet moment ([Package Design → The Site's Settings](../../pkmn/games/z/explanation/package-design.md#the-sites-settings)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. The random abilities draw every official ability but the ten Showdown ties to their species and Wonder Guard, which Shedinja alone keeps. Wonder Guard stops a delayed Future Sight or Doom Desire that is not super effective, as Showdown's does. An admin revives a player's fallen Pokémon from the admin page; the game takes it signed at its next sync, applies it once with a notice, and the feed shows it. At start, online, the game installs a newer package the site serves, every file checked against its signed hash, and restarts. The site refuses uploads from a package below the minimum an admin sets, and the game keeps its events and asks the player to restart. The game reports each trainer it beats, named by the game data's key, and the site stores it without a feed post. The game reports entering El Arma Definitiva, each Pokémon League fight won or lost with its block, and the credits, and the site stores them without a feed post. Once a series is finished, the site takes nothing more from the game, which stops sending until its next start. At a gym, El Arma Definitiva and the credits the game sends its save and state, and the site keeps them as that milestone's snapshot, the first one sent kept. The site scores each player's run from the game's events with the settings' weights and shows it on the series page; the mini-boss list names each fight by its trainer type. A page open from the start shows where items lie on each map, read from the base game's data. The game sends the maps it has used by id, and the items page marks each player's used and unused maps to those who may see their state. Series 2's league plays on the group's Showdown in its own Gen 7 doubles format, chosen per series, beside series 1's presets. Series 2's league takes its round gyms, battle level and strong-Pokémon limit from the series' settings. **Left, in this order:** the site's share (the admin's gifts, once the author says what a gift may be, the battles' points and the cup, once the author sets the tie-break); then the package played through the whole game; and last, series 2 opened on the production site. Waiting on the author: what an admin may give, the final points' tie-break, three readings the run's points and milestone saves took, whether the Mega Stone stays a gym reward, and series 2's start date and players. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+Series 2's work after its questions were settled and the group accepted them on 2026-12-10, updated as it is worked on. **Done:** the rulebook, its points and its settings ([Series 2 Rules](../../pkmn/series/2/reference/rules.md)); the game facts behind them checked in game ([Story and Fights](../../pkmn/games/z/reference/story.md), [Shinies](../../pkmn/games/z/reference/shinies.md), [Species and Forms](../../pkmn/games/z/reference/species.md), [Mega Evolution](../../pkmn/games/z/reference/mega-evolution.md), [Items and Shops](../../pkmn/games/z/reference/items.md), [Challenge Modes](../../pkmn/games/z/reference/modes.md), [Randomizer](../../pkmn/games/z/reference/randomizer.md), [Saves](../../pkmn/games/z/reference/saves.md)), with how Z changes official species, moves and learnsets ([Changes to Official Data](../../pkmn/games/z/reference/official-data.md), [Changes to Official Learnsets](../../pkmn/games/z/reference/official-learnsets.md)); the package scoped ([Discovery → The Package's Build](discovery.md#the-packages-build)) and the rules held as settings on the site, which the package ships as its default settings file ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Settings"); and the package itself, as far as Package Design's "Built so far" goes: the new game set up for series 2 with no mode menu, official Gen 7 species and move data, the fixed draw and random pools, the Nuzlocke, captures, nicknames, the strong-Pokémon limit, level caps, autosave, shops, gym rewards and shinies ([Package Design](../../pkmn/games/z/explanation/package-design.md)). The site builds each player's game with their own key at download, and an admin can revoke a key ([The pkmn Site](../../pkmn/site/explanation/site.md)), and it receives the uploads the game signs and sends after each autosave ([The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "The sync"; [Package Design → The Sync](../../pkmn/games/z/explanation/package-design.md#the-sync)). The series page shows each synced player's live PC, deaths counted from the stored events, and last sync ([The pkmn Site](../../pkmn/site/explanation/site.md)). The synced state carries each Pokémon's learnset, its TM moves, rolled in game before each save, its abilities and its bag's battle items. The live PC is hidden wherever the saves rule hides the player's latest snapshot. The team builder offers a Pokémon Z game's Mega Stones, their Showdown ids from the official data. A series setting keeps Compare's calc and matchups off a rival's team or PC. An admin page shows each player's game and flags uploads made on old settings. A player who loses every Pokémon stays on the map, fights nothing, and is flagged for an admin. Contrary and Harvest play as Showdown's Gen 7 does, without Z's crashes. A running game fetches the site's signed settings when the sync's answer offers a newer version, and applies them at the next quiet moment ([Package Design → The Site's Settings](../../pkmn/games/z/explanation/package-design.md#the-sites-settings)). For battle effects, Z's ability tests in its move, battler, effects and round code and its move classes 000 to 0FF are compared with Showdown's Gen 7 ([Changes to Official Data → Ability Effects](../../pkmn/games/z/reference/official-data.md#ability-effects), [Effect Classes](../../pkmn/games/z/reference/official-data.md#effect-classes)), and the package plays Gen 7's for the abilities and the critical-hit chance [Package Design → Z's Own Effects](../../pkmn/games/z/explanation/package-design.md#zs-own-effects) lists. The random abilities draw every official ability but the ten Showdown ties to their species and Wonder Guard, which Shedinja alone keeps. Wonder Guard stops a delayed Future Sight or Doom Desire that is not super effective, as Showdown's does. An admin revives a player's fallen Pokémon from the admin page; the game takes it signed at its next sync, applies it once with a notice, and the feed shows it. At start, online, the game installs a newer package the site serves, every file checked against its signed hash, and restarts. The site refuses uploads from a package below the minimum an admin sets, and the game keeps its events and asks the player to restart. The game reports each trainer it beats, named by the game data's key, and the site stores it without a feed post. The game reports entering El Arma Definitiva, each Pokémon League fight won or lost with its block, and the credits, and the site stores them without a feed post. Once a series is finished, the site takes nothing more from the game, which stops sending until its next start. At a gym, El Arma Definitiva and the credits the game sends its save and state, and the site keeps them as that milestone's snapshot, the first one sent kept. The site scores each player's run from the game's events with the settings' weights and shows it on the series page; the mini-boss list names each fight by its trainer type. A page open from the start shows where items lie on each map, read from the base game's data. The game sends the maps it has used by id, and the items page marks each player's used and unused maps to those who may see their state. Series 2's league plays on the group's Showdown in its own Gen 7 doubles format, chosen per series, beside series 1's presets. Series 2's league takes its round gyms, battle level and strong-Pokémon limit from the series' settings. **Left, in this order:** the rulebook's rules shown apart from their context, loaded from the repository, searchable and covering the whole package; the series gates, the rules exam with series 2's base questions and the mid-series save; the site's share (the admin's gifts, once the author says what a gift may be, the battles' points and the cup, once the author sets the tie-break); then the package played through the whole game; and last, series 2 opened on the production site. Waiting on the author: what an admin may give, the final points' tie-break, three readings the run's points and milestone saves took, whether the Mega Stone stays a gym reward, and series 2's start date and players. What is settled and the evidence behind it are in [Discovery](discovery.md); the meeting's own words are in [Discovery → The Meeting of 2026-12-10](discovery.md#the-meeting-of-2026-12-10).
+
+## Show each rule apart from its context in series 2's rulebook
+
+A player who wants to know what they can or cannot do finds it first and at a glance; the why, the examples and the game detail follow it or fold open under it ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "How is the rulebook read?"; owner, 2026-12-15: this comes before everything else in this part). Today `docs/pkmn/series/2/reference/rules.md` mixes each rule with its reasons and sources in one bullet, and the site's `Rules` component (`pkmn/site/src/components/rules.tsx`) draws the Markdown as it is, with a sticky index of `##` and `###` headings.
+
+**Do:**
+- [ ] Choose how the Markdown marks context apart from a rule, so the repository file still reads well; record it in The pkmn Site → Decisions.
+- [ ] Rewrite series 2's rulebook to that shape: in each section the rules a player follows first, each one sentence of can or cannot, then their context. Change no rule.
+- [ ] Draw it on the series page: rules first and plain, context folded under each rule or section and opened by a press, in both languages the series holds.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; the rules page driven through `verify-site` with the rulebook pasted into a seeded series, at desktop and 390 px: every section shows its rules first and its context folded.
+- Human-run: the owner reads series 2's rulebook on the site and can tell at a glance what is allowed in each section.
+- Reuse: `src/components/rules.tsx` and its index; `react-markdown` and `remark-gfm`.
+- Neighbors: the series page's rules column.
+- Forbidden: raw HTML in the Markdown (the renderer skips it); a rule changed in meaning; a colour outside the design tokens.
+
+**Touches:** `docs/pkmn/series/2/reference/rules.md`, `pkmn/site/src/components/rules.tsx`, `pkmn/site/src/pages/series.tsx`, `docs/pkmn/site/`
+
+## Load a series' rulebook from the repository on its admin page
+
+The repository's `rules.md`, with a Spanish `rules.es.md` beside it, is the one source of a series' rules; the site holds a copy per series that an admin loads ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "Where does the rulebook players read come from?"). Today an admin pastes the text into the form, and its repository links (`../../games/z/…`) lead nowhere on the site.
+
+**Do:**
+- [ ] Bundle every series' `docs/pkmn/series/<n>/reference/rules.md` and `rules.es.md` into the site at build time.
+- [ ] On the series' admin page, show when the bundled rulebook differs from the series' and load it at a press, each repository link turned into a link that works on the site (a section of the same rulebook, or the repository's file on GitHub for anything else).
+- [ ] Write the Spanish rulebook `docs/pkmn/series/2/reference/rules.es.md` from the English one, the same sections and anchors.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site` as admin: a seeded series shows the difference, loads the bundled rulebook, and every link in it opens something.
+- Human-run: the owner loads series 2's rulebook into its series on production after a rules change and reads it in Spanish and English.
+- Reuse: the form's rules fields (`PUT /api/admin/series/<id>/rules`).
+- Neighbors: "Copy from" on the admin form.
+- Forbidden: a shell or cluster command as a step; a rulebook kept anywhere but the repository.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/series/2/reference/rules.es.md`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**After:** Show each rule apart from its context in series 2's rulebook
+
+## Search a series' rulebook on its page
+
+A search box on the rules page filters as one types, lists the matching sections with the match marked and jumps to them, ignoring accents, in the language shown ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "How is the rulebook read?").
+
+**Do:**
+- [ ] Add the box above the index, in the browser only, over the rendered rules and their context.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site`: "evolucion" finds "Evolución", a match inside folded context opens it, at desktop and 390 px.
+- Human-run: the owner finds the rule on Mega Stones by searching on their phone.
+- Reuse: `src/components/rules.tsx`; the site's existing search field component.
+- Neighbors: the header's search.
+- Forbidden: a server index.
+
+**Touches:** `pkmn/site/src/components/rules.tsx`, `docs/pkmn/site/`
+**After:** Show each rule apart from its context in series 2's rulebook
+
+## Cover everything series 2's package does in its rulebook, with examples
+
+The rulebook covers every behaviour of the package, as explicitly as possible, with an example wherever Gen 7 or the package acts differently from what a player expects: pure Gen 7 shown with Eviolite; Knock Off, Beast Boost, the 600 line, the one capture per map, the level caps and the rest ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "How much does the rulebook cover?"). Claude drafts in English and Spanish; the owner reads it and proposes corrections afterwards.
+
+**Do:**
+- [ ] Walk [Package Design](../../pkmn/games/z/explanation/package-design.md) (every package behaviour and Z's Own Effects) and [Changes to Official Data](../../pkmn/games/z/reference/official-data.md) against the rulebook; add each missing behaviour as a rule with its context, and an example where it surprises. Split by section if it is more than one pass.
+- [ ] Keep `rules.es.md` matching.
+
+**Acceptance:**
+- Claude-run: every numbered behaviour in Package Design is named by a rule (a list of each with its rule's anchor in the report); links resolve.
+- Human-run: the owner reads the new rulebook and sends corrections.
+- Reuse: Package Design and the reference docs as the facts; no fact restated that the docs do not hold.
+- Neighbors: series 1's rulebook.
+- Forbidden: a rule the package does not play; a figure the docs do not support.
+
+**Touches:** `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`
+**After:** Load a series' rulebook from the repository on its admin page
+
+## Gate a series behind a rules exam
+
+The first series gate, and with it the gates themselves: an admin turns gates on or off while the series is a draft, they combine, more may come, and admins pass them ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook)). The exam: multiple-choice questions in every supported language, each linked to the rule section it teaches; every answer right to pass, retries free with each wrong answer explained and its rule shown, questions and answers shuffled; until then the series shows the player nothing but the exam, held by the API; a pass is kept, and an admin resets one player's or everyone's.
+
+**Do:**
+- [ ] The series' gates, chosen on the admin form while a draft, fixed once it starts.
+- [ ] The exam's questions on the series' admin page, each refused until it has every language and a rule section.
+- [ ] The exam page for a player of a series with the gate on, and the API refusing every route of that series but the exam's until they pass.
+- [ ] Each player's pass on the series' admin page, with Reset for one or all.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site` on a seeded series with the gate on: as Red, every route of it but the exam answers 403 and its page shows the exam; a wrong try shows the explanations, an all-right try opens the series; as admin, Reset puts Red back; a series without the gate is untouched.
+- Human-run: the owner takes the exam on the Sync test series.
+- Reuse: the series' access rule (`seriesShown`, `findShown` in `api/_lib/series-data.ts`); the admin form's draft-only fields.
+- Neighbors: the waiting page's shell gate (`src/components/site-shell.tsx`).
+- Forbidden: a gate held in the browser only; a question saved in one language.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**After:** Show each rule apart from its context in series 2's rulebook
+
+## Write series 2's base exam questions
+
+The pregenerated base set for series 2, focused on teaching its most important rules ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "What is the exam?"), in Spanish and English, each linked to its rule section, entered so an admin can add more.
+
+**Do:**
+- [ ] Draft the questions from the covered rulebook and enter them into series 2's exam; say in the report where the base set is kept and how a new series picks it up.
+
+**Acceptance:**
+- Claude-run: every question names an existing rule anchor; both languages present.
+- Human-run: the owner takes the exam and reads every question.
+- Reuse: the exam's admin page.
+- Neighbors: series 1's quiz questions.
+- Forbidden: a question on a rule the rulebook does not state.
+
+**Touches:** `docs/work-in-progress/series-2/`, `pkmn/site/`
+**After:** Cover everything series 2's package does in its rulebook, with examples; Gate a series behind a rules exam
+
+## Ask a player added mid-series to a manual series for their save or a fresh start
+
+The second gate, for manual series: a player added after the series started either uploads a save or says they start from the beginning of the game; the fresh start is kept with its date and shown to admins, who can reset it; after the exam when both are on ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "What does the mid-series save gate ask?").
+
+**Do:**
+- [ ] The gate on the admin form beside the exam, only for a manual series.
+- [ ] The gate page with Upload a save and Start from the beginning, and the record on the player's place in the series with admin Reset.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site`: Leaf added to a running manual series with the gate on meets it; an upload or a fresh start lets them through and the admin page shows which and when; Reset brings it back; with the exam on too, the exam comes first.
+- Human-run: none.
+- Reuse: the series page's save upload (`UploadDialog`); the gates from "Gate a series behind a rules exam".
+- Neighbors: the exam gate.
+- Forbidden: the old owed-save flag brought back.
+
+**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/index.md`
+**After:** Gate a series behind a rules exam
 
 ## Settle what an admin may give a player
 
@@ -163,6 +290,6 @@ Added by the gardener on 2026-12-14. No entry starts series 2 where the group pl
 - Forbidden: a release the play-through did not pass.
 
 **Touches:** `docs/pkmn/site/explanation/site.md`, `docs/pkmn/games/z/explanation/package-design.md`
-**After:** Play series 2's package through the whole game; Settle whether the Mega Stone stays a gym reward; Settle the readings the run's points and milestone saves took
+**After:** Play series 2's package through the whole game; Write series 2's base exam questions; Settle whether the Mega Stone stays a gym reward; Settle the readings the run's points and milestone saves took
 **Needs the author:**
 - On which date does series 2 start, and who are its six players?
