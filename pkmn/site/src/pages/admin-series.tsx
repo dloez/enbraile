@@ -7,7 +7,7 @@ import { adminPage, AdminSeriesFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { PoolBar } from "@/components/pool-bar";
-import { SCENE_LOOK, SceneArt } from "@/components/scene";
+import { SCENE_LOOK, SCENE_TITLE_ROOM, SceneArt } from "@/components/scene";
 import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -694,7 +694,7 @@ function Preview({ name, scene, game, state, hidden }: { name: string; scene: Sc
     <section aria-label={t.previewLabel} className={cn("relative flex h-37.5 gap-3 overflow-hidden rounded-2xl border-4 border-cell p-3.5 sm:h-42.5 sm:px-8 sm:py-6", look.ground)}>
       <SceneArt scene={scene} width={desktop ? 338 : 110} height={desktop ? (scene === "night" ? 40 : 55) : 55} />
       <span className="relative flex min-w-0 flex-1 flex-col items-start justify-between gap-2">
-        <span className={cn("max-w-full truncate font-heading text-[3.5rem] leading-[0.85] text-white sm:text-[5rem]", look.title)}>{name}</span>
+        <span className={cn("truncate font-heading text-[3.5rem] leading-[0.85] text-white sm:text-[5rem]", SCENE_TITLE_ROOM, look.title)}>{name}</span>
         {game && <span className={cn("max-w-full truncate rounded-md px-2.5 py-0.5 text-[0.9375rem] font-extrabold max-sm:hidden sm:px-3 sm:text-[1.0625rem]", look.chip)}>{game}</span>}
       </span>
       <span className="relative flex flex-none flex-col items-end justify-between">

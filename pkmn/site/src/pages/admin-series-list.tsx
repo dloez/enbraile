@@ -5,7 +5,7 @@ import { HiddenChip } from "@/components/marks";
 import { formFieldClass, formLabelClass, liftCardClass } from "@/components/controls";
 import { adminPage, AdminSeriesListFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
-import { SCENE_LOOK, SceneArt } from "@/components/scene";
+import { SCENE_LOOK, SCENE_TITLE_ROOM, SceneArt } from "@/components/scene";
 import { buttonVariants } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
@@ -135,7 +135,7 @@ function AdminSeriesBanner({ series, game }: { series: AdminSeries; game: string
     >
       <SceneArt scene={series.scene} width={width} height={height} className={cn(draft && "opacity-35")} />
       <span className="relative flex min-w-0 flex-1 flex-col items-start justify-between gap-2">
-        <span className={cn("max-w-full truncate font-heading text-[3.25rem] leading-[0.85] sm:text-6xl", look.title)}>{series.name}</span>
+        <span className={cn("truncate font-heading text-[3.25rem] leading-[0.85] sm:text-6xl", SCENE_TITLE_ROOM, look.title)}>{series.name}</span>
         <span className={cn("max-w-full truncate rounded-md px-2.5 py-0.5 text-[0.9375rem] font-extrabold sm:px-3 sm:text-[1.0625rem]", game ? look.chip : "bg-ink/85 text-subtle")}>
           {game ?? t.noGame}
         </span>

@@ -46,7 +46,7 @@ const t = messages({
     moneyPerMint: "Money per mint",
     save: "Save",
     release: "Package release",
-    baseBuild: (build: string) => `Base game build: ${build}`,
+    baseBuild: "Base build",
     noRelease: "No release yet. Upload the zip that z release builds for this base.",
     build: "Build",
     packageVersion: "Package",
@@ -71,7 +71,7 @@ const t = messages({
     noSeries: "Ninguna serie",
     itemIcons: "Iconos de objetos",
     itemSpots: "Objetos en mapas",
-    noneFound: "No se encontró ninguno",
+    noneFound: "Ninguno",
     noZip: "Aún sin zip. Ninguna serie puede empezar con este juego hasta que tenga uno.",
     uploading: (file: string) => `Subiendo ${file}`,
     inParts: "Se envía por partes; una parte que falla se reintenta sola. Si sales de la página, se detiene.",
@@ -89,7 +89,7 @@ const t = messages({
     moneyPerMint: "Dinero por menta",
     save: "Guardar",
     release: "Release del paquete",
-    baseBuild: (build: string) => `Versión del juego base: ${build}`,
+    baseBuild: "Versión base",
     noRelease: "Aún sin release. Sube el zip que crea z release para esta base.",
     build: "Versión",
     packageVersion: "Paquete",
@@ -200,12 +200,18 @@ function NewGame({ onCreated }: { onCreated: (created: Game) => void }) {
   );
 }
 
+const factGridClass = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2";
+
+const releaseFactGridClass = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2";
+
+const cardButtonClass = "max-w-full text-center";
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <span className="flex min-w-0 flex-col rounded-[10px] bg-box px-3 py-2">
-      <span className="font-heading text-base text-muted-foreground sm:text-[1.0625rem]">{label}</span>
-      <span className="truncate font-heading text-[1.375rem] leading-none sm:text-[1.625rem]">{value}</span>
-    </span>
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border-2 border-cell bg-box px-2.5 py-2">
+      <dt className="font-heading text-lg leading-none text-muted-foreground">{label}</dt>
+      <dd className="m-0 font-heading text-2xl leading-tight wrap-break-word text-white tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -259,7 +265,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const hasFile = current.fileName !== null;
 
   return (
-    <article className={cn("flex flex-col gap-4 rounded-2xl border-3 bg-card p-4 sm:px-6 sm:py-5.5", uploading && "border-primary")}>
+    <article className={cn("flex flex-col gap-4 rounded-2xl border-3 bg-card p-3 sm:px-6 sm:py-5.5", uploading && "border-primary")}>
       <div className="flex items-center gap-4 sm:gap-4.5">
         <PixelIcon name="cartridge" className={cn("size-13 sm:size-16", !hasFile && "opacity-45")} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -268,13 +274,13 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
         </div>
       </div>
       {hasFile && current.fileSize !== null && current.uploadedAt ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <dl className={factGridClass}>
           <Fact label={t.size} value={formatSize(current.fileSize)} />
           <Fact label={t.uploaded} value={joinedOn(current.uploadedAt)} />
           <Fact label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
           <Fact label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
           <Fact label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
-        </div>
+        </dl>
       ) : (
         !uploading && (
           <div className="flex min-h-16.5 items-center gap-3 rounded-xl border-3 border-dashed border-cell-hi px-4 text-[0.8125rem] text-subtle sm:text-sm">
@@ -286,7 +292,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
       {uploading && (
         <div role="status" className="flex flex-col gap-1.5">
           <div className="flex justify-between gap-3 font-heading text-xl">
-            <span className="truncate text-subtle">{t.uploading(sending)}</span>
+            <span className="min-w-0 break-all text-subtle">{t.uploading(sending)}</span>
             <span className="tabular-nums">{Math.round(progress * 100)}%</span>
           </div>
           <span className="block h-3 overflow-hidden rounded-md bg-ink">
@@ -312,7 +318,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
       <div className="flex flex-wrap items-center gap-2.5">
         <label
           className={cn(
-            buttonVariants({ variant: hasFile ? "default" : "go", className: "relative px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50" }),
+            buttonVariants({ variant: hasFile ? "default" : "go", className: cn(cardButtonClass, "relative px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50") }),
             uploading && "pointer-events-none opacity-45",
           )}
         >
@@ -332,7 +338,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           />
         </label>
         {hasFile && (
-          <button type="button" disabled={uploading} onClick={() => void download()} className={cn(buttonClass, "px-4.5")}>
+          <button type="button" disabled={uploading} onClick={() => void download()} className={cn(buttonClass, cardButtonClass, "px-4.5")}>
             <PixelIcon name="download" className="size-4" />
             {t.download}
           </button>
@@ -343,7 +349,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
             disabled={uploading || reading || !current.baseBuild}
             onClick={() => void readMaps()}
             title={current.baseBuild ? undefined : t.mapsNeedBuild}
-            className={cn(buttonClass, "px-4.5")}
+            className={cn(buttonClass, cardButtonClass, "px-4.5")}
           >
             {reading ? t.readingMaps : t.readMaps}
           </button>
@@ -357,24 +363,25 @@ function ReleaseBox({ game: current, baseBuild, uploading, onUpload }: { game: G
   const release = current.release;
   return (
     <section aria-label={t.release} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
-      <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
-      <span className="text-[0.8125rem] text-muted-foreground">{t.baseBuild(baseBuild)}</span>
-      {release ? (
-        <>
-          <span className="text-[0.8125rem] font-bold break-all text-subtle sm:text-sm">{release.fileName}</span>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
+        {release && <span className="text-[0.8125rem] font-bold break-all text-subtle sm:text-sm">{release.fileName}</span>}
+      </div>
+      <dl className={releaseFactGridClass}>
+        <Fact label={t.baseBuild} value={baseBuild} />
+        {release && (
+          <>
             <Fact label={t.packageVersion} value={`v${release.packageVersion}`} />
             <Fact label={t.build} value={release.build} />
             <Fact label={t.size} value={formatSize(release.fileSize)} />
             <Fact label={t.uploaded} value={joinedOn(release.uploadedAt)} />
-          </div>
-        </>
-      ) : (
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.noRelease}</p>
-      )}
+          </>
+        )}
+      </dl>
+      {!release && <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.noRelease}</p>}
       <label
         className={cn(
-          buttonVariants({ variant: "default", className: "relative self-start px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50" }),
+          buttonVariants({ variant: "default", className: cn(cardButtonClass, "relative self-start px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50") }),
           uploading && "pointer-events-none opacity-45",
         )}
       >
@@ -423,26 +430,28 @@ function CostsForm({ game: current, onChange }: { game: Game; onChange: (updated
     <form onSubmit={submit} aria-label={t.costsOf(current.name)} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
       <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.costs}</h3>
       <div className="flex flex-wrap items-end gap-2.5">
-        <label className={cn(formLabelClass, "flex-[1_1_9rem]")}>
-          {t.setasPerAbility}
-          <input
-            inputMode="numeric"
-            value={setas}
-            onChange={(event) => setSetas(event.target.value)}
-            aria-invalid={!valid && setas.trim() !== ""}
-            className={formFieldClass}
-          />
-        </label>
-        <label className={cn(formLabelClass, "flex-[1_1_9rem]")}>
-          {t.moneyPerMint}
-          <input
-            inputMode="numeric"
-            value={price}
-            onChange={(event) => setPrice(event.target.value)}
-            aria-invalid={!valid && price.trim() !== ""}
-            className={formFieldClass}
-          />
-        </label>
+        <div className="grid flex-[999_1_20.625rem] grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-end gap-2.5">
+          <label className={formLabelClass}>
+            {t.setasPerAbility}
+            <input
+              inputMode="numeric"
+              value={setas}
+              onChange={(event) => setSetas(event.target.value)}
+              aria-invalid={!valid && setas.trim() !== ""}
+              className={formFieldClass}
+            />
+          </label>
+          <label className={formLabelClass}>
+            {t.moneyPerMint}
+            <input
+              inputMode="numeric"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+              aria-invalid={!valid && price.trim() !== ""}
+              className={formFieldClass}
+            />
+          </label>
+        </div>
         <button type="submit" disabled={busy || !changed} className={cn(buttonClass, "min-h-11.5 px-4.5")}>
           {t.save}
         </button>

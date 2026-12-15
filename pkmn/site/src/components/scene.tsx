@@ -175,6 +175,8 @@ export const SceneArt = memo(function SceneArt({
   );
 });
 
+export const SCENE_TITLE_ROOM = "-mx-[4px] -mt-[4px] -mb-[8px] max-w-[calc(100%+8px)] px-[4px] pt-[4px] pb-[8px]";
+
 export const SCENE_LOOK: Record<Scene, { ground: string; title: string; chip: string; panel: string; panelSub: string; button: string }> = {
   night: {
     ground: "bg-scene-night-sky-1",
