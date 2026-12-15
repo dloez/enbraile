@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
 import { formFieldClass, formLabelClass, Segmented } from "@/components/controls";
+import { HiddenChip } from "@/components/marks";
 import { adminPage, AdminSeriesFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
@@ -62,6 +63,12 @@ const t = messages({
     showdown: "League on Showdown",
     showdownFormats: { gen9: "Gen 9 singles", gen7Doubles: "Gen 7 doubles" },
     showdownNote: (preset: string) => `League and cup games start in ${preset}, or its open preset.`,
+    seenBy: "Who sees it",
+    seenByOptions: { everyone: "Everyone", hidden: "Hidden test series" },
+    seenByNotes: {
+      everyone: "Every player sees it once it starts.",
+      hidden: "Only admins and its players see it, beside the running series; fixed once started, deletable in any state.",
+    },
     players: "Players",
     gamesOf: "Each player's game, its state, settings and flags:",
     deathsOf: "Deaths, to mark one as not counting:",
@@ -83,12 +90,14 @@ const t = messages({
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
     startNote: "Starting saves first, then opens the series to its players. Only one series runs at a time.",
+    startHiddenNote: "Starting saves first, then opens the series to its players alone. It runs beside the running series.",
     save: "Save",
     saved: "Saved",
     saveRules: "Save rules",
     start: "Start",
     deleteForGood: (name: string) => `Delete ${name} for good`,
     deleteDraft: "Delete draft",
+    deleteHidden: "Delete test series",
     previewLabel: "How the series page header will look",
     preview: "Preview of the series page header",
     milestones: "Milestones",
@@ -130,6 +139,12 @@ const t = messages({
     showdown: "Liga en Showdown",
     showdownFormats: { gen9: "Individuales Gen 9", gen7Doubles: "Dobles Gen 7" },
     showdownNote: (preset: string) => `Las partidas de la liga y la copa empiezan en ${preset}, o en su preset abierto.`,
+    seenBy: "Quién la ve",
+    seenByOptions: { everyone: "Todos", hidden: "Serie de prueba oculta" },
+    seenByNotes: {
+      everyone: "Todos los jugadores la ven en cuanto empieza.",
+      hidden: "Solo la ven los admins y sus jugadores, junto a la serie en curso; fija una vez empezada, se borra en cualquier estado.",
+    },
     players: "Jugadores",
     gamesOf: "La partida de cada jugador, su estado, ajustes y avisos:",
     deathsOf: "Muertes, para marcar una como que no cuenta:",
@@ -151,12 +166,14 @@ const t = messages({
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
     startNote: "Empezar primero guarda y luego abre la serie a sus jugadores. Solo puede haber una serie en curso a la vez.",
+    startHiddenNote: "Empezar primero guarda y luego abre la serie solo a sus jugadores. Corre junto a la serie en curso.",
     save: "Guardar",
     saved: "Guardado",
     saveRules: "Guardar reglas",
     start: "Empezar",
     deleteForGood: (name: string) => `Borrar ${name} para siempre`,
     deleteDraft: "Borrar borrador",
+    deleteHidden: "Borrar serie de prueba",
     previewLabel: "Cómo se verá la cabecera de la página de la serie",
     preview: "Vista previa de la cabecera de la serie",
     milestones: "Hitos",
@@ -184,6 +201,8 @@ const MARK_ON: Record<MilestoneMark, string> = { none: "bg-cell text-white", rou
 const INGESTION_NAMES: Record<SeriesInput["ingestion"], string> = t.ingestion;
 
 const INGESTION_NOTES: Record<SeriesInput["ingestion"], string> = t.ingestionNotes;
+
+const SEEN_BY = ["everyone", "hidden"] as const;
 
 const THUMB_SIZE: Record<Scene, [number, number]> = { night: [160, 40], route: [160, 55] };
 
@@ -214,6 +233,7 @@ function draftOf(series: AdminSeries): Draft {
     rules: series.rules,
     rulesEs: series.rulesEs,
     pool: series.pool,
+    hidden: series.hidden,
     playerIds: series.playerIds,
     milestones: series.milestones,
   };
@@ -278,7 +298,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
     setDraft({ ...draft, ...patch });
   };
   const chosen = games.find((g) => g.id === draft.gameId);
-  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, otherRunning: series.otherRunning });
+  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
+  const deletable = editable || series.hidden;
   const ready = checklist.every((item) => item.done);
 
   async function run(action: () => Promise<AdminSeries | undefined>) {
@@ -335,7 +356,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
         </span>
       </div>
 
-      <Preview name={draft.name || series.name} scene={draft.scene} game={chosen?.name ?? null} state={series.state} />
+      <Preview name={draft.name || series.name} scene={draft.scene} game={chosen?.name ?? null} state={series.state} hidden={draft.hidden} />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
@@ -436,6 +457,20 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   className="self-stretch sm:self-start"
                 />
                 <span className="text-[0.8125rem] text-muted-foreground">{t.showdownNote(showdownPreset(draft.showdownFormat, "closed"))}</span>
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <span id="seen-by-label" className="font-heading text-xl text-muted-foreground">
+                  {t.seenBy}
+                </span>
+                <Segmented
+                  labelledBy="seen-by-label"
+                  size="lg"
+                  options={SEEN_BY.map((seen) => ({ value: seen, label: t.seenByOptions[seen], disabled: !editable && (seen === "hidden") !== draft.hidden }))}
+                  value={draft.hidden ? "hidden" : "everyone"}
+                  onChange={(seen) => editable && change({ hidden: seen === "hidden" })}
+                  className="self-stretch sm:self-start"
+                />
+                <span className="text-[0.8125rem] text-muted-foreground">{t.seenByNotes[draft.hidden ? "hidden" : "everyone"]}</span>
               </div>
             </div>
           </section>
@@ -587,7 +622,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   {t.finishSeries}
                 </button>
               ))}
-            {editable && <span className="text-[0.8125rem] text-muted-foreground max-lg:hidden">{t.startNote}</span>}
+            {editable && <span className="text-[0.8125rem] text-muted-foreground max-lg:hidden">{draft.hidden ? t.startHiddenNote : t.startNote}</span>}
           </section>
 
           <section
@@ -618,7 +653,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                 </button>
               )}
             </div>
-            {editable && (
+            {deletable && (
               <button
                 type="button"
                 disabled={busy}
@@ -628,14 +663,14 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   confirming === "delete" ? "border-destructive bg-destructive text-ink" : "border-destructive/50 bg-transparent text-destructive hover:bg-destructive/15",
                 )}
               >
-                {confirming === "delete" ? t.deleteForGood(series.name) : t.deleteDraft}
+                {confirming === "delete" ? t.deleteForGood(series.name) : series.hidden ? t.deleteHidden : t.deleteDraft}
               </button>
             )}
           </section>
         </aside>
       </div>
 
-      {editable && (
+      {deletable && (
         <button
           type="button"
           disabled={busy}
@@ -645,14 +680,14 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             confirming === "delete" ? "border-destructive bg-destructive text-ink" : "border-destructive/50 bg-transparent text-destructive hover:bg-destructive/15",
           )}
         >
-          {confirming === "delete" ? t.deleteForGood(series.name) : t.deleteDraft}
+          {confirming === "delete" ? t.deleteForGood(series.name) : series.hidden ? t.deleteHidden : t.deleteDraft}
         </button>
       )}
     </main>
   );
 }
 
-function Preview({ name, scene, game, state }: { name: string; scene: Scene; game: string | null; state: AdminSeries["state"] }) {
+function Preview({ name, scene, game, state, hidden }: { name: string; scene: Scene; game: string | null; state: AdminSeries["state"]; hidden: boolean }) {
   const look = SCENE_LOOK[scene];
   const desktop = useMediaQuery("(min-width: 40rem)");
   return (
@@ -663,7 +698,10 @@ function Preview({ name, scene, game, state }: { name: string; scene: Scene; gam
         {game && <span className={cn("max-w-full truncate rounded-md px-2.5 py-0.5 text-[0.9375rem] font-extrabold max-sm:hidden sm:px-3 sm:text-[1.0625rem]", look.chip)}>{game}</span>}
       </span>
       <span className="relative flex flex-none flex-col items-end justify-between">
-        <span className={cn("rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:px-3.5 sm:text-2xl", STATE_CHIP[state])}>{STATE_NAMES[state]}</span>
+        <span className="flex gap-2">
+          {hidden && <HiddenChip />}
+          <span className={cn("rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:px-3.5 sm:text-2xl", STATE_CHIP[state])}>{STATE_NAMES[state]}</span>
+        </span>
         <span className="rounded-lg bg-ink/85 px-3 py-0.5 font-heading text-lg text-subtle max-sm:hidden">{t.preview}</span>
       </span>
     </section>

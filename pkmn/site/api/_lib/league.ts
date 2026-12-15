@@ -400,7 +400,7 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
 league.get("/:number/league", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   return c.json(await leagueOf(row, reader));
 });
@@ -628,7 +628,7 @@ league.get("/:number/league/clock", async (c) => {
 league.get("/:number/league/matches/:id", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const page = await matchOf(row, c.req.param("id"), reader);
   if (!page) return c.json({ error: t(c).noMatch }, 404);
@@ -666,7 +666,7 @@ function refusalText(c: Context, refused: Refusal): string {
 async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: string) => Move) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", true);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const matchId = c.req.param("id") ?? "";
   if (!(await matchOf(row, matchId, reader))) return c.json({ error: t(c).noMatch }, 404);
@@ -681,7 +681,7 @@ async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: 
 async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: string, make: (matchId: string, number: number, input: z.infer<S>, by: string) => Move | Promise<Move>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", !!reader.admin);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const matchId = c.req.param("id") ?? "";
   if (!(await matchOf(row, matchId, reader))) return c.json({ error: t(c).noMatch }, 404);
@@ -728,7 +728,7 @@ const roundStatus: Record<RoundRefusal, 400 | 404 | 409> = {
 async function roundMove(c: Context, make: (seriesId: string) => RoundMove | null | Promise<RoundMove | null>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", true);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const moved = await make(row.id);
   if (!moved) return c.json({ error: t(c).badPairs }, 400);
@@ -767,7 +767,7 @@ const cupRefusal: Record<CupRefusal, { status: 400 | 404 | 409; say: "cupStarted
 league.post("/:number/league/cup", requireAdmin, async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), true);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const input = await body(c.req.raw, cupInput);
   if (!input) return c.json({ error: t(c).badCup }, 400);
@@ -780,7 +780,7 @@ league.post("/:number/league/cup", requireAdmin, async (c) => {
 league.delete("/:number/league/cup", requireAdmin, async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), true);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const moved = await cancelCup(row.id);
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
@@ -790,7 +790,7 @@ league.delete("/:number/league/cup", requireAdmin, async (c) => {
 league.post("/:number/league/cup/start", requireAdmin, async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), true);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const moved = await startCup(row.id, reader.id);
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
@@ -812,7 +812,7 @@ function cupMember(member: TeamMember | null, sheets: Sheets): CupMember | null 
 league.get("/:number/league/cup/teams", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const [held] = await db.select({ id: cup.id, mode: cup.mode }).from(cup).where(eq(cup.seriesId, row.id));
   if (!held) return c.json({ error: t(c).noCup }, 404);
@@ -879,7 +879,7 @@ function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool:
 league.post("/:number/league/tries", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const page = await leagueOf(row, reader);
   if (!reader.admin && !page.players.some((p) => p.id === reader.id)) return c.json({ error: t(c).notPlayer }, 403);
@@ -912,7 +912,7 @@ league.post("/:number/league/tries", async (c) => {
 async function changeTry(c: Context, change: (id: string, reader: Viewer, row: SeriesRow) => Promise<Response | null>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", !!reader.admin);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const id = c.req.param("id") ?? "";
   const [held] = await db.select({ playerId: leagueTry.playerId }).from(leagueTry).where(and(eq(leagueTry.id, id), eq(leagueTry.seriesId, row.id)));

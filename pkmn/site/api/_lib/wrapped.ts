@@ -170,7 +170,7 @@ export const ballLabel = (species: typeof import("../../shared/species.js")) => 
 async function shown(c: { req: { raw: Request; param: (name: string) => string } }) {
   const reader = await viewer(c.req.raw);
   if (!reader) return { ok: false as const, error: "signIn" as const, status: 401 as const };
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return { ok: false as const, error: "noSeries" as const, status: 404 as const };
   return { ok: true as const, reader, row };
 }

@@ -1,11 +1,11 @@
-import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { countedDeath, deathCounts, FEED_KINDS, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { feedReaction, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
-import { viewer } from "./series-data.js";
+import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -22,14 +22,14 @@ const t = says({
 
 export const feed = new Hono();
 
-type FeedSeries = { id: string; number: number; name: string };
+type FeedSeries = { id: string; number: number; name: string; hidden: boolean };
 
-async function reportingSeries(): Promise<FeedSeries[]> {
+async function reportingSeries(reader: Viewer): Promise<FeedSeries[]> {
   const rows = await db
-    .selectDistinct({ id: series.id, number: series.number, name: series.name })
+    .selectDistinct({ id: series.id, number: series.number, name: series.name, hidden: series.hidden })
     .from(series)
     .leftJoin(seriesEvent, eq(seriesEvent.seriesId, series.id))
-    .where(and(ne(series.state, "draft"), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
+    .where(and(seriesShown(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
     .orderBy(desc(series.number));
   return rows;
 }
@@ -78,7 +78,7 @@ feed.get("/", async (c) => {
   c.header("cache-control", "private, no-store");
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const reporting = await reportingSeries();
+  const reporting = await reportingSeries(reader);
   const wanted = Number(c.req.query("series"));
   const player = c.req.query("player") ?? null;
   const picked = reporting.filter((row) => !Number.isInteger(wanted) || wanted <= 0 || row.number === wanted);
@@ -152,7 +152,7 @@ feed.get("/", async (c) => {
   const received = ownPosts.reduce((sum, post) => sum + reactionsOf(post, byEvent).length, 0);
   const deaths = deathCounts(events);
   const answer: FeedReply = {
-    shown: reporting.length > 0,
+    shown: reporting.some((row) => !row.hidden),
     series: reporting.map((row) => ({ number: row.number, name: row.name })),
     players: [...names.entries()]
       .filter(([id]) => memberRows.some((row) => row.id === id) || authorIds.includes(id))
@@ -188,7 +188,7 @@ feed.put("/posts/:key/reaction", async (c) => {
   if (!input) return c.json({ error: t(c).notReaction }, 400);
   const key = c.req.param("key");
   const [target] = await db.select({ seriesId: seriesEvent.seriesId, userId: seriesEvent.userId }).from(seriesEvent).where(eq(seriesEvent.id, key));
-  const reporting = await reportingSeries();
+  const reporting = await reportingSeries(reader);
   if (!target || !reporting.some((row) => row.id === target.seriesId)) return c.json({ error: t(c).noPost }, 404);
   const rows = await db
     .select(eventColumns)

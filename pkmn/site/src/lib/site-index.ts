@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import { fold } from "@/lib/search-rank";
 import { lang, messages } from "../../shared/i18n";
-import { seriesBannerList, seriesPage } from "../../shared/series";
+import { mainRunning, seriesBannerList, seriesPage } from "../../shared/series";
 import { teamList } from "../../shared/team";
 
 export type SiteKind = "series" | "page" | "trainer" | "team" | "who" | "learns";
@@ -33,7 +33,7 @@ const hit = (key: string, kind: SiteKind, name: string, alt: string | null, href
 
 export async function loadSiteIndex(me: string | null): Promise<SiteIndex> {
   const [series, teams] = await Promise.all([api("/series", seriesBannerList).catch(() => []), api("/teams", teamList).catch(() => [])]);
-  const running = series.find((s) => s.state === "running")?.number ?? null;
+  const running = mainRunning(series)?.number ?? null;
   const hits: SiteHit[] = [];
   for (const s of series) {
     hits.push(hit(`series:${s.number}`, "series", s.name, s.game, `/series/${s.number}`, [t.series(s.number), `series ${s.number}`, `serie ${s.number}`]));

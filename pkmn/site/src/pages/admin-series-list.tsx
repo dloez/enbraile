@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
+import { HiddenChip } from "@/components/marks";
 import { formFieldClass, formLabelClass, liftCardClass } from "@/components/controls";
 import { adminPage, AdminSeriesListFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
@@ -140,7 +141,10 @@ function AdminSeriesBanner({ series, game }: { series: AdminSeries; game: string
         </span>
       </span>
       <span className="relative flex flex-none flex-col items-end justify-between gap-2">
-        <span className={cn("rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:px-3.5 sm:text-2xl", STATE_CHIP[series.state])}>{STATE_NAMES[series.state]}</span>
+        <span className="flex gap-2">
+          {series.hidden && <HiddenChip />}
+          <span className={cn("rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:px-3.5 sm:text-2xl", STATE_CHIP[series.state])}>{STATE_NAMES[series.state]}</span>
+        </span>
         <span className="flex gap-2 max-sm:hidden">
           <Fact value={series.playerIds.length} label={t.players} />
           <Fact value={series.milestones.length} label={t.milestones} />

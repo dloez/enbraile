@@ -75,8 +75,8 @@ async function read(raw: RawSave, file: Uint8Array): Promise<Read> {
   return { data: exported.snapshot, world: exported.world, tmRolls: exported.tmRolls, rolledKey, rolled: exported.rolled, sideFile: exported.sideFile, missing: null };
 }
 
-export function savePrefix(seriesId: string, userId: string): string {
-  return `saves/${seriesId}/${userId}/`;
+export function savePrefix(seriesId: string, userId?: string): string {
+  return userId ? `saves/${seriesId}/${userId}/` : `saves/${seriesId}/`;
 }
 
 export async function saveFor(seriesId: string, userId: string): Promise<string> {

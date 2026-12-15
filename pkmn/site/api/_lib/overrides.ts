@@ -53,7 +53,7 @@ type Target = { seriesId: string; playerId: string; adminId: string };
 async function target(c: Context): Promise<Target | Response> {
   const reader = await viewer(c.req.raw);
   if (!reader?.admin) return c.json({ error: t(c).adminsOnly }, 403);
-  const row = await findShown(c.req.param("number") ?? "", true);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   if (row.state === "draft") return c.json({ error: t(c).draftNoSnaps }, 400);
   const playerId = c.req.param("player") ?? "";

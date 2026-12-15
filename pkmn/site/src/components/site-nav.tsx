@@ -12,7 +12,7 @@ import { authClient } from "@/lib/auth-client";
 import { useTeamsToBuild } from "@/lib/teams-to-build";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
-import { seriesBannerList } from "../../shared/series";
+import { mainRunning, seriesBannerList } from "../../shared/series";
 
 const t = messages({
   en: { home: "Home", series: "Series", teams: "Teams", admin: "Admin", pc: "PC", sections: "Sections", signOut: "Sign out", profile: "Your profile", account: "Account", loading: "Loading the page", toBuild: (n: number) => (n === 1 ? "1 team to build" : `${n} teams to build`) },
@@ -48,7 +48,7 @@ function useRunningSeries(player: User | undefined): number | null {
     if (id === null) return;
     let live = true;
     api("/series", seriesBannerList).then(
-      (list) => live && setRunning(list.find((s) => s.state === "running")?.number ?? null),
+      (list) => live && setRunning(mainRunning(list)?.number ?? null),
       () => undefined,
     );
     return () => {

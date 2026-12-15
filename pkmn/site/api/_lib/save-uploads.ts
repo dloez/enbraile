@@ -71,7 +71,7 @@ type Target = { row: SeriesRow; playerId: string; uploaderId: string; prefix: st
 async function target(c: Context): Promise<Target | Response> {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", !!reader.admin);
+  const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const playerId = c.req.param("player") ?? "";
   if (!(await plays(row.id, playerId))) return c.json({ error: t(c).notPlayer }, 404);
@@ -194,7 +194,7 @@ saveUploads.post("/:number/trainers/:player/snapshots", async (c) => {
 saveUploads.get("/:number/trainers/:player/snapshots/:milestone/zip", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const playerId = c.req.param("player");
   if (!reader.admin && reader.id !== playerId) return c.json({ error: t(c).zipDownload }, 403);

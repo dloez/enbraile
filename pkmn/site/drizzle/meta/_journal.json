@@ -127,6 +127,13 @@
       "when": 1797300308927,
       "tag": "0017_showdown-format",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797328126664,
+      "tag": "0018_hidden-series",
+      "breakpoints": true
     }
   ]
 }

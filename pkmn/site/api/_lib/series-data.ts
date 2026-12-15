@@ -1,9 +1,9 @@
-import { and, asc, count, eq, getTableColumns, inArray, isNotNull, isNull, ne, notExists, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNull, ne, not, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { db, folded } from "./db.js";
-import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, user } from "./schema.js";
+import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { readerOf } from "./reader.js";
 
 export type FullSeriesRow = typeof series.$inferSelect;
@@ -15,6 +15,30 @@ const { rules: _rules, rulesEs: _rulesEs, ...seriesColumns } = getTableColumns(s
 export { seriesColumns };
 
 export type Viewer = { id: string; admin?: boolean | null };
+
+export function seriesShown(reader: Viewer | undefined): SQL {
+  if (reader?.admin) return ne(series.state, "draft");
+  const own = reader
+    ? exists(
+        db
+          .select({ one: sql`1` })
+          .from(seriesPlayer)
+          .where(and(eq(seriesPlayer.seriesId, series.id), eq(seriesPlayer.userId, reader.id))),
+      )
+    : undefined;
+  return and(ne(series.state, "draft"), own ? or(eq(series.hidden, false), own) : eq(series.hidden, false))!;
+}
+
+export const mainRunning = (): SQL => and(eq(series.state, "running"), eq(series.hidden, false))!;
+
+export async function seriesHiddenFrom(reader: Viewer, ids?: readonly string[]): Promise<string[]> {
+  if (reader.admin || ids?.length === 0) return [];
+  const rows = await db
+    .select({ id: series.id })
+    .from(series)
+    .where(and(ids ? inArray(series.id, [...ids]) : undefined, not(seriesShown(reader))));
+  return rows.map((row) => row.id);
+}
 
 const aliased = <T extends AnySQLiteTable>(table: T, name: string) => ({ as: sql`${table} ${sql.identifier(name)}`, columns: alias(table, name) });
 
@@ -87,7 +111,43 @@ export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
           .where(and(eq(leagueTry.teamId, team.id), inArray(leagueTry.seriesId, held))),
       )
     : undefined;
-  return or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false), tryShown), revealed(), await closedCupTeamsSeen(reader));
+  const shown = or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false), tryShown), revealed(), await closedCupTeamsSeen(reader));
+  const away = await seriesHiddenFrom(reader);
+  return away.length ? and(shown, notInSeries(away)) : shown;
+}
+
+function notInSeries(away: string[]): SQL {
+  const one = { one: sql`1` };
+  return and(
+    notExists(
+      db
+        .select(one)
+        .from(teamSource)
+        .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
+        .innerJoin(save, eq(save.id, snapshot.saveId))
+        .where(and(eq(teamSource.teamId, team.id), inArray(save.seriesId, away))),
+    ),
+    notExists(
+      db
+        .select(one)
+        .from(leagueTry)
+        .where(and(eq(leagueTry.teamId, team.id), inArray(leagueTry.seriesId, away))),
+    ),
+    notExists(
+      db
+        .select(one)
+        .from(leagueMatch)
+        .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+        .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
+        .where(and(eq(leagueMatch.id, team.matchId), or(inArray(leagueRound.seriesId, away), inArray(cup.seriesId, away)))),
+    ),
+    notExists(
+      db
+        .select(one)
+        .from(cup)
+        .where(and(eq(cup.id, team.cupId), inArray(cup.seriesId, away))),
+    ),
+  )!;
 }
 
 export async function hiddenPairs(reader: Viewer, matchIds: readonly string[]): Promise<Set<string>> {
@@ -217,7 +277,8 @@ export async function seriesSaves(ids: readonly string[]): Promise<Map<string, S
 export async function savesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<SeenSave> {
   const ids = [...new Set(seriesIds)];
   if (reader.admin || ids.length === 0) return () => true;
-  const rules = new Map([...(await seriesSaves(ids))].map(([id, saves]) => [id, savesSeen(reader.id, saves)]));
+  const away = new Set(await seriesHiddenFrom(reader, ids));
+  const rules = new Map([...(await seriesSaves(ids.filter((id) => !away.has(id))))].map(([id, saves]) => [id, savesSeen(reader.id, saves)]));
   return (seriesId, owner, milestoneId) => rules.get(seriesId)?.(owner, milestoneId) ?? false;
 }
 
@@ -229,7 +290,8 @@ export function liveSeen(seen: SeenSave, seriesId: string, owner: string, takenA
 export async function leaguesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<(seriesId: string) => boolean> {
   const ids = [...new Set(seriesIds)];
   if (reader.admin || ids.length === 0) return () => true;
-  const seen = new Set([...(await seriesSaves(ids))].flatMap(([id, saves]) => (leagueSeen(reader.id, saves) ? [id] : [])));
+  const away = new Set(await seriesHiddenFrom(reader, ids));
+  const seen = new Set([...(await seriesSaves(ids.filter((id) => !away.has(id))))].flatMap(([id, saves]) => (leagueSeen(reader.id, saves) ? [id] : [])));
   return (seriesId) => seen.has(seriesId);
 }
 
@@ -237,12 +299,20 @@ export async function viewer(request: Request) {
   return (await readerOf(request)) ?? undefined;
 }
 
-export async function findShown(param: string, admin: boolean): Promise<SeriesRow | undefined> {
+export async function findShown(param: string, reader: Viewer): Promise<SeriesRow | undefined> {
   const number = Number(param);
   if (!Number.isInteger(number)) return undefined;
-  const [row] = await db.select(seriesColumns).from(series).where(eq(series.number, number));
-  if (!row || (row.state === "draft" && !admin)) return undefined;
+  const [row] = await db
+    .select(seriesColumns)
+    .from(series)
+    .where(and(eq(series.number, number), reader.admin ? undefined : seriesShown(reader)));
   return row;
+}
+
+export async function seesSeries(reader: Viewer, row: Pick<SeriesRow, "id" | "state" | "hidden">): Promise<boolean> {
+  if (reader.admin) return true;
+  if (row.state === "draft") return false;
+  return !row.hidden || (await plays(row.id, reader.id));
 }
 
 export function mayUpload(reader: Viewer, row: SeriesRow, playerId: string): boolean {
@@ -362,7 +432,7 @@ async function otherRunning(row: SeriesRow): Promise<string | null> {
   const [running] = await db
     .select({ name: series.name })
     .from(series)
-    .where(and(eq(series.state, "running"), ne(series.id, row.id)));
+    .where(and(mainRunning(), ne(series.id, row.id)));
   return running?.name ?? null;
 }
 
@@ -385,12 +455,13 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     rulesEs: row.rulesEs,
     pool: row.pool,
     state: row.state,
+    hidden: row.hidden,
     playerIds: players.map((p) => p.id),
     milestones,
     snapshots: taken?.snapshots ?? 0,
     checklist:
       row.state === "draft"
-        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, otherRunning: running }, text)
+        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, hidden: row.hidden, otherRunning: running }, text)
         : [],
     otherRunning: running,
     startedAt: row.startedAt?.toISOString() ?? null,

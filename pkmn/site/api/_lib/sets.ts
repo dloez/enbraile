@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { newSetInput, type SavedSet, setInput, setsIn, type SetTeam } from "../../shared/set.js";
 import { body } from "./body.js";
 import { db, folded } from "./db.js";
 import { pokemonSet, series, team } from "./schema.js";
-import { viewer } from "./series-data.js";
+import { seriesShown, viewer } from "./series-data.js";
 import { says } from "./i18n.js";
 import { ownTags } from "./tags.js";
 
@@ -71,7 +71,7 @@ sets.post("/", async (c) => {
   const input = await body(c.req.raw, newSetInput);
   if (!input || !(await ownTags(reader.id, input.tags ?? []))) return c.json({ error: t(c).notSet }, 400);
   const { series: number, ...set } = input;
-  const [home] = await db.select({ id: series.id }).from(series).where(and(eq(series.number, number), ne(series.state, "draft")));
+  const [home] = await db.select({ id: series.id }).from(series).where(and(eq(series.number, number), seriesShown(reader)));
   if (!home) return c.json({ error: t(c).noSeries }, 400);
   const id = crypto.randomUUID();
   await db.insert(pokemonSet).values({ id, ownerId: reader.id, seriesId: home.id, ...set });

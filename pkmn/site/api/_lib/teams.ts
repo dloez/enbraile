@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { isStrong, LEAGUE_LEVEL, type LivingMon, lockNeeds, type StrongLimit } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
@@ -33,7 +33,7 @@ import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
-import { hiddenPairs, leagueTeam, savesSeenBy, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { hiddenPairs, leagueTeam, mainRunning, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { speciesList } from "./snapshot-parts.js";
 import { heldOf } from "./settings.js";
@@ -302,7 +302,7 @@ function spread(from: SnapshotMon["evs"], fallback: number, max: number) {
   return { hp: stat("hp"), atk: stat("atk"), def: stat("def"), spa: stat("spa"), spd: stat("spd"), spe: stat("spe") };
 }
 
-function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly SnapshotMon[]): TeamSlots {
+export function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly SnapshotMon[]): TeamSlots {
   return slots.map((member) => {
     if (member === null || isFree(member) || member.source !== snapshotId) return member;
     const mon = pokemon[member.index];
@@ -400,7 +400,7 @@ async function latestSnapshot(userId: string): Promise<string | undefined> {
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.userId, userId), eq(series.state, "running")))
+    .where(and(eq(save.userId, userId), mainRunning()))
     .orderBy(desc(milestone.position))
     .limit(1);
   return row?.id;
@@ -415,7 +415,7 @@ async function seriesPool(sources: readonly string[]): Promise<TeamPool> {
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .innerJoin(series, eq(series.id, save.seriesId))
         .where(eq(snapshot.id, first))
-    : await db.select({ pool: series.pool }).from(series).where(eq(series.state, "running"));
+    : await db.select({ pool: series.pool }).from(series).where(mainRunning());
   return row?.pool ?? DEFAULT_POOL;
 }
 
@@ -426,7 +426,7 @@ async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<b
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
-    .where(and(inArray(snapshot.id, [...ids]), ne(series.state, "draft")));
+    .where(and(inArray(snapshot.id, [...ids]), seriesShown(reader)));
   const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
   return rows.length === ids.length && rows.every((row) => seen(row.seriesId, row.owner, row.milestoneId));
 }
@@ -450,7 +450,7 @@ teams.get("/snapshots", async (c) => {
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(ne(series.state, "draft"))
+    .where(seriesShown(reader))
     .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
   const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
   const list: TeamSourceRow[] = rows.filter((row) => seen(row.seriesId, row.playerId, row.milestoneId)).map(sourceOf);
@@ -663,7 +663,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(teamSource.teamId, row.id))
     .orderBy(asc(teamSource.position));
-  const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(eq(series.state, "running")).orderBy(desc(series.number)).limit(1);
+  const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
   const spent = await spentSnapshots(sources, row.lockedAt, row.id);
   for (const s of sources) s.data = spent.get(s.id) ?? s.data;

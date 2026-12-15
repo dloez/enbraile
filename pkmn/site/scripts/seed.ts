@@ -90,6 +90,21 @@ const buildSeries = {
   extra: { player: "Red", path: "Graphics/Characters/follower.txt", text: "A stand-in for a per-player extra file.\n" },
 };
 
+const hiddenSeries = {
+  number: 4,
+  name: "Hidden test",
+  players: ["Red"],
+  keyId: "seed-key-red-hidden-id",
+  secret: "seed-key-red-hidden",
+  milestones: [
+    ["Gym 1", "none"],
+    ["Gym 2", "none"],
+    ["El Arma Definitiva", "league"],
+    ["Hall of Fame", "none"],
+  ] satisfies [string, MilestoneMark][],
+  event: { kind: "capture", data: { species: "Pikachu", nickname: "Prueba", level: 5, map: "Ruta 1", pc: null } } satisfies SeriesEventOf,
+};
+
 const seedState: SyncState = {
   pokemon: [
     { species: "chespin", nickname: "Erizo", gender: "M", shiny: false, level: 12, nature: "adamant", ability: "overgrow", abilities: null, types: ["Grass"], ivs: null, evs: null, stats: null },
@@ -893,6 +908,43 @@ async function seedTheBuildSeries(): Promise<string | null> {
   return `${buildSeries.name} finished on ${seedZGame.name}, its league on Showdown's Gen 7 doubles, sent by the game, with ${buildSeries.players.join(" and ")}, milestones ${buildSeries.milestones.map(([name]) => name).join(", ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
 }
 
+async function seedTheHiddenSeries(): Promise<string | null> {
+  const [existing] = await db.select({ id: series.id }).from(series).where(eq(series.number, hiddenSeries.number));
+  if (existing) return null;
+  const [zGame] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
+  const [first] = await db.select().from(series).where(eq(series.number, seedSeries.number));
+  const players = rowsOf(hiddenSeries.players);
+  if (!zGame || !first || players.length !== hiddenSeries.players.length) throw new Error(`${seedZGame.name}, ${seedSeries.name} or ${hiddenSeries.players.join(", ")} is missing`);
+  const id = crypto.randomUUID();
+  const now = new Date();
+  write((tx) => {
+    tx.insert(series).values({
+      id,
+      number: hiddenSeries.number,
+      name: hiddenSeries.name,
+      gameId: zGame.id,
+      scene: "night",
+      ingestion: "automatic",
+      rules: first.rules,
+      rulesEs: first.rulesEs,
+      pool: first.pool,
+      state: "running",
+      hidden: true,
+      startedAt: now,
+    }).run();
+    tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
+    const marked = settledMarks(hiddenSeries.milestones.map(([name, mark]) => ({ name, mark })), DEFAULT_SETTINGS.roundGyms);
+    tx.insert(milestone).values(marked.map(({ name, mark }, position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }))).run();
+    tx.insert(seriesSettings).values({ seriesId: id, version: 1, settings: DEFAULT_SETTINGS, changedBy: null }).run();
+    for (const player of players) {
+      tx.insert(playerKey).values({ id: hiddenSeries.keyId, seriesId: id, userId: player.id, secret: hiddenSeries.secret }).run();
+      tx.insert(playerState).values({ seriesId: id, userId: player.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 1, answeredVersion: 1 }).run();
+      tx.insert(seriesEvent).values({ id: crypto.randomUUID(), seriesId: id, userId: player.id, kind: hiddenSeries.event.kind, at: new Date(now.getTime() - 5 * 60_000), data: hiddenSeries.event.data }).run();
+    }
+  });
+  return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state and one capture`;
+}
+
 async function seedTheSettings(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
   if (!row) return null;
@@ -1010,8 +1062,9 @@ async function main() {
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
   const seededFeed = await seedTheFeed();
+  const seededHidden = await seedTheHiddenSeries();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}`,
   );
 }
 

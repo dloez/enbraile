@@ -109,7 +109,7 @@ export const settingsRoutes = new Hono();
 settingsRoutes.get("/:number/settings", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const held = await heldOf(row.id);
   if (!held) return c.json({ error: t(c).noSettings }, 404);

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
@@ -8,7 +8,7 @@ import type { OwedSeries, SeriesBanner, SeriesPage } from "../../shared/series.j
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findShown, gameOf, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -41,11 +41,13 @@ const t = says({
 export const seriesRoutes = new Hono();
 
 seriesRoutes.get("/", async (c) => {
+  c.header("cache-control", "private, no-store");
+  const reader = await viewer(c.req.raw);
   const rows = await db
-    .select({ number: series.number, name: series.name, scene: series.scene, state: series.state, game: game.name })
+    .select({ number: series.number, name: series.name, scene: series.scene, state: series.state, hidden: series.hidden, game: game.name })
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
-    .where(ne(series.state, "draft"))
+    .where(seriesShown(reader))
     .orderBy(desc(series.number));
   return c.json(rows satisfies SeriesBanner[]);
 });
@@ -66,7 +68,7 @@ seriesRoutes.get("/owed", async (c) => {
 seriesRoutes.get("/:number", async (c) => {
   const user = await viewer(c.req.raw);
   if (!user) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!user.admin);
+  const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const chosen = await gameOf(row);
   const [{ rules, rulesEs }] = await db.select({ rules: series.rules, rulesEs: series.rulesEs }).from(series).where(eq(series.id, row.id));
@@ -76,6 +78,7 @@ seriesRoutes.get("/:number", async (c) => {
     name: row.name,
     scene: row.scene,
     state: row.state,
+    hidden: row.hidden,
     game: chosen?.name ?? null,
     ingestion: row.ingestion,
     rules,
@@ -92,7 +95,7 @@ seriesRoutes.get("/:number", async (c) => {
 seriesRoutes.get("/:number/download", async (c) => {
   const user = await viewer(c.req.raw);
   if (!user) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!user.admin);
+  const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   if (!user.admin && !(await plays(row.id, user.id))) return c.json({ error: t(c).gameDownload }, 403);
   const chosen = await gameOf(row);
@@ -104,7 +107,7 @@ seriesRoutes.get("/:number/download", async (c) => {
 seriesRoutes.get("/:number/download/zip", async (c) => {
   const user = await viewer(c.req.raw);
   if (!user) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!user.admin);
+  const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const player = await plays(row.id, user.id);
   if (!user.admin && !player) return c.json({ error: t(c).gameDownload }, 403);
@@ -124,7 +127,7 @@ seriesRoutes.get("/:number/download/zip", async (c) => {
 seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const player = await playerOf(row.id, c.req.param("player"));
   if (!player) return c.json({ error: t(c).notPlayer }, 404);
@@ -164,7 +167,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
 seriesRoutes.get("/:number/search", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const taken = await db
     .select({
@@ -208,7 +211,7 @@ async function playerOf(seriesId: string, playerId: string) {
 seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!reader.admin);
+  const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const player = await playerOf(row.id, c.req.param("player"));
   if (!player) return c.json({ error: t(c).notPlayer }, 404);

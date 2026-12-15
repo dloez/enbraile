@@ -73,6 +73,7 @@ export const seriesInput = z.object({
   rules: z.string().max(100_000),
   rulesEs: z.string().max(100_000),
   pool: teamPool,
+  hidden: z.boolean(),
   playerIds: z.array(z.string().min(1)).max(100),
   milestones: z.array(milestoneInput).max(30),
 });
@@ -102,6 +103,7 @@ export const adminSeries = z.object({
   rulesEs: z.string(),
   pool: teamPool,
   state: seriesState,
+  hidden: z.boolean(),
   playerIds: z.array(z.string()),
   milestones: z.array(milestone),
   snapshots: z.number().int(),
@@ -118,8 +120,13 @@ export const seriesBanner = z.object({
   name: z.string(),
   scene,
   state: seriesState,
+  hidden: z.boolean(),
   game: z.string().nullable(),
 });
+
+export function mainRunning<S extends { state: SeriesState; hidden: boolean }>(list: readonly S[]): S | undefined {
+  return list.find((s) => s.state === "running" && !s.hidden);
+}
 
 export const seriesBannerList = z.array(seriesBanner);
 
@@ -186,6 +193,7 @@ export function startChecklist(
     rulesEs: string;
     gameHasFile: boolean;
     milestones: number;
+    hidden: boolean;
     otherRunning: string | null;
   },
   text: ChecklistText = checklistText,
@@ -195,13 +203,15 @@ export function startChecklist(
     { label: text.game, done: draft.gameHasFile },
     { label: text.milestone, done: draft.milestones >= 1 },
   ];
-  if (draft.otherRunning) items.push({ label: text.finished(draft.otherRunning), done: false });
+  if (draft.otherRunning && !draft.hidden) items.push({ label: text.finished(draft.otherRunning), done: false });
   return items;
 }
 
 export type Scene = z.infer<typeof scene>;
 
 export type MilestoneMark = z.infer<typeof milestoneMark>;
+
+export type SeriesState = z.infer<typeof seriesState>;
 
 export type SeriesInput = z.infer<typeof seriesInput>;
 

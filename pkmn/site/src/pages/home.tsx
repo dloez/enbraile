@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { feedReply, type FeedReply } from "../../shared/feed";
 import { messages } from "../../shared/i18n";
-import { seriesBannerList } from "../../shared/series";
+import { mainRunning, seriesBannerList } from "../../shared/series";
 
 const Feed = lazy(() => import("@/feed/feed").then((m) => ({ default: m.Feed })));
 
@@ -24,7 +24,7 @@ export function HomePage() {
     api("/feed", feedReply).then((reply) => {
       if (reply.shown) return setFeed(reply);
       return api("/series", seriesBannerList).then((list) => {
-        const running = list.find((s) => s.state === "running");
+        const running = mainRunning(list);
         if (running) void navigate({ to: "/series/$number", params: { number: String(running.number) }, replace: true });
         else void navigate({ to: "/series", replace: true });
       });

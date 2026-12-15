@@ -7,6 +7,7 @@ import { db, violates, write } from "./db.js";
 import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
 import { heldOf } from "./settings.js";
+import { deleteHiddenSeries } from "./hidden-delete.js";
 import { says } from "./i18n.js";
 
 const FINISHED_REASON = "series finished";
@@ -35,7 +36,7 @@ const t = says({
     draftStarts: "Only a draft starts",
     anotherRunning: "Another series is running",
     runningFinishes: "Only a running series finishes",
-    draftDeleted: "Only a draft is deleted",
+    draftDeleted: "Only a draft or a hidden test series is deleted",
   },
   es: {
     seriesExists: (n: number) => `La serie ${n} ya existe`,
@@ -60,7 +61,7 @@ const t = says({
     draftStarts: "Solo un borrador puede empezar",
     anotherRunning: "Ya hay otra serie en curso",
     runningFinishes: "Solo una serie en curso puede terminar",
-    draftDeleted: "Solo se borra un borrador",
+    draftDeleted: "Solo se borra un borrador o una serie de prueba oculta",
   },
 });
 
@@ -136,6 +137,7 @@ adminSeries.put("/:id", async (c) => {
           rules: input.rules,
           rulesEs: input.rulesEs,
           pool: input.pool,
+          hidden: input.hidden,
         })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
         .returning()
@@ -281,6 +283,12 @@ adminSeries.post("/:id/finish", async (c) => {
 });
 
 adminSeries.delete("/:id", async (c) => {
+  const row = await findSeries(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  if (row.hidden) {
+    if (!(await deleteHiddenSeries(row.id))) return c.json({ error: t(c).draftDeleted }, 409);
+    return c.json({});
+  }
   const [deleted] = await db
     .delete(series)
     .where(and(eq(series.id, c.req.param("id")), eq(series.state, "draft")))

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
 import { liftCardClass } from "@/components/controls";
+import { HiddenChip } from "@/components/marks";
 import { adminPage, AdminHomeFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
@@ -14,13 +15,15 @@ import { cn } from "@/lib/utils";
 import { gameList, type Game } from "../../shared/games";
 import { messages } from "../../shared/i18n";
 import { player, playerList, type Player } from "../../shared/players";
-import { type AdminSeries, adminSeriesList } from "../../shared/series";
+import { type AdminSeries, adminSeriesList, mainRunning } from "../../shared/series";
 
 const t = messages({
   en: {
     failed: "Something went wrong",
     title: "Admin overview",
     runningSeries: "Running series",
+    hiddenRunning: "Hidden test series, running",
+    hidden: "Hidden",
     playingNow: "Playing now",
     players: "Players",
     milestones: "Milestones",
@@ -48,6 +51,8 @@ const t = messages({
     failed: "Algo ha fallado",
     title: "Resumen de admin",
     runningSeries: "Serie en curso",
+    hiddenRunning: "Serie de prueba oculta, en curso",
+    hidden: "Oculta",
     playingNow: "En juego",
     players: "Jugadores",
     milestones: "Hitos",
@@ -103,7 +108,8 @@ export function AdminPage() {
   if (!data) return <AdminHomeFrame />;
 
   const waiting = data.players.filter((p) => !p.allowed);
-  const running = data.series.find((s) => s.state === "running");
+  const running = mainRunning(data.series);
+  const hiddenRunning = data.series.filter((s) => s.state === "running" && s.hidden);
   const gameName = (id: string | null) => data.games.find((g) => g.id === id)?.name ?? null;
 
   return (
@@ -113,6 +119,9 @@ export function AdminPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
         {running ? <RunningBanner series={running} game={gameName(running.gameId)} /> : <NoneRunning />}
         <SeriesCard series={data.series} />
+        {hiddenRunning.map((s) => (
+          <RunningBanner key={s.id} series={s} game={gameName(s.gameId)} hidden />
+        ))}
         <Waiting
           players={waiting}
           onAllowed={(updated) => setData({ ...data, players: data.players.map((p) => (p.id === updated.id ? updated : p)) })}
@@ -132,23 +141,26 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function RunningBanner({ series, game }: { series: AdminSeries; game: string | null }) {
+function RunningBanner({ series, game, hidden = false }: { series: AdminSeries; game: string | null; hidden?: boolean }) {
   const look = SCENE_LOOK[series.scene];
   const desktop = useMediaQuery("(min-width: 40rem)");
   return (
     <Link
       to="/admin/series/$id"
       params={{ id: series.id }}
-      className={cn(liftCardClass, "relative flex min-h-47 flex-col justify-between gap-4 overflow-hidden p-3 text-white sm:min-h-68 sm:p-5.5", look.ground)}
+      className={cn(liftCardClass, "relative flex min-h-47 flex-col justify-between gap-4 overflow-hidden p-3 text-white sm:p-5.5", hidden ? "border-dashed border-warning lg:col-span-2" : "sm:min-h-68", look.ground)}
     >
       <SceneArt scene={series.scene} width={desktop ? 230 : 90} height={desktop ? 59 : 55} />
       <span className="relative flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col items-start gap-2 sm:gap-2.5">
-          <span className={cn("font-heading text-lg sm:text-[1.375rem]", series.scene === "night" ? "text-scene-night-sparkle" : "text-ink")}>{t.runningSeries}</span>
+          <span className={cn("font-heading text-lg sm:text-[1.375rem]", series.scene === "night" ? "text-scene-night-sparkle" : "text-ink")}>{hidden ? t.hiddenRunning : t.runningSeries}</span>
           <span className={cn("font-heading text-[3.25rem] leading-[0.8] sm:text-7xl", look.title)}>{series.name}</span>
           {game && <span className={cn("rounded-md px-2.5 py-0.5 text-sm font-extrabold max-sm:hidden sm:px-3 sm:text-[1.0625rem]", look.chip)}>{game}</span>}
         </span>
-        <span className="flex-none rounded-md border-3 border-ink bg-primary px-2.5 font-heading text-xl text-primary-foreground sm:px-3.5 sm:text-2xl">{t.playingNow}</span>
+        <span className="flex flex-none gap-2">
+          {hidden && <HiddenChip />}
+          <span className="rounded-md border-3 border-ink bg-primary px-2.5 font-heading text-xl text-primary-foreground sm:px-3.5 sm:text-2xl">{t.playingNow}</span>
+        </span>
       </span>
       <span className="relative grid grid-cols-3 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
         <Stat label={t.players} value={series.playerIds.length} />
@@ -178,6 +190,11 @@ function NoneRunning() {
 const STATE_INK = { draft: "text-warning", running: "text-primary", finished: "text-muted-foreground" } as const;
 
 function stateLine(series: AdminSeries): string {
+  if (series.hidden) return `${t.hidden} · ${baseLine(series)}`;
+  return baseLine(series);
+}
+
+function baseLine(series: AdminSeries): string {
   if (series.state === "running") return t.playingNow;
   if (series.state === "finished") return t.finished;
   return t.draft(series.checklist.filter((item) => item.done).length, series.checklist.length);

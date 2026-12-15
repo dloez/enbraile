@@ -13,7 +13,7 @@ import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
 import { readyGame, type ReadyGame, type ReadySix, recordGame } from "./match.js";
 import { cup, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
-import { type SeriesRow, seriesColumns, type Viewer, viewer } from "./series-data.js";
+import { seesSeries, type SeriesRow, seriesColumns, type Viewer, viewer } from "./series-data.js";
 import { teamPageOf } from "./teams.js";
 
 const PLAYER = "2";
@@ -311,7 +311,7 @@ async function battleOf(game: Playable, everyone: (Allowed & { showdown: string 
   }
   const readers = everyone.filter((one) => !one.admin);
   const seen = [];
-  for (const one of readers) if (await matchOf(game.row, game.match.id, one)) seen.push(one.showdown);
+  for (const one of readers) if ((await seesSeries(one, game.row)) && (await matchOf(game.row, game.match.id, one))) seen.push(one.showdown);
   return {
     room: showdownBattleRoom(game.match.id, game.ready.number, game.ready.format, game.ready.mode),
     format: showdownPreset(game.ready.format, game.ready.mode),
@@ -332,7 +332,7 @@ showdown.get("/players/:userid", async (c) => {
     if (game.match.playerA === asker.id || game.match.playerB === asker.id) {
       const battle = await battleOf(game, everyone);
       if (battle) battles.push(battle);
-    } else if (await matchOf(game.row, game.match.id, asker)) watch.push(showdownBattleRoom(game.match.id, game.ready.number, game.ready.format, game.ready.mode));
+    } else if ((await seesSeries(asker, game.row)) && (await matchOf(game.row, game.match.id, asker))) watch.push(showdownBattleRoom(game.match.id, game.ready.number, game.ready.format, game.ready.mode));
   }
   return c.json({ games: battles, watch });
 });
@@ -444,7 +444,7 @@ async function seriesOfMatch(matchId: string): Promise<SeriesRow | undefined> {
 
 async function leagueSides(matchId: string, reader: { id: string; admin?: boolean | null }): Promise<string[] | null> {
   const row = await seriesOfMatch(matchId);
-  if (!row || (row.state === "draft" && !reader.admin)) return null;
+  if (!row || !(await seesSeries({ id: reader.id, admin: Boolean(reader.admin) }, row))) return null;
   const page = await matchOf(row, matchId, { id: reader.id, admin: Boolean(reader.admin) });
   return page ? [page.a.name, page.b.name] : null;
 }

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { liftCardClass } from "@/components/controls";
+import { HiddenChip } from "@/components/marks";
 import { TwoBlocks } from "@/components/page-frames";
 import { toolPage } from "@/components/page";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
@@ -81,13 +82,16 @@ function SeriesBannerLink({ series }: { series: SeriesBanner }) {
           </span>
         )}
       </span>
-      <span
-        className={cn(
-          "absolute top-3.5 right-3 rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:top-5 sm:right-6 sm:px-3.5 sm:text-2xl",
-          playing ? "bg-primary text-primary-foreground" : "bg-ink text-foreground",
-        )}
-      >
-        {playing ? t.playing : t.finished}
+      <span className="absolute top-3.5 right-3 flex flex-col items-end gap-2 sm:top-5 sm:right-6">
+        <span
+          className={cn(
+            "rounded-md border-3 border-ink px-2.5 font-heading text-xl sm:px-3.5 sm:text-2xl",
+            playing ? "bg-primary text-primary-foreground" : "bg-ink text-foreground",
+          )}
+        >
+          {playing ? t.playing : t.finished}
+        </span>
+        {series.hidden && <HiddenChip />}
       </span>
     </Link>
   );

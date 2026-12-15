@@ -230,7 +230,7 @@ export const mapItemRoutes = new Hono();
 mapItemRoutes.get("/:number/items", async (c) => {
   const user = await viewer(c.req.raw);
   if (!user) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number"), !!user.admin);
+  const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const [chosen] = row.gameId ? await db.select({ name: game.name, itemMaps: game.itemMaps }).from(game).where(eq(game.id, row.gameId)) : [];
   if (!chosen?.itemMaps?.length) return c.json({ error: t(c).noItems }, 404);

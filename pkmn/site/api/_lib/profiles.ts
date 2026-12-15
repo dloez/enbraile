@@ -1,4 +1,4 @@
-import { and, asc, countDistinct, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { cupReach } from "../../shared/league.js";
 import { careerOf, type LatestRecord, type ProfileLeague, type ProfilePage } from "../../shared/profile.js";
@@ -8,7 +8,7 @@ import { documentPart } from "./snapshot-parts.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
-import { savesSeenBy, seriesColumns, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { savesSeenBy, seriesColumns, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -36,7 +36,7 @@ profiles.get("/:player", async (c) => {
     .from(seriesPlayer)
     .innerJoin(series, eq(series.id, seriesPlayer.seriesId))
     .leftJoin(game, eq(game.id, series.gameId))
-    .where(and(eq(seriesPlayer.userId, player.id), ne(series.state, "draft")))
+    .where(and(eq(seriesPlayer.userId, player.id), seriesShown(reader)))
     .orderBy(desc(series.number));
   const ids = played.map((s) => s.id);
   const milestones = ids.length

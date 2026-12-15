@@ -4,9 +4,17 @@ import { typeLabel } from "../../shared/dex-text";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
-  en: { unknown: "Not in Showdown's data" },
-  es: { unknown: "No está en los datos de Showdown" },
+  en: { unknown: "Not in Showdown's data", hidden: "Hidden test", hiddenTitle: "Only admins and its players see this series" },
+  es: { unknown: "No está en los datos de Showdown", hidden: "Prueba oculta", hiddenTitle: "Solo los admins y sus jugadores ven esta serie" },
 });
+
+export function HiddenChip({ className }: { className?: string }) {
+  return (
+    <span title={t.hiddenTitle} className={cn("rounded-md border-3 border-dashed border-warning bg-ink px-2.5 font-heading text-xl text-warning sm:px-3.5 sm:text-2xl", className)}>
+      {t.hidden}
+    </span>
+  );
+}
 
 export function UnknownMark({ className }: { className?: string }) {
   return (
