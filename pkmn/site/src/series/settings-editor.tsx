@@ -65,6 +65,7 @@ const t = messages({
       perPlayer: "Per player",
       mega: "Mega Evolution",
       rewards: "Gym rewards",
+      fightRewards: "El Arma Definitiva's rewards",
       shops: "Marts and crafting",
       earned: "Earned",
       lost: "Lost",
@@ -101,6 +102,9 @@ const t = messages({
       pickOne: "After each gym the player picks one of",
       noRewards: "No rewards: gyms give nothing.",
       noParts: "Nothing yet",
+      fightRewards: "What each fight won gives",
+      fightRewardsNote: "Fights 1 to 5 pay together once all five are beaten, and fights 6 to 8 at the credits. Each pays once per run, with no menu to choose from. A fight with no parts gives nothing.",
+      fightNothing: "Nothing",
       fromGym: "from gym",
       untilGym: "until",
       addReward: "Add a reward",
@@ -171,6 +175,7 @@ const t = messages({
       perPlayer: "Por jugador",
       mega: "Megaevolución",
       rewards: "Premios de gimnasio",
+      fightRewards: "Premios de El Arma Definitiva",
       shops: "Tiendas y crafteo",
       earned: "Se gana",
       lost: "Se pierde",
@@ -207,6 +212,9 @@ const t = messages({
       pickOne: "Tras cada gimnasio el jugador elige uno de",
       noRewards: "Sin premios: los gimnasios no dan nada.",
       noParts: "Nada aún",
+      fightRewards: "Qué da cada combate ganado",
+      fightRewardsNote: "Los combates 1 a 5 se pagan juntos al superar los cinco, y los combates 6 a 8 en los créditos. Cada uno se paga una sola vez por partida, sin menú para elegir. Un combate sin partes no da nada.",
+      fightNothing: "Nada",
       fromGym: "del gimnasio",
       untilGym: "al",
       addReward: "Añadir un premio",
@@ -270,6 +278,7 @@ type Part =
   | { windows: SettingKey }
   | { trainers: SettingKey }
   | { rewards: SettingKey }
+  | { fightRewards: SettingKey }
   | { ladder: RiseKind }
   | { reach: RiseKind }
   | { estimate: true };
@@ -370,6 +379,10 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
         ],
       },
       {
+        title: t.sections.fightRewards,
+        rows: [{ label: w.fightRewards, block: true, parts: [{ fightRewards: "leagueRewards" }] }],
+      },
+      {
         title: t.sections.shops,
         rows: [
           { label: w.martBans, block: true, parts: [{ chips: "martBans", mark: "off" }] },
@@ -413,7 +426,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
 
 function keysOf(row: Part[]): SettingKey[] {
   return row.flatMap((part) => {
-    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "fights" in part ? part.fights : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
+    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "fights" in part ? part.fights : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "fightRewards" in part ? part.fightRewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
     return key ? [key] : [];
   });
 }
@@ -459,8 +472,15 @@ function changeOf(key: SettingKey, saved: SeriesSettings, draft: SeriesSettings,
   }
   if (meta.kind === "trainers") return listChange(saved[key] as string[], draft[key] as string[]);
   if (meta.kind === "rewards") {
-    const label = (reward: GymReward) => `${reward.parts.length ? rewardText(reward, nameOf) : w.noParts} (${settingText.gyms(reward.from, reward.until)})`;
+    const label = (reward: GymReward) => `${reward.parts.length ? rewardText(reward.parts, nameOf) : w.noParts} (${settingText.gyms(reward.from, reward.until)})`;
     return listChange((saved[key] as GymReward[]).map(label), (draft[key] as GymReward[]).map(label));
+  }
+  if (meta.kind === "fightRewards") {
+    const was = saved[key] as RewardPart[][];
+    const now = draft[key] as RewardPart[][];
+    const moved = now.flatMap((parts, index) => (same(parts, was[index]) ? [] : [index]));
+    const fight = (parts: RewardPart[] | undefined, index: number) => `${index + 1}. ${settingText.fights[index]}: ${parts?.length ? rewardText(parts, nameOf) : w.fightNothing}`;
+    return { was: moved.map((index) => fight(was[index], index)).join(" · "), now: moved.map((index) => fight(now[index], index)).join(" · ") };
   }
   if (meta.kind === "windows") {
     const label = (win: BstWindow) => `${settingText.fromBadges(win.badges)}: ${win.min}–${win.max}`;
@@ -740,12 +760,12 @@ function PartPicker({ taken, items, onPick }: { taken: RewardPart[]; items: Game
   );
 }
 
-function RewardParts({ reward, items, nameOf, onChange }: { reward: GymReward; items: GameItem[]; nameOf: (item: string) => string; onChange: (reward: GymReward) => void }) {
-  const setPart = (index: number, part: RewardPart) => onChange({ ...reward, parts: reward.parts.map((p, i) => (i === index ? part : p)) });
+function RewardParts({ parts, needed, items, nameOf, onChange }: { parts: RewardPart[]; needed: boolean; items: GameItem[]; nameOf: (item: string) => string; onChange: (parts: RewardPart[]) => void }) {
+  const setPart = (index: number, part: RewardPart) => onChange(parts.map((p, i) => (i === index ? part : p)));
   return (
     <span className="mt-2 flex flex-col gap-2 rounded-lg border-2 border-cell-hi bg-ink/45 p-2.5">
-      {reward.parts.length === 0 && <span className="text-[0.8125rem] font-bold text-destructive">{w.needsPart}</span>}
-      {reward.parts.map((part, index) => {
+      {needed && parts.length === 0 && <span className="text-[0.8125rem] font-bold text-destructive">{w.needsPart}</span>}
+      {parts.map((part, index) => {
         const label = "draw" in part ? settingText.draws[part.draw] : nameOf(part.item);
         return (
           <span key={partKey(part)} className="flex min-h-10 items-center gap-2">
@@ -757,13 +777,13 @@ function RewardParts({ reward, items, nameOf, onChange }: { reward: GymReward; i
                 <NumberField label={w.count(label)} value={part.count} min={1} max={REWARD_COUNT_MAX} width="w-14" onChange={(count) => setPart(index, { item: part.item, count: count ?? Number.NaN })} />
               </span>
             )}
-            <button type="button" onClick={() => onChange({ ...reward, parts: reward.parts.filter((_, i) => i !== index) })} aria-label={w.removePart(label)} title={w.removePart(label)} className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-destructive" })}>
+            <button type="button" onClick={() => onChange(parts.filter((_, i) => i !== index))} aria-label={w.removePart(label)} title={w.removePart(label)} className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-destructive" })}>
               <X aria-hidden="true" strokeWidth={3} className="size-4" />
             </button>
           </span>
         );
       })}
-      {reward.parts.length < REWARD_PARTS_MAX && <PartPicker taken={reward.parts} items={items} onPick={(part) => onChange({ ...reward, parts: [...reward.parts, part] })} />}
+      {parts.length < REWARD_PARTS_MAX && <PartPicker taken={parts} items={items} onPick={(part) => onChange([...parts, part])} />}
       {items.length === 0 && <span className="text-[0.8125rem] text-muted-foreground">{w.noItems}</span>}
     </span>
   );
@@ -779,7 +799,7 @@ function Rewards({ value, items, onChange }: { value: GymReward[]; items: GameIt
     <span className="flex w-full flex-col gap-1.5">
       {value.length === 0 && <span className="text-[0.9375rem] text-muted-foreground">{w.noRewards}</span>}
       {value.map((reward, index) => {
-        const label = reward.parts.length ? rewardText(reward, nameOf) : w.noParts;
+        const label = reward.parts.length ? rewardText(reward.parts, nameOf) : w.noParts;
         const wrong = !rewardInRange(reward);
         return (
           <span key={`${round}-${index}`} className="flex flex-col border-t-2 border-cell pt-1.5 first:border-t-0 first:pt-0">
@@ -829,7 +849,7 @@ function Rewards({ value, items, onChange }: { value: GymReward[]; items: GameIt
               </span>
             </span>
             {wrong && <span className="text-[0.8125rem] font-bold text-destructive">{w.badRange}</span>}
-            {open === index && <RewardParts reward={reward} items={items} nameOf={nameOf} onChange={(next) => set(index, next)} />}
+            {open === index && <RewardParts parts={reward.parts} needed items={items} nameOf={nameOf} onChange={(parts) => set(index, { ...reward, parts })} />}
           </span>
         );
       })}
@@ -845,6 +865,44 @@ function Rewards({ value, items, onChange }: { value: GymReward[]; items: GameIt
           {w.addReward}
         </button>
       )}
+    </span>
+  );
+}
+
+function FightRewards({ value, items, onChange }: { value: RewardPart[][]; items: GameItem[]; onChange: (value: RewardPart[][]) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const names = new Map(items.map((entry) => [entry.item, gameItemLabel(entry)]));
+  const nameOf = (item: string) => names.get(item) ?? item;
+  return (
+    <span className="flex w-full flex-col gap-2.5">
+      <span className="flex w-full flex-col gap-1.5">
+        {value.map((parts, index) => {
+          const fight = `${index + 1}. ${settingText.fights[index]}`;
+          const toggle = () => setOpen(open === index ? null : index);
+          return (
+            <span key={index} className="flex flex-col border-t-2 border-cell pt-1.5 first:border-t-0 first:pt-0">
+              <span className="flex items-center gap-x-3">
+                <span className="grid min-w-0 flex-1 gap-x-3 text-[0.9375rem] leading-snug font-bold sm:text-base @min-[34rem]:grid-cols-[14rem_minmax(0,1fr)]">
+                  <span className="text-subtle">{fight}</span>
+                  <span className={parts.length ? "text-white" : "text-muted-foreground"}>{parts.length ? rewardText(parts, nameOf) : w.fightNothing}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-expanded={open === index}
+                  onClick={toggle}
+                  aria-label={w.editReward(fight)}
+                  title={w.editReward(fight)}
+                  className={buttonVariants({ variant: "ghost", size: "icon-sm", className: cn(open === index && "bg-primary/20 text-primary") })}
+                >
+                  <Pencil aria-hidden="true" strokeWidth={2.5} className="size-4" />
+                </button>
+              </span>
+              {open === index && <RewardParts parts={parts} needed={false} items={items} nameOf={nameOf} onChange={(next) => onChange(value.map((one, i) => (i === index ? next : one)))} />}
+            </span>
+          );
+        })}
+      </span>
+      <span className="max-w-[75ch] text-[0.8125rem] leading-snug font-normal text-muted-foreground">{w.fightRewardsNote}</span>
     </span>
   );
 }
@@ -968,6 +1026,7 @@ function PartView({ part, draft, locked, items, set }: { part: Part; draft: Seri
   }
   if ("windows" in part) return <Windows value={draft[part.windows] as BstWindow[]} onChange={(next) => set(part.windows, next as never)} />;
   if ("rewards" in part) return <Rewards value={draft[part.rewards] as GymReward[]} items={items} onChange={(next) => set(part.rewards, next as never)} />;
+  if ("fightRewards" in part) return <FightRewards value={draft[part.fightRewards] as RewardPart[][]} items={items} onChange={(next) => set(part.fightRewards, next as never)} />;
   if ("trainers" in part) return <Trainers value={draft[part.trainers] as string[]} onChange={(next) => set(part.trainers, next as never)} />;
   return null;
 }

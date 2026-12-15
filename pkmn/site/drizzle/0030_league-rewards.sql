@@ -1,0 +1,1 @@
+UPDATE `series_settings` SET `settings` = json_set(`settings`, '$.leagueRewards', json('[[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}],[{"draw":"egg"}]]')) WHERE json_type(`settings`, '$.leagueRewards') IS NULL;

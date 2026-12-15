@@ -1701,6 +1701,35 @@ REWARDS_MINT = 3
 REWARDS_MENU_START = "¡Has superado el gimnasio"
 REWARDS_TM = ("TM24", "THUNDERBOLT", "MT24 (Rayo)")
 REWARDS_TM_ROLLED = "SPLASH"
+LEAGUE_FIGHTS = (
+    ("ALTOMANDOF1", "Tornasola"),
+    ("ALTOMANDOF2", "Aure"),
+    ("ALTOMANDOF3", "Primula"),
+    ("ALTOMANDOF4", "Malvo"),
+    ("MALVOFINAL", "del linaje Rojo"),
+    ("ALCAFINAL1", "Alca"),
+    ("ALCAFINAL2", "el Arma Definitiva"),
+    ("ALCAFINAL3", "Alca"),
+)
+LEAGUE_BLOCK_TEXTS = (
+    "¡Has superado los cinco primeros combates de El Arma Definitiva! Aquí tienes tus recompensas.",
+    "¡Has superado El Arma Definitiva! Aquí tienes tus recompensas.",
+)
+LEAGUE_HELD_START = "No tienes sitio para todas las recompensas de El Arma Definitiva."
+LEAGUE_EGG_TEXT = "Recompensa del combate {} de El Arma Definitiva."
+LEAGUE_BADGES = 12
+LEAGUE_MINT = 3
+LEAGUE_RECORD = "league-record.json"
+LEAGUE_CHANGED = (
+    [{"item": "RARECANDY", "count": 3}],
+    [{"draw": "mint"}],
+    [{"item": "NOSUCHITEM", "count": 1}, {"draw": "megaStone"}],
+    [],
+    [{"draw": "tm"}, {"draw": "egg"}],
+    [{"draw": "egg"}],
+    [],
+    [{"item": "TINYMUSHROOM", "count": 1}],
+)
 SHOPS_LEAGUE_CHOICES = (
     "Curar Pokémon",
     "Acceder al Rancho",
@@ -1839,6 +1868,7 @@ GROUPS = {
         "competitive",
         "megas",
         "gym-rewards",
+        "league-rewards",
         "shinies",
         "sprites",
     )
@@ -17754,6 +17784,467 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
     )
 
 
+LEAGUE_PAID_SOURCE = """
+$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards]
+paid = {}
+(1..8).each { |fight| paid[fight] = ["check"] }
+$PokemonGlobal.z_league_rewards = paid
+true
+"""
+
+LEAGUE_PUT_BACK_SOURCE = """
+held = $z_check_league
+if held
+  $PokemonGlobal.z_league_beaten = held[0]
+  $PokemonGlobal.z_league_rewards = held[1]
+end
+$z_check_league = nil
+true
+"""
+
+LEAGUE_HELPERS_SOURCE = """
+species_name = lambda { |id| getConstantName(PBSpecies, id) }
+item_name = lambda { |id| getConstantName(PBItems, id) }
+shown = lambda do |parts|
+  parts && parts.map do |part|
+    next part unless part.is_a?(Array)
+    part[0] == "egg" ? [part[0], species_name.call(part[1]), part[2]] : [part[0], item_name.call(part[1])]
+  end
+end
+record = lambda do
+  given = $PokemonGlobal.z_league_rewards || {}
+  given.keys.sort.map { |fight| [fight, shown.call(given[fight])] }
+end
+eggs_in = lambda do |list|
+  list.compact.select { |mon| mon.isEgg? && mon.obtainText.to_s =~ /El Arma Definitiva/ }.map do |mon|
+    [species_name.call(mon.species), mon.form, mon.obtainText]
+  end
+end
+stored = lambda do
+  found = []
+  $PokemonStorage.maxBoxes.times do |box|
+    $PokemonStorage.maxPokemon(box).times { |slot| found.push($PokemonStorage[box, slot]) if $PokemonStorage[box, slot] }
+  end
+  found
+end
+said = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) do |message, *rest|
+  said.push([message.to_s, rest[0].is_a?(Array) ? rest[0].size : nil, rest[1]])
+  rest[0].is_a?(Array) ? {mint} : 0
+end
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push([message.to_s, nil, nil]); false }
+rewards = class << ZRewards; self; end
+rewards.send(:alias_method, :z_check_room, :room_for_egg?)
+room = nil
+rewards.send(:define_method, :room_for_egg?) { room.nil? ? z_check_room : ZRewards.league_given.size < room }
+$z_check_unstub = lambda do
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  rewards.send(:alias_method, :room_for_egg?, :z_check_room)
+end
+all_gyms = {}
+(1..12).each { |gym| all_gyms[gym] = ["check"] }
+fight = lambda { |type, name, outcome| $z_check_finale["fight"].call(type, name, 0, outcome) }
+""".replace("{mint}", str(LEAGUE_MINT))
+
+LEAGUE_SOURCE = """
+r = {}
+%s
+settings = ZPackage.settings
+fields = [:z_league_beaten, :z_league_rewards, :z_gym_rewards, :z_draw_trainers, :tm_moves, :given_tm_moves]
+fields_before = fields.map { |name| $PokemonGlobal.send(name) }
+copies = fields_before.map { |value| value.is_a?(Integer) || value.nil? ? value : value.dup }
+rewards_before = settings["leagueRewards"]
+gym_rewards_before = settings["gymRewards"]
+lent_before = $game_variables[ZSync::PARTY_VARIABLE]
+party_before = $Trainer.party
+badges_before = $Trainer.badges.clone
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+due_before = ZAutosave.due.clone
+beaten_before = $game_switches[800]
+box_before = $PokemonStorage.currentBox
+kept = stored.call
+bag_before = $PokemonBag.pockets.map { |pocket| pocket.is_a?(Array) ? pocket.map { |slot| slot.dup } : pocket }
+machines_before = ZRewards.machines.keys.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
+switches = $game_switches.instance_variable_get(:@data)
+held_before = [ZRewards.instance_variable_get(:@held), ZRewards.instance_variable_get(:@told)]
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), 50)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+bag = class << $PokemonBag; self; end
+clear = lambda do
+  ZRewards.instance_variable_set(:@held, nil)
+  ZRewards.instance_variable_set(:@told, nil)
+end
+sweep = lambda do
+  $PokemonStorage.maxBoxes.times do |box|
+    $PokemonStorage.maxPokemon(box).times do |slot|
+      mon = $PokemonStorage[box, slot]
+      $PokemonStorage[box, slot] = nil if mon && !kept.any? { |one| one.equal?(mon) }
+    end
+  end
+end
+start = lambda do |party|
+  $PokemonGlobal.z_league_beaten = 0
+  $PokemonGlobal.z_league_rewards = {}
+  $Trainer.party = Array.new(party) { make.call(:PIKACHU) }
+  clear.call
+  sweep.call
+end
+pay = lambda do
+  said.clear
+  ZAutosave.due.clear
+  ZRewards.map_update
+  { "said" => said.dup, "due" => ZAutosave.due.dup, "record" => record.call,
+    "party" => eggs_in.call($Trainer.party), "pc" => eggs_in.call(stored.call), "size" => $Trainer.party.size }
+end
+credits = lambda { switches[800] = false; $game_switches[800] = true }
+begin
+  r["sync_off"] = ZSync.player.nil?
+  $Trainer.instance_variable_set(:@badges, Array.new(12, true))
+  $PokemonGlobal.z_gym_rewards = all_gyms.dup
+  start.call(6)
+  fights = {fights}
+  fights[0, 3].each { |type, name| fight.call(type, name, 1) }
+  fight.call(fights[3][0], fights[3][1], 2)
+  r["lost_4"] = pay.call
+  $game_variables[ZSync::PARTY_VARIABLE] = [make.call(:PIKACHU)]
+  fights[0, 5].each { |type, name| fight.call(type, name, 1) }
+  r["lent"] = pay.call
+  $game_variables[ZSync::PARTY_VARIABLE] = 0
+  $PokemonGlobal.z_gym_rewards.delete(12)
+  settings["gymRewards"] = [{ "parts" => [{ "item" => "RARECANDY", "count" => 1 }], "from" => 12, "until" => 12 }]
+  said.clear
+  kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| true }
+  kernel.send(:alias_method, :z_check_stand_in, :pbMessage)
+  kernel.send(:define_method, :pbMessage) { |message, *rest| z_check_stand_in(message, *rest); 0 }
+  ZRewards.map_update
+  r["gym_first"] = [$PokemonGlobal.z_gym_rewards.has_key?(12), record.call]
+  kernel.send(:alias_method, :pbMessage, :z_check_stand_in)
+  kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push([message.to_s, nil, nil]); false }
+  settings["gymRewards"] = gym_rewards_before
+  r["won_5"] = pay.call
+  r["again_5"] = pay.call
+  fights[0, 5].each { |type, name| fight.call(type, name, 1) }
+  r["rewon_5"] = pay.call
+  fight.call(fights[5][0], fights[5][1], 1)
+  fight.call(fights[6][0], fights[6][1], 2)
+  r["lost_7"] = pay.call
+  $Trainer.party = Array.new(4) { make.call(:PIKACHU) }
+  credits.call
+  r["credits"] = pay.call
+  credits.call
+  r["again_credits"] = pay.call
+  first = record.call
+  start.call(6)
+  credits.call
+  r["redrawn"] = pay.call["record"] == first
+  start.call(6)
+  fights[0, 5].each { |type, name| fight.call(type, name, 1) }
+  room = 4
+  r["room_4"] = pay.call
+  r["no_room_at_once"] = pay.call
+  ZRewards.instance_variable_get(:@held)[1] -= 5 * Graphics.frame_rate
+  r["no_room_later"] = pay.call
+  room = nil
+  r["room_at_once"] = pay.call["record"].size
+  ZRewards.instance_variable_get(:@held)[1] -= 5 * Graphics.frame_rate
+  r["room_back"] = pay.call
+  start.call(0)
+  settings["leagueRewards"] = ZPackageJSON.decode({changed})
+  fights[0, 5].each { |type, name| fight.call(type, name, 1) }
+  full = true
+  bag.send(:define_method, :pbCanStore?) { |item, *rest| full ? getConstantName(PBItems, item) != "RARECANDY" : super(item, *rest) }
+  candy = getConst(PBItems, :RARECANDY)
+  mint = ZRewards.mints[{mint}]
+  counts = lambda { [candy, mint].map { |item| $PokemonBag.pbQuantity(item) } }
+  before = counts.call
+  r["bag_full"] = pay.call
+  full = false
+  ZRewards.instance_variable_get(:@held)[1] -= 5 * Graphics.frame_rate
+  r["changed"] = pay.call
+  after = counts.call
+  r["gained"] = [after[0] - before[0], after[1] - before[1], item_name.call(mint)]
+  credits.call
+  r["changed_credits"] = pay.call
+ensure
+  $z_check_unstub.call
+  bag.send(:remove_method, :pbCanStore?) if bag.instance_methods(false).map { |name| name.to_s }.include?("pbCanStore?")
+  settings["leagueRewards"] = rewards_before
+  settings["gymRewards"] = gym_rewards_before
+  $game_variables[ZSync::PARTY_VARIABLE] = lent_before
+  switches[800] = beaten_before
+  fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", copies[index]) }
+  machines_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
+  $Trainer.party = party_before
+  $Trainer.instance_variable_set(:@badges, badges_before)
+  $Trainer.owned.replace(owned_before)
+  $Trainer.seen.replace(seen_before)
+  $PokemonBag.pockets.each_with_index { |pocket, index| pocket.replace(bag_before[index]) if pocket.is_a?(Array) }
+  sweep.call
+  $PokemonStorage.currentBox = box_before
+  ZRewards.instance_variable_set(:@held, held_before[0])
+  ZRewards.instance_variable_set(:@told, held_before[1])
+  ZAutosave.due.replace(due_before)
+  $z_check_finale = nil
+  $z_check_unstub = nil
+end
+r["restored"] = [fields.map { |name| $PokemonGlobal.send(name) } == copies, $Trainer.party.equal?(party_before),
+                 stored.call.size == kept.size, $game_switches[800] == beaten_before,
+                 settings["leagueRewards"].equal?(rewards_before)]
+r
+"""
+
+LEAGUE_SAVE_SOURCE = """
+%s
+begin
+  $PokemonGlobal.z_gym_rewards ||= {}
+  trainers = ($PokemonGlobal.z_draw_trainers || {}).dup
+  fights = {fights}
+  fights.each { |type, name| fight.call(type, name, 1) }
+  $PokemonGlobal.z_draw_trainers = trainers
+  room = 4
+  ZRewards.map_update
+  next_egg = ZRewards.egg_pick(12, ZRewards.league_key(5), ZRewards.league_species)
+  ZAutosave.due.clear
+  saved = pbSave
+  result = { "saved" => saved ? true : false, "beaten" => ZRewards.league_beaten, "record" => record.call,
+             "owed" => ZRewards.league_owed, "next" => shown.call([next_egg])[0],
+             "eggs" => eggs_in.call($Trainer.party).size + eggs_in.call(stored.call).size, "seed" => $PokemonGlobal.z_draw_seed }
+  $PokemonGlobal.z_league_beaten = 0
+  ZAutosave.due.clear
+ensure
+  $z_check_unstub.call
+  $z_check_unstub = nil
+  $z_check_finale = nil
+end
+result
+"""
+
+LEAGUE_RELOAD_SOURCE = """
+%s
+$z_check_unstub.call
+$z_check_unstub = nil
+{ "beaten" => ZRewards.league_beaten, "record" => record.call, "owed" => ZRewards.league_owed,
+  "eggs" => eggs_in.call($Trainer.party).size + eggs_in.call(stored.call).size,
+  "seed" => $PokemonGlobal.z_draw_seed, "saves" => ZAutosave.saves, "idle" => ZNuzlocke.map_idle? }
+"""
+
+
+def league_source(template: str) -> str:
+    return (
+        (template % LEAGUE_HELPERS_SOURCE)
+        .replace("{fights}", json.dumps(LEAGUE_FIGHTS[:5], ensure_ascii=False))
+        .replace("{changed}", json.dumps(json.dumps(LEAGUE_CHANGED)))
+        .replace("{mint}", str(LEAGUE_MINT))
+    )
+
+
+def league_kinds(record: list[Any]) -> list[tuple[int, list[str]]]:
+    return [
+        (fight, [part[0] if isinstance(part, list) else part for part in parts])
+        for fight, parts in record
+    ]
+
+
+def league_texts(paid: dict[str, Any]) -> list[str]:
+    return [text for text, _, _ in paid["said"]]
+
+
+def check_league_eggs(
+    result: CheckResult, label: str, paid: dict[str, Any], fights: range, where: str, block: int
+) -> None:
+    found = {fight: parts[0] for fight, parts in paid["record"] if fight in fights}
+    eggs = [egg for egg in paid[where] if egg[2] in {LEAGUE_EGG_TEXT.format(n) for n in fights}]
+    result.expect(
+        sorted(found) == list(fights)
+        and [[part[1], part[2]] for _, part in sorted(found.items())]
+        == [egg[:2] for egg in sorted(eggs, key=lambda egg: egg[2])],
+        f"{label}: an egg for each of fights {fights.start} to {fights.stop - 1} in the"
+        f" {where}: {eggs}",
+    )
+    pool = expected_forms(*expected_egg_range(LEAGUE_BADGES), True)
+    result.expect(
+        bool(eggs) and all((species, form) in pool for species, form, _ in eggs),
+        f"{label}: each from the window of {LEAGUE_BADGES} badges ({len(pool)} species-forms)",
+    )
+    texts = league_texts(paid)
+    result.expect(
+        texts.count(LEAGUE_BLOCK_TEXTS[block]) == 1
+        and not any(LEAGUE_BLOCK_TEXTS[1 - block] == text for text in texts)
+        and not any(size for _, size, _ in paid["said"])
+        and paid["due"] == ["reward"],
+        f"{label}: said {sorted(set(texts))}, no menu, autosave due {paid['due']}",
+    )
+
+
+def check_league_held(result: CheckResult, read: dict[str, Any]) -> None:
+    four = read["room_4"]
+    result.expect(
+        [fight for fight, _ in four["record"]] == [1, 2, 3, 4]
+        and sum(text.startswith(LEAGUE_HELD_START) for text in league_texts(four)) == 1,
+        f"no room for the fifth egg: {len(four['record'])} paid, told {league_texts(four)[-1]!r}",
+    )
+    for key, when in (("no_room_at_once", "the next update"), ("no_room_later", "5 s later")):
+        held = read[key]
+        result.expect(
+            held["record"] == four["record"] and not held["said"] and not held["due"],
+            f"still no room at {when}: nothing given, nothing said",
+        )
+    back = read["room_back"]
+    result.expect(
+        read["room_at_once"] == 4
+        and back["record"][:4] == four["record"]
+        and back["record"] == read["won_5"]["record"],
+        f"room again: the fifth given on the next try, the egg drawn before: {back['record'][4:]}",
+    )
+
+
+def check_league_changed(result: CheckResult, read: dict[str, Any]) -> None:
+    full = read["bag_full"]
+    result.expect(
+        [fight for fight, _ in full["record"]] == [2, 3, 4, 5]
+        and sum(text.startswith(LEAGUE_HELD_START) for text in league_texts(full)) == 1,
+        f"the bag holding no more Caramelos Raros: fights"
+        f" {[fight for fight, _ in full['record']]} paid, fight 1 owed",
+    )
+    changed = read["changed"]
+    kinds = league_kinds(changed["record"])
+    result.expect(
+        kinds
+        == [(1, ["item"]), (2, ["mint"]), (3, ["nothing"]), (4, ["nothing"]), (5, ["tm", "egg"])],
+        f"leagueRewards changed: given {changed['record']}; an unknown item, a Mega Stone with"
+        " no living species for it and an empty fight give nothing",
+    )
+    candies, mints, mint = read["gained"]
+    menus = [(size, cancel) for _, size, cancel in full["said"] if size]
+    result.expect(
+        candies == 3
+        and mints == 1
+        and changed["record"][1][1] == [["mint", mint]]
+        and menus == [(len(MINTS), 0)],
+        f"3 candies and the {mint} picked in the bag ({candies}, {mints}); the one menu lists the"
+        f" mints alone, with no way back: {menus}",
+    )
+    last = read["changed_credits"]
+    result.expect(
+        league_kinds(last["record"][5:]) == [(6, ["egg"]), (7, ["nothing"]), (8, ["item"])],
+        f"and at the credits: {last['record'][5:]}",
+    )
+
+
+def check_league_rewards(session: Session, result: CheckResult) -> None:
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    if not eval_json(session, "ZSync.player.nil?"):
+        raise CheckError(f"{PLAYER_FILE} is in the working copy: its fights would be sent")
+    eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
+    read = eval_json(
+        session,
+        league_source(LEAGUE_SOURCE).replace(
+            json.dumps(LEAGUE_FIGHTS[:5], ensure_ascii=False),
+            json.dumps(LEAGUE_FIGHTS, ensure_ascii=False),
+        ),
+    )
+    result.expect(read["sync_off"] is True, "the sync off, with no player's key: wins still mark")
+    lost = read["lost_4"]
+    result.expect(
+        not lost["record"] and not lost["said"] and not lost["party"] and not lost["pc"],
+        f"a loss at fight 4 gives nothing: {lost['record']}",
+    )
+    lent = read["lent"]
+    result.expect(
+        not lent["record"] and not lent["said"],
+        "fight 5 won with the party lent away (V172): nothing given until it is back",
+    )
+    result.expect(
+        read["gym_first"] == [True, []],
+        f"a gym's reward still to choose goes first: {read['gym_first']}",
+    )
+    won = read["won_5"]
+    check_league_eggs(result, "fight 5 won, a full party", won, range(1, 6), "pc", 0)
+    result.expect(won["size"] == 6 and not won["party"], "the full party is left as it was")
+    for key, label in (
+        ("again_5", "the next update"),
+        ("rewon_5", "the five won again"),
+        ("lost_7", "a loss at fight 7"),
+    ):
+        paid = read[key]
+        result.expect(
+            paid["record"] == won["record"] and not paid["said"] and paid["pc"] == won["pc"],
+            f"{label}: nothing more given",
+        )
+    ended = read["credits"]
+    result.expect(len(ended["party"]) == 2, "at the credits, two places in the party filled first")
+    ended = {**ended, "pc": ended["party"] + ended["pc"]}
+    check_league_eggs(result, "the credits", ended, range(6, 9), "pc", 1)
+    species = [parts[0][1] for _, parts in ended["record"]]
+    result.expect(len(set(species)) == 8, f"eight different species: {species}")
+    result.expect(
+        read["again_credits"]["record"] == ended["record"] and not read["again_credits"]["said"],
+        "the credits again: nothing more given",
+    )
+    result.expect(read["redrawn"] is True, "owed again from the start, the same eight are drawn")
+    check_league_held(result, read)
+    check_league_changed(result, read)
+    result.expect(read["restored"] == [True] * 5, f"everything put back: {read['restored']}")
+
+
+def check_league_rewards_save(session: Session, result: CheckResult) -> None:
+    ready = eval_json(
+        session,
+        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, ZRewards.league_beaten,"
+        " ZRewards.next_gym]",
+    )
+    if ready != [True, True, True, 0, None]:
+        raise CheckError(f"no fresh game idle on a map with no reward owed: {ready}")
+    eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
+    read = eval_json(session, league_source(LEAGUE_SAVE_SOURCE))
+    result.expect(
+        read["saved"]
+        and read["beaten"] == 1
+        and [fight for fight, _ in read["record"]] == [1, 2, 3, 4]
+        and read["owed"] == [5]
+        and read["eggs"] == 4,
+        f"saved with four fights paid {read['record']}, fight 5 owed and its egg to be"
+        f" {read['next']}",
+    )
+    path = session.settings.data / LEAGUE_RECORD
+    path.write_text(json.dumps(read, ensure_ascii=False), encoding="utf-8")
+    result.see(f"recorded in {path}; now stop, run the same save, Continuar and read the messages")
+
+
+def check_league_rewards_reload(session: Session, result: CheckResult) -> None:
+    path = session.settings.data / LEAGUE_RECORD
+    if not path.is_file():
+        raise CheckError(f"no {path.name}: run `z check league-rewards-save`, then reload the save")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    read = eval_json(session, league_source(LEAGUE_RELOAD_SOURCE))
+    if read["seed"] != record["seed"]:
+        raise CheckError(f"another save: seed {read['seed']}, recorded {record['seed']}")
+    result.expect(read["idle"], "the game idle on the map, its messages read")
+    result.expect(
+        read["record"] == [*record["record"], [5, [record["next"]]]],
+        f"the four paid before the reload stay as they were and the fifth, owed, is paid:"
+        f" {read['record']}",
+    )
+    result.expect(
+        read["eggs"] == 5 and not read["owed"], f"{read['eggs']} eggs in all, {read['owed']} owed"
+    )
+    result.see(f"autosaves since this launch: {read['saves']}")
+
+
 SHINIES_SOURCE = """
 r = {}
 said = []
@@ -19325,6 +19816,7 @@ def check_finale(session: Session, result: CheckResult) -> None:
     sent: list[list[Any]] = []
     kept = {row["id"] for row in site_snapshots().values()}
     try:
+        eval_json(session, LEAGUE_PAID_SOURCE)
         map_id, beaten = eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
         result.see(f"on map {map_id}, the game beaten switch S{FINALE_BEATEN} at {beaten}")
         started = time.time()
@@ -19419,6 +19911,7 @@ def check_finale(session: Session, result: CheckResult) -> None:
         check_sync_stored(result, sent, "online", started)
         result.see(f"upload lines: {sync_upload_lines(session, since)}")
     finally:
+        eval_json(session, LEAGUE_PUT_BACK_SOURCE)
         switch, party = eval_json(session, FINALE_CLEANUP_SOURCE % (FINALE_BEATEN, FINALE_BEATEN))
         wait_for_milestones(session, 0, 0)
         dropped = drop_site_snapshots(kept)
@@ -19570,6 +20063,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
     try:
         if kept:
             raise CheckError(f"Red already holds snapshots in Series {SYNC_SERIES}: {sorted(kept)}")
+        eval_json(session, LEAGUE_PAID_SOURCE)
         eval_json(
             session,
             SYNC_SETUP_SOURCE
@@ -19747,6 +20241,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
         )
     finally:
         eval_json(session, MILESTONE_FREED_SOURCE)
+        eval_json(session, LEAGUE_PUT_BACK_SOURCE)
         eval_json(session, SYNC_CLEANUP_SOURCE)
         dropped = drop_site_snapshots(kept)
         for row in site_events([event[0] for event in events]).values():
@@ -19784,6 +20279,9 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "competitive": check_competitive,
     "megas": check_megas,
     "gym-rewards": check_gym_rewards,
+    "league-rewards": check_league_rewards,
+    "league-rewards-save": check_league_rewards_save,
+    "league-rewards-reload": check_league_rewards_reload,
     "shinies": check_shinies,
     "sprites": check_sprites,
     "sync": check_sync,

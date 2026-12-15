@@ -44,9 +44,14 @@ export function rewardInRange(reward: GymReward): boolean {
   return Number.isInteger(reward.from) && Number.isInteger(reward.until) && reward.from >= 1 && reward.from <= reward.until && reward.until <= GYMS;
 }
 
+const rewardParts = z
+  .array(rewardPart)
+  .max(REWARD_PARTS_MAX)
+  .refine((parts) => new Set(parts.map(partKey)).size === parts.length);
+
 const gymReward = z
-  .strictObject({ parts: z.array(rewardPart).min(1).max(REWARD_PARTS_MAX), from: z.int().min(1).max(GYMS), until: z.int().min(1).max(GYMS) })
-  .refine((reward) => reward.from <= reward.until && new Set(reward.parts.map(partKey)).size === reward.parts.length);
+  .strictObject({ parts: rewardParts.refine((parts) => parts.length > 0), from: z.int().min(1).max(GYMS), until: z.int().min(1).max(GYMS) })
+  .refine((reward) => reward.from <= reward.until);
 
 export const MART_BANS = ["healing", "battleItems", "vitamins", "mints", "megaStones"] as const;
 
@@ -62,8 +67,9 @@ type ChoicesMeta = { kind: "choices"; options: readonly string[] };
 type ChoiceMeta = { kind: "choice"; options: readonly string[] };
 type TrainersMeta = { kind: "trainers"; max: number };
 type RewardsMeta = { kind: "rewards"; max: number };
+type FightRewardsMeta = { kind: "fightRewards" };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | ChoiceMeta | TrainersMeta | RewardsMeta | FightsMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | ChoiceMeta | TrainersMeta | RewardsMeta | FightRewardsMeta | FightsMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
@@ -98,6 +104,7 @@ export const SETTING_META = {
   leagueStone: { group: "megas", applies: "live", ...check },
   rollPlacedStones: { group: "megas", applies: "newGame", ...check },
   gymRewards: { group: "gymRewards", applies: "live", kind: "rewards", max: GYM_REWARDS_MAX },
+  leagueRewards: { group: "gymRewards", applies: "live", kind: "fightRewards" },
   martBans: { group: "shops", applies: "live", kind: "choices", options: MART_BANS },
   craftingBans: { group: "shops", applies: "live", kind: "choices", options: CRAFTING_BANS },
   oneCompetitiveEach: { group: "shops", applies: "live", ...check },
@@ -146,9 +153,11 @@ type ValueOf<M> = M extends NumberMeta
             ? string[]
             : M extends RewardsMeta
               ? GymReward[]
-              : M extends FightsMeta
-                ? number[]
-                : never;
+              : M extends FightRewardsMeta
+                ? RewardPart[][]
+                : M extends FightsMeta
+                  ? number[]
+                  : never;
 
 export type SeriesSettings = { -readonly [K in SettingKey]: ValueOf<(typeof SETTING_META)[K]> };
 
@@ -181,6 +190,8 @@ function schemaOf(meta: SettingMeta): z.ZodType {
         .refine((names) => new Set(names).size === names.length);
     case "rewards":
       return z.array(gymReward).max(meta.max);
+    case "fightRewards":
+      return z.array(rewardParts).length(LEAGUE_FIGHTS);
   }
 }
 
@@ -246,6 +257,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
     { parts: [{ draw: "megaStone" }], from: 7, until: GYMS },
     { parts: [{ item: "TINYMUSHROOM", count: 1 }, { draw: "mint" }], from: 1, until: GYMS },
   ],
+  leagueRewards: Array.from({ length: LEAGUE_FIGHTS }, () => [{ draw: "egg" as const }]),
   martBans: [...MART_BANS],
   craftingBans: [...CRAFTING_BANS],
   oneCompetitiveEach: true,
@@ -393,6 +405,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       leagueStone: "One Mega Stone sold in the end game",
       rollPlacedStones: "Placed stones rolled",
       gymRewards: "Rewards on offer",
+      leagueRewards: "Reward for each fight of El Arma Definitiva",
       martBans: "Marts sell no",
       craftingBans: "Recipes and prizes removed",
       oneCompetitiveEach: "One of each competitive item",
@@ -470,6 +483,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       leagueStone: "Una megapiedra a la venta en el final del juego",
       rollPlacedStones: "Piedras del mapa aleatorias",
       gymRewards: "Premios disponibles",
+      leagueRewards: "Premio por cada combate de El Arma Definitiva",
       martBans: "Las tiendas no venden",
       craftingBans: "Recetas y premios quitados",
       oneCompetitiveEach: "Uno de cada objeto competitivo",
@@ -517,6 +531,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
 
 export const settingText = messages(SETTING_TEXT);
 
-export function rewardText(reward: GymReward, nameOf: (item: string) => string): string {
-  return reward.parts.map((part) => ("draw" in part ? settingText.drawsShort[part.draw] : `${nameOf(part.item)} ×${part.count}`)).join(" + ");
+export function rewardText(parts: RewardPart[], nameOf: (item: string) => string): string {
+  return parts.map((part) => ("draw" in part ? settingText.drawsShort[part.draw] : `${nameOf(part.item)} ×${part.count}`)).join(" + ");
 }

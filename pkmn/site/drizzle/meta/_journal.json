@@ -211,6 +211,13 @@
       "when": 1797376356513,
       "tag": "0029_league-fights",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797377169662,
+      "tag": "0030_league-rewards",
+      "breakpoints": true
     }
   ]
 }

@@ -162,9 +162,13 @@ module ZNuzlocke
     ZPackage.log("a Pokémon lives again: battles allowed")
   end
 
-  def self.map_idle?
+  def self.map_quiet?
     !$game_temp.message_window_showing && !$game_temp.player_transferring && !$game_temp.transition_processing &&
-      !$game_temp.in_menu && !$game_system.map_interpreter.running? && !$game_player.moving?
+      !$game_temp.in_menu && !$game_system.map_interpreter.running?
+  end
+
+  def self.map_idle?
+    map_quiet? && !$game_player.moving?
   end
 
   def self.after_wipe

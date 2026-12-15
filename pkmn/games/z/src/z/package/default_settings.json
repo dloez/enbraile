@@ -23,6 +23,7 @@
     "leagueStone": "live",
     "rollPlacedStones": "newGame",
     "gymRewards": "live",
+    "leagueRewards": "live",
     "martBans": "live",
     "craftingBans": "live",
     "oneCompetitiveEach": "live",
@@ -147,6 +148,48 @@
         "from": 1,
         "until": 12
       }
+    ],
+    "leagueRewards": [
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ],
+      [
+        {
+          "draw": "egg"
+        }
+      ]
     ],
     "martBans": [
       "healing",

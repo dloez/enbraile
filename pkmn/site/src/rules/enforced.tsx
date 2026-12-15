@@ -8,7 +8,7 @@ import { t } from "@/rules/text";
 import { oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
-import { fightTotals, followsLeaders, GYMS, LEADER_LEVELS, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
+import { FIRST_BLOCK_FIGHTS, fightTotals, followsLeaders, GYMS, LEADER_LEVELS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
 
@@ -229,6 +229,40 @@ function Finale({ settings }: { settings: SeriesSettings }) {
   );
 }
 
+function FightRewards({ fights, nameOf }: { fights: RewardPart[][]; nameOf: (item: string) => string }) {
+  const blocks = [
+    { title: t.rewards.leagueFirst, from: 0, fights: fights.slice(0, FIRST_BLOCK_FIGHTS) },
+    { title: t.rewards.leagueLast, from: FIRST_BLOCK_FIGHTS, fights: fights.slice(FIRST_BLOCK_FIGHTS) },
+  ];
+  const [first, last] = blocks.map((block) => block.fights.some((parts) => parts.length > 0));
+  if (!first && !last) return null;
+  const draws = (parts: RewardPart[], draw: string) => parts.some((part) => "draw" in part && part.draw === draw);
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.rewards.league}</h4>
+      <Points items={[t.rewards.leagueRule, t.rewards.leagueRoom, draws(fights.flat(), "megaStone") && t.rewards.leagueSkip, draws(blocks[0]!.fights.flat(), "egg") && t.rewards.leagueHatch]} />
+      <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+        {blocks.map((block) => (
+          <div key={block.from} className="flex min-w-0 flex-col gap-1">
+            <h5 className="m-0 text-base font-bold text-white">{block.title}</h5>
+            <dl className="m-0">
+              {block.fights.map((parts, index) => (
+                <div key={index} className="flex items-baseline justify-between gap-4 border-t-2 border-cell py-1.5">
+                  <dt>
+                    {block.from + index + 1}. {settingText.fights[block.from + index]}
+                  </dt>
+                  <dd className={cn("m-0 text-right font-bold", parts.length ? "text-white" : "text-muted-foreground")}>{parts.length ? rewardText(parts, nameOf) : t.rewards.leagueNothing}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      {first && <Example>{t.rewards.leagueExample}</Example>}
+    </div>
+  );
+}
+
 const BOSS_NAMES: Record<string, string> = {
   NUBILA: "Núbila",
   ALTOMANDO: t.points.eliteFour,
@@ -269,7 +303,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
   const family = familyOut(settings);
   const strong = strongExample(settings);
   const nameOf = (item: string) => (rewardItems[item] ? gameItemLabel(rewardItems[item]) : item);
-  const rewards = settings.gymRewards.map((reward) => ({ text: rewardText(reward, nameOf), reward }));
+  const rewards = settings.gymRewards.map((reward) => ({ text: rewardText(reward.parts, nameOf), reward }));
   const hasDraw = (draw: string) => settings.gymRewards.some((reward) => reward.parts.some((part) => "draw" in part && part.draw === draw));
   const wildSteps = reachOf(settings.wildShinyBase, settings.wildShinyMax, settings.wildShinyRise);
   const wildRises = settings.wildShinyRiseOn && settings.wildShinyMax > settings.wildShinyBase && settings.wildShinyRise > 0;
@@ -394,6 +428,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
             ))}
           </dl>
         )}
+        <FightRewards fights={settings.leagueRewards} nameOf={nameOf} />
       </Card>
       <Card
         id="megas"

@@ -110,7 +110,8 @@ adminSettingsRoutes.get("/:id/items", async (c) => {
 });
 
 export function rewardItemsOf(items: GameItem[] | null | undefined, held: HeldSettings | null): Record<string, GameItem> {
-  const wanted = new Set(held?.settings.gymRewards.flatMap((reward) => reward.parts.flatMap((part) => ("item" in part ? [part.item] : []))) ?? []);
+  const bundles = held ? [...held.settings.gymRewards.map((reward) => reward.parts), ...held.settings.leagueRewards] : [];
+  const wanted = new Set(bundles.flat().flatMap((part) => ("item" in part ? [part.item] : [])));
   return Object.fromEntries((items ?? []).filter((entry) => wanted.has(entry.item)).map((entry) => [entry.item, entry]));
 }
 
