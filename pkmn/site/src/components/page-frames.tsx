@@ -204,6 +204,7 @@ export function AdminHomeFrame() {
         <Placeholder className="h-44 rounded-2xl lg:h-68" />
         <Placeholder className="h-60 rounded-2xl" />
         <Placeholder className="h-24 rounded-2xl lg:h-60" />
+        <Placeholder className="h-36 rounded-2xl lg:col-span-2 lg:h-28" />
       </div>
     </main>
   );

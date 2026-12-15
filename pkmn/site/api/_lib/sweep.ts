@@ -1,3 +1,6 @@
+import { Hono } from "hono";
+import type { SweepResult } from "../../shared/sweep.js";
+import { requireAdmin } from "./admin.js";
 import { db } from "./db.js";
 import { deleteObject, objectsUnder } from "./files.js";
 import { iconKey } from "./item-icons.js";
@@ -18,7 +21,7 @@ async function namedKeys(): Promise<Set<string>> {
   return new Set(keys.filter((key): key is string => key !== null));
 }
 
-export async function sweepFiles(): Promise<{ deleted: string[]; kept: number }> {
+export async function sweepFiles(): Promise<SweepResult> {
   const objects = await objectsUnder("");
   const named = await namedKeys();
   const extras = (await db.select({ id: series.id }).from(series)).map((row) => extrasPrefix(row.id));
@@ -33,3 +36,13 @@ export async function sweepFiles(): Promise<{ deleted: string[]; kept: number }>
   }
   return { deleted, kept: objects.length - deleted.length };
 }
+
+export const sweepRoutes = new Hono();
+
+sweepRoutes.use(requireAdmin);
+
+sweepRoutes.post("/", async (c) => {
+  const result = await sweepFiles();
+  console.log(`file sweep by an admin: deleted ${result.deleted.length}, kept ${result.kept}${result.deleted.length > 0 ? `: ${result.deleted.join(", ")}` : ""}`);
+  return c.json(result);
+});

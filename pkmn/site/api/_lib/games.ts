@@ -55,6 +55,7 @@ const t = says({
     missingFiles: (files: string) => `The release lacks files its z_release.json names: ${files}`,
     wrongFiles: (files: string) => `The release's files do not match the sizes and hashes its z_release.json gives: ${files}`,
     wrongBuild: (release: string, base: string) => `The release is for build ${release}, the base game is ${base}`,
+    noMaps: "No maps could be read from the game's zip",
   },
   es: {
     gameName: "Un juego necesita un nombre",
@@ -73,6 +74,7 @@ const t = says({
     missingFiles: (files: string) => `A la release le faltan archivos que nombra su z_release.json: ${files}`,
     wrongFiles: (files: string) => `Los archivos de la release no coinciden con los tamaños y hashes de su z_release.json: ${files}`,
     wrongBuild: (release: string, base: string) => `La release es de la versión ${release} y el juego base es ${base}`,
+    noMaps: "No se pudo leer ningún mapa del zip del juego",
   },
 });
 
@@ -275,6 +277,15 @@ games.post("/:id/release/file", async (c) => {
     .returning();
   if (row.releaseKey && row.releaseKey !== done.key) await deleteObject(row.releaseKey).catch(() => undefined);
   return c.json(view(updated ?? row));
+});
+
+games.post("/:id/item-maps", async (c) => {
+  const row = await findGame(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noGame }, 404);
+  if (!row.fileKey || !row.baseBuild) return c.json({ error: t(c).noBaseBuild }, 400);
+  const itemMaps = await refreshItemMaps(row.id, row.fileKey, row.baseBuild);
+  if (!itemMaps) return c.json({ error: t(c).noMaps }, 502);
+  return c.json(view({ ...row, itemMaps }));
 });
 
 games.get("/:id/download", async (c) => {

@@ -36,15 +36,18 @@ const t = messages({
     uploadZip: "Upload zip",
     uploadZipOf: (name: string) => `Upload the zip of ${name}`,
     download: "Download",
+    readMaps: "Read items on maps again",
+    readingMaps: "Reading items on maps",
+    mapsNeedBuild: "Only a zip of a known base build has items on maps",
+    mapsRead: (items: number) => `Read again: ${items === 1 ? "1 item" : `${items} items`} on maps`,
     costsOf: (name: string) => `Team builder costs of ${name}`,
     costs: "Team builder costs",
     setasPerAbility: "Mini Setas per ability",
     moneyPerMint: "Money per mint",
     save: "Save",
     release: "Package release",
-    baseBuild: (build: string | null) => `Base game build: ${build ?? "not a known build"}`,
+    baseBuild: (build: string) => `Base game build: ${build}`,
     noRelease: "No release yet. Upload the zip that z release builds for this base.",
-    noBaseBuild: "A release goes over a base game of a known build; this game's zip is not one.",
     build: "Build",
     packageVersion: "Package",
     uploadRelease: "Upload release",
@@ -76,15 +79,18 @@ const t = messages({
     uploadZip: "Subir zip",
     uploadZipOf: (name: string) => `Subir el zip de ${name}`,
     download: "Descargar",
+    readMaps: "Volver a leer los objetos en mapas",
+    readingMaps: "Leyendo los objetos en mapas",
+    mapsNeedBuild: "Solo un zip de una versión base conocida tiene objetos en mapas",
+    mapsRead: (items: number) => `Leídos de nuevo: ${items === 1 ? "1 objeto" : `${items} objetos`} en mapas`,
     costsOf: (name: string) => `Costes del constructor de equipos de ${name}`,
     costs: "Costes del constructor de equipos",
     setasPerAbility: "Mini Setas por habilidad",
     moneyPerMint: "Dinero por menta",
     save: "Guardar",
     release: "Release del paquete",
-    baseBuild: (build: string | null) => `Versión del juego base: ${build ?? "no es una versión conocida"}`,
+    baseBuild: (build: string) => `Versión del juego base: ${build}`,
     noRelease: "Aún sin release. Sube el zip que crea z release para esta base.",
-    noBaseBuild: "Una release va sobre un juego base de una versión conocida; el zip de este juego no lo es.",
     build: "Versión",
     packageVersion: "Paquete",
     uploadRelease: "Subir release",
@@ -207,6 +213,8 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const [progress, setProgress] = useState<number | null>(null);
   const [sending, setSending] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [read, setRead] = useState<number | null>(null);
 
   async function upload(file: File, base = `/games/${current.id}`) {
     setError(null);
@@ -228,6 +236,23 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
     } catch (caught) {
       setError(message(caught));
     }
+  }
+
+  async function readMaps() {
+    setError(null);
+    setRead(null);
+    setReading(true);
+    try {
+      const updated = await api(`/games/${current.id}/item-maps`, game, { method: "POST" });
+      onChange(updated);
+      setRead(updated.itemSpots);
+    } catch (caught) {
+      setError(message(caught));
+      const fresh = await api("/games", gameList).catch(() => null);
+      const row = fresh?.find((g) => g.id === current.id);
+      if (row) onChange(row);
+    }
+    setReading(false);
   }
 
   const uploading = progress !== null;
@@ -275,8 +300,13 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           {error}
         </p>
       )}
-      {hasFile && (
-        <ReleaseBox game={current} uploading={uploading} onUpload={(file) => void upload(file, `/games/${current.id}/release`)} />
+      {read !== null && (
+        <p role="status" className="m-0 text-sm text-green">
+          {t.mapsRead(read)}
+        </p>
+      )}
+      {current.baseBuild && (
+        <ReleaseBox game={current} baseBuild={current.baseBuild} uploading={uploading} onUpload={(file) => void upload(file, `/games/${current.id}/release`)} />
       )}
       <CostsForm game={current} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-2.5">
@@ -307,17 +337,28 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
             {t.download}
           </button>
         )}
+        {hasFile && (
+          <button
+            type="button"
+            disabled={uploading || reading || !current.baseBuild}
+            onClick={() => void readMaps()}
+            title={current.baseBuild ? undefined : t.mapsNeedBuild}
+            className={cn(buttonClass, "px-4.5")}
+          >
+            {reading ? t.readingMaps : t.readMaps}
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
-function ReleaseBox({ game: current, uploading, onUpload }: { game: Game; uploading: boolean; onUpload: (file: File) => void }) {
+function ReleaseBox({ game: current, baseBuild, uploading, onUpload }: { game: Game; baseBuild: string; uploading: boolean; onUpload: (file: File) => void }) {
   const release = current.release;
   return (
     <section aria-label={t.release} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
       <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
-      <span className="text-[0.8125rem] text-muted-foreground">{t.baseBuild(current.baseBuild)}</span>
+      <span className="text-[0.8125rem] text-muted-foreground">{t.baseBuild(baseBuild)}</span>
       {release ? (
         <>
           <span className="text-[0.8125rem] font-bold break-all text-subtle sm:text-sm">{release.fileName}</span>
@@ -329,31 +370,29 @@ function ReleaseBox({ game: current, uploading, onUpload }: { game: Game; upload
           </div>
         </>
       ) : (
-        <p className="m-0 text-[0.8125rem] text-muted-foreground">{current.baseBuild ? t.noRelease : t.noBaseBuild}</p>
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.noRelease}</p>
       )}
-      {current.baseBuild && (
-        <label
-          className={cn(
-            buttonVariants({ variant: "default", className: "relative self-start px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50" }),
-            uploading && "pointer-events-none opacity-45",
-          )}
-        >
-          <PixelIcon name="upload" className="size-4" />
-          {release ? t.replaceRelease : t.uploadRelease}
-          <input
-            type="file"
-            accept=".zip,application/zip"
-            disabled={uploading}
-            aria-label={t.uploadReleaseOf(current.name)}
-            className="absolute size-px opacity-0"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) onUpload(file);
-            }}
-          />
-        </label>
-      )}
+      <label
+        className={cn(
+          buttonVariants({ variant: "default", className: "relative self-start px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50" }),
+          uploading && "pointer-events-none opacity-45",
+        )}
+      >
+        <PixelIcon name="upload" className="size-4" />
+        {release ? t.replaceRelease : t.uploadRelease}
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          disabled={uploading}
+          aria-label={t.uploadReleaseOf(current.name)}
+          className="absolute size-px opacity-0"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) onUpload(file);
+          }}
+        />
+      </label>
     </section>
   );
 }

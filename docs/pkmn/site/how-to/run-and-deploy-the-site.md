@@ -138,13 +138,12 @@ It prints each game's icon count, or that its zip holds no `Graphics/Items`.
 
 ### Read a game's items on maps again
 
-Where a game's items lie is read when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games), "Items on maps"). Run it once for every game after deploying the change that added the maps with wild Pokémon (2026-12-15): rows read before it lack each map's `wild`, and the items page refuses them. For a zip uploaded before that was read, such as production's Pokémon Z, or to read them all again, run from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables set in the shell:
+Where a game's items lie is read when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games), "Items on maps"). Read them again for every game whose zip is of a known base build after deploying the change that added the maps with wild Pokémon (2026-12-15): rows read before it lack each map's `wild`, and the items page refuses them. For a zip uploaded before that was read, such as production's Pokémon Z, or to read one again:
 
-```sh
-npm run item-maps
-```
+1. Sign in as an admin and open `/admin/games` (`https://pkmn.enbraile.vip/admin/games` in production).
+2. On the game's card, press **Read items on maps again**. It is off on a game whose zip is of no known base build, which holds no items on maps.
 
-It prints each game's count of items and maps, or that its zip has no known base build, or that no maps were read from it, which a failed read prints too.
+The card then reads "Read again: <n> items on maps" and shows the count under "Items on maps". When the read fails it says "No maps could be read from the game's zip" and the count reads "None found": the game's items page is down until a read succeeds, so press it again once the zip is readable, or upload the zip again.
 
 ### Refresh the Spanish game text
 
@@ -163,11 +162,14 @@ npm run dex-es -- apply translated.json
 
 `apply` drops descriptions the dex no longer has. Run `pending` again to see zero left, then the gate, and commit `src/i18n/es/`.
 
-### Sweep the bucket by hand
+### Sweep the bucket now
 
-In the code on `main` the API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)); to run it at once, `npm run sweep` from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables, or `node dist/sweep.mjs` in the container ([How to Run the Site's API on tom](run-the-api-on-tom.md), Verification). Both print the keys deleted and how many objects were kept.
+The API's own process runs the sweep every day at 04:00 UTC ([The pkmn Site → Data and Storage](../explanation/site.md#data-and-storage)). To run it at once:
 
-In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs`.
+1. Sign in as an admin and open the admin overview, `/admin` (`https://pkmn.enbraile.vip/admin` in production).
+2. On the File store card, press **Sweep now**.
+
+The card reads "Deleted <n> files, kept <m>" over the keys it deleted, or "Nothing to delete; kept <m> files". It deletes only objects over a day old that no row names, as the daily run does. Locally, `npm run sweep` from `pkmn/site/` runs the same sweep from a shell against the environment's `SQLITE_PATH` and `S3_*` variables and prints the same answer as JSON.
 
 ### Wipe the imported data
 

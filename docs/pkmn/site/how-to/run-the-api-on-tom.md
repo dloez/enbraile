@@ -20,7 +20,7 @@ docker build -t home-api -f home/site/Dockerfile .
 docker build -t pkmn-web --build-arg VITE_ROOT_URL=http://localhost:58780 -f pkmn/site/web.Dockerfile .
 ```
 
-`pkmn/site/Dockerfile` bundles `api/_lib/server.ts` and `scripts/sweep.ts` with esbuild (`npm run build:api`, into `dist-api/`) and ships them with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening and closes the file. `npm start` runs the same entry point from source, on `PORT`.
+`pkmn/site/Dockerfile` bundles `api/_lib/server.ts` with esbuild (`npm run build:api`, into `dist-api/`) and ships it with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening and closes the file. `npm start` runs the same entry point from source, on `PORT`.
 
 `pkmn/site/web.Dockerfile` is the frontend: the Vite build served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. The page calls only its own origin and nginx passes the calls on, so the browser makes no cross-origin call and the API answers no CORS. One build argument shapes it, optional: `VITE_ROOT_URL`, the root site's origin, where a signed-out reader is sent with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
 
@@ -60,9 +60,8 @@ While a Deployment is at 0, and for a few seconds after it is back, the front do
 ```sh
 curl -sS -w ' %{http_code}\n' https://pkmn.enbraile.vip/api/health
 kubectl -n pkmn logs deploy/pkmn-api
-kubectl -n pkmn exec deploy/pkmn-api -- node dist/sweep.mjs
 ```
 
-The first answers `{"ok":true} 200`. The log shows `file sweep scheduled for <the next 04:00 UTC>` and `pkmn api listening on 8080`. The sweep by hand prints `{"deleted":[…],"kept":<n>}`: the keys it deleted, none older than a day that a row names, and how many objects it kept.
+The first answers `{"ok":true} 200`. The log shows `file sweep scheduled for <the next 04:00 UTC>` and `pkmn api listening on 8080`. Then, signed in as an admin, Sweep now on the admin overview reads "Deleted <n> files, kept <m>" or "Nothing to delete" ([How to Run and Deploy the Site → Sweep the bucket now](run-and-deploy-the-site.md#sweep-the-bucket-now)): the sweep reaches both the database and the file store.
 
 Then, in a browser on `https://pkmn.enbraile.vip`, signed in, the series page, a player's PC, the match page and a team load, every `/api/` call going to the page's own origin. `curl -sS -D - -o /dev/null -X OPTIONS -H 'Origin: https://example.com' -H 'Access-Control-Request-Method: GET' https://pkmn.enbraile.vip/api/series` shows no `access-control-allow-origin` header: the API answers no CORS.

@@ -16,6 +16,7 @@ import { gameList, type Game } from "../../shared/games";
 import { messages } from "../../shared/i18n";
 import { player, playerList, type Player } from "../../shared/players";
 import { type AdminSeries, adminSeriesList, mainRunning } from "../../shared/series";
+import { type SweepResult, sweepResult } from "../../shared/sweep";
 
 const t = messages({
   en: {
@@ -46,6 +47,13 @@ const t = messages({
     noZip: "No zip yet",
     noGames: "No games yet",
     withoutZip: (n: number) => `${n} without a zip`,
+    fileStore: "File store",
+    sweepNote:
+      "Sweeping deletes every file over a day old that no game, snapshot or stored battle names, and keeps players' extra files while their series exists. It also runs by itself every day at 04:00 UTC.",
+    sweepNow: "Sweep now",
+    sweeping: "Sweeping",
+    swept: (deleted: number, kept: number) =>
+      deleted === 0 ? `Nothing to delete; kept ${kept} files` : `Deleted ${deleted === 1 ? "1 file" : `${deleted} files`}, kept ${kept}`,
   },
   es: {
     failed: "Algo ha fallado",
@@ -75,6 +83,13 @@ const t = messages({
     noZip: "Aún sin zip",
     noGames: "Aún no hay juegos",
     withoutZip: (n: number) => (n === 1 ? "1 sin zip" : `${n} sin zip`),
+    fileStore: "Almacén de archivos",
+    sweepNote:
+      "Barrer borra cada archivo de más de un día que no nombre ningún juego, captura ni batalla guardada, y conserva los archivos extra de los jugadores mientras exista su serie. También se hace solo cada día a las 04:00 UTC.",
+    sweepNow: "Barrer ahora",
+    sweeping: "Barriendo",
+    swept: (deleted: number, kept: number) =>
+      deleted === 0 ? `Nada que borrar; se conservan ${kept} archivos` : `${deleted === 1 ? "Borrado 1 archivo" : `Borrados ${deleted} archivos`}, conservados ${kept}`,
   },
 });
 
@@ -127,6 +142,7 @@ export function AdminPage() {
           onAllowed={(updated) => setData({ ...data, players: data.players.map((p) => (p.id === updated.id ? updated : p)) })}
         />
         <GamesCard games={data.games} series={data.series} />
+        <FileStore />
       </div>
     </main>
   );
@@ -304,5 +320,56 @@ function GamesCard({ games, series }: { games: Game[]; series: AdminSeries[] }) 
       {games.length === 0 && <span className="text-sm text-muted-foreground">{t.noGames}</span>}
       {bare > 0 && games.length > 3 && <span className="mt-auto text-sm text-warning">{t.withoutZip(bare)}</span>}
     </Link>
+  );
+}
+
+function FileStore() {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<SweepResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sweep() {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await api("/admin/sweep", sweepResult, { method: "POST" }));
+    } catch (caught) {
+      setError(message(caught));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section aria-labelledby="file-store-title" className="flex flex-col gap-2.5 rounded-2xl border-3 bg-card p-4 sm:gap-3 sm:px-5.5 sm:py-5 lg:col-span-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="file-store-title" className="m-0 flex-1 font-heading text-[1.75rem] leading-none font-normal sm:text-[2.125rem]">
+          {t.fileStore}
+        </h2>
+        <button type="button" disabled={busy} onClick={() => void sweep()} className={buttonVariants({ className: "px-4.5 text-2xl" })}>
+          {busy ? t.sweeping : t.sweepNow}
+        </button>
+      </div>
+      <p className="m-0 text-sm text-muted-foreground">{t.sweepNote}</p>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {result && (
+        <div role="status" className="flex flex-col gap-1.5">
+          <span className="font-heading text-xl text-green">{t.swept(result.deleted.length, result.kept)}</span>
+          {result.deleted.length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {result.deleted.map((key) => (
+                <li key={key} className="rounded-[10px] border-2 border-cell bg-box px-3 py-1.5 text-[0.8125rem] font-bold break-all text-subtle">
+                  {key}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

@@ -13,7 +13,6 @@
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "sweep": "tsx --env-file-if-exists=.env.local scripts/sweep.ts",
     "item-icons": "tsx --env-file-if-exists=.env.local scripts/item-icons.ts",
-    "item-maps": "tsx --env-file-if-exists=.env.local scripts/item-maps.ts",
     "league-import": "tsx --env-file-if-exists=.env.local scripts/league-import.ts",
     "wipe-imports": "tsx --env-file-if-exists=.env.local scripts/wipe-imports.ts",
     "dex-es": "tsx scripts/dex-es.ts",
