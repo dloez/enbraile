@@ -15,7 +15,6 @@ import {
   SHOWDOWN_TEAM,
   type ShowdownClause,
   type ShowdownGimmick,
-  showdownFormatName,
 } from "../../shared/showdown";
 
 const t = messages({
@@ -31,9 +30,8 @@ const t = messages({
     gimmicks: { mega: "Mega Evolution", zMove: "Z-Moves", dynamax: "Dynamax", tera: "Terastallization" },
     allowed: { mega: "Allow Mega Evolution", zMove: "Allow Z-Moves", dynamax: "Allow Dynamax", tera: "Allow Terastallization" },
     followSeries: "Use the game settings",
-    followSeriesNote: "Mega Evolution as the series settings set it",
     followNote: "Follows the series settings' Mega Evolution",
-    names: (league: string, open: string, friendly: string) => `${league} · ${open} · ${friendly}`,
+    names: (n: number) => `In Showdown: Serie ${n} Liga, Liga abierta and Amistoso`,
     summary: (parts: string[]) => parts.join(" · "),
     level: (level: number) => `level ${level}`,
     bringing: (brought: number | null) => (brought === null ? "all brought" : `${brought} brought`),
@@ -51,9 +49,8 @@ const t = messages({
     gimmicks: { mega: "Megaevolución", zMove: "Movimientos Z", dynamax: "Dinamax", tera: "Teracristalización" },
     allowed: { mega: "Permitir la Megaevolución", zMove: "Permitir los movimientos Z", dynamax: "Permitir el Dinamax", tera: "Permitir la Teracristalización" },
     followSeries: "Usar los ajustes del juego",
-    followSeriesNote: "La Megaevolución como la fijan los ajustes de la serie",
     followNote: "Sigue la Megaevolución de los ajustes de la serie",
-    names: (league: string, open: string, friendly: string) => `${league} · ${open} · ${friendly}`,
+    names: (n: number) => `En Showdown: Serie ${n} Liga, Liga abierta y Amistoso`,
     summary: (parts: string[]) => parts.join(" · "),
     level: (level: number) => `nivel ${level}`,
     bringing: (brought: number | null) => (brought === null ? "se llevan todos" : `se llevan ${brought}`),
@@ -118,7 +115,7 @@ export function ShowdownFields({
     options.map((option) => ({ value: option, label: label(option), disabled: !editable && option !== current }));
   return (
     <>
-      <Row first wrap id="showdown-gen" label={t.generation} note={t.names(showdownFormatName(seriesNumber, value, "closed"), showdownFormatName(seriesNumber, value, "open"), showdownFormatName(seriesNumber, value, "friendly"))}>
+      <Row first wrap id="showdown-gen" label={t.generation} note={t.names(seriesNumber)}>
         <Segmented labelledBy="showdown-gen" options={choice(SHOWDOWN_GENS, String, value.gen)} value={value.gen} onChange={(gen) => set({ gen })} />
       </Row>
       <Row wrap id="showdown-battle" label={t.battle}>
@@ -154,7 +151,7 @@ export function ShowdownFields({
           </Row>
         );
       })}
-      <Row id="showdown-follow" label={t.followSeries} note={t.followSeriesNote}>
+      <Row id="showdown-follow" label={t.followSeries}>
         <Switch aria-labelledby="showdown-follow" disabled={!editable} checked={value.followSeries} onCheckedChange={(followSeries) => set({ followSeries })} className={switchClass} />
       </Row>
     </>
