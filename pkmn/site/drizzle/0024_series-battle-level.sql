@@ -1,0 +1,1 @@
+ALTER TABLE `series` ADD `battle_level` integer DEFAULT 50 NOT NULL;

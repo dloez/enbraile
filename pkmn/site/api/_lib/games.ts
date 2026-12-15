@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
+  buildGen,
   gameCosts,
   knownBuild,
   newGame,
@@ -15,11 +16,10 @@ import {
   type ReleaseManifest,
 } from "../../shared/games.js";
 import { spotCount } from "../../shared/map-items.js";
-import { gamePool, type PoolGen } from "../../shared/pool.js";
 import { partRange, partSizeFor } from "../../shared/upload.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { db } from "./db.js";
+import { db, violates } from "./db.js";
 import {
   abortUpload,
   abortUploadsUnder,
@@ -42,7 +42,6 @@ const t = says({
     gameName: "A game needs a name",
     gameExists: "A game by that name exists",
     costs: "Costs are whole numbers of Mini Setas and money",
-    poolGen: "Pick a generation from 1 to 9",
     noGame: "No such game",
     uploadZip: "Upload a .zip file",
     notGameUpload: "Not this game's upload",
@@ -62,7 +61,6 @@ const t = says({
     gameName: "Un juego necesita un nombre",
     gameExists: "Ya existe un juego con ese nombre",
     costs: "Los costes son números enteros de Mini Setas y de dinero",
-    poolGen: "Elige una generación del 1 al 9",
     noGame: "Ese juego no existe",
     uploadZip: "Sube un archivo .zip",
     notGameUpload: "Esa subida no es de este juego",
@@ -93,7 +91,7 @@ function view(row: GameRow): Game {
     itemIcons: row.itemIcons ? Object.keys(row.itemIcons.at).length : null,
     itemSpots: row.itemMaps ? spotCount(row.itemMaps) : null,
     costs: { abilitySetas: row.abilitySetas, mintPrice: row.mintPrice },
-    poolGen: row.poolGen as PoolGen,
+    poolGen: buildGen(row.baseBuild),
     release: row.releaseManifest
       ? {
           build: row.releaseManifest.build,
@@ -181,18 +179,23 @@ games.post("/", async (c) => {
   return c.json(view(row), 201);
 });
 
+games.put("/:id/name", async (c) => {
+  const input = await body(c.req.raw, newGame);
+  if (!input) return c.json({ error: t(c).gameName }, 400);
+  try {
+    const [row] = await db.update(game).set({ name: input.name }).where(eq(game.id, c.req.param("id"))).returning();
+    if (!row) return c.json({ error: t(c).noGame }, 404);
+    return c.json(view(row));
+  } catch (error) {
+    if (violates(error, "unique", "game.name")) return c.json({ error: t(c).gameExists }, 409);
+    throw error;
+  }
+});
+
 games.put("/:id/costs", async (c) => {
   const input = await body(c.req.raw, gameCosts);
   if (!input) return c.json({ error: t(c).costs }, 400);
   const [row] = await db.update(game).set(input).where(eq(game.id, c.req.param("id"))).returning();
-  if (!row) return c.json({ error: t(c).noGame }, 404);
-  return c.json(view(row));
-});
-
-games.put("/:id/pool", async (c) => {
-  const input = await body(c.req.raw, gamePool);
-  if (!input) return c.json({ error: t(c).poolGen }, 400);
-  const [row] = await db.update(game).set({ poolGen: input.poolGen }).where(eq(game.id, c.req.param("id"))).returning();
   if (!row) return c.json({ error: t(c).noGame }, 404);
   return c.json(view(row));
 });

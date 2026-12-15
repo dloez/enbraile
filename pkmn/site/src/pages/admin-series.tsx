@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
-import { SettingsEditor } from "@/series/settings";
+import { SettingsEditor } from "@/series/settings-editor";
 import { type AdminSettings, adminSettings, DEFAULT_SETTINGS } from "../../shared/series-settings";
 import { type Game, gameList, zBuild } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
@@ -35,7 +35,6 @@ import {
   type SeriesInput,
   seriesDeleted,
   startChecklist,
-  settledMarks,
 } from "../../shared/series";
 
 const t = messages({
@@ -59,9 +58,8 @@ const t = messages({
     noZip: (name: string) => `${name} (no zip)`,
     arrive: "Snapshots arrive",
     scene: "Scene",
-    showdown: "League on Showdown",
+    showdown: "League and cup format",
     showdownFormats: { gen9: "Gen 9 singles", gen7Doubles: "Gen 7 doubles" },
-    showdownNote: (preset: string) => `League and cup games start in ${preset}, or its open preset.`,
     seenBy: "Who sees it",
     seenByOptions: { everyone: "Everyone", hidden: "Hidden test series" },
     seenByNotes: {
@@ -73,11 +71,8 @@ const t = messages({
     deathsOf: "Deaths, to mark one as not counting:",
     of: (picked: number, all: number) => `${picked} of ${all}`,
     nobodyAllowed: "Nobody is allowed yet",
-    pool: "Pokémon available when building a team",
-    poolNote: "A new team from this series starts with them; its owner can change them. They follow the format, the game's generation on its card at Games and, in a series with settings, the highest base stat total.",
+    pool: "New teams start with",
     fixed: "Fixed since the series started.",
-    showdownFixed: "Fixed since the series started.",
-    showdownSaved: "Saved with the series' Save; fixed once it starts.",
     noSettings: "This series holds no settings. A series whose game the package plays holds series 2's settings from the save that gives it that game.",
     settingsComing: "Saving with this game gives the series series 2's settings, as version 1.",
     settingsGoing: "Saving with this game drops the series' settings: only a game the package plays holds them.",
@@ -105,7 +100,7 @@ const t = messages({
     preview: "Preview of the series page header",
     milestones: "Milestones",
     track: "The track as it shows on the series page",
-    roundsFromSettings: "Rounds follow the settings' gyms that open a round",
+    battlesAt: "League battles are played at level",
     milestone: (n: number) => `Milestone ${n}`,
     milestoneKind: (n: number) => `Milestone ${n} kind`,
     moveUp: "Move up",
@@ -116,7 +111,7 @@ const t = messages({
     copyFrom: "Copy rules from",
     copy: "Copy",
     rulesLabel: "Rules in Markdown",
-    rulesNote: "Markdown, with tables. Headings become the rules' contents. Readers see their language's rules, or the other language's while theirs are empty.",
+    markdown: "Markdown",
     rulesLanguage: "Rules language",
   },
   es: {
@@ -139,9 +134,8 @@ const t = messages({
     noZip: (name: string) => `${name} (sin zip)`,
     arrive: "Las capturas llegan",
     scene: "Escena",
-    showdown: "Liga en Showdown",
+    showdown: "Formato de liga y copa",
     showdownFormats: { gen9: "Individuales Gen 9", gen7Doubles: "Dobles Gen 7" },
-    showdownNote: (preset: string) => `Las partidas de la liga y la copa empiezan en ${preset}, o en su preset abierto.`,
     seenBy: "Quién la ve",
     seenByOptions: { everyone: "Todos", hidden: "Serie de prueba oculta" },
     seenByNotes: {
@@ -153,11 +147,8 @@ const t = messages({
     deathsOf: "Muertes, para marcar una como que no cuenta:",
     of: (picked: number, all: number) => `${picked} de ${all}`,
     nobodyAllowed: "Aún no hay nadie admitido",
-    pool: "Pokémon disponibles al crear un equipo",
-    poolNote: "Un equipo nuevo de esta serie empieza con ellos; su dueño puede cambiarlos. Siguen el formato, la generación del juego en su tarjeta de Juegos y, en una serie con ajustes, el total de estadísticas base máximo.",
+    pool: "Los equipos nuevos empiezan con",
     fixed: "Fijos desde que empezó la serie.",
-    showdownFixed: "Fijo desde que empezó la serie.",
-    showdownSaved: "Se guarda con Guardar de la serie; queda fijo al empezar.",
     noSettings: "Esta serie no tiene ajustes. Una serie cuyo juego usa el paquete tiene los ajustes de la serie 2 desde que se guarda con ese juego.",
     settingsComing: "Guardar con este juego le da a la serie los ajustes de la serie 2, como versión 1.",
     settingsGoing: "Guardar con este juego le quita a la serie sus ajustes: solo los tiene un juego que usa el paquete.",
@@ -185,7 +176,7 @@ const t = messages({
     preview: "Vista previa de la cabecera de la serie",
     milestones: "Hitos",
     track: "El recorrido tal como se ve en la página de la serie",
-    roundsFromSettings: "Las rondas siguen los gimnasios que abren ronda de los ajustes",
+    battlesAt: "Los combates de liga se juegan a nivel",
     milestone: (n: number) => `Hito ${n}`,
     milestoneKind: (n: number) => `Tipo del hito ${n}`,
     moveUp: "Subir",
@@ -196,7 +187,7 @@ const t = messages({
     copyFrom: "Copiar reglas de",
     copy: "Copiar",
     rulesLabel: "Reglas en Markdown",
-    rulesNote: "Markdown, con tablas. Los encabezados forman el índice de las reglas. Cada lector ve las reglas de su idioma, o las del otro mientras las suyas estén vacías.",
+    markdown: "Markdown",
     rulesLanguage: "Idioma de las reglas",
   },
 });
@@ -235,6 +226,7 @@ function draftOf(series: AdminSeries): Draft {
     gameId: series.gameId,
     scene: series.scene,
     showdownFormat: series.showdownFormat,
+    battleLevel: series.battleLevel,
     ingestion: series.ingestion,
     siteSpends: series.siteSpends,
     rules: series.rules,
@@ -307,9 +299,9 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const chosen = games.find((g) => g.id === draft.gameId);
   const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
+  const synced = series.ingestion === "automatic";
   const governing = editable ? (packaged ? (held.held?.settings ?? DEFAULT_SETTINGS) : null) : (held.held?.settings ?? null);
   const catchMax = governing?.catchMax ?? null;
-  const roundGyms = governing?.roundGyms ?? null;
   const pool = seriesPoolOf({ format: draft.showdownFormat, gameGen: chosen?.poolGen ?? null, catchMax });
   const deletable = editable || series.hidden;
   const ready = checklist.every((item) => item.done);
@@ -551,9 +543,9 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             )}
           </section>
 
-          <KeysEditor key={series.playerIds.join()} seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
+          {synced && <KeysEditor key={series.playerIds.join()} seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />}
 
-          <Milestones milestones={draft.milestones} roundGyms={roundGyms} locked={finished} onChange={(milestones) => change({ milestones })} />
+          <Milestones milestones={draft.milestones} locked={finished} onChange={(milestones) => change({ milestones })} />
 
           <SettingsEditor
             key={settingsKey}
@@ -564,42 +556,55 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             absentNote={editable && packaged ? t.settingsComing : t.noSettings}
             notice={editable && !packaged && held.held ? t.settingsGoing : null}
             onHeld={setHeld}
-            showdown={
-              <div className="flex flex-col gap-1.5">
-                <span id="showdown-label" className="font-heading text-xl text-muted-foreground">
-                  {t.showdown}
-                </span>
-                <Segmented
-                  labelledBy="showdown-label"
-                  size="lg"
-                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
-                  value={draft.showdownFormat}
-                  onChange={(showdownFormat) => editable && change({ showdownFormat })}
-                  className="self-start max-sm:hidden"
-                />
-                <SelectField
-                  label={t.showdown}
-                  disabled={!editable}
-                  value={draft.showdownFormat}
-                  onChange={(value) => change({ showdownFormat: value as SeriesInput["showdownFormat"] })}
-                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format] }))}
-                  className="min-h-11.5 w-full justify-between sm:hidden"
-                />
-                <span className="text-[0.8125rem] text-muted-foreground">
-                  {t.showdownNote(showdownPreset(draft.showdownFormat, "closed"))} {editable ? t.showdownSaved : t.showdownFixed}
-                </span>
-              </div>
-            }
-            pool={
-              <div className="flex flex-col gap-1">
-                <span className="text-[0.9375rem] font-bold text-subtle">{t.pool}</span>
-                <span className="font-heading text-xl text-white">{poolLabel(pool)}</span>
-                <span className="text-[0.8125rem] text-muted-foreground">{t.poolNote}</span>
-              </div>
-            }
           />
 
-          <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
+          <section aria-labelledby="series-showdown" className={sectionClass}>
+            <h2 id="series-showdown" className={headingClass}>
+              Showdown
+            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span id="showdown-label" className="flex flex-col gap-0.5">
+                <span className="text-[0.9375rem] font-bold text-white sm:text-base">{t.showdown}</span>
+                <span className="text-[0.8125rem] text-muted-foreground">{showdownPreset(draft.showdownFormat, "closed")}</span>
+              </span>
+              <Segmented
+                labelledBy="showdown-label"
+                size="lg"
+                options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
+                value={draft.showdownFormat}
+                onChange={(showdownFormat) => editable && change({ showdownFormat })}
+                className="max-sm:hidden"
+              />
+              <SelectField
+                label={t.showdown}
+                disabled={!editable}
+                value={draft.showdownFormat}
+                onChange={(value) => change({ showdownFormat: value as SeriesInput["showdownFormat"] })}
+                options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format] }))}
+                className="min-h-11.5 w-full justify-between sm:hidden"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-cell pt-3">
+              <label htmlFor="series-battle-level" className="text-[0.9375rem] font-bold text-white sm:text-base">
+                {t.battlesAt}
+              </label>
+              <input
+                id="series-battle-level"
+                inputMode="numeric"
+                disabled={!editable}
+                value={Number.isNaN(draft.battleLevel) ? "" : String(draft.battleLevel)}
+                aria-invalid={!Number.isInteger(draft.battleLevel) || draft.battleLevel < 1 || draft.battleLevel > 100}
+                onChange={(event) => change({ battleLevel: event.target.value.trim() === "" ? Number.NaN : Number(event.target.value) })}
+                className={cn(formFieldClass, "h-10 w-16 rounded-[9px] border-2 text-right tabular-nums")}
+              />
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-cell pt-3">
+              <span className="text-[0.9375rem] font-bold text-white sm:text-base">{t.pool}</span>
+              <span className="font-heading text-xl text-white">{poolLabel(pool)}</span>
+            </div>
+          </section>
+
+          {synced && <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />}
 
           <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} others={others} onChange={change} />
         </div>
@@ -731,18 +736,14 @@ function Preview({ name, scene, game, state, hidden }: { name: string; scene: Sc
 }
 
 function Milestones({
-  milestones: drafted,
-  roundGyms,
+  milestones,
   locked,
   onChange,
 }: {
   milestones: Draft["milestones"];
-  roundGyms: readonly number[] | null;
   locked: boolean;
   onChange: (milestones: Draft["milestones"]) => void;
 }) {
-  const milestones = settledMarks(drafted, roundGyms);
-  const fixed = (m: Draft["milestones"][number], mark: MilestoneMark) => roundGyms !== null && (mark === "round" || (m.mark === "round" && mark === "none"));
   let round = 0;
   const heads = milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
   const columns = `repeat(${Math.max(milestones.length, 1)}, minmax(0, 1fr))`;
@@ -765,7 +766,6 @@ function Milestones({
         <span className="font-heading text-xl text-muted-foreground sm:text-[1.375rem]">{milestones.length}</span>
         <span className="ml-auto text-[0.8125rem] text-muted-foreground max-sm:hidden">{t.track}</span>
       </div>
-      {roundGyms !== null && <span className="text-[0.8125rem] text-muted-foreground">{t.roundsFromSettings}</span>}
       {milestones.length > 0 && (
         <div aria-hidden="true" className="grid overflow-hidden rounded-xl bg-box" style={{ gridTemplateColumns: columns }}>
           {heads.map((m, index) => (
@@ -831,7 +831,7 @@ function Milestones({
                   type="button"
                   role="radio"
                   aria-checked={m.mark === mark}
-                  disabled={locked || fixed(m, mark)}
+                  disabled={locked}
                   onClick={() => pick(index, mark)}
                   className={cn(
                     "min-h-8.5 cursor-pointer rounded-[7px] px-3 font-heading text-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default sm:min-h-8 sm:text-[1.1875rem]",
@@ -915,15 +915,21 @@ function RulesEditor({
         onChange={setLanguage}
         className="self-start"
       />
+      <div className="relative flex flex-col">
       <textarea
         aria-label={t.rulesLabel}
         lang={language}
         value={language === "es" ? rulesEs : rules}
         onChange={(event) => onChange(language === "es" ? { rulesEs: event.target.value } : { rules: event.target.value })}
         rows={14}
-        className="min-h-60 resize-y rounded-xl border-3 bg-ink px-3 py-3 font-mono text-[0.8125rem] leading-relaxed text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-ring/30 sm:min-h-75 sm:px-4 sm:py-3.5 sm:text-sm"
+        className="min-h-60 resize-y rounded-xl border-3 bg-ink py-3 pr-14 pl-3 font-mono text-[0.8125rem] leading-relaxed text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-ring/30 sm:min-h-75 sm:py-3.5 sm:pr-16 sm:pl-4 sm:text-sm"
       />
-      <span className="text-[0.8125rem] text-muted-foreground">{t.rulesNote}</span>
+      <svg role="img" aria-label={t.markdown} viewBox="0 0 208 128" className="pointer-events-none absolute top-3 right-3.5 h-4.5 w-auto text-muted-foreground sm:top-3.5 sm:right-4.5">
+        <title>{t.markdown}</title>
+        <rect width="198" height="118" x="5" y="5" rx="10" fill="none" stroke="currentColor" strokeWidth="10" />
+        <path fill="currentColor" d="M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0-30-33h20V30h20v35h20z" />
+      </svg>
+      </div>
     </section>
   );
 }

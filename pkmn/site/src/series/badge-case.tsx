@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { buttonClass } from "@/components/controls";
+import { Pencil } from "lucide-react";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
@@ -278,7 +279,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
               onClick={() => setEditing(!editing)}
               className={cn(quiet, editing && "bg-cell text-warning")}
             >
-              <PixelIcon name="pencil" className="size-4" />
+              <Pencil aria-hidden="true" strokeWidth={2.5} className="size-4" />
             </button>
           )}
         </span>

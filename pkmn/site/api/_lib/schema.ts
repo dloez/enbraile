@@ -3,8 +3,8 @@ import Database from "better-sqlite3";
 import { type AnySQLiteColumn, check, customType, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
-import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
-import { DEFAULT_FREE_POOL, DEFAULT_POOL, DEFAULT_POOL_GEN, type FreePool, type TeamPool } from "../../shared/pool.js";
+import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
+import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
 import type { ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
@@ -88,7 +88,6 @@ export const game = sqliteTable("game", {
   itemMaps: json<ItemMap[]>("item_maps"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
-  poolGen: integer("pool_gen").notNull().default(DEFAULT_POOL_GEN),
   releaseManifest: json<ReleaseManifest>("release_manifest"),
   createdAt: stamp("created_at").notNull().default(now),
 });
@@ -102,6 +101,7 @@ export const series = sqliteTable(
     gameId: text("game_id").references(() => game.id, { onDelete: "restrict" }),
     scene: text("scene", { enum: SCENES }).notNull().default("night"),
     showdownFormat: text("showdown_format", { enum: SHOWDOWN_FORMATS }).notNull().default("gen9"),
+    battleLevel: integer("battle_level").notNull().default(LEAGUE_LEVEL),
     ingestion: text("ingestion", { enum: INGESTION_MODES }).notNull().default("manual"),
     siteSpends: flag("site_spends").notNull().default(true),
     minPackageVersion: integer("min_package_version"),

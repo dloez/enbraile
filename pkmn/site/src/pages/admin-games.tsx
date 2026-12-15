@@ -1,17 +1,18 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
-import { buttonClass, formFieldClass, formLabelClass } from "@/components/controls";
+import { buttonClass, formFieldClass, formLabelClass, iconButtonClass } from "@/components/controls";
 import { adminPage, AdminGamesFrame } from "@/components/page-frames";
+import { Cartridge } from "@/components/cartridge";
+import { Check, Pencil, X } from "lucide-react";
 import { PixelIcon } from "@/components/pixel-icon";
-import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { formatSize, joinedOn } from "@/lib/admin-format";
 import { sendFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
-import { downloadLink, game, gameCosts, gameList, MAX_COST, type Game, type GameRelease } from "../../shared/games";
-import { locale, messages } from "../../shared/i18n";
-import { type PoolGen, POOL_GENS } from "../../shared/pool";
+import { downloadLink, game, gameCosts, gameList, gameName, type Game, type GameRelease } from "../../shared/games";
+import { messages } from "../../shared/i18n";
+import { type PoolGen } from "../../shared/pool";
 import { type AdminSeries, adminSeriesList } from "../../shared/series";
 
 const t = messages({
@@ -38,8 +39,8 @@ const t = messages({
     uploadZip: "Upload zip",
     uploadZipOf: (name: string) => `Upload the zip of ${name}`,
     download: "Download",
-    readMaps: "Read items on maps again",
-    readingMaps: "Reading items on maps",
+    readMaps: "Re-read maps",
+    readingMaps: "Reading maps",
     mapsNeedBuild: "Only a zip carrying a package release of a known build has items on maps",
     mapsRead: (items: number) => `Read again: ${items === 1 ? "1 item" : `${items} items`} on maps`,
     costsOf: (name: string) => `Team builder costs of ${name}`,
@@ -47,18 +48,16 @@ const t = messages({
     setasPerAbility: "Mini Setas per ability",
     moneyPerMint: "Money per mint",
     save: "Save",
+    cancel: "Cancel",
+    rename: (name: string) => `Rename ${name}`,
+    nameOf: (name: string) => `New name of ${name}`,
     release: "Package release",
     build: "Game version",
     packageVersion: "Package version",
     commit: "Commit",
     packageFiles: "Package files",
-    poolOf: (name: string) => `Pokémon of ${name}`,
-    pool: "Pokémon of the game",
-    poolGen: "Species and moves up to",
+    poolGen: "Pokémon up to",
     gen: (n: number) => `Gen ${n}`,
-    poolNote: "The newest generation the game's species and moves come from: the team builder offers Pokémon and moves up to it in a series on this game, never past its Showdown format's.",
-    costsNote: (max: string) =>
-      `What the team builder charges a snapshot's Pokémon for a new ability and for a new nature, a mint of that nature from the bag first. 0 to 99 Mini Setas, 0 to ${max} money.`,
   },
   es: {
     failed: "Algo ha fallado",
@@ -83,8 +82,8 @@ const t = messages({
     uploadZip: "Subir zip",
     uploadZipOf: (name: string) => `Subir el zip de ${name}`,
     download: "Descargar",
-    readMaps: "Volver a leer los objetos en mapas",
-    readingMaps: "Leyendo los objetos en mapas",
+    readMaps: "Releer mapas",
+    readingMaps: "Leyendo mapas",
     mapsNeedBuild: "Solo un zip con una release del paquete de una versión conocida tiene objetos en mapas",
     mapsRead: (items: number) => `Leídos de nuevo: ${items === 1 ? "1 objeto" : `${items} objetos`} en mapas`,
     costsOf: (name: string) => `Costes del constructor de equipos de ${name}`,
@@ -92,18 +91,16 @@ const t = messages({
     setasPerAbility: "Mini Setas por habilidad",
     moneyPerMint: "Dinero por menta",
     save: "Guardar",
+    cancel: "Cancelar",
+    rename: (name: string) => `Renombrar ${name}`,
+    nameOf: (name: string) => `Nuevo nombre de ${name}`,
     release: "Release del paquete",
     build: "Versión del juego",
     packageVersion: "Versión del paquete",
     commit: "Commit",
     packageFiles: "Archivos del paquete",
-    poolOf: (name: string) => `Pokémon de ${name}`,
-    pool: "Pokémon del juego",
-    poolGen: "Especies y movimientos hasta",
+    poolGen: "Pokémon hasta",
     gen: (n: number) => `Gen ${n}`,
-    poolNote: "La generación más reciente de la que vienen las especies y los movimientos del juego: el constructor de equipos ofrece Pokémon y movimientos hasta ella en una serie de este juego, nunca más allá de la de su formato de Showdown.",
-    costsNote: (max: string) =>
-      `Lo que cobra el constructor de equipos a un Pokémon de una captura por una habilidad nueva y por una naturaleza nueva, antes una menta de esa naturaleza de la mochila. De 0 a 99 Mini Setas, de 0 a ${max} de dinero.`,
   },
 });
 
@@ -206,17 +203,33 @@ function NewGame({ onCreated }: { onCreated: (created: Game) => void }) {
   );
 }
 
-const factGridClass = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2";
+const factGridClass = "m-0 grid grid-cols-1 gap-2 @min-[24rem]:grid-cols-6";
 
-const releaseFactGridClass = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2";
+const fileFactClass = "@min-[24rem]:col-span-2";
 
-const cardButtonClass = "max-w-full text-center";
+const readFactClass = "@min-[24rem]:col-span-3";
 
-function Fact({ label, value }: { label: string; value: string }) {
+const cardButtonClass = "h-auto min-h-11 w-full min-w-0 px-2 text-center text-xl leading-none whitespace-normal sm:text-2xl";
+
+function Fact({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border-2 border-cell bg-box px-2.5 py-2">
+    <div
+      className={cn(
+        "flex min-w-0 items-baseline justify-between gap-3 rounded-xl border-2 border-cell bg-box px-2.5 py-2 @min-[24rem]:flex-col @min-[24rem]:items-start @min-[24rem]:justify-start @min-[24rem]:gap-0.5",
+        className,
+      )}
+    >
       <dt className="font-heading text-lg leading-none text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-heading text-2xl leading-tight wrap-break-word text-white tabular-nums">{value}</dd>
+      <dd className="m-0 text-right font-heading text-2xl leading-tight wrap-break-word text-white tabular-nums @min-[24rem]:text-left">{value}</dd>
+    </div>
+  );
+}
+
+function ReleaseFact({ label, value, className }: { label: string; value: string; className?: string }) {
+  return (
+    <div className={cn("flex min-w-0 items-baseline justify-between gap-3 border-b-2 border-cell pb-1.5", className)}>
+      <dt className="font-heading text-lg leading-none text-muted-foreground">{label}</dt>
+      <dd className="m-0 text-right font-heading text-xl leading-tight break-all text-white tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -271,21 +284,18 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const hasFile = current.fileName !== null;
 
   return (
-    <article className={cn("flex flex-col gap-4 rounded-2xl border-3 bg-card p-3 sm:px-6 sm:py-5.5", uploading && "border-primary")}>
+    <article className={cn("@container flex flex-col gap-4 rounded-2xl border-3 bg-card p-3 sm:px-6 sm:py-5.5", uploading && "border-primary")}>
       <div className="flex items-center gap-4 sm:gap-4.5">
-        <PixelIcon name="cartridge" className={cn("size-13 sm:size-16", !hasFile && "opacity-45")} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="m-0 font-heading text-3xl leading-[0.95] font-normal sm:text-4xl">{current.name}</h2>
-          <span className={cn("text-[0.8125rem] font-bold break-all sm:text-sm", hasFile ? "text-subtle" : "text-warning")}>{current.fileName ?? t.noFile}</span>
-        </div>
+        <Cartridge name={current.name} className={cn("size-13 sm:size-16", !hasFile && "opacity-45")} />
+        <GameName game={current} onChange={onChange} />
       </div>
       {hasFile && current.fileSize !== null && current.uploadedAt ? (
         <dl className={factGridClass}>
-          <Fact label={t.size} value={formatSize(current.fileSize)} />
-          <Fact label={t.uploaded} value={joinedOn(current.uploadedAt)} />
-          <Fact label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
-          <Fact label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
-          <Fact label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
+          <Fact className={fileFactClass} label={t.size} value={formatSize(current.fileSize)} />
+          <Fact className={fileFactClass} label={t.uploaded} value={joinedOn(current.uploadedAt)} />
+          <Fact className={fileFactClass} label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
+          <Fact className={readFactClass} label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
+          <Fact className={readFactClass} label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
         </dl>
       ) : (
         !uploading && (
@@ -317,17 +327,16 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           {t.mapsRead(read)}
         </p>
       )}
-      {current.release && <ReleaseBox release={current.release} />}
+      {current.release && <ReleaseBox release={current.release} poolGen={current.poolGen} />}
       <CostsForm game={current} onChange={onChange} />
-      <PoolGenForm game={current} onChange={onChange} />
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className={cn("mt-auto grid gap-2", hasFile ? "grid-cols-3" : "grid-cols-1")}>
         <label
           className={cn(
-            buttonVariants({ variant: hasFile ? "default" : "go", className: cn(cardButtonClass, "relative px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50") }),
+            buttonVariants({ variant: hasFile ? "default" : "go", className: cn(cardButtonClass, "relative focus-within:ring-3 focus-within:ring-ring/50") }),
             uploading && "pointer-events-none opacity-45",
           )}
         >
-          <PixelIcon name="upload" className="size-4" />
+          <PixelIcon name="upload" className="hidden size-4 flex-none @min-[30rem]:block" />
           {hasFile ? t.replaceZip : t.uploadZip}
           <input
             type="file"
@@ -343,8 +352,8 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           />
         </label>
         {hasFile && (
-          <button type="button" disabled={uploading} onClick={() => void download()} className={cn(buttonClass, cardButtonClass, "px-4.5")}>
-            <PixelIcon name="download" className="size-4" />
+          <button type="button" disabled={uploading} onClick={() => void download()} className={cn(buttonClass, cardButtonClass)}>
+            <PixelIcon name="download" className="hidden size-4 flex-none @min-[30rem]:block" />
             {t.download}
           </button>
         )}
@@ -354,7 +363,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
             disabled={uploading || reading || !current.baseBuild}
             onClick={() => void readMaps()}
             title={current.baseBuild ? undefined : t.mapsNeedBuild}
-            className={cn(buttonClass, cardButtonClass, "px-4.5")}
+            className={cn(buttonClass, cardButtonClass)}
           >
             {reading ? t.readingMaps : t.readMaps}
           </button>
@@ -364,19 +373,104 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   );
 }
 
+function GameName({ game: current, onChange }: { game: Game; onChange: (updated: Game) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(current.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = gameName.safeParse(name).success;
+  const hasFile = current.fileName !== null;
+  const smallButton = cn(iconButtonClass, "size-7.5 flex-none sm:size-8.5");
+
+  function close() {
+    setEditing(false);
+    setName(current.name);
+    setError(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!valid || name.trim() === current.name) return close();
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api(`/games/${current.id}/name`, game, { method: "PUT", body: { name } });
+      onChange(updated);
+      setName(updated.name);
+      setEditing(false);
+    } catch (caught) {
+      setError(message(caught));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="relative min-w-0">
+        <h2 className={cn("m-0 min-w-0 font-heading text-3xl leading-[0.95] font-normal sm:text-4xl", editing && "invisible")}>
+          {current.name}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={t.rename(current.name)}
+            title={t.rename(current.name)}
+            className={cn(iconButtonClass, "relative top-[0.07em] ml-[0.25em] inline-flex size-[0.74em] rounded-md p-0 align-top text-3xl sm:text-4xl [&_svg]:size-[0.46em]")}
+          >
+            <Pencil aria-hidden="true" strokeWidth={2.5} />
+          </button>
+        </h2>
+        {editing && (
+          <form onSubmit={submit} className="absolute inset-x-0 top-0 flex items-center gap-1.5">
+            <input
+              autoFocus
+              required
+              maxLength={100}
+              value={name}
+              aria-label={t.nameOf(current.name)}
+              aria-invalid={!valid || error !== null}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") close();
+              }}
+              className="h-7.5 min-w-0 flex-1 rounded-md border-2 border-primary bg-ink px-1.5 font-heading text-2xl leading-none text-white outline-none aria-invalid:border-destructive sm:h-8.5 sm:text-3xl"
+            />
+            <button type="submit" disabled={busy || !valid} aria-label={t.save} title={t.save} className={smallButton}>
+              <Check aria-hidden="true" strokeWidth={3} className="size-4 sm:size-4.5" />
+            </button>
+            <button type="button" disabled={busy} onClick={close} aria-label={t.cancel} title={t.cancel} className={smallButton}>
+              <X aria-hidden="true" strokeWidth={3} className="size-4 sm:size-4.5" />
+            </button>
+          </form>
+        )}
+      </div>
+      {error ? (
+        <span role="alert" className="text-[0.8125rem] font-bold break-all text-destructive sm:text-sm">
+          {error}
+        </span>
+      ) : (
+        <span className={cn("text-[0.8125rem] font-bold break-all sm:text-sm", hasFile ? "text-subtle" : "text-warning")}>{current.fileName ?? t.noFile}</span>
+      )}
+    </div>
+  );
+}
+
 function shortCommit(commit: string): string {
   return commit.replace(/^([0-9a-f]{12})[0-9a-f]+/, "$1");
 }
 
-function ReleaseBox({ release }: { release: GameRelease }) {
+function ReleaseBox({ release, poolGen }: { release: GameRelease; poolGen: PoolGen | null }) {
   return (
     <section aria-label={t.release} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
       <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
-      <dl className={releaseFactGridClass}>
-        <Fact label={t.packageVersion} value={`v${release.packageVersion}`} />
-        <Fact label={t.build} value={release.build} />
-        <Fact label={t.commit} value={shortCommit(release.commit)} />
-        <Fact label={t.packageFiles} value={String(release.files)} />
+      <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-2 @min-[30rem]:grid-cols-2">
+        <ReleaseFact label={t.packageVersion} value={`v${release.packageVersion}`} />
+        <ReleaseFact label={t.build} value={release.build} />
+        <ReleaseFact label={t.commit} value={shortCommit(release.commit)} />
+        <ReleaseFact label={t.packageFiles} value={String(release.files)} />
+        {poolGen !== null && <ReleaseFact className="@min-[30rem]:col-span-2" label={t.poolGen} value={t.gen(poolGen)} />}
       </dl>
     </section>
   );
@@ -434,54 +528,6 @@ function CostsForm({ game: current, onChange }: { game: Game; onChange: (updated
           {t.save}
         </button>
       </div>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        {t.costsNote(MAX_COST.toLocaleString(locale))}
-      </p>
-      {error && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function PoolGenForm({ game: current, onChange }: { game: Game; onChange: (updated: Game) => void }) {
-  const [gen, setGen] = useState<PoolGen>(current.poolGen);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      onChange(await api(`/games/${current.id}/pool`, game, { method: "PUT", body: { poolGen: gen } }));
-    } catch (caught) {
-      setError(message(caught));
-    }
-    setBusy(false);
-  }
-
-  return (
-    <form onSubmit={submit} aria-label={t.poolOf(current.name)} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
-      <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.pool}</h3>
-      <div className="flex flex-wrap items-end gap-2.5">
-        <div className={cn(formLabelClass, "flex-[1_1_9rem]")}>
-          {t.poolGen}
-          <SelectField
-            label={t.poolGen}
-            value={String(gen)}
-            onChange={(value) => setGen(Number(value) as PoolGen)}
-            options={POOL_GENS.map((n) => ({ value: String(n), label: t.gen(n) }))}
-            className="min-h-11.5 w-full justify-between"
-          />
-        </div>
-        <button type="submit" disabled={busy || gen === current.poolGen} className={cn(buttonClass, "min-h-11.5 px-4.5")}>
-          {t.save}
-        </button>
-      </div>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.poolNote}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-destructive">
           {error}

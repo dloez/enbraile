@@ -1,13 +1,12 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AdminSettings, changedKeys, type HeldSettings, orderedSettings, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
-import { movedRounds, settledMarks } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
-import { leagueRound, milestone, series, seriesSettings, user } from "./schema.js";
+import { series, seriesSettings, user } from "./schema.js";
 import { findShown, viewer } from "./series-data.js";
 
 const t = says({
@@ -16,14 +15,12 @@ const t = says({
     noSeries: "No such series",
     noSettings: "This series holds no settings",
     badSettings: "Every setting needs a value inside its range",
-    roundsAt: (names: string[]) => `League rounds are played at ${names.join(", ")}: the round gyms keep them where they are`,
   },
   es: {
     signIn: "Inicia sesión primero",
     noSeries: "Esa serie no existe",
     noSettings: "Esta serie no tiene ajustes",
     badSettings: "Cada ajuste necesita un valor dentro de su rango",
-    roundsAt: (names: string[]) => `Se juegan rondas de la liga en ${names.join(", ")}: los gimnasios de ronda las dejan donde están`,
   },
 });
 
@@ -75,7 +72,7 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
   if (!input) return c.json({ error: t(c).badSettings }, 400);
   const reader = await readerOf(c.req.raw);
   const settings: SeriesSettings = orderedSettings(input.settings);
-  const refused = write((tx): string[] => {
+  write((tx) => {
     const last = tx
       .select({ version: seriesSettings.version, settings: seriesSettings.settings })
       .from(seriesSettings)
@@ -83,24 +80,11 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
       .orderBy(desc(seriesSettings.version))
       .limit(1)
       .get();
-    if (last && changedKeys(last.settings, settings).length === 0) return [];
-    const before = tx
-      .select({ id: milestone.id, name: milestone.name, mark: milestone.mark })
-      .from(milestone)
-      .where(eq(milestone.seriesId, row.id))
-      .orderBy(asc(milestone.position))
-      .all();
-    const after = settledMarks(before, settings.roundGyms);
-    const held = new Set(tx.select({ id: leagueRound.milestoneId }).from(leagueRound).where(eq(leagueRound.seriesId, row.id)).all().map((r) => r.id));
-    const moved = movedRounds(before, after, held);
-    if (moved.length > 0) return moved.map((m) => m.name);
+    if (last && changedKeys(last.settings, settings).length === 0) return;
     tx.insert(seriesSettings)
       .values({ seriesId: row.id, version: (last?.version ?? 0) + 1, settings, changedBy: reader?.id ?? null })
       .run();
-    for (const [at, m] of after.entries()) if (m.mark !== before[at]!.mark) tx.update(milestone).set({ mark: m.mark }).where(eq(milestone.id, m.id)).run();
-    return [];
   });
-  if (refused.length > 0) return c.json({ error: t(c).roundsAt(refused) }, 409);
   return c.json(await adminViewOf(row.id));
 });
 

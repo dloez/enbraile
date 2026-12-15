@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PixelIcon } from "@/components/pixel-icon";
+import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -122,7 +122,7 @@ export function EggsEdit({ won, eggs, name, open, onClick, compact }: { won: num
       )}
     >
       {compact ? <EggsLine won={won} eggs={eggs} admin /> : <EggsCell won={won} eggs={eggs} admin />}
-      <PixelIcon name="pencil" className="size-3.5 flex-none text-subtle group-hover:text-primary" />
+      <Pencil aria-hidden="true" strokeWidth={2.5} className="size-4 flex-none text-subtle group-hover:text-primary" />
     </button>
   );
 }

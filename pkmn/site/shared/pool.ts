@@ -41,10 +41,6 @@ const poolGen = z.literal(POOL_GENS);
 
 export type PoolGen = (typeof POOL_GENS)[number];
 
-export const DEFAULT_POOL_GEN: PoolGen = 9;
-
-export const gamePool = z.object({ poolGen });
-
 export const FORMAT_GENS: Readonly<Record<ShowdownFormat, PoolGen>> = { gen9: 9, gen7Doubles: 7 };
 
 export const MOVE_RULES = ["known", "level", "fifty", "any"] as const;

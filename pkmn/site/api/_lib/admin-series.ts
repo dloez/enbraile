@@ -2,13 +2,12 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { zBuild } from "../../shared/games.js";
 import { DEFAULT_SETTINGS } from "../../shared/series-settings.js";
-import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput, settledMarks } from "../../shared/series.js";
+import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
 import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, seriesSettings, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
-import { heldOf } from "./settings.js";
 import { deleteHiddenSeries } from "./hidden-delete.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
@@ -118,7 +117,7 @@ adminSeries.put("/:id", async (c) => {
   const [chosen] = sent.gameId ? await db.select({ baseBuild: game.baseBuild }).from(game).where(eq(game.id, sent.gameId)) : [];
   if (sent.gameId && !chosen) return c.json({ error: t(c).noGame }, 400);
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
-  const input = { ...sent, milestones: settledMarks(sent.milestones, packaged ? DEFAULT_SETTINGS.roundGyms : null) };
+  const input = sent;
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);
@@ -135,6 +134,7 @@ adminSeries.put("/:id", async (c) => {
           gameId: input.gameId,
           scene: input.scene,
           showdownFormat: input.showdownFormat,
+          battleLevel: input.battleLevel,
           ingestion: input.ingestion,
           siteSpends: input.siteSpends,
           rules: input.rules,
@@ -147,16 +147,13 @@ adminSeries.put("/:id", async (c) => {
       if (!saved) return undefined;
       tx.delete(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id)).run();
       if (playerIds.length > 0) tx.insert(seriesPlayer).values(playerIds.map((userId) => ({ seriesId: row.id, userId }))).run();
-      const held = packaged
-        ? tx.select({ settings: seriesSettings.settings }).from(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).orderBy(desc(seriesSettings.version)).limit(1).get()
-        : undefined;
+      const held = packaged ? tx.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).limit(1).get() : undefined;
       if (!packaged) tx.delete(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).run();
       else if (!held) tx.insert(seriesSettings).values({ seriesId: row.id, version: 1, settings: DEFAULT_SETTINGS, changedBy: reader?.id ?? null }).run();
-      const marked = settledMarks(sent.milestones, packaged ? (held?.settings ?? DEFAULT_SETTINGS).roundGyms : null);
       tx.delete(milestone).where(eq(milestone.seriesId, row.id)).run();
-      if (marked.length > 0) {
+      if (input.milestones.length > 0) {
         tx.insert(milestone)
-          .values(marked.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })))
+          .values(input.milestones.map((m, position) => ({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark })))
           .run();
       }
       return saved;
@@ -211,7 +208,7 @@ adminSeries.put("/:id/milestones", async (c) => {
   if (row.state !== "running") return c.json({ error: t(c).runningMilestones }, 409);
   const sent = await body(c.req.raw, milestonesInput);
   if (!sent) return c.json({ error: t(c).oneMilestone }, 400);
-  const input = { milestones: settledMarks(sent.milestones, (await heldOf(row.id))?.settings.roundGyms ?? null) };
+  const input = sent;
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);

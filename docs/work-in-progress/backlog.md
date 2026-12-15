@@ -32,23 +32,6 @@ Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's
 
 **Touches:** `pkmn/site/src/components/site-nav.tsx`, `docs/pkmn/site/reference/design-system.md`
 
-### pkmn/site: give each game its own cartridge
-
-The owner settled on 2026-12-15 that each game shows its own cartridge: a colour of its own and a letter on its label, picked per game. Today every game draws the one `cartridge` pixel icon (`src/components/pixel-icon.tsx`) in `pixel-case` and `pixel-notch`, on `/admin/games`, the admin overview and the series page ([Site Design System](../pkmn/site/reference/design-system.md), the pixel colours and `PixelIcon`).
-
-**Do:**
-- [ ] Add a few cartridge colours to the design tokens (Añil's indigo, Pokémon Z's Zygarde green and black among them) and a letter on the cartridge's label, and keep the icon's shape and size.
-- [ ] Pick each game's colour and letter on its card at `/admin/games` (a column on `game` with its migration; Añil "A" indigo and Pokémon Z "Z" green from the migration), and draw it wherever the cartridge shows.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site` as admin: each seeded game's card, the admin overview and a series page show its own cartridge at 390 and 1440 px.
-- Human-run: the owner sees Añil's and Z's cartridges on production.
-- Reuse: `PixelIcon`; the game card's costs form.
-- Neighbors: the series scenes' pixel art.
-- Forbidden: a raw colour outside the tokens.
-
-**Touches:** `pkmn/site/src/components/pixel-icon.tsx`, `pkmn/site/src/index.css`, `pkmn/site/src/pages/admin-games.tsx`, `pkmn/site/src/pages/admin.tsx`, `pkmn/site/src/pages/series.tsx`, `pkmn/site/api/_lib/`, `pkmn/site/shared/games.ts`, `pkmn/site/drizzle/`, `docs/pkmn/site/`
-
 ### general: take Kubernetes commands out of the docs
 
 Added 2026-12-15 for the owner's rule in the root `CLAUDE.md` ("Platform-agnostic"): no `kubectl` or `flux` commands in this repository; cluster-side steps live in `dloez`, and anything an operator does to a running app is an admin action of that app. `grep -rn -E "kubectl|flux " docs/` finds them in the how-tos to run home's, pkmn's and dj's APIs on `tom` (`docs/home/site/how-to/run-the-api-on-tom.md`, `docs/home/site/how-to/deploy-the-site.md`, `docs/pkmn/site/how-to/run-the-api-on-tom.md`, `docs/dj/panel/how-to/run-on-tom.md`), the bot's (`docs/home/bot/how-to/run-and-deploy-the-bot.md`), Showdown's deploy (`docs/pkmn/showdown/how-to/deploy-showdown.md`), the site's logs line (`docs/pkmn/site/explanation/site.md`, "Observability"), the cutover record (`docs/general/how-to/cut-home-and-pkmn-over-to-tom.md`) and the tom-migration idea. The pkmn site's item-maps re-read and manual sweep are already becoming admin actions.

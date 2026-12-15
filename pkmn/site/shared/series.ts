@@ -31,22 +31,6 @@ export function isGym(name: string, badge: number): boolean {
   return name.toLowerCase() === `gym ${badge}`;
 }
 
-export function settledMarks<M extends { name: string; mark: MilestoneMark }>(milestones: readonly M[], roundGyms: readonly number[] | null): M[] {
-  if (roundGyms === null) return [...milestones];
-  return milestones.map((m) => {
-    if (m.mark === "league" || m.mark === "tournament") return m;
-    const mark = roundGyms.some((badge) => isGym(m.name, badge)) ? "round" : "none";
-    return mark === m.mark ? m : { ...m, mark };
-  });
-}
-
-export function movedRounds<M extends { id: string; mark: MilestoneMark }>(before: readonly M[], after: readonly M[], held: ReadonlySet<string>): M[] {
-  const order = (list: readonly M[]) => list.filter((m) => m.mark === "round").map((m) => m.id);
-  const was = order(before);
-  const now = order(after);
-  return before.filter((m) => held.has(m.id) && was.indexOf(m.id) !== now.indexOf(m.id));
-}
-
 export const scene = z.enum(SCENES);
 
 export const showdownFormat = z.enum(SHOWDOWN_FORMATS);
@@ -61,12 +45,15 @@ export const milestoneInput = z.object({ id: z.string().min(1).optional(), name:
 
 export const seriesNumber = z.number().int().min(1).max(999);
 
+export const battleLevel = z.number().int().min(1).max(100);
+
 export const seriesInput = z.object({
   number: seriesNumber,
   name: z.string().trim().min(1).max(100),
   gameId: z.string().min(1).nullable(),
   scene,
   showdownFormat,
+  battleLevel,
   ingestion,
   siteSpends: z.boolean(),
   rules: z.string().max(100_000),
@@ -95,6 +82,7 @@ export const adminSeries = z.object({
   gameId: z.string().nullable(),
   scene,
   showdownFormat,
+  battleLevel: z.number().int(),
   ingestion,
   siteSpends: z.boolean(),
   rules: z.string(),

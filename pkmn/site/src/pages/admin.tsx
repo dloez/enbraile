@@ -4,6 +4,7 @@ import { AdminNav } from "@/components/admin-nav";
 import { liftCardClass } from "@/components/controls";
 import { HiddenChip } from "@/components/marks";
 import { adminPage, AdminHomeFrame } from "@/components/page-frames";
+import { Cartridge } from "@/components/cartridge";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
@@ -307,7 +308,7 @@ function GamesCard({ games, series }: { games: Game[]; series: AdminSeries[] }) 
         const used = series.filter((s) => s.gameId === g.id).length;
         return (
           <span key={g.id} className="flex items-center gap-3.5">
-            <PixelIcon name="cartridge" className={cn("size-10 flex-none sm:size-12", !g.fileName && "opacity-45")} />
+            <Cartridge name={g.name} className={cn("size-10 flex-none sm:size-12", !g.fileName && "opacity-45")} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-base font-extrabold sm:text-lg">{g.name}</span>
               <span className={cn("text-[0.8125rem] font-bold sm:text-sm", g.fileName ? "text-muted-foreground" : "text-warning")}>

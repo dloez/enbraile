@@ -162,6 +162,20 @@
       "when": 1797335614030,
       "tag": "0022_one-game-zip",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797342575919,
+      "tag": "0023_pool-gen-from-build",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797347787253,
+      "tag": "0024_series-battle-level",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { readPage } from "@/components/page";
 import { Rules } from "@/components/rules";
+import { Cartridge } from "@/components/cartridge";
 import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
@@ -130,7 +131,7 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
             )}
           >
             <span className="flex items-center gap-2.5 sm:gap-3">
-              <PixelIcon name="cartridge" className="size-8.5 sm:size-10" />
+              <Cartridge name={series.game} className="size-8.5 sm:size-10" />
               <span className="flex flex-col leading-tight">
                 <span className="text-[1.0625rem] font-extrabold sm:text-xl">{first}</span>
                 {rest.length > 0 && <span className={cn("text-sm font-bold", look.panelSub)}>{rest.join(" + ")}</span>}

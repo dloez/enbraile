@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { POOL_GENS } from "./pool.js";
+import { POOL_GENS, type PoolGen } from "./pool.js";
 
 export const gameName = z.string().trim().min(1).max(100);
 
@@ -50,6 +50,12 @@ export const ANIL_BUILDS: readonly string[] = ["es-v4.14"];
 
 export const BASE_BUILDS: readonly string[] = [...Z_BUILDS, ...ANIL_BUILDS];
 
+const BUILD_GENS: Readonly<Record<string, PoolGen>> = { "es-v2.19": 7, "es-v4.14": 5 };
+
+export function buildGen(build: string | null): PoolGen | null {
+  return build !== null && Object.hasOwn(BUILD_GENS, build) ? BUILD_GENS[build]! : null;
+}
+
 export function knownBuild(build: string | null): boolean {
   return build !== null && BASE_BUILDS.includes(build);
 }
@@ -90,7 +96,7 @@ export const game = z.object({
   itemIcons: z.int().nullable(),
   itemSpots: z.int().nullable(),
   costs: gameCosts,
-  poolGen: z.literal(POOL_GENS),
+  poolGen: z.literal(POOL_GENS).nullable(),
   release: gameRelease.nullable(),
 });
 

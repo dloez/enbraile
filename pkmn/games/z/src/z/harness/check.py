@@ -1924,6 +1924,9 @@ class CheckResult:
         return not self.failures
 
 
+LEADER_LEVELS = (15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90)
+
+
 def eval_json(session: Session, source: str) -> Any:
     answer = session.eval(f'ZJSON.encode(begin\n{source}\nend).unpack("H*")[0]')
     return json.loads(bytes.fromhex(answer.value.inspect.strip('"')).decode("utf-8"))
@@ -16365,9 +16368,10 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     read = eval_json(session, level_caps_source())
     leaders = read["leaders"]
     result.expect(
-        leaders == caps,
-        f"each leader's highest level in Data/trainers.dat {leaders} is the default cap {caps}",
+        leaders == list(LEADER_LEVELS),
+        f"each leader's highest level in Data/trainers.dat {leaders} is the site's {LEADER_LEVELS}",
     )
+    result.expect(all(cap is None for cap in caps), f"the default caps follow the leaders: {caps}")
     want = [*(cap if cap is not None else leaders[n] for n, cap in enumerate(caps)), None]
     result.expect(
         read["per_badges"] == want, f"cap at 0 to {len(caps)} badges: {read['per_badges']}"

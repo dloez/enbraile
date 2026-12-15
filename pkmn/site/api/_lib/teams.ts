@@ -187,11 +187,12 @@ function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
 async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: number; strongLimit: StrongLimit | null }> {
   const plain = { battleLevel: LEAGUE_LEVEL, strongLimit: null };
   if (!league || league.kind === "try") return plain;
-  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, league.series));
-  const held = row ? await heldOf(row.id) : null;
-  if (!held) return plain;
+  const [row] = await db.select({ id: series.id, battleLevel: series.battleLevel }).from(series).where(eq(series.number, league.series));
+  if (!row) return plain;
+  const held = await heldOf(row.id);
+  if (!held) return { battleLevel: row.battleLevel, strongLimit: null };
   return {
-    battleLevel: held.settings.battleLevel,
+    battleLevel: row.battleLevel,
     strongLimit: league.kind === "round" ? { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam } : null,
   };
 }
@@ -620,7 +621,7 @@ teams.get("/to-build", async (c) => {
 async function rivalBarred(reader: Viewer): Promise<{ ids: Set<string>; numbers: Set<number> }> {
   const rows = await db.select({ id: series.id, number: series.number }).from(seriesPlayer).innerJoin(series, eq(series.id, seriesPlayer.seriesId)).where(eq(seriesPlayer.userId, reader.id));
   const held = await Promise.all(rows.map((row) => heldOf(row.id)));
-  const barred = rows.filter((_, at) => held[at]?.settings.noRivalCalc === true);
+  const barred = rows.filter((_, at) => held[at] !== null);
   return { ids: new Set(barred.map((row) => row.id)), numbers: new Set(barred.map((row) => row.number)) };
 }
 

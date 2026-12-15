@@ -5,7 +5,7 @@ export const SETTING_APPLIES = ["live", "newGame"] as const;
 
 export type SettingApplies = (typeof SETTING_APPLIES)[number];
 
-export const SETTING_GROUPS = ["nuzlocke", "randomizer", "levelCaps", "shinies", "megas", "gymRewards", "shops", "league", "points"] as const;
+export const SETTING_GROUPS = ["nuzlocke", "randomizer", "levelCaps", "shinies", "megas", "gymRewards", "shops", "points"] as const;
 
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
@@ -23,13 +23,12 @@ export const CRAFTING_BANS = ["shinyPotion", "ivEvItems", "outsideRules", "mints
 
 type NumberMeta = { kind: "number"; min: number; max: number; step: number; of?: number; odds?: boolean };
 type CheckMeta = { kind: "check" };
-type GymsMeta = { kind: "gyms" };
 type CapsMeta = { kind: "caps"; max: number };
 type WindowsMeta = { kind: "windows"; max: number };
 type ChoicesMeta = { kind: "choices"; options: readonly string[] };
 type TrainersMeta = { kind: "trainers"; max: number };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | GymsMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
@@ -63,9 +62,6 @@ export const SETTING_META = {
   martBans: { group: "shops", applies: "live", kind: "choices", options: MART_BANS },
   craftingBans: { group: "shops", applies: "live", kind: "choices", options: CRAFTING_BANS },
   oneCompetitiveEach: { group: "shops", applies: "live", ...check },
-  roundGyms: { group: "league", applies: "live", kind: "gyms" },
-  battleLevel: { group: "league", applies: "live", kind: "number", min: 1, max: 100, step: 1 },
-  noRivalCalc: { group: "league", applies: "live", ...check },
   stretchPoints: { group: "points", applies: "live", ...weight() },
   stretchDeath: { group: "points", applies: "live", ...weight() },
   stretchDeathsMax: { group: "points", applies: "live", ...count(99) },
@@ -97,17 +93,15 @@ type ValueOf<M> = M extends NumberMeta
   ? number
   : M extends CheckMeta
     ? boolean
-    : M extends GymsMeta
-      ? number[]
-      : M extends CapsMeta
-        ? (number | null)[]
-        : M extends WindowsMeta
-          ? BstWindow[]
-          : M extends { kind: "choices"; options: readonly (infer O)[] }
-            ? O[]
-            : M extends TrainersMeta
-              ? string[]
-              : never;
+    : M extends CapsMeta
+      ? (number | null)[]
+      : M extends WindowsMeta
+        ? BstWindow[]
+        : M extends { kind: "choices"; options: readonly (infer O)[] }
+          ? O[]
+          : M extends TrainersMeta
+            ? string[]
+            : never;
 
 export type SeriesSettings = { -readonly [K in SettingKey]: ValueOf<(typeof SETTING_META)[K]> };
 
@@ -119,11 +113,6 @@ function schemaOf(meta: SettingMeta): z.ZodType {
     }
     case "check":
       return z.boolean();
-    case "gyms":
-      return z
-        .array(z.number().int().min(1).max(GYMS))
-        .max(GYMS)
-        .refine((gyms) => gyms.every((gym, index) => index === 0 || gym > gyms[index - 1]!));
     case "caps":
       return z.array(z.number().int().min(1).max(meta.max).nullable()).length(GYMS);
     case "windows":
@@ -145,7 +134,18 @@ function schemaOf(meta: SettingMeta): z.ZodType {
 export const seriesSettings = z
   .object(Object.fromEntries(SETTING_KEYS.map((key) => [key, schemaOf(SETTING_META[key])])))
   .refine((s) => (s.wildShinyBase as number) <= (s.wildShinyMax as number) && (s.eggShinyBase as number) <= (s.eggShinyMax as number))
-  .refine((s) => (s.strongFrom as number) <= (s.catchMax as number)) as unknown as z.ZodType<SeriesSettings>;
+  .refine((s) => (s.strongFrom as number) <= (s.catchMax as number))
+  .refine((s) => windowsUnderCap(s.windows as BstWindow[], s.catchMax as number)) as unknown as z.ZodType<SeriesSettings>;
+
+export function windowsUnderCap(windows: BstWindow[], catchMax: number): boolean {
+  return !windows.some((window) => window.min > catchMax);
+}
+
+export const LEADER_LEVELS = [15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90] as const;
+
+export function followsLeaders(caps: (number | null)[]): boolean {
+  return caps.every((cap) => cap === null);
+}
 
 export const DEFAULT_SETTINGS: SeriesSettings = {
   deathThreshold: 30,
@@ -161,7 +161,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   catchMax: 600,
   strongFrom: 550,
   strongPerTeam: 2,
-  levelCaps: [15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90],
+  levelCaps: Array.from({ length: 12 }, () => null),
   wildShinyBase: 164,
   wildShinyRiseOn: true,
   wildShinyRise: 55,
@@ -181,9 +181,6 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   martBans: [...MART_BANS],
   craftingBans: [...CRAFTING_BANS],
   oneCompetitiveEach: true,
-  roundGyms: [4, 6, 8, 10, 12],
-  battleLevel: 50,
-  noRivalCalc: true,
   stretchPoints: 10,
   stretchDeath: 1,
   stretchDeathsMax: 4,
@@ -295,7 +292,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
       megas: "Mega Evolution",
       gymRewards: "Gym rewards",
       shops: "Shops, crafting and items",
-      league: "The league",
       points: "Points",
     },
     labels: {
@@ -324,9 +320,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
       martBans: "Marts sell no",
       craftingBans: "Recipes and prizes removed",
       oneCompetitiveEach: "One of each competitive item",
-      roundGyms: "Gyms that open a round",
-      battleLevel: "Battle level",
-      noRivalCalc: "No damage calc or matchups on a rival's team or PC",
       stretchPoints: "Per stretch",
       stretchDeath: "Per death in a stretch",
       stretchDeathsMax: "Deaths counted per stretch",
@@ -373,7 +366,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
       megas: "Megaevolución",
       gymRewards: "Premios de gimnasio",
       shops: "Tiendas, crafteo y objetos",
-      league: "La liga",
       points: "Puntos",
     },
     labels: {
@@ -402,9 +394,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
       martBans: "Las tiendas no venden",
       craftingBans: "Recetas y premios quitados",
       oneCompetitiveEach: "Uno de cada objeto competitivo",
-      roundGyms: "Gimnasios que abren ronda",
-      battleLevel: "Nivel de combate",
-      noRivalCalc: "Sin calculadora de daño ni enfrentamientos contra el equipo o el PC de un rival",
       stretchPoints: "Por tramo",
       stretchDeath: "Por muerte en un tramo",
       stretchDeathsMax: "Muertes contadas por tramo",
