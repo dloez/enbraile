@@ -10,6 +10,7 @@ import type { ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
+import { SHOWDOWN_FORMATS } from "../../shared/showdown.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
@@ -103,6 +104,7 @@ export const series = sqliteTable(
     name: text("name").notNull(),
     gameId: text("game_id").references(() => game.id, { onDelete: "restrict" }),
     scene: text("scene", { enum: SCENES }).notNull().default("night"),
+    showdownFormat: text("showdown_format", { enum: SHOWDOWN_FORMATS }).notNull().default("gen9"),
     ingestion: text("ingestion", { enum: INGESTION_MODES }).notNull().default("manual"),
     siteSpends: flag("site_spends").notNull().default(true),
     minPackageVersion: integer("min_package_version"),

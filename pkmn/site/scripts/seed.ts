@@ -134,6 +134,7 @@ const seedLeague = [
 
 const seedReplay = {
   milestone: "Gym 1",
+  format: "gen9" as const,
   mode: "open" as const,
   game: 1,
   sides: {
@@ -144,7 +145,7 @@ const seedReplay = {
 
 function seedReplayLog(a: string, b: string): string {
   const { p1, p2 } = seedReplay.sides;
-  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${showdownPreset(seedReplay.mode)}`, "|", "|t:|0", "|start"];
+  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${showdownPreset(seedReplay.format, seedReplay.mode)}`, "|", "|t:|0", "|start"];
   const out = (side: "p1" | "p2", species: string) => `|switch|${side}a: ${species}|${species}, L50|100/100`;
   let mine = 0;
   let turn = 1;
@@ -559,7 +560,7 @@ async function seedTheLeague(): Promise<string | null> {
   for (const [at, { matchId, games }] of played.entries()) {
     for (const [index, game] of games.entries()) {
       const replayed = seedLeague[at].milestone === seedReplay.milestone && index + 1 === seedReplay.game;
-      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game, seedReplay.mode))) : null }, null);
+      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game, seedReplay.format, seedReplay.mode))) : null }, null);
       if (!moved.done) throw new Error(`The seed's game was refused: ${moved.refused}`);
     }
   }
@@ -578,7 +579,7 @@ async function seedTheReplay(): Promise<string | null> {
     .innerJoin(leagueGame, and(eq(leagueGame.matchId, leagueMatch.id), eq(leagueGame.number, seedReplay.game)))
     .where(and(eq(series.number, seedSeries.number), eq(milestone.name, seedReplay.milestone)));
   if (!row) return null;
-  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game, seedReplay.mode));
+  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game, seedReplay.format, seedReplay.mode));
   const [held] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, id));
   if (held) return null;
   const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, [row.match.playerA, row.match.playerB]));
@@ -598,7 +599,7 @@ async function seedTheFreeReplay(): Promise<string | null> {
   if (held) return null;
   const [a, b] = seedFreeReplay.players;
   const logKey = battleLogKey(seedFreeReplay.id);
-  await putObject(logKey, Buffer.from(seedReplayLog(a, b).replace(`|tier|${showdownPreset(seedReplay.mode)}`, `|tier|${seedFreeReplay.format}`)), "text/plain; charset=utf-8");
+  await putObject(logKey, Buffer.from(seedReplayLog(a, b).replace(`|tier|${showdownPreset(seedReplay.format, seedReplay.mode)}`, `|tier|${seedFreeReplay.format}`)), "text/plain; charset=utf-8");
   await db.insert(showdownBattle).values({ id: seedFreeReplay.id, logKey, players: seedFreeReplay.players, format: seedFreeReplay.format });
   return `a free battle's uploaded replay, ${a} beating ${b}, at /replays/${seedFreeReplay.id}`;
 }
@@ -872,6 +873,7 @@ async function seedTheBuildSeries(): Promise<string | null> {
       name: buildSeries.name,
       gameId: zGame.id,
       scene: "route",
+      showdownFormat: "gen7Doubles",
       ingestion: "automatic",
       rules: first.rules,
       rulesEs: first.rulesEs,
@@ -887,7 +889,7 @@ async function seedTheBuildSeries(): Promise<string | null> {
     tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 1, answeredVersion: 2, oldSettingsAt: now }).run();
   });
   await putObject(`${extrasPrefix(id, extra.id)}${buildSeries.extra.path}`, Buffer.from(buildSeries.extra.text), "text/plain");
-  return `${buildSeries.name} finished on ${seedZGame.name}, sent by the game, with ${buildSeries.players.join(" and ")}, milestones ${buildSeries.milestones.map(([name]) => name).join(", ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
+  return `${buildSeries.name} finished on ${seedZGame.name}, its league on Showdown's Gen 7 doubles, sent by the game, with ${buildSeries.players.join(" and ")}, milestones ${buildSeries.milestones.map(([name]) => name).join(", ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
 }
 
 async function seedTheSettings(): Promise<string | null> {

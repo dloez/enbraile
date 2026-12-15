@@ -1,25 +1,24 @@
-import { SHOWDOWN_CLAUSES, SHOWDOWN_FORMAT, SHOWDOWN_FRIENDLY_PRESET, SHOWDOWN_FRIENDLY_RULES, SHOWDOWN_OPEN_PRESET, SHOWDOWN_OPEN_RULE, SHOWDOWN_PRESET } from './enbraile';
+import { LEAGUE_FORMATS, leagueRules, SHOWDOWN_FORMATS, SHOWDOWN_FRIENDLY_FORMAT, SHOWDOWN_FRIENDLY_PRESET, SHOWDOWN_FRIENDLY_RULES, SHOWDOWN_OPEN_RULE } from './enbraile';
 
-const LEAGUE_RULES = [SHOWDOWN_FORMAT, ...Object.values(SHOWDOWN_CLAUSES)];
+const presets: FormatList = SHOWDOWN_FORMATS.flatMap((format) => {
+	const held = LEAGUE_FORMATS[format];
+	const rules = leagueRules(format);
+	return [
+		{ name: held.presets.closed, mod: held.mod, gameType: held.gameType, searchShow: false, ruleset: rules },
+		{ name: held.presets.open, mod: held.mod, gameType: held.gameType, searchShow: false, ruleset: [...rules, SHOWDOWN_OPEN_RULE] },
+	];
+});
+
+const friendly = LEAGUE_FORMATS[SHOWDOWN_FRIENDLY_FORMAT];
 
 export const Formats: FormatList = [
 	{ section: "Enbraile" },
-	{
-		name: SHOWDOWN_PRESET,
-		mod: 'gen9',
-		searchShow: false,
-		ruleset: LEAGUE_RULES,
-	},
-	{
-		name: SHOWDOWN_OPEN_PRESET,
-		mod: 'gen9',
-		searchShow: false,
-		ruleset: [...LEAGUE_RULES, SHOWDOWN_OPEN_RULE],
-	},
+	...presets,
 	{
 		name: SHOWDOWN_FRIENDLY_PRESET,
-		mod: 'gen9',
+		mod: friendly.mod,
+		gameType: friendly.gameType,
 		searchShow: false,
-		ruleset: [...LEAGUE_RULES, SHOWDOWN_OPEN_RULE, ...SHOWDOWN_FRIENDLY_RULES],
+		ruleset: [...leagueRules(SHOWDOWN_FRIENDLY_FORMAT), SHOWDOWN_OPEN_RULE, ...SHOWDOWN_FRIENDLY_RULES],
 	},
 ];

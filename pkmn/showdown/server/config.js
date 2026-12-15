@@ -131,7 +131,7 @@ function askSite(userid) {
 		.finally(() => asking.delete(userid));
 }
 
-const SITE_ROOM = new RegExp(`^battle-(${enbraile.SHOWDOWN_MODES.map((mode) => enbraile.toID(enbraile.showdownPreset(mode))).join('|')})-[a-z0-9]+g[0-9]+$`);
+const SITE_ROOM = new RegExp(`^battle-(${enbraile.SHOWDOWN_PRESETS.map((preset) => enbraile.toID(preset.name)).join('|')})-[a-z0-9]+g[0-9]+$`);
 const FINISH_TIMEOUT_MS = 30 * 1000;
 const RETRY_FIRST_MS = 1000;
 const RETRY_MOST_MS = 60 * 1000;

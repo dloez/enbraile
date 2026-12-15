@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
-import { SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_MODES, SHOWDOWN_PRESET, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownName, showdownPreset, type ShowdownMode, toID } from "../../shared/showdown.js";
+import { broughtOf, SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_PRESETS, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownName, showdownPreset, type ShowdownFormat, toID } from "../../shared/showdown.js";
 import { TEAM_SIZE } from "../../shared/team.js";
 import { readerOf } from "./reader.js";
 import { db } from "./db.js";
@@ -124,7 +124,7 @@ const dispatch = (response: object) => `]${JSON.stringify(response)}`;
 
 const may = (who: Reader | undefined): who is Reader => Boolean(who && (who.admin || who.allowed));
 
-const TEAM_FORMAT = toID(SHOWDOWN_PRESET);
+const DEFAULT_TEAM_FORMAT: ShowdownFormat = "gen9";
 const BOX = 24;
 
 const showdownTeamId = (id: string) => Number.parseInt(id.replace(/-/g, "").slice(0, 13), 16) + 1;
@@ -149,17 +149,30 @@ async function importTeam(teamId: string, owner: Reader) {
 
 const ownedTeams = (who: Reader) => db.select({ id: team.id, name: team.name, private: team.private }).from(team).where(eq(team.ownerId, who.id)).orderBy(sql`${team.updatedAt} desc`).all();
 
+async function teamFormats(who: Reader): Promise<Map<string, ShowdownFormat>> {
+  const rows = await db
+    .select({ id: team.id, format: series.showdownFormat })
+    .from(team)
+    .leftJoin(leagueMatch, eq(leagueMatch.id, team.matchId))
+    .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .leftJoin(cup, or(eq(cup.id, team.cupId), eq(cup.id, leagueMatch.cupId)))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .where(eq(team.ownerId, who.id));
+  return new Map(rows.map((row) => [row.id, row.format]));
+}
+
 const teamName = (name: string) => name.replace(/[|\\/\r\n]+/g, " ").trim();
 
 async function teamsOf(who: Reader) {
   const listed = [];
+  const formats = await teamFormats(who);
   for (const row of await ownedTeams(who)) {
     const imported = await importTeam(row.id, who);
     if (!imported?.team.length) continue;
     listed.push({
       teamid: showdownTeamId(row.id),
       name: teamName(row.name),
-      format: TEAM_FORMAT,
+      format: toID(showdownPreset(formats.get(row.id) ?? DEFAULT_TEAM_FORMAT, "closed")),
       capacity: imported.team.length > TEAM_SIZE ? BOX : TEAM_SIZE,
       team: imported.team.map((set) => set.species ?? set.name ?? "").join(","),
       private: row.private,
@@ -277,7 +290,7 @@ async function playable(): Promise<Playable[]> {
     const ready = await readyGame(db, match);
     if (ready) games.push({ match, row, ready });
   }
-  const ids = games.map((game) => SHOWDOWN_MODES.map((mode) => battleId(showdownBattleRoom(game.match.id, game.ready.number, mode))));
+  const ids = games.map((game) => SHOWDOWN_PRESETS.map((preset) => battleId(showdownBattleRoom(game.match.id, game.ready.number, preset.format, preset.mode))));
   if (!ids.length) return games;
   const stored = new Set((await db.select({ id: showdownBattle.id }).from(showdownBattle).where(inArray(showdownBattle.id, ids.flat()))).map((one) => one.id));
   return games.filter((_, at) => !ids[at].some((id) => stored.has(id)));
@@ -299,8 +312,8 @@ async function battleOf(game: Playable, everyone: (Allowed & { showdown: string 
   const seen = [];
   for (const one of readers) if (await matchOf(game.row, game.match.id, one)) seen.push(one.showdown);
   return {
-    room: showdownBattleRoom(game.match.id, game.ready.number, game.ready.mode),
-    format: showdownPreset(game.ready.mode),
+    room: showdownBattleRoom(game.match.id, game.ready.number, game.ready.format, game.ready.mode),
+    format: showdownPreset(game.ready.format, game.ready.mode),
     players,
     watchers: seen.length === readers.length ? null : seen,
   };
@@ -318,7 +331,7 @@ showdown.get("/players/:userid", async (c) => {
     if (game.match.playerA === asker.id || game.match.playerB === asker.id) {
       const battle = await battleOf(game, everyone);
       if (battle) battles.push(battle);
-    } else if (await matchOf(game.row, game.match.id, asker)) watch.push(showdownBattleRoom(game.match.id, game.ready.number, game.ready.mode));
+    } else if (await matchOf(game.row, game.match.id, asker)) watch.push(showdownBattleRoom(game.match.id, game.ready.number, game.ready.format, game.ready.mode));
   }
   return c.json({ games: battles, watch });
 });
@@ -343,16 +356,16 @@ export function replayUrl(id: string): string | null {
 }
 
 export async function gameOfRoom(room: string) {
-  const prefixOf = (mode: ShowdownMode) => showdownBattleRoom("", 1, mode).slice(0, -"g1".length);
-  const mode = SHOWDOWN_MODES.find((one) => room.startsWith(prefixOf(one)));
-  if (!mode) return null;
-  const found = /^([a-z0-9]+)g([0-9]+)$/.exec(room.slice(prefixOf(mode).length));
+  const prefixOf = (preset: (typeof SHOWDOWN_PRESETS)[number]) => showdownBattleRoom("", 1, preset.format, preset.mode).slice(0, -"g1".length);
+  const preset = SHOWDOWN_PRESETS.find((one) => room.startsWith(prefixOf(one)));
+  if (!preset) return null;
+  const found = /^([a-z0-9]+)g([0-9]+)$/.exec(room.slice(prefixOf(preset).length));
   if (!found) return null;
   const ids = await db.select({ id: leagueMatch.id }).from(leagueMatch);
   const named = ids.find((one) => one.id.toLowerCase().replace(/[^a-z0-9]+/g, "") === found[1]);
   const [match] = named ? await db.select().from(leagueMatch).where(eq(leagueMatch.id, named.id)) : [];
   const number = Number(found[2]);
-  return match && showdownBattleRoom(match.id, number, mode) === room ? { match, number } : null;
+  return match && showdownBattleRoom(match.id, number, preset.format, preset.mode) === room ? { match, number } : null;
 }
 
 const clampFainted = (brought: number, left: number) => Math.max(0, Math.min(FAINTED_PER_GAME, brought - left));
@@ -395,7 +408,7 @@ showdown.post("/battles", async (c) => {
       await settle("notNext");
       return c.json({ ok: true, stored: true, outcome: "notNext" });
     }
-    const brought = (player: string) => ready.sixes.find((six) => six.player === player)?.slots.length ?? 0;
+    const brought = (player: string) => broughtOf(ready.format, ready.sixes.find((six) => six.player === player)?.slots.length ?? 0);
     const moved = await recordGame(
       match.id,
       {

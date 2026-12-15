@@ -18,7 +18,8 @@ import {
 import { CupConflict, cupBuilding, settleCup } from "./cup.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { revealed } from "./series-data.js";
-import { cup, gameSide, leagueGame, leagueMatch, leagueRound, team } from "./schema.js";
+import type { ShowdownFormat } from "../../shared/showdown.js";
+import { cup, gameSide, leagueGame, leagueMatch, leagueRound, series, team } from "./schema.js";
 
 export type Refusal =
   | "noMatch"
@@ -140,11 +141,23 @@ export function sidesOf(tx: Reader, matchId: string): SideRow[] {
 
 export type ReadySix = { player: string; team: string; slots: number[] };
 
-export type ReadyGame = { number: number; mode: LeagueMode; sixes: [ReadySix, ReadySix] };
+export type ReadyGame = { number: number; mode: LeagueMode; format: ShowdownFormat; sixes: [ReadySix, ReadySix] };
 
-function roundModeOf(tx: Reader, matchId: string): LeagueMode | null {
-  const held = tx.select({ mode: leagueRound.mode }).from(leagueMatch).innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId)).where(eq(leagueMatch.id, matchId)).get();
-  return held?.mode ?? null;
+function roundModeOf(tx: Reader, matchId: string): { mode: LeagueMode; format: ShowdownFormat } | null {
+  return (
+    tx
+      .select({ mode: leagueRound.mode, format: series.showdownFormat })
+      .from(leagueMatch)
+      .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+      .innerJoin(series, eq(series.id, leagueRound.seriesId))
+      .where(eq(leagueMatch.id, matchId))
+      .get() ?? null
+  );
+}
+
+function cupFormatOf(tx: Reader, cupId: string): ShowdownFormat | null {
+  const held = tx.select({ format: series.showdownFormat }).from(cup).innerJoin(series, eq(series.id, cup.seriesId)).where(eq(cup.id, cupId)).get();
+  return held?.format ?? null;
 }
 
 const filled = (slots: readonly (unknown | null)[]) => slots.flatMap((member, at) => (member === null ? [] : [at]));
@@ -158,17 +171,18 @@ export function readyGame(tx: Reader, match: Pick<MatchRow, "id" | "cupId" | "pl
   const [a, b] = [own(match.playerA), own(match.playerB)];
   if (!a || !b) return null;
   if (!match.cupId) {
-    const mode = roundModeOf(tx, match.id);
-    if (!mode) return null;
-    return { number, mode, sixes: [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }] };
+    const round = roundModeOf(tx, match.id);
+    if (!round) return null;
+    return { number, mode: round.mode, format: round.format, sixes: [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }] };
   }
   const mode = cupModeOf(tx, match);
   if (!mode || cupBuilding(tx, match.cupId) || !started(match, mode, teams)) return null;
   const sides = sidesOf(tx, match.id).filter((side) => side.number === number);
   const picks = (player: string) => sides.find((side) => side.playerId === player)?.picks ?? null;
   const [picksA, picksB] = [picks(match.playerA), picks(match.playerB)];
-  if (!picksA || !picksB) return null;
-  return { number, mode, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
+  const format = cupFormatOf(tx, match.cupId);
+  if (!picksA || !picksB || !format) return null;
+  return { number, mode, format, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
 }
 
 type Draft = { match: MatchRow; games: GameRow[]; mode: LeagueMode; teams: ReturnType<typeof matchTeamsOf>; sides: SideRow[]; other: string };

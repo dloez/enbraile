@@ -34,7 +34,7 @@ import {
   POINTS_PER_WIN,
   tally,
 } from "../../shared/league";
-import { SHOWDOWN_CLAUSES, SHOWDOWN_FORMAT } from "../../shared/showdown";
+import { LEAGUE_FORMATS, type ShowdownFormat } from "../../shared/showdown";
 import { teamPage, type TeamPage } from "../../shared/team";
 import { liveSlots } from "@/teams/dex";
 import { analysedSlots } from "@/teams/pick";
@@ -117,7 +117,7 @@ const t = messages({
     confirmSix: (n: number) => `Confirm these ${n}`,
     notBrought: "Not brought",
     onShowdown: "On Showdown",
-    clauses: (clauses: readonly string[]) => [...clauses, "team preview"].join(" · "),
+    clauses: (clauses: readonly string[], brought: number | null) => [...clauses, brought === null ? "team preview" : `bring ${brought} at team preview`].join(" · "),
     play: "Play on Showdown",
     watch: "Watch on Showdown",
     copySix: `Copy my ${CUP_BROUGHT} for Showdown`,
@@ -202,7 +202,7 @@ const t = messages({
     confirmSix: (n: number) => `Confirmar estos ${n}`,
     notBrought: "No va",
     onShowdown: "En Showdown",
-    clauses: (clauses: readonly string[]) => [...clauses, "vista previa de equipos"].join(" · "),
+    clauses: (clauses: readonly string[], brought: number | null) => [...clauses, brought === null ? "vista previa de equipos" : `se llevan ${brought} en la vista previa`].join(" · "),
     play: "Jugar en Showdown",
     watch: "Ver en Showdown",
     copySix: `Copiar mis ${CUP_BROUGHT} para Showdown`,
@@ -1009,6 +1009,7 @@ function ResultPanel({
         <PlayBox
           game={draft?.number ?? match.showdown?.game ?? 0}
           showdown={match.showdown}
+          format={match.format}
           team={mine ? match.teams[mine] : null}
           picks={mine ? (draft ? draft[mine].picks : filledOf(match.teams[mine])) : null}
         />
@@ -1146,7 +1147,7 @@ function PickBox({
   );
 }
 
-function PlayBox({ game, showdown, team, picks }: { game: number; showdown: MatchPage["showdown"]; team: MatchTeam | null; picks: number[] | null }) {
+function PlayBox({ game, showdown, format, team, picks }: { game: number; showdown: MatchPage["showdown"]; format: ShowdownFormat; team: MatchTeam | null; picks: number[] | null }) {
   return (
     <div className="mt-auto flex flex-col gap-3">
       {showdown?.play && (
@@ -1161,8 +1162,8 @@ function PlayBox({ game, showdown, team, picks }: { game: number; showdown: Matc
       )}
       <div className="flex flex-col gap-1 rounded-xl border-3 bg-box px-4 py-3">
         <span className="font-heading text-xl text-muted-foreground">{t.onShowdown}</span>
-        <span className="font-heading text-2xl">{SHOWDOWN_FORMAT}</span>
-        <span className="text-sm font-bold text-subtle">{t.clauses(Object.keys(SHOWDOWN_CLAUSES))}</span>
+        <span className="font-heading text-2xl">{LEAGUE_FORMATS[format].base}</span>
+        <span className="text-sm font-bold text-subtle">{t.clauses(Object.keys(LEAGUE_FORMATS[format].clauses), LEAGUE_FORMATS[format].brought)}</span>
       </div>
       {team?.state === "shown" && picks && <CopySix key={`${game}:${team.id}`} teamId={team.id} picks={picks} />}
     </div>

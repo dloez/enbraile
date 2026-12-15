@@ -21,6 +21,7 @@ import { type Game, gameList } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
 import { MOVE_RULE_LABELS, MOVE_RULES } from "../../shared/pool";
 import { type Player, playerList } from "../../shared/players";
+import { SHOWDOWN_FORMATS, showdownPreset } from "../../shared/showdown";
 import {
   type AdminSeries,
   adminSeries,
@@ -57,6 +58,9 @@ const t = messages({
     noZip: (name: string) => `${name} (no zip)`,
     arrive: "Snapshots arrive",
     scene: "Scene",
+    showdown: "League on Showdown",
+    showdownFormats: { gen9: "Gen 9 singles", gen7Doubles: "Gen 7 doubles" },
+    showdownNote: (preset: string) => `League and cup games start in ${preset}, or its open preset.`,
     players: "Players",
     gamesOf: "Each player's game, its state, settings and flags:",
     deathsOf: "Deaths, to mark one as not counting:",
@@ -73,7 +77,7 @@ const t = messages({
     checklist: "Checklist",
     done: "Done",
     missing: "Missing",
-    runningNote: "Players, milestones and rules can still change. The game, scene and pool stay as they started.",
+    runningNote: "Players, milestones and rules can still change. The game, scene, Showdown format and pool stay as they started.",
     finishedNote: "Only the rules can still change.",
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
@@ -121,6 +125,9 @@ const t = messages({
     noZip: (name: string) => `${name} (sin zip)`,
     arrive: "Las capturas llegan",
     scene: "Escena",
+    showdown: "Liga en Showdown",
+    showdownFormats: { gen9: "Individuales Gen 9", gen7Doubles: "Dobles Gen 7" },
+    showdownNote: (preset: string) => `Las partidas de la liga y la copa empiezan en ${preset}, o en su preset abierto.`,
     players: "Jugadores",
     gamesOf: "La partida de cada jugador, su estado, ajustes y avisos:",
     deathsOf: "Muertes, para marcar una como que no cuenta:",
@@ -137,7 +144,7 @@ const t = messages({
     checklist: "Lista de comprobación",
     done: "Hecho",
     missing: "Falta",
-    runningNote: "Los jugadores, los hitos y las reglas aún pueden cambiar. El juego, la escena y la reserva se quedan como empezaron.",
+    runningNote: "Los jugadores, los hitos y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown y la reserva se quedan como empezaron.",
     finishedNote: "Solo las reglas pueden cambiar aún.",
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
@@ -198,6 +205,7 @@ function draftOf(series: AdminSeries): Draft {
     name: series.name,
     gameId: series.gameId,
     scene: series.scene,
+    showdownFormat: series.showdownFormat,
     ingestion: series.ingestion,
     siteSpends: series.siteSpends,
     rules: series.rules,
@@ -410,6 +418,20 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <span id="showdown-label" className="font-heading text-xl text-muted-foreground">
+                  {t.showdown}
+                </span>
+                <Segmented
+                  labelledBy="showdown-label"
+                  size="lg"
+                  options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
+                  value={draft.showdownFormat}
+                  onChange={(showdownFormat) => editable && change({ showdownFormat })}
+                  className="self-stretch sm:self-start"
+                />
+                <span className="text-[0.8125rem] text-muted-foreground">{t.showdownNote(showdownPreset(draft.showdownFormat, "closed"))}</span>
               </div>
             </div>
           </section>

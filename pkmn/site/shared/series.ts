@@ -6,6 +6,7 @@ import { teamPool } from "./pool.js";
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
 import { runPoints } from "./run-points.js";
+import { SHOWDOWN_FORMATS } from "./showdown.js";
 
 export const SCENES = ["night", "route"] as const;
 
@@ -29,6 +30,8 @@ export const MILESTONE_MARKS = ["none", "round", "league", "tournament"] as cons
 
 export const scene = z.enum(SCENES);
 
+export const showdownFormat = z.enum(SHOWDOWN_FORMATS);
+
 export const ingestion = z.enum(INGESTION_MODES);
 
 export const seriesState = z.enum(SERIES_STATES);
@@ -44,6 +47,7 @@ export const seriesInput = z.object({
   name: z.string().trim().min(1).max(100),
   gameId: z.string().min(1).nullable(),
   scene,
+  showdownFormat,
   ingestion,
   siteSpends: z.boolean(),
   rules: z.string().max(100_000),
@@ -71,6 +75,7 @@ export const adminSeries = z.object({
   name: z.string(),
   gameId: z.string().nullable(),
   scene,
+  showdownFormat,
   ingestion,
   siteSpends: z.boolean(),
   rules: z.string(),

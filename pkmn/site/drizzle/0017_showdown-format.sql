@@ -1,0 +1,1 @@
+ALTER TABLE `series` ADD `showdown_format` text DEFAULT 'gen9' NOT NULL;

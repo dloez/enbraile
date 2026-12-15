@@ -532,6 +532,7 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
       match,
       reader,
     ),
+    format: row.showdownFormat,
     admin: !!reader.admin,
   };
 }
@@ -543,7 +544,7 @@ function showdownLinks(matchId: string, ready: ReadyGame | null, players: { a: s
   return {
     game: ready.number,
     play: client && playing ? `${client}/` : null,
-    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number, ready.mode)}` : null,
+    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number, ready.format, ready.mode)}` : null,
   };
 }
 

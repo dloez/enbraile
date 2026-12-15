@@ -128,6 +128,7 @@ adminSeries.put("/:id", async (c) => {
           name: input.name,
           gameId: input.gameId,
           scene: input.scene,
+          showdownFormat: input.showdownFormat,
           ingestion: input.ingestion,
           siteSpends: input.siteSpends,
           rules: input.rules,

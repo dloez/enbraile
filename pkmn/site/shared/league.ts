@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { MilestoneMark } from "./series.js";
+import { SHOWDOWN_FORMATS } from "./showdown.js";
 import { teamSlots } from "./team.js";
 
 export const POINTS_PER_WIN = 1;
@@ -380,6 +381,7 @@ export const matchPage = z.object({
   draft: gameDraft.nullable(),
   summaries: z.array(gameSummary),
   showdown: z.object({ game: z.int(), play: z.string().nullable(), watch: z.string().nullable() }).nullable(),
+  format: z.enum(SHOWDOWN_FORMATS),
   admin: z.boolean(),
 });
 

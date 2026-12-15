@@ -378,6 +378,7 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     name: row.name,
     gameId: row.gameId,
     scene: row.scene,
+    showdownFormat: row.showdownFormat,
     ingestion: row.ingestion,
     siteSpends: row.siteSpends,
     rules: row.rules,
