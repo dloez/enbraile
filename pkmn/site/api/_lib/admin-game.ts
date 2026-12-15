@@ -17,6 +17,7 @@ const t = says({
     notAction: "Not an action the game takes",
     notFainted: "That Pokémon is not among the player's fainted ones in the last sync",
     waiting: "A revive of that Pokémon already waits for the game",
+    finished: "This series is finished: the game takes nothing more from the site",
   },
   es: {
     noSeries: "Esa serie no existe",
@@ -25,6 +26,7 @@ const t = says({
     notAction: "No es una acción que acepte el juego",
     notFainted: "Ese Pokémon no está entre los caídos del jugador en la última sincronización",
     waiting: "Ya hay una reanimación de ese Pokémon esperando al juego",
+    finished: "Esta serie ha terminado: el juego ya no recibe nada del sitio",
   },
 });
 
@@ -128,6 +130,7 @@ adminGame.post("/:id/players/:player/game/actions", async (c) => {
   const input = await body(c.req.raw, gameActionInput);
   if (!input) return c.json({ error: t(c).notAction }, 400);
   const queued = write((tx) => {
+    if (tx.select({ state: series.state }).from(series).where(eq(series.id, where.series.id)).get()?.state === "finished") return "finished" as const;
     const held = tx
       .select({ state: playerState.state })
       .from(playerState)
@@ -156,5 +159,6 @@ adminGame.post("/:id/players/:player/game/actions", async (c) => {
   });
   if (queued === "notFainted") return c.json({ error: t(c).notFainted }, 404);
   if (queued === "waiting") return c.json({ error: t(c).waiting }, 409);
+  if (queued === "finished") return c.json({ error: t(c).finished }, 409);
   return c.json(await gameOf(where), 201);
 });

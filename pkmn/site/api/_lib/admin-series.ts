@@ -1,12 +1,14 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
-import { game, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
+import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
 import { says } from "./i18n.js";
+
+const FINISHED_REASON = "series finished";
 
 const t = says({
   en: {
@@ -259,11 +261,17 @@ adminSeries.post("/:id/start", async (c) => {
 });
 
 adminSeries.post("/:id/finish", async (c) => {
-  const [finished] = await db
-    .update(series)
-    .set({ state: "finished", finishedAt: new Date() })
-    .where(and(eq(series.id, c.req.param("id")), eq(series.state, "running")))
-    .returning();
+  const finished = write((tx) => {
+    const now = new Date();
+    const done = tx
+      .update(series)
+      .set({ state: "finished", finishedAt: now })
+      .where(and(eq(series.id, c.req.param("id")), eq(series.state, "running")))
+      .returning()
+      .get();
+    if (done) tx.update(gameAction).set({ outcome: "unapplied", closedAt: now, reason: FINISHED_REASON }).where(and(eq(gameAction.seriesId, done.id), isNull(gameAction.outcome))).run();
+    return done;
+  });
   if (!finished) return c.json({ error: t(c).runningFinishes }, 409);
   return c.json(await adminView(finished));
 });

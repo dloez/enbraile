@@ -112,7 +112,7 @@ Battles among the players: the group's league, during the story.
 - **It may be retried at will.** A Pokémon that dies in it stays dead for every later try, and its death counts. **One that dies in the first block stays dead for the second,** whatever the game heals at the checkpoint between them.
 - **Pokémon that died in it come back for the cup.**
 - **The best try counts** toward the run's half of the points: the most of the first block's five combats won in one try, plus, once it is beaten, the most of the last three won in one try.
-- **It is beaten when the credits roll.** From then nothing can improve a PC: no captures and nothing else that grows the PC. The player may still enter the game. There is no postgame.
+- **It is beaten when the credits roll.** From then nothing can improve a PC: no captures and nothing else that grows the PC. The player may still enter the game. There is no postgame. **The series' end holds the rule:** once an admin marks the series finished, the site takes nothing more from the game (package). The game itself refuses nothing after the credits, captures, gifts, eggs and trades included, and the site flags none of them.
 
 ## The Cup
 

@@ -83,6 +83,7 @@ try {
   @outdated = nil
   @outdated_notice = false
   @outdated_noticed = false
+  @finished = false
   @answers = []
   @client = nil
   @showdown = {}
@@ -94,7 +95,7 @@ try {
 
   class << self
     attr_accessor :client
-    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated
+    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated, :finished
   end
 
   def self.install
@@ -118,6 +119,7 @@ try {
     @outdated = nil
     @outdated_notice = false
     @outdated_noticed = false
+    @finished = false
   end
 
   def self.on?
@@ -583,7 +585,7 @@ try {
 
   def self.saving
     @state_text = nil
-    return unless on? && @player
+    return unless on? && @player && !@finished
     @state_text = ZPackageJSON.encode(state)
     @state_game = $PokemonGlobal
   rescue Exception => error
@@ -593,6 +595,7 @@ try {
 
   def self.saved
     return unless on? && @player
+    return drop_pending if @finished
     state_text = @state_game.equal?($PokemonGlobal) ? @state_text : nil
     @state_text = nil
     raise ArgumentError, "no state built before the save" unless state_text
@@ -796,6 +799,19 @@ try {
                  "#{@refusals} refused, #{outbox.size} kept, again in #{OUTDATED_SECONDS} s")
   end
 
+  def self.series_finished(answer)
+    box = outbox
+    dropped = box.size
+    box.clear
+    write_outbox
+    drop_pending
+    @finished = true
+    @failures = 0
+    @due = false
+    @answers.push(answer)
+    ZPackage.log("sync upload answered: series #{@player['series']} finished, #{dropped} events dropped, nothing more sent")
+  end
+
   def self.announce(text)
     Kernel.pbMessage(text)
   end
@@ -821,6 +837,7 @@ try {
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
     answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
     return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
+    return series_finished(answer) if answer["finished"] == true
     return refused_outdated(answer) if answer["outdated"].is_a?(Integer)
     confirm(answer)
   rescue Exception => error
@@ -843,6 +860,8 @@ try {
     notice_outdated
     if @upload
       poll
+    elsif @finished
+      nil
     elsif ZSettings.fetch_due?
       fetch("settings")
     elsif ZActions.fetch_due?

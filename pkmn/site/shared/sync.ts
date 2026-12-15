@@ -58,6 +58,7 @@ export const syncAnswer = z.object({
   settings: z.int().positive().nullable(),
   actions: z.array(syncEventId),
   outdated: z.int().positive().nullable(),
+  finished: z.boolean(),
 });
 
 export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });

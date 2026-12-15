@@ -15053,11 +15053,46 @@ ZPackage.settings_version
 """
 
 
+SYNC_HELD_SERIES: list[sqlite3.Row] = []
+
+
+def run_sync_series() -> None:
+    if SYNC_HELD_SERIES or not SYNC_DB.is_file():
+        return
+    rows = site_rows(
+        "select number, state, finished_at from series where state = 'running' or number = ?",
+        SYNC_SERIES,
+    )
+    if any(row["number"] == SYNC_SERIES and row["state"] == "running" for row in rows):
+        return
+    SYNC_HELD_SERIES.extend(rows)
+    for row in rows:
+        if row["number"] != SYNC_SERIES:
+            site_write("update series set state = 'finished' where number = ?", row["number"])
+    site_write(
+        "update series set state = 'running', finished_at = null where number = ?", SYNC_SERIES
+    )
+
+
+def put_back_sync_series() -> None:
+    held = sorted(SYNC_HELD_SERIES, key=lambda row: row["state"] == "running")
+    SYNC_HELD_SERIES.clear()
+    for row in held:
+        site_write(
+            "update series set state = ?, finished_at = ? where number = ?",
+            row["state"],
+            row["finished_at"],
+            row["number"],
+        )
+
+
 def sync_player_file(session: Session, site: str | None) -> None:
     path = game_dir(session.settings) / PLAYER_FILE
     if site is None:
         path.unlink(missing_ok=True)
+        put_back_sync_series()
     else:
+        run_sync_series()
         eval_json(session, SITE_SETTINGS_STAND_IN)
         player = {"site": site, "series": SYNC_SERIES, "id": SYNC_KEY_ID, "key": SYNC_KEY}
         path.write_text(json.dumps(player))
@@ -18569,6 +18604,134 @@ def check_outdated_package(session: Session, result: CheckResult) -> None:
         )
 
 
+FINISHED_SAVE = "finished check"
+FINISHED_WHERE = "Comprobación"
+FINISHED_QUIET_SECONDS = 5.0
+
+FINISHED_STATUS_SOURCE = """
+{
+  "uploads" => ZSync.uploads,
+  "refusals" => ZSync.refusals,
+  "failures" => ZSync.failures,
+  "finished" => ZSync.finished,
+  "busy" => !ZSync.upload.nil?,
+  "due" => ZSync.due,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "pending" => ZSync.pending.size,
+  "autosave_due" => ZAutosave.due.dup,
+  "answers" => ZSync.answers.size,
+  "answer" => ZSync.answers.last
+}
+"""
+
+FINISHED_EVENT_SOURCE = f"""
+ZSync.event("blackout", "where" => "{FINISHED_WHERE}", "party" => [])
+ZAutosave.event("{FINISHED_SAVE}")
+ZSync.pending.map {{ |entry| entry["id"] }}
+"""
+
+
+def finished_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, FINISHED_STATUS_SOURCE)
+
+
+def wait_for_finished(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = finished_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_series_state() -> sqlite3.Row:
+    rows = site_rows("select state, finished_at from series where number = ?", SYNC_SERIES)
+    if not rows:
+        raise CheckError(f"no Series {SYNC_SERIES} in the local site")
+    return rows[0]
+
+
+def set_site_series_state(state: str, finished_at: int | None) -> None:
+    site_write(
+        "update series set state = ?, finished_at = ? where number = ?",
+        state,
+        finished_at,
+        SYNC_SERIES,
+    )
+
+
+def check_series_finished(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    events: list[str] = []
+    try:
+        before = site_series_state()
+        if before["state"] != "running":
+            raise CheckError(f"the local site's Series {SYNC_SERIES} is {before['state']}")
+        held = site_package()
+        set_site_series_state("finished", int(time.time() * 1000))
+        start = finished_status(session)
+        since = len(bridge_log(session))
+        events += eval_json(session, FINISHED_EVENT_SOURCE)
+        answered = wait_for_finished(
+            session,
+            lambda s: s["answers"] > start["answers"] and not s["busy"],
+            SYNC_WAIT_SECONDS,
+        )
+        after = site_package()
+        result.expect(
+            answered["finished"] is True
+            and (answered["answer"] or {}).get("finished") is True
+            and (answered["answer"] or {}).get("last") is None
+            and answered["uploads"] == start["uploads"]
+            and answered["refusals"] == start["refusals"]
+            and answered["failures"] == start["failures"],
+            f"Series {SYNC_SERIES} finished: answered {answered['answer']},"
+            f" {answered['uploads'] - start['uploads']} uploads confirmed,"
+            f" {answered['failures'] - start['failures']} failures counted",
+        )
+        result.expect(
+            not answered["outbox"] and answered["due"] is False and answered["pending"] == 0,
+            f"its event {events} dropped: outbox {answered['outbox']}, due {answered['due']}",
+        )
+        result.expect(
+            not site_events(events)
+            and after["state_at"] == held["state_at"]
+            and after["synced_at"] == held["synced_at"]
+            and after["last_event"] == held["last_event"],
+            f"the site stored nothing: no event, state at {after['state_at']}, synced at"
+            f" {after['synced_at']}, last event {after['last_event']} as before",
+        )
+        events += eval_json(session, FINISHED_EVENT_SOURCE)
+        saved = wait_for_finished(
+            session, lambda s: not s["autosave_due"] and s["pending"] == 0, SYNC_WAIT_SECONDS
+        )
+        time.sleep(FINISHED_QUIET_SECONDS)
+        quiet = finished_status(session)
+        result.expect(
+            not saved["autosave_due"]
+            and not quiet["outbox"]
+            and quiet["pending"] == 0
+            and not quiet["busy"]
+            and quiet["answers"] == answered["answers"]
+            and quiet["failures"] == start["failures"],
+            f"a later event and autosave: nothing kept or sent {FINISHED_QUIET_SECONDS} s later"
+            f" (outbox {quiet['outbox']}, {quiet['answers'] - answered['answers']} more answers)",
+        )
+        lines = [line for line in bridge_log(session)[since:] if "package sync upload " in line]
+        result.see(f"log: {lines}")
+    finally:
+        set_site_series_state("running", None)
+        for row in site_events(events).values():
+            site_write("delete from series_event where id = ?", row["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"Series {SYNC_SERIES} running again, the events {events}, {PLAYER_FILE} and the"
+            " seed's series states put back"
+        )
+
+
 UPDATE_STAND_IN = """
 $z_check_restarts = 0
 $z_check_title = true
@@ -19125,6 +19288,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "old-settings": check_old_settings,
     "admin-revive": check_admin_revive,
     "outdated-package": check_outdated_package,
+    "series-finished": check_series_finished,
     "package-update": check_package_update,
     "finale": check_finale,
 }

@@ -100,6 +100,7 @@ sync.post("/:number/sync", async (c) => {
   const key = await heldKey(keyId);
   if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
   if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
+  if (key.state === "finished") return c.json({ last: null, refused: [], settings: null, actions: [], outdated: null, finished: true } satisfies SyncAnswer);
   let data: unknown;
   try {
     data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
@@ -110,7 +111,7 @@ sync.post("/:number/sync", async (c) => {
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
   if (key.minimum !== null && upload.data.package < key.minimum) {
     console.warn(`sync: refused an upload of package v${upload.data.package}, below v${key.minimum}, of player ${key.userId} in series ${key.number}`);
-    return c.json({ last: null, refused: [], settings: null, actions: [], outdated: key.minimum } satisfies SyncAnswer);
+    return c.json({ last: null, refused: [], settings: null, actions: [], outdated: key.minimum, finished: false } satisfies SyncAnswer);
   }
   const now = Date.now();
   const refused: string[] = [];
@@ -181,17 +182,17 @@ sync.post("/:number/sync", async (c) => {
       })
       .run();
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
-    return { last: lastEvent, refused, settings: current, actions, outdated: null } satisfies SyncAnswer;
+    return { last: lastEvent, refused, settings: current, actions, outdated: null, finished: false } satisfies SyncAnswer;
   });
   if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
   return c.json(answer);
 });
 
-async function signedGet(c: Context) {
+async function signedGet(c: Context, finished = false) {
   const key = await heldKey(c.req.header(SYNC_KEY_HEADER) ?? "");
   const signature = c.req.header(SYNC_SIGNATURE_HEADER) ?? "";
   if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, new TextEncoder().encode(c.req.path), signature)) return c.json({ error: t(c).unsigned }, 401);
-  if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
+  if (key.ingestion !== "automatic" || key.state === "draft" || (key.state === "finished" && !finished)) return c.json({ error: t(c).notOpen }, 409);
   return key;
 }
 
@@ -232,7 +233,7 @@ async function playerUpdate(seriesId: string, userId: string) {
 }
 
 sync.get("/:number/sync/release", async (c) => {
-  const key = await signedGet(c);
+  const key = await signedGet(c, true);
   if (key instanceof Response) return key;
   const update = await playerUpdate(key.seriesId, key.userId);
   if (!update) return c.json({ error: t(c).noRelease }, 404);
@@ -240,7 +241,7 @@ sync.get("/:number/sync/release", async (c) => {
 });
 
 sync.get("/:number/sync/release/:manifest{[0-9a-f]{64}}", async (c) => {
-  const key = await signedGet(c);
+  const key = await signedGet(c, true);
   if (key instanceof Response) return key;
   const update = await playerUpdate(key.seriesId, key.userId);
   if (!update) return c.json({ error: t(c).noRelease }, 404);
