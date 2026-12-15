@@ -14,6 +14,7 @@ import {
   type Game,
   type ReleaseManifest,
 } from "../../shared/games.js";
+import { spotCount } from "../../shared/map-items.js";
 import { partRange, partSizeFor } from "../../shared/upload.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
@@ -31,6 +32,7 @@ import {
   startUpload,
 } from "./files.js";
 import { refreshItemIcons } from "./item-icons.js";
+import { refreshItemMaps } from "./map-items.js";
 import { game } from "./schema.js";
 import { says } from "./i18n.js";
 import { contentPrint, entryPath, storedEntries, storedEntry } from "./stored-zip.js";
@@ -85,6 +87,7 @@ function view(row: GameRow): Game {
     uploadedAt: row.uploadedAt?.toISOString() ?? null,
     baseBuild: row.baseBuild,
     itemIcons: row.itemIcons ? Object.keys(row.itemIcons.at).length : null,
+    itemSpots: row.itemMaps ? spotCount(row.itemMaps) : null,
     costs: { abilitySetas: row.abilitySetas, mintPrice: row.mintPrice },
     release:
       row.releaseName && row.releaseSize !== null && row.releaseUploadedAt && row.releaseManifest
@@ -251,7 +254,8 @@ games.post("/:id/file", async (c) => {
   if (row.fileKey && row.fileKey !== done.key) await deleteObject(row.fileKey).catch(() => undefined);
   if (dropRelease && row.releaseKey) await deleteObject(row.releaseKey).catch(() => undefined);
   const itemIcons = await refreshItemIcons(row.id, done.key, row.itemIcons).catch(() => row.itemIcons);
-  return c.json(view({ ...(updated ?? row), itemIcons }));
+  const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
+  return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
 });
 
 games.post("/:id/release/file", async (c) => {

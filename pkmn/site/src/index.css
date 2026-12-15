@@ -141,6 +141,10 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-spot-ball: var(--spot-ball);
+    --color-spot-tm: var(--spot-tm);
+    --color-spot-stone: var(--spot-stone);
+    --color-spot-hidden: var(--spot-hidden);
     --color-compare-1: var(--compare-1);
     --color-compare-2: var(--compare-2);
     --color-compare-3: var(--compare-3);
@@ -218,6 +222,10 @@
     --chart-2: var(--green);
     --chart-3: var(--subtle);
     --chart-4: var(--destructive);
+    --spot-ball: var(--coral);
+    --spot-tm: var(--cyan);
+    --spot-stone: var(--player-5);
+    --spot-hidden: var(--orange);
     --compare-1: var(--cyan);
     --compare-2: var(--orange);
     --compare-3: var(--player-5);

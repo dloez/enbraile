@@ -273,6 +273,23 @@ export class MarshalWriter {
         this.write(key);
         this.write(item);
       }
+    } else if (value === null) this.out.push(0x30);
+    else if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 2 ** 30) {
+      this.out.push(0x69);
+      this.integer(value);
+    } else if (typeof value === "string") {
+      const encoded = encoder.encode(value);
+      this.out.push(0x22);
+      this.integer(encoded.length);
+      for (const byte of encoded) this.out.push(byte);
+    } else if (value instanceof RubyObject) {
+      this.out.push(0x6f);
+      this.write(new RubySymbol(value.cls));
+      this.integer(value.ivars.size);
+      for (const [name, item] of value.ivars) {
+        this.write(new RubySymbol(name));
+        this.write(item);
+      }
     } else throw new MarshalError(`cannot write ${typeof value}`);
   }
 }

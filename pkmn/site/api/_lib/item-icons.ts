@@ -4,9 +4,9 @@ import { PNG } from "pngjs";
 import type { ItemIcons } from "../../shared/items.js";
 import { db } from "./db.js";
 import DATA from "./export/data.json" with { type: "json" };
-import { readEntry, type ZipEntry } from "./export/zip.js";
-import { deleteObject, objectSize, putObject, readObject, readRange } from "./files.js";
-import { entryPath, LOCAL_HEADER_ROOM, storedEntries } from "./stored-zip.js";
+import type { ZipEntry } from "./export/zip.js";
+import { deleteObject, objectSize, putObject, readObject } from "./files.js";
+import { entryPath, storedEntries, storedFiles } from "./stored-zip.js";
 import { game } from "./schema.js";
 import { says } from "./i18n.js";
 
@@ -22,7 +22,6 @@ const t = says({
 });
 
 const ITEM_ICON = /(?:^|\/)Graphics\/Items\/([^/]+)\.png$/i;
-const NEAR = 1024 * 1024;
 const COLUMNS = 32;
 
 const showdownItems = (DATA as unknown as { showdown: { items: Record<string, string> } }).showdown.items;
@@ -35,28 +34,12 @@ async function iconEntries(key: string, size: number): Promise<ZipEntry[]> {
   return (await storedEntries(key, size)).filter((entry) => ITEM_ICON.test(entryPath(entry)));
 }
 
-function groups(entries: ZipEntry[]): ZipEntry[][] {
-  const sorted = [...entries].sort((a, b) => a.offset - b.offset);
-  const out: ZipEntry[][] = [];
-  for (const entry of sorted) {
-    const last = out[out.length - 1];
-    const previous = last?.[last.length - 1];
-    if (previous && entry.offset - (previous.offset + previous.compressedSize) < NEAR) last.push(entry);
-    else out.push([entry]);
-  }
-  return out;
-}
-
 async function iconFiles(key: string, size: number): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>();
-  for (const group of groups(await iconEntries(key, size))) {
-    const start = group[0].offset;
-    const last = group[group.length - 1];
-    const bytes = await readRange(key, start, Math.min(size, last.offset + last.compressedSize + LOCAL_HEADER_ROOM));
-    for (const entry of group) {
-      const stem = ITEM_ICON.exec(entryPath(entry))?.[1];
-      if (stem && !files.has(stem)) files.set(stem, readEntry(bytes, entry, start));
-    }
+  const read = await storedFiles(key, size, await iconEntries(key, size));
+  for (const [entry, bytes] of [...read].sort(([a], [b]) => a.offset - b.offset)) {
+    const stem = ITEM_ICON.exec(entryPath(entry))?.[1];
+    if (stem && !files.has(stem)) files.set(stem, bytes);
   }
   return files;
 }

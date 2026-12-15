@@ -26,6 +26,31 @@ export async function storedEntry(key: string, size: number, entry: ZipEntry): P
   return readEntry(bytes, entry, entry.offset);
 }
 
+const NEAR = 1024 * 1024;
+
+function runs(entries: ZipEntry[]): ZipEntry[][] {
+  const sorted = [...entries].sort((a, b) => a.offset - b.offset);
+  const out: ZipEntry[][] = [];
+  for (const entry of sorted) {
+    const last = out[out.length - 1];
+    const previous = last?.[last.length - 1];
+    if (previous && entry.offset - (previous.offset + previous.compressedSize) < NEAR) last.push(entry);
+    else out.push([entry]);
+  }
+  return out;
+}
+
+export async function storedFiles(key: string, size: number, entries: ZipEntry[]): Promise<Map<ZipEntry, Uint8Array>> {
+  const files = new Map<ZipEntry, Uint8Array>();
+  for (const run of runs(entries)) {
+    const start = run[0].offset;
+    const last = run[run.length - 1];
+    const bytes = await readRange(key, start, Math.min(size, last.offset + last.compressedSize + LOCAL_HEADER_ROOM));
+    for (const entry of run) files.set(entry, readEntry(bytes, entry, start));
+  }
+  return files;
+}
+
 export function entryPath(entry: ZipEntry): string {
   return entry.name.replace(/\\/g, "/");
 }

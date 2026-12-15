@@ -7,6 +7,7 @@ import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBA
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
 import type { ItemIcons } from "../../shared/items.js";
+import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
@@ -83,6 +84,7 @@ export const game = sqliteTable("game", {
   uploadedAt: stamp("uploaded_at"),
   baseBuild: text("base_build"),
   itemIcons: json<ItemIcons>("item_icons"),
+  itemMaps: json<ItemMap[]>("item_maps"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
   releaseKey: text("release_key"),

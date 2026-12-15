@@ -13,6 +13,7 @@ import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 import { heldOf } from "./settings.js";
+import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
 import { snapshotOfState } from "../../shared/sync.js";
@@ -83,6 +84,7 @@ seriesRoutes.get("/:number", async (c) => {
     milestones: await milestonesOf(row.id),
     trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
+    itemMaps: await hasItemMaps(row.gameId),
   };
   return c.json(page);
 });

@@ -150,6 +150,7 @@ export const seriesPage = seriesBanner.extend({
   milestones: z.array(milestone),
   trainers: z.array(trainer),
   canDownload: z.boolean(),
+  itemMaps: z.boolean(),
 });
 
 export const seriesDeleted = z.object({});

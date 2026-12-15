@@ -1,4 +1,4 @@
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { readPage } from "@/components/page";
@@ -25,6 +25,7 @@ const t = messages({
   en: {
     failed: "Something went wrong",
     download: "Download",
+    items: "Items",
     trainers: "Trainers",
     upload: "Upload snapshot",
     snapshots: "Snapshots",
@@ -33,6 +34,7 @@ const t = messages({
   es: {
     failed: "Algo ha fallado",
     download: "Descargar",
+    items: "Objetos",
     trainers: "Entrenadores",
     upload: "Subir captura",
     snapshots: "Capturas",
@@ -139,6 +141,12 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
                 <PixelIcon name="download" className="size-4" />
                 {t.download}
               </button>
+            )}
+            {series.itemMaps && (
+              <Link to="/series/$number/items" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>
+                <PixelIcon name="ball" className="size-4" />
+                {t.items}
+              </Link>
             )}
           </div>
         )}

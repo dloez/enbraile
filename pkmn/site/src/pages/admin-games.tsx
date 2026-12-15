@@ -27,6 +27,7 @@ const t = messages({
     series: (numbers: number[]) => `Series ${numbers.join(", ")}`,
     noSeries: "No series",
     itemIcons: "Item icons",
+    itemSpots: "Items on maps",
     noneFound: "None found",
     noZip: "No zip yet. A series can't start on this game until it has one.",
     uploading: (file: string) => `Uploading ${file}`,
@@ -66,6 +67,7 @@ const t = messages({
     series: (numbers: number[]) => `${numbers.length === 1 ? "Serie" : "Series"} ${numbers.join(", ")}`,
     noSeries: "Ninguna serie",
     itemIcons: "Iconos de objetos",
+    itemSpots: "Objetos en mapas",
     noneFound: "No se encontró ninguno",
     noZip: "Aún sin zip. Ninguna serie puede empezar con este juego hasta que tenga uno.",
     uploading: (file: string) => `Subiendo ${file}`,
@@ -246,6 +248,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           <Fact label={t.uploaded} value={joinedOn(current.uploadedAt)} />
           <Fact label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
           <Fact label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
+          <Fact label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
         </div>
       ) : (
         !uploading && (

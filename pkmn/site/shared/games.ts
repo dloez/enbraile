@@ -79,6 +79,7 @@ export const game = z.object({
   uploadedAt: z.string().nullable(),
   baseBuild: z.string().nullable(),
   itemIcons: z.int().nullable(),
+  itemSpots: z.int().nullable(),
   costs: gameCosts,
   release: gameRelease.nullable(),
 });

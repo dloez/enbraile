@@ -1,0 +1,1 @@
+ALTER TABLE `game` ADD `item_maps` text;

@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { MOVE_RULES, type MoveRule } from "../shared/pool";
@@ -128,6 +128,22 @@ const searchRoute = createRoute({
     prefetch(`/series/${encodeURIComponent(params.number)}/search`);
   },
   component: searchPage.Page,
+});
+
+export type MapItemsSearch = { map?: number };
+
+const mapItemsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/series/$number/items",
+  validateSearch: (search: Record<string, unknown>): MapItemsSearch => {
+    const map = Number(search.map);
+    return Number.isInteger(map) && map > 0 ? { map } : {};
+  },
+  loader: ({ params }) => {
+    mapItemsPage.load();
+    prefetch(`/series/${encodeURIComponent(params.number)}/items`);
+  },
+  component: mapItemsPage.Page,
 });
 
 export type TeamsSearch = { player?: string; series?: number; kind?: TeamKind; state?: TeamState };
@@ -259,6 +275,7 @@ const routeTree = rootRoute.addChildren([
   playerSeriesRoute,
   pcRoute,
   searchRoute,
+  mapItemsRoute,
   quizRoute,
   teamsRoute,
   teamRoute,

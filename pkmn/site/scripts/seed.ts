@@ -5,12 +5,13 @@ import { Dex } from "@pkmn/dex";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { client, db, write } from "../api/_lib/db.js";
 import { readSave } from "../api/_lib/export/export.js";
-import { RubyObject } from "../api/_lib/export/marshal.js";
+import { MarshalWriter, RubyObject } from "../api/_lib/export/marshal.js";
 import { saveSlots } from "../api/_lib/export/save-zip.js";
 import { readEntry, zipEntries } from "../api/_lib/export/zip.js";
 import { abortUpload, completeUpload, partUrl, putObject, startUpload } from "../api/_lib/files.js";
 import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
+import { refreshItemMaps } from "../api/_lib/map-items.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { cup, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
@@ -177,6 +178,41 @@ async function standInFiles(): Promise<{ name: string; data: Buffer }[]> {
   return files;
 }
 
+function rubyObject(cls: string, ivars: Record<string, unknown>): RubyObject {
+  const object = new RubyObject(cls);
+  for (const [name, value] of Object.entries(ivars)) object.ivars.set(`@${name}`, value);
+  return object;
+}
+
+function standInEvent(id: number, x: number, y: number, sprite: string, script: string, trigger = 0): RubyObject {
+  const list = [
+    rubyObject("RPG::EventCommand", { code: 355, indent: 0, parameters: [script] }),
+    rubyObject("RPG::EventCommand", { code: 0, indent: 0, parameters: [] }),
+  ];
+  const graphic = rubyObject("RPG::Event::Page::Graphic", { character_name: sprite });
+  return rubyObject("RPG::Event", { id, name: `EV${String(id).padStart(3, "0")}`, x, y, pages: [rubyObject("RPG::Event::Page", { graphic, trigger, list })] });
+}
+
+function standInMap(width: number, height: number, events: RubyObject[]): Buffer {
+  const map = rubyObject("RPG::Map", { width, height, events: new Map(events.map((event) => [event.get("id"), event])) });
+  return Buffer.from(new MarshalWriter().dump(map));
+}
+
+function standInMaps(folder: string): { name: string; data: Buffer }[] {
+  const infos = new Map([
+    [1, rubyObject("RPG::MapInfo", { name: "Pueblo Lienzo", parent_id: 0 })],
+    [2, rubyObject("RPG::MapInfo", { name: "Casa", parent_id: 1 })],
+    [3, rubyObject("RPG::MapInfo", { name: "Ruta 1", parent_id: 0 })],
+  ]);
+  const ball = (id: number, x: number, y: number) => standInEvent(id, x, y, "objeto", "Kernel.pbItemBall(PBItems::POTION)");
+  return [
+    { name: `${folder}/Data/MapInfos.rxdata`, data: Buffer.from(new MarshalWriter().dump(infos)) },
+    { name: `${folder}/Data/Map001.rxdata`, data: standInMap(40, 30, [ball(1, 4, 5), standInEvent(2, 20, 12, "objetoMT", "Kernel.pbItemBall(PBItems::TM17)"), standInEvent(3, 30, 25, "", "Kernel.pbItemBall(PBItems::PEARL)")]) },
+    { name: `${folder}/Data/Map002.rxdata`, data: standInMap(12, 10, [standInEvent(1, 6, 3, "megapiedra", "Kernel.pbItemBall(PBItems::PIDGEOTITA)"), standInEvent(2, 2, 2, "anciano", "Kernel.pbItemBall(PBItems::SOOTHEBELL)")]) },
+    { name: `${folder}/Data/Map003.rxdata`, data: standInMap(20, 50, [ball(1, 3, 40), ball(2, 15, 9), standInEvent(3, 10, 20, "", "Kernel.pbItemBall(PBItems::REPEL)", 1)]) },
+  ];
+}
+
 function standInZip(files: { name: string; data: Buffer }[]): Uint8Array {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
@@ -260,6 +296,7 @@ async function seedTheZGame(): Promise<string | null> {
   const base = standInZip([
     { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
     { name: `${seedZGame.folder}/mkxp.json`, data: Buffer.from("{}\n") },
+    ...standInMaps(seedZGame.folder),
   ]);
   await uploadZip(baseKey, base);
   const settings = Buffer.from(`${JSON.stringify(settingsFileOf(1, DEFAULT_SETTINGS), null, 2)}\n`);
@@ -293,6 +330,7 @@ async function seedTheZGame(): Promise<string | null> {
     releaseUploadedAt: now,
     releaseManifest: manifest,
   });
+  await refreshItemMaps(id, baseKey, seedZGame.build);
   return `the game ${seedZGame.name} with a stand-in base of build ${seedZGame.build} and a stand-in package release over it`;
 }
 

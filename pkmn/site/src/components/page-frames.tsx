@@ -156,6 +156,19 @@ export function PcFrame() {
   );
 }
 
+export function MapItemsFrame() {
+  return (
+    <main className={cn(toolPage, "gap-4 pt-5 pb-10 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
+      <Placeholder className="h-23 w-full max-w-74 rounded-xl" />
+      <Placeholder className="h-11 w-full max-w-160 rounded-lg" />
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-6">
+        <Placeholder className="h-80 rounded-2xl lg:h-auto lg:w-80" />
+        <Placeholder className="min-h-120 flex-1 rounded-2xl" />
+      </div>
+    </main>
+  );
+}
+
 export function TeamsFrame() {
   return (
     <main className={cn(toolPage, "gap-5 pt-5.5 pb-8 sm:gap-6 sm:pt-6")}>

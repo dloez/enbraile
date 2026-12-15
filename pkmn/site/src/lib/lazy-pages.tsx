@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { AdminDeathsFrame, AdminGameFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesListFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
+import { AdminDeathsFrame, AdminGameFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MapItemsFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesListFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
 
 function lazyPage(load: () => Promise<ComponentType>, Frame: ComponentType) {
   let loaded: ComponentType | null = null;
@@ -28,6 +28,7 @@ function QuizShell() {
 
 export const quizPage = lazyPage(() => import("@/pages/quiz").then((m) => m.QuizPage), QuizShell);
 export const searchPage = lazyPage(() => import("@/pages/search").then((m) => m.SearchPage), PcFrame);
+export const mapItemsPage = lazyPage(() => import("@/pages/map-items").then((m) => m.MapItemsPage), MapItemsFrame);
 export const teamsPage = lazyPage(() => import("@/pages/teams").then((m) => m.TeamsPage), TeamsFrame);
 export const teamPage = lazyPage(() => import("@/pages/team").then((m) => m.TeamBuilderPage), TeamFrame);
 export const adminHomePage = lazyPage(() => import("@/pages/admin").then((m) => m.AdminPage), AdminHomeFrame);
