@@ -4,7 +4,7 @@ import { prefetch } from "@/lib/api";
 import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
-import { MOVE_RULES, type MoveRule } from "../shared/pool";
+import { BOX_RULES, type BoxRule } from "../shared/pool";
 import type { TeamKind, TeamState } from "../shared/team";
 import { AdminMcpPage, validateMcpSearch } from "@/pages/admin-mcp";
 
@@ -100,7 +100,7 @@ const pcRoute = createRoute({
   component: pcPage.Page,
 });
 
-export type SearchSearch = { ability?: string; move?: string; learns?: MoveRule };
+export type SearchSearch = { ability?: string; move?: string; learns?: BoxRule };
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
 
@@ -120,7 +120,7 @@ const searchRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): SearchSearch => {
     const ability = text(search.ability);
     const move = text(search.move);
-    const learns = move ? MOVE_RULES.find((rule) => rule === search.learns) : undefined;
+    const learns = move ? BOX_RULES.find((rule) => rule === search.learns) : undefined;
     return { ...(ability && { ability }), ...(move && { move }), ...(learns && { learns }) };
   },
   loader: ({ params }) => {

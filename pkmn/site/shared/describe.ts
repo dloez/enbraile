@@ -159,6 +159,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     buildHidden,
     personalId: p.personalId ?? null,
     forbidden: isForbidden(entry),
+    levelCap: null,
   };
 }
 

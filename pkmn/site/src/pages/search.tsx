@@ -13,8 +13,8 @@ import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { searchPage, type SearchPage as Page, type SearchHolder, type SearchTrainer } from "../../shared/search";
-import { unpackPc, type BagTm, type Mon } from "../../shared/mon";
-import type { MoveRule } from "../../shared/pool";
+import { unpackPc, upToCap, type BagTm, type Mon } from "../../shared/mon";
+import type { BoxRule } from "../../shared/pool";
 import type { BoxMon, MoveFilter } from "@/components/pc/pc-box";
 import { localizePc, localizeSearch } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
@@ -55,7 +55,7 @@ type SeriesMon = Omit<SearchHolder, "moves"> & BoxMon & { fainted: boolean; own:
 
 type Held = { mons: Mon[]; tms: BagTm[]; gaps: ExportGap[] };
 
-function clean(search: { ability?: string; move?: string; learns?: MoveRule }) {
+function clean(search: { ability?: string; move?: string; learns?: BoxRule }) {
   return {
     ...(search.ability ? { ability: search.ability } : {}),
     ...(search.move ? { move: search.move } : {}),
@@ -107,14 +107,19 @@ export function SearchPage() {
     let at = 0;
     const named = (ids: readonly string[]) => ids.map((id) => ({ id, name: page.moves[id] ?? id }));
     return trainers.flatMap((t) =>
-      t.mons.map(({ moves, ...m }) => ({
-        ...m,
-        learnable: moves && { current: named(moves.current), relearner: named(moves.relearner), tms: named(moves.tms), levels: moves.levels },
-        index: at++,
-        own: m.index,
-        fainted: false,
-        trainer: t,
-      })),
+      t.mons.map(({ moves, ...m }) =>
+        upToCap(
+          {
+            ...m,
+            learnable: moves && { current: named(moves.current), relearner: named(moves.relearner), tms: named(moves.tms), levels: moves.levels },
+            index: at++,
+            own: m.index,
+            fainted: false,
+            trainer: t,
+          },
+          t.levelCap,
+        ),
+      ),
     );
   }, [page, you]);
 
@@ -134,7 +139,7 @@ export function SearchPage() {
       (next) => {
         if (!live || !next.pc) return;
         const pc = localizePc(next.pc);
-        setHeld((now) => ({ ...now, [id]: { mons: unpackPc(pc), tms: pc.tms, gaps: next.missing?.missing ?? [] } }));
+        setHeld((now) => ({ ...now, [id]: { mons: unpackPc(pc).map((mon) => upToCap(mon, next.levelCap)), tms: pc.tms, gaps: next.missing?.missing ?? [] } }));
       },
       () => undefined,
     );
@@ -155,7 +160,7 @@ export function SearchPage() {
   if (!page) return <PcFrame />;
 
   const series = page.series.number;
-  const go = (next: { ability?: string; move?: string; learns?: MoveRule }) =>
+  const go = (next: { ability?: string; move?: string; learns?: BoxRule }) =>
     void navigate({ to: FROM, params: { number }, search: (now) => clean({ ...now, ...next }), replace: true });
   const moveFilter: MoveFilter = { move: move ?? "", rule: learns ?? "any" };
   const footer = selected && (

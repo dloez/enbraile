@@ -19,5 +19,5 @@ export function seriesPool(tx: Reader, seriesId: string): TeamPool {
     .orderBy(desc(seriesSettings.version))
     .limit(1)
     .get();
-  return seriesPoolOf({ gen: row.showdown.gen, gameGen: buildGen(row.baseBuild ?? null), catchMax: held?.settings.catchMax ?? null });
+  return seriesPoolOf({ gen: row.showdown.gen, gameGen: buildGen(row.baseBuild ?? null), catchMax: held?.settings.catchMax ?? null, capped: held !== undefined });
 }

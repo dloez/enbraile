@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { type AdminSettings, changedKeys, type HeldSettings, orderedSettings, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
+import { type AdminSettings, changedKeys, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
@@ -33,6 +33,18 @@ export async function heldOf(seriesId: string): Promise<HeldSettings | null> {
     .orderBy(desc(seriesSettings.version))
     .limit(1);
   return row ? { version: row.version, settings: orderedSettings(row.settings) } : null;
+}
+
+export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: string, badges: readonly boolean[]) => LevelCap | null> {
+  const caps = new Map<string, (number | null)[]>();
+  for (const id of new Set(seriesIds)) {
+    const held = await heldOf(id);
+    if (held) caps.set(id, held.settings.levelCaps);
+  }
+  return (seriesId, badges) => {
+    const held = caps.get(seriesId);
+    return held ? levelCapOf(held, badges) : null;
+  };
 }
 
 async function adminViewOf(seriesId: string): Promise<AdminSettings> {

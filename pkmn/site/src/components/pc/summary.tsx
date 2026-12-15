@@ -45,6 +45,7 @@ const t = messages({
     pow: "Pow",
     acc: "Acc",
     noLevels: "No move levels in this snapshot: upload its save again to see them",
+    upToCap: (level: number, gym: number) => `Moves up to level ${level}, Gym ${gym}'s cap`,
     noTmRolls: "No TM rolls in this export: TMs the game has not rolled for it yet are missing",
     selectedMove: "Selected move",
     power: "Power",
@@ -90,6 +91,7 @@ const t = messages({
     pow: "Pot",
     acc: "Prec",
     noLevels: "No hay niveles de movimientos en esta captura: vuelve a subir su partida para verlos",
+    upToCap: (level: number, gym: number) => `Movimientos hasta el nivel ${level}, el límite del gimnasio ${gym}`,
     noTmRolls: "No hay tiradas de MT en esta exportación: faltan las MT que el juego aún no le ha tirado",
     selectedMove: "Movimiento elegido",
     power: "Potencia",
@@ -540,6 +542,7 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
   return (
     <>
       <div className="-mr-3.5 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
+        {mon.levelCap && <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.upToCap(mon.levelCap.level, mon.levelCap.gym)}</p>}
         {(knownRows.length > 0 || !mon.buildHidden) && (
           <section aria-labelledby="sum-moves" className="flex flex-col gap-1">
             <div className={cn(headClass, moveGrid)}>

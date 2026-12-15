@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { named } from "./mon.js";
+import { levelCap } from "./series-settings.js";
 
 export const searchHolder = z.object({
   index: z.int(),
@@ -21,6 +22,7 @@ export const searchTrainer = z.object({
   player: z.object({ id: z.string(), name: z.string() }),
   milestone: z.string(),
   snapshot: z.string(),
+  levelCap: levelCap.nullable(),
   mons: z.array(searchHolder),
 });
 

@@ -16,6 +16,7 @@ export function asSet(mon: Mon, member: Member, rule: MoveRule): Mon {
     ...mon,
     abilities,
     defenses: defensesOf(mon.types, abilities),
+    levelCap: rule === "cap" ? mon.levelCap : null,
     learnable: mon.learnable ? { ...allowedMoves(mon, rule)!, current } : { current, relearner: [], tms: [], levels: null },
   };
 }

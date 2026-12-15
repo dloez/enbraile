@@ -2,6 +2,7 @@ import * as z from "zod";
 import { gameCosts } from "./games.js";
 import { freePool, teamPool } from "./pool.js";
 import { exportReport, snapshotSchema } from "./snapshot.js";
+import { levelCap } from "./series-settings.js";
 
 export const TEAM_SIZE = 6;
 
@@ -159,6 +160,7 @@ export const teamSource = teamSourceRow.extend({
   fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),
   buildsShown: z.array(z.int()).nullable(),
+  levelCap: levelCap.nullable(),
 });
 
 export const teamPage = z.object({

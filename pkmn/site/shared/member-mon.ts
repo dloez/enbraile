@@ -32,7 +32,7 @@ function mintsOf(source: TeamSource): Map<string, number> {
 export function stockOf(source: TeamSource): Stock {
   return {
     sheet: source.snapshot,
-    mons: source.snapshot.pokemon.map((p, index) => describePokemon(p, index, false, source.spreadHidden, source.buildsShown !== null && !source.buildsShown.includes(index))),
+    mons: source.snapshot.pokemon.map((p, index) => ({ ...describePokemon(p, index, false, source.spreadHidden, source.buildsShown !== null && !source.buildsShown.includes(index)), levelCap: source.levelCap })),
     money: source.snapshot.trainer.money,
     mints: mintsOf(source),
     costs: source.costs ?? DEFAULT_COSTS,

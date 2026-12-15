@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { pcView } from "./mon.js";
 import { exportReport } from "./snapshot.js";
+import { levelCap } from "./series-settings.js";
 
 export const pcMilestone = z.object({ name: z.string(), taken: z.boolean() });
 
@@ -13,6 +14,7 @@ export const pcPage = z.object({
   snapshotId: z.string().nullable(),
   pc: pcView.nullable(),
   missing: exportReport.nullable(),
+  levelCap: levelCap.nullable(),
 });
 
 export type PcPage = z.infer<typeof pcPage>;

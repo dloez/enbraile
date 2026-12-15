@@ -12,7 +12,7 @@ import { findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, play
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
-import { heldOf, rewardItemsOf } from "./settings.js";
+import { capsOf, heldOf, rewardItemsOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
@@ -140,6 +140,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   const data = live ? snapshotOfState(state.state) : held?.data;
   const pockets = fightPocketsOf((await gameOf(row))?.baseBuild ?? null);
   const shown = seesSpreads(reader, playerId);
+  const capOf = await capsOf([row.id]);
   const page: PcPage = {
     player,
     series: { number: row.number, name: row.name, gameId: row.gameId },
@@ -149,6 +150,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     snapshotId: held ? (chosen?.snapshotId ?? null) : null,
     pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutBuild(withoutSpreads(data)), pockets, !shown, !shown) : null,
     missing: held?.missing ?? null,
+    levelCap: data ? capOf(row.id, data.trainer.badges) : null,
   };
   return c.json(page);
 });
@@ -176,17 +178,19 @@ seriesRoutes.get("/:number/search", async (c) => {
   const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
   const boxes = latest.size
     ? await db
-        .select({ id: snapshot.id, pokemon: documentPart<Snapshot["pokemon"]>("$.pokemon") })
+        .select({ id: snapshot.id, pokemon: documentPart<Snapshot["pokemon"]>("$.pokemon"), badges: documentPart<Snapshot["trainer"]["badges"]>("$.trainer.badges") })
         .from(snapshot)
         .where(inArray(snapshot.id, [...latest.values()].map((t) => t.snapshotId)))
     : [];
   const pokemonOf = (id: string) => boxes.find((box) => box.id === id)?.pokemon ?? [];
+  const capOf = await capsOf([row.id]);
+  const badgesOf = (id: string) => boxes.find((box) => box.id === id)?.badges ?? [];
   const { describeHolders } = await import("../../shared/describe.js");
   const moves: Record<string, string> = {};
   const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
     moves,
-    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, mons: describeHolders(seesSpreads(reader, t.player.id) ? pokemonOf(t.snapshotId) : pokemonOf(t.snapshotId).map(unbuilt), moves) })),
+    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, levelCap: capOf(row.id, badgesOf(t.snapshotId)), mons: describeHolders(seesSpreads(reader, t.player.id) ? pokemonOf(t.snapshotId) : pokemonOf(t.snapshotId).map(unbuilt), moves) })),
   };
   return c.json(page);
 });

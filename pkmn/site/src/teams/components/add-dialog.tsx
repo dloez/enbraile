@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Bookmark, X } from "lucide-react";
 import { Toggle } from "@/components/controls";
 import { SetEntries, type SetEntry } from "@/teams/components/set-entries";
@@ -19,7 +19,7 @@ import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
 import { pokemonKey, withForbidden } from "../../../shared/tags";
 import type { SavedSet } from "../../../shared/set";
-import { allowedMoves, displayName, type BagTm, type Mon } from "../../../shared/mon";
+import { allowedMoves, displayName, upToCap, type BagTm, type Mon } from "../../../shared/mon";
 import { memberMon } from "@/teams/dex";
 import { ownOf, type FreeMember, type Slots, type Stocks } from "@/teams/team";
 import { boxKey, CompareStatsButton, slotKey } from "@/teams/components/stats-compare-button";
@@ -92,6 +92,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
   const free = tab?.id === ANY;
   const source = free ? undefined : sources.find((s) => s.id === tab?.id);
   const mons = source?.mons ?? [];
+  const boxMons = useMemo(() => (pool.moves === "cap" ? (source?.mons ?? []).map((m) => upToCap(m, m.levelCap)) : (source?.mons ?? [])), [source, pool.moves]);
   const sheet = source?.sheet;
   const gaps = source?.gaps ?? [];
   const taken = new Set(
@@ -119,7 +120,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, sets);
   const listed = onlySets && mon ? (entries.find((entry) => entry.mon.index === mon.index)?.set ?? null) : null;
   const set = mon && setKey ? choice.of(setKey, mon.species.id, listed ?? matchOf(mon)?.set ?? null) : null;
-  const shown = mon && previewSet({ ...mon, learnable: allowedMoves(mon, pool.moves) }, set);
+  const shown = mon && previewSet({ ...mon, levelCap: pool.moves === "cap" ? mon.levelCap : null, learnable: allowedMoves(mon, pool.moves) }, set);
   const top =
     mon && setKey ? (
       <>
@@ -249,7 +250,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
               ) : (
                 <PcBox
                   key={source?.id}
-                  mons={mons}
+                  mons={boxMons}
                   selected={selected}
                   onPick={setPicked}
                   taken={taken}

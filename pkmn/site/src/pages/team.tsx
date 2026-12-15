@@ -744,7 +744,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               <PopoverContent align="end" sideOffset={8} aria-label={t.settings} className="w-auto items-end gap-2.5 p-3">
                 {page.mine && hasToggle(teamKind(page), page.lockedAt !== null) && <SeenSwitch hidden={hidden} onHidden={chooseHidden} />}
                 {!fixed && <SizeSwitch size={size} least={lastFilled(slots)} onSize={(next) => save(resized(slots, next))} />}
-                <MovesSwitch rule={pool.moves} onRule={(moves) => choosePool({ ...pool, moves })} />
+                <MovesSwitch rule={pool.moves} capped={sources.some((s) => s.levelCap !== null)} onRule={(moves) => choosePool({ ...pool, moves })} />
               </PopoverContent>
             </Popover>
           )}
@@ -1105,15 +1105,16 @@ function SizeSwitch({ size, least, onSize }: { size: number; least: number; onSi
   );
 }
 
-function MovesSwitch({ rule, onRule }: { rule: MoveRule; onRule: (rule: MoveRule) => void }) {
+function MovesSwitch({ rule, capped, onRule }: { rule: MoveRule; capped: boolean; onRule: (rule: MoveRule) => void }) {
   const wide = useMediaQuery("(min-width: 40rem)");
+  const rules = MOVE_RULES.filter((r) => r !== "cap" || capped || rule === "cap");
   if (!wide) {
     return (
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="pl-1 font-heading text-xl text-muted-foreground">
           {t.moves}
         </span>
-        <SelectField label={t.moves} value={rule} options={MOVE_RULES.map((r) => ({ value: r, label: MOVE_RULE_LABELS[r] }))} onChange={(next) => onRule(next as MoveRule)} />
+        <SelectField label={t.moves} value={rule} options={rules.map((r) => ({ value: r, label: MOVE_RULE_LABELS[r] }))} onChange={(next) => onRule(next as MoveRule)} />
       </div>
     );
   }
@@ -1122,7 +1123,7 @@ function MovesSwitch({ rule, onRule }: { rule: MoveRule; onRule: (rule: MoveRule
       <span aria-hidden="true" className="pr-1.5 pl-2 font-heading text-xl text-muted-foreground">
         {t.moves}
       </span>
-      {MOVE_RULES.map((r) => (
+      {rules.map((r) => (
         <button
           key={r}
           type="button"

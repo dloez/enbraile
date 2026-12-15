@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { messages } from "./i18n.js";
 import type { MoveRule } from "./pool.js";
+import { levelCap, type LevelCap } from "./series-settings.js";
 
 export const STATS = ["hp", "atk", "def", "spa", "spd", "spe"] as const;
 
@@ -105,6 +106,7 @@ const monFields = {
   buildHidden: z.boolean(),
   personalId: z.int().nullable(),
   forbidden: z.boolean(),
+  levelCap: levelCap.nullable(),
 };
 
 export const mon = z.object({ ...monFields, learnable: learnable.nullable() });
@@ -192,17 +194,23 @@ export function tmLabels(tms: readonly { item: string; move: string }[]): Map<st
 
 type LearnLists = { current: readonly { id: string }[]; relearner: readonly { id: string }[]; tms: readonly { id: string }[]; levels: Record<string, number> | null };
 
-export function allowedMoves<L extends LearnLists>(mon: { level: number | null; learnable: L | null }, rule: MoveRule): L | null {
+type Learner<L> = { level: number | null; learnable: L | null; levelCap?: LevelCap | null };
+
+export function allowedMoves<L extends LearnLists>(mon: Learner<L>, rule: MoveRule): L | null {
   const l = mon.learnable;
   if (!l) return null;
   if (rule === "known") return { ...l, relearner: [], tms: [] };
-  const cap = rule === "level" ? mon.level : rule === "fifty" ? 50 : null;
+  const cap = rule === "level" ? mon.level : rule === "fifty" ? 50 : rule === "cap" ? (mon.levelCap?.level ?? null) : null;
   if (cap === null || !l.levels) return l;
   const levels = l.levels;
   return { ...l, relearner: l.relearner.filter((m) => levels[m.id] === undefined || levels[m.id] <= cap) };
 }
 
-export function canLearn(mon: { level: number | null; learnable: LearnLists | null }, move: string, rule: MoveRule): Learn | null {
+export function upToCap<L extends LearnLists, M extends Learner<L>>(mon: M, levelCap: LevelCap | null): M {
+  return levelCap ? { ...mon, levelCap, learnable: allowedMoves({ ...mon, levelCap }, "cap") } : mon;
+}
+
+export function canLearn(mon: Learner<LearnLists>, move: string, rule: MoveRule): Learn | null {
   const l = allowedMoves(mon, rule);
   if (!l) return null;
   return [l.current, l.relearner, l.tms].some((list) => list.some((m) => m.id === move)) ? "yes" : "no";

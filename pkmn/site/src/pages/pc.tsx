@@ -17,7 +17,7 @@ import { previewSet, useSavedSets } from "@/teams/sets";
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
 import { pokemonKey } from "../../shared/tags";
-import { unpackPc, type Mon } from "../../shared/mon";
+import { unpackPc, upToCap, type Mon } from "../../shared/mon";
 import { localizePc } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
 import { type PcPage as Pc, pcPage } from "../../shared/pc";
@@ -73,7 +73,7 @@ export function PcPage() {
   const choice = useSetChoice(seriesSets);
   const tags = useTags(data?.user !== undefined);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
-  const mons = useMemo(() => (page?.pc ? unpackPc(page.pc) : null), [page]);
+  const mons = useMemo(() => (page?.pc ? unpackPc(page.pc).map((mon) => upToCap(mon, page.levelCap)) : null), [page]);
 
   useEffect(() => {
     let live = true;

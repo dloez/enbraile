@@ -4,7 +4,7 @@ import { type ShowdownGen } from "./showdown.js";
 
 const t = messages({
   en: {
-    rules: { known: "Known", level: "Its level", fifty: "Lv 50", any: "Any level" },
+    rules: { known: "Known", level: "Its level", fifty: "Lv 50", cap: "Gym cap", any: "Any level" },
     gen: (n: number) => `Gen ${n}`,
     species: (n: number) => `species ≤ Gen ${n}`,
     moves: (n: number) => `moves ≤ Gen ${n}`,
@@ -17,7 +17,7 @@ const t = messages({
     levelUpOnly: "level-up moves only",
   },
   es: {
-    rules: { known: "Conocidos", level: "Su nivel", fifty: "Nv. 50", any: "Cualquier nivel" },
+    rules: { known: "Conocidos", level: "Su nivel", fifty: "Nv. 50", cap: "Límite del gimnasio", any: "Cualquier nivel" },
     gen: (n: number) => `Gen ${n}`,
     species: (n: number) => `especies ≤ Gen ${n}`,
     moves: (n: number) => `movimientos ≤ Gen ${n}`,
@@ -41,9 +41,13 @@ const poolGen = z.literal(POOL_GENS);
 
 export type PoolGen = (typeof POOL_GENS)[number];
 
-export const MOVE_RULES = ["known", "level", "fifty", "any"] as const;
+export const MOVE_RULES = ["known", "level", "fifty", "cap", "any"] as const;
 
 export type MoveRule = (typeof MOVE_RULES)[number];
+
+export const BOX_RULES = ["known", "level", "fifty", "any"] as const satisfies readonly MoveRule[];
+
+export type BoxRule = (typeof BOX_RULES)[number];
 
 export const MOVE_RULE_LABELS: Record<MoveRule, string> = t.rules;
 
@@ -62,12 +66,12 @@ export type TeamPool = z.infer<typeof teamPool>;
 
 export const DEFAULT_POOL: TeamPool = { gen: 9, speciesGen: 5, movesGen: 5, noLegendary: false, noMythical: false, fullyEvolved: true, maxBst: MAX_BST, moves: "any" };
 
-export type PoolSources = { gen: ShowdownGen; gameGen: PoolGen | null; catchMax: number | null };
+export type PoolSources = { gen: ShowdownGen; gameGen: PoolGen | null; catchMax: number | null; capped: boolean };
 
-export function seriesPoolOf({ gen, gameGen, catchMax }: PoolSources): TeamPool {
+export function seriesPoolOf({ gen, gameGen, catchMax, capped }: PoolSources): TeamPool {
   const upTo = Math.min(gameGen ?? gen, gen) as PoolGen;
   const maxBst = Math.min(Math.max(catchMax ?? MAX_BST, MIN_BST), MAX_BST);
-  return { gen, speciesGen: upTo, movesGen: upTo, noLegendary: false, noMythical: false, fullyEvolved: true, maxBst, moves: "any" };
+  return { gen, speciesGen: upTo, movesGen: upTo, noLegendary: false, noMythical: false, fullyEvolved: true, maxBst, moves: capped ? "cap" : "any" };
 }
 
 export const freePool = z.object({

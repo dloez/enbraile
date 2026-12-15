@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { typeLabel } from "../../../shared/dex-text";
 import { messages } from "../../../shared/i18n";
 import { canLearn, displayName, TYPES, type Ability, type BagItem, type BagTm, type Mon } from "../../../shared/mon";
-import { MOVE_RULE_LABELS, MOVE_RULES, type MoveRule } from "../../../shared/pool";
+import { BOX_RULES, MOVE_RULE_LABELS, type BoxRule } from "../../../shared/pool";
 import type { ExportGap } from "../../../shared/snapshot";
 
 const t = messages({
@@ -79,7 +79,7 @@ export type BoxMon = Pick<Mon, "index" | "species" | "nickname" | "level" | "shi
   learnable: { current: readonly MoveName[]; relearner: readonly MoveName[]; tms: readonly MoveName[]; levels: Record<string, number> | null } | null;
 };
 
-export type MoveFilter = { move: string; rule: MoveRule };
+export type MoveFilter = { move: string; rule: BoxRule };
 
 function matches(mon: BoxMon, query: string, type: string, ability: string, inUse: boolean, move: MoveFilter): boolean {
   const q = query.trim().toLowerCase();
@@ -284,8 +284,8 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
           <SelectField
             label={t.learns}
             value={move.rule}
-            onChange={(next) => chooseMove({ ...move, rule: next as MoveRule })}
-            options={MOVE_RULES.map((rule) => ({ value: rule, label: MOVE_RULE_LABELS[rule] }))}
+            onChange={(next) => chooseMove({ ...move, rule: next as BoxRule })}
+            options={BOX_RULES.map((rule) => ({ value: rule, label: MOVE_RULE_LABELS[rule] }))}
           />
         )}
         {filters}

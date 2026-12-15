@@ -104,6 +104,7 @@ Battles among the players: the group's league, during the story.
 - **A player who joins mid-league plays from the next round drawn,** with no catch-up matches.
 - **Doubles, Bo3, open sheet, on the group's Showdown,** in series 2's own format: Gen 7 doubles, Level 50, Species Clause, Sleep Clause, OHKO Clause, Evasion Moves Clause, no Z-Crystals, no Item Clause. _The format is provisional until Pokémon Z is checked._
 - **The PC freezes when the round's gym is beaten.** Knowing their rival, each player picks six from the living Pokémon in it, at most 2 of 550–600; the six stay the same through the Bo3, and each game the player brings four.
+- **Level-up moves only up to the level cap of the gym the player is heading to** when the PC froze, plus the moves a Pokémon knows and the TMs in the bag; the team builder offers only those.
 - **The two players may agree to change their match's rules.**
 - **Points come from the points formula** ([Points](#points)).
 
@@ -120,7 +121,7 @@ Battles among the players: the group's league, during the story.
 - **Who:** the players still in the competition.
 - **A player's cup PC freezes when they beat the Pokémon League;** one who has not beaten it when the cup starts plays from their PC as it stands then.
 - **One six for the whole cup,** chosen from that PC, at most 2 of 550–600, locked when the cup starts and used against every opponent; four brought each game. **No bans,** for now.
-- **Any move of a Pokémon's learnset** may be used, as in series 1.
+- **Level-up moves only up to the level cap of the gym the player is heading to** when the PC froze, plus the moves a Pokémon knows and the TMs in the bag, as in the league; a PC frozen after the Pokémon League has no cap, so any move of its learnset.
 - **The bracket is series 1's** ([Series 1 Rules → Final Tournament](../../1/reference/rules.md#final-tournament)): first round seeded by points at the end of the league (1–6, 2–5, 3–4, with first and second in opposite halves), the losers' triangular, semifinals and final, every match a Bo3 in the league's format.
 - **Cup results count in the points** ([Points](#points)); the cup is not a separate title.
 

@@ -180,6 +180,17 @@ export function followsLeaders(caps: (number | null)[]): boolean {
   return caps.every((cap) => cap === null);
 }
 
+export const levelCap = z.object({ gym: z.int().min(1).max(GYMS), level: z.int().min(1) });
+
+export type LevelCap = z.infer<typeof levelCap>;
+
+export function levelCapOf(caps: readonly (number | null)[], badges: readonly boolean[]): LevelCap | null {
+  const won = badges.filter(Boolean).length;
+  if (badges.length === 0 || won >= caps.length) return null;
+  const level = caps[won] ?? LEADER_LEVELS[won];
+  return level === undefined ? null : { gym: won + 1, level };
+}
+
 export const DEFAULT_SETTINGS: SeriesSettings = {
   deathThreshold: 30,
   windows: [

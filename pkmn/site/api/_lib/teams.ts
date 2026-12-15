@@ -37,7 +37,7 @@ import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, m
 import { hiddenPairs, leagueTeam, mainRunning, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { speciesList } from "./snapshot-parts.js";
-import { heldOf } from "./settings.js";
+import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
@@ -674,6 +674,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;
   const barred = await rivalBarred(reader);
+  const capOf = await capsOf(sources.map((s) => s.seriesId));
   const cut = new Map(sources.filter((s) => !seen(s.seriesId, s.playerId, s.milestoneId)).map((s) => [s.id, membersOf(row.slots, s.id, s.data)] as const));
   const slots = cut.size === 0 ? row.slots : row.slots.map((member) => (member && !isFree(member) && cut.has(member.source) ? renumbered(member, cut.get(member.source)?.at) : member));
   const page: TeamPage = {
@@ -705,6 +706,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
         buildsShown: shown ? null : [...members],
+        levelCap: capOf(s.seriesId, s.data.trainer.badges),
       };
     }),
     homeSeries,
