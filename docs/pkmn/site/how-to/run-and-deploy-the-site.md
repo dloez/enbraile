@@ -130,6 +130,8 @@ It prints what the local run prints, the import "through the production map". It
 
 A game's item icon sheet and its item list (`game.items`, which the settings form's gym reward builder and the series page's reward names read) are built when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games)). For a zip uploaded before the sheet or the list existed (every game uploaded before 2026-12-15 has no list until this runs, so run it once on production after deploying that change; run it once more after deploying the change that gave each item its English name, the same day, since a list read before it holds only the Spanish names and the English site shows those until it runs), or to rebuild them all, run from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables set in the shell (a shell variable wins over `.env.local`):
 
+On production, use the game card's **Re-read items** ("Releer objetos") at `/admin/games`, below, which rebuilds the sheet and the list from the stored zip as an admin action; locally the same runs for every game with:
+
 ```sh
 npm run item-icons
 ```
@@ -141,7 +143,7 @@ It prints each game's icon count, or that its zip holds no item icons; the item 
 Where a game's items lie is read when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games), "Items on maps"). Read them again for every game whose zip is of a known base build after deploying the change that added the maps with wild Pokémon (2026-12-15): rows read before it lack each map's `wild`, and the items page refuses them. For a zip uploaded before that was read, such as production's Pokémon Z, or to read one again:
 
 1. Sign in as an admin and open `/admin/games` (`https://pkmn.enbraile.vip/admin/games` in production).
-2. On the game's card, press **Re-read maps** ("Releer mapas"). It is off on a game whose zip is of no known base build, which holds no items on maps.
+2. On the game's card, press **Re-read items** ("Releer objetos", "Re-read maps" until 2026-12-15, when it took on the item list and icon sheet too). It reads the items on maps again, and the item list and icon sheet. It is off on a game whose zip is of no known base build, which holds no items on maps.
 
 The card then reads "Read again: <n> items on maps" and shows the count under "Items on maps". When the read fails it says "No maps could be read from the game's zip" and the count reads "None found": the game's items page is down until a read succeeds, so press it again once the zip is readable, or upload the zip again.
 

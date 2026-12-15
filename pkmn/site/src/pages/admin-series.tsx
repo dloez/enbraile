@@ -17,10 +17,9 @@ import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
 import { blocksOf, type ReviewChange, type ReviewGroup, reviewText, SaveReview } from "@/series/save-review";
 import { changesGames, listChange, SettingsEditor, settingChanges, useSeriesItems } from "@/series/settings-editor";
-import { type AdminSettings, adminSettings, DEFAULT_SETTINGS, type SeriesSettings, seriesSettings, SITE_SETTINGS } from "../../shared/series-settings";
+import { type AdminSettings, adminSettings, type SeriesSettings, seriesSettings, SITE_SETTINGS } from "../../shared/series-settings";
 import { type Game, gameList, zBuild } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
-import { poolLabel, seriesPoolOf } from "../../shared/pool";
 import { type Player, playerList } from "../../shared/players";
 import { BATTLE_SETTINGS_TITLE, ShowdownFields, showdownSummary } from "@/series/showdown-format";
 import {
@@ -71,7 +70,6 @@ const t = messages({
     deathsOf: "Deaths, to mark one as not counting:",
     of: (picked: number, all: number) => `${picked} of ${all}`,
     nobodyAllowed: "Nobody is allowed yet",
-    pool: "New teams start with",
     fixed: "Fixed since the series started.",
     noSettings: "This series holds no settings. A series whose game the package plays holds series 2's settings from the save that gives it that game.",
     settingsComing: "Saving with this game gives the series series 2's settings, as version 1.",
@@ -153,7 +151,6 @@ const t = messages({
     deathsOf: "Muertes, para marcar una como que no cuenta:",
     of: (picked: number, all: number) => `${picked} de ${all}`,
     nobodyAllowed: "Aún no hay nadie admitido",
-    pool: "Los equipos nuevos empiezan con",
     fixed: "Fijos desde que empezó la serie.",
     noSettings: "Esta serie no tiene ajustes. Una serie cuyo juego usa el paquete tiene los ajustes de la serie 2 desde que se guarda con ese juego.",
     settingsComing: "Guardar con este juego le da a la serie los ajustes de la serie 2, como versión 1.",
@@ -345,9 +342,6 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
   const synced = series.ingestion === "automatic";
   const liveGames = running && synced;
-  const governing = editable ? (packaged ? (held.held?.settings ?? DEFAULT_SETTINGS) : null) : (held.held?.settings ?? null);
-  const catchMax = governing?.catchMax ?? null;
-  const pool = seriesPoolOf({ gen: draft.showdown.gen, gameGen: chosen?.poolGen ?? null, catchMax });
   const deletable = editable || series.hidden;
   const ready = checklist.every((item) => item.done);
 
@@ -726,10 +720,6 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                 </div>
               }
             />
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-cell pt-3">
-              <span className="text-[0.9375rem] font-bold text-white sm:text-base">{t.pool}</span>
-              <span className="font-heading text-xl text-white">{poolLabel(pool)}</span>
-            </div>
           </section>
 
           {synced && <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />}

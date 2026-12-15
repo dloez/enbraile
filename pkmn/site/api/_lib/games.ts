@@ -271,9 +271,10 @@ games.post("/:id/item-maps", async (c) => {
   const row = await findGame(c.req.param("id"));
   if (!row) return c.json({ error: t(c).noGame }, 404);
   if (!row.fileKey || !row.baseBuild) return c.json({ error: t(c).noBaseBuild }, 400);
+  const itemIcons = await refreshItemIcons(row.id, row.fileKey, row.itemIcons).catch(() => row.itemIcons);
   const itemMaps = await refreshItemMaps(row.id, row.fileKey, row.baseBuild);
   if (!itemMaps) return c.json({ error: t(c).noMaps }, 502);
-  return c.json(view({ ...row, itemMaps }));
+  return c.json(view({ ...row, itemIcons, itemMaps }));
 });
 
 games.get("/:id/download", async (c) => {
