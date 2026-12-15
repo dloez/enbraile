@@ -40,7 +40,6 @@ export const seriesShowdown: z.ZodType<SeriesShowdown> = z.object({
   brought: z.int().min(1).max(SHOWDOWN_TEAM).nullable(),
   clauses: z.record(z.enum(SHOWDOWN_CLAUSES), z.boolean()),
   gimmicks: z.record(z.enum(SHOWDOWN_GIMMICKS), z.boolean()),
-  followSeries: z.boolean(),
 }).refine((value) => value.gameType === "singles" || value.brought !== 1, { message: "A doubles battle brings at least two" });
 
 export const ingestion = z.enum(INGESTION_MODES);

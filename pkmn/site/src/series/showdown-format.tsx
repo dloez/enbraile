@@ -20,6 +20,8 @@ import {
 const t = messages({
   en: {
     title: "Cup battle settings",
+    sheets: "Team sheets",
+    sheetModes: { closed: "Closed", open: "Open" },
     generation: "Generation",
     battle: "Battle",
     gameTypes: { singles: "Singles", doubles: "Doubles" },
@@ -29,9 +31,6 @@ const t = messages({
     clauses: { species: "Species Clause", sleep: "Sleep Clause", ohko: "OHKO Clause", evasion: "Evasion Moves Clause", endless: "Endless Battle Clause" },
     gimmicks: { mega: "Mega Evolution", zMove: "Z-Moves", dynamax: "Dynamax", tera: "Terastallization" },
     allowed: { mega: "Allow Mega Evolution", zMove: "Allow Z-Moves", dynamax: "Allow Dynamax", tera: "Allow Terastallization" },
-    followSeries: "Use the game settings",
-    followNote: "Follows the series settings' Mega Evolution",
-    names: (n: number) => `In Showdown: Serie ${n} Liga, Liga abierta and Amistoso`,
     summary: (parts: string[]) => parts.join(" · "),
     level: (level: number) => `level ${level}`,
     bringing: (brought: number | null) => (brought === null ? "all brought" : `${brought} brought`),
@@ -39,6 +38,8 @@ const t = messages({
   },
   es: {
     title: "Ajustes de combate de la copa",
+    sheets: "Hojas de equipo",
+    sheetModes: { closed: "Cerradas", open: "Abiertas" },
     generation: "Generación",
     battle: "Combate",
     gameTypes: { singles: "Individual", doubles: "Dobles" },
@@ -48,9 +49,6 @@ const t = messages({
     clauses: { species: "Cláusula de especie", sleep: "Cláusula de sueño", ohko: "Cláusula de KO en un golpe", evasion: "Cláusula de evasión", endless: "Cláusula de combate infinito" },
     gimmicks: { mega: "Megaevolución", zMove: "Movimientos Z", dynamax: "Dinamax", tera: "Teracristalización" },
     allowed: { mega: "Permitir la Megaevolución", zMove: "Permitir los movimientos Z", dynamax: "Permitir el Dinamax", tera: "Permitir la Teracristalización" },
-    followSeries: "Usar los ajustes del juego",
-    followNote: "Sigue la Megaevolución de los ajustes de la serie",
-    names: (n: number) => `En Showdown: Serie ${n} Liga, Liga abierta y Amistoso`,
     summary: (parts: string[]) => parts.join(" · "),
     level: (level: number) => `nivel ${level}`,
     bringing: (brought: number | null) => (brought === null ? "se llevan todos" : `se llevan ${brought}`),
@@ -66,9 +64,11 @@ const switchClass = "flex-none data-checked:bg-green";
 
 type Brought = "all" | number;
 
+const SHEETS = ["closed", "open"] as const;
+
 const BROUGHT: readonly Brought[] = ["all", ...Array.from({ length: SHOWDOWN_TEAM }, (_, at) => at + 1)];
 
-export function showdownSummary(showdown: SeriesShowdown, megaEvolution: boolean): string {
+export function showdownSummary(showdown: SeriesShowdown): string {
   const gimmicks = SHOWDOWN_GIMMICKS.filter((gimmick) => gimmick !== "mega" && gimmickApplies(gimmick, showdown.gen) && !showdown.gimmicks[gimmick]).map((gimmick) => `−${t.gimmicks[gimmick]}`);
   return t.summary([
     `Gen ${showdown.gen}`,
@@ -76,7 +76,7 @@ export function showdownSummary(showdown: SeriesShowdown, megaEvolution: boolean
     t.bringing(showdown.brought),
     ...SHOWDOWN_CLAUSES.filter((clause) => showdown.clauses[clause]).map((clause) => t.clauses[clause]),
     ...gimmicks,
-    ...(megaBanned(showdown, megaEvolution) ? [t.megaOff] : []),
+    ...(megaBanned(showdown) ? [t.megaOff] : []),
   ]);
 }
 
@@ -93,17 +93,13 @@ function Row({ label, note, children, id, first, wrap }: { label: string; note?:
 }
 
 export function ShowdownFields({
-  seriesNumber,
   value,
-  megaEvolution,
   editable,
   level,
   onChange,
 }: {
   level: ReactNode;
-  seriesNumber: number;
   value: SeriesShowdown;
-  megaEvolution: boolean;
   editable: boolean;
   onChange: (next: SeriesShowdown) => void;
 }) {
@@ -115,11 +111,14 @@ export function ShowdownFields({
     options.map((option) => ({ value: option, label: label(option), disabled: !editable && option !== current }));
   return (
     <>
-      <Row first wrap id="showdown-gen" label={t.generation} note={t.names(seriesNumber)}>
+      <Row first wrap id="showdown-gen" label={t.generation}>
         <Segmented labelledBy="showdown-gen" options={choice(SHOWDOWN_GENS, String, value.gen)} value={value.gen} onChange={(gen) => set({ gen })} />
       </Row>
       <Row wrap id="showdown-battle" label={t.battle}>
         <Segmented labelledBy="showdown-battle" options={choice(SHOWDOWN_GAME_TYPES, (type) => t.gameTypes[type], value.gameType)} value={value.gameType} onChange={(gameType) => set({ gameType, brought: value.brought === null ? null : Math.max(value.brought, leastBrought(gameType)) })} />
+      </Row>
+      <Row wrap id="showdown-sheets" label={t.sheets}>
+        <Segmented labelledBy="showdown-sheets" options={SHEETS.map((sheet) => ({ value: sheet, label: t.sheetModes[sheet], disabled: sheet !== "open" }))} value="open" onChange={() => undefined} />
       </Row>
       <Row wrap id="showdown-brought" label={t.brought} note={t.broughtNote}>
         <Segmented
@@ -137,23 +136,11 @@ export function ShowdownFields({
           <Switch aria-labelledby={`showdown-clause-${clause}`} disabled={!editable} checked={value.clauses[clause]} onCheckedChange={(on) => setClause(clause, on)} className={switchClass} />
         </Row>
       ))}
-      {gimmicks.map((gimmick) => {
-        const following = gimmick === "mega" && value.followSeries;
-        return (
-          <Row key={gimmick} id={`showdown-gimmick-${gimmick}`} label={t.allowed[gimmick]} note={following ? t.followNote : undefined}>
-            <Switch
-              aria-labelledby={`showdown-gimmick-${gimmick}`}
-              disabled={!editable || following}
-              checked={following ? megaEvolution : value.gimmicks[gimmick]}
-              onCheckedChange={(on) => setGimmick(gimmick, on)}
-              className={switchClass}
-            />
-          </Row>
-        );
-      })}
-      <Row id="showdown-follow" label={t.followSeries}>
-        <Switch aria-labelledby="showdown-follow" disabled={!editable} checked={value.followSeries} onCheckedChange={(followSeries) => set({ followSeries })} className={switchClass} />
-      </Row>
+      {gimmicks.map((gimmick) => (
+        <Row key={gimmick} id={`showdown-gimmick-${gimmick}`} label={t.allowed[gimmick]}>
+          <Switch aria-labelledby={`showdown-gimmick-${gimmick}`} disabled={!editable} checked={value.gimmicks[gimmick]} onCheckedChange={(on) => setGimmick(gimmick, on)} className={switchClass} />
+        </Row>
+      ))}
     </>
   );
 }

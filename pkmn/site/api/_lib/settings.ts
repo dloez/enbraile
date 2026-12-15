@@ -9,7 +9,6 @@ import { readerOf } from "./reader.js";
 import type { GameItem, SeriesItems } from "../../shared/items.js";
 import { game, series, seriesSettings, user } from "./schema.js";
 import { findShown, viewer } from "./series-data.js";
-import { reloadShowdownFormats } from "./showdown-formats.js";
 
 const t = says({
   en: {
@@ -74,7 +73,7 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
   if (!input) return c.json({ error: t(c).badSettings }, 400);
   const reader = await readerOf(c.req.raw);
   const settings: SeriesSettings = orderedSettings(input.settings);
-  const changed = write((tx) => {
+  write((tx) => {
     const last = tx
       .select({ version: seriesSettings.version, settings: seriesSettings.settings })
       .from(seriesSettings)
@@ -82,14 +81,11 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
       .orderBy(desc(seriesSettings.version))
       .limit(1)
       .get();
-    const keys = changedKeys(last?.settings ?? null, settings);
-    if (last && keys.length === 0) return keys;
+    if (last && changedKeys(last.settings, settings).length === 0) return;
     tx.insert(seriesSettings)
       .values({ seriesId: row.id, version: (last?.version ?? 0) + 1, settings, changedBy: reader?.id ?? null })
       .run();
-    return keys;
   });
-  if (changed.includes("megaEvolution")) await reloadShowdownFormats();
   return c.json(await adminViewOf(row.id));
 });
 

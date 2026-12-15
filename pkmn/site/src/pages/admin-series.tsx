@@ -397,8 +397,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
       if (differs("showdown"))
         showdown.push({
           label: t.showdown,
-          was: showdownSummary(before.showdown, held.held?.settings.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution),
-          now: showdownSummary(draft.showdown, settingsDraft?.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution),
+          was: showdownSummary(before.showdown),
+          now: showdownSummary(draft.showdown),
         });
       if (differs("battleLevel")) showdown.push({ label: t.leagueLevel, was: String(before.battleLevel), now: Number.isNaN(draft.battleLevel) ? "" : String(draft.battleLevel) });
       if (showdown.length) out.push({ title: BATTLE_SETTINGS_TITLE, blocks: [{ note: notes.fixed, changes: showdown }] });
@@ -706,9 +706,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
               {BATTLE_SETTINGS_TITLE}
             </h2>
             <ShowdownFields
-              seriesNumber={series.number}
               value={draft.showdown}
-              megaEvolution={settingsDraft?.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution}
               editable={editable}
               onChange={(showdown) => change({ showdown })}
               level={

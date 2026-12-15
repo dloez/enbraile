@@ -38,7 +38,6 @@ export type SeriesShowdown = {
   brought: number | null;
   clauses: Record<ShowdownClause, boolean>;
   gimmicks: Record<ShowdownGimmick, boolean>;
-  followSeries: boolean;
 };
 
 export const DEFAULT_SHOWDOWN: SeriesShowdown = {
@@ -47,7 +46,6 @@ export const DEFAULT_SHOWDOWN: SeriesShowdown = {
   brought: null,
   clauses: { species: true, sleep: true, ohko: true, evasion: true, endless: false },
   gimmicks: { mega: true, zMove: true, dynamax: true, tera: false },
-  followSeries: true,
 };
 
 export type ShowdownMode = "open" | "closed";
@@ -66,9 +64,8 @@ const KIND_NAMES: Readonly<Record<ShowdownKind, string>> = { closed: "Liga", ope
 
 export const gimmickApplies = (gimmick: ShowdownGimmick, gen: ShowdownGen) => GIMMICK_GENS[gimmick].includes(gen);
 
-export function megaBanned(showdown: SeriesShowdown, megaEvolution: boolean): boolean {
-  if (!gimmickApplies("mega", showdown.gen)) return false;
-  return !(showdown.followSeries ? megaEvolution : showdown.gimmicks.mega);
+export function megaBanned(showdown: SeriesShowdown): boolean {
+  return gimmickApplies("mega", showdown.gen) && !showdown.gimmicks.mega;
 }
 
 export const showdownMod = (showdown: SeriesShowdown) => `gen${showdown.gen}`;
@@ -92,7 +89,7 @@ export function showdownFormatName(seriesNumber: number, showdown: SeriesShowdow
 
 export type ShowdownFormatEntry = { name: string; section: string; mod: string; gameType: ShowdownGameType; ruleset: string[]; megaBanned: boolean };
 
-export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, megaEvolution: boolean): ShowdownFormatEntry[] {
+export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown): ShowdownFormatEntry[] {
   const closed = leagueRules(showdown);
   const open = [...closed, SHOWDOWN_OPEN_RULE];
   const friendly = [...open.filter((rule) => !rule.startsWith("Picked Team Size")), `!! Max Team Size = ${SHOWDOWN_FRIENDLY_MOST}`, pickedRule(showdown.brought ?? SHOWDOWN_TEAM)];
@@ -102,7 +99,7 @@ export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, me
     mod: showdownMod(showdown),
     gameType: showdown.gameType,
     ruleset,
-    megaBanned: megaBanned(showdown, megaEvolution),
+    megaBanned: megaBanned(showdown),
   });
   return [entry("closed", closed), entry("open", open), entry("friendly", friendly)];
 }

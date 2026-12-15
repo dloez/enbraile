@@ -69,7 +69,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z: every 
 
 - **Mega Evolution is allowed (package)** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6. While the series' Mega Evolution setting is off, no Pokémon Mega Evolves in the game.
 - **One Mega Evolution per battle,** in the story and on Showdown, honoured by the players: the game does not enforce it. A team may carry several Mega Stones.
-- **On the group's Showdown, Mega Evolution follows the same setting:** while it is off, series 2's formats ban it in battle ("Mega Clause"), and the stones may still be held.
+- **On the group's Showdown, Mega Evolution is the cup battle settings' own switch,** on by default as the game's is: while it is off, series 2's formats ban it in battle ("Mega Clause"), and the stones may still be held.
 - **Mega Stones come only from finds and gym rewards,** plus **one stone of the player's choice, bought once,** when they reach the Pokémon League. No other shop sells them (package).
 - **The Mega Stones placed in the world are rolled for each new game (package):** each becomes a random stone, none twice, from every official Mega Stone Pokémon Z holds for a Gen 1–7 species that can be caught, however late that Mega was published; Pokémon Z's own Megas are left out. The prison's lent Pokémon keeps its stone ([Mega Evolution](../../../games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
 - **Trainers Mega Evolve** as Pokémon Z has them.

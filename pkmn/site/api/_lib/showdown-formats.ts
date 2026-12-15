@@ -1,26 +1,15 @@
-import { desc, eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS } from "../../shared/series-settings.js";
+import { desc } from "drizzle-orm";
 import { megaBanned, type SeriesShowdown, seriesFormats, showdownBase, showdownClauses, showdownFormatName, type ShowdownFormatEntry } from "../../shared/showdown.js";
 import type { MatchFormat } from "../../shared/league.js";
 import { db } from "./db.js";
-import { series, seriesSettings } from "./schema.js";
+import { series } from "./schema.js";
 
 const RELOAD_TIMEOUT_MS = 10 * 1000;
-
-export async function megaEvolutionOf(seriesId: string): Promise<boolean> {
-  const [held] = await db
-    .select({ settings: seriesSettings.settings })
-    .from(seriesSettings)
-    .where(eq(seriesSettings.seriesId, seriesId))
-    .orderBy(desc(seriesSettings.version))
-    .limit(1);
-  return held?.settings.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution;
-}
 
 export async function showdownFormats(): Promise<ShowdownFormatEntry[]> {
   const rows = await db.select({ id: series.id, number: series.number, showdown: series.showdown }).from(series).orderBy(desc(series.number));
   const formats: ShowdownFormatEntry[] = [];
-  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown, await megaEvolutionOf(row.id)));
+  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown));
   return formats;
 }
 
@@ -30,7 +19,7 @@ export async function matchFormatOf(row: { id: string; number: number; showdown:
     base: showdownBase(row.showdown),
     clauses: showdownClauses(row.showdown),
     brought: row.showdown.brought,
-    megaBanned: megaBanned(row.showdown, await megaEvolutionOf(row.id)),
+    megaBanned: megaBanned(row.showdown),
   };
 }
 

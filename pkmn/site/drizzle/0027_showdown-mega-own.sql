@@ -1,0 +1,2 @@
+UPDATE `series` SET `showdown` = json_remove(json_set(`showdown`, '$.gimmicks.mega', json(CASE WHEN coalesce((SELECT json_extract(`settings`, '$.megaEvolution') FROM `series_settings` WHERE `series_settings`.`series_id` = `series`.`id` ORDER BY `version` DESC LIMIT 1), 1) THEN 'true' ELSE 'false' END)), '$.followSeries') WHERE json_extract(`showdown`, '$.followSeries') = 1;--> statement-breakpoint
+UPDATE `series` SET `showdown` = json_remove(`showdown`, '$.followSeries') WHERE json_type(`showdown`, '$.followSeries') IS NOT NULL;
