@@ -1,5 +1,6 @@
 import { Dex, type StatID, type StatsTable } from "@pkmn/dex";
 import { describeItem } from "./describe.js";
+import { LEAGUE_LEVEL } from "./league.js";
 import { memberMon, type Stocks } from "./member-mon.js";
 import { currentAbility, STATS, type Mon } from "./mon.js";
 import { isFree, MAX_IV, MAX_LEVEL, type ShownMember, type ShownSlots } from "./team.js";
@@ -35,7 +36,7 @@ function nameLine(member: ShownMember, mon: Mon): string {
   return line;
 }
 
-export function showdownMember(member: ShownMember, mon: Mon): string {
+export function showdownMember(member: ShownMember, mon: Mon, level: number = LEAGUE_LEVEL): string {
   const lines = [nameLine(member, mon)];
   const abilityId = member.ability ?? currentAbility(mon);
   if (abilityId) {
@@ -46,7 +47,7 @@ export function showdownMember(member: ShownMember, mon: Mon): string {
     const evs = evLine(member.evs);
     if (evs) lines.push(evs);
   } else {
-    lines.push("Level: 50");
+    lines.push(`Level: ${level}`);
     if (mon.shiny) lines.push("Shiny: Yes");
     lines.push(LEAGUE_EVS);
   }
@@ -57,11 +58,11 @@ export function showdownMember(member: ShownMember, mon: Mon): string {
   return lines.join("\n");
 }
 
-export function showdownTeam(slots: ShownSlots, stocks: Stocks): string {
+export function showdownTeam(slots: ShownSlots, stocks: Stocks, level: number = LEAGUE_LEVEL): string {
   return slots
     .flatMap((member) => {
       const mon = memberMon(member, stocks);
-      return member && mon && mon.species.known ? [showdownMember(member, mon)] : [];
+      return member && mon && mon.species.known ? [showdownMember(member, mon, level)] : [];
     })
     .join("\n\n");
 }

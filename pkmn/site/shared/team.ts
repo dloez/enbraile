@@ -175,6 +175,8 @@ export const teamPage = z.object({
   canFix: z.boolean(),
   canRename: z.boolean(),
   calcBarred: z.boolean(),
+  battleLevel: z.int(),
+  strongLimit: z.object({ from: z.int(), upTo: z.int(), most: z.int() }).nullable(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   sources: z.array(teamSource),
   homeSeries: z.int().nullable(),

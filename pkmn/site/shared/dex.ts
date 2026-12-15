@@ -14,6 +14,13 @@ export function speciesTags(species: string): readonly string[] {
   return entry.exists ? entry.tags : [];
 }
 
+export function baseTotal(species: string): number | null {
+  const dex = dexFor(7);
+  const entry = dex.species.get(species);
+  const form = entry.exists && entry.isMega ? dex.species.get(entry.baseSpecies) : entry;
+  return form.exists ? form.bst : null;
+}
+
 export function available(entry: { exists: boolean; isNonstandard?: string | null }): boolean {
   return entry.exists && (entry.isNonstandard == null || entry.isNonstandard === "Past");
 }

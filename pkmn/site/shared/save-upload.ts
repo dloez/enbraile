@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { uploadDone } from "./games.js";
-import type { MilestoneMark } from "./series.js";
+import { isGym, type MilestoneMark } from "./series.js";
 import { exportReport } from "./snapshot.js";
 
 export const largestSaveZip = 100 * 1024 * 1024;
@@ -68,7 +68,8 @@ export function suggestMilestone(
     if (league) return league.name;
   }
   if (progress.badges && progress.badges > 0) {
-    const gym = milestones.find((m) => m.name.toLowerCase() === `gym ${progress.badges}`);
+    const badges = progress.badges;
+    const gym = milestones.find((m) => isGym(m.name, badges));
     if (gym) return gym.name;
   }
   return null;

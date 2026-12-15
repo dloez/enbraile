@@ -19,6 +19,8 @@ export const FAINTED_PER_GAME = 6;
 
 export const ROUND_TEAM_SIZE = 6;
 
+export const LEAGUE_LEVEL = 50;
+
 export const CUP_TEAM_SIZE = 8;
 
 export const CUP_BROUGHT = 6;
@@ -500,8 +502,19 @@ export function fieldable(tags: readonly string[]): boolean {
   return !tags.some((tag) => UNFIELDABLE_TAGS.includes(tag));
 }
 
-export function lockNeeds(kind: "round" | "cup", size: number, living: readonly (readonly string[])[] | null): number {
-  return kind === "cup" || living === null ? size : Math.max(1, Math.min(size, living.filter(fieldable).length));
+export type StrongLimit = { from: number; upTo: number; most: number };
+
+export type LivingMon = { tags: readonly string[]; total: number | null };
+
+export function isStrong(total: number | null, limit: StrongLimit): boolean {
+  return total !== null && total >= limit.from && total <= limit.upTo;
+}
+
+export function lockNeeds(kind: "round" | "cup", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
+  if (kind === "cup" || living === null) return size;
+  const usable = living.filter((mon) => fieldable(mon.tags));
+  const over = strong ? Math.max(0, usable.filter((mon) => isStrong(mon.total, strong)).length - strong.most) : 0;
+  return Math.max(1, Math.min(size, usable.length - over));
 }
 
 export const BAN_MIN_MEMBERS = 2;

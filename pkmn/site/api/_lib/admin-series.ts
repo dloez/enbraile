@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
+import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput, settledMarks } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
 import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
+import { heldOf } from "./settings.js";
 import { says } from "./i18n.js";
 
 const FINISHED_REASON = "series finished";
@@ -108,8 +109,9 @@ adminSeries.put("/:id", async (c) => {
   const row = await findSeries(c.req.param("id"));
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   if (row.state !== "draft") return c.json({ error: t(c).draftEdited }, 409);
-  const input = await body(c.req.raw, seriesInput);
-  if (!input) return c.json({ error: t(c).fillAll }, 400);
+  const sent = await body(c.req.raw, seriesInput);
+  if (!sent) return c.json({ error: t(c).fillAll }, 400);
+  const input = { ...sent, milestones: settledMarks(sent.milestones, (await heldOf(row.id))?.settings.roundGyms ?? null) };
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);
@@ -197,8 +199,9 @@ adminSeries.put("/:id/milestones", async (c) => {
   const row = await findSeries(c.req.param("id"));
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   if (row.state !== "running") return c.json({ error: t(c).runningMilestones }, 409);
-  const input = await body(c.req.raw, milestonesInput);
-  if (!input) return c.json({ error: t(c).oneMilestone }, 400);
+  const sent = await body(c.req.raw, milestonesInput);
+  if (!sent) return c.json({ error: t(c).oneMilestone }, 400);
+  const input = { milestones: settledMarks(sent.milestones, (await heldOf(row.id))?.settings.roundGyms ?? null) };
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);

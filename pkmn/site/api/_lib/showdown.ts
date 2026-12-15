@@ -138,6 +138,7 @@ async function teamText(teamId: string, owner: Viewer, keep: (at: number) => boo
   return showdownTeam(
     liveSlots(page.slots, stocks).map((member, at) => (keep(at) ? member : null)),
     stocks,
+    page.battleLevel,
   );
 }
 

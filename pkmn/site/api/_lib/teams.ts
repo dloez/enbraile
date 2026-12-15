@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { lockNeeds } from "../../shared/league.js";
+import { isStrong, LEAGUE_LEVEL, type LivingMon, lockNeeds, type StrongLimit } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import {
   backedBy,
@@ -61,6 +61,7 @@ const t = says({
     ownerLocks: "Only the team's owner locks it in",
     notLeague: "Only a league team is locked in",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots before locking in` : `Fill ${need} slots before locking in`),
+    tooStrong: (most: number, from: number, upTo: number) => `A round team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
     ownerClones: "Only the team's owner or an admin clones it",
     drafting: "A game of this team's match without a result has bans or picks in",
     adminFixes: "An admin changes only the members of a locked league team, keeping its size",
@@ -86,6 +87,7 @@ const t = says({
     ownerLocks: "Solo el dueño del equipo puede bloquearlo",
     notLeague: "Solo se bloquea un equipo de liga",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos antes de bloquearlo` : `Llena ${need} huecos antes de bloquearlo`),
+    tooStrong: (most: number, from: number, upTo: number) => `Un equipo de ronda lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
     ownerClones: "Solo el dueño del equipo o un administrador lo clona",
     drafting: "Una partida sin resultado del combate de este equipo ya tiene vetos o elecciones",
     adminFixes: "Un administrador solo cambia los miembros de un equipo de liga bloqueado, sin cambiar su tamaño",
@@ -181,7 +183,34 @@ function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
   return matchIds.some((matchId) => drafting(tx, matchId));
 }
 
-async function livingOn(teamId: string): Promise<(readonly string[])[] | null> {
+async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: number; strongLimit: StrongLimit | null }> {
+  const plain = { battleLevel: LEAGUE_LEVEL, strongLimit: null };
+  if (!league || league.kind === "try") return plain;
+  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, league.series));
+  const held = row ? await heldOf(row.id) : null;
+  if (!held) return plain;
+  return {
+    battleLevel: held.settings.battleLevel,
+    strongLimit: league.kind === "round" ? { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam } : null,
+  };
+}
+
+async function roundLimitOf(matchId: string): Promise<StrongLimit | null> {
+  const [row] = await db
+    .select({ seriesId: leagueRound.seriesId })
+    .from(leagueMatch)
+    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .where(eq(leagueMatch.id, matchId));
+  const held = row ? await heldOf(row.seriesId) : null;
+  return held ? { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam } : null;
+}
+
+async function strongIn(slots: TeamSlots, limit: StrongLimit): Promise<number> {
+  const { baseTotal } = await import("../../shared/dex.js");
+  return slots.filter((member) => member !== null && isStrong(baseTotal(member.species), limit)).length;
+}
+
+async function livingOn(teamId: string): Promise<LivingMon[] | null> {
   const [row] = await db
     .select({ living: speciesList() })
     .from(teamSource)
@@ -190,8 +219,8 @@ async function livingOn(teamId: string): Promise<(readonly string[])[] | null> {
     .orderBy(asc(teamSource.position))
     .limit(1);
   if (!row) return null;
-  const { speciesTags } = await import("../../shared/dex.js");
-  return row.living.map(speciesTags);
+  const { baseTotal, speciesTags } = await import("../../shared/dex.js");
+  return row.living.map((species) => ({ tags: speciesTags(species), total: baseTotal(species) }));
 }
 
 export function lockTryTeam(tx: Tx, id: string, by: string): void {
@@ -659,6 +688,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     canFix: !!reader.admin && locked && league !== null && cut.size === 0,
     canRename: mine && cut.size === 0,
     calcBarred: (!mine && league !== null && barred.numbers.has(league.series)) || sources.some((s) => barred.ids.has(s.seriesId) && s.playerId !== reader.id),
+    ...(await leagueRulesOf(league)),
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
@@ -860,8 +890,10 @@ teams.post("/:id/lock", async (c) => {
   if (!held) return c.json({ error: t(c).ownerLocks }, 403);
   if (!held.league) return c.json({ error: t(c).notLeague }, 400);
   if (held.lockedAt) return c.json({ error: t(c).locked }, 409);
-  const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId ? null : await livingOn(id));
+  const strong = held.matchId ? await roundLimitOf(held.matchId) : null;
+  const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId ? null : await livingOn(id), strong);
   if (held.slots.filter((member) => member !== null).length < need) return c.json({ error: t(c).fillFirst(need, held.slots.length) }, 400);
+  if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);
   const [done] = await db
     .update(team)
     .set({ lockedAt: new Date(), lockedBy: reader.id })

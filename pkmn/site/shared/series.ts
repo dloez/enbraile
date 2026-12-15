@@ -28,6 +28,26 @@ export const SERIES_STATES = ["draft", "running", "finished"] as const;
 
 export const MILESTONE_MARKS = ["none", "round", "league", "tournament"] as const;
 
+export function isGym(name: string, badge: number): boolean {
+  return name.toLowerCase() === `gym ${badge}`;
+}
+
+export function settledMarks<M extends { name: string; mark: MilestoneMark }>(milestones: readonly M[], roundGyms: readonly number[] | null): M[] {
+  if (roundGyms === null) return [...milestones];
+  return milestones.map((m) => {
+    if (m.mark === "league" || m.mark === "tournament") return m;
+    const mark = roundGyms.some((badge) => isGym(m.name, badge)) ? "round" : "none";
+    return mark === m.mark ? m : { ...m, mark };
+  });
+}
+
+export function movedRounds<M extends { id: string; mark: MilestoneMark }>(before: readonly M[], after: readonly M[], held: ReadonlySet<string>): M[] {
+  const order = (list: readonly M[]) => list.filter((m) => m.mark === "round").map((m) => m.id);
+  const was = order(before);
+  const now = order(after);
+  return before.filter((m) => held.has(m.id) && was.indexOf(m.id) !== now.indexOf(m.id));
+}
+
 export const scene = z.enum(SCENES);
 
 export const showdownFormat = z.enum(SHOWDOWN_FORMATS);

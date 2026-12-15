@@ -40,7 +40,7 @@ import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, ty
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
 import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
-import { speciesTags } from "../../shared/dex";
+import { baseTotal, speciesTags } from "../../shared/dex";
 import { lockNeeds } from "../../shared/league";
 import { MOVE_RULE_LABELS, MOVE_RULES, type FreePool, type MoveRule, type TeamPool } from "../../shared/pool";
 import { SelectField } from "@/components/select-field";
@@ -721,13 +721,18 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               id={page.id}
               name={name}
               filled={filledAt(slots).length}
-              need={lockNeeds(page.league?.kind === "round" ? "round" : "cup", size, page.sources[0]?.snapshot.pokemon.map((mon) => speciesTags(mon.species)) ?? null)}
+              need={lockNeeds(
+                page.league?.kind === "round" ? "round" : "cup",
+                size,
+                page.sources[0]?.snapshot.pokemon.map((mon) => ({ tags: speciesTags(mon.species), total: baseTotal(mon.species) })) ?? null,
+                page.strongLimit,
+              )}
               size={size}
               settled={() => writes.current}
               onDone={onReload}
             />
           )}
-          <CopyButton slots={slots} stocks={stocks} />
+          <CopyButton slots={slots} stocks={stocks} level={page.battleLevel} />
           <CompareStatsButton gen={pool.gen} sources={[{ kind: "team", id: page.id, name, slots, stocks }]} start="all" disabled={filledAt(slots).length === 0} />
           {page.canClone && <CloneButton id={page.id} />}
           {owned && (
@@ -1256,9 +1261,9 @@ function MemberTitle({ name, original, editable, onRename }: { name: string; ori
   );
 }
 
-function CopyButton({ slots, stocks }: { slots: Slots; stocks: Stocks }) {
+function CopyButton({ slots, stocks, level }: { slots: Slots; stocks: Stocks; level: number }) {
   const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
-  const text = showdownTeam(slots, stocks);
+  const text = showdownTeam(slots, stocks, level);
 
   useEffect(() => {
     if (!copied) return;

@@ -392,7 +392,19 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
 
-export function SettingsEditor({ seriesId, first, sectionClass, headingClass }: { seriesId: string; first: AdminSettings; sectionClass: string; headingClass: string }) {
+export function SettingsEditor({
+  seriesId,
+  first,
+  sectionClass,
+  headingClass,
+  onHeld,
+}: {
+  seriesId: string;
+  first: AdminSettings;
+  sectionClass: string;
+  headingClass: string;
+  onHeld: (held: AdminSettings) => void;
+}) {
   const [held, setHeld] = useState(first);
   const [draft, setDraft] = useState<SeriesSettings | null>(first.held?.settings ?? null);
   const [generation, setGeneration] = useState(0);
@@ -407,6 +419,7 @@ export function SettingsEditor({ seriesId, first, sectionClass, headingClass }: 
     try {
       const next = await api(`/admin/series/${seriesId}/settings`, adminSettings, { method: "PUT", body: { settings } });
       setHeld(next);
+      onHeld(next);
       setDraft(next.held?.settings ?? null);
       setGeneration((g) => g + 1);
       setSaved(true);

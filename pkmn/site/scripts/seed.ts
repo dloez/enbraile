@@ -20,7 +20,7 @@ import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { DEFAULT_POOL } from "../shared/pool.js";
 import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
-import type { MilestoneMark } from "../shared/series.js";
+import { type MilestoneMark, settledMarks } from "../shared/series.js";
 import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
 import { RELEASE_MANIFEST, type ReleaseManifest } from "../shared/games.js";
 import { extrasPrefix } from "../api/_lib/player-keys.js";
@@ -82,7 +82,7 @@ const buildSeries = {
   keyId: "seed-key-red-id",
   milestones: [
     ["Gym 1", "none"],
-    ["Gym 2", "round"],
+    ["Gym 2", "none"],
     ["El Arma Definitiva", "league"],
     ["Hall of Fame", "none"],
     ["Tournament", "tournament"],
@@ -883,7 +883,8 @@ async function seedTheBuildSeries(): Promise<string | null> {
       finishedAt: now,
     }).run();
     tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
-    tx.insert(milestone).values(buildSeries.milestones.map(([name, mark], position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }))).run();
+    const marked = settledMarks(buildSeries.milestones.map(([name, mark]) => ({ name, mark })), DEFAULT_SETTINGS.roundGyms);
+    tx.insert(milestone).values(marked.map(({ name, mark }, position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }))).run();
     tx.insert(seriesSettings).values([1, 2].map((version) => ({ seriesId: id, version, settings: DEFAULT_SETTINGS, changedBy: null }))).run();
     tx.insert(playerKey).values({ id: buildSeries.keyId, seriesId: id, userId: keyed.id, secret: `seed-key-${keyed.name.toLowerCase()}` }).run();
     tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 1, answeredVersion: 2, oldSettingsAt: now }).run();

@@ -35,6 +35,7 @@ import {
   type SeriesInput,
   seriesDeleted,
   startChecklist,
+  settledMarks,
 } from "../../shared/series";
 
 const t = messages({
@@ -92,6 +93,7 @@ const t = messages({
     preview: "Preview of the series page header",
     milestones: "Milestones",
     track: "The track as it shows on the series page",
+    roundsFromSettings: "Rounds follow the settings' gyms that open a round",
     milestone: (n: number) => `Milestone ${n}`,
     milestoneKind: (n: number) => `Milestone ${n} kind`,
     moveUp: "Move up",
@@ -159,6 +161,7 @@ const t = messages({
     preview: "Vista previa de la cabecera de la serie",
     milestones: "Hitos",
     track: "El recorrido tal como se ve en la página de la serie",
+    roundsFromSettings: "Las rondas siguen los gimnasios que abren ronda de los ajustes",
     milestone: (n: number) => `Hito ${n}`,
     milestoneKind: (n: number) => `Tipo del hito ${n}`,
     moveUp: "Subir",
@@ -265,6 +268,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState<"delete" | "finish" | null>(null);
+  const [roundGyms, setRoundGyms] = useState<number[] | null>(settings.held?.settings.roundGyms ?? null);
 
   const editable = series.state === "draft";
   const running = series.state === "running";
@@ -508,7 +512,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             )}
           </section>
 
-          <Milestones milestones={draft.milestones} locked={finished} onChange={(milestones) => change({ milestones })} />
+          <Milestones milestones={draft.milestones} roundGyms={roundGyms} locked={finished} onChange={(milestones) => change({ milestones })} />
 
           <section aria-labelledby="series-pool" className={sectionClass}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -534,7 +538,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
             </div>
           </section>
 
-          <SettingsEditor seriesId={series.id} first={settings} sectionClass={sectionClass} headingClass={headingClass} />
+          <SettingsEditor seriesId={series.id} first={settings} sectionClass={sectionClass} headingClass={headingClass} onHeld={(held) => setRoundGyms(held.held?.settings.roundGyms ?? null)} />
 
           <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />
 
@@ -666,7 +670,19 @@ function Preview({ name, scene, game, state }: { name: string; scene: Scene; gam
   );
 }
 
-function Milestones({ milestones, locked, onChange }: { milestones: Draft["milestones"]; locked: boolean; onChange: (milestones: Draft["milestones"]) => void }) {
+function Milestones({
+  milestones: drafted,
+  roundGyms,
+  locked,
+  onChange,
+}: {
+  milestones: Draft["milestones"];
+  roundGyms: readonly number[] | null;
+  locked: boolean;
+  onChange: (milestones: Draft["milestones"]) => void;
+}) {
+  const milestones = settledMarks(drafted, roundGyms);
+  const fixed = (m: Draft["milestones"][number], mark: MilestoneMark) => roundGyms !== null && (mark === "round" || (m.mark === "round" && mark === "none"));
   let round = 0;
   const heads = milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
   const columns = `repeat(${Math.max(milestones.length, 1)}, minmax(0, 1fr))`;
@@ -689,6 +705,7 @@ function Milestones({ milestones, locked, onChange }: { milestones: Draft["miles
         <span className="font-heading text-xl text-muted-foreground sm:text-[1.375rem]">{milestones.length}</span>
         <span className="ml-auto text-[0.8125rem] text-muted-foreground max-sm:hidden">{t.track}</span>
       </div>
+      {roundGyms !== null && <span className="text-[0.8125rem] text-muted-foreground">{t.roundsFromSettings}</span>}
       {milestones.length > 0 && (
         <div aria-hidden="true" className="grid overflow-hidden rounded-xl bg-box" style={{ gridTemplateColumns: columns }}>
           {heads.map((m, index) => (
@@ -754,7 +771,7 @@ function Milestones({ milestones, locked, onChange }: { milestones: Draft["miles
                   type="button"
                   role="radio"
                   aria-checked={m.mark === mark}
-                  disabled={locked}
+                  disabled={locked || fixed(m, mark)}
                   onClick={() => pick(index, mark)}
                   className={cn(
                     "min-h-8.5 cursor-pointer rounded-[7px] px-3 font-heading text-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default sm:min-h-8 sm:text-[1.1875rem]",

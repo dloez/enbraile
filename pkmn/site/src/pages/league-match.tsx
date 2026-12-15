@@ -1181,7 +1181,7 @@ function CopySix({ teamId, picks }: { teamId: string; picks: number[] }) {
       (page) => {
         const stocks = new Map(page.sources.map((source) => [source.id, stockOf(source)]));
         const at = six.split(",").map(Number);
-        if (live) setText(showdownTeam(analysedSlots(liveSlots(page.slots, stocks), at), stocks));
+        if (live) setText(showdownTeam(analysedSlots(liveSlots(page.slots, stocks), at), stocks, page.battleLevel));
       },
       () => live && setCopied("failed"),
     );
