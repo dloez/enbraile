@@ -18,6 +18,24 @@ The package keys one capture per map by map id, as the wild tables are keyed ([P
 
 ## Tasks
 
+### pkmn/games/anil: ship Añil as a base game and a package release, as Pokémon Z
+
+The owner settled on 2026-12-15 that Añil moves to Pokémon Z's model: production's Añil game holds Pokémon Añil v4.14's archive as a known base build and the Randomlocke mod as a package release over it, so its card at `/admin/games` shows the Package release box and series 1's download is built per player the same way. Today the site knows one base build, Z's `es-v2.19` (`BASE_BUILDS`, `pkmn/site/shared/games.ts`), Añil's zip has the mod built in, and the box is shown only for a known build ([The pkmn Site → Games](../pkmn/site/explanation/site.md#games)). Añil's tooling already pins its archive (`es-v4.14`, `pkmn/games/anil/src/anil/install/`) and installs the mod; Z's `z release` (`pkmn/games/z/src/z/install/release.py`) is the model, copied, never imported (`pkmn/games/z/CLAUDE.md`).
+
+**Do:**
+- [ ] Add Añil's `es-v4.14` archive hash to the site's known base builds, and whatever the site reads from a base zip (item icons, items on maps) for a build of Añil's, or say why it reads nothing.
+- [ ] Add `anil release`, writing the Randomlocke mod's files as a package release with `z_release.json`-shaped hashes (or a manifest of Añil's own name the site reads), and document it in Añil's install how-to.
+- [ ] Check a per-player build of a series on Añil plays (the mod's settings and nothing of Z's sync), and record in The pkmn Site what an Añil release carries.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/anil/`; `npm run gate` from `pkmn/site/`; through `verify-site`, a seeded Añil game takes the base and the release and its card shows the box; `anil check` on a game installed from a downloaded per-player zip.
+- Human-run: the owner uploads Añil's archive and release to production's Añil game at `/admin/games` and downloads series 1's game.
+- Reuse: `z release` as the model; the site's release upload and manifest check.
+- Neighbors: Pokémon Z's game on production.
+- Forbidden: importing from `pkmn/games/z/`; series 1's saves or snapshots touched.
+
+**Touches:** `pkmn/games/anil/`, `docs/pkmn/games/anil/`, `pkmn/site/`, `docs/pkmn/site/`
+
 ### general: take Kubernetes commands out of the docs
 
 Added 2026-12-15 for the owner's rule in the root `CLAUDE.md` ("Platform-agnostic"): no `kubectl` or `flux` commands in this repository; cluster-side steps live in `dloez`, and anything an operator does to a running app is an admin action of that app. `grep -rn -E "kubectl|flux " docs/` finds them in the how-tos to run home's, pkmn's and dj's APIs on `tom` (`docs/home/site/how-to/run-the-api-on-tom.md`, `docs/home/site/how-to/deploy-the-site.md`, `docs/pkmn/site/how-to/run-the-api-on-tom.md`, `docs/dj/panel/how-to/run-on-tom.md`), the bot's (`docs/home/bot/how-to/run-and-deploy-the-bot.md`), Showdown's deploy (`docs/pkmn/showdown/how-to/deploy-showdown.md`), the site's logs line (`docs/pkmn/site/explanation/site.md`, "Observability"), the cutover record (`docs/general/how-to/cut-home-and-pkmn-over-to-tom.md`) and the tom-migration idea. The pkmn site's item-maps re-read and manual sweep are already becoming admin actions.
