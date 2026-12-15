@@ -144,8 +144,6 @@ Where a game's items lie is read when its zip is uploaded ([The pkmn Site → Ga
 npm run item-maps
 ```
 
-In production: `kubectl -n pkmn exec deploy/pkmn-api -- node dist/item-maps.mjs`, bundled into the API's image beside the sweep.
-
 It prints each game's count of items and maps, or that its zip has no known base build, or that no maps were read from it, which a failed read prints too.
 
 ### Refresh the Spanish game text
