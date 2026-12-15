@@ -1,12 +1,12 @@
 # How to Install the Game
 
-Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, with the bridge for the harness or without it, and build the package release the site sends players. How install works is in [Runtime Design](../explanation/runtime-design.md), the package in [Package Design](../explanation/package-design.md).
+Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, with the bridge for the harness or without it, and build the game zip, the package installed over the base, that the site sends players. How install works is in [Runtime Design](../explanation/runtime-design.md), the package in [Package Design](../explanation/package-design.md).
 
 ## Prerequisites
 
 - WSL2 with Windows interop, and [`uv`](https://docs.astral.sh/uv/) installed.
 - The game's archive at `%USERPROFILE%\Downloads\POKEMON Z V2.19.zip`, or already in `pkmn/games/z/game/archives/es-v2.19.zip`. It is the download linked from the author's page, `https://lostiefangames.blogspot.com/p/pokemon-z.html`. Install checks its SHA-256 against the build table and refuses any other file.
-- About 1.8 GB free in WSL for `game/` and about 920 MB on the Windows drive for the working copy.
+- About 2.7 GB free in WSL for `game/` (1.8 GB without a release zip) and about 920 MB on the Windows drive for the working copy.
 
 ## Steps
 
@@ -36,19 +36,21 @@ The first run copies the archive into `game/archives/` if it is not there, unpac
 - `--full` copies the base to the working copy again, for a broken working copy.
 - `--no-cache` ignores `game/` and copies the archive from Downloads afresh.
 
-### 3. Build the package release (for the site)
+### 3. Build the game zip (for the site)
 
-The package release is what the site sends players over the base game: the package's files, Minior's Core sprites and the game's `mkxp.json` with the package's preloads, as `install` without `--harness` writes them, in one zip. From `pkmn/games/z/`:
+The site takes a package only inside the whole game's zip, built and tested here ([Package Design → Decisions](../explanation/package-design.md#decisions), "The package release is one game zip"): the base archive's files under its `Pokemon Z v2.19/` folder with the package installed over them, as `install` without `--harness` writes it, and `z_release.json`. From `pkmn/games/z/`:
 
 ```sh
 uv run z release
 ```
 
-It needs `game/base/es-v2.19/` as step 2 leaves it (it fetches it the same way when missing) and no working copy or game session. It writes `game/releases/es-v2.19-package-v4.zip`, or the path given with `--out`. The zip's paths are relative to the game's folder; beside the game files it holds `z_release.json`, naming the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes) and each game file with its SHA-256 and size. Its `z_settings.json` is the package's default settings ([Package Design → Decisions](../explanation/package-design.md#decisions), "The package release").
+It needs `game/base/es-v2.19/` and `game/archives/es-v2.19.zip` as step 2 leaves them (it fetches them the same way when missing, and checks the archive's SHA-256), and no working copy or game session. It writes `game/releases/es-v2.19-package-v4.zip` (the version is the package's), or the path given with `--out`, in about a minute: about 827 MB, 19,159 entries. `z_release.json`, beside the game's files and the last entry, names the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes, so build the zip to upload from a clean, merged checkout) and each package file, every file the package adds or replaces over the base, with its SHA-256 and size, paths below the game's folder. Its `z_settings.json` is the package's default settings; a player's download carries the series' own.
+
+To put it on the site, upload it as the Pokémon Z game's zip with Replace zip at `/admin/games`: the site checks every package file against `z_release.json` and refuses the zip, naming the files, when one differs ([The pkmn Site → Games](../../../site/explanation/site.md#games), "Base game and package release").
 
 ## Verification
 
 - A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 52 unchanged`.
 - `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 4.
 - The game window's title is "Pokémon Z Randomlocke v4"; with `--plain` it is "Pokemon Z".
-- `uv run z release` prints `release written: …, build es-v2.19, package v4, 41 game files and z_release.json`, and `unzip -l` of the zip lists those 42 entries.
+- `uv run z release` prints `release written: …, 827403745 bytes, build es-v2.19, package v4: 19117 base entries, 41 package files and z_release.json under Pokemon Z v2.19/` (the size changes with the package), and `unzip -l` of the zip lists 19,159 entries, `Pokemon Z v2.19/z_release.json` last.

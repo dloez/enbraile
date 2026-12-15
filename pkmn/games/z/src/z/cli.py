@@ -90,7 +90,7 @@ def release_command(build_name: str, out: Path | None) -> None:
     build = BUILDS[build_name]
     try:
         paths = fetch(build, no_cache=False, report=click.echo)
-        build_release(build, paths.base, out or default_release_path(build), click.echo)
+        build_release(build, paths, out or default_release_path(build), click.echo)
     except (GameFilesError, DeployError, InteropError) as error:
         raise click.ClickException(str(error)) from error
 

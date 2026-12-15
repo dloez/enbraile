@@ -17,7 +17,7 @@ import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
 import { SettingsEditor } from "@/series/settings";
 import { type AdminSettings, adminSettings, DEFAULT_SETTINGS } from "../../shared/series-settings";
-import { type Game, gameList, playsPackage } from "../../shared/games";
+import { type Game, gameList } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
 import { poolLabel, seriesPoolOf } from "../../shared/pool";
 import { type Player, playerList } from "../../shared/players";
@@ -306,7 +306,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   };
   const chosen = games.find((g) => g.id === draft.gameId);
   const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
-  const packaged = chosen !== undefined && playsPackage(chosen.baseBuild, chosen.release !== null);
+  const packaged = chosen !== undefined && chosen.release !== null;
   const governing = editable ? (packaged ? (held.held?.settings ?? DEFAULT_SETTINGS) : null) : (held.held?.settings ?? null);
   const catchMax = governing?.catchMax ?? null;
   const roundGyms = governing?.roundGyms ?? null;

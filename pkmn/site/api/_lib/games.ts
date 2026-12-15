@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
-  BASE_BUILDS,
   gameCosts,
+  knownBuild,
   newGame,
   partRequest,
   RELEASE_MANIFEST,
@@ -20,7 +20,6 @@ import { partRange, partSizeFor } from "../../shared/upload.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db } from "./db.js";
-import { readEntry } from "./export/zip.js";
 import {
   abortUpload,
   abortUploadsUnder,
@@ -29,14 +28,14 @@ import {
   downloadUrl,
   objectSize,
   partUrl,
-  readObject,
   startUpload,
 } from "./files.js";
 import { refreshItemIcons } from "./item-icons.js";
 import { refreshItemMaps } from "./map-items.js";
 import { game } from "./schema.js";
 import { says } from "./i18n.js";
-import { contentPrint, entryPath, storedEntries, storedEntry } from "./stored-zip.js";
+import { type ZipEntry, ZipError } from "./export/zip.js";
+import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
 
 const t = says({
   en: {
@@ -51,12 +50,12 @@ const t = says({
     refusedParts: "The file store refused the uploaded parts",
     noReach: "The upload did not reach the file store",
     noFile: "No file uploaded",
-    noBaseBuild: "Upload a base game of a known build first",
-    noManifest: "The release holds no z_release.json",
-    badManifest: "The release's z_release.json cannot be read",
-    missingFiles: (files: string) => `The release lacks files its z_release.json names: ${files}`,
-    wrongFiles: (files: string) => `The release's files do not match the sizes and hashes its z_release.json gives: ${files}`,
-    wrongBuild: (release: string, base: string) => `The release is for build ${release}, the base game is ${base}`,
+    noBaseBuild: "This game's zip is not of a known build",
+    badManifest: "The zip's z_release.json cannot be read",
+    unread: "The zip could not be read from the file store; upload it again",
+    missingFiles: (files: string) => `The zip lacks files its z_release.json names: ${files}`,
+    wrongFiles: (files: string) => `The zip's files do not match the sizes and hashes its z_release.json gives: ${files}`,
+    unknownBuild: (build: string) => `The zip's z_release.json names build ${build}, which the site does not know`,
     noMaps: "No maps could be read from the game's zip",
   },
   es: {
@@ -71,12 +70,12 @@ const t = says({
     refusedParts: "El almacén de archivos rechazó las partes subidas",
     noReach: "La subida no llegó al almacén de archivos",
     noFile: "No hay ningún archivo subido",
-    noBaseBuild: "Sube antes un juego base de una versión conocida",
-    noManifest: "La release no trae z_release.json",
-    badManifest: "No se puede leer el z_release.json de la release",
-    missingFiles: (files: string) => `A la release le faltan archivos que nombra su z_release.json: ${files}`,
-    wrongFiles: (files: string) => `Los archivos de la release no coinciden con los tamaños y hashes de su z_release.json: ${files}`,
-    wrongBuild: (release: string, base: string) => `La release es de la versión ${release} y el juego base es ${base}`,
+    noBaseBuild: "El zip de este juego no es de una versión conocida",
+    badManifest: "No se puede leer el z_release.json del zip",
+    unread: "No se pudo leer el zip del almacén de archivos; vuelve a subirlo",
+    missingFiles: (files: string) => `Al zip le faltan archivos que nombra su z_release.json: ${files}`,
+    wrongFiles: (files: string) => `Los archivos del zip no coinciden con los tamaños y hashes de su z_release.json: ${files}`,
+    unknownBuild: (build: string) => `El z_release.json del zip nombra la versión ${build}, que el sitio no conoce`,
     noMaps: "No se pudo leer ningún mapa del zip del juego",
   },
 });
@@ -95,17 +94,14 @@ function view(row: GameRow): Game {
     itemSpots: row.itemMaps ? spotCount(row.itemMaps) : null,
     costs: { abilitySetas: row.abilitySetas, mintPrice: row.mintPrice },
     poolGen: row.poolGen as PoolGen,
-    release:
-      row.releaseName && row.releaseSize !== null && row.releaseUploadedAt && row.releaseManifest
-        ? {
-            fileName: row.releaseName,
-            fileSize: row.releaseSize,
-            uploadedAt: row.releaseUploadedAt.toISOString(),
-            build: row.releaseManifest.build,
-            packageVersion: row.releaseManifest.packageVersion,
-            commit: row.releaseManifest.commit,
-          }
-        : null,
+    release: row.releaseManifest
+      ? {
+          build: row.releaseManifest.build,
+          packageVersion: row.releaseManifest.packageVersion,
+          commit: row.releaseManifest.commit,
+          files: row.releaseManifest.files.length,
+        }
+      : null,
   };
 }
 
@@ -113,23 +109,19 @@ function gamePrefix(id: string): string {
   return `games/${id}/`;
 }
 
-function releasePrefix(id: string): string {
-  return `releases/${id}/`;
-}
-
-const noRelease = { releaseKey: null, releaseName: null, releaseSize: null, releaseUploadedAt: null, releaseManifest: null };
-
-async function baseBuildOf(key: string, size: number): Promise<string | null> {
-  const print = contentPrint(await storedEntries(key, size));
-  return Object.entries(BASE_BUILDS).find(([, known]) => known === print)?.[0] ?? null;
-}
-
 type Refusal = (c: Context) => string;
 
-async function manifestOf(key: string, size: number, baseBuild: string | null): Promise<ReleaseManifest | Refusal> {
-  const entries = await storedEntries(key, size).catch(() => []);
-  const held = entries.find((entry) => entryPath(entry) === RELEASE_MANIFEST);
-  if (!held) return (c) => t(c).noManifest;
+async function releaseOf(key: string, size: number): Promise<ReleaseManifest | null | Refusal> {
+  let entries: ZipEntry[];
+  try {
+    entries = await storedEntries(key, size);
+  } catch (error) {
+    if (error instanceof ZipError) return null;
+    return (c) => t(c).unread;
+  }
+  const byPath = new Map(gameFiles(entries).map(({ path, entry }) => [path, entry]));
+  const held = byPath.get(RELEASE_MANIFEST);
+  if (!held) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder().decode(await storedEntry(key, size, held)));
@@ -138,23 +130,28 @@ async function manifestOf(key: string, size: number, baseBuild: string | null): 
   }
   const manifest = releaseManifest.safeParse(parsed);
   if (!manifest.success) return (c) => t(c).badManifest;
-  const byPath = new Map(entries.map((entry) => [entryPath(entry), entry]));
   const missing = manifest.data.files.filter((file) => !byPath.has(file.path)).map((file) => file.path);
   if (missing.length) return (c) => t(c).missingFiles(missing.slice(0, 5).join(", "));
-  const data = await readObject(key);
-  const wrong = manifest.data.files
-    .filter((file) => {
-      try {
-        const bytes = readEntry(data, byPath.get(file.path)!);
-        return bytes.length !== file.size || createHash("sha256").update(bytes).digest("hex") !== file.sha256;
-      } catch {
-        return true;
-      }
+  const listed = manifest.data.files.map((file) => ({ file, entry: byPath.get(file.path)! }));
+  let read: Map<ZipEntry, Uint8Array>;
+  try {
+    read = await storedFiles(
+      key,
+      size,
+      listed.map(({ entry }) => entry),
+    );
+  } catch (error) {
+    if (!(error instanceof ZipError)) return (c) => t(c).unread;
+    read = new Map();
+  }
+  const wrong = listed
+    .filter(({ file, entry }) => {
+      const bytes = read.get(entry);
+      return !bytes || bytes.length !== file.size || createHash("sha256").update(bytes).digest("hex") !== file.sha256;
     })
-    .map((file) => file.path);
+    .map(({ file }) => file.path);
   if (wrong.length) return (c) => t(c).wrongFiles(wrong.slice(0, 5).join(", "));
-  if (!baseBuild) return (c) => t(c).noBaseBuild;
-  if (manifest.data.build !== baseBuild) return (c) => t(c).wrongBuild(manifest.data.build, baseBuild);
+  if (!knownBuild(manifest.data.build)) return (c) => t(c).unknownBuild(manifest.data.build);
   return manifest.data;
 }
 
@@ -200,39 +197,35 @@ games.put("/:id/pool", async (c) => {
   return c.json(view(row));
 });
 
-function ticketRoutes(path: string, prefixOf: (id: string) => string, mayStart: (row: GameRow) => Refusal | null) {
-  games.post(`/:id/${path}upload`, async (c) => {
-    const row = await findGame(c.req.param("id"));
-    if (!row) return c.json({ error: t(c).noGame }, 404);
-    const refusal = mayStart(row);
-    if (refusal) return c.json({ error: refusal(c) }, 400);
-    const input = await body(c.req.raw, uploadRequest);
-    if (!input) return c.json({ error: t(c).uploadZip }, 400);
-    const prefix = prefixOf(row.id);
-    await abortUploadsUnder(prefix).catch(() => undefined);
-    const key = `${prefix}${crypto.randomUUID()}.zip`;
-    return c.json({ key, uploadId: await startUpload(key), partSize: partSizeFor(input.size) });
-  });
+games.post("/:id/upload", async (c) => {
+  const row = await findGame(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noGame }, 404);
+  const input = await body(c.req.raw, uploadRequest);
+  if (!input) return c.json({ error: t(c).uploadZip }, 400);
+  const prefix = gamePrefix(row.id);
+  await abortUploadsUnder(prefix).catch(() => undefined);
+  const key = `${prefix}${crypto.randomUUID()}.zip`;
+  return c.json({ key, uploadId: await startUpload(key), partSize: partSizeFor(input.size) });
+});
 
-  games.post(`/:id/${path}upload/part`, async (c) => {
-    const row = await findGame(c.req.param("id"));
-    if (!row) return c.json({ error: t(c).noGame }, 404);
-    const input = await body(c.req.raw, partRequest);
-    if (!input || !input.key.startsWith(prefixOf(row.id))) return c.json({ error: t(c).notGameUpload }, 400);
-    const range = partRange(input.size, partSizeFor(input.size), input.part);
-    if (!range) return c.json({ error: t(c).noPart }, 400);
-    return c.json({ url: await partUrl(input.key, input.uploadId, input.part, range.end - range.start) });
-  });
+games.post("/:id/upload/part", async (c) => {
+  const row = await findGame(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noGame }, 404);
+  const input = await body(c.req.raw, partRequest);
+  if (!input || !input.key.startsWith(gamePrefix(row.id))) return c.json({ error: t(c).notGameUpload }, 400);
+  const range = partRange(input.size, partSizeFor(input.size), input.part);
+  if (!range) return c.json({ error: t(c).noPart }, 400);
+  return c.json({ url: await partUrl(input.key, input.uploadId, input.part, range.end - range.start) });
+});
 
-  games.delete(`/:id/${path}upload`, async (c) => {
-    const row = await findGame(c.req.param("id"));
-    if (!row) return c.json({ error: t(c).noGame }, 404);
-    const input = await body(c.req.raw, uploadAbort);
-    if (!input || !input.key.startsWith(prefixOf(row.id))) return c.json({ error: t(c).notGameUpload }, 400);
-    await abortUpload(input.key, input.uploadId);
-    return c.json({});
-  });
-}
+games.delete("/:id/upload", async (c) => {
+  const row = await findGame(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noGame }, 404);
+  const input = await body(c.req.raw, uploadAbort);
+  if (!input || !input.key.startsWith(gamePrefix(row.id))) return c.json({ error: t(c).notGameUpload }, 400);
+  await abortUpload(input.key, input.uploadId);
+  return c.json({});
+});
 
 async function completed(c: Context, prefix: string): Promise<{ key: string; fileName: string; size: number } | Response> {
   const input = await body(c.req.raw, uploadDone);
@@ -249,46 +242,26 @@ async function completed(c: Context, prefix: string): Promise<{ key: string; fil
   return { key: input.key, fileName: input.fileName, size };
 }
 
-ticketRoutes("", gamePrefix, () => null);
-
-ticketRoutes("release/", releasePrefix, (row) => (row.fileKey && row.baseBuild ? null : (c) => t(c).noBaseBuild));
-
 games.post("/:id/file", async (c) => {
   const row = await findGame(c.req.param("id"));
   if (!row) return c.json({ error: t(c).noGame }, 404);
   const done = await completed(c, gamePrefix(row.id));
   if (done instanceof Response) return done;
-  const baseBuild = await baseBuildOf(done.key, done.size).catch(() => null);
-  const dropRelease = row.releaseManifest !== null && row.releaseManifest.build !== baseBuild;
-  const [updated] = await db
-    .update(game)
-    .set({ fileKey: done.key, fileName: done.fileName, fileSize: done.size, uploadedAt: new Date(), baseBuild, ...(dropRelease ? noRelease : {}) })
-    .where(eq(game.id, row.id))
-    .returning();
-  if (row.fileKey && row.fileKey !== done.key) await deleteObject(row.fileKey).catch(() => undefined);
-  if (dropRelease && row.releaseKey) await deleteObject(row.releaseKey).catch(() => undefined);
-  const itemIcons = await refreshItemIcons(row.id, done.key, row.itemIcons).catch(() => row.itemIcons);
-  const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
-  return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
-});
-
-games.post("/:id/release/file", async (c) => {
-  const row = await findGame(c.req.param("id"));
-  if (!row) return c.json({ error: t(c).noGame }, 404);
-  const done = await completed(c, releasePrefix(row.id));
-  if (done instanceof Response) return done;
-  const manifest = await manifestOf(done.key, done.size, row.baseBuild);
+  const manifest = await releaseOf(done.key, done.size);
   if (typeof manifest === "function") {
     await deleteObject(done.key).catch(() => undefined);
     return c.json({ error: manifest(c) }, 400);
   }
+  const baseBuild = manifest?.build ?? null;
   const [updated] = await db
     .update(game)
-    .set({ releaseKey: done.key, releaseName: done.fileName, releaseSize: done.size, releaseUploadedAt: new Date(), releaseManifest: manifest })
+    .set({ fileKey: done.key, fileName: done.fileName, fileSize: done.size, uploadedAt: new Date(), baseBuild, releaseManifest: manifest })
     .where(eq(game.id, row.id))
     .returning();
-  if (row.releaseKey && row.releaseKey !== done.key) await deleteObject(row.releaseKey).catch(() => undefined);
-  return c.json(view(updated ?? row));
+  if (row.fileKey && row.fileKey !== done.key) await deleteObject(row.fileKey).catch(() => undefined);
+  const itemIcons = await refreshItemIcons(row.id, done.key, row.itemIcons).catch(() => row.itemIcons);
+  const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
+  return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
 });
 
 games.post("/:id/item-maps", async (c) => {

@@ -89,10 +89,6 @@ export const game = sqliteTable("game", {
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
   poolGen: integer("pool_gen").notNull().default(DEFAULT_POOL_GEN),
-  releaseKey: text("release_key"),
-  releaseName: text("release_name"),
-  releaseSize: integer("release_size"),
-  releaseUploadedAt: stamp("release_uploaded_at"),
   releaseManifest: json<ReleaseManifest>("release_manifest"),
   createdAt: stamp("created_at").notNull().default(now),
 });

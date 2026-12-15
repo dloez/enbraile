@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { formatSize, joinedOn } from "@/lib/admin-format";
 import { sendFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
-import { downloadLink, game, gameCosts, gameList, MAX_COST, type Game } from "../../shared/games";
+import { downloadLink, game, gameCosts, gameList, MAX_COST, type Game, type GameRelease } from "../../shared/games";
 import { locale, messages } from "../../shared/i18n";
 import { type PoolGen, POOL_GENS } from "../../shared/pool";
 import { type AdminSeries, adminSeriesList } from "../../shared/series";
@@ -40,7 +40,7 @@ const t = messages({
     download: "Download",
     readMaps: "Read items on maps again",
     readingMaps: "Reading items on maps",
-    mapsNeedBuild: "Only a zip of a known base build has items on maps",
+    mapsNeedBuild: "Only a zip carrying a package release of a known build has items on maps",
     mapsRead: (items: number) => `Read again: ${items === 1 ? "1 item" : `${items} items`} on maps`,
     costsOf: (name: string) => `Team builder costs of ${name}`,
     costs: "Team builder costs",
@@ -48,13 +48,10 @@ const t = messages({
     moneyPerMint: "Money per mint",
     save: "Save",
     release: "Package release",
-    baseBuild: "Base build",
-    noRelease: "No release yet. Upload the zip that z release builds for this base.",
     build: "Build",
     packageVersion: "Package",
-    uploadRelease: "Upload release",
-    replaceRelease: "Replace release",
-    uploadReleaseOf: (name: string) => `Upload the package release of ${name}`,
+    commit: "Commit",
+    packageFiles: "Package files",
     poolOf: (name: string) => `Pokémon of ${name}`,
     pool: "Pokémon of the game",
     poolGen: "Species and moves up to",
@@ -88,7 +85,7 @@ const t = messages({
     download: "Descargar",
     readMaps: "Volver a leer los objetos en mapas",
     readingMaps: "Leyendo los objetos en mapas",
-    mapsNeedBuild: "Solo un zip de una versión base conocida tiene objetos en mapas",
+    mapsNeedBuild: "Solo un zip con una release del paquete de una versión conocida tiene objetos en mapas",
     mapsRead: (items: number) => `Leídos de nuevo: ${items === 1 ? "1 objeto" : `${items} objetos`} en mapas`,
     costsOf: (name: string) => `Costes del constructor de equipos de ${name}`,
     costs: "Costes del constructor de equipos",
@@ -96,13 +93,10 @@ const t = messages({
     moneyPerMint: "Dinero por menta",
     save: "Guardar",
     release: "Release del paquete",
-    baseBuild: "Versión base",
-    noRelease: "Aún sin release. Sube el zip que crea z release para esta base.",
     build: "Versión",
     packageVersion: "Paquete",
-    uploadRelease: "Subir release",
-    replaceRelease: "Cambiar release",
-    uploadReleaseOf: (name: string) => `Subir la release del paquete de ${name}`,
+    commit: "Commit",
+    packageFiles: "Archivos del paquete",
     poolOf: (name: string) => `Pokémon de ${name}`,
     pool: "Pokémon del juego",
     poolGen: "Especies y movimientos hasta",
@@ -234,12 +228,12 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<number | null>(null);
 
-  async function upload(file: File, base = `/games/${current.id}`) {
+  async function upload(file: File) {
     setError(null);
     setSending(file.name);
     setProgress(0);
     try {
-      onChange(await sendFile(base, file, game, setProgress));
+      onChange(await sendFile(`/games/${current.id}`, file, game, setProgress));
     } catch (caught) {
       setError(message(caught));
     }
@@ -323,9 +317,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           {t.mapsRead(read)}
         </p>
       )}
-      {current.baseBuild && (
-        <ReleaseBox game={current} baseBuild={current.baseBuild} uploading={uploading} onUpload={(file) => void upload(file, `/games/${current.id}/release`)} />
-      )}
+      {current.release && <ReleaseBox release={current.release} />}
       <CostsForm game={current} onChange={onChange} />
       <PoolGenForm game={current} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-2.5">
@@ -372,47 +364,20 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   );
 }
 
-function ReleaseBox({ game: current, baseBuild, uploading, onUpload }: { game: Game; baseBuild: string; uploading: boolean; onUpload: (file: File) => void }) {
-  const release = current.release;
+function shortCommit(commit: string): string {
+  return commit.replace(/^([0-9a-f]{12})[0-9a-f]+/, "$1");
+}
+
+function ReleaseBox({ release }: { release: GameRelease }) {
   return (
     <section aria-label={t.release} className="flex flex-col gap-2.5 rounded-xl bg-box px-3.5 pt-2.5 pb-3.5">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
-        {release && <span className="text-[0.8125rem] font-bold break-all text-subtle sm:text-sm">{release.fileName}</span>}
-      </div>
+      <h3 className="m-0 font-heading text-[1.375rem] leading-none font-normal text-subtle">{t.release}</h3>
       <dl className={releaseFactGridClass}>
-        <Fact label={t.baseBuild} value={baseBuild} />
-        {release && (
-          <>
-            <Fact label={t.packageVersion} value={`v${release.packageVersion}`} />
-            <Fact label={t.build} value={release.build} />
-            <Fact label={t.size} value={formatSize(release.fileSize)} />
-            <Fact label={t.uploaded} value={joinedOn(release.uploadedAt)} />
-          </>
-        )}
+        <Fact label={t.packageVersion} value={`v${release.packageVersion}`} />
+        <Fact label={t.build} value={release.build} />
+        <Fact label={t.commit} value={shortCommit(release.commit)} />
+        <Fact label={t.packageFiles} value={String(release.files)} />
       </dl>
-      {!release && <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.noRelease}</p>}
-      <label
-        className={cn(
-          buttonVariants({ variant: "default", className: cn(cardButtonClass, "relative self-start px-4.5 text-2xl focus-within:ring-3 focus-within:ring-ring/50") }),
-          uploading && "pointer-events-none opacity-45",
-        )}
-      >
-        <PixelIcon name="upload" className="size-4" />
-        {release ? t.replaceRelease : t.uploadRelease}
-        <input
-          type="file"
-          accept=".zip,application/zip"
-          disabled={uploading}
-          aria-label={t.uploadReleaseOf(current.name)}
-          className="absolute size-px opacity-0"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) onUpload(file);
-          }}
-        />
-      </label>
     </section>
   );
 }

@@ -302,12 +302,12 @@ sync.get("/:number/sync/actions", async (c) => {
 
 async function playerUpdate(seriesId: string, userId: string) {
   const [row] = await db
-    .select({ releaseKey: game.releaseKey, manifest: game.releaseManifest })
+    .select({ fileKey: game.fileKey, fileSize: game.fileSize, manifest: game.releaseManifest })
     .from(series)
     .innerJoin(game, eq(game.id, series.gameId))
     .where(eq(series.id, seriesId));
-  if (!row?.releaseKey || !row.manifest) return null;
-  const files = await updateFor(seriesId, row.releaseKey, userId);
+  if (!row?.fileKey || row.fileSize === null || !row.manifest) return null;
+  const files = await updateFor(seriesId, { fileKey: row.fileKey, fileSize: row.fileSize }, row.manifest, userId);
   const manifest: ReleaseManifest = {
     build: row.manifest.build,
     packageVersion: row.manifest.packageVersion,

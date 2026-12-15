@@ -87,7 +87,7 @@ seriesRoutes.get("/:number/download", async (c) => {
   if (!user.admin && !(await plays(row.id, user.id))) return c.json({ error: t(c).gameDownload }, 403);
   const chosen = await gameOf(row);
   if (!chosen?.fileKey || !chosen.fileName) return c.json({ error: t(c).noFile }, 404);
-  if (chosen.releaseKey) return c.json({ url: `/api/series/${row.number}/download/zip` });
+  if (chosen.releaseManifest) return c.json({ url: `/api/series/${row.number}/download/zip` });
   return c.json({ url: await downloadUrl(chosen.fileKey, chosen.fileName) });
 });
 
@@ -99,8 +99,8 @@ seriesRoutes.get("/:number/download/zip", async (c) => {
   const player = await plays(row.id, user.id);
   if (!user.admin && !player) return c.json({ error: t(c).gameDownload }, 403);
   const chosen = await gameOf(row);
-  if (!chosen?.fileKey || !chosen.fileName || chosen.fileSize === null || !chosen.releaseKey) return c.json({ error: t(c).noFile }, 404);
-  const built = await buildFor(c, row, { fileKey: chosen.fileKey, fileSize: chosen.fileSize, releaseKey: chosen.releaseKey }, player ? user.id : null);
+  if (!chosen?.fileKey || !chosen.fileName || chosen.fileSize === null || !chosen.releaseManifest) return c.json({ error: t(c).noFile }, 404);
+  const built = await buildFor(c, row, { fileKey: chosen.fileKey, fileSize: chosen.fileSize }, player ? user.id : null);
   return new Response(built.body, {
     headers: {
       "content-type": "application/zip",

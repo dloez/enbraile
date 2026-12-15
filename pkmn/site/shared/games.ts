@@ -44,12 +44,10 @@ export const uploadAbort = openUpload;
 
 export const uploadAborted = z.object({});
 
-export const BASE_BUILDS: Record<string, string> = {
-  "es-v2.19": "332d37f831595d84f46c8aed025ca3d6a1ac2d9ebff246965ca87da0f05db6c6",
-};
+export const BASE_BUILDS: readonly string[] = ["es-v2.19"];
 
-export function playsPackage(baseBuild: string | null, hasRelease: boolean): boolean {
-  return hasRelease && baseBuild !== null && Object.hasOwn(BASE_BUILDS, baseBuild);
+export function knownBuild(build: string | null): boolean {
+  return build !== null && BASE_BUILDS.includes(build);
 }
 
 export const RELEASE_MANIFEST = "z_release.json";
@@ -68,12 +66,10 @@ export const releaseManifest = z.object({
 });
 
 export const gameRelease = z.object({
-  fileName: z.string(),
-  fileSize: z.number(),
-  uploadedAt: z.string(),
   build: z.string(),
   packageVersion: z.int(),
   commit: z.string(),
+  files: z.int(),
 });
 
 export const game = z.object({

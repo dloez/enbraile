@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { directoryEntries, readEntry, type ZipEntry, zipDirectory } from "./export/zip.js";
 import { readRange } from "./files.js";
 
@@ -71,11 +70,4 @@ export function gameFiles(entries: ZipEntry[]): { path: string; entry: ZipEntry 
   return entries
     .filter((entry) => !entryPath(entry).endsWith("/"))
     .map((entry) => ({ path: top ? entryPath(entry).slice(top.length + 1) : entryPath(entry), entry }));
-}
-
-export function contentPrint(entries: ZipEntry[]): string {
-  const lines = gameFiles(entries)
-    .map(({ path, entry }) => `${path}\t${entry.crc}\t${entry.size}`)
-    .sort();
-  return createHash("sha256").update(lines.join("\n")).digest("hex");
 }

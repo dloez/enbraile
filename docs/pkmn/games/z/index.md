@@ -1,6 +1,6 @@
 # Pokémon Z
 
-Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in `pkmn/games/z/`: the `z` command installs the game into a Windows working copy, builds the package release the site sends players, and with the bridge launches it held under a pinned clock and seed, reads its state, runs Ruby in it, drives it, saves it into its own data root and takes and boots snapshots. Series 2's package of the game is built on it: install writes it over the game, and a new game starts set up for series 2 with no mode menu. What the release's files say about the game itself is gathered in [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md).
+Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in `pkmn/games/z/`: the `z` command installs the game into a Windows working copy, builds the game zip with the package installed over the base that an admin uploads to the site, and with the bridge launches it held under a pinned clock and seed, reads its state, runs Ruby in it, drives it, saves it into its own data root and takes and boots snapshots. Series 2's package of the game is built on it: install writes it over the game, and a new game starts set up for series 2 with no mode menu. What the release's files say about the game itself is gathered in [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md).
 
 ## Key Facts
 
@@ -31,5 +31,5 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 
 ## How-to
 
-- [Install the Game](how-to/install-the-game.md): the working copy, and the package release for the site
+- [Install the Game](how-to/install-the-game.md): the working copy, and the game zip for the site
 - [Run the Harness](how-to/run-the-harness.md)

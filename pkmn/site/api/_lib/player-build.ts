@@ -1,7 +1,8 @@
 import { crc32, deflateRawSync } from "node:zlib";
-import { readEntry, storedBytes, type ZipEntry, zipEntries } from "./export/zip.js";
-import { readObject, readRange } from "./files.js";
-import { entryPath, storedDirectory, topFolder } from "./stored-zip.js";
+import { RELEASE_MANIFEST, type ReleaseManifest } from "../../shared/games.js";
+import type { ZipEntry } from "./export/zip.js";
+import { readRange } from "./files.js";
+import { entryPath, gameFiles, storedDirectory, storedEntries, storedFiles, topFolder } from "./stored-zip.js";
 
 const CHUNK = 8 * 1024 * 1024;
 const LIMIT = 0xffffffff;
@@ -9,9 +10,8 @@ const LIMIT = 0xffffffff;
 export type BuildFile = { path: string; data: Uint8Array };
 
 export type BuildSources = {
-  baseKey: string;
-  baseSize: number;
-  releaseKey: string;
+  gameKey: string;
+  gameSize: number;
   added: BuildFile[];
 };
 
@@ -31,16 +31,22 @@ type Written = {
 
 export type PlayerBuild = { length: number; body: ReadableStream<Uint8Array> };
 
-export async function updateFiles(releaseKey: string, added: BuildFile[]): Promise<BuildFile[]> {
-  const release = await readObject(releaseKey);
+export async function updateFiles(gameKey: string, gameSize: number, manifest: ReleaseManifest, added: BuildFile[]): Promise<BuildFile[]> {
   const addedPaths = new Set(added.map((file) => file.path));
-  const fromRelease = zipEntries(release)
-    .filter((entry) => {
-      const path = entryPath(entry);
-      return !path.endsWith("/") && !addedPaths.has(path);
-    })
-    .map((entry) => ({ path: entryPath(entry), data: readEntry(release, entry) }));
-  return [...fromRelease, ...added].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const byPath = new Map(gameFiles(await storedEntries(gameKey, gameSize)).map(({ path, entry }) => [path, entry]));
+  const wanted = [...manifest.files.map((file) => file.path), RELEASE_MANIFEST].filter((path) => !addedPaths.has(path));
+  const entries = wanted.map((path) => {
+    const entry = byPath.get(path);
+    if (!entry) throw new Error(`The game's zip lacks ${path}`);
+    return { path, entry };
+  });
+  const read = await storedFiles(
+    gameKey,
+    gameSize,
+    entries.map(({ entry }) => entry),
+  );
+  const fromGame = entries.map(({ path, entry }) => ({ path, data: read.get(entry)! }));
+  return [...fromGame, ...added].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 const encoder = new TextEncoder();
@@ -56,23 +62,6 @@ function dosNow(): { time: number; date: number } {
 function nameOf(top: string, path: string): { nameBytes: Uint8Array; utf8: number } {
   const name = top ? `${top}/${path}` : path;
   return { nameBytes: encoder.encode(name), utf8: /^[\x20-\x7e]*$/.test(name) ? 0 : 0x800 };
-}
-
-function fromRelease(release: Uint8Array, entry: ZipEntry, top: string): Written {
-  const { nameBytes, utf8 } = nameOf(top, entryPath(entry));
-  return {
-    nameBytes,
-    flags: (entry.flags & 0x6) | utf8,
-    method: entry.method,
-    time: entry.time,
-    date: entry.date,
-    crc: entry.crc,
-    compressedSize: entry.compressedSize,
-    size: entry.size,
-    madeBy: entry.madeBy,
-    external: entry.external,
-    stored: storedBytes(release, entry),
-  };
 }
 
 function fromFile(file: BuildFile, top: string, when: { time: number; date: number }): Written {
@@ -159,20 +148,13 @@ function relativeTo(top: string, entry: ZipEntry): string {
 }
 
 export async function playerBuild(sources: BuildSources): Promise<PlayerBuild> {
-  const base = await storedDirectory(sources.baseKey, sources.baseSize);
+  const base = await storedDirectory(sources.gameKey, sources.gameSize);
   const top = topFolder(base.entries);
-  const release = await readObject(sources.releaseKey);
-  const releaseDirectory = await storedDirectory(sources.releaseKey, release.length);
   const addedPaths = new Set(sources.added.map((file) => file.path));
-  const releaseFiles = releaseDirectory.entries.filter((entry) => {
-    const path = entryPath(entry);
-    return !path.endsWith("/") && !addedPaths.has(path);
-  });
   const when = dosNow();
-  const written = [...releaseFiles.map((entry) => fromRelease(release, entry, top)), ...sources.added.map((file) => fromFile(file, top, when))];
-  const newPaths = new Set([...releaseFiles.map(entryPath), ...addedPaths]);
+  const written = sources.added.map((file) => fromFile(file, top, when));
   const baseRecords = records(base.bytes, base.count);
-  const kept = baseRecords.filter((_, i) => !newPaths.has(relativeTo(top, base.entries[i]!)));
+  const kept = baseRecords.filter((_, i) => !addedPaths.has(relativeTo(top, base.entries[i]!)));
   const offsets: number[] = [];
   let at = base.start;
   for (const entry of written) {
@@ -187,7 +169,7 @@ export async function playerBuild(sources: BuildSources): Promise<PlayerBuild> {
   const directoryStart = at;
 
   async function* chunks(): AsyncGenerator<Uint8Array> {
-    for (let from = 0; from < base.start; from += CHUNK) yield await readRange(sources.baseKey, from, Math.min(base.start, from + CHUNK));
+    for (let from = 0; from < base.start; from += CHUNK) yield await readRange(sources.gameKey, from, Math.min(base.start, from + CHUNK));
     for (const entry of written) {
       yield localHeader(entry);
       yield entry.stored;

@@ -54,7 +54,7 @@ const testPlayers = [
 ];
 const seedGame = { name: "Pokémon Añil + Randomlocke", fileName: "anil-stand-in.zip" };
 
-const seedZGame = { name: "Pokémon Z + Randomlocke", fileName: "z-stand-in.zip", releaseName: "z-release-stand-in.zip", build: "es-v2.19", folder: "Pokemon Z v2.19" };
+const seedZGame = { name: "Pokémon Z + Randomlocke", fileName: "es-v2.19-package-v1-stand-in.zip", build: "es-v2.19", folder: "Pokemon Z v2.19" };
 const seedSeries = {
   number: 1,
   name: "Series 1",
@@ -325,13 +325,7 @@ async function seedTheZGame(): Promise<string | null> {
   const [existing] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
   if (existing) return null;
   const id = crypto.randomUUID();
-  const baseKey = `games/${id}/${crypto.randomUUID()}.zip`;
-  const base = standInZip([
-    { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
-    { name: `${seedZGame.folder}/mkxp.json`, data: Buffer.from("{}\n") },
-    ...standInMaps(seedZGame.folder),
-  ]);
-  await uploadZip(baseKey, base);
+  const key = `games/${id}/${crypto.randomUUID()}.zip`;
   const settings = Buffer.from(`${JSON.stringify(settingsFileOf(1, DEFAULT_SETTINGS), null, 2)}\n`);
   const files = { "mkxp.json": Buffer.from('{"preloadScript": []}\n'), "z_settings.json": settings };
   const manifest: ReleaseManifest = {
@@ -342,30 +336,26 @@ async function seedTheZGame(): Promise<string | null> {
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([path, data]) => ({ path, sha256: createHash("sha256").update(data).digest("hex"), size: data.length })),
   };
-  const releaseKey = `releases/${id}/${crypto.randomUUID()}.zip`;
-  const release = standInZip([
-    ...Object.entries(files).map(([name, data]) => ({ name, data })),
-    { name: RELEASE_MANIFEST, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
+  const zip = standInZip([
+    { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
+    ...standInMaps(seedZGame.folder),
+    ...Object.entries(files).map(([name, data]) => ({ name: `${seedZGame.folder}/${name}`, data })),
+    { name: `${seedZGame.folder}/${RELEASE_MANIFEST}`, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
   ]);
-  await uploadZip(releaseKey, release);
-  const now = new Date();
+  await uploadZip(key, zip);
   await db.insert(game).values({
     id,
     name: seedZGame.name,
-    fileKey: baseKey,
+    fileKey: key,
     fileName: seedZGame.fileName,
-    fileSize: base.length,
-    uploadedAt: now,
+    fileSize: zip.length,
+    uploadedAt: new Date(),
     baseBuild: seedZGame.build,
-    releaseKey,
-    releaseName: seedZGame.releaseName,
-    releaseSize: release.length,
-    releaseUploadedAt: now,
     releaseManifest: manifest,
     poolGen: 7,
   });
-  await refreshItemMaps(id, baseKey, seedZGame.build);
-  return `the game ${seedZGame.name} with a stand-in base of build ${seedZGame.build} and a stand-in package release over it`;
+  await refreshItemMaps(id, key, seedZGame.build);
+  return `the game ${seedZGame.name} with a stand-in zip of build ${seedZGame.build} carrying a stand-in package release`;
 }
 
 async function seedTheSeries() {

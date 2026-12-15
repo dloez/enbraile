@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
+import type { ReleaseManifest } from "../../shared/games.js";
 import { type AdminKey, type PackageMinimum, packageMinimumInput, PLAYER_FILE, type PlayerFile, SETTINGS_FILE } from "../../shared/player-keys.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
@@ -65,7 +66,7 @@ function jsonFile(path: string, value: unknown): BuildFile {
   return { path, data: new TextEncoder().encode(`${JSON.stringify(value, null, 2)}\n`) };
 }
 
-export type BuildGame = { fileKey: string; fileSize: number; releaseKey: string };
+export type BuildGame = { fileKey: string; fileSize: number };
 
 async function addedFor(seriesId: string, player: string | null): Promise<BuildFile[]> {
   const added: BuildFile[] = [];
@@ -86,11 +87,11 @@ export async function buildFor(
     const key = await keyOf(row.id, player);
     added.push(jsonFile(PLAYER_FILE, { site: siteOrigin(c), series: row.number, id: key.id, key: key.secret } satisfies PlayerFile));
   }
-  return playerBuild({ baseKey: built.fileKey, baseSize: built.fileSize, releaseKey: built.releaseKey, added });
+  return playerBuild({ gameKey: built.fileKey, gameSize: built.fileSize, added });
 }
 
-export async function updateFor(seriesId: string, releaseKey: string, player: string): Promise<BuildFile[]> {
-  return updateFiles(releaseKey, await addedFor(seriesId, player));
+export async function updateFor(seriesId: string, built: BuildGame, manifest: ReleaseManifest, player: string): Promise<BuildFile[]> {
+  return updateFiles(built.fileKey, built.fileSize, manifest, await addedFor(seriesId, player));
 }
 
 export const adminKeys = new Hono();
@@ -99,7 +100,7 @@ adminKeys.use(requireAdmin);
 
 async function seriesOf(id: string) {
   const [row] = await db
-    .select({ id: series.id, releaseKey: game.releaseKey, manifest: game.releaseManifest, minimum: series.minPackageVersion })
+    .select({ id: series.id, manifest: game.releaseManifest, minimum: series.minPackageVersion })
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(series.id, id));
@@ -131,7 +132,7 @@ adminKeys.get("/:id/keys", async (c) => {
       lastRevokedAt: revoked[0]?.toISOString() ?? null,
     };
   });
-  return c.json({ builds: row.releaseKey !== null, players: listed });
+  return c.json({ builds: row.manifest !== null, players: listed });
 });
 
 adminKeys.post("/:id/keys/:player/revoke", async (c) => {
@@ -153,8 +154,8 @@ adminKeys.post("/:id/keys/:player/revoke", async (c) => {
   return c.json({});
 });
 
-function packageOf(row: { releaseKey: string | null; manifest: { packageVersion: number } | null; minimum: number | null }): PackageMinimum {
-  return { release: row.releaseKey && row.manifest ? row.manifest.packageVersion : null, minimum: row.minimum };
+function packageOf(row: { manifest: { packageVersion: number } | null; minimum: number | null }): PackageMinimum {
+  return { release: row.manifest ? row.manifest.packageVersion : null, minimum: row.minimum };
 }
 
 adminKeys.get("/:id/package", async (c) => {
