@@ -16,7 +16,8 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z, in two
 
 ### During the run
 
-- **You may use any aid:** guides, a damage calculator, anything you like.
+- **No damage calculators, ever:** not in the story, the league, El Arma Definitiva or the cup.
+- **You may use any other aid:** guides or anything else you like.
 - **Don't change EVs or IVs by any means.** The EVs you earn by battling are normal. Mints are allowed.
 - **The prison's Pokémon is yours and you may use it, with its Mega Stone.** After gym 6, in the prison, you choose between Aron, Numel and Buneary. The story turns it into a level 60 Aggron, Camerupt or Lopunny with its Mega Stone, and it goes to your PC when you get your team back. From then on it is like any other: if it faints, it dies.
 
@@ -27,8 +28,10 @@ Battles among ourselves while the story goes on.
 - **We are 6 players and there are 5 rounds:** you meet each rival once. Rounds open after gyms 4, 6, 8, 10 and 12.
 - **Pairings are announced on Fridays.** Each match is played whenever it suits you both, with no deadline. There is no gym limit either: you may be ahead in the story.
 - **It is a best of three, in doubles and with open team sheets,** on the group's Showdown.
-- **Your PC freezes when you beat the round's gym.** From the living Pokémon you had then you pick six, already knowing your rival. Those six don't change during the match, and you bring four to each game.
-- **Don't calculate or practise your matchups against other players.** No damage calculator against their team, and no practice games.
+- **You play the round with the PC you submit** from the option in the game's Pokémon menu, after beating the round's gym. You may submit again until you lock your team, beat the next gym or first enter El Arma Definitiva, whichever comes first, and the last one counts. If you submit none, you play with the PC you had on beating the gym.
+- **From the living Pokémon in that PC you pick six,** already knowing your rival. Those six don't change during the match, and you bring four to each game.
+- **Prepare your PC before you submit it:** hatch the gym's egg and, above all, evolve your Pokémon, because they play the round exactly as you submit them. What you catch before submitting counts too, and whoever dies before it can't play.
+- **Don't calculate or practise your matchups against other players.** No practice games either.
 - **You may change the rules of your own match** if you both agree.
 - **Someone who joins with the league under way** plays from the next round, without making up the earlier ones.
 
@@ -37,12 +40,13 @@ Battles among ourselves while the story goes on.
 It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final battles, in two blocks, through to the credits, and not the dungeon before them. The Elite Four that appears after gym 6 is ordinary story.
 
 - **You may try it as often as you like,** and your best try counts. If you lose in the first five battles, you go back to the first. If you lose in the last three, you repeat only those three. Between the two blocks you may leave, catch and train.
-- **Whoever dies there stays dead** for every later try. For the cup, those that died in El Arma Definitiva come back.
-- **After the credits the run is over.** You may enter the game, but don't catch or get anything else that improves your PC.
+- **Whoever dies there stays dead** for every later try. For the cup, those that died in its 8 battles come back. One that dies outside them, training between tries, costs points too and stays dead for the cup.
+- **After the credits the run is over, but your PC isn't ready yet.** Hatch the eggs El Arma Definitiva gave you and prepare the Pokémon you have, above all their evolutions: the cup is played with them exactly as you submit them. Don't get new ones: the game no longer lets you catch any.
+- **When your PC is ready, submit it yourself** from the same option in the game's Pokémon menu, whenever you want after the credits. The game brings back those that died in El Arma Definitiva's 8 battles, saves and sends that save. You may submit again until the cup starts, and the last one counts.
 
 ### The cup
 
-- **Your PC for the cup freezes when you beat El Arma Definitiva.** If you haven't beaten it when the cup starts, you play with the PC you have then.
+- **Your PC for the cup is the one you submit from the game's menu** after beating El Arma Definitiva. If you haven't submitted one when the cup starts, you play with the last PC the site has from you.
 - **You pick six Pokémon for the whole cup.** They are fixed when it starts, and you bring four to each game. There are no bans for now.
 - **The bracket comes from the points at the end of the league:** 1st against 6th, 2nd against 5th and 3rd against 4th, with the first and second on opposite sides. If players are tied on points, whoever won the league match between them goes ahead (with three or more tied, whoever won the most among them). If they are still level, whoever has fewer dead Pokémon and, as a last resort, a random draw. The losers play a round robin for the remaining place. Then semifinals and final, all best of three.
 - **The cup adds points,** it isn't a separate title. Whoever has the most points at the end wins the series. If there is a tie, for now, the win is shared.
@@ -134,7 +138,8 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 
 ## Eggs
 
-- **Only gym rewards and the game's own gift eggs give eggs.** League wins and El Arma Definitiva give none.
+- **Only gym rewards, El Arma Definitiva and the game's own gift eggs give eggs.** League wins give none.
+- **El Arma Definitiva gives one egg per fight, 8 in all (package):** five together when the first five fights are beaten, and three at the credits. The first five may hatch in time for the last three fights. Each is given once. What each fight gives is a setting, as the gym rewards are. _Not in the package yet: today the fights give nothing._
 - **No breeding (package):** two Pokémon left at the Day Care never give an egg. The Day Care is otherwise open. _Not in the package yet: today they can give one._
 - **Every egg,** a gym reward's, the bonus egg of a shiny hatch and the game's own gift eggs, hatches a Pokémon of base stat total 0 up to the current window's highest (the window for the player's badges at the time), with no species the player owns and nothing outside the rules.
 - **An egg never uses up a map's encounter.**
@@ -152,12 +157,14 @@ How the league, El Arma Definitiva and the cup are played is in [Player Rules](#
 
 - **The format:** Gen 7 doubles, Level 50, open sheet, four of six brought, with Species Clause, Sleep Clause, OHKO Clause and Evasion Moves Clause, no Z-Crystals, no Item Clause. _The format is provisional until Pokémon Z is checked._
 - **The six hold at most 2 Pokémon of 570–600** ([Strong Pokémon](#strong-pokémon)).
-- **Level-up moves only up to the level cap of the gym the player is heading to** when the PC froze, plus the moves a Pokémon knows and the TMs in the bag; the team builder offers only those. A PC frozen after El Arma Definitiva has no cap, so any move of its learnset.
+- **Level-up moves only up to the level cap of the gym the player is heading to** when the PC was taken, plus the moves a Pokémon knows and the TMs in the bag; the team builder offers only those. A PC taken after El Arma Definitiva has no cap, so any move of its learnset. Beating the round's gym raises the level cap in the game, so a Pokémon may be levelled up to the new one before the PC is submitted; battles are at Level 50 all the same.
+- **A round has two PCs, each a whole save that never changes the other:** the one the game sends by itself on beating the round's gym, and the one the player submits for the round from the game's Pokémon menu, which the round is played with when there is one (package). The option shows from the round's gym until the next gym is beaten or El Arma Definitiva first entered. Submitting for the rounds is a setting that can be switched off, and then the gym's PC is the round's. _Not in the package yet: today only the gym's is sent._
 - **The cup's bracket and the tie-breaks of its losers' triangular are series 1's** ([Series 1 Rules → Final Tournament](../../1/reference/rules.md#final-tournament)).
 - **El Arma Definitiva is two leagues combined, in the game's two blocks:** a loss in the first five fights restarts them from Tornasola; a loss in the last three restarts those from the first Alca fight. **The best try** is the most of the first block's five won in one try, plus, once it is beaten, the most of the last three won in one try. It is beaten when the credits roll.
 - **A Pokémon that dies in it stays dead for every later try (package),** one that dies in the first block for the second too, whatever the game heals at the checkpoint between them, and its death counts.
-- **The site's damage calc and matchups grid** cannot be pointed at a rival's team or PC.
-- **The series' end is what closes the PCs after El Arma Definitiva:** once an admin marks the series finished, the site takes nothing more from the game (package). The game itself refuses nothing after the credits, captures, gifts, eggs and trades included, and the site flags none of them.
+- **The site's damage calc and matchups grid** cannot be pointed at a rival's team or PC. _Not on the site yet: the damage calc still works on a player's own series 2 teams, though no damage calculator is allowed ([During the run](#during-the-run))._
+- **The series' end is what closes the PCs after El Arma Definitiva:** once an admin marks the series finished, the site takes nothing more from the game (package). After the credits the game refuses every Poké Ball, so nothing more can be caught (package), a setting that can be switched off; gifts, eggs and trades it still allows, and the site flags none of them. _Not in the package yet: today it refuses nothing._
+- **Two PCs are kept around El Arma Definitiva:** the one from the first time the player enters its fights, which later tries never replace, and, at Epílogo, the one they submit for the cup from the game's menu, in which the Pokémon that died in the 8 fights are alive again (package). The deaths stay on the count. _Not in the package yet: today Epílogo's is taken by itself at the credits._
 - **Every player's PC is seen by everyone at any time:** series 2 is all open, so the site hides no save and no live PC. _Not on the site yet: today it still hides a player's saves from one whose own are a round behind, and the live PC with them ([The pkmn Site → Whose saves a reader sees](../../../site/explanation/site.md#snapshots))._
 
 ## Points
@@ -178,8 +185,15 @@ For each stretch closed:
 
 El Arma Definitiva:
 
-- **20 points for the best try,** split evenly over its 8 combats (2.5 each).
-- **1 point off per death in it,** counting at most 8 over all tries. A lost try costs only its deaths, never a blackout.
+- **Each of its 8 fights won gives points, 20 in all:** 2 each, with 1 more for the 5th, the checkpoint, and 3 more for the last. What a player has after each fight:
+
+  | Fights won | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+  |---|---|---|---|---|---|---|---|---|
+  | Points | 2 | 4 | 6 | 8 | 11 | 13 | 15 | 20 |
+
+  Only the best try counts, so a fight won again gives nothing more: the best try of the first five fights, plus, once those are beaten, the best try of the last three. _Not on the site yet: today each fight gives 2.5._
+- **1 point off per death from the first entry to the credits,** in the fights or between tries, counting at most 8 in all. A lost try costs only its deaths, never a blackout. _Not on the site yet: today a death between tries costs nothing and counts only toward the death threshold._
+- **After the credits nothing counts,** toward the points or the death threshold: the game sends nothing more but the PC the player submits. _Not in the package yet: today it goes on sending until the series ends._
 
 The death threshold:
 
@@ -203,8 +217,6 @@ Every number and switch of these rules is a series setting, held by the site as 
 ## Open
 
 - **What a total wipe leads to:** the group decides when it happens.
-- **When a damage calculator may be used:** today it is banned only against another player's team, which the owner finds too soft.
 - **The package's other figures,** once the package is built.
-- **Whether the Mega Stone stays a gym reward,** now that the placed stones are rolled.
 
 Open work is tracked in [Work in Progress → Series 2](../../../../work-in-progress/series-2/tasks.md).

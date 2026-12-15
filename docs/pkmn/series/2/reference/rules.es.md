@@ -8,7 +8,8 @@
 
 ## Durante la partida
 
-- **Puedes usar cualquier ayuda:** guías, calculadora de daño o lo que quieras.
+- **Nada de calculadoras de daño, nunca:** ni en la historia, ni en la liga, ni en El Arma Definitiva, ni en la copa.
+- **Puedes usar cualquier otra ayuda:** guías o lo que quieras.
 - **No cambies los EV ni los IV por ningún medio.** Los EV que ganas combatiendo son normales. Las mentas sí se pueden usar.
 - **El Pokémon de la prisión es tuyo y puedes usarlo, con su megapiedra.** Tras el gimnasio 6, en la prisión eliges entre Aron, Numel y Buneary. La historia lo convierte en Aggron, Camerupt o Lopunny de nivel 60, con su megapiedra, y se guarda en tu PC cuando recuperas tu equipo. Desde entonces es como cualquier otro: si se debilita, muere.
 
@@ -19,8 +20,10 @@ Combates entre nosotros mientras avanza la historia.
 - **Somos 6 jugadores y hay 5 jornadas:** te enfrentas una vez a cada rival. Las jornadas se abren tras los gimnasios 4, 6, 8, 10 y 12.
 - **Los emparejamientos se anuncian los viernes.** Cada enfrentamiento se juega cuando os venga bien a los dos, sin fecha límite. Tampoco hay límite de gimnasios: puedes ir por delante en la historia.
 - **Es al mejor de tres, en dobles y con las hojas de equipo abiertas,** en el Showdown del grupo.
-- **Tu PC se congela al ganar el gimnasio de la jornada.** De los Pokémon vivos que tenías entonces eliges seis, sabiendo ya quién es tu rival. Esos seis no cambian durante el enfrentamiento, y en cada partida llevas cuatro.
-- **No calcules ni practiques los enfrentamientos contra otros jugadores.** Ni calculadora de daño contra su equipo ni partidas de prueba.
+- **Juegas la jornada con el PC que envías** desde la opción del menú Pokémon del juego, tras ganar el gimnasio de la jornada. Puedes volver a enviarlo hasta que bloquees tu equipo, ganes el siguiente gimnasio o entres por primera vez en El Arma Definitiva, lo que pase antes, y cuenta el último. Si no envías ninguno, juegas con el PC que tenías al ganar el gimnasio.
+- **De los Pokémon vivos de ese PC eliges seis,** sabiendo ya quién es tu rival. Esos seis no cambian durante el enfrentamiento, y en cada partida llevas cuatro.
+- **Prepara tu PC antes de enviarlo:** abre el huevo del gimnasio y, sobre todo, evoluciona a tus Pokémon, porque juegan la jornada tal y como los envíes. Lo que captures antes de enviarlo también cuenta, y el que muera antes no puede jugar.
+- **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco hagáis partidas de prueba.
 - **Podéis cambiar las reglas de vuestro enfrentamiento** si los dos estáis de acuerdo.
 - **Si alguien entra con la liga empezada,** juega desde la siguiente jornada, sin recuperar las anteriores.
 
@@ -29,12 +32,13 @@ Combates entre nosotros mientras avanza la historia.
 Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combates finales, en dos bloques, hasta los créditos, y no la mazmorra que hay antes. El Alto Mando que aparece tras el gimnasio 6 es historia normal.
 
 - **Puedes intentarla las veces que quieras,** y cuenta tu mejor intento. Si pierdes en los cinco primeros combates, vuelves al primero. Si pierdes en los tres últimos, repites solo esos tres. Entre los dos bloques puedes salir, capturar y entrenar.
-- **Quien muere allí sigue muerto** para todos los intentos siguientes. Para la copa, los que murieron en El Arma Definitiva vuelven.
-- **Tras los créditos no hay más partida.** Puedes entrar al juego, pero no captures ni consigas nada más que mejore tu PC.
+- **Quien muere allí sigue muerto** para todos los intentos siguientes. Para la copa, los que murieron en sus 8 combates vuelven. El que muere fuera de ellos, entrenando entre intentos, también resta puntos y sigue muerto para la copa.
+- **Tras los créditos se acaba la partida, pero tu PC aún no está listo.** Abre los huevos que te dio El Arma Definitiva y prepara los Pokémon que tienes, sobre todo las evoluciones: la copa se juega con ellos tal y como los envíes. No consigas ninguno nuevo: el juego ya no te deja capturar.
+- **Cuando tengas el PC listo, envíalo tú** desde la misma opción del menú Pokémon del juego, cuando quieras tras los créditos. El juego revive a los que murieron en los 8 combates de El Arma Definitiva, guarda y envía esa partida. Puedes volver a enviarlo hasta que empiece la copa, y cuenta el último.
 
 ## La copa
 
-- **Tu PC para la copa se congela al superar El Arma Definitiva.** Si no la has superado cuando empieza la copa, juegas con el PC que tengas en ese momento.
+- **Tu PC para la copa es el que envías desde el menú del juego** tras superar El Arma Definitiva. Si no has enviado ninguno cuando empieza la copa, juegas con el último PC tuyo que tenga la web.
 - **Eliges seis Pokémon para toda la copa.** Quedan fijos cuando empieza, y en cada partida llevas cuatro. De momento no hay bloqueos.
 - **El cuadro sale de los puntos al terminar la liga:** 1.º contra 6.º, 2.º contra 5.º y 3.º contra 4.º, con el primero y el segundo en lados opuestos. Si hay empate a puntos, va por delante quien ganó el enfrentamiento de liga entre los empatados (si son tres o más, quien ganó más). Si siguen igual, quien tenga menos Pokémon muertos y, como último recurso, por sorteo. Los que pierden juegan un triangular por la plaza que falta. Después, semifinales y final, todo al mejor de tres.
 - **La copa suma puntos,** no es un título aparte. Gana la serie quien más puntos tenga al acabar. Si hay empate, de momento, se comparte la victoria.
