@@ -111,11 +111,53 @@ export async function dropIfUnused(key: string | null | undefined) {
   if (key && !(await stillUsed(key))) await deleteObject(key).catch(() => undefined);
 }
 
+type Kept = {
+  fileKey: string;
+  fileName: string;
+  fileSize: number;
+  slot: string | null;
+  data: Snapshot;
+  world: World | null;
+  tmRolls: TmRolls | null;
+  rolledKey: string | null;
+  missing: ExportReport | null;
+  uploadedBy: string | null;
+  takenAt: Date;
+};
+
+function keep(seriesId: string, userId: string, milestoneId: string, saveId: string, kept: Kept, replace: boolean) {
+  const values = { ...kept, pokemon: kept.data.pokemon.length, fainted: kept.data.fainted.length, movedBy: null, movedAt: null };
+  return write((tx) => {
+    const existing = tx
+      .select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
+      .from(snapshot)
+      .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, milestoneId)))
+      .get();
+    if (existing && !replace) return { stored: false, existing };
+    tx.insert(snapshot)
+      .values({ id: crypto.randomUUID(), saveId, milestoneId, ...values })
+      .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values })
+      .run();
+    tx.update(seriesPlayer)
+      .set({ needsSave: false })
+      .where(and(eq(seriesPlayer.seriesId, seriesId), eq(seriesPlayer.userId, userId), eq(seriesPlayer.needsSave, true)))
+      .run();
+    return { stored: true, existing };
+  });
+}
+
+function giveTeams(seriesId: string) {
+  write((tx) => {
+    giveRoundTeams(tx, seriesId);
+    giveCupTeams(tx, seriesId);
+  });
+}
+
 export async function ingest(raw: RawSave): Promise<Ingested> {
   const file = await readObject(raw.fileKey);
   const { data, world, tmRolls, rolledKey, rolled, sideFile, missing } = await read(raw, file);
   const saveId = await saveFor(raw.seriesId, raw.userId);
-  const values = {
+  const kept: Kept = {
     fileKey: raw.fileKey,
     fileName: raw.fileName,
     fileSize: file.length,
@@ -125,47 +167,62 @@ export async function ingest(raw: RawSave): Promise<Ingested> {
     tmRolls,
     rolledKey,
     missing,
-    pokemon: data.pokemon.length,
-    fainted: data.fainted.length,
     uploadedBy: raw.uploadedBy,
-    movedBy: null,
-    movedAt: null,
     takenAt: new Date(),
   };
   let previous: { fileKey: string; rolledKey: string | null } | undefined;
   try {
-    previous = write((tx) => {
-      const existing = tx
-        .select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
-        .from(snapshot)
-        .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, raw.milestoneId)))
-        .get();
-      tx.insert(snapshot)
-        .values({ id: crypto.randomUUID(), saveId, milestoneId: raw.milestoneId, ...values })
-        .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values })
-        .run();
-      tx.update(seriesPlayer)
-        .set({ needsSave: false })
-        .where(and(eq(seriesPlayer.seriesId, raw.seriesId), eq(seriesPlayer.userId, raw.userId), eq(seriesPlayer.needsSave, true)))
-        .run();
-      return existing;
-    });
+    previous = keep(raw.seriesId, raw.userId, raw.milestoneId, saveId, kept, true).existing;
   } catch (error) {
     if (rolledKey) await deleteObject(rolledKey).catch(() => undefined);
     throw error;
   }
-  write((tx) => {
-    giveRoundTeams(tx, raw.seriesId);
-    giveCupTeams(tx, raw.seriesId);
-  });
+  giveTeams(raw.seriesId);
   if (previous && previous.fileKey !== raw.fileKey) await dropIfUnused(previous.fileKey);
   await dropIfUnused(previous?.rolledKey);
   return {
-    pokemon: values.pokemon,
-    fainted: values.fainted,
+    pokemon: data.pokemon.length,
+    fainted: data.fainted.length,
     replaced: previous !== undefined,
     rolled,
     sideFile,
     missing,
   };
+}
+
+export type GameMilestone = {
+  seriesId: string;
+  userId: string;
+  milestoneId: string;
+  data: Snapshot;
+  save: Uint8Array;
+  saveName: string;
+  takenAt: Date;
+};
+
+export async function keepGameMilestone(raw: GameMilestone): Promise<boolean> {
+  const saveId = await saveFor(raw.seriesId, raw.userId);
+  const fileKey = `${savePrefix(raw.seriesId, raw.userId)}${crypto.randomUUID()}.rxdata`;
+  await putObject(fileKey, raw.save, "application/octet-stream");
+  const kept: Kept = {
+    fileKey,
+    fileName: raw.saveName,
+    fileSize: raw.save.length,
+    slot: null,
+    data: raw.data,
+    world: null,
+    tmRolls: null,
+    rolledKey: null,
+    missing: null,
+    uploadedBy: raw.userId,
+    takenAt: raw.takenAt,
+  };
+  let stored = false;
+  try {
+    stored = keep(raw.seriesId, raw.userId, raw.milestoneId, saveId, kept, false).stored;
+  } finally {
+    if (!stored) await deleteObject(fileKey).catch(() => undefined);
+  }
+  if (stored) giveTeams(raw.seriesId);
+  return stored;
 }

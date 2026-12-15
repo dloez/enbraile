@@ -18842,7 +18842,7 @@ def run_update(
     return status, lines
 
 
-def s3_request(method: str, key: str, body: bytes = b"") -> None:
+def s3_request(method: str, key: str, body: bytes = b"") -> bytes:
     path = urllib.parse.quote(f"/{UPDATE_S3_BUCKET}/{key}", safe="/-_.~")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     payload = hashlib.sha256(body).hexdigest()
@@ -18874,8 +18874,8 @@ def s3_request(method: str, key: str, body: bytes = b"") -> None:
             f" SignedHeaders={names}, Signature={signature}",
         },
     )
-    with urllib.request.urlopen(request, timeout=SYNC_WAIT_SECONDS):
-        pass
+    with urllib.request.urlopen(request, timeout=SYNC_WAIT_SECONDS) as answer:
+        return answer.read()
 
 
 def red_extra_key() -> str:
@@ -19150,6 +19150,7 @@ pbSave
 def check_finale(session: Session, result: CheckResult) -> None:
     status = check_sync_ready(session, result)
     sent: list[list[Any]] = []
+    kept = {row["id"] for row in site_snapshots().values()}
     try:
         map_id, beaten = eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
         result.see(f"on map {map_id}, the game beaten switch S{FINALE_BEATEN} at {beaten}")
@@ -19246,12 +19247,265 @@ def check_finale(session: Session, result: CheckResult) -> None:
         result.see(f"upload lines: {sync_upload_lines(session, since)}")
     finally:
         switch, party = eval_json(session, FINALE_CLEANUP_SOURCE % (FINALE_BEATEN, FINALE_BEATEN))
+        wait_for_milestones(session, 0, 0)
+        dropped = drop_site_snapshots(kept)
         for row in site_events([event[0] for event in sent]).values():
             site_write("delete from series_event where id = ?", row["id"])
         sync_player_file(session, None)
         result.see(
             f"S{FINALE_BEATEN} back at {switch}, the drawn trainers, the site's"
-            f" {len(sent)} events and {PLAYER_FILE} put back and saved again (party {party})"
+            f" {len(sent)} events, its snapshots at {dropped} with their saves and"
+            f" {PLAYER_FILE} put back and saved again (party {party})"
+        )
+
+
+MILESTONE_STATUS_SOURCE = """
+{
+  "milestones" => ZSync.milestones.dup,
+  "answers" => ZSync.milestone_answers.dup,
+  "busy" => !ZSync.upload.nil?,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "saves" => ZAutosave.saves,
+  "save" => File.exist?(ZAutosave.save_file) ? ZSync.digest_hex(File.open(ZAutosave.save_file, "rb") { |io| io.read }) : nil
+}
+"""
+
+MILESTONE_RAISE_SOURCE = """
+before = ZSync.pending.size
+%s
+ZSync.pending[before..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+"""
+
+MILESTONE_GYM = "ZSync.gym(%d, [ZRewards::NOTHING])\nZAutosave.event(ZAutosave::GYM)"
+MILESTONE_ARMA = "ZSync.entered_league"
+MILESTONE_CREDITS = "ZSync.game_beaten"
+MILESTONE_LATE = "Tardío"
+MILESTONE_STRAY = "0-check"
+MILESTONE_STRAY_SOURCE = f"""
+ZSync.keep_milestone({{ "id" => "{MILESTONE_STRAY}", "kind" => "gym" }}, ZPackageJSON.encode(ZSync.state))
+[ZSync.milestones.dup, ZSync.uploads]
+"""
+
+
+def milestone_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, MILESTONE_STATUS_SOURCE)
+
+
+def wait_for_milestones(session: Session, answers: int, saves: int) -> dict[str, Any]:
+    deadline = time.monotonic() + SYNC_WAIT_SECONDS
+    while True:
+        status = milestone_status(session)
+        if (
+            len(status["answers"]) >= answers
+            and status["saves"] >= saves
+            and not status["milestones"]
+            and not status["outbox"]
+            and not status["busy"]
+        ) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_snapshots() -> dict[str, sqlite3.Row]:
+    rows = site_rows(
+        "select m.name as milestone, n.id, json(n.data) as data, n.file_key, n.file_name,"
+        " n.file_size, n.slot, n.rolled_key, n.pokemon, n.fainted, n.taken_at, n.uploaded_by,"
+        " u.id as player from snapshot n join save v on v.id = n.save_id"
+        " join milestone m on m.id = n.milestone_id join series s on s.id = v.series_id"
+        ' join "user" u on u.id = v.user_id where s.number = ? and u.name = ?',
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    return {row["milestone"]: row for row in rows}
+
+
+def drop_site_snapshots(keep: set[str]) -> list[str]:
+    dropped = []
+    for name, row in site_snapshots().items():
+        if row["id"] in keep:
+            continue
+        site_write("delete from snapshot where id = ?", row["id"])
+        try:
+            s3_request("DELETE", row["file_key"])
+        except OSError:
+            pass
+        dropped.append(name)
+    return dropped
+
+
+def check_milestone_taken(
+    result: CheckResult, label: str, name: str, event: list[Any], save: str, pokemon: list[Any]
+) -> None:
+    row = site_snapshots().get(name)
+    if row is None:
+        result.expect(False, f"{label}: a snapshot at {name}")
+        return
+    data = json.loads(row["data"])
+    held = s3_request("GET", row["file_key"])
+    result.expect(
+        row["file_name"] == "Game.rxdata"
+        and row["file_key"].endswith(".rxdata")
+        and row["slot"] is None
+        and row["rolled_key"] is None
+        and row["file_size"] == len(held)
+        and hashlib.sha256(held).hexdigest() == save
+        and row["taken_at"] == event[2] * 1000
+        and row["uploaded_by"] == row["player"],
+        f"{label}: the snapshot at {name} keeps the save written at the {event[1]} event"
+        f" ({row['file_size']} bytes at {row['file_key']}, sha256 {save[:12]}), taken at the"
+        f" event's {event[2]}",
+    )
+    result.expect(
+        [p.get("personalId") for p in data.get("pokemon", [])]
+        == [p.get("personalId") for p in pokemon]
+        and row["pokemon"] == len(pokemon),
+        f"{label}: its {row['pokemon']} Pokémon are the state's at the {event[1]} event:"
+        f" {[p.get('nickname') or p.get('species') for p in data.get('pokemon', [])]}",
+    )
+
+
+def check_milestones(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    events: list[list[Any]] = []
+    kept = {row["id"] for row in site_snapshots().values()}
+    try:
+        if kept:
+            raise CheckError(f"Red already holds snapshots in Series {SYNC_SERIES}: {sorted(kept)}")
+        eval_json(
+            session,
+            SYNC_SETUP_SOURCE
+            % (SYNC_BAG_STONE, ruby_list([*(name for name, _ in SYNC_ITEMS), SYNC_BAG_STONE])),
+        )
+        start = milestone_status(session)
+        events += eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[0]}")')
+        gym = eval_json(session, MILESTONE_RAISE_SOURCE % (MILESTONE_GYM % 1))
+        events += gym
+        done = wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 1)
+        state = site_state()
+        live = json.loads(state["state"]) if state else {}
+        result.expect(
+            [e[1] for e in gym] == ["gym"]
+            and any(p.get("nickname") == SYNC_NICKNAMES[0] for p in live.get("pokemon", []))
+            and done["answers"][len(start["answers"]) :]
+            == [{"milestone": "Gym 1", "kept": True, "finished": False}]
+            and bool(log_lines(session, f"package sync milestone {gym[0][0]} gym: state ")),
+            f"online: the gym's event {gym[0][0] if gym else None} kept its state and save and"
+            f" uploaded them: answered {done['answers'][len(start['answers']) :]}",
+        )
+        check_milestone_taken(
+            result, "online", "Gym 1", gym[0], done["save"], live.get("pokemon", [])
+        )
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        offline = milestone_status(session)
+        gym = eval_json(session, MILESTONE_RAISE_SOURCE % (MILESTONE_GYM % 2))
+        events += gym
+        wait_for_sync(session, lambda s: s["saves"] >= offline["saves"] + 1, AUTOSAVE_WAIT_SECONDS)
+        at_gym = milestone_status(session)
+        gym_state = eval_json(session, "ZSync.state")
+        late = eval_json(session, f'$z_check_sync["catch"].call("{MILESTONE_LATE}")')
+        events += late
+        wait_for_sync(session, lambda s: s["saves"] >= offline["saves"] + 2, AUTOSAVE_WAIT_SECONDS)
+        held = milestone_status(session)
+        result.expect(
+            held["milestones"] == [gym[0][0]] and not site_snapshots().get("Gym 2"),
+            f"offline: the gym's milestone {held['milestones']} waits, then a capture is saved",
+        )
+        sync_player_file(session, SYNC_SITE)
+        done = wait_for_milestones(session, len(offline["answers"]) + 1, held["saves"])
+        state = site_state()
+        live = json.loads(state["state"]) if state else {}
+        result.expect(
+            done["answers"][len(offline["answers"]) :]
+            == [{"milestone": "Gym 2", "kept": True, "finished": False}]
+            and any(p.get("nickname") == MILESTONE_LATE for p in live.get("pokemon", [])),
+            f"back online: the backlog and then the milestone sent, answered"
+            f" {done['answers'][len(offline['answers']) :]}; the live state holds {MILESTONE_LATE}",
+        )
+        check_milestone_taken(
+            result, "back online", "Gym 2", gym[0], at_gym["save"], gym_state["pokemon"]
+        )
+        held_answers = done["answers"]
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        before = sync_status(session)
+        stray, uploads = eval_json(session, MILESTONE_STRAY_SOURCE)
+        deadline = time.monotonic() + SYNC_WAIT_SECONDS
+        while not log_lines(session, f"sync milestone {MILESTONE_STRAY} failed (") and (
+            time.monotonic() < deadline
+        ):
+            time.sleep(AUTOSAVE_POLL_SECONDS)
+        time.sleep(AUTOSAVE_POLL_SECONDS * 4)
+        failing = sync_status(session)
+        failures = log_lines(session, f"sync milestone {MILESTONE_STRAY} failed (")
+        result.expect(
+            stray == [MILESTONE_STRAY]
+            and len(failures) == 1
+            and "1 in a row, retry in 15 s" in failures[0]
+            and failing["uploads"] == uploads
+            and failing["failures"] == before["failures"]
+            and not failing["due"]
+            and not failing["busy"],
+            f"offline, a milestone whose event the site never got fails once and waits 15 s,"
+            f" sending nothing else: {failures}, due {failing['due']}, failed uploads"
+            f" {failing['failures'] - before['failures']}",
+        )
+        sync_player_file(session, SYNC_SITE)
+        done = wait_for_milestones(session, len(held_answers) + 1, 0)
+        result.expect(
+            done["answers"][len(held_answers) :]
+            == [{"milestone": None, "kept": False, "finished": False}],
+            f"back online, it is answered with no milestone and dropped:"
+            f" {done['answers'][len(held_answers) :]}, waiting {done['milestones']}",
+        )
+        start = milestone_status(session)
+        arma = eval_json(session, MILESTONE_RAISE_SOURCE % MILESTONE_ARMA)
+        events += arma
+        first = wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 1)
+        again = eval_json(session, MILESTONE_RAISE_SOURCE % MILESTONE_ARMA)
+        events += again
+        second = wait_for_milestones(session, len(start["answers"]) + 2, start["saves"] + 2)
+        credits = eval_json(session, MILESTONE_RAISE_SOURCE % MILESTONE_CREDITS)
+        events += credits
+        third = wait_for_milestones(session, len(start["answers"]) + 3, start["saves"] + 3)
+        result.expect(
+            [e[1] for e in arma + again + credits] == ["arma", "arma", "credits"]
+            and third["answers"][len(start["answers"]) :]
+            == [
+                {"milestone": "El Arma Definitiva", "kept": True, "finished": False},
+                {"milestone": "El Arma Definitiva", "kept": False, "finished": False},
+                {"milestone": "Hall of Fame", "kept": True, "finished": False},
+            ],
+            "El Arma Definitiva entered twice, then the credits: answered"
+            f" {third['answers'][len(start['answers']) :]}",
+        )
+        snapshots = site_snapshots()
+        arma_row = snapshots.get("El Arma Definitiva")
+        result.expect(
+            arma_row is not None and arma_row["taken_at"] == arma[0][2] * 1000,
+            f"El Arma Definitiva keeps the first entry's snapshot, taken at {arma[0][2]}:"
+            f" {arma_row['taken_at'] if arma_row else None}",
+        )
+        state = site_state()
+        live = json.loads(state["state"]) if state else {}
+        check_milestone_taken(
+            result,
+            "the credits",
+            "Hall of Fame",
+            credits[0],
+            third["save"],
+            live.get("pokemon", []),
+        )
+        result.see(
+            f"the first arma's save {first['save'][:12]}, the second's {second['save'][:12]}"
+        )
+    finally:
+        eval_json(session, SYNC_CLEANUP_SOURCE)
+        dropped = drop_site_snapshots(kept)
+        for row in site_events([event[0] for event in events]).values():
+            site_write("delete from series_event where id = ?", row["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"the capture, the items, the site's snapshots at {dropped} with their saves, its"
+            f" {len(events)} events and {PLAYER_FILE} put back and saved again"
         )
 
 
@@ -19291,6 +19545,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "series-finished": check_series_finished,
     "package-update": check_package_update,
     "finale": check_finale,
+    "milestones": check_milestones,
 }
 
 

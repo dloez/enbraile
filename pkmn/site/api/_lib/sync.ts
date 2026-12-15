@@ -1,14 +1,35 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { seriesEventOf } from "../../shared/feed.js";
+import { seriesEventOf, type SeriesEventOf } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
-import { SYNC_FUTURE_MS, SYNC_GEN, SYNC_KEY_HEADER, SYNC_MOST_BYTES, SYNC_SIGNATURE_HEADER, type SyncActions, type SyncAnswer, syncUpload, UNAPPLIED_KIND, unappliedData, withItemIds } from "../../shared/sync.js";
+import { suggestMilestone } from "../../shared/save-upload.js";
+import type { MilestoneMark } from "../../shared/series.js";
+import {
+  MILESTONE_EVENT_KINDS,
+  snapshotOfState,
+  SYNC_FUTURE_MS,
+  SYNC_GEN,
+  SYNC_KEY_HEADER,
+  SYNC_MILESTONE_MOST_BYTES,
+  SYNC_MOST_BYTES,
+  SYNC_SIGNATURE_HEADER,
+  type SyncActions,
+  type SyncAnswer,
+  type SyncMilestoneAnswer,
+  type SyncState,
+  syncMilestone,
+  syncUpload,
+  UNAPPLIED_KIND,
+  unappliedData,
+  withItemIds,
+} from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
-import { game, gameAction, playerKey, playerState, series, seriesEvent, seriesSettings } from "./schema.js";
+import { keepGameMilestone } from "./ingest.js";
+import { game, gameAction, milestone, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot } from "./schema.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
@@ -33,6 +54,8 @@ const t = says({
 });
 
 export const SYNC_PATH = /^\/api\/series\/[^/]+\/sync$/;
+
+export const SYNC_MILESTONE_PATH = /^\/api\/series\/[^/]+\/sync\/milestone$/;
 
 export const SYNC_SETTINGS_PATH = /^\/api\/series\/[^/]+\/sync\/settings$/;
 
@@ -83,11 +106,35 @@ function heldAt(seconds: number, now: number): Date {
   return new Date(Math.min(seconds * 1000, now + SYNC_FUTURE_MS));
 }
 
-async function rawBody(request: Request): Promise<Uint8Array | null> {
+async function rawBody(request: Request, most = SYNC_MOST_BYTES): Promise<Uint8Array | null> {
   const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > SYNC_MOST_BYTES) return null;
+  if (length > most) return null;
   const raw = new Uint8Array(await request.arrayBuffer());
-  return raw.length > SYNC_MOST_BYTES ? null : raw;
+  return raw.length > most ? null : raw;
+}
+
+function parsedJson(raw: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
+  } catch {
+    return undefined;
+  }
+}
+
+async function stateWithItemIds(state: SyncState): Promise<SyncState> {
+  const { available, dexFor } = await import("../../shared/dex.js");
+  const items = dexFor(SYNC_GEN).items;
+  return withItemIds(state, (item) => {
+    const found = items.get(item);
+    return available(found) ? found.id : null;
+  });
+}
+
+export function milestoneOfEvent(milestones: readonly { name: string; mark: MilestoneMark }[], event: SeriesEventOf): string | null {
+  if (event.kind === "gym") return suggestMilestone(milestones, { badges: event.data.badge, hallOfFame: null });
+  if (event.kind === "arma") return milestones.find((m) => m.mark === "league")?.name ?? null;
+  if (event.kind === "credits") return suggestMilestone(milestones, { badges: null, hallOfFame: 1 });
+  return null;
 }
 
 export const sync = new Hono();
@@ -101,13 +148,7 @@ sync.post("/:number/sync", async (c) => {
   if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
   if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
   if (key.state === "finished") return c.json({ last: null, refused: [], settings: null, actions: [], outdated: null, finished: true } satisfies SyncAnswer);
-  let data: unknown;
-  try {
-    data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
-  } catch {
-    return c.json({ error: t(c).badUpload }, 400);
-  }
-  const upload = syncUpload.safeParse(data);
+  const upload = syncUpload.safeParse(parsedJson(raw));
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
   if (key.minimum !== null && upload.data.package < key.minimum) {
     console.warn(`sync: refused an upload of package v${upload.data.package}, below v${key.minimum}, of player ${key.userId} in series ${key.number}`);
@@ -136,12 +177,7 @@ sync.post("/:number/sync", async (c) => {
       },
     ];
   });
-  const { available, dexFor } = await import("../../shared/dex.js");
-  const items = dexFor(SYNC_GEN).items;
-  const state = withItemIds(upload.data.state, (item) => {
-    const found = items.get(item);
-    return available(found) ? found.id : null;
-  });
+  const state = await stateWithItemIds(upload.data.state);
   const stateAt = heldAt(upload.data.at, now);
   const sentLast = upload.data.events.at(-1)?.id ?? null;
   const running = upload.data.settings;
@@ -186,6 +222,47 @@ sync.post("/:number/sync", async (c) => {
   });
   if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
   return c.json(answer);
+});
+
+sync.post("/:number/sync/milestone", async (c) => {
+  const keyId = c.req.header(SYNC_KEY_HEADER) ?? "";
+  const signature = c.req.header(SYNC_SIGNATURE_HEADER) ?? "";
+  const raw = await rawBody(c.req.raw, SYNC_MILESTONE_MOST_BYTES);
+  if (!raw) return c.json({ error: t(c).tooBig }, 413);
+  const key = await heldKey(keyId);
+  if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
+  if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
+  if (key.state === "finished") return c.json({ milestone: null, kept: false, finished: true } satisfies SyncMilestoneAnswer);
+  const upload = syncMilestone.safeParse(parsedJson(raw));
+  if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
+  const [stored] = await db
+    .select({ kind: seriesEvent.kind, data: seriesEvent.data, at: seriesEvent.at })
+    .from(seriesEvent)
+    .where(and(eq(seriesEvent.id, storedEventId(key.seriesId, key.userId, upload.data.event)), inArray(seriesEvent.kind, MILESTONE_EVENT_KINDS)));
+  const event = stored ? seriesEventOf.safeParse({ kind: stored.kind, data: stored.data }) : undefined;
+  const milestones = await db.select({ id: milestone.id, name: milestone.name, mark: milestone.mark }).from(milestone).where(eq(milestone.seriesId, key.seriesId)).orderBy(asc(milestone.position));
+  const name = stored && event?.success ? milestoneOfEvent(milestones, event.data) : null;
+  const target = milestones.find((m) => m.name === name);
+  if (!stored || !target) {
+    console.warn(`sync: no milestone for event ${upload.data.event} of player ${key.userId} in series ${key.number}`);
+    return c.json({ milestone: null, kept: false, finished: false } satisfies SyncMilestoneAnswer);
+  }
+  const [held] = await db
+    .select({ id: snapshot.id })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .where(and(eq(save.seriesId, key.seriesId), eq(save.userId, key.userId), eq(snapshot.milestoneId, target.id)));
+  if (held) return c.json({ milestone: target.name, kept: false, finished: false } satisfies SyncMilestoneAnswer);
+  const kept = await keepGameMilestone({
+    seriesId: key.seriesId,
+    userId: key.userId,
+    milestoneId: target.id,
+    data: snapshotOfState(await stateWithItemIds(upload.data.state)),
+    save: new Uint8Array(Buffer.from(upload.data.save, "base64")),
+    saveName: upload.data.file,
+    takenAt: stored.at,
+  });
+  return c.json({ milestone: target.name, kept, finished: false } satisfies SyncMilestoneAnswer);
 });
 
 async function signedGet(c: Context, finished = false) {

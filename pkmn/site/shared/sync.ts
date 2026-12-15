@@ -9,6 +9,10 @@ export const SYNC_MOST_BYTES = 4 * 1024 * 1024;
 
 export const SYNC_MOST_EVENTS = 500;
 
+export const SYNC_MILESTONE_MOST_BYTES = 8 * 1024 * 1024;
+
+export const MILESTONE_EVENT_KINDS = ["gym", "arma", "credits"] as const;
+
 export const SYNC_FUTURE_MS = 5 * 60 * 1000;
 
 export const SYNC_GEN = 7;
@@ -60,6 +64,10 @@ export const syncAnswer = z.object({
   outdated: z.int().positive().nullable(),
   finished: z.boolean(),
 });
+
+export const syncMilestone = z.object({ event: syncEventId, file: z.string().regex(/^Game(?:_[0-9]{1,3})?\.rxdata$/), state: syncState, save: z.base64().min(1) });
+
+export const syncMilestoneAnswer = z.object({ milestone: z.string().nullable(), kept: z.boolean(), finished: z.boolean() });
 
 export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });
 
@@ -150,6 +158,8 @@ export type SyncState = z.infer<typeof syncState>;
 export type SyncUpload = z.infer<typeof syncUpload>;
 
 export type SyncAnswer = z.infer<typeof syncAnswer>;
+
+export type SyncMilestoneAnswer = z.infer<typeof syncMilestoneAnswer>;
 
 export type GameFlag = z.infer<typeof gameFlag>;
 

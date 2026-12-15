@@ -1,6 +1,9 @@
 module ZSync
   PLAYER_FILE = "z_player.json"
   SYNC_PATH = "/api/series/%d/sync"
+  MILESTONE_PATH = "/api/series/%d/sync/milestone"
+  MILESTONE_KINDS = %w(gym arma credits)
+  MILESTONE_MOST_BYTES = 8 * 1024 * 1024
   KEY_HEADER = "X-Z-Key"
   SIGNATURE_HEADER = "X-Z-Signature"
   MOST_EVENTS = 500
@@ -72,6 +75,11 @@ try {
   @pending_game = nil
   @outbox = nil
   @outbox_path = nil
+  @milestones = nil
+  @milestones_path = nil
+  @milestone_answers = []
+  @milestone_failures = 0
+  @milestone_retry_frame = 0
   @battle = nil
   @upload = nil
   @due = false
@@ -95,7 +103,8 @@ try {
 
   class << self
     attr_accessor :client
-    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated, :finished
+    attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated, :finished,
+                :milestone_answers
   end
 
   def self.install
@@ -116,6 +125,8 @@ try {
     @player = file
     @failures = 0
     @retry_frame = 0
+    @milestone_failures = 0
+    @milestone_retry_frame = 0
     @outdated = nil
     @outdated_notice = false
     @outdated_noticed = false
@@ -546,6 +557,14 @@ try {
     "#{base}.z_answer.json"
   end
 
+  def self.milestones_file
+    "#{base}.z_milestones.json"
+  end
+
+  def self.milestone_file(id)
+    "#{base}.z_milestone_#{id}.json"
+  end
+
   def self.script_file
     "#{base}.z_upload.js"
   end
@@ -583,6 +602,44 @@ try {
     write(outbox_file, ZPackageJSON.encode(outbox))
   end
 
+  def self.milestones
+    path = milestones_file
+    return @milestones if @milestones && @milestones_path == path
+    @milestones_path = path
+    @milestones = File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : []
+    @milestones = [] unless @milestones.is_a?(Array)
+    @milestones
+  end
+
+  def self.write_milestones
+    write(milestones_file, ZPackageJSON.encode(milestones))
+  end
+
+  def self.keep_milestone(entry, state_text)
+    save_file = ZAutosave.save_file
+    save = File.open(save_file, "rb") { |io| io.read }
+    path = milestone_file(entry["id"])
+    write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},\"file\":#{ZPackageJSON.encode(save_file.split(/[\\\/]/).last)}," \
+                "\"state\":#{state_text},\"save\":\"#{[save].pack('m').delete("\n")}\"}")
+    milestones.push(entry["id"])
+    write_milestones
+    ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{state_text.size} bytes, save #{save.size} bytes into #{path}")
+  rescue Exception => error
+    ZPackage.log_exception("sync milestone #{entry['id']}", error)
+  end
+
+  def self.drop_milestone(id)
+    path = milestone_file(id)
+    File.delete(path) if File.exist?(path)
+    milestones.delete(id)
+    write_milestones
+  end
+
+  def self.milestone_due
+    sent = outbox.map { |entry| entry["id"] }
+    milestones.find { |id| !sent.include?(id) }
+  end
+
   def self.saving
     @state_text = nil
     return unless on? && @player && !@finished
@@ -601,6 +658,7 @@ try {
     raise ArgumentError, "no state built before the save" unless state_text
     box = outbox
     drop_pending unless @pending_game.equal?($PokemonGlobal)
+    @pending.each { |entry| keep_milestone(entry, state_text) if MILESTONE_KINDS.include?(entry["kind"]) }
     @pending.each { |entry| box.push(entry) }
     @pending = []
     write_outbox
@@ -731,6 +789,49 @@ try {
     failed("start", error.message)
   end
 
+  def self.start_milestone(id)
+    path = milestone_file(id)
+    unless File.exist?(path)
+      drop_milestone(id)
+      return ZPackage.log("sync milestone #{id} dropped: #{path} is gone")
+    end
+    size = File.size(path)
+    if size > MILESTONE_MOST_BYTES
+      drop_milestone(id)
+      return ZPackage.log("sync milestone #{id} dropped: #{size} bytes, above the site's #{MILESTONE_MOST_BYTES}")
+    end
+    text = File.open(path, "rb") { |io| io.read }
+    signature = hmac_hex(@player["key"], text)
+    File.delete(answer_file) if File.exist?(answer_file)
+    client, line = command(signature, url(sprintf(MILESTONE_PATH, @player["series"])), path)
+    @upload = { "process" => launch(line), "client" => client, "milestone" => id, "frame" => Graphics.frame_count }
+    ZPackage.log("sync milestone #{id} upload by #{client}: #{text.size} bytes")
+  rescue Exception => error
+    @upload = nil
+    milestone_failed(id, "start: #{error.message}")
+  end
+
+  def self.milestone_failed(id, message)
+    @milestone_failures += 1
+    wait = RETRY_SECONDS[[@milestone_failures, RETRY_SECONDS.size].min - 1]
+    @milestone_retry_frame = Graphics.frame_count + wait * Graphics.frame_rate
+    ZPackage.log("sync milestone #{id} failed (#{message}), #{@milestone_failures} in a row, retry in #{wait} s")
+  end
+
+  def self.milestone_finished(id, client, exit)
+    return milestone_failed(id, "#{client}: exit #{exit}") unless exit == 0 && File.exist?(answer_file)
+    answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
+    return milestone_failed(id, "answer not { milestone, kept }") unless answer.is_a?(Hash) && answer.has_key?("kept")
+    drop_milestone(id)
+    @milestone_failures = 0
+    @milestone_answers.push(answer)
+    ZPackage.log("sync milestone #{id} answered: milestone #{answer['milestone'].inspect}, kept #{answer['kept'].inspect}, " \
+                 "#{milestones.size} left")
+    series_finished(answer) if answer["finished"] == true
+  rescue Exception => error
+    milestone_failed(id, "answer: #{error.class}: #{error.message}")
+  end
+
   def self.fetch(kind)
     target = fetcher(kind)
     target.fetching
@@ -804,6 +905,7 @@ try {
     dropped = box.size
     box.clear
     write_outbox
+    milestones.dup.each { |id| drop_milestone(id) }
     drop_pending
     @finished = true
     @failures = 0
@@ -832,8 +934,10 @@ try {
     exit = code.unpack("L")[0]
     client = @upload["client"]
     kind = @upload["kind"]
+    milestone = @upload["milestone"]
     @upload = nil
     return fetch_finished(kind, client, exit) if kind
+    return milestone_finished(milestone, client, exit) if milestone
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
     answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
     return failed(client, "answer not { last, refused }") unless answer.is_a?(Hash) && answer.has_key?("last")
@@ -868,6 +972,8 @@ try {
       fetch("actions")
     elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
       start
+    elsif Graphics.frame_count >= [@retry_frame, @milestone_retry_frame].max && (id = milestone_due)
+      start_milestone(id)
     elsif ZNuzlocke.wiped_out? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
       @wiped_out_frame = Graphics.frame_count + WIPED_OUT_SECONDS * Graphics.frame_rate
       ZPackage.log("sync upload while every Pokémon has fallen, again in #{WIPED_OUT_SECONDS} s")
