@@ -48,7 +48,7 @@ It needs `game/base/es-v2.19/` as step 2 leaves it (it fetches it the same way w
 
 ## Verification
 
-- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 48 unchanged`.
-- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 1.
+- A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 52 unchanged`.
+- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 2.
 - The game window's title is "Pokémon Z Randomlocke v2"; with `--plain` it is "Pokemon Z".
-- `uv run z release` prints `release written: …, build es-v2.19, package v2, 40 game files and z_release.json`, and `unzip -l` of the zip lists those 41 entries.
+- `uv run z release` prints `release written: …, build es-v2.19, package v2, 41 game files and z_release.json`, and `unzip -l` of the zip lists those 42 entries.
