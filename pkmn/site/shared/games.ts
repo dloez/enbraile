@@ -44,10 +44,18 @@ export const uploadAbort = openUpload;
 
 export const uploadAborted = z.object({});
 
-export const BASE_BUILDS: readonly string[] = ["es-v2.19"];
+export const Z_BUILDS: readonly string[] = ["es-v2.19"];
+
+export const ANIL_BUILDS: readonly string[] = ["es-v4.14"];
+
+export const BASE_BUILDS: readonly string[] = [...Z_BUILDS, ...ANIL_BUILDS];
 
 export function knownBuild(build: string | null): boolean {
   return build !== null && BASE_BUILDS.includes(build);
+}
+
+export function zBuild(build: string | null): boolean {
+  return build !== null && Z_BUILDS.includes(build);
 }
 
 export const RELEASE_MANIFEST = "z_release.json";

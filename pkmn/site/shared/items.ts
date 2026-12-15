@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { knownBuild } from "./games.js";
+import { zBuild } from "./games.js";
 import type { SheetItem } from "./snapshot.js";
 
 export const MINI_SETA = "TINYMUSHROOM";
@@ -17,7 +17,7 @@ export const MEGA_STONE_POCKET = 6;
 export const Z_FIGHT_POCKETS: readonly number[] = [...FIGHT_POCKETS, MEGA_STONE_POCKET];
 
 export function fightPocketsOf(baseBuild: string | null): readonly number[] {
-  return knownBuild(baseBuild) ? Z_FIGHT_POCKETS : FIGHT_POCKETS;
+  return zBuild(baseBuild) ? Z_FIGHT_POCKETS : FIGHT_POCKETS;
 }
 
 export const BERRY_POCKET = 5;

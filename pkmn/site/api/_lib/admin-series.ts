@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
+import { zBuild } from "../../shared/games.js";
 import { DEFAULT_SETTINGS } from "../../shared/series-settings.js";
 import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput, settledMarks } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
@@ -114,9 +115,9 @@ adminSeries.put("/:id", async (c) => {
   if (row.state !== "draft") return c.json({ error: t(c).draftEdited }, 409);
   const sent = await body(c.req.raw, seriesInput);
   if (!sent) return c.json({ error: t(c).fillAll }, 400);
-  const [chosen] = sent.gameId ? await db.select({ releaseManifest: game.releaseManifest }).from(game).where(eq(game.id, sent.gameId)) : [];
+  const [chosen] = sent.gameId ? await db.select({ baseBuild: game.baseBuild }).from(game).where(eq(game.id, sent.gameId)) : [];
   if (sent.gameId && !chosen) return c.json({ error: t(c).noGame }, 400);
-  const packaged = chosen !== undefined && chosen.releaseManifest !== null;
+  const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
   const input = { ...sent, milestones: settledMarks(sent.milestones, packaged ? DEFAULT_SETTINGS.roundGyms : null) };
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);

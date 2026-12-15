@@ -4,7 +4,6 @@ import { PNG } from "pngjs";
 import type { ItemIcons } from "../../shared/items.js";
 import { db } from "./db.js";
 import DATA from "./export/data.json" with { type: "json" };
-import type { ZipEntry } from "./export/zip.js";
 import { deleteObject, objectSize, putObject, readObject } from "./files.js";
 import { entryPath, storedEntries, storedFiles } from "./stored-zip.js";
 import { game } from "./schema.js";
@@ -22,6 +21,9 @@ const t = says({
 });
 
 const ITEM_ICON = /(?:^|\/)Graphics\/Items\/([^/]+)\.png$/i;
+const NUMBERED_ICON = /(?:^|\/)Graphics\/Icons\/item(\d+)\.png$/i;
+const ITEM_LIST = /(?:^|\/)PBS\/items\.txt$/i;
+const ITEM_LINE = /^\uFEFF?\s*(\d+)\s*,\s*([A-Za-z0-9_]+)\s*,/;
 const COLUMNS = 32;
 
 const showdownItems = (DATA as unknown as { showdown: { items: Record<string, string> } }).showdown.items;
@@ -30,15 +32,28 @@ export function iconKey(gameId: string, version: string): string {
   return `games/${gameId}/item-icons-${version}.png`;
 }
 
-async function iconEntries(key: string, size: number): Promise<ZipEntry[]> {
-  return (await storedEntries(key, size)).filter((entry) => ITEM_ICON.test(entryPath(entry)));
+function namesOf(list: Uint8Array | undefined): Map<number, string> {
+  const names = new Map<number, string>();
+  if (!list) return names;
+  for (const line of new TextDecoder().decode(list).split(/\r?\n/)) {
+    const found = ITEM_LINE.exec(line);
+    if (found) names.set(Number(found[1]), found[2]!);
+  }
+  return names;
 }
 
 async function iconFiles(key: string, size: number): Promise<Map<string, Uint8Array>> {
+  const entries = await storedEntries(key, size);
+  const named = entries.filter((entry) => ITEM_ICON.test(entryPath(entry)));
+  const numbered = named.length ? [] : entries.filter((entry) => NUMBERED_ICON.test(entryPath(entry)));
+  const list = numbered.length ? entries.find((entry) => ITEM_LIST.test(entryPath(entry))) : undefined;
+  const read = await storedFiles(key, size, [...named, ...numbered, ...(list ? [list] : [])]);
+  const names = namesOf(list ? read.get(list) : undefined);
   const files = new Map<string, Uint8Array>();
-  const read = await storedFiles(key, size, await iconEntries(key, size));
   for (const [entry, bytes] of [...read].sort(([a], [b]) => a.offset - b.offset)) {
-    const stem = ITEM_ICON.exec(entryPath(entry))?.[1];
+    const path = entryPath(entry);
+    const number = NUMBERED_ICON.exec(path)?.[1];
+    const stem = number === undefined ? ITEM_ICON.exec(path)?.[1] : names.get(Number(number));
     if (stem && !files.has(stem)) files.set(stem, bytes);
   }
   return files;

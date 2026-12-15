@@ -8,9 +8,9 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 As built on 2026-12-15, a hidden series never makes `/` show the feed, so while no visible series reports events its own player is sent to the running series and sees the test series' events only on its own page. The alternative shows the feed on `/` to a hidden series' players.
 
-### pkmn/site: confirm the game card's wording
+### pkmn/site: confirm "Ninguno" on the game card
 
-The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on `/admin/games` and labelled the base build "Versión base", beside the release box's "Versión" holding the same value. Keep, or reword?
+The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on `/admin/games`, for a game with no item icons or items on maps. Keep, or reword? (The same question's labels were answered on 2026-12-15: "Versión del juego" and "Versión del paquete" in the Package release box.)
 
 ### dj/bot: should disconnecting the bot by hand end the session?
 
@@ -32,12 +32,6 @@ Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's
 
 **Touches:** `pkmn/site/src/components/site-nav.tsx`, `docs/pkmn/site/reference/design-system.md`
 
-### pkmn/site: read Pokémon Z's item icons from its zip
-
-Production's Pokémon Z, uploaded on 2026-12-15, reads 935 items on maps but no item icons (`itemIcons` null on its card; Añil's reads 893). Find why the icon read (`refreshItemIcons`, `api/_lib/item-icons.ts`) finds nothing in Z's zip and fix it or record why Z has none.
-
-**Touches:** `pkmn/site/api/_lib/item-icons.ts`, `docs/pkmn/site/`
-
 ### pkmn/site: give each game its own cartridge
 
 The owner settled on 2026-12-15 that each game shows its own cartridge: a colour of its own and a letter on its label, picked per game. Today every game draws the one `cartridge` pixel icon (`src/components/pixel-icon.tsx`) in `pixel-case` and `pixel-notch`, on `/admin/games`, the admin overview and the series page ([Site Design System](../pkmn/site/reference/design-system.md), the pixel colours and `PixelIcon`).
@@ -54,24 +48,6 @@ The owner settled on 2026-12-15 that each game shows its own cartridge: a colour
 - Forbidden: a raw colour outside the tokens.
 
 **Touches:** `pkmn/site/src/components/pixel-icon.tsx`, `pkmn/site/src/index.css`, `pkmn/site/src/pages/admin-games.tsx`, `pkmn/site/src/pages/admin.tsx`, `pkmn/site/src/pages/series.tsx`, `pkmn/site/api/_lib/`, `pkmn/site/shared/games.ts`, `pkmn/site/drizzle/`, `docs/pkmn/site/`
-
-### pkmn/games/anil: ship Añil as a game zip carrying a package release, as Pokémon Z
-
-The owner settled on 2026-12-15 that Añil moves to Pokémon Z's model: production's Añil game holds one zip, Pokémon Añil v4.14's archive with the Randomlocke mod installed over it and a `z_release.json`-shaped manifest naming build `es-v4.14`, so its card at `/admin/games` shows the Package release box and series 1's download is built per player the same way. A game has one upload, its zip, and the site takes a package no other way ([The pkmn Site → Games](../pkmn/site/explanation/site.md#games), "Base game and package release"). Today the site knows one build, Z's `es-v2.19` (`BASE_BUILDS`, `pkmn/site/shared/games.ts`), and Añil's zip, the mod built in, carries no manifest. Añil's tooling already pins its archive (`es-v4.14`, `pkmn/games/anil/src/anil/install/`) and installs the mod; Z's `z release` (`pkmn/games/z/src/z/install/release.py`) is the model, copied, never imported (`pkmn/games/z/CLAUDE.md`).
-
-**Do:**
-- [ ] Add `es-v4.14` to the site's known builds (`BASE_BUILDS`), and whatever the site reads from a zip (item icons, items on maps) for a build of Añil's, or say why it reads nothing.
-- [ ] Add `anil release`, writing the whole game zip, the archive's files with the mod installed over them and the manifest naming the mod's files with their hashes and sizes, and document it in Añil's install how-to.
-- [ ] Check a per-player build of a series on Añil plays (the mod's settings and nothing of Z's sync), and record in The pkmn Site what an Añil release carries.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/anil/`; `npm run gate` from `pkmn/site/`; through `verify-site`, `anil release`'s zip uploaded to a seeded Añil game shows the box; `anil check` on a game installed from a downloaded per-player zip.
-- Human-run: the owner uploads `anil release`'s zip to production's Añil game at `/admin/games` and downloads series 1's game.
-- Reuse: `z release` as the model; the site's upload and manifest check.
-- Neighbors: Pokémon Z's game on production.
-- Forbidden: importing from `pkmn/games/z/`; series 1's saves or snapshots touched.
-
-**Touches:** `pkmn/games/anil/`, `docs/pkmn/games/anil/`, `pkmn/site/`, `docs/pkmn/site/`
 
 ### general: take Kubernetes commands out of the docs
 

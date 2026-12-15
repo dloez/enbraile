@@ -4,6 +4,7 @@ import sys
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import fields, is_dataclass
+from pathlib import Path
 
 import click
 
@@ -144,6 +145,7 @@ from anil.harness.world import WorldError, counts, open_world, world_path
 from anil.install.builds import BUILDS, DEFAULT_BUILD, Build
 from anil.install.deploy import DeployError, deploy
 from anil.install.game_files import GameFilesError, fetch
+from anil.install.release import build_release, default_release_path
 from anil.install.windows import InteropError
 from anil.settings import Settings
 from anil.state_text import state_lines
@@ -187,6 +189,22 @@ def install(build_name: str, no_cache: bool, full: bool, harness: bool) -> None:
         paths = fetch(build, no_cache=no_cache, report=click.echo)
         deploy(build, paths, Settings(), full=full, harness=harness, report=click.echo)
     except (GameFilesError, DeployError, InteropError, LockError) as error:
+        raise click.ClickException(str(error)) from error
+
+
+@anil.command("release")
+@BUILD_OPTION
+@click.option(
+    "--out",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Where to write the zip [default: game/releases/<build>-package-v<version>.zip].",
+)
+def release_command(build_name: str, out: Path | None) -> None:
+    build = BUILDS[build_name]
+    try:
+        paths = fetch(build, no_cache=False, report=click.echo)
+        build_release(build, paths, out or default_release_path(build), click.echo)
+    except (GameFilesError, DeployError, InteropError) as error:
         raise click.ClickException(str(error)) from error
 
 

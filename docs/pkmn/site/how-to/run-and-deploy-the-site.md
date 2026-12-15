@@ -134,7 +134,7 @@ A game's item icon sheet is built when its zip is uploaded ([The pkmn Site → G
 npm run item-icons
 ```
 
-It prints each game's icon count, or that its zip holds no `Graphics/Items`.
+It prints each game's icon count, or that its zip holds no item icons.
 
 ### Read a game's items on maps again
 

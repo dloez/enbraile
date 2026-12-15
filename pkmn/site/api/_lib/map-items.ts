@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { type ItemMap, type ItemSpot, type MapItemKind, type MapItemsPage, type MapTrainer, usedMaps } from "../../shared/map-items.js";
 import { db, folded } from "./db.js";
-import { isHash, isInt, MarshalReader, RubyObject } from "./export/marshal.js";
+import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { objectSize } from "./files.js";
 import { says } from "./i18n.js";
 import { game, milestone, playerState, save, seriesPlayer, snapshot, user } from "./schema.js";
@@ -95,6 +95,16 @@ function encounterMapsOf(bytes: Uint8Array | undefined): Set<number> {
   const out = new Set<number>();
   if (!isHash(tables)) return out;
   for (const [id, value] of tables) {
+    const held = objectOf(value);
+    if (held) {
+      const map = held.get("map");
+      const types = held.get("types");
+      const met =
+        isHash(types) &&
+        [...types.values()].some((entries) => Array.isArray(entries) && entries.some((entry) => Array.isArray(entry) && entry[1] instanceof RubySymbol));
+      if (isInt(map) && met) out.add(map);
+      continue;
+    }
     const types = Array.isArray(value) ? value[1] : null;
     const met =
       Array.isArray(types) &&
