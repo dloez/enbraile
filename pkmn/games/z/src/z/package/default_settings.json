@@ -22,7 +22,6 @@
     "leagueStone": "live",
     "rollPlacedStones": "newGame",
     "gymRewards": "live",
-    "megaRewardFrom": "live",
     "martBans": "live",
     "craftingBans": "live",
     "oneCompetitiveEach": "live",
@@ -106,7 +105,7 @@
     "wildShinyMax": 328,
     "eggShinyBase": 655,
     "eggShinyRiseOn": true,
-    "eggShinyRise": 219,
+    "eggShinyRise": 110,
     "eggShinyMax": 1310,
     "shinyEggChain": true,
     "shinyCap": 6,
@@ -115,11 +114,38 @@
     "leagueStone": true,
     "rollPlacedStones": true,
     "gymRewards": [
-      "eggPlus",
-      "megaStone",
-      "setaAndMint"
+      {
+        "parts": [
+          {
+            "draw": "egg"
+          }
+        ],
+        "from": 1,
+        "until": 12
+      },
+      {
+        "parts": [
+          {
+            "draw": "megaStone"
+          }
+        ],
+        "from": 7,
+        "until": 12
+      },
+      {
+        "parts": [
+          {
+            "item": "TINYMUSHROOM",
+            "count": 1
+          },
+          {
+            "draw": "mint"
+          }
+        ],
+        "from": 1,
+        "until": 12
+      }
     ],
-    "megaRewardFrom": 7,
     "martBans": [
       "healing",
       "battleItems",

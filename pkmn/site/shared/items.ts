@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { zBuild } from "./games.js";
+import { lang as readerLang, type Lang } from "./i18n.js";
 import type { SheetItem } from "./snapshot.js";
 
 export const MINI_SETA = "TINYMUSHROOM";
@@ -31,6 +32,34 @@ export const itemIcons = z.object({
 });
 
 export type ItemIcons = z.infer<typeof itemIcons>;
+
+export const GAME_ITEM = /^[A-Z][A-Za-z0-9_]{0,39}$/;
+
+export const gameItem = z.object({
+  item: z.string().regex(GAME_ITEM),
+  name: z.string(),
+  nameEn: z.string().optional(),
+  pocket: z.int(),
+  move: z.string().optional(),
+  moveName: z.string().optional(),
+  moveNameEn: z.string().optional(),
+});
+
+export type GameItem = z.infer<typeof gameItem>;
+
+export function gameItemLabel(entry: GameItem, lang: Lang = readerLang): string {
+  const name = lang === "en" ? (entry.nameEn ?? entry.name) : entry.name;
+  const move = lang === "en" ? (entry.moveNameEn ?? entry.moveName) : entry.moveName;
+  return move ? `${name} · ${move}` : name;
+}
+
+export function gameItemSearch(entry: GameItem): string {
+  return [gameItemLabel(entry, "es"), gameItemLabel(entry, "en"), entry.item, entry.move ?? ""].join(" ");
+}
+
+export const seriesItems = z.object({ game: z.string().nullable(), items: z.array(gameItem) });
+
+export type SeriesItems = z.infer<typeof seriesItems>;
 
 export type FightItem = { item: string; game: string; pocket: number; quantity: number };
 

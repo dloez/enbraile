@@ -12,7 +12,7 @@ import { findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, play
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
-import { heldOf } from "./settings.js";
+import { heldOf, rewardItemsOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
@@ -60,6 +60,7 @@ seriesRoutes.get("/:number", async (c) => {
   const chosen = await gameOf(row);
   const [{ rules, rulesEs }] = await db.select({ rules: series.rules, rulesEs: series.rulesEs }).from(series).where(eq(series.id, row.id));
   const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
+  const held = await heldOf(row.id);
   const page: SeriesPage = {
     number: row.number,
     name: row.name,
@@ -70,7 +71,8 @@ seriesRoutes.get("/:number", async (c) => {
     ingestion: row.ingestion,
     rules,
     rulesEs,
-    settings: await heldOf(row.id),
+    settings: held,
+    rewardItems: rewardItemsOf(chosen?.items, held),
     milestones: await milestonesOf(row.id),
     trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),

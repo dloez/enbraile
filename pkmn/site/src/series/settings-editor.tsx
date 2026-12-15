@@ -1,36 +1,50 @@
-import { Check as CheckIcon, ChevronDown, Undo2, X } from "lucide-react";
-import { useState } from "react";
+import { Check as CheckIcon, ChevronDown, Disc3, Egg, Gem, Leaf, Pencil, Plus, Undo2, X } from "lucide-react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import { GameItemIcon } from "@/components/pc/bag";
 import { buttonVariants } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import { GameIconsProvider } from "@/lib/item-icons";
+import { OddsField, RISES, type RiseKind, reachOf, riseFor, ShinyEstimate, ShinyLadder } from "@/series/shiny-odds";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { locale, messages } from "../../shared/i18n";
+import { type GameItem, gameItemLabel, gameItemSearch, seriesItems } from "../../shared/items";
 import {
   type AdminSettings,
-  adminSettings,
   type BstWindow,
   followsLeaders,
   GYMS,
+  type GymReward,
   LEADER_LEVELS,
+  partKey,
+  REWARD_COUNT_MAX,
+  REWARD_DRAWS,
+  REWARD_PARTS_MAX,
+  type RewardDraw,
+  type RewardPart,
+  rewardInRange,
+  rewardText,
   SETTING_KEYS,
   SETTING_META,
   type SettingKey,
   type SettingMeta,
   type SeriesSettings,
-  seriesSettings,
   settingText,
+  SITE_SETTINGS,
   windowsUnderCap,
 } from "../../shared/series-settings";
 
 const t = messages({
   en: {
     settings: "Settings",
-    save: "Save",
-    discard: "Discard",
-    saved: "Saved",
     noChanges: "No changes",
     changes: (n: number) => (n === 1 ? "1 change not saved" : `${n} changes not saved`),
-    failed: "Something went wrong",
+    changesGames: "changes running games",
+    added: (list: string) => `added ${list}`,
+    removed: (list: string) => `removed ${list}`,
+    leader: "leader's",
     was: (value: string) => `was ${value}`,
     undo: "Undo",
     changed: "changed",
@@ -66,23 +80,44 @@ const t = messages({
       addWindow: "Add a window",
       removeWindow: "Remove window",
       startsAt: "Odds start at",
-      risesEachGym: "Odds get better by this much each gym",
-      risesEachEgg: "Odds get better by this much each egg",
-      neverBetter: "Odds never better than",
+      risesEachGym: "Odds get better for each gym without a shiny",
+      risesEachEgg: "Odds get better for each egg hatched without a shiny",
+      reachedAfter: "Reached after",
+      gymsUnit: "gyms",
+      eggsUnit: "eggs",
+      neverBetter: "Up to",
+      ladderGyms: "Odds by gyms since the last shiny",
+      ladderEggs: "Odds by eggs hatched since the last shiny",
+      estimate: "Wild shinies over a run",
       shinyCap: "Shinies a player may have, at most",
       chain: "A shiny hatch gives another egg",
       megaAllowed: "Mega Evolution is allowed",
       perBattle: "Mega Evolutions per battle, at most",
-      leagueStone: "One Mega Stone is sold at the League",
+      leagueStone: "One Mega Stone is sold in the end game",
       rollStones: "Mega Stones on the map are random",
       pickOne: "After each gym the player picks one of",
-      megaFrom: "Mega Stones are a reward from gym",
+      noRewards: "No rewards: gyms give nothing.",
+      noParts: "Nothing yet",
+      fromGym: "from gym",
+      untilGym: "until",
+      addReward: "Add a reward",
+      editReward: (label: string) => `Change ${label}`,
+      removeReward: (label: string) => `Remove ${label}`,
+      addPart: "Add a part",
+      removePart: (label: string) => `Remove ${label}`,
+      count: (label: string) => `How many ${label}`,
+      searchParts: "Search draws and items",
+      noMatch: "Nothing matches",
+      noItems: "This series' game has no items read yet: only the draws.",
+      badRange: "Gyms run from the first number to the second, 1 to 12.",
+      needsPart: "A reward needs at least one part.",
       martBans: "Marts don't sell",
       oneCompetitive: "Each competitive item sells only once",
       craftingBans: "Crafting doesn't give",
       stretch: "Stretch cleared",
       story: "Story trainer beaten",
       miniBoss: "Mini-boss beaten",
+      miniBosses: "Trainers that count as mini-bosses",
       bestTry: "Best League try",
       match: "League match won",
       game: "League game won",
@@ -107,12 +142,12 @@ const t = messages({
   },
   es: {
     settings: "Ajustes",
-    save: "Guardar",
-    discard: "Descartar",
-    saved: "Guardado",
     noChanges: "Sin cambios",
     changes: (n: number) => (n === 1 ? "1 cambio sin guardar" : `${n} cambios sin guardar`),
-    failed: "Algo ha fallado",
+    changesGames: "cambia las partidas en curso",
+    added: (list: string) => `añadido ${list}`,
+    removed: (list: string) => `quitado ${list}`,
+    leader: "el del líder",
     was: (value: string) => `antes ${value}`,
     undo: "Deshacer",
     changed: "cambiado",
@@ -148,23 +183,44 @@ const t = messages({
       addWindow: "Añadir una ventana",
       removeWindow: "Quitar la ventana",
       startsAt: "La probabilidad empieza en",
-      risesEachGym: "La probabilidad mejora esto en cada gimnasio",
-      risesEachEgg: "La probabilidad mejora esto en cada huevo",
-      neverBetter: "La probabilidad nunca mejor que",
+      risesEachGym: "La probabilidad mejora con cada gimnasio sin shiny",
+      risesEachEgg: "La probabilidad mejora con cada huevo sin shiny",
+      reachedAfter: "Se alcanza tras",
+      gymsUnit: "gimnasios",
+      eggsUnit: "huevos",
+      neverBetter: "Hasta",
+      ladderGyms: "Probabilidad según los gimnasios desde el último shiny",
+      ladderEggs: "Probabilidad según los huevos desde el último shiny",
+      estimate: "Shinies salvajes en una partida",
       shinyCap: "Shinies que puede tener un jugador, como mucho",
       chain: "Un shiny de huevo da otro huevo",
       megaAllowed: "La megaevolución está permitida",
       perBattle: "Megaevoluciones por combate, como mucho",
-      leagueStone: "Se vende una megapiedra en la Liga",
+      leagueStone: "Se vende una megapiedra en el final del juego",
       rollStones: "Las megapiedras del mapa son aleatorias",
       pickOne: "Tras cada gimnasio el jugador elige uno de",
-      megaFrom: "Las megapiedras son premio desde el gimnasio",
+      noRewards: "Sin premios: los gimnasios no dan nada.",
+      noParts: "Nada aún",
+      fromGym: "del gimnasio",
+      untilGym: "al",
+      addReward: "Añadir un premio",
+      editReward: (label: string) => `Cambiar ${label}`,
+      removeReward: (label: string) => `Quitar ${label}`,
+      addPart: "Añadir una parte",
+      removePart: (label: string) => `Quitar ${label}`,
+      count: (label: string) => `Cuántos ${label}`,
+      searchParts: "Buscar sorteos y objetos",
+      noMatch: "No hay coincidencias",
+      noItems: "El juego de esta serie aún no tiene objetos leídos: solo los sorteos.",
+      badRange: "Los gimnasios van del primer número al segundo, de 1 a 12.",
+      needsPart: "Un premio necesita al menos una parte.",
       martBans: "Las tiendas no venden",
       oneCompetitive: "Cada objeto competitivo se vende una sola vez",
       craftingBans: "El crafteo no da",
       stretch: "Tramo superado",
       story: "Entrenador de la historia vencido",
       miniBoss: "Minijefe vencido",
+      miniBosses: "Entrenadores que cuentan como minijefes",
       bestTry: "Mejor intento de la Liga",
       match: "Enfrentamiento ganado",
       game: "Partida ganada",
@@ -199,15 +255,28 @@ type Part =
   | { odds: SettingKey }
   | { toggle: SettingKey }
   | { chips: SettingKey; mark: "on" | "off" }
-  | { gyms: SettingKey }
   | { caps: SettingKey }
   | { follow: SettingKey }
   | { windows: SettingKey }
-  | { trainers: SettingKey };
+  | { trainers: SettingKey }
+  | { rewards: SettingKey }
+  | { ladder: RiseKind }
+  | { reach: RiseKind }
+  | { estimate: true };
 
 type Row = { label: string; parts: Part[]; block?: boolean; dep?: SettingKey; applies?: SettingKey };
 
 type Section = { title: string; rows: Row[] };
+
+function itemsOf(rows: Row[]): { parent: Row; children: Row[] }[] {
+  const items: { parent: Row; children: Row[] }[] = [];
+  for (const row of rows) {
+    const last = items.at(-1);
+    if (row.dep !== undefined && last) last.children.push(row);
+    else items.push({ parent: row, children: [] });
+  }
+  return items;
+}
 
 type GroupId = keyof typeof t.tabs;
 
@@ -245,16 +314,21 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
         title: t.sections.grass,
         rows: [
           { label: w.startsAt, parts: [{ odds: "wildShinyBase" }] },
-          { label: w.risesEachGym, dep: "wildShinyRiseOn", parts: [{ toggle: "wildShinyRiseOn" }, { num: "wildShinyRise" }] },
-          { label: w.neverBetter, parts: [{ odds: "wildShinyMax" }] },
+          { label: w.risesEachGym, parts: [{ toggle: "wildShinyRiseOn" }] },
+          { label: w.neverBetter, dep: "wildShinyRiseOn", parts: [{ odds: "wildShinyMax" }] },
+          { label: w.reachedAfter, dep: "wildShinyRiseOn", parts: [{ reach: "wild" }, { quiet: w.gymsUnit }] },
+          { label: w.ladderGyms, block: true, dep: "wildShinyRiseOn", parts: [{ ladder: "wild" }] },
+          { label: w.estimate, block: true, parts: [{ estimate: true }] },
         ],
       },
       {
         title: t.sections.eggs,
         rows: [
           { label: w.startsAt, parts: [{ odds: "eggShinyBase" }] },
-          { label: w.risesEachEgg, dep: "eggShinyRiseOn", parts: [{ toggle: "eggShinyRiseOn" }, { num: "eggShinyRise" }] },
-          { label: w.neverBetter, parts: [{ odds: "eggShinyMax" }] },
+          { label: w.risesEachEgg, parts: [{ toggle: "eggShinyRiseOn" }] },
+          { label: w.neverBetter, dep: "eggShinyRiseOn", parts: [{ odds: "eggShinyMax" }] },
+          { label: w.reachedAfter, dep: "eggShinyRiseOn", parts: [{ reach: "egg" }, { quiet: w.eggsUnit }] },
+          { label: w.ladderEggs, block: true, dep: "eggShinyRiseOn", parts: [{ ladder: "egg" }] },
         ],
       },
       {
@@ -281,8 +355,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
       {
         title: t.sections.rewards,
         rows: [
-          { label: w.pickOne, block: true, parts: [{ chips: "gymRewards", mark: "on" }] },
-          { label: w.megaFrom, parts: [{ num: "megaRewardFrom" }] },
+          { label: w.pickOne, block: true, parts: [{ rewards: "gymRewards" }] },
         ],
       },
       {
@@ -303,7 +376,8 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
         rows: [
           { label: w.stretch, parts: [{ num: "stretchPoints", sign: "+" }] },
           { label: w.story, parts: [{ num: "storyTrainer", sign: "+" }] },
-          { label: w.miniBoss, parts: [{ trainers: "miniBosses" }, { num: "miniBoss", sign: "+" }] },
+          { label: w.miniBoss, parts: [{ num: "miniBoss", sign: "+" }] },
+          { label: w.miniBosses, block: true, parts: [{ trainers: "miniBosses" }] },
           { label: w.bestTry, parts: [{ num: "leagueBestTry", sign: "+" }] },
           { label: w.match, parts: [{ num: "matchWin", sign: "+" }] },
           { label: w.game, parts: [{ num: "gameWin", sign: "+" }] },
@@ -328,7 +402,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
 
 function keysOf(row: Part[]): SettingKey[] {
   return row.flatMap((part) => {
-    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "gyms" in part ? part.gyms : "caps" in part ? part.caps : "windows" in part ? part.windows : "trainers" in part ? part.trainers : null;
+    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : null;
     return key ? [key] : [];
   });
 }
@@ -340,11 +414,84 @@ function figure(value: number): string {
   return value.toLocaleString(locale);
 }
 
-function brief(key: SettingKey, value: SeriesSettings[SettingKey]): string {
+function brief(key: SettingKey, value: SeriesSettings[SettingKey], of: SeriesSettings): string {
+  const rise = Object.values(RISES).find((r) => r.rise === key);
+  if (rise) return figure(reachOf(of[rise.base], of[rise.best], value as number));
   const meta: SettingMeta = SETTING_META[key];
   if (meta.kind === "number") return "odds" in meta && meta.odds ? settingText.inScale(value as number) : figure(value as number);
   if (meta.kind === "check") return value ? t.on : t.off;
   return t.changed;
+}
+
+export type SettingChange = { key: SettingKey; label: string; was?: string; now: string };
+
+export function listChange(was: string[], now: string[]): { was?: string; now: string } {
+  const added = now.filter((entry) => !was.includes(entry));
+  const removed = was.filter((entry) => !now.includes(entry));
+  const parts = [added.length ? t.added(added.join(", ")) : "", removed.length ? t.removed(removed.join(", ")) : ""].filter(Boolean);
+  return parts.length ? { now: parts.join(" · ") } : { was: was.join(", "), now: now.join(", ") };
+}
+
+function valueText(key: SettingKey, value: SeriesSettings[SettingKey], of: SeriesSettings): string {
+  const rise = Object.values(RISES).find((r) => r.rise === key);
+  if (rise) return `${figure(reachOf(of[rise.base], of[rise.best], value as number))} ${rise === RISES.wild ? w.gymsUnit : w.eggsUnit}`;
+  return brief(key, value, of);
+}
+
+function changeOf(key: SettingKey, saved: SeriesSettings, draft: SeriesSettings, nameOf: (item: string) => string): { was?: string; now: string } {
+  const meta: SettingMeta = SETTING_META[key];
+  if (meta.kind === "choices") {
+    const name = (option: string) => settingText.options[option as keyof typeof settingText.options] ?? option;
+    return listChange((saved[key] as string[]).map(name), (draft[key] as string[]).map(name));
+  }
+  if (meta.kind === "trainers") return listChange(saved[key] as string[], draft[key] as string[]);
+  if (meta.kind === "rewards") {
+    const label = (reward: GymReward) => `${reward.parts.length ? rewardText(reward, nameOf) : w.noParts} (${settingText.gyms(reward.from, reward.until)})`;
+    return listChange((saved[key] as GymReward[]).map(label), (draft[key] as GymReward[]).map(label));
+  }
+  if (meta.kind === "windows") {
+    const label = (win: BstWindow) => `${settingText.fromBadges(win.badges)}: ${win.min}–${win.max}`;
+    return listChange((saved[key] as BstWindow[]).map(label), (draft[key] as BstWindow[]).map(label));
+  }
+  if (meta.kind === "caps") {
+    const was = saved[key] as (number | null)[];
+    const now = draft[key] as (number | null)[];
+    const gyms = now.flatMap((cap, index) => (cap === was[index] ? [] : [index]));
+    const cap = (value: number | null | undefined, index: number) => `${settingText.gym(index + 1)} ${value === null || value === undefined ? t.leader : value}`;
+    return { was: gyms.map((index) => cap(was[index], index)).join(", "), now: gyms.map((index) => cap(now[index], index)).join(", ") };
+  }
+  return { was: valueText(key, saved[key], saved), now: valueText(key, draft[key], draft) };
+}
+
+export function settingChanges(saved: SeriesSettings | null, draft: SeriesSettings | null, items: GameItem[]): SettingChange[] {
+  if (!saved || !draft) return [];
+  const names = new Map(items.map((entry) => [entry.item, gameItemLabel(entry)]));
+  const nameOf = (item: string) => names.get(item) ?? item;
+  return SETTING_KEYS.filter((key) => !same(draft[key], saved[key])).flatMap((key) => {
+    const change = changeOf(key, saved, draft, nameOf);
+    return change.was === change.now ? [] : [{ key, label: settingText.labels[key], ...change }];
+  });
+}
+
+export function changesGames(key: SettingKey): boolean {
+  return !SITE_SETTINGS.has(key) && SETTING_META[key].applies === "live";
+}
+
+export type SeriesCatalogue = { game: string | null; items: GameItem[] };
+
+export function useSeriesItems(seriesId: string): SeriesCatalogue {
+  const [catalogue, setCatalogue] = useState<SeriesCatalogue>({ game: null, items: [] });
+  useEffect(() => {
+    let live = true;
+    api(`/admin/series/${seriesId}/items`, seriesItems).then(
+      (next) => live && setCatalogue(next),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [seriesId]);
+  return catalogue;
 }
 
 const fieldClass =
@@ -359,10 +506,12 @@ function NumberField({
   width = "w-16",
   placeholder,
   disabled,
+  wrong,
   onChange,
 }: {
   label: string;
   disabled?: boolean;
+  wrong?: boolean;
   value: number | null;
   min: number;
   max: number;
@@ -373,7 +522,7 @@ function NumberField({
 }) {
   const [text, setText] = useState(value === null || Number.isNaN(value) ? "" : String(value));
   const parsed = text.trim() === "" ? null : Number(text);
-  const invalid = (parsed === null && placeholder === undefined) || (parsed !== null && (!Number.isFinite(parsed) || parsed < min || parsed > max));
+  const invalid = !!wrong || (parsed === null && placeholder === undefined) || (parsed !== null && (!Number.isFinite(parsed) || parsed < min || parsed > max));
   return (
     <span className="inline-flex items-center gap-0.5">
       {sign && <span className={cn("text-[1.0625rem] font-extrabold leading-none", sign === "+" ? "text-green" : "text-destructive")}>{sign}</span>}
@@ -483,7 +632,7 @@ function Trainers({ value, onChange }: { value: string[]; onChange: (value: stri
       type="button"
       aria-expanded={open}
       onClick={() => setOpen(!open)}
-      className="flex min-h-9 cursor-pointer items-center gap-1 rounded-full border-2 border-cell-hi px-3 text-[0.9375rem] font-bold text-subtle outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex min-h-9 w-fit cursor-pointer items-center gap-1 rounded-full border-2 border-cell-hi px-3 text-[0.9375rem] font-bold text-subtle outline-none hover:border-primary hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {w.trainers(value.length)}
       <ChevronDown aria-hidden="true" strokeWidth={3} className={cn("size-4 transition-transform", open && "rotate-180")} />
@@ -493,7 +642,7 @@ function Trainers({ value, onChange }: { value: string[]; onChange: (value: stri
   return (
     <>
     {toggle}
-    <span className="flex w-full flex-wrap items-center gap-1.5 pl-1">
+    <span className="flex w-full flex-wrap items-center gap-1.5">
       {value.map((name) => (
         <span key={name} className="flex items-center gap-1 rounded-md bg-cell py-0.5 pr-1 pl-2 text-sm font-bold text-white">
           {name}
@@ -513,50 +662,211 @@ function Trainers({ value, onChange }: { value: string[]; onChange: (value: stri
             add();
           }
         }}
-        className="h-8 w-56 rounded-md border-2 border-cell-hi bg-ink px-2 text-sm font-bold text-white uppercase outline-none placeholder:normal-case focus:border-primary"
+        className="h-8 w-72 max-w-full rounded-md border-2 border-cell-hi bg-ink px-2 text-sm font-bold text-white uppercase outline-none placeholder:normal-case focus:border-primary"
       />
     </span>
     </>
   );
 }
 
-function PartView({ part, draft, set }: { part: Part; draft: SeriesSettings; set: (key: SettingKey, value: SeriesSettings[SettingKey]) => void }) {
+const DRAW_ICONS: Record<RewardDraw, typeof Egg> = { egg: Egg, megaStone: Gem, mint: Leaf, tm: Disc3 };
+
+function PartIcon({ part }: { part: RewardPart }) {
+  if ("item" in part) return <GameItemIcon item={part.item} />;
+  const Icon = DRAW_ICONS[part.draw];
+  return (
+    <span className="grid size-6 flex-none place-items-center">
+      <Icon aria-hidden="true" strokeWidth={2.5} className="size-4.5 text-primary" />
+    </span>
+  );
+}
+
+function PartPicker({ taken, items, onPick }: { taken: RewardPart[]; items: GameItem[]; onPick: (part: RewardPart) => void }) {
+  const [open, setOpen] = useState(false);
+  const used = new Set(taken.map(partKey));
+  const pick = (part: RewardPart) => {
+    onPick(part);
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={buttonVariants({ className: "min-h-9 self-start text-lg" })}>
+        <Plus aria-hidden="true" strokeWidth={3} className="size-4" />
+        {w.addPart}
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className="w-80 max-w-[calc(100vw-2rem)] gap-1.5">
+        <Command filter={(item, search) => (item.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
+          <CommandInput placeholder={w.searchParts} aria-label={w.searchParts} />
+          <CommandList className="mt-1.5 max-h-72">
+            <CommandEmpty>{w.noMatch}</CommandEmpty>
+              {REWARD_DRAWS.filter((draw) => !used.has(`draw:${draw}`)).map((draw) => (
+                <CommandItem key={draw} value={`${settingText.draws[draw]} ${draw}`} onSelect={() => pick({ draw })}>
+                  <PartIcon part={{ draw }} />
+                  <span className="min-w-0 flex-1 truncate">{settingText.draws[draw]}</span>
+                </CommandItem>
+              ))}
+            {items
+                  .filter((entry) => !used.has(`item:${entry.item}`))
+                  .map((entry) => (
+                    <CommandItem key={entry.item} value={gameItemSearch(entry)} onSelect={() => pick({ item: entry.item, count: 1 })}>
+                      <PartIcon part={{ item: entry.item, count: 1 }} />
+                      <span className="min-w-0 flex-1 truncate">{gameItemLabel(entry)}</span>
+                    </CommandItem>
+                  ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function RewardParts({ reward, items, nameOf, onChange }: { reward: GymReward; items: GameItem[]; nameOf: (item: string) => string; onChange: (reward: GymReward) => void }) {
+  const setPart = (index: number, part: RewardPart) => onChange({ ...reward, parts: reward.parts.map((p, i) => (i === index ? part : p)) });
+  return (
+    <span className="mt-2 flex flex-col gap-2 rounded-lg border-2 border-cell-hi bg-ink/45 p-2.5">
+      {reward.parts.length === 0 && <span className="text-[0.8125rem] font-bold text-destructive">{w.needsPart}</span>}
+      {reward.parts.map((part, index) => {
+        const label = "draw" in part ? settingText.draws[part.draw] : nameOf(part.item);
+        return (
+          <span key={partKey(part)} className="flex min-h-10 items-center gap-2">
+            <PartIcon part={part} />
+            <span className="min-w-0 flex-1 text-[0.9375rem] font-bold text-white">{label}</span>
+            {"item" in part && (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                ×
+                <NumberField label={w.count(label)} value={part.count} min={1} max={REWARD_COUNT_MAX} width="w-14" onChange={(count) => setPart(index, { item: part.item, count: count ?? Number.NaN })} />
+              </span>
+            )}
+            <button type="button" onClick={() => onChange({ ...reward, parts: reward.parts.filter((_, i) => i !== index) })} aria-label={w.removePart(label)} title={w.removePart(label)} className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-destructive" })}>
+              <X aria-hidden="true" strokeWidth={3} className="size-4" />
+            </button>
+          </span>
+        );
+      })}
+      {reward.parts.length < REWARD_PARTS_MAX && <PartPicker taken={reward.parts} items={items} onPick={(part) => onChange({ ...reward, parts: [...reward.parts, part] })} />}
+      {items.length === 0 && <span className="text-[0.8125rem] text-muted-foreground">{w.noItems}</span>}
+    </span>
+  );
+}
+
+function Rewards({ value, items, onChange }: { value: GymReward[]; items: GameItem[]; onChange: (value: GymReward[]) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [round, setRound] = useState(0);
+  const names = new Map(items.map((entry) => [entry.item, gameItemLabel(entry)]));
+  const nameOf = (item: string) => names.get(item) ?? item;
+  const set = (index: number, reward: GymReward) => onChange(value.map((r, i) => (i === index ? reward : r)));
+  return (
+    <span className="flex w-full flex-col gap-1.5">
+      {value.length === 0 && <span className="text-[0.9375rem] text-muted-foreground">{w.noRewards}</span>}
+      {value.map((reward, index) => {
+        const label = reward.parts.length ? rewardText(reward, nameOf) : w.noParts;
+        const wrong = !rewardInRange(reward);
+        return (
+          <span key={`${round}-${index}`} className="flex flex-col border-t-2 border-cell pt-1.5 first:border-t-0 first:pt-0">
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <button
+                type="button"
+                aria-expanded={open === index}
+                onClick={() => setOpen(open === index ? null : index)}
+                className={cn(
+                  "min-w-0 flex-1 cursor-pointer text-left text-[0.9375rem] leading-snug font-bold underline decoration-faint decoration-dashed decoration-2 underline-offset-4 outline-none hover:text-primary hover:decoration-primary focus-visible:text-primary sm:text-base",
+                  reward.parts.length ? "text-white" : "text-destructive",
+                  open === index && "text-primary decoration-primary",
+                )}
+              >
+                {label}
+              </button>
+              <span className="order-last flex w-full items-center gap-1.5 text-[0.9375rem] font-bold text-muted-foreground @min-[34rem]:order-none @min-[34rem]:ml-2 @min-[34rem]:w-auto">
+                {w.fromGym}
+                <NumberField label={`${label}: ${w.fromGym}`} value={reward.from} min={1} max={GYMS} width="w-12" wrong={wrong} onChange={(from) => set(index, { ...reward, from: from ?? Number.NaN })} />
+                {w.untilGym}
+                <NumberField label={`${label}: ${w.untilGym}`} value={reward.until} min={1} max={GYMS} width="w-12" wrong={wrong} onChange={(until) => set(index, { ...reward, until: until ?? Number.NaN })} />
+              </span>
+              <span className="flex items-center">
+                <button
+                  type="button"
+                  aria-expanded={open === index}
+                  onClick={() => setOpen(open === index ? null : index)}
+                  aria-label={w.editReward(label)}
+                  title={w.editReward(label)}
+                  className={buttonVariants({ variant: "ghost", size: "icon-sm", className: cn(open === index && "bg-primary/20 text-primary") })}
+                >
+                  <Pencil aria-hidden="true" strokeWidth={2.5} className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(value.filter((_, i) => i !== index));
+                    setOpen(null);
+                    setRound((n) => n + 1);
+                  }}
+                  aria-label={w.removeReward(label)}
+                  title={w.removeReward(label)}
+                  className={buttonVariants({ variant: "ghost", size: "icon-sm", className: "text-destructive" })}
+                >
+                  <X aria-hidden="true" strokeWidth={3} className="size-4" />
+                </button>
+              </span>
+            </span>
+            {wrong && <span className="text-[0.8125rem] font-bold text-destructive">{w.badRange}</span>}
+            {open === index && <RewardParts reward={reward} items={items} nameOf={nameOf} onChange={(next) => set(index, next)} />}
+          </span>
+        );
+      })}
+      {value.length < SETTING_META.gymRewards.max && (
+        <button
+          type="button"
+          onClick={() => {
+            onChange([...value, { parts: [], from: 1, until: GYMS }]);
+            setOpen(value.length);
+          }}
+          className={buttonVariants({ className: "mt-1 min-h-10 self-start text-xl" })}
+        >
+          {w.addReward}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function PartView({ part, draft, locked, items, set }: { part: Part; draft: SeriesSettings; locked: boolean; items: GameItem[]; set: (key: SettingKey, value: SeriesSettings[SettingKey]) => void }) {
   if ("quiet" in part) return <span className="text-muted-foreground">{part.quiet}</span>;
-  if ("num" in part || "odds" in part) {
-    const key = "num" in part ? part.num : part.odds;
+  if ("ladder" in part) {
+    const wild = part.ladder === "wild";
+    return <ShinyLadder base={wild ? draft.wildShinyBase : draft.eggShinyBase} rise={wild ? draft.wildShinyRise : draft.eggShinyRise} best={wild ? draft.wildShinyMax : draft.eggShinyMax} on={wild ? draft.wildShinyRiseOn : draft.eggShinyRiseOn} />;
+  }
+  if ("estimate" in part) return <ShinyEstimate base={draft.wildShinyBase} rise={draft.wildShinyRise} best={draft.wildShinyMax} on={draft.wildShinyRiseOn} cap={draft.shinyCap} />;
+  if ("reach" in part) {
+    const r = RISES[part.reach];
+    const base = draft[r.base];
+    const best = draft[r.best];
+    return (
+      <NumberField
+        key={`${base}-${best}`}
+        label={`${w.reachedAfter} ${part.reach === "wild" ? w.gymsUnit : w.eggsUnit}`}
+        value={reachOf(base, best, draft[r.rise])}
+        min={1}
+        max={part.reach === "wild" ? GYMS : 99}
+        disabled={locked}
+        onChange={(steps) => set(r.rise, (steps !== null && Number.isInteger(steps) && steps >= 1 ? riseFor(base, best, steps) : Number.NaN) as never)}
+      />
+    );
+  }
+  if ("odds" in part) return <OddsField label={settingText.labels[part.odds]} value={draft[part.odds] as number} disabled={locked} onChange={(raw) => set(part.odds, raw as never)} />;
+  if ("num" in part) {
+    const key = part.num;
     const meta = SETTING_META[key] as SettingMeta;
     if (meta.kind !== "number") return null;
     const value = draft[key] as number;
     return (
       <>
-        <NumberField label={settingText.labels[key]} value={value} min={meta.min} max={meta.max} sign={"num" in part ? part.sign : undefined} width={"odds" in part ? "w-20" : "w-16"} onChange={(next) => set(key, (next ?? Number.NaN) as never)} />
+        <NumberField label={settingText.labels[key]} value={value} min={meta.min} max={meta.max} sign={part.sign} disabled={locked} onChange={(next) => set(key, (next ?? Number.NaN) as never)} />
       </>
     );
   }
   if ("toggle" in part)
     return <Switch aria-label={settingText.labels[part.toggle]} checked={draft[part.toggle] as boolean} onCheckedChange={(on) => set(part.toggle, on as never)} className="flex-none data-checked:bg-green" />;
   if ("chips" in part) return <Chips settingKey={part.chips} mark={part.mark} value={draft[part.chips] as string[]} onChange={(next) => set(part.chips, next as never)} />;
-  if ("gyms" in part) {
-    const gyms = draft[part.gyms] as number[];
-    return (
-      <span role="group" aria-label={settingText.labels[part.gyms]} className="grid grid-cols-6 gap-1.5 @min-[36rem]:grid-cols-12">
-        {Array.from({ length: GYMS }, (_, index) => index + 1).map((gym) => {
-          const on = gyms.includes(gym);
-          return (
-            <button
-              key={gym}
-              type="button"
-              aria-pressed={on}
-              onClick={() => set(part.gyms, (on ? gyms.filter((g) => g !== gym) : [...gyms, gym].sort((a, b) => a - b)) as never)}
-              className={cn("size-9 cursor-pointer rounded-lg font-heading text-[1.1875rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/50", on ? "bg-primary text-primary-foreground" : "bg-cell text-subtle hover:text-white")}
-            >
-              {gym}
-            </button>
-          );
-        })}
-      </span>
-    );
-  }
   if ("follow" in part) {
     const caps = draft[part.follow] as (number | null)[];
     return (
@@ -593,12 +903,9 @@ function PartView({ part, draft, set }: { part: Part; draft: SeriesSettings; set
     );
   }
   if ("windows" in part) return <Windows value={draft[part.windows] as BstWindow[]} onChange={(next) => set(part.windows, next as never)} />;
+  if ("rewards" in part) return <Rewards value={draft[part.rewards] as GymReward[]} items={items} onChange={(next) => set(part.rewards, next as never)} />;
   if ("trainers" in part) return <Trainers value={draft[part.trainers] as string[]} onChange={(next) => set(part.trainers, next as never)} />;
   return null;
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : t.failed;
 }
 
 const groupClass = "m-0 font-heading text-[1.625rem] leading-none font-normal text-white sm:text-[1.75rem]";
@@ -606,94 +913,112 @@ const groupClass = "m-0 font-heading text-[1.625rem] leading-none font-normal te
 const subheadingClass = "m-0 font-heading text-xl leading-none font-normal text-primary";
 
 export function SettingsEditor({
-  seriesId,
-  first,
+  held,
+  draft,
+  setDraft,
+  catalogue,
+  liveGames,
   sectionClass,
   headingClass,
   absentNote,
   notice,
-  onHeld,
 }: {
-  seriesId: string;
-  first: AdminSettings;
+  held: AdminSettings;
+  draft: SeriesSettings | null;
+  setDraft: Dispatch<SetStateAction<SeriesSettings | null>>;
+  catalogue: SeriesCatalogue;
+  liveGames: boolean;
   sectionClass: string;
   headingClass: string;
   absentNote: string;
   notice: string | null;
-  onHeld: (held: AdminSettings) => void;
 }) {
-  const [held, setHeld] = useState(first);
-  const [draft, setDraft] = useState<SeriesSettings | null>(first.held?.settings ?? null);
-  const [generation, setGeneration] = useState(0);
   const [ticks, setTicks] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [savedNow, setSavedNow] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const saved = held.held?.settings ?? null;
-  const valid = draft !== null && seriesSettings.safeParse(draft).success;
-  const changedKeys = draft && saved ? SETTING_KEYS.filter((key) => !same(draft[key], saved[key])) : [];
-
-  async function save(settings: SeriesSettings) {
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await api(`/admin/series/${seriesId}/settings`, adminSettings, { method: "PUT", body: { settings } });
-      setHeld(next);
-      onHeld(next);
-      setDraft(next.held?.settings ?? null);
-      setGeneration((g) => g + 1);
-      setSavedNow(true);
-    } catch (caught) {
-      setError(message(caught));
-    }
-    setBusy(false);
-  }
+  const pending = settingChanges(saved, draft, catalogue.items).length;
 
   const set = (key: SettingKey, value: SeriesSettings[SettingKey]) => {
-    setSavedNow(false);
-    setDraft((current) => (current ? { ...current, [key]: value } : current));
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, [key]: value };
+      for (const r of Object.values(RISES)) {
+        if (key !== r.base && key !== r.best) continue;
+        const steps = reachOf(current[r.base], current[r.best], current[r.rise]);
+        if (Number.isFinite(next[r.base]) && Number.isFinite(next[r.best]) && next[r.best] > next[r.base]) next[r.rise] = riseFor(next[r.base], next[r.best], steps);
+      }
+      return next;
+    });
+  };
+
+  const rowView = (row: Row, draft: SeriesSettings) => {
+    const keys = keysOf(row.parts);
+    const diff = saved ? keys.filter((key) => !same(draft[key], saved[key])) : [];
+    const applies = row.applies ? SETTING_META[row.applies].applies : "live";
+    const off = row.dep !== undefined && !draft[row.dep];
+    const inline = !row.block && row.parts.length <= 2;
+    const problem = (keys.includes("windows") || keys.includes("catchMax")) && !windowsUnderCap(draft.windows, draft.catchMax) ? w.overCap(draft.catchMax) : null;
+    return (
+      <div
+        key={row.label}
+        className={cn(
+          "grid min-h-13 grid-cols-1 items-center gap-x-4 gap-y-2 py-2.5 pr-3.5",
+          "pl-3.5",
+          inline ? "grid-cols-[minmax(0,1fr)_auto]" : !row.block && "@min-[30rem]:grid-cols-[minmax(0,1fr)_auto]",
+          diff.length > 0 && "bg-primary/10 shadow-[inset_4px_0_0_var(--primary)]",
+        )}
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className={cn("text-[0.9375rem] leading-snug font-bold text-white sm:text-base", off && "text-muted-foreground")}>
+            {row.label}
+            {applies !== "live" && <span className="ml-2 inline-block rounded-full bg-secondary px-2 py-0.5 align-middle text-[0.8125rem] text-chart-3">{settingText.applies[applies]}</span>}
+          </span>
+          {problem && <span className="text-[0.8125rem] font-bold text-destructive">{problem}</span>}
+          {diff.length > 0 && saved && (
+            <span className="flex items-center gap-0.5 text-[0.8125rem] font-bold text-primary">
+              {t.was(diff.map((key) => brief(key, saved[key], saved)).join(", "))}
+              {liveGames && diff.some(changesGames) && <span className="ml-1 rounded-full border border-warning px-2 text-xs font-bold text-warning">{t.changesGames}</span>}
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft({ ...draft, ...Object.fromEntries(diff.map((key) => [key, saved[key]])) });
+                  setTicks((n) => n + 1);
+                }}
+                aria-label={t.undo}
+                title={t.undo}
+                className="grid size-7 cursor-pointer place-items-center rounded-md text-primary outline-none hover:bg-primary/20 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Undo2 aria-hidden="true" strokeWidth={2.5} className="size-4" />
+              </button>
+            </span>
+          )}
+        </span>
+        <span className={cn("flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold", inline ? "justify-end" : !row.block && "@min-[30rem]:justify-end")}>
+          {row.parts.map((part, partIndex) => (
+            <PartView key={partIndex} part={part} draft={draft} locked={off} items={catalogue.items} set={set} />
+          ))}
+        </span>
+      </div>
+    );
   };
 
   return (
     <section aria-labelledby="series-settings" className={sectionClass}>
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-2xl border-b-3 bg-card px-4 pt-4 pb-3 sm:-mx-6 sm:-mt-5 sm:px-6 sm:pt-5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id="series-settings" className={headingClass}>
           {t.settings}
         </h2>
         {held.held && <span className="font-heading text-xl text-muted-foreground sm:text-[1.375rem]">v{held.held.version}</span>}
         {draft && (
-          <>
-            <span role="status" className={cn("min-w-0 flex-1 font-heading text-[1.375rem] leading-none sm:text-2xl", changedKeys.length ? "text-primary" : "text-muted-foreground")}>
-              {changedKeys.length ? t.changes(changedKeys.length) : savedNow ? t.saved : t.noChanges}
-            </span>
-            <span className="flex w-full gap-2 sm:w-auto">
-              <button
-                type="button"
-                disabled={busy || changedKeys.length === 0}
-                onClick={() => {
-                  setDraft(saved);
-                  setGeneration((g) => g + 1);
-                }}
-                className={buttonVariants({ className: "min-h-11 flex-1 text-xl sm:flex-none" })}
-              >
-                {t.discard}
-              </button>
-              <button type="button" disabled={busy || !valid || changedKeys.length === 0} onClick={() => draft && void save(draft)} className={buttonVariants({ variant: "go", className: "min-h-11 flex-1 text-xl sm:flex-none" })}>
-                {t.save}
-              </button>
-            </span>
-          </>
+          <span role="status" className={cn("min-w-0 font-heading text-[1.375rem] leading-none sm:text-2xl", pending ? "text-primary" : "text-muted-foreground")}>
+            {pending ? t.changes(pending) : t.noChanges}
+          </span>
         )}
       </div>
       {!draft && <span className="text-[0.8125rem] text-muted-foreground">{absentNote}</span>}
       {notice && <span className="text-[0.8125rem] font-bold text-warning">{notice}</span>}
-      {error && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {error}
-        </p>
-      )}
       {draft && (
-        <div key={`${generation}-${ticks}`} className="@container flex flex-col gap-6">
+        <GameIconsProvider game={catalogue.game}>
+        <div key={ticks} className="@container flex flex-col gap-6">
           {GROUPS.map((group) => (
             <section key={group.id} aria-labelledby={`settings-${group.id}`} className="flex flex-col gap-3">
               <h3 id={`settings-${group.id}`} className={groupClass}>
@@ -703,69 +1028,21 @@ export function SettingsEditor({
                 <section key={section.title} aria-label={section.title} className="flex flex-col gap-1.5">
                   <h4 className={subheadingClass}>{section.title}</h4>
                   <div className="flex flex-col divide-y-2 divide-cell overflow-hidden rounded-xl border-3 bg-box">
-                    {section.rows.map((row) => {
-                      const keys = keysOf(row.parts);
-                      const diff = saved ? keys.filter((key) => !same(draft[key], saved[key])) : [];
-                      const applies = row.applies ? SETTING_META[row.applies].applies : "live";
-                      const off = row.dep !== undefined && !draft[row.dep];
-                      const inline = !row.block && row.parts.length <= 2;
-                      const problem = (keys.includes("windows") || keys.includes("catchMax")) && !windowsUnderCap(draft.windows, draft.catchMax) ? w.overCap(draft.catchMax) : null;
-                      const odds = row.parts.flatMap((part) => ("odds" in part && Number.isFinite(draft[part.odds] as number) ? [settingText.inScale(draft[part.odds] as number)] : []));
-                      return (
-                        <div
-                          key={row.label}
-                          className={cn(
-                            "grid min-h-13 grid-cols-1 items-center gap-x-4 gap-y-2 px-3.5 py-2.5",
-                            inline ? "grid-cols-[minmax(0,1fr)_auto]" : !row.block && "@min-[30rem]:grid-cols-[minmax(0,1fr)_auto]",
-                            diff.length > 0 && "bg-primary/10 shadow-[inset_4px_0_0_var(--primary)]",
-                          )}
-                        >
-                          <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className={cn("text-[0.9375rem] leading-snug font-bold text-white sm:text-base", off && "text-muted-foreground")}>
-                              {row.label}
-                              {applies !== "live" && <span className="ml-2 inline-block rounded-full bg-secondary px-2 py-0.5 align-middle text-[0.8125rem] text-chart-3">{settingText.applies[applies]}</span>}
-                            </span>
-                            {problem && <span className="text-[0.8125rem] font-bold text-destructive">{problem}</span>}
-                            {odds.length > 0 && <span className="text-[0.8125rem] text-muted-foreground">{odds.join(", ")}</span>}
-                            {diff.length > 0 && saved && (
-                              <span className="flex items-center gap-0.5 text-[0.8125rem] font-bold text-primary">
-                                {t.was(diff.map((key) => brief(key, saved[key])).join(", "))}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDraft({ ...draft, ...Object.fromEntries(diff.map((key) => [key, saved[key]])) });
-                                    setTicks((n) => n + 1);
-                                  }}
-                                  aria-label={t.undo}
-                                  title={t.undo}
-                                  className="grid size-7 cursor-pointer place-items-center rounded-md text-primary outline-none hover:bg-primary/20 focus-visible:ring-3 focus-visible:ring-ring/50"
-                                >
-                                  <Undo2 aria-hidden="true" strokeWidth={2.5} className="size-4" />
-                                </button>
-                              </span>
-                            )}
-                          </span>
-                          <span className={cn("flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold", inline ? "justify-end" : !row.block && "@min-[30rem]:justify-end")}>
-                            {row.parts.map((part, partIndex) => {
-                              const dimmed = off && !("toggle" in part);
-                              return dimmed ? (
-                                <span key={partIndex} className="inline-flex items-center opacity-55">
-                                  <PartView part={part} draft={draft} set={set} />
-                                </span>
-                              ) : (
-                                <PartView key={partIndex} part={part} draft={draft} set={set} />
-                              );
-                            })}
-                          </span>
-                        </div>
-                      );
-                    })}
+                    {itemsOf(section.rows).map(({ parent, children }) => (
+                      <div key={parent.label}>
+                        {rowView(parent, draft)}
+                        {children.length > 0 && children[0]!.dep !== undefined && draft[children[0]!.dep] && (
+                          <div className="mx-3.5 mb-3 flex flex-col divide-y-2 divide-cell overflow-hidden rounded-lg border-2 border-cell-hi bg-ink/45">{children.map((row) => rowView(row, draft))}</div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </section>
               ))}
             </section>
           ))}
         </div>
+        </GameIconsProvider>
       )}
       {held.history.length > 0 && (
         <details className="rounded-xl border-3 bg-box">

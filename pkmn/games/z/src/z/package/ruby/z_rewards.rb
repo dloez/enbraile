@@ -1,21 +1,22 @@
 module ZRewards
-  EGG_PLUS = "eggPlus"
+  EGG = "egg"
   MEGA_STONE = "megaStone"
-  SETA_AND_MINT = "setaAndMint"
-  NORMAL_EGG = "egg"
+  MINT = "mint"
+  TM = "tm"
+  ITEM = "item"
   NOTHING = "nothing"
   REWARDS = "gymRewards"
-  MEGA_FROM = "megaRewardFrom"
-  SETA = "TINYMUSHROOM"
   EGG_PART = 0
   STONE_PART = 1
+  TM_PART = 2
   PARTY_SIZE = 6
 
   WHICH = "¡Has superado el gimnasio {1}! Elige tu recompensa."
-  EGG_PLUS_CHOICE = "Un Huevo+"
-  EGG_CHOICE = "Un huevo"
-  STONE_CHOICE = "Una megapiedra"
-  SETA_CHOICE = "Una Mini Seta y una menta"
+  EGG_LABEL = "un huevo"
+  STONE_TEXT = "una megapiedra"
+  MINT_TEXT = "una menta"
+  TM_TEXT = "una MT"
+  AND = " y "
   CONFIRM = "¿Eliges {1}? No podrás cambiar de recompensa."
   WHICH_MINT = "¿Qué menta quieres?"
   BACK = "Volver"
@@ -24,12 +25,33 @@ module ZRewards
   NO_ROOM = "No tienes espacio en la Mochila."
 
   @mints = []
+  @machines = {}
 
   def self.install
     @mints = ZShops::MINTS.map { |name| ZOfficial.constant(PBItems, name) }
-    @seta = ZOfficial.constant(PBItems, SETA)
+    @machines = listed_machines
     install_hooks
-    ZPackage.log("gym rewards ready: #{@mints.size} mints, #{ZStones.pool.size} stones in the pool")
+    ZPackage.log("gym rewards ready: #{@mints.size} mints, #{ZStones.pool.size} stones in the pool, " \
+                 "#{@machines.size} TMs")
+  end
+
+  def self.listed_machines
+    found = {}
+    list = readItemList("Data/items.dat")
+    list.length.times do |item|
+      record = list[item]
+      next unless record[ITEMUSE] == 3 && record[ITEMMACHINE].is_a?(Integer) && record[ITEMMACHINE] > 0
+      found[item] = record[ITEMMACHINE]
+    end
+    found
+  end
+
+  def self.machines
+    @machines
+  end
+
+  def self.listed_move(item)
+    @machines[item]
   end
 
   def self.mints
@@ -49,33 +71,20 @@ module ZRewards
     (1..$Trainer.numbadges).find { |gym| !record.has_key?(gym) }
   end
 
-  def self.offered
-    kinds = ZPackage.settings[REWARDS]
-    kinds.is_a?(Array) ? kinds : []
-  end
-
-  def self.slice(gym)
-    low, high = ZDraw.window(gym)
-    before = ZDraw.window(gym - 1)[1]
-    high > before ? [[low, before + 1].max, high] : nil
-  end
-
-  def self.egg_forms(low, high)
-    ZDraw.forms_in(low, high, ZDraw.catch_max, proc { |species| $Trainer.owned[species] == true })
+  def self.bundles(gym)
+    rows = ZPackage.settings[REWARDS]
+    return [] unless rows.is_a?(Array)
+    rows.select do |row|
+      row.is_a?(Hash) && row["parts"].is_a?(Array) && row["from"].is_a?(Integer) && row["until"].is_a?(Integer) &&
+        row["from"] <= gym && gym <= row["until"]
+    end
   end
 
   def self.egg_pick(gym)
-    range = slice(gym)
-    forms = range ? egg_forms(range[0], range[1]) : {}
-    kind = EGG_PLUS
-    if forms.empty?
-      kind = NORMAL_EGG
-      low, high = ZDraw.window(gym)
-      forms = egg_forms(low, high)
-    end
+    forms = ZDraw.egg_forms(gym)
     return nil if forms.empty?
     species, form = ZDraw.pick_from(forms.keys.sort, forms, [ZDraw::REWARD, gym, EGG_PART])
-    [kind, species, form]
+    [EGG, species, form]
   end
 
   def self.room_for_egg?
@@ -113,38 +122,103 @@ module ZRewards
     candidates[ZDraw.number([ZDraw::REWARD, gym, STONE_PART], candidates.size)]
   end
 
-  def self.options(gym)
-    kinds = offered
-    found = []
-    if kinds.include?(EGG_PLUS) && room_for_egg?
-      egg = egg_pick(gym)
-      found.push(egg) if egg
-    end
-    from = ZPackage.settings[MEGA_FROM]
-    if kinds.include?(MEGA_STONE) && from.is_a?(Integer) && gym >= from
+  def self.tm_candidates
+    @machines.keys.select do |item|
+      name = PBItems.getName(item)
+      name && name != "" && pbIsTechnicalMachine?(item) && !RandomizedChallenge::UNRANDOMIZABLE_TMS.include?(item) &&
+        $PokemonBag.pbQuantity(item) == 0
+    end.sort
+  end
+
+  def self.tm_pick(gym)
+    candidates = tm_candidates
+    return nil if candidates.empty?
+    candidates[ZDraw.number([ZDraw::REWARD, gym, TM_PART], candidates.size)]
+  end
+
+  def self.resolve(gym, part)
+    return nil unless part.is_a?(Hash)
+    case part["draw"]
+    when EGG
+      return false unless room_for_egg?
+      egg_pick(gym) || false
+    when MEGA_STONE
       stone = stone_pick(gym)
-      found.push([MEGA_STONE, stone]) if stone
+      stone ? [MEGA_STONE, stone] : false
+    when MINT then [MINT]
+    when TM
+      machine = tm_pick(gym)
+      machine ? [TM, machine] : false
+    when String then false
+    else
+      item = part["item"].is_a?(String) ? getConst(PBItems, part["item"]) : nil
+      count = part["count"].is_a?(Integer) && part["count"] > 0 ? part["count"] : 1
+      unless item.is_a?(Integer) && item > 0
+        ZPackage.log("gym reward #{gym}: no item #{part["item"].inspect}, part skipped")
+        return nil
+      end
+      [ITEM, item, count]
     end
-    found.push([SETA_AND_MINT]) if kinds.include?(SETA_AND_MINT)
+  end
+
+  def self.bundle(gym, row)
+    found = []
+    row["parts"].each do |part|
+      resolved = resolve(gym, part)
+      return nil if resolved == false
+      found.push(resolved) if resolved
+    end
+    found.empty? ? nil : found
+  end
+
+  def self.options(gym)
+    found = []
+    bundles(gym).each do |row|
+      option = bundle(gym, row)
+      found.push(option) if option
+    end
     found
   end
 
+  def self.part_text(part)
+    case part[0]
+    when EGG then _INTL(EGG_LABEL)
+    when MEGA_STONE then _INTL(STONE_TEXT)
+    when MINT then _INTL(MINT_TEXT)
+    when TM then _INTL(TM_TEXT)
+    else part[2] > 1 ? "#{item_text(part[1])} ×#{part[2]}" : item_text(part[1])
+    end
+  end
+
+  def self.item_text(item)
+    move = listed_move(item)
+    move ? "#{PBItems.getName(item)} (#{PBMoves.getName(move)})" : PBItems.getName(item)
+  end
+
   def self.label(option)
-    case option[0]
-    when EGG_PLUS then _INTL(EGG_PLUS_CHOICE)
-    when NORMAL_EGG then _INTL(EGG_CHOICE)
-    when MEGA_STONE then _INTL(STONE_CHOICE)
-    else _INTL(SETA_CHOICE)
+    texts = option.map { |part| part_text(part) }
+    text = texts.length > 1 ? "#{texts[0...-1].join(', ')}#{_INTL(AND)}#{texts[-1]}" : texts[0]
+    text[0, 1].upcase + text[1..-1]
+  end
+
+  def self.describe_part(part)
+    case part[0]
+    when EGG then "#{part[0]} #{getConstantName(PBSpecies, part[1])} form #{part[2]}"
+    when MEGA_STONE then "#{part[0]} #{getConstantName(PBItems, part[1])}"
+    when MINT then part[1] ? "#{part[0]} #{getConstantName(PBItems, part[1])}" : part[0]
+    when TM
+      move = part[2] ? " #{getConstantName(PBMoves, part[2])}" : ""
+      "#{part[0]} #{getConstantName(PBItems, part[1])}#{move}"
+    when ITEM
+      move = listed_move(part[1])
+      taught = move ? " " + getConstantName(PBMoves, move) : ""
+      "#{getConstantName(PBItems, part[1])}#{taught} x#{part[2]}"
+    else part.to_s
     end
   end
 
   def self.describe(granted)
-    case granted[0]
-    when EGG_PLUS, NORMAL_EGG then "#{granted[0]} #{getConstantName(PBSpecies, granted[1])} form #{granted[2]}"
-    when MEGA_STONE then "#{granted[0]} #{getConstantName(PBItems, granted[1])}"
-    when SETA_AND_MINT then granted[1] ? "#{granted[0]} #{getConstantName(PBItems, granted[1])}" : granted[0]
-    else granted[0].to_s
-    end
+    granted.map { |part| part.is_a?(Array) ? describe_part(part) : part.to_s }.join(" + ")
   end
 
   def self.map_update
@@ -178,22 +252,52 @@ module ZRewards
   end
 
   def self.grant(gym, option)
-    case option[0]
-    when EGG_PLUS, NORMAL_EGG then give_egg(gym, option)
-    when MEGA_STONE then give_items([option[1]]) ? option : nil
-    else
-      mint = choose_mint
-      mint && give_items([@seta, mint]) ? [SETA_AND_MINT, mint] : nil
+    granted = []
+    option.each do |part|
+      if part[0] == MINT
+        mint = choose_mint
+        return nil unless mint
+        granted.push([MINT, mint])
+      else
+        granted.push(part)
+      end
+    end
+    items = []
+    granted.each do |part|
+      case part[0]
+      when MEGA_STONE, MINT, TM then items.push([part[1], 1])
+      when ITEM then items.push([part[1], part[2]])
+      end
+    end
+    unless items.all? { |item, count| $PokemonBag.pbCanStore?(item, count) }
+      Kernel.pbMessage(_INTL(NO_ROOM))
+      return nil
+    end
+    egg = granted.find { |part| part[0] == EGG }
+    return nil if egg && !give_egg(gym, egg)
+    granted = granted.map { |part| teach(part) }
+    items.each { |item, count| Kernel.pbReceiveItem(item, count) }
+    granted
+  end
+
+  def self.teach(part)
+    case part[0]
+    when TM
+      ZNests.teach_machine(part[1])
+      [TM, part[1], $ItemData[part[1]][ITEMMACHINE]]
+    when ITEM
+      teach_listed(part[1])
+      part
+    else part
     end
   end
 
-  def self.give_items(items)
-    unless items.all? { |item| $PokemonBag.pbCanStore?(item) }
-      Kernel.pbMessage(_INTL(NO_ROOM))
-      return false
-    end
-    items.each { |item| Kernel.pbReceiveItem(item) }
-    true
+  def self.teach_listed(item)
+    move = listed_move(item)
+    return unless move && pbIsTechnicalMachine?(item)
+    $PokemonGlobal.tm_moves ||= {}
+    $ItemData[item][ITEMMACHINE] = move
+    $PokemonGlobal.tm_moves[item] = move
   end
 
   def self.choose_mint

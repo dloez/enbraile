@@ -1,0 +1,3 @@
+ALTER TABLE `series` ADD `showdown` text DEFAULT '{"gen":9,"gameType":"singles","brought":null,"clauses":{"species":true,"sleep":true,"ohko":true,"evasion":true,"endless":false},"gimmicks":{"mega":true,"zMove":true,"dynamax":true,"tera":false},"followSeries":true}' NOT NULL;--> statement-breakpoint
+UPDATE `series` SET `showdown` = '{"gen":7,"gameType":"doubles","brought":4,"clauses":{"species":true,"sleep":true,"ohko":true,"evasion":true,"endless":false},"gimmicks":{"mega":true,"zMove":false,"dynamax":true,"tera":false},"followSeries":true}' WHERE `showdown_format` = 'gen7Doubles';--> statement-breakpoint
+ALTER TABLE `series` DROP COLUMN `showdown_format`;

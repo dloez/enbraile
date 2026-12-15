@@ -1,24 +1,46 @@
-import { LEAGUE_FORMATS, leagueRules, SHOWDOWN_FORMATS, SHOWDOWN_FRIENDLY_FORMAT, SHOWDOWN_FRIENDLY_PRESET, SHOWDOWN_FRIENDLY_RULES, SHOWDOWN_OPEN_RULE } from './enbraile';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 
-const presets: FormatList = SHOWDOWN_FORMATS.flatMap((format) => {
-	const held = LEAGUE_FORMATS[format];
-	const rules = leagueRules(format);
-	return [
-		{ name: held.presets.closed, mod: held.mod, gameType: held.gameType, searchShow: false, ruleset: rules },
-		{ name: held.presets.open, mod: held.mod, gameType: held.gameType, searchShow: false, ruleset: [...rules, SHOWDOWN_OPEN_RULE] },
-	];
-});
+type SiteFormat = { name: string, section: string, mod: string, gameType: 'singles' | 'doubles', ruleset: string[], megaBanned: boolean };
 
-const friendly = LEAGUE_FORMATS[SHOWDOWN_FRIENDLY_FORMAT];
+const FILE = resolve(__dirname, '../../config/enbraile-formats.json');
+const MOD = /^gen[6-9]$/;
 
-export const Formats: FormatList = [
-	{ section: "Enbraile" },
-	...presets,
-	{
-		name: SHOWDOWN_FRIENDLY_PRESET,
-		mod: friendly.mod,
-		gameType: friendly.gameType,
+const idOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+function held(): SiteFormat[] {
+	try {
+		const read = JSON.parse(readFileSync(FILE, 'utf8'));
+		return Array.isArray(read.formats) ? read.formats : [];
+	} catch {
+		return [];
+	}
+}
+
+function megaClause(this: Battle) {
+	this.add('rule', 'Mega Clause: You cannot Mega Evolve');
+	for (const pokemon of this.getAllPokemon()) pokemon.canMegaEvo = null;
+}
+
+const ids = new Set<string>();
+const list: FormatList = [];
+let section = '';
+for (const format of held()) {
+	const id = idOf(format.name || '');
+	if (!id || ids.has(id) || !MOD.test(format.mod) || !Array.isArray(format.ruleset)) continue;
+	ids.add(id);
+	if (format.section !== section) {
+		section = format.section;
+		list.push({ section });
+	}
+	list.push({
+		name: format.name,
+		mod: format.mod,
+		gameType: format.gameType,
 		searchShow: false,
-		ruleset: [...leagueRules(SHOWDOWN_FRIENDLY_FORMAT), SHOWDOWN_OPEN_RULE, ...SHOWDOWN_FRIENDLY_RULES],
-	},
-];
+		ruleset: format.ruleset,
+		...(format.megaBanned ? { onBegin: megaClause } : {}),
+	});
+}
+
+export const Formats: FormatList = list;

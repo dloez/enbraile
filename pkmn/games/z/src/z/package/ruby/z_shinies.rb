@@ -117,8 +117,7 @@ module ZShinies
   end
 
   def self.egg_pick(index)
-    low, high = ZDraw.window(ZDraw.badges)
-    forms = ZRewards.egg_forms(low, high)
+    forms = ZDraw.egg_forms(ZDraw.badges)
     return nil if forms.empty?
     ZDraw.pick_from(forms.keys.sort, forms, [ZDraw::SHINY_EGG, index])
   end
@@ -134,7 +133,7 @@ module ZShinies
     pick = egg_pick(index)
     $PokemonGlobal.z_shiny_eggs_owed = owed - 1
     unless pick
-      ZPackage.log("no egg for the shiny hatch: no species left in the window")
+      ZPackage.log("no egg for the shiny hatch: no species left from 0 to the window's highest")
       return
     end
     egg = ZRewards.make_egg(pick[0], pick[1])

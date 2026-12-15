@@ -11,6 +11,7 @@ import { adminView, type FullSeriesRow } from "./series-data.js";
 import { deleteHiddenSeries } from "./hidden-delete.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
+import { reloadShowdownFormats } from "./showdown-formats.js";
 
 const FINISHED_REASON = "series finished";
 
@@ -99,6 +100,7 @@ adminSeries.post("/", async (c) => {
     .onConflictDoNothing({ target: series.number })
     .returning();
   if (!row) return c.json({ error: t(c).seriesExists(input.number) }, 409);
+  await reloadShowdownFormats();
   return c.json(await adminView(row), 201);
 });
 
@@ -133,7 +135,7 @@ adminSeries.put("/:id", async (c) => {
           name: input.name,
           gameId: input.gameId,
           scene: input.scene,
-          showdownFormat: input.showdownFormat,
+          showdown: input.showdown,
           battleLevel: input.battleLevel,
           ingestion: input.ingestion,
           siteSpends: input.siteSpends,
@@ -159,6 +161,7 @@ adminSeries.put("/:id", async (c) => {
       return saved;
     });
     if (!updated) return c.json({ error: t(c).draftEdited }, 409);
+    await reloadShowdownFormats();
     return c.json(await adminView(updated));
   } catch (error) {
     if (violates(error, "unique", "series.number")) return c.json({ error: t(c).seriesExists(input.number) }, 409);
@@ -290,6 +293,7 @@ adminSeries.delete("/:id", async (c) => {
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   if (row.hidden) {
     if (!(await deleteHiddenSeries(row.id))) return c.json({ error: t(c).draftDeleted }, 409);
+    await reloadShowdownFormats();
     return c.json({});
   }
   const [deleted] = await db
@@ -297,5 +301,6 @@ adminSeries.delete("/:id", async (c) => {
     .where(and(eq(series.id, c.req.param("id")), eq(series.state, "draft")))
     .returning({ id: series.id });
   if (!deleted) return c.json({ error: t(c).draftDeleted }, 409);
+  await reloadShowdownFormats();
   return c.json({});
 });

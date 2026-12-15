@@ -18,7 +18,7 @@ import {
 import { CupConflict, cupBuilding, settleCup } from "./cup.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { revealed } from "./series-data.js";
-import type { ShowdownFormat } from "../../shared/showdown.js";
+import { type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../../shared/showdown.js";
 import { cup, gameSide, leagueGame, leagueMatch, leagueRound, series, team } from "./schema.js";
 
 export type Refusal =
@@ -141,23 +141,27 @@ export function sidesOf(tx: Reader, matchId: string): SideRow[] {
 
 export type ReadySix = { player: string; team: string; slots: number[] };
 
-export type ReadyGame = { number: number; mode: LeagueMode; format: ShowdownFormat; sixes: [ReadySix, ReadySix] };
+export type ReadyFormat = { series: number; showdown: SeriesShowdown };
 
-function roundModeOf(tx: Reader, matchId: string): { mode: LeagueMode; format: ShowdownFormat } | null {
-  return (
-    tx
-      .select({ mode: leagueRound.mode, format: series.showdownFormat })
-      .from(leagueMatch)
-      .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-      .innerJoin(series, eq(series.id, leagueRound.seriesId))
-      .where(eq(leagueMatch.id, matchId))
-      .get() ?? null
-  );
+export type ReadyGame = { number: number; mode: LeagueMode; format: ReadyFormat; sixes: [ReadySix, ReadySix] };
+
+export const readyRoom = (matchId: string, ready: ReadyGame) => showdownBattleRoom(matchId, ready.number, ready.format.series, ready.format.showdown, ready.mode);
+
+export const readyFormatName = (ready: ReadyGame) => showdownFormatName(ready.format.series, ready.format.showdown, ready.mode);
+
+function roundModeOf(tx: Reader, matchId: string): { mode: LeagueMode; format: ReadyFormat } | null {
+  const held = tx
+    .select({ mode: leagueRound.mode, series: series.number, showdown: series.showdown })
+    .from(leagueMatch)
+    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .innerJoin(series, eq(series.id, leagueRound.seriesId))
+    .where(eq(leagueMatch.id, matchId))
+    .get();
+  return held ? { mode: held.mode, format: { series: held.series, showdown: held.showdown } } : null;
 }
 
-function cupFormatOf(tx: Reader, cupId: string): ShowdownFormat | null {
-  const held = tx.select({ format: series.showdownFormat }).from(cup).innerJoin(series, eq(series.id, cup.seriesId)).where(eq(cup.id, cupId)).get();
-  return held?.format ?? null;
+function cupFormatOf(tx: Reader, cupId: string): ReadyFormat | null {
+  return tx.select({ series: series.number, showdown: series.showdown }).from(cup).innerJoin(series, eq(series.id, cup.seriesId)).where(eq(cup.id, cupId)).get() ?? null;
 }
 
 const filled = (slots: readonly (unknown | null)[]) => slots.flatMap((member, at) => (member === null ? [] : [at]));

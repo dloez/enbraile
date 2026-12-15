@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { showdownBattleRoom, showdownName, toID } from "../../shared/showdown.js";
+import { showdownName, toID } from "../../shared/showdown.js";
 import { db } from "./db.js";
-import { readyGame } from "./match.js";
+import { readyGame, readyRoom } from "./match.js";
 import { leagueMatch, user } from "./schema.js";
 
 const READY_TIMEOUT_MS = 10 * 1000;
@@ -18,7 +18,7 @@ export async function startWhenReady(matchId: string): Promise<void> {
     if (!ready) return;
     const [player] = await db.select({ name: user.name }).from(user).where(eq(user.id, match.playerA));
     if (!player) return;
-    const room = showdownBattleRoom(match.id, ready.number, ready.format, ready.mode);
+    const room = readyRoom(match.id, ready);
     const response = await fetch(`${base}/enbraile/battles/${room}/ready?${new URLSearchParams({ player: toID(showdownName(player.name)) })}`, {
       method: "POST",
       headers: { authorization: `Bearer ${secret}` },

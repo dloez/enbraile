@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { showdownName, toID } from "../../shared/showdown.js";
 import { announceInput, kickInput, lockInput, SHOWDOWN_ROOM_ID, settingInput } from "../../shared/showdown-moderation.js";
@@ -8,7 +8,7 @@ import { body } from "./body.js";
 import { db } from "./db.js";
 import { says } from "./i18n.js";
 import { showdownBattle, user } from "./schema.js";
-import { battleId, gameOfRoom } from "./showdown.js";
+import { gameOfRoom } from "./showdown.js";
 
 const SERVER_TIMEOUT_MS = 35 * 1000;
 const ROOM_ID = /^battle-[a-z0-9-]+$/;
@@ -89,12 +89,14 @@ showdownAdmin.post("/battles/:room/start", async (c) => {
   if (!room) return c.json({ error: t(c).badRoom }, 400);
   const found = await gameOfRoom(room);
   if (!found) return c.json({ error: t(c).noGame }, 404);
-  const [stored] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, battleId(room)));
+  const [stored] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(and(eq(showdownBattle.matchId, found.match.id), eq(showdownBattle.number, found.number)));
   if (stored) return c.json({ error: t(c).stored }, 409);
   const [player] = await db.select({ name: user.name }).from(user).where(eq(user.id, found.match.playerA));
   if (!player) return c.json({ error: t(c).noGame }, 404);
   return askServer(c, "POST", `battles/${room}/start`, { player: toID(showdownName(player.name)) });
 });
+
+showdownAdmin.post("/formats/reload", (c) => askServer(c, "POST", "formats/reload"));
 
 showdownAdmin.post("/battles/:room/resend", async (c) => {
   const room = roomOf(c);

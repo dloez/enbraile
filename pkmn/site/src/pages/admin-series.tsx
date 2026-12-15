@@ -15,13 +15,14 @@ import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
-import { SettingsEditor } from "@/series/settings-editor";
-import { type AdminSettings, adminSettings, DEFAULT_SETTINGS } from "../../shared/series-settings";
+import { blocksOf, type ReviewChange, type ReviewGroup, reviewText, SaveReview } from "@/series/save-review";
+import { changesGames, listChange, SettingsEditor, settingChanges, useSeriesItems } from "@/series/settings-editor";
+import { type AdminSettings, adminSettings, DEFAULT_SETTINGS, type SeriesSettings, seriesSettings, SITE_SETTINGS } from "../../shared/series-settings";
 import { type Game, gameList, zBuild } from "../../shared/games";
 import { messages, type Lang } from "../../shared/i18n";
 import { poolLabel, seriesPoolOf } from "../../shared/pool";
 import { type Player, playerList } from "../../shared/players";
-import { SHOWDOWN_FORMATS, showdownPreset } from "../../shared/showdown";
+import { BATTLE_SETTINGS_TITLE, ShowdownFields, showdownSummary } from "@/series/showdown-format";
 import {
   type AdminSeries,
   adminSeries,
@@ -59,7 +60,6 @@ const t = messages({
     arrive: "Snapshots arrive",
     scene: "Scene",
     showdown: "League and cup format",
-    showdownFormats: { gen9: "Gen 9 singles", gen7Doubles: "Gen 7 doubles" },
     seenBy: "Who sees it",
     seenByOptions: { everyone: "Everyone", hidden: "Hidden test series" },
     seenByNotes: {
@@ -91,7 +91,6 @@ const t = messages({
     startHiddenNote: "Starting saves first, then opens the series to its players alone. It runs beside the running series.",
     save: "Save",
     saved: "Saved",
-    saveRules: "Save rules",
     start: "Start",
     deleteForGood: (name: string) => `Delete ${name} for good`,
     deleteDraft: "Delete draft",
@@ -108,11 +107,19 @@ const t = messages({
     remove: "Remove",
     addMilestone: "Add milestone",
     rules: "Rules",
+    settingsTitle: "Settings",
     copyFrom: "Copy rules from",
     copy: "Copy",
     rulesLabel: "Rules in Markdown",
     markdown: "Markdown",
     rulesLanguage: "Rules language",
+    order: "Order",
+    added: "Added",
+    removed: "Removed",
+    rulesIn: { en: "Rules in English", es: "Rules in Spanish" },
+    chars: (n: number) => `${n.toLocaleString("en")} characters`,
+    leagueLevel: "League battle level",
+    settingsPartly: (error: string) => `The series was saved, the settings were not: ${error}`,
   },
   es: {
     marks: { none: "Control", round: "Ronda", league: "Liga", tournament: "Torneo" },
@@ -135,7 +142,6 @@ const t = messages({
     arrive: "Las capturas llegan",
     scene: "Escena",
     showdown: "Formato de liga y copa",
-    showdownFormats: { gen9: "Individuales Gen 9", gen7Doubles: "Dobles Gen 7" },
     seenBy: "Quién la ve",
     seenByOptions: { everyone: "Todos", hidden: "Serie de prueba oculta" },
     seenByNotes: {
@@ -167,7 +173,6 @@ const t = messages({
     startHiddenNote: "Empezar primero guarda y luego abre la serie solo a sus jugadores. Corre junto a la serie en curso.",
     save: "Guardar",
     saved: "Guardado",
-    saveRules: "Guardar reglas",
     start: "Empezar",
     deleteForGood: (name: string) => `Borrar ${name} para siempre`,
     deleteDraft: "Borrar borrador",
@@ -184,11 +189,19 @@ const t = messages({
     remove: "Quitar",
     addMilestone: "Añadir hito",
     rules: "Reglas",
+    settingsTitle: "Ajustes",
     copyFrom: "Copiar reglas de",
     copy: "Copiar",
     rulesLabel: "Reglas en Markdown",
     markdown: "Markdown",
     rulesLanguage: "Idioma de las reglas",
+    order: "Orden",
+    added: "Añadido",
+    removed: "Quitado",
+    rulesIn: { en: "Reglas en inglés", es: "Reglas en español" },
+    chars: (n: number) => `${n.toLocaleString("es")} caracteres`,
+    leagueLevel: "Nivel de los combates de liga",
+    settingsPartly: (error: string) => `La serie se guardó, los ajustes no: ${error}`,
   },
 });
 
@@ -225,7 +238,7 @@ function draftOf(series: AdminSeries): Draft {
     name: series.name,
     gameId: series.gameId,
     scene: series.scene,
-    showdownFormat: series.showdownFormat,
+    showdown: series.showdown,
     battleLevel: series.battleLevel,
     ingestion: series.ingestion,
     siteSpends: series.siteSpends,
@@ -278,6 +291,30 @@ export function AdminSeriesPage() {
   return <SeriesForm key={loaded.series.id} {...loaded} />;
 }
 
+function sameDraftValue(key: keyof Draft, a: Draft, b: Draft): boolean {
+  if (key === "playerIds") return [...a.playerIds].sort().join() === [...b.playerIds].sort().join();
+  return JSON.stringify(a[key]) === JSON.stringify(b[key]);
+}
+
+function milestoneChanges(was: Draft["milestones"], now: Draft["milestones"]): ReviewChange[] {
+  const changes: ReviewChange[] = [];
+  const kept = now.filter((m) => m.id && was.some((w) => w.id === m.id));
+  const keptBefore = was.filter((w) => kept.some((m) => m.id === w.id));
+  if (keptBefore.map((m) => m.id).join() !== kept.map((m) => m.id).join()) {
+    changes.push({ label: t.order, was: keptBefore.map((m) => m.name).join(", "), now: kept.map((m) => was.find((w) => w.id === m.id)!.name).join(", ") });
+  }
+  for (const m of kept) {
+    const before = was.find((w) => w.id === m.id)!;
+    if (before.name !== m.name) changes.push({ label: before.name, was: before.name, now: m.name });
+    if (before.mark !== m.mark) changes.push({ label: m.name, was: MARK_NAMES[before.mark], now: MARK_NAMES[m.mark] });
+  }
+  const added = now.filter((m) => !m.id || !was.some((w) => w.id === m.id));
+  if (added.length) changes.push({ label: t.added, now: added.map((m) => `${m.name || "—"} (${MARK_NAMES[m.mark]})`).join(", ") });
+  const removed = was.filter((w) => !now.some((m) => m.id === w.id));
+  if (removed.length) changes.push({ label: t.removed, now: removed.map((m) => m.name).join(", ") });
+  return changes;
+}
+
 function SeriesForm({ series: first, games, players, others, settings }: Loaded) {
   const navigate = useNavigate();
   const [series, setSeries] = useState(first);
@@ -286,8 +323,11 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState<"delete" | "finish" | null>(null);
+  const [reviewing, setReviewing] = useState<"save" | "start" | null>(null);
   const [held, setHeld] = useState<AdminSettings>(settings);
+  const [settingsDraft, setSettingsDraftState] = useState<SeriesSettings | null>(settings.held?.settings ?? null);
   const [settingsKey, setSettingsKey] = useState(0);
+  const catalogue = useSeriesItems(first.id);
 
   const editable = series.state === "draft";
   const running = series.state === "running";
@@ -296,15 +336,134 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
     setSaved(false);
     setDraft({ ...draft, ...patch });
   };
+  const setSettingsDraft: typeof setSettingsDraftState = (action) => {
+    setSaved(false);
+    setSettingsDraftState(action);
+  };
   const chosen = games.find((g) => g.id === draft.gameId);
   const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
   const synced = series.ingestion === "automatic";
+  const liveGames = running && synced;
   const governing = editable ? (packaged ? (held.held?.settings ?? DEFAULT_SETTINGS) : null) : (held.held?.settings ?? null);
   const catchMax = governing?.catchMax ?? null;
-  const pool = seriesPoolOf({ format: draft.showdownFormat, gameGen: chosen?.poolGen ?? null, catchMax });
+  const pool = seriesPoolOf({ gen: draft.showdown.gen, gameGen: chosen?.poolGen ?? null, catchMax });
   const deletable = editable || series.hidden;
   const ready = checklist.every((item) => item.done);
+
+  const before = draftOf(series);
+  const differs = (key: keyof Draft) => !sameDraftValue(key, before, draft);
+  const settingsKept = settingsDraft !== null && !(editable && !packaged);
+  const settingsList = settingsKept ? settingChanges(held.held?.settings ?? null, settingsDraft, catalogue.items) : [];
+  const settingsValid = !settingsKept || seriesSettings.safeParse(settingsDraft).success;
+  const groups = reviewOf();
+  const pending = groups.length > 0;
+  const seriesPending = groups.some((group) => group.title !== t.settingsTitle);
+
+  function reviewOf(): ReviewGroup[] {
+    const notes = reviewText.notes;
+    const playerName = (id: string) => players.find((p) => p.id === id)?.name ?? id;
+    const gameName = (id: string | null) => games.find((g) => g.id === id)?.name ?? t.noGame;
+    const out: ReviewGroup[] = [];
+    if (editable) {
+      const fixed = notes.fixed;
+      const details: (ReviewChange & { note: string | null })[] = [];
+      if (differs("name")) details.push({ label: t.name, was: before.name, now: draft.name, note: fixed });
+      if (differs("gameId")) {
+        const note = packaged && !held.held ? t.settingsComing : !packaged && held.held ? t.settingsGoing : fixed;
+        details.push({ label: t.game, was: gameName(before.gameId), now: gameName(draft.gameId), note });
+      }
+      if (differs("scene")) details.push({ label: t.scene, was: SCENE_NAMES[before.scene], now: SCENE_NAMES[draft.scene], note: fixed });
+      if (differs("ingestion")) details.push({ label: t.arrive, was: INGESTION_NAMES[before.ingestion], now: INGESTION_NAMES[draft.ingestion], note: fixed });
+      if (differs("siteSpends")) details.push({ label: t.spends, was: t.spendModes[spendMode(before)], now: t.spendModes[spendMode(draft)], note: fixed });
+      if (differs("hidden")) details.push({ label: t.seenBy, was: t.seenByOptions[before.hidden ? "hidden" : "everyone"], now: t.seenByOptions[draft.hidden ? "hidden" : "everyone"], note: fixed });
+      if (details.length) out.push({ title: t.series, blocks: blocksOf(details) });
+    }
+    if (!finished && differs("playerIds")) {
+      const { was, now } = listChange(before.playerIds.map(playerName), draft.playerIds.map(playerName));
+      out.push({ title: t.players, blocks: [{ note: notes.players, changes: [{ label: t.players, was, now }] }] });
+    }
+    if (!finished && differs("milestones")) {
+      const changes = milestoneChanges(before.milestones, draft.milestones);
+      if (changes.length) out.push({ title: t.milestones, blocks: [{ note: notes.milestones, changes }] });
+    }
+    if (settingsList.length) {
+      const noteOf = (key: (typeof settingsList)[number]["key"]) =>
+        editable ? null : finished ? notes.over : SITE_SETTINGS.has(key) ? notes.site : liveGames && changesGames(key) ? notes.live : notes.newGame;
+      out.push({ title: t.settingsTitle, blocks: blocksOf(settingsList.map(({ key, ...rest }) => ({ ...rest, note: noteOf(key) }))) });
+    }
+    if (editable) {
+      const showdown: ReviewChange[] = [];
+      if (differs("showdown"))
+        showdown.push({
+          label: t.showdown,
+          was: showdownSummary(before.showdown, held.held?.settings.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution),
+          now: showdownSummary(draft.showdown, settingsDraft?.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution),
+        });
+      if (differs("battleLevel")) showdown.push({ label: t.leagueLevel, was: String(before.battleLevel), now: Number.isNaN(draft.battleLevel) ? "" : String(draft.battleLevel) });
+      if (showdown.length) out.push({ title: BATTLE_SETTINGS_TITLE, blocks: [{ note: notes.fixed, changes: showdown }] });
+    }
+    const rules: ReviewChange[] = [];
+    if (differs("rulesEs")) rules.push({ label: t.rulesIn.es, was: t.chars(before.rulesEs.length), now: t.chars(draft.rulesEs.length) });
+    if (differs("rules")) rules.push({ label: t.rulesIn.en, was: t.chars(before.rules.length), now: t.chars(draft.rules.length) });
+    if (rules.length) out.push({ title: t.rules, blocks: [{ note: notes.rules, changes: rules }] });
+    return out;
+  }
+
+  function adoptSettings(next: AdminSettings) {
+    setHeld(next);
+    setSettingsDraftState(next.held?.settings ?? null);
+    setSettingsKey((k) => k + 1);
+  }
+
+  async function saveSeries(): Promise<AdminSeries | undefined> {
+    const id = series.id;
+    if (editable) return api(`/admin/series/${id}`, adminSeries, { method: "PUT", body: { ...draft, number: series.number } satisfies SeriesInput });
+    let updated: AdminSeries | undefined;
+    if (differs("rules") || differs("rulesEs")) updated = await api(`/admin/series/${id}/rules`, adminSeries, { method: "PUT", body: { rules: draft.rules, rulesEs: draft.rulesEs } });
+    if (running && differs("playerIds")) updated = await api(`/admin/series/${id}/players`, adminSeries, { method: "PUT", body: { playerIds: draft.playerIds } });
+    if (running && differs("milestones")) updated = await api(`/admin/series/${id}/milestones`, adminSeries, { method: "PUT", body: { milestones: draft.milestones } });
+    return updated;
+  }
+
+  async function commit(starting: boolean) {
+    setBusy(true);
+    setError(null);
+    setConfirming(null);
+    setReviewing(null);
+    let seriesDone = false;
+    try {
+      if (seriesPending) {
+        const updated = await saveSeries();
+        if (updated) {
+          setSeries(updated);
+          setDraft(draftOf(updated));
+        }
+      }
+      seriesDone = true;
+      if (settingsList.length > 0 && settingsDraft) {
+        adoptSettings(await api(`/admin/series/${series.id}/settings`, adminSettings, { method: "PUT", body: { settings: settingsDraft } }));
+      } else {
+        const next = await api(`/admin/series/${series.id}/settings`, adminSettings);
+        if (next.held?.version !== held.held?.version) adoptSettings(next);
+      }
+      if (starting) {
+        const started = await api(`/admin/series/${series.id}/start`, adminSeries, { method: "POST", body: {} });
+        setSeries(started);
+        setDraft(draftOf(started));
+      }
+      setSaved(true);
+    } catch (caught) {
+      setError(seriesDone && seriesPending && settingsList.length > 0 && !starting ? t.settingsPartly(message(caught)) : message(caught));
+      const [fresh, freshSettings] = await Promise.all([
+        api(`/admin/series/${series.id}`, adminSeries).catch(() => null),
+        api(`/admin/series/${series.id}/settings`, adminSettings).catch(() => null),
+      ]);
+      if (fresh) setSeries(fresh);
+      if (freshSettings) setHeld(freshSettings);
+    }
+    setBusy(false);
+  }
 
   async function run(action: () => Promise<AdminSeries | undefined>) {
     setBusy(true);
@@ -315,12 +474,6 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
       if (updated) {
         setSeries(updated);
         setDraft(draftOf(updated));
-        setSaved(true);
-        const next = await api(`/admin/series/${series.id}/settings`, adminSettings).catch(() => null);
-        if (next && next.held?.version !== held.held?.version) {
-          setHeld(next);
-          setSettingsKey((k) => k + 1);
-        }
       }
     } catch (caught) {
       setError(message(caught));
@@ -328,19 +481,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
     setBusy(false);
   }
 
-  const save = () =>
-    editable
-      ? api(`/admin/series/${series.id}`, adminSeries, { method: "PUT", body: { ...draft, number: series.number } satisfies SeriesInput })
-      : running
-        ? api(`/admin/series/${series.id}/rules`, adminSeries, { method: "PUT", body: { rules: draft.rules, rulesEs: draft.rulesEs } })
-            .then(() => api(`/admin/series/${series.id}/players`, adminSeries, { method: "PUT", body: { playerIds: draft.playerIds } }))
-            .then(() => api(`/admin/series/${series.id}/milestones`, adminSeries, { method: "PUT", body: { milestones: draft.milestones } }))
-        : api(`/admin/series/${series.id}/rules`, adminSeries, { method: "PUT", body: { rules: draft.rules, rulesEs: draft.rulesEs } });
-
-  const start = async () => {
-    await save();
-    return api(`/admin/series/${series.id}/start`, adminSeries, { method: "POST", body: {} });
-  };
+  const startNow = () => (pending ? setReviewing("start") : void commit(true));
 
   const finish = () => api(`/admin/series/${series.id}/finish`, adminSeries, { method: "POST", body: {} });
 
@@ -549,55 +690,44 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
 
           <SettingsEditor
             key={settingsKey}
-            seriesId={series.id}
-            first={held}
+            held={held}
+            draft={settingsDraft}
+            setDraft={setSettingsDraft}
+            catalogue={catalogue}
+            liveGames={liveGames}
             sectionClass={sectionClass}
             headingClass={headingClass}
             absentNote={editable && packaged ? t.settingsComing : t.noSettings}
             notice={editable && !packaged && held.held ? t.settingsGoing : null}
-            onHeld={setHeld}
           />
 
           <section aria-labelledby="series-showdown" className={sectionClass}>
             <h2 id="series-showdown" className={headingClass}>
-              Showdown
+              {BATTLE_SETTINGS_TITLE}
             </h2>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <span id="showdown-label" className="flex flex-col gap-0.5">
-                <span className="text-[0.9375rem] font-bold text-white sm:text-base">{t.showdown}</span>
-                <span className="text-[0.8125rem] text-muted-foreground">{showdownPreset(draft.showdownFormat, "closed")}</span>
-              </span>
-              <Segmented
-                labelledBy="showdown-label"
-                size="lg"
-                options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format], disabled: !editable && format !== draft.showdownFormat }))}
-                value={draft.showdownFormat}
-                onChange={(showdownFormat) => editable && change({ showdownFormat })}
-                className="max-sm:hidden"
-              />
-              <SelectField
-                label={t.showdown}
-                disabled={!editable}
-                value={draft.showdownFormat}
-                onChange={(value) => change({ showdownFormat: value as SeriesInput["showdownFormat"] })}
-                options={SHOWDOWN_FORMATS.map((format) => ({ value: format, label: t.showdownFormats[format] }))}
-                className="min-h-11.5 w-full justify-between sm:hidden"
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-cell pt-3">
-              <label htmlFor="series-battle-level" className="text-[0.9375rem] font-bold text-white sm:text-base">
-                {t.battlesAt}
-              </label>
-              <input
-                id="series-battle-level"
-                inputMode="numeric"
-                disabled={!editable}
-                value={Number.isNaN(draft.battleLevel) ? "" : String(draft.battleLevel)}
-                aria-invalid={!Number.isInteger(draft.battleLevel) || draft.battleLevel < 1 || draft.battleLevel > 100}
-                onChange={(event) => change({ battleLevel: event.target.value.trim() === "" ? Number.NaN : Number(event.target.value) })}
-                className={cn(formFieldClass, "h-10 w-16 rounded-[9px] border-2 text-right tabular-nums")}
-              />
-            </div>
+            <ShowdownFields
+              seriesNumber={series.number}
+              value={draft.showdown}
+              megaEvolution={settingsDraft?.megaEvolution ?? DEFAULT_SETTINGS.megaEvolution}
+              editable={editable}
+              onChange={(showdown) => change({ showdown })}
+              level={
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-cell pt-3">
+                  <label htmlFor="series-battle-level" className="text-[0.9375rem] font-bold text-white sm:text-base">
+                    {t.battlesAt}
+                  </label>
+                  <input
+                    id="series-battle-level"
+                    inputMode="numeric"
+                    disabled={!editable}
+                    value={Number.isNaN(draft.battleLevel) ? "" : String(draft.battleLevel)}
+                    aria-invalid={!Number.isInteger(draft.battleLevel) || draft.battleLevel < 1 || draft.battleLevel > 100}
+                    onChange={(event) => change({ battleLevel: event.target.value.trim() === "" ? Number.NaN : Number(event.target.value) })}
+                    className={cn(formFieldClass, "h-10 w-16 rounded-[9px] border-2 text-right tabular-nums")}
+                  />
+                </div>
+              }
+            />
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-cell pt-3">
               <span className="text-[0.9375rem] font-bold text-white sm:text-base">{t.pool}</span>
               <span className="font-heading text-xl text-white">{poolLabel(pool)}</span>
@@ -662,20 +792,18 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
               </p>
             )}
             <div className="flex items-center gap-2.5">
-              <button type="button" disabled={busy} onClick={() => void run(save)} className={buttonVariants({ className: "min-h-12.5 flex-1 text-[1.625rem]" })}>
-                {saved && !busy ? (
+              <button type="button" disabled={busy || !pending || !settingsValid} onClick={() => setReviewing("save")} className={buttonVariants({ className: "min-h-12.5 flex-1 text-[1.625rem]" })}>
+                {saved && !busy && !pending ? (
                   <span role="status" className="flex items-center gap-2 text-green">
                     <PixelIcon name="check" className="size-3.5" />
                     {t.saved}
                   </span>
-                ) : finished ? (
-                  t.saveRules
                 ) : (
                   t.save
                 )}
               </button>
               {editable && (
-                <button type="button" disabled={busy || !ready} onClick={() => void run(start)} className={buttonVariants({ variant: "go", className: "min-h-12.5 flex-[1.4] text-[1.625rem]" })}>
+                <button type="button" disabled={busy || !ready || !settingsValid} onClick={startNow} className={buttonVariants({ variant: "go", className: "min-h-12.5 flex-[1.4] text-[1.625rem]" })}>
                   {t.start}
                 </button>
               )}
@@ -696,6 +824,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
           </section>
         </aside>
       </div>
+
+      <SaveReview groups={groups} open={reviewing !== null} draft={editable} starting={reviewing === "start"} busy={busy} onConfirm={() => void commit(reviewing === "start")} onBack={() => setReviewing(null)} />
 
       {deletable && (
         <button

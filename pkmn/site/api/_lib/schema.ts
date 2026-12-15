@@ -6,11 +6,11 @@ import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from 
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { TeamSlots } from "../../shared/team.js";
-import type { ItemIcons } from "../../shared/items.js";
+import type { GameItem, ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
-import { SHOWDOWN_FORMATS } from "../../shared/showdown.js";
+import { DEFAULT_SHOWDOWN, type SeriesShowdown } from "../../shared/showdown.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
@@ -85,6 +85,7 @@ export const game = sqliteTable("game", {
   uploadedAt: stamp("uploaded_at"),
   baseBuild: text("base_build"),
   itemIcons: json<ItemIcons>("item_icons"),
+  items: json<GameItem[]>("items"),
   itemMaps: json<ItemMap[]>("item_maps"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
@@ -100,7 +101,7 @@ export const series = sqliteTable(
     name: text("name").notNull(),
     gameId: text("game_id").references(() => game.id, { onDelete: "restrict" }),
     scene: text("scene", { enum: SCENES }).notNull().default("night"),
-    showdownFormat: text("showdown_format", { enum: SHOWDOWN_FORMATS }).notNull().default("gen9"),
+    showdown: json<SeriesShowdown>("showdown").notNull().default(DEFAULT_SHOWDOWN),
     battleLevel: integer("battle_level").notNull().default(LEAGUE_LEVEL),
     ingestion: text("ingestion", { enum: INGESTION_MODES }).notNull().default("manual"),
     siteSpends: flag("site_spends").notNull().default(true),

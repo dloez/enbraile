@@ -118,6 +118,12 @@ export function ItemIcon({ item, scale = 1 }: { item: BagItem; scale?: 1 | 2 | 3
   );
 }
 
+export function GameItemIcon({ item }: { item: string }) {
+  const icons = useGameIcons();
+  const at = icons?.at[item];
+  return <span className="grid size-6 flex-none place-items-center overflow-hidden">{icons && at && <GameSprite icons={icons} at={at} scale={1} />}</span>;
+}
+
 function TmIcon({ type, className }: { type: string | null; className?: string }) {
   const icons = useGameIcons();
   const at = icons && type ? icons.at[`machine_${type.toUpperCase()}`] : undefined;

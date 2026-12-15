@@ -10,6 +10,7 @@ module ZDraw
   STONE = 7
   REWARD = 8
   SHINY_EGG = 9
+  GIFT_EGG = 10
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -136,6 +137,22 @@ module ZDraw
     forms
   end
 
+  def self.egg_range(badges)
+    [0, window(badges)[1]]
+  end
+
+  def self.egg_forms(badges)
+    low, high = egg_range(badges)
+    forms_in(low, high, catch_max, proc { |species| !$Trainer.nil? && $Trainer.owned[species] == true })
+  end
+
+  def self.egg_gift
+    @egg_gift = true
+    yield
+  ensure
+    @egg_gift = false
+  end
+
   def self.pool(badges, catchable, fixed = nil)
     low, high = fixed || window(badges)
     cap = catchable ? catch_max : nil
@@ -220,6 +237,11 @@ module ZDraw
     key = [map, event_id, original]
     count = @gift_counts[key] || 0
     @gift_counts[key] = count + 1
+    if @egg_gift
+      forms = egg_forms(badges)
+      return pick_from(forms.keys.sort, forms, [GIFT_EGG, map, key[1], original, count]) unless forms.empty?
+      ZPackage.log("gift egg on map #{map}: no species left from 0 to the window's highest, drawn from the window")
+    end
     pick([GIFT, map, key[1], original, count], badges, true)
   end
 
@@ -398,6 +420,19 @@ module ZDraw
         pick = ZDraw.creating_pick
         pick ? pick[0] : z_draw_random_species(evo, evo_bst_range, badges)
       end
+
+      alias_method :z_draw_generate_egg, :pbGenerateEgg
+      def pbGenerateEgg(pokemon, text = "")
+        return z_draw_generate_egg(pokemon, text) if pokemon.is_a?(PokeBattle_Pokemon)
+        ZDraw.egg_gift { z_draw_generate_egg(pokemon, text) }
+      end
+      private :pbGenerateEgg
+
+      alias_method :z_draw_day_care_egg, :pbDayCareGenerateEgg
+      def pbDayCareGenerateEgg
+        ZDraw.egg_gift { z_draw_day_care_egg }
+      end
+      private :pbDayCareGenerateEgg
 
       alias_method :z_draw_max_bst_cap, :max_bst_cap
       def max_bst_cap(badges = nil)

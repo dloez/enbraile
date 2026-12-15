@@ -2,7 +2,6 @@ import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
-import { showdownBattleRoom } from "../../shared/showdown.js";
 import {
   banInput,
   BAN_MIN_MEMBERS,
@@ -66,10 +65,11 @@ import { readClock } from "./clock.js";
 import { db, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { says } from "./i18n.js";
-import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
+import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, readyRoom, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { matchFormatOf } from "./showdown-formats.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { hatchedIn, pokemonFields } from "./snapshot-parts.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
@@ -534,7 +534,7 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
       match,
       reader,
     ),
-    format: row.showdownFormat,
+    format: await matchFormatOf(row),
     admin: !!reader.admin,
   };
 }
@@ -546,7 +546,7 @@ function showdownLinks(matchId: string, ready: ReadyGame | null, players: { a: s
   return {
     game: ready.number,
     play: client && playing ? `${client}/` : null,
-    watch: client && !playing ? `${client}/${showdownBattleRoom(matchId, ready.number, ready.format, ready.mode)}` : null,
+    watch: client && !playing ? `${client}/${readyRoom(matchId, ready)}` : null,
   };
 }
 

@@ -6,6 +6,7 @@
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -53,6 +54,29 @@ def showdown_ids() -> dict[str, dict[str, str]]:
         kind, game_id, name = line.split(" ", 2)
         tables[kind][game_id] = showdown_id(name)
     return tables
+
+
+def english_names() -> dict[str, dict[str, str]]:
+    tables: dict[str, dict[str, str]] = {"items": {}, "moves": {}}
+    for line in (MOD_DATA / "showdown.txt").read_text(encoding="utf-8").splitlines():
+        kind, game_id, name = line.split(" ", 2)
+        if kind in tables:
+            tables[kind][game_id] = name
+    return tables
+
+
+def spanish_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name.lower()))
+
+
+def by_spanish(game_data: dict, english: dict[str, str]) -> dict[str, str]:
+    found: dict[str, tuple[str, set[str]]] = {}
+    for game_id, entry in game_data.items():
+        if game_id not in english:
+            continue
+        spanish = str(attribute(entry, "real_name"))
+        found.setdefault(spanish_key(spanish), (spanish, set()))[1].add(english[game_id])
+    return {spanish: next(iter(names)) for spanish, names in found.values() if len(names) == 1}
 
 
 def modeled_items() -> set[str]:
@@ -144,6 +168,7 @@ def build() -> dict:
         if game_id.startswith("TM") and attribute(item, "move") is not None
     }
     showdown["items"] = modeled_names(showdown["items"], tm_moves, modeled_items())
+    english = english_names()
     return {
         "randomlocke_version": randomlocke_version(),
         "showdown": showdown,
@@ -153,6 +178,11 @@ def build() -> dict:
         "tm_moves": tm_moves,
         "move_types": {game_id: symbol(attribute(move, "type")).lower() for game_id, move in moves.items()},
         "evolutions": evolutions(species, allowed),
+        "english_names": {
+            **english,
+            "items_by_spanish": by_spanish(items, english["items"]),
+            "moves_by_spanish": by_spanish(moves, english["moves"]),
+        },
     }
 
 
@@ -168,7 +198,7 @@ def main() -> None:
         f"Randomlocke version {data['randomlocke_version']}; Showdown IDs: {counts}; "
         f"{len(data['types'])} species-form types, {len(data['fixed_abilities'])} with fixed abilities, {len(data['pockets'])} item pockets, "
         f"{len(data['tm_moves'])} TM moves, {len(data['move_types'])} move types, {len(data['evolutions'])} species with "
-        f"evolutions; {'written to' if changed else 'unchanged:'} {SITE_DATA}"
+        f"evolutions, {len(data['english_names']['items'])} English item and {len(data['english_names']['moves'])} move names; {'written to' if changed else 'unchanged:'} {SITE_DATA}"
     )
 
 

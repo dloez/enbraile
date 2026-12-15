@@ -1,78 +1,114 @@
-export const SHOWDOWN_FORMATS = ["gen9", "gen7Doubles"] as const;
+export const SHOWDOWN_GENS = [6, 7, 8, 9] as const;
 
-export type ShowdownFormat = (typeof SHOWDOWN_FORMATS)[number];
+export type ShowdownGen = (typeof SHOWDOWN_GENS)[number];
+
+export const SHOWDOWN_GAME_TYPES = ["singles", "doubles"] as const;
+
+export type ShowdownGameType = (typeof SHOWDOWN_GAME_TYPES)[number];
+
+export const SHOWDOWN_CLAUSES = ["species", "sleep", "ohko", "evasion", "endless"] as const;
+
+export type ShowdownClause = (typeof SHOWDOWN_CLAUSES)[number];
+
+export const CLAUSE_RULES: Readonly<Record<ShowdownClause, string>> = {
+  species: "Species Clause",
+  sleep: "Sleep Clause Mod",
+  ohko: "OHKO Clause",
+  evasion: "Evasion Moves Clause",
+  endless: "Endless Battle Clause",
+};
+
+export const SHOWDOWN_GIMMICKS = ["mega", "zMove", "dynamax", "tera"] as const;
+
+export type ShowdownGimmick = (typeof SHOWDOWN_GIMMICKS)[number];
+
+export const GIMMICK_GENS: Readonly<Record<ShowdownGimmick, readonly ShowdownGen[]>> = { mega: [6, 7], zMove: [7], dynamax: [8], tera: [9] };
+
+export const GIMMICK_RULES: Readonly<Record<Exclude<ShowdownGimmick, "mega">, string>> = { zMove: "Z-Move Clause", dynamax: "Dynamax Clause", tera: "Terastal Clause" };
+
+export const MEGA_BAN_RULE = "Mega Clause";
+
+export const SHOWDOWN_TEAM = 6;
+
+export const leastBrought = (gameType: ShowdownGameType) => (gameType === "doubles" ? 2 : 1);
+
+export type SeriesShowdown = {
+  gen: ShowdownGen;
+  gameType: ShowdownGameType;
+  brought: number | null;
+  clauses: Record<ShowdownClause, boolean>;
+  gimmicks: Record<ShowdownGimmick, boolean>;
+  followSeries: boolean;
+};
+
+export const DEFAULT_SHOWDOWN: SeriesShowdown = {
+  gen: 9,
+  gameType: "singles",
+  brought: null,
+  clauses: { species: true, sleep: true, ohko: true, evasion: true, endless: false },
+  gimmicks: { mega: true, zMove: true, dynamax: true, tera: false },
+  followSeries: true,
+};
 
 export type ShowdownMode = "open" | "closed";
 
 export const SHOWDOWN_MODES: readonly ShowdownMode[] = ["closed", "open"];
 
-export type LeagueFormat = {
-  base: string;
-  mod: string;
-  gameType: "singles" | "doubles";
-  clauses: Readonly<Record<string, string>>;
-  rules: readonly string[];
-  brought: number | null;
-  presets: Readonly<Record<ShowdownMode, string>>;
-};
+export type ShowdownKind = ShowdownMode | "friendly";
 
-export const LEAGUE_FORMATS: Readonly<Record<ShowdownFormat, LeagueFormat>> = {
-  gen9: {
-    base: "[Gen 9] Custom Game",
-    mod: "gen9",
-    gameType: "singles",
-    clauses: {
-      Species: "Species Clause",
-      Sleep: "Sleep Clause Mod",
-      OHKO: "OHKO Clause",
-      "Evasion Moves": "Evasion Moves Clause",
-      Terastal: "Terastal Clause",
-    },
-    rules: [],
-    brought: null,
-    presets: { closed: "[Gen 9] League Custom Game", open: "[Gen 9] League Open Custom Game" },
-  },
-  gen7Doubles: {
-    base: "[Gen 7] Doubles Custom Game",
-    mod: "gen7",
-    gameType: "doubles",
-    clauses: {
-      Species: "Species Clause",
-      Sleep: "Sleep Clause Mod",
-      OHKO: "OHKO Clause",
-      "Evasion Moves": "Evasion Moves Clause",
-      "Z-Crystals": "Z-Move Clause",
-    },
-    rules: ["Picked Team Size = 4"],
-    brought: 4,
-    presets: { closed: "[Gen 7] League Doubles Custom Game", open: "[Gen 7] League Open Doubles Custom Game" },
-  },
-};
-
-export function leagueRules(format: ShowdownFormat): string[] {
-  const held = LEAGUE_FORMATS[format];
-  return [held.base, ...Object.values(held.clauses), ...held.rules];
-}
+export const SHOWDOWN_SECTION = "Enbraile";
 
 export const SHOWDOWN_OPEN_RULE = "Force Open Team Sheets";
 
-export const SHOWDOWN_FRIENDLY_PRESET = "[Gen 9] League Friendly";
+export const SHOWDOWN_FRIENDLY_MOST = 8;
 
-export const SHOWDOWN_FRIENDLY_FORMAT: ShowdownFormat = "gen9";
+const KIND_NAMES: Readonly<Record<ShowdownKind, string>> = { closed: "Liga", open: "Liga abierta", friendly: "Amistoso" };
 
-export const SHOWDOWN_FRIENDLY_RULES = ["!! Max Team Size = 8", "Picked Team Size = 6"] as const;
+export const gimmickApplies = (gimmick: ShowdownGimmick, gen: ShowdownGen) => GIMMICK_GENS[gimmick].includes(gen);
 
-export function showdownPreset(format: ShowdownFormat, mode: ShowdownMode): string {
-  return LEAGUE_FORMATS[format].presets[mode];
+export function megaBanned(showdown: SeriesShowdown, megaEvolution: boolean): boolean {
+  if (!gimmickApplies("mega", showdown.gen)) return false;
+  return !(showdown.followSeries ? megaEvolution : showdown.gimmicks.mega);
 }
 
-export const SHOWDOWN_PRESETS: readonly { format: ShowdownFormat; mode: ShowdownMode; name: string }[] = SHOWDOWN_FORMATS.flatMap((format) =>
-  SHOWDOWN_MODES.map((mode) => ({ format, mode, name: showdownPreset(format, mode) })),
-);
+export const showdownMod = (showdown: SeriesShowdown) => `gen${showdown.gen}`;
 
-export function broughtOf(format: ShowdownFormat, six: number): number {
-  const most = LEAGUE_FORMATS[format].brought;
-  return most === null ? six : Math.min(six, most);
+export const showdownBase = (showdown: SeriesShowdown) => `[Gen ${showdown.gen}] ${showdown.gameType === "doubles" ? "Doubles " : ""}Custom Game`;
+
+export function showdownClauses(showdown: SeriesShowdown): string[] {
+  const gimmicks = (["zMove", "dynamax", "tera"] as const).filter((gimmick) => gimmickApplies(gimmick, showdown.gen) && !showdown.gimmicks[gimmick]);
+  return [...SHOWDOWN_CLAUSES.filter((clause) => showdown.clauses[clause]).map((clause) => CLAUSE_RULES[clause]), ...gimmicks.map((gimmick) => GIMMICK_RULES[gimmick])];
+}
+
+const pickedRule = (size: number) => `Picked Team Size = ${size}`;
+
+export function leagueRules(showdown: SeriesShowdown): string[] {
+  return [showdownBase(showdown), ...showdownClauses(showdown), ...(showdown.brought === null ? [] : [pickedRule(showdown.brought)])];
+}
+
+export function showdownFormatName(seriesNumber: number, showdown: SeriesShowdown, kind: ShowdownKind): string {
+  return `[Gen ${showdown.gen}] Serie ${seriesNumber} ${KIND_NAMES[kind]}${showdown.gameType === "doubles" ? " (Doubles)" : ""}`;
+}
+
+export type ShowdownFormatEntry = { name: string; section: string; mod: string; gameType: ShowdownGameType; ruleset: string[]; megaBanned: boolean };
+
+export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, megaEvolution: boolean): ShowdownFormatEntry[] {
+  const closed = leagueRules(showdown);
+  const open = [...closed, SHOWDOWN_OPEN_RULE];
+  const friendly = [...open.filter((rule) => !rule.startsWith("Picked Team Size")), `!! Max Team Size = ${SHOWDOWN_FRIENDLY_MOST}`, pickedRule(showdown.brought ?? SHOWDOWN_TEAM)];
+  const entry = (kind: ShowdownKind, ruleset: string[]): ShowdownFormatEntry => ({
+    name: showdownFormatName(seriesNumber, showdown, kind),
+    section: SHOWDOWN_SECTION,
+    mod: showdownMod(showdown),
+    gameType: showdown.gameType,
+    ruleset,
+    megaBanned: megaBanned(showdown, megaEvolution),
+  });
+  return [entry("closed", closed), entry("open", open), entry("friendly", friendly)];
+}
+
+export function broughtOf(showdown: SeriesShowdown, six: number): number {
+  return showdown.brought === null ? six : Math.min(six, showdown.brought);
 }
 
 export const SHOWDOWN_SERVER_ID = "enbraile";
@@ -91,9 +127,11 @@ export function showdownName(name: string): string {
   return name.replace(/[|,;]+/g, "").trim().slice(0, NAME_LENGTH).trim();
 }
 
-export function showdownBattleRoom(matchId: string, game: number, format: ShowdownFormat, mode: ShowdownMode): string {
-  return `battle-${toID(showdownPreset(format, mode))}-${matchId.toLowerCase().replace(/[^a-z0-9]+/g, "")}g${game}`;
+export function showdownBattleRoom(matchId: string, game: number, seriesNumber: number, showdown: SeriesShowdown, mode: ShowdownMode): string {
+  return `battle-${toID(showdownFormatName(seriesNumber, showdown, mode))}-${toID(matchId)}g${game}`;
 }
+
+export const SITE_ROOM = /^battle-gen[0-9]serie([0-9]+)liga(?:abierta)?(?:doubles)?-([a-z0-9]+)g([0-9]+)$/;
 
 export const SHOWDOWN_SETTINGS = {
   modchat: /^(off|autoconfirmed|trusted|[+%@*#~])$/,

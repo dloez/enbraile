@@ -176,6 +176,20 @@
       "when": 1797347787253,
       "tag": "0024_series-battle-level",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797349349153,
+      "tag": "0025_gym-reward-bundles",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797349409153,
+      "tag": "0026_series-showdown",
+      "breakpoints": true
     }
   ]
 }

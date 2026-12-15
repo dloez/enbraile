@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { GAME_ITEM } from "./items.js";
 import { messages, type Messages } from "./i18n.js";
 
 export const SETTING_APPLIES = ["live", "newGame"] as const;
@@ -15,7 +16,33 @@ export const SHINY_SCALE = 65_536;
 
 export const TRAINER_TYPE = /^[A-Z0-9_]{1,40}$/;
 
-export const GYM_REWARDS = ["eggPlus", "megaStone", "setaAndMint"] as const;
+export const REWARD_DRAWS = ["egg", "megaStone", "mint", "tm"] as const;
+
+export type RewardDraw = (typeof REWARD_DRAWS)[number];
+
+export const REWARD_PARTS_MAX = 4;
+
+export const REWARD_COUNT_MAX = 99;
+
+export const GYM_REWARDS_MAX = 12;
+
+export const rewardPart = z.union([z.strictObject({ item: z.string().regex(GAME_ITEM), count: z.int().min(1).max(REWARD_COUNT_MAX) }), z.strictObject({ draw: z.enum(REWARD_DRAWS) })]);
+
+export type RewardPart = z.infer<typeof rewardPart>;
+
+export type GymReward = { parts: RewardPart[]; from: number; until: number };
+
+export function partKey(part: RewardPart): string {
+  return "draw" in part ? `draw:${part.draw}` : `item:${part.item}`;
+}
+
+export function rewardInRange(reward: GymReward): boolean {
+  return Number.isInteger(reward.from) && Number.isInteger(reward.until) && reward.from >= 1 && reward.from <= reward.until && reward.until <= GYMS;
+}
+
+const gymReward = z
+  .strictObject({ parts: z.array(rewardPart).min(1).max(REWARD_PARTS_MAX), from: z.int().min(1).max(GYMS), until: z.int().min(1).max(GYMS) })
+  .refine((reward) => reward.from <= reward.until && new Set(reward.parts.map(partKey)).size === reward.parts.length);
 
 export const MART_BANS = ["healing", "battleItems", "vitamins", "mints", "megaStones"] as const;
 
@@ -27,8 +54,9 @@ type CapsMeta = { kind: "caps"; max: number };
 type WindowsMeta = { kind: "windows"; max: number };
 type ChoicesMeta = { kind: "choices"; options: readonly string[] };
 type TrainersMeta = { kind: "trainers"; max: number };
+type RewardsMeta = { kind: "rewards"; max: number };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta | RewardsMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
@@ -57,8 +85,7 @@ export const SETTING_META = {
   megasPerBattle: { group: "megas", applies: "live", ...count(6) },
   leagueStone: { group: "megas", applies: "live", ...check },
   rollPlacedStones: { group: "megas", applies: "newGame", ...check },
-  gymRewards: { group: "gymRewards", applies: "live", kind: "choices", options: GYM_REWARDS },
-  megaRewardFrom: { group: "gymRewards", applies: "live", kind: "number", min: 1, max: GYMS, step: 1 },
+  gymRewards: { group: "gymRewards", applies: "live", kind: "rewards", max: GYM_REWARDS_MAX },
   martBans: { group: "shops", applies: "live", kind: "choices", options: MART_BANS },
   craftingBans: { group: "shops", applies: "live", kind: "choices", options: CRAFTING_BANS },
   oneCompetitiveEach: { group: "shops", applies: "live", ...check },
@@ -85,6 +112,8 @@ export type SettingKey = keyof typeof SETTING_META;
 
 export const SETTING_KEYS = Object.keys(SETTING_META) as SettingKey[];
 
+export const SITE_SETTINGS: ReadonlySet<SettingKey> = new Set<SettingKey>([...SETTING_KEYS.filter((key) => SETTING_META[key].group === "points"), "deathThreshold", "megasPerBattle"]);
+
 export const bstWindow = z.object({ badges: z.number().int().min(0).max(GYMS), min: z.number().int().min(0).max(800), max: z.number().int().min(0).max(800) });
 
 export type BstWindow = z.infer<typeof bstWindow>;
@@ -101,7 +130,9 @@ type ValueOf<M> = M extends NumberMeta
           ? O[]
           : M extends TrainersMeta
             ? string[]
-            : never;
+            : M extends RewardsMeta
+              ? GymReward[]
+              : never;
 
 export type SeriesSettings = { -readonly [K in SettingKey]: ValueOf<(typeof SETTING_META)[K]> };
 
@@ -128,6 +159,8 @@ function schemaOf(meta: SettingMeta): z.ZodType {
         .array(z.string().regex(TRAINER_TYPE))
         .max(meta.max)
         .refine((names) => new Set(names).size === names.length);
+    case "rewards":
+      return z.array(gymReward).max(meta.max);
   }
 }
 
@@ -168,7 +201,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   wildShinyMax: 328,
   eggShinyBase: 655,
   eggShinyRiseOn: true,
-  eggShinyRise: 219,
+  eggShinyRise: 110,
   eggShinyMax: 1310,
   shinyEggChain: true,
   shinyCap: 6,
@@ -176,8 +209,11 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   megasPerBattle: 1,
   leagueStone: true,
   rollPlacedStones: true,
-  gymRewards: [...GYM_REWARDS],
-  megaRewardFrom: 7,
+  gymRewards: [
+    { parts: [{ draw: "egg" }], from: 1, until: GYMS },
+    { parts: [{ draw: "megaStone" }], from: 7, until: GYMS },
+    { parts: [{ item: "TINYMUSHROOM", count: 1 }, { draw: "mint" }], from: 1, until: GYMS },
+  ],
   martBans: [...MART_BANS],
   craftingBans: [...CRAFTING_BANS],
   oneCompetitiveEach: true,
@@ -274,7 +310,10 @@ export const settingsInput = z.object({ settings: seriesSettings });
 export type SettingText = {
   groups: Record<SettingGroup, string>;
   labels: Record<SettingKey, string>;
-  options: Record<(typeof GYM_REWARDS)[number] | (typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number], string>;
+  options: Record<(typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number], string>;
+  draws: Record<RewardDraw, string>;
+  drawsShort: Record<RewardDraw, string>;
+  gyms: (from: number, until: number) => string;
   applies: Record<SettingApplies, string>;
   gym: (n: number) => string;
   fromBadges: (n: number) => string;
@@ -313,10 +352,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       shinyCap: "Shinies per player",
       megaEvolution: "Mega Evolution",
       megasPerBattle: "Megas per battle",
-      leagueStone: "One stone bought at the Pokémon League",
+      leagueStone: "One Mega Stone sold in the end game",
       rollPlacedStones: "Placed stones rolled",
       gymRewards: "Rewards on offer",
-      megaRewardFrom: "Mega Stone reward from gym",
       martBans: "Marts sell no",
       craftingBans: "Recipes and prizes removed",
       oneCompetitiveEach: "One of each competitive item",
@@ -339,18 +377,18 @@ export const SETTING_TEXT: Messages<SettingText> = {
       cupSemifinal: "Cup semifinal loser",
     },
     options: {
-      eggPlus: "Egg+",
-      megaStone: "Mega Stone",
-      setaAndMint: "Mini Seta and a mint",
       healing: "Healing items",
       battleItems: "Battle items",
       vitamins: "Vitamins",
       mints: "Mints",
       megaStones: "Mega Stones",
-      shinyPotion: "Poción Brillante",
+      shinyPotion: "Shiny Potion",
       ivEvItems: "IV and EV items",
       outsideRules: "Pokémon outside the rules",
     },
+    draws: { egg: "Random egg", megaStone: "Random Mega Stone", mint: "A mint of the player's choice", tm: "Random TM" },
+    drawsShort: { egg: "Random egg", megaStone: "Random Mega Stone", mint: "mint of choice", tm: "Random TM" },
+    gyms: (from, until) => (from === until ? `gym ${from}` : `gyms ${from}–${until}`),
     applies: { live: "Live", newGame: "New games" },
     gym: (n) => `Gym ${n}`,
     fromBadges: (n) => (n === 0 ? "From the start" : `From ${n} badges`),
@@ -387,10 +425,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       shinyCap: "Shinies por jugador",
       megaEvolution: "Megaevolución",
       megasPerBattle: "Megas por combate",
-      leagueStone: "Una piedra comprada en la Liga Pokémon",
+      leagueStone: "Una megapiedra a la venta en el final del juego",
       rollPlacedStones: "Piedras del mapa aleatorias",
       gymRewards: "Premios disponibles",
-      megaRewardFrom: "Premio de megapiedra desde el gimnasio",
       martBans: "Las tiendas no venden",
       craftingBans: "Recetas y premios quitados",
       oneCompetitiveEach: "Uno de cada objeto competitivo",
@@ -413,9 +450,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
       cupSemifinal: "Semifinalista de la copa",
     },
     options: {
-      eggPlus: "Huevo+",
-      megaStone: "Megapiedra",
-      setaAndMint: "Mini Seta y una menta",
       healing: "Objetos de curación",
       battleItems: "Objetos de combate",
       vitamins: "Vitaminas",
@@ -425,6 +459,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       ivEvItems: "Objetos de IV y EV",
       outsideRules: "Pokémon fuera de las reglas",
     },
+    draws: { egg: "Huevo aleatorio", megaStone: "Megapiedra aleatoria", mint: "Una menta a elegir", tm: "MT aleatoria" },
+    drawsShort: { egg: "Huevo aleatorio", megaStone: "Megapiedra aleatoria", mint: "menta a elegir", tm: "MT aleatoria" },
+    gyms: (from, until) => (from === until ? `gimnasio ${from}` : `gimnasios ${from}–${until}`),
     applies: { live: "Al momento", newGame: "Partidas nuevas" },
     gym: (n) => `Gimnasio ${n}`,
     fromBadges: (n) => (n === 0 ? "Desde el inicio" : `Desde ${n} medallas`),
@@ -434,3 +471,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
 };
 
 export const settingText = messages(SETTING_TEXT);
+
+export function rewardText(reward: GymReward, nameOf: (item: string) => string): string {
+  return reward.parts.map((part) => ("draw" in part ? settingText.drawsShort[part.draw] : `${nameOf(part.item)} ×${part.count}`)).join(" + ");
+}

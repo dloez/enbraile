@@ -6,7 +6,7 @@ import { game, series, seriesSettings } from "./schema.js";
 
 export function seriesPool(tx: Reader, seriesId: string): TeamPool {
   const row = tx
-    .select({ format: series.showdownFormat, baseBuild: game.baseBuild })
+    .select({ showdown: series.showdown, baseBuild: game.baseBuild })
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(series.id, seriesId))
@@ -19,5 +19,5 @@ export function seriesPool(tx: Reader, seriesId: string): TeamPool {
     .orderBy(desc(seriesSettings.version))
     .limit(1)
     .get();
-  return seriesPoolOf({ format: row.format, gameGen: buildGen(row.baseBuild ?? null), catchMax: held?.settings.catchMax ?? null });
+  return seriesPoolOf({ gen: row.showdown.gen, gameGen: buildGen(row.baseBuild ?? null), catchMax: held?.settings.catchMax ?? null });
 }

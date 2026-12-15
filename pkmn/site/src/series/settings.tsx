@@ -2,9 +2,11 @@ import { Check as CheckIcon, X } from "lucide-react";
 import { readPage } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { locale, messages } from "../../shared/i18n";
+import { type GameItem, gameItemLabel } from "../../shared/items";
 import {
   type BstWindow,
   followsLeaders,
+  type GymReward,
   type HeldSettings,
   LEADER_LEVELS,
   SETTING_GROUPS,
@@ -13,6 +15,7 @@ import {
   type SettingKey,
   type SettingMeta,
   type SeriesSettings,
+  rewardText,
   settingText,
 } from "../../shared/series-settings";
 
@@ -103,7 +106,7 @@ function windowText(w: BstWindow): string {
   return `${figure(w.min)}–${figure(w.max)}`;
 }
 
-function Value({ meta, value }: { meta: SettingMeta; value: SeriesSettings[SettingKey] }) {
+function Value({ meta, value, rewardItems }: { meta: SettingMeta; value: SeriesSettings[SettingKey]; rewardItems: Record<string, GameItem> }) {
   switch (meta.kind) {
     case "number": {
       const n = value as number;
@@ -123,6 +126,17 @@ function Value({ meta, value }: { meta: SettingMeta; value: SeriesSettings[Setti
             <li key={option} className={choiceRowClass}>
               {settingText.options[option as keyof typeof settingText.options]}
               <Check on={(value as string[]).includes(option)} />
+            </li>
+          ))}
+        </ul>
+      );
+    case "rewards":
+      return (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 pl-2">
+          {(value as GymReward[]).map((reward, index) => (
+            <li key={index} className="flex min-h-7 items-baseline justify-between gap-3 text-sm font-bold text-white">
+              {rewardText(reward, (item) => (rewardItems[item] ? gameItemLabel(rewardItems[item]) : item))}
+              <span className="flex-none whitespace-nowrap text-muted-foreground">{settingText.gyms(reward.from, reward.until)}</span>
             </li>
           ))}
         </ul>
@@ -165,7 +179,7 @@ function Value({ meta, value }: { meta: SettingMeta; value: SeriesSettings[Setti
   }
 }
 
-const wide = (meta: SettingMeta) => meta.kind === "caps" || meta.kind === "windows" || meta.kind === "trainers" || meta.kind === "choices";
+const wide = (meta: SettingMeta) => meta.kind === "caps" || meta.kind === "windows" || meta.kind === "trainers" || meta.kind === "choices" || meta.kind === "rewards";
 
 const choiceListClass = "m-0 grid list-none grid-cols-1 gap-x-4 gap-y-1.5 p-0 pl-2 @min-[24rem]:grid-cols-2";
 
@@ -173,7 +187,7 @@ const choiceRowClass = "flex min-h-7 items-center justify-between gap-2 text-sm 
 
 const flowClass = "columns-1 gap-3 [&>*]:mb-3 [&>*]:break-inside-avoid";
 
-export function SettingsView({ held }: { held: HeldSettings | null }) {
+export function SettingsView({ held, rewardItems }: { held: HeldSettings | null; rewardItems: Record<string, GameItem> }) {
   if (!held) return null;
   return (
     <section aria-labelledby="settings-title" className={cn(readPage, "flex-none gap-3 pt-2 pb-4 sm:gap-3.5")}>
@@ -198,7 +212,7 @@ export function SettingsView({ held }: { held: HeldSettings | null }) {
                     <AppliesTag settingKey={key} />
                   </dt>
                   <dd className="m-0">
-                    <Value meta={SETTING_META[key]} value={held.settings[key]} />
+                    <Value meta={SETTING_META[key]} value={held.settings[key]} rewardItems={rewardItems} />
                   </dd>
                 </div>
               ))}

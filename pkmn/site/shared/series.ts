@@ -4,8 +4,9 @@ import { messages, type Messages } from "./i18n.js";
 type ChecklistText = { rules: string; game: string; milestone: string; finished: (series: string) => string };
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
+import { gameItem } from "./items.js";
 import { runPoints } from "./run-points.js";
-import { SHOWDOWN_FORMATS } from "./showdown.js";
+import { SHOWDOWN_CLAUSES, SHOWDOWN_GAME_TYPES, SHOWDOWN_GENS, SHOWDOWN_GIMMICKS, SHOWDOWN_TEAM, type SeriesShowdown } from "./showdown.js";
 
 export const SCENES = ["night", "route"] as const;
 
@@ -33,7 +34,14 @@ export function isGym(name: string, badge: number): boolean {
 
 export const scene = z.enum(SCENES);
 
-export const showdownFormat = z.enum(SHOWDOWN_FORMATS);
+export const seriesShowdown: z.ZodType<SeriesShowdown> = z.object({
+  gen: z.literal(SHOWDOWN_GENS),
+  gameType: z.enum(SHOWDOWN_GAME_TYPES),
+  brought: z.int().min(1).max(SHOWDOWN_TEAM).nullable(),
+  clauses: z.record(z.enum(SHOWDOWN_CLAUSES), z.boolean()),
+  gimmicks: z.record(z.enum(SHOWDOWN_GIMMICKS), z.boolean()),
+  followSeries: z.boolean(),
+}).refine((value) => value.gameType === "singles" || value.brought !== 1, { message: "A doubles battle brings at least two" });
 
 export const ingestion = z.enum(INGESTION_MODES);
 
@@ -52,7 +60,7 @@ export const seriesInput = z.object({
   name: z.string().trim().min(1).max(100),
   gameId: z.string().min(1).nullable(),
   scene,
-  showdownFormat,
+  showdown: seriesShowdown,
   battleLevel,
   ingestion,
   siteSpends: z.boolean(),
@@ -81,7 +89,7 @@ export const adminSeries = z.object({
   name: z.string(),
   gameId: z.string().nullable(),
   scene,
-  showdownFormat,
+  showdown: seriesShowdown,
   battleLevel: z.number().int(),
   ingestion,
   siteSpends: z.boolean(),
@@ -160,6 +168,7 @@ export const seriesPage = seriesBanner.extend({
   rules: z.string(),
   rulesEs: z.string(),
   settings: heldSettings.nullable(),
+  rewardItems: z.record(z.string(), gameItem),
   milestones: z.array(milestone),
   trainers: z.array(trainer),
   canDownload: z.boolean(),

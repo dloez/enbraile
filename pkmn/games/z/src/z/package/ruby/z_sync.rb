@@ -11,8 +11,8 @@ module ZSync
   MOST_EVENTS = 500
   TEXT_MOST = 60
   OUTSIDE_BATTLE = "Fuera de combate"
-  EGG_PLUS_REWARD = "Huevo+"
   EGG_REWARD = "Huevo"
+  REWARD_NAMES_MOST = 4
   CURL = "curl.exe"
   CSCRIPT = "cscript.exe"
   CURL_SECONDS = 60
@@ -251,13 +251,16 @@ try {
   end
 
   def self.reward_names(granted)
-    case granted[0]
-    when ZRewards::EGG_PLUS then [EGG_PLUS_REWARD]
-    when ZRewards::NORMAL_EGG then [EGG_REWARD]
-    when ZRewards::MEGA_STONE then [constant(PBItems, granted[1])]
-    when ZRewards::SETA_AND_MINT then [ZRewards::SETA, granted[1] && constant(PBItems, granted[1])].compact
-    else []
+    names = []
+    granted.each do |part|
+      next unless part.is_a?(Array)
+      case part[0]
+      when ZRewards::EGG then names.push(EGG_REWARD)
+      when ZRewards::MEGA_STONE, ZRewards::MINT, ZRewards::TM, ZRewards::ITEM
+        names.push(constant(PBItems, part[1])) if part[1]
+      end
     end
+    names.first(REWARD_NAMES_MOST)
   end
 
   def self.gym(badge, granted)

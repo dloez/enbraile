@@ -7,9 +7,6 @@ const t = messages({
   en: {
     oneIn: "1 in",
     never: "never",
-    gyms: (n: number, last: boolean) => (last ? `${n}+ gyms` : n === 1 ? "1 gym" : `${n} gyms`),
-    eggs: (n: number, last: boolean) => (last ? `${n}+ eggs` : n === 1 ? "1 egg" : `${n} eggs`),
-    since: "since the last shiny",
     pace: "Wild battles a stretch",
     perRun: "Shinies a run",
     atLeastOne: "At least one",
@@ -19,9 +16,6 @@ const t = messages({
   es: {
     oneIn: "1 entre",
     never: "nunca",
-    gyms: (n: number, last: boolean) => (last ? `${n}+ gimnasios` : n === 1 ? "1 gimnasio" : `${n} gimnasios`),
-    eggs: (n: number, last: boolean) => (last ? `${n}+ huevos` : n === 1 ? "1 huevo" : `${n} huevos`),
-    since: "desde el último shiny",
     pace: "Combates salvajes por tramo",
     perRun: "Shinies por partida",
     atLeastOne: "Al menos uno",
@@ -35,6 +29,21 @@ const PACES = [24, 40, 55] as const;
 const STRETCHES = 13;
 
 const LADDER_MOST = 8;
+
+export const RISES = {
+  wild: { base: "wildShinyBase", rise: "wildShinyRise", best: "wildShinyMax", on: "wildShinyRiseOn" },
+  egg: { base: "eggShinyBase", rise: "eggShinyRise", best: "eggShinyMax", on: "eggShinyRiseOn" },
+} as const;
+
+export type RiseKind = keyof typeof RISES;
+
+export function reachOf(base: number, best: number, rise: number): number {
+  return rise > 0 && best > base ? Math.ceil((best - base) / rise) : 1;
+}
+
+export function riseFor(base: number, best: number, steps: number): number {
+  return best > base ? Math.ceil((best - base) / steps) : 0;
+}
 
 export function oneIn(raw: number): number | null {
   return raw > 0 ? Math.round(SHINY_SCALE / raw) : null;
@@ -81,24 +90,21 @@ function steps(base: number, rise: number, best: number, on: boolean): number[] 
   return out;
 }
 
-export function ShinyLadder({ base, rise, best, on, unit }: { base: number; rise: number; best: number; on: boolean; unit: "gyms" | "eggs" }) {
+export function ShinyLadder({ base, rise, best, on }: { base: number; rise: number; best: number; on: boolean }) {
   const ladder = steps(base, rise, best, on);
   if (ladder.length < 2) return null;
   const top = Math.max(...ladder);
   return (
-    <span className="flex w-full flex-col gap-1.5">
-      <span className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ladder.length}, minmax(0, 1fr))` }}>
+    <span className="grid w-full gap-1.5" style={{ gridTemplateColumns: `repeat(${ladder.length}, minmax(0, 1fr))` }}>
         {ladder.map((at, k) => (
           <span key={k} className="flex flex-col gap-1">
             <span className="flex h-14 items-end rounded-md bg-ink">
               <span className="w-full rounded-md bg-yellow" style={{ height: `${Math.max(8, (at / top) * 100)}%` }} />
             </span>
             <span className="text-center text-[0.9375rem] font-bold text-white tabular-nums">{rate(at)}</span>
-            <span className="text-center text-[0.8125rem] text-muted-foreground">{t[unit](k, k === ladder.length - 1)}</span>
+            <span className="text-center text-[0.8125rem] text-muted-foreground">{k === ladder.length - 1 ? `${k}+` : k}</span>
           </span>
         ))}
-      </span>
-      <span className="text-[0.8125rem] text-muted-foreground">{t.since}</span>
     </span>
   );
 }
@@ -162,7 +168,7 @@ export function ShinyEstimate({ base, rise, best, on, cap }: { base: number; ris
           {PACES.map((pace, at) => (
             <th key={pace} className="pb-1 text-right font-normal">
               <span className="block font-bold text-white">{pace}</span>
-              {t.paces[at]}
+              <span className="whitespace-nowrap">{t.paces[at]}</span>
             </th>
           ))}
         </tr>

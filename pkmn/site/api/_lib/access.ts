@@ -21,6 +21,7 @@ export const requireAllowed = createMiddleware(async (c, next) => {
   if (c.req.path === "/api/showdown/action.php") return next();
   if (c.req.path.startsWith("/api/showdown/players/")) return next();
   if (c.req.path === "/api/showdown/battles") return next();
+  if (c.req.path === "/api/showdown/formats") return next();
   if (c.req.method === "POST" && (SYNC_PATH.test(c.req.path) || SYNC_MILESTONE_PATH.test(c.req.path))) return next();
   if (c.req.method === "GET" && (SYNC_SETTINGS_PATH.test(c.req.path) || SYNC_ACTIONS_PATH.test(c.req.path) || SYNC_RELEASE_PATH.test(c.req.path))) return next();
   if (c.req.path === "/api/mcp" || c.req.path.startsWith("/api/oauth/")) return next();

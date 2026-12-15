@@ -1,6 +1,9 @@
 'use strict';
 
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
+const { execFile, execFileSync } = require('child_process');
 const { timingSafeEqual } = require('crypto');
 
 function required(name) {
@@ -61,6 +64,107 @@ exports.loginfilter = (user, oldUser, userType) => {
 	}
 };
 
+const FORMATS_SCRIPT = path.join(__dirname, 'enbraile-formats.mjs');
+const FORMATS_FILE = path.join(__dirname, 'enbraile-formats.json');
+const FORMATS_TIMEOUT_MS = 15 * 1000;
+const FORMATS_RETRY_MS = 30 * 1000;
+let formatsFetched = false;
+
+if (!process.send) {
+	try {
+		execFileSync(process.execPath, [FORMATS_SCRIPT], { stdio: 'inherit', timeout: FORMATS_TIMEOUT_MS });
+		formatsFetched = true;
+	} catch {}
+}
+
+function fetchFormats() {
+	return new Promise((resolve, reject) => {
+		execFile(process.execPath, [FORMATS_SCRIPT], { timeout: FORMATS_TIMEOUT_MS }, (error, stdout, stderr) => {
+			if (error) reject(new Error((stderr || error.message).trim()));
+			else resolve();
+		});
+	});
+}
+
+function heldFormats() {
+	try {
+		return JSON.parse(fs.readFileSync(FORMATS_FILE, 'utf8'));
+	} catch {
+		return { formats: [] };
+	}
+}
+
+const siteFormatNames = () => heldFormats().formats.map((format) => format.name);
+
+function loadFormats() {
+	delete require.cache[require.resolve('../dist/config/custom-formats')];
+	Dex.formats.formatsListCache = null;
+	Dex.formats.rulesetCache.clear();
+	Dex.formats.load();
+}
+
+function unloadable() {
+	const failed = [];
+	for (const name of siteFormatNames()) {
+		const format = Dex.formats.get(name);
+		try {
+			if (!format.exists) throw new Error('it did not load');
+			Dex.formats.getRuleTable(format);
+		} catch (error) {
+			failed.push({ name, error: error.message });
+		}
+	}
+	return failed;
+}
+
+function pruneFormats() {
+	const dropped = unloadable();
+	if (!dropped.length) return dropped;
+	const held = heldFormats();
+	const names = new Set(dropped.map((one) => one.name));
+	fs.writeFileSync(FORMATS_FILE, JSON.stringify({ ...held, formats: held.formats.filter((format) => !names.has(format.name)) }));
+	loadFormats();
+	for (const one of dropped) Monitor.warn(`Showdown formats: ${one.name} dropped: ${one.error}`);
+	return dropped;
+}
+
+async function reloadFormatsNow() {
+	const before = fs.existsSync(FORMATS_FILE) ? fs.readFileSync(FORMATS_FILE) : null;
+	await fetchFormats();
+	let dropped;
+	try {
+		loadFormats();
+		dropped = pruneFormats();
+	} catch (error) {
+		if (before) fs.writeFileSync(FORMATS_FILE, before);
+		else fs.rmSync(FORMATS_FILE, { force: true });
+		loadFormats();
+		throw new Error(`the site's formats do not load, so the ones before stay: ${error.message}`);
+	}
+	Rooms.global.formatList = '';
+	void TeamValidatorAsync.PM.respawn();
+	void Rooms.PM.respawn();
+	Rooms.global.sendAll(Rooms.global.formatListText);
+	return { formats: siteFormatNames(), dropped };
+}
+
+let reloading = Promise.resolve();
+
+function reloadFormats() {
+	const next = reloading.then(reloadFormatsNow, reloadFormatsNow);
+	reloading = next.catch(() => {});
+	return next;
+}
+
+function retryFormats() {
+	reloadFormats()
+		.then((loaded) => Monitor.notice(`Showdown formats: ${loaded.formats.length} loaded from the site after start`))
+		.catch((error) => {
+			Monitor.warn(`Showdown formats: ${error.message}; trying again`);
+			setTimeout(retryFormats, FORMATS_RETRY_MS);
+		});
+}
+
 const SITE_SECRET = process.env.SHOWDOWN_SECRET;
 exports.servertoken = SITE_SECRET;
 const SITE_SETTER = '~site';
@@ -87,6 +191,7 @@ function startLeagueGame(game) {
 		return;
 	}
 	if (made.has(game.room)) return;
+	if (!Dex.formats.get(game.format).exists) throw new Error(`it plays in ${game.format}, which this server has not loaded`);
 	const users = game.players.map((player) => Users.get(player.id));
 	if (users.some((user) => !user || !user.connected)) return;
 	const teams = game.players.map((player) => Teams.import(player.team));
@@ -131,7 +236,7 @@ function askSite(userid) {
 		.finally(() => asking.delete(userid));
 }
 
-const SITE_ROOM = new RegExp(`^battle-(${enbraile.SHOWDOWN_PRESETS.map((preset) => enbraile.toID(preset.name)).join('|')})-[a-z0-9]+g[0-9]+$`);
+const SITE_ROOM = enbraile.SITE_ROOM;
 const FINISH_TIMEOUT_MS = 30 * 1000;
 const RETRY_FIRST_MS = 1000;
 const RETRY_MOST_MS = 60 * 1000;
@@ -366,6 +471,13 @@ async function adminAnswer(method, url) {
 	const path = url.pathname.slice(ADMIN_PREFIX.length);
 	if (method === 'GET' && path === 'users') return [200, onlineUsers()];
 	if (method === 'GET' && path === 'rooms') return [200, { rooms: [...Rooms.rooms.values()].map(roomOf) }];
+	if (method === 'POST' && path === 'formats/reload') {
+		try {
+			return [200, { reloaded: true, ...(await reloadFormats()) }];
+		} catch (error) {
+			return [502, { reloaded: false, error: error.message, formats: siteFormatNames() }];
+		}
+	}
 	const moderation = /^(users|rooms)\/([^/]+)\/(kick|lock|unlock|settings|announce)$/.exec(path);
 	if (method === 'POST' && moderation && ROOM_ID.test(moderation[2])) return moderate(moderation[1], moderation[2], moderation[3], url.searchParams);
 	const found = /^battles\/([^/]+)(?:\/(end|start|ready|resend))?$/.exec(path);
@@ -405,6 +517,16 @@ function answerAdmin(request, response) {
 exports.startuphook = () => {
 	Rooms.global.lastBattle = Math.max(Rooms.global.lastBattle, Math.floor(Date.now() / 1000));
 	http.createServer(answerAdmin).listen(adminPort(), ADMIN_HOST);
+	try {
+		if (pruneFormats().length) {
+			Rooms.global.formatList = '';
+			void TeamValidatorAsync.PM.respawn();
+			void Rooms.PM.respawn();
+		}
+	} catch (error) {
+		Monitor.warn(`Showdown formats: ${error.message}`);
+	}
+	if (!formatsFetched) setTimeout(retryFormats, FORMATS_RETRY_MS);
 };
 
 exports.customhttpresponse = (request, response) => {

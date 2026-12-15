@@ -18,7 +18,7 @@ import { cup, feedReaction, game, gameAction, playerKey, playerState, gameSide, 
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { seriesPool } from "../api/_lib/series-pool.js";
-import { showdownBattleRoom, showdownPreset } from "../shared/showdown.js";
+import { DEFAULT_SHOWDOWN, type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
 import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
@@ -149,9 +149,11 @@ const seedLeague = [
   { milestone: "Gym 2", a: "Blue", b: "Red", games: [] },
 ];
 
+const seedDoubles: SeriesShowdown = { ...DEFAULT_SHOWDOWN, gen: 7, gameType: "doubles", brought: 4, gimmicks: { ...DEFAULT_SHOWDOWN.gimmicks, zMove: false } };
+
 const seedReplay = {
   milestone: "Gym 1",
-  format: "gen9" as const,
+  showdown: DEFAULT_SHOWDOWN,
   mode: "open" as const,
   game: 1,
   sides: {
@@ -162,7 +164,7 @@ const seedReplay = {
 
 function seedReplayLog(a: string, b: string): string {
   const { p1, p2 } = seedReplay.sides;
-  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${showdownPreset(seedReplay.format, seedReplay.mode)}`, "|", "|t:|0", "|start"];
+  const lines = [`|j|☆${a}`, `|j|☆${b}`, "|gametype|singles", `|player|p1|${a}|1|`, `|player|p2|${b}|2|`, `|teamsize|p1|${p1.length}`, `|teamsize|p2|${p2.length}`, "|gen|9", `|tier|${showdownFormatName(seedSeries.number, seedReplay.showdown, seedReplay.mode)}`, "|", "|t:|0", "|start"];
   const out = (side: "p1" | "p2", species: string) => `|switch|${side}a: ${species}|${species}, L50|100/100`;
   let mine = 0;
   let turn = 1;
@@ -180,7 +182,7 @@ function seedReplayLog(a: string, b: string): string {
   return `${lines.join("\n")}\n`;
 }
 
-const seedFreeReplay = { id: "gen9leaguecustomgame-1", format: "[Gen 9] League Custom Game", players: ["Blue", "Red"] };
+const seedFreeReplay = { id: "gen9serie1amistoso-1", format: "[Gen 9] Serie 1 Amistoso", players: ["Blue", "Red"] };
 
 const seedCupGame = { winner: "Red", faintedA: 3, faintedB: 6, bans: { Red: 0, Blue: 1 } };
 
@@ -320,6 +322,15 @@ async function seedTheGame() {
   await refreshItemIcons(id, key, null);
 }
 
+const STAND_IN_ITEMS = [
+  "1,REPEL,Flor Rep. Pequeña,Flores Rep. Pequeñas,1,700,\"Repele Pokémon salvajes débiles.\",2,0,0,",
+  "17,POTION,Poción,Pociones,2,300,\"Restaura 20 PS.\",1,1,0,",
+  "38,TINYMUSHROOM,Mini Seta,Mini Setas,1,20000,\"Seta pequeña y poco común.\",0,0,0,",
+  "41,PEARL,Perla,Perlas,1,1400,\"Perla bonita.\",0,0,0,",
+  "263,RARECANDY,Caramelo Raro,Caramelos Raros,2,1,\"Sube a un Pokémon de nivel.\",1,0,0,",
+  "",
+].join("\r\n");
+
 async function seedTheZGame(): Promise<string | null> {
   const [existing] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
   if (existing) return null;
@@ -338,6 +349,7 @@ async function seedTheZGame(): Promise<string | null> {
   const zip = standInZip([
     { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
     ...standInMaps(seedZGame.folder),
+    { name: `${seedZGame.folder}/PBS/items.txt`, data: Buffer.from(STAND_IN_ITEMS) },
     ...Object.entries(files).map(([name, data]) => ({ name: `${seedZGame.folder}/${name}`, data })),
     { name: `${seedZGame.folder}/${RELEASE_MANIFEST}`, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
   ]);
@@ -353,6 +365,7 @@ async function seedTheZGame(): Promise<string | null> {
     releaseManifest: manifest,
   });
   await refreshItemMaps(id, key, seedZGame.build);
+  await refreshItemIcons(id, key, null);
   return `the game ${seedZGame.name} with a stand-in zip of build ${seedZGame.build} carrying a stand-in package release`;
 }
 
@@ -566,7 +579,7 @@ async function seedTheLeague(): Promise<string | null> {
   for (const [at, { matchId, games }] of played.entries()) {
     for (const [index, game] of games.entries()) {
       const replayed = seedLeague[at].milestone === seedReplay.milestone && index + 1 === seedReplay.game;
-      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game, seedReplay.format, seedReplay.mode))) : null }, null);
+      const moved = await recordGame(matchId, { ...game, replay: replayed ? replayUrl(battleId(showdownBattleRoom(matchId, seedReplay.game, seedSeries.number, seedReplay.showdown, seedReplay.mode))) : null }, null);
       if (!moved.done) throw new Error(`The seed's game was refused: ${moved.refused}`);
     }
   }
@@ -585,7 +598,7 @@ async function seedTheReplay(): Promise<string | null> {
     .innerJoin(leagueGame, and(eq(leagueGame.matchId, leagueMatch.id), eq(leagueGame.number, seedReplay.game)))
     .where(and(eq(series.number, seedSeries.number), eq(milestone.name, seedReplay.milestone)));
   if (!row) return null;
-  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game, seedReplay.format, seedReplay.mode));
+  const id = battleId(showdownBattleRoom(row.match.id, seedReplay.game, seedSeries.number, seedReplay.showdown, seedReplay.mode));
   const [held] = await db.select({ id: showdownBattle.id }).from(showdownBattle).where(eq(showdownBattle.id, id));
   if (held) return null;
   const players = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, [row.match.playerA, row.match.playerB]));
@@ -605,7 +618,7 @@ async function seedTheFreeReplay(): Promise<string | null> {
   if (held) return null;
   const [a, b] = seedFreeReplay.players;
   const logKey = battleLogKey(seedFreeReplay.id);
-  await putObject(logKey, Buffer.from(seedReplayLog(a, b).replace(`|tier|${showdownPreset(seedReplay.format, seedReplay.mode)}`, `|tier|${seedFreeReplay.format}`)), "text/plain; charset=utf-8");
+  await putObject(logKey, Buffer.from(seedReplayLog(a, b).replace(`|tier|${showdownFormatName(seedSeries.number, seedReplay.showdown, seedReplay.mode)}`, `|tier|${seedFreeReplay.format}`)), "text/plain; charset=utf-8");
   await db.insert(showdownBattle).values({ id: seedFreeReplay.id, logKey, players: seedFreeReplay.players, format: seedFreeReplay.format });
   return `a free battle's uploaded replay, ${a} beating ${b}, at /replays/${seedFreeReplay.id}`;
 }
@@ -878,7 +891,7 @@ async function seedTheBuildSeries(): Promise<string | null> {
       name: buildSeries.name,
       gameId: zGame.id,
       scene: "route",
-      showdownFormat: "gen7Doubles",
+      showdown: seedDoubles,
       ingestion: "automatic",
       rules: first.rules,
       rulesEs: first.rulesEs,

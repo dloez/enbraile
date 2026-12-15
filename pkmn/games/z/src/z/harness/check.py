@@ -1699,6 +1699,8 @@ REWARDS_LINE = "package gym rewards ready"
 REWARDS_STONE_SPECIES = "GENGAR"
 REWARDS_MINT = 3
 REWARDS_MENU_START = "¡Has superado el gimnasio"
+REWARDS_TM = ("TM24", "THUNDERBOLT", "MT24 (Rayo)")
+REWARDS_TM_ROLLED = "SPLASH"
 SHOPS_LEAGUE_CHOICES = (
     "Curar Pokémon",
     "Acceder al Rancho",
@@ -2295,6 +2297,7 @@ original = originals.first || getConst(PBSpecies, :PIDGEY)
 made = (0...2).map {{ pbGenerateWildPokemon(original, 5) }}
 table = ZDraw.wild_table(map)
 gifts = (0...{DRAW_GIFTS}).map {{ PokeBattle_Pokemon.new(original, 5) }}
+egg_gifts = (0...{DRAW_GIFTS}).map {{ ZDraw.egg_gift {{ PokeBattle_Pokemon.new(original, 1) }} }}
 data = load_data("Data/encounters.dat")
 other = data.keys.sort.find {{ |id| id != map && !$PokemonGlobal.z_draw_wild[id] && data[id][1].compact.flatten.size >= {DRAW_OTHER_MAP_SPECIES} * 3 }}
 other_table = nil
@@ -2312,7 +2315,8 @@ end
  made.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
  gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
  ZDraw.wild_entry(map + 1, original) == ZDraw.wild_entry(map + 1, original),
- other_table]
+ other_table,
+ egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true] }}]
 """
 
 
@@ -2428,7 +2432,7 @@ def check_draw(session: Session, result: CheckResult) -> None:
         changed_badges > len(teams) // 2,
         f"{changed_badges} teams change at {DRAW_OTHER_BADGES} badges",
     )
-    map_id, original, originals, table, made, gifts, pure, other = eval_json(
+    map_id, original, originals, table, made, gifts, pure, other, egg_gifts = eval_json(
         session, DRAW_WILD_SOURCE
     )
     entries = {row[0]: row for row in table}
@@ -2456,6 +2460,13 @@ def check_draw(session: Session, result: CheckResult) -> None:
     result.expect(
         all((name, form) in pools[(badges, True)] for name, form in gifts),
         f"{len(gifts)} gifts in the catchable pool, {len(set(map(tuple, gifts)))} distinct",
+    )
+    egg_low, egg_high = expected_egg_range(badges)
+    egg_pool = expected_forms(egg_low, egg_high, True)
+    result.expect(
+        all((name, form) in egg_pool and not owned for name, form, owned in egg_gifts),
+        f"{len(egg_gifts)} gift eggs in the {len(egg_pool)} catchable species-forms of "
+        f"{egg_low}–{egg_high}, none owned, {len({row[0] for row in egg_gifts})} species",
     )
     saved = eval_json(session, "pbSave")
     result.expect(saved is True, f"pbSave answered {saved}")
@@ -17230,7 +17241,7 @@ def check_megas(session: Session, result: CheckResult) -> None:
     )
 
 
-REWARDS_SOURCE = """
+REWARDS_SOURCE = r"""
 r = {}
 said = []
 asked = []
@@ -17239,16 +17250,26 @@ confirms = []
 kernel = class << Kernel; self; end
 species_name = lambda { |id| getConstantName(PBSpecies, id) }
 item_name = lambda { |id| getConstantName(PBItems, id) }
-shown = lambda do |option|
-  case option[0]
-  when "eggPlus", "egg" then [option[0], species_name.call(option[1]), option[2]]
-  when "megaStone", "setaAndMint" then option[1] ? [option[0], item_name.call(option[1])] : [option[0]]
-  else [option[0]]
+move_name = lambda { |id| id.is_a?(Integer) && id > 0 ? getConstantName(PBMoves, id) : id }
+shown_part = lambda do |part|
+  case part[0]
+  when "egg" then [part[0], species_name.call(part[1]), part[2]]
+  when "megaStone", "mint" then part[1] ? [part[0], item_name.call(part[1])] : [part[0]]
+  when "tm" then part[2] ? [part[0], item_name.call(part[1]), move_name.call(part[2])] : [part[0], item_name.call(part[1])]
+  when "item" then [part[0], item_name.call(part[1]), part[2]]
+  else [part[0]]
   end
 end
+shown = lambda { |option| option.map { |part| part.is_a?(Array) ? shown_part.call(part) : part } }
+kinds = lambda { |options| options.map { |option| option.map { |part| part[0] } } }
 settings = ZPackage.settings
 saved_rewards = settings["gymRewards"]
-saved_from = settings["megaRewardFrom"]
+stone_row = lambda do |from, upto|
+  saved_rewards.map do |row|
+    stone = row["parts"].length == 1 && row["parts"][0]["draw"] == "megaStone"
+    stone ? { "parts" => row["parts"], "from" => from, "until" => upto } : row
+  end
+end
 badges_before = $Trainer.badges.clone
 party_before = $Trainer.party
 record_before = $PokemonGlobal.z_gym_rewards
@@ -17259,7 +17280,14 @@ seta = getConst(PBItems, :TINYMUSHROOM)
 tracked = [seta]
 ZRewards.mints.each { |item| tracked.push(item) }
 ZStones.pool.each { |item| tracked.push(item) }
+ZRewards.machines.keys.sort.each { |item| tracked.push(item) }
 bag_before = tracked.map { |item| [item, $PokemonBag.pbQuantity(item)] }
+machines_before = ZRewards.machines.keys.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
+tm_moves_before = $PokemonGlobal.tm_moves
+tm_moves_saved = tm_moves_before ? tm_moves_before.clone : nil
+given_moves_before = $PokemonGlobal.given_tm_moves
+given_moves_saved = given_moves_before ? given_moves_before.clone : nil
+listed_tm = getConst(PBItems, :{tm_item})
 badges = lambda { |count| $Trainer.instance_variable_set(:@badges, Array.new(count, true)) }
 record = lambda { |upto| table = {}; (1..upto).each { |gym| table[gym] = ["check"] }; $PokemonGlobal.z_gym_rewards = table }
 paused = $PokemonGlobal.pause_random_species
@@ -17300,7 +17328,7 @@ end
 begin
   r["idle"] = [ZNuzlocke.map_idle?, ZNuzlocke.in_prison?, $game_temp.in_battle]
   r["windows"] = (0..12).map { |count| ZDraw.window(count) }
-  r["slices"] = (1..12).map { |gym| ZRewards.slice(gym) }
+  r["egg_ranges"] = (1..12).map { |gym| ZDraw.egg_range(gym) }
   $Trainer.party = []
   badges.call(2)
   record.call(1)
@@ -17309,11 +17337,12 @@ begin
   r["options_2"] = first.map { |option| shown.call(option) }
   r["labels_2"] = first.map { |option| ZRewards.label(option) }
   r["again_2"] = ZRewards.options(2) == first
-  egg = first.find { |option| option[0] == "eggPlus" }
+  egg_option = first.find { |option| option[0][0] == "egg" }
+  egg = egg_option && egg_option[0]
   if egg
     $Trainer.owned[egg[1]] = true
     other = ZRewards.egg_pick(2)
-    r["owned_2"] = [shown.call(egg), shown.call(other), $Trainer.owned[other[1]] == true]
+    r["owned_2"] = [shown_part.call(egg), shown_part.call(other), $Trainer.owned[other[1]] == true]
     $Trainer.owned.replace(owned_before.clone)
   end
   r["owned_list_2"] = ZDraw.draws.select { |s, f, t, l| $Trainer.owned[s] }.map { |s, f, t, l| species_name.call(s) }.uniq.sort
@@ -17345,7 +17374,8 @@ begin
   stone_mon.z_dead = true
   r["dead_8"] = [living.call, ZRewards.stone_candidates.map { |stone| item_name.call(stone) }]
   stone_mon.z_dead = false
-  stone = eight.find { |option| option[0] == "megaStone" }
+  stone_option = eight.find { |option| option[0][0] == "megaStone" }
+  stone = stone_option && stone_option[0]
   if stone
     r["stone_names_8"] = [PBItems.getName(stone[1])] +
                          ZStones.stones.select { |item, species, form| item == stone[1] }.map { |item, species, form| PBSpecies.getName(species) }.uniq
@@ -17356,19 +17386,28 @@ begin
     r["held_8"] = ZRewards.stone_candidates.map { |item| item_name.call(item) }
     stone_mon.setItem(0)
   end
-  settings["megaRewardFrom"] = 9
-  r["from_9"] = ZRewards.options(8).map { |option| option[0] }
-  settings["megaRewardFrom"] = saved_from
-  settings["gymRewards"] = ["setaAndMint"]
-  r["only_seta"] = ZRewards.options(8).map { |option| option[0] }
+  settings["gymRewards"] = stone_row.call(9, 12)
+  r["from_9"] = kinds.call(ZRewards.options(8))
+  settings["gymRewards"] = stone_row.call(1, 7)
+  r["until_7"] = kinds.call(ZRewards.options(8))
+  settings["gymRewards"] = saved_rewards.reverse
+  r["reversed"] = kinds.call(ZRewards.options(8))
+  settings["gymRewards"] = saved_rewards.select { |row| row["parts"].any? { |part| part["draw"] == "mint" } }
+  r["only_seta"] = kinds.call(ZRewards.options(8))
+  settings["gymRewards"] = [
+    { "parts" => [{ "item" => "NOSUCHITEM", "count" => 1 }, { "item" => "RARECANDY", "count" => 3 }], "from" => 1, "until" => 12 },
+    { "parts" => [{ "item" => "NOSUCHITEM", "count" => 1 }], "from" => 1, "until" => 12 }
+  ]
+  candy = ZRewards.options(8)
+  r["candy"] = [candy.map { |option| shown.call(option) }, candy.map { |option| ZRewards.label(option) }]
   settings["gymRewards"] = []
   said_none, asked_none, due_none = run.call([], [])
   r["none_8"] = [said_none, due_none, $PokemonGlobal.z_gym_rewards[8], ZRewards.next_gym]
   settings["gymRewards"] = saved_rewards
   record.call(7)
-  kinds = eight.map { |option| option[0] }
-  seta_at = kinds.index("setaAndMint")
-  stone_at = kinds.index("megaStone")
+  heads = eight.map { |option| option[-1][0] }
+  seta_at = heads.index("mint")
+  stone_at = heads.index("megaStone")
   mint_back = ZRewards.mints.size
   before = tracked.map { |item| $PokemonBag.pbQuantity(item) }
   said_back, asked_back, due_back = run.call([seta_at, seta_at, mint_back, stone_at || seta_at, {mint}], [false, true, true])
@@ -17378,20 +17417,61 @@ begin
   r["offer_8"] = [said_back, asked_back, due_back, shown.call($PokemonGlobal.z_gym_rewards[8]), gained]
   record.call(7)
   before = tracked.map { |item| $PokemonBag.pbQuantity(item) }
-  seta_now = ZRewards.options(8).map { |option| option[0] }.index("setaAndMint")
+  seta_now = ZRewards.options(8).map { |option| option[-1][0] }.index("mint")
   said_seta, asked_seta, due_seta = run.call([seta_now, {mint}], [])
   after = tracked.map { |item| $PokemonBag.pbQuantity(item) }
   gained = []
   tracked.each_with_index { |item, index| gained.push([item_name.call(item), after[index] - before[index]]) if after[index] != before[index] }
   r["seta_8"] = [said_seta, asked_seta, due_seta, shown.call($PokemonGlobal.z_gym_rewards[8]), gained,
                  item_name.call(ZRewards.mints[{mint}])]
+  settings["gymRewards"] = [
+    { "parts" => [{ "draw" => "tm" }], "from" => 1, "until" => 12 },
+    { "parts" => [{ "item" => "{tm_item}", "count" => 1 }], "from" => 1, "until" => 12 }
+  ]
+  candidates = ZRewards.tm_candidates
+  r["tm_pool"] = [ZRewards.machines.size, candidates.size,
+                  candidates.reject { |item| item_name.call(item) =~ /\ATM\d+\z/ }.map { |item| item_name.call(item) },
+                  candidates.select { |item| RandomizedChallenge::UNRANDOMIZABLE_TMS.include?(item) }.size,
+                  candidates.select { |item| $PokemonBag.pbQuantity(item) > 0 }.size,
+                  move_name.call(ZRewards.listed_move(listed_tm))]
+  record.call(7)
+  tm_offered = ZRewards.options(8)
+  r["tm_options"] = [tm_offered.map { |option| shown.call(option) }, tm_offered.map { |option| ZRewards.label(option) },
+                     ZRewards.options(8) == tm_offered]
+  drawn_part = tm_offered.map { |option| option[0] }.find { |part| part[0] == "tm" }
+  if drawn_part
+    drawn = drawn_part[1]
+    held_before = $PokemonBag.pbQuantity(drawn)
+    given_count = ($PokemonGlobal.given_tm_moves || []).size
+    said_tm, asked_tm, due_tm = run.call([tm_offered.index { |option| option[0][0] == "tm" }], [])
+    taught = $ItemData[drawn][ITEMMACHINE]
+    r["tm_draw"] = [shown.call($PokemonGlobal.z_gym_rewards[8]), item_name.call(drawn), held_before,
+                    $PokemonBag.pbQuantity(drawn), move_name.call(taught),
+                    move_name.call(($PokemonGlobal.tm_moves || {})[drawn]),
+                    ($PokemonGlobal.given_tm_moves || []).size > given_count &&
+                      $PokemonGlobal.given_tm_moves.include?(taught),
+                    due_tm]
+  end
+  rolled = getConst(PBMoves, :SPLASH)
+  $PokemonGlobal.tm_moves ||= {}
+  $PokemonGlobal.tm_moves[listed_tm] = rolled
+  $ItemData[listed_tm][ITEMMACHINE] = rolled
+  record.call(7)
+  listed_before = $PokemonBag.pbQuantity(listed_tm)
+  listed_at = ZRewards.options(8).index { |option| option[0][0] == "item" }
+  said_listed, asked_listed, due_listed = run.call([listed_at || 0], [])
+  r["tm_listed"] = [shown.call($PokemonGlobal.z_gym_rewards[8]), move_name.call(rolled),
+                    $PokemonBag.pbQuantity(listed_tm) - listed_before,
+                    move_name.call($ItemData[listed_tm][ITEMMACHINE]),
+                    move_name.call($PokemonGlobal.tm_moves[listed_tm]), due_listed]
+  candidates.each { |item| $PokemonBag.pbStoreItem(item) if $PokemonBag.pbQuantity(item) == 0 }
+  r["tm_none"] = [ZRewards.tm_candidates.size, kinds.call(ZRewards.options(8))]
 ensure
   kernel.send(:alias_method, :pbMessage, :z_check_message)
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
   Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
   Object.send(:private, :pbHatchAnimation)
   settings["gymRewards"] = saved_rewards
-  settings["megaRewardFrom"] = saved_from
   $Trainer.party = party_before
   $Trainer.instance_variable_set(:@badges, badges_before)
   $PokemonGlobal.z_gym_rewards = record_before
@@ -17403,27 +17483,38 @@ ensure
     $PokemonBag.pbStoreItem(item, count) if count > 0
   end
   ZAutosave.due.replace(due_before)
+  machines_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
+  tm_moves_before.replace(tm_moves_saved) if tm_moves_before
+  $PokemonGlobal.tm_moves = tm_moves_before
+  given_moves_before.replace(given_moves_saved) if given_moves_before
+  $PokemonGlobal.given_tm_moves = given_moves_before
 end
-r["restored"] = [settings["gymRewards"] == saved_rewards, settings["megaRewardFrom"] == saved_from,
+r["restored"] = [settings["gymRewards"].equal?(saved_rewards),
                  $Trainer.numbadges, $Trainer.party.equal?(party_before),
                  $PokemonGlobal.z_gym_rewards.equal?(record_before),
                  bag_before.all? { |item, count| $PokemonBag.pbQuantity(item) == count },
-                 ZAutosave.due == due_before]
+                 ZAutosave.due == due_before,
+                 machines_before.all? { |item, move| $ItemData[item][ITEMMACHINE] == move } &&
+                   $PokemonGlobal.tm_moves == tm_moves_saved && $PokemonGlobal.given_tm_moves == given_moves_saved]
 r
 """
 
 
 def rewards_source() -> str:
-    return REWARDS_SOURCE.replace("{stone_species}", REWARDS_STONE_SPECIES).replace(
-        "{mint}", str(REWARDS_MINT)
+    return (
+        REWARDS_SOURCE.replace("{stone_species}", REWARDS_STONE_SPECIES)
+        .replace("{mint}", str(REWARDS_MINT))
+        .replace("{tm_item}", REWARDS_TM[0])
     )
 
 
-def expected_slice(gym: int) -> tuple[int, int] | None:
-    windows = default_settings()["settings"]["windows"]
-    low, high = draw_window(windows, gym)
-    before = draw_window(windows, gym - 1)[1]
-    return (max(low, before + 1), high) if high > before else None
+def expected_egg_range(gym: int) -> tuple[int, int]:
+    return 0, draw_window(default_settings()["settings"]["windows"], gym)[1]
+
+
+def stone_from() -> int:
+    rows = default_settings()["settings"]["gymRewards"]
+    return next(row["from"] for row in rows if row["parts"] == [{"draw": "megaStone"}])
 
 
 def check_reward_egg(
@@ -17439,28 +17530,28 @@ def check_reward_egg(
 
 
 def check_rewards_gym_2(result: CheckResult, read: dict[str, Any]) -> None:
-    window = expected_slice(2)
-    result.expect(window is not None, f"gym 2 unlocks the slice {window}")
-    if window is None:
-        return
+    window = expected_egg_range(2)
     owned = set(read["owned_list_2"])
     options = read["options_2"]
-    kinds = [option[0] for option in options]
+    kinds = [[part[0] for part in option] for option in options]
     result.expect(
-        read["next_2"] == 2 and kinds == ["eggPlus", "setaAndMint"] and read["again_2"],
+        read["next_2"] == 2
+        and kinds == [["egg"], ["item", "mint"]]
+        and read["labels_2"] == ["Un huevo", "Mini Seta y una menta"]
+        and read["again_2"],
         f"gym 2 offers {read['labels_2']} ({kinds}), the same twice, no Mega Stone before gym "
-        f"{default_settings()['settings']['megaRewardFrom']}",
+        f"{stone_from()}",
     )
-    check_reward_egg(result, "gym 2's egg", options[0], window, owned)
+    check_reward_egg(result, "gym 2's egg", options[0][0], window, owned)
     if "owned_2" in read:
         first, other, other_owned = read["owned_2"]
         result.expect(
             other[1] != first[1] and not other_owned,
-            f"with {first[1]} owned the Egg+ draws {other[1]}, not owned",
+            f"with {first[1]} owned the egg draws {other[1]}, not owned",
         )
     said, asked, due, granted, made, after = read["offer_2"]
     result.expect(
-        granted == options[0] and made is not None and made[0] and made[1:3] == options[0][1:3],
+        granted == options[0] and made is not None and made[0] and made[1:3] == options[0][0][1:3],
         f"chosen through the menu {said[0][:2] if said else None}, confirmed {asked}: an egg of "
         f"{made[1:3] if made else None} with {made[3] if made else None} steps, recorded {granted}",
     )
@@ -17470,7 +17561,7 @@ def check_rewards_gym_2(result: CheckResult, read: dict[str, Any]) -> None:
     )
     hatched = read.get("hatch_2")
     result.expect(
-        hatched is not None and not hatched[0] and hatched[1:3] == options[0][1:3],
+        hatched is not None and not hatched[0] and hatched[1:3] == options[0][0][1:3],
         f"the egg hatches {hatched[1:3] if hatched else None}, as drawn at the choice",
     )
     result.expect(
@@ -17500,16 +17591,16 @@ def check_reward_stone_hidden(
 
 
 def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
-    settings = default_settings()["settings"]
-    window = draw_window(settings["windows"], 8)
-    result.expect(expected_slice(8) is None, "gym 8 unlocks nothing: its egg is a normal egg")
+    window = expected_egg_range(8)
     options = read["options_8"]
-    kinds = [option[0] for option in options]
+    kinds = [[part[0] for part in option] for option in options]
     result.expect(
-        kinds == ["egg", "megaStone", "setaAndMint"] and read["again_8"],
+        kinds == [["egg"], ["megaStone"], ["item", "mint"]]
+        and read["labels_8"] == ["Un huevo", "Una megapiedra", "Mini Seta y una menta"]
+        and read["again_8"],
         f"gym 8 offers {read['labels_8']} ({kinds}), the same twice",
     )
-    check_reward_egg(result, "gym 8's egg", options[0], window, set(read["owned_list_2"]))
+    check_reward_egg(result, "gym 8's egg", options[0][0], window, set(read["owned_list_2"]))
     stones = dict(read["stone_species"])
     pool = expected_stone_pool()
     living = read["living_8"]
@@ -17517,8 +17608,8 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
     result.expect(
         bool(candidates)
         and all(stone in pool and stones[stone] in living for stone in candidates)
-        and options[1][1] in candidates,
-        f"the Mega Stone {options[1][1]} drawn from {candidates}, each in the pool for a living "
+        and options[1][0][1] in candidates,
+        f"the Mega Stone {options[1][0][1]} drawn from {candidates}, each in the pool for a living "
         f"species {living}",
     )
     dead_living, dead_candidates = read["dead_8"]
@@ -17527,18 +17618,31 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
         and all(stones[stone] != REWARDS_STONE_SPECIES for stone in dead_candidates),
         f"with the {REWARDS_STONE_SPECIES} dead, no stone for it: {dead_candidates}",
     )
-    stone = options[1][1]
+    stone = options[1][0][1]
     for key, where in (("in_bag_8", "in the bag"), ("held_8", "held")):
         result.expect(
             stone not in read.get(key, [stone]), f"{stone} {where}: not offered {read.get(key)}"
         )
     result.expect(
-        read["from_9"] == ["egg", "setaAndMint"],
-        f"megaRewardFrom 9: gym 8 offers {read['from_9']}",
+        read["from_9"] == [["egg"], ["item", "mint"]],
+        f"the Mega Stone from gym 9: gym 8 offers {read['from_9']}",
     )
     result.expect(
-        read["only_seta"] == ["setaAndMint"],
-        f"gymRewards only setaAndMint: {read['only_seta']}",
+        read["until_7"] == [["egg"], ["item", "mint"]],
+        f"the Mega Stone until gym 7: gym 8 offers {read['until_7']}",
+    )
+    result.expect(
+        read["reversed"] == [["item", "mint"], ["megaStone"], ["egg"]],
+        f"the list reversed: gym 8 offers in its order {read['reversed']}",
+    )
+    result.expect(
+        read["only_seta"] == [["item", "mint"]],
+        f"gymRewards only the Mini Seta and mint: {read['only_seta']}",
+    )
+    candy, candy_labels = read["candy"]
+    result.expect(
+        candy == [[["item", "RARECANDY", 3]]] and candy_labels == ["Caramelo Raro ×3"],
+        f"an unknown item skipped, a bundle of it alone not offered: {candy} {candy_labels}",
     )
     said, due, granted, after = read["none_8"]
     result.expect(
@@ -17554,7 +17658,7 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
     check_reward_stone_hidden(result, read, said, asked)
     said, asked, due, granted, gained, mint = read["seta_8"]
     result.expect(
-        granted == ["setaAndMint", mint]
+        granted == [["item", "TINYMUSHROOM", 1], ["mint", mint]]
         and sorted(gained) == sorted([["TINYMUSHROOM", 1], [mint, 1]])
         and due == ["reward"],
         f"the Mini Seta and {mint}: recorded {granted}, bag {gained}, due {due}",
@@ -17563,6 +17667,60 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
     result.expect(
         len(menus) == 2 and len(menus[1]) == len(MINTS) + 1,
         f"the mint menu lists {len(menus[1]) - 1 if len(menus) > 1 else None} mints and Volver",
+    )
+
+
+def check_rewards_tm(result: CheckResult, read: dict[str, Any]) -> None:
+    item, listed, label = REWARDS_TM
+    machines, candidates, not_tms, unrandomizable, held, listed_read = read["tm_pool"]
+    result.expect(
+        machines > 0
+        and 0 < candidates <= machines
+        and not not_tms
+        and not unrandomizable
+        and not held,
+        f"{candidates} of the {machines} TMs listed in items.dat drawable: none an HM or other "
+        f"{not_tms}, none unrandomizable ({unrandomizable}), none held ({held})",
+    )
+    result.expect(listed_read == listed, f"{item} lists {listed_read} in items.dat")
+    options, labels, again = read["tm_options"]
+    kinds = [[part[0] for part in option] for option in options]
+    result.expect(
+        kinds == [["tm"], ["item"]] and labels == ["Una MT", label] and again,
+        f"a tm draw and {item}: offered {labels} ({kinds}), the same twice",
+    )
+    drawn = read.get("tm_draw")
+    if drawn is None:
+        result.expect(False, "no TM drawn")
+        return
+    granted, name, held_before, held_after, taught, stored, given, due = drawn
+    result.expect(
+        granted == [["tm", name, taught]]
+        and name == options[0][0][1]
+        and held_before == 0
+        and held_after == 1
+        and due == ["reward"],
+        f"the tm draw gives {name}, held {held_before} before and {held_after} after: recorded "
+        f"{granted}, due {due}",
+    )
+    result.expect(
+        isinstance(taught, str) and taught == stored and given,
+        f"{name} teaches {taught} through teach_machine: in tm_moves {stored}, among the given "
+        f"TM moves {given}",
+    )
+    granted, rolled, gained, machine, stored, due = read["tm_listed"]
+    result.expect(
+        granted == [["item", item, 1]] and gained == 1 and due == ["reward"],
+        f"{item} chosen: recorded {granted}, bag +{gained}, due {due}",
+    )
+    result.expect(
+        rolled == REWARDS_TM_ROLLED and machine == listed and stored == listed,
+        f"{item} rolled to {rolled} before, teaches {machine} once given, tm_moves {stored}",
+    )
+    left, kinds_none = read["tm_none"]
+    result.expect(
+        left == 0 and kinds_none == [["item"]],
+        f"every TM in the bag: {left} candidates, the tm draw not offered {kinds_none}",
     )
 
 
@@ -17580,17 +17738,19 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
         windows == [draw_window(settings["windows"], count) for count in range(13)],
         "the windows read in game are the settings'",
     )
-    slices = [tuple(entry) if entry else None for entry in read["slices"]]
+    ranges = [tuple(entry) for entry in read["egg_ranges"]]
     result.expect(
-        slices == [expected_slice(gym) for gym in range(1, 13)],
-        f"each gym's new slice: {slices}",
+        ranges == [expected_egg_range(gym) for gym in range(1, 13)],
+        f"each gym's egg range, 0 to its window's highest: {ranges}",
     )
     check_rewards_gym_2(result, read)
     check_rewards_gym_8(result, read)
+    check_rewards_tm(result, read)
     restored = read["restored"]
     result.expect(
-        restored == [True, True, badges_before, True, True, True, True],
-        f"settings, badges ({restored[2]}), party, record, bag and due put back: {restored}",
+        restored == [True, badges_before, True, True, True, True, True],
+        f"settings, badges ({restored[1]}), party, record, bag, due and TM moves put back: "
+        f"{restored}",
     )
 
 
@@ -17730,7 +17890,7 @@ begin
   size = $Trainer.party.size
   ZShinies.map_update
   bonus = $Trainer.party.size > size ? $Trainer.party.last : nil
-  window = ZDraw.window(ZDraw.badges)
+  window = ZDraw.egg_range(ZDraw.badges)
   r["window"] = window
   r["bonus"] = [said.dup, asked.dup, state.call,
                 bonus ? [bonus.isEgg?, species_name.call(bonus.species), bonus.form, bonus.obtainText,
@@ -17960,7 +18120,8 @@ def check_shiny_hatches(
     low, high = read["window"]
     pool = expected_forms(low, high, True)
     result.expect(
-        bonus is not None
+        low == 0
+        and bonus is not None
         and bonus[0] is True
         and (bonus[1], bonus[2]) in pool
         and bonus[4] is False

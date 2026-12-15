@@ -18,6 +18,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY pkmn/site/shared/showdown.ts config/enbraile.ts
 COPY pkmn/showdown/server/custom-formats.ts config/custom-formats.ts
 COPY pkmn/showdown/server/config.js config/config.js
+COPY pkmn/showdown/server/formats.mjs config/enbraile-formats.mjs
 RUN node build
 
 FROM node:24-slim AS server

@@ -88,7 +88,7 @@ export function SeriesPage() {
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
         <Trainers series={series} onChanged={reload} />
       </main>
-      <SettingsView held={series.settings} />
+      <SettingsView held={series.settings} rewardItems={series.rewardItems} />
       <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />
     </>
   );

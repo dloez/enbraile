@@ -79,6 +79,16 @@ Without it, the server sees every player at the address of the Pangolin connecto
 1. In `showdown.yaml`, set `SHOWDOWN_PROXY_IPS` to the cluster's pod network, as a CIDR (comma-separated for several), and push. On `tom` it is `10.244.0.0/16`, unchanged by the move from Funnel to `casper`.
 2. Signed in on the site's admin account, run `/whois <a player>` in the client: it shows the player's public IP. Only the admin account has the global rank, so a player account, the owner's own included, sees no IP in `/whois`.
 
+### 9. Roll out the series' own formats (2026-12-15)
+
+The server image that loads every series' formats from the site ([Series Formats](../explanation/showdown.md#series-formats)) and the site that serves them, with its migration `0026_series-showdown.sql`, go live together, once: from then on a new series or a change to a series' format needs no Showdown deploy.
+
+1. Pick a moment with no league or cup battle running (the site's `showdown/admin/rooms` lists none with `"league": true`). A battle started under the old presets' room ids reports a finish the new site cannot place, and an old server cannot read the new site's room ids.
+2. Merge the change. The "showdown image" workflow builds the server image and the API's own image is built as [How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md) says; roll out both. The site's API applies the migration at start. No variable or secret is new: the server fetches with `SHOWDOWN_LOGIN_SERVER` and `SHOWDOWN_SECRET`, and the site asks it with `SHOWDOWN_SERVER_URL` and `SHOWDOWN_SECRET`, all already set.
+3. If the server started before the site's new API was up, it holds no series formats and asks again every 30 s; to load them at once, `site_write` `POST showdown/admin/formats/reload` through the `pkmn-site` MCP.
+
+Check: the same reload answers `{"reloaded":true,"formats":[…]}` naming "[Gen 9] Serie 1 Liga" among them, and the server's log reads "Showdown formats: <n> from the site" at its start. On `showdown.enbraile.vip` the format list's Enbraile section lists each series' "Liga", "Liga abierta" and "Amistoso", and "[Gen 9] League Custom Game" is gone.
+
 ## Verification
 
 The checks on `server.showdown.enbraile.vip` wait for step 5, and those on `showdown.enbraile.vip` for step 6; until a name's blueprint entry exists it answers `404` from `casper`.
@@ -91,13 +101,15 @@ The checks on `server.showdown.enbraile.vip` wait for step 5, and those on `show
 - `curl -s https://server.showdown.enbraile.vip/enbraile/users` prints `{"error":"Only the site may ask this."}`, and with `-H "Authorization: Bearer $(cat /tmp/showdown-secret)"`, or the secret from 1Password, the connected users. Through the `pkmn-site` MCP, `site_get` of `showdown/admin/users` gives the same list: the site reaches the server.
 - `curl -s https://showdown.enbraile.vip/replays/none` prints the site's `{"error":…}` answer for a signed-out reader, not the client's page: the replay proxy reaches the site.
 - Signed in on `pkmn.enbraile.vip`, open `showdown.enbraile.vip`. The top right shows your site name, and on the site's admin account `/whois <you>` answers "Global Administrator (~)".
-- A second player does the same, and the two finish a "[Gen 9] League Custom Game" challenge.
+- A second player does the same, and the two finish a "[Gen 9] Serie 1 Liga" challenge, under Enbraile in the format list, which lists three formats per series.
 - On a league game whose sixes are in, each player presses Play on Showdown on the match page, and the battle starts with no challenge, each side's Pokémon those of its six.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
+| The format list has no series formats, and the pod's log reads "Showdown formats: …; keeping the formats held" | The server could not reach the site's `formats` route, or the secrets differ: it asks again every 30 s; once the site answers, `POST showdown/admin/formats/reload` loads them at once. |
+| A series' save logs "Showdown formats: the server answered 502, …" in the site's API | The new list did not load on the server, which kept the one before; the error names the rule or format. |
 | The client stays on "Loading..." or keeps trying to connect | `SHOWDOWN_SERVER_HOST` is not `server.showdown.enbraile.vip`, the server pod is down, or its blueprint entry is missing: check `curl` on `https://server.showdown.enbraile.vip/`, then set the variable and rebuild the client (`gh workflow run pkmn-showdown-web.yml`). |
 | Every name answers "Your verification signature was invalid." | The server's `login-public-key` is not the pair of the site's `SHOWDOWN_LOGIN_KEY`: redo step 1 and step 2, then restart the pod and the site's API. |
 | A ready league game's battle never starts, and the pod's log reads "League game for <id>: the site answered 401" | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: set both to one value, restart the pod and the site's API. |
@@ -106,5 +118,5 @@ The checks on `server.showdown.enbraile.vip` wait for step 5, and those on `show
 | Upload and share replay pops up "This server's request IP … is not a registered server." | The server's `site-secret` is not the site's `SHOWDOWN_SECRET`, or the site has none: the site trusts an upload only with that secret as its `servertoken` ([Free Replays](../explanation/showdown.md#free-replays)). |
 | `showdown/admin/…` answers 503 naming `SHOWDOWN_SERVER_URL`, or 502 "The Showdown server did not answer" | Step 7's variable is unset or wrong, or the site's API was not restarted after it. A 401 from the server inside the answer means the two `SHOWDOWN_SECRET`s differ. |
 | The pod is stuck pulling its image | The `enbraile-showdown` or `enbraile-showdown-web` package is not public (steps 4 and 6). |
-| Sprites and sounds answer `502`, and `kubectl -n showdown logs deploy/showdown-web` names the bucket's host | `SHOWDOWN_ASSETS_URL` is wrong, or the pod cannot resolve or reach the bucket. |
+| Sprites and sounds answer `502`, and the client pod's log names the bucket's host | `SHOWDOWN_ASSETS_URL` is wrong, or the pod cannot resolve or reach the bucket. |
 | `action.php` and replays answer `502` while the page loads | `SITE_API_URL` is wrong or not fully qualified, or pkmn's API is down. |
