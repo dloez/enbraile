@@ -849,6 +849,11 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[]
   { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
   { player: "Blue", minutesAgo: 40, event: { kind: "wipe", data: { map: "Ciudad Luminalia", party: ["Pelipper", "Dewgong", "Luxio"] } } },
   { player: "Blue", minutesAgo: 30, event: { kind: "revive", data: { action: "seed-revive-blue", species: "Dewgong", nickname: "Foca", level: 25 } } },
+  { player: "Red", minutesAgo: 25, event: { kind: "arma", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Red", minutesAgo: 20, event: { kind: "league", data: { fight: 1, block: 1, won: true, map: "El Arma Definitiva" } } },
+  { player: "Red", minutesAgo: 16, event: { kind: "league", data: { fight: 2, block: 1, won: false, map: "El Arma Definitiva" } } },
+  { player: "Red", minutesAgo: 15, event: { kind: "blackout", data: { where: "El Arma Definitiva", party: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], league: true } } },
+  { player: "Red", minutesAgo: 10, event: { kind: "credits", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
   { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
@@ -908,7 +913,7 @@ async function seedTheFeed(): Promise<string | null> {
         })
         .run();
   });
-  return `${events.length} events of every kind, a trainer beaten among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, and the credits among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive applied, queued by ${admin.name}`;
 }
 
 async function main() {

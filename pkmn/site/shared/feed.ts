@@ -6,7 +6,9 @@ export type FeedKind = (typeof FEED_KINDS)[number];
 
 export const TRAINER_KIND = "trainer";
 
-export const EVENT_KINDS = [...FEED_KINDS, TRAINER_KIND] as const;
+export const RUN_KINDS = [TRAINER_KIND, "arma", "league", "credits"] as const;
+
+export const EVENT_KINDS = [...FEED_KINDS, ...RUN_KINDS] as const;
 
 export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as const;
 
@@ -30,7 +32,7 @@ export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.arra
 
 export const megaData = z.object({ stone: text, species: text, owned: z.boolean(), map: text });
 
-export const blackoutData = z.object({ where: text, party: z.array(text).max(6) });
+export const blackoutData = z.object({ where: text, party: z.array(text).max(6), league: z.literal(true).optional() });
 
 export const wipeData = z.object({ map: text, party: z.array(text).max(6) });
 
@@ -51,7 +53,19 @@ export type FeedEvent = z.infer<typeof feedEvent>;
 
 export const trainerData = z.object({ type: z.string().regex(/^[A-Za-z0-9_]{1,40}$/), name: text, party: z.int().min(0), map: text });
 
-export const seriesEventOf = z.discriminatedUnion("kind", [...feedEvent.options, z.object({ kind: z.literal(TRAINER_KIND), data: trainerData })]);
+export const armaData = z.object({ team: z.array(text).max(6) });
+
+export const leagueData = z.object({ fight: z.int().min(1).max(8), block: z.union([z.literal(1), z.literal(2)]), won: z.boolean(), map: text });
+
+export const creditsData = z.object({ team: z.array(text).max(6) });
+
+export const seriesEventOf = z.discriminatedUnion("kind", [
+  ...feedEvent.options,
+  z.object({ kind: z.literal(TRAINER_KIND), data: trainerData }),
+  z.object({ kind: z.literal("arma"), data: armaData }),
+  z.object({ kind: z.literal("league"), data: leagueData }),
+  z.object({ kind: z.literal("credits"), data: creditsData }),
+]);
 
 export type SeriesEventOf = z.infer<typeof seriesEventOf>;
 

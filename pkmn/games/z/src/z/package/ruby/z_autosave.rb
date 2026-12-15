@@ -12,6 +12,8 @@ module ZAutosave
   MEGA = "mega stone"
   WIPE = "wipe"
   ADMIN = "admin action"
+  LEAGUE_ENTERED = "league entered"
+  CREDITS = "credits"
   WON = 1
   LOST = 2
   CAUGHT = 4

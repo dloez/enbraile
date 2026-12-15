@@ -17,6 +17,12 @@ module ZSync
   OUTDATED_SECONDS = 300
   OUTDATED_NOTICE = "El sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
                     "Reinicia el juego para actualizarlo: lo que juegues hasta entonces se enviará después."
+  LEAGUE_FIGHTS = %w(ALTOMANDOF1 ALTOMANDOF2 ALTOMANDOF3 ALTOMANDOF4 MALVOFINAL ALCAFINAL1 ALCAFINAL2 ALCAFINAL3)
+  FIRST_BLOCK = 5
+  GUARD_MAP = 486
+  GUARD_EVENT = 6
+  LEAGUE_MAP = 488
+  GAME_BEATEN = 800
   CREATE_NO_WINDOW = 0x08000000
   WAIT_TIMEOUT = 258
   HMAC_FLAG = 8
@@ -242,8 +248,54 @@ try {
                   "owned" => owned, "map" => map_name)
   end
 
-  def self.blackout
-    event("blackout", "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
+  def self.blackout(league = false)
+    data = { "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) } }
+    data["league"] = true if league
+    event("blackout", data)
+  end
+
+  def self.league_fight(battle)
+    return nil unless battle.opponent
+    opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
+    opponents.compact.each do |trainer|
+      type = trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer ? trainer.z_sync_trainer[0] : nil
+      index = LEAGUE_FIGHTS.index(type)
+      return index + 1 if index
+    end
+    nil
+  end
+
+  def self.league(fight, won)
+    event("league", "fight" => fight, "block" => fight <= FIRST_BLOCK ? 1 : 2, "won" => won, "map" => map_name)
+  end
+
+  def self.battled(battle, decision)
+    fight = on? ? league_fight(battle) : nil
+    league(fight, decision == ZAutosave::WON) if fight && (decision == ZAutosave::WON || decision == ZAutosave::LOST)
+    blackout(!fight.nil?) if decision == ZAutosave::LOST && on?
+    beaten(battle) if decision == ZAutosave::WON && battle.opponent
+  rescue Exception => error
+    ZPackage.log_exception("sync battle end", error)
+  end
+
+  def self.entered_league
+    ZAutosave.event(ZAutosave::LEAGUE_ENTERED)
+    event("arma", "team" => living_team.map { |pokemon| species_name(pokemon) })
+  rescue Exception => error
+    ZPackage.log_exception("sync league entered", error)
+  end
+
+  def self.transferred(map, event_id, moved)
+    entered_league if moved && map == GUARD_MAP && event_id == GUARD_EVENT && $game_temp.player_new_map_id == LEAGUE_MAP
+  rescue Exception => error
+    ZPackage.log_exception("sync transfer", error)
+  end
+
+  def self.game_beaten
+    ZAutosave.event(ZAutosave::CREDITS)
+    event("credits", "team" => living_team.map { |pokemon| species_name(pokemon) })
+  rescue Exception => error
+    ZPackage.log_exception("sync credits", error)
   end
 
   def self.trainer_loaded(trainer, trainerid, name, partyid)
@@ -813,9 +865,26 @@ try {
       alias_method :z_sync_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)
         decision = ZSync.battling(self) { z_sync_start_battle(canlose) }
-        ZSync.blackout if decision == ZAutosave::LOST && ZSync.on?
-        ZSync.beaten(self) if decision == ZAutosave::WON && opponent
+        ZSync.battled(self, decision)
         decision
+      end
+    end
+    Interpreter.class_eval do
+      alias_method :z_sync_command_201, :command_201
+      def command_201
+        index = @index
+        result = z_sync_command_201
+        ZSync.transferred(@map_id, @event_id, @index == index + 1)
+        result
+      end
+    end
+    Game_Switches.class_eval do
+      alias_method :z_sync_set, :[]=
+      def []=(switch_id, value)
+        beaten = switch_id == ZSync::GAME_BEATEN && value && !self[switch_id]
+        result = z_sync_set(switch_id, value)
+        ZSync.game_beaten if beaten
+        result
       end
     end
     Object.class_eval do

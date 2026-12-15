@@ -18910,6 +18910,188 @@ def check_package_update(session: Session, result: CheckResult) -> None:
         )
 
 
+FINALE_WON = ("ALTOMANDOF1", "Tornasola", 0, 1, 1)
+FINALE_LOST = ("ALCAFINAL3", "Alca", 0, 8, 2)
+FINALE_OTHER = ("CRISANTO2", "Crisanto", 1)
+FINALE_GUARD = (486, 6)
+FINALE_DOOR = (486, 10)
+FINALE_BEATEN = 800
+
+FINALE_SETUP_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+scene = PokeBattle_DebugSceneNoGraphics.new
+switches = $game_switches.instance_variable_get(:@data)
+$z_check_finale = {
+  "trainers" => ($PokemonGlobal.z_draw_trainers || {}).dup,
+  "beaten" => switches[%d],
+  "held" => lambda { ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] } },
+  "fight" => lambda do |type, name, party, outcome|
+    pause_random_species
+    begin
+      own = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 7)
+    ensure
+      paused ? pause_random_species : resume_random_species
+    end
+    loaded = pbLoadTrainer(getConst(PBTrainers, type), name, party)
+    made = PokeBattle_Battle.new(scene, [own], loaded[2], $Trainer, loaded[0])
+    PokeBattle_Battle.send(:alias_method, :z_check_finale_battle, :z_autosave_start_battle)
+    PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = outcome }
+    before = ZSync.pending.size
+    begin
+      decision = made.pbStartBattle(false)
+    ensure
+      PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_finale_battle)
+    end
+    [decision, ZAutosave.due.dup, $z_check_finale["held"].call[before..-1]]
+  end,
+  "transfer" => lambda do |map, event|
+    list = load_data(sprintf("Data/Map%%03d.rxdata", map)).events[event].pages.find { |page| page.list.any? { |command| command.code == 201 } }.list
+    index = list.index { |command| command.code == 201 }
+    interpreter = Interpreter.new
+    interpreter.setup(list, event, map)
+    interpreter.instance_variable_set(:@index, index)
+    interpreter.instance_variable_set(:@parameters, list[index].parameters)
+    before = ZSync.pending.size
+    interpreter.send(:command_201)
+    moved = [$game_temp.player_new_map_id, interpreter.instance_variable_get(:@index) == index + 1]
+    $game_temp.player_transferring = false
+    [moved, ZAutosave.due.dup, $z_check_finale["held"].call[before..-1]]
+  end,
+  "beat_game" => lambda do
+    before = ZSync.pending.size
+    switches[%d] = false
+    $game_switches[%d] = true
+    $game_switches[%d] = true
+    [$game_switches[%d], ZAutosave.due.dup, $z_check_finale["held"].call[before..-1]]
+  end
+}
+[$game_map.map_id, $z_check_finale["beaten"]]
+"""
+
+FINALE_CLEANUP_SOURCE = """
+state = $z_check_finale
+if state
+  $game_switches.instance_variable_get(:@data)[%d] = state["beaten"]
+  $PokemonGlobal.z_draw_trainers = state["trainers"]
+end
+$z_check_finale = nil
+$game_temp.player_transferring = false
+ZSync.client = nil
+ZAutosave.due.clear
+ZSync.drop_pending
+pbSave
+[$game_switches[%d], $Trainer.party.size]
+"""
+
+
+def check_finale(session: Session, result: CheckResult) -> None:
+    status = check_sync_ready(session, result)
+    sent: list[list[Any]] = []
+    try:
+        map_id, beaten = eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
+        result.see(f"on map {map_id}, the game beaten switch S{FINALE_BEATEN} at {beaten}")
+        started = time.time()
+        since = len(log_lines(session, "package sync upload "))
+        won_type, won_name, won_party, won_fight, won_block = FINALE_WON
+        decision, due, held = eval_json(
+            session,
+            f'$z_check_finale["fight"].call("{won_type}", "{won_name}", {won_party}, 1)',
+        )
+        result.expect(
+            decision == 1
+            and "trainer beaten" in due
+            and [event[1] for event in held] == ["league", "trainer"]
+            and {k: v for k, v in held[0][3].items() if k != "map"}
+            == {"fight": won_fight, "block": won_block, "won": True}
+            and bool(held[0][3].get("map"))
+            and held[1][3].get("type") == won_type,
+            f"{won_name} ({won_type}) won: autosave due {due}, held {[e[1:] for e in held]}",
+        )
+        sent += held
+        lost_type, lost_name, lost_party, lost_fight, lost_block = FINALE_LOST
+        decision, due, held = eval_json(
+            session,
+            f'$z_check_finale["fight"].call("{lost_type}", "{lost_name}", {lost_party}, 2)',
+        )
+        result.expect(
+            decision == 2
+            and "blackout" in due
+            and [event[1] for event in held] == ["league", "blackout"]
+            and {k: v for k, v in held[0][3].items() if k != "map"}
+            == {"fight": lost_fight, "block": lost_block, "won": False}
+            and held[1][3].get("league") is True,
+            f"{lost_name} ({lost_type}) lost: autosave due {due}, held {[e[1:] for e in held]}",
+        )
+        sent += held
+        other_type, other_name, other_party = FINALE_OTHER
+        decision, due, held = eval_json(
+            session,
+            f'$z_check_finale["fight"].call("{other_type}", "{other_name}", {other_party}, 2)',
+        )
+        result.expect(
+            decision == 2
+            and [event[1] for event in held] == ["blackout"]
+            and "league" not in held[0][3],
+            f"{other_name} ({other_type}), outside the League, lost: held {[e[1:] for e in held]}",
+        )
+        sent += held
+        moved, due, held = eval_json(
+            session, f'$z_check_finale["transfer"].call({FINALE_DOOR[0]}, {FINALE_DOOR[1]})'
+        )
+        result.expect(
+            moved == [488, True] and not held,
+            f"map {FINALE_DOOR[0]} event {FINALE_DOOR[1]}'s door to map 488 (after S805):"
+            f" moved {moved}, held {held}",
+        )
+        moved, due, held = eval_json(
+            session, f'$z_check_finale["transfer"].call({FINALE_GUARD[0]}, {FINALE_GUARD[1]})'
+        )
+        result.expect(
+            moved == [488, True]
+            and "league entered" in due
+            and [event[1] for event in held] == ["arma"]
+            and bool(held[0][3].get("team")),
+            f"the guard's Sí (map {FINALE_GUARD[0]} event {FINALE_GUARD[1]}) into map 488:"
+            f" autosave due {due}, held {[e[1:] for e in held]}",
+        )
+        sent += held
+        switch, due, held = eval_json(session, '$z_check_finale["beat_game"].call')
+        result.expect(
+            switch is True
+            and "credits" in due
+            and [event[1] for event in held] == ["credits"]
+            and bool(held[0][3].get("team")),
+            f"S{FINALE_BEATEN} set on, then on again: autosave due {due}, held"
+            f" {[e[1:] for e in held]}",
+        )
+        sent += held
+        done = wait_for_sync(
+            session,
+            lambda s: (
+                s["uploads"] > status["uploads"]
+                and not s["outbox"]
+                and not s["busy"]
+                and not s["due"]
+            ),
+            SYNC_WAIT_SECONDS,
+        )
+        result.expect(
+            done["uploads"] > status["uploads"] and not done["outbox"],
+            f"uploaded after the autosave, answered {done['answer']}, outbox {done['outbox']}",
+        )
+        check_sync_stored(result, sent, "online", started)
+        result.see(f"upload lines: {sync_upload_lines(session, since)}")
+    finally:
+        switch, party = eval_json(session, FINALE_CLEANUP_SOURCE % (FINALE_BEATEN, FINALE_BEATEN))
+        for row in site_events([event[0] for event in sent]).values():
+            site_write("delete from series_event where id = ?", row["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"S{FINALE_BEATEN} back at {switch}, the drawn trainers, the site's"
+            f" {len(sent)} events and {PLAYER_FILE} put back and saved again (party {party})"
+        )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -18944,6 +19126,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "admin-revive": check_admin_revive,
     "outdated-package": check_outdated_package,
     "package-update": check_package_update,
+    "finale": check_finale,
 }
 
 
