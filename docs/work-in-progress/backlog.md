@@ -4,6 +4,14 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 ## Questions
 
+### pkmn/site: should a hidden test series' player see its feed on `/`?
+
+As built on 2026-12-15, a hidden series never makes `/` show the feed, so while no visible series reports events its own player is sent to the running series and sees the test series' events only on its own page. The alternative shows the feed on `/` to a hidden series' players.
+
+### pkmn/site: confirm the game card's wording
+
+The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on `/admin/games` and labelled the base build "Versión base", beside the release box's "Versión" holding the same value. Keep, or reword?
+
 ### dj/bot: should disconnecting the bot by hand end the session?
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
@@ -17,6 +25,24 @@ The package draws a trainer's team from the seed, the trainer and the badge coun
 The package keys one capture per map by map id, as the wild tables are keyed ([Package Design → One Capture per Map](../pkmn/games/z/explanation/package-design.md#one-capture-per-map)), so maps that share a name are separate maps: 34 of the 89 names with wild encounters span several maps (Ruta 25 eight, Bosque Errante ten, Pantano Profano three). Añil's Challenge Modes linked the maps of one place so that they shared one capture ([Nuzlocke](../pkmn/games/anil/reference/nuzlocke.md), "Maps sharing an encounter"), and series 1 played that way. Open: keep one capture per map id, group by the map's name, or keep a hand-made list of linked maps. Owner doc: Package Design. Raised by the one-capture-per-map entry, 2026-12-11.
 
 ## Tasks
+
+### pkmn/site: finish moving a game's package into its one zip
+
+In progress on 2026-12-15 on the branch `one-game-zip` (worktree `.claude/worktrees/one-game-zip`, uncommitted when this was written). The owner settled that day that a game has one upload, its zip, built and tested locally by `z release` with the package and its `z_release.json` inside; no admin can put a package on the site any other way, and how the site stores the files after the upload is its own choice. If the branch is still there, finish it: integrate it after its gates and a validator pass, deploy, then upload the new zip from `uv run z release` to production's Pokémon Z at `/admin/games` and check its release box and a player's download.
+
+**Touches:** `pkmn/games/z/src/z/install/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/games/z/`
+
+### pkmn/site: keep the header's search and flag from covering its links
+
+Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.
+
+**Touches:** `pkmn/site/src/components/site-nav.tsx`, `docs/pkmn/site/reference/design-system.md`
+
+### pkmn/site: read Pokémon Z's item icons from its zip
+
+Production's Pokémon Z, uploaded on 2026-12-15, reads 935 items on maps but no item icons (`itemIcons` null on its card; Añil's reads 893). Find why the icon read (`refreshItemIcons`, `api/_lib/item-icons.ts`) finds nothing in Z's zip and fix it or record why Z has none.
+
+**Touches:** `pkmn/site/api/_lib/item-icons.ts`, `docs/pkmn/site/`
 
 ### pkmn/site: give each game its own cartridge
 
