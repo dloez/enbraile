@@ -39,7 +39,7 @@ export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: s
   const caps = new Map<string, (number | null)[]>();
   for (const id of new Set(seriesIds)) {
     const held = await heldOf(id);
-    if (held) caps.set(id, held.settings.levelCaps);
+    if (held && held.settings.learnableMoves === "cap") caps.set(id, held.settings.levelCaps);
   }
   return (seriesId, badges) => {
     const held = caps.get(seriesId);

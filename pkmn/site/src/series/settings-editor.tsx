@@ -4,6 +4,7 @@ import { GameItemIcon } from "@/components/pc/bag";
 import { buttonVariants } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SelectField } from "@/components/select-field";
 import { Switch } from "@/components/ui/switch";
 import { GameIconsProvider } from "@/lib/item-icons";
 import { OddsField, RISES, type RiseKind, reachOf, riseFor, ShinyEstimate, ShinyLadder } from "@/series/shiny-odds";
@@ -73,6 +74,7 @@ const t = messages({
       strongFrom: "A Pokémon is strong from this base stat total",
       strongPerTeam: "Strong Pokémon per team, at most",
       follow: "Each cap is the gym leader's highest level",
+      learnableMoves: "Level-up moves the site shows and teams may use",
       capsByGym: "Highest level before each gym",
       badges: "Badges",
       lowest: "Lowest",
@@ -176,6 +178,7 @@ const t = messages({
       strongFrom: "Un Pokémon es fuerte desde este total de estadísticas base",
       strongPerTeam: "Pokémon fuertes por equipo, como mucho",
       follow: "Cada límite es el nivel más alto del líder",
+      learnableMoves: "Movimientos por nivel que muestra la web y pueden usar los equipos",
       capsByGym: "Nivel máximo antes de cada gimnasio",
       badges: "Medallas",
       lowest: "Mínimo",
@@ -257,6 +260,7 @@ type Part =
   | { chips: SettingKey; mark: "on" | "off" }
   | { caps: SettingKey }
   | { follow: SettingKey }
+  | { pick: SettingKey }
   | { windows: SettingKey }
   | { trainers: SettingKey }
   | { rewards: SettingKey }
@@ -303,6 +307,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
         rows: [
           { label: w.follow, parts: [{ follow: "levelCaps" }] },
           { label: w.capsByGym, block: true, parts: [{ caps: "levelCaps" }] },
+          { label: w.learnableMoves, parts: [{ pick: "learnableMoves" }] },
         ],
       },
     ],
@@ -402,7 +407,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
 
 function keysOf(row: Part[]): SettingKey[] {
   return row.flatMap((part) => {
-    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : null;
+    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
     return key ? [key] : [];
   });
 }
@@ -420,6 +425,7 @@ function brief(key: SettingKey, value: SeriesSettings[SettingKey], of: SeriesSet
   const meta: SettingMeta = SETTING_META[key];
   if (meta.kind === "number") return "odds" in meta && meta.odds ? settingText.inScale(value as number) : figure(value as number);
   if (meta.kind === "check") return value ? t.on : t.off;
+  if (meta.kind === "choice") return settingText.options[value as keyof typeof settingText.options] ?? String(value);
   return t.changed;
 }
 
@@ -867,6 +873,19 @@ function PartView({ part, draft, locked, items, set }: { part: Part; draft: Seri
   if ("toggle" in part)
     return <Switch aria-label={settingText.labels[part.toggle]} checked={draft[part.toggle] as boolean} onCheckedChange={(on) => set(part.toggle, on as never)} className="flex-none data-checked:bg-green" />;
   if ("chips" in part) return <Chips settingKey={part.chips} mark={part.mark} value={draft[part.chips] as string[]} onChange={(next) => set(part.chips, next as never)} />;
+  if ("pick" in part) {
+    const meta = SETTING_META[part.pick] as SettingMeta;
+    if (meta.kind !== "choice") return null;
+    return (
+      <SelectField
+        label={settingText.labels[part.pick]}
+        value={draft[part.pick] as string}
+        onChange={(next) => set(part.pick, next as never)}
+        options={meta.options.map((option) => ({ value: option, label: settingText.options[option as keyof typeof settingText.options] ?? option }))}
+        className="min-h-10 w-64 max-w-full justify-between"
+      />
+    );
+  }
   if ("follow" in part) {
     const caps = draft[part.follow] as (number | null)[];
     return (

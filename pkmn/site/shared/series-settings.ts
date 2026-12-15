@@ -53,16 +53,22 @@ type CheckMeta = { kind: "check" };
 type CapsMeta = { kind: "caps"; max: number };
 type WindowsMeta = { kind: "windows"; max: number };
 type ChoicesMeta = { kind: "choices"; options: readonly string[] };
+
+type ChoiceMeta = { kind: "choice"; options: readonly string[] };
 type TrainersMeta = { kind: "trainers"; max: number };
 type RewardsMeta = { kind: "rewards"; max: number };
 
-export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | TrainersMeta | RewardsMeta);
+export type SettingMeta = { group: SettingGroup; applies: SettingApplies } & (NumberMeta | CheckMeta | CapsMeta | WindowsMeta | ChoicesMeta | ChoiceMeta | TrainersMeta | RewardsMeta);
 
 const count = (max: number): NumberMeta => ({ kind: "number", min: 0, max, step: 1 });
 const shiny: NumberMeta = { kind: "number", min: 0, max: SHINY_SCALE, step: 1, of: SHINY_SCALE };
 const odds: NumberMeta = { ...shiny, odds: true };
 const weight = (step = 1): NumberMeta => ({ kind: "number", min: 0, max: 1000, step });
 const check: CheckMeta = { kind: "check" };
+
+export const LEARNABLE_MOVES = ["any", "cap"] as const;
+
+export type LearnableMoves = (typeof LEARNABLE_MOVES)[number];
 
 export const SETTING_META = {
   deathThreshold: { group: "nuzlocke", applies: "live", ...count(999) },
@@ -71,6 +77,7 @@ export const SETTING_META = {
   strongFrom: { group: "randomizer", applies: "live", ...count(800) },
   strongPerTeam: { group: "randomizer", applies: "live", ...count(6) },
   levelCaps: { group: "levelCaps", applies: "live", kind: "caps", max: 100 },
+  learnableMoves: { group: "levelCaps", applies: "live", kind: "choice", options: LEARNABLE_MOVES },
   wildShinyBase: { group: "shinies", applies: "live", ...odds },
   wildShinyRiseOn: { group: "shinies", applies: "live", ...check },
   wildShinyRise: { group: "shinies", applies: "live", ...shiny },
@@ -112,7 +119,7 @@ export type SettingKey = keyof typeof SETTING_META;
 
 export const SETTING_KEYS = Object.keys(SETTING_META) as SettingKey[];
 
-export const SITE_SETTINGS: ReadonlySet<SettingKey> = new Set<SettingKey>([...SETTING_KEYS.filter((key) => SETTING_META[key].group === "points"), "deathThreshold", "megasPerBattle"]);
+export const SITE_SETTINGS: ReadonlySet<SettingKey> = new Set<SettingKey>([...SETTING_KEYS.filter((key) => SETTING_META[key].group === "points"), "deathThreshold", "megasPerBattle", "learnableMoves"]);
 
 export const bstWindow = z.object({ badges: z.number().int().min(0).max(GYMS), min: z.number().int().min(0).max(800), max: z.number().int().min(0).max(800) });
 
@@ -128,6 +135,8 @@ type ValueOf<M> = M extends NumberMeta
         ? BstWindow[]
         : M extends { kind: "choices"; options: readonly (infer O)[] }
           ? O[]
+          : M extends { kind: "choice"; options: readonly (infer O)[] }
+            ? O
           : M extends TrainersMeta
             ? string[]
             : M extends RewardsMeta
@@ -154,6 +163,8 @@ function schemaOf(meta: SettingMeta): z.ZodType {
         .refine((windows) => windows[0]!.badges === 0 && windows.every((w, index) => w.min <= w.max && (index === 0 || w.badges > windows[index - 1]!.badges)));
     case "choices":
       return z.array(z.enum(meta.options as [string, ...string[]])).refine((picked) => new Set(picked).size === picked.length);
+    case "choice":
+      return z.enum(meta.options as [string, ...string[]]);
     case "trainers":
       return z
         .array(z.string().regex(TRAINER_TYPE))
@@ -206,6 +217,7 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   strongFrom: 550,
   strongPerTeam: 2,
   levelCaps: Array.from({ length: 12 }, () => null),
+  learnableMoves: "cap",
   wildShinyBase: 164,
   wildShinyRiseOn: true,
   wildShinyRise: 55,
@@ -321,7 +333,7 @@ export const settingsInput = z.object({ settings: seriesSettings });
 export type SettingText = {
   groups: Record<SettingGroup, string>;
   labels: Record<SettingKey, string>;
-  options: Record<(typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number], string>;
+  options: Record<(typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number] | LearnableMoves, string>;
   draws: Record<RewardDraw, string>;
   drawsShort: Record<RewardDraw, string>;
   gyms: (from: number, until: number) => string;
@@ -351,6 +363,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       strongFrom: "Strong from",
       strongPerTeam: "Strong Pokémon per team",
       levelCaps: "Cap per gym",
+      learnableMoves: "Level-up moves",
       wildShinyBase: "Wild base",
       wildShinyRiseOn: "Wild odds rise",
       wildShinyRise: "Wild rise per gym",
@@ -388,6 +401,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       cupSemifinal: "Cup semifinal loser",
     },
     options: {
+      any: "Any level",
+      cap: "Up to the gym's cap",
       healing: "Healing items",
       battleItems: "Battle items",
       vitamins: "Vitamins",
@@ -424,6 +439,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       strongFrom: "Fuerte desde",
       strongPerTeam: "Pokémon fuertes por equipo",
       levelCaps: "Límite por gimnasio",
+      learnableMoves: "Movimientos por nivel",
       wildShinyBase: "Base salvaje",
       wildShinyRiseOn: "Suben las probabilidades salvajes",
       wildShinyRise: "Subida salvaje por gimnasio",
@@ -461,6 +477,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       cupSemifinal: "Semifinalista de la copa",
     },
     options: {
+      any: "Cualquier nivel",
+      cap: "Hasta el límite del gimnasio",
       healing: "Objetos de curación",
       battleItems: "Objetos de combate",
       vitamins: "Vitaminas",

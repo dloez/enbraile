@@ -130,6 +130,8 @@ function Value({ meta, value, rewardItems }: { meta: SettingMeta; value: SeriesS
           ))}
         </ul>
       );
+    case "choice":
+      return <span className="font-heading text-2xl text-white">{settingText.options[value as keyof typeof settingText.options] ?? String(value)}</span>;
     case "rewards":
       return (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 pl-2">
