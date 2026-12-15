@@ -44,11 +44,11 @@ The package release is what the site sends players over the base game: the packa
 uv run z release
 ```
 
-It needs `game/base/es-v2.19/` as step 2 leaves it (it fetches it the same way when missing) and no working copy or game session. It writes `game/releases/es-v2.19-package-v3.zip`, or the path given with `--out`. The zip's paths are relative to the game's folder; beside the game files it holds `z_release.json`, naming the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes) and each game file with its SHA-256 and size. Its `z_settings.json` is the package's default settings ([Package Design → Decisions](../explanation/package-design.md#decisions), "The package release").
+It needs `game/base/es-v2.19/` as step 2 leaves it (it fetches it the same way when missing) and no working copy or game session. It writes `game/releases/es-v2.19-package-v4.zip`, or the path given with `--out`. The zip's paths are relative to the game's folder; beside the game files it holds `z_release.json`, naming the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes) and each game file with its SHA-256 and size. Its `z_settings.json` is the package's default settings ([Package Design → Decisions](../explanation/package-design.md#decisions), "The package release").
 
 ## Verification
 
 - A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 52 unchanged`.
-- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 3.
-- The game window's title is "Pokémon Z Randomlocke v3"; with `--plain` it is "Pokemon Z".
-- `uv run z release` prints `release written: …, build es-v2.19, package v3, 41 game files and z_release.json`, and `unzip -l` of the zip lists those 42 entries.
+- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 4.
+- The game window's title is "Pokémon Z Randomlocke v4"; with `--plain` it is "Pokemon Z".
+- `uv run z release` prints `release written: …, build es-v2.19, package v4, 41 game files and z_release.json`, and `unzip -l` of the zip lists those 42 entries.
