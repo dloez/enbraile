@@ -1,12 +1,13 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { fieldClass, Toggle } from "@/components/controls";
 import { toolPage } from "@/components/page";
 import { MapItemsFrame } from "@/components/page-frames";
+import { SelectField } from "@/components/select-field";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
-import { MAP_ITEM_KINDS, mapItemsPage, spotCount, type ItemMap, type MapItemKind, type MapItemsPage as Page } from "../../shared/map-items";
+import { MAP_ITEM_KINDS, mapItemsPage, spotCount, type ItemMap, type MapItemKind, type MapItemsPage as Page, type MapTrainer } from "../../shared/map-items";
 
 const t = messages({
   en: {
@@ -15,7 +16,18 @@ const t = messages({
     series: (n: number) => `Series ${n}`,
     title: "Items",
     totals: (items: number, maps: number) => `${items} items on ${maps} maps`,
+    wildTotal: (maps: number) => `${maps} maps with wild Pokémon`,
     kinds: "Kinds",
+    wild: "Wild Pokémon",
+    trainer: "Trainer",
+    nobody: "No trainer",
+    you: (name: string) => `${name} (you)`,
+    unusedOnly: "Unused only",
+    usedCount: (name: string, used: number, maps: number) => `${name} used ${used} of ${maps}`,
+    used: "Used",
+    unused: "Unused",
+    usedBy: (name: string) => `Used by ${name}`,
+    unusedBy: (name: string) => `Unused by ${name}`,
     search: "Search a map",
     maps: "Maps",
     noMatch: "No map matches",
@@ -30,7 +42,18 @@ const t = messages({
     series: (n: number) => `Serie ${n}`,
     title: "Objetos",
     totals: (items: number, maps: number) => `${items} objetos en ${maps} mapas`,
+    wildTotal: (maps: number) => `${maps} mapas con Pokémon salvajes`,
     kinds: "Tipos",
+    wild: "Pokémon salvajes",
+    trainer: "Entrenador",
+    nobody: "Ningún entrenador",
+    you: (name: string) => `${name} (tú)`,
+    unusedOnly: "Solo sin usar",
+    usedCount: (name: string, used: number, maps: number) => `${name} ha usado ${used} de ${maps}`,
+    used: "Usado",
+    unused: "Sin usar",
+    usedBy: (name: string) => `Usado por ${name}`,
+    unusedBy: (name: string) => `Sin usar por ${name}`,
     search: "Busca un mapa",
     maps: "Mapas",
     noMatch: "Ningún mapa coincide",
@@ -69,6 +92,10 @@ function MapName({ map }: { map: ItemMap }) {
       {map.area && <span className="truncate text-sm text-muted-foreground">{map.area}</span>}
     </span>
   );
+}
+
+function UseMark({ used, children }: { used: boolean; children: ReactNode }) {
+  return <span className={cn("text-sm", used ? "text-muted-foreground" : "font-bold text-primary")}>{children}</span>;
 }
 
 function Board({ map, shown, picked, onPick }: { map: ItemMap; shown: ReadonlySet<MapItemKind>; picked: number | null; onPick: (index: number) => void }) {
@@ -113,6 +140,9 @@ export function MapItemsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState<ReadonlySet<MapItemKind>>(() => new Set(MAP_ITEM_KINDS));
+  const [wildShown, setWildShown] = useState(true);
+  const [chosenTrainer, setChosenTrainer] = useState<string | null>(null);
+  const [unusedOnly, setUnusedOnly] = useState(false);
   const [picked, setPicked] = useState<{ map: number; index: number } | null>(null);
 
   useEffect(() => {
@@ -137,12 +167,21 @@ export function MapItemsPage() {
     return out;
   }, [page]);
 
+  const trainer: MapTrainer | null = useMemo(() => {
+    const trainers = page?.trainers ?? [];
+    if (chosenTrainer === null) return trainers.find((held) => held.you) ?? null;
+    return trainers.find((held) => held.id === chosenTrainer) ?? null;
+  }, [page, chosenTrainer]);
+  const used = useMemo(() => new Set(trainer?.used ?? []), [trainer]);
+  const filterUnused = trainer !== null && unusedOnly;
+
   const listed = useMemo(() => {
     const words = fold(query.trim());
     return (page?.maps ?? [])
       .map((map) => ({ map, count: map.spots.filter((spot) => shown.has(spot.kind)).length }))
-      .filter(({ map, count }) => count > 0 && (!words || fold(`${map.name} ${map.area ?? ""}`).includes(words)));
-  }, [page, query, shown]);
+      .filter(({ map, count }) => (filterUnused ? map.wild && !used.has(map.id) : count > 0 || (wildShown && map.wild)))
+      .filter(({ map }) => !words || fold(`${map.name} ${map.area ?? ""}`).includes(words));
+  }, [page, query, shown, wildShown, filterUnused, used]);
 
   if (error) {
     return (
@@ -154,6 +193,9 @@ export function MapItemsPage() {
     );
   }
   if (!page) return <MapItemsFrame />;
+
+  const itemMaps = page.maps.filter((held) => held.spots.length > 0).length;
+  const wildMaps = page.maps.filter((held) => held.wild);
 
   const map = listed.find((held) => held.map.id === chosen)?.map ?? listed[0]?.map ?? null;
   const here = map && picked?.map === map.id ? picked.index : null;
@@ -184,7 +226,8 @@ export function MapItemsPage() {
         </nav>
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
           <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal sm:text-6xl">{t.title}</h1>
-          <span className="text-muted-foreground tabular-nums">{t.totals(spotCount(page.maps), page.maps.length)}</span>
+          <span className="text-muted-foreground tabular-nums">{t.totals(spotCount(page.maps), itemMaps)}</span>
+          {wildMaps.length > 0 && <span className="text-muted-foreground tabular-nums">{t.wildTotal(wildMaps.length)}</span>}
         </div>
       </div>
       <div role="group" aria-label={t.kinds} className="flex flex-wrap gap-2">
@@ -195,7 +238,34 @@ export function MapItemsPage() {
             <span className="tabular-nums">{counts[kind]}</span>
           </Toggle>
         ))}
+        {wildMaps.length > 0 && (
+          <Toggle pressed={wildShown} onChange={setWildShown}>
+            {t.wild}
+            <span className="tabular-nums">{wildMaps.length}</span>
+          </Toggle>
+        )}
       </div>
+      {page.trainers.length > 0 && wildMaps.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <SelectField
+            label={t.trainer}
+            value={trainer?.id ?? ""}
+            all={t.nobody}
+            size="sm"
+            onChange={(next) => setChosenTrainer(next)}
+            options={page.trainers.map((held) => ({ value: held.id, label: held.you ? t.you(held.name) : held.name }))}
+          />
+          {trainer && (
+            <>
+              <Toggle pressed={unusedOnly} onChange={setUnusedOnly}>
+                {t.unusedOnly}
+                <span className="tabular-nums">{wildMaps.filter((held) => !used.has(held.id)).length}</span>
+              </Toggle>
+              <span className="text-muted-foreground tabular-nums">{t.usedCount(trainer.name, wildMaps.filter((held) => used.has(held.id)).length, wildMaps.length)}</span>
+            </>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-6">
         <section aria-label={t.maps} className="flex max-h-80 flex-none flex-col gap-2 overflow-hidden rounded-2xl border-3 bg-card p-3 lg:max-h-none lg:w-80">
           <label className={fieldClass}>
@@ -224,7 +294,8 @@ export function MapItemsPage() {
                   <span className="min-w-0 flex-1">
                     <MapName map={held} />
                   </span>
-                  <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+                  {trainer && held.wild && <UseMark used={used.has(held.id)}>{used.has(held.id) ? t.used : t.unused}</UseMark>}
+                  {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
                 </button>
               </li>
             ))}
@@ -238,6 +309,7 @@ export function MapItemsPage() {
               </h2>
               {map.area && <span className="text-muted-foreground">{map.area}</span>}
               <span className="text-sm text-muted-foreground tabular-nums">{t.size(map.width, map.height)}</span>
+              {trainer && map.wild && <UseMark used={used.has(map.id)}>{used.has(map.id) ? t.usedBy(trainer.name) : t.unusedBy(trainer.name)}</UseMark>}
             </div>
             <div className="mx-auto w-full" style={{ maxWidth: `min(50rem, calc((100svh - 28rem) * ${map.width / map.height}))` }}>
               <Board map={map} shown={shown} picked={here} onPick={pickSpot} />

@@ -21,6 +21,7 @@ from z.install.windows import window_title
 from z.package.sources import (
     PLAYER_FILE,
     SETTINGS_FILE,
+    VERSION,
     default_settings,
     default_settings_bytes,
     official_data,
@@ -35,7 +36,7 @@ from z.package.sprites import (
     shipped_front,
 )
 
-PACKAGE_VERSION = 1
+PACKAGE_VERSION = VERSION
 WINDOW_TITLE = f"Pokémon Z Randomlocke v{PACKAGE_VERSION}"
 NORMAL_DIFFICULTY = 0
 SET_STYLE = 1
@@ -14307,6 +14308,7 @@ begin
   r["gifts"] = [given, hatching, $PokemonGlobal.z_encounters.has_key?(map), gift.name, egg.isEgg?]
   party.delete_if { |member| member.equal?(gift) || member.equal?(egg) }
   $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+  r["state_used"] = [ZSync.state["used"], $PokemonGlobal.z_encounters.keys.sort]
   saved = pbSave
   objects = []
   File.open(RTP.getSaveFileName("Game.rxdata"), "rb") { |io| objects << Marshal.load(io) until io.eof? }
@@ -14569,6 +14571,12 @@ def check_captures(session: Session, result: CheckResult) -> None:
     result.expect(
         given is True and hatching is True and is_egg and not used,
         f"a gift ({gift_name}) and an egg added on an unused map leave it unused",
+    )
+    sent, used_maps = read["state_used"]
+    result.expect(
+        sent == used_maps and map_id in sent,
+        f"the synced state's used maps are the save's by map id, map {map_id} among them: "
+        f"{len(sent)} sent, {len(used_maps)} in the save",
     )
     saved, kept = read["saved"]
     result.expect(

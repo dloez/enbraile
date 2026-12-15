@@ -104,6 +104,7 @@ const seedState: SyncState = {
   playTime: 5400,
   counters: { deaths: 0, shinies: 1, saves: 4, events: 3 },
   wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
+  used: [3, 5],
 };
 
 const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], milestone: "Tournament", extraPlayTime: 7200 };
@@ -203,6 +204,15 @@ function standInMaps(folder: string): { name: string; data: Buffer }[] {
     [1, rubyObject("RPG::MapInfo", { name: "Pueblo Lienzo", parent_id: 0 })],
     [2, rubyObject("RPG::MapInfo", { name: "Casa", parent_id: 1 })],
     [3, rubyObject("RPG::MapInfo", { name: "Ruta 1", parent_id: 0 })],
+    [4, rubyObject("RPG::MapInfo", { name: "Cueva Pasaje", parent_id: 0 })],
+    [5, rubyObject("RPG::MapInfo", { name: "Ruta 2", parent_id: 0 })],
+    [6, rubyObject("RPG::MapInfo", { name: "Torre", parent_id: 0 })],
+  ]);
+  const densities = [25, 10, 10, 0, 0, 0, 0, 0, 0, 25, 25, 25, 25];
+  const encounters = new Map<number, unknown>([
+    [3, [densities, [[[661, 2, 4], [263, 2, 4]], null, null]]],
+    [4, [densities, [null, [[41, 5, 7]], null]]],
+    [6, [densities, [null, null, null]]],
   ]);
   const ball = (id: number, x: number, y: number) => standInEvent(id, x, y, "objeto", "Kernel.pbItemBall(PBItems::POTION)");
   return [
@@ -210,6 +220,10 @@ function standInMaps(folder: string): { name: string; data: Buffer }[] {
     { name: `${folder}/Data/Map001.rxdata`, data: standInMap(40, 30, [ball(1, 4, 5), standInEvent(2, 20, 12, "objetoMT", "Kernel.pbItemBall(PBItems::TM17)"), standInEvent(3, 30, 25, "", "Kernel.pbItemBall(PBItems::PEARL)")]) },
     { name: `${folder}/Data/Map002.rxdata`, data: standInMap(12, 10, [standInEvent(1, 6, 3, "megapiedra", "Kernel.pbItemBall(PBItems::PIDGEOTITA)"), standInEvent(2, 2, 2, "anciano", "Kernel.pbItemBall(PBItems::SOOTHEBELL)")]) },
     { name: `${folder}/Data/Map003.rxdata`, data: standInMap(20, 50, [ball(1, 3, 40), ball(2, 15, 9), standInEvent(3, 10, 20, "", "Kernel.pbItemBall(PBItems::REPEL)", 1)]) },
+    { name: `${folder}/Data/Map004.rxdata`, data: standInMap(30, 30, []) },
+    { name: `${folder}/Data/Map005.rxdata`, data: standInMap(20, 40, [standInEvent(1, 8, 8, "", "pbWildBattle(PBSpecies::SNORLAX, 30)")]) },
+    { name: `${folder}/Data/Map006.rxdata`, data: standInMap(15, 15, []) },
+    { name: `${folder}/Data/encounters.dat`, data: Buffer.from(new MarshalWriter().dump(encounters)) },
   ];
 }
 

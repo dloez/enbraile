@@ -14,7 +14,17 @@ export const itemMap = z.object({
   area: z.string().nullable(),
   width: z.int().positive(),
   height: z.int().positive(),
-  spots: z.array(itemSpot).min(1),
+  wild: z.boolean(),
+  spots: z.array(itemSpot),
+});
+
+export const usedMaps = z.array(z.int());
+
+export const mapTrainer = z.object({
+  id: z.string(),
+  name: z.string(),
+  you: z.boolean(),
+  used: usedMaps,
 });
 
 export const mapItemsPage = z.object({
@@ -22,6 +32,7 @@ export const mapItemsPage = z.object({
   name: z.string(),
   game: z.string(),
   maps: z.array(itemMap),
+  trainers: z.array(mapTrainer),
 });
 
 export type MapItemKind = (typeof MAP_ITEM_KINDS)[number];
@@ -29,6 +40,8 @@ export type MapItemKind = (typeof MAP_ITEM_KINDS)[number];
 export type ItemSpot = z.infer<typeof itemSpot>;
 
 export type ItemMap = z.infer<typeof itemMap>;
+
+export type MapTrainer = z.infer<typeof mapTrainer>;
 
 export type MapItemsPage = z.infer<typeof mapItemsPage>;
 

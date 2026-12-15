@@ -46,6 +46,7 @@ export const syncState = sheetSchema.extend({
   playTime: z.number().nullable(),
   counters: z.record(z.string(), z.int()),
   wild: z.array(z.object({ map: z.int(), species: z.array(z.string().min(1)) })),
+  used: z.array(z.int()),
 });
 
 export const syncUpload = z.object({

@@ -1,12 +1,12 @@
-import { eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import type { ItemMap, ItemSpot, MapItemKind, MapItemsPage } from "../../shared/map-items.js";
-import { db } from "./db.js";
+import { type ItemMap, type ItemSpot, type MapItemKind, type MapItemsPage, type MapTrainer, usedMaps } from "../../shared/map-items.js";
+import { db, folded } from "./db.js";
 import { isHash, isInt, MarshalReader, RubyObject } from "./export/marshal.js";
 import { objectSize } from "./files.js";
 import { says } from "./i18n.js";
-import { game } from "./schema.js";
-import { findShown, viewer } from "./series-data.js";
+import { game, milestone, playerState, save, seriesPlayer, snapshot, user } from "./schema.js";
+import { findShown, liveSeen, savesSeenBy, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedFiles } from "./stored-zip.js";
 
 const t = says({
@@ -24,6 +24,8 @@ const t = says({
 
 const MAP_INFOS = "Data/MapInfos.rxdata";
 const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
+const ENCOUNTERS = "Data/encounters.dat";
+const WILD_BATTLE = /\bpb(?:Double)?WildBattle\b/;
 const SHOWN: Record<string, MapItemKind> = { objeto: "ball", objetoMT: "tm", megapiedra: "stone" };
 const ITEM_BALL = /\bpbItemBall\b/g;
 const HIDDEN_COMMANDS = new Set([0, 123, 355, 655]);
@@ -74,6 +76,34 @@ function spotKind(event: RubyObject): MapItemKind | null {
   return hidden ? "hidden" : null;
 }
 
+function wildBattleIn(map: RubyObject): boolean {
+  const events = map.get("events");
+  if (!isHash(events)) return false;
+  for (const value of events.values()) {
+    const pages = objectOf(value)?.get("pages");
+    if (!Array.isArray(pages)) continue;
+    for (const held of pages) {
+      const page = objectOf(held);
+      if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && WILD_BATTLE.test(command.text))) return true;
+    }
+  }
+  return false;
+}
+
+function encounterMapsOf(bytes: Uint8Array | undefined): Set<number> {
+  const tables = bytes ? load(bytes) : null;
+  const out = new Set<number>();
+  if (!isHash(tables)) return out;
+  for (const [id, value] of tables) {
+    const types = Array.isArray(value) ? value[1] : null;
+    const met =
+      Array.isArray(types) &&
+      types.some((entries) => Array.isArray(entries) && entries.some((entry) => Array.isArray(entry) && isInt(entry[0]) && entry[0] > 0));
+    if (isInt(id) && met) out.add(id);
+  }
+  return out;
+}
+
 function spotsOf(map: RubyObject): ItemSpot[] {
   const events = map.get("events");
   if (!isHash(events)) return [];
@@ -119,6 +149,7 @@ export function itemMapsOf(files: Map<string, Uint8Array>): ItemMap[] | null {
   const infoBytes = files.get(MAP_INFOS);
   const infos = infoBytes ? infosOf(infoBytes) : null;
   if (!infos) return null;
+  const encounters = encounterMapsOf(files.get(ENCOUNTERS));
   const maps: ItemMap[] = [];
   for (const [path, bytes] of files) {
     const id = Number(MAP_FILE.exec(path)?.[1]);
@@ -129,7 +160,8 @@ export function itemMapsOf(files: Map<string, Uint8Array>): ItemMap[] | null {
     const height = map?.get("height");
     if (!map || !isInt(width) || !isInt(height) || width < 1 || height < 1) continue;
     const spots = spotsOf(map).filter((spot) => spot.x < width && spot.y < height);
-    if (spots.length) maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, spots });
+    const wild = encounters.has(id) || wildBattleIn(map);
+    if (spots.length || wild) maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
   }
   return maps.sort((a, b) => a.id - b.id);
 }
@@ -137,7 +169,7 @@ export function itemMapsOf(files: Map<string, Uint8Array>): ItemMap[] | null {
 export async function buildItemMaps(fileKey: string): Promise<ItemMap[] | null> {
   const size = await objectSize(fileKey);
   if (size === undefined) throw new Error("The game zip is not in the file store");
-  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || MAP_FILE.test(path));
+  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || MAP_FILE.test(path));
   const read = await storedFiles(
     fileKey,
     size,
@@ -163,6 +195,36 @@ export async function hasItemMaps(gameId: string | null): Promise<boolean> {
   return !!row?.held;
 }
 
+async function trainersOf(row: SeriesRow, reader: Viewer): Promise<MapTrainer[]> {
+  if (row.ingestion !== "automatic") return [];
+  const players = await db
+    .select({ id: user.id, name: user.name, used: sql<string | null>`${playerState.state} -> '$.used'` })
+    .from(seriesPlayer)
+    .innerJoin(user, eq(user.id, seriesPlayer.userId))
+    .innerJoin(playerState, and(eq(playerState.seriesId, seriesPlayer.seriesId), eq(playerState.userId, seriesPlayer.userId)))
+    .where(eq(seriesPlayer.seriesId, row.id))
+    .orderBy(asc(folded(user.name)));
+  if (players.length === 0) return [];
+  const taken = await db
+    .select({ userId: save.userId, milestoneId: snapshot.milestoneId })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
+    .where(eq(save.seriesId, row.id))
+    .orderBy(asc(milestone.position));
+  const seen = await savesSeenBy(reader, [row.id]);
+  return players.flatMap((player) => {
+    const used = usedMaps.safeParse(player.used === null ? null : JSON.parse(player.used));
+    const shown = liveSeen(
+      seen,
+      row.id,
+      player.id,
+      taken.filter((held) => held.userId === player.id).map((held) => held.milestoneId),
+    );
+    return used.success && shown ? [{ id: player.id, name: player.name, you: player.id === reader.id, used: used.data }] : [];
+  });
+}
+
 export const mapItemRoutes = new Hono();
 
 mapItemRoutes.get("/:number/items", async (c) => {
@@ -172,6 +234,6 @@ mapItemRoutes.get("/:number/items", async (c) => {
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const [chosen] = row.gameId ? await db.select({ name: game.name, itemMaps: game.itemMaps }).from(game).where(eq(game.id, row.gameId)) : [];
   if (!chosen?.itemMaps?.length) return c.json({ error: t(c).noItems }, 404);
-  c.header("Cache-Control", "private, max-age=300");
-  return c.json({ number: row.number, name: row.name, game: chosen.name, maps: chosen.itemMaps } satisfies MapItemsPage);
+  c.header("Cache-Control", "private, no-cache");
+  return c.json({ number: row.number, name: row.name, game: chosen.name, maps: chosen.itemMaps, trainers: await trainersOf(row, user) } satisfies MapItemsPage);
 });
