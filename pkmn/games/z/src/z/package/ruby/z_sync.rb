@@ -3,6 +3,8 @@ module ZSync
   SYNC_PATH = "/api/series/%d/sync"
   MILESTONE_PATH = "/api/series/%d/sync/milestone"
   MILESTONE_KINDS = %w(gym arma credits)
+  CHECKPOINT_TRAINER = "CINTIA"
+  PARTY_VARIABLE = 172
   MILESTONE_MOST_BYTES = 8 * 1024 * 1024
   KEY_HEADER = "X-Z-Key"
   SIGNATURE_HEADER = "X-Z-Signature"
@@ -183,8 +185,19 @@ try {
     $Trainer.party.reject { |pokemon| pokemon.nil? || pokemon.isEgg? || ZNuzlocke.dead?(pokemon) }
   end
 
+  def self.held_party
+    held = ZNuzlocke.in_prison? ? $game_variables[PARTY_VARIABLE] : nil
+    held.is_a?(Array) ? held.compact : nil
+  end
+
+  def self.party_members
+    held_party || $Trainer.party.compact
+  end
+
   def self.all_pokemon
-    found = $Trainer.party.compact
+    held = held_party
+    found = (held || $Trainer.party.compact).dup
+    $Trainer.party.compact.each { |pokemon| found.push(pokemon) } if held
     storage = $PokemonStorage
     storage.maxBoxes.times do |box|
       storage.maxPokemon(box).times do |slot|
@@ -514,7 +527,8 @@ try {
       end
     end
     rolled = {}
-    $Trainer.party.compact.each do |pokemon|
+    party_pokemon = party_members
+    party_pokemon.each do |pokemon|
       next if pokemon.isEgg?
       if ZNuzlocke.dead?(pokemon)
         fainted.push(sheet_pokemon(pokemon, machines, rolled))
@@ -523,7 +537,7 @@ try {
         party += 1
       end
     end
-    all_pokemon[$Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
+    all_pokemon[party_pokemon.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
       (ZNuzlocke.dead?(pokemon) ? fainted : living).push(sheet_pokemon(pokemon, machines, rolled))
     end
     {
@@ -620,6 +634,11 @@ try {
     write(milestones_file, ZPackageJSON.encode(milestones))
   end
 
+  def self.milestone?(entry)
+    return true if MILESTONE_KINDS.include?(entry["kind"])
+    entry["kind"] == "trainer" && entry["data"].is_a?(Hash) && entry["data"]["type"] == CHECKPOINT_TRAINER
+  end
+
   def self.keep_milestone(entry, state_text)
     save_file = ZAutosave.save_file
     save = File.open(save_file, "rb") { |io| io.read }
@@ -663,7 +682,7 @@ try {
     raise ArgumentError, "no state built before the save" unless state_text
     box = outbox
     drop_pending unless @pending_game.equal?($PokemonGlobal)
-    @pending.each { |entry| keep_milestone(entry, state_text) if MILESTONE_KINDS.include?(entry["kind"]) }
+    @pending.each { |entry| keep_milestone(entry, state_text) if milestone?(entry) }
     @pending.each { |entry| box.push(entry) }
     @pending = []
     write_outbox

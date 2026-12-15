@@ -11,7 +11,7 @@ export const SYNC_MOST_EVENTS = 500;
 
 export const SYNC_MILESTONE_MOST_BYTES = 8 * 1024 * 1024;
 
-export const MILESTONE_EVENT_KINDS = ["gym", "arma", "credits"] as const;
+export const MILESTONE_EVENT_KINDS = ["gym", "arma", "credits", "trainer"] as const;
 
 export const SYNC_FUTURE_MS = 5 * 60 * 1000;
 

@@ -19288,6 +19288,32 @@ MILESTONE_GYM = "ZSync.gym(%d, [ZRewards::NOTHING])\nZAutosave.event(ZAutosave::
 MILESTONE_ARMA = "ZSync.entered_league"
 MILESTONE_CREDITS = "ZSync.game_beaten"
 MILESTONE_LATE = "Tardío"
+MILESTONE_CHECKPOINT = ("CINTIA", "Cintia", 0, "Cámaras de Reflexión")
+MILESTONE_EPILOGUE = "Epílogo"
+MILESTONE_FIGHT_SOURCE = '$z_check_finale["fight"].call("%s", "%s", %d, 1)'
+MILESTONE_PRISON_SOURCE = """
+$z_check_prison = [$PokemonGlobal.z_prison, $game_variables[ZSync::PARTY_VARIABLE]]
+$PokemonGlobal.z_prison = true
+before = ZSync.pending.size
+decision = $z_check_finale["fight"].call("%s", "%s", %d, 1)[0]
+$game_variables[ZSync::PARTY_VARIABLE] = $Trainer.party
+$Trainer.party = []
+held = ZSync.pending[before..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+living = $game_variables[ZSync::PARTY_VARIABLE].compact.reject { |pokemon| pokemon.isEgg? || ZNuzlocke.dead?(pokemon) }
+[decision, ZAutosave.due.dup, held, living.map { |pokemon| pokemon.personalID }]
+"""
+MILESTONE_FREED_SOURCE = """
+held = $z_check_prison
+if held
+  party = $game_variables[ZSync::PARTY_VARIABLE]
+  $Trainer.party = party if party.is_a?(Array)
+  $game_variables[ZSync::PARTY_VARIABLE] = held[1]
+  $PokemonGlobal.z_prison = held[0]
+end
+$z_check_prison = nil
+$z_check_finale = nil
+[$PokemonGlobal.z_prison == true, $Trainer.party.size]
+"""
 MILESTONE_STRAY = "0-check"
 MILESTONE_STRAY_SOURCE = f"""
 ZSync.keep_milestone({{ "id" => "{MILESTONE_STRAY}", "kind" => "gym" }}, ZPackageJSON.encode(ZSync.state))
@@ -19464,6 +19490,55 @@ def check_milestones(session: Session, result: CheckResult) -> None:
             f"back online, it is answered with no milestone and dropped:"
             f" {done['answers'][len(held_answers) :]}, waiting {done['milestones']}",
         )
+        eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
+        other_type, other_name, other_party = FINALE_OTHER
+        start = milestone_status(session)
+        decision, due, other = eval_json(
+            session, MILESTONE_FIGHT_SOURCE % (other_type, other_name, other_party)
+        )
+        events += other
+        done = wait_for_milestones(session, len(start["answers"]), start["saves"] + 1)
+        result.expect(
+            decision == 1
+            and "trainer beaten" in due
+            and [e[1] for e in other] == ["trainer"]
+            and done["answers"] == start["answers"]
+            and not log_lines(session, f"package sync milestone {other[0][0]} "),
+            f"{other_name} ({other_type}) beaten: held {[e[1:] for e in other]}, saved and"
+            f" uploaded with no milestone kept, answers {done['answers'][len(start['answers']) :]}",
+        )
+        cintia_type, cintia_name, cintia_party, checkpoint = MILESTONE_CHECKPOINT
+        start = milestone_status(session)
+        decision, due, cintia, held_party = eval_json(
+            session, MILESTONE_PRISON_SOURCE % (cintia_type, cintia_name, cintia_party)
+        )
+        events += cintia
+        done = wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 1)
+        prison_state = eval_json(session, "ZSync.state")
+        freed = eval_json(session, MILESTONE_FREED_SOURCE)
+        result.expect(
+            decision == 1
+            and "trainer beaten" in due
+            and [e[1] for e in cintia] == ["trainer"]
+            and cintia[0][3].get("type") == cintia_type
+            and done["answers"][len(start["answers"]) :]
+            == [{"milestone": checkpoint, "kept": True, "finished": False}]
+            and bool(log_lines(session, f"package sync milestone {cintia[0][0]} trainer: state ")),
+            f"{cintia_name} ({cintia_type}) beaten in the prison, the party then held in"
+            f" V172: answered {done['answers'][len(start['answers']) :]}",
+        )
+        result.expect(
+            bool(held_party)
+            and prison_state["party"] == len(held_party)
+            and [p.get("personalId") for p in prison_state["pokemon"][: len(held_party)]]
+            == held_party,
+            f"the prison's state reads the held party as the party: party"
+            f" {prison_state['party']}, held {held_party}",
+        )
+        check_milestone_taken(
+            result, "the checkpoint", checkpoint, cintia[0], done["save"], prison_state["pokemon"]
+        )
+        result.see(f"the party given back: prison {freed[0]}, party of {freed[1]}")
         start = milestone_status(session)
         arma = eval_json(session, MILESTONE_RAISE_SOURCE % MILESTONE_ARMA)
         events += arma
@@ -19480,7 +19555,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
             == [
                 {"milestone": "El Arma Definitiva", "kept": True, "finished": False},
                 {"milestone": "El Arma Definitiva", "kept": False, "finished": False},
-                {"milestone": "Hall of Fame", "kept": True, "finished": False},
+                {"milestone": MILESTONE_EPILOGUE, "kept": True, "finished": False},
             ],
             "El Arma Definitiva entered twice, then the credits: answered"
             f" {third['answers'][len(start['answers']) :]}",
@@ -19497,7 +19572,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
         check_milestone_taken(
             result,
             "the credits",
-            "Hall of Fame",
+            MILESTONE_EPILOGUE,
             credits[0],
             third["save"],
             live.get("pokemon", []),
@@ -19506,6 +19581,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
             f"the first arma's save {first['save'][:12]}, the second's {second['save'][:12]}"
         )
     finally:
+        eval_json(session, MILESTONE_FREED_SOURCE)
         eval_json(session, SYNC_CLEANUP_SOURCE)
         dropped = drop_site_snapshots(kept)
         for row in site_events([event[0] for event in events]).values():

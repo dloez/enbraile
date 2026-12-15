@@ -83,8 +83,9 @@ const buildSeries = {
   milestones: [
     ["Gym 1", "none"],
     ["Gym 2", "none"],
+    ["Cámaras de Reflexión", "none"],
     ["El Arma Definitiva", "league"],
-    ["Hall of Fame", "none"],
+    ["Epílogo", "none"],
     ["Tournament", "tournament"],
   ] satisfies [string, MilestoneMark][],
   extra: { player: "Red", path: "Graphics/Characters/follower.txt", text: "A stand-in for a per-player extra file.\n" },
@@ -99,8 +100,9 @@ const hiddenSeries = {
   milestones: [
     ["Gym 1", "none"],
     ["Gym 2", "none"],
+    ["Cámaras de Reflexión", "none"],
     ["El Arma Definitiva", "league"],
-    ["Hall of Fame", "none"],
+    ["Epílogo", "none"],
   ] satisfies [string, MilestoneMark][],
   event: { kind: "capture", data: { species: "Pikachu", nickname: "Prueba", level: 5, map: "Ruta 1", pc: null } } satisfies SeriesEventOf,
 };

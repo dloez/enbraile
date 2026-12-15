@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { seriesEventOf, type SeriesEventOf } from "../../shared/feed.js";
+import { seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
 import { suggestMilestone } from "../../shared/save-upload.js";
 import type { MilestoneMark } from "../../shared/series.js";
@@ -130,10 +130,18 @@ async function stateWithItemIds(state: SyncState): Promise<SyncState> {
   });
 }
 
+const CHECKPOINT_TRAINER = "CINTIA";
+
+const CHECKPOINT_MILESTONE = "Cámaras de Reflexión";
+
 export function milestoneOfEvent(milestones: readonly { name: string; mark: MilestoneMark }[], event: SeriesEventOf): string | null {
   if (event.kind === "gym") return suggestMilestone(milestones, { badges: event.data.badge, hallOfFame: null });
   if (event.kind === "arma") return milestones.find((m) => m.mark === "league")?.name ?? null;
-  if (event.kind === "credits") return suggestMilestone(milestones, { badges: null, hallOfFame: 1 });
+  if (event.kind === "credits") {
+    const door = milestones.findIndex((m) => m.mark === "league");
+    return door === -1 ? null : (milestones[door + 1]?.name ?? null);
+  }
+  if (event.kind === TRAINER_KIND && event.data.type === CHECKPOINT_TRAINER) return milestones.find((m) => m.name === CHECKPOINT_MILESTONE)?.name ?? null;
   return null;
 }
 
