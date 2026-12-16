@@ -129,6 +129,7 @@ module ZPackage
     follow_site_settings
     take_admin_actions
     offer_submit
+    show_settings
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -320,6 +321,12 @@ module ZPackage
   rescue Exception => error
     log_exception("submit", error)
     raise sprintf(SUBMIT_ERROR, error.message)
+  end
+
+  def self.show_settings
+    ZOptions.install
+  rescue Exception => error
+    log_exception("options section", error)
   end
 
   def self.applied?

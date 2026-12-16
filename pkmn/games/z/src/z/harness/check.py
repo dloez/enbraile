@@ -1921,6 +1921,7 @@ GROUPS = {
         "gym-rewards",
         "league-rewards",
         "shinies",
+        "options",
         "sprites",
     )
 }
@@ -20584,6 +20585,160 @@ def check_shinies(session: Session, result: CheckResult) -> None:
     check_shiny_autosave(session, result)
 
 
+OPTIONS_LINE = "package options section ready"
+OPTIONS_OWN = 10
+OPTIONS_EGGS = 2
+OPTIONS_SOURCE = """
+r = {}
+fields = [:z_shinies, :z_shiny_badges, :z_egg_drought]
+fields_before = fields.map { |name| $PokemonGlobal.send(name) }
+badges_before = $Trainer.instance_variable_get(:@badges)
+mark_before = $PokemonGlobal.z_package_version
+settings_before = Marshal.dump(ZPackage.settings)
+rises_before = ZPackage.settings["wildShinyRiseOn"]
+put = lambda do |badges, shinies, shiny_badges, eggs|
+  $Trainer.instance_variable_set(:@badges, Array.new(badges, true))
+  [shinies, shiny_badges, eggs].each_with_index { |value, index| $PokemonGlobal.send("#{fields[index]}=", value) }
+end
+rows = lambda { PokemonOptionScene.new.pbAddOnOptions([]).map { |row| [row.name, row.values, row.text] } }
+r["own"] = [$Trainer.numbadges, ZShinies.count, ZShinies.drought("wild"), ZShinies.drought("egg")]
+begin
+  r["cases"] = {cases}.map { |state| put.call(*state); rows.call }
+  put.call(3, 0, 0, 0)
+  ZPackage.settings["wildShinyRiseOn"] = false
+  r["fixed"] = rows.call
+  $PokemonGlobal.z_package_version = nil
+  r["unmarked"] = rows.call
+ensure
+  ZPackage.settings["wildShinyRiseOn"] = rises_before
+  $PokemonGlobal.z_package_version = mark_before
+  $Trainer.instance_variable_set(:@badges, badges_before)
+  fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", fields_before[index]) }
+end
+scene = PokemonOptionScene.new
+scene.pbStartScene
+begin
+  options = scene.instance_variable_get(:@PokemonOptions)
+  sprites = scene.instance_variable_get(:@sprites)
+  r["scene"] = (0..options.length).map do |index|
+    sprites["option"].index = index
+    sprites["textbox"].text = ""
+    scene.pbUpdate
+    [index < options.length ? options[index].name : nil, sprites["textbox"].text]
+  end
+  r["still"] = options.select { |row| row.is_a?(ZOptions::Row) }.map do |row|
+    row.set(1)
+    [row.get, row.next(0), row.prev(0)]
+  end
+ensure
+  scene.pbEndScene
+end
+r["restored"] = [Marshal.dump(ZPackage.settings) == settings_before, $PokemonGlobal.z_package_version == mark_before,
+                 fields.map { |name| $PokemonGlobal.send(name) } == fields_before,
+                 $Trainer.instance_variable_get(:@badges).equal?(badges_before)]
+r
+"""
+
+
+def expected_options(
+    version: int, settings: dict[str, Any], badges: int, shinies: int, gyms: int, eggs: int
+) -> list[list[Any]]:
+    held = "1 medalla" if badges == 1 else f"{badges} medallas"
+    window = max(
+        (row for row in settings["windows"] if row["badges"] <= badges),
+        key=lambda row: row["badges"],
+    )
+    caps = settings["levelCaps"]
+    level = (caps[badges] or LEADER_LEVELS[badges]) if badges < len(caps) else None
+    limit = settings["shinyCap"]
+
+    def odds(kind: str, dry: int, raised_by: str) -> list[Any]:
+        if shinies >= limit:
+            return [["Ninguno"], f"Ya tienes {shinies} shinies: el juego no te da más."]
+        now = round(65536 / expected_threshold(settings, kind, dry))
+        base, most = settings[f"{kind}ShinyBase"], settings[f"{kind}ShinyMax"]
+        if not (settings[f"{kind}ShinyRiseOn"] and settings[f"{kind}ShinyRise"] and most > base):
+            return [[f"1 entre {now}"], "Esta probabilidad no cambia."]
+        best = round(65536 / most)
+        return [
+            [f"1 entre {now}"],
+            f"Mejora con cada {raised_by}, hasta 1 entre {best}. Llevas {dry}.",
+        ]
+
+    return [
+        ["En Braile", [f"Ajustes, versión {version}"], ""],
+        [
+            "Aleatorios",
+            [f"{window['min']} a {window['max']}"],
+            f"Estadísticas base de los Pokémon en mapas nuevos con {held}.",
+        ],
+        [
+            "Nivel máximo",
+            ["Sin límite" if level is None else str(level)],
+            f"Con {held} ya no hay nivel máximo."
+            if level is None
+            else f"Tus Pokémon no pasan de este nivel con {held}.",
+        ],
+        [
+            "Pokémon fuertes",
+            [f"{settings['strongPerTeam']} como mucho"],
+            "Los que puede llevar tu equipo de {strongFrom} a {catchMax} de estadísticas base.".format(
+                **settings
+            ),
+        ],
+        [
+            "Shinies",
+            [f"{shinies} de {limit}"],
+            "Los que has conseguido, contando los muertos, y los que puedes tener.",
+        ],
+        ["Shiny salvaje", *odds("wild", gyms, "gimnasio sin shiny")],
+        ["Shiny de huevo", *odds("egg", eggs, "huevo no shiny")],
+    ]
+
+
+def check_options(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, OPTIONS_LINE))
+    result.expect(count == 1, f"{count} '{OPTIONS_LINE}' log lines")
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    version, settings = eval_json(session, "[ZPackage.settings_version, ZPackage.settings]")
+    limit = settings["shinyCap"]
+    cases = {
+        "0 badges": (0, 0, 0, 0),
+        f"3 badges and {OPTIONS_EGGS} eggs, no shiny": (3, 0, 0, OPTIONS_EGGS),
+        "3 badges, after a shiny": (3, 1, 3, 0),
+        "12 badges at the cap of shinies": (12, limit, 12, 0),
+    }
+    states = "[" + ", ".join(str(list(state)) for state in cases.values()) + "]"
+    read = eval_json(session, OPTIONS_SOURCE.replace("{cases}", states))
+    for (label, (badges, shinies, since, eggs)), rows in zip(
+        cases.items(), read["cases"], strict=True
+    ):
+        wanted = expected_options(version, settings, badges, shinies, badges - since, eggs)
+        shown = "; ".join(f"{name}: {values[0]}" for name, values, _ in rows)
+        result.expect(rows == wanted, f"{label}: {shown}")
+    fixed = expected_options(version, {**settings, "wildShinyRiseOn": False}, 3, 0, 3, 0)
+    result.expect(
+        read["fixed"] == fixed, f"3 badges, the wild odds not rising: {read['fixed'][5][1:]}"
+    )
+    section = [[name, text] for name, _, text in expected_options(version, settings, *read["own"])]
+    scene = read["scene"]
+    result.expect(
+        scene[OPTIONS_OWN:] == [*section, [None, ""]],
+        f"the options screen: {OPTIONS_OWN} options of Z's, then {[name for name, _ in scene[OPTIONS_OWN:]]}, "
+        "each with its text",
+    )
+    result.expect(
+        read["still"] == [[0, 0, 0]] * len(section), f"no row can be changed: {read['still']}"
+    )
+    result.expect(read["unmarked"] == [], f"no section without the mark: {read['unmarked']}")
+    result.expect(
+        read["restored"] == [True] * 4,
+        f"settings, mark, counts and badges put back: {read['restored']}",
+    )
+
+
 SPRITES_SOURCE = f"""
 {list(CORE_FORMS)!r}.map do |form|
   [false, true].map do |shiny|
@@ -24054,6 +24209,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "league-rewards-save": check_league_rewards_save,
     "league-rewards-reload": check_league_rewards_reload,
     "shinies": check_shinies,
+    "options": check_options,
     "sprites": check_sprites,
     "sync": check_sync,
     "site-settings": check_site_settings,
