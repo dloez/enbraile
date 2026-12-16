@@ -103,6 +103,7 @@ export const syncAnswer = z.object({
   outdated: z.int().positive().nullable(),
   finished: z.boolean(),
   rounds: z.array(z.int()),
+  submitted: z.boolean(),
 });
 
 const savedGame = z.object({ file: z.string().regex(/^Game(?:_[0-9]{1,3})?\.rxdata$/), state: syncState, save: z.base64().min(1) });

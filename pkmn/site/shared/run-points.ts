@@ -1,12 +1,12 @@
 import * as z from "zod";
-import type { SeriesEventOf } from "./feed.js";
+import { CUP_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
 import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
 
 export const STRETCHES = GYMS + 1;
 
 export const LEAGUE_TRAINERS = ["ALTOMANDOF1", "ALTOMANDOF2", "ALTOMANDOF3", "ALTOMANDOF4", "MALVOFINAL", "ALCAFINAL1", "ALCAFINAL2", "ALCAFINAL3"] as const;
 
-export const RUN_EVENT_KINDS = ["death", "blackout", "gym", "trainer", "arma", "league", "credits"] as const;
+export const RUN_EVENT_KINDS = ["death", "blackout", "gym", "trainer", "arma", "league", "credits", CUP_PC_KIND] as const;
 
 const LEADER = /^LIDER\d+R?$/;
 
@@ -22,7 +22,7 @@ export const runPoints = z.object({
 
 export type RunPoints = z.infer<typeof runPoints>;
 
-export type RunEvent = { id: string; at: Date; event: SeriesEventOf; uncounted: boolean };
+export type RunEvent = { id: string; at: Date; event: SeriesEventOf | Extract<FeedEvent, { kind: typeof CUP_PC_KIND }>; uncounted: boolean };
 
 export function storyTrainer(type: string): boolean {
   return !LEADER.test(type) && !(LEAGUE_TRAINERS as readonly string[]).includes(type);
@@ -69,7 +69,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   };
 
   for (const { event, uncounted } of ordered) {
-    if (event.kind === "credits") break;
+    if (event.kind === "credits" || event.kind === CUP_PC_KIND) break;
     switch (event.kind) {
       case "death": {
         if (uncounted) break;

@@ -156,7 +156,7 @@ module ZNuzlocke
     end
     return if @told.equal?($PokemonGlobal)
     @told = $PokemonGlobal
-    Kernel.pbMessage(_INTL(ZSync.past_credits? ? WIPED_OUT_ENDED : WIPED_OUT))
+    Kernel.pbMessage(_INTL(ZSync.run_over? ? WIPED_OUT_ENDED : WIPED_OUT))
   end
 
   def self.living_again

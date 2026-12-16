@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { deathCounts, seriesEventOf } from "../../shared/feed.js";
+import { deathCounts, feedEvent, seriesEventOf } from "../../shared/feed.js";
 import { RUN_EVENT_KINDS, type RunEvent, runPointsOf } from "../../shared/run-points.js";
 import type { TrainerLive } from "../../shared/series.js";
 import type { SyncState } from "../../shared/sync.js";
@@ -21,7 +21,7 @@ export async function liveOf(seriesId: string): Promise<(userId: string) => Trai
   const held = await heldOf(seriesId);
   const runs = new Map<string, RunEvent[]>();
   for (const row of rows) {
-    const read = seriesEventOf.safeParse({ kind: row.kind, data: row.data });
+    const read = seriesEventOf.or(feedEvent).safeParse({ kind: row.kind, data: row.data });
     if (!read.success) continue;
     const run = runs.get(row.userId) ?? [];
     run.push({ id: row.id, at: row.at, event: read.data, uncounted: row.uncountedAt !== null });

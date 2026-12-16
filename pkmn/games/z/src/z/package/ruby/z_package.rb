@@ -354,6 +354,7 @@ module ZPackage
     $PokemonGlobal.z_placed_stones = ZStones.new_game_roll
     $PokemonGlobal.z_deaths = 0
     $PokemonGlobal.z_credits = false
+    $PokemonGlobal.z_submitted = false
     $PokemonGlobal.z_prison = false
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false

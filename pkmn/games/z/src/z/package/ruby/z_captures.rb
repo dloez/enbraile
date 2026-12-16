@@ -4,6 +4,7 @@ module ZCaptures
   FAMILY_DEPTH = 10
   REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya tuviste un encuentro!"
   ENDED = "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes."
+  ENDED_SUBMITTED = "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que ya tienes."
   COUNTS = "counts"
   SHINY = "shiny"
   DUPLICATE = "duplicate"
@@ -130,7 +131,7 @@ module ZCaptures
   end
 
   def self.ended?(battle)
-    on? && ZSync.past_credits? && ZPackage.settings["noCapturesAfterCredits"] == true &&
+    on? && ZSync.run_over? && ZPackage.settings["noCapturesAfterCredits"] == true &&
       !battle.opponent && !$game_switches[NO_BALLS]
   end
 
@@ -141,8 +142,8 @@ module ZCaptures
     pokemon = target(battler).pokemon
     return nil unless pokemon
     if ended
-      ZPackage.log("ball refused after the credits at #{species_name(pokemon.species)}")
-      return ENDED
+      ZPackage.log("ball refused after the run at #{species_name(pokemon.species)}")
+      return ZSync.submitted? ? ENDED_SUBMITTED : ENDED
     end
     return nil if pokemon.isShiny? || fixed_legendary?(pokemon)
     ZPackage.log("ball refused on used map #{map_id} at #{species_name(pokemon.species)}")

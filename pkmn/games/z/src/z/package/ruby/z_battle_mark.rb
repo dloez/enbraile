@@ -51,7 +51,7 @@ module ZBattleMark
   end
 
   def self.started(battle)
-    return unless on? && !ZSync.past_credits?
+    return unless on? && !ZSync.run_over?
     settle
     began = Time.now
     made = entry(battle)

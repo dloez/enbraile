@@ -1551,6 +1551,10 @@ CAPTURES_PLAIN = "RATTATA"
 CAPTURES_OWNED = "ZUBAT"
 CAPTURES_LEGENDARY = "ARTICUNO"
 CAPTURES_GIFT = "EEVEE"
+CAPTURES_ENDED_SUBMITTED = (
+    "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon:"
+    " en ella lucharán los que ya tienes."
+)
 CAPTURES_ENDED = (
     "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon:"
     " en la copa lucharán los que ya tienes."
@@ -14800,6 +14804,7 @@ party = []
 deaths_before = $PokemonGlobal.z_deaths
 prison_before = $PokemonGlobal.z_prison
 credits_before = $PokemonGlobal.z_credits
+submitted_before = $PokemonGlobal.z_submitted
 v172 = $game_variables[172]
 dead = make.call(:PIKACHU, 20)
 prisoner = make.call(:BULBASAUR, 20)
@@ -14810,6 +14815,7 @@ r["party_before"] = party_before.size
 begin
   $Trainer.party = party
   $PokemonGlobal.z_credits = false
+  $PokemonGlobal.z_submitted = false
   added.each { |mon| party.push(mon) }
   $PokemonGlobal.z_prison = false
   base = ZNuzlocke.deaths
@@ -15021,6 +15027,7 @@ ensure
   $PokemonGlobal.z_deaths = deaths_before
   $PokemonGlobal.z_prison = prison_before
   $PokemonGlobal.z_credits = credits_before
+  $PokemonGlobal.z_submitted = submitted_before
   $game_variables[172] = v172
 end
 r["party_after"] = $Trainer.party.size
@@ -15289,6 +15296,7 @@ seen_before = $Trainer.seen.clone
 balls_switch = $game_switches[215]
 started_before = $PokemonGlobal.z_captures_started
 ended_before = $PokemonGlobal.z_credits
+submitted_before = $PokemonGlobal.z_submitted
 party_before = $Trainer.party
 members_before = party_before.dup
 paused = $PokemonGlobal.pause_random_species
@@ -15334,6 +15342,7 @@ Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Regalo" 
 begin
   $Trainer.party = []
   $PokemonGlobal.z_credits = false
+  $PokemonGlobal.z_submitted = false
   $Trainer.owned = Array.new(owned_before.size, false)
   $game_switches[215] = false
   fight = lambda do |label, foe, trainer, ending, *others|
@@ -15460,9 +15469,14 @@ begin
     ZPackage.settings["noCapturesAfterCredits"] = false
     ended.push(throw.call("plain on an unused map, the setting off", make.call({plain}, 5), false, false))
     ended.push(throw.call("plain on a used map, the setting off", make.call({plain}, 5), false, true))
+    $PokemonGlobal.z_credits = false
+    $PokemonGlobal.z_submitted = true
+    ZPackage.settings["noCapturesAfterCredits"] = true
+    r["ended_submitted"] = throw.call("plain on an unused map", make.call({plain}, 5), false, false)
   ensure
     ZPackage.settings["noCapturesAfterCredits"] = setting_before
     $PokemonGlobal.z_credits = credits_before
+    $PokemonGlobal.z_submitted = false
   end
   r["ended"] = ended
   commands = []
@@ -15528,6 +15542,7 @@ ensure
   $game_switches[215] = balls_switch
   $PokemonGlobal.z_captures_started = started_before
   $PokemonGlobal.z_credits = ended_before
+  $PokemonGlobal.z_submitted = submitted_before
   $Trainer.party = party_before
 end
 r["party"] = [$Trainer.party.equal?(party_before) && $Trainer.party == members_before, $Trainer.party.size,
@@ -15772,6 +15787,11 @@ def check_captures(session: Session, result: CheckResult) -> None:
             f"after the credits, Poké Ball, {label}: {'thrown' if allowed else 'refused'}"
             + (f", said {said}" if said else ""),
         )
+    _, _, allowed, said = read["ended_submitted"]
+    result.expect(
+        not allowed and said == [CAPTURES_ENDED_SUBMITTED],
+        f"the cup's PC submitted before the credits, Poké Ball refused: said {said}",
+    )
     chosen, said, left = read["ended_quick"]
     result.expect(
         chosen == 0 and said == [CAPTURES_ENDED] and left == 0,
@@ -17056,6 +17076,7 @@ settings = ZPackage.settings
 settings_before = settings.dup
 prison_before = $PokemonGlobal.z_prison
 credits_before = $PokemonGlobal.z_credits
+submitted_before = $PokemonGlobal.z_submitted
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 pending_before = ZStrong.pending.dup
@@ -17121,6 +17142,7 @@ ZSync.instance_variable_set(:@player, { "site" => "", "series" => 0, "id" => "",
 ZSync.drop_pending
 begin
   $PokemonGlobal.z_credits = false
+  $PokemonGlobal.z_submitted = false
   catch = lambda do |label, members, mon|
     $Trainer.party = members
     said.clear
@@ -17393,6 +17415,7 @@ ensure
   $PokemonGlobal.z_prison = prison_before
   $PokemonGlobal.z_wiped_out = wiped_before
   $PokemonGlobal.z_credits = credits_before
+  $PokemonGlobal.z_submitted = submitted_before
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
   ZStrong.pending.replace(pending_before)
@@ -19570,8 +19593,9 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
 
 
 LEAGUE_PAID_SOURCE = """
-$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma]
+$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma, $PokemonGlobal.z_submitted]
 $PokemonGlobal.z_credits = false
+$PokemonGlobal.z_submitted = false
 paid = {}
 (1..8).each { |fight| paid[fight] = ["check"] }
 $PokemonGlobal.z_league_rewards = paid
@@ -19585,6 +19609,7 @@ if held
   $PokemonGlobal.z_league_rewards = held[1]
   $PokemonGlobal.z_credits = held[2]
   $PokemonGlobal.z_arma = held[3]
+  $PokemonGlobal.z_submitted = held[4]
 end
 $z_check_league = nil
 true
@@ -19655,6 +19680,7 @@ seen_before = $Trainer.seen.clone
 due_before = ZAutosave.due.clone
 beaten_before = $game_switches[800]
 credits_before = $PokemonGlobal.z_credits
+submitted_before = $PokemonGlobal.z_submitted
 machines_before = ZRewards.machines.keys.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
 switches = $game_switches.instance_variable_get(:@data)
 held_before = [ZRewards.instance_variable_get(:@held), ZRewards.instance_variable_get(:@told)]
@@ -19674,6 +19700,7 @@ clear = lambda do
 end
 start = lambda do |party|
   $PokemonGlobal.z_credits = false
+  $PokemonGlobal.z_submitted = false
   $PokemonGlobal.z_league_beaten = 0
   $PokemonGlobal.z_league_rewards = {}
   $Trainer.party = Array.new(party) { make.call(:PIKACHU) }
@@ -19765,6 +19792,7 @@ ensure
   $game_variables[ZSync::PARTY_VARIABLE] = lent_before
   switches[800] = beaten_before
   $PokemonGlobal.z_credits = credits_before
+  $PokemonGlobal.z_submitted = submitted_before
   fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", copies[index]) }
   machines_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
   $Trainer.party = party_before
@@ -22588,6 +22616,7 @@ state = $z_check_submit
   "pending" => ZSync.pending.map { |entry| entry["kind"] },
   "milestones" => ZSync.milestones.dup,
   "saves" => ZAutosave.saves,
+  "refusals" => ZSync.refusals,
   "fetches" => [ZSettings.fetches, ZActions.fetches],
   "applied" => ZActions.applied.dup,
   "left" => File.exist?(ZSync.submit_file),
@@ -22630,6 +22659,23 @@ $Trainer.party.size
 """
 
 
+def cup_posts() -> list[str]:
+    rows = site_rows(
+        "select e.id from series_event e join series s on s.id = e.series_id"
+        ' join "user" u on u.id = e.user_id'
+        " where s.number = ? and u.name = ? and e.kind = 'cupPc'",
+        SYNC_SERIES,
+        SYNC_PLAYER,
+    )
+    return [row["id"] for row in rows]
+
+
+def drop_cup_posts(keep: list[str]) -> None:
+    for post in cup_posts():
+        if post not in keep:
+            site_write("delete from series_event where id = ?", post)
+
+
 def submit_status(session: Session) -> dict[str, Any]:
     return eval_json(session, SUBMIT_STATUS_SOURCE)
 
@@ -22664,6 +22710,7 @@ def submitted_names(row: sqlite3.Row | None) -> tuple[list[str], list[str]]:
 def check_submit(session: Session, result: CheckResult) -> None:
     check_sync_ready(session, result)
     kept = {row["id"] for row in site_snapshots().values()}
+    posts = cup_posts()
     events: list[list[Any]] = []
     actions: list[str] = []
     try:
@@ -22876,6 +22923,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
         eval_json(session, SUBMIT_CLEANUP_SOURCE)
         eval_json(session, FINALE_CLEANUP_SOURCE % (FINALE_BEATEN, FINALE_BEATEN))
         dropped = drop_site_snapshots(kept)
+        drop_cup_posts(posts)
         for action in actions:
             held = site_action(action)
             site_write("delete from game_action where id = ?", action)
@@ -22887,6 +22935,357 @@ def check_submit(session: Session, result: CheckResult) -> None:
         result.see(
             f"the team, the credits, the site's snapshots at {dropped} with their saves, its"
             f" events, actions and {PLAYER_FILE} put back and saved again"
+        )
+
+
+UNBEATEN_GUARD = (486, 24, 8)
+UNBEATEN_FIGHTS = (488, 9, 18)
+UNBEATEN_HEART = 492
+UNBEATEN_MOVE_SECONDS = 30.0
+UNBEATEN_SETUP_SOURCE = (
+    """
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |name|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 9)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  mon.name = name
+  mon
+end
+team = [make.call("Firme"), make.call("Finalista"), make.call("Entreacto"), make.call("Reserva")]
+team.each { |mon| $Trainer.party.push(mon) }
+global = $PokemonGlobal
+$z_check_submit = {
+  "team" => team, "deaths" => global.z_deaths, "said" => [], "result" => nil, "run" => false,
+  "done" => (global.z_actions_done || []).dup, "held" => global.z_credits
+}
+$z_check_unbeaten = {
+  "place" => [$game_map.map_id, $game_player.x, $game_player.y],
+  "respawn" => [global.pokecenterMapId, global.pokecenterX, global.pokecenterY, global.pokecenterDirection]
+}
+global.z_arma = nil
+global.z_league_beaten = 1
+"""
+    + SUBMIT_STAND_INS
+    + """
+before = ZSubmit.option
+pending = ZSync.pending.size
+ZSync.entered_league
+trainer = pbLoadTrainer(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
+battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [team[1]], trainer[2], $Trainer, trainer[0])
+ZSync.battling(battle) { team[1].hp = 0 }
+team[2].hp = 0
+held = ZSync.pending[pending..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+[before, ZSubmit.option, held, team.map { |mon| [mon.name, mon.z_dead == true, mon.z_fight] }]
+"""
+)
+UNBEATEN_READ_SOURCE = """
+slot = File.open(ZAutosave.save_file, "rb") { |io| (1..12).map { Marshal.load(io) } }
+names = ["Firme", "Finalista", "Entreacto", "Reserva", "Segundo"]
+shown = lambda do |party|
+  party.select { |mon| names.include?(mon.name) }.map { |mon| [mon.name, mon.z_dead == true, mon.z_fight, mon.hp > 0] }
+end
+{
+  "team" => shown.call($Trainer.party), "over" => ZSync.run_over?, "submitted" => ZSync.submitted?,
+  "saved_team" => shown.call(slot[0].party), "saved_submitted" => slot[11].z_submitted == true,
+  "copy" => File.exist?(ZSync.copy_file), "option" => ZSubmit.option,
+  "counts" => [$game_system.save_count, slot[2].save_count],
+  "map" => $game_map.map_id, "respawn" => $PokemonGlobal.pokecenterMapId
+}
+"""
+UNBEATEN_REFUSE_SOURCE = """
+meta = class << ZSubmit; self; end
+meta.send(:define_method, :confirm?) do |text|
+  $z_check_submit["said"].push(text)
+  text != ZSubmit::ASK_AGAIN
+end
+true
+"""
+UNBEATEN_ACCEPT_SOURCE = """
+meta = class << ZSubmit; self; end
+meta.send(:define_method, :confirm?) { |text| $z_check_submit["said"].push(text); true }
+true
+"""
+OUTDATED_HUSH_SOURCE = "ZSync.instance_variable_set(:@outdated_noticed, %s)\ntrue"
+UNBEATEN_DEATH_SOURCE = """
+before = ZSync.pending.size
+$z_check_submit["team"][%d].hp = 0
+ZSync.pending[before..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+"""
+UNBEATEN_MOVE_SOURCE = """
+$game_temp.player_new_map_id, $game_temp.player_new_x, $game_temp.player_new_y = %d, %d, %d
+$game_temp.player_new_direction = 2
+$game_temp.player_transferring = true
+true
+"""
+UNBEATEN_GUARD_SOURCE = """
+$z_check_submit["said"] = []
+[6, 10, 20].map do |id|
+  event = $game_map.events[id]
+  event.start
+  event.starting
+end
+"""
+UNBEATEN_REOPEN_SOURCE = """
+$PokemonGlobal.z_submitted = false
+before = ZSync.pending.size
+mon = $z_check_submit["team"][1]
+mon.hp = 0
+mon.z_fight = 1
+$z_check_submit["said"] = []
+ZAutosave.event(ZAutosave::ADMIN)
+ZSync.pending[before..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
+"""
+UNBEATEN_PUT_BACK_SOURCE = """
+held = $z_check_unbeaten
+if held
+  global = $PokemonGlobal
+  global.pokecenterMapId, global.pokecenterX, global.pokecenterY, global.pokecenterDirection = held["respawn"]
+  global.z_submitted = false
+end
+$z_check_unbeaten = nil
+true
+"""
+
+
+def move_to(session: Session, spot: tuple[int, int, int], arrive: int) -> int:
+    eval_json(session, UNBEATEN_MOVE_SOURCE % spot)
+    time.sleep(1.0)
+    deadline = time.monotonic() + UNBEATEN_MOVE_SECONDS
+    while True:
+        found, idle = eval_json(session, "[$game_map.map_id, ZNuzlocke.map_idle?]")
+        if (found == arrive and idle) or time.monotonic() >= deadline:
+            return found
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    kept = {row["id"] for row in site_snapshots().values()}
+    posts = cup_posts()
+    events: list[list[Any]] = []
+    dead = [["Firme", False, None, True], ["Finalista", True, 1, False]]
+    dead += [["Entreacto", True, None, False], ["Reserva", False, None, True]]
+    risen = [dead[0], ["Finalista", False, None, True], *dead[2:]]
+    place = None
+    try:
+        if kept or posts:
+            raise CheckError(f"Red already holds snapshots or cup PCs in Series {SYNC_SERIES}")
+        if eval_json(session, "$Trainer.party.size") > SUBMIT_PARTY_ROOM:
+            raise CheckError(f"the party holds more than {SUBMIT_PARTY_ROOM}: the check adds 4")
+        eval_json(session, LEAGUE_PAID_SOURCE)
+        before, option, held, team = eval_json(session, UNBEATEN_SETUP_SOURCE)
+        events += held
+        place = tuple(eval_json(session, '$z_check_unbeaten["place"]'))
+        result.expect(
+            before is None
+            and option == SUBMIT_OPTION
+            and [event[1] for event in held] == ["arma", "death", "death"]
+            and [mon[1:] for mon in team[1:3]] == [[True, 1], [True, None]],
+            f"the option before the first entry: {before}; after it: {option}",
+        )
+        wait_for_submit(
+            session,
+            lambda s: not s["busy"] and not s["outbox"] and not s["pending"] and s["saves"] > 0,
+        )
+        eval_json(session, UNBEATEN_REFUSE_SOURCE)
+        eval_json(session, f"{SUBMIT_RUN_SOURCE}\ntrue")
+        no = wait_for_submit(session, lambda s: s["result"] is not None)
+        eval_json(session, UNBEATEN_ACCEPT_SOURCE)
+        read = eval_json(session, UNBEATEN_READ_SOURCE)
+        result.see(f"said: {no['said']}")
+        result.expect(
+            no["result"] == ""
+            and "termina aquí" in no["said"][0]
+            and not any("ha caído" in text for text in no["said"])
+            and "no hay vuelta atrás" in no["said"][-1]
+            and "Envías tu PC" in no["said"][-2]
+            and not read["over"]
+            and read["team"] == dead
+            and not cup_posts(),
+            "it warns that the run ends and asks twice; a No to the second leaves all as it was",
+        )
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        offline = submit_pc(session)
+        read = eval_json(session, UNBEATEN_READ_SOURCE)
+        result.expect(
+            offline["result"] == "failed"
+            and "no ha confirmado" in offline["said"][-2]
+            and "sigue abierta" in offline["said"][-1]
+            and not read["over"]
+            and not read["saved_submitted"]
+            and read["team"] == dead
+            and read["saved_team"] == dead
+            and read["counts"][0] == read["counts"][1]
+            and not read["copy"]
+            and not offline["left"]
+            and MILESTONE_EPILOGUE not in site_snapshots(),
+            f"offline: {offline['result']}, the run open in the game and in its save, the dead"
+            f" still dead in both: {read['team']} {read['saved_team']}",
+        )
+        sync_player_file(session, SYNC_SITE)
+        time.sleep(SUBMIT_QUIET_SECONDS)
+        result.expect(
+            MILESTONE_EPILOGUE not in site_snapshots() and not cup_posts(),
+            "back online, no PC goes by itself",
+        )
+        minimum = site_package()["min_package_version"]
+        refusals = submit_status(session)["refusals"]
+        eval_json(session, OUTDATED_HUSH_SOURCE % "true")
+        eval_json(session, "ZAutosave.event(ZAutosave::ADMIN)\ntrue")
+        set_site_minimum(VERSION + 1)
+        try:
+            outdated = submit_pc(session)
+            wait_for_submit(session, lambda s: not s["busy"] and s["refusals"] > refusals)
+        finally:
+            set_site_minimum(minimum)
+            eval_json(session, "ZSync.retry_now\ntrue")
+            eval_json(session, OUTDATED_HUSH_SOURCE % "false")
+        read = eval_json(session, UNBEATEN_READ_SOURCE)
+        result.expect(
+            outdated["result"] == "outdated"
+            and not read["over"]
+            and read["team"] == dead
+            and read["saved_team"] == dead,
+            f"below the minimum: {outdated['result']}, the run open, the dead still dead",
+        )
+        late = eval_json(session, UNBEATEN_DEATH_SOURCE % 3)
+        dead[3] = risen[3] = ["Reserva", True, None, False]
+        events += late
+        wait_for_submit(session, lambda s: not s["pending"] and not s["busy"] and not s["outbox"])
+        result.expect(
+            [event[1] for event in late] == ["death"] and late[0][0] in site_events([late[0][0]]),
+            "after the failed submits the run goes on: a death reaches the site",
+        )
+        first = submit_pc(session)
+        read = eval_json(session, UNBEATEN_READ_SOURCE)
+        row = site_snapshots().get(MILESTONE_EPILOGUE)
+        living, fallen = submitted_names(row)
+        saved = s3_request("GET", row["file_key"]) if row else b""
+        result.expect(
+            first["result"] == "kept"
+            and "termina tu partida" in first["said"][-1]
+            and {"Firme", "Finalista"} <= set(living)
+            and {"Entreacto", "Reserva"} <= set(fallen)
+            and len(cup_posts()) == 1,
+            f"the submit answers {first['result']}: Epílogo holds {living} living, {fallen}"
+            " fallen, one post in the feed",
+        )
+        result.expect(
+            read["submitted"]
+            and read["saved_submitted"]
+            and read["team"] == risen
+            and read["saved_team"] == risen
+            and read["counts"][0] == read["counts"][1]
+            and not read["copy"]
+            and row is not None
+            and hashlib.sha256(saved).hexdigest() == first["save"],
+            f"the run is over in the game and in its save, the very one sent ({len(saved)}"
+            f" bytes), Finalista alive: {read['saved_team']}",
+        )
+        quiet = wait_for_submit(session, lambda s: not s["busy"])
+        blocks = eval_json(session, "$PokemonGlobal.z_league_beaten.to_i")
+        stored = len(site_rows("select id from series_event"))
+        raised = eval_json(session, UNBEATEN_DEATH_SOURCE % 0)
+        raised += eval_json(
+            session,
+            "before = ZSync.pending.size\nZSync.entered_league\nZSync.league(1, true)\n"
+            "switches = $game_switches.instance_variable_get(:@data)\nheld = switches[800]\n"
+            "switches[800] = false\n$game_switches[800] = true\nswitches[800] = held\n"
+            "ZSync.pending[before..-1].map { |entry| [entry['id'], entry['kind']] }",
+        )
+        wait_for_submit(session, lambda s: s["saves"] > quiet["saves"])
+        time.sleep(SUBMIT_QUIET_SECONDS)
+        after = submit_status(session)
+        credits, beaten = eval_json(
+            session, "[ZSync.past_credits?, $PokemonGlobal.z_league_beaten.to_i]"
+        )
+        result.expect(
+            not raised
+            and not after["outbox"]
+            and after["uploads"] == quiet["uploads"]
+            and len(site_rows("select id from series_event")) == stored
+            and not credits
+            and beaten == blocks,
+            "a death, an entry, a fight won and the credits' switch afterwards: raised"
+            f" {raised}, sent {after['uploads'] - quiet['uploads']}, credits {credits}, blocks"
+            f" beaten {blocks} → {beaten}, so no egg of theirs",
+        )
+        eval_json(session, f"$PokemonGlobal.pokecenterMapId = {UNBEATEN_HEART}\ntrue")
+        found = move_to(session, UNBEATEN_GUARD, UNBEATEN_GUARD[0])
+        started = eval_json(session, UNBEATEN_GUARD_SOURCE)
+        time.sleep(1.0)
+        said = submit_status(session)["said"]
+        respawn = eval_json(session, "$PokemonGlobal.pokecenterMapId")
+        result.expect(
+            found == UNBEATEN_GUARD[0]
+            and started == [False] * 3
+            and len(said) == 1
+            and "no puedes volver a los combates" in said[0]
+            and respawn == UNBEATEN_GUARD[0],
+            f"on map {found} the guard, the door and the tile start nothing: said {said}; the"
+            f" respawn in the heart moved to map {respawn}",
+        )
+        found = move_to(session, UNBEATEN_FIGHTS, UNBEATEN_GUARD[0])
+        out = log_lines(session, "package submit: out of the finale's map 488")
+        result.expect(
+            found == UNBEATEN_GUARD[0] and bool(out),
+            f"put among the fights, the player is taken back to map {found}",
+        )
+        eval_json(session, '$z_check_submit["team"][1].name = "Segundo"')
+        time.sleep(1.1)
+        second = submit_pc(session)
+        again = site_snapshots().get(MILESTONE_EPILOGUE)
+        living, _ = submitted_names(again)
+        result.expect(
+            second["result"] == "kept"
+            and "Segundo" in living
+            and again is not None
+            and row is not None
+            and again["id"] != row["id"]
+            and not any(
+                "ha caído" in text or "termina aquí" in text or "vuelta atrás" in text
+                for text in second["said"]
+            ),
+            f"a later submit answers {second['result']} and replaces it, with no warning:"
+            f" {second['said']}",
+        )
+        wait_for_submit(session, lambda s: not s["busy"])
+        events += eval_json(session, UNBEATEN_REOPEN_SOURCE)
+        learned = wait_for_submit(session, lambda s: len(s["said"]) == 2)
+        read = eval_json(session, UNBEATEN_READ_SOURCE)
+        result.expect(
+            len(learned["said"]) == 2
+            and "ya tiene el PC" in learned["said"][0]
+            and read["submitted"]
+            and all(not mon[1] for mon in read["team"] if mon[0] == "Segundo"),
+            f"a game that never heard the site's answer learns it at its next upload and ends its"
+            f" run: said {learned['said']}",
+        )
+    finally:
+        wait_for_submit(session, lambda s: not s["busy"])
+        drop_cup_posts(posts)
+        if place and eval_json(session, "$game_map.map_id") != place[0]:
+            eval_json(session, "$PokemonGlobal.z_submitted = false\ntrue")
+            move_to(session, place, place[0])
+        eval_json(session, UNBEATEN_PUT_BACK_SOURCE)
+        eval_json(session, LEAGUE_PUT_BACK_SOURCE)
+        eval_json(session, SUBMIT_CLEANUP_SOURCE)
+        wait_for_sync(
+            session,
+            lambda s: not s["busy"] and not s["due"] and not s["outbox"],
+            SYNC_WAIT_SECONDS,
+        )
+        dropped = drop_site_snapshots(kept)
+        for entry in site_events([event[0] for event in events]).values():
+            site_write("delete from series_event where id = ?", entry["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"the team, the place, the respawn, the site's snapshots at {dropped} with their"
+            f" saves, its posts, events and {PLAYER_FILE} put back and saved again"
         )
 
 
@@ -23083,7 +23482,7 @@ def check_submit_round(session: Session, result: CheckResult) -> None:
         result.expect(
             last[0] == ROUND_PC_OPTION
             and "entres en El Arma Definitiva" in last[1]
-            and entered is None
+            and entered == SUBMIT_OPTION
             and back == ROUND_PC_OPTION,
             f"after gym 12, a round: option {last[0]!r} until El Arma Definitiva, then {entered}",
         )
@@ -23200,6 +23599,7 @@ read = lambda do
   File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : nil
 end
 credits = $PokemonGlobal.z_credits
+submitted = $PokemonGlobal.z_submitted
 due = ZAutosave.due.dup
 pending = ZSync.pending.dup
 party = $Trainer.party
@@ -23239,6 +23639,9 @@ begin
   $PokemonGlobal.z_credits = true
   r["credits"] = fight.call("after the credits", false, 1)
   $PokemonGlobal.z_credits = credits
+  $PokemonGlobal.z_submitted = true
+  r["submitted"] = fight.call("after the cup's PC", false, 1)
+  $PokemonGlobal.z_submitted = false
   r["closed"] = fight.call("the game closed", true, "closed")
   ZBattleMark.update
   r["carried_on"] = read.call
@@ -23266,6 +23669,7 @@ ensure
   PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_mark_battle)
   PokeBattle_Battle.send(:remove_method, :z_check_mark_battle)
   $PokemonGlobal.z_credits = credits
+  $PokemonGlobal.z_submitted = submitted
   $Trainer.party = party
   ZAutosave.due.replace(due)
   ZSync.pending.replace(pending)
@@ -23339,6 +23743,10 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
         result.expect(
             during[0] is None and read["credits"][3] is None,
             f"a battle after the credits leaves no mark, during it or after: {during[0]}",
+        )
+        result.expect(
+            read["submitted"][2][0] is None and read["submitted"][3] is None,
+            "nor does one after the cup's PC submitted before the credits",
         )
         _, answered, during, after, _ = read["closed"]
         result.expect(
@@ -23509,6 +23917,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "finale": check_finale,
     "milestones": check_milestones,
     "submit": check_submit,
+    "submit-unbeaten": check_submit_unbeaten,
     "submit-round": check_submit_round,
     "battle-mark": check_battle_mark,
     "battle-mark-leave": check_battle_mark_leave,

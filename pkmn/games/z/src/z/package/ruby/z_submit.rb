@@ -5,10 +5,13 @@ module ZSubmit
   ROW = 48
   MARGIN = 24
   INTRO = "El Arma Definitiva ha caído y tu historia está escrita. Solo queda una batalla por librar: la copa."
+  WARNING = "Aún no has superado El Arma Definitiva. Si envías ahora tu PC para la copa, tu partida termina aquí: " \
+            "no habrá más intentos ni más puntos."
   SUMMON = "Vas a enviar al sitio tu PC para la copa: allí lucharán tus Pokémon, tal y como estén ahora."
   PREPARE = "Antes de dar el paso, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no llega a la copa."
   FALLEN = "Y los que cayeron en los combates de El Arma Definitiva se levantarán para luchar a tu lado una última vez."
   ASK = "¿Ha llegado la hora? ¿Envías tu PC para la copa?"
+  ASK_AGAIN = "Una vez enviado no hay vuelta atrás. ¿Seguro que quieres terminar aquí tu partida?"
   SENDING = "Tu PC viaja hacia la copa..."
   KEPT = "¡Tu destino está sellado! El sitio ya tiene tu PC para la copa. " \
          "Hasta que empiece puedes volver a enviarlo: contará el último."
@@ -20,6 +23,13 @@ module ZSubmit
   OUTDATED = "Tu PC para la copa no se ha enviado: el sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
              "Reinicia el juego para actualizarlo y vuelve a enviarlo."
   UNSAVED = "No se ha podido guardar la partida, así que tu PC para la copa no se ha enviado. Inténtalo de nuevo."
+  OVER = "Aquí termina tu partida: ya no puedes volver a los combates de El Arma Definitiva, atrapar Pokémon ni sumar puntos."
+  STILL_OPEN = "Tu partida sigue abierta, tal y como estaba."
+  LEARNED = "El sitio ya tiene el PC para la copa que enviaste."
+  SHUT = "Ya has enviado tu PC para la copa: no puedes volver a los combates de El Arma Definitiva."
+  GUARD_SPOT = [486, 24, 8, 8]
+  GUARD_DOORS = [6, 10, 20]
+  FINALE_MAPS = [427, 428, 488] + (490..502).to_a
   ROUND_OPTION = "Enviar PC para la jornada"
   ROUND_SUMMON = "Vas a enviar al sitio tu PC para la jornada del gimnasio %d: la jugarás con tus Pokémon tal y como estén ahora."
   ROUND_PREPARE = "Antes de enviarlo, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no juega la jornada."
@@ -44,9 +54,12 @@ module ZSubmit
   SMALL_FONT = 22
   SMALL_LINE = 18
 
+  @shut = false
+
   def self.install
     install_hooks
-    ZPackage.log("submit ready: #{ROUND_OPTION} in the menu after a round's gym, #{OPTION} after the credits")
+    Events.onMapUpdate += proc { |_sender, _e| ZSubmit.map_update }
+    ZPackage.log("submit ready: #{ROUND_OPTION} in the menu after a round's gym, #{OPTION} from the first entry to the finale")
   end
 
   def self.round
@@ -57,7 +70,7 @@ module ZSubmit
 
   def self.option
     return nil unless ZPackage.applied? && ZSync.player
-    return OPTION if ZSync.past_credits?
+    return OPTION if ZSync.run_over? || (ZSync.entered_league? && !ZRewards.party_lent?)
     round ? ROUND_OPTION : nil
   end
 
@@ -78,6 +91,106 @@ module ZSubmit
     risen.each { |pokemon| ZNuzlocke.revive(pokemon) }
     names = risen.map { |pokemon| ZSync.species_name(pokemon) }
     ZPackage.log("submit: #{names.size} fallen in the finale revived#{names.empty? ? '' : " (#{names.join(', ')})"}")
+  end
+
+  def self.end_run
+    revive
+    $PokemonGlobal.z_submitted = true
+  end
+
+  def self.held
+    fallen.map { |pokemon| [pokemon, Marshal.load(Marshal.dump(pokemon))] }
+  end
+
+  def self.reopen(kept, saves)
+    $PokemonGlobal.z_submitted = false
+    $game_system.save_count = saves
+    kept.each do |pokemon, copy|
+      copy.instance_variables.each { |name| pokemon.instance_variable_set(name, copy.instance_variable_get(name)) }
+    end
+  end
+
+  def self.sealed_end
+    kept = held
+    saves = $game_system.save_count
+    begin
+      end_run
+      ZSync.seal_copy
+    ensure
+      reopen(kept, saves)
+    end
+  end
+
+  def self.send_last
+    return "finished" if ZSync.finished
+    ZAutosave.event(ZAutosave::SUBMIT)
+    return "unsaved" unless ZAutosave.save
+    sealed = sealed_end
+    return "unsaved" unless sealed
+    result = waiting(SENDING) { |tick| ZSync.submit(sealed) { tick.call } }
+    keep_end if result == "kept"
+    result
+  ensure
+    ZSync.drop_copy
+  end
+
+  def self.keep_end
+    end_run
+    $game_system.save_count += 1
+    ZSync.keep_copy
+    ZPackage.log("submit: the run ends before the credits, its save in the player's slot")
+  rescue Exception => error
+    ZPackage.log_exception("submit end", error)
+    ZAutosave.event(ZAutosave::SUBMIT)
+  end
+
+  def self.learn
+    end_run
+    ZAutosave.event(ZAutosave::SUBMIT)
+    ZPackage.log("submit: the run ends, the site already had its PC for the cup")
+    say(LEARNED)
+    say(OVER)
+  end
+
+  def self.in_finale?
+    $game_map && FINALE_MAPS.include?($game_map.map_id)
+  end
+
+  def self.leaving?
+    ZSync.submitted? && in_finale?
+  end
+
+  def self.leave
+    $game_temp.player_new_map_id, $game_temp.player_new_x, $game_temp.player_new_y, $game_temp.player_new_direction = GUARD_SPOT
+    $game_temp.player_transferring = true
+    Graphics.freeze
+    $game_temp.transition_processing = true
+    $game_temp.transition_name = ""
+    ZPackage.log("submit: out of the finale's map #{$game_map.map_id}, to the guard")
+  end
+
+  def self.respawn_outside
+    return unless FINALE_MAPS.include?($PokemonGlobal.pokecenterMapId)
+    $PokemonGlobal.pokecenterMapId, $PokemonGlobal.pokecenterX, $PokemonGlobal.pokecenterY, $PokemonGlobal.pokecenterDirection = GUARD_SPOT
+  end
+
+  def self.shut?(event)
+    return false unless ZPackage.applied? && ZSync.submitted? && $game_map
+    return false unless $game_map.map_id == GUARD_SPOT[0] && GUARD_DOORS.include?(event.id)
+    @shut = true
+  end
+
+  def self.map_update
+    return unless ZPackage.applied? && ZNuzlocke.map_idle? && !$game_temp.in_battle && !ZRewards.party_lent?
+    learn if ZSync.held_by_site? && ZSync.entered_league? && !ZSync.run_over? && ZAutosave.due.empty?
+    return unless ZSync.submitted?
+    respawn_outside
+    return leave if in_finale?
+    return unless @shut
+    @shut = false
+    say(SHUT)
+  rescue StandardError => error
+    ZPackage.log_exception("submit map update", error)
   end
 
   def self.waiting(text)
@@ -123,12 +236,13 @@ module ZSubmit
     end
   end
 
-  def self.announce(gym)
+  def self.announce(gym, last)
     if gym
       say(sprintf(ROUND_SUMMON, gym))
       return say(ROUND_PREPARE)
     end
-    say(INTRO)
+    say(WARNING) if last
+    say(INTRO) if ZSync.past_credits?
     say(SUMMON)
     say(PREPARE)
     say(FALLEN) unless fallen.empty?
@@ -136,10 +250,13 @@ module ZSubmit
 
   def self.run
     gym = round
-    announce(gym)
+    last = gym.nil? && !ZSync.run_over?
+    announce(gym, last)
     return nil unless confirm?(gym ? ROUND_ASK : ASK)
-    result = send_pc(gym)
+    return nil if last && !confirm?(ASK_AGAIN)
+    result = last ? send_last : send_pc(gym)
     say(gym ? round_text(result, gym) : result_text(result))
+    say(result == "kept" ? OVER : STILL_OPEN) if last && result != "finished"
     result
   rescue Exception => error
     ZPackage.log_exception("submit", error)
@@ -175,6 +292,12 @@ module ZSubmit
   end
 
   def self.install_hooks
+    Game_Event.class_eval do
+      alias_method :z_submit_start, :start
+      def start
+        z_submit_start unless ZSubmit.shut?(self)
+      end
+    end
     DP_PauseMenu.class_eval do
       alias_method :z_submit_main, :main
       def main
@@ -215,6 +338,7 @@ module ZSubmit
       def z_submit_pressed
         @sprites.visible = false
         ZSubmit.run
+        return @done = true if ZSubmit.leaving?
         @sprites.visible = true
       end
     end

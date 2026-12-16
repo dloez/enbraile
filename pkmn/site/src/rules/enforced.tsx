@@ -516,7 +516,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         />
       </Card>
       <Card id="credits" examples={<Example>{t.credits.example}</Example>}>
-        <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
+        <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.early, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
       </Card>
       <Card
         id="cup"
