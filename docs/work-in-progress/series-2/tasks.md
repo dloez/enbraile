@@ -30,7 +30,7 @@ The pregenerated base set for series 2, focused on teaching its most important r
 - [ ] Draft the questions from the covered rulebook and enter them into series 2's exam; say in the report where the base set is kept and how a new series picks it up.
 
 **Acceptance:**
-- Claude-run: every question names an existing section of the series' rules page, a card (`CARD_IDS`, `src/rules/enforced.tsx`) or a heading of the loaded Player Rules; both languages present.
+- Claude-run: every question names an existing section of the series' rules page, a card (`CARD_IDS`, `shared/series-rules.ts`, the anchor `rule-<card>` in both languages) or a heading of the loaded Player Rules, whose anchor differs by language; both languages present.
 - Human-run: the owner takes the exam and reads every question.
 - Reuse: the exam's admin page.
 - Neighbors: series 1's quiz questions.
