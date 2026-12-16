@@ -342,7 +342,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         <Windows settings={settings} />
       </Card>
       <Card id="moves" examples={<Example>{t.moves.example}</Example>}>
-        <Points items={[t.moves.lists, t.moves.tms, t.moves.metronome]} />
+        <Points items={[t.moves.lists, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
       </Card>
       <Card id="nests" examples={<Example>{t.nests.example}</Example>}>
         <Points items={[t.nests.fight, t.nests.same, t.nests.free, t.nests.items, t.nests.bosses]} />

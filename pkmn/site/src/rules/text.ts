@@ -94,6 +94,7 @@ export const t = messages({
     moves: {
       lists: "The abilities and the level-up moves are drawn once per species: all the Pidgey of your game share them. The Advanced Pokédex shows you those of your game, not the official ones.",
       tms: "The TMs you find teach a random move. If you find the same TM again, it changes move, and both copies teach the new one.",
+      ohko: "Fissure, Sheer Cold, Guillotine and Horn Drill never come up: no Pokémon learns them by level, no TM teaches them and no trainer uses them. Only Metronome can still call one.",
       metronome: "Metronome only calls moves it could call in generation 7.",
       example: "In your game, Pidgey learns a Fire move by level. Every Pidgey you get learns it, and someone else's Pidgey almost certainly doesn't.",
     },
@@ -410,6 +411,7 @@ export const t = messages({
     moves: {
       lists: "Las habilidades y los movimientos por nivel se sortean una vez por especie: todos los Pidgey de tu partida comparten los suyos. La Pokédex avanzada te enseña los de tu partida, no los oficiales.",
       tms: "Las MT que encuentras enseñan un movimiento aleatorio. Si vuelves a encontrar la misma MT, cambia de movimiento y las dos copias enseñan el nuevo.",
+      ohko: "Fisura, Frío Polar, Guillotina y Perforador no salen nunca: ningún Pokémon los aprende por nivel, ninguna MT los enseña y ningún entrenador los usa. Solo Metrónomo puede llegar a usar uno.",
       metronome: "Metrónomo solo usa movimientos que podía usar en la generación 7.",
       example: "En tu partida, Pidgey aprende por nivel un movimiento de tipo Fuego. Lo aprenden todos los Pidgey que consigas, y los de otro jugador casi seguro que no.",
     },

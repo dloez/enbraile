@@ -11,12 +11,15 @@ module ZRandom
                  "SUNSTONEIMBUIDA", "DAWNSTONEIMBUIDA", "SHINYSTONEIMBUIDA", "DUSKSTONEIMBUIDA"]
   KEPT_OUT = [SHINY_POTION, VITAMINS, IV_EV_ITEMS]
   REGULAR_SLOTS = 2
+  ONE_HIT_KO_MOVES = ["FISSURE", "SHEERCOLD", "GUILLOTINE", "HORNDRILL"]
+  ONE_HIT_KO_FORM = ["ROTOM", 6]
 
   @abilities = {}
   @ability_pool = []
   @own_species = {}
   @banned_items = {}
   @metronome = []
+  @one_hit_ko = {}
 
   def self.abilities
     @abilities
@@ -50,13 +53,15 @@ module ZRandom
     KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
+    ONE_HIT_KO_MOVES.each { |name| @one_hit_ko[ZOfficial.constant(PBMoves, name)] = true }
+    @one_hit_ko_form = [ZOfficial.constant(PBSpecies, ONE_HIT_KO_FORM[0]), ONE_HIT_KO_FORM[1]]
     ZOfficialData::METRONOME_MOVES.each do |name|
       move = ZOfficial.constant(PBMoves, name)
       @metronome.push(move) if ZOfficial.moves.key?(move)
     end
     install_hooks
     ZPackage.log("random pools held to the rules: #{@ability_pool.size} abilities, " \
-                 "#{ZOfficial.moves.size} moves, #{@banned_items.size} items kept out, " \
+                 "#{ZOfficial.moves.size} moves less #{@one_hit_ko.size} one-hit KO moves, #{@banned_items.size} items kept out, " \
                  "#{@metronome.size} moves for Metronome")
   end
 
@@ -97,9 +102,33 @@ module ZRandom
     list
   end
 
-  def self.official_move?(move)
+  def self.drawable_move?(move)
     id = move.is_a?(PBMove) ? move.id : move
-    !on? || ZOfficial.moves.key?(id)
+    !on? || (ZOfficial.moves.key?(id) && !@one_hit_ko[id])
+  end
+
+  def self.one_hit_ko_form?(pokemon, form)
+    on? && [pokemon.species, form] == @one_hit_ko_form
+  end
+
+  def self.stand_in_move(pokemon)
+    learnt = pokemon.getMoveList.select { |level, _| level <= pokemon.level }.map { |_, id| id }
+    PBMove.new(learnt.reverse.find { |id| drawable_move?(id) && !pokemon.hasMove?(id) } || 0)
+  end
+
+  def self.replace_one_hit_ko(pokemon)
+    return unless pokemon.moves.any? { |move| move && @one_hit_ko[move.id] }
+    pokemon.moves = pokemon.moves.dup
+    pokemon.moves.each_with_index do |move, index|
+      pokemon.moves[index] = stand_in_move(pokemon) if move && @one_hit_ko[move.id]
+    end
+    held, empty = pokemon.moves.partition { |move| move && move.id > 0 }
+    pokemon.moves = held.concat(empty)
+  end
+
+  def self.trainer_loaded(trainer)
+    return unless on? && trainer.is_a?(Array) && trainer[2].is_a?(Array)
+    trainer[2].each { |pokemon| replace_one_hit_ko(pokemon) }
   end
 
   def self.metronome_move(battle)
@@ -159,12 +188,27 @@ module ZRandom
     Object.class_eval do
       alias_method :z_random_invalid_move?, :invalid_move?
       def invalid_move?(progressive, move, *args)
-        return true unless ZRandom.official_move?(move)
+        return true unless ZRandom.drawable_move?(move)
         z_random_invalid_move?(progressive, move, *args)
       end
-      private :invalid_move?, :z_random_invalid_move?
+
+      alias_method :z_random_load_trainer, :pbLoadTrainer
+      def pbLoadTrainer(trainerid, trainername, partyid = 0)
+        trainer = z_random_load_trainer(trainerid, trainername, partyid)
+        ZRandom.trainer_loaded(trainer)
+        trainer
+      end
+      private :invalid_move?, :z_random_invalid_move?, :pbLoadTrainer, :z_random_load_trainer
     end
     PokeBattle_Pokemon.class_eval do
+      alias_method :z_random_set_form, :form=
+      def form=(value)
+        return z_random_set_form(value) unless ZRandom.one_hit_ko_form?(self, value)
+        MultipleForms.call("onSetForm", self, 0)
+        self.formNoCall = value
+        pbSeenForm(self)
+      end
+
       alias_method :z_random_generate_random_ability, :generate_random_ability
       def generate_random_ability(current_abs = [])
         return z_random_generate_random_ability(current_abs) unless ZRandom.on?

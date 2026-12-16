@@ -117,6 +117,17 @@ RANDOM_ITEM_DRAWS = 3000
 RANDOM_HELD_DRAWS = 1000
 RANDOM_BALL_DRAWS = 500
 METRONOME_DRAWS = 3000
+OHKO_SPECIES_BATCH = 120
+OHKO_TRAINERS_BATCH = 60
+OHKO_COPYING_TRAINER = "Doppelganger"
+OHKO_FORM = ("ROTOM", 6)
+OHKO_FORM_MOVE = "GUILLOTINE"
+OHKO_FORM_CASES = (
+    (("HYDROPUMP", "TACKLE"), ["TACKLE"]),
+    (("HYDROPUMP",), ["THUNDERSHOCK"]),
+    (("TACKLE", "EMBER", "SPLASH", "SURF"), ["TACKLE", "EMBER", "SPLASH", "SURF"]),
+)
+OHKO_FORM_NEXT = (1, "OVERHEAT")
 BANNED_ITEMS = (
     "SHINYZADOR",
     "HPUP",
@@ -3336,14 +3347,156 @@ def check_random_pools(session: Session, result: CheckResult) -> None:
     unofficial = set(range(1, max_move + 1)) - moves
     let_in = sorted(unofficial - refused_set)
     changed = sorted(move for move in moves if (move in refused_set) != (move in game_refused_set))
+    ohko = {value for value in constant_ids(session, "PBMoves", set(MOVE_OHKO)).values() if value}
     result.expect(
-        not let_in and not changed,
-        f"move ids 1-{max_move}: {len(unofficial)} not official, {len(unofficial - game_refused_set)} "
-        f"of them allowed by Z's own move check, {len(let_in)} by the package's; "
-        f"{len(changed)} official moves judged differently",
+        len(ohko) == len(MOVE_OHKO) and set(changed) == ohko and ohko <= refused_set,
+        f"{len(changed)} official moves judged differently by the package's move check, "
+        f"the {len(MOVE_OHKO)} one-hit KO moves, which it refuses and Z's allows",
     )
+    result.expect(
+        not let_in,
+        f"move ids 1-{max_move}: {len(unofficial)} not official, {len(unofficial - game_refused_set)} "
+        f"of them allowed by Z's own move check, {len(let_in)} by the package's",
+    )
+    drawn_ohko = sorted(ohko & {*level_moves, *machine_moves})
+    result.expect(
+        not drawn_ohko,
+        f"{len(level_moves)} level-up and {len(machine_moves)} TM moves drawn: "
+        f"one-hit KO moves among them {drawn_ohko}",
+    )
+    check_random_ohko(session, result, moves, ohko)
     check_random_abilities(session, result, data)
     check_random_metronome(session, result, data, moves)
+
+
+OHKO_KEPT_SOURCE = """
+global = $PokemonGlobal
+kept = [global.random_moves, global.refreshed_moves, global.random_abs_pokemon, global.z_draw_trainers]
+global.random_moves = {}
+global.refreshed_moves = {}
+global.random_abs_pokemon = {}
+global.z_draw_trainers = {}
+begin
+%s
+ensure
+  global.random_moves, global.refreshed_moves, global.random_abs_pokemon, global.z_draw_trainers = kept
+end
+"""
+
+
+def ohko_species_source(first: int, last: int) -> str:
+    return RANDOM_STAND_IN_SOURCE + OHKO_KEPT_SOURCE % (
+        f"  ({first}..{last}).map {{ |id| stand_in.call(id).getMoveList.map {{ |_, move| move }} }}"
+    )
+
+
+def ohko_trainers_source(first: int) -> str:
+    return (
+        OHKO_KEPT_SOURCE
+        % f"""
+  slots = [TPMOVE1, TPMOVE2, TPMOVE3, TPMOVE4]
+  read = lambda do |trainer|
+    pbLoadTrainer(trainer[0], trainer[1], trainer[4])[2].map {{ |poke| poke.moves.map {{ |move| move.id }} }}
+  end
+  (load_data("Data/trainers.dat")[{first}, {OHKO_TRAINERS_BATCH}] || []).map do |trainer|
+    [[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
+     trainer[3].map {{ |poke| slots.map {{ |slot| poke[slot] }} }},
+     trainer[3].map {{ |poke| ZDraw.mega_stone?(poke[TPITEM]) }},
+     read.call(trainer), read.call(trainer)]
+  end"""
+    )
+
+
+def ohko_form_source() -> str:
+    cases = ", ".join(ruby_list(list(held)) for held, _ in OHKO_FORM_CASES)
+    return f"""
+species = getConst(PBSpecies, :{OHKO_FORM[0]})
+seen = Marshal.load(Marshal.dump([$Trainer.seen, $Trainer.formseen, $Trainer.formlastseen]))
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) {{ |*args| 0 }}
+names = lambda {{ |mon| mon.moves.select {{ |move| move.id > 0 }}.map {{ |move| getConstantName(PBMoves, move.id) }} }}
+build = lambda do |held|
+  mon = ZDraw.forcing([species, 0]) {{ PokeBattle_Pokemon.new(species, 50, $Trainer) }}
+  (0...4).each {{ |index| mon.moves[index] = PBMove.new(held[index] ? getConst(PBMoves, held[index]) : 0) }}
+  mon
+end
+begin
+  [{cases}].map do |held|
+    mon = build.call(held)
+    mon.form = {OHKO_FORM[1]}
+    taken = [mon.species == species, mon.form, names.call(mon)]
+    mon.form = {OHKO_FORM_NEXT[0]} if held.size < 4
+    own = build.call(held)
+    own.z_random_set_form({OHKO_FORM[1]}) if held.size < 4
+    [taken, names.call(mon), names.call(own)]
+  end
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  $Trainer.seen, $Trainer.formseen, $Trainer.formlastseen = seen
+end
+"""
+
+
+def check_random_ohko(
+    session: Session, result: CheckResult, moves: set[int], ohko: set[int]
+) -> None:
+    last = eval_json(session, "PBSpecies.maxValue")
+    lists: list[list[int]] = []
+    for batch in batches(list(range(1, last + 1)), OHKO_SPECIES_BATCH):
+        lists.extend(eval_json(session, ohko_species_source(batch[0], batch[-1])))
+    listed = [move for drawn in lists for move in drawn]
+    result.expect(
+        len(lists) == last and all(lists) and not set(listed) & ohko and set(listed) <= moves,
+        f"a new level-up list drawn for each of {len(lists)} species: {len(listed)} moves, "
+        f"{len(set(listed))} distinct, one-hit KO moves among them {sorted(set(listed) & ohko)}",
+    )
+    machines = eval_json(session, "ZRewards.machines.values")
+    result.expect(
+        bool(machines) and not set(machines) & ohko,
+        f"{len(machines)} TMs' own moves, one-hit KO moves among them {sorted(set(machines) & ohko)}",
+    )
+    trainers: list[Any] = []
+    while found := eval_json(session, ohko_trainers_source(len(trainers))):
+        trainers.extend(found)
+    loadable = {
+        tuple(entry[0]): entry
+        for entry in reversed(trainers)
+        if entry[0][0] != OHKO_COPYING_TRAINER
+    }
+    holders = 0
+    wrong: list[str] = []
+    for key, own, megas, first, again in loadable.values():
+        if first != again or any(set(held) & ohko for held in first):
+            mismatch(result, wrong, f"{key}: {first}, then {again}")
+        for set_moves, mega, held in zip(own, megas, first, strict=True):
+            if mega or not set(set_moves) & ohko:
+                continue
+            holders += 1
+            result.see(f"{key}: set moves {set_moves}, played with {held}")
+            stays = [move for move in set_moves if move and move not in ohko]
+            known = [move for move in held if move]
+            if [move for move in known if move in stays] != stays or len(known) != len(set(known)):
+                mismatch(result, wrong, f"{key}: set moves {set_moves}, played with {held}")
+    result.expect(
+        bool(loadable) and holders > 0 and not wrong,
+        f"{len(loadable)} trainers loaded twice, alike and with no one-hit KO move; "
+        f"{holders} of their Pokémon have one among their own moves in the game's data",
+    )
+    for (held, wanted), (taken, after, own) in zip(
+        OHKO_FORM_CASES, eval_json(session, ohko_form_source()), strict=True
+    ):
+        turned = len(held) < 4
+        result.expect(
+            taken == [True, OHKO_FORM[1], wanted]
+            and (not turned or (OHKO_FORM_NEXT[1] in after and OHKO_FORM_MOVE in own)),
+            f"{OHKO_FORM[0]} with {', '.join(held)} in form {OHKO_FORM[1]}: {', '.join(taken[2])}"
+            + (
+                f"; then form {OHKO_FORM_NEXT[0]}: {', '.join(after)}; Z's own: {', '.join(own)}"
+                if turned
+                else ""
+            ),
+        )
 
 
 def random_abilities_source(planted: list[str], holder: str) -> str:
