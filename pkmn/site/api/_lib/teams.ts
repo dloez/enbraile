@@ -30,13 +30,13 @@ import {
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightPocketsOf } from "../../shared/items.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
-import { examRefusal } from "./access.js";
+import { gateRefusal } from "./access.js";
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
-import { examsOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
@@ -495,11 +495,9 @@ async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<b
 
 teams.use("/:id/*", async (c, next) => {
   const reader = await viewer(c.req.raw);
-  const owed = reader ? await examsOwed(reader) : [];
-  if (reader && owed.length > 0) {
-    const mine = and(eq(team.id, c.req.param("id")), eq(team.ownerId, reader.id));
-    const [held] = await db.select({ id: team.id }).from(team).where(and(mine, not(notInSeries(owed.map((one) => one.id)))));
-    if (held) return examRefusal(c);
+  for (const { id, gate } of reader ? await gatesOwed(reader) : []) {
+    const [held] = await db.select({ id: team.id }).from(team).where(and(eq(team.id, c.req.param("id")), eq(team.ownerId, reader!.id), not(notInSeries([id]))));
+    if (held) return gateRefusal(c, gate);
   }
   await next();
 });

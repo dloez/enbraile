@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formFieldClass } from "@/components/controls";
+import { formFieldClass, riskClass, smallButton } from "@/components/controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SelectField } from "@/components/select-field";
@@ -80,10 +80,6 @@ const blank = (): Said => ({ en: "", es: "" });
 const emptyQuestion = (): ExamQuestionInput => ({ question: blank(), answers: [0, 1, 2].map((at) => ({ text: blank(), right: at === 0 })), why: blank(), section: blank() });
 
 const areaClass = cn(formFieldClass, "h-auto w-full resize-y border-2 py-2 text-[0.9375rem] font-semibold");
-
-const smallButton = "min-h-11 cursor-pointer rounded-lg border-2 px-3.5 font-heading text-[1.3125rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50";
-
-const riskClass = (confirming: boolean) => cn(smallButton, confirming ? "border-destructive bg-destructive text-ink" : "border-destructive/45 bg-transparent text-destructive hover:bg-destructive/15");
 
 export function ExamEditor({
   series,

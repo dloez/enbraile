@@ -4,7 +4,7 @@ import { newSetInput, type SavedSet, setInput, setsIn, type SetTeam } from "../.
 import { body } from "./body.js";
 import { db, folded } from "./db.js";
 import { pokemonSet, series, team } from "./schema.js";
-import { examsOwed, seriesShown, viewer } from "./series-data.js";
+import { gatesOwed, seriesShown, viewer } from "./series-data.js";
 import { says } from "./i18n.js";
 import { ownTags } from "./tags.js";
 
@@ -41,7 +41,7 @@ sets.get("/", async (c) => {
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const species = c.req.query("species");
   const number = Number(c.req.query("series"));
-  const owed = await examsOwed(reader);
+  const owed = await gatesOwed(reader);
   const rows = await db
     .select({ set: pokemonSet, series: series.number })
     .from(pokemonSet)

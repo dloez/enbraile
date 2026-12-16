@@ -19,6 +19,7 @@ export const seriesListPage = lazyPage(() => import("@/pages/series-list").then(
 export const seriesPage = lazyPage(() => import("@/pages/series").then((m) => m.SeriesPage), SeriesFrame);
 export const seriesRulesPage = lazyPage(() => import("@/pages/series-rules").then((m) => m.SeriesRulesPage), SeriesRulesFrame);
 export const examPage = lazyPage(() => import("@/pages/exam").then((m) => m.ExamPage), SeriesRulesFrame);
+export const saveGatePage = lazyPage(() => import("@/pages/save-gate").then((m) => m.SaveGatePage), SeriesRulesFrame);
 export const leaguePage = lazyPage(() => import("@/pages/league").then((m) => m.LeaguePage), LeagueFrame);
 export const leagueMatchPage = lazyPage(() => import("@/pages/league-match").then((m) => m.LeagueMatchPage), MatchFrame);
 export const profilePage = lazyPage(() => import("@/pages/player-profile").then((m) => m.PlayerProfilePage), ProfileFrame);

@@ -16,6 +16,7 @@ import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
 import { ExamEditor } from "@/series/exam-editor";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
+import { SaveGateEntries } from "@/series/save-gate-entries";
 import { type Rulebook, rulebookOf } from "@/series/rulebook";
 import { blocksOf, type ReviewChange, type ReviewGroup, reviewText, SaveReview } from "@/series/save-review";
 import { changesGames, listChange, SettingsEditor, settingChanges, useSeriesItems } from "@/series/settings-editor";
@@ -73,6 +74,12 @@ const t = messages({
       off: "Players enter the series with no exam.",
       on: "Players see nothing of the series but the exam until they pass it; admins skip it. Fixed once started.",
     },
+    saveGate: "Mid-series save",
+    saveGateOptions: { off: "Off", on: "On" },
+    saveGateNotes: {
+      off: "A player added after the series starts enters straight away.",
+      on: "A player added after the series starts uploads a save or says they start from the beginning before they enter; admins skip it. Fixed once started.",
+    },
     players: "Players",
     gamesOf: "Each player's game, its state, settings and flags:",
     deathsOf: "Deaths, to mark one as not counting:",
@@ -89,7 +96,7 @@ const t = messages({
     checklist: "Checklist",
     done: "Done",
     missing: "Missing",
-    runningNote: "Players, milestones, settings and rules can still change. The game, scene, Showdown format, rules exam and who sees it stay as they started.",
+    runningNote: "Players, milestones, settings and rules can still change. The game, scene, Showdown format, rules exam, mid-series save and who sees it stay as they started.",
     finishedNote: "Only the rules and the settings can still change.",
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
@@ -166,6 +173,12 @@ const t = messages({
       off: "Los jugadores entran en la serie sin examen.",
       on: "Los jugadores no ven nada de la serie salvo el examen hasta que lo aprueban; los admins se lo saltan. Fijo una vez empezada.",
     },
+    saveGate: "Partida a mitad de serie",
+    saveGateOptions: { off: "No", on: "Sí" },
+    saveGateNotes: {
+      off: "Un jugador añadido cuando la serie ya ha empezado entra directamente.",
+      on: "Un jugador añadido cuando la serie ya ha empezado sube una partida o dice que empieza desde el principio antes de entrar; los admins se lo saltan. Fijo una vez empezada.",
+    },
     players: "Jugadores",
     gamesOf: "La partida de cada jugador, su estado, ajustes y avisos:",
     deathsOf: "Muertes, para marcar una como que no cuenta:",
@@ -182,7 +195,7 @@ const t = messages({
     checklist: "Lista de comprobación",
     done: "Hecho",
     missing: "Falta",
-    runningNote: "Los jugadores, los hitos, los ajustes y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown, el examen de reglas y quién la ve se quedan como empezaron.",
+    runningNote: "Los jugadores, los hitos, los ajustes y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown, el examen de reglas, la partida a mitad de serie y quién la ve se quedan como empezaron.",
     finishedNote: "Solo las reglas y los ajustes pueden cambiar aún.",
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
@@ -238,7 +251,7 @@ const INGESTION_NOTES: Record<SeriesInput["ingestion"], string> = t.ingestionNot
 
 const SEEN_BY = ["everyone", "hidden"] as const;
 
-const EXAM_GATE = ["off", "on"] as const;
+const GATE = ["off", "on"] as const;
 
 const THUMB_SIZE: Record<Scene, [number, number]> = { night: [160, 40], route: [160, 55] };
 
@@ -271,6 +284,7 @@ function draftOf(series: AdminSeries): Draft {
     rulesEs: series.rulesEs,
     hidden: series.hidden,
     examGate: series.examGate,
+    saveGate: series.saveGate,
     playerIds: series.playerIds,
     milestones: series.milestones,
   };
@@ -401,6 +415,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
       if (differs("siteSpends")) details.push({ label: t.spends, was: t.spendModes[spendMode(before)], now: t.spendModes[spendMode(draft)], note: fixed });
       if (differs("hidden")) details.push({ label: t.seenBy, was: t.seenByOptions[before.hidden ? "hidden" : "everyone"], now: t.seenByOptions[draft.hidden ? "hidden" : "everyone"], note: fixed });
       if (differs("examGate")) details.push({ label: t.exam, was: t.examOptions[before.examGate ? "on" : "off"], now: t.examOptions[draft.examGate ? "on" : "off"], note: fixed });
+      if (differs("saveGate")) details.push({ label: t.saveGate, was: t.saveGateOptions[before.saveGate ? "on" : "off"], now: t.saveGateOptions[draft.saveGate ? "on" : "off"], note: fixed });
       if (details.length) out.push({ title: t.series, blocks: blocksOf(details) });
     }
     if (!finished && differs("playerIds")) {
@@ -573,7 +588,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   size="lg"
                   options={INGESTION_MODES.map((mode) => ({ value: mode, label: INGESTION_NAMES[mode], disabled: !editable && mode !== draft.ingestion }))}
                   value={draft.ingestion}
-                  onChange={(ingestion) => editable && change({ ingestion })}
+                  onChange={(ingestion) => editable && change({ ingestion, saveGate: draft.saveGate && ingestion === "manual" })}
                   className="self-stretch sm:self-start"
                 />
                 <span className="text-[0.8125rem] text-muted-foreground">{INGESTION_NOTES[draft.ingestion]}</span>
@@ -611,12 +626,28 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                 <Segmented
                   labelledBy="exam-gate-label"
                   size="lg"
-                  options={EXAM_GATE.map((gate) => ({ value: gate, label: t.examOptions[gate], disabled: !editable && (gate === "on") !== draft.examGate }))}
+                  options={GATE.map((gate) => ({ value: gate, label: t.examOptions[gate], disabled: !editable && (gate === "on") !== draft.examGate }))}
                   value={draft.examGate ? "on" : "off"}
                   onChange={(gate) => editable && change({ examGate: gate === "on" })}
                   className="self-stretch sm:self-start"
                 />
                 <span className="text-[0.8125rem] text-muted-foreground">{t.examNotes[draft.examGate ? "on" : "off"]}</span>
+                {draft.ingestion === "manual" && (
+                  <>
+                    <span id="save-gate-label" className="mt-2 font-heading text-xl text-muted-foreground">
+                      {t.saveGate}
+                    </span>
+                    <Segmented
+                      labelledBy="save-gate-label"
+                      size="lg"
+                      options={GATE.map((gate) => ({ value: gate, label: t.saveGateOptions[gate], disabled: !editable && (gate === "on") !== draft.saveGate }))}
+                      value={draft.saveGate ? "on" : "off"}
+                      onChange={(gate) => editable && change({ saveGate: gate === "on" })}
+                      className="self-stretch sm:self-start"
+                    />
+                    <span className="text-[0.8125rem] text-muted-foreground">{t.saveGateNotes[draft.saveGate ? "on" : "off"]}</span>
+                  </>
+                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <span id="scene-label" className="font-heading text-xl text-muted-foreground">
@@ -777,6 +808,8 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
               headingClass={headingClass}
             />
           )}
+
+          {series.saveGate && series.state !== "draft" && <SaveGateEntries series={series} sectionClass={sectionClass} headingClass={headingClass} />}
         </div>
 
         <aside aria-label={t.saveAndStart} className="flex flex-col gap-4 max-lg:order-first lg:sticky lg:top-6 lg:w-90 lg:flex-none">

@@ -1,12 +1,11 @@
 import { useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { GateHeader } from "@/components/gate-header";
 import { SeriesRulesFrame } from "@/components/page-frames";
 import { readPage } from "@/components/page";
 import { PixelIcon } from "@/components/pixel-icon";
 import { RuleText } from "@/components/rules";
-import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { buttonVariants } from "@/components/ui/button";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -111,7 +110,7 @@ export function ExamPage() {
   const done = Object.keys(given).length;
   return (
     <>
-      <Header exam={exam} />
+      <GateHeader series={exam} />
       <main className={cn(readPage, "flex-none gap-5 pt-5 pb-10 sm:gap-6 sm:pt-6 sm:pb-14")}>
         {result?.passed ? (
           <>
@@ -180,21 +179,6 @@ export function ExamPage() {
         )}
       </main>
     </>
-  );
-}
-
-function Header({ exam }: { exam: Exam }) {
-  const look = SCENE_LOOK[exam.scene];
-  const desktop = useMediaQuery("(min-width: 40rem)");
-  return (
-    <section aria-labelledby="series-title" className={cn("relative overflow-hidden", look.ground)}>
-      <SceneArt scene={exam.scene} width={desktop ? 360 : 98} height={desktop ? 65 : 55} />
-      <div className={cn(readPage, "relative items-start pt-9 pb-14 sm:pt-12 sm:pb-18")}>
-        <h1 id="series-title" className={cn("m-0 font-heading text-6xl leading-[0.8] font-normal text-white sm:text-7xl", look.title)}>
-          {exam.name}
-        </h1>
-      </div>
-    </section>
   );
 }
 

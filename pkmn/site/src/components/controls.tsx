@@ -122,3 +122,7 @@ export const quietIconClass = buttonVariants({ variant: "ghost", size: "icon-sm"
 
 export const liftCardClass =
   "rounded-2xl border-4 border-cell bg-card text-foreground outline-none transition-[translate,box-shadow,border-color] duration-120 ease-[steps(2)] hover:-translate-y-1 hover:border-primary hover:shadow-[0_8px_0_0_var(--drop)] focus-visible:-translate-y-1 focus-visible:border-primary focus-visible:shadow-[0_8px_0_0_var(--drop)] motion-reduce:transition-none";
+
+export const smallButton = "min-h-11 cursor-pointer rounded-lg border-2 px-3.5 font-heading text-[1.3125rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50";
+
+export const riskClass = (confirming: boolean) => cn(smallButton, confirming ? "border-destructive bg-destructive text-ink" : "border-destructive/45 bg-transparent text-destructive hover:bg-destructive/15");

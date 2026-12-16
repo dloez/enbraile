@@ -3,11 +3,12 @@ import { useEffect } from "react";
 import { LoadingBar } from "@/components/loading-bar";
 import { SiteNav } from "@/components/site-nav";
 import { authClient } from "@/lib/auth-client";
-import { examPage } from "@/lib/lazy-pages";
+import { examPage, saveGatePage } from "@/lib/lazy-pages";
 import { AdminSignInPage } from "@/pages/admin-sign-in";
 import { SignInPage } from "@/pages/sign-in";
 import { WaitingPage } from "@/pages/waiting";
 import { messages } from "../../shared/i18n";
+import type { SeriesGate } from "../../shared/series";
 
 const t = messages({
   en: { loading: "Loading the site" },
@@ -15,6 +16,8 @@ const t = messages({
 });
 
 const ROOT_URL = import.meta.env.VITE_ROOT_URL as string | undefined;
+
+const GATE_PAGES: Record<SeriesGate, typeof examPage> = { exam: examPage, save: saveGatePage };
 
 const SERIES_PATH = /^(?:\/players\/[^/]+)?\/series\/([^/]+)/;
 
@@ -38,10 +41,12 @@ export function SiteShell() {
     if (!data.user.admin && !data.user.allowed) return <WaitingPage player={data.user} />;
   }
 
+  const owed = data?.user.gates.find((one) => one.number === number);
+  const Gate = owed && GATE_PAGES[owed.gate].Page;
   return (
     <div className="flex min-h-svh flex-col">
       <SiteNav />
-      {data?.user.exams.includes(number) ? <examPage.Page key={number} /> : <Outlet />}
+      {Gate ? <Gate key={number} /> : <Outlet />}
     </div>
   );
 }

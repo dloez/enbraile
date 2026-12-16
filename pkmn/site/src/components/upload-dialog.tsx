@@ -123,6 +123,8 @@ const goClass = "min-h-13 px-5.5";
 
 const ACCEPT = ".zip,.json,application/zip,application/json";
 
+type Uploader = Pick<Trainer, "id" | "name"> & { snapshots: Pick<Trainer["snapshots"][number], "milestone" | "pokemon">[] };
+
 export function UploadDialog({
   open,
   onOpenChange,
@@ -135,7 +137,7 @@ export function UploadDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   seriesNumber: number;
-  trainer: Trainer;
+  trainer: Uploader;
   forOther: boolean;
   milestones: readonly string[];
   onSaved: () => void;

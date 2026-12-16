@@ -15,6 +15,14 @@ export const SCENE_NAMES: Record<Scene, string> = messages({
   es: { night: "Cielo nocturno", route: "Ruta de día" },
 });
 
+export const SERIES_GATES = ["exam", "save"] as const;
+
+export type SeriesGate = (typeof SERIES_GATES)[number];
+
+export const MID_SERIES_ENTRIES = ["save", "fresh"] as const;
+
+export type MidSeriesEntry = (typeof MID_SERIES_ENTRIES)[number];
+
 export const CHECKLIST_TEXT: Messages<ChecklistText> = {
   en: { exam: "At least one exam question", rules: "Rules written", game: "A game with its file", milestone: "At least one milestone", finished: (series: string) => `${series} finished` },
   es: { exam: "Al menos una pregunta del examen", rules: "Reglas escritas", game: "Un juego con su archivo", milestone: "Al menos un hito", finished: (series: string) => `${series} terminada` },
@@ -79,6 +87,7 @@ export const seriesInput = z.object({
   rulesEs: z.string().max(100_000),
   hidden: z.boolean(),
   examGate: z.boolean(),
+  saveGate: z.boolean(),
   playerIds: z.array(z.string().min(1)).max(100),
   milestones: z.array(milestoneInput).max(30),
 });
@@ -112,6 +121,7 @@ export const adminSeries = z.object({
   state: seriesState,
   hidden: z.boolean(),
   examGate: z.boolean(),
+  saveGate: z.boolean(),
   examQuestions: z.number().int(),
   playerIds: z.array(z.string()),
   milestones: z.array(milestone),

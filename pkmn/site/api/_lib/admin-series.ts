@@ -147,6 +147,7 @@ adminSeries.put("/:id", async (c) => {
           rulesEs: input.rulesEs,
           hidden: input.hidden,
           examGate: input.examGate,
+          saveGate: input.saveGate && input.ingestion === "manual",
         })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
         .returning()
@@ -205,7 +206,7 @@ adminSeries.put("/:id/players", async (c) => {
   if (added.length > 0)
     await db
       .insert(seriesPlayer)
-      .values(added.map((userId) => ({ seriesId: row.id, userId })))
+      .values(added.map((userId) => ({ seriesId: row.id, userId, addedAt: new Date() })))
       .onConflictDoNothing();
   return c.json(await adminView(row));
 });

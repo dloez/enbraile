@@ -1,7 +1,7 @@
 import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNull, ne, not, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
-import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } from "../../shared/series.js";
+import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
@@ -44,13 +44,31 @@ function examOwed(reader: Viewer): SQL {
   )!;
 }
 
-export function seriesShown(reader: Viewer | undefined): SQL {
-  return reader && !reader.admin ? and(seriesListed(reader), not(examOwed(reader)))! : seriesListed(reader);
+function saveOwed(reader: Viewer): SQL {
+  return and(
+    eq(series.saveGate, true),
+    eq(series.state, "running"),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(seriesPlayer)
+        .where(and(eq(seriesPlayer.seriesId, series.id), eq(seriesPlayer.userId, reader.id), isNotNull(seriesPlayer.addedAt), isNull(seriesPlayer.enteredAt))),
+    ),
+  )!;
 }
 
-export async function examsOwed(reader: Viewer): Promise<{ id: string; number: number }[]> {
+export function seriesShown(reader: Viewer | undefined): SQL {
+  return reader && !reader.admin ? and(seriesListed(reader), not(examOwed(reader)), not(saveOwed(reader)))! : seriesListed(reader);
+}
+
+export type OwedGate = { id: string; number: number; gate: SeriesGate };
+
+export async function gatesOwed(reader: Viewer): Promise<OwedGate[]> {
   if (reader.admin) return [];
-  return db.select({ id: series.id, number: series.number }).from(series).where(examOwed(reader)).orderBy(asc(series.number));
+  const columns = { id: series.id, number: series.number };
+  const exams = await db.select(columns).from(series).where(examOwed(reader));
+  const saves = await db.select(columns).from(series).where(and(saveOwed(reader), not(examOwed(reader))));
+  return [...exams.map((one) => ({ ...one, gate: "exam" as const })), ...saves.map((one) => ({ ...one, gate: "save" as const }))].sort((a, b) => a.number - b.number);
 }
 
 export const mainRunning = (): SQL => and(eq(series.state, "running"), eq(series.hidden, false))!;
@@ -335,6 +353,8 @@ async function findWhere(param: string, reader: Viewer, shown: SQL): Promise<Ser
 
 export const findShown = (param: string, reader: Viewer) => findWhere(param, reader, seriesShown(reader));
 
+export const findTakingSaves = (param: string, reader: Viewer) => findWhere(param, reader, and(seriesListed(reader), not(examOwed(reader)))!);
+
 export const findListed = (param: string, reader: Viewer) => findWhere(param, reader, seriesListed(reader));
 
 export async function findRules(param: string, reader: Viewer): Promise<FullSeriesRow | undefined> {
@@ -511,6 +531,7 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     state: row.state,
     hidden: row.hidden,
     examGate: row.examGate,
+    saveGate: row.saveGate,
     examQuestions,
     playerIds: players.map((p) => p.id),
     milestones,

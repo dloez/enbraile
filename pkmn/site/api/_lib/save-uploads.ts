@@ -20,7 +20,7 @@ import { saveSlots } from "./export/save-zip.js";
 import { abortUpload, abortUploadsUnder, completeUpload, deleteObject, downloadUrl, objectSize, objectsUnder, partUrl, readObject, startUpload } from "./files.js";
 import { ingest, isExportKey, parseExport, savePrefix, stillUsed } from "./ingest.js";
 import { milestone, save, snapshot } from "./schema.js";
-import { findShown, mayUpload, milestonesOf, plays, type SeriesRow, viewer } from "./series-data.js";
+import { findShown, findTakingSaves, mayUpload, milestonesOf, plays, type SeriesRow, viewer } from "./series-data.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -73,7 +73,7 @@ type Target = { row: SeriesRow; playerId: string; uploaderId: string; prefix: st
 async function target(c: Context): Promise<Target | Response> {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
-  const row = await findShown(c.req.param("number") ?? "", reader);
+  const row = await findTakingSaves(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const playerId = c.req.param("player") ?? "";
   if (!(await plays(row.id, playerId))) return c.json({ error: t(c).notPlayer }, 404);

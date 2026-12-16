@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { apiFetch, forgetEarly, GATE_EVENT, takeEarly } from "@/lib/api";
+import type { SeriesGate } from "../../shared/series";
 
-export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean; exams: number[] };
+export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean; gates: { number: number; gate: SeriesGate }[] };
 
 type Session = { user: SessionUser } | null;
 

@@ -9,7 +9,7 @@ import type { DroppedMember, TeamSlots } from "../../shared/team.js";
 import type { GameItem, ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
-import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
+import { INGESTION_MODES, MID_SERIES_ENTRIES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown } from "../../shared/showdown.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
@@ -112,6 +112,7 @@ export const series = sqliteTable(
     state: text("state", { enum: SERIES_STATES }).notNull().default("draft"),
     hidden: flag("hidden").notNull().default(false),
     examGate: flag("exam_gate").notNull().default(false),
+    saveGate: flag("save_gate").notNull().default(false),
     startedAt: stamp("started_at"),
     finishedAt: stamp("finished_at"),
     createdAt: stamp("created_at").notNull().default(now),
@@ -148,6 +149,9 @@ export const seriesPlayer = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     examPassedAt: stamp("exam_passed_at"),
+    addedAt: stamp("added_at"),
+    enteredWith: text("entered_with", { enum: MID_SERIES_ENTRIES }),
+    enteredAt: stamp("entered_at"),
   },
   (table) => [primaryKey({ columns: [table.seriesId, table.userId] }), index("series_player_user_id_idx").on(table.userId)],
 );

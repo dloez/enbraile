@@ -7,7 +7,7 @@ import { body } from "./body.js";
 import { db, folded, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { examQuestion, series, seriesPlayer, user } from "./schema.js";
-import { examsOwed, findListed, type FullSeriesRow, gameOf, type Viewer, viewer } from "./series-data.js";
+import { findListed, type FullSeriesRow, gameOf, gatesOwed, type Viewer, viewer } from "./series-data.js";
 import { heldOf, rewardItemsOf } from "./settings.js";
 
 const t = says({
@@ -47,7 +47,7 @@ function shuffled<T>(list: readonly T[]): T[] {
 }
 
 async function owes(reader: Viewer, seriesId: string): Promise<boolean> {
-  return (await examsOwed(reader)).some((one) => one.id === seriesId);
+  return (await gatesOwed(reader)).some((one) => one.gate === "exam" && one.id === seriesId);
 }
 
 export const exams = new Hono();
