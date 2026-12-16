@@ -41,6 +41,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 
 - **You may try it as often as you like,** and your best try counts. If you lose in the first five battles, you go back to the first. If you lose in the last three, you repeat only those three. Between the two blocks you may leave, catch and train.
 - **Whoever dies there stays dead** for every later try. For the cup, those that died in its 8 battles come back. One that dies outside them, training between tries, costs points too and stays dead for the cup.
+- **The Battle Tower and the gym leaders' rematches are not played.** They are in the Gran Hotel Luminalia, and the game opens them before El Arma Definitiva, but they are out of the series, before and after the credits.
 - **After the credits the run is over, but your PC isn't ready yet.** Hatch the eggs El Arma Definitiva gave you and prepare the Pokémon you have, above all their evolutions: the cup is played with them exactly as you submit them. Don't get new ones: the game no longer lets you catch any.
 - **When your PC is ready, submit it yourself** from the same option in the game's menu, whenever you want after the credits. The game brings back those that died in El Arma Definitiva's 8 battles, saves and sends that save. You may submit again until the cup starts, and the last one counts.
 - **If you can't beat it, you may submit your PC too,** with the same option, from the first time you enter. Submitting ends your run: no more tries and no more points.

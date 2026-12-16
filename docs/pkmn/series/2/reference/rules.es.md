@@ -33,6 +33,7 @@ Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combate
 
 - **Puedes intentarla las veces que quieras,** y cuenta tu mejor intento. Si pierdes en los cinco primeros combates, vuelves al primero. Si pierdes en los tres últimos, repites solo esos tres. Entre los dos bloques puedes salir, capturar y entrenar.
 - **Quien muere allí sigue muerto** para todos los intentos siguientes. Para la copa, los que murieron en sus 8 combates vuelven. El que muere fuera de ellos, entrenando entre intentos, también resta puntos y sigue muerto para la copa.
+- **La Torre Batalla y las revanchas de los líderes no se juegan.** Están en el Gran Hotel Luminalia y el juego las abre antes de El Arma Definitiva, pero quedan fuera de la serie, antes y después de los créditos.
 - **Tras los créditos se acaba la partida, pero tu PC aún no está listo.** Abre los huevos que te dio El Arma Definitiva y prepara los Pokémon que tienes, sobre todo las evoluciones: la copa se juega con ellos tal y como los envíes. No consigas ninguno nuevo: el juego ya no te deja capturar.
 - **Cuando tengas el PC listo, envíalo tú** desde la misma opción del menú del juego, cuando quieras tras los créditos. El juego revive a los que murieron en los 8 combates de El Arma Definitiva, guarda y envía esa partida. Puedes volver a enviarlo hasta que empiece la copa, y cuenta el último.
 - **Si no consigues superarla, también puedes enviar tu PC,** con la misma opción, desde que entras por primera vez. Al enviarlo termina tu partida: no hay más intentos ni más puntos.
