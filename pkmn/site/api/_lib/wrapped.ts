@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { fallenAcross } from "../../shared/journey.js";
 import { savesSeen } from "../../shared/league.js";
@@ -58,7 +58,7 @@ type Details = Partial<{
 
 export async function factsOf(row: SeriesRow): Promise<Facts> {
   const species = await import("../../shared/species.js");
-  const milestones = await milestonesOf(row.id);
+  const milestones = (await milestonesOf(row.id)).filter((m) => m.roundGymId === null);
   const rows = await db
     .select({
       userId: save.userId,
@@ -77,12 +77,12 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
-    .where(eq(save.seriesId, row.id))
+    .where(and(eq(save.seriesId, row.id), isNull(milestone.roundGymId)))
     .orderBy(asc(milestone.position));
   const saves = (await seriesSaves([row.id])).get(row.id);
   const everyone = [...new Set(rows.map((r) => r.userId))];
   const rules = saves ? everyone.map((reader) => savesSeen(reader, saves)) : [];
-  const ids = new Map((await milestonesOf(row.id)).map((m) => [m.name, m.id]));
+  const ids = new Map(milestones.map((m) => [m.name, m.id]));
   const seen = (r: (typeof rows)[number]) => rules.every((rule) => rule(r.userId, ids.get(r.milestone)!));
   rows.splice(0, rows.length, ...rows.filter(seen));
   const owners = [...new Map(rows.map((r) => [r.userId, r.name])).entries()];

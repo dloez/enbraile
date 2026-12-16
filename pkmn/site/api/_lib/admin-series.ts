@@ -1,11 +1,12 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { zBuild } from "../../shared/games.js";
 import { DEFAULT_SETTINGS } from "../../shared/series-settings.js";
-import { CHECKLIST_TEXT, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
+import { CHECKLIST_TEXT, isRoundPcName, milestonesInput, newSeries, playersInput, rulesInput, seriesInput } from "../../shared/series.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
+import { dropEmptyRoundPcs, listedMilestones, placeMilestones, roundPcMilestones } from "./milestones.js";
 import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, seriesSettings, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
 import { deleteHiddenSeries } from "./hidden-delete.js";
@@ -26,6 +27,7 @@ const t = says({
     draftEdited: "Only a draft is edited in full",
     fillAll: "Fill in every field",
     sameMilestone: "Two milestones share a name",
+    roundPcNamed: "The site makes the \"Jornada\" milestones itself: pick another name",
     oneLeague: "Only one milestone is the League",
     noGame: "No such game",
     allowlist: "Every player must be on the allowlist",
@@ -51,6 +53,7 @@ const t = says({
     draftEdited: "Solo un borrador se edita por completo",
     fillAll: "Rellena todos los campos",
     sameMilestone: "Dos hitos comparten nombre",
+    roundPcNamed: "Los hitos «Jornada» los crea la web: elige otro nombre",
     oneLeague: "Solo un hito es la Liga",
     noGame: "Ese juego no existe",
     allowlist: "Todos los jugadores deben estar en la lista de acceso",
@@ -122,6 +125,7 @@ adminSeries.put("/:id", async (c) => {
   const input = sent;
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
+  if (names.some(isRoundPcName)) return c.json({ error: t(c).roundPcNamed }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);
   const reader = await readerOf(c.req.raw);
   const playerIds = [...new Set(input.playerIds)];
@@ -214,8 +218,9 @@ adminSeries.put("/:id/milestones", async (c) => {
   const input = sent;
   const names = input.milestones.map((m) => m.name.toLowerCase());
   if (new Set(names).size !== names.length) return c.json({ error: t(c).sameMilestone }, 400);
+  if (names.some(isRoundPcName)) return c.json({ error: t(c).roundPcNamed }, 400);
   if (input.milestones.filter((m) => m.mark === "league").length > 1) return c.json({ error: t(c).oneLeague }, 400);
-  const current = await db.select({ id: milestone.id, name: milestone.name }).from(milestone).where(eq(milestone.seriesId, row.id));
+  const current = listedMilestones(db, row.id);
   const kept = input.milestones.flatMap((m) => (m.id ? [m.id] : []));
   if (new Set(kept).size !== kept.length || kept.some((id) => !current.some((m) => m.id === id))) {
     return c.json({ error: t(c).milestoneNotSeries }, 400);
@@ -229,21 +234,21 @@ adminSeries.put("/:id/milestones", async (c) => {
     const blocked = dropped.filter((m) => held.some((h) => h.milestoneId === m.id)).map((m) => m.name);
     if (blocked.length > 0) return c.json({ error: t(c).moveSnapshots(blocked) }, 409);
   }
-  const rounds = await db.select({ milestoneId: leagueRound.milestoneId }).from(leagueRound).where(eq(leagueRound.seriesId, row.id));
-  const unrounded = current
-    .filter((m) => rounds.some((r) => r.milestoneId === m.id))
-    .filter((m) => input.milestones.find((kept) => kept.id === m.id)?.mark !== "round")
-    .map((m) => m.name);
+  const opened = await db.select({ milestoneId: leagueRound.milestoneId }).from(leagueRound).where(eq(leagueRound.seriesId, row.id));
+  const submitted = await db
+    .selectDistinct({ milestoneId: milestone.roundGymId, name: milestone.name })
+    .from(milestone)
+    .innerJoin(snapshot, eq(snapshot.milestoneId, milestone.id))
+    .where(and(eq(milestone.seriesId, row.id), isNotNull(milestone.roundGymId)));
+  const keepsRound = (id: string | null) => input.milestones.find((kept) => kept.id === id)?.mark === "round";
+  const unrounded = current.filter((m) => opened.some((r) => r.milestoneId === m.id) && !keepsRound(m.id)).map((m) => m.name);
   if (unrounded.length > 0) return c.json({ error: t(c).roundsAt(unrounded) }, 409);
+  const stranded = submitted.filter((one) => !keepsRound(one.milestoneId)).map((one) => one.name);
+  if (stranded.length > 0) return c.json({ error: t(c).moveSnapshots(stranded) }, 409);
   write((tx) => {
     if (dropped.length > 0) tx.delete(milestone).where(inArray(milestone.id, dropped.map((m) => m.id))).run();
-    for (const [index, id] of kept.entries()) {
-      tx.update(milestone).set({ position: -1 - index, name: id }).where(eq(milestone.id, id)).run();
-    }
-    for (const [position, m] of input.milestones.entries()) {
-      if (m.id) tx.update(milestone).set({ position, name: m.name, mark: m.mark }).where(eq(milestone.id, m.id)).run();
-      else tx.insert(milestone).values({ id: crypto.randomUUID(), seriesId: row.id, position, name: m.name, mark: m.mark }).run();
-    }
+    dropEmptyRoundPcs(tx, row.id);
+    placeMilestones(tx, row.id, input.milestones.map((m) => ({ id: m.id ?? crypto.randomUUID(), name: m.name, mark: m.mark })), roundPcMilestones(tx, row.id));
   });
   return c.json(await adminView(row));
 });

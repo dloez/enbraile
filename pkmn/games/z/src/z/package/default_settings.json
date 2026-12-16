@@ -3,6 +3,7 @@
   "applies": {
     "deathThreshold": "live",
     "noCapturesAfterCredits": "live",
+    "submitRounds": "live",
     "windows": "live",
     "catchMax": "live",
     "strongFrom": "live",
@@ -49,6 +50,7 @@
   "settings": {
     "deathThreshold": 30,
     "noCapturesAfterCredits": true,
+    "submitRounds": true,
     "windows": [
       {
         "badges": 0,

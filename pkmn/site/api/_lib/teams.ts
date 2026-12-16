@@ -4,6 +4,7 @@ import { isStrong, LEAGUE_LEVEL, type LivingMon, lockNeeds, type StrongLimit } f
 import type { Snapshot } from "../../shared/snapshot.js";
 import {
   backedBy,
+  type DroppedMember,
   emptySlots,
   FREE_LEVEL,
   FREE_NATURE,
@@ -257,7 +258,7 @@ function drafting(tx: Tx, matchId: string): boolean {
   return drafted !== undefined;
 }
 
-function underWay(tx: Tx, matchId: string): boolean {
+export function underWay(tx: Tx, matchId: string): boolean {
   const played = tx.select({ number: leagueGame.number }).from(leagueGame).where(eq(leagueGame.matchId, matchId)).limit(1).get();
   if (played) return true;
   const drafted = tx
@@ -321,6 +322,64 @@ export function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly Sn
       moves: member.moves,
     };
   });
+}
+
+export type Sheeted = { id: string; data: Pick<Snapshot, "pokemon" | "items" | "tms"> };
+
+export type RestingTeam = Pick<typeof team.$inferSelect, "id" | "cupId" | "lockedAt" | "slots" | "dropped"> & { position: number };
+
+export function teamsOn(tx: Reader, snapshotId: string): (RestingTeam & { matchId: string | null })[] {
+  return tx
+    .select({ id: team.id, matchId: team.matchId, cupId: team.cupId, lockedAt: team.lockedAt, slots: team.slots, dropped: team.dropped, position: teamSource.position })
+    .from(teamSource)
+    .innerJoin(team, eq(team.id, teamSource.teamId))
+    .where(eq(teamSource.snapshotId, snapshotId))
+    .all();
+}
+
+const movesOf = (mon: SnapshotMon) => [...(mon.moves?.current ?? []), ...(mon.moves?.relearner ?? []), ...(mon.moves?.tms ?? [])];
+
+const abilitiesOf = (mon: SnapshotMon) => [...(mon.abilities?.base ?? []), ...(mon.abilities?.hidden ?? []), ...(mon.ability ? [mon.ability] : [])];
+
+const itemsOf = (from: Sheeted) => from.data.items.flatMap((entry) => (entry.showdown ? [entry.showdown] : []));
+
+const gone = (id: string, was: readonly string[], now: readonly string[]) => was.includes(id) && !now.includes(id);
+
+export function movedOnto(slots: TeamSlots, from: Sheeted, to: Sheeted): { slots: TeamSlots; dropped: DroppedMember[] } {
+  const dropped: DroppedMember[] = [];
+  const moved = slots.map((member) => {
+    if (member === null || isFree(member) || member.source !== from.id) return member;
+    const was = from.data.pokemon[member.index];
+    const index = was?.personalId ? to.data.pokemon.findIndex((mon) => mon.personalId === was.personalId) : -1;
+    const now = to.data.pokemon[index];
+    if (!was || !now) {
+      dropped.push({ species: member.species, nickname: member.nickname ?? was?.nickname ?? null });
+      return null;
+    }
+    return {
+      ...member,
+      source: to.id,
+      index,
+      species: now.species,
+      item: member.item && gone(member.item, itemsOf(from), itemsOf(to)) ? null : member.item,
+      ability: member.ability && gone(member.ability, abilitiesOf(was), abilitiesOf(now)) ? null : member.ability,
+      moves: member.moves.map((move) => (move && gone(move, movesOf(was), movesOf(now)) ? null : move)),
+    };
+  });
+  return { slots: moved, dropped };
+}
+
+export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted, to: Sheeted): void {
+  for (const one of resting) {
+    const { slots, dropped } = movedOnto(one.slots, from, to);
+    const reopened = one.cupId !== null && one.lockedAt !== null && dropped.length > 0;
+    tx.update(team)
+      .set({ slots, dropped: [...one.dropped, ...dropped], ...(reopened ? { lockedAt: null, lockedBy: null } : {}) })
+      .where(eq(team.id, one.id))
+      .run();
+    tx.delete(teamSource).where(and(eq(teamSource.teamId, one.id), eq(teamSource.snapshotId, from.id))).run();
+    tx.insert(teamSource).values({ teamId: one.id, snapshotId: to.id, position: one.position }).run();
+  }
 }
 
 export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): void {
@@ -637,6 +696,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
       freePool: team.freePool,
       lockedAt: team.lockedAt,
       fixedAt: team.fixedAt,
+      dropped: team.dropped,
       fixedBy: sql<string | null>`(select ${user.name} from ${user} where ${user.id} = ${team.fixedBy})`,
       updatedAt: team.updatedAt,
       ownerId: user.id,
@@ -692,6 +752,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     canRename: mine && cut.size === 0,
     calcBarred: (!mine && league !== null && barred.numbers.has(league.series)) || sources.some((s) => barred.ids.has(s.seriesId) && s.playerId !== reader.id),
     ...(await leagueRulesOf(league)),
+    dropped: row.dropped,
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
@@ -802,7 +863,7 @@ teams.put("/:id", async (c) => {
       .update(team)
       .set({
         ...(input.name ? { name: input.name } : {}),
-        ...(input.slots ? { size: input.slots.length, slots: input.slots } : {}),
+        ...(input.slots ? { size: input.slots.length, slots: input.slots, dropped: [] } : {}),
         ...(input.anyPokemon !== undefined ? { anyPokemon: input.anyPokemon } : {}),
         ...(input.pool ? { pool: input.pool } : {}),
         ...(input.freePool ? { freePool: input.freePool } : {}),
@@ -900,7 +961,7 @@ teams.post("/:id/lock", async (c) => {
   if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);
   const [done] = await db
     .update(team)
-    .set({ lockedAt: new Date(), lockedBy: reader.id })
+    .set({ lockedAt: new Date(), lockedBy: reader.id, dropped: [] })
     .where(and(eq(team.id, id), isNull(team.lockedAt)))
     .returning({ id: team.id });
   if (!done) return c.json({ error: t(c).locked }, 409);

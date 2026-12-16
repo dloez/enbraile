@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { LEAGUE_FIGHTS } from "./series-settings.js";
+import { GYMS, LEAGUE_FIGHTS } from "./series-settings.js";
 import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
@@ -65,6 +65,7 @@ export const syncAnswer = z.object({
   actions: z.array(syncEventId),
   outdated: z.int().positive().nullable(),
   finished: z.boolean(),
+  rounds: z.array(z.int()),
 });
 
 const savedGame = z.object({ file: z.string().regex(/^Game(?:_[0-9]{1,3})?\.rxdata$/), state: syncState, save: z.base64().min(1) });
@@ -73,7 +74,7 @@ export const syncMilestone = savedGame.extend({ event: syncEventId });
 
 export const syncMilestoneAnswer = z.object({ milestone: z.string().nullable(), kept: z.boolean(), finished: z.boolean() });
 
-export const syncSubmit = syncUpload.extend(savedGame.shape);
+export const syncSubmit = syncUpload.extend({ ...savedGame.shape, round: z.int().min(1).max(GYMS).nullable() });
 
 export const syncSubmitAnswer = syncAnswer.extend({ milestone: z.string().nullable(), kept: z.boolean(), closed: z.boolean() });
 
@@ -167,6 +168,8 @@ export type SyncState = z.infer<typeof syncState>;
 export type SyncUpload = z.infer<typeof syncUpload>;
 
 export type SyncAnswer = z.infer<typeof syncAnswer>;
+
+export type SyncSubmit = z.infer<typeof syncSubmit>;
 
 export type SyncSubmitAnswer = z.infer<typeof syncSubmitAnswer>;
 

@@ -82,7 +82,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
         <Box title={g.milestones} className="lg:col-span-2">
           {page.milestones.some((m) => m.mark === "round") && <p className="m-0 text-muted-foreground">{g.milestonesNote}</p>}
           <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {page.milestones.map((m) => {
+            {page.milestones.filter((m) => m.roundGymId === null).map((m) => {
               const tag = m.mark === "round" ? g.round(++round) : m.mark === "league" && !(game && zBuild(game.build)) ? g.league : m.mark === "tournament" ? g.cup : null;
               return (
                 <li key={m.id} className="flex min-h-14 flex-col justify-center rounded-lg bg-cell px-3 py-1.5">

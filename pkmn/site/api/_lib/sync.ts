@@ -4,7 +4,7 @@ import { type Context, Hono } from "hono";
 import { seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
 import { epilogueOf, suggestMilestone } from "../../shared/save-upload.js";
-import type { MilestoneMark } from "../../shared/series.js";
+import { isGym, type MilestoneMark, roundBadges } from "../../shared/series.js";
 import {
   MILESTONE_EVENT_KINDS,
   snapshotOfState,
@@ -18,6 +18,7 @@ import {
   type SyncAnswer,
   type SyncMilestoneAnswer,
   type SyncState,
+  type SyncSubmit,
   type SyncSubmitAnswer,
   type SyncUpload,
   syncMilestone,
@@ -31,7 +32,7 @@ import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
-import { keepGameMilestone } from "./ingest.js";
+import { type GameSave, keepGameMilestone, type SubmittedFor, submitPc } from "./ingest.js";
 import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot } from "./schema.js";
 import { milestonesOf } from "./series-data.js";
 import { heldOf } from "./settings.js";
@@ -149,8 +150,14 @@ export function milestoneOfEvent(milestones: readonly { name: string; mark: Mile
 
 type HeldKey = NonNullable<Awaited<ReturnType<typeof heldKey>>>;
 
+async function submitRoundsOf(seriesId: string): Promise<number[]> {
+  const held = await heldOf(seriesId);
+  return held?.settings.submitRounds ? roundBadges(await milestonesOf(seriesId)) : [];
+}
+
 async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
   const now = Date.now();
+  const rounds = await submitRoundsOf(key.seriesId);
   const refused: string[] = [];
   const unapplied: { id: string; action: string; reason: string; at: Date }[] = [];
   const rows = upload.events.flatMap((event) => {
@@ -214,7 +221,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
       })
       .run();
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
-    return { last: lastEvent, refused, settings: current, actions, outdated: null, finished: false } satisfies SyncAnswer;
+    return { last: lastEvent, refused, settings: current, actions, outdated: null, finished: false, rounds } satisfies SyncAnswer;
   });
   if (refused.length) console.warn(`sync: refused events ${refused.join(", ")} of player ${key.userId} in series ${key.number}`);
   return answer;
@@ -230,12 +237,12 @@ sync.post("/:number/sync", async (c) => {
   const key = await heldKey(keyId);
   if (!key || String(key.number) !== c.req.param("number") || !signedBy(key.secret, raw, signature)) return c.json({ error: t(c).unsigned }, 401);
   if (key.ingestion !== "automatic" || key.state === "draft") return c.json({ error: t(c).notOpen }, 409);
-  if (key.state === "finished") return c.json({ last: null, refused: [], settings: null, actions: [], outdated: null, finished: true } satisfies SyncAnswer);
+  if (key.state === "finished") return c.json({ last: null, refused: [], settings: null, actions: [], outdated: null, finished: true, rounds: [] } satisfies SyncAnswer);
   const upload = syncUpload.safeParse(parsedJson(raw));
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
   if (key.minimum !== null && upload.data.package < key.minimum) {
     console.warn(`sync: refused an upload of package v${upload.data.package}, below v${key.minimum}, of player ${key.userId} in series ${key.number}`);
-    return c.json({ last: null, refused: [], settings: null, actions: [], outdated: key.minimum, finished: false } satisfies SyncAnswer);
+    return c.json({ last: null, refused: [], settings: null, actions: [], outdated: key.minimum, finished: false, rounds: [] } satisfies SyncAnswer);
   }
   return c.json(await record(key, upload.data));
 });
@@ -269,20 +276,45 @@ sync.post("/:number/sync/milestone", async (c) => {
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .where(and(eq(save.seriesId, key.seriesId), eq(save.userId, key.userId), eq(snapshot.milestoneId, target.id)));
   if (held) return c.json({ milestone: target.name, kept: false, finished: false } satisfies SyncMilestoneAnswer);
-  const kept = await keepGameMilestone({
-    seriesId: key.seriesId,
-    userId: key.userId,
-    milestoneId: target.id,
-    data: snapshotOfState(await stateWithItemIds(upload.data.state)),
-    save: new Uint8Array(Buffer.from(upload.data.save, "base64")),
-    saveName: upload.data.file,
-    takenAt: stored.at,
-    untilCup: false,
-  });
+  const kept = await keepGameMilestone(await gameSaveOf(key, upload.data, stored.at), target.id);
   return c.json({ milestone: target.name, kept, finished: false } satisfies SyncMilestoneAnswer);
 });
 
-const NOTHING_TAKEN = { last: null, refused: [], settings: null, actions: [], outdated: null, finished: false, milestone: null, kept: false, closed: false } satisfies SyncSubmitAnswer;
+const NOTHING_TAKEN = { last: null, refused: [], settings: null, actions: [], outdated: null, finished: false, rounds: [], milestone: null, kept: false, closed: false } satisfies SyncSubmitAnswer;
+
+async function gameSaveOf(key: HeldKey, saved: Pick<SyncSubmit, "state" | "save" | "file">, takenAt: Date): Promise<GameSave> {
+  return {
+    seriesId: key.seriesId,
+    userId: key.userId,
+    data: snapshotOfState(await stateWithItemIds(saved.state)),
+    save: new Uint8Array(Buffer.from(saved.save, "base64")),
+    saveName: saved.file,
+    takenAt,
+  };
+}
+
+async function enteredLeague(key: HeldKey, upload: SyncUpload): Promise<boolean> {
+  if (upload.events.some((event) => event.kind === "arma")) return true;
+  const [entered] = await db
+    .select({ id: seriesEvent.id })
+    .from(seriesEvent)
+    .where(and(eq(seriesEvent.seriesId, key.seriesId), eq(seriesEvent.userId, key.userId), eq(seriesEvent.kind, "arma")))
+    .limit(1);
+  return entered !== undefined;
+}
+
+async function submittedFor(key: HeldKey, upload: SyncSubmit, rounds: readonly number[]): Promise<SubmittedFor | "closed" | null> {
+  const milestones = await milestonesOf(key.seriesId);
+  const { round } = upload;
+  if (round === null) {
+    const epilogue = epilogueOf(milestones);
+    return epilogue ? { kind: "cup", milestoneId: epilogue.id } : null;
+  }
+  const gym = milestones.find((at) => at.mark === "round" && isGym(at.name, round));
+  const badges = upload.state.trainer.badges.filter(Boolean).length;
+  if (!gym || !rounds.includes(round) || badges !== round || (await enteredLeague(key, upload))) return "closed";
+  return { kind: "round", gymId: gym.id };
+}
 
 sync.post("/:number/sync/submit", async (c) => {
   const keyId = c.req.header(SYNC_KEY_HEADER) ?? "";
@@ -296,23 +328,16 @@ sync.post("/:number/sync/submit", async (c) => {
   const upload = syncSubmit.safeParse(parsedJson(raw));
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
   if (key.minimum !== null && upload.data.package < key.minimum) return c.json({ ...NOTHING_TAKEN, outdated: key.minimum } satisfies SyncSubmitAnswer);
-  const target = epilogueOf(await milestonesOf(key.seriesId));
+  const rounds = await submitRoundsOf(key.seriesId);
+  const target = await submittedFor(key, upload.data, rounds);
+  if (target === "closed") return c.json({ ...NOTHING_TAKEN, rounds, closed: true } satisfies SyncSubmitAnswer);
   if (!target) {
     console.warn(`sync: series ${key.number} has no milestone after its league for the PC player ${key.userId} submitted`);
     return c.json(NOTHING_TAKEN);
   }
-  const kept = await keepGameMilestone({
-    seriesId: key.seriesId,
-    userId: key.userId,
-    milestoneId: target.id,
-    data: snapshotOfState(await stateWithItemIds(upload.data.state)),
-    save: new Uint8Array(Buffer.from(upload.data.save, "base64")),
-    saveName: upload.data.file,
-    takenAt: heldAt(upload.data.at, Date.now()),
-    untilCup: true,
-  });
-  if (!kept) return c.json({ ...NOTHING_TAKEN, milestone: target.name, closed: true } satisfies SyncSubmitAnswer);
-  return c.json({ ...(await record(key, upload.data)), milestone: target.name, kept, closed: false } satisfies SyncSubmitAnswer);
+  const milestone = await submitPc(await gameSaveOf(key, upload.data, heldAt(upload.data.at, Date.now())), target);
+  if (milestone === null) return c.json({ ...NOTHING_TAKEN, rounds, closed: true } satisfies SyncSubmitAnswer);
+  return c.json({ ...(await record(key, upload.data)), milestone, kept: true, closed: false } satisfies SyncSubmitAnswer);
 });
 
 async function signedGet(c: Context, finished = false) {

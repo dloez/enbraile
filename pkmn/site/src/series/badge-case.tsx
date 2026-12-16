@@ -65,10 +65,12 @@ const t = messages({
   },
 });
 
-export type Stop = { name: string; mark: string; round: number };
+export type Stop = { name: string; mark: string; round: number; submitted: string | null };
+
+const standsAt = (stop: Stop, milestone: string | null) => milestone !== null && (stop.name === milestone || stop.submitted === milestone);
 
 export function stopOf(trainer: Trainer, stops: Stop[]): number {
-  return trainer.progress ? stops.findIndex((s) => s.name === trainer.progress) : -1;
+  return trainer.progress ? stops.findIndex((s) => standsAt(s, trainer.progress)) : -1;
 }
 
 const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem]";
@@ -149,7 +151,7 @@ function BadgeStrip({ trainer, stops, set, milestone }: { trainer: Trainer; stop
         <span
           key={stop.name}
           title={stop.name}
-          className={cn("grid h-10 place-items-center rounded-md sm:h-auto sm:min-h-13 sm:rounded-none", stop.name === milestone && "bg-primary/10")}
+          className={cn("grid h-10 place-items-center rounded-md sm:h-auto sm:min-h-13 sm:rounded-none", standsAt(stop, milestone) && "bg-primary/10")}
         >
           <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
         </span>
@@ -165,7 +167,7 @@ export function BadgeHead({ stops, admin, scored, milestone, saved, onPick }: { 
       <span className={head}>{t.trainer}</span>
       <span className="grid items-end self-stretch" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
         {stops.map((stop) => {
-          const picked = stop.name === milestone;
+          const picked = standsAt(stop, milestone);
           const pickable = saved.has(stop.name);
           const body = (
             <>

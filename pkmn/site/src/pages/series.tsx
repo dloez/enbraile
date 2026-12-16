@@ -180,7 +180,9 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const admin = series.trainers.some((trainer) => trainer.sources);
   const scored = series.ingestion === "automatic" && series.settings !== null;
   let round = 0;
-  const stops: Stop[] = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
+  const stops: Stop[] = series.milestones
+    .filter((m) => m.roundGymId === null)
+    .map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0, submitted: series.milestones.find((one) => one.roundGymId === m.id)?.name ?? null }));
   const ordered = [...series.trainers].sort((a, b) => stopOf(b, stops) - stopOf(a, stops) || a.name.localeCompare(b.name));
 
   return (
@@ -244,7 +246,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
           seriesNumber={series.number}
           trainer={uploading}
           forOther={uploading.id !== me}
-          milestones={series.milestones.map((m) => m.name)}
+          milestones={stops.map((stop) => stop.name)}
           onSaved={onChanged}
         />
       )}

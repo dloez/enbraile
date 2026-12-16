@@ -163,6 +163,10 @@ export const teamSource = teamSourceRow.extend({
   levelCap: levelCap.nullable(),
 });
 
+export const droppedMember = z.object({ species: id, nickname: z.string().nullable() });
+
+export type DroppedMember = z.infer<typeof droppedMember>;
+
 export const teamPage = z.object({
   id: z.string(),
   name: z.string(),
@@ -180,6 +184,7 @@ export const teamPage = z.object({
   battleLevel: z.int(),
   strongLimit: z.object({ from: z.int(), upTo: z.int(), most: z.int() }).nullable(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
+  dropped: z.array(droppedMember),
   sources: z.array(teamSource),
   homeSeries: z.int().nullable(),
   anyPokemon: z.boolean(),

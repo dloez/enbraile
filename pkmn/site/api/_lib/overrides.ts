@@ -6,6 +6,7 @@ import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
 import { giveCupTeams } from "./cup.js";
+import { dropEmptyRoundPcs } from "./milestones.js";
 import { giveRoundTeams } from "./rounds.js";
 import { copySuffix, standsOn, startOver } from "./teams.js";
 import { dropIfUnused, saveFor } from "./ingest.js";
@@ -22,6 +23,7 @@ const t = says({
     notPlayer: "Not a player of this series",
     pickMilestone: "Pick a milestone",
     noMilestone: "No such milestone",
+    gameSubmits: "Only the player's game puts a PC there",
     count: "A count from 0 to 999",
     livesCount: "A count from 0 to 99",
     livesOff: "This snapshot's save has the lives clause off",
@@ -38,6 +40,7 @@ const t = says({
     notPlayer: "No es jugador de esta serie",
     pickMilestone: "Elige un hito",
     noMilestone: "Ese hito no existe",
+    gameSubmits: "Solo el juego del jugador pone ahí un PC",
     count: "Un número de 0 a 999",
     livesCount: "Un número de 0 a 99",
     livesOff: "La partida de esta captura no tiene la regla de vidas",
@@ -63,7 +66,7 @@ async function target(c: Context): Promise<Target | Response> {
 
 async function milestoneNamed(seriesId: string, name: string) {
   const [found] = await db
-    .select({ id: milestone.id })
+    .select({ id: milestone.id, roundGymId: milestone.roundGymId })
     .from(milestone)
     .where(and(eq(milestone.seriesId, seriesId), eq(milestone.name, name)));
   return found;
@@ -87,7 +90,7 @@ overrides.put("/:number/trainers/:player/progress", requireAdmin, async (c) => {
   const input = await body(c.req.raw, progressInput);
   if (!input) return c.json({ error: t(c).pickMilestone }, 400);
   const chosen = await milestoneNamed(found.seriesId, input.milestone);
-  if (!chosen) return c.json({ error: t(c).noMilestone }, 400);
+  if (!chosen || chosen.roundGymId !== null) return c.json({ error: t(c).noMilestone }, 400);
   const saveId = await saveFor(found.seriesId, found.playerId);
   await db.update(save).set({ progressId: chosen.id, progressSetBy: found.adminId, progressSetAt: new Date() }).where(eq(save.id, saveId));
   return c.json({});
@@ -173,6 +176,7 @@ overrides.post("/:number/trainers/:player/snapshots/:milestone/move", requireAdm
   if (!held) return c.json({ error: t(c).noSnapAtMilestone }, 404);
   const chosen = await milestoneNamed(found.seriesId, input.milestone);
   if (!chosen) return c.json({ error: t(c).noMilestone }, 400);
+  if (chosen.roundGymId !== null) return c.json({ error: t(c).gameSubmits }, 409);
   if (chosen.id === held.milestoneId) return c.json({ error: t(c).alreadyThere }, 400);
   const occupied = t(c).occupied(input.milestone);
   const [other] = await db
@@ -187,6 +191,7 @@ overrides.post("/:number/trainers/:player/snapshots/:milestone/move", requireAdm
       if (stands) return stands;
       tx.update(snapshot).set({ milestoneId: chosen.id, movedBy: found.adminId, movedAt: new Date() }).where(eq(snapshot.id, held.id)).run();
       startOver(tx, found.seriesId, held.id, suffix, chosen.id);
+      dropEmptyRoundPcs(tx, found.seriesId);
       giveRoundTeams(tx, found.seriesId);
       giveCupTeams(tx, found.seriesId);
       return null;
@@ -210,6 +215,7 @@ overrides.delete("/:number/trainers/:player/snapshots/:milestone", requireAdmin,
     if (stands) return stands;
     startOver(tx, found.seriesId, held.id, suffix, null);
     tx.delete(snapshot).where(eq(snapshot.id, held.id)).run();
+    dropEmptyRoundPcs(tx, found.seriesId);
     giveRoundTeams(tx, found.seriesId);
     giveCupTeams(tx, found.seriesId);
     return null;

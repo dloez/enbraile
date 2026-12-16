@@ -5,6 +5,7 @@ import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } fr
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
 export type FullSeriesRow = typeof series.$inferSelect;
@@ -188,7 +189,7 @@ export type SeenSave = (seriesId: string, owner: string, milestoneId: string) =>
 
 export async function seriesSaves(ids: readonly string[]): Promise<Map<string, SeriesSaves>> {
   const marks = await db
-    .select({ seriesId: milestone.seriesId, id: milestone.id, mark: milestone.mark })
+    .select({ seriesId: milestone.seriesId, id: milestone.id, mark: milestone.mark, roundGymId: milestone.roundGymId })
     .from(milestone)
     .where(inArray(milestone.seriesId, ids))
     .orderBy(asc(milestone.position));
@@ -335,7 +336,7 @@ export function mayUpload(reader: Viewer, row: SeriesRow, playerId: string): boo
 
 export async function milestonesOf(seriesId: string) {
   return db
-    .select({ id: milestone.id, name: milestone.name, mark: milestone.mark })
+    .select({ id: milestone.id, name: milestone.name, mark: milestone.mark, roundGymId: milestone.roundGymId })
     .from(milestone)
     .where(eq(milestone.seriesId, seriesId))
     .orderBy(asc(milestone.position));
@@ -463,7 +464,7 @@ async function otherRunning(row: SeriesRow): Promise<string | null> {
 
 export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT)["en"] = CHECKLIST_TEXT.en): Promise<AdminSeries> {
   const players = await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
-  const milestones = await milestonesOf(row.id);
+  const milestones = listedMilestones(db, row.id);
   const chosen = await gameOf(row);
   const running = await otherRunning(row);
   const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(save.seriesId, row.id));

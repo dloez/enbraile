@@ -334,6 +334,23 @@ try {
     event("arma", "team" => living_team.map { |pokemon| species_name(pokemon) })
   rescue Exception => error
     ZPackage.log_exception("sync league entered", error)
+  ensure
+    $PokemonGlobal.z_arma = true if on?
+  end
+
+  def self.entered_league?
+    $PokemonGlobal.z_arma == true
+  end
+
+  def self.rounds
+    $PokemonGlobal.z_rounds || []
+  end
+
+  def self.learn_rounds(answer)
+    found = answer["rounds"]
+    return unless found.is_a?(Array) && found != rounds
+    $PokemonGlobal.z_rounds = found
+    ZPackage.log("sync rounds after gyms: #{found.inspect}")
   end
 
   def self.transferred(map, event_id, moved)
@@ -752,12 +769,12 @@ try {
     ZPackage.log("sync outbox #{outbox.size} events after the credits, no state written")
   end
 
-  def self.seal
+  def self.seal(gym)
     @sealing = true
     @sealed = nil
     ZAutosave.event(ZAutosave::SUBMIT)
     return nil unless ZAutosave.save && @sealed
-    { "at" => now, "state" => @sealed, "game" => saved_game(@sealed) }
+    { "at" => now, "state" => @sealed, "game" => saved_game(@sealed), "round" => gym }
   rescue Exception => error
     ZPackage.log_exception("sync submit save", error)
     nil
@@ -956,7 +973,7 @@ try {
   def self.start_submit
     sent = outbox[0, MOST_EVENTS]
     text = "{\"at\":#{@submit['at']},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version}," \
-           "\"events\":#{ZPackageJSON.encode(sent)},#{@submit['game']}}"
+           "\"events\":#{ZPackageJSON.encode(sent)},\"round\":#{@submit['round'] || 'null'},#{@submit['game']}}"
     return submit_failed("#{text.size} bytes, above the site's #{MILESTONE_MOST_BYTES}") if text.size > MILESTONE_MOST_BYTES
     signature = hmac_hex(@player["key"], text)
     File.delete(answer_file) if File.exist?(answer_file)
@@ -981,9 +998,11 @@ try {
       @outdated = answer["outdated"]
       result = "outdated"
     elsif answer["closed"] == true
+      learn_rounds(answer)
       result = "closed"
     elsif answer["kept"] == true
       write(state_file, "{\"at\":#{@submit['at']},\"state\":#{@submit['state']}}") if @submit
+      @due = false
       confirm(answer)
       result = "kept"
     end
@@ -1060,6 +1079,7 @@ try {
     @uploads += 1
     @answers.push(answer)
     @due = true unless box.empty?
+    learn_rounds(answer)
     ZSettings.offer(answer["settings"])
     ZActions.offer(answer["actions"])
     refused = answer["refused"].is_a?(Array) ? answer["refused"] : []
@@ -1168,7 +1188,7 @@ try {
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_rounds)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle

@@ -17848,7 +17848,7 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
 
 
 LEAGUE_PAID_SOURCE = """
-$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits]
+$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma]
 $PokemonGlobal.z_credits = false
 paid = {}
 (1..8).each { |fight| paid[fight] = ["check"] }
@@ -17862,6 +17862,7 @@ if held
   $PokemonGlobal.z_league_beaten = held[0]
   $PokemonGlobal.z_league_rewards = held[1]
   $PokemonGlobal.z_credits = held[2]
+  $PokemonGlobal.z_arma = held[3]
 end
 $z_check_league = nil
 true
@@ -20318,26 +20319,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
 SUBMIT_OPTION = "¡A la copa!"
 SUBMIT_QUIET_SECONDS = 6.0
 SUBMIT_PARTY_ROOM = 2
-SUBMIT_SETUP_SOURCE = """
-paused = $PokemonGlobal.pause_random_species
-make = lambda do |name|
-  pause_random_species
-  begin
-    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 9)
-  ensure
-    paused ? pause_random_species : resume_random_species
-  end
-  mon.name = name
-  mon
-end
-egg = make.call("Huevo")
-egg.eggsteps = 500
-team = [make.call("Firme"), make.call("Finalista"), make.call("Entreacto"), egg]
-team.each { |mon| $Trainer.party.push(mon) }
-$z_check_submit = {
-  "team" => team, "deaths" => $PokemonGlobal.z_deaths, "said" => [], "result" => nil, "run" => false,
-  "done" => ($PokemonGlobal.z_actions_done || []).dup, "held" => $PokemonGlobal.z_credits
-}
+SUBMIT_STAND_INS = """
 meta = class << ZSubmit; self; end
 unless meta.method_defined?(:z_check_say)
   meta.send(:alias_method, :z_check_say, :say)
@@ -20358,6 +20340,31 @@ unless $z_check_submit_hook
     end
   end
 end
+"""
+SUBMIT_SETUP_SOURCE = (
+    """
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |name|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 9)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  mon.name = name
+  mon
+end
+egg = make.call("Huevo")
+egg.eggsteps = 500
+team = [make.call("Firme"), make.call("Finalista"), make.call("Entreacto"), egg]
+team.each { |mon| $Trainer.party.push(mon) }
+$z_check_submit = {
+  "team" => team, "deaths" => $PokemonGlobal.z_deaths, "said" => [], "result" => nil, "run" => false,
+  "done" => ($PokemonGlobal.z_actions_done || []).dup, "held" => $PokemonGlobal.z_credits
+}
+"""
+    + SUBMIT_STAND_INS
+    + """
 before = ZSubmit.option
 trainer = pbLoadTrainer(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
 battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [team[1]], trainer[2], $Trainer, trainer[0])
@@ -20365,6 +20372,7 @@ ZSync.battling(battle) { team[1].hp = 0 }
 team[2].hp = 0
 [before, team.map { |mon| [mon.personalID, mon.name, mon.z_dead == true, mon.z_fight] }, $PokemonGlobal.z_deaths]
 """
+)
 SUBMIT_STATUS_SOURCE = """
 state = $z_check_submit
 {
@@ -20584,7 +20592,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
             second["result"] == "kept"
             and row is not None
             and again is not None
-            and again["id"] == row["id"]
+            and again["id"] != row["id"]
             and again["taken_at"] > row["taken_at"]
             and again["file_key"] != row["file_key"]
             and "Segundo" in living
@@ -20681,6 +20689,300 @@ def check_submit(session: Session, result: CheckResult) -> None:
         )
 
 
+ROUND_PC_OPTION = "Enviar PC para la jornada"
+ROUND_PC_GYM = 6
+ROUND_PC_MILESTONE = "Jornada 1"
+ROUND_PC_SETUP_SOURCE = (
+    """
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |name|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 9)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  mon.name = name
+  mon
+end
+egg = make.call("Huevo")
+egg.eggsteps = 500
+team = [make.call("Firme"), make.call("Caído"), egg]
+team.each { |mon| $Trainer.party.push(mon) }
+$z_check_submit = {
+  "team" => team, "deaths" => $PokemonGlobal.z_deaths, "said" => [], "result" => nil, "run" => false,
+  "done" => ($PokemonGlobal.z_actions_done || []).dup, "held" => $PokemonGlobal.z_credits
+}
+$z_check_round = {
+  "badges" => $Trainer.badges.dup, "given" => ZRewards.given.dup, "arma" => $PokemonGlobal.z_arma,
+  "rounds" => $PokemonGlobal.z_rounds, "setting" => ZPackage.settings["submitRounds"],
+  "credits" => $PokemonGlobal.z_credits
+}
+(1..12).each { |gym| ZRewards.given[gym] = ["check"] }
+$PokemonGlobal.z_arma = nil
+$PokemonGlobal.z_rounds = nil
+$PokemonGlobal.z_credits = nil
+ZPackage.settings["submitRounds"] = true
+"""
+    + SUBMIT_STAND_INS
+    + """
+$Trainer.party.size
+"""
+)
+ROUND_PC_BADGES_SOURCE = """
+(0...12).each { |index| $Trainer.badges[index] = index < %d }
+[ZSubmit.option, ZSync.rounds]
+"""
+ROUND_PC_SETTING_SOURCE = """
+ZPackage.settings["submitRounds"] = %s
+ZSubmit.option
+"""
+ROUND_PC_LAST_SOURCE = """
+rounds = $PokemonGlobal.z_rounds
+$PokemonGlobal.z_rounds = [12]
+(0...12).each { |index| $Trainer.badges[index] = index < 12 }
+before = [ZSubmit.option, ZSubmit.round_text("kept", 12)]
+pending = ZSync.pending.dup
+due = ZAutosave.due.dup
+ZSync.entered_league
+after = ZSubmit.option
+ZSync.pending.replace(pending)
+ZAutosave.due.replace(due)
+$PokemonGlobal.z_arma = nil
+$PokemonGlobal.z_rounds = rounds
+(0...12).each { |index| $Trainer.badges[index] = index < 6 }
+[before, after, ZSubmit.option]
+"""
+ROUND_PC_HATCH_SOURCE = """
+egg = $z_check_submit["team"][2]
+egg.eggsteps = 0
+egg.name = "Nacido"
+ZAutosave.event(ZAutosave::HATCH)
+$z_check_submit["team"][1].hp = 0
+$z_check_submit["team"][1].z_dead == true
+"""
+ROUND_PC_PUT_BACK_SOURCE = """
+held = $z_check_round
+if held
+  $Trainer.badges.replace(held["badges"])
+  ZRewards.given.replace(held["given"])
+  $PokemonGlobal.z_arma = held["arma"]
+  $PokemonGlobal.z_rounds = held["rounds"]
+  $PokemonGlobal.z_credits = held["credits"]
+  ZPackage.settings["submitRounds"] = held["setting"]
+end
+$z_check_round = nil
+$Trainer.numbadges
+"""
+
+
+def put_round_gym() -> str:
+    series = site_rows("select id from series where number = ?", SYNC_SERIES)[0]["id"]
+    if site_rows("select 1 from milestone where series_id = ? and mark = 'round'", series):
+        raise CheckError(f"Series {SYNC_SERIES} already has a round: the check adds its own")
+    site_write(
+        "insert into milestone (id, series_id, position, name, mark)"
+        " select 'check-round-gym', series_id, max(position) + 1, ?, 'round' from milestone"
+        " where series_id = ?",
+        f"Gym {ROUND_PC_GYM}",
+        series,
+    )
+    return series
+
+
+def drop_round_gym() -> None:
+    site_write("delete from milestone where round_gym_id = 'check-round-gym'")
+    site_write("delete from milestone where id = 'check-round-gym'")
+
+
+def lock_round_team(series: str, snapshot: str) -> None:
+    players = site_rows(
+        'select p.user_id as id, u.name from series_player p join "user" u on u.id = p.user_id'
+        " where p.series_id = ? order by u.name = ? desc",
+        series,
+        SYNC_PLAYER,
+    )
+    site_write(
+        "insert into league_round (id, series_id, milestone_id, mode)"
+        " values ('check-round', ?, 'check-round-gym', 'open')",
+        series,
+    )
+    site_write(
+        "insert into league_match (id, round_id, position, player_a, player_b)"
+        " values ('check-match', 'check-round', 0, ?, ?)",
+        players[0]["id"],
+        players[1]["id"],
+    )
+    site_write(
+        "insert into team (id, owner_id, name, size, slots, match_id, locked_at)"
+        " values ('check-team', ?, 'Check', 6, '[null,null,null,null,null,null]', 'check-match', ?)",
+        players[0]["id"],
+        int(time.time() * 1000),
+    )
+    site_write(
+        "insert into team_source (team_id, snapshot_id, position) values ('check-team', ?, 0)",
+        snapshot,
+    )
+
+
+def unlock_round_team() -> None:
+    site_write("delete from team_source where team_id = 'check-team'")
+    site_write("delete from team where match_id = 'check-match'")
+    site_write("delete from league_match where id = 'check-match'")
+    site_write("delete from league_round where id = 'check-round'")
+
+
+def whole_snapshot(name: str) -> tuple[dict[str, Any], bytes] | None:
+    row = site_snapshots().get(name)
+    return None if row is None else (dict(row), s3_request("GET", row["file_key"]))
+
+
+def check_submit_round(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    kept = {row["id"] for row in site_snapshots().values()}
+    events: list[list[Any]] = []
+    gym_name = f"Gym {ROUND_PC_GYM}"
+    try:
+        if kept:
+            raise CheckError(f"Red already holds snapshots in Series {SYNC_SERIES}: {sorted(kept)}")
+        if eval_json(session, "$Trainer.party.size") > SUBMIT_PARTY_ROOM:
+            raise CheckError(f"the party holds more than {SUBMIT_PARTY_ROOM}: the check adds 3")
+        series = put_round_gym()
+        eval_json(session, ROUND_PC_SETUP_SOURCE)
+        eval_json(session, ROUND_PC_BADGES_SOURCE % (ROUND_PC_GYM - 1))
+        start = milestone_status(session)
+        events += eval_json(session, MILESTONE_RAISE_SOURCE % (MILESTONE_GYM % (ROUND_PC_GYM - 1)))
+        wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 1)
+        option, rounds = eval_json(session, ROUND_PC_BADGES_SOURCE % (ROUND_PC_GYM - 1))
+        result.expect(
+            option is None and rounds == [ROUND_PC_GYM],
+            f"after gym {ROUND_PC_GYM - 1}, the site named the rounds {rounds}: option {option}",
+        )
+        option, _ = eval_json(session, ROUND_PC_BADGES_SOURCE % ROUND_PC_GYM)
+        start = milestone_status(session)
+        events += eval_json(session, MILESTONE_RAISE_SOURCE % (MILESTONE_GYM % ROUND_PC_GYM))
+        wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 1)
+        at_gym = whole_snapshot(gym_name)
+        living, _ = submitted_names(site_snapshots().get(gym_name))
+        result.expect(
+            option == ROUND_PC_OPTION
+            and at_gym is not None
+            and "Firme" in living
+            and "Huevo" not in living,
+            f"after gym {ROUND_PC_GYM}: option {option!r}, the gym's snapshot holds {living},"
+            " its egg left out",
+        )
+        off = eval_json(session, ROUND_PC_SETTING_SOURCE % "false")
+        on = eval_json(session, ROUND_PC_SETTING_SOURCE % "true")
+        result.expect(
+            off is None and on == ROUND_PC_OPTION,
+            f"with the setting off: option {off}; on again: {on!r}",
+        )
+        last, entered, back = eval_json(session, ROUND_PC_LAST_SOURCE)
+        result.expect(
+            last[0] == ROUND_PC_OPTION
+            and "entres en El Arma Definitiva" in last[1]
+            and entered is None
+            and back == ROUND_PC_OPTION,
+            f"after gym 12, a round: option {last[0]!r} until El Arma Definitiva, then {entered}",
+        )
+        sync_player_file(session, SYNC_OFFLINE_SITE)
+        offline = submit_pc(session)
+        result.expect(
+            offline["result"] == "failed"
+            and "no ha confirmado" in offline["said"][-1]
+            and not offline["left"]
+            and ROUND_PC_MILESTONE not in site_snapshots(),
+            f"offline the submit answers {offline['result']}, said {offline['said'][-1]!r}",
+        )
+        sync_player_file(session, SYNC_SITE)
+        dead = eval_json(session, ROUND_PC_HATCH_SOURCE)
+        first = submit_pc(session)
+        result.see(f"said: {first['said']}")
+        row = site_snapshots().get(ROUND_PC_MILESTONE)
+        living, fallen = submitted_names(row)
+        saved = s3_request("GET", row["file_key"]) if row else b""
+        result.expect(
+            first["result"] == "kept"
+            and dead is True
+            and "Nacido" in living
+            and "Caído" in fallen
+            and first["team"][1][2] is True
+            and hashlib.sha256(saved).hexdigest() == first["save"],
+            f"the submit answers {first['result']}: {ROUND_PC_MILESTONE} holds {living} living,"
+            f" the hatched one among them, {fallen} fallen and not revived, with the save written",
+        )
+        state = site_state()
+        names = nicknames_of(json.loads(state["state"])["pokemon"]) if state else []
+        result.expect(names == living, f"the live PC is the one submitted: {names}")
+        places = site_rows(
+            "select name, mark, round_gym_id from milestone where series_id = ? order by position",
+            series,
+        )
+        names = [place["name"] for place in places]
+        result.expect(
+            names.index(ROUND_PC_MILESTONE) == names.index(gym_name) + 1
+            and [p["round_gym_id"] for p in places if p["name"] == ROUND_PC_MILESTONE]
+            == ["check-round-gym"],
+            f"the milestones: {names}",
+        )
+        result.expect(
+            whole_snapshot(gym_name) == at_gym,
+            f"{gym_name}'s snapshot and save are unchanged, byte for byte",
+        )
+        eval_json(session, '$z_check_submit["team"][2].name = "Segundo"')
+        time.sleep(1.1)
+        second = submit_pc(session)
+        again = site_snapshots().get(ROUND_PC_MILESTONE)
+        living, _ = submitted_names(again)
+        gone = False
+        try:
+            s3_request("GET", row["file_key"] if row else "")
+        except urllib.error.HTTPError as error:
+            gone = error.code == 404
+        result.expect(
+            second["result"] == "kept"
+            and "Segundo" in living
+            and "Nacido" not in living
+            and gone
+            and whole_snapshot(gym_name) == at_gym,
+            f"a second submit answers {second['result']} and replaces only it: {living}, the"
+            f" first save gone from the bucket {gone}",
+        )
+        held = whole_snapshot(ROUND_PC_MILESTONE)
+        lock_round_team(series, again["id"] if again else "")
+        try:
+            closed = submit_pc(session)
+        finally:
+            unlock_round_team()
+        result.expect(
+            closed["result"] == "closed"
+            and "bloqueado" in closed["said"][-1]
+            and whole_snapshot(ROUND_PC_MILESTONE) == held,
+            f"with the round's team locked: {closed['result']}, said {closed['said'][-1]!r},"
+            " the snapshot unchanged",
+        )
+        option, _ = eval_json(session, ROUND_PC_BADGES_SOURCE % (ROUND_PC_GYM + 1))
+        result.expect(option is None, f"after gym {ROUND_PC_GYM + 1}: option {option}")
+    finally:
+        eval_json(session, ROUND_PC_PUT_BACK_SOURCE)
+        eval_json(session, SUBMIT_CLEANUP_SOURCE)
+        wait_for_sync(
+            session,
+            lambda s: not s["busy"] and not s["due"] and not s["outbox"],
+            SYNC_WAIT_SECONDS,
+        )
+        dropped = drop_site_snapshots(kept)
+        drop_round_gym()
+        for entry in site_events([event[0] for event in events]).values():
+            site_write("delete from series_event where id = ?", entry["id"])
+        sync_player_file(session, None)
+        result.see(
+            f"the team, the badges, the site's round and its snapshots at {dropped} with their"
+            f" saves, its events and {PLAYER_FILE} put back and saved again"
+        )
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -20722,6 +21024,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "finale": check_finale,
     "milestones": check_milestones,
     "submit": check_submit,
+    "submit-round": check_submit_round,
 }
 
 

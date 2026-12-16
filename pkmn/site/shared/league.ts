@@ -89,7 +89,7 @@ export type SavedRound = PairedRound & { milestoneId: string };
 export type SavedCup = { mode: LeagueMode; seeds: readonly string[]; played: ReadonlyMap<string, CupMatch> };
 
 export type SeriesSaves = {
-  milestones: readonly { id: string; mark: MilestoneMark }[];
+  milestones: readonly { id: string; mark: MilestoneMark; roundGymId: string | null }[];
   taken: ReadonlyMap<string, readonly string[]>;
   rounds: readonly SavedRound[];
   cup: SavedCup | null;
@@ -109,14 +109,14 @@ function reach(reader: string, saves: SeriesSaves): { rounds: Map<string, number
   return { rounds, league: league ?? step, upTo };
 }
 
-function roundHolds(reader: string, round: SavedRound, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string) => boolean) | undefined {
+function roundHolds(reader: string, round: SavedRound, submittedId: string | undefined, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string) => boolean) | undefined {
   const unplayed = round.matches.filter((match) => !match.decided);
   if (round.mode !== "closed" || unplayed.length === 0) return undefined;
   const kept = pairsHidden(reader, round);
   const players = new Set([...round.matches.flatMap((match) => [match.a, match.b]), ...(round.bye ? [round.bye] : [])]);
-  const from = order.get(round.milestoneId) ?? order.size;
+  const from = order.get(submittedId ?? round.milestoneId) ?? order.size;
   return (owner, milestoneId) => {
-    const at = milestoneId === round.milestoneId;
+    const at = milestoneId === round.milestoneId || milestoneId === submittedId;
     const later = (order.get(milestoneId) ?? -1) > from;
     const theirs = unplayed.find((match) => match.a === owner || match.b === owner);
     if (theirs && (at || (later && (theirs.a === reader || theirs.b === reader)))) return true;
@@ -136,7 +136,7 @@ function cupHolds(saves: SeriesSaves, order: ReadonlyMap<string, number>): ((own
 export function savesSeen(reader: string, saves: SeriesSaves): (owner: string, milestoneId: string) => boolean {
   const { rounds, upTo } = reach(reader, saves);
   const order = new Map(saves.milestones.map((at, index) => [at.id, index]));
-  const holds = [...saves.rounds.map((round) => roundHolds(reader, round, order)), cupHolds(saves, order)].filter((held) => held !== undefined);
+  const holds = [...saves.rounds.map((round) => roundHolds(reader, round, saves.milestones.find((at) => at.roundGymId === round.milestoneId)?.id, order)), cupHolds(saves, order)].filter((held) => held !== undefined);
   return (owner, milestoneId) => owner === reader || (!holds.some((held) => held(owner, milestoneId)) && (rounds.get(milestoneId) ?? 0) <= upTo);
 }
 

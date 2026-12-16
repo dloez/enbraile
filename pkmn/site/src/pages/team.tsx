@@ -41,6 +41,7 @@ import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
 import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
 import { PixelIcon } from "@/components/pixel-icon";
 import { baseTotal, speciesTags } from "../../shared/dex";
+import { describeMember } from "../../shared/species";
 import { lockNeeds } from "../../shared/league";
 import { MOVE_RULE_LABELS, MOVE_RULES, type FreePool, type MoveRule, type TeamPool } from "../../shared/pool";
 import { SelectField } from "@/components/select-field";
@@ -112,6 +113,8 @@ const t = messages({
     fixedBy: (by: string | null, at: string) => (by ? `Fixed by ${by} · ${at}` : `Fixed · ${at}`),
     fixTitle: "An admin's change to its members while it stays locked",
     fixing: "Your changes to its members fix it in place; it stays locked",
+    moved: "The team now uses the new PC you submitted",
+    dropped: (names: string) => `Out of the team, no longer alive in it: ${names}`,
     leftOut: (set: string) => `Left out of ${set}`,
   },
   es: {
@@ -179,6 +182,8 @@ const t = messages({
     fixedBy: (by: string | null, at: string) => (by ? `Corregido por ${by} · ${at}` : `Corregido · ${at}`),
     fixTitle: "Un cambio de un administrador en sus miembros sin desbloquearlo",
     fixing: "Tus cambios en sus miembros lo corrigen tal cual; sigue bloqueado",
+    moved: "El equipo usa ahora el nuevo PC que enviaste",
+    dropped: (names: string) => `Fuera del equipo, ya no siguen vivos en él: ${names}`,
     leftOut: (set: string) => `Se queda fuera de ${set}`,
   },
 });
@@ -792,6 +797,12 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
         <p role="alert" className="m-0 text-destructive">
           {t.notSaved(failed)}
         </p>
+      )}
+      {page.mine && page.dropped.length > 0 && (
+        <div role="status" className="flex flex-col gap-0.5 rounded-xl border-2 border-warning bg-warning-soft px-3.5 py-2 text-sm text-warning-ink">
+          <span className="font-heading text-lg">{t.moved}</span>
+          <span>{t.dropped(page.dropped.map((one) => one.nickname ?? describeMember(one.species, one.species).name).join(", "))}</span>
+        </div>
       )}
       {leftOut && (
         <div role="status" className="flex items-start gap-3 rounded-xl border-2 border-warning bg-warning-soft px-3.5 py-2 text-sm text-warning-ink">

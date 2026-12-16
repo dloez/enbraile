@@ -5,7 +5,7 @@ import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
-import type { TeamSlots } from "../../shared/team.js";
+import type { DroppedMember, TeamSlots } from "../../shared/team.js";
 import type { GameItem, ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
@@ -225,10 +225,12 @@ export const milestone = sqliteTable(
     position: integer("position").notNull(),
     name: text("name").notNull(),
     mark: text("mark", { enum: MILESTONE_MARKS }).notNull().default("none"),
+    roundGymId: text("round_gym_id").references((): AnySQLiteColumn => milestone.id, { onDelete: "cascade" }),
   },
   (table) => [
     unique("milestone_series_position_unique").on(table.seriesId, table.position),
     unique("milestone_series_name_unique").on(table.seriesId, table.name),
+    uniqueIndex("milestone_round_gym_unique").on(table.roundGymId),
     oneOf("milestone_mark", table.mark, MILESTONE_MARKS),
   ],
 );
@@ -329,6 +331,7 @@ export const team = sqliteTable(
     lockedBy: text("locked_by").references(() => user.id, { onDelete: "set null" }),
     fixedBy: text("fixed_by").references(() => user.id, { onDelete: "set null" }),
     fixedAt: stamp("fixed_at"),
+    dropped: json<DroppedMember[]>("dropped").notNull().default([]),
   },
   (table) => [
     index("team_owner_id_idx").on(table.ownerId),

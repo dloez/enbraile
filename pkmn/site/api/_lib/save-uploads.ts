@@ -37,6 +37,7 @@ const t = says({
     refusedParts: "The file store refused the uploaded parts",
     noReach: "The upload did not reach the file store",
     noMilestone: "No such milestone",
+    gameSubmits: "Only the player's game puts a PC there",
     uploadGone: "The upload is gone; upload the file again",
     zipDownload: "Only the player and admins download a player's zip",
     noZip: "No zip for this snapshot",
@@ -56,6 +57,7 @@ const t = says({
     refusedParts: "El almacén de archivos rechazó las partes subidas",
     noReach: "La subida no llegó al almacén de archivos",
     noMilestone: "Ese hito no existe",
+    gameSubmits: "Solo el juego del jugador pone ahí un PC",
     uploadGone: "La subida ya no está; sube el archivo otra vez",
     zipDownload: "Solo el jugador y los administradores descargan el zip de un jugador",
     noZip: "Esta captura no tiene zip",
@@ -166,10 +168,11 @@ saveUploads.post("/:number/trainers/:player/snapshots", async (c) => {
   const input = await body(c.req.raw, snapshotRequest);
   if (!input || !input.key.startsWith(found.prefix)) return c.json({ error: t(c).notPlayerUpload }, 400);
   const [chosen] = await db
-    .select({ id: milestone.id, name: milestone.name })
+    .select({ id: milestone.id, name: milestone.name, roundGymId: milestone.roundGymId })
     .from(milestone)
     .where(and(eq(milestone.seriesId, found.row.id), eq(milestone.name, input.milestone)));
   if (!chosen) return c.json({ error: t(c).noMilestone }, 400);
+  if (chosen.roundGymId !== null) return c.json({ error: t(c).gameSubmits }, 409);
   if (isExportKey(input.key) !== (input.slot === null)) return c.json({ error: isExportKey(input.key) ? t(c).exportNoSlot : t(c).pickSlot }, 400);
   if ((await objectSize(input.key)) === undefined) return c.json({ error: t(c).uploadGone }, 400);
   try {
