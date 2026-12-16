@@ -4,6 +4,8 @@ Series 2's work after its questions were settled and the group accepted them on 
 
 ## Cover the battles' Gen 7 data and effects in series 2's rulebook, with examples
 
+**Attempted once:** 2026-12-16: the rulebook section, cards and docs are written, but the validator's second round failed on one phrase (Aromatherapy's substitute in the Heal Bell rule, `rules.md`), corrected afterwards and not validated. The work is on the local branch `wq/cover-battles`: start from it and validate it.
+
 The second half of the rulebook's coverage ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "How much does the rulebook cover?"): battles play Gen 7's official data and effects where Pokémon Z has its own, so a player who knows Pokémon Z or a later generation is caught out. The run's half is covered, Eviolite included (the `evolutions` card). Knock Off and Beast Boost are this half's examples from the owner. The rules page has an Abilities and moves card (`moves` in `src/rules/enforced.tsx`), and the game's box says only that stats, types, abilities and moves are Gen 7's. The many rounding and ordering items are one rule for a player, that damage is worked out as on the group's Showdown, not one each. Claude drafts in English and Spanish; the owner reads it and proposes corrections afterwards.
 
 **Do:**
