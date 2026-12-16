@@ -46,5 +46,5 @@ Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combate
 
 ## El PC de los rivales
 
-- **El PC de cada jugador es público,** con todo lo que tiene.
+- **El PC de cada jugador es público:** ves sus Pokémon, sus objetos y sus MT. Los IV, los EV, la naturaleza, la habilidad, los movimientos y el objeto que lleva cada Pokémon solo los ve su dueño.
 - **Sabes quién es tu rival antes de montar tu equipo.**

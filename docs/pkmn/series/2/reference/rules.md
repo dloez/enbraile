@@ -54,7 +54,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 
 ### Rivals' PCs
 
-- **Every player's PC is public,** with everything in it.
+- **Every player's PC is public:** you see their Pokémon, items and TMs. Each Pokémon's IVs, EVs, nature, ability, moves and held item are seen only by its owner.
 - **You know who your rival is before building your team.**
 
 ## The Game
