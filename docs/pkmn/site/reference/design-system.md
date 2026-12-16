@@ -126,14 +126,14 @@ The feed's colours (`src/feed/`, [The pkmn Site → Feed](../explanation/site.md
 
 | Token | Value | Role |
 |-------|-------|------|
-| `feed-death-rim`, `feed-gym-rim`, `feed-mega-rim` | `#6b3a3a`, `#2f6f86`, `#5d4a8a` | A death's, gym's and Mega Stone's post border; a capture's and a blackout's are `border`, a shiny's `trophy-rim`. `feed-death-rim` also borders a death's count box |
+| `feed-death-rim`, `feed-gym-rim`, `feed-mega-rim` | `#6b3a3a`, `#2f6f86`, `#5d4a8a` | A death's, gym's and Mega Stone's post border; a capture's, a blackout's and a closed game's are `border`, a shiny's `trophy-rim`. `feed-death-rim` also borders a death's count box |
 | `feed-panel` | `rgba(10,16,38,0.86)` | The boxes over a banner (Level, Met at…) and the blackout's ball row |
 | `feed-panel-edge`, `feed-panel-sub` | `var(--scene-night-panel-edge)`, `var(--scene-night-panel-sub)` | A banner box's border and label |
 | `feed-mega-glow` | `#6a46a8` | The owned Mega Stone's aura, inside `feed-mega-3` and `feed-mega-4` |
 | `feed-mega-edge` | `#e6dcff` | The outline around an owned Mega Evolution's sprite |
 | `feed-stone` | `#2c2440` | The gravestones on a death's banner, crossed in `feed-grave-2` |
 
-Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`, wipe `stat-up` (kicker `destructive`, on the blackout's scene), revive `green` (on the capture's scene, labelled "Admin change" as a correction is), an admin's gift `yellow` (on the capture's scene, with the same label), a PC submitted for the cup `yellow` (on the shiny's scene). The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a sprite marked `.feed-hop` and a trainer's face in the strip (`.feed-story` around `.feed-face`) hop on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those three only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
+Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`, wipe `stat-up` (kicker `destructive`, on the blackout's scene), revive `green` (on the capture's scene, labelled "Admin change" as a correction is), an admin's gift `yellow` (on the capture's scene, with the same label), a PC submitted for the cup `yellow` (on the shiny's scene), a game closed in a battle or before it was saved `subtle` (on the blackout's scene, with a power sign that stands still). The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a sprite marked `.feed-hop` and a trainer's face in the strip (`.feed-story` around `.feed-face`) hop on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those three only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
 
 ### Pixel art
 

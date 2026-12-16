@@ -4,9 +4,12 @@ module ZBattleMark
   TRAINER = "trainer"
   FOES_MOST = 2
   PARTY_MOST = 6
+  ENDINGS = { 1 => "won", 2 => "lost", 3 => "fled", 4 => "caught", 5 => "drawn" }
+  ABORTED = "aborted"
 
   @game = nil
   @path = nil
+  @events = []
   @fighting = false
 
   class << self
@@ -50,23 +53,43 @@ module ZBattleMark
                   "party" => party } }
   end
 
+  def self.ended
+    @events.select { |made| made["data"]["ended"] }
+  end
+
+  def self.keep(path)
+    ZSync.write(path, ZPackageJSON.encode("saves" => $game_system.save_count, "events" => @events))
+    @path = path
+  end
+
   def self.started(battle)
     return unless on? && !ZSync.run_over?
     settle
     began = Time.now
     made = entry(battle)
-    path = file
-    ZSync.write(path, ZPackageJSON.encode("saves" => $game_system.save_count, "event" => made))
-    @path = path
+    @events = ended.push(made)
+    keep(file)
     ZPackage.log("battle mark #{made['id']} written in #{((Time.now - began) * 1000).round} ms: #{ZPackageJSON.encode(made['data'])}")
   rescue StandardError => error
     ZPackage.log_exception("battle mark start", error)
+  end
+
+  def self.returned(decision)
+    return unless @path
+    return clear if ZAutosave.due.empty?
+    made = @events.last
+    made["data"]["ended"] = ENDINGS[decision] || ABORTED
+    keep(@path)
+    ZPackage.log("battle mark #{made['id']} kept until the autosave: its battle ended, #{made['data']['ended']}")
+  rescue StandardError => error
+    ZPackage.log_exception("battle mark end", error)
   end
 
   def self.clear
     return unless @path
     File.delete(@path) if File.exist?(@path)
     @path = nil
+    @events = []
   rescue StandardError => error
     ZPackage.log_exception("battle mark clear", error)
   end
@@ -80,7 +103,7 @@ module ZBattleMark
     ensure
       @fighting = false
     end
-    clear
+    returned(decision)
     decision
   end
 
@@ -88,26 +111,42 @@ module ZBattleMark
     return if @game.equal?($PokemonGlobal)
     @game = $PokemonGlobal
     @path = nil
+    @events = []
     path = file
     return unless File.exist?(path)
     @path = path
     mark = ZPackageJSON.decode(File.open(path, "rb") { |io| io.read })
-    made = mark["event"]
-    if $game_system.save_count > mark["saves"]
-      ZPackage.log("battle mark #{made['id']} dropped: the game was saved after its battle")
-    elsif ZSync.report(made)
-      ZPackage.log("battle mark #{made['id']} found at the load: its battle never ended")
-    end
+    mark["events"].each { |made| found(made, mark["saves"]) }
     clear
   rescue StandardError => error
     @path = nil
     ZPackage.log_exception("battle mark load", error)
   end
 
+  def self.found(made, saves)
+    if $game_system.save_count > saves
+      ZPackage.log("battle mark #{made['id']} dropped: the game was saved after its battle")
+    elsif ZSync.report(made)
+      ending = made["data"]["ended"]
+      ZPackage.log("battle mark #{made['id']} found at the load: its battle " +
+                   (ending ? "ended, #{ending}, and was never saved" : "never ended"))
+    end
+  end
+
+  def self.drop_broken_off
+    kept = ended
+    return if kept.size == @events.size
+    @events = kept
+    kept.empty? ? clear : keep(@path)
+  rescue StandardError => error
+    ZPackage.log_exception("battle mark drop", error)
+  end
+
   def self.update
     return unless on? && !@fighting
     settle
-    clear
+    return unless @path
+    ZAutosave.due.empty? ? clear : drop_broken_off
   end
 
   def self.install_hooks

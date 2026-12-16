@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { setAt } from "@/lib/admin-format";
 import { money, playTime, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
+import type { BattleEnding } from "../../shared/feed";
 import { messages } from "../../shared/i18n";
 import { type AdminGame, adminGame, type GameActionInput, type GameFlag } from "../../shared/sync";
 
@@ -39,9 +40,12 @@ const t = messages({
     oldSettings: "Uploads on old settings",
     oldSettingsNote: (running: number, current: number, since: string) => `Runs v${running}, current v${current} · since ${since}`,
     unfinished: { wild: "Started a wild battle and never ended it", trainer: "Started a trainer battle and never ended it" },
+    unsaved: { wild: "Ended a wild battle the game never saved", trainer: "Ended a trainer battle the game never saved" },
+    endings: { won: "won", lost: "lost", fled: "ended in a getaway", caught: "ended in a capture", drawn: "drawn", aborted: "cut short" } satisfies Record<BattleEnding, string>,
     unfinishedNote: (foes: string, map: string, at: string) => `Against ${foes} · ${map} · started ${at}`,
     unfinishedParty: "Party at the start",
     unfinishedCause: "The game was closed mid-battle, by the player, a crash or a power cut: all three leave the same mark. Nothing was taken off.",
+    unsavedCause: "The game was closed after the battle and before its autosave, by the player, a crash or a power cut: all three leave the same mark. The save is from before the battle, and nothing was taken off.",
     hp: (hp: number, most: number) => `${hp}/${most} HP`,
     state: "State",
     trainer: "Trainer",
@@ -94,9 +98,12 @@ const t = messages({
     oldSettings: "Sube con ajustes antiguos",
     oldSettingsNote: (running: number, current: number, since: string) => `Juega con la v${running}, la actual es la v${current} · desde el ${since}`,
     unfinished: { wild: "Empezó un combate salvaje y no lo terminó", trainer: "Empezó un combate contra un entrenador y no lo terminó" },
+    unsaved: { wild: "Terminó un combate salvaje que el juego no guardó", trainer: "Terminó un combate contra un entrenador que el juego no guardó" },
+    endings: { won: "ganado", lost: "perdido", fled: "acabó en huida", caught: "acabó en captura", drawn: "empatado", aborted: "interrumpido" },
     unfinishedNote: (foes: string, map: string, at: string) => `Contra ${foes} · ${map} · empezó el ${at}`,
     unfinishedParty: "Equipo al empezar",
     unfinishedCause: "El juego se cerró en pleno combate, por el jugador, un fallo del juego o un corte de luz: los tres dejan la misma marca. No se ha descontado nada.",
+    unsavedCause: "El juego se cerró tras el combate y antes de su autoguardado, por el jugador, un fallo del juego o un corte de luz: los tres dejan la misma marca. La partida es de antes del combate y no se ha descontado nada.",
     hp: (hp: number, most: number) => `${hp}/${most} PS`,
     state: "Estado",
     trainer: "Entrenador",
@@ -150,16 +157,17 @@ type UnfinishedFight = Extract<GameFlag, { kind: "unfinished" }>["fight"];
 
 function flagTitle(flag: GameFlag): string {
   if (flag.kind === "wipe") return t.wipe;
-  return flag.kind === "oldSettings" ? t.oldSettings : t.unfinished[flag.fight.battle];
+  return flag.kind === "oldSettings" ? t.oldSettings : (flag.fight.ended ? t.unsaved : t.unfinished)[flag.fight.battle];
 }
 
 function flagNote(flag: GameFlag): string {
   if (flag.kind === "wipe") return t.wipeNote(setAt(flag.since));
   if (flag.kind === "oldSettings") return t.oldSettingsNote(flag.running, flag.current, setAt(flag.since));
-  return t.unfinishedNote(flag.fight.foes.join(" + "), flag.fight.map, setAt(flag.since));
+  const note = t.unfinishedNote(flag.fight.foes.join(" + "), flag.fight.map, setAt(flag.since));
+  return flag.fight.ended ? `${note} · ${t.endings[flag.fight.ended]}` : note;
 }
 
-function UnfinishedParty({ party }: { party: UnfinishedFight["party"] }) {
+function UnfinishedParty({ fight: { party, ended } }: { fight: UnfinishedFight }) {
   return (
     <>
       {party.length > 0 && (
@@ -167,7 +175,7 @@ function UnfinishedParty({ party }: { party: UnfinishedFight["party"] }) {
           {t.unfinishedParty}: {party.map((mon) => `${mon.nickname} (${mon.species}, ${t.lv(mon.level)}) ${t.hp(mon.hp, mon.most)}`).join(" · ")}
         </span>
       )}
-      <span className="text-[0.8125rem] text-subtle">{t.unfinishedCause}</span>
+      <span className="text-[0.8125rem] text-subtle">{ended ? t.unsavedCause : t.unfinishedCause}</span>
     </>
   );
 }
@@ -177,7 +185,7 @@ function Flag({ flag }: { flag: GameFlag }) {
     <li className="flex flex-col gap-0.5 rounded-xl border-2 border-destructive bg-box px-3.5 py-2.5">
       <span className="font-heading text-2xl leading-none text-destructive">{flagTitle(flag)}</span>
       <span className="text-[0.8125rem] font-bold text-muted-foreground">{flagNote(flag)}</span>
-      {flag.kind === "unfinished" && <UnfinishedParty party={flag.fight.party} />}
+      {flag.kind === "unfinished" && <UnfinishedParty fight={flag.fight} />}
     </li>
   );
 }

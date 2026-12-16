@@ -1046,6 +1046,20 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
       },
     },
   },
+  {
+    player: "Blue",
+    minutesAgo: 35,
+    event: {
+      kind: "unfinished",
+      data: {
+        map: "Ciudad Luminalia",
+        battle: "wild",
+        foes: ["Rattata"],
+        ended: "lost",
+        party: [{ species: "Dewgong", nickname: "Foca", level: 25, hp: 4, most: 88 }],
+      },
+    },
+  },
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
@@ -1130,7 +1144,7 @@ async function seedTheFeed(): Promise<string | null> {
         .run();
     }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the cup and a battle of Blue's that never ended among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the cup, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

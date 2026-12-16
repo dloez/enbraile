@@ -6,7 +6,7 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { MiniSeta, Mint } from "@/components/pc/bag";
 import { cn } from "@/lib/utils";
 import { dexName, typeLabel } from "../../shared/dex-text";
-import { actionOf, REACTIONS, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
+import { actionOf, REACTIONS, type BattleEnding, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
 import { messages } from "../../shared/i18n";
 import { type GameItem, gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { BadgeArt, Backdrop, GIFT, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -84,6 +84,15 @@ const t = messages({
     living: (n: number) => `${n} Pokémon`,
     submission: "Submission",
     nthSubmission: (n: number) => ordinalEn(n),
+    closed: { fighting: "had their game close mid-battle", ended: "had their game close before it saved" },
+    closedKick: { fighting: "Closed mid-battle", ended: "Closed before saving" },
+    closedTitle: (name: string) => `${name}'s game closed`,
+    closedCause: "A crash or a power cut looks the same.",
+    against: "Against",
+    wild: (species: string) => `Wild ${species}`,
+    theBattle: "The battle",
+    neverEnded: "Never ended",
+    endings: { won: "Won", lost: "Lost", fled: "Ended in a getaway", caught: "Ended in a capture", drawn: "Drawn", aborted: "Cut short" } satisfies Record<BattleEnding, string>,
     alsoCaught: "Also caught",
     more: (n: number) => `+${n} more`,
     less: "Show less",
@@ -96,7 +105,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa", unfinished: "Juego cerrado" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -162,6 +171,15 @@ const t = messages({
     living: (n: number) => `${n} Pokémon`,
     submission: "Envío",
     nthSubmission: (n: number) => `${n}.º`,
+    closed: { fighting: "estaba en un combate cuando se cerró su juego", ended: "acababa de combatir cuando se cerró su juego, sin guardar" },
+    closedKick: { fighting: "Cerrado en pleno combate", ended: "Cerrado antes de guardar" },
+    closedTitle: (name: string) => `Se cerró el juego de ${name}`,
+    closedCause: "Un fallo del juego o un corte de luz se ven igual.",
+    against: "Contra",
+    wild: (species: string) => `${species} salvaje`,
+    theBattle: "El combate",
+    neverEnded: "No terminó",
+    endings: { won: "Ganado", lost: "Perdido", fled: "Acabó en huida", caught: "Acabó en captura", drawn: "Empatado", aborted: "Interrumpido" },
     alsoCaught: "También capturó",
     more: (n: number) => `+${n} más`,
     less: "Ver menos",
@@ -187,6 +205,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   cupPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
+  unfinished: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
 };
 
 function sprite(species: string, shiny = false): string {
@@ -508,6 +527,31 @@ function Banner({ post }: { post: FeedPost }) {
         )}
       </>
     );
+  } else if (event.kind === "unfinished") {
+    const d = event.data;
+    visual = (
+      <span className="relative grid size-37.5 place-items-center sm:size-47.5">
+        <Pixel paths={KIND_ICON.unfinished} className="size-27.5 sm:size-35" />
+      </span>
+    );
+    kicker = d.ended ? t.closedKick.ended : t.closedKick.fighting;
+    title = t.closedTitle(name);
+    sub = t.closedCause;
+    boxes = (
+      <>
+        <Box label={t.against}>
+          {d.foes.map((foe, i) => (
+            <BoxText key={i}>{d.battle === "wild" ? t.wild(foe) : foe}</BoxText>
+          ))}
+        </Box>
+        <Box label={t.where}>
+          <BoxText>{d.map}</BoxText>
+        </Box>
+        <Box label={t.theBattle}>
+          <BoxText>{d.ended ? t.endings[d.ended] : t.neverEnded}</BoxText>
+        </Box>
+      </>
+    );
   } else {
     const d = event.data;
     const ball = Icons.getItem("Poke Ball");
@@ -705,6 +749,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
   if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
   if (event.kind === "cupPc") return t.submittedPc;
+  if (event.kind === "unfinished") return event.data.ended ? t.closed.ended : t.closed.fighting;
   return t.blackedOut;
 }
 

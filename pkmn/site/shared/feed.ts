@@ -3,7 +3,11 @@ import { gameItem } from "./items.js";
 
 export const CUP_PC_KIND = "cupPc";
 
-export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND] as const;
+export const UNFINISHED_KIND = "unfinished";
+
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND] as const;
+
+export const FEED_KINDS = [...SAVED_KINDS, UNFINISHED_KIND] as const;
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
@@ -11,11 +15,7 @@ export const TRAINER_KIND = "trainer";
 
 export const RUN_KINDS = [TRAINER_KIND, "arma", "league", "credits"] as const;
 
-export const UNFINISHED_KIND = "unfinished";
-
-export const ADMIN_KINDS = [UNFINISHED_KIND] as const;
-
-export const EVENT_KINDS = [...FEED_KINDS, ...RUN_KINDS, ...ADMIN_KINDS] as const;
+export const EVENT_KINDS = [...SAVED_KINDS, ...RUN_KINDS, UNFINISHED_KIND] as const;
 
 export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as const;
 
@@ -53,6 +53,18 @@ export const giftPokemonData = z.object({ action, species: text, nickname: text,
 
 export const cupPcData = z.object({ living: z.int().min(0) });
 
+export const BATTLE_ENDINGS = ["won", "lost", "fled", "caught", "drawn", "aborted"] as const;
+
+export type BattleEnding = (typeof BATTLE_ENDINGS)[number];
+
+export const unfinishedData = z.object({
+  map: text,
+  battle: z.enum(["wild", "trainer"]),
+  foes: z.array(text).min(1).max(2),
+  ended: z.enum(BATTLE_ENDINGS).optional(),
+  party: z.array(z.object({ species: text, nickname: text, level: z.int().min(1).max(100), hp: z.int().min(0), most: z.int().min(1) })).max(6),
+});
+
 const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("capture"), data: captureData }),
   z.object({ kind: z.literal("death"), data: deathData }),
@@ -66,7 +78,11 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("giftPokemon"), data: giftPokemonData }),
 ]);
 
-export const feedEvent = z.discriminatedUnion("kind", [...gameFeedEvent.options, z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData })]);
+export const feedEvent = z.discriminatedUnion("kind", [
+  ...gameFeedEvent.options,
+  z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData }),
+  z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData.omit({ party: true }) }),
+]);
 
 export type FeedEvent = z.infer<typeof feedEvent>;
 
@@ -77,13 +93,6 @@ export const armaData = z.object({ team: z.array(text).max(6) });
 export const leagueData = z.object({ fight: z.int().min(1).max(8), block: z.union([z.literal(1), z.literal(2)]), won: z.boolean(), map: text });
 
 export const creditsData = z.object({ team: z.array(text).max(6) });
-
-export const unfinishedData = z.object({
-  map: text,
-  battle: z.enum(["wild", "trainer"]),
-  foes: z.array(text).min(1).max(2),
-  party: z.array(z.object({ species: text, nickname: text, level: z.int().min(1).max(100), hp: z.int().min(0), most: z.int().min(1) })).max(6),
-});
 
 export const seriesEventOf = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,

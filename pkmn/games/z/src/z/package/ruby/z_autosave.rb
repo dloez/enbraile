@@ -106,6 +106,7 @@ module ZAutosave
       @saves += 1
       @failing = false
       ZPackage.log("autosave #{@saves} into #{save_file} after #{kinds}")
+      ZBattleMark.clear
       ZSync.saved
     elsif !@failing
       @failing = true

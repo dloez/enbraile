@@ -1986,6 +1986,7 @@ BATTLE_MARK_MS = re.compile(r" written in (\d+) ms: ")
 BATTLE_MARK_MOST_MS = 100
 BATTLE_MARK_KIND = "unfinished"
 BATTLE_MARK_RECORD = "battle-mark-record.json"
+BATTLE_MARK_ENDINGS = ("aborted", "won", "lost", "fled", "caught", "drawn")
 
 
 class CheckError(Exception):
@@ -23617,6 +23618,7 @@ end
 fight = lambda do |label, trainer, ending|
   $z_check_ending = ending
   $z_check_mark = nil
+  ZAutosave.due.replace([])
   foe = trainer ? PokeBattle_Trainer.new("Marca", 1) : nil
   made = PokeBattle_Battle.new(scene, $Trainer.party, [make.call(:RATTATA, 5)], $Trainer, foe)
   answered = begin
@@ -23626,16 +23628,40 @@ fight = lambda do |label, trainer, ending|
   end
   [label, answered, $z_check_mark, read.call, foe ? ZSync.text(foe.fullname) : "Rattata"]
 end
+told = lambda { |mark| mark ? mark["events"].map { |made| made["data"]["ended"] } : nil }
+settled = lambda do |fought|
+  ZBattleMark.update
+  held = read.call
+  ZAutosave.due.replace([])
+  ZBattleMark.update
+  fought + [held, read.call]
+end
 r = { "map" => ZSync.map_name, "party" => want, "before" => read.call, "saves" => $game_system.save_count }
 begin
   r["fights"] = [
-    fight.call("a wild battle won", false, 1),
-    fight.call("a wild battle lost", false, 2),
-    fight.call("a wild battle fled", false, 3),
-    fight.call("a wild Pokémon caught", false, 4),
-    fight.call("a trainer beaten", true, 1),
-    fight.call("a trainer lost to", true, 2)
-  ]
+    ["a wild battle won", false, 1],
+    ["a wild battle lost", false, 2],
+    ["a wild battle fled", false, 3],
+    ["a wild Pokémon caught", false, 4],
+    ["a wild battle drawn", false, 5],
+    ["a wild battle cut short", false, 0],
+    ["a trainer beaten", true, 1],
+    ["a trainer lost to", true, 2]
+  ].map { |label, trainer, ending| settled.call(fight.call(label, trainer, ending)) }
+  r["nothing_due"] = fight.call("a trainer battle drawn", true, 5)
+  fight.call("a wild battle lost", false, 2)
+  Graphics.frame_count += 1
+  $z_check_ending = "closed"
+  begin
+    PokeBattle_Battle.new(scene, $Trainer.party, [make.call(:RATTATA, 5)], $Trainer, nil).pbStartBattle(false)
+  rescue SystemExit
+    nil
+  end
+  two = read.call
+  ZBattleMark.update
+  r["two_battles"] = [told.call(two), told.call(read.call)]
+  ZAutosave.due.replace([])
+  ZBattleMark.update
   $PokemonGlobal.z_credits = true
   r["credits"] = fight.call("after the credits", false, 1)
   $PokemonGlobal.z_credits = credits
@@ -23653,7 +23679,7 @@ begin
   ZBattleMark.update
   r["saved_after"] = [read.call, ZSync.outbox.map { |entry| entry["id"] }]
   fight.call("the game closed", true, "closed")
-  mark = read.call
+  mark = two
   ZBattleMark.instance_variable_set(:@game, nil)
   $PokemonGlobal.z_credits = true
   ZBattleMark.update
@@ -23664,7 +23690,12 @@ begin
     ZBattleMark.instance_variable_set(:@game, nil)
     ZBattleMark.update
   end
-  r["loaded"] = [read.call, ZSync.outbox.dup, mark["event"]]
+  r["loaded"] = [read.call, ZSync.outbox.dup, mark["events"]]
+  $Trainer.party = party
+  fight.call("a wild battle lost", false, 2)
+  ZSync.pending.replace([])
+  before = told.call(read.call)
+  r["autosaved"] = [before, ZAutosave.save, read.call]
 ensure
   PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_mark_battle)
   PokeBattle_Battle.send(:remove_method, :z_check_mark_battle)
@@ -23677,7 +23708,7 @@ end
 r
 """
 BATTLE_MARK_RESEND_SOURCE = """
-mark = ZPackageJSON.decode(%s)
+mark = { "saves" => $game_system.save_count, "events" => ZPackageJSON.decode(%s) }
 ZSync.write(ZBattleMark.file, ZPackageJSON.encode(mark))
 ZBattleMark.instance_variable_set(:@game, nil)
 true
@@ -23687,19 +23718,32 @@ script = "pbWildBattle(PBSpecies::RATTATA, 5)"
 $game_system.map_interpreter.setup([RPG::EventCommand.new(355, 0, [script]), RPG::EventCommand.new(0, 0, [])], 0)
 ZBattleMark.file
 """
+BATTLE_MARK_LOSE_SOURCE = """
+PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) do |*args|
+  @party1.compact.each { |pokemon| pokemon.hp = 0 }
+  @decision = 2
+end
+"""
 BATTLE_MARK_STATE_SOURCE = "ZAutosave.save unless File.exist?(ZSync.state_file)"
 BATTLE_MARK_READ_SOURCE = """
 path = ZBattleMark.file
 {
   "seed" => $PokemonGlobal.z_draw_seed,
   "fighting" => ZBattleMark.fighting,
+  "message" => $game_temp.message_window_showing ? true : false,
+  "due" => ZAutosave.due,
+  "autosaves" => ZAutosave.saves,
   "mark" => File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : nil
 }
 """
 
 
+def mark_data(mark: dict[str, Any] | None) -> dict[str, Any]:
+    return mark["events"][-1]["data"] if mark else {}
+
+
 def mark_party(mark: dict[str, Any] | None) -> list[list[Any]]:
-    party = (mark or {}).get("event", {}).get("data", {}).get("party", [])
+    party = mark_data(mark).get("party", [])
     return [[m["species"], m["nickname"], m["level"], m["hp"], m["most"]] for m in party]
 
 
@@ -23713,13 +23757,14 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
             result.see("saved once first: the sync had no state of this save to send yet")
         since = len(log_lines(session, BATTLE_MARK_WRITTEN))
         read = eval_json(session, BATTLE_MARK_SOURCE)
-        event = read["loaded"][2]["id"]
-        sent.append(event)
-        for label, answered, during, after, foe in read["fights"]:
+        events = [made["id"] for made in read["loaded"][2]]
+        sent.extend(events)
+        for label, answered, during, after, foe, held, saved in read["fights"]:
             mark, fighting = during
-            data = (mark or {}).get("event", {}).get("data", {})
+            data = mark_data(mark)
             result.expect(
                 fighting is True
+                and "ended" not in data
                 and data.get("foes") == [foe]
                 and data.get("battle") == ("trainer" if "trainer" in label else "wild")
                 and data.get("map") == read["map"]
@@ -23728,7 +23773,27 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
                 f"{label}: the mark on disk during it names {data.get('battle')}"
                 f" {data.get('foes')} on {data.get('map')}, party {mark_party(mark)}",
             )
-            result.expect(after is None, f"{label}: decision {answered}, no mark left: {after}")
+            ended = mark_data(after)
+            result.expect(
+                ended == {**data, "ended": BATTLE_MARK_ENDINGS[answered]}
+                and len(after["events"]) == 1
+                and after["events"][0]["id"] == mark["events"][0]["id"],
+                f"{label}: decision {answered}, the same event kept as {ended.get('ended')}",
+            )
+            result.expect(
+                held == after and saved is None,
+                f"{label}: still there on the map while a save is due, gone once none is: {saved}",
+            )
+        _, answered, during, after, _ = read["nothing_due"]
+        result.expect(
+            during[0] is not None and after is None,
+            f"a trainer battle drawn with no save due: marked during it, no mark left: {after}",
+        )
+        result.expect(
+            read["two_battles"] == [["lost", None], ["lost"]],
+            "a second battle before the first one's autosave, broken off: both told, then the first"
+            f" alone if the game plays on: {read['two_battles']}",
+        )
         written = [
             int(found.group(1))
             for line in log_lines(session, BATTLE_MARK_WRITTEN)[since:]
@@ -23767,39 +23832,67 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
             )
         after, outbox, made = read["loaded"]
         result.expect(
-            after is None and outbox == [made] and made["kind"] == BATTLE_MARK_KIND,
-            f"a load with the mark there, twice: the mark cleared and one event in the outbox:"
-            f" {outbox}",
+            after is None
+            and outbox == made
+            and [m["kind"] for m in made] == [BATTLE_MARK_KIND] * 2
+            and [m["data"].get("ended") for m in made] == ["lost", None],
+            "a load with the mark of a battle lost and one never ended there, twice: the mark"
+            f" cleared and one event each in the outbox: {outbox}",
+        )
+        before, saved, after = read["autosaved"]
+        result.expect(
+            before == ["lost"] and saved is True and after is None,
+            f"a battle lost, then its autosave: marked {before}, saved {saved}, no mark: {after}",
         )
         before = sync_status(session)
         wait_for_sync(session, lambda s: not s["outbox"] and not s["busy"], SYNC_WAIT_SECONDS)
-        row = site_events([event]).get(event)
-        result.expect(
-            row is not None
-            and row["kind"] == BATTLE_MARK_KIND
-            and row["at"] == made["at"] * 1000
-            and json.loads(row["data"]) == made["data"],
-            f"the site holds it: {dict(row) if row else None}",
-        )
-        held = json.dumps(json.dumps({"saves": read["saves"], "event": made}, ensure_ascii=False))
+        rows = site_events(events)
+        for one in made:
+            row = rows.get(one["id"])
+            result.expect(
+                row is not None
+                and row["kind"] == BATTLE_MARK_KIND
+                and row["at"] == one["at"] * 1000
+                and json.loads(row["data"]) == one["data"],
+                f"the site holds it: {dict(row) if row else None}",
+            )
+        held = json.dumps(json.dumps(made, ensure_ascii=False))
         eval_json(session, BATTLE_MARK_RESEND_SOURCE % held)
         after = wait_for_sync(
             session,
             lambda s: s["uploads"] > before["uploads"] + 1 and not s["outbox"] and not s["busy"],
             SYNC_WAIT_SECONDS,
         )
-        total = [i for i in site_event_ids() if i.endswith(f".{event}")]
+        total = [i for i in site_event_ids() if i.endswith(tuple(f".{e}" for e in events))]
         result.expect(
-            len(total) == 1 and after["uploads"] > before["uploads"] + 1,
+            len(total) == 2 and after["uploads"] > before["uploads"] + 1,
             f"the same mark sent again: the site still holds {len(total)}",
         )
     finally:
         for entry in site_events(sent).values():
             site_write("delete from series_event where id = ?", entry["id"])
         sync_player_file(session, None)
-        result.see(
-            f"the party, the site's event and {PLAYER_FILE} put back, the battles saving nothing"
-        )
+        result.see(f"the party, the site's events and {PLAYER_FILE} put back, the game saved once")
+
+
+def record_battle_mark(session: Session, result: CheckResult, read: dict[str, Any]) -> None:
+    path = session.settings.data / BATTLE_MARK_RECORD
+    path.write_text(json.dumps({**read, "reloads": 0}, ensure_ascii=False), encoding="utf-8")
+    result.see(
+        f"recorded in {path}; now stop the game as it is, run the same save, Continuar and"
+        " run `z check battle-mark-reload`, twice"
+    )
+
+
+def wait_for_battle_mark(
+    session: Session, done: Callable[[dict[str, Any]], bool]
+) -> dict[str, Any]:
+    deadline = time.monotonic() + SYNC_WAIT_SECONDS
+    read = eval_json(session, BATTLE_MARK_READ_SOURCE)
+    while not done(read) and time.monotonic() < deadline:
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+        read = eval_json(session, BATTLE_MARK_READ_SOURCE)
+    return read
 
 
 def check_battle_mark_leave(session: Session, result: CheckResult) -> None:
@@ -23807,21 +23900,35 @@ def check_battle_mark_leave(session: Session, result: CheckResult) -> None:
     try:
         eval_json(session, BATTLE_MARK_STATE_SOURCE)
         eval_json(session, BATTLE_MARK_START_SOURCE)
-        deadline = time.monotonic() + SYNC_WAIT_SECONDS
-        read = eval_json(session, BATTLE_MARK_READ_SOURCE)
-        while read["mark"] is None and time.monotonic() < deadline:
-            time.sleep(AUTOSAVE_POLL_SECONDS)
-            read = eval_json(session, BATTLE_MARK_READ_SOURCE)
+        read = wait_for_battle_mark(session, lambda r: r["mark"] is not None)
         result.expect(
             read["mark"] is not None and read["fighting"] is True,
             f"a wild battle started on the map, its mark on disk: {read['mark']}",
         )
-        path = session.settings.data / BATTLE_MARK_RECORD
-        path.write_text(json.dumps({**read, "reloads": 0}, ensure_ascii=False), encoding="utf-8")
-        result.see(
-            f"recorded in {path}; now stop the game mid-battle, run the same save, Continuar and"
-            " run `z check battle-mark-reload`, twice"
+        record_battle_mark(session, result, read)
+    finally:
+        sync_player_file(session, None)
+
+
+def check_battle_mark_lost(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    try:
+        eval_json(session, BATTLE_MARK_STATE_SOURCE)
+        before = eval_json(session, BATTLE_MARK_READ_SOURCE)["autosaves"]
+        eval_json(session, BATTLE_MARK_LOSE_SOURCE + "true")
+        eval_json(session, BATTLE_MARK_START_SOURCE)
+        read = wait_for_battle_mark(
+            session, lambda r: r["message"] and mark_data(r["mark"]).get("ended") is not None
         )
+        result.expect(
+            read["message"] is True
+            and read["fighting"] is False
+            and mark_data(read["mark"]).get("ended") == "lost"
+            and read["autosaves"] == before,
+            f"a wild battle lost on the map, a message up, {read['due']} due and not saved yet, its"
+            f" mark on disk: {read['mark']}",
+        )
+        record_battle_mark(session, result, read)
     finally:
         sync_player_file(session, None)
 
@@ -23829,13 +23936,15 @@ def check_battle_mark_leave(session: Session, result: CheckResult) -> None:
 def check_battle_mark_reload(session: Session, result: CheckResult) -> None:
     path = session.settings.data / BATTLE_MARK_RECORD
     if not path.is_file():
-        raise CheckError(f"no {path.name}: run `z check battle-mark-leave`, then reload the save")
+        raise CheckError(
+            f"no {path.name}: run `z check battle-mark-leave` or `battle-mark-lost`, then reload"
+        )
     record = json.loads(path.read_text(encoding="utf-8"))
     read = eval_json(session, BATTLE_MARK_READ_SOURCE)
     if read["seed"] != record["seed"]:
         raise CheckError(f"another save: seed {read['seed']}, recorded {record['seed']}")
     first = record["reloads"] == 0
-    event = record["mark"]["event"]
+    event = record["mark"]["events"][0]
     result.expect(
         read["mark"] == (record["mark"] if first else None),
         f"load {record['reloads'] + 1}: the mark on disk before the sync is on: {read['mark']}",
@@ -23921,6 +24030,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "submit-round": check_submit_round,
     "battle-mark": check_battle_mark,
     "battle-mark-leave": check_battle_mark_leave,
+    "battle-mark-lost": check_battle_mark_lost,
     "battle-mark-reload": check_battle_mark_reload,
 }
 

@@ -22,7 +22,7 @@ export const runPoints = z.object({
 
 export type RunPoints = z.infer<typeof runPoints>;
 
-export type RunEvent = { id: string; at: Date; event: SeriesEventOf | Extract<FeedEvent, { kind: typeof CUP_PC_KIND }>; uncounted: boolean };
+export type RunEvent = { id: string; at: Date; event: SeriesEventOf | FeedEvent; uncounted: boolean };
 
 export function storyTrainer(type: string): boolean {
   return !LEADER.test(type) && !(LEAGUE_TRAINERS as readonly string[]).includes(type);
