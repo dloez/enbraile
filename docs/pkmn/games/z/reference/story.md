@@ -107,7 +107,7 @@ The hall's own names: V257 is "Liga Pokemon" and counts through fights 1–5. S7
 
 ## The Gym Each Trainer Belongs To
 
-The first gym after each trainer's area on the story's route, which series 2 uses to stop paying for trainers left behind ([Series 2 Rules → The Run's Points](../../../series/2/reference/rules.md#the-runs-points)). Read on 2026-12-16 from the base game's map events, not played. Each gym's own trainers belong to it. The trainers are counted by type, name and number, so a rival's three starter variants count three times; the full list is in the site's code, `pkmn/site/shared/trainer-stretches.ts`.
+The first gym after each trainer's area on the story's route, which series 2 uses to stop paying for trainers left behind ([Series 2 Rules → The Run's Points](../../../series/2/reference/rules.md#the-runs-points)). Read on 2026-12-16 from the base game's map events, not played. Each gym's own trainers belong to it. The trainers are counted by type, name and number, so a rival's three starter variants count three times; the full list is in the site's code, `pkmn/site/shared/trainer-stretches.ts`, and the package's copy of it is written from there ([Package Design → The Points Left](../explanation/package-design.md#the-points-left)).
 
 | Gym | Areas with trainers | Trainers |
 |-----|---------------------|----------|
@@ -131,6 +131,30 @@ How each boundary was placed:
 - **Badges 11 and 12** come from two arcs playable in either order (Villa Pokémon, map 356 event 30, and Costa Sanguina, map 444 event 7), so their trainers are kept together.
 - **Side quests** go by when they open, the later gym when in doubt: Isla Montesanto and its Loto from the Fábrica de Pokéball (S531), Mariano and Luciano in Pueblo Acrílico from its hidden room (S495).
 - **Check:** no trainer's strongest Pokémon is above the highest level of the leader it is tied to.
+
+### The Gyms' Maps
+
+The maps of each gym, the ways in from outside and the trainers fought inside, read on 2026-12-16 from the map events; the `points-left` check reads them again in the running game. The parties of one trainer count apart, as above.
+
+| Gym | Leader | Maps | Entered from | Trainers inside |
+|-----|--------|------|--------------|-----------------|
+| 1 | Canola | 20, 21 | Ciudad Grisalla (17) | 6: María, Alexandre and Micael, two parties each |
+| 2 | Hisopo | 61, 69 | Ciudad Óleo (59) | 4 |
+| 3 | F3 | 84, 87, 89 | Ciudad Novarte (80) | 4 |
+| 4 | Zafra | 85, 115 | Pueblo Bodegón (113) | 5 |
+| 5 | Loto | La Tarasque: 143, 144, 145 | Ciudad Relieve (133) | 5 |
+| 6 | Belladona | 146, 173 | Pueblo Vánitas (141) | 9 |
+| 7 | Hibis | Torre Oscura: 262–266, and its scene 268 | Ciudad Batik (247), Hostal Batik (261) | 12 |
+| 8 | Anturia | 276, 277, and its scene 279 | Ciudad Romantis (233) | 4 |
+| 9 | Rúpico | 305 | Orfebrería (304) | none |
+| 10 | Cendera | 321, 322, 332 | Ciudad Fractal (310) | 11 |
+| 11 | Siempreviva | Pesadilla del Circo: 374, 380, 407, 408 | Circo Sanguino (379) | 1 |
+| 12 | Arrayan | Maraña Oscura: 384, 387, 388 | Villa Pokemon (356), Manantial Profundo (437) | none |
+
+- **Gym 5's other building:** Ciudad Relieve's own bastión (map 149) is Clavelina's, who gives no badge; its pirates, Tetra y Elaine, are outside the gym.
+- **An assistant at the door** greets the player in gyms 1 to 6, 8 and 10 (the `metre` events 20/10, 61/5, 87/5, 115/2, 143/5, 146/2, 277/5 and 321/67, map/event); gyms 7, 9, 11 and 12 have none.
+- **Fights only one of which can be had:** Crisanto's and Melia's three parties go by the starter (V56), and each of gym 1's musketeers is fought once (S84 for Alexandre), with party 0 or 1 by the answer given.
+- **Fights left to chance:** gym 6's nine trainers are drawn at random behind its doors (V154, V155), and how many of the last four of gym 10 are fought goes by V210.
 
 ## Not Checked
 

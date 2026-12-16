@@ -3,7 +3,7 @@ import re
 from importlib.resources import files
 from typing import Any
 
-VERSION = 29
+VERSION = 30
 PRELOAD_ORDER = (
     "z_package_json.rb",
     "z_abilities.rb",
@@ -33,12 +33,15 @@ PRELOAD_ORDER = (
     "z_actions.rb",
     "z_submit.rb",
     "z_options.rb",
+    "z_points_left.rb",
     "z_update.rb",
     "z_package.rb",
 )
 VERSION_FILE = "z_package_version.rb"
 OFFICIAL_FILE = "z_official_data.rb"
 OFFICIAL_DATA = "official.json"
+STRETCHES_FILE = "z_stretch_data.rb"
+STRETCHES_DATA = "trainer_stretches.json"
 SETTINGS_FILE = "z_settings.json"
 PLAYER_FILE = "z_player.json"
 DEFAULT_SETTINGS = "default_settings.json"
@@ -192,6 +195,15 @@ def official_source() -> bytes:
     return "\n".join(lines).encode()
 
 
+def trainer_stretches() -> list[list[Any]]:
+    return json.loads((files("z.package") / "data" / STRETCHES_DATA).read_text(encoding="utf-8"))
+
+
+def stretches_source() -> bytes:
+    rows = [f"    {ruby_literal(row)}," for row in trainer_stretches()]
+    return "\n".join(["module ZStretchData", "  TRAINERS = [", *rows, "  ]", "end", ""]).encode()
+
+
 def default_settings_bytes() -> bytes:
     return (files("z.package") / DEFAULT_SETTINGS).read_bytes()
 
@@ -206,10 +218,11 @@ def package_files() -> dict[str, bytes]:
     return {
         VERSION_FILE: version_source(),
         OFFICIAL_FILE: official_source(),
+        STRETCHES_FILE: stretches_source(),
         **sources,
         SETTINGS_FILE: default_settings_bytes(),
     }
 
 
 def preload_scripts() -> list[str]:
-    return [VERSION_FILE, OFFICIAL_FILE, *PRELOAD_ORDER]
+    return [VERSION_FILE, OFFICIAL_FILE, STRETCHES_FILE, *PRELOAD_ORDER]

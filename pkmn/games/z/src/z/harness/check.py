@@ -29,6 +29,7 @@ from z.package.sources import (
     default_settings,
     default_settings_bytes,
     official_data,
+    trainer_stretches,
 )
 from z.package.sprites import (
     BATTLERS,
@@ -1932,6 +1933,7 @@ GROUPS = {
         "shinies",
         "fallen-eggs",
         "options",
+        "points-left",
         "sprites",
     )
 }
@@ -21281,6 +21283,252 @@ def check_options(session: Session, result: CheckResult) -> None:
     )
 
 
+POINTS_LEFT_LINE = "package points left ready"
+POINTS_LEFT_GYMS = 12
+POINTS_LEFT_SHARED = 11
+POINTS_LEFT_OUTSIDE_MAP = 17
+POINTS_LEFT_RIVAL = re.compile(r"(CRISANTO|MELIA)(\d|FINAL)")
+POINTS_LEFT_BEATEN = ("CRISANTO2", "Crisanto", 2)
+POINTS_LEFT_LATE = ("BURGUES", "Remi", 0)
+POINTS_LEFT_SOURCE = """
+r = {}
+world = $PokemonGlobal
+before = [world.z_beaten, $Trainer.instance_variable_get(:@badges), ZAutosave.due.dup, (world.z_draw_trainers || {}).dup]
+settings_before = Marshal.dump(ZPackage.settings)
+at_before = ZPointsLeft.instance_variable_get(:@at)
+badges = lambda { |count| $Trainer.instance_variable_set(:@badges, Array.new(count, true)) }
+r["table"] = ZStretchData::TRAINERS
+r["maps"] = {}
+r["ways"] = {}
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map)) rescue next
+  gym = ZPointsLeft.gym_of(map)
+  data.events.keys.sort.each do |id|
+    data.events[id].pages.each do |page|
+      script = ""
+      page.list.each do |command|
+        if command.code == 201 && command.parameters[0] == 0
+          to = ZPointsLeft.gym_of(command.parameters[1])
+          (r["ways"][to.to_s] ||= []).push([map, command.parameters[1]]) if to && to != gym
+        end
+        script += command.parameters.map { |value| value.to_s }.join(" ") + "\n" if [111, 355, 655].include?(command.code)
+      end
+      next unless gym
+      script.scan(/PBTrainers::(\\w+)\\s*,\\s*"([^"]+)"/) { |type, name| (r["maps"][gym.to_s] ||= []).push([type, name]) }
+    end
+  end
+end
+r["maps"].each_value { |found| found.uniq! }
+r["ways"].each_value { |found| found.uniq! }
+r["inside"] = ZPointsLeft::INSIDE
+kernel = class << Kernel; self; end
+said = []
+kernel.send(:alias_method, :z_check_points_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |text, *rest| said.push(text); 0 }
+place = nil
+world_map = class << $game_map; self; end
+world_map.send(:define_method, :map_id) { place || @map_id }
+enter = lambda do |from, to|
+  place = from
+  ZPointsLeft.update
+  said.clear
+  place = to
+  ZPointsLeft.update
+  first = said.dup
+  ZPointsLeft.update
+  [first, said.size == first.size]
+end
+begin
+  outside = {outside}
+  r["full"] = (1..{gyms}).map do |gym|
+    world.z_beaten = {}
+    badges.call([gym - 1, 10].min)
+    enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])
+  end
+  r["cleared"] = (1..{gyms}).map do |gym|
+    world.z_beaten = {}
+    ZPointsLeft.fights(ZPointsLeft.stretch_of(gym)).each { |type, name, parties| world.z_beaten[ZPointsLeft.key(type, name, parties[-1])] = true }
+    badges.call([gym - 1, 10].min)
+    enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0]
+  end
+  world.z_beaten = {}
+  r["won"] = (1..{gyms}).map { |gym| badges.call(gym > 10 ? 12 : gym); enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0] }
+  badges.call(11)
+  r["one_badge"] = [11, 12].map { |gym| enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0] }
+  badges.call(0)
+  r["room"] = enter.call(21, 20)[0]
+  r["out"] = enter.call(21, outside)[0]
+  ZPointsLeft.instance_variable_set(:@at, nil)
+  said.clear
+  place = 21
+  ZPointsLeft.update
+  r["loaded"] = said.dup
+  mark = world.z_package_version
+  world.z_package_version = nil
+  r["unmarked"] = enter.call(outside, 21)[0]
+  world.z_package_version = mark
+  place = nil
+  beat = lambda do |type, name, party, decision|
+    own = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 7)
+    loaded = load_trainer.call(getConst(PBTrainers, type), name, party)
+    made = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [own], loaded[2], $Trainer, loaded[0])
+    PokeBattle_Battle.send(:alias_method, :z_check_points_battle, :z_autosave_start_battle)
+    PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = decision }
+    begin
+      made.pbStartBattle(false)
+    ensure
+      PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_points_battle)
+    end
+    [world.z_beaten.keys, ZPointsLeft.left(2)]
+  end
+  badges.call(1)
+  world.z_beaten = {}
+  r["left"] = ZPointsLeft.left(2)
+  r["drawn"] = beat.call("{type}", "{name}", {party}, 5)
+  r["beaten"] = beat.call("{type}", "{name}", {party}, 1)
+  r["late"] = beat.call("{late_type}", "{late_name}", {late_party}, 1)
+  world.z_beaten = Marshal.load(Marshal.dump(world)).z_beaten
+  r["kept"] = world.z_beaten.keys
+  ZPackage.settings["storyTrainer"] = 0.1
+  ZPackage.settings["miniBoss"] = 2
+  ZPackage.settings["miniBosses"] = ["NUBILA1"]
+  r["tuned"] = ZPointsLeft.left(2)
+  world.z_beaten = nil
+  r["old_save"] = ZPointsLeft.left(2)
+ensure
+  world_map.send(:remove_method, :map_id)
+  kernel.send(:alias_method, :pbMessage, :z_check_points_message)
+  ZPackage.use_settings("settings" => Marshal.load(settings_before), "version" => ZPackage.settings_version)
+  world.z_beaten = before[0]
+  $Trainer.instance_variable_set(:@badges, before[1])
+  ZAutosave.due.replace(before[2])
+  world.z_draw_trainers = before[3]
+  ZPointsLeft.instance_variable_set(:@at, at_before)
+end
+r["restored"] = [world.z_beaten.equal?(before[0]), $Trainer.instance_variable_get(:@badges).equal?(before[1]),
+                 ZPackage.settings == Marshal.load(settings_before), ZAutosave.due == before[2], $game_map.map_id > 0]
+r
+"""
+
+
+def points_left_expected(
+    rows: list[list[Any]], inside: set[tuple[str, str, int]], stretch: int
+) -> tuple[int, int, int]:
+    settings = default_settings()["settings"]
+    fights = []
+    for number, type_, name, parties in rows:
+        outside = [party for party in parties if (type_, name, party) not in inside]
+        if number != stretch or not outside:
+            continue
+        fights += [type_] * (1 if POINTS_LEFT_RIVAL.fullmatch(type_) else len(outside))
+    bosses = len(set(fights) & set(settings["miniBosses"]))
+    points = len(fights) * round(settings["storyTrainer"] * 100) + bosses * round(
+        settings["miniBoss"] * 100
+    )
+    return points, len(fights), bosses
+
+
+def points_left_texts(stretch: int, points: int, fights: int, bosses: int) -> list[str]:
+    amount = f"{points / 100:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    combats = "1 combate" if fights == 1 else f"{fights} combates"
+    if bosses:
+        combats += f", {bosses} contra minijefes"
+    lost = (
+        f"tener las {stretch} medallas"
+        if stretch == POINTS_LEFT_GYMS
+        else f"ganar la medalla {stretch}"
+    )
+    return [
+        f"Fuera de este gimnasio te quedan {amount} puntos por conseguir: {combats}.",
+        f"Lo que no consigas antes de {lost} se pierde.",
+    ]
+
+
+def check_points_left(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, POINTS_LEFT_LINE))
+    result.expect(count == 1, f"{count} '{POINTS_LEFT_LINE}' log lines")
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    source = POINTS_LEFT_SOURCE
+    for name, value in (
+        ("outside", POINTS_LEFT_OUTSIDE_MAP),
+        ("gyms", POINTS_LEFT_GYMS),
+        ("type", POINTS_LEFT_BEATEN[0]),
+        ("name", POINTS_LEFT_BEATEN[1]),
+        ("party", POINTS_LEFT_BEATEN[2]),
+        ("late_type", POINTS_LEFT_LATE[0]),
+        ("late_name", POINTS_LEFT_LATE[1]),
+        ("late_party", POINTS_LEFT_LATE[2]),
+    ):
+        source = source.replace("{" + name + "}", str(value))
+    read = eval_json(session, LOAD_TRAINER_SOURCE + source)
+    see_load_messages(session, result)
+    rows = trainer_stretches()
+    result.expect(read["table"] == rows, f"{len(read['table'])} trainers, the site's table")
+    inside = {(type_, name, party) for type_, name, party in read["inside"]}
+    named = {(type_, name) for _, type_, name, _ in rows}
+    for gym in range(1, POINTS_LEFT_GYMS + 1):
+        stretch = POINTS_LEFT_GYMS if gym >= POINTS_LEFT_SHARED else gym
+        found = {(type_, name) for type_, name in read["maps"].get(str(gym), [])}
+        leader = {type_ for type_, _ in found if type_.startswith("LIDER")}
+        result.expect(leader == {f"LIDER{gym}"}, f"gym {gym}'s maps hold its leader: {leader}")
+        held = {(type_, name) for number, type_, name, _ in rows if number == stretch}
+        listed = {(type_, name) for type_, name, _ in inside} & held
+        others = found & named & held
+        if stretch == POINTS_LEFT_GYMS:
+            listed &= found
+        result.expect(others == listed, f"gym {gym}: {len(listed)} trainers of its own left out")
+        ways = read["ways"].get(str(gym), [])
+        result.expect(len(ways) > 0, f"gym {gym}'s ways in, from and to: {ways}")
+        points, fights, bosses = points_left_expected(rows, inside, stretch)
+        texts, once = read["full"][gym - 1]
+        result.expect(
+            texts == points_left_texts(stretch, points, fights, bosses) and once,
+            f"gym {gym} entered with nothing beaten, told once: {' / '.join(texts)}",
+        )
+    none = ["Fuera de este gimnasio ya no te queda ningún punto por conseguir."]
+    result.expect(
+        read["cleared"] == [none] * POINTS_LEFT_GYMS,
+        f"every fight outside won, one of a rival's three enough: {read['cleared'][0]}",
+    )
+    result.expect(
+        read["won"] == [[]] * POINTS_LEFT_GYMS, f"nothing once the badge is won: {read['won']}"
+    )
+    result.expect(
+        all(len(texts) == 2 for texts in read["one_badge"]),
+        "gyms 11 and 12 still tell with one of their two badges won",
+    )
+    result.expect(
+        [read[key] for key in ("room", "out", "loaded", "unmarked")] == [[]] * 4,
+        "nothing between a gym's rooms, on leaving, on a load inside or without the mark: "
+        f"{[read[key] for key in ('room', 'out', 'loaded', 'unmarked')]}",
+    )
+    key = "|".join(str(part) for part in POINTS_LEFT_BEATEN)
+    points, fights, bosses = points_left_expected(rows, inside, 2)
+    result.expect(read["left"] == [points, fights, bosses], f"stretch 2 whole: {read['left']}")
+    result.expect(
+        read["drawn"] == [[], [points, fights, bosses]], f"a battle not won: {read['drawn']}"
+    )
+    result.expect(
+        read["beaten"] == [[key], [points - 105, fights - 1, bosses - 1]],
+        f"{key} beaten, 1.05 less: {read['beaten']}",
+    )
+    result.expect(
+        read["late"] == read["beaten"], f"a trainer of gym 1 beaten after it: {read['late']}"
+    )
+    result.expect(read["kept"] == [key], f"kept with the save: {read['kept']}")
+    result.expect(
+        read["tuned"] == [(fights - 1) * 10 + 200, fights - 1, 1],
+        f"0.1 a trainer, 2 a mini-boss and NUBILA1 the only one: {read['tuned']}",
+    )
+    result.expect(
+        read["old_save"] == [fights * 10 + 200, fights, 1],
+        f"a save with no record counts everything: {read['old_save']}",
+    )
+    result.expect(read["restored"] == [True] * 5, f"everything put back: {read['restored']}")
+
+
 SPRITES_SOURCE = f"""
 {list(CORE_FORMS)!r}.map do |form|
   [false, true].map do |shiny|
@@ -24604,6 +24852,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "shinies": check_shinies,
     "fallen-eggs": check_fallen_eggs,
     "options": check_options,
+    "points-left": check_points_left,
     "sprites": check_sprites,
     "sync": check_sync,
     "site-settings": check_site_settings,
@@ -24660,6 +24909,7 @@ SENDING_CHECKS = frozenset(
         "league-rewards-save",
         "shinies",
         "fallen-eggs",
+        "points-left",
     }
 )
 

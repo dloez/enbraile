@@ -136,6 +136,7 @@ module ZPackage
     take_admin_actions
     offer_submit
     show_settings
+    tell_points_left
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -342,6 +343,12 @@ module ZPackage
     log_exception("options section", error)
   end
 
+  def self.tell_points_left
+    ZPointsLeft.install
+  rescue Exception => error
+    log_exception("points left install", error)
+  end
+
   def self.applied?
     !!($PokemonGlobal && $PokemonGlobal.z_package_version)
   end
@@ -391,6 +398,7 @@ module ZPackage
     $PokemonGlobal.z_shiny_eggs_owed = 0
     $PokemonGlobal.z_shiny_eggs_given = 0
     $PokemonGlobal.z_fallen_eggs = []
+    $PokemonGlobal.z_beaten = {}
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
         "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")

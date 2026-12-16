@@ -16,7 +16,8 @@
     "league-import": "tsx --env-file-if-exists=.env.local scripts/league-import.ts",
     "wipe-imports": "tsx --env-file-if-exists=.env.local scripts/wipe-imports.ts",
     "dex-es": "tsx scripts/dex-es.ts",
-    "default-settings": "tsx scripts/default-settings.ts"
+    "default-settings": "tsx scripts/default-settings.ts",
+    "trainer-stretches": "tsx scripts/trainer-stretches.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",

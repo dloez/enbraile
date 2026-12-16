@@ -22,7 +22,7 @@ Pokémon Z v2.19, the Spanish fan game series 2 is played on, and its tooling in
 - [Randomizer](reference/randomizer.md): how the game's own random mode is unlocked and chosen, what it randomizes and how, and what the Pokédex and the move relearner show under it
 - [Save Format](reference/saves.md): the save, autosave and backup files, the 15 Marshal dumps and what they hold, and reading a save outside the game
 - [Level Caps](reference/level-caps.md): the game's own soft cap by gym switches and where experience and levels get past it (battles, captures, the Rare Candy, the Day Care), and each gym leader's highest level, series 2's default caps
-- [Story and Fights](reference/story.md): the prison's party swap, which late named fights the story needs, the Lv 95 fights, El Arma Definitiva's dungeon and which of its grunts the route forces, and the finale's fights in order
+- [Story and Fights](reference/story.md): the prison's party swap, which late named fights the story needs, the Lv 95 fights, El Arma Definitiva's dungeon and which of its grunts the route forces, the finale's fights in order, and the gym each trainer belongs to with each gym's maps
 
 ## Explanation
 
