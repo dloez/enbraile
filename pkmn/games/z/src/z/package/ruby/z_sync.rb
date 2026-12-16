@@ -3,7 +3,8 @@ module ZSync
   SYNC_PATH = "/api/series/%d/sync"
   MILESTONE_PATH = "/api/series/%d/sync/milestone"
   SUBMIT_PATH = "/api/series/%d/sync/submit"
-  MILESTONE_KINDS = %w(gym arma)
+  GYM_KIND = "gym"
+  MILESTONE_KINDS = [GYM_KIND, "arma"]
   CREDITS = "credits"
   AFTER_CREDITS = %w(revive giftItem giftPokemon unapplied)
   LISTEN_SECONDS = 300
@@ -112,6 +113,7 @@ try {
   @ability_ids = nil
   @state_text = nil
   @state_game = nil
+  @holding = nil
 
   class << self
     attr_accessor :client
@@ -304,7 +306,7 @@ try {
   end
 
   def self.gym(badge, granted)
-    event("gym", "badge" => badge, "rewards" => reward_names(granted),
+    event(GYM_KIND, "badge" => badge, "rewards" => reward_names(granted),
                  "team" => living_team.map { |pokemon| species_name(pokemon) })
   end
 
@@ -363,17 +365,6 @@ try {
 
   def self.entered_league?
     $PokemonGlobal.z_arma == true
-  end
-
-  def self.rounds
-    $PokemonGlobal.z_rounds || []
-  end
-
-  def self.learn_rounds(answer)
-    found = answer["rounds"]
-    return unless found.is_a?(Array) && found != rounds
-    $PokemonGlobal.z_rounds = found
-    ZPackage.log("sync rounds after gyms: #{found.inspect}")
   end
 
   def self.transferred(map, event_id, moved)
@@ -664,6 +655,10 @@ try {
     "#{base}.z_milestones.json"
   end
 
+  def self.gym_file
+    "#{base}.z_gym.json"
+  end
+
   def self.milestone_file(id)
     "#{base}.z_milestone_#{id}.json"
   end
@@ -737,12 +732,28 @@ try {
     "\"file\":#{ZPackageJSON.encode(save_file.split(/[\\\/]/).last)},\"state\":#{state_text},\"save\":\"#{[save].pack('m').delete("\n")}\""
   end
 
+  def self.hold_gym(state_text)
+    write(gym_file, "{\"badge\":#{$PokemonGlobal.z_gym_held},#{saved_game(state_text)}}")
+    ZPackage.log("sync gym #{$PokemonGlobal.z_gym_held} held before its reward: state #{state_text.size} bytes into #{gym_file}")
+  rescue Exception => error
+    ZPackage.log_exception("sync gym held", error)
+  end
+
+  def self.held_gym(entry)
+    return nil unless entry["kind"] == GYM_KIND && $PokemonGlobal.z_gym_held == entry["data"]["badge"] && File.exist?(gym_file)
+    text = File.open(gym_file, "rb") { |io| io.read }
+    match = /\A\{"badge":(\d+),/.match(text)
+    match && match[1].to_i == entry["data"]["badge"] ? text[match[0].size..-2] : nil
+  end
+
   def self.keep_milestone(entry, state_text)
     path = milestone_file(entry["id"])
-    write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},#{saved_game(state_text)}}")
+    held = held_gym(entry)
+    write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},#{held || saved_game(state_text)}}")
+    File.delete(gym_file) if held
     milestones.push(entry["id"])
     write_milestones
-    ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{state_text.size} bytes into #{path}")
+    ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{held ? 'held before its reward' : "#{state_text.size} bytes"} into #{path}")
   rescue Exception => error
     ZPackage.log_exception("sync milestone #{entry['id']}", error)
   end
@@ -761,10 +772,15 @@ try {
 
   def self.saving
     @state_text = nil
+    @holding = nil
     return unless on? && @player && !@finished
     return if run_over? && !credits_pending? && !@sealing
     @state_text = ZPackageJSON.encode(state)
     @state_game = $PokemonGlobal
+    gym = ZRewards.next_gym
+    return unless gym && $PokemonGlobal.z_gym_held != gym
+    @holding = [$PokemonGlobal.z_gym_held]
+    $PokemonGlobal.z_gym_held = gym
   rescue Exception => error
     @state_text = nil
     ZPackage.log_exception("sync state", error)
@@ -778,6 +794,8 @@ try {
     @state_text = nil
     raise ArgumentError, "no state built before the save" unless state_text
     @sealed = state_text if @sealing
+    hold_gym(state_text) if @holding
+    @holding = nil
     box = outbox
     drop_pending unless @pending_game.equal?($PokemonGlobal)
     @pending.each { |entry| keep_milestone(entry, state_text) if milestone?(entry) }
@@ -791,6 +809,11 @@ try {
     ZPackage.log_exception("sync save", error)
   end
 
+  def self.save_failed
+    $PokemonGlobal.z_gym_held = @holding[0] if @holding
+    @holding = nil
+  end
+
   def self.saved_after_run
     @sealed = @state_text if @sealing && @state_game.equal?($PokemonGlobal)
     @state_text = nil
@@ -802,12 +825,12 @@ try {
     ZPackage.log("sync outbox #{outbox.size} events after the run, no state written")
   end
 
-  def self.seal(gym)
+  def self.seal
     @sealing = true
     @sealed = nil
     ZAutosave.event(ZAutosave::SUBMIT)
     return nil unless ZAutosave.save && @sealed
-    { "at" => now, "state" => @sealed, "game" => saved_game(@sealed), "round" => gym }
+    { "at" => now, "state" => @sealed, "game" => saved_game(@sealed) }
   rescue Exception => error
     ZPackage.log_exception("sync submit save", error)
     nil
@@ -823,7 +846,7 @@ try {
     saved = send(:pbSave)
     @copy = nil
     return nil unless saved
-    { "at" => now, "state" => state_text, "game" => saved_game(state_text, path), "round" => nil }
+    { "at" => now, "state" => state_text, "game" => saved_game(state_text, path) }
   rescue Exception => error
     ZPackage.log_exception("sync submit copy", error)
     nil
@@ -1031,7 +1054,7 @@ try {
   def self.start_submit
     sent = outbox[0, MOST_EVENTS]
     text = "{\"at\":#{@submit['at']},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version}," \
-           "\"events\":#{ZPackageJSON.encode(sent)},\"round\":#{@submit['round'] || 'null'},#{@submit['game']}}"
+           "\"events\":#{ZPackageJSON.encode(sent)},#{@submit['game']}}"
     return submit_failed("#{text.size} bytes, above the site's #{MILESTONE_MOST_BYTES}") if text.size > MILESTONE_MOST_BYTES
     signature = hmac_hex(@player["key"], text)
     File.delete(answer_file) if File.exist?(answer_file)
@@ -1056,7 +1079,6 @@ try {
       @outdated = answer["outdated"]
       result = "outdated"
     elsif answer["closed"] == true
-      learn_rounds(answer)
       result = "closed"
     elsif answer["kept"] == true
       write(state_file, "{\"at\":#{@submit['at']},\"state\":#{@submit['state']}}") if @submit
@@ -1137,7 +1159,6 @@ try {
     @uploads += 1
     @answers.push(answer)
     @due = true unless box.empty?
-    learn_rounds(answer)
     @submitted = answer["submitted"] == true ? $PokemonGlobal : nil
     ZSettings.offer(answer["settings"])
     ZActions.offer(answer["actions"])
@@ -1253,7 +1274,7 @@ try {
         ZSync.copy || z_sync_save_file_name(name)
       end
     end
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_rounds, :z_submitted)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle

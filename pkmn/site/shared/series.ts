@@ -3,7 +3,7 @@ import { messages, type Messages } from "./i18n.js";
 
 type ChecklistText = { exam: string; rules: string; game: string; milestone: string; finished: (series: string) => string };
 import { exportReport } from "./snapshot.js";
-import { GYMS, heldSettings } from "./series-settings.js";
+import { heldSettings } from "./series-settings.js";
 import { gameItem } from "./items.js";
 import { runPoints } from "./run-points.js";
 import { SHOWDOWN_CLAUSES, SHOWDOWN_GAME_TYPES, SHOWDOWN_GENS, SHOWDOWN_GIMMICKS, SHOWDOWN_TEAM, type SeriesShowdown } from "./showdown.js";
@@ -38,18 +38,6 @@ export const MILESTONE_MARKS = ["none", "round", "league", "tournament"] as cons
 
 export function isGym(name: string, badge: number): boolean {
   return name.toLowerCase() === `gym ${badge}`;
-}
-
-export function roundBadges(milestones: readonly { name: string; mark: MilestoneMark }[]): number[] {
-  return Array.from({ length: GYMS }, (_, index) => index + 1).filter((badge) => milestones.some((at) => at.mark === "round" && isGym(at.name, badge)));
-}
-
-export function roundPcName(round: number): string {
-  return `Jornada ${round}`;
-}
-
-export function isRoundPcName(name: string): boolean {
-  return /^jornada \d+$/i.test(name.trim());
 }
 
 export const scene = z.enum(SCENES);
@@ -101,8 +89,6 @@ export const milestonesInput = z.object({ milestones: z.array(milestoneInput).mi
 export const newSeries = z.object({ number: seriesNumber, name: z.string().trim().min(1).max(100) });
 
 export const milestone = z.object({ id: z.string(), name: z.string(), mark: milestoneMark });
-
-export const seriesMilestone = milestone.extend({ roundGymId: z.string().nullable() });
 
 export const checklistItem = z.object({ label: z.string(), done: z.boolean() });
 
@@ -198,7 +184,7 @@ export const seriesPage = seriesBanner.extend({
   hasRules: z.boolean(),
   settings: heldSettings.nullable(),
   rewardItems: z.record(z.string(), gameItem),
-  milestones: z.array(seriesMilestone),
+  milestones: z.array(milestone),
   trainers: z.array(trainer),
   canDownload: z.boolean(),
   itemMaps: z.boolean(),

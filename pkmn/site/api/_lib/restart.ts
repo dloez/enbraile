@@ -6,7 +6,6 @@ import { giveCupTeams } from "./cup.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { dropIfUnused } from "./ingest.js";
-import { dropEmptyRoundPcs } from "./milestones.js";
 import { giveRoundTeams } from "./rounds.js";
 import { gameAction, milestone, playerState, save, series, seriesEvent, snapshot } from "./schema.js";
 import { findShown, plays, viewer } from "./series-data.js";
@@ -94,7 +93,6 @@ function resetProgress(seriesId: string, userId: string, suffix: string): Reset 
       startOver(tx, seriesId, id, suffix, null);
       tx.delete(snapshot).where(eq(snapshot.id, id)).run();
     }
-    dropEmptyRoundPcs(tx, seriesId);
     giveRoundTeams(tx, seriesId);
     giveCupTeams(tx, seriesId);
     tx.update(save)

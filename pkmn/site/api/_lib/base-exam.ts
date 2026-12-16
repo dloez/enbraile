@@ -169,13 +169,13 @@ const SERIES_2: BaseQuestion[] = [
       es: "Ganas un gimnasio con jornada de liga y después abres un huevo. ¿Qué haces para que ese Pokémon pueda jugar la jornada?",
     },
     answers: [
-      { text: { en: "Nothing: the round is played with the PC you have that day", es: "Nada: la jornada se juega con el PC que tengas ese día" }, right: false },
-      { text: { en: "Submit your PC from the game's menu before you lock your team, beat the next gym or enter El Arma Definitiva", es: "Enviar tu PC desde el menú del juego antes de bloquear tu equipo, ganar el siguiente gimnasio o entrar en El Arma Definitiva" }, right: true },
-      { text: { en: "Nothing helps: only what you had on beating the gym can play", es: "Nada sirve: solo puede jugar lo que tenías al ganar el gimnasio" }, right: false },
+      { text: { en: "Nothing special: the round is played with the PC you have that day", es: "Nada especial: la jornada se juega con el PC que tengas ese día" }, right: false },
+      { text: { en: "Submit your PC again from the game's menu before you lock your team", es: "Volver a enviar tu PC desde el menú del juego antes de bloquear tu equipo" }, right: false },
+      { text: { en: "Nothing helps: only what you had on beating the gym can play", es: "Nada sirve: solo puede jugar lo que tenías al ganar el gimnasio" }, right: true },
     ],
     why: {
-      en: "You may submit it until whichever of the three comes first, and the last one counts, exactly as it is: hatch and evolve first. If you submit none, you play with the PC you had on beating the gym.",
-      es: "Puedes volver a enviarlo hasta la primera de esas tres cosas, y cuenta el último, tal y como esté: abre los huevos y evoluciona antes de enviarlo. Si no envías ninguno, juegas con el PC que tenías al ganar el gimnasio.",
+      en: "The round is played with the PC you had on beating the gym, before choosing its reward, and it can't be changed afterwards. What you hatch, catch or evolve later counts from the next gym on.",
+      es: "La jornada se juega con el PC que tenías al ganar el gimnasio, antes de elegir su recompensa, y ya no se puede cambiar. Lo que abras, captures o evoluciones después cuenta a partir del siguiente gimnasio.",
     },
     section: THE_LEAGUE,
   },

@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drawRound, type LeagueMode, metIn, type Pair, type PairsInput, pairsProblem, type PairsProblem, ROUND_TEAM_SIZE } from "../../shared/league.js";
 import { emptySlots } from "../../shared/team.js";
-import { type Reader, type Tx, write } from "./db.js";
+import { type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
-import { insertTeam, type RestingTeam, teamsOn, underWay } from "./teams.js";
+import { insertTeam } from "./teams.js";
 
 export type RoundRefusal = "noRound" | "allOpen" | "cupOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
 
@@ -64,30 +64,6 @@ function writePairs(tx: Tx, roundId: string, pairs: readonly Pair[]): void {
   if (held) giveRoundTeams(tx, held.seriesId);
 }
 
-export function roundPcClosed(tx: Tx, gymId: string, player: string): boolean {
-  const match = tx
-    .select({ id: leagueMatch.id, gamesA: leagueMatch.gamesA })
-    .from(leagueMatch)
-    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .where(and(eq(leagueRound.milestoneId, gymId), or(eq(leagueMatch.playerA, player), eq(leagueMatch.playerB, player))))
-    .get();
-  if (!match) return false;
-  if (match.gamesA !== null || underWay(tx, match.id)) return true;
-  const held = tx.select({ lockedAt: team.lockedAt }).from(team).where(and(eq(team.matchId, match.id), eq(team.ownerId, player))).get();
-  return held !== undefined && held.lockedAt !== null;
-}
-
-export function roundTeamsOn(tx: Reader, snapshotId: string, gymId: string): RestingTeam[] {
-  const matches = tx
-    .select({ id: leagueMatch.id })
-    .from(leagueMatch)
-    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .where(eq(leagueRound.milestoneId, gymId))
-    .all()
-    .map((match) => match.id);
-  return teamsOn(tx, snapshotId).filter((one) => one.matchId !== null && matches.includes(one.matchId));
-}
-
 export function giveRoundTeams(tx: Tx, seriesId: string): void {
   const pool = seriesPool(tx, seriesId);
   const rounds = tx
@@ -115,17 +91,15 @@ export function giveRoundTeams(tx: Tx, seriesId: string): void {
     .where(inArray(team.matchId, matches.map((m) => m.id)))
     .all();
   const sheets = tx
-    .select({ player: save.userId, gymId: sql<string>`coalesce(${milestone.roundGymId}, ${milestone.id})`, submitted: sql<boolean>`${milestone.roundGymId} is not null`.mapWith(Boolean), id: snapshot.id })
+    .select({ player: save.userId, milestoneId: snapshot.milestoneId, id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, seriesId), or(inArray(milestone.id, rounds.map((r) => r.milestoneId)), inArray(milestone.roundGymId, rounds.map((r) => r.milestoneId)))))
+    .where(and(eq(save.seriesId, seriesId), inArray(snapshot.milestoneId, rounds.map((r) => r.milestoneId))))
     .all();
   for (const match of matches) {
     const round = rounds.find((r) => r.id === match.roundId)!;
     for (const owner of [match.a, match.b]) {
-      const held = sheets.filter((one) => one.player === owner && one.gymId === round.milestoneId);
-      const sheet = held.find((one) => one.submitted) ?? held[0];
+      const sheet = sheets.find((one) => one.player === owner && one.milestoneId === round.milestoneId);
       if (!sheet) continue;
       const have = made.find((one) => one.matchId === match.id && one.ownerId === owner);
       if (have) {

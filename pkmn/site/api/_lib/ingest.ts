@@ -6,8 +6,7 @@ import { ExportError, itemFromShowdown, type TmRolls, type World } from "./expor
 import { exportZipSlot } from "./export/save-zip.js";
 import { deleteObject, putObject, readObject } from "./files.js";
 import { cupStarted, giveCupTeams } from "./cup.js";
-import { roundPcMilestone } from "./milestones.js";
-import { giveRoundTeams, roundPcClosed, roundTeamsOn } from "./rounds.js";
+import { giveRoundTeams } from "./rounds.js";
 import { enter } from "./save-gate.js";
 import { milestone, save, seriesEvent, snapshot } from "./schema.js";
 import { moveTeams, teamsOn } from "./teams.js";
@@ -236,8 +235,6 @@ export async function keepGameMilestone(raw: GameSave, milestoneId: string): Pro
   return stored;
 }
 
-export type SubmittedFor = { kind: "cup"; milestoneId: string } | { kind: "round"; gymId: string };
-
 const heldAt = (tx: Tx, saveId: string, milestoneId: string) =>
   tx
     .select()
@@ -254,27 +251,24 @@ const setByHand = ({ faintedSet, faintedSetBy, faintedSetAt, livesSet, livesSetB
   livesSetAt,
 });
 
-export async function submitPc(raw: GameSave, target: SubmittedFor): Promise<string | null> {
+export async function submitCupPc(raw: GameSave, milestoneId: string): Promise<string | null> {
   const { saveId, kept } = await storedSave(raw);
   type Done = { milestone: string; existing: ReturnType<typeof heldAt> };
   let done: Done | null = null;
   try {
     done = write((tx): Done | null => {
-      if (target.kind === "cup" ? cupStarted(tx, raw.seriesId) : roundPcClosed(tx, target.gymId, raw.userId)) return null;
-      const milestoneId = target.kind === "cup" ? target.milestoneId : roundPcMilestone(tx, raw.seriesId, target.gymId);
+      if (cupStarted(tx, raw.seriesId)) return null;
       const existing = heldAt(tx, saveId, milestoneId);
-      const from = existing ?? (target.kind === "round" ? heldAt(tx, saveId, target.gymId) : undefined);
-      const resting = existing ? teamsOn(tx, existing.id) : from && target.kind === "round" ? roundTeamsOn(tx, from.id, target.gymId) : [];
+      const resting = existing ? teamsOn(tx, existing.id) : [];
       if (existing) tx.delete(snapshot).where(eq(snapshot.id, existing.id)).run();
       const id = crypto.randomUUID();
       tx.insert(snapshot).values({ ...(existing ? setByHand(existing) : {}), id, saveId, milestoneId, ...valuesOf(kept) }).run();
-      if (from) moveTeams(tx, resting, from, { id, data: kept.data });
+      if (existing) moveTeams(tx, resting, existing, { id, data: kept.data });
       giveRoundTeams(tx, raw.seriesId);
       giveCupTeams(tx, raw.seriesId);
-      if (target.kind === "cup")
-        tx.insert(seriesEvent)
-          .values({ id: `${raw.seriesId}.${raw.userId}.${CUP_PC_KIND}-${id}`, seriesId: raw.seriesId, userId: raw.userId, kind: CUP_PC_KIND, at: raw.takenAt, data: { living: raw.data.pokemon.length } satisfies CupPcData })
-          .run();
+      tx.insert(seriesEvent)
+        .values({ id: `${raw.seriesId}.${raw.userId}.${CUP_PC_KIND}-${id}`, seriesId: raw.seriesId, userId: raw.userId, kind: CUP_PC_KIND, at: raw.takenAt, data: { living: raw.data.pokemon.length } satisfies CupPcData })
+        .run();
       const name = tx.select({ name: milestone.name }).from(milestone).where(eq(milestone.id, milestoneId)).get();
       return { milestone: name!.name, existing };
     });

@@ -66,7 +66,7 @@ saveGate.get("/:number/save-gate", async (c) => {
     hidden: row.hidden,
     owed: await owes(reader, row.id),
     trainer: { id: reader.id, name: reader.name, snapshots },
-    milestones: (await milestonesOf(row.id)).filter((one) => one.roundGymId === null).map((one) => one.name),
+    milestones: (await milestonesOf(row.id)).map((one) => one.name),
   };
   return c.json(page);
 });

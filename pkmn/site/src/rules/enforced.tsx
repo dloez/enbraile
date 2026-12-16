@@ -528,14 +528,8 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
       <Card id="saving" examples={<Example>{t.saving.example}</Example>}>
         <Points items={[t.saving.save, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
       </Card>
-      <Card id="rounds" examples={<Example>{settings.submitRounds ? t.rounds.example : t.rounds.offExample}</Example>}>
-        <Points
-          items={
-            settings.submitRounds
-              ? [t.rounds.option, t.rounds.until, t.rounds.prepare, t.rounds.counts, t.rounds.none, t.rounds.locked, t.rounds.connect, t.rounds.failed]
-              : [t.rounds.off]
-          }
-        />
+      <Card id="rounds" examples={<Example>{t.rounds.example}</Example>}>
+        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once]} />
       </Card>
       <Card id="credits" examples={<Example>{t.credits.example}</Example>}>
         <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.early, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />

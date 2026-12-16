@@ -252,7 +252,7 @@ module ZRewards
   def self.map_update
     return unless on? && !ZNuzlocke.in_prison? && !$game_temp.in_battle && ZNuzlocke.map_idle?
     gym = next_gym
-    return offer(gym) if gym
+    return ZAutosave.due.empty? ? offer(gym) : nil if gym
     pay_league
   end
 

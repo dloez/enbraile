@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { fallenAcross } from "../../shared/journey.js";
 import type { Snapshot } from "../../shared/snapshot.js";
@@ -57,7 +57,7 @@ type Details = Partial<{
 
 export async function factsOf(row: SeriesRow): Promise<Facts> {
   const species = await import("../../shared/species.js");
-  const milestones = (await milestonesOf(row.id)).filter((m) => m.roundGymId === null);
+  const milestones = await milestonesOf(row.id);
   const rows = await db
     .select({
       userId: save.userId,
@@ -76,7 +76,7 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
-    .where(and(eq(save.seriesId, row.id), isNull(milestone.roundGymId)))
+    .where(eq(save.seriesId, row.id))
     .orderBy(asc(milestone.position));
   const owners = [...new Map(rows.map((r) => [r.userId, r.name])).entries()];
   const latestIds = owners.map(([id]) => rows.findLast((r) => r.userId === id)!.snapshotId);

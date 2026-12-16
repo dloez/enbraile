@@ -340,7 +340,7 @@ export function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly Sn
 
 export type Sheeted = { id: string; data: Pick<Snapshot, "pokemon" | "items" | "tms"> };
 
-export type RestingTeam = Pick<typeof team.$inferSelect, "id" | "cupId" | "lockedAt" | "slots" | "dropped"> & { position: number };
+type RestingTeam = Pick<typeof team.$inferSelect, "id" | "cupId" | "lockedAt" | "slots" | "dropped"> & { position: number };
 
 export function teamsOn(tx: Reader, snapshotId: string): (RestingTeam & { matchId: string | null })[] {
   return tx

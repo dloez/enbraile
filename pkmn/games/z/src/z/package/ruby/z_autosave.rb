@@ -101,6 +101,7 @@ module ZAutosave
     end
     ZSync.saving
     saved = send(:pbSave)
+    ZSync.save_failed unless saved
     if saved
       @due = []
       @saves += 1

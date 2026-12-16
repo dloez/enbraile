@@ -251,12 +251,10 @@ export const milestone = sqliteTable(
     position: integer("position").notNull(),
     name: text("name").notNull(),
     mark: text("mark", { enum: MILESTONE_MARKS }).notNull().default("none"),
-    roundGymId: text("round_gym_id").references((): AnySQLiteColumn => milestone.id, { onDelete: "cascade" }),
   },
   (table) => [
     unique("milestone_series_position_unique").on(table.seriesId, table.position),
     unique("milestone_series_name_unique").on(table.seriesId, table.name),
-    uniqueIndex("milestone_round_gym_unique").on(table.roundGymId),
     oneOf("milestone_mark", table.mark, MILESTONE_MARKS),
   ],
 );

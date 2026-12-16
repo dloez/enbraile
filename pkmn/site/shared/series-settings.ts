@@ -84,7 +84,6 @@ export type LearnableMoves = (typeof LEARNABLE_MOVES)[number];
 export const SETTING_META = {
   deathThreshold: { group: "nuzlocke", applies: "live", ...count(999) },
   noCapturesAfterCredits: { group: "nuzlocke", applies: "live", ...check },
-  submitRounds: { group: "nuzlocke", applies: "live", ...check },
   windows: { group: "randomizer", applies: "live", kind: "windows", max: 800 },
   catchMax: { group: "randomizer", applies: "live", ...count(800) },
   strongFrom: { group: "randomizer", applies: "live", ...count(800) },
@@ -229,7 +228,6 @@ export function levelCapOf(caps: readonly (number | null)[], badges: readonly bo
 export const DEFAULT_SETTINGS: SeriesSettings = {
   deathThreshold: 30,
   noCapturesAfterCredits: true,
-  submitRounds: true,
   windows: [
     { badges: 0, min: 0, max: 420 },
     { badges: 2, min: 0, max: 460 },
@@ -394,7 +392,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
     labels: {
       deathThreshold: "Death threshold",
       noCapturesAfterCredits: "No captures after the credits",
-      submitRounds: "Submit a PC for each round",
       windows: "Base stat total windows",
       catchMax: "Highest base stat total",
       strongFrom: "Strong from",
@@ -477,7 +474,6 @@ export const SETTING_TEXT: Messages<SettingText> = {
     labels: {
       deathThreshold: "Umbral de muertes",
       noCapturesAfterCredits: "Sin capturas tras los créditos",
-      submitRounds: "Enviar un PC para cada jornada",
       windows: "Ventanas de estadísticas base",
       catchMax: "Total de estadísticas base máximo",
       strongFrom: "Fuerte desde",

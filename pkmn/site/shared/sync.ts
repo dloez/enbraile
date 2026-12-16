@@ -2,7 +2,7 @@ import * as z from "zod";
 import { UNFINISHED_KIND, unfinishedData } from "./feed.js";
 import { gameDex, gameEntry, gameForm } from "./game-dex.js";
 import { GAME_ITEM, gameItem } from "./items.js";
-import { GYMS, REWARD_COUNT_MAX } from "./series-settings.js";
+import { REWARD_COUNT_MAX } from "./series-settings.js";
 import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
@@ -102,7 +102,6 @@ export const syncAnswer = z.object({
   actions: z.array(syncEventId),
   outdated: z.int().positive().nullable(),
   finished: z.boolean(),
-  rounds: z.array(z.int()),
   submitted: z.boolean(),
 });
 
@@ -112,7 +111,7 @@ export const syncMilestone = savedGame.extend({ event: syncEventId });
 
 export const syncMilestoneAnswer = z.object({ milestone: z.string().nullable(), kept: z.boolean(), finished: z.boolean() });
 
-export const syncSubmit = syncUpload.extend({ ...savedGame.shape, round: z.int().min(1).max(GYMS).nullable() });
+export const syncSubmit = syncUpload.extend(savedGame.shape).strict();
 
 export const syncSubmitAnswer = syncAnswer.extend({ milestone: z.string().nullable(), kept: z.boolean(), closed: z.boolean() });
 
