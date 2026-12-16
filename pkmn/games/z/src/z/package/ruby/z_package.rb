@@ -282,6 +282,7 @@ module ZPackage
   end
 
   def self.take_admin_actions
+    ZGifts.install
     ZActions.install
   rescue Exception => error
     log_exception("admin actions", error)

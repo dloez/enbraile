@@ -19019,7 +19019,7 @@ def revive_upload(session: Session) -> dict[str, Any]:
     )
 
 
-def queue_revive(personal_id: int, label: str) -> str:
+def site_actors() -> tuple[str, str, str]:
     rows = site_rows(
         'select sp.series_id, sp.user_id, (select id from "user" where name = ?) as admin'
         ' from series_player sp join series s on s.id = sp.series_id join "user" u'
@@ -19032,18 +19032,27 @@ def queue_revive(personal_id: int, label: str) -> str:
         raise CheckError(
             f"no {SYNC_PLAYER} in Series {SYNC_SERIES} or no {REVIVE_ADMIN} on the site"
         )
+    return rows[0]["series_id"], rows[0]["user_id"], rows[0]["admin"]
+
+
+def queue_revive(personal_id: int, label: str) -> str:
+    series, player, admin = site_actors()
     action = f"check-{label}-{int(time.time())}"
     site_write(
         "insert into game_action (id, series_id, user_id, kind, personal_id, pokemon, queued_by)"
         " values (?, ?, ?, 'revive', ?, ?, ?)",
         action,
-        rows[0]["series_id"],
-        rows[0]["user_id"],
+        series,
+        player,
         personal_id,
         json.dumps({"species": "pikachu", "nickname": REVIVE_NICKNAME, "level": 9}),
-        rows[0]["admin"],
+        admin,
     )
     return action
+
+
+def site_event_ids() -> set[str]:
+    return {row["id"] for row in site_rows("select id from series_event")}
 
 
 def site_action(action: str) -> dict[str, Any]:
@@ -19195,6 +19204,475 @@ def check_admin_revive(session: Session, result: CheckResult) -> None:
         result.see(
             f"{REVIVE_NICKNAME}, the deaths, the done actions, the site's actions {actions} and"
             f" their revive event and {PLAYER_FILE} put back and saved again (party {party})"
+        )
+
+
+GIFT_NAME = "Regalo"
+GIFT_HOLD_SECONDS = 2.0
+GIFT_ITEMS = (("SHINYZADOR", "Poción Brillante", 2), ("REVIVE", "Revivir", 1))
+GIFT_STRONG = "METAGROSS"
+GIFT_PICKED = {
+    "species": "RAICHU",
+    "form": 1,
+    "level": 33,
+    "nature": "TIMID",
+    "ability": "WONDERGUARD",
+    "moves": ["THUNDERBOLT", "SPLASH"],
+    "shiny": True,
+}
+
+GIFT_SETUP_SOURCE = """
+$z_check_notices ||= []
+meta = class << ZActions; self; end
+meta.send(:alias_method, :z_check_announce, :announce) unless meta.method_defined?(:z_check_announce)
+meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
+Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
+Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "%s" }
+global = $PokemonGlobal
+$z_check_gifts = {
+  "party" => $Trainer.party.dup, "done" => (global.z_actions_done || []).dup,
+  "owned" => $Trainer.owned.dup, "seen" => $Trainer.seen.dup, "credits" => global.z_credits,
+  "prison" => global.z_prison, "shinies" => [global.z_shinies, global.z_shiny_badges, global.z_egg_drought],
+  "stored" => ZSync.all_pokemon.map { |mon| mon.personalID }, "bag" => {}
+}
+ZAutosave.event(ZAutosave::ADMIN)
+$Trainer.party.size
+"""
+
+GIFT_STATUS_SOURCE = """
+{
+  "party" => $Trainer.party.size,
+  "pending" => ZActions.pending.map { |action| action["id"] },
+  "applied" => ZActions.applied.dup,
+  "done" => ($PokemonGlobal.z_actions_done || []).dup,
+  "notices" => ($z_check_notices || []).dup,
+  "uploads" => ZSync.uploads,
+  "busy" => !ZSync.upload.nil?,
+  "outbox" => ZSync.outbox.map { |entry| entry["id"] },
+  "pending_events" => ZSync.pending.size,
+  "due" => ZAutosave.due.dup
+}
+"""
+
+GIFT_BAG_SOURCE = """
+held = {}
+%s.each do |name|
+  item = getConst(PBItems, name)
+  held[name] = $PokemonBag.pbQuantity(item)
+  $z_check_gifts["bag"][item] ||= held[name]
+end
+held
+"""
+
+GIFT_MADE_SOURCE = """
+known = $z_check_gifts["stored"]
+made = ZSync.all_pokemon.reject { |mon| known.include?(mon.personalID) }
+made.map do |mon|
+  {
+    "species" => getConstantName(PBSpecies, mon.species), "form" => mon.form, "level" => mon.level,
+    "name" => mon.name, "nature" => getConstantName(PBNatures, mon.nature),
+    "ability" => getConstantName(PBAbilities, mon.ability),
+    "moves" => mon.moves.select { |move| move.id > 0 }.map { |move| getConstantName(PBMoves, move.id) },
+    "shiny" => mon.isShiny? ? true : false, "hp" => [mon.hp, mon.totalhp], "item" => mon.item,
+    "own" => mon.getAbilityList.map { |ability, slot| [getConstantName(PBAbilities, ability), slot] },
+    "owned" => $Trainer.owned[mon.species] == true, "trainer" => mon.trainerID == $Trainer.id,
+    "total" => ZStrong.total(mon), "party" => $Trainer.party.any? { |member| member.equal?(mon) },
+    "id" => mon.personalID
+  }
+end
+"""
+
+GIFT_FILL_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  %s.each do |name|
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, name), 9, $Trainer)
+    mon.name = "Relleno"
+    mon.shinyflag = false
+    $z_check_gifts["stored"].push(mon.personalID)
+    ($z_check_gifts["filler"] ||= []).push(mon.personalID)
+    $Trainer.party.push(mon)
+  end
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+[$Trainer.party.size, ZStrong.count]
+"""
+
+GIFT_EMPTY_SOURCE = """
+state = $z_check_gifts
+$Trainer.party.delete_if { |mon| !state["party"].any? { |kept| kept.equal?(mon) } }
+$Trainer.party.size
+"""
+
+GIFT_ABILITY_SOURCE = """
+known = $z_check_gifts["stored"]
+mon = ZSync.all_pokemon.find { |one| !known.include?(one.personalID) && one.z_ability }
+slots = mon.getAbilityList
+slot = mon.abilityIndex
+mon.setAbility(slots[0][1])
+changed = getConstantName(PBAbilities, mon.ability)
+mon.setAbility(slot)
+copy = Marshal.load(Marshal.dump(mon))
+[changed, getConstantName(PBAbilities, slots[0][0]), getConstantName(PBAbilities, copy.ability),
+ ($PokemonGlobal.random_abs_pokemon[mon.species] || {}).values.any? { |list| list.any? { |entry| entry[1] == ZGifts::GIVEN_SLOT } }]
+"""
+
+GIFT_CLEANUP_SOURCE = """
+state = $z_check_gifts
+if state
+  known = state["stored"].reject { |id| (state["filler"] || []).include?(id) }
+  $Trainer.party = state["party"]
+  storage = $PokemonStorage
+  storage.maxBoxes.times do |box|
+    storage.maxPokemon(box).times do |slot|
+      mon = storage[box, slot]
+      storage[box, slot] = nil if mon && !known.include?(mon.personalID)
+    end
+  end
+  state["bag"].each do |item, count|
+    extra = $PokemonBag.pbQuantity(item) - count
+    $PokemonBag.pbDeleteItem(item, extra) if extra > 0
+  end
+  $Trainer.owned = state["owned"]
+  $Trainer.seen = state["seen"]
+  global = $PokemonGlobal
+  global.z_actions_done = state["done"]
+  global.z_credits = state["credits"]
+  global.z_prison = state["prison"]
+  global.z_shinies, global.z_shiny_badges, global.z_egg_drought = state["shinies"]
+end
+if Object.private_method_defined?(:z_check_enter_name) || Object.method_defined?(:z_check_enter_name)
+  Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
+  Object.send(:remove_method, :z_check_enter_name)
+  Object.send(:private, :z_nicknames_enter_pokemon_name)
+end
+meta = class << ZActions; self; end
+if meta.method_defined?(:z_check_announce)
+  meta.send(:alias_method, :announce, :z_check_announce)
+  meta.send(:remove_method, :z_check_announce)
+end
+$z_check_gifts = nil
+ZActions.forget
+ZAutosave.due.clear
+ZSync.drop_pending
+pbSave
+$Trainer.party.size
+"""
+
+
+def gift_status(session: Session) -> dict[str, Any]:
+    return eval_json(session, GIFT_STATUS_SOURCE)
+
+
+def wait_for_gift(
+    session: Session, done: Callable[[dict[str, Any]], bool], seconds: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + seconds
+    while True:
+        status = gift_status(session)
+        if done(status) or time.monotonic() >= deadline:
+            return status
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def item_gift(item: str, name: str, count: int) -> dict[str, Any]:
+    return {"kind": "giftItem", "item": {"item": item, "name": name, "pocket": 1}, "count": count}
+
+
+def pokemon_gift(species: str, picked: dict[str, Any] | None = None) -> dict[str, Any]:
+    picked = picked or {}
+    ability = picked.get("ability")
+    return {
+        "kind": "giftPokemon",
+        "species": {"id": species, "name": species.capitalize()},
+        "form": {"form": picked.get("form", 0), "name": None, "showdown": None},
+        "level": picked.get("level", 20),
+        "nature": picked.get("nature"),
+        "ability": {"id": ability, "name": ability} if ability else None,
+        "moves": [{"id": move, "name": move} for move in picked.get("moves", [])],
+        "shiny": picked.get("shiny"),
+    }
+
+
+def queue_gift(gift: dict[str, Any], label: str) -> str:
+    series, player, admin = site_actors()
+    action = f"check-{label}-{int(time.time())}"
+    site_write(
+        "insert into game_action (id, series_id, user_id, kind, gift, queued_by)"
+        " values (?, ?, ?, ?, ?, ?)",
+        action,
+        series,
+        player,
+        gift["kind"],
+        json.dumps(gift),
+        admin,
+    )
+    return action
+
+
+def give(session: Session, gift: dict[str, Any], label: str, actions: list[str]) -> dict[str, Any]:
+    action = queue_gift(gift, label)
+    actions.append(action)
+    eval_json(session, OLD_SETTINGS_UPLOAD)
+    status = wait_for_gift(
+        session,
+        lambda s: (
+            action in s["done"]
+            and not s["outbox"]
+            and not s["busy"]
+            and not s["due"]
+            and not s["pending_events"]
+        ),
+        REVIVE_WAIT_SECONDS,
+    )
+    if action not in status["done"]:
+        raise CheckError(f"{action} never reached the game: {status}")
+    row = site_action(action)
+    events = site_rows("select kind, data from series_event where id = ?", row.get("event_id"))
+    data = [json.loads(event["data"]) for event in events if event["kind"] == gift["kind"]]
+    return {
+        "action": action,
+        "status": status,
+        "row": row,
+        "data": data[0] if data else {},
+        "reported": row.get("outcome") == "applied"
+        and len(data) == 1
+        and data[0].get("action") == action
+        and status["applied"].count(action) == 1,
+    }
+
+
+def made_by_gift(session: Session, species: str) -> dict[str, Any]:
+    made = [mon for mon in eval_json(session, GIFT_MADE_SOURCE) if mon["species"] == species]
+    return made[0] if len(made) == 1 else {}
+
+
+def check_gift_items(session: Session, result: CheckResult, actions: list[str]) -> None:
+    names = [name for name, _, _ in GIFT_ITEMS]
+    for item, name, count in GIFT_ITEMS:
+        before = eval_json(session, GIFT_BAG_SOURCE % json.dumps(names))
+        given = give(session, item_gift(item, name, count), f"item-{item.lower()}", actions)
+        after = eval_json(session, GIFT_BAG_SOURCE % json.dumps(names))
+        changed = {key: after[key] - before[key] for key in names if after[key] != before[key]}
+        notices = [line for line in given["status"]["notices"] if "te ha dado" in line]
+        result.expect(
+            given["reported"]
+            and changed == {item: count}
+            and notices[-1].startswith("Un admin te ha dado: ")
+            and given["data"].get("item") == item
+            and given["data"].get("count") == count,
+            f"{count} {item}, which no random item can be, given as it is: the Bag gains {changed},"
+            f" {notices[-1:]}, the site's event {given['data']}",
+        )
+
+
+def check_gift_picked(session: Session, result: CheckResult, actions: list[str]) -> None:
+    given = give(
+        session,
+        pokemon_gift("RAICHU", GIFT_PICKED),
+        "picked",
+        actions,
+    )
+    mon = made_by_gift(session, "RAICHU")
+    result.expect(
+        given["reported"]
+        and all(mon.get(key) == value for key, value in GIFT_PICKED.items())
+        and mon["party"]
+        and mon["name"] == GIFT_NAME
+        and mon["hp"][0] == mon["hp"][1]
+        and mon["item"] == 0
+        and mon["owned"]
+        and mon["trainer"],
+        f"a Pokémon as picked, in the party, nicknamed, owned and healed: {mon}",
+    )
+    result.expect(
+        given["data"].get("species") == "Raichu-Alola"
+        and given["data"].get("nickname") == GIFT_NAME
+        and given["data"].get("shiny") is True
+        and given["data"].get("pc") is False,
+        f"the site's event: {given['data']}",
+    )
+    state = site_state()
+    held = json.loads(state["state"])["pokemon"] if state else []
+    sheet = next((one for one in held if one.get("personalId") == mon.get("id")), {})
+    result.expect(
+        sheet.get("ability") == "wonderguard"
+        and sheet.get("nature") == "timid"
+        and sheet.get("moves", {}).get("current") == ["thunderbolt", "splash"],
+        f"the site's state holds it: {sheet.get('species')}, {sheet.get('ability')},"
+        f" {sheet.get('nature')}, {sheet.get('moves', {}).get('current')}",
+    )
+    changed, first, copied, leaked = eval_json(session, GIFT_ABILITY_SOURCE)
+    result.expect(
+        changed == first and copied == "WONDERGUARD" and leaked is False,
+        f"its own abilities stay open to it ({changed}), the given one is kept by a save ({copied})"
+        f" and is not in the species' list: {leaked}",
+    )
+
+
+def check_gift_blank(session: Session, result: CheckResult, actions: list[str]) -> None:
+    given = give(session, pokemon_gift("MEWTWO", {"level": 100}), "blank", actions)
+    mon = made_by_gift(session, "MEWTWO")
+    result.expect(
+        given["reported"]
+        and mon.get("total", 0) > 600
+        and mon["level"] == 100
+        and mon["party"]
+        and len(mon["moves"]) > 0
+        and mon["ability"] in [name for name, _ in mon["own"]],
+        f"one above the 600 line and the level cap given all the same, the rest left to the game: {mon}",
+    )
+
+
+def check_gift_room(session: Session, result: CheckResult, actions: list[str]) -> None:
+    size = eval_json(session, GIFT_EMPTY_SOURCE)
+    size, _ = eval_json(session, GIFT_FILL_SOURCE % json.dumps(["CATERPIE"] * (6 - size)))
+    given = give(session, pokemon_gift("EEVEE"), "full", actions)
+    mon = made_by_gift(session, "EEVEE")
+    notices = given["status"]["notices"]
+    result.expect(
+        size == 6
+        and given["status"]["party"] == 6
+        and given["reported"]
+        and mon.get("party") is False
+        and mon["name"] == GIFT_NAME
+        and given["data"].get("pc") is True
+        and "te espera en el Rancho" in notices[-1],
+        f"with a party of {size} it goes to the PC: {mon.get('name')}, {notices[-2:]},"
+        f" the site's event {given['data']}",
+    )
+    kept = eval_json(session, GIFT_EMPTY_SOURCE)
+    size, strong = eval_json(session, GIFT_FILL_SOURCE % json.dumps([GIFT_STRONG] * 2))
+    given = give(session, pokemon_gift("DRAGONITE"), "strong", actions)
+    mon = made_by_gift(session, "DRAGONITE")
+    result.expect(
+        strong >= 2
+        and given["status"]["party"] == size < 6
+        and given["reported"]
+        and mon.get("party") is False
+        and given["data"].get("pc") is True
+        and "fue enviado al Rancho" in given["status"]["notices"][-1],
+        f"a strong one over the limit ({strong} held, party {kept} + 2) goes to the PC:"
+        f" {given['status']['notices'][-1:]}",
+    )
+    eval_json(session, GIFT_EMPTY_SOURCE)
+
+
+def check_gift_forms(session: Session, result: CheckResult, actions: list[str]) -> None:
+    for species, item, move in (
+        ("HOOPA", 0, None),
+        ("GIRATINA", "GRISEOUSORB", None),
+        ("KELDEO", 0, "SECRETSWORD"),
+    ):
+        given = give(session, pokemon_gift(species, {"form": 1}), species.lower(), actions)
+        mon = made_by_gift(session, species)
+        wanted = eval_json(session, f"getConst(PBItems, :{item})") if item else 0
+        result.expect(
+            given["reported"]
+            and mon.get("form") == 1
+            and mon["item"] == wanted
+            and (move is None or move in mon["moves"]),
+            f"{species} kept in its form 1: item {mon.get('item')}, {mon.get('moves')}",
+        )
+        eval_json(session, GIFT_EMPTY_SOURCE)
+
+
+def check_gift_refused(session: Session, result: CheckResult, actions: list[str]) -> None:
+    for label, gift, reason in (
+        ("no-item", item_gift("NOSUCHITEM", "Nada", 1), "the game has no such item"),
+        ("no-form", pokemon_gift("ARCEUS", {"form": 9}), "the game does not keep that form"),
+    ):
+        refused = give(session, gift, label, actions)
+        row = refused["row"]
+        result.expect(
+            row.get("outcome") == "unapplied"
+            and row.get("reason") == reason
+            and refused["action"] not in refused["status"]["applied"],
+            f"{label}: {row.get('outcome')}, {row.get('reason')}",
+        )
+
+
+def check_gift_prison(session: Session, result: CheckResult, actions: list[str]) -> None:
+    eval_json(session, "$PokemonGlobal.z_prison = true")
+    waiting = queue_gift(pokemon_gift("EEVEE"), "prison")
+    actions.append(waiting)
+    item = give(session, item_gift("POTION", "Poción", 1), "prison-item", actions)
+    time.sleep(GIFT_HOLD_SECONDS)
+    held = gift_status(session)
+    result.expect(
+        item["reported"] and held["pending"] == [waiting] and waiting not in held["done"],
+        f"with the party lent the Pokémon waits ({held['pending']}) and an item goes through",
+    )
+    eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
+    freed = wait_for_gift(
+        session,
+        lambda s: waiting in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
+        REVIVE_WAIT_SECONDS,
+    )
+    result.expect(
+        freed["applied"].count(waiting) == 1 and site_action(waiting).get("outcome") == "applied",
+        f"once it is back, the Pokémon is given: {site_action(waiting).get('outcome')}",
+    )
+
+
+def check_gift_credits(session: Session, result: CheckResult, actions: list[str]) -> None:
+    before = site_state()
+    eval_json(session, "$PokemonGlobal.z_credits = true")
+    for label, gift in (
+        ("credits-item", item_gift("POTION", "Poción", 1)),
+        ("credits-pokemon", pokemon_gift("EEVEE")),
+    ):
+        action = queue_gift(gift, label)
+        actions.append(action)
+        eval_json(session, "ZActions.ask\ntrue")
+        wait_for_gift(
+            session,
+            lambda s, action=action: (
+                action in s["done"] and not s["outbox"] and not s["busy"] and not s["due"]
+            ),
+            REVIVE_WAIT_SECONDS,
+        )
+        row = site_action(action)
+        result.expect(
+            row.get("outcome") == "applied" and row.get("event_id") is not None,
+            f"past the credits, {gift['kind']} given and reported back: {row.get('outcome')} by"
+            f" {row.get('event_id')}",
+        )
+    after = site_state()
+    result.expect(
+        before is not None and after is not None and before["state"] == after["state"],
+        "the state the site holds is the one from before the credits",
+    )
+    eval_json(session, "$PokemonGlobal.z_credits = $z_check_gifts['credits']")
+
+
+def check_admin_gifts(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    actions: list[str] = []
+    events = site_event_ids()
+    try:
+        eval_json(session, GIFT_SETUP_SOURCE % GIFT_NAME)
+        eval_json(session, GIFT_BAG_SOURCE % json.dumps(["POTION"]))
+        check_gift_items(session, result, actions)
+        check_gift_picked(session, result, actions)
+        check_gift_blank(session, result, actions)
+        check_gift_room(session, result, actions)
+        check_gift_forms(session, result, actions)
+        check_gift_refused(session, result, actions)
+        check_gift_prison(session, result, actions)
+        check_gift_credits(session, result, actions)
+    finally:
+        party = eval_json(session, GIFT_CLEANUP_SOURCE)
+        for action in actions:
+            site_write("delete from game_action where id = ?", action)
+        for event in site_event_ids() - events:
+            site_write("delete from series_event where id = ?", event)
+        sync_player_file(session, None)
+        result.see(
+            f"the gifts, the Bag, the party, the PC, the site's {len(actions)} actions and their"
+            f" events and {PLAYER_FILE} put back and saved again (party {party})"
         )
 
 
@@ -21086,6 +21564,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "site-settings": check_site_settings,
     "old-settings": check_old_settings,
     "admin-revive": check_admin_revive,
+    "admin-gifts": check_admin_gifts,
     "outdated-package": check_outdated_package,
     "series-finished": check_series_finished,
     "package-update": check_package_update,

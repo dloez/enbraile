@@ -102,6 +102,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
   - No item ball, gift, shop, recipe, buried item or Pokémon with Pickup gives a revive item. A gift that was one is a random item instead. One used all the same does nothing and is not spent.
 - **A party with every Pokémon fainted and a living one in the PC (package):** once the player is back on the map, the game opens the PC and does not let them go on until the party holds a living Pokémon.
 - **An admin may revive a Pokémon to settle a case,** such as a total wipe or a death the rules did not mean. The admin picks one of the player's fallen Pokémon on the site; the game takes the revive at its next connection and brings the Pokémon back at full health with "Un admin ha revivido a <nombre>." once the player is on the map and out of battle (package), and the feed shows it as an admin change. A revive does not take the death off the count: that is the site's separate correction, below.
+- **An admin may give a player any item or any Pokémon.** Whatever they decide: no rule on what a random item or Pokémon may be holds a gift, so a Pokémon above 600 or above the level cap, a species already owned or an item kept out of the random ones may be given. The admin picks the item and how many, or the Pokémon's species, form and level and, if they wish, its nature, ability, moves and whether it is shiny; the game decides the rest, as for any gift. It arrives at the game's next connection, with "Un admin te ha dado: <objeto>." or "Un admin te ha dado un <Pokémon>.", once the player is on the map and out of battle (package), and the feed shows it as an admin change. The Pokémon is nicknamed like any other and goes to the party, or to the PC when the party is full or already holds its 2 strong ones ([Strong Pokémon](#strong-pokémon)). A shiny one is never refused, but counts among the player's 6 ([Shinies](#shinies)).
 - **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a threshold, 30 for now: reaching it costs points once and makes each later death cost more ([Points](#points)), but never stops the run.
 - **The site keeps the death count,** from the deaths the game reports, never from the counter the game keeps. An admin who finds a death that should not count marks it as not counting on the site, which takes it off the player's count and points and shows the correction in the feed; nothing is sent to the game, and the admin can undo it.
 - **Only the first encounter on each map counts (package),** from the first Poké Ball the player gets, as in series 1. A wild battle fled, won or lost uses the map as a catch does, and Poké Balls are then refused there. Gifts and shinies leave the map's encounter unused. So does a duplicate (a Pokémon of an evolutionary family the player has ever had, dead or released ones included) that is not caught: the player may skip it and catch the next one, or catch it, which uses the map. A shiny may still be caught on a used map.
@@ -204,14 +205,14 @@ How the menu works (package, [Gym Rewards](../../../games/z/explanation/package-
 
 How the game saves and talks to the site, beside what [The Game](#the-game) says:
 
-- **The autosave is silent (package)** and waits for the battle and the scene around it to end. Besides the events named there it follows a hatch, a gym reward, a Mega Stone got for the first time, the egg of a shiny hatch, El Arma Definitiva entered, the credits, a total wipe and an admin's revive ([The Autosave](../../../games/z/explanation/package-design.md#the-autosave)).
+- **The autosave is silent (package)** and waits for the battle and the scene around it to end. Besides the events named there it follows a hatch, a gym reward, a Mega Stone got for the first time, the egg of a shiny hatch, El Arma Definitiva entered, the credits, a total wipe and an admin's revive or gift ([The Autosave](../../../games/z/explanation/package-design.md#the-autosave)).
 - **The game can be played offline (package).** What happens is kept beside the save and sent when there is a connection again; nothing is lost and the player does nothing ([The Sync](../../../games/z/explanation/package-design.md#the-sync)).
 - **Each player's download carries their own key,** by which the site knows whose game it is.
 - **New settings arrive by themselves (package),** with a connection, and apply on the map, out of battle, with the notice "Los ajustes de la Randomlocke se han actualizado a la versión N.". Offline, the game plays on with the last ones it got ([The Site's Settings](../../../games/z/explanation/package-design.md#the-sites-settings)).
 - **The game updates itself when it is opened (package),** with a connection: it downloads the new version and restarts. If the player has already loaded their save, the new version runs from the next start. An update never touches a save ([The Package Update](../../../games/z/explanation/package-design.md#the-package-update)).
 - **A version the site no longer takes (package):** the game asks the player to restart it, so that it updates. What is played until then is kept and sent afterwards.
-- **An admin's revive also arrives with a connection (package)** and applies once ([Admin Actions](../../../games/z/explanation/package-design.md#admin-actions)).
-- **After the credits (package)** the game still takes new settings, updates and an admin's revive.
+- **An admin's revive or gift also arrives with a connection (package)** and applies once ([Admin Actions](../../../games/z/explanation/package-design.md#admin-actions)).
+- **After the credits (package)** the game still takes new settings, updates and an admin's revive or gift.
 - **Once the series is finished (package)** the game goes on playing and saving, and sends nothing more.
 
 ## Battles Among the Players
@@ -258,7 +259,7 @@ El Arma Definitiva:
 
   Only the best try counts, so a fight won again gives nothing more: the best try of the first five fights, plus, once those are beaten, the best try of the last three.
 - **1 point off per death from the first entry to the credits,** in the fights or between tries, counting at most 8 in all. A lost try costs only its deaths, never a blackout.
-- **After the credits nothing counts,** toward the points or the death threshold: the game sends nothing more but the PC the player submits. The one exception is an admin's revive, which still reaches the game and is still reported back.
+- **After the credits nothing counts,** toward the points or the death threshold: the game sends nothing more but the PC the player submits. The one exception is an admin's revive or gift, which still reaches the game and is still reported back.
 
 The death threshold:
 

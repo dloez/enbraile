@@ -6,6 +6,7 @@ import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from 
 import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { DroppedMember, TeamSlots } from "../../shared/team.js";
+import type { GameDex } from "../../shared/game-dex.js";
 import type { GameItem, ItemIcons } from "../../shared/items.js";
 import type { ItemMap } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
@@ -15,7 +16,7 @@ import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import type { ExamAnswer, Said } from "../../shared/exam.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
-import { type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
+import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -88,6 +89,7 @@ export const game = sqliteTable("game", {
   itemIcons: json<ItemIcons>("item_icons"),
   items: json<GameItem[]>("items"),
   itemMaps: json<ItemMap[]>("item_maps"),
+  dex: json<GameDex>("dex"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
   releaseManifest: json<ReleaseManifest>("release_manifest"),
@@ -218,8 +220,9 @@ export const gameAction = sqliteTable(
     seriesId: text("series_id").notNull(),
     userId: text("user_id").notNull(),
     kind: text("kind", { enum: GAME_ACTION_KINDS }).notNull(),
-    personalId: integer("personal_id").notNull(),
-    pokemon: json<ActionPokemon>("pokemon").notNull(),
+    personalId: integer("personal_id"),
+    pokemon: json<ActionPokemon>("pokemon"),
+    gift: json<ActionGift>("gift"),
     queuedBy: text("queued_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),

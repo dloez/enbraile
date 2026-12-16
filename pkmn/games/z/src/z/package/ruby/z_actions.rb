@@ -5,11 +5,13 @@ module ZActions
   UNAPPLIED = "unapplied"
   NOT_FOUND = "not in the party or the PC"
   NOT_FALLEN = "not fallen"
+  NOT_MADE = "the game failed to make it"
 
   @offered = []
   @fetch_due = false
   @pending = []
   @pending_game = nil
+  @applying = false
   @fetches = 0
   @applied = []
   @refused = []
@@ -73,6 +75,11 @@ module ZActions
     false
   end
 
+  def self.takes?(action)
+    return false unless action.is_a?(Hash) && action["id"].is_a?(String)
+    action["kind"] == REVIVE ? action["personalId"].is_a?(Integer) : ZGifts.gift?(action)
+  end
+
   def self.fetched(text, headers)
     match = ZSettings::SIGNATURE.match(headers.to_s)
     return refuse("no signature") unless match
@@ -81,7 +88,7 @@ module ZActions
     return refuse("not { actions }") unless file.is_a?(Hash) && file["actions"].is_a?(Array)
     taken = []
     file["actions"].each do |action|
-      unless action.is_a?(Hash) && action["id"].is_a?(String) && action["kind"] == REVIVE && action["personalId"].is_a?(Integer)
+      unless takes?(action)
         ZPackage.log("admin action skipped, not one the game takes: #{ZPackageJSON.encode(action)}")
         next
       end
@@ -103,30 +110,53 @@ module ZActions
     ZSync.all_pokemon.find { |pokemon| pokemon.personalID == personal_id }
   end
 
-  def self.apply(action)
-    id = action["id"]
-    pokemon = target(action["personalId"])
-    done.push(id)
+  def self.taken(action)
+    yield
+    done.push(action["id"])
     ZAutosave.event(ZAutosave::ADMIN)
-    unless pokemon && ZNuzlocke.dead?(pokemon)
-      reason = pokemon ? NOT_FALLEN : NOT_FOUND
-      ZSync.event(UNAPPLIED, "action" => id, "reason" => reason)
-      ZPackage.log("admin action #{id} not applied: #{action['personalId']} #{reason}")
-      return
+    @applied.push(action["id"])
+  end
+
+  def self.unapplied(action, reason)
+    done.push(action["id"])
+    ZAutosave.event(ZAutosave::ADMIN)
+    ZSync.event(UNAPPLIED, "action" => action["id"], "reason" => reason)
+    what = action["personalId"] || action["item"] || action["species"]
+    ZPackage.log("admin action #{action['id']} not applied: #{what} #{reason}")
+  end
+
+  def self.revive(action)
+    pokemon = target(action["personalId"])
+    return NOT_FOUND unless pokemon
+    return NOT_FALLEN unless ZNuzlocke.dead?(pokemon)
+    taken(action) do
+      ZNuzlocke.revive(pokemon)
+      ZSync.revived(action["id"], pokemon)
     end
-    ZNuzlocke.revive(pokemon)
-    @applied.push(id)
-    ZSync.revived(id, pokemon)
-    ZPackage.log("admin action #{id}: #{ZSync.species_name(pokemon)} revived at #{pokemon.hp} HP")
+    ZPackage.log("admin action #{action['id']}: #{ZSync.species_name(pokemon)} revived at #{pokemon.hp} HP")
     announce(sprintf(NOTICE, pokemon.name))
+    nil
+  end
+
+  def self.apply(action)
+    @applying = true
+    reason = action["kind"] == REVIVE ? revive(action) : ZGifts.give(action)
+    unapplied(action, reason) if reason
+  rescue StandardError => error
+    ZPackage.log_exception("admin action apply", error)
+    unapplied(action, NOT_MADE) unless done.include?(action["id"])
+  ensure
+    @applying = false
+    @pending.delete(action)
   end
 
   def self.update
     return if @pending.empty?
     return drop_pending unless @pending_game.equal?($PokemonGlobal)
-    return unless ZPackage.applied? && ZAutosave.due.empty? && ZNuzlocke.map_idle? && !$game_temp.in_battle
-    apply(@pending.shift)
-  rescue Exception => error
+    return unless !@applying && ZPackage.applied? && ZAutosave.due.empty? && ZNuzlocke.map_idle? && !$game_temp.in_battle
+    action = @pending.find { |one| !ZGifts.held?(one) }
+    apply(action) if action
+  rescue StandardError => error
     ZPackage.log_exception("admin action apply", error)
   end
 

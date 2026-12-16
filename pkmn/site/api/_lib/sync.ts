@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
+import { actionOf, seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
 import { epilogueOf, suggestMilestone } from "../../shared/save-upload.js";
 import { isGym, type MilestoneMark, roundBadges } from "../../shared/series.js";
@@ -14,6 +14,7 @@ import {
   SYNC_MILESTONE_MOST_BYTES,
   SYNC_MOST_BYTES,
   SYNC_SIGNATURE_HEADER,
+  type SyncAction,
   type SyncActions,
   type SyncAnswer,
   type SyncMilestoneAnswer,
@@ -86,11 +87,17 @@ function signatureOf(secret: string, text: string): string {
 
 export function waitingActions(tx: Reader, seriesId: string, userId: string) {
   return tx
-    .select({ id: gameAction.id, kind: gameAction.kind, personalId: gameAction.personalId })
+    .select({ id: gameAction.id, kind: gameAction.kind, personalId: gameAction.personalId, gift: gameAction.gift })
     .from(gameAction)
     .where(and(eq(gameAction.seriesId, seriesId), eq(gameAction.userId, userId), isNull(gameAction.outcome)))
     .orderBy(gameAction.queuedAt)
     .all();
+}
+
+function sentAction({ id, personalId, gift }: ReturnType<typeof waitingActions>[number]): SyncAction[] {
+  if (gift?.kind === "giftItem") return [{ id, kind: gift.kind, item: gift.item.item, count: gift.count }];
+  if (gift) return [{ ...gift, id, species: gift.species.id, form: gift.form.form, ability: gift.ability?.id ?? null, moves: gift.moves.map((move) => move.id) }];
+  return personalId === null ? [] : [{ id, kind: "revive", personalId }];
 }
 
 async function heldKey(keyId: string) {
@@ -176,7 +183,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
       {
         sent: event.id,
         row: { id: storedEventId(key.seriesId, key.userId, event.id), seriesId: key.seriesId, userId: key.userId, kind: read.data.kind, at: heldAt(event.at, now), data: read.data.data },
-        action: read.data.kind === "revive" ? read.data.data.action : null,
+        action: actionOf(read.data),
       },
     ];
   });
@@ -188,8 +195,8 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
     const ofPlayer = (action: string) => and(eq(gameAction.id, action), eq(gameAction.seriesId, key.seriesId), eq(gameAction.userId, key.userId));
     for (const { sent, row, action } of rows) {
       if (action !== null) {
-        const held = tx.select({ outcome: gameAction.outcome, eventId: gameAction.eventId }).from(gameAction).where(ofPlayer(action)).get();
-        if (!held || (held.outcome !== null && !(held.outcome === "applied" && held.eventId === row.id))) {
+        const held = tx.select({ kind: gameAction.kind, outcome: gameAction.outcome, eventId: gameAction.eventId }).from(gameAction).where(ofPlayer(action)).get();
+        if (!held || held.kind !== row.kind || (held.outcome !== null && !(held.outcome === "applied" && held.eventId === row.id))) {
           refused.push(sent);
           continue;
         }
@@ -363,7 +370,7 @@ sync.get("/:number/sync/settings", async (c) => {
 sync.get("/:number/sync/actions", async (c) => {
   const key = await signedGet(c);
   if (key instanceof Response) return key;
-  const actions = waitingActions(db, key.seriesId, key.userId);
+  const actions = waitingActions(db, key.seriesId, key.userId).flatMap(sentAction);
   return signedJson(c, key.secret, JSON.stringify({ actions } satisfies SyncActions));
 });
 

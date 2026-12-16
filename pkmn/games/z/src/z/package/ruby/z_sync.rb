@@ -5,7 +5,7 @@ module ZSync
   SUBMIT_PATH = "/api/series/%d/sync/submit"
   MILESTONE_KINDS = %w(gym arma)
   CREDITS = "credits"
-  AFTER_CREDITS = %w(revive unapplied)
+  AFTER_CREDITS = %w(revive giftItem giftPokemon unapplied)
   LISTEN_SECONDS = 300
   CHECKPOINT_TRAINER = "CINTIA"
   PARTY_VARIABLE = 172
@@ -399,6 +399,16 @@ try {
   def self.revived(action, pokemon)
     event("revive", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
                     "level" => pokemon.level)
+  end
+
+  def self.gifted_item(action, item, count)
+    event("giftItem", "action" => action, "item" => constant(PBItems, item), "name" => text(PBItems.getName(item)),
+                      "count" => count)
+  end
+
+  def self.gifted_pokemon(action, pokemon, sent)
+    event("giftPokemon", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
+                         "level" => pokemon.level, "shiny" => pokemon.isShiny? ? true : false, "pc" => sent)
   end
 
   def self.battling(battle)

@@ -132,7 +132,7 @@ It prints what the local run prints, the import "through the production map". It
 
 A game's item icon sheet and its item list (`game.items`, which the settings form's gym reward builder and the rules page's reward names read) are built when its zip is uploaded ([The pkmn Site → Games](../explanation/site.md#games)). For a zip uploaded before the sheet or the list existed (every game uploaded before 2026-12-15 has no list until this runs, so run it once on production after deploying that change; run it once more after deploying the change that gave each item its English name, the same day, since a list read before it holds only the Spanish names and the English site shows those until it runs), or to rebuild them all, run from `pkmn/site/` with the environment's `SQLITE_PATH` and `S3_*` variables set in the shell (a shell variable wins over `.env.local`):
 
-On production, use the game card's **Re-read items** ("Releer objetos") at `/admin/games`, below, which rebuilds the sheet and the list from the stored zip as an admin action; locally the same runs for every game with:
+On production, use the game card's **Re-read items** ("Releer objetos") at `/admin/games`, below, which rebuilds the sheet, the item list and the list of Pokémon, moves and abilities from the stored zip as an admin action; locally the same runs for every game with:
 
 ```sh
 npm run item-icons

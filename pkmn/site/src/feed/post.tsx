@@ -6,10 +6,10 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { MiniSeta, Mint } from "@/components/pc/bag";
 import { cn } from "@/lib/utils";
 import { dexName, typeLabel } from "../../shared/dex-text";
-import { REACTIONS, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
+import { actionOf, REACTIONS, type CaptureData, type FeedKind, type FeedPost, type Reaction } from "../../shared/feed";
 import { messages } from "../../shared/i18n";
-import { MINI_SETA, mintNature } from "../../shared/items";
-import { BadgeArt, Backdrop, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
+import { type GameItem, gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
+import { BadgeArt, Backdrop, GIFT, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
 
 function ordinalEn(n: number): string {
   const tens = n % 100;
@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -28,6 +28,8 @@ const t = messages({
     blackedOut: "blacked out",
     wipedOut: "lost every Pokémon",
     revivedVerb: (species: string) => `got ${species} back`,
+    givenItem: (item: string) => `was given ${item}`,
+    givenPokemon: (species: string) => `was given a ${species}`,
     newCatch: "New catch",
     newCatches: (n: number) => `${n} new catches`,
     level: "Level",
@@ -71,6 +73,11 @@ const t = messages({
     adminReviews: "An admin reviews it",
     reviveKick: "Revived by an admin",
     revivedBy: "Revived by",
+    giftKick: "Given by an admin",
+    givenBy: "Given by",
+    gift: "The gift",
+    sentTo: "Went to",
+    toParty: "The party",
     alsoCaught: "Also caught",
     more: (n: number) => `+${n} more`,
     less: "Show less",
@@ -83,7 +90,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -93,6 +100,8 @@ const t = messages({
     blackedOut: "se quedó sin Pokémon",
     wipedOut: "perdió a todos sus Pokémon",
     revivedVerb: (species: string) => `recuperó a ${species}`,
+    givenItem: (item: string) => `recibió ${item}`,
+    givenPokemon: (species: string) => `recibió a ${species}`,
     newCatch: "Nueva captura",
     newCatches: (n: number) => `${n} capturas nuevas`,
     level: "Nivel",
@@ -136,6 +145,11 @@ const t = messages({
     adminReviews: "Lo revisa un admin",
     reviveKick: "Reanimado por un admin",
     revivedBy: "Reanimado por",
+    giftKick: "Regalo de un admin",
+    givenBy: "Lo da",
+    gift: "El regalo",
+    sentTo: "Va a",
+    toParty: "El equipo",
     alsoCaught: "También capturó",
     more: (n: number) => `+${n} más`,
     less: "Ver menos",
@@ -158,6 +172,8 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   blackout: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
   wipe: { rim: "border-feed-death-rim", ink: "text-stat-up", kick: "bg-destructive", scene: "black" },
   revive: { rim: "border-border", ink: "text-green", kick: "bg-green", scene: "day" },
+  giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
+  giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
 };
 
 function sprite(species: string, shiny = false): string {
@@ -178,7 +194,12 @@ function hasItemArt(name: string): boolean {
   return name === MINI_SETA || mintOf(name) !== null || Dex.items.get(name).exists;
 }
 
-function ItemSprite({ name }: { name: string }) {
+function givenText(item: GameItem | null, { name, count }: { name: string; count: number }): string {
+  const shown = item ? gameItemLabel(item) : name;
+  return count > 1 ? `${shown} ×${count}` : shown;
+}
+
+function ItemSprite({ name, label = itemName(name) }: { name: string; label?: string }) {
   if (name === MINI_SETA)
     return (
       <span role="img" aria-label={t.miniSeta} title={t.miniSeta} className="grid size-11 place-items-center">
@@ -196,7 +217,7 @@ function ItemSprite({ name }: { name: string }) {
   if (!item.exists) return null;
   const icon = Icons.getItem(item.name);
   return (
-    <span role="img" aria-label={itemName(name)} title={itemName(name)} className="grid size-11 place-items-center">
+    <span role="img" aria-label={label} title={label} className="grid size-11 place-items-center">
       <span aria-hidden="true" className="block size-6 scale-[1.8] [image-rendering:pixelated]" style={{ background: `url(${icon.url}) no-repeat ${icon.left}px ${icon.top}px` }} />
     </span>
   );
@@ -412,6 +433,48 @@ function Banner({ post }: { post: FeedPost }) {
         <BoxText>{post.admin ?? "?"}</BoxText>
       </Box>
     );
+  } else if (event.kind === "giftItem") {
+    const d = event.data;
+    visual = (
+      <span className="relative grid size-37.5 place-items-center sm:size-47.5">
+        <Pixel paths={GIFT} className="size-27.5 animate-feed-bob sm:size-35" />
+      </span>
+    );
+    kicker = t.giftKick;
+    title = givenText(post.item, d);
+    boxes = (
+      <>
+        <Box label={t.givenBy}>
+          <BoxText>{post.admin ?? "?"}</BoxText>
+        </Box>
+        {hasItemArt(d.item) && (
+          <Box label={t.gift}>
+            <ItemSprite name={d.item} label={title} />
+          </Box>
+        )}
+      </>
+    );
+  } else if (event.kind === "giftPokemon") {
+    const d = event.data;
+    visual = (
+      <Lifted src={sprite(d.species, d.shiny)} alt={d.shiny ? t.shinyAlt(d.species) : d.species}>
+        {d.shiny && <Halo />}
+      </Lifted>
+    );
+    kicker = t.giftKick;
+    title = d.nickname;
+    sub = `${d.species} · ${t.lv(d.level)}`;
+    types = typesOf(d.species);
+    boxes = (
+      <>
+        <Box label={t.givenBy}>
+          <BoxText>{post.admin ?? "?"}</BoxText>
+        </Box>
+        <Box label={t.sentTo}>
+          <BoxText>{d.pc ? t.inPc : t.toParty}</BoxText>
+        </Box>
+      </>
+    );
   } else {
     const d = event.data;
     const ball = Icons.getItem("Poke Ball");
@@ -606,6 +669,8 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "mega") return t.gotStone;
   if (event.kind === "wipe") return t.wipedOut;
   if (event.kind === "revive") return t.revivedVerb(event.data.species);
+  if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
+  if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
   return t.blackedOut;
 }
 
@@ -629,7 +694,7 @@ export function Post({ post, when, onReact }: { post: FeedPost; when: string; on
           <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-bold text-muted-foreground">
             <span className={cn("flex items-center gap-1.5", look.ink)}>
               <Pixel paths={KIND_ICON[post.event.kind]} size={14} />
-              {post.correction || post.event.kind === "revive" ? t.adminChange : t.kinds[post.event.kind]}
+              {post.correction || actionOf(post.event) !== null ? t.adminChange : t.kinds[post.event.kind]}
             </span>
             <span aria-hidden="true">·</span>
             <span>{post.series.name}</span>

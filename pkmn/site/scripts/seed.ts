@@ -10,6 +10,7 @@ import { saveSlots } from "../api/_lib/export/save-zip.js";
 import { readEntry, zipEntries } from "../api/_lib/export/zip.js";
 import { abortUpload, completeUpload, partUrl, putObject, startUpload } from "../api/_lib/files.js";
 import { ingest, savePrefix } from "../api/_lib/ingest.js";
+import { refreshGameDex } from "../api/_lib/game-dex.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { refreshItemMaps } from "../api/_lib/map-items.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
@@ -366,6 +367,29 @@ const STAND_IN_ITEMS = [
   "",
 ].join("\r\n");
 
+const STAND_IN_SPECIES = [
+  "[25]",
+  "Name=Pikachu",
+  "InternalName=PIKACHU",
+  "[26]",
+  "Name=Raichu",
+  "InternalName=RAICHU",
+  "FormNames=,Alola",
+  "[479]",
+  "Name=Rotom",
+  "InternalName=ROTOM",
+  "FormNames=Normal Rotom,Heat Rotom,Wash Rotom,Frost Rotom,Fan Rotom,Mow Rotom",
+  "",
+].join("\r\n");
+
+const STAND_IN_MOVES = [
+  '43,THUNDERBOLT,Rayo,080,95,ELECTRIC,Special,100,15,10,00,0,bef,"Una potente descarga eléctrica."',
+  '70,QUICKATTACK,Ataque Rápido,000,40,NORMAL,Physical,100,30,0,00,1,abef,"Ataque que siempre golpea primero."',
+  "",
+].join("\r\n");
+
+const STAND_IN_ABILITIES = ['9,STATIC,Elec. Estática,"Puede paralizar al mínimo contacto."', '31,LIGHTNINGROD,Pararrayos,"Atrae y neutraliza los ataques eléctricos."', ""].join("\r\n");
+
 async function seedTheZGame(): Promise<string | null> {
   const [existing] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
   if (existing) return null;
@@ -385,6 +409,9 @@ async function seedTheZGame(): Promise<string | null> {
     { name: `${seedZGame.folder}/stand-in.txt`, data: Buffer.from("A stand-in for Pokémon Z's files on the local stack.\n") },
     ...standInMaps(seedZGame.folder),
     { name: `${seedZGame.folder}/PBS/items.txt`, data: Buffer.from(STAND_IN_ITEMS) },
+    { name: `${seedZGame.folder}/PBS/pokemon.txt`, data: Buffer.from(STAND_IN_SPECIES) },
+    { name: `${seedZGame.folder}/PBS/moves.txt`, data: Buffer.from(STAND_IN_MOVES) },
+    { name: `${seedZGame.folder}/PBS/abilities.txt`, data: Buffer.from(STAND_IN_ABILITIES) },
     ...Object.entries(files).map(([name, data]) => ({ name: `${seedZGame.folder}/${name}`, data })),
     { name: `${seedZGame.folder}/${RELEASE_MANIFEST}`, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
   ]);
@@ -401,6 +428,7 @@ async function seedTheZGame(): Promise<string | null> {
   });
   await refreshItemMaps(id, key, seedZGame.build);
   await refreshItemIcons(id, key, null);
+  await refreshGameDex(id, key);
   return `the game ${seedZGame.name} with a stand-in zip of build ${seedZGame.build} carrying a stand-in package release`;
 }
 
@@ -1010,6 +1038,8 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[]
   { player: "Red", minutesAgo: 16, event: { kind: "league", data: { fight: 2, block: 1, won: false, map: "El Arma Definitiva" } } },
   { player: "Red", minutesAgo: 15, event: { kind: "blackout", data: { where: "El Arma Definitiva", party: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], league: true } } },
   { player: "Red", minutesAgo: 10, event: { kind: "credits", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
+  { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
   { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
@@ -1047,29 +1077,52 @@ async function seedTheFeed(): Promise<string | null> {
     return eventId && userId ? [{ eventId, userId, glyph }] : [];
   });
   const reviveEvent = ids.get("Blue 30");
-  const reviver = idOf(admin.name);
-  const revived = idOf("Blue");
+  const itemEvent = ids.get("Blue 25");
+  const pokemonEvent = ids.get("Blue 20");
+  const giver = idOf(admin.name);
+  const blue = idOf("Blue");
   write((tx) => {
     tx.insert(seriesEvent).values(events).run();
     if (reactions.length) tx.insert(feedReaction).values(reactions).run();
-    if (reviveEvent && reviver && revived)
+    if (reviveEvent && itemEvent && pokemonEvent && giver && blue) {
+      const applied = (minutesAgo: number, eventId: string) => ({
+        seriesId: row.id,
+        userId: blue,
+        queuedBy: giver,
+        queuedAt: new Date(now - (minutesAgo + 5) * 60_000),
+        outcome: "applied" as const,
+        closedAt: new Date(now - minutesAgo * 60_000),
+        eventId,
+      });
       tx.insert(gameAction)
-        .values({
-          id: "seed-revive-blue",
-          seriesId: row.id,
-          userId: revived,
-          kind: "revive",
-          personalId: 4242,
-          pokemon: { species: "Dewgong", nickname: "Foca", level: 25 },
-          queuedBy: reviver,
-          queuedAt: new Date(now - 35 * 60_000),
-          outcome: "applied",
-          closedAt: new Date(now - 30 * 60_000),
-          eventId: reviveEvent,
-        })
+        .values([
+          { ...applied(30, reviveEvent), id: "seed-revive-blue", kind: "revive", personalId: 4242, pokemon: { species: "Dewgong", nickname: "Foca", level: 25 } },
+          {
+            ...applied(25, itemEvent),
+            id: "seed-gift-item-blue",
+            kind: "giftItem",
+            gift: { kind: "giftItem", item: { item: "RARECANDY", name: "Caramelo Raro", nameEn: "Rare Candy", pocket: 2 }, count: 3 },
+          },
+          {
+            ...applied(20, pokemonEvent),
+            id: "seed-gift-pokemon-blue",
+            kind: "giftPokemon",
+            gift: {
+              kind: "giftPokemon",
+              species: { id: "RAICHU", name: "Raichu" },
+              form: { form: 1, name: "Alola", showdown: null },
+              level: 28,
+              nature: "TIMID",
+              ability: null,
+              moves: [{ id: "THUNDERBOLT", name: "Rayo", nameEn: "Thunderbolt" }],
+              shiny: true,
+            },
+          },
+        ])
         .run();
+    }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, and the credits among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, and the credits among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

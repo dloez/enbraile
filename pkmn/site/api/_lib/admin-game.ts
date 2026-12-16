@@ -1,12 +1,12 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { type AdminGame, type GameFlag, gameActionInput } from "../../shared/sync.js";
+import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { db, write } from "./db.js";
+import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
-import { gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { submittedPcs } from "./series-data.js";
 import { heldOf } from "./settings.js";
 
@@ -18,6 +18,7 @@ const t = says({
     notAction: "Not an action the game takes",
     notFainted: "That Pokémon is not among the player's fainted ones in the last sync",
     waiting: "A revive of that Pokémon already waits for the game",
+    notHeld: "This series' game does not hold what you want to give",
     finished: "This series is finished: the game takes nothing more from the site",
   },
   es: {
@@ -27,6 +28,7 @@ const t = says({
     notAction: "No es una acción que acepte el juego",
     notFainted: "Ese Pokémon no está entre los caídos del jugador en la última sincronización",
     waiting: "Ya hay una reanimación de ese Pokémon esperando al juego",
+    notHeld: "El juego de esta serie no tiene lo que quieres dar",
     finished: "Esta serie ha terminado: el juego ya no recibe nada del sitio",
   },
 });
@@ -69,7 +71,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     ...(wipe && row && row.state.pokemon.length === 0 ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
     ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
   ];
-  const game: AdminGame["game"] = row
+  const synced: AdminGame["game"] = row
     ? {
         syncedAt: row.syncedAt.toISOString(),
         stateAt: row.stateAt.toISOString(),
@@ -108,6 +110,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     id: action.id,
     kind: action.kind,
     pokemon: action.pokemon,
+    gift: action.gift,
     by: names.get(action.queuedBy) ?? "?",
     at: action.queuedAt.toISOString(),
     outcome: action.outcome,
@@ -116,7 +119,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
   }));
   const submitted = await submittedPcs(seriesRow.id);
   const cupPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
-  return { series: seriesRow, player: playerRow, current, minimum, game, flags, cupPc, fainted, actions };
+  return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, cupPc, fainted, actions };
 }
 
 adminGame.get("/:id/players/:player/game", async (c) => {
@@ -125,6 +128,52 @@ adminGame.get("/:id/players/:player/game", async (c) => {
   return c.json(await gameOf(where));
 });
 
+async function catalogueOf(seriesId: string): Promise<GiftCatalogue> {
+  const [row] = await db.select({ game: series.gameId, items: game.items, dex: game.dex }).from(series).leftJoin(game, eq(game.id, series.gameId)).where(eq(series.id, seriesId));
+  return { game: row?.game ?? null, items: row?.items ?? [], dex: row?.dex ?? null };
+}
+
+adminGame.get("/:id/players/:player/game/gifts", async (c) => {
+  const where = await found(c);
+  if (where instanceof Response) return where;
+  return c.json(await catalogueOf(where.series.id));
+});
+
+type Refusal = "notFainted" | "waiting" | "notHeld" | "finished";
+
+type Wanted = Pick<typeof gameAction.$inferInsert, "personalId" | "pokemon" | "gift">;
+
+function giftOf(input: Exclude<GameActionInput, { kind: "revive" }>, { items, dex }: GiftCatalogue): ActionGift | null {
+  if (input.kind === "giftItem") {
+    const item = items.find((entry) => entry.item === input.item);
+    return item ? { ...input, item } : null;
+  }
+  const species = dex?.species.find((entry) => entry.id === input.species);
+  const form = species?.forms.find((entry) => entry.form === input.form);
+  const ability = dex?.abilities.find((entry) => entry.id === input.ability) ?? null;
+  const moves = input.moves.flatMap((id) => dex?.moves.find((entry) => entry.id === id) ?? []);
+  if (!species || !form || (input.ability !== null && !ability) || moves.length < input.moves.length) return null;
+  return { ...input, species: { id: species.id, name: species.name }, form, ability, moves };
+}
+
+function reviveOf(tx: Reader, where: Found, personalId: number): Wanted | Refusal {
+  const held = tx
+    .select({ state: playerState.state })
+    .from(playerState)
+    .where(and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id)))
+    .get();
+  const mon = held?.state.fainted.find((one) => one.personalId === personalId);
+  if (!mon) return "notFainted";
+  const already = tx
+    .select({ id: gameAction.id })
+    .from(gameAction)
+    .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, personalId), isNull(gameAction.outcome)))
+    .get();
+  return already ? "waiting" : { personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
+}
+
+const REFUSED = { notFainted: 404, waiting: 409, notHeld: 404, finished: 409 } as const satisfies Record<Refusal, number>;
+
 adminGame.post("/:id/players/:player/game/actions", async (c) => {
   const where = await found(c);
   if (where instanceof Response) return where;
@@ -132,36 +181,16 @@ adminGame.post("/:id/players/:player/game/actions", async (c) => {
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const input = await body(c.req.raw, gameActionInput);
   if (!input) return c.json({ error: t(c).notAction }, 400);
-  const queued = write((tx) => {
-    if (tx.select({ state: series.state }).from(series).where(eq(series.id, where.series.id)).get()?.state === "finished") return "finished" as const;
-    const held = tx
-      .select({ state: playerState.state })
-      .from(playerState)
-      .where(and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id)))
-      .get();
-    const mon = held?.state.fainted.find((one) => one.personalId === input.personalId);
-    if (!mon) return "notFainted" as const;
-    const already = tx
-      .select({ id: gameAction.id })
-      .from(gameAction)
-      .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, input.personalId), isNull(gameAction.outcome)))
-      .get();
-    if (already) return "waiting" as const;
+  const gift = input.kind === "revive" ? null : giftOf(input, await catalogueOf(where.series.id));
+  const refused = write((tx): Refusal | null => {
+    if (tx.select({ state: series.state }).from(series).where(eq(series.id, where.series.id)).get()?.state === "finished") return "finished";
+    const wanted = input.kind === "revive" ? reviveOf(tx, where, input.personalId) : gift ? { gift } : "notHeld";
+    if (typeof wanted === "string") return wanted;
     tx.insert(gameAction)
-      .values({
-        id: crypto.randomUUID(),
-        seriesId: where.series.id,
-        userId: where.player.id,
-        kind: input.kind,
-        personalId: input.personalId,
-        pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level },
-        queuedBy: reader.id,
-      })
+      .values({ id: crypto.randomUUID(), seriesId: where.series.id, userId: where.player.id, kind: input.kind, queuedBy: reader.id, ...wanted })
       .run();
     return null;
   });
-  if (queued === "notFainted") return c.json({ error: t(c).notFainted }, 404);
-  if (queued === "waiting") return c.json({ error: t(c).waiting }, 409);
-  if (queued === "finished") return c.json({ error: t(c).finished }, 409);
+  if (refused) return c.json({ error: t(c)[refused] }, REFUSED[refused]);
   return c.json(await gameOf(where), 201);
 });

@@ -32,6 +32,11 @@ const STAR = "M5 0h2v12H5zM0 5h12v2H0zM4 3h4v6H4zM3 4h6v4H3z";
 const NONE_FRAME = "M1 1h10v1H1zM1 10h10v1H1zM1 2h1v8H1zM10 2h1v8H10z";
 const NONE_X = "M3 3h1v1H3zM4 4h1v1H4zM5 5h2v2H5zM7 4h1v1H7zM8 3h1v1H8zM4 7h1v1H4zM3 8h1v1H3zM7 7h1v1H7zM8 8h1v1H8z";
 
+export const GIFT: Paths = [
+  { d: "M1 4h10v3H1zM2 7h8v4H2z", fill: "var(--pixel-red)" },
+  { d: "M5 4h2v7H5zM2 1h3v1H2zM7 1h3v1H7zM1 2h2v1H1zM9 2h2v1H9zM2 3h8v1H2zM4 2h1v1H4zM7 2h1v1H7z", fill: "var(--yellow)" },
+];
+
 export const KIND_ICON: Record<FeedKind, Paths> = {
   capture: BALL,
   death: [
@@ -59,6 +64,8 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
     { d: NONE_X, fill: "var(--destructive)" },
   ],
   revive: [{ d: "M4 1h4v3h3v4H8v3H4V8H1V4h3z", fill: "var(--green)" }],
+  giftItem: GIFT,
+  giftPokemon: GIFT,
 };
 
 export function Pixel({ paths, size, view = 12, className, style }: { paths: Paths; size?: number | string; view?: number; className?: string; style?: CSSProperties }) {

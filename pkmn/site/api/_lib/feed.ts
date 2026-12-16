@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { countedDeath, deathCounts, FEED_KINDS, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
+import { actionOf, countedDeath, deathCounts, FEED_KINDS, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
@@ -115,10 +115,11 @@ feed.get("/", async (c) => {
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
-  const revived = posts.flatMap((post) => post.events.flatMap((event) => (event.event.kind === "revive" ? [event.event.data.action] : [])));
-  const reviverRows = revived.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy }).from(gameAction).where(inArray(gameAction.id, revived)) : [];
-  const revivers = new Map(reviverRows.map((row) => [row.id, row.by]));
-  const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors, ...revivers.values()])].filter((id) => !names.has(id));
+  const taken = posts.flatMap((post) => post.events.flatMap((event) => actionOf(event.event) ?? []));
+  const actorRows = taken.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy, gift: gameAction.gift }).from(gameAction).where(inArray(gameAction.id, taken)) : [];
+  const actors = new Map(actorRows.map((row) => [row.id, row.by]));
+  const items = new Map(actorRows.flatMap((row) => (row.gift?.kind === "giftItem" ? [[row.id, row.gift.item] as const] : [])));
+  const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors, ...actors.values()])].filter((id) => !names.has(id));
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);
   const nameOf = (id: string) => names.get(id) ?? "?";
   const reply: FeedPost[] = posts.map((post) => {
@@ -127,6 +128,7 @@ feed.get("/", async (c) => {
     const counts = new Map<Reaction, number>();
     for (const one of held) counts.set(one.glyph, (counts.get(one.glyph) ?? 0) + 1);
     const home = seriesById.get(post.seriesId);
+    const action = actionOf(first.event);
     return {
       key: post.key,
       series: { number: home?.number ?? 0, name: home?.name ?? "" },
@@ -142,7 +144,8 @@ feed.get("/", async (c) => {
       by: held.filter((one) => one.userId !== reader.id).map((one) => nameOf(one.userId)),
       uncounted: first.event.kind === "death" && first.uncounted !== null,
       correction: post.correction ? { by: post.correction.by ? nameOf(post.correction.by) : "?" } : null,
-      admin: first.event.kind === "revive" ? nameOf(revivers.get(first.event.data.action) ?? "") : null,
+      admin: action === null ? null : nameOf(actors.get(action) ?? ""),
+      item: (action !== null && items.get(action)) || null,
     };
   });
   const own = events.filter((event) => event.userId === reader.id);

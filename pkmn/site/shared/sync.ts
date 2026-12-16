@@ -1,5 +1,7 @@
 import * as z from "zod";
-import { GYMS, LEAGUE_FIGHTS } from "./series-settings.js";
+import { gameDex, gameEntry, gameForm } from "./game-dex.js";
+import { GAME_ITEM, gameItem } from "./items.js";
+import { GYMS, LEAGUE_FIGHTS, REWARD_COUNT_MAX } from "./series-settings.js";
 import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
@@ -20,7 +22,41 @@ export const SYNC_GEN = 7;
 
 export const syncEventId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-export const GAME_ACTION_KINDS = ["revive"] as const;
+export const GAME_ACTION_KINDS = ["revive", "giftItem", "giftPokemon"] as const;
+
+export const GIFT_COUNT_MAX = REWARD_COUNT_MAX;
+
+export const LEVEL_MAX = 100;
+
+export const MOVES_MAX = 4;
+
+export const GAME_NATURES = [
+  "HARDY",
+  "LONELY",
+  "BRAVE",
+  "ADAMANT",
+  "NAUGHTY",
+  "BOLD",
+  "DOCILE",
+  "RELAXED",
+  "IMPISH",
+  "LAX",
+  "TIMID",
+  "HASTY",
+  "SERIOUS",
+  "JOLLY",
+  "NAIVE",
+  "MODEST",
+  "MILD",
+  "QUIET",
+  "BASHFUL",
+  "RASH",
+  "CALM",
+  "GENTLE",
+  "SASSY",
+  "CAREFUL",
+  "QUIRKY",
+] as const;
 
 export const GAME_ACTION_OUTCOMES = ["applied", "unapplied"] as const;
 
@@ -78,13 +114,39 @@ export const syncSubmit = syncUpload.extend({ ...savedGame.shape, round: z.int()
 
 export const syncSubmitAnswer = syncAnswer.extend({ milestone: z.string().nullable(), kept: z.boolean(), closed: z.boolean() });
 
-export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });
+const constant = z.string().regex(GAME_ITEM);
+
+const itemWanted = { kind: z.literal("giftItem"), item: constant, count: z.int().min(1).max(GIFT_COUNT_MAX) };
+
+const pokemonWanted = {
+  kind: z.literal("giftPokemon"),
+  species: constant,
+  form: z.int().min(0),
+  level: z.int().min(1).max(LEVEL_MAX),
+  nature: z.enum(GAME_NATURES).nullable(),
+  ability: constant.nullable(),
+  moves: z.array(constant).max(MOVES_MAX),
+  shiny: z.boolean().nullable(),
+};
+
+const reviveWanted = { kind: z.literal("revive"), personalId: z.int() };
+
+export const gameActionInput = z.discriminatedUnion("kind", [z.object(reviveWanted), z.object(itemWanted), z.object(pokemonWanted)]);
+
+export const syncAction = z.discriminatedUnion("kind", [
+  z.object({ id: syncEventId, ...reviveWanted }),
+  z.object({ id: syncEventId, ...itemWanted }),
+  z.object({ id: syncEventId, ...pokemonWanted }),
+]);
 
 export const syncActions = z.object({ actions: z.array(syncAction) });
 
 export const actionPokemon = z.object({ species: z.string().nullable(), nickname: z.string().nullable(), level: z.int().nullable() });
 
-export const gameActionInput = z.object({ kind: z.literal("revive"), personalId: z.int() });
+export const actionGift = z.discriminatedUnion("kind", [
+  z.object({ ...itemWanted, item: gameItem }),
+  z.object({ ...pokemonWanted, species: gameEntry, form: gameForm, ability: gameEntry.nullable(), moves: z.array(gameEntry).max(MOVES_MAX) }),
+]);
 
 export const gameFlag = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wipe"), since: z.string() }),
@@ -122,7 +184,8 @@ export const adminGame = z.object({
     z.object({
       id: z.string(),
       kind: z.enum(GAME_ACTION_KINDS),
-      pokemon: actionPokemon,
+      pokemon: actionPokemon.nullable(),
+      gift: actionGift.nullable(),
       by: z.string(),
       at: z.string(),
       outcome: z.enum(GAME_ACTION_OUTCOMES).nullable(),
@@ -131,6 +194,8 @@ export const adminGame = z.object({
     }),
   ),
 });
+
+export const giftCatalogue = z.object({ game: z.string().nullable(), items: z.array(gameItem), dex: gameDex.nullable() });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
   return { ...state, items: state.items.map((entry) => ({ ...entry, showdown: entry.showdown ?? showdownItem(entry.item) })) };
@@ -176,6 +241,14 @@ export type SyncSubmitAnswer = z.infer<typeof syncSubmitAnswer>;
 export type SyncMilestoneAnswer = z.infer<typeof syncMilestoneAnswer>;
 
 export type GameFlag = z.infer<typeof gameFlag>;
+
+export type SyncAction = z.infer<typeof syncAction>;
+
+export type GameActionInput = z.infer<typeof gameActionInput>;
+
+export type ActionGift = z.infer<typeof actionGift>;
+
+export type GiftCatalogue = z.infer<typeof giftCatalogue>;
 
 export type SyncActions = z.infer<typeof syncActions>;
 

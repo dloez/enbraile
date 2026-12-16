@@ -53,7 +53,7 @@ function englishItem(item: string, name: string): string | undefined {
   return english.items[item] ?? itemsBySpanish.get(spanishKey(name)) ?? (machine ? `${machine[1]!.toUpperCase() === "MT" ? "TM" : "HM"}${machine[2]}` : undefined);
 }
 
-function englishMove(move: string, name: string): string | undefined {
+export function englishMove(move: string, name: string): string | undefined {
   return english.moves[move] ?? movesBySpanish.get(spanishKey(name));
 }
 
