@@ -25,6 +25,7 @@ function open(path: string) {
   client.pragma("journal_mode = WAL");
   client.pragma("synchronous = NORMAL");
   client.pragma("busy_timeout = 5000");
+  client.pragma("temp_store = MEMORY");
   client.pragma("foreign_keys = OFF");
   const opened = drizzle(client, { schema });
   migrate(opened, { migrationsFolder: migrations });
