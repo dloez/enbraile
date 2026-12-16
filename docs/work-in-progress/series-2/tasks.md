@@ -98,6 +98,25 @@ The owner's answer of 2026-12-16: a game closed there is told too, and both clos
 
 **Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
 
+## Count one capture per place name, as the sign on screen shows it
+
+The owner's rule of 2026-12-16 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): a place is what the sign at the top of the screen names, so maps that share a name share one capture. Pokémon Z draws that sign on entering a map with the `ShowArea` mark whose name is not the one just left (`098_PField_Field.rb:1739`–`1751`), so walking between the eight maps of Ruta 25 shows none. Today the package keys the capture by map id ([Package Design → One Capture per Map](../../pkmn/games/z/explanation/package-design.md#one-capture-per-map)): 148 maps with wild Pokémon, of 89 names, 34 of them on several maps (Bosque Errante ten, Ruta 25 eight). Seven names show no sign on any map with wild Pokémon (Bastión Pokémon, Ruta 15, Ruta 17, Batalla de Kalos Este, Fondo Marino, Lugar Misterioso and that map of El Arma Definitiva's dungeon): each is a place by its name like the rest.
+
+**Do:**
+- [ ] In the package, key the used encounter by the map's name, so that one used on a map is used on every map of that name. Each map keeps its own wild table, and everything else of the rule stays: the first Poké Ball, the duplicates, shinies, gifts, fixed legendary encounters and the prison.
+- [ ] Send the site what it needs to mark every map of a used name on the items page and wherever it counts used maps.
+- [ ] Add the `z check` cases, raise the package version as a package change does, and update Package Design → One Capture per Map.
+- [ ] Say it on the rules page's capture card in both languages, with the sign and Ruta 25 as the example, where it now says each map counts apart; take the "not yet" notes out of `rules.md` and `competition-format.md`.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; `z check captures` with an encounter used on one map of Ruta 25 refusing the ball on another and leaving a map of another name free; the items page through `verify-site` marking them all.
+- Human-run: none.
+- Reuse: `ZCaptures.used_maps`; `ZSync.map_name`.
+- Neighbors: "Ruta 25 Restaurada", a name of its own; the wild tables, drawn per map.
+- Forbidden: a list of maps written by hand.
+
+**Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/`
+
 ## Keep the Battle Tower and the leaders' rematches shut
 
 The owner's ask of 2026-12-16. Both are out of series 2 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)), today by the players' word alone. They are entered only from the lobby of the Gran Hotel Luminalia (map 405 event 24): its page 1, on S758 "Arma Definitiva Culminada", set after Malvo's fight in Ciudad Yantra and so before El Arma Definitiva, offers "Combates aleatorios" (map 415) and the two "Revancha de Regentes" (map 418). Its page 0 has no condition and says the challenges are still being prepared, "¡Vuelve pronto!". The random battles also take up to 99 of each healing item from the bag on entry.
@@ -162,10 +181,9 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Write series 2's base exam questions; Keep a Pokémon above 600 that an admin gives out of every team; Hold the cup until every player has submitted their PC, and post each submit in the feed; Show in the feed a game closed in a battle, or after it and before its autosave; Run the game's checks on several copies at once; Keep the Battle Tower and the leaders' rematches shut
+**After:** Write series 2's base exam questions; Keep a Pokémon above 600 that an admin gives out of every team; Hold the cup until every player has submitted their PC, and post each submit in the feed; Show in the feed a game closed in a battle, or after it and before its autosave; Run the game's checks on several copies at once; Keep the Battle Tower and the leaders' rematches shut; Count one capture per place name, as the sign on screen shows it
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready?
-- An open question in the backlog would change the package the run plays, and the rulebook: [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Is it answered before the run, or does it play the package as built?
 
 ## Show the series' settings in the game, in an "En Braile" section
 

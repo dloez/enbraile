@@ -1001,7 +1001,3 @@ The package logs `update off, no z_player.json`, or `update STEP fetch N by CLIE
 - **At the cap one candy is used with no number chooser:** a Pokémon evolves once per candy, and any more chosen at once would be wasted. _(Claude, 2026-12-16, build choice)_
 - **With no cap left, after gym 12, the Rare Candy is Z's own,** refused at Lv 100 with no evolution: the rule is for a Pokémon held by a gym's cap. _(Claude, 2026-12-16, build choice)_
 - **The Day Care's egg is stopped at the flag that says one waits, on both its write and its read:** the Day Care's people and its rolls all go through it, the step handler that rolls also gives the experience, which stays, and an egg left waiting in a save would otherwise keep the lady from giving the Pokémon back. Its people's lines on how the two get along stay, since they are in the maps' data and promise no egg. _(Claude, 2026-12-16, build choice)_
-
-## Open
-
-- See [pkmn/games/z: should maps that share a name share one capture?](../../../../work-in-progress/backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture).

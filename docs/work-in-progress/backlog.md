@@ -16,10 +16,6 @@ The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
-### pkmn/games/z: should maps that share a name share one capture?
-
-The package keys one capture per map by map id, as the wild tables are keyed ([Package Design → One Capture per Map](../pkmn/games/z/explanation/package-design.md#one-capture-per-map)), so maps that share a name are separate maps: 34 of the 89 names with wild encounters span several maps (Ruta 25 eight, Bosque Errante ten, Pantano Profano three). Añil's Challenge Modes linked the maps of one place so that they shared one capture ([Nuzlocke](../pkmn/games/anil/reference/nuzlocke.md), "Maps sharing an encounter"), and series 1 played that way. Open: keep one capture per map id, group by the map's name, or keep a hand-made list of linked maps. Owner doc: Package Design. Raised by the one-capture-per-map entry, 2026-12-11.
-
 ## Tasks
 
 ### pkmn/site: keep the header's search and flag from covering its links
