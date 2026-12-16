@@ -1,4 +1,5 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
+import { CUP_PC_KIND, type CupPcData } from "../../shared/feed.js";
 import { EXPORT_REFUSALS, type ExportReport, readExport, type Sheet, type Snapshot } from "../../shared/snapshot.js";
 import { db, type Tx, write } from "./db.js";
 import { ExportError, itemFromShowdown, type TmRolls, type World } from "./export/export.js";
@@ -8,8 +9,8 @@ import { cupStarted, giveCupTeams } from "./cup.js";
 import { roundPcMilestone } from "./milestones.js";
 import { giveRoundTeams, roundPcClosed, roundTeamsOn } from "./rounds.js";
 import { enter } from "./save-gate.js";
-import { milestone, save, snapshot } from "./schema.js";
-import { moveTeams, standInAt, takeStandIn, teamsOn } from "./teams.js";
+import { milestone, save, seriesEvent, snapshot } from "./schema.js";
+import { moveTeams, teamsOn } from "./teams.js";
 
 export type RawSave = {
   seriesId: string;
@@ -114,11 +115,6 @@ export async function dropIfUnused(key: string | null | undefined) {
   if (key && !(await stillUsed(key))) await deleteObject(key).catch(() => undefined);
 }
 
-const CUP_KEEPS_PC = {
-  en: "The cup has started with this player's latest PC, so nothing can take its place",
-  es: "La copa ha empezado con el último PC de este jugador, así que nada puede ocupar su lugar",
-};
-
 type Kept = {
   fileKey: string;
   fileName: string;
@@ -133,28 +129,21 @@ type Kept = {
   takenAt: Date;
 };
 
-const valuesOf = (kept: Kept) => ({ ...kept, pokemon: kept.data.pokemon.length, fainted: kept.data.fainted.length, movedBy: null, movedAt: null, standIn: false });
+const valuesOf = (kept: Kept) => ({ ...kept, pokemon: kept.data.pokemon.length, fainted: kept.data.fainted.length, movedBy: null, movedAt: null });
 
 function keep({ seriesId, userId }: { seriesId: string; userId: string }, milestoneId: string, saveId: string, kept: Kept, replace: boolean) {
   const values = valuesOf(kept);
   return write((tx) => {
-    if (cupStarted(tx, seriesId) && standInAt(tx, saveId, milestoneId)) {
-      if (replace) throw new ExportError(CUP_KEEPS_PC);
-      return { stored: false, existing: undefined };
-    }
-    const stood = takeStandIn(tx, saveId, milestoneId);
     const existing = tx
       .select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
       .from(snapshot)
       .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, milestoneId)))
       .get();
     if (existing && !replace) return { stored: false, existing };
-    const id = crypto.randomUUID();
     tx.insert(snapshot)
-      .values({ id, saveId, milestoneId, ...values })
+      .values({ id: crypto.randomUUID(), saveId, milestoneId, ...values })
       .onConflictDoUpdate({ target: [snapshot.saveId, snapshot.milestoneId], set: values })
       .run();
-    if (stood) moveTeams(tx, stood.resting, stood.from, { id, data: kept.data });
     enter(tx, seriesId, userId, "save");
     return { stored: true, existing };
   });
@@ -282,6 +271,10 @@ export async function submitPc(raw: GameSave, target: SubmittedFor): Promise<str
       if (from) moveTeams(tx, resting, from, { id, data: kept.data });
       giveRoundTeams(tx, raw.seriesId);
       giveCupTeams(tx, raw.seriesId);
+      if (target.kind === "cup")
+        tx.insert(seriesEvent)
+          .values({ id: `${raw.seriesId}.${raw.userId}.${CUP_PC_KIND}-${id}`, seriesId: raw.seriesId, userId: raw.userId, kind: CUP_PC_KIND, at: raw.takenAt, data: { living: raw.data.pokemon.length } satisfies CupPcData })
+          .run();
       const name = tx.select({ name: milestone.name }).from(milestone).where(eq(milestone.id, milestoneId)).get();
       return { milestone: name!.name, existing };
     });

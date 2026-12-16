@@ -9,7 +9,7 @@ import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
 import { cup, milestone, quizAnswer, quizBet, quizVote, quizPlayer, quizSession, save, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, milestonesOf, plays, type SeriesRow, type Viewer, viewer } from "./series-data.js";
-import { documentPart, listFields, takenSnapshot } from "./snapshot-parts.js";
+import { documentPart, listFields } from "./snapshot-parts.js";
 
 const t = says({
   en: {
@@ -76,7 +76,7 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
-    .where(and(eq(save.seriesId, row.id), isNull(milestone.roundGymId), takenSnapshot()))
+    .where(and(eq(save.seriesId, row.id), isNull(milestone.roundGymId)))
     .orderBy(asc(milestone.position));
   const owners = [...new Map(rows.map((r) => [r.userId, r.name])).entries()];
   const latestIds = owners.map(([id]) => rows.findLast((r) => r.userId === id)!.snapshotId);

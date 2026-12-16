@@ -65,7 +65,7 @@ import { abilityLook, describeMember, itemName, moveLook, speciesTypes } from ".
 import { backedBy, isFree, nextTeamName, type TeamMember, type TeamSlots } from "../../shared/team.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { cancelCup, type CupRefusal, cupState, openCup, startCup } from "./cup.js";
+import { cancelCup, type CupRefusal, cupSheets, cupState, openCup, startCup } from "./cup.js";
 import { readClock } from "./clock.js";
 import { db, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
@@ -80,7 +80,7 @@ import { findShown, freeTeam, type SeriesRow, teamsSeenBy, type Viewer, viewer }
 import { matchFormatOf } from "./showdown-formats.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { cupMilestone } from "./milestones.js";
-import { hatchedIn, pokemonFields, takenSnapshot } from "./snapshot-parts.js";
+import { hatchedIn, pokemonFields } from "./snapshot-parts.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -127,7 +127,7 @@ const t = says({
     noCup: "The cup has not been opened yet",
     roundsOpen: "Every league match needs its result before the cup opens",
     noSheet: "Every entrant needs a Tournament snapshot before the cup opens",
-    noPc: "The site needs a PC of every entrant before the cup opens",
+    cupUnsubmitted: (names: string) => `The cup waits for every entrant's PC, and these have not submitted theirs from the game: ${names}. To leave someone out, cancel team building and open it again without them`,
     cupStrong: (most: number, from: number, upTo: number, names: string) =>
       `Over the limit of ${most} Pokémon of ${from} to ${upTo} base stat total: ${names}. They must change their team before the cup starts; an admin unlocks one already locked`,
     cupBanned: (upTo: number, names: string) =>
@@ -190,7 +190,7 @@ const t = says({
     noCup: "La copa aún no se ha abierto",
     roundsOpen: "Todos los combates de la liga necesitan su resultado antes de abrir la copa",
     noSheet: "Cada participante necesita una instantánea de Torneo antes de abrir la copa",
-    noPc: "La web necesita un PC de cada participante antes de abrir la copa",
+    cupUnsubmitted: (names: string) => `La copa espera el PC de todos los participantes y estos no lo han enviado desde el juego: ${names}. Para dejar fuera a alguien, cancela la creación de equipos y ábrela de nuevo sin esa persona`,
     cupStrong: (most: number, from: number, upTo: number, names: string) =>
       `Pasan del límite de ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}: ${names}. Tienen que cambiar su equipo antes de que empiece la copa; si ya está bloqueado, lo desbloquea un administrador`,
     cupBanned: (upTo: number, names: string) =>
@@ -247,7 +247,7 @@ async function hatchedOf(seriesId: string, players: string[]): Promise<HatchedEg
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, seriesId), inArray(save.userId, players), takenSnapshot()))
+    .where(and(eq(save.seriesId, seriesId), inArray(save.userId, players)))
     .as("ranked");
   const saved = await db
     .select({ player: ranked.player, count: sql<number>`${hatchedIn("pokemon")} + ${hatchedIn("fainted")}`.mapWith(Number), at: ranked.at })
@@ -283,12 +283,15 @@ async function cupOf(seriesId: string, settings: SeriesSettings | null): Promise
   const teams = await db.select({ ownerId: team.ownerId, size: team.size, lockedAt: team.lockedAt }).from(team).where(eq(team.cupId, held.id));
   const locked = teams.filter((one) => one.lockedAt !== null).map((one) => one.ownerId);
   const rules = cupRules(held.mode, settings);
+  const at = cupMilestone(db, seriesId);
+  const sheets = at?.scored ? cupSheets(db, seriesId, at) : null;
   return {
     mode: held.mode,
     team: teams.length ? Math.max(...teams.map((one) => one.size)) : rules.team,
     brought: rules.brought,
     state: held.state,
     locked: seeds.filter((player) => locked.includes(player)),
+    submitted: sheets && seeds.filter((player) => sheets.has(player)),
     seeds,
     slots: draw.slots.map((slot) => {
       const row = rows.find((r) => r.slot === slot.key && r.playerA === slot.a && r.playerB === slot.b);
@@ -321,7 +324,7 @@ async function finishedOf(seriesId: string, players: string[]): Promise<string[]
     .selectDistinct({ player: save.userId })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(eq(save.seriesId, seriesId), inArray(save.userId, players), inArray(snapshot.milestoneId, story), takenSnapshot()));
+    .where(and(eq(save.seriesId, seriesId), inArray(save.userId, players), inArray(snapshot.milestoneId, story)));
   return players.filter((player) => done.some((row) => row.player === player));
 }
 
@@ -824,7 +827,7 @@ league.post("/:number/league/cup", requireAdmin, async (c) => {
   if (!input) return c.json({ error: t(c).badCup }, 400);
   const page = await leagueOf(row, reader);
   const moved = await openCup(row.id, page.standings.map((s) => s.player), input.players, input.mode, reader.id);
-  if (!moved.done) return c.json({ error: moved.refused === "noSheet" && page.scored ? t(c).noPc : t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
+  if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
   return c.json(await leagueOf(row, reader));
 });
 
@@ -844,6 +847,10 @@ league.post("/:number/league/cup/start", requireAdmin, async (c) => {
   const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const moved = await startCup(row.id, reader.id);
+  if (!moved.done && moved.refused === "unsubmitted") {
+    const names = (await leagueOf(row, reader)).players.filter((p) => moved.players.includes(p.id)).map((p) => p.name);
+    return c.json({ error: t(c).cupUnsubmitted(names.join(", ")) }, 409);
+  }
   if (!moved.done && moved.refused === "banned") {
     const { players } = await leagueOf(row, reader);
     const names = moved.teams.map(({ player, species }) => `${players.find((p) => p.id === player)?.name ?? player} (${species.join(", ")})`);

@@ -26,7 +26,7 @@ import type { ExamQuestionInput } from "../shared/exam.js";
 import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
 import { RELEASE_MANIFEST, type ReleaseManifest } from "../shared/games.js";
 import { extrasPrefix } from "../api/_lib/player-keys.js";
-import type { Reaction, SeriesEventOf } from "../shared/feed.js";
+import type { FeedEvent, Reaction, SeriesEventOf } from "../shared/feed.js";
 import type { Snapshot } from "../shared/snapshot.js";
 import type { SyncState } from "../shared/sync.js";
 import { emptySlots, MOVE_SLOTS } from "../shared/team.js";
@@ -1007,7 +1007,7 @@ async function seedTheHiddenSeries(): Promise<string | null> {
   return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state and one capture`;
 }
 
-const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[] = [
+const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | FeedEvent }[] = [
   { player: "Red", minutesAgo: 300, event: { kind: "capture", data: { species: "Zoroark", nickname: "Zorro", level: 30, map: "Ruta 19", pc: 27 } } },
   { player: "Blue", minutesAgo: 295, event: { kind: "capture", data: { species: "Pelipper", nickname: "Pico", level: 24, map: "Ruta 12", pc: 18 } } },
   { player: "Red", minutesAgo: 290, event: { kind: "capture", data: { species: "Staraptor", nickname: "Garra", level: 28, map: "Ruta 17", pc: 28 } } },
@@ -1029,6 +1029,7 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[]
   { player: "Red", minutesAgo: 16, event: { kind: "league", data: { fight: 2, block: 1, won: false, map: "El Arma Definitiva" } } },
   { player: "Red", minutesAgo: 15, event: { kind: "blackout", data: { where: "El Arma Definitiva", party: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], league: true } } },
   { player: "Red", minutesAgo: 10, event: { kind: "credits", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Red", minutesAgo: 5, event: { kind: "cupPc", data: { living: 32 } } },
   {
     player: "Blue",
     minutesAgo: 45,
@@ -1129,7 +1130,7 @@ async function seedTheFeed(): Promise<string | null> {
         .run();
     }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits and a battle of Blue's that never ended among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the cup and a battle of Blue's that never ended among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

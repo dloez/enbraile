@@ -1,21 +1,18 @@
-import { and, asc, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type CupMatch, GAMES_TO_WIN, cupDraw, type CupProblem, cupProblem, cupRules, isStrong, type LeagueMode, type StrongLimit } from "../../shared/league.js";
-import type { Snapshot } from "../../shared/snapshot.js";
-import { snapshotOfState } from "../../shared/sync.js";
 import { emptySlots } from "../../shared/team.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { type CupMilestone, cupMilestone } from "./milestones.js";
 import { heldIn } from "./settings.js";
-import { takenSnapshot } from "./snapshot-parts.js";
-import { insertTeam, moveTeams, strongLimitOf, takeStandIn } from "./teams.js";
-import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, milestone, playerState, save, series, snapshot, team, teamSource } from "./schema.js";
+import { insertTeam, strongLimitOf } from "./teams.js";
+import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, save, series, snapshot, team, teamSource } from "./schema.js";
 
 export type CupRefusal = "exists" | "started" | "noCup" | "roundsOpen" | "noSheet" | CupProblem;
 
 export type CupMove = { done: true } | { done: false; refused: CupRefusal };
 
-export type CupStart = CupMove | { done: false; refused: "strong"; limit: StrongLimit; players: string[] } | { done: false; refused: "banned"; limit: StrongLimit; teams: { player: string; species: string[] }[] };
+export type CupStart = CupMove | { done: false; refused: "unsubmitted"; players: string[] } | { done: false; refused: "strong"; limit: StrongLimit; players: string[] } | { done: false; refused: "banned"; limit: StrongLimit; teams: { player: string; species: string[] }[] };
 
 export class CupConflict extends Error {}
 
@@ -80,54 +77,14 @@ function walkOvers(tx: Tx, cupId: string): boolean {
   return walked;
 }
 
-type CupSheet = { id: string; standIn: boolean; takenAt: Date };
-
-function cupSheets(tx: Reader, seriesId: string, at: CupMilestone): Map<string, CupSheet> {
+export function cupSheets(tx: Reader, seriesId: string, at: CupMilestone): Map<string, string> {
   const rows = tx
-    .select({ player: save.userId, id: snapshot.id, standIn: snapshot.standIn, takenAt: snapshot.takenAt })
+    .select({ player: save.userId, id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, at.id)))
     .all();
-  return new Map(rows.map(({ player, ...sheet }) => [player, sheet]));
-}
-
-type LatestPc = { takenAt: Date; read: () => Snapshot };
-
-function latestPc(tx: Reader, seriesId: string, player: string): LatestPc | null {
-  const own = and(eq(playerState.seriesId, seriesId), eq(playerState.userId, player));
-  const live = tx.select({ takenAt: playerState.stateAt }).from(playerState).where(own).get();
-  if (live) return { takenAt: live.takenAt, read: () => snapshotOfState(tx.select({ state: playerState.state }).from(playerState).where(own).get()!.state) };
-  const last = tx
-    .select({ id: snapshot.id, takenAt: snapshot.takenAt })
-    .from(snapshot)
-    .innerJoin(save, eq(save.id, snapshot.saveId))
-    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, seriesId), eq(save.userId, player), takenSnapshot()))
-    .orderBy(desc(milestone.position))
-    .limit(1)
-    .get();
-  return last ? { takenAt: last.takenAt, read: () => tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, last.id)).get()!.data } : null;
-}
-
-function withFinaleFallen(data: Snapshot): Snapshot {
-  const back = data.fainted.flatMap(({ gameSpecies: _game, fight, species, ...mon }) => (fight !== undefined && species !== null ? [{ ...mon, species }] : []));
-  return { ...data, pokemon: [...data.pokemon, ...back], fainted: data.fainted.filter((mon) => mon.fight === undefined || mon.species === null) };
-}
-
-function standInFor(tx: Tx, seriesId: string, player: string, at: CupMilestone, held: CupSheet | undefined): string | null {
-  const latest = latestPc(tx, seriesId, player);
-  if (!latest || held?.takenAt.getTime() === latest.takenAt.getTime()) return held?.id ?? null;
-  tx.insert(save).values({ id: crypto.randomUUID(), seriesId, userId: player }).onConflictDoNothing({ target: [save.seriesId, save.userId] }).run();
-  const saveId = tx.select({ id: save.id }).from(save).where(and(eq(save.seriesId, seriesId), eq(save.userId, player))).get()!.id;
-  const data = withFinaleFallen(latest.read());
-  const stood = takeStandIn(tx, saveId, at.id);
-  const id = crypto.randomUUID();
-  tx.insert(snapshot)
-    .values({ id, saveId, milestoneId: at.id, fileKey: "", fileName: "", fileSize: 0, data, pokemon: data.pokemon.length, fainted: data.fainted.length, takenAt: latest.takenAt, standIn: true })
-    .run();
-  if (stood) moveTeams(tx, stood.resting, stood.from, { id, data });
-  return id;
+  return new Map(rows.map(({ player, id }) => [player, id]));
 }
 
 export function giveCupTeams(tx: Tx, seriesId: string): void {
@@ -148,16 +105,12 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
   const at = cupMilestone(tx, seriesId);
   if (!at) return;
   const sheets = cupSheets(tx, seriesId, at);
-  const sheetOf = (owner: string) => {
-    const sheet = sheets.get(owner);
-    return (sheet && !sheet.standIn) || !at.scored ? sheet?.id : standInFor(tx, seriesId, owner, at, sheet);
-  };
   const row = tx.select({ number: series.number }).from(series).where(eq(series.id, seriesId)).get();
   const size = cupRules(held.mode, heldIn(tx, seriesId)?.settings ?? null).team;
   for (const owner of entrants) {
     const have = made.find((one) => one.ownerId === owner);
     if (have && have.sources > 0 && held.state === "started") continue;
-    const sheet = sheetOf(owner);
+    const sheet = sheets.get(owner);
     if (!sheet) continue;
     if (have) {
       if (have.sources === 0) tx.insert(teamSource).values({ teamId: have.id, snapshotId: sheet, position: 0 }).run();
@@ -176,8 +129,9 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
   }
 }
 
-export function refreshCupTeams(tx: Tx, seriesId: string): void {
-  if (tx.select({ state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).get()?.state === "building") giveCupTeams(tx, seriesId);
+function unsubmitted(tx: Reader, seriesId: string, at: CupMilestone, entrants: readonly string[]): string[] {
+  const sheets = cupSheets(tx, seriesId, at);
+  return entrants.filter((player) => !sheets.has(player));
 }
 
 export function openCup(seriesId: string, standings: readonly string[], entrants: readonly string[], mode: LeagueMode, by: string | null): CupMove {
@@ -195,8 +149,7 @@ export function openCup(seriesId: string, standings: readonly string[], entrants
       .get();
     if (unplayed) return { done: false, refused: "roundsOpen" };
     const at = cupMilestone(tx, seriesId);
-    const sheets = at ? cupSheets(tx, seriesId, at) : new Map<string, CupSheet>();
-    if (!at || entrants.some((player) => !sheets.has(player) && !(at.scored && latestPc(tx, seriesId, player)))) return { done: false, refused: "noSheet" };
+    if (!at || (!at.scored && unsubmitted(tx, seriesId, at, entrants).length > 0)) return { done: false, refused: "noSheet" };
     const seeds = standings.filter((player) => entrants.includes(player));
     const id = crypto.randomUUID();
     tx.insert(cup).values({ id, seriesId, mode, state: "building", openedBy: by }).run();
@@ -212,6 +165,9 @@ export async function startCup(seriesId: string, by: string | null): Promise<Cup
     const held = tx.select({ id: cup.id, state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).get();
     if (!held) return { done: false, refused: "noCup" };
     if (held.state !== "building") return { done: false, refused: "started" };
+    const at = cupMilestone(tx, seriesId);
+    const missing = at?.scored ? unsubmitted(tx, seriesId, at, cupState(tx, held.id).seeds) : [];
+    if (missing.length > 0) return { done: false, refused: "unsubmitted", players: missing };
     giveCupTeams(tx, seriesId);
     const limit = strongLimitOf(heldIn(tx, seriesId));
     if (limit) {
@@ -238,9 +194,6 @@ export function cancelCup(seriesId: string): CupMove {
     if (!held) return { done: false, refused: "noCup" };
     if (held.state !== "building") return { done: false, refused: "started" };
     tx.delete(cup).where(eq(cup.id, held.id)).run();
-    const saves = tx.select({ id: save.id }).from(save).where(eq(save.seriesId, seriesId));
-    const resting = tx.select({ id: teamSource.teamId }).from(teamSource).where(eq(teamSource.snapshotId, snapshot.id));
-    tx.delete(snapshot).where(and(eq(snapshot.standIn, true), inArray(snapshot.saveId, saves), notExists(resting))).run();
     return { done: true };
   });
 }

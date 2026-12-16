@@ -5,11 +5,10 @@ import { faintedInput, livesInput, moveInput, progressInput } from "../../shared
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
-import { cupStarted, giveCupTeams } from "./cup.js";
+import { giveCupTeams } from "./cup.js";
 import { dropEmptyRoundPcs } from "./milestones.js";
 import { giveRoundTeams } from "./rounds.js";
-import { takenSnapshot } from "./snapshot-parts.js";
-import { copySuffix, moveTeams, standsOn, standInAt, startOver, takeStandIn } from "./teams.js";
+import { copySuffix, standsOn, startOver } from "./teams.js";
 import { dropIfUnused, saveFor } from "./ingest.js";
 import { milestone, save, snapshot } from "./schema.js";
 import { findShown, plays, viewer } from "./series-data.js";
@@ -32,7 +31,6 @@ const t = says({
     alreadyThere: "The snapshot is already there",
     underWay: "A league team built on this snapshot is on a match with a game, a ban or a six in",
     played: "A league team built on this snapshot is on a match with a result",
-    cupKeepsPc: "The cup has started with this player's latest PC, so nothing can take its place",
   },
   es: {
     occupied: (name: string) => `${name} ya tiene una captura; bórrala antes`,
@@ -50,7 +48,6 @@ const t = says({
     alreadyThere: "La captura ya está ahí",
     underWay: "Un equipo de liga hecho con esta captura está en un combate que ya tiene una partida, un veto o una elección",
     played: "Un equipo de liga hecho con esta captura está en un combate con resultado",
-    cupKeepsPc: "La copa ha empezado con el último PC de este jugador, así que nada puede ocupar su lugar",
   },
 });
 
@@ -81,7 +78,7 @@ async function snapshotAt(found: Target, name: string) {
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, found.seriesId), eq(save.userId, found.playerId), eq(milestone.name, name), takenSnapshot()));
+    .where(and(eq(save.seriesId, found.seriesId), eq(save.userId, found.playerId), eq(milestone.name, name)));
   return row;
 }
 
@@ -185,18 +182,15 @@ overrides.post("/:number/trainers/:player/snapshots/:milestone/move", requireAdm
   const [other] = await db
     .select({ id: snapshot.id })
     .from(snapshot)
-    .where(and(eq(snapshot.saveId, held.saveId), eq(snapshot.milestoneId, chosen.id), takenSnapshot()));
+    .where(and(eq(snapshot.saveId, held.saveId), eq(snapshot.milestoneId, chosen.id)));
   if (other) return c.json({ error: occupied }, 409);
   const suffix = copySuffix(c);
   try {
     const refused = write((tx) => {
       const stands = standsOn(tx, held.id, false);
       if (stands) return stands;
-      if (cupStarted(tx, found.seriesId) && standInAt(tx, held.saveId, chosen.id)) return "cupKeepsPc" as const;
-      const stood = takeStandIn(tx, held.saveId, chosen.id);
       tx.update(snapshot).set({ milestoneId: chosen.id, movedBy: found.adminId, movedAt: new Date() }).where(eq(snapshot.id, held.id)).run();
       startOver(tx, found.seriesId, held.id, suffix, chosen.id);
-      if (stood) moveTeams(tx, stood.resting, stood.from, tx.select({ id: snapshot.id, data: snapshot.data }).from(snapshot).where(eq(snapshot.id, held.id)).get()!);
       dropEmptyRoundPcs(tx, found.seriesId);
       giveRoundTeams(tx, found.seriesId);
       giveCupTeams(tx, found.seriesId);

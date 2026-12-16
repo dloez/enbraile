@@ -1,9 +1,7 @@
-import { eq, type SQL, sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { MINI_SETA } from "../../shared/items.js";
 import type { FaintedPokemon, SheetItem, SheetPokemon } from "../../shared/snapshot.js";
 import { snapshot } from "./schema.js";
-
-export const takenSnapshot = (): SQL => eq(snapshot.standIn, false);
 
 const FIELD = /^[A-Za-z]+$/;
 

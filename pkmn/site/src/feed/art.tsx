@@ -66,6 +66,7 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
   revive: [{ d: "M4 1h4v3h3v4H8v3H4V8H1V4h3z", fill: "var(--green)" }],
   giftItem: GIFT,
   giftPokemon: GIFT,
+  cupPc: [{ d: "M3 1h6v5H3zM1 2h2v1H1zM9 2h2v1H9zM1 3h1v2H1zM10 3h1v2H10zM2 5h1v1H2zM9 5h1v1H9zM4 6h4v1H4zM5 7h2v2H5zM3 9h6v2H3z", fill: "var(--yellow)" }],
 };
 
 export function Pixel({ paths, size, view = 12, className, style }: { paths: Paths; size?: number | string; view?: number; className?: string; style?: CSSProperties }) {

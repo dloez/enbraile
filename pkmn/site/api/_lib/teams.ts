@@ -40,7 +40,7 @@ import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, m
 import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { cupMilestone } from "./milestones.js";
-import { speciesList, takenSnapshot } from "./snapshot-parts.js";
+import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { startWhenReady } from "./showdown-ready.js";
@@ -137,7 +137,6 @@ const sourceColumns = {
   seriesNumber: series.number,
   seriesName: series.name,
   milestone: milestone.name,
-  standIn: snapshot.standIn,
 };
 
 function sourcesQuery() {
@@ -159,7 +158,6 @@ function sourceOf(row: SourceRow): TeamSourceRow {
     player: { id: row.playerId, name: row.playerName },
     series: { number: row.seriesNumber, name: row.seriesName },
     milestone: row.milestone,
-    standIn: row.standIn,
   };
 }
 
@@ -353,22 +351,6 @@ export function teamsOn(tx: Reader, snapshotId: string): (RestingTeam & { matchI
     .all();
 }
 
-export function standInAt(tx: Reader, saveId: string, milestoneId: string): Sheeted | undefined {
-  return tx
-    .select({ id: snapshot.id, data: snapshot.data })
-    .from(snapshot)
-    .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, milestoneId), eq(snapshot.standIn, true)))
-    .get();
-}
-
-export function takeStandIn(tx: Tx, saveId: string, milestoneId: string): { from: Sheeted; resting: RestingTeam[] } | null {
-  const from = standInAt(tx, saveId, milestoneId);
-  if (!from) return null;
-  const resting = teamsOn(tx, from.id);
-  tx.delete(snapshot).where(eq(snapshot.id, from.id)).run();
-  return { from, resting };
-}
-
 const movesOf = (mon: SnapshotMon) => [...(mon.moves?.current ?? []), ...(mon.moves?.relearner ?? []), ...(mon.moves?.tms ?? [])];
 
 const abilitiesOf = (mon: SnapshotMon) => [...(mon.abilities?.base ?? []), ...(mon.abilities?.hidden ?? []), ...(mon.ability ? [mon.ability] : [])];
@@ -487,7 +469,7 @@ async function latestSnapshot(userId: string): Promise<string | undefined> {
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.userId, userId), mainRunning(), takenSnapshot()))
+    .where(and(eq(save.userId, userId), mainRunning()))
     .orderBy(desc(milestone.position))
     .limit(1);
   return row?.id;
@@ -538,14 +520,13 @@ teams.get("/snapshots", async (c) => {
       seriesNumber: series.number,
       seriesName: series.name,
       milestone: milestone.name,
-      standIn: snapshot.standIn,
     })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(seriesShown(reader), takenSnapshot()))
+    .where(seriesShown(reader))
     .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
   return c.json(rows.map(sourceOf) satisfies TeamSourceRow[]);
 });

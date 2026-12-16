@@ -5,7 +5,6 @@ import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
-import { takenSnapshot } from "./snapshot-parts.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
@@ -273,7 +272,7 @@ export async function submittedPcs(seriesId: string): Promise<Map<string, Date> 
     .select({ userId: save.userId, takenAt: snapshot.takenAt })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, target.id), takenSnapshot()));
+    .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, target.id)));
   return new Map(rows.map((row) => [row.userId, row.takenAt]));
 }
 
@@ -313,7 +312,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, seriesId), takenSnapshot()))
+    .where(eq(save.seriesId, seriesId))
     .orderBy(asc(milestone.position));
   const submitted = live ? await submittedPcs(seriesId) : null;
   const teamCounts = players.length
@@ -392,7 +391,7 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
   const running = await otherRunning(row);
   const [exam] = await db.select({ questions: count() }).from(examQuestion).where(eq(examQuestion.seriesId, row.id));
   const examQuestions = exam?.questions ?? 0;
-  const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(and(eq(save.seriesId, row.id), takenSnapshot()));
+  const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(save.seriesId, row.id));
   return {
     id: row.id,
     number: row.number,

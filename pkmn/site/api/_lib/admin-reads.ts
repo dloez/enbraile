@@ -56,7 +56,6 @@ const snapshotDetails = {
   livesSetAt: snapshot.livesSetAt,
   movedBy: snapshot.movedBy,
   movedAt: snapshot.movedAt,
-  standIn: snapshot.standIn,
 };
 
 function snapshotsQuery() {
@@ -68,7 +67,6 @@ type SnapshotRow = Awaited<ReturnType<ReturnType<typeof snapshotsQuery>["execute
 function snapshotView(row: SnapshotRow, person: (id: string | null) => Person) {
   return {
     id: row.id,
-    standIn: row.standIn,
     series: { number: row.series, name: row.seriesName },
     player: person(row.playerId),
     milestone: { name: row.milestone, position: row.milestonePosition },

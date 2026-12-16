@@ -124,7 +124,6 @@ export const teamSourceRow = z.object({
   player: person,
   series: z.object({ number: z.int(), name: z.string() }),
   milestone: z.string(),
-  standIn: z.boolean(),
 });
 
 export const teamLeague = z.discriminatedUnion("kind", [

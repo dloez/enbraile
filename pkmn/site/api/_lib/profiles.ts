@@ -4,7 +4,7 @@ import { cupReach } from "../../shared/league.js";
 import { careerOf, type LatestRecord, type ProfileLeague, type ProfilePage } from "../../shared/profile.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { db } from "./db.js";
-import { documentPart, takenSnapshot } from "./snapshot-parts.js";
+import { documentPart } from "./snapshot-parts.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
@@ -60,7 +60,7 @@ profiles.get("/:player", async (c) => {
         .from(snapshot)
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-        .where(and(eq(save.userId, player.id), inArray(save.seriesId, ids), takenSnapshot()))
+        .where(and(eq(save.userId, player.id), inArray(save.seriesId, ids)))
         .orderBy(asc(milestone.position))
     : [];
   const progress = ids.length

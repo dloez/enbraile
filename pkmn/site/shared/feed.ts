@@ -1,7 +1,9 @@
 import * as z from "zod";
 import { gameItem } from "./items.js";
 
-export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon"] as const;
+export const CUP_PC_KIND = "cupPc";
+
+export const FEED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND] as const;
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
@@ -49,7 +51,9 @@ export const giftItemData = z.object({ action, item: text, name: text, count: z.
 
 export const giftPokemonData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100), shiny: z.boolean(), pc: z.boolean() });
 
-export const feedEvent = z.discriminatedUnion("kind", [
+export const cupPcData = z.object({ living: z.int().min(0) });
+
+const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("capture"), data: captureData }),
   z.object({ kind: z.literal("death"), data: deathData }),
   z.object({ kind: z.literal("shiny"), data: shinyData }),
@@ -61,6 +65,8 @@ export const feedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("giftItem"), data: giftItemData }),
   z.object({ kind: z.literal("giftPokemon"), data: giftPokemonData }),
 ]);
+
+export const feedEvent = z.discriminatedUnion("kind", [...gameFeedEvent.options, z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData })]);
 
 export type FeedEvent = z.infer<typeof feedEvent>;
 
@@ -80,7 +86,7 @@ export const unfinishedData = z.object({
 });
 
 export const seriesEventOf = z.discriminatedUnion("kind", [
-  ...feedEvent.options,
+  ...gameFeedEvent.options,
   z.object({ kind: z.literal(TRAINER_KIND), data: trainerData }),
   z.object({ kind: z.literal("arma"), data: armaData }),
   z.object({ kind: z.literal("league"), data: leagueData }),
@@ -88,11 +94,13 @@ export const seriesEventOf = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData }),
 ]);
 
-export function actionOf(event: SeriesEventOf): string | null {
+export function actionOf(event: SeriesEventOf | FeedEvent): string | null {
   return event.kind === "revive" || event.kind === "giftItem" || event.kind === "giftPokemon" ? event.data.action : null;
 }
 
 export type SeriesEventOf = z.infer<typeof seriesEventOf>;
+
+export type CupPcData = z.infer<typeof cupPcData>;
 
 export type CaptureData = z.infer<typeof captureData>;
 
@@ -173,7 +181,7 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
         open.at = event.at;
         continue;
       }
-      const numbered = kind === "shiny" || kind === "blackout" || countedDeath(event);
+      const numbered = kind === "shiny" || kind === "blackout" || kind === CUP_PC_KIND || countedDeath(event);
       const nth = numbered ? (counts[kind] = (counts[kind] ?? 0) + 1) : null;
       const post: GroupedPost = { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth, correction: null };
       posts.push(post);

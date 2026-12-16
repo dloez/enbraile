@@ -7,7 +7,6 @@ import { body } from "./body.js";
 import { db, folded, type Tx, write } from "./db.js";
 import { says } from "./i18n.js";
 import { milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { takenSnapshot } from "./snapshot-parts.js";
 import { findListed, gatesOwed, milestonesOf, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
@@ -58,7 +57,7 @@ saveGate.get("/:number/save-gate", async (c) => {
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, row.id), eq(save.userId, reader.id), takenSnapshot()));
+    .where(and(eq(save.seriesId, row.id), eq(save.userId, reader.id)));
   const page: SaveGatePage = {
     number: row.number,
     name: row.name,

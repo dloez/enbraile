@@ -58,14 +58,15 @@ const t = messages({
     livePc: "Live PC",
     deaths: "Deaths",
     actions: "Actions",
-    actionsNote: "A revive or a gift reaches the game with its next upload's answer, or within five minutes of play once the player is past the credits, and applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
-    noFainted: "No fainted Pokémon in the last sync",
+    actionsNote: "A revive or a gift reaches the game with its next upload's answer, or within five minutes of play once the player is past the credits, when it counts for the cup only once the player submits their PC again, and applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
+    noFainted: "No fainted Pokémon to revive",
     revive: "Revive",
     gift: "Gift",
     waiting: "Waiting",
     queued: "Queued",
     revived: (name: string) => `Revive ${name}`,
     outcome: { waiting: "Waiting for the game", applied: "Applied", unapplied: "Not applied" },
+    notInCup: "Not in their cup PC yet",
     actionNote: (by: string, at: string) => `${by} · ${at}`,
     closed: (at: string) => `closed ${at}`,
   },
@@ -112,14 +113,15 @@ const t = messages({
     livePc: "PC en directo",
     deaths: "Muertes",
     actions: "Acciones",
-    actionsNote: "Una reanimación o un regalo llega al juego con la respuesta a su próxima subida, o en cinco minutos de juego si el jugador ya pasó los créditos, y se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
-    noFainted: "No hay Pokémon caídos en la última sincronización",
+    actionsNote: "Una reanimación o un regalo llega al juego con la respuesta a su próxima subida, o en cinco minutos de juego si el jugador ya pasó los créditos, cuando solo cuenta para la copa si el jugador vuelve a enviar su PC, y se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
+    noFainted: "No hay Pokémon caídos que reanimar",
     revive: "Reanimar",
     gift: "Regalo",
     waiting: "En espera",
     queued: "En cola",
     revived: (name: string) => `Reanimar a ${name}`,
     outcome: { waiting: "Esperando al juego", applied: "Aplicada", unapplied: "No aplicada" },
+    notInCup: "Aún no está en su PC para la copa",
     actionNote: (by: string, at: string) => `${by} · ${at}`,
     closed: (at: string) => `cerrada el ${at}`,
   },
@@ -302,6 +304,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
                 {t.outcome[action.outcome ?? "waiting"]}
                 {action.reason ? ` · ${action.reason}` : ""}
               </span>
+              {loaded.cupPc && action.notInState && <span className="text-[0.8125rem] font-bold text-warning">{t.notInCup}</span>}
               <span className="text-xs font-bold text-muted-foreground">
                 {t.queued} {t.actionNote(action.by, setAt(action.at))}
                 {action.closedAt ? ` · ${t.closed(setAt(action.closedAt))}` : ""}

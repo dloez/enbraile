@@ -48,7 +48,6 @@ const t = messages({
     noSource: "No source",
     series: (n: number | string) => `Series ${n}`,
     theirs: (player: string, milestone: string) => `${player}'s ${milestone}`,
-    latestPc: "latest PC",
     snapshots: (n: number) => `${n} snapshots`,
     title: "Teams",
     picked: (n: number) => `${n} picked`,
@@ -100,7 +99,6 @@ const t = messages({
     noSource: "Sin fuente",
     series: (n: number | string) => `Serie ${n}`,
     theirs: (player: string, milestone: string) => `${milestone} de ${player}`,
-    latestPc: "último PC",
     snapshots: (n: number) => `${n} capturas`,
     title: "Equipos",
     picked: (n: number) => (n === 1 ? "1 elegido" : `${n} elegidos`),
@@ -163,13 +161,11 @@ function when(team: Pick<TeamRow, "league" | "lockedAt" | "updatedAt">): string 
   return t.changedOn(ago(team.updatedAt));
 }
 
-const placeOf = (source: TeamRow["sources"][number]) => (source.standIn ? t.latestPc : source.milestone);
-
 export function sourceLine(team: Pick<TeamRow, "owner" | "series" | "sources" | "anyPokemon">, whole = false): string {
   const from =
     team.sources.length > 2 && !whole
       ? [t.snapshots(team.sources.length)]
-      : team.sources.map((s) => (s.player.id === team.owner.id ? placeOf(s) : t.theirs(s.player.name, placeOf(s))));
+      : team.sources.map((s) => (s.player.id === team.owner.id ? s.milestone : t.theirs(s.player.name, s.milestone)));
   if (team.anyPokemon) from.push(t.any);
   if (team.series.length === 0) return from.join(" + ") || t.noSource;
   const series = t.series(team.series.join(", "));

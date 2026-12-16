@@ -40,6 +40,9 @@ const t = messages({
     pts: (n: number) => `${pointsText(n)} ${n === 1 ? "pt" : "pts"}`,
     finished: "Finished the story",
     playing: "Still playing",
+    submitted: "PC submitted",
+    notSubmitted: "PC not submitted",
+    submittedCount: (n: number, of: number) => `${n} of ${of} PCs submitted`,
     out: "Stays out",
     count: (n: number, ready: boolean) => (ready ? `${n} enter · first round` : n > CUP_MAX ? `${n} enter · ${CUP_MAX} at most` : `${n} enter · no bracket yet`),
     firstRound: "The cup's first round",
@@ -49,7 +52,7 @@ const t = messages({
     building: "Team building",
     buildingNote: (n: number) => `Each entrant builds one team of ${countWord(n, "en")} from their Tournament snapshot. When an admin starts the cup, every team locks as it stands and the matches open.`,
     scoredNote: (n: number, brought: number) =>
-      `Each entrant builds one team of ${countWord(n, "en")} for the whole cup from the PC they submitted from the game after the credits, or from their latest PC on the site while they have submitted none. They bring ${countWord(brought, "en")} to each game, with no bans. When an admin starts the cup, every team locks as it stands and the matches open.`,
+      `Each entrant builds one team of ${countWord(n, "en")} for the whole cup from the PC they submit from the game. The cup waits until every entrant has submitted theirs. They bring ${countWord(brought, "en")} to each game, with no bans. When an admin starts the cup, every team locks as it stands and the matches open.`,
     locked: "Locked",
     stillBuilding: "Building",
     lockedCount: (n: number, of: number) => `${n} of ${of} locked`,
@@ -87,6 +90,9 @@ const t = messages({
     pts: (n: number) => `${pointsText(n)} ${n === 1 ? "pt" : "pts"}`,
     finished: "Terminó la historia",
     playing: "Sigue jugando",
+    submitted: "PC enviado",
+    notSubmitted: "PC sin enviar",
+    submittedCount: (n: number, of: number) => `${n} de ${of} PC enviados`,
     out: "Se queda fuera",
     count: (n: number, ready: boolean) => (ready ? `Entran ${n} · primera ronda` : n > CUP_MAX ? `Entran ${n} · ${CUP_MAX} como máximo` : `Entran ${n} · aún sin cuadro`),
     firstRound: "Primera ronda de la copa",
@@ -96,7 +102,7 @@ const t = messages({
     building: "Creación de equipos",
     buildingNote: (n: number) => `Cada participante crea un equipo de ${countWord(n, "es")} con su instantánea de Torneo. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.`,
     scoredNote: (n: number, brought: number) =>
-      `Cada participante crea un equipo de ${countWord(n, "es")} para toda la copa con el PC que envió desde el juego tras los créditos o, mientras no envíe ninguno, con el último PC suyo que tenga la web. Lleva ${countWord(brought, "es")} a cada partida, sin vetos. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.`,
+      `Cada participante crea un equipo de ${countWord(n, "es")} para toda la copa con el PC que envía desde el juego. La copa espera a que todos lo hayan enviado. Lleva ${countWord(brought, "es")} a cada partida, sin vetos. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.`,
     locked: "Bloqueado",
     stillBuilding: "Creando",
     lockedCount: (n: number, of: number) => `${n} de ${of} bloqueados`,
@@ -133,6 +139,7 @@ function emptyCup(entrants: number): LeagueCup {
     brought: 0,
     state: "started",
     locked: [],
+    submitted: null,
     seeds: Array.from({ length: entrants }, (_, at) => `seed-${at + 1}`),
     slots: cupSlots(entrants).map((slot) => ({
       key: slot.key,
@@ -584,19 +591,20 @@ function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup
         <h2 id="cup-building" className="m-0 font-heading text-[1.875rem] font-normal">
           {t.building}
         </h2>
-        <span className="font-heading text-xl text-muted-foreground">{t.lockedCount(cup.locked.length, cup.seeds.length)}</span>
+        <span className="font-heading text-xl text-muted-foreground">{cup.submitted && cup.submitted.length < cup.seeds.length ? t.submittedCount(cup.submitted.length, cup.seeds.length) : t.lockedCount(cup.locked.length, cup.seeds.length)}</span>
       </div>
       <p className="m-0 text-sm text-muted-foreground">{league.scored ? t.scoredNote(cup.team, cup.brought) : t.buildingNote(cup.team)}</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {cup.seeds.map((player, at) => {
           const name = nameOf(player);
           const locked = cup.locked.includes(player);
+          const missing = cup.submitted !== null && !cup.submitted.includes(player);
           return (
             <li key={player} className="flex min-h-13 items-center gap-2.5 rounded-xl border-3 bg-box px-3">
               <span className="w-4 flex-none font-heading text-lg text-faint">{at + 1}</span>
               <PlayerBadge name={name} colour={playerColour(name)} size="cell" />
               <span className="min-w-0 flex-1 truncate font-heading text-[1.4375rem]">{name}</span>
-              <span className={cn("font-heading text-xl", locked ? "text-green" : "text-warning")}>{locked ? t.locked : t.stillBuilding}</span>
+              <span className={cn("font-heading text-xl", missing ? "text-coral" : locked ? "text-green" : "text-warning")}>{missing ? t.notSubmitted : locked ? t.locked : t.stillBuilding}</span>
             </li>
           );
         })}
@@ -665,7 +673,8 @@ function CupStart({ league, nameOf, onChange }: Named & { onChange: (league: Lea
             const on = !out.includes(row.player);
             const seed = entrants.indexOf(row.player) + 1;
             const done = league.finished?.includes(row.player) ?? false;
-            const status = on ? (done ? t.finished : t.playing) : t.out;
+            const [yes, no] = league.scored ? [t.submitted, t.notSubmitted] : [t.finished, t.playing];
+            const status = on ? (done ? yes : no) : t.out;
             const tone = on ? (done ? "text-green" : "text-muted-foreground") : "text-coral";
             return (
               <label

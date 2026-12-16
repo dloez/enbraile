@@ -9,7 +9,6 @@ import { messages } from "../../../shared/i18n";
 const t = messages({
   en: {
     source: (player: string, milestone: string) => `${player}'s PC · ${milestone}`,
-    latest: (player: string) => `${player}'s latest PC`,
     failed: "Something went wrong",
     loading: "Loading the snapshots",
     none: "No other snapshots",
@@ -18,7 +17,6 @@ const t = messages({
   },
   es: {
     source: (player: string, milestone: string) => `PC de ${player} · ${milestone}`,
-    latest: (player: string) => `Último PC de ${player}`,
     failed: "Algo ha fallado",
     loading: "Cargando las capturas",
     none: "No hay más capturas",
@@ -28,7 +26,7 @@ const t = messages({
 });
 
 export function sourceLabel(source: TeamSourceRow): string {
-  return source.standIn ? t.latest(source.player.name) : t.source(source.player.name, source.milestone);
+  return t.source(source.player.name, source.milestone);
 }
 
 function message(error: unknown): string {

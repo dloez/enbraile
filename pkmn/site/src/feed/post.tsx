@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -30,6 +30,7 @@ const t = messages({
     revivedVerb: (species: string) => `got ${species} back`,
     givenItem: (item: string) => `was given ${item}`,
     givenPokemon: (species: string) => `was given a ${species}`,
+    submittedPc: "submitted their PC for the cup",
     newCatch: "New catch",
     newCatches: (n: number) => `${n} new catches`,
     level: "Level",
@@ -78,6 +79,11 @@ const t = messages({
     gift: "The gift",
     sentTo: "Went to",
     toParty: "The party",
+    cupKick: "The cup",
+    cupReady: (name: string) => `${name} is ready for the cup`,
+    living: (n: number) => `${n} Pokémon`,
+    submission: "Submission",
+    nthSubmission: (n: number) => ordinalEn(n),
     alsoCaught: "Also caught",
     more: (n: number) => `+${n} more`,
     less: "Show less",
@@ -90,7 +96,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -102,6 +108,7 @@ const t = messages({
     revivedVerb: (species: string) => `recuperó a ${species}`,
     givenItem: (item: string) => `recibió ${item}`,
     givenPokemon: (species: string) => `recibió a ${species}`,
+    submittedPc: "envió su PC para la copa",
     newCatch: "Nueva captura",
     newCatches: (n: number) => `${n} capturas nuevas`,
     level: "Nivel",
@@ -150,6 +157,11 @@ const t = messages({
     gift: "El regalo",
     sentTo: "Va a",
     toParty: "El equipo",
+    cupKick: "La copa",
+    cupReady: (name: string) => `El PC de ${name} está listo para la copa`,
+    living: (n: number) => `${n} Pokémon`,
+    submission: "Envío",
+    nthSubmission: (n: number) => `${n}.º`,
     alsoCaught: "También capturó",
     more: (n: number) => `+${n} más`,
     less: "Ver menos",
@@ -174,6 +186,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   revive: { rim: "border-border", ink: "text-green", kick: "bg-green", scene: "day" },
   giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
+  cupPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
 };
 
 function sprite(species: string, shiny = false): string {
@@ -475,6 +488,26 @@ function Banner({ post }: { post: FeedPost }) {
         </Box>
       </>
     );
+  } else if (event.kind === "cupPc") {
+    visual = (
+      <span className="relative grid size-37.5 place-items-center sm:size-47.5">
+        <Pixel paths={KIND_ICON.cupPc} className="size-27.5 animate-feed-bob sm:size-35" />
+      </span>
+    );
+    kicker = t.cupKick;
+    title = t.cupReady(name);
+    boxes = (
+      <>
+        <Box label={t.inPc}>
+          <BoxText>{t.living(event.data.living)}</BoxText>
+        </Box>
+        {post.nth !== null && (
+          <Box label={t.submission}>
+            <BoxText>{t.nthSubmission(post.nth)}</BoxText>
+          </Box>
+        )}
+      </>
+    );
   } else {
     const d = event.data;
     const ball = Icons.getItem("Poke Ball");
@@ -671,6 +704,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "revive") return t.revivedVerb(event.data.species);
   if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
   if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
+  if (event.kind === "cupPc") return t.submittedPc;
   return t.blackedOut;
 }
 

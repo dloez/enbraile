@@ -131,6 +131,7 @@ export const leagueCup = z.object({
   brought: z.int(),
   state: cupState,
   locked: z.array(z.string()),
+  submitted: z.array(z.string()).nullable(),
   seeds: z.array(z.string()),
   slots: z.array(cupSlot),
   group: z.array(groupRow),
