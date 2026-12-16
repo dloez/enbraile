@@ -35,8 +35,10 @@ import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
 import { type GameSave, keepGameMilestone, type SubmittedFor, submitPc } from "./ingest.js";
 import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot } from "./schema.js";
+import { refreshCupTeams } from "./cup.js";
 import { milestonesOf } from "./series-data.js";
 import { heldOf } from "./settings.js";
+import { takenSnapshot } from "./snapshot-parts.js";
 
 const t = says({
   en: {
@@ -227,6 +229,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
         set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now), ...versions } : { lastEvent, syncedAt: new Date(now), ...versions },
       })
       .run();
+    if (newer) refreshCupTeams(tx, key.seriesId);
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
     return { last: lastEvent, refused, settings: current, actions, outdated: null, finished: false, rounds } satisfies SyncAnswer;
   });
@@ -281,7 +284,7 @@ sync.post("/:number/sync/milestone", async (c) => {
     .select({ id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(eq(save.seriesId, key.seriesId), eq(save.userId, key.userId), eq(snapshot.milestoneId, target.id)));
+    .where(and(eq(save.seriesId, key.seriesId), eq(save.userId, key.userId), eq(snapshot.milestoneId, target.id), takenSnapshot()));
   if (held) return c.json({ milestone: target.name, kept: false, finished: false } satisfies SyncMilestoneAnswer);
   const kept = await keepGameMilestone(await gameSaveOf(key, upload.data, stored.at), target.id);
   return c.json({ milestone: target.name, kept, finished: false } satisfies SyncMilestoneAnswer);

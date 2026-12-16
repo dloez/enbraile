@@ -11,7 +11,7 @@ import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { findRules, findShown, gameOf, seriesListed, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
-import { documentPart, listFields } from "./snapshot-parts.js";
+import { documentPart, listFields, takenSnapshot } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
 import { capsOf, heldOf, rewardItemsOf } from "./settings.js";
@@ -164,7 +164,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     .select({ milestoneId: milestone.id, milestone: milestone.name, snapshotId: snapshot.id })
     .from(milestone)
     .leftJoin(save, and(eq(save.seriesId, milestone.seriesId), eq(save.userId, playerId)))
-    .leftJoin(snapshot, and(eq(snapshot.saveId, save.id), eq(snapshot.milestoneId, milestone.id)))
+    .leftJoin(snapshot, and(eq(snapshot.saveId, save.id), eq(snapshot.milestoneId, milestone.id), takenSnapshot()))
     .where(eq(milestone.seriesId, row.id))
     .orderBy(asc(milestone.position));
   const taken = stored.map((m) => ({ milestone: m.milestone, snapshotId: m.snapshotId !== null && seen(row.id, playerId, m.milestoneId) ? m.snapshotId : null }));
@@ -210,7 +210,7 @@ seriesRoutes.get("/:number/search", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
     .innerJoin(user, eq(user.id, save.userId))
-    .where(eq(save.seriesId, row.id))
+    .where(and(eq(save.seriesId, row.id), takenSnapshot()))
     .orderBy(asc(folded(user.name)), asc(milestone.position));
   const seen = await savesSeenBy(reader, [row.id]);
   const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
@@ -261,7 +261,7 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, row.id), eq(save.userId, player.id)))
+    .where(and(eq(save.seriesId, row.id), eq(save.userId, player.id), takenSnapshot()))
     .orderBy(asc(milestone.position));
   const taken = stored.filter((s) => seen(row.id, player.id, s.milestoneId));
   const page: JourneyPage = {

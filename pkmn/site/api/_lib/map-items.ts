@@ -6,6 +6,7 @@ import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/m
 import { objectSize } from "./files.js";
 import { says } from "./i18n.js";
 import { game, milestone, playerState, save, seriesPlayer, snapshot, user } from "./schema.js";
+import { takenSnapshot } from "./snapshot-parts.js";
 import { findShown, liveSeen, savesSeenBy, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedFiles } from "./stored-zip.js";
 
@@ -220,7 +221,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer): Promise<MapTrainer[]>
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(eq(save.seriesId, row.id))
+    .where(and(eq(save.seriesId, row.id), takenSnapshot()))
     .orderBy(asc(milestone.position));
   const seen = await savesSeenBy(reader, [row.id]);
   return players.flatMap((player) => {

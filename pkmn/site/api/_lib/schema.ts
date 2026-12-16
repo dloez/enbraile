@@ -322,6 +322,7 @@ export const snapshot = sqliteTable(
     movedAt: stamp("moved_at"),
     uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
     takenAt: stamp("taken_at").notNull().default(now),
+    standIn: flag("stand_in").notNull().default(false),
   },
   (table) => [
     unique("snapshot_save_milestone_unique").on(table.saveId, table.milestoneId),

@@ -107,12 +107,13 @@ Every pocket goes in, TMs and HMs too. The PC's bag and the team builder use onl
 
 ## `fainted[]`
 
-Every key of a [`pokemon[]`](#pokemon) entry, read the same way, with two differences:
+Every key of a [`pokemon[]`](#pokemon) entry, read the same way, with these differences:
 
 | Key | Type | Holds |
 |-----|------|-------|
 | `species` | string or null | The species-form's Showdown ID; null when it has none, where `pokemon[]` leaves the Pokémon out |
 | `gameSpecies` | string | The species-form's game ID (`REMORAID`, `ROTOM_1`) |
+| `fight` | integer, optional | Only in a PC a Pokémon Z game sends: which of El Arma Definitiva's 8 fights it died in, 1 to 8; absent when it died anywhere else |
 
 A snapshot exported before 2026-10-27 holds only `species`, `gameSpecies`, `nickname`, `level` and `personalId`; the rest reads as absent, as in an old export's `pokemon[]` ([Old Exports](#old-exports)).
 

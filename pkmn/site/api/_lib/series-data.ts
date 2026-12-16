@@ -2,9 +2,10 @@ import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNul
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type TrainerLive } from "../../shared/series.js";
-import { epilogueOf } from "../../shared/save-upload.js";
+import { cupMilestoneOf, epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
-import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
+import { takenSnapshot } from "./snapshot-parts.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
@@ -225,7 +226,7 @@ export async function hiddenPairs(reader: Viewer, matchIds: readonly string[]): 
   );
 }
 
-export type SeenSave = (seriesId: string, owner: string, milestoneId: string) => boolean;
+export type SeenSave = (seriesId: string, owner: string, milestoneId: string | null) => boolean;
 
 export async function seriesSaves(ids: readonly string[]): Promise<Map<string, SeriesSaves>> {
   const marks = await db
@@ -233,12 +234,13 @@ export async function seriesSaves(ids: readonly string[]): Promise<Map<string, S
     .from(milestone)
     .where(inArray(milestone.seriesId, ids))
     .orderBy(asc(milestone.position));
+  const scored = new Set((await db.selectDistinct({ id: seriesSettings.seriesId }).from(seriesSettings).where(inArray(seriesSettings.seriesId, ids))).map((one) => one.id));
   const players = await db.select({ seriesId: seriesPlayer.seriesId, id: seriesPlayer.userId }).from(seriesPlayer).where(inArray(seriesPlayer.seriesId, ids));
   const taken = await db
     .select({ seriesId: save.seriesId, owner: save.userId, milestoneId: snapshot.milestoneId })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(inArray(save.seriesId, ids));
+    .where(and(inArray(save.seriesId, ids), takenSnapshot()));
   const rounds = await db
     .select({ id: leagueRound.id, seriesId: leagueRound.seriesId, milestoneId: leagueRound.milestoneId, mode: leagueRound.mode, bye: leagueRound.byeId })
     .from(leagueRound)
@@ -311,6 +313,7 @@ export async function seriesSaves(ids: readonly string[]): Promise<Map<string, S
               })),
           })),
         cup: savedCup(id),
+        cupMilestoneId: cupMilestoneOf(marks.filter((at) => at.seriesId === id), scored.has(id))?.id ?? null,
       },
     ]),
   );
@@ -326,7 +329,7 @@ export async function savesSeenBy(reader: Viewer, seriesIds: readonly string[]):
 
 export function liveSeen(seen: SeenSave, seriesId: string, owner: string, takenAt: readonly string[]): boolean {
   const latest = takenAt.at(-1);
-  return latest === undefined || seen(seriesId, owner, latest);
+  return (latest === undefined || seen(seriesId, owner, latest)) && seen(seriesId, owner, null);
 }
 
 export async function leaguesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<(seriesId: string) => boolean> {
@@ -395,7 +398,7 @@ export async function submittedPcs(seriesId: string): Promise<Map<string, Date> 
     .select({ userId: save.userId, takenAt: snapshot.takenAt })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, target.id)));
+    .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, target.id), takenSnapshot()));
   return new Map(rows.map((row) => [row.userId, row.takenAt]));
 }
 
@@ -435,7 +438,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(eq(save.seriesId, seriesId))
+    .where(and(eq(save.seriesId, seriesId), takenSnapshot()))
     .orderBy(asc(milestone.position));
   const seen = await savesSeenBy(reader, [seriesId]);
   const submitted = live ? await submittedPcs(seriesId) : null;
@@ -515,7 +518,7 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
   const running = await otherRunning(row);
   const [exam] = await db.select({ questions: count() }).from(examQuestion).where(eq(examQuestion.seriesId, row.id));
   const examQuestions = exam?.questions ?? 0;
-  const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(save.seriesId, row.id));
+  const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(and(eq(save.seriesId, row.id), takenSnapshot()));
   return {
     id: row.id,
     number: row.number,

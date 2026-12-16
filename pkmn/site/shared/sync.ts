@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { gameDex, gameEntry, gameForm } from "./game-dex.js";
 import { GAME_ITEM, gameItem } from "./items.js";
-import { GYMS, LEAGUE_FIGHTS, REWARD_COUNT_MAX } from "./series-settings.js";
+import { GYMS, REWARD_COUNT_MAX } from "./series-settings.js";
 import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
@@ -73,7 +73,7 @@ export const syncEvent = z.object({
 
 export const syncState = sheetSchema.extend({
   party: z.int().min(0).max(6),
-  fainted: z.array(faintedSchema.extend({ fight: z.int().min(1).max(LEAGUE_FIGHTS).optional() })),
+  fainted: z.array(faintedSchema),
   trainer: z.object({
     name: z.string().nullable(),
     id: z.int().nullable(),

@@ -1175,9 +1175,9 @@ async function main() {
   const seededFreeReplay = await seedTheFreeReplay();
   const seededTry = await seedTheTry();
   const seededFinished = await seedTheFinishedSeries();
-  const seededSettings = await seedTheSettings();
   const seededBuilds = await seedTheBuildSeries();
   const seededCup = await seedTheCup();
+  const seededSettings = await seedTheSettings();
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();

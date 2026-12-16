@@ -48,6 +48,7 @@ const t = messages({
     open: "Open team building",
     building: "Team building",
     buildingNote: "Each entrant builds one team of eight from their Tournament snapshot. When an admin starts the cup, every team locks as it stands and the matches open.",
+    scoredNote: "Each entrant builds one team for the whole cup from the PC they submitted from the game after the credits, or from their latest PC on the site while they have submitted none. When an admin starts the cup, every team locks as it stands and the matches open.",
     locked: "Locked",
     stillBuilding: "Building",
     lockedCount: (n: number, of: number) => `${n} of ${of} locked`,
@@ -93,6 +94,7 @@ const t = messages({
     open: "Abrir la creación de equipos",
     building: "Creación de equipos",
     buildingNote: "Cada participante crea un equipo de ocho con su instantánea de Torneo. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.",
+    scoredNote: "Cada participante crea un equipo para toda la copa con el PC que envió desde el juego tras los créditos o, mientras no envíe ninguno, con el último PC suyo que tenga la web. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.",
     locked: "Bloqueado",
     stillBuilding: "Creando",
     lockedCount: (n: number, of: number) => `${n} de ${of} bloqueados`,
@@ -580,7 +582,7 @@ function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup
         </h2>
         <span className="font-heading text-xl text-muted-foreground">{t.lockedCount(cup.locked.length, cup.seeds.length)}</span>
       </div>
-      <p className="m-0 text-sm text-muted-foreground">{t.buildingNote}</p>
+      <p className="m-0 text-sm text-muted-foreground">{league.scored ? t.scoredNote : t.buildingNote}</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {cup.seeds.map((player, at) => {
           const name = nameOf(player);

@@ -253,6 +253,13 @@
       "when": 1797393464328,
       "tag": "0035_admin-gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797397228121,
+      "tag": "0036_cup-stand-ins",
+      "breakpoints": true
     }
   ]
 }

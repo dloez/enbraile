@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { messages, type Messages } from "./i18n.js";
+import { LEAGUE_FIGHTS } from "./series-settings.js";
 
 const id = z.string().min(1);
 
@@ -117,6 +118,7 @@ export const faintedSchema = pokemonSchema.extend({
   species: id.nullable(),
   gameSpecies: id,
   personalId: z.int().nullable().catch(null),
+  fight: z.int().min(1).max(LEAGUE_FIGHTS).optional().catch(undefined),
 });
 
 const saveDetails = z.object({

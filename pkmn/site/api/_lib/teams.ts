@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { isStrong, LEAGUE_LEVEL, type LivingMon, lockNeeds, type StrongLimit } from "../../shared/league.js";
+import type { HeldSettings } from "../../shared/series-settings.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import {
   backedBy,
@@ -38,7 +39,8 @@ import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
-import { speciesList } from "./snapshot-parts.js";
+import { cupMilestone } from "./milestones.js";
+import { speciesList, takenSnapshot } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { startWhenReady } from "./showdown-ready.js";
@@ -64,7 +66,7 @@ const t = says({
     ownerLocks: "Only the team's owner locks it in",
     notLeague: "Only a league team is locked in",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots before locking in` : `Fill ${need} slots before locking in`),
-    tooStrong: (most: number, from: number, upTo: number) => `A round team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
+    tooStrong: (most: number, from: number, upTo: number) => `A round or cup team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
     ownerClones: "Only the team's owner or an admin clones it",
     drafting: "A game of this team's match without a result has bans or picks in",
     adminFixes: "An admin changes only the members of a locked league team, keeping its size",
@@ -90,7 +92,7 @@ const t = says({
     ownerLocks: "Solo el dueño del equipo puede bloquearlo",
     notLeague: "Solo se bloquea un equipo de liga",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos antes de bloquearlo` : `Llena ${need} huecos antes de bloquearlo`),
-    tooStrong: (most: number, from: number, upTo: number) => `Un equipo de ronda lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
+    tooStrong: (most: number, from: number, upTo: number) => `Un equipo de ronda o de copa lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
     ownerClones: "Solo el dueño del equipo o un administrador lo clona",
     drafting: "Una partida sin resultado del combate de este equipo ya tiene vetos o elecciones",
     adminFixes: "Un administrador solo cambia los miembros de un equipo de liga bloqueado, sin cambiar su tamaño",
@@ -134,6 +136,7 @@ const sourceColumns = {
   seriesNumber: series.number,
   seriesName: series.name,
   milestone: milestone.name,
+  standIn: snapshot.standIn,
 };
 
 function sourcesQuery() {
@@ -155,6 +158,7 @@ function sourceOf(row: SourceRow): TeamSourceRow {
     player: { id: row.playerId, name: row.playerName },
     series: { number: row.seriesNumber, name: row.seriesName },
     milestone: row.milestone,
+    standIn: row.standIn,
   };
 }
 
@@ -195,18 +199,23 @@ async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: 
   if (!held) return { battleLevel: row.battleLevel, strongLimit: null };
   return {
     battleLevel: row.battleLevel,
-    strongLimit: league.kind === "round" ? { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam } : null,
+    strongLimit: strongLimitOf(held),
   };
 }
 
-async function roundLimitOf(matchId: string): Promise<StrongLimit | null> {
-  const [row] = await db
-    .select({ seriesId: leagueRound.seriesId })
-    .from(leagueMatch)
-    .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .where(eq(leagueMatch.id, matchId));
-  const held = row ? await heldOf(row.seriesId) : null;
-  return held ? { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam } : null;
+export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
+  return held && { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam };
+}
+
+async function teamLimitOf(home: { matchId: string | null; cupId: string | null }): Promise<StrongLimit | null> {
+  const [row] = home.cupId
+    ? await db.select({ seriesId: cup.seriesId }).from(cup).where(eq(cup.id, home.cupId))
+    : await db
+        .select({ seriesId: leagueRound.seriesId })
+        .from(leagueMatch)
+        .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+        .where(eq(leagueMatch.id, home.matchId ?? ""));
+  return row ? strongLimitOf(await heldOf(row.seriesId)) : null;
 }
 
 async function strongIn(slots: TeamSlots, limit: StrongLimit): Promise<number> {
@@ -338,6 +347,22 @@ export function teamsOn(tx: Reader, snapshotId: string): (RestingTeam & { matchI
     .all();
 }
 
+export function standInAt(tx: Reader, saveId: string, milestoneId: string): Sheeted | undefined {
+  return tx
+    .select({ id: snapshot.id, data: snapshot.data })
+    .from(snapshot)
+    .where(and(eq(snapshot.saveId, saveId), eq(snapshot.milestoneId, milestoneId), eq(snapshot.standIn, true)))
+    .get();
+}
+
+export function takeStandIn(tx: Tx, saveId: string, milestoneId: string): { from: Sheeted; resting: RestingTeam[] } | null {
+  const from = standInAt(tx, saveId, milestoneId);
+  if (!from) return null;
+  const resting = teamsOn(tx, from.id);
+  tx.delete(snapshot).where(eq(snapshot.id, from.id)).run();
+  return { from, resting };
+}
+
 const movesOf = (mon: SnapshotMon) => [...(mon.moves?.current ?? []), ...(mon.moves?.relearner ?? []), ...(mon.moves?.tms ?? [])];
 
 const abilitiesOf = (mon: SnapshotMon) => [...(mon.abilities?.base ?? []), ...(mon.abilities?.hidden ?? []), ...(mon.ability ? [mon.ability] : [])];
@@ -379,20 +404,14 @@ export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted
       .where(eq(team.id, one.id))
       .run();
     tx.delete(teamSource).where(and(eq(teamSource.teamId, one.id), eq(teamSource.snapshotId, from.id))).run();
-    tx.insert(teamSource).values({ teamId: one.id, snapshotId: to.id, position: one.position }).run();
+    tx.insert(teamSource).values({ teamId: one.id, snapshotId: to.id, position: one.position }).onConflictDoNothing().run();
   }
 }
 
 export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): void {
   const sheet = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, snapshotId)).get();
   if (!sheet) return;
-  const tournament = tx
-    .select({ id: milestone.id })
-    .from(milestone)
-    .where(and(eq(milestone.seriesId, seriesId), eq(milestone.mark, "tournament")))
-    .orderBy(desc(milestone.position))
-    .limit(1)
-    .get();
+  const cupAt = cupMilestone(tx, seriesId);
   const resting = tx
     .select({ matchId: leagueMatch.id, round: leagueRound.milestoneId })
     .from(teamSource)
@@ -401,9 +420,9 @@ export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: 
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .where(and(eq(teamSource.snapshotId, snapshotId), isNull(leagueMatch.gamesA)))
     .all();
-  const matchIds = [...new Set(resting.filter((row) => movedTo === null || (row.round ?? tournament?.id) !== movedTo).map((row) => row.matchId))].sort();
+  const matchIds = [...new Set(resting.filter((row) => movedTo === null || (row.round ?? cupAt?.id) !== movedTo).map((row) => row.matchId))].sort();
   const restingCup =
-    movedTo !== null && movedTo === tournament?.id
+    movedTo !== null && movedTo === cupAt?.id
       ? []
       : tx
           .select({ id: team.id })
@@ -462,7 +481,7 @@ async function latestSnapshot(userId: string): Promise<string | undefined> {
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.userId, userId), mainRunning()))
+    .where(and(eq(save.userId, userId), mainRunning(), takenSnapshot()))
     .orderBy(desc(milestone.position))
     .limit(1);
   return row?.id;
@@ -515,13 +534,14 @@ teams.get("/snapshots", async (c) => {
       seriesNumber: series.number,
       seriesName: series.name,
       milestone: milestone.name,
+      standIn: snapshot.standIn,
     })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(user, eq(user.id, save.userId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(seriesShown(reader))
+    .where(and(seriesShown(reader), takenSnapshot()))
     .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
   const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
   const list: TeamSourceRow[] = rows.filter((row) => seen(row.seriesId, row.playerId, row.milestoneId)).map(sourceOf);
@@ -966,8 +986,8 @@ teams.post("/:id/lock", async (c) => {
   if (!held) return c.json({ error: t(c).ownerLocks }, 403);
   if (!held.league) return c.json({ error: t(c).notLeague }, 400);
   if (held.lockedAt) return c.json({ error: t(c).locked }, 409);
-  const strong = held.matchId ? await roundLimitOf(held.matchId) : null;
-  const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId ? null : await livingOn(id), strong);
+  const strong = await teamLimitOf(held);
+  const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId && !strong ? null : await livingOn(id), strong);
   if (held.slots.filter((member) => member !== null).length < need) return c.json({ error: t(c).fillFirst(need, held.slots.length) }, 400);
   if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);
   const [done] = await db

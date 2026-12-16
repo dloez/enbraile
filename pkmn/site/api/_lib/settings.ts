@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { type AdminSettings, changedKeys, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
-import { db, write } from "./db.js";
+import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
 import type { GameItem, SeriesItems } from "../../shared/items.js";
@@ -26,12 +26,17 @@ const t = says({
 });
 
 export async function heldOf(seriesId: string): Promise<HeldSettings | null> {
-  const [row] = await db
+  return heldIn(db, seriesId);
+}
+
+export function heldIn(tx: Reader, seriesId: string): HeldSettings | null {
+  const row = tx
     .select({ version: seriesSettings.version, settings: seriesSettings.settings })
     .from(seriesSettings)
     .where(eq(seriesSettings.seriesId, seriesId))
     .orderBy(desc(seriesSettings.version))
-    .limit(1);
+    .limit(1)
+    .get();
   return row ? { version: row.version, settings: orderedSettings(row.settings) } : null;
 }
 

@@ -114,6 +114,7 @@ const t = messages({
     fixTitle: "An admin's change to its members while it stays locked",
     fixing: "Your changes to its members fix it in place; it stays locked",
     moved: "The team now uses the new PC you submitted",
+    movedLatest: "The team now uses your latest PC",
     dropped: (names: string) => `Out of the team, no longer alive in it: ${names}`,
     leftOut: (set: string) => `Left out of ${set}`,
   },
@@ -183,6 +184,7 @@ const t = messages({
     fixTitle: "Un cambio de un administrador en sus miembros sin desbloquearlo",
     fixing: "Tus cambios en sus miembros lo corrigen tal cual; sigue bloqueado",
     moved: "El equipo usa ahora el nuevo PC que enviaste",
+    movedLatest: "El equipo usa ahora tu último PC",
     dropped: (names: string) => `Fuera del equipo, ya no siguen vivos en él: ${names}`,
     leftOut: (set: string) => `Se queda fuera de ${set}`,
   },
@@ -800,7 +802,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
       )}
       {page.mine && page.dropped.length > 0 && (
         <div role="status" className="flex flex-col gap-0.5 rounded-xl border-2 border-warning bg-warning-soft px-3.5 py-2 text-sm text-warning-ink">
-          <span className="font-heading text-lg">{t.moved}</span>
+          <span className="font-heading text-lg">{page.sources.some((source) => source.standIn) ? t.movedLatest : t.moved}</span>
           <span>{t.dropped(page.dropped.map((one) => one.nickname ?? describeMember(one.species, one.species).name).join(", "))}</span>
         </div>
       )}

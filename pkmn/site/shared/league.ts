@@ -110,6 +110,7 @@ export type SeriesSaves = {
   taken: ReadonlyMap<string, readonly string[]>;
   rounds: readonly SavedRound[];
   cup: SavedCup | null;
+  cupMilestoneId: string | null;
 };
 
 function reach(reader: string, saves: SeriesSaves): { rounds: Map<string, number>; league: number; upTo: number } {
@@ -142,19 +143,21 @@ function roundHolds(reader: string, round: SavedRound, submittedId: string | und
   };
 }
 
-function cupHolds(saves: SeriesSaves, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string) => boolean) | undefined {
+function cupHolds(saves: SeriesSaves, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string | null) => boolean) | undefined {
   if (saves.cup?.mode !== "closed") return undefined;
-  const from = saves.milestones.findLastIndex((at) => at.mark === "tournament");
+  const from = saves.milestones.findIndex((at) => at.id === saves.cupMilestoneId);
   const running = cupRunning(saves.cup.seeds, saves.cup.played);
   if (from < 0 || running.size === 0) return undefined;
-  return (owner, milestoneId) => running.has(owner) && (order.get(milestoneId) ?? -1) >= from;
+  return (owner, milestoneId) => running.has(owner) && (milestoneId === null || (order.get(milestoneId) ?? -1) >= from);
 }
 
-export function savesSeen(reader: string, saves: SeriesSaves): (owner: string, milestoneId: string) => boolean {
+export function savesSeen(reader: string, saves: SeriesSaves): (owner: string, milestoneId: string | null) => boolean {
   const { rounds, upTo } = reach(reader, saves);
   const order = new Map(saves.milestones.map((at, index) => [at.id, index]));
-  const holds = [...saves.rounds.map((round) => roundHolds(reader, round, saves.milestones.find((at) => at.roundGymId === round.milestoneId)?.id, order)), cupHolds(saves, order)].filter((held) => held !== undefined);
-  return (owner, milestoneId) => owner === reader || (!holds.some((held) => held(owner, milestoneId)) && (rounds.get(milestoneId) ?? 0) <= upTo);
+  const inCup = cupHolds(saves, order);
+  const holds = [...saves.rounds.map((round) => roundHolds(reader, round, saves.milestones.find((at) => at.roundGymId === round.milestoneId)?.id, order)), inCup].filter((held) => held !== undefined);
+  return (owner, milestoneId) =>
+    owner === reader || (milestoneId === null ? !inCup?.(owner, null) : !holds.some((held) => held(owner, milestoneId)) && (rounds.get(milestoneId) ?? 0) <= upTo);
 }
 
 export function leagueSeen(reader: string, saves: SeriesSaves): boolean {
@@ -539,7 +542,7 @@ export function isStrong(total: number | null, limit: StrongLimit): boolean {
 }
 
 export function lockNeeds(kind: "round" | "cup", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
-  if (kind === "cup" || living === null) return size;
+  if (living === null || (kind === "cup" && !strong)) return size;
   const usable = living.filter((mon) => fieldable(mon.tags));
   const over = strong ? Math.max(0, usable.filter((mon) => isStrong(mon.total, strong)).length - strong.most) : 0;
   return Math.max(1, Math.min(size, usable.length - over));

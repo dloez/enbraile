@@ -1,7 +1,8 @@
 import { and, asc, eq, isNotNull, isNull, notExists } from "drizzle-orm";
 import { type MilestoneMark, roundPcName } from "../../shared/series.js";
 import type { Reader, Tx } from "./db.js";
-import { milestone, snapshot } from "./schema.js";
+import { cupMilestoneOf } from "../../shared/save-upload.js";
+import { milestone, seriesSettings, snapshot } from "./schema.js";
 
 export type ListedMilestone = { id: string; name: string; mark: MilestoneMark };
 
@@ -14,6 +15,14 @@ export function listedMilestones(tx: Reader, seriesId: string): ListedMilestone[
     .where(and(eq(milestone.seriesId, seriesId), isNull(milestone.roundGymId)))
     .orderBy(asc(milestone.position))
     .all();
+}
+
+export type CupMilestone = { id: string; name: string; scored: boolean };
+
+export function cupMilestone(tx: Reader, seriesId: string): CupMilestone | null {
+  const scored = tx.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, seriesId)).limit(1).get() !== undefined;
+  const found = cupMilestoneOf(listedMilestones(tx, seriesId), scored);
+  return found ? { id: found.id, name: found.name, scored } : null;
 }
 
 export function roundPcMilestones(tx: Reader, seriesId: string): RoundPcMilestone[] {

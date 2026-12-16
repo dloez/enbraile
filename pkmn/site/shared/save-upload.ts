@@ -61,6 +61,10 @@ export function epilogueOf<M extends { mark: MilestoneMark }>(milestones: readon
   return door === -1 ? undefined : milestones[door + 1];
 }
 
+export function cupMilestoneOf<M extends { mark: MilestoneMark }>(milestones: readonly M[], scored: boolean): M | undefined {
+  return (scored ? epilogueOf(milestones) : undefined) ?? milestones.findLast((m) => m.mark === "tournament");
+}
+
 export function suggestMilestone(
   milestones: readonly { name: string; mark: MilestoneMark }[],
   progress: { badges: number | null; hallOfFame: number | null },
