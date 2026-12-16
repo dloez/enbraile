@@ -302,6 +302,13 @@
       "when": 1797462239133,
       "tag": "0042_team-changes",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797464801649,
+      "tag": "0043_level-cap-rule",
+      "breakpoints": true
     }
   ]
 }

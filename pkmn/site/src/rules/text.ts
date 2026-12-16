@@ -140,6 +140,7 @@ export const t = messages({
     },
     levels: {
       rule: "Each gym has a level cap. On reaching it, a Pokémon gains no more experience and can't go up a level, even with a Rare Candy, until you win the badge.",
+      official: "The caps are the game's own.",
       leader: "Each cap is the highest level of that gym's leader.",
       after: (gyms: number) => `After gym ${gyms} there is no cap.`,
       menu: (gyms: number) => `The game's menu shows your current cap, as «Nivel Máx.». After gym ${gyms} it shows 100.`,
@@ -477,6 +478,7 @@ export const t = messages({
     },
     levels: {
       rule: "Cada gimnasio tiene un nivel máximo. Al llegar a él, un Pokémon no gana más experiencia ni sube de nivel, ni siquiera con un Caramelo Raro, hasta que consigas la medalla.",
+      official: "Los límites son los del propio juego.",
       leader: "Cada límite es el nivel más alto del líder de ese gimnasio.",
       after: (gyms: number) => `Tras el gimnasio ${gyms} no hay límite.`,
       menu: (gyms: number) => `El menú del juego te enseña tu límite actual, en «Nivel Máx.». Tras el gimnasio ${gyms} marca 100.`,

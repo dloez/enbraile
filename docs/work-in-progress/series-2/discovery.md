@@ -113,7 +113,7 @@ Scoped with the owner on 2026-12-11; each item is the owner's answer unless mark
 **Mode and difficulty**
 - **Normal difficulty, forced at new game, with no menu.** Heroico's no-healing-items-in-battle contradicts the rules, and the locke is hard enough.
 - **Z's own Nuzlocke mode stays off; the package enforces series 2's Nuzlocke itself, by blocking, as Añil's mod did:** a fainted Pokémon is never revived or healed back (no revive items in the item pool or shops, no in-battle revives), a second catch on a map is refused unless the gift, shiny or duplicate clause frees it, nicknames are forced, the battle style is Set. A blackout costs points and the run goes on; only a total wipe puts the player out ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)).
-- **A hard level cap per gym:** at the cap a Pokémon gains no experience and no Rare Candy raises its level (since 2026-12-15 one evolves it if it can evolve). Each gym's default is its leader's highest level in Z's data; every value is a setting. Trainers above the cap keep their levels.
+- **A hard level cap per gym:** at the cap a Pokémon gains no experience and no Rare Candy raises its level (since 2026-12-15 one evolves it if it can evolve). Each gym's default is the game's own cap (since 2026-12-17; until then its leader's highest level in Z's data); every value is a setting. Trainers above the cap keep their levels.
 
 **Randomizer**
 - **Z's own randomizer, patched, rather than a new one** (Claude's proposal, accepted): its per-save random abilities and level-up moves per species, random TMs and item balls, and random starters stay ([Randomizer](../../pkmn/games/z/reference/randomizer.md)).

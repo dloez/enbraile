@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { GAME_ITEM } from "./items.js";
+import { GAME_ITEM, gameItem } from "./items.js";
 import { messages, type Messages } from "./i18n.js";
 
 export const SETTING_APPLIES = ["live", "newGame"] as const;
@@ -81,6 +81,10 @@ export const LEARNABLE_MOVES = ["any", "cap"] as const;
 
 export type LearnableMoves = (typeof LEARNABLE_MOVES)[number];
 
+export const LEVEL_CAP_RULES = ["official", "leader", "custom"] as const;
+
+export type LevelCapRule = (typeof LEVEL_CAP_RULES)[number];
+
 export const SETTING_META = {
   deathThreshold: { group: "nuzlocke", applies: "live", ...count(999) },
   noCapturesAfterCredits: { group: "nuzlocke", applies: "live", ...check },
@@ -88,6 +92,7 @@ export const SETTING_META = {
   catchMax: { group: "randomizer", applies: "live", ...count(800) },
   strongFrom: { group: "randomizer", applies: "live", ...count(800) },
   strongPerTeam: { group: "randomizer", applies: "live", ...count(6) },
+  levelCapRule: { group: "levelCaps", applies: "live", kind: "choice", options: LEVEL_CAP_RULES },
   levelCaps: { group: "levelCaps", applies: "live", kind: "caps", max: 100 },
   learnableMoves: { group: "levelCaps", applies: "live", kind: "choice", options: LEARNABLE_MOVES },
   wildShinyBase: { group: "shinies", applies: "live", ...odds },
@@ -202,16 +207,29 @@ export const seriesSettings = z
   .object(Object.fromEntries(SETTING_KEYS.map((key) => [key, schemaOf(SETTING_META[key])])))
   .refine((s) => (s.wildShinyBase as number) <= (s.wildShinyMax as number) && (s.eggShinyBase as number) <= (s.eggShinyMax as number))
   .refine((s) => (s.strongFrom as number) <= (s.catchMax as number))
+  .refine((s) => s.levelCapRule !== "custom" || (s.levelCaps as (number | null)[]).every((cap) => cap !== null))
   .refine((s) => windowsUnderCap(s.windows as BstWindow[], s.catchMax as number)) as unknown as z.ZodType<SeriesSettings>;
 
 export function windowsUnderCap(windows: BstWindow[], catchMax: number): boolean {
   return !windows.some((window) => window.min > catchMax);
 }
 
-export const LEADER_LEVELS = [15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90] as const;
+const gymLevels = z.array(z.int().min(1)).length(GYMS);
 
-export function followsLeaders(caps: (number | null)[]): boolean {
-  return caps.every((cap) => cap === null);
+export const gameLevels = z.object({ official: gymLevels, leader: gymLevels });
+
+export type GameLevels = z.infer<typeof gameLevels>;
+
+export const seriesItems = z.object({ game: z.string().nullable(), items: z.array(gameItem), levels: gameLevels.nullable() });
+
+export type SeriesItems = z.infer<typeof seriesItems>;
+
+export const levelsInForce = z.array(z.int().min(1).nullable());
+
+export type LevelCapSettings = Pick<SeriesSettings, "levelCapRule" | "levelCaps">;
+
+export function capsInForce({ levelCapRule, levelCaps }: LevelCapSettings, levels: GameLevels | null): (number | null)[] {
+  return levelCapRule === "custom" ? levelCaps : (levels?.[levelCapRule] ?? Array.from({ length: GYMS }, () => null));
 }
 
 export const levelCap = z.object({ gym: z.int().min(1).max(GYMS), level: z.int().min(1) });
@@ -220,9 +238,9 @@ export type LevelCap = z.infer<typeof levelCap>;
 
 export function levelCapOf(caps: readonly (number | null)[], badges: readonly boolean[]): LevelCap | null {
   const won = badges.filter(Boolean).length;
-  if (badges.length === 0 || won >= caps.length) return null;
-  const level = caps[won] ?? LEADER_LEVELS[won];
-  return level === undefined ? null : { gym: won + 1, level };
+  if (badges.length === 0) return null;
+  const level = caps[won] ?? null;
+  return level === null ? null : { gym: won + 1, level };
 }
 
 export const DEFAULT_SETTINGS: SeriesSettings = {
@@ -240,7 +258,8 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   catchMax: 600,
   strongFrom: 570,
   strongPerTeam: 2,
-  levelCaps: Array.from({ length: 12 }, () => null),
+  levelCapRule: "official",
+  levelCaps: Array.from({ length: GYMS }, () => null),
   learnableMoves: "cap",
   wildShinyBase: 164,
   wildShinyRiseOn: true,
@@ -364,7 +383,7 @@ export function fightTotals(points: readonly number[]): number[] {
 export type SettingText = {
   groups: Record<SettingGroup, string>;
   labels: Record<SettingKey, string>;
-  options: Record<(typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number] | LearnableMoves, string>;
+  options: Record<(typeof MART_BANS)[number] | (typeof CRAFTING_BANS)[number] | LearnableMoves | LevelCapRule, string>;
   draws: Record<RewardDraw, string>;
   drawsShort: Record<RewardDraw, string>;
   gyms: (from: number, until: number) => string;
@@ -396,7 +415,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       catchMax: "Highest base stat total",
       strongFrom: "Strong from",
       strongPerTeam: "Strong Pokémon per team",
-      levelCaps: "Cap per gym",
+      levelCapRule: "Level caps",
+      levelCaps: "Custom cap per gym",
       learnableMoves: "Level-up moves",
       wildShinyBase: "Wild base",
       wildShinyRiseOn: "Wild odds rise",
@@ -440,6 +460,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
     options: {
       any: "Any level",
       cap: "Up to the gym's cap",
+      official: "The game's official caps",
+      leader: "The leader's highest level",
+      custom: "Custom",
       healing: "Healing items",
       battleItems: "Battle items",
       vitamins: "Vitamins",
@@ -478,7 +501,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       catchMax: "Total de estadísticas base máximo",
       strongFrom: "Fuerte desde",
       strongPerTeam: "Pokémon fuertes por equipo",
-      levelCaps: "Límite por gimnasio",
+      levelCapRule: "Límites de nivel",
+      levelCaps: "Límite propio por gimnasio",
       learnableMoves: "Movimientos por nivel",
       wildShinyBase: "Base salvaje",
       wildShinyRiseOn: "Suben las probabilidades salvajes",
@@ -522,6 +546,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
     options: {
       any: "Cualquier nivel",
       cap: "Hasta el límite del gimnasio",
+      official: "Los oficiales del juego",
+      leader: "El nivel más alto del líder",
+      custom: "Personalizados",
       healing: "Objetos de curación",
       battleItems: "Objetos de combate",
       vitamins: "Vitaminas",

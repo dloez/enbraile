@@ -57,10 +57,6 @@ export function gameItemSearch(entry: GameItem): string {
   return [gameItemLabel(entry, "es"), gameItemLabel(entry, "en"), entry.item, entry.move ?? ""].join(" ");
 }
 
-export const seriesItems = z.object({ game: z.string().nullable(), items: z.array(gameItem) });
-
-export type SeriesItems = z.infer<typeof seriesItems>;
-
 export type FightItem = { item: string; game: string; pocket: number; quantity: number };
 
 export function fightItems(items: readonly SheetItem[], pockets: readonly number[]): FightItem[] {

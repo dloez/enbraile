@@ -14,7 +14,7 @@ import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, pl
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
-import { capsOf, heldOf, rewardItemsOf } from "./settings.js";
+import { capsOf, heldOf, levelCapsOf, rewardItemsOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
@@ -112,6 +112,7 @@ seriesRoutes.get("/:number/rules", async (c) => {
     rulesEs: row.rulesEs,
     settings: held,
     rewardItems: rewardItemsOf(chosen?.items, held),
+    levelCaps: levelCapsOf(chosen?.levels, held),
     milestones: await milestonesOf(row.id),
     showdown: row.showdown,
     battleLevel: row.battleLevel,

@@ -205,7 +205,7 @@ function Wrong({ exam, given, result }: { exam: Exam; given: Record<string, stri
       })}
       {rule && "card" in rule && result.settings && (
         <OnlyCard.Provider value={rule.card}>
-          <Enforced settings={result.settings.settings} rewardItems={result.rewardItems} />
+          <Enforced settings={result.settings.settings} rewardItems={result.rewardItems} levelCaps={result.levelCaps} />
         </OnlyCard.Provider>
       )}
       {rule && "text" in rule && (

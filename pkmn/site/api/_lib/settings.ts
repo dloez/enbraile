@@ -1,12 +1,12 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { type AdminSettings, changedKeys, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
+import { type AdminSettings, capsInForce, changedKeys, type GameLevels, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
-import type { GameItem, SeriesItems } from "../../shared/items.js";
+import type { GameItem } from "../../shared/items.js";
 import { game, series, seriesSettings, user } from "./schema.js";
 import { findShown, viewer } from "./series-data.js";
 
@@ -44,7 +44,9 @@ export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: s
   const caps = new Map<string, (number | null)[]>();
   for (const id of new Set(seriesIds)) {
     const held = await heldOf(id);
-    if (held && held.settings.learnableMoves === "cap") caps.set(id, held.settings.levelCaps);
+    if (held?.settings.learnableMoves !== "cap") continue;
+    const [chosen] = await db.select({ levels: game.levels }).from(series).innerJoin(game, eq(game.id, series.gameId)).where(eq(series.id, id));
+    caps.set(id, capsInForce(held.settings, chosen?.levels ?? null));
   }
   return (seriesId, badges) => {
     const held = caps.get(seriesId);
@@ -109,8 +111,8 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
 adminSettingsRoutes.get("/:id/items", async (c) => {
   const [row] = await db.select({ gameId: series.gameId }).from(series).where(eq(series.id, c.req.param("id")));
   if (!row) return c.json({ error: t(c).noSeries }, 404);
-  const [chosen] = row.gameId ? await db.select({ items: game.items }).from(game).where(eq(game.id, row.gameId)) : [];
-  const view: SeriesItems = { game: row.gameId, items: chosen?.items ?? [] };
+  const [chosen] = row.gameId ? await db.select({ items: game.items, levels: game.levels }).from(game).where(eq(game.id, row.gameId)) : [];
+  const view: SeriesItems = { game: row.gameId, items: chosen?.items ?? [], levels: chosen?.levels ?? null };
   return c.json(view);
 });
 
@@ -118,6 +120,10 @@ export function rewardItemsOf(items: GameItem[] | null | undefined, held: HeldSe
   const bundles = held ? [...held.settings.gymRewards.map((reward) => reward.parts), ...held.settings.leagueRewards] : [];
   const wanted = new Set(bundles.flat().flatMap((part) => ("item" in part ? [part.item] : [])));
   return Object.fromEntries((items ?? []).filter((entry) => wanted.has(entry.item)).map((entry) => [entry.item, entry]));
+}
+
+export function levelCapsOf(levels: GameLevels | null | undefined, held: HeldSettings | null): (number | null)[] {
+  return held ? capsInForce(held.settings, levels ?? null) : [];
 }
 
 export const settingsRoutes = new Hono();

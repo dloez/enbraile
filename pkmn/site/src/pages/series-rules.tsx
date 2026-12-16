@@ -72,7 +72,7 @@ export function SeriesRulesPage() {
               ))}
             </nav>
             <OnlyCard value={whole ? null : CARD_IDS[0]}>
-              <Enforced settings={page.settings.settings} rewardItems={page.rewardItems} />
+              <Enforced settings={page.settings.settings} rewardItems={page.rewardItems} levelCaps={page.levelCaps} />
             </OnlyCard>
           </section>
         )}

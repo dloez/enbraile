@@ -9,7 +9,7 @@ import { db, folded, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { examQuestion, series, seriesPlayer, user } from "./schema.js";
 import { findListed, type FullSeriesRow, gameOf, gatesOwed, type Viewer, viewer } from "./series-data.js";
-import { heldOf, rewardItemsOf } from "./settings.js";
+import { heldOf, levelCapsOf, rewardItemsOf } from "./settings.js";
 
 const t = says({
   en: {
@@ -121,7 +121,7 @@ async function resultOf(seriesId: string, questions: (typeof examQuestion.$infer
   }
   const cards = wrong.some((group) => group.rule && "card" in group.rule);
   const chosen = cards && row ? await gameOf(row) : undefined;
-  return { passed: questions.length === 0, wrong, settings: cards ? held : null, rewardItems: cards ? rewardItemsOf(chosen?.items, held) : {} };
+  return { passed: questions.length === 0, wrong, settings: cards ? held : null, rewardItems: cards ? rewardItemsOf(chosen?.items, held) : {}, levelCaps: cards ? levelCapsOf(chosen?.levels, held) : [] };
 }
 
 export const adminExams = new Hono();

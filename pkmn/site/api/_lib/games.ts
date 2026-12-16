@@ -31,6 +31,7 @@ import {
   startUpload,
 } from "./files.js";
 import { refreshGameDex } from "./game-dex.js";
+import { refreshGameLevels } from "./game-levels.js";
 import { refreshItemIcons } from "./item-icons.js";
 import { refreshItemMaps } from "./map-items.js";
 import { game } from "./schema.js";
@@ -266,6 +267,7 @@ games.post("/:id/file", async (c) => {
   const itemIcons = await refreshItemIcons(row.id, done.key, row.itemIcons).catch(() => row.itemIcons);
   const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
   await refreshGameDex(row.id, done.key).catch(() => undefined);
+  await refreshGameLevels(row.id, done.key);
   return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
 });
 
@@ -275,6 +277,7 @@ games.post("/:id/item-maps", async (c) => {
   if (!row.fileKey || !row.baseBuild) return c.json({ error: t(c).noBaseBuild }, 400);
   const itemIcons = await refreshItemIcons(row.id, row.fileKey, row.itemIcons).catch(() => row.itemIcons);
   await refreshGameDex(row.id, row.fileKey).catch(() => undefined);
+  await refreshGameLevels(row.id, row.fileKey);
   const itemMaps = await refreshItemMaps(row.id, row.fileKey, row.baseBuild);
   if (!itemMaps) return c.json({ error: t(c).noMaps }, 502);
   return c.json(view({ ...row, itemIcons, itemMaps }));

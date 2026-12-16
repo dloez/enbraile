@@ -4,7 +4,7 @@ import { gameItem } from "./items.js";
 import { seriesBanner } from "./series.js";
 import { CARD_IDS, type CardId, cardAnchor, rulesIn } from "./series-rules.js";
 import { sectionsOf, sectionText } from "./headings.js";
-import { heldSettings } from "./series-settings.js";
+import { heldSettings, levelsInForce } from "./series-settings.js";
 
 export const MIN_ANSWERS = 2;
 
@@ -64,6 +64,7 @@ export const examResult = z.object({
   wrong: z.array(z.object({ rule: examRule.nullable(), questions: z.array(z.object({ id: z.string(), why: said(1000) })) })),
   settings: heldSettings.nullable(),
   rewardItems: z.record(z.string(), gameItem),
+  levelCaps: levelsInForce,
 });
 
 export type ExamResult = z.infer<typeof examResult>;

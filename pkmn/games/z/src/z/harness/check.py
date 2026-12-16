@@ -1596,7 +1596,7 @@ LEVEL_CAPS_MOST = 100
 LEVEL_CAPS_SPECIES = "BIDOOF"
 LEVEL_CAPS_EVOLVES = ("CATERPIE", "METAPOD")
 LEVEL_CAPS_NO_EVOLUTION = "TAUROS"
-LEVEL_CAPS_TOO_YOUNG = "BULBASAUR"
+LEVEL_CAPS_TOO_YOUNG = "RATTATA"
 LEVEL_CAPS_FRIENDLY = ("CHANSEY", "BLISSEY")
 LEVEL_CAPS_HIGH = 70
 LEVEL_CAPS_CANDY_LINE = re.compile(r"package rare candy (?:at|refused at) the cap \d+: .*$")
@@ -2072,6 +2072,7 @@ own_kept = lambda { [own_slots.call, own_bag.call, $PokemonGlobal.daycare, $Poke
 """
 
 LEADER_LEVELS = (15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90)
+OFFICIAL_LEVELS = (17, 27, 36, 42, 50, 56, 70, 75, 80, 85, 94, 94)
 
 
 def eval_json(session: Session, source: str) -> Any:
@@ -17779,6 +17780,7 @@ make = lambda do |species, level|
 end
 settings = ZPackage.settings
 caps_before = settings["levelCaps"].dup
+rule_before = settings["levelCapRule"]
 badges_before = $Trainer.badges.dup
 daycare_before = $PokemonGlobal.daycare.map { |slot| slot.dup }
 candy = getConst(PBItems, :RARECANDY)
@@ -17844,9 +17846,13 @@ begin
   r["leaders"] = ZLevelCaps.leaders
   r["gym_levels"] = gym_levels
   r["per_badges"] = (0..settings["levelCaps"].size).map { |count| badges.call(count); ZLevelCaps.cap }
-  settings["levelCaps"] = Array.new(caps_before.size, nil)
-  r["unset"] = (0..settings["levelCaps"].size).map { |count| badges.call(count); ZLevelCaps.cap }
-  settings["levelCaps"] = caps_before.dup
+  r["official"] = ZLevelCaps.official
+  r["by_rule"] = ZLevelCaps::RULES.map do |rule|
+    settings["levelCapRule"] = rule
+    settings["levelCaps"] = (1..caps_before.size).to_a if rule == "custom"
+    [rule, (0..caps_before.size).map { |count| badges.call(count); ZLevelCaps.cap }]
+  end
+  settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
   badges.call(0)
   cap = ZLevelCaps.cap
   r["cap"] = cap
@@ -17875,14 +17881,14 @@ begin
   mon = make.call(:{species}, cap)
   rows.push(fight.call("at the cap, a capture's experience", mon, true) + [start.call(mon, cap)])
   raised = gym_levels[0] + {room}
-  settings["levelCaps"][0] = raised
+  settings["levelCapRule"] = "custom"; settings["levelCaps"][0] = raised
   mon = make.call(:{species}, gym_levels[0])
   rows.push(fight.call("at Z's own cap with the setting above it", mon, false) + [start.call(mon, raised)])
   r["raised"] = [raised, ZLevelCaps.cap]
-  settings["levelCaps"][0] = nil
+  settings["levelCapRule"] = "leader"
   mon = make.call(:{species}, r["leaders"][0])
-  rows.push(fight.call("at an unset cap", mon, false) + [start.call(mon, r["leaders"][0])])
-  settings["levelCaps"] = caps_before.dup
+  rows.push(fight.call("at the leader's level", mon, false) + [start.call(mon, r["leaders"][0])])
+  settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
   r["fights"] = rows
   r["gym_levels_after"] = ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) }
   candies = []
@@ -17898,9 +17904,9 @@ begin
     [label, out, before, mon.level, $PokemonBag.pbQuantity(candy), chosen.dup, said.dup]
   end
   candies.push(use.call("{room} levels below the cap", make.call(:{species}, cap - {room}), {candies}))
-  settings["levelCaps"][0] = raised
+  settings["levelCapRule"] = "custom"; settings["levelCaps"][0] = raised
   candies.push(use.call("at Z's own cap with the setting above it", make.call(:{species}, gym_levels[0]), {candies}))
-  settings["levelCaps"] = caps_before.dup
+  settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
   r["candies"] = candies
   evolving = true
   held = {candies}
@@ -17932,7 +17938,7 @@ begin
   rows.push(at_cap.call("evolves at a higher level", :{too_young}, cap, nil, []))
   rows.push(at_cap.call("too little friendship", :{friendly}, cap, lambda { |mon| mon.happiness = 0 }, []))
   rows.push(at_cap.call("holds an Everstone", :{evolves}, cap, lambda { |mon| mon.setItem(getConst(PBItems, :EVERSTONE)) }, []))
-  settings["levelCaps"][0] = {high}
+  settings["levelCapRule"] = "custom"; settings["levelCaps"][0] = {high}
   ZStrong.pending.clear
   strong = {strong}.map { |species| make.call(species, 50) }
   rows.push(at_cap.call("evolves into a third strong one", :{strong_pre}, {high}, nil, strong))
@@ -17944,7 +17950,7 @@ begin
   storage.maxBoxes.times { |b| storage.maxPokemon(b).times { |i| box = storage[b].name if storage[b, i].equal?(third) } }
   r["third"] = [waiting, $Trainer.party.any? { |member| member.equal?(third) }, box, third.name, said.dup, [third.level, third.exp]]
   $Trainer.party = party_before
-  settings["levelCaps"] = caps_before.dup
+  settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
   r["at_cap"] = rows
   held = 1
   r["last"] = at_cap.call("the last candy", :{evolves}, cap, nil, [])
@@ -17993,11 +17999,11 @@ begin
   begin
     menus = (0..caps_before.size).map { |count| badges.call(count); menu.call("#{count} badges") }
     badges.call(0)
-    settings["levelCaps"][0] = raised
+    settings["levelCapRule"] = "custom"; settings["levelCaps"][0] = raised
     menus.push(menu.call("a setting of #{raised}"))
-    settings["levelCaps"][0] = nil
-    menus.push(menu.call("an unset cap"))
-    settings["levelCaps"] = caps_before.dup
+    settings["levelCapRule"] = "leader"
+    menus.push(menu.call("the leader's level"))
+    settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
     $PokemonGlobal.instance_variable_set(:@z_package_version, nil)
     r["own_menu"] = menu.call("no package mark")
   ensure
@@ -18032,6 +18038,7 @@ ensure
   $Trainer.seen = seen_before
   kernel.send(:alias_method, :pbMessage, :z_check_message)
   settings["levelCaps"] = caps_before
+  settings["levelCapRule"] = rule_before
   $Trainer.party = party_before
   $Trainer.instance_variable_set(:@badges, badges_before)
   $PokemonGlobal.daycare = daycare_before
@@ -18041,7 +18048,7 @@ ensure
   $PokemonBag.pbDeleteItem(candy, now) if now > 0
   $PokemonBag.pbStoreItem(candy, candies_before) if candies_before > 0
 end
-r["restored"] = [settings["levelCaps"] == caps_before, $Trainer.numbadges, $PokemonBag.pbQuantity(candy) == candies_before,
+r["restored"] = [settings["levelCaps"] == caps_before && settings["levelCapRule"] == rule_before, $Trainer.numbadges, $PokemonBag.pbQuantity(candy) == candies_before,
                  ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) } == gym_levels,
                  made.none? { |mon| ZStrong.pending.any? { |other| other.equal?(mon) } || $Trainer.party.any? { |other| other.equal?(mon) } },
                  made.none? { |mon| (0...storage.maxBoxes).any? { |b| (0...storage.maxPokemon(b)).any? { |i| storage[b, i].equal?(mon) } } },
@@ -18147,7 +18154,8 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{LEVEL_CAPS_LINE}' log lines")
     if eval_json(session, "ZPackage.applied?") is not True:
         raise CheckError("no game set up by the package is loaded")
-    caps = default_settings()["settings"]["levelCaps"]
+    settings = default_settings()["settings"]
+    caps = settings["levelCaps"]
     badges_before = eval_json(session, "$Trainer.numbadges")
     picks = strong_picks()
     candy_lines = len([x for x in bridge_log(session) if LEVEL_CAPS_CANDY_LINE.search(x)])
@@ -18155,23 +18163,32 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     leaders = read["leaders"]
     result.expect(
         leaders == list(LEADER_LEVELS),
-        f"each leader's highest level in Data/trainers.dat {leaders} is the site's {LEADER_LEVELS}",
-    )
-    result.expect(all(cap is None for cap in caps), f"the default caps follow the leaders: {caps}")
-    want = [*(cap if cap is not None else leaders[n] for n, cap in enumerate(caps)), None]
-    result.expect(
-        read["per_badges"] == want, f"cap at 0 to {len(caps)} badges: {read['per_badges']}"
+        f"each leader's highest level in Data/trainers.dat {leaders} is the documented {LEADER_LEVELS}",
     )
     result.expect(
-        read["unset"] == [*leaders, None],
-        f"every cap unset: the leader's highest level at each badge count {read['unset']}",
+        read["official"] == list(OFFICIAL_LEVELS),
+        f"Z's own cap before each gym {read['official']} is the documented {OFFICIAL_LEVELS}",
     )
+    result.expect(
+        settings["levelCapRule"] == "official" and all(cap is None for cap in caps),
+        f"the default rule is {settings['levelCapRule']}, with no custom caps: {caps}",
+    )
+    result.expect(
+        read["per_badges"] == [*OFFICIAL_LEVELS, None],
+        f"cap at 0 to {len(caps)} badges: {read['per_badges']}",
+    )
+    by_rule = {
+        "official": [*OFFICIAL_LEVELS, None],
+        "leader": [*leaders, None],
+        "custom": [*range(1, len(caps) + 1), None],
+    }
+    result.expect(dict(read["by_rule"]) == by_rule, f"cap by rule and badges: {read['by_rule']}")
     cap = read["cap"]
     gym_levels = read["gym_levels"]
     result.see(f"Z's own caps (LEVELGYM0-12) {gym_levels}")
     for label, before, after, said, top in read["fights"]:
         level, exp = after
-        if label in ("at the cap", "at the cap, a capture's experience", "at an unset cap"):
+        if label in ("at the cap", "at the cap, a capture's experience", "at the leader's level"):
             ok = after == before and not said
             line = f"{label}: Lv {before[0]}, EXP {before[1]} → {exp}, no message {said}"
         elif label == "one point below the cap":
@@ -21193,8 +21210,12 @@ def expected_options(
         (row for row in settings["windows"] if row["badges"] <= badges),
         key=lambda row: row["badges"],
     )
-    caps = settings["levelCaps"]
-    level = (caps[badges] or LEADER_LEVELS[badges]) if badges < len(caps) else None
+    caps = {
+        "official": OFFICIAL_LEVELS,
+        "leader": LEADER_LEVELS,
+        "custom": settings["levelCaps"],
+    }[settings["levelCapRule"]]
+    level = caps[badges] if badges < len(caps) else None
     limit = settings["shinyCap"]
 
     def odds(kind: str, dry: int, raised_by: str) -> list[Any]:

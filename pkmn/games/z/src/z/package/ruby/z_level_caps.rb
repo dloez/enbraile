@@ -1,9 +1,12 @@
 module ZLevelCaps
   LEADER = "LIDER%d"
   GYM_LEVELS = (0..12).map { |gym| "LEVELGYM#{gym}" }
+  GYM_SWITCHES = (1..12).map { |gym| "SWITCHGYM#{gym}" }
+  RULES = ["official", "leader", "custom"]
   NO_EFFECT = "No tendrá ningún efecto."
 
   @leaders = nil
+  @official = nil
   @gaining = false
   @candy = nil
   @own_levels = nil
@@ -11,8 +14,25 @@ module ZLevelCaps
   def self.install
     caps = ZPackage.settings["levelCaps"]
     raise ArgumentError, "levelCaps must be a list" unless caps.is_a?(Array)
+    rule = ZPackage.settings["levelCapRule"]
+    raise ArgumentError, "levelCapRule must be one of #{RULES.join(', ')}" unless RULES.include?(rule)
+    @official = read_official(caps.size)
     install_hooks
-    ZPackage.log("level caps ready: settings #{caps.inspect}, leaders' highest levels #{leaders.inspect}")
+    ZPackage.log("level caps ready: rule #{rule}, custom #{caps.inspect}, official #{official.inspect}, leaders' highest levels #{leaders.inspect}")
+  end
+
+  def self.official
+    @official
+  end
+
+  def self.read_official(gyms)
+    levels = gym_levels
+    switches = GYM_SWITCHES.map { |name| Object.const_get(name) }
+    (0...gyms).map do |badges|
+      ahead = switches[badges..-1]
+      reached = (1..badges).reject { |gym| ahead.include?(switches[gym - 1]) }
+      levels[reached.last || 0]
+    end
   end
 
   def self.leaders
@@ -34,10 +54,15 @@ module ZLevelCaps
 
   def self.cap
     return nil unless on?
-    caps = ZPackage.settings["levelCaps"]
-    badges = $Trainer.numbadges
-    return nil if badges >= caps.size
-    caps[badges] || leaders[badges]
+    in_force[$Trainer.numbadges]
+  end
+
+  def self.in_force
+    case ZPackage.settings["levelCapRule"]
+    when "official" then official
+    when "leader" then leaders
+    else ZPackage.settings["levelCaps"]
+    end
   end
 
   def self.limit(exp, growth, level)

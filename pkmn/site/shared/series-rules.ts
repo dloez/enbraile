@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { heldSettings } from "./series-settings.js";
+import { heldSettings, levelsInForce } from "./series-settings.js";
 import { gameItem } from "./items.js";
 import { seriesBanner, milestone, seriesShowdown } from "./series.js";
 import { POOL_GENS } from "./pool.js";
@@ -31,6 +31,7 @@ export const seriesRulesPage = seriesBanner.omit({ game: true }).extend({
   rulesEs: z.string(),
   settings: heldSettings.nullable(),
   rewardItems: z.record(z.string(), gameItem),
+  levelCaps: levelsInForce,
   milestones: z.array(milestone),
   showdown: seriesShowdown,
   battleLevel: z.int(),

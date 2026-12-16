@@ -11,15 +11,17 @@ import { OddsField, RISES, type RiseKind, reachOf, riseFor, ShinyEstimate, Shiny
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { locale, messages } from "../../shared/i18n";
-import { type GameItem, gameItemLabel, gameItemSearch, seriesItems } from "../../shared/items";
+import { type GameItem, gameItemLabel, gameItemSearch } from "../../shared/items";
 import {
   type AdminSettings,
   type BstWindow,
+  capsInForce,
+  DEFAULT_SETTINGS,
   fightTotals,
-  followsLeaders,
+  type GameLevels,
   GYMS,
   type GymReward,
-  LEADER_LEVELS,
+  type LevelCapRule,
   partKey,
   REWARD_COUNT_MAX,
   REWARD_DRAWS,
@@ -28,6 +30,7 @@ import {
   type RewardPart,
   rewardInRange,
   rewardText,
+  seriesItems,
   SETTING_KEYS,
   SETTING_META,
   type SettingKey,
@@ -46,7 +49,6 @@ const t = messages({
     changesGames: "changes running games",
     added: (list: string) => `added ${list}`,
     removed: (list: string) => `removed ${list}`,
-    leader: "leader's",
     was: (value: string) => `was ${value}`,
     undo: "Undo",
     changed: "changed",
@@ -80,7 +82,7 @@ const t = messages({
       noCaptures: "The game refuses every Poké Ball, so no new Pokémon reaches the cup. Off, players may go on catching.",
       cupTeam: "Pokémon in each cup team, one team for the whole cup. A team already made keeps its size.",
       cupBrought: "Pokémon each player brings to a cup game, picked on the match page before it",
-      follow: "Each cap is the gym leader's highest level",
+      capRule: "Level cap of each gym",
       learnableMoves: "Level-up moves the site shows and teams may use",
       capsByGym: "Highest level before each gym",
       badges: "Badges",
@@ -160,7 +162,6 @@ const t = messages({
     changesGames: "cambia las partidas en curso",
     added: (list: string) => `añadido ${list}`,
     removed: (list: string) => `quitado ${list}`,
-    leader: "el del líder",
     was: (value: string) => `antes ${value}`,
     undo: "Deshacer",
     changed: "cambiado",
@@ -194,7 +195,7 @@ const t = messages({
       noCaptures: "El juego rechaza todas las Poké Balls, así que ningún Pokémon nuevo llega a la copa. Si lo quitas, los jugadores pueden seguir capturando.",
       cupTeam: "Pokémon en cada equipo de la copa, uno para toda la copa. Un equipo ya creado conserva su tamaño.",
       cupBrought: "Pokémon que lleva cada jugador a una partida de la copa, elegidos antes en la página del enfrentamiento",
-      follow: "Cada límite es el nivel más alto del líder",
+      capRule: "Límite de nivel de cada gimnasio",
       learnableMoves: "Movimientos por nivel que muestra la web y pueden usar los equipos",
       capsByGym: "Nivel máximo antes de cada gimnasio",
       badges: "Medallas",
@@ -281,7 +282,7 @@ type Part =
   | { chips: SettingKey; mark: "on" | "off" }
   | { caps: SettingKey }
   | { fights: SettingKey }
-  | { follow: SettingKey }
+  | { capRule: "levelCapRule" }
   | { pick: SettingKey }
   | { windows: SettingKey }
   | { trainers: SettingKey }
@@ -336,7 +337,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
       {
         title: t.sections.caps,
         rows: [
-          { label: w.follow, parts: [{ follow: "levelCaps" }] },
+          { label: w.capRule, parts: [{ capRule: "levelCapRule" }] },
           { label: w.capsByGym, block: true, parts: [{ caps: "levelCaps" }] },
           { label: w.learnableMoves, parts: [{ pick: "learnableMoves" }] },
         ],
@@ -442,7 +443,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
 
 function keysOf(row: Part[]): SettingKey[] {
   return row.flatMap((part) => {
-    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "fights" in part ? part.fights : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "fightRewards" in part ? part.fightRewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : null;
+    const key = "num" in part ? part.num : "odds" in part ? part.odds : "toggle" in part ? part.toggle : "chips" in part ? part.chips : "caps" in part ? part.caps : "fights" in part ? part.fights : "windows" in part ? part.windows : "trainers" in part ? part.trainers : "rewards" in part ? part.rewards : "fightRewards" in part ? part.fightRewards : "reach" in part ? RISES[part.reach].rise : "pick" in part ? part.pick : "capRule" in part ? part.capRule : null;
     return key ? [key] : [];
   });
 }
@@ -462,6 +463,7 @@ function brief(key: SettingKey, value: SeriesSettings[SettingKey], of: SeriesSet
   if (meta.kind === "check") return value ? t.on : t.off;
   if (meta.kind === "choice") return settingText.options[value as keyof typeof settingText.options] ?? String(value);
   if (meta.kind === "fights") return (value as number[]).map(figure).join(" · ");
+  if (meta.kind === "caps") return (value as (number | null)[]).map((cap) => cap ?? "—").join(" · ");
   return t.changed;
 }
 
@@ -503,10 +505,11 @@ function changeOf(key: SettingKey, saved: SeriesSettings, draft: SeriesSettings,
     return listChange((saved[key] as BstWindow[]).map(label), (draft[key] as BstWindow[]).map(label));
   }
   if (meta.kind === "caps") {
+    if (draft.levelCapRule !== "custom") return { was: "", now: "" };
     const was = saved[key] as (number | null)[];
     const now = draft[key] as (number | null)[];
     const gyms = now.flatMap((cap, index) => (cap === was[index] ? [] : [index]));
-    const cap = (value: number | null | undefined, index: number) => `${settingText.gym(index + 1)} ${value === null || value === undefined ? t.leader : value}`;
+    const cap = (value: number | null | undefined, index: number) => `${settingText.gym(index + 1)} ${value || "—"}`;
     return { was: gyms.map((index) => cap(was[index], index)).join(", "), now: gyms.map((index) => cap(now[index], index)).join(", ") };
   }
   if (meta.kind === "fights") {
@@ -533,10 +536,10 @@ export function changesGames(key: SettingKey): boolean {
   return !SITE_SETTINGS.has(key) && SETTING_META[key].applies === "live";
 }
 
-export type SeriesCatalogue = { game: string | null; items: GameItem[] };
+export type SeriesCatalogue = { game: string | null; items: GameItem[]; levels: GameLevels | null };
 
 export function useSeriesItems(seriesId: string): SeriesCatalogue {
-  const [catalogue, setCatalogue] = useState<SeriesCatalogue>({ game: null, items: [] });
+  const [catalogue, setCatalogue] = useState<SeriesCatalogue>({ game: null, items: [], levels: null });
   useEffect(() => {
     let live = true;
     api(`/admin/series/${seriesId}/items`, seriesItems).then(
@@ -923,7 +926,7 @@ function FightRewards({ value, items, onChange }: { value: RewardPart[][]; items
   );
 }
 
-function PartView({ part, draft, locked, items, set }: { part: Part; draft: SeriesSettings; locked: boolean; items: GameItem[]; set: (key: SettingKey, value: SeriesSettings[SettingKey]) => void }) {
+function PartView({ part, draft, locked, items, levels, set }: { part: Part; draft: SeriesSettings; locked: boolean; items: GameItem[]; levels: GameLevels | null; set: (key: SettingKey, value: SeriesSettings[SettingKey]) => void }) {
   if ("quiet" in part) return <span className="text-muted-foreground">{part.quiet}</span>;
   if ("ladder" in part) {
     const wild = part.ladder === "wild";
@@ -974,35 +977,38 @@ function PartView({ part, draft, locked, items, set }: { part: Part; draft: Seri
       />
     );
   }
-  if ("follow" in part) {
-    const caps = draft[part.follow] as (number | null)[];
+  if ("capRule" in part) {
     return (
-      <Switch
-        aria-label={w.follow}
-        checked={followsLeaders(caps)}
-        onCheckedChange={(on) => set(part.follow, (on ? caps.map(() => null) : caps.map((cap, index) => cap ?? LEADER_LEVELS[index] ?? null)) as never)}
-        className="flex-none data-checked:bg-green"
+      <SelectField
+        label={settingText.labels[part.capRule]}
+        value={draft[part.capRule]}
+        onChange={(next) => {
+          set("levelCaps", next === "custom" ? capsInForce(draft, levels) : DEFAULT_SETTINGS.levelCaps);
+          set(part.capRule, next as LevelCapRule);
+        }}
+        options={SETTING_META[part.capRule].options.map((option) => ({ value: option, label: settingText.options[option] }))}
+        className="min-h-10 w-64 max-w-full justify-between"
       />
     );
   }
   if ("caps" in part) {
-    const caps = draft[part.caps] as (number | null)[];
-    const following = followsLeaders(caps);
+    const custom = draft.levelCapRule === "custom";
+    const caps = capsInForce(draft, levels);
     return (
       <span className="grid w-full grid-cols-6 gap-1.5 @min-[44rem]:grid-cols-12">
         {caps.map((cap, index) => (
           <label key={index} className="flex flex-col items-center gap-0.5 font-heading text-lg text-muted-foreground">
             {index + 1}
             <NumberField
-              key={following ? "leader" : "set"}
+              key={`${draft.levelCapRule}-${levels !== null}`}
               label={w.cap(index + 1)}
-              value={following ? (LEADER_LEVELS[index] ?? null) : cap}
-              disabled={following}
+              value={cap}
+              disabled={!custom}
+              placeholder={custom ? undefined : "—"}
               min={1}
               max={100}
               width="w-full text-center"
-              placeholder={String(LEADER_LEVELS[index] ?? "—")}
-              onChange={(next) => set(part.caps, caps.map((c, i) => (i === index ? next : c)) as never)}
+              onChange={(next) => set(part.caps, caps.map((c, i) => (i === index ? (next ?? Number.NaN) : c)) as never)}
             />
           </label>
         ))}
@@ -1088,10 +1094,10 @@ export function SettingsEditor({
 
   const rowView = (row: Row, draft: SeriesSettings) => {
     const keys = keysOf(row.parts);
-    const diff = saved ? keys.filter((key) => !same(draft[key], saved[key])) : [];
+    const diff = saved ? keys.filter((key) => !same(draft[key], saved[key]) && (key !== "levelCaps" || draft.levelCapRule === saved.levelCapRule)) : [];
     const applies = row.applies ? SETTING_META[row.applies].applies : "live";
     const off = row.dep !== undefined && !draft[row.dep];
-    const inline = !row.block && row.parts.length <= 2;
+    const inline = !row.block && row.parts.length <= 2 && !row.parts.some((part) => "pick" in part || "capRule" in part);
     const problem = (keys.includes("windows") || keys.includes("catchMax")) && !windowsUnderCap(draft.windows, draft.catchMax) ? w.overCap(draft.catchMax) : null;
     return (
       <div
@@ -1116,7 +1122,7 @@ export function SettingsEditor({
               <button
                 type="button"
                 onClick={() => {
-                  setDraft({ ...draft, ...Object.fromEntries(diff.map((key) => [key, saved[key]])) });
+                  setDraft({ ...draft, ...Object.fromEntries([...diff, ...(diff.includes("levelCapRule") ? (["levelCaps"] as const) : [])].map((key) => [key, saved[key]])) });
                   setTicks((n) => n + 1);
                 }}
                 aria-label={t.undo}
@@ -1130,7 +1136,7 @@ export function SettingsEditor({
         </span>
         <span className={cn("flex flex-wrap items-center gap-2 text-[0.9375rem] font-bold", inline ? "justify-end" : !row.block && "@min-[30rem]:justify-end")}>
           {row.parts.map((part, partIndex) => (
-            <PartView key={partIndex} part={part} draft={draft} locked={off} items={catalogue.items} set={set} />
+            <PartView key={partIndex} part={part} draft={draft} locked={off} items={catalogue.items} levels={catalogue.levels} set={set} />
           ))}
         </span>
       </div>

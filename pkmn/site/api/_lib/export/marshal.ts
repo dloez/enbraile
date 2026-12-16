@@ -63,7 +63,10 @@ export class MarshalReader {
   private readonly symbols: RubySymbol[] = [];
   private readonly objects: unknown[] = [];
 
-  constructor(private readonly data: Uint8Array) {}
+  constructor(
+    private readonly data: Uint8Array,
+    private readonly decode: (bytes: Uint8Array) => string = (bytes) => utf8.decode(bytes),
+  ) {}
 
   load(): unknown {
     if (this.data[0] !== 4 || this.data[1] !== 8) throw new MarshalError("not a Ruby Marshal 4.8 file");
@@ -163,7 +166,7 @@ export class MarshalReader {
         this.symbolName();
         return this.read();
       case '"':
-        return this.register(utf8.decode(this.raw()));
+        return this.register(this.decode(this.raw()));
       case "f":
         return this.register(float(ascii.decode(this.raw())));
       case "l": {
@@ -214,7 +217,7 @@ export class MarshalReader {
       case "c":
       case "m":
       case "M":
-        return this.register(utf8.decode(this.raw()));
+        return this.register(this.decode(this.raw()));
       default:
         throw new MarshalError(`unsupported Marshal type ${JSON.stringify(kind)} at byte ${this.pos - 1}`);
     }

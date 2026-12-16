@@ -13,7 +13,7 @@ import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MID_SERIES_ENTRIES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown } from "../../shared/showdown.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
-import type { SeriesSettings } from "../../shared/series-settings.js";
+import type { GameLevels, SeriesSettings } from "../../shared/series-settings.js";
 import type { ExamAnswer, Said } from "../../shared/exam.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
 import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState, type TeamChange } from "../../shared/sync.js";
@@ -90,6 +90,7 @@ export const game = sqliteTable("game", {
   items: json<GameItem[]>("items"),
   itemMaps: json<ItemMap[]>("item_maps"),
   dex: json<GameDex>("dex"),
+  levels: json<GameLevels>("levels"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),
   mintPrice: integer("mint_price").notNull().default(DEFAULT_MINT_PRICE),
   releaseManifest: json<ReleaseManifest>("release_manifest"),

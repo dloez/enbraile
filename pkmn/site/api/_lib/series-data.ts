@@ -372,7 +372,7 @@ export async function plays(seriesId: string, userId: string): Promise<boolean> 
 
 export async function gameOf(row: SeriesRow) {
   if (!row.gameId) return undefined;
-  const [found] = await db.select({ name: game.name, fileKey: game.fileKey, fileName: game.fileName, fileSize: game.fileSize, releaseManifest: game.releaseManifest, baseBuild: game.baseBuild, items: game.items }).from(game).where(eq(game.id, row.gameId));
+  const [found] = await db.select({ name: game.name, fileKey: game.fileKey, fileName: game.fileName, fileSize: game.fileSize, releaseManifest: game.releaseManifest, baseBuild: game.baseBuild, items: game.items, levels: game.levels }).from(game).where(eq(game.id, row.gameId));
   return found;
 }
 

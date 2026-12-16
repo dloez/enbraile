@@ -10,7 +10,7 @@ import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
 import type { CardId } from "../../shared/series-rules";
 import { AREAS_BY_STRETCH } from "../../shared/trainer-stretches";
-import { FIRST_BLOCK_FIGHTS, fightTotals, followsLeaders, GYMS, LEADER_LEVELS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
+import { FIRST_BLOCK_FIGHTS, fightTotals, GYMS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
 
@@ -86,13 +86,11 @@ function Fact({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-const capOf = (settings: SeriesSettings, badges: number): number | null => (badges >= GYMS ? null : (settings.levelCaps[badges] ?? LEADER_LEVELS[badges] ?? null));
-
-function RunByBadges({ settings }: { settings: SeriesSettings }) {
+function RunByBadges({ settings, levelCaps }: { settings: SeriesSettings; levelCaps: (number | null)[] }) {
   const [badges, setBadges] = useState(3);
   const window = windowAt(settings.windows, badges);
   const pool = drawn(settings, badges);
-  const cap = capOf(settings, badges);
+  const cap = levelCaps[badges] ?? null;
   return (
     <Card id="run">
       <div className="flex flex-wrap items-center gap-3">
@@ -117,7 +115,7 @@ function RunByBadges({ settings }: { settings: SeriesSettings }) {
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
         <Fact label={t.run.window} value={`${figure(window.min)}–${figure(Math.min(window.max, settings.catchMax))}`} note={t.run.bst} />
-        <Fact label={t.run.cap} value={cap === null ? t.run.noCap : figure(cap)} />
+        <Fact label={t.run.cap} value={cap !== null ? figure(cap) : badges < GYMS ? "—" : t.run.noCap} />
         <Fact label={t.run.shiny} value={`1/${odds(shinyRaw(settings, "wild", badges))}`} note={t.run.shinyNote} />
         <Fact label={t.run.egg} value={t.run.upTo(figure(Math.min(window.max, settings.catchMax)))} note={t.run.bst} />
       </dl>
@@ -317,7 +315,7 @@ function Areas() {
   );
 }
 
-export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; rewardItems: Record<string, GameItem> }) {
+export function Enforced({ settings, rewardItems, levelCaps }: { settings: SeriesSettings; rewardItems: Record<string, GameItem>; levelCaps: (number | null)[] }) {
   const max = figure(settings.catchMax);
   const family = familyOut(settings);
   const strong = strongExample(settings);
@@ -328,12 +326,12 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
   const wildSteps = reachOf(settings.wildShinyBase, settings.wildShinyMax, settings.wildShinyRise);
   const wildRises = settings.wildShinyRiseOn && settings.wildShinyMax > settings.wildShinyBase && settings.wildShinyRise > 0;
   const eggRises = settings.eggShinyRiseOn && settings.eggShinyMax > settings.eggShinyBase && settings.eggShinyRise > 0;
-  const cap = capOf(settings, 2);
-  const next = capOf(settings, 3);
+  const cap = levelCaps[2] ?? null;
+  const next = levelCaps[3] ?? null;
 
   return (
     <div className="flex flex-col gap-4">
-      <RunByBadges settings={settings} />
+      <RunByBadges settings={settings} levelCaps={levelCaps} />
       <Card id="nuzlocke">
         <Points items={[t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max), t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.prison]} />
       </Card>
@@ -422,12 +420,12 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
           </>
         }
       >
-        <Points items={[t.levels.rule, t.levels.lost, t.levels.freeCandies, t.levels.candies, t.levels.evolves, followsLeaders(settings.levelCaps) && t.levels.leader, t.levels.after(GYMS), t.levels.menu(GYMS), t.levels.trainers, settings.learnableMoves === "cap" ? t.levels.moves : t.levels.anyMoves]} />
+        <Points items={[t.levels.rule, t.levels.lost, t.levels.freeCandies, t.levels.candies, t.levels.evolves, settings.levelCapRule === "official" ? t.levels.official : settings.levelCapRule === "leader" && t.levels.leader, t.levels.after(GYMS), t.levels.menu(GYMS), t.levels.trainers, settings.learnableMoves === "cap" ? t.levels.moves : t.levels.anyMoves]} />
         <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-6">
           {BADGES.slice(0, GYMS).map((badges) => (
             <li key={badges} className="flex flex-col items-center rounded-lg bg-cell px-2 py-1.5">
               <span className="text-sm text-subtle">{t.levels.gym(badges + 1)}</span>
-              <span className="font-heading text-3xl leading-none text-white tabular-nums">{capOf(settings, badges)}</span>
+              <span className="font-heading text-3xl leading-none text-white tabular-nums">{levelCaps[badges] ?? "—"}</span>
             </li>
           ))}
         </ol>
