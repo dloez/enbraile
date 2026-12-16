@@ -655,8 +655,8 @@ try {
     "#{base}.z_milestones.json"
   end
 
-  def self.gym_file
-    "#{base}.z_gym.json"
+  def self.gym_file(badge)
+    "#{base}.z_gym_#{badge}.json"
   end
 
   def self.milestone_file(id)
@@ -733,24 +733,24 @@ try {
   end
 
   def self.hold_gym(state_text)
-    write(gym_file, "{\"badge\":#{$PokemonGlobal.z_gym_held},#{saved_game(state_text)}}")
-    ZPackage.log("sync gym #{$PokemonGlobal.z_gym_held} held before its reward: state #{state_text.size} bytes into #{gym_file}")
+    badge = $PokemonGlobal.z_gym_held
+    write(gym_file(badge), "{#{saved_game(state_text)}}")
+    ZPackage.log("sync gym #{badge} held before its reward: state #{state_text.size} bytes into #{gym_file(badge)}")
   rescue Exception => error
     ZPackage.log_exception("sync gym held", error)
   end
 
   def self.held_gym(entry)
-    return nil unless entry["kind"] == GYM_KIND && $PokemonGlobal.z_gym_held == entry["data"]["badge"] && File.exist?(gym_file)
-    text = File.open(gym_file, "rb") { |io| io.read }
-    match = /\A\{"badge":(\d+),/.match(text)
-    match && match[1].to_i == entry["data"]["badge"] ? text[match[0].size..-2] : nil
+    return nil unless entry["kind"] == GYM_KIND
+    path = gym_file(entry["data"]["badge"])
+    File.exist?(path) ? File.open(path, "rb") { |io| io.read }[1..-2] : nil
   end
 
   def self.keep_milestone(entry, state_text)
     path = milestone_file(entry["id"])
     held = held_gym(entry)
     write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},#{held || saved_game(state_text)}}")
-    File.delete(gym_file) if held
+    File.delete(gym_file(entry["data"]["badge"])) if held
     milestones.push(entry["id"])
     write_milestones
     ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{held ? 'held before its reward' : "#{state_text.size} bytes"} into #{path}")

@@ -23771,7 +23771,7 @@ granted = ZRewards.given[%d]
 egg = granted ? granted.find { |part| part.is_a?(Array) && part[0] == "egg" } : nil
 row = egg ? ZDraw.draws.find { |species, form, total, last| species == egg[1] && form == egg[2] } : nil
 [granted ? ZRewards.describe(granted) : nil, row ? row[2] : nil,
- $PokemonBag.pbQuantity(getConst(PBItems, :TINYMUSHROOM)), File.exist?(ZSync.gym_file),
+ $PokemonBag.pbQuantity(getConst(PBItems, :TINYMUSHROOM)), File.exist?(ZSync.gym_file(%d)),
  $Trainer.party.compact.any? { |mon| mon.isEgg? }]
 """
 GYM_HELD_PUT_BACK_SOURCE = """
@@ -23790,7 +23790,7 @@ if held
   $PokemonBag.pbDeleteItem(seta, extra) if extra > 0
 end
 $z_check_gym = nil
-File.delete(ZSync.gym_file) if File.exist?(ZSync.gym_file)
+(1..12).each { |gym| File.delete(ZSync.gym_file(gym)) if File.exist?(ZSync.gym_file(gym)) }
 ZAutosave.due.clear
 ZSync.drop_pending
 pbSave
@@ -23826,7 +23826,9 @@ def check_gym_snapshot(session: Session, result: CheckResult) -> None:
             % (GYM_HELD_BADGE, GYM_HELD_BADGE, GYM_HELD_BADGE, GYM_HELD_BADGE - 1),
         )
         done = wait_for_milestones(session, len(start["answers"]) + 1, start["saves"] + 2)
-        granted, total, after, left, egg = eval_json(session, GYM_HELD_READ_SOURCE % GYM_HELD_BADGE)
+        granted, total, after, left, egg = eval_json(
+            session, GYM_HELD_READ_SOURCE % (GYM_HELD_BADGE, GYM_HELD_BADGE)
+        )
         row = site_snapshots().get(gym_name)
         data = json.loads(row["data"]) if row else {}
         state = site_state()
