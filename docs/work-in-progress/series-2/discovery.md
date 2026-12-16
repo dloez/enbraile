@@ -262,7 +262,7 @@ Superseded on 2026-12-15: there is no Egg+; every egg draws from base stat total
 ### Rivals' PCs
 
 - **Every player's whole PC is public, everything in it, as on the site today, and each player knows their rival before building their team.** _(meeting, 2026-12-10, §9)_ This overrides the poll's lean towards a limited view (3 limited, 2 all, 1 none) and follows the earlier note that watching rivals' PCs is crucial.
-- **A player's live PC is open or hidden as the league's rounds and cup already decide for saves,** not always open: it follows the saves rule ([The pkmn Site → Whose saves a reader sees](../../pkmn/site/explanation/site.md)), so an open round or cup shows it and a closed one hides it from whom it hides that player's saves, and what makes a round or the cup closed is the configuration that already decides it. _(owner, 2026-12-14)_
+- **No PC is ever hidden, live ones included,** whatever the round or cup: the site shows every PC at any time, in every series ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), "Every PC shows at any time"). _(owner, 2026-12-16; replaces the live PC following the saves rule, owner, 2026-12-14)_
 
 ### Series Gates and the Rulebook
 

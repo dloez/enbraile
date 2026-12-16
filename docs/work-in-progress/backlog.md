@@ -206,7 +206,7 @@ A series' rules are Markdown the site only shows ([The pkmn Site → Series](../
 
 ### pkmn/site: show only what a series' rules allow of others' PCs
 
-Every PC at every snapshot was open to every player at first ([The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions)). A series' rules may limit what a player sees of others' boxes (the league's box sheet), and the site could show only that. Left out of site v2. _(owner, 2026-10-22)_ The league already limits it: a player sees others' saves only up to their own round, and a closed round hides its snapshots until the match has a result ([The pkmn Site → Snapshots](../pkmn/site/explanation/site.md#snapshots), "Whose saves a reader sees"); this idea is what a series' rules allow beyond that. _(2026-12-16: the owner decided that every PC is visible at any time across the whole site, queued as series 2's "Show every PC at any time across the whole site" ([Series 2 tasks](series-2/tasks.md)); that takes out the limit described here, and this idea goes against it unless the owner reopens it.)_
+A series' rules may limit what a player sees of others' boxes (the league's box sheet), and the site could show only that. Left out of site v2. _(owner, 2026-10-22)_ On 2026-12-16 the owner decided the opposite for now: every PC is visible at any time across the whole site ([The pkmn Site → Snapshots](../pkmn/site/explanation/site.md#snapshots)), so this idea stands only if the owner reopens it.
 
 ### dj: count skips against a song in autoplay
 

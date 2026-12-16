@@ -37,7 +37,7 @@ import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
-import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { cupMilestone } from "./milestones.js";
 import { speciesList, takenSnapshot } from "./snapshot-parts.js";
@@ -130,7 +130,6 @@ const sourceColumns = {
   teamId: teamSource.teamId,
   id: snapshot.id,
   seriesId: series.id,
-  milestoneId: snapshot.milestoneId,
   playerId: user.id,
   playerName: user.name,
   seriesNumber: series.number,
@@ -503,13 +502,12 @@ async function newTeamPool(sources: readonly string[]): Promise<TeamPool> {
 async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return true;
   const rows = await db
-    .select({ seriesId: save.seriesId, owner: save.userId, milestoneId: snapshot.milestoneId })
+    .select({ id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .where(and(inArray(snapshot.id, [...ids]), seriesShown(reader)));
-  const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
-  return rows.length === ids.length && rows.every((row) => seen(row.seriesId, row.owner, row.milestoneId));
+  return rows.length === ids.length;
 }
 
 teams.use("/:id/*", async (c, next) => {
@@ -528,7 +526,6 @@ teams.get("/snapshots", async (c) => {
     .select({
       id: snapshot.id,
       seriesId: series.id,
-      milestoneId: snapshot.milestoneId,
       playerId: user.id,
       playerName: user.name,
       seriesNumber: series.number,
@@ -543,9 +540,7 @@ teams.get("/snapshots", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(seriesShown(reader), takenSnapshot()))
     .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
-  const seen = await savesSeenBy(reader, rows.map((row) => row.seriesId));
-  const list: TeamSourceRow[] = rows.filter((row) => seen(row.seriesId, row.playerId, row.milestoneId)).map(sourceOf);
-  return c.json(list);
+  return c.json(rows.map(sourceOf) satisfies TeamSourceRow[]);
 });
 
 async function tryTeams(ids: readonly string[]): Promise<Map<string, TeamLeague>> {
@@ -642,10 +637,8 @@ teams.get("/", async (c) => {
   const ids = rows.map((row) => row.id);
   const sources = ids.length ? await sourcesQuery().where(inArray(teamSource.teamId, ids)).orderBy(asc(teamSource.position)) : [];
   const leagues = await leaguesOf(ids, reader);
-  const seen = await savesSeenBy(reader, sources.map((s) => s.seriesId));
   const list: TeamRow[] = rows.map((row) => {
-    const held = sources.filter((s) => s.teamId === row.id);
-    const own = held.map(sourceOf);
+    const own = sources.filter((s) => s.teamId === row.id).map(sourceOf);
     const league = leagues.get(row.id) ?? null;
     return {
       id: row.id,
@@ -656,7 +649,6 @@ teams.get("/", async (c) => {
       state: teamState(teamKind({ league }), row.lockedAt !== null),
       lockedAt: row.lockedAt?.toISOString() ?? null,
       sources: own,
-      sourceHidden: held.some((s) => !seen(s.seriesId, s.playerId, s.milestoneId)),
       anyPokemon: row.anyPokemon,
       private: row.private,
       members: row.slots.map((member) => member?.species ?? null),
@@ -761,15 +753,12 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .orderBy(asc(teamSource.position));
   const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
-  const spent = await spentSnapshots(sources, row.lockedAt, row.id);
+  const spent = await spentSnapshots(sources, row.lockedAt, row.id, reader);
   for (const s of sources) s.data = spent.get(s.id) ?? s.data;
-  const seen = await savesSeenBy(reader, sources.map((s) => s.seriesId));
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;
   const capOf = await capsOf(sources.map((s) => s.seriesId));
-  const cut = new Map(sources.filter((s) => !seen(s.seriesId, s.playerId, s.milestoneId)).map((s) => [s.id, membersOf(row.slots, s.id, s.data)] as const));
-  const slots = cut.size === 0 ? row.slots : row.slots.map((member) => (member && !isFree(member) && cut.has(member.source) ? renumbered(member, cut.get(member.source)?.at) : member));
   const page: TeamPage = {
     id: row.id,
     name: row.name,
@@ -777,24 +766,23 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     mine,
     league,
     lockedAt: row.lockedAt?.toISOString() ?? null,
-    canEdit: mine && !locked && cut.size === 0,
+    canEdit: mine && !locked,
     canLock: mine && !locked && (league?.kind === "cup" || league?.kind === "round"),
     canUnlock: !!reader.admin && locked,
     canClone: locked && (mine || !!reader.admin),
-    canFix: !!reader.admin && locked && league !== null && cut.size === 0,
-    canRename: mine && cut.size === 0,
+    canFix: !!reader.admin && locked && league !== null,
+    canRename: mine,
     calcBarred: await heldSeries(sources.map((s) => s.seriesId), league?.series ?? null),
     ...(await leagueRulesOf(league)),
     dropped: row.dropped,
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
-      const data = cut.get(s.id)?.data ?? s.data;
-      const members = new Set(row.ownerId === s.playerId ? slots.flatMap((member) => (member && !isFree(member) && member.source === s.id ? [member.index] : [])) : []);
+      const members = new Set(row.ownerId === s.playerId ? row.slots.flatMap((member) => (member && !isFree(member) && member.source === s.id ? [member.index] : [])) : []);
       return {
         ...sourceOf(s),
         gameId: s.gameId,
-        snapshot: shown ? data : withoutBuild(withoutSpreads(data), members),
+        snapshot: shown ? s.data : withoutBuild(withoutSpreads(s.data), members),
         missing: s.missing,
         costs: s.abilitySetas === null || s.mintPrice === null ? DEFAULT_COSTS : { abilitySetas: s.abilitySetas, mintPrice: s.mintPrice },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
@@ -806,7 +794,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     homeSeries,
     anyPokemon: row.anyPokemon,
     private: row.private,
-    slots: seesSpreads(reader, row.ownerId) ? slots : slotsWithoutSpreads(slots),
+    slots: seesSpreads(reader, row.ownerId) ? row.slots : slotsWithoutSpreads(row.slots),
     pool: row.pool,
     freePool: row.freePool,
     updatedAt: row.updatedAt.toISOString(),
@@ -821,35 +809,6 @@ teams.get("/:id", async (c) => {
   if (!page) return c.json({ error: t(c).noTeam }, 404);
   return c.json(page);
 });
-
-function renumbered<M extends { index: number }>(member: M, at: ReadonlyMap<number, number> | undefined): M | null {
-  const index = at?.get(member.index);
-  return index === undefined ? null : { ...member, index };
-}
-
-function membersOf(slots: TeamSlots, source: string, data: Snapshot): { data: Snapshot; at: Map<number, number> } {
-  const kept = [...new Set(slots.flatMap((member) => (member && !isFree(member) && member.source === source && data.pokemon[member.index] ? [member.index] : [])))].sort((a, b) => a - b);
-  return {
-    data: {
-      pokemon: kept.flatMap((index) => data.pokemon[index] ?? []),
-      items: [],
-      tms: [],
-      fainted: [],
-      bag: [],
-      trainer: { name: null, id: null, publicId: null, money: null, badges: [] },
-      playTime: null,
-      lives: null,
-      pokedex: { seen: null, owned: null },
-      records: { trainerBattlesWon: null, trainerBattlesLost: null, wildBattlesWon: null, wildBattlesLost: null, blackouts: null },
-      hallOfFame: null,
-      usedEncounters: [],
-      saveSlot: null,
-      randomlockeVersion: null,
-      notices: [],
-    },
-    at: new Map(kept.map((index, position) => [index, position])),
-  };
-}
 
 teams.post("/", async (c) => {
   const reader = await viewer(c.req.raw);

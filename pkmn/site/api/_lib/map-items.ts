@@ -5,9 +5,8 @@ import { db, folded } from "./db.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { objectSize } from "./files.js";
 import { says } from "./i18n.js";
-import { game, milestone, playerState, save, seriesPlayer, snapshot, user } from "./schema.js";
-import { takenSnapshot } from "./snapshot-parts.js";
-import { findShown, liveSeen, savesSeenBy, type SeriesRow, type Viewer, viewer } from "./series-data.js";
+import { game, playerState, seriesPlayer, user } from "./schema.js";
+import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedFiles } from "./stored-zip.js";
 
 const t = says({
@@ -215,24 +214,9 @@ async function trainersOf(row: SeriesRow, reader: Viewer): Promise<MapTrainer[]>
     .innerJoin(playerState, and(eq(playerState.seriesId, seriesPlayer.seriesId), eq(playerState.userId, seriesPlayer.userId)))
     .where(eq(seriesPlayer.seriesId, row.id))
     .orderBy(asc(folded(user.name)));
-  if (players.length === 0) return [];
-  const taken = await db
-    .select({ userId: save.userId, milestoneId: snapshot.milestoneId })
-    .from(snapshot)
-    .innerJoin(save, eq(save.id, snapshot.saveId))
-    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.seriesId, row.id), takenSnapshot()))
-    .orderBy(asc(milestone.position));
-  const seen = await savesSeenBy(reader, [row.id]);
   return players.flatMap((player) => {
     const used = usedMaps.safeParse(player.used === null ? null : JSON.parse(player.used));
-    const shown = liveSeen(
-      seen,
-      row.id,
-      player.id,
-      taken.filter((held) => held.userId === player.id).map((held) => held.milestoneId),
-    );
-    return used.success && shown ? [{ id: player.id, name: player.name, you: player.id === reader.id, used: used.data }] : [];
+    return used.success ? [{ id: player.id, name: player.name, you: player.id === reader.id, used: used.data }] : [];
   });
 }
 

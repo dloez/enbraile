@@ -91,70 +91,6 @@ export function pairsHidden(reader: string, round: PairedRound): { matches: Set<
   return { matches, bye: round.bye !== null && round.bye !== reader && matches.size > 0, yours: false };
 }
 
-export type SavedRound = PairedRound & { milestoneId: string };
-
-export type SavedCup = { mode: LeagueMode; seeds: readonly string[]; played: ReadonlyMap<string, CupMatch> };
-
-export type SeriesSaves = {
-  milestones: readonly { id: string; mark: MilestoneMark; roundGymId: string | null }[];
-  taken: ReadonlyMap<string, readonly string[]>;
-  rounds: readonly SavedRound[];
-  cup: SavedCup | null;
-  cupMilestoneId: string | null;
-};
-
-function reach(reader: string, saves: SeriesSaves): { rounds: Map<string, number>; league: number; upTo: number } {
-  const rounds = new Map<string, number>();
-  let step = 0;
-  let league: number | undefined;
-  for (const at of saves.milestones) {
-    if (at.mark === "round" || at.mark === "league") step += 1;
-    if (at.mark === "league") league ??= step;
-    rounds.set(at.id, step);
-  }
-  const reached = (player: string) => Math.max(0, ...(saves.taken.get(player) ?? []).map((id) => rounds.get(id) ?? 0));
-  const upTo = saves.taken.has(reader) ? reached(reader) : Math.min(...[...saves.taken.keys()].map(reached));
-  return { rounds, league: league ?? step, upTo };
-}
-
-function roundHolds(reader: string, round: SavedRound, submittedId: string | undefined, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string) => boolean) | undefined {
-  const unplayed = round.matches.filter((match) => !match.decided);
-  if (round.mode !== "closed" || unplayed.length === 0) return undefined;
-  const kept = pairsHidden(reader, round);
-  const players = new Set([...round.matches.flatMap((match) => [match.a, match.b]), ...(round.bye ? [round.bye] : [])]);
-  const from = order.get(submittedId ?? round.milestoneId) ?? order.size;
-  return (owner, milestoneId) => {
-    const at = milestoneId === round.milestoneId || milestoneId === submittedId;
-    const later = (order.get(milestoneId) ?? -1) > from;
-    const theirs = unplayed.find((match) => match.a === owner || match.b === owner);
-    if (theirs && (at || (later && (theirs.a === reader || theirs.b === reader)))) return true;
-    if (owner === round.bye && at && kept.bye) return true;
-    return kept.yours && later && players.has(owner);
-  };
-}
-
-function cupHolds(saves: SeriesSaves, order: ReadonlyMap<string, number>): ((owner: string, milestoneId: string | null) => boolean) | undefined {
-  if (saves.cup?.mode !== "closed") return undefined;
-  const from = saves.milestones.findIndex((at) => at.id === saves.cupMilestoneId);
-  const running = cupRunning(saves.cup.seeds, saves.cup.played);
-  if (from < 0 || running.size === 0) return undefined;
-  return (owner, milestoneId) => running.has(owner) && (milestoneId === null || (order.get(milestoneId) ?? -1) >= from);
-}
-
-export function savesSeen(reader: string, saves: SeriesSaves): (owner: string, milestoneId: string | null) => boolean {
-  const { rounds, upTo } = reach(reader, saves);
-  const order = new Map(saves.milestones.map((at, index) => [at.id, index]));
-  const inCup = cupHolds(saves, order);
-  const holds = [...saves.rounds.map((round) => roundHolds(reader, round, saves.milestones.find((at) => at.roundGymId === round.milestoneId)?.id, order)), inCup].filter((held) => held !== undefined);
-  return (owner, milestoneId) =>
-    owner === reader || (milestoneId === null ? !inCup?.(owner, null) : !holds.some((held) => held(owner, milestoneId)) && (rounds.get(milestoneId) ?? 0) <= upTo);
-}
-
-export function leagueSeen(reader: string, saves: SeriesSaves): boolean {
-  const { league, upTo } = reach(reader, saves);
-  return league <= upTo;
-}
-
 export function storyMilestones(milestones: readonly { id: string; mark: MilestoneMark }[]): string[] {
   const league = milestones.findIndex((at) => at.mark === "league");
   const from = league >= 0 ? league + 1 : milestones.findLastIndex((at) => at.mark === "tournament");
@@ -234,7 +170,7 @@ export const leagueTry = z.object({
   player: z.string(),
   number: z.int(),
   combatsWon: z.int(),
-  members: z.array(tryMember.extend({ name: z.string(), sprite: z.string().nullable() })).nullable(),
+  members: z.array(tryMember.extend({ name: z.string(), sprite: z.string().nullable() })),
   team: z.string().nullable(),
   best: z.boolean(),
   at: z.string(),
@@ -264,7 +200,6 @@ export const leaguePage = z.object({
   cup: leagueCup.nullable(),
   finished: z.array(z.string()).nullable(),
   scored: z.boolean(),
-  enrolled: z.boolean(),
   admin: z.boolean(),
 });
 

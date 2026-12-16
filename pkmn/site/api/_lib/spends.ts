@@ -4,11 +4,12 @@ import type { Snapshot } from "../../shared/snapshot.js";
 import { ledgerSpends, spentAt } from "../../shared/spends.js";
 import { db } from "./db.js";
 import { game, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
+import { teamsSeenBy, type Viewer } from "./series-data.js";
 import { money, pokemonFields, spendableItems } from "./snapshot-parts.js";
 
 type Source = { id: string; seriesId: string; playerId: string; data: Snapshot };
 
-export async function spentSnapshots(sources: readonly Source[], asOf: Date | null, except: string): Promise<Map<string, Snapshot>> {
+export async function spentSnapshots(sources: readonly Source[], asOf: Date | null, except: string, reader: Viewer): Promise<Map<string, Snapshot>> {
   const seriesIds = [...new Set(sources.map((s) => s.seriesId))];
   if (seriesIds.length === 0) return new Map();
   const kept = await db
@@ -16,6 +17,7 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
     .where(and(inArray(series.id, seriesIds), eq(series.siteSpends, true), eq(series.ingestion, "manual")));
+  const teamShown = await teamsSeenBy(reader);
   const out = new Map<string, Snapshot>();
   const pairs = new Map<string, Source[]>();
   for (const source of sources.filter((s) => kept.some((k) => k.id === s.seriesId))) {
@@ -49,6 +51,7 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
           ne(team.id, except),
           inArray(teamSource.snapshotId, ledger.map((s) => s.id)),
           asOf ? lt(team.lockedAt, asOf) : undefined,
+          teamShown,
         ),
       );
     if (locked.length === 0) continue;

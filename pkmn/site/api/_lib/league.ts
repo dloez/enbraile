@@ -76,7 +76,7 @@ import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, 
 import { liveOf } from "./live.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { heldOf } from "./settings.js";
-import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { findShown, freeTeam, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { matchFormatOf } from "./showdown-formats.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { cupMilestone } from "./milestones.js";
@@ -356,14 +356,13 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
   const logged = scoring ? [] : await db.select().from(leagueTry).where(eq(leagueTry.seriesId, row.id)).orderBy(asc(leagueTry.loggedAt), asc(leagueTry.id));
   const linked = logged.flatMap((one) => (one.teamId ? [one.teamId] : []));
   const seen = new Set(linked.length ? (await db.select({ id: team.id }).from(team).where(and(inArray(team.id, linked), await teamsSeenBy(reader)))).map((r) => r.id) : []);
-  const others = (await leaguesSeenBy(reader, [row.id]))(row.id);
   const counted = new Map<string, number>();
   const tries = logged
     .filter((one) => known.has(one.playerId))
     .map((one) => {
       const number = (counted.get(one.playerId) ?? 0) + 1;
       counted.set(one.playerId, number);
-      const members = others || one.playerId === reader.id ? one.members.map((member) => ({ ...member, ...describeMember(member.species, member.species) })) : null;
+      const members = one.members.map((member) => ({ ...member, ...describeMember(member.species, member.species) }));
       return { id: one.id, player: one.playerId, number, combatsWon: one.combatsWon, members, team: one.teamId !== null && seen.has(one.teamId) ? one.teamId : null, at: one.loggedAt.toISOString() };
     });
   const best = bestTries(tries);
@@ -437,7 +436,6 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
     cup: await cupOf(row.id, (await heldOf(row.id))?.settings ?? null),
     finished: reader.admin ? await finishedOf(row.id, players.map((p) => p.id)) : null,
     scored: scoring !== null,
-    enrolled: enrolled.some((p) => p.id === reader.id),
     admin: !!reader.admin,
   };
 }

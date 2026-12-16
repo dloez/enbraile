@@ -31,8 +31,6 @@ const t = messages({
     edit: "Edit",
     editLabel: (name: string, n: number) => `Edit ${name}'s try ${n}`,
     tries: "Pokémon League tries",
-    heldYou: "Its Pokémon show once you reach the Pokémon League",
-    heldAll: "Its Pokémon show once every player reaches the Pokémon League",
   },
   es: {
     log: "Anotar un intento",
@@ -54,8 +52,6 @@ const t = messages({
     edit: "Editar",
     editLabel: (name: string, n: number) => `Editar el intento ${n} de ${name}`,
     tries: "Intentos de la Liga Pokémon",
-    heldYou: "Sus Pokémon se ven cuando llegues a la Liga Pokémon",
-    heldAll: "Sus Pokémon se ven cuando todos los jugadores lleguen a la Liga Pokémon",
   },
 });
 
@@ -105,7 +101,6 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
   const [open, setOpen] = useState<string | null>(me);
   const [editing, setEditing] = useState<Editing | null>(null);
   const canLog = league.admin || me !== null;
-  const held = league.enrolled ? t.heldYou : t.heldAll;
   const rooms = roomNames(league.game);
   const rows = league.standings
     .map((row) => {
@@ -146,27 +141,23 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
                       <span className="font-heading text-base text-muted-foreground">{t.entry(entry + 1, best!.number, when(best!.at))}</span>
                     </span>
                   </span>
-                  {best!.members === null ? (
-                    <p className="m-0 flex aspect-[3/2] items-center justify-center rounded-xl border-2 border-dashed border-trophy-rim px-3 text-center font-heading text-lg text-subtle">{held}</p>
-                  ) : (
-                    <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
-                      {best!.members.map((member, at) => (
-                        <li key={at} className="relative aspect-square overflow-hidden rounded-lg bg-ink/35">
-                          {member.sprite ? (
-                            <img
-                              src={member.sprite}
-                              alt={member.fell ? t.fellIn(member.name, member.fell) : member.name}
-                              width={96}
-                              height={96}
-                              className={cn("absolute inset-0 size-full object-contain [image-rendering:pixelated]", member.fell && "opacity-45 grayscale")}
-                            />
-                          ) : (
-                            <span className="absolute inset-0 grid place-items-center px-1 text-center text-xs font-bold text-muted-foreground">{member.name}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
+                    {best!.members.map((member, at) => (
+                      <li key={at} className="relative aspect-square overflow-hidden rounded-lg bg-ink/35">
+                        {member.sprite ? (
+                          <img
+                            src={member.sprite}
+                            alt={member.fell ? t.fellIn(member.name, member.fell) : member.name}
+                            width={96}
+                            height={96}
+                            className={cn("absolute inset-0 size-full object-contain [image-rendering:pixelated]", member.fell && "opacity-45 grayscale")}
+                          />
+                        ) : (
+                          <span className="absolute inset-0 grid place-items-center px-1 text-center text-xs font-bold text-muted-foreground">{member.name}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               );
             })}
@@ -244,7 +235,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
               {shown && (
                 <div className="flex flex-col gap-2 pb-4 sm:gap-2.5 sm:pl-[calc(min(14rem,100%)+1rem)]">
                   {tries.map((one) => (
-                    <TryCard key={one.id} one={one} name={name} held={held} canEdit={league.admin || one.player === me} onEdit={() => setEditing({ mode: "edit", one })} />
+                    <TryCard key={one.id} one={one} name={name} canEdit={league.admin || one.player === me} onEdit={() => setEditing({ mode: "edit", one })} />
                   ))}
                 </div>
               )}
@@ -280,7 +271,7 @@ export function Check() {
   );
 }
 
-function TryCard({ one, name, held, canEdit, onEdit }: { one: LeagueTry; name: string; held: string; canEdit: boolean; onEdit: () => void }) {
+function TryCard({ one, name, canEdit, onEdit }: { one: LeagueTry; name: string; canEdit: boolean; onEdit: () => void }) {
   const actions = (
     <>
       {one.team && (
@@ -316,35 +307,31 @@ function TryCard({ one, name, held, canEdit, onEdit }: { one: LeagueTry; name: s
         <span className="flex-1 sm:hidden" />
         <span className="flex items-center gap-2.5 sm:hidden">{actions}</span>
       </div>
-      {one.members === null ? (
-        <p className="m-0 flex min-h-12.5 items-center rounded-lg border-2 border-dashed bg-box px-3 py-1.5 font-heading leading-[1.15] text-lg text-subtle sm:min-h-15 sm:rounded-[10px] sm:text-xl">{held}</p>
-      ) : (
-        <ul className="m-0 grid list-none grid-cols-6 gap-1 p-0 sm:flex">
-          {one.members.map((member, at) => (
-            <li
-              key={at}
-              className="relative flex h-12.5 items-center justify-center overflow-hidden rounded-lg border-2 bg-box sm:h-15 sm:w-17 sm:rounded-[10px]"
-            >
-              {member.sprite ? (
-                <img
-                  src={member.sprite}
-                  alt={member.fell ? t.fellIn(member.name, member.fell) : member.name}
-                  width={68}
-                  height={68}
-                  className={cn("block size-full object-contain [image-rendering:pixelated]", member.fell && "opacity-45 grayscale")}
-                />
-              ) : (
-                <span className="px-1 text-center text-xs font-bold text-muted-foreground">{member.fell ? t.fellIn(member.name, member.fell) : member.name}</span>
-              )}
-              {member.fell && (
-                <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 h-4.25 min-w-4.25 rounded-sm bg-red px-0.75 text-center font-heading text-sm leading-4.25 text-white sm:right-0.75 sm:bottom-0.75 sm:h-5 sm:min-w-5 sm:rounded-[5px] sm:px-1 sm:text-base sm:leading-5">
-                  {member.fell}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="m-0 grid list-none grid-cols-6 gap-1 p-0 sm:flex">
+        {one.members.map((member, at) => (
+          <li
+            key={at}
+            className="relative flex h-12.5 items-center justify-center overflow-hidden rounded-lg border-2 bg-box sm:h-15 sm:w-17 sm:rounded-[10px]"
+          >
+            {member.sprite ? (
+              <img
+                src={member.sprite}
+                alt={member.fell ? t.fellIn(member.name, member.fell) : member.name}
+                width={68}
+                height={68}
+                className={cn("block size-full object-contain [image-rendering:pixelated]", member.fell && "opacity-45 grayscale")}
+              />
+            ) : (
+              <span className="px-1 text-center text-xs font-bold text-muted-foreground">{member.fell ? t.fellIn(member.name, member.fell) : member.name}</span>
+            )}
+            {member.fell && (
+              <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 h-4.25 min-w-4.25 rounded-sm bg-red px-0.75 text-center font-heading text-sm leading-4.25 text-white sm:right-0.75 sm:bottom-0.75 sm:h-5 sm:min-w-5 sm:rounded-[5px] sm:px-1 sm:text-base sm:leading-5">
+                {member.fell}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
       <span className="hidden flex-1 sm:block" />
       <span className="hidden items-center gap-3.5 sm:flex">{actions}</span>
     </div>

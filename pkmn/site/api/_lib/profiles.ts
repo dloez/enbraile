@@ -8,7 +8,7 @@ import { documentPart, takenSnapshot } from "./snapshot-parts.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
-import { savesSeenBy, seriesColumns, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { seriesColumns, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -46,12 +46,10 @@ profiles.get("/:player", async (c) => {
         .where(inArray(milestone.seriesId, ids))
         .orderBy(asc(milestone.position))
     : [];
-  const seen = await savesSeenBy(reader, ids);
-  const stored = ids.length
+  const taken = ids.length
     ? await db
         .select({
           seriesId: save.seriesId,
-          milestoneId: snapshot.milestoneId,
           milestone: milestone.name,
           playTime: documentPart<Snapshot["playTime"]>("$.playTime"),
           trainer: documentPart<Snapshot["trainer"]>("$.trainer"),
@@ -65,7 +63,6 @@ profiles.get("/:player", async (c) => {
         .where(and(eq(save.userId, player.id), inArray(save.seriesId, ids), takenSnapshot()))
         .orderBy(asc(milestone.position))
     : [];
-  const taken = stored.filter((one) => seen(one.seriesId, player.id, one.milestoneId));
   const progress = ids.length
     ? await db
         .select({ seriesId: save.seriesId, milestone: milestone.name })

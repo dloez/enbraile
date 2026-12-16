@@ -145,7 +145,7 @@ export function TryDialog({
   const read = useMemo(() => (from === "paste" ? readShowdownTeam(text, EMPTY, EVERY_SPECIES) : null), [from, text]);
 
   const members: Shown[] = useMemo(() => {
-    if (kept) return (one.members ?? []).map((m) => ({ name: m.name, sprite: m.sprite }));
+    if (kept) return one.members.map((m) => ({ name: m.name, sprite: m.sprite }));
     if (read) return read.slots.flatMap((member) => (member ? [shown(member.species)] : []));
     const row = teams?.find((r) => r.id === picked);
     return row ? brought(row).map(shown) : [];

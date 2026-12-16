@@ -1,10 +1,10 @@
 import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNull, ne, not, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
-import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
+import { type CupMatch, cupRunning, pairsHidden } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type TrainerLive } from "../../shared/series.js";
-import { cupMilestoneOf, epilogueOf } from "../../shared/save-upload.js";
+import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
-import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { takenSnapshot } from "./snapshot-parts.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
@@ -74,12 +74,12 @@ export async function gatesOwed(reader: Viewer): Promise<OwedGate[]> {
 
 export const mainRunning = (): SQL => and(eq(series.state, "running"), eq(series.hidden, false))!;
 
-export async function seriesHiddenFrom(reader: Viewer, ids?: readonly string[]): Promise<string[]> {
-  if (reader.admin || ids?.length === 0) return [];
+export async function seriesHiddenFrom(reader: Viewer): Promise<string[]> {
+  if (reader.admin) return [];
   const rows = await db
     .select({ id: series.id })
     .from(series)
-    .where(and(ids ? inArray(series.id, [...ids]) : undefined, not(seriesShown(reader))));
+    .where(not(seriesShown(reader)));
   return rows.map((row) => row.id);
 }
 
@@ -143,18 +143,7 @@ async function closedCupTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
 
 export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
   if (reader.admin) return undefined;
-  const logged = (await db.selectDistinct({ seriesId: leagueTry.seriesId }).from(leagueTry)).map((row) => row.seriesId);
-  const seen = await leaguesSeenBy(reader, logged);
-  const held = logged.filter((id) => !seen(id));
-  const tryShown = held.length
-    ? notExists(
-        db
-          .select({ id: leagueTry.id })
-          .from(leagueTry)
-          .where(and(eq(leagueTry.teamId, team.id), inArray(leagueTry.seriesId, held))),
-      )
-    : undefined;
-  const shown = or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false), tryShown), revealed(), await closedCupTeamsSeen(reader));
+  const shown = or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false)), revealed(), await closedCupTeamsSeen(reader));
   const away = await seriesHiddenFrom(reader);
   return away.length ? and(shown, notInSeries(away)) : shown;
 }
@@ -224,120 +213,6 @@ export async function hiddenPairs(reader: Viewer, matchIds: readonly string[]): 
       }).matches,
     ]),
   );
-}
-
-export type SeenSave = (seriesId: string, owner: string, milestoneId: string | null) => boolean;
-
-export async function seriesSaves(ids: readonly string[]): Promise<Map<string, SeriesSaves>> {
-  const marks = await db
-    .select({ seriesId: milestone.seriesId, id: milestone.id, mark: milestone.mark, roundGymId: milestone.roundGymId })
-    .from(milestone)
-    .where(inArray(milestone.seriesId, ids))
-    .orderBy(asc(milestone.position));
-  const scored = new Set((await db.selectDistinct({ id: seriesSettings.seriesId }).from(seriesSettings).where(inArray(seriesSettings.seriesId, ids))).map((one) => one.id));
-  const players = await db.select({ seriesId: seriesPlayer.seriesId, id: seriesPlayer.userId }).from(seriesPlayer).where(inArray(seriesPlayer.seriesId, ids));
-  const taken = await db
-    .select({ seriesId: save.seriesId, owner: save.userId, milestoneId: snapshot.milestoneId })
-    .from(snapshot)
-    .innerJoin(save, eq(save.id, snapshot.saveId))
-    .where(and(inArray(save.seriesId, ids), takenSnapshot()));
-  const rounds = await db
-    .select({ id: leagueRound.id, seriesId: leagueRound.seriesId, milestoneId: leagueRound.milestoneId, mode: leagueRound.mode, bye: leagueRound.byeId })
-    .from(leagueRound)
-    .where(inArray(leagueRound.seriesId, ids));
-  const matches = rounds.length
-    ? await db
-        .select({ id: leagueMatch.id, roundId: leagueMatch.roundId, a: leagueMatch.playerA, b: leagueMatch.playerB, gamesA: leagueMatch.gamesA })
-        .from(leagueMatch)
-        .where(inArray(leagueMatch.roundId, rounds.map((round) => round.id)))
-    : [];
-  const locked = matches.length
-    ? await db
-        .select({ matchId: team.matchId, ownerId: team.ownerId })
-        .from(team)
-        .where(and(inArray(team.matchId, matches.map((match) => match.id)), isNotNull(team.lockedAt)))
-    : [];
-  const cups = await db.select({ id: cup.id, seriesId: cup.seriesId, mode: cup.mode }).from(cup).where(inArray(cup.seriesId, ids));
-  const closed = cups.filter((one) => one.mode === "closed").map((one) => one.id);
-  const entrants = closed.length
-    ? await db.select({ cupId: cupEntrant.cupId, player: cupEntrant.playerId }).from(cupEntrant).where(inArray(cupEntrant.cupId, closed)).orderBy(asc(cupEntrant.seed))
-    : [];
-  const cupMatches = closed.length
-    ? await db
-        .select({
-          cupId: leagueMatch.cupId,
-          slot: leagueMatch.slot,
-          a: leagueMatch.playerA,
-          b: leagueMatch.playerB,
-          gamesA: leagueMatch.gamesA,
-          gamesB: leagueMatch.gamesB,
-          faintedA: leagueMatch.faintedA,
-          faintedB: leagueMatch.faintedB,
-        })
-        .from(leagueMatch)
-        .where(inArray(leagueMatch.cupId, closed))
-    : [];
-  const savedCup = (seriesId: string): SavedCup | null => {
-    const held = cups.find((one) => one.seriesId === seriesId);
-    if (!held) return null;
-    return {
-      mode: held.mode,
-      seeds: entrants.filter((one) => one.cupId === held.id).map((one) => one.player),
-      played: new Map(cupMatches.filter((one) => one.cupId === held.id && one.slot !== null).map(({ cupId: _cup, slot, ...match }) => [slot!, match satisfies CupMatch])),
-    };
-  };
-  return new Map(
-    ids.map((id) => [
-      id,
-      {
-        milestones: marks.filter((at) => at.seriesId === id),
-        taken: new Map(
-          players
-            .filter((player) => player.seriesId === id)
-            .map((player) => [player.id, taken.filter((one) => one.seriesId === id && one.owner === player.id).map((one) => one.milestoneId)]),
-        ),
-        rounds: rounds
-          .filter((round) => round.seriesId === id)
-          .map((round) => ({
-            milestoneId: round.milestoneId,
-            mode: round.mode,
-            bye: round.bye,
-            matches: matches
-              .filter((match) => match.roundId === round.id)
-              .map((match) => ({
-                id: match.id,
-                a: match.a,
-                b: match.b,
-                decided: match.gamesA !== null,
-                locked: locked.filter((held) => held.matchId === match.id).map((held) => held.ownerId),
-              })),
-          })),
-        cup: savedCup(id),
-        cupMilestoneId: cupMilestoneOf(marks.filter((at) => at.seriesId === id), scored.has(id))?.id ?? null,
-      },
-    ]),
-  );
-}
-
-export async function savesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<SeenSave> {
-  const ids = [...new Set(seriesIds)];
-  if (reader.admin || ids.length === 0) return () => true;
-  const away = new Set(await seriesHiddenFrom(reader, ids));
-  const rules = new Map([...(await seriesSaves(ids.filter((id) => !away.has(id))))].map(([id, saves]) => [id, savesSeen(reader.id, saves)]));
-  return (seriesId, owner, milestoneId) => rules.get(seriesId)?.(owner, milestoneId) ?? false;
-}
-
-export function liveSeen(seen: SeenSave, seriesId: string, owner: string, takenAt: readonly string[]): boolean {
-  const latest = takenAt.at(-1);
-  return (latest === undefined || seen(seriesId, owner, latest)) && seen(seriesId, owner, null);
-}
-
-export async function leaguesSeenBy(reader: Viewer, seriesIds: readonly string[]): Promise<(seriesId: string) => boolean> {
-  const ids = [...new Set(seriesIds)];
-  if (reader.admin || ids.length === 0) return () => true;
-  const away = new Set(await seriesHiddenFrom(reader, ids));
-  const seen = new Set([...(await seriesSaves(ids.filter((id) => !away.has(id))))].flatMap(([id, saves]) => (leagueSeen(reader.id, saves) ? [id] : [])));
-  return (seriesId) => seen.has(seriesId);
 }
 
 export async function viewer(request: Request) {
@@ -440,7 +315,6 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, seriesId), takenSnapshot()))
     .orderBy(asc(milestone.position));
-  const seen = await savesSeenBy(reader, [seriesId]);
   const submitted = live ? await submittedPcs(seriesId) : null;
   const teamCounts = players.length
     ? await db
@@ -456,7 +330,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
   return players.map((player) => {
     const own = saves.find((s) => s.userId === player.id);
     const snapshots = taken
-      .filter((row) => row.userId === player.id && seen(seriesId, row.userId, row.milestoneId))
+      .filter((row) => row.userId === player.id)
       .map((row) => ({
         milestone: row.milestone,
         pokemon: row.pokemon,
@@ -475,7 +349,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
       progress: handProgress ?? snapshots.at(-1)?.milestone ?? null,
       teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
-      live: live && liveSeen(seen, seriesId, player.id, taken.filter((row) => row.userId === player.id).map((row) => row.milestoneId)) ? live(player.id) : null,
+      live: live ? live(player.id) : null,
       cupPc: submitted?.get(player.id)?.toISOString() ?? null,
       ...(reader.admin ? { sources: { progress: handProgress === null ? null : byHand(own?.progressSetBy ?? null, own?.progressSetAt ?? null) } } : {}),
     };

@@ -10,7 +10,7 @@ import { buildGen } from "../../shared/games.js";
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findRules, findShown, gameOf, seriesListed, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, plays, trainersOf, viewer } from "./series-data.js";
 import { documentPart, listFields, takenSnapshot } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -159,18 +159,15 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   const player = await playerOf(row.id, c.req.param("player"));
   if (!player) return c.json({ error: t(c).notPlayer }, 404);
   const playerId = player.id;
-  const seen = await savesSeenBy(reader, [row.id]);
-  const stored = await db
-    .select({ milestoneId: milestone.id, milestone: milestone.name, snapshotId: snapshot.id })
+  const taken = await db
+    .select({ milestone: milestone.name, snapshotId: snapshot.id })
     .from(milestone)
     .leftJoin(save, and(eq(save.seriesId, milestone.seriesId), eq(save.userId, playerId)))
     .leftJoin(snapshot, and(eq(snapshot.saveId, save.id), eq(snapshot.milestoneId, milestone.id), takenSnapshot()))
     .where(eq(milestone.seriesId, row.id))
     .orderBy(asc(milestone.position));
-  const taken = stored.map((m) => ({ milestone: m.milestone, snapshotId: m.snapshotId !== null && seen(row.id, playerId, m.milestoneId) ? m.snapshotId : null }));
   const asked = c.req.query("snapshot");
-  const takenAt = stored.flatMap((m) => (m.snapshotId === null ? [] : [m.milestoneId]));
-  const state = row.ingestion === "automatic" && liveSeen(seen, row.id, playerId, takenAt) ? await stateOf(row.id, playerId) : undefined;
+  const state = row.ingestion === "automatic" ? await stateOf(row.id, playerId) : undefined;
   const live = asked === undefined && state !== undefined;
   const chosen = live ? undefined : asked === undefined ? taken.findLast((m) => m.snapshotId !== null) : taken.find((m) => m.milestone === asked);
   if (asked !== undefined && !chosen?.snapshotId) return c.json({ error: t(c).noSnapshotAt(asked) }, 404);
@@ -201,7 +198,6 @@ seriesRoutes.get("/:number/search", async (c) => {
   const taken = await db
     .select({
       player: { id: user.id, name: user.name },
-      milestoneId: snapshot.milestoneId,
       snapshotId: snapshot.id,
       milestone: milestone.name,
     })
@@ -212,8 +208,7 @@ seriesRoutes.get("/:number/search", async (c) => {
     .innerJoin(user, eq(user.id, save.userId))
     .where(and(eq(save.seriesId, row.id), takenSnapshot()))
     .orderBy(asc(folded(user.name)), asc(milestone.position));
-  const seen = await savesSeenBy(reader, [row.id]);
-  const latest = new Map(taken.filter((t) => seen(row.id, t.player.id, t.milestoneId)).map((t) => [t.player.id, t]));
+  const latest = new Map(taken.map((t) => [t.player.id, t]));
   const boxes = latest.size
     ? await db
         .select({ id: snapshot.id, pokemon: documentPart<Snapshot["pokemon"]>("$.pokemon"), badges: documentPart<Snapshot["trainer"]["badges"]>("$.trainer.badges") })
@@ -246,10 +241,8 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const player = await playerOf(row.id, c.req.param("player"));
   if (!player) return c.json({ error: t(c).notPlayer }, 404);
-  const seen = await savesSeenBy(reader, [row.id]);
-  const stored = await db
+  const taken = await db
     .select({
-      milestoneId: snapshot.milestoneId,
       milestone: milestone.name,
       playTime: documentPart<Snapshot["playTime"]>("$.playTime"),
       trainer: documentPart<Snapshot["trainer"]>("$.trainer"),
@@ -263,7 +256,6 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, row.id), eq(save.userId, player.id), takenSnapshot()))
     .orderBy(asc(milestone.position));
-  const taken = stored.filter((s) => seen(row.id, player.id, s.milestoneId));
   const page: JourneyPage = {
     player,
     series: { number: row.number, name: row.name },

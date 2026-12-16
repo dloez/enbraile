@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { fallenAcross } from "../../shared/journey.js";
-import { savesSeen } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { advanceInput, answerInput, BET_SCORES, POLL_KEYS, POLLS, type PollKey, SURVEY_SECONDS, type QuizSurvey, voteInput, BET_SECONDS, betInput, type QuizBet, type QuizClock, type Facts, QUESTION_SECONDS, type QuizState, type QuizStep, scoreOf, scriptOf, type TrainerFacts, type WrappedPage } from "../../shared/wrapped.js";
 import { body } from "./body.js";
@@ -9,7 +8,7 @@ import { db, descNullsFirst } from "./db.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
 import { cup, milestone, quizAnswer, quizBet, quizVote, quizPlayer, quizSession, save, seriesPlayer, snapshot, user } from "./schema.js";
-import { findShown, milestonesOf, plays, seriesSaves, type SeriesRow, type Viewer, viewer } from "./series-data.js";
+import { findShown, milestonesOf, plays, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { documentPart, listFields, takenSnapshot } from "./snapshot-parts.js";
 
 const t = says({
@@ -79,12 +78,6 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
     .where(and(eq(save.seriesId, row.id), isNull(milestone.roundGymId), takenSnapshot()))
     .orderBy(asc(milestone.position));
-  const saves = (await seriesSaves([row.id])).get(row.id);
-  const everyone = [...new Set(rows.map((r) => r.userId))];
-  const rules = saves ? everyone.map((reader) => savesSeen(reader, saves)) : [];
-  const ids = new Map(milestones.map((m) => [m.name, m.id]));
-  const seen = (r: (typeof rows)[number]) => rules.every((rule) => rule(r.userId, ids.get(r.milestone)!));
-  rows.splice(0, rows.length, ...rows.filter(seen));
   const owners = [...new Map(rows.map((r) => [r.userId, r.name])).entries()];
   const latestIds = owners.map(([id]) => rows.findLast((r) => r.userId === id)!.snapshotId);
   const latest = latestIds.length
