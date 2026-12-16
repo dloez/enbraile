@@ -50,6 +50,10 @@ module ZActions
     ZPackage.log("admin actions offered: #{fresh.join(', ')}")
   end
 
+  def self.ask
+    @fetch_due = true
+  end
+
   def self.fetch_due?
     @fetch_due && on?
   end

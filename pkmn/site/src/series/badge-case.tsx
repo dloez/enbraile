@@ -6,6 +6,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { SnapshotDownload } from "./snapshot-download";
+import { setAt } from "@/lib/admin-format";
 import { playTime, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { locale, messages } from "../../shared/i18n";
@@ -18,6 +19,8 @@ const t = messages({
     start: "Start",
     round: (n: number) => `Round ${n}`,
     notStarted: "Not started",
+    cupPc: "Cup PC submitted",
+    cupPcAt: (at: string) => `PC for the cup submitted ${at}`,
     lives: (left: number, start: number | null) => (start === null ? `Lives · ${left}` : `Lives · ${left} of ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} at ${at}; snapshots: ${snapshots}`,
     none: "none",
@@ -41,6 +44,8 @@ const t = messages({
     start: "Salida",
     round: (n: number) => `Ronda ${n}`,
     notStarted: "Sin empezar",
+    cupPc: "PC de copa enviado",
+    cupPcAt: (at: string) => `PC para la copa enviado el ${at}`,
     lives: (left: number, start: number | null) => (start === null ? `Vidas · ${left}` : `Vidas · ${left} de ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} en ${at}; capturas: ${snapshots}`,
     none: "ninguna",
@@ -226,7 +231,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
   return (
     <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-4 sm:pl-4", columnsOf(admin, scored))}>
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex min-w-0 items-center gap-2.5 sm:py-1.5">
           <Link
             to="/players/$player"
             params={{ player: trainer.id }}
@@ -238,6 +243,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
               <span className={cn("hidden truncate font-heading text-lg leading-none sm:block", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
               {shown?.lives && <Lives lives={shown.lives} className="hidden truncate text-lg leading-none sm:block" />}
               {trainer.live && <Synced at={trainer.live.syncedAt} className="hidden truncate text-lg leading-none sm:block" />}
+              {trainer.cupPc && <CupPc at={trainer.cupPc} className="hidden truncate text-lg leading-none sm:block" />}
             </span>
           </Link>
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base leading-5.5 text-ink">{t.you}</span>}
@@ -246,6 +252,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
           <span className={cn("font-heading text-xl", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
           {shown?.lives && <Lives lives={shown.lives} className="text-lg leading-none" />}
           {trainer.live && <Synced at={trainer.live.syncedAt} className="text-lg leading-none" />}
+          {trainer.cupPc && <CupPc at={trainer.cupPc} className="text-lg leading-none" />}
         </span>
 
         <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
@@ -319,6 +326,14 @@ function Lives({ lives, className }: { lives: { left: number; start: number | nu
 
 function Synced({ at, className }: { at: string | null; className?: string }) {
   return <span className={cn("font-heading", at === null ? "text-faint" : "text-muted-foreground", className)}>{syncedAgo(at)}</span>;
+}
+
+function CupPc({ at, className }: { at: string; className?: string }) {
+  return (
+    <time dateTime={at} title={t.cupPcAt(setAt(at))} className={cn("font-heading text-yellow", className)}>
+      {t.cupPc}
+    </time>
+  );
 }
 
 function Stat({ label, value, alarm, to }: { label: string; value?: number | string; alarm?: boolean; to?: StatLink }) {

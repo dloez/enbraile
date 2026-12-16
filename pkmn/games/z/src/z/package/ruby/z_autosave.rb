@@ -14,6 +14,7 @@ module ZAutosave
   ADMIN = "admin action"
   LEAGUE_ENTERED = "league entered"
   CREDITS = "credits"
+  SUBMIT = "submit"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -86,12 +87,16 @@ module ZAutosave
     badges_changed
     ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle
+    save
+  end
+
+  def self.save
     kinds = @due.join(", ")
     if saves_refused?
       @due = []
       ZSync.drop_pending
       ZPackage.log("autosave skipped, saves refused: #{kinds}")
-      return
+      return false
     end
     ZSync.saving
     saved = send(:pbSave)
@@ -105,6 +110,7 @@ module ZAutosave
       @failing = true
       ZPackage.log("autosave failed into #{save_file} after #{kinds}")
     end
+    saved
   end
 
   def self.install_hooks

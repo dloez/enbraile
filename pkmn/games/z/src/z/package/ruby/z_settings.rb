@@ -83,6 +83,10 @@ module ZSettings
     ZPackage.log("settings version #{version} offered, #{known_version} known")
   end
 
+  def self.ask
+    @fetch_due = true
+  end
+
   def self.fetch_due?
     @fetch_due && on?
   end

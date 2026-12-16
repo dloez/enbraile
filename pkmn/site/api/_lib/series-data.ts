@@ -2,6 +2,7 @@ import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNul
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
 import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type SeriesSaves, savesSeen } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } from "../../shared/series.js";
+import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
 import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { readerOf } from "./reader.js";
@@ -340,6 +341,17 @@ export async function milestonesOf(seriesId: string) {
     .orderBy(asc(milestone.position));
 }
 
+export async function submittedPcs(seriesId: string): Promise<Map<string, Date> | null> {
+  const target = epilogueOf(await milestonesOf(seriesId));
+  if (!target) return null;
+  const rows = await db
+    .select({ userId: save.userId, takenAt: snapshot.takenAt })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .where(and(eq(save.seriesId, seriesId), eq(snapshot.milestoneId, target.id)));
+  return new Map(rows.map((row) => [row.userId, row.takenAt]));
+}
+
 export async function trainersOf(seriesId: string, reader: Viewer, live: ((userId: string) => TrainerLive) | null) {
   const players = await db
     .select({ id: user.id, name: user.name })
@@ -379,6 +391,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     .where(eq(save.seriesId, seriesId))
     .orderBy(asc(milestone.position));
   const seen = await savesSeenBy(reader, [seriesId]);
+  const submitted = live ? await submittedPcs(seriesId) : null;
   const teamCounts = players.length
     ? await db
         .select({ ownerId: team.ownerId, teams: count() })
@@ -413,6 +426,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
       teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
       live: live && liveSeen(seen, seriesId, player.id, taken.filter((row) => row.userId === player.id).map((row) => row.milestoneId)) ? live(player.id) : null,
+      cupPc: submitted?.get(player.id)?.toISOString() ?? null,
       ...(reader.admin ? { sources: { progress: handProgress === null ? null : byHand(own?.progressSetBy ?? null, own?.progressSetAt ?? null) } } : {}),
     };
   });

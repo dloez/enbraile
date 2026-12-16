@@ -178,6 +178,10 @@ export function cancelCup(seriesId: string): CupMove {
   });
 }
 
+export function cupStarted(tx: Reader, seriesId: string): boolean {
+  return tx.select({ state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).get()?.state === "started";
+}
+
 export function cupBuilding(tx: Reader, cupId: string | null): boolean {
   if (!cupId) return false;
   const held = tx.select({ state: cup.state }).from(cup).where(eq(cup.id, cupId)).get();

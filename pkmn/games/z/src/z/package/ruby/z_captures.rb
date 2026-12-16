@@ -3,6 +3,7 @@ module ZCaptures
   QUICK_BALL = 4
   FAMILY_DEPTH = 10
   REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya tuviste un encuentro!"
+  ENDED = "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes."
   COUNTS = "counts"
   SHINY = "shiny"
   DUPLICATE = "duplicate"
@@ -127,14 +128,24 @@ module ZCaptures
     target
   end
 
-  def self.refused?(battler)
+  def self.ended?(battle)
+    on? && ZSync.past_credits? && ZPackage.settings["noCapturesAfterCredits"] == true &&
+      !battle.opponent && !$game_switches[NO_BALLS]
+  end
+
+  def self.refusal(battler)
     battle = battler.battle
-    return false unless limited?(battle) && used?
+    ended = ended?(battle)
+    return nil unless ended || (limited?(battle) && used?)
     pokemon = target(battler).pokemon
-    return false unless pokemon
-    refused = !pokemon.isShiny? && !fixed_legendary?(pokemon)
-    ZPackage.log("ball refused on used map #{map_id} at #{species_name(pokemon.species)}") if refused
-    refused
+    return nil unless pokemon
+    if ended
+      ZPackage.log("ball refused after the credits at #{species_name(pokemon.species)}")
+      return ENDED
+    end
+    return nil if pokemon.isShiny? || fixed_legendary?(pokemon)
+    ZPackage.log("ball refused on used map #{map_id} at #{species_name(pokemon.species)}")
+    REFUSED
   end
 
   def self.caught(pokemon)
@@ -184,8 +195,9 @@ module ZCaptures
       def pbCommandMenu(index)
         loop do
           command = z_captures_command_menu(index)
-          return command unless command == ZCaptures::QUICK_BALL && ZCaptures.refused?(@battle.battlers[0])
-          @battle.pbDisplay(_INTL(ZCaptures::REFUSED))
+          refusal = command == ZCaptures::QUICK_BALL ? ZCaptures.refusal(@battle.battlers[0]) : nil
+          return command unless refusal
+          @battle.pbDisplay(_INTL(refusal))
           @lastcmd[index] = 0
         end
       end
@@ -193,8 +205,9 @@ module ZCaptures
     class << ItemHandlers
       alias_method :z_captures_battle_use_on_battler, :triggerBattleUseOnBattler
       def triggerBattleUseOnBattler(item, battler, scene)
-        if pbIsPokeBall?(item) && ZCaptures.refused?(battler)
-          scene.pbDisplay(_INTL(ZCaptures::REFUSED))
+        refusal = pbIsPokeBall?(item) ? ZCaptures.refusal(battler) : nil
+        if refusal
+          scene.pbDisplay(_INTL(refusal))
           return false
         end
         z_captures_battle_use_on_battler(item, battler, scene)

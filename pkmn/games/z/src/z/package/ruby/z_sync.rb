@@ -2,7 +2,11 @@ module ZSync
   PLAYER_FILE = "z_player.json"
   SYNC_PATH = "/api/series/%d/sync"
   MILESTONE_PATH = "/api/series/%d/sync/milestone"
-  MILESTONE_KINDS = %w(gym arma credits)
+  SUBMIT_PATH = "/api/series/%d/sync/submit"
+  MILESTONE_KINDS = %w(gym arma)
+  CREDITS = "credits"
+  AFTER_CREDITS = %w(revive unapplied)
+  LISTEN_SECONDS = 300
   CHECKPOINT_TRAINER = "CINTIA"
   PARTY_VARIABLE = 172
   MILESTONE_MOST_BYTES = 8 * 1024 * 1024
@@ -82,6 +86,10 @@ try {
   @milestone_answers = []
   @milestone_failures = 0
   @milestone_retry_frame = 0
+  @submit = nil
+  @sealing = false
+  @sealed = nil
+  @listened = nil
   @battle = nil
   @upload = nil
   @due = false
@@ -216,6 +224,7 @@ try {
 
   def self.event(kind, data)
     return unless on? && @player
+    return if past_credits? && !AFTER_CREDITS.include?(kind)
     drop_pending unless @pending_game.equal?($PokemonGlobal)
     @pending_game = $PokemonGlobal
     entry = { "id" => next_id, "kind" => kind, "at" => now, "data" => data }
@@ -223,6 +232,14 @@ try {
     ZPackage.log("sync event #{entry['id']} #{kind}: #{ZPackageJSON.encode(data)}")
   rescue Exception => error
     ZPackage.log_exception("sync event #{kind}", error)
+  end
+
+  def self.past_credits?
+    $PokemonGlobal.z_credits == true
+  end
+
+  def self.credits_pending?
+    @pending_game.equal?($PokemonGlobal) && @pending.any? { |entry| entry["kind"] == CREDITS }
   end
 
   def self.captured(pokemon)
@@ -294,6 +311,10 @@ try {
     nil
   end
 
+  def self.fight_on
+    @battle && !past_credits? ? league_fight(@battle) : nil
+  end
+
   def self.league(fight, won)
     event("league", "fight" => fight, "block" => fight <= FIRST_BLOCK ? 1 : 2, "won" => won, "map" => map_name)
   end
@@ -324,9 +345,11 @@ try {
   def self.game_beaten
     ZRewards.block_beaten(2)
     ZAutosave.event(ZAutosave::CREDITS)
-    event("credits", "team" => living_team.map { |pokemon| species_name(pokemon) })
+    event(CREDITS, "team" => living_team.map { |pokemon| species_name(pokemon) })
   rescue Exception => error
     ZPackage.log_exception("sync credits", error)
+  ensure
+    $PokemonGlobal.z_credits = true if on?
   end
 
   def self.trainer_loaded(trainer, trainerid, name, partyid)
@@ -478,6 +501,12 @@ try {
     }
   end
 
+  def self.fallen_sheet(pokemon, machines, rolled)
+    sheet = sheet_pokemon(pokemon, machines, rolled)
+    sheet["fight"] = pokemon.z_fight if pokemon.z_fight
+    sheet
+  end
+
   def self.machine_move(item)
     return nil unless pbIsMachine?(item)
     move = $ItemData[item][ITEMMACHINE]
@@ -536,14 +565,18 @@ try {
     party_pokemon.each do |pokemon|
       next if pokemon.isEgg?
       if ZNuzlocke.dead?(pokemon)
-        fainted.push(sheet_pokemon(pokemon, machines, rolled))
+        fainted.push(fallen_sheet(pokemon, machines, rolled))
       else
         living.push(sheet_pokemon(pokemon, machines, rolled))
         party += 1
       end
     end
     all_pokemon[party_pokemon.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
-      (ZNuzlocke.dead?(pokemon) ? fainted : living).push(sheet_pokemon(pokemon, machines, rolled))
+      if ZNuzlocke.dead?(pokemon)
+        fainted.push(fallen_sheet(pokemon, machines, rolled))
+      else
+        living.push(sheet_pokemon(pokemon, machines, rolled))
+      end
     end
     {
       "pokemon" => living,
@@ -587,6 +620,10 @@ try {
 
   def self.milestone_file(id)
     "#{base}.z_milestone_#{id}.json"
+  end
+
+  def self.submit_file
+    "#{base}.z_submit.json"
   end
 
   def self.script_file
@@ -644,15 +681,18 @@ try {
     entry["kind"] == "trainer" && entry["data"].is_a?(Hash) && entry["data"]["type"] == CHECKPOINT_TRAINER
   end
 
-  def self.keep_milestone(entry, state_text)
+  def self.saved_game(state_text)
     save_file = ZAutosave.save_file
     save = File.open(save_file, "rb") { |io| io.read }
+    "\"file\":#{ZPackageJSON.encode(save_file.split(/[\\\/]/).last)},\"state\":#{state_text},\"save\":\"#{[save].pack('m').delete("\n")}\""
+  end
+
+  def self.keep_milestone(entry, state_text)
     path = milestone_file(entry["id"])
-    write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},\"file\":#{ZPackageJSON.encode(save_file.split(/[\\\/]/).last)}," \
-                "\"state\":#{state_text},\"save\":\"#{[save].pack('m').delete("\n")}\"}")
+    write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},#{saved_game(state_text)}}")
     milestones.push(entry["id"])
     write_milestones
-    ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{state_text.size} bytes, save #{save.size} bytes into #{path}")
+    ZPackage.log("sync milestone #{entry['id']} #{entry['kind']}: state #{state_text.size} bytes into #{path}")
   rescue Exception => error
     ZPackage.log_exception("sync milestone #{entry['id']}", error)
   end
@@ -672,6 +712,7 @@ try {
   def self.saving
     @state_text = nil
     return unless on? && @player && !@finished
+    return if past_credits? && !credits_pending? && !@sealing
     @state_text = ZPackageJSON.encode(state)
     @state_game = $PokemonGlobal
   rescue Exception => error
@@ -682,9 +723,11 @@ try {
   def self.saved
     return unless on? && @player
     return drop_pending if @finished
+    return saved_after_credits if past_credits? && !credits_pending?
     state_text = @state_game.equal?($PokemonGlobal) ? @state_text : nil
     @state_text = nil
     raise ArgumentError, "no state built before the save" unless state_text
+    @sealed = state_text if @sealing
     box = outbox
     drop_pending unless @pending_game.equal?($PokemonGlobal)
     @pending.each { |entry| keep_milestone(entry, state_text) if milestone?(entry) }
@@ -696,6 +739,31 @@ try {
     ZPackage.log("sync outbox #{box.size} events, state #{state_text.size} bytes into #{state_file}")
   rescue Exception => error
     ZPackage.log_exception("sync save", error)
+  end
+
+  def self.saved_after_credits
+    @sealed = @state_text if @sealing && @state_game.equal?($PokemonGlobal)
+    @state_text = nil
+    drop_pending unless @pending_game.equal?($PokemonGlobal)
+    return if @pending.empty?
+    @pending.each { |entry| outbox.push(entry) }
+    @pending = []
+    write_outbox
+    ZPackage.log("sync outbox #{outbox.size} events after the credits, no state written")
+  end
+
+  def self.seal
+    @sealing = true
+    @sealed = nil
+    ZAutosave.event(ZAutosave::SUBMIT)
+    return nil unless ZAutosave.save && @sealed
+    { "at" => now, "state" => @sealed, "game" => saved_game(@sealed) }
+  rescue Exception => error
+    ZPackage.log_exception("sync submit save", error)
+    nil
+  ensure
+    @sealing = false
+    @sealed = nil
   end
 
   def self.drop_pending
@@ -861,6 +929,87 @@ try {
     milestone_failed(id, "answer: #{error.class}: #{error.message}")
   end
 
+  def self.submit(sealed)
+    @submit = sealed
+    @submit["result"] = nil
+    @submit["deadline"] = Graphics.frame_count + 2 * GIVE_UP_SECONDS * Graphics.frame_rate
+    until @submit["result"]
+      yield
+      update
+      submit_failed("no answer") if @submit["result"].nil? && Graphics.frame_count > @submit["deadline"]
+    end
+    @submit["result"]
+  ensure
+    @submit = nil
+    File.delete(submit_file) if File.exist?(submit_file)
+  end
+
+  def self.submit_waiting?
+    !@submit.nil? && @submit["result"].nil?
+  end
+
+  def self.submit_failed(message)
+    @submit["result"] = "failed" if @submit
+    ZPackage.log("sync submit failed (#{message}), nothing kept to send later")
+  end
+
+  def self.start_submit
+    sent = outbox[0, MOST_EVENTS]
+    text = "{\"at\":#{@submit['at']},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version}," \
+           "\"events\":#{ZPackageJSON.encode(sent)},#{@submit['game']}}"
+    return submit_failed("#{text.size} bytes, above the site's #{MILESTONE_MOST_BYTES}") if text.size > MILESTONE_MOST_BYTES
+    signature = hmac_hex(@player["key"], text)
+    File.delete(answer_file) if File.exist?(answer_file)
+    write(submit_file, text)
+    client, line = command(signature, url(sprintf(SUBMIT_PATH, @player["series"])), submit_file)
+    @upload = { "process" => launch(line), "client" => client, "submit" => true, "frame" => Graphics.frame_count }
+    ZPackage.log("sync submit by #{client}: #{sent.size} events, #{text.size} bytes")
+  rescue Exception => error
+    @upload = nil
+    submit_failed("start: #{error.message}")
+  end
+
+  def self.submit_finished(client, exit)
+    return submit_failed("#{client}: exit #{exit}") unless exit == 0 && File.exist?(answer_file)
+    answer = ZPackageJSON.decode(File.open(answer_file, "rb") { |io| io.read })
+    return submit_failed("answer not { kept }") unless answer.is_a?(Hash) && answer.has_key?("kept")
+    result = "failed"
+    if answer["finished"] == true
+      series_finished(answer)
+      result = "finished"
+    elsif answer["outdated"].is_a?(Integer)
+      @outdated = answer["outdated"]
+      result = "outdated"
+    elsif answer["closed"] == true
+      result = "closed"
+    elsif answer["kept"] == true
+      write(state_file, "{\"at\":#{@submit['at']},\"state\":#{@submit['state']}}") if @submit
+      confirm(answer)
+      result = "kept"
+    end
+    ZPackage.log("sync submit answered: #{result}, milestone #{answer['milestone'].inspect}")
+    @submit["result"] = result if @submit
+  rescue Exception => error
+    submit_failed("answer: #{error.class}: #{error.message}")
+  end
+
+  def self.listen_due?
+    return false unless past_credits?
+    game, frame = @listened
+    !game.equal?($PokemonGlobal) || (Graphics.frame_count - frame).abs >= LISTEN_SECONDS * Graphics.frame_rate
+  end
+
+  def self.listen
+    @listened = [$PokemonGlobal, Graphics.frame_count]
+    ZSettings.ask
+    ZActions.ask
+  end
+
+  def self.send_due?
+    return !outbox.empty? if past_credits?
+    @due || !outbox.empty?
+  end
+
   def self.fetch(kind)
     target = fetcher(kind)
     target.fetching
@@ -964,7 +1113,9 @@ try {
     client = @upload["client"]
     kind = @upload["kind"]
     milestone = @upload["milestone"]
+    submit = @upload["submit"]
     @upload = nil
+    return submit_finished(client, exit) if submit
     return fetch_finished(kind, client, exit) if kind
     return milestone_finished(milestone, client, exit) if milestone
     return failed(client, "exit #{exit}") unless exit == 0 && File.exist?(answer_file)
@@ -993,17 +1144,21 @@ try {
     notice_outdated
     if @upload
       poll
+    elsif submit_waiting?
+      start_submit
     elsif @finished
       nil
+    elsif listen_due?
+      listen
     elsif ZSettings.fetch_due?
       fetch("settings")
     elsif ZActions.fetch_due?
       fetch("actions")
-    elsif (@due || !outbox.empty?) && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
+    elsif send_due? && Graphics.frame_count >= @retry_frame && File.exist?(state_file)
       start
     elsif Graphics.frame_count >= [@retry_frame, @milestone_retry_frame].max && (id = milestone_due)
       start_milestone(id)
-    elsif ZNuzlocke.wiped_out? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
+    elsif ZNuzlocke.wiped_out? && !past_credits? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
       @wiped_out_frame = Graphics.frame_count + WIPED_OUT_SECONDS * Graphics.frame_rate
       ZPackage.log("sync upload while every Pokémon has fallen, again in #{WIPED_OUT_SECONDS} s")
       start
@@ -1013,7 +1168,7 @@ try {
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle

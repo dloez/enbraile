@@ -59,6 +59,7 @@ const t = messages({
     sections: {
       windows: "Random Pokémon",
       strong: "Strong Pokémon",
+      ended: "After the credits",
       caps: "Level caps",
       grass: "In the grass",
       eggs: "From eggs",
@@ -75,6 +76,7 @@ const t = messages({
       neverAbove: "No Pokémon above this base stat total",
       strongFrom: "A Pokémon is strong from this base stat total",
       strongPerTeam: "Strong Pokémon per team, at most",
+      noCaptures: "The game refuses every Poké Ball, so no new Pokémon reaches the cup. Off, players may go on catching.",
       follow: "Each cap is the gym leader's highest level",
       learnableMoves: "Level-up moves the site shows and teams may use",
       capsByGym: "Highest level before each gym",
@@ -169,6 +171,7 @@ const t = messages({
     sections: {
       windows: "Pokémon aleatorios",
       strong: "Pokémon fuertes",
+      ended: "Tras los créditos",
       caps: "Niveles máximos",
       grass: "En la hierba",
       eggs: "De huevos",
@@ -185,6 +188,7 @@ const t = messages({
       neverAbove: "Ningún Pokémon por encima de este total de estadísticas base",
       strongFrom: "Un Pokémon es fuerte desde este total de estadísticas base",
       strongPerTeam: "Pokémon fuertes por equipo, como mucho",
+      noCaptures: "El juego rechaza todas las Poké Balls, así que ningún Pokémon nuevo llega a la copa. Si lo quitas, los jugadores pueden seguir capturando.",
       follow: "Cada límite es el nivel más alto del líder",
       learnableMoves: "Movimientos por nivel que muestra la web y pueden usar los equipos",
       capsByGym: "Nivel máximo antes de cada gimnasio",
@@ -312,6 +316,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
           { label: w.strongPerTeam, parts: [{ num: "strongPerTeam" }] },
         ],
       },
+      { title: t.sections.ended, rows: [{ label: w.noCaptures, parts: [{ toggle: "noCapturesAfterCredits" }] }] },
     ],
   },
   {

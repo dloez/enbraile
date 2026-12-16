@@ -56,13 +56,17 @@ export const savedSnapshot = z.object({
   missing: exportReport.nullable(),
 });
 
+export function epilogueOf<M extends { mark: MilestoneMark }>(milestones: readonly M[]): M | undefined {
+  const door = milestones.findIndex((m) => m.mark === "league");
+  return door === -1 ? undefined : milestones[door + 1];
+}
+
 export function suggestMilestone(
   milestones: readonly { name: string; mark: MilestoneMark }[],
   progress: { badges: number | null; hallOfFame: number | null },
 ): string | null {
   if (progress.hallOfFame && progress.hallOfFame > 0) {
-    const door = milestones.findIndex((m) => m.mark === "league");
-    const after = door === -1 ? undefined : milestones[door + 1];
+    const after = epilogueOf(milestones);
     if (after) return after.name;
     const league = milestones.find((m) => /league/i.test(m.name));
     if (league) return league.name;

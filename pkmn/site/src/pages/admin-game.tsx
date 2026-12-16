@@ -28,6 +28,9 @@ const t = messages({
     of: (current: number | null) => (current === null ? "The series holds no settings" : `Current v${current}`),
     answered: (n: number | null) => (n === null ? "No version answered yet" : `Last answer named v${n}`),
     lastEvent: "Last event",
+    cupPc: "PC for the cup",
+    submitted: (at: string) => `Submitted ${at}`,
+    notSubmitted: "Not submitted yet",
     flags: "Flags",
     noFlags: "No flags",
     wipe: "Every Pokémon has fallen",
@@ -49,7 +52,7 @@ const t = messages({
     livePc: "Live PC",
     deaths: "Deaths",
     actions: "Actions",
-    actionsNote: "A revive reaches the game with its next upload's answer and applies on an idle map, outside battle, with a notice in game.",
+    actionsNote: "A revive reaches the game with its next upload's answer, or within five minutes of play once the player is past the credits, and applies on an idle map, outside battle, with a notice in game.",
     noFainted: "No fainted Pokémon in the last sync",
     revive: "Revive",
     waiting: "Waiting",
@@ -73,6 +76,9 @@ const t = messages({
     of: (current: number | null) => (current === null ? "La serie no tiene ajustes" : `Actual v${current}`),
     answered: (n: number | null) => (n === null ? "Aún no se ha respondido ninguna versión" : `La última respuesta dio la v${n}`),
     lastEvent: "Último evento",
+    cupPc: "PC para la copa",
+    submitted: (at: string) => `Enviado el ${at}`,
+    notSubmitted: "Aún sin enviar",
     flags: "Avisos",
     noFlags: "Sin avisos",
     wipe: "Todos sus Pokémon han caído",
@@ -94,7 +100,7 @@ const t = messages({
     livePc: "PC en directo",
     deaths: "Muertes",
     actions: "Acciones",
-    actionsNote: "Una reanimación llega al juego con la respuesta a su próxima subida y se aplica en el mapa, fuera de combate, con un aviso en el juego.",
+    actionsNote: "Una reanimación llega al juego con la respuesta a su próxima subida, o en cinco minutos de juego si el jugador ya pasó los créditos, y se aplica en el mapa, fuera de combate, con un aviso en el juego.",
     noFainted: "No hay Pokémon caídos en la última sincronización",
     revive: "Reanimar",
     waiting: "En espera",
@@ -160,6 +166,11 @@ function GameSection({ loaded }: { loaded: AdminGame }) {
         <span className="ml-2 font-sans text-[0.8125rem] font-bold text-muted-foreground">{t.minimum(loaded.minimum)}</span>
       </Fact>
       <Fact label={t.lastEvent}>{game.lastEvent ?? "—"}</Fact>
+      {loaded.cupPc && (
+        <Fact label={t.cupPc} className={loaded.cupPc.at ? "text-stat-up" : "text-muted-foreground"}>
+          {loaded.cupPc.at ? t.submitted(setAt(loaded.cupPc.at)) : t.notSubmitted}
+        </Fact>
+      )}
       <p className="m-0 text-[0.8125rem] text-subtle sm:col-span-2 lg:col-span-5">{t.answered(game.answered)}</p>
     </dl>
   );

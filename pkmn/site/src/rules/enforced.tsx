@@ -17,7 +17,7 @@ const odds = (raw: number) => {
   return n === null ? "∞" : figure(n);
 };
 
-export const CARD_IDS = ["run", "nuzlocke", "random", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "points"] as const;
+export const CARD_IDS = ["run", "nuzlocke", "random", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "credits", "points"] as const;
 
 type CardId = (typeof CARD_IDS)[number];
 
@@ -459,6 +459,9 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         <Banned title={t.shops.marts} options={settings.martBans} />
         <Banned title={t.shops.crafting} options={settings.craftingBans} />
         <Points items={[t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, settings.oneCompetitiveEach && t.shops.one]} />
+      </Card>
+      <Card id="credits" examples={<Example>{t.credits.example}</Example>}>
+        <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.revive, t.credits.eggs, t.credits.again]} />
       </Card>
       <Card
         id="points"

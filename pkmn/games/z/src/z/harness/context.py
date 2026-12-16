@@ -42,6 +42,13 @@ TABLE: tuple[Rule, ...] = (
     Rule("179:Titulo", "update", "menu", "title"),
     Rule("141:PScreen_Load", "pbChoose", "menu", "load"),
     Rule("206:Menu Mejorado", "update", "menu", "pause", ("206:Menu Mejorado", "pbPauseMenu")),
+    Rule(
+        "206:Menu Mejorado",
+        "z_submit_update",
+        "menu",
+        "pause",
+        ("206:Menu Mejorado", "pbPauseMenu"),
+    ),
     Rule("135:PScreen_Bag", "pbChooseItem", "menu", "bag"),
     Rule("098:PField_Field", "pbScrollMap", "menu", "shop", ("149:PScreen_Mart", "pbPokemonMart")),
     Rule("149:PScreen_Mart", "pbChooseBuyItem", "menu", "shop"),

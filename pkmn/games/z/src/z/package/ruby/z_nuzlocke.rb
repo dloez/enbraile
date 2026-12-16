@@ -8,6 +8,7 @@ module ZNuzlocke
   NO_EFFECT = "No tendrá ningún efecto."
   WIPED = "Todos los Pokémon de tu equipo están debilitados. Saca del PC un Pokémon que siga en pie para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
+  WIPED_OUT_ENDED = "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso."
   HELD_BATTLES = [
     [:pbWildBattle, :z_nuzlocke_wild_battle, false],
     [:pbDoubleWildBattle, :z_nuzlocke_double_wild_battle, false],
@@ -71,6 +72,7 @@ module ZNuzlocke
       return
     end
     pokemon.z_dead = true
+    pokemon.z_fight = ZSync.fight_on
     $PokemonGlobal.z_deaths = deaths + 1
     ZPackage.log("death #{deaths}: #{species_name(pokemon)} on map #{$game_map ? $game_map.map_id : 0}")
     ZSync.died(pokemon)
@@ -83,6 +85,7 @@ module ZNuzlocke
 
   def self.revive(pokemon)
     pokemon.z_dead = false
+    pokemon.z_fight = nil
     pokemon.heal
   end
 
@@ -153,7 +156,7 @@ module ZNuzlocke
     end
     return if @told.equal?($PokemonGlobal)
     @told = $PokemonGlobal
-    Kernel.pbMessage(_INTL(WIPED_OUT))
+    Kernel.pbMessage(_INTL(ZSync.past_credits? ? WIPED_OUT_ENDED : WIPED_OUT))
   end
 
   def self.living_again
@@ -196,7 +199,7 @@ module ZNuzlocke
     PokemonGlobalMetadata.send(:attr_accessor, :z_prison)
     PokemonGlobalMetadata.send(:attr_accessor, :z_wiped_out)
     PokeBattle_Pokemon.class_eval do
-      attr_accessor :z_dead
+      attr_accessor :z_dead, :z_fight
 
       alias_method :z_nuzlocke_set_hp, :hp=
       def hp=(value)

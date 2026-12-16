@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { LEAGUE_FIGHTS } from "./series-settings.js";
 import { faintedSchema, sheetSchema, type Snapshot } from "./snapshot.js";
 
 export const SYNC_KEY_HEADER = "x-z-key";
@@ -11,7 +12,7 @@ export const SYNC_MOST_EVENTS = 500;
 
 export const SYNC_MILESTONE_MOST_BYTES = 8 * 1024 * 1024;
 
-export const MILESTONE_EVENT_KINDS = ["gym", "arma", "credits", "trainer"] as const;
+export const MILESTONE_EVENT_KINDS = ["gym", "arma", "trainer"] as const;
 
 export const SYNC_FUTURE_MS = 5 * 60 * 1000;
 
@@ -36,7 +37,7 @@ export const syncEvent = z.object({
 
 export const syncState = sheetSchema.extend({
   party: z.int().min(0).max(6),
-  fainted: z.array(faintedSchema),
+  fainted: z.array(faintedSchema.extend({ fight: z.int().min(1).max(LEAGUE_FIGHTS).optional() })),
   trainer: z.object({
     name: z.string().nullable(),
     id: z.int().nullable(),
@@ -66,9 +67,15 @@ export const syncAnswer = z.object({
   finished: z.boolean(),
 });
 
-export const syncMilestone = z.object({ event: syncEventId, file: z.string().regex(/^Game(?:_[0-9]{1,3})?\.rxdata$/), state: syncState, save: z.base64().min(1) });
+const savedGame = z.object({ file: z.string().regex(/^Game(?:_[0-9]{1,3})?\.rxdata$/), state: syncState, save: z.base64().min(1) });
+
+export const syncMilestone = savedGame.extend({ event: syncEventId });
 
 export const syncMilestoneAnswer = z.object({ milestone: z.string().nullable(), kept: z.boolean(), finished: z.boolean() });
+
+export const syncSubmit = syncUpload.extend(savedGame.shape);
+
+export const syncSubmitAnswer = syncAnswer.extend({ milestone: z.string().nullable(), kept: z.boolean(), closed: z.boolean() });
 
 export const syncAction = z.object({ id: syncEventId, kind: z.enum(GAME_ACTION_KINDS), personalId: z.int() });
 
@@ -108,6 +115,7 @@ export const adminGame = z.object({
     })
     .nullable(),
   flags: z.array(gameFlag),
+  cupPc: z.object({ at: z.string().nullable() }).nullable(),
   fainted: z.array(actionPokemon.extend({ personalId: z.int().nullable(), waiting: z.boolean() })),
   actions: z.array(
     z.object({
@@ -159,6 +167,8 @@ export type SyncState = z.infer<typeof syncState>;
 export type SyncUpload = z.infer<typeof syncUpload>;
 
 export type SyncAnswer = z.infer<typeof syncAnswer>;
+
+export type SyncSubmitAnswer = z.infer<typeof syncSubmitAnswer>;
 
 export type SyncMilestoneAnswer = z.infer<typeof syncMilestoneAnswer>;
 

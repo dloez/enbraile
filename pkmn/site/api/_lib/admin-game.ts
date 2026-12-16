@@ -7,6 +7,7 @@ import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
 import { gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { submittedPcs } from "./series-data.js";
 import { heldOf } from "./settings.js";
 
 const t = says({
@@ -113,7 +114,9 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     closedAt: action.closedAt?.toISOString() ?? null,
     reason: action.reason,
   }));
-  return { series: seriesRow, player: playerRow, current, minimum, game, flags, fainted, actions };
+  const submitted = await submittedPcs(seriesRow.id);
+  const cupPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
+  return { series: seriesRow, player: playerRow, current, minimum, game, flags, cupPc, fainted, actions };
 }
 
 adminGame.get("/:id/players/:player/game", async (c) => {

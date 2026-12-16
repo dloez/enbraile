@@ -1,10 +1,10 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { EXPORT_REFUSALS, type ExportReport, readExport, type Sheet, type Snapshot } from "../../shared/snapshot.js";
-import { db, write } from "./db.js";
+import { db, type Tx, write } from "./db.js";
 import { ExportError, itemFromShowdown, type TmRolls, type World } from "./export/export.js";
 import { exportZipSlot } from "./export/save-zip.js";
 import { deleteObject, putObject, readObject } from "./files.js";
-import { giveCupTeams } from "./cup.js";
+import { cupStarted, giveCupTeams } from "./cup.js";
 import { giveRoundTeams } from "./rounds.js";
 import { save, snapshot } from "./schema.js";
 
@@ -125,9 +125,10 @@ type Kept = {
   takenAt: Date;
 };
 
-function keep(milestoneId: string, saveId: string, kept: Kept, replace: boolean) {
+function keep(milestoneId: string, saveId: string, kept: Kept, replace: boolean, open: (tx: Tx) => boolean = () => true) {
   const values = { ...kept, pokemon: kept.data.pokemon.length, fainted: kept.data.fainted.length, movedBy: null, movedAt: null };
   return write((tx) => {
+    if (!open(tx)) return { stored: false, existing: undefined };
     const existing = tx
       .select({ fileKey: snapshot.fileKey, rolledKey: snapshot.rolledKey })
       .from(snapshot)
@@ -194,6 +195,7 @@ export type GameMilestone = {
   save: Uint8Array;
   saveName: string;
   takenAt: Date;
+  untilCup: boolean;
 };
 
 export async function keepGameMilestone(raw: GameMilestone): Promise<boolean> {
@@ -213,12 +215,15 @@ export async function keepGameMilestone(raw: GameMilestone): Promise<boolean> {
     uploadedBy: raw.userId,
     takenAt: raw.takenAt,
   };
-  let stored = false;
+  let done: { stored: boolean; existing?: { fileKey: string; rolledKey: string | null } } = { stored: false };
   try {
-    stored = keep(raw.milestoneId, saveId, kept, false).stored;
+    done = keep(raw.milestoneId, saveId, kept, raw.untilCup, raw.untilCup ? (tx) => !cupStarted(tx, raw.seriesId) : undefined);
   } finally {
-    if (!stored) await deleteObject(fileKey).catch(() => undefined);
+    if (!done.stored) await deleteObject(fileKey).catch(() => undefined);
   }
-  if (stored) giveTeams(raw.seriesId);
-  return stored;
+  if (!done.stored) return false;
+  giveTeams(raw.seriesId);
+  await dropIfUnused(done.existing?.fileKey);
+  await dropIfUnused(done.existing?.rolledKey);
+  return true;
 }

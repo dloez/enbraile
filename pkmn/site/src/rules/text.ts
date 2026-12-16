@@ -28,6 +28,7 @@ export const t = messages({
       rewards: "Rewards",
       megas: "Mega Evolution",
       shops: "Shops, crafting and items",
+      credits: "After the credits",
       points: "Points",
     },
     run: {
@@ -146,6 +147,15 @@ export const t = messages({
       can: "Mints, Tiny Mushrooms, Rare Candies, competitive items and the Master Ball can come up.",
       noRevive: "There is no Revive anywhere: not in shops, on the ground or in crafting.",
     },
+    credits: {
+      noCaptures: "The game refuses every Poké Ball, even for a shiny: you can't catch any more Pokémon.",
+      quiet: "The game stops telling the site what you do, so nothing that happens from there on counts towards the points.",
+      submit: "The game's menu shows a new option, «¡A la copa!». With it you submit your PC for the cup, whenever you want. The game tells you whether the site has received it.",
+      revive: "When you submit it, the Pokémon that died in El Arma Definitiva's 8 fights come back to life. Those that died between tries don't. All those deaths still count towards the points.",
+      eggs: "An egg that hasn't hatched is not submitted.",
+      again: "You can submit it again until the cup starts: the last one counts. Once it starts, the site takes no more.",
+      example: "You submit your PC and later hatch an egg. That Pokémon can't play the cup until you submit your PC again.",
+    },
     points: {
       rule: "The site works them out from what the game sends. Whoever has the most after the cup wins the series. If there is a tie, the win is shared.",
       run: "Your run",
@@ -241,6 +251,7 @@ export const t = messages({
       rewards: "Premios",
       megas: "Megaevolución",
       shops: "Tiendas, crafteos y objetos",
+      credits: "Tras los créditos",
       points: "Puntos",
     },
     run: {
@@ -358,6 +369,15 @@ export const t = messages({
       never: "Los objetos del suelo y los que llevan los Pokémon de regalo son aleatorios, pero nunca sale ninguno de estos: la Poción Brillante, los que cambian los IV o los EV (vitaminas, plumas, chapas, objetos recios y similares), los que reviven, las megapiedras y los objetos clave. Las tiendas tampoco venden la Poción Brillante ni los objetos de IV y EV.",
       can: "Sí pueden salir mentas, Mini Setas, Caramelos Raros, objetos competitivos y la Master Ball.",
       noRevive: "No hay Revivir en ningún sitio: ni en tiendas, ni por el suelo, ni en el crafteo.",
+    },
+    credits: {
+      noCaptures: "El juego rechaza todas las Poké Balls, incluso con un shiny: ya no puedes capturar más Pokémon.",
+      quiet: "El juego deja de contar a la web lo que haces, así que nada de lo que pase desde ahí cuenta para los puntos.",
+      submit: "En el menú del juego aparece una opción nueva, «¡A la copa!». Con ella envías tu PC para la copa, cuando quieras. El juego te dice si la web lo ha recibido.",
+      revive: "Al enviarlo, los Pokémon que murieron en los 8 combates de El Arma Definitiva vuelven a la vida. Los que murieron entre intentos, no. Todas esas muertes siguen contando para los puntos.",
+      eggs: "Un huevo sin abrir no se envía.",
+      again: "Puedes enviarlo otra vez hasta que empiece la copa: cuenta el último. Cuando empieza, la web ya no admite más.",
+      example: "Envías tu PC y después abres un huevo. Ese Pokémon no puede jugar la copa hasta que vuelvas a enviar tu PC.",
     },
     points: {
       rule: "Los calcula la web con lo que envía el juego. Quien tenga más después de la copa gana la serie. Si hay empate, se comparte la victoria.",

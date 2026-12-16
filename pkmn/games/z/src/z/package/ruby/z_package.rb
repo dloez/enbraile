@@ -40,6 +40,8 @@ module ZPackage
                     "Vuelve a descargar el juego de la Randomlocke."
   SYNC_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío de la partida al sitio (%s). " \
                "Vuelve a descargar el juego de la Randomlocke."
+  SUBMIT_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío del PC desde el menú (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
 
   INTRO_MAP = 1
   INTRO_EVENT = 1
@@ -119,6 +121,7 @@ module ZPackage
     sync_with_site
     follow_site_settings
     take_admin_actions
+    offer_submit
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -284,6 +287,13 @@ module ZPackage
     log_exception("admin actions", error)
   end
 
+  def self.offer_submit
+    ZSubmit.install
+  rescue Exception => error
+    log_exception("submit", error)
+    raise sprintf(SUBMIT_ERROR, error.message)
+  end
+
   def self.applied?
     !!($PokemonGlobal && $PokemonGlobal.z_package_version)
   end
@@ -315,6 +325,7 @@ module ZPackage
     $PokemonGlobal.z_draw_wild = {}
     $PokemonGlobal.z_placed_stones = ZStones.new_game_roll
     $PokemonGlobal.z_deaths = 0
+    $PokemonGlobal.z_credits = false
     $PokemonGlobal.z_prison = false
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false

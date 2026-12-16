@@ -149,6 +149,7 @@ export const trainer = z.object({
   teams: z.int(),
   snapshots: z.array(trainerSnapshot),
   live: trainerLive.nullable(),
+  cupPc: z.string().nullable(),
   sources: trainerSources.optional(),
 });
 
