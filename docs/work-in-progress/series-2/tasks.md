@@ -98,6 +98,24 @@ The owner's answer of 2026-12-16: a game closed there is told too, and both clos
 
 **Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`
 
+## Keep the Battle Tower and the leaders' rematches shut
+
+The owner's ask of 2026-12-16. Both are out of series 2 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)), today by the players' word alone. They are entered only from the lobby of the Gran Hotel Luminalia (map 405 event 24): its page 1, on S758 "Arma Definitiva Culminada", set after Malvo's fight in Ciudad Yantra and so before El Arma Definitiva, offers "Combates aleatorios" (map 415) and the two "Revancha de Regentes" (map 418). Its page 0 has no condition and says the challenges are still being prepared, "¡Vuelve pronto!". The random battles also take up to 99 of each healing item from the bag on entry.
+
+**Do:**
+- [ ] In a game the package set up, keep that event on its page 0 whatever S758 says, with no new text and S758 itself untouched, since other events read it.
+- [ ] Add a `z check` case, raise the package version as a package change does, and describe it in Package Design.
+- [ ] Say in `rules.md`, in the Player Rules of both languages and on the rules page that the game does not let the player in.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `npm run gate` from `pkmn/site/`; a `z check` case where, with S758 on, the event stays on page 0 and offers nothing, and in a save without the package's mark offers the challenges.
+- Human-run: none.
+- Reuse: the package's hooks on Z's own classes.
+- Neighbors: the hotel's shops and Battle Points exchange (maps 405 and 429), which stay; the other events that read S758.
+- Forbidden: S758 changed; a message of the package's own.
+
+**Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/`, `pkmn/site/src/rules/`
+
 ## Run the game's checks on several copies at once
 
 The owner's ask of 2026-12-16. A round of the group `newgame` takes about 5 minutes, and a change is checked at several points of the story (a new game, 12 badges, past the credits, after a reload), one after another on one game: that day's entry on late saves launched the game more than 30 times in two hours. Nothing in the harness asks for one game: the working copy, the data root and the port each have their setting (`Z_GAME_DIR`, `Z_DATA`, `Z_BRIDGE_PORT`), the lock file is the data root's, and a game is stopped by its process or its folder ([Runtime Design → Data Root and Settings](../../pkmn/games/z/explanation/runtime-design.md#data-root-and-settings)). A game takes about 260 MB of memory and little CPU; a working copy is 0.9 GB.
@@ -144,7 +162,7 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Write series 2's base exam questions; Keep a Pokémon above 600 that an admin gives out of every team; Hold the cup until every player has submitted their PC, and post each submit in the feed; Show in the feed a game closed in a battle, or after it and before its autosave; Run the game's checks on several copies at once
+**After:** Write series 2's base exam questions; Keep a Pokémon above 600 that an admin gives out of every team; Hold the cup until every player has submitted their PC, and post each submit in the feed; Show in the feed a game closed in a battle, or after it and before its autosave; Run the game's checks on several copies at once; Keep the Battle Tower and the leaders' rematches shut
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready?
 - An open question in the backlog would change the package the run plays, and the rulebook: [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Is it answered before the run, or does it play the package as built?
