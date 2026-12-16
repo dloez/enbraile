@@ -18,7 +18,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup", reset: "New start", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -31,6 +31,10 @@ const t = messages({
     givenItem: (item: string) => `was given ${item}`,
     givenPokemon: (species: string) => `was given a ${species}`,
     submittedPc: "submitted their PC for the cup",
+    startedOver: "started over",
+    resetKick: "New start",
+    resetTitle: (name: string) => `${name} starts from zero`,
+    resetSub: "They reset their progress: the run before this no longer counts.",
     newCatch: "New catch",
     newCatches: (n: number) => `${n} new catches`,
     level: "Level",
@@ -105,7 +109,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa", unfinished: "Juego cerrado" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa", reset: "De cero", unfinished: "Juego cerrado" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -118,6 +122,10 @@ const t = messages({
     givenItem: (item: string) => `recibió ${item}`,
     givenPokemon: (species: string) => `recibió a ${species}`,
     submittedPc: "envió su PC para la copa",
+    startedOver: "ha empezado de cero",
+    resetKick: "Empieza de cero",
+    resetTitle: (name: string) => `${name} empieza de cero`,
+    resetSub: "Ha reiniciado su progreso: la partida anterior ya no cuenta.",
     newCatch: "Nueva captura",
     newCatches: (n: number) => `${n} capturas nuevas`,
     level: "Nivel",
@@ -205,6 +213,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   cupPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
+  reset: { rim: "border-border", ink: "text-primary", kick: "bg-primary", scene: "day" },
   unfinished: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
 };
 
@@ -527,6 +536,15 @@ function Banner({ post }: { post: FeedPost }) {
         )}
       </>
     );
+  } else if (event.kind === "reset") {
+    visual = (
+      <span className="relative grid size-37.5 place-items-center sm:size-47.5">
+        <Pixel paths={KIND_ICON.reset} className="size-27.5 animate-feed-bob sm:size-35" />
+      </span>
+    );
+    kicker = t.resetKick;
+    title = t.resetTitle(name);
+    sub = t.resetSub;
   } else if (event.kind === "unfinished") {
     const d = event.data;
     visual = (
@@ -749,6 +767,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
   if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
   if (event.kind === "cupPc") return t.submittedPc;
+  if (event.kind === "reset") return t.startedOver;
   if (event.kind === "unfinished") return event.data.ended ? t.closed.ended : t.closed.fighting;
   return t.blackedOut;
 }

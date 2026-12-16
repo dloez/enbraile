@@ -20,6 +20,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z, in two
 - **You may use any other aid:** guides or anything else you like.
 - **Don't change EVs or IVs by any means.** The EVs you earn by battling are normal. Mints are allowed.
 - **The prison's Pokémon is yours and you may use it, with its Mega Stone.** After gym 6, in the prison, you choose between Aron, Numel and Buneary. The story turns it into a level 60 Aggron, Camerupt or Lopunny with its Mega Stone, and it goes to your PC when you get your team back. From then on it is like any other: if it faints, it dies.
+- **To start a new save, first reset your progress on the site,** with "Reset my progress" at the end of your own page of the series. Start the new game only after that, and don't play the old save again. The reset deletes your run from the site for good, everyone sees it in the feed, and it can't be done once you have submitted your PC for the cup. Without it, the site counts both saves as one run: the old one's deaths and points stay.
 
 ### The league
 
@@ -120,7 +121,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused, at a catch, a gift and a hatch, where the game goes straight to the name screen, and when one is renamed. The Pokémon got in the prison is given with no name required.
 - **Set battle style.**
 - **Marts sell no healing items, battle items or vitamins,** and none are bought on the visit that starts the challenge. Healing items found or received may be used. The Pokévial is allowed.
-- **A total wipe does not put the player out.** What happens to them is not settled: the group decides when the case comes, and an admin carries it out with the admin tools. The save is never lost. With nothing alive in the party or the PC, the game says "Todos tus Pokémon han caído. Un admin revisará tu caso.", starts no wild or trainer battle until a Pokémon lives again, and keeps reaching the site, which shows the wipe in the feed and flags the player to admins (package).
+- **A total wipe does not put the player out.** What happens to them is not settled: the group decides when the case comes, and an admin carries it out with the admin tools or, if it is to start a new save, the player resets their progress first ([During the run](#during-the-run)). The save is never lost. With nothing alive in the party or the PC, the game says "Todos tus Pokémon han caído. Un admin revisará tu caso.", starts no wild or trainer battle until a Pokémon lives again, and keeps reaching the site, which shows the wipe in the feed and flags the player to admins (package).
 - **No reloading to undo what happened (package):** deaths and captures are reported to the site as they happen, so a reload does not erase them.
 - **The prison section is outside the locke (package).** In Pokémon Z, after gym 6, the party is taken away and the player fights with the Pokémon they choose there; no faint counts until the party is given back. That Pokémon then stays in the PC, the player's to use, its Mega Stone included.
   - The fight against Cintia in the middle of it, fought with the player's own party, is inside the section: no faint there counts either. A Pokémon already dead stays dead.

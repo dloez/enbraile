@@ -35,6 +35,7 @@ import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
 import { type GameSave, keepGameMilestone, type SubmittedFor, submitPc } from "./ingest.js";
 import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot } from "./schema.js";
+import { lastReset } from "./restart.js";
 import { milestonesOf } from "./series-data.js";
 import { heldOf } from "./settings.js";
 
@@ -162,6 +163,9 @@ async function submitRoundsOf(seriesId: string): Promise<number[]> {
   return held?.settings.submitRounds ? roundBadges(await milestonesOf(seriesId)) : [];
 }
 
+const dropped = (key: HeldKey, what: string, at: Date, reset: Date) =>
+  console.warn(`sync: dropped ${what} of player ${key.userId} in series ${key.number}, dated ${at.toISOString()}, before their reset of ${reset.toISOString()}`);
+
 async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
   const now = Date.now();
   const rounds = await submitRoundsOf(key.seriesId);
@@ -193,7 +197,14 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
   const running = upload.settings;
   const answer = write((tx) => {
     const ofPlayer = (action: string) => and(eq(gameAction.id, action), eq(gameAction.seriesId, key.seriesId), eq(gameAction.userId, key.userId));
+    const reset = lastReset(tx, key.seriesId, key.userId);
+    const old = (what: string, at: Date) => {
+      if (reset === null || at >= reset) return false;
+      dropped(key, what, at, reset);
+      return true;
+    };
     for (const { sent, row, action } of rows) {
+      if (old(`event ${sent}`, row.at)) continue;
       if (action !== null) {
         const held = tx.select({ kind: gameAction.kind, outcome: gameAction.outcome, eventId: gameAction.eventId }).from(gameAction).where(ofPlayer(action)).get();
         if (!held || held.kind !== row.kind || (held.outcome !== null && !(held.outcome === "applied" && held.eventId === row.id))) {
@@ -217,16 +228,18 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
       .where(and(eq(playerState.seriesId, key.seriesId), eq(playerState.userId, key.userId)))
       .get();
     const lastEvent = sentLast ?? held?.lastEvent ?? null;
+    const oldState = old("a state", stateAt);
     const newer = !held || stateAt.getTime() >= held.stateAt.getTime();
     const oldSettingsAt = oldSettingsOf(running, current, held?.answeredVersion ?? null, held?.oldSettingsAt ?? null, new Date(now));
     const versions = { packageVersion: upload.package, settingsVersion: running, answeredVersion: current, oldSettingsAt };
-    tx.insert(playerState)
-      .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now), ...versions })
-      .onConflictDoUpdate({
-        target: [playerState.seriesId, playerState.userId],
-        set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now), ...versions } : { lastEvent, syncedAt: new Date(now), ...versions },
-      })
-      .run();
+    if (!oldState)
+      tx.insert(playerState)
+        .values({ seriesId: key.seriesId, userId: key.userId, state, stateAt, lastEvent, syncedAt: new Date(now), ...versions })
+        .onConflictDoUpdate({
+          target: [playerState.seriesId, playerState.userId],
+          set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now), ...versions } : { lastEvent, syncedAt: new Date(now), ...versions },
+        })
+        .run();
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
     const submitted =
       tx
@@ -343,13 +356,17 @@ sync.post("/:number/sync/submit", async (c) => {
   if (!upload.success) return c.json({ error: t(c).badUpload }, 400);
   if (key.minimum !== null && upload.data.package < key.minimum) return c.json({ ...NOTHING_TAKEN, outdated: key.minimum } satisfies SyncSubmitAnswer);
   const rounds = await submitRoundsOf(key.seriesId);
-  const target = await submittedFor(key, upload.data, rounds);
+  const at = heldAt(upload.data.at, Date.now());
+  const reset = lastReset(db, key.seriesId, key.userId);
+  const old = reset !== null && at < reset;
+  if (old) dropped(key, "a submitted PC", at, reset);
+  const target = old ? "closed" : await submittedFor(key, upload.data, rounds);
   if (target === "closed") return c.json({ ...NOTHING_TAKEN, rounds, closed: true } satisfies SyncSubmitAnswer);
   if (!target) {
     console.warn(`sync: series ${key.number} has no milestone after its league for the PC player ${key.userId} submitted`);
     return c.json(NOTHING_TAKEN);
   }
-  const milestone = await submitPc(await gameSaveOf(key, upload.data, heldAt(upload.data.at, Date.now())), target);
+  const milestone = await submitPc(await gameSaveOf(key, upload.data, at), target);
   if (milestone === null) return c.json({ ...NOTHING_TAKEN, rounds, closed: true } satisfies SyncSubmitAnswer);
   return c.json({ ...(await record(key, upload.data)), milestone, kept: true, closed: false } satisfies SyncSubmitAnswer);
 });

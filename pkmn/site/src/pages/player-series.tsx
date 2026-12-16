@@ -11,6 +11,7 @@ import { authClient } from "@/lib/auth-client";
 import { money, playTime } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { PlayerSeriesFrame } from "@/components/page-frames";
+import { Restart } from "@/series/restart";
 import { messages } from "../../shared/i18n";
 import { type FallenMon, type JourneyPage, type JourneyRecord, journeyPage } from "../../shared/journey";
 
@@ -80,19 +81,23 @@ export function PlayerSeriesPage() {
   const hash = useLocation({ select: (location) => location.hash });
   const [page, setPage] = useState<JourneyPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { data } = authClient.useSession();
+  const you = data?.user.id === player;
+  const path = `/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(player)}/journey`;
+  const reload = () => void api(path, journeyPage).then(setPage, (caught: unknown) => setError(message(caught)));
 
   useEffect(() => {
     let live = true;
     setPage(null);
     setError(null);
-    api(`/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(player)}/journey`, journeyPage).then(
+    api(path, journeyPage).then(
       (next) => live && setPage(next),
       (caught: unknown) => live && setError(message(caught)),
     );
     return () => {
       live = false;
     };
-  }, [player, number]);
+  }, [path]);
 
   useEffect(() => {
     if (page && hash) document.getElementById(hash)?.scrollIntoView();
@@ -114,6 +119,7 @@ export function PlayerSeriesPage() {
       <Head page={page} />
       <Journey page={page} />
       <Fallen fallen={page.fallen} />
+      {you && <Restart key={page.series.number} number={page.series.number} onReset={reload} />}
     </main>
   );
 }

@@ -8,6 +8,7 @@ import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
+import { lastReset } from "./restart.js";
 import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { submittedPcs } from "./series-data.js";
 import { heldOf } from "./settings.js";
@@ -142,7 +143,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
   }));
   const submitted = await submittedPcs(seriesRow.id);
   const cupPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
-  return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, cupPc, fainted, actions };
+  return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, cupPc, reset: lastReset(db, seriesRow.id, playerRow.id)?.toISOString() ?? null, fainted, actions };
 }
 
 adminGame.get("/:id/players/:player/game", async (c) => {

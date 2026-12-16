@@ -5,7 +5,9 @@ export const CUP_PC_KIND = "cupPc";
 
 export const UNFINISHED_KIND = "unfinished";
 
-const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND] as const;
+export const RESET_KIND = "reset";
+
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND, RESET_KIND] as const;
 
 export const FEED_KINDS = [...SAVED_KINDS, UNFINISHED_KIND] as const;
 
@@ -53,6 +55,8 @@ export const giftPokemonData = z.object({ action, species: text, nickname: text,
 
 export const cupPcData = z.object({ living: z.int().min(0) });
 
+export const resetData = z.object({});
+
 export const BATTLE_ENDINGS = ["won", "lost", "fled", "caught", "drawn", "aborted"] as const;
 
 export type BattleEnding = (typeof BATTLE_ENDINGS)[number];
@@ -81,6 +85,7 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
 export const feedEvent = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,
   z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData }),
+  z.object({ kind: z.literal(RESET_KIND), data: resetData }),
   z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData.omit({ party: true }) }),
 ]);
 
@@ -110,6 +115,8 @@ export function actionOf(event: SeriesEventOf | FeedEvent): string | null {
 export type SeriesEventOf = z.infer<typeof seriesEventOf>;
 
 export type CupPcData = z.infer<typeof cupPcData>;
+
+export type ResetData = z.infer<typeof resetData>;
 
 export type CaptureData = z.infer<typeof captureData>;
 

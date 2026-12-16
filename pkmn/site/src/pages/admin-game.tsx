@@ -33,6 +33,7 @@ const t = messages({
     cupPc: "PC for the cup",
     submitted: (at: string) => `Submitted ${at}`,
     notSubmitted: "Not submitted yet",
+    lastReset: (at: string) => `The player reset their progress on ${at}: nothing dated before it is kept`,
     flags: "Flags",
     noFlags: "No flags",
     wipe: "Every Pokémon has fallen",
@@ -91,6 +92,7 @@ const t = messages({
     cupPc: "PC para la copa",
     submitted: (at: string) => `Enviado el ${at}`,
     notSubmitted: "Aún sin enviar",
+    lastReset: (at: string) => `El jugador reinició su progreso el ${at}: no se guarda nada anterior`,
     flags: "Avisos",
     noFlags: "Sin avisos",
     wipe: "Todos sus Pokémon han caído",
@@ -397,6 +399,7 @@ export function AdminGamePage() {
           </Link>
         </div>
         <GameSection loaded={loaded} />
+        {loaded.reset && <p className="m-0 text-[0.8125rem] font-bold text-warning">{t.lastReset(setAt(loaded.reset))}</p>}
       </section>
       <section aria-labelledby="flags-title" className={sectionClass}>
         <h2 id="flags-title" className={headingClass}>

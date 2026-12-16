@@ -177,6 +177,7 @@ Scoped with the owner on 2026-12-14.
 - **Q: What of a game that uploads on older settings than its last answer named (pushing without pulling)? A: the upload is accepted and the player is flagged to admins,** with the version they run and the current one. _(owner, 2026-12-14)_ **Why:** refusing would stall an honest player whose fetch failed.
 - **Q: Where do admins read all this? A: an admin page for a player's game:** their state from the sync, last sync, settings version, and the wipe and old-settings flags, beside the actions. _(owner, 2026-12-14)_
 - **Q: What do the other players see? A: every admin change to a player in the feed** (a revive, a gift, a death marked as not counting), for transparency. _(owner, 2026-12-14)_
+- **Q: What happens on the site when a player starts over with a new save? A: nothing is overwritten by itself; the player resets their own progress on the site first, with a button that makes them confirm they understand, and the new save then sends its data from zero.** _(owner, 2026-12-16)_ It replaces an admin doing the reset, settled earlier the same day. Built: [The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "Starting over".
 
 ### Points
 

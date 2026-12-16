@@ -281,6 +281,13 @@
       "when": 1797433713834,
       "tag": "0039_cup-submits",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797444976606,
+      "tag": "0040_progress-reset",
+      "breakpoints": true
     }
   ]
 }

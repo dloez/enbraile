@@ -272,7 +272,7 @@ function drafting(tx: Tx, matchId: string): boolean {
   return drafted !== undefined;
 }
 
-export function underWay(tx: Tx, matchId: string): boolean {
+export function underWay(tx: Reader, matchId: string): boolean {
   const played = tx.select({ number: leagueGame.number }).from(leagueGame).where(eq(leagueGame.matchId, matchId)).limit(1).get();
   if (played) return true;
   const drafted = tx
@@ -284,7 +284,7 @@ export function underWay(tx: Tx, matchId: string): boolean {
   return drafted !== undefined;
 }
 
-export function standsOn(tx: Tx, snapshotId: string, deleting: boolean): "underWay" | "played" | null {
+export function standsOn(tx: Reader, snapshotId: string, deleting: boolean): "underWay" | "played" | null {
   const homes = tx
     .selectDistinct({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId })
     .from(teamSource)
