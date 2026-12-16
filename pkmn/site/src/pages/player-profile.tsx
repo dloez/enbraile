@@ -9,11 +9,12 @@ import { stageName } from "@/league/cup";
 import { combatsLabel, Pips } from "@/league/tries";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { ordinal, playTime } from "@/lib/records";
+import { ordinal, playTime, pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { ProfileFrame } from "@/components/page-frames";
 import { BANNER_SIZE, gameLine, PHONE_BANNER_SIZE } from "@/pages/series-list";
 import { messages } from "../../shared/i18n";
+import { FINALE_TEXT } from "../../shared/league";
 import { type CareerTotals, type ProfileLeague, type ProfilePage, type ProfileSeries, profilePage } from "../../shared/profile";
 
 const t = messages({
@@ -37,7 +38,6 @@ const t = messages({
     place: "Place",
     points: "Points",
     wl: "W–L",
-    pokemonLeague: "Pokémon League",
     cup: "Cup",
     champion: "Champion",
     round: (n: number) => `Round ${n}`,
@@ -68,7 +68,6 @@ const t = messages({
     place: "Puesto",
     points: "Puntos",
     wl: "V–D",
-    pokemonLeague: "Liga Pokémon",
     cup: "Copa",
     champion: "Campeón",
     round: (n: number) => `Ronda ${n}`,
@@ -80,6 +79,8 @@ const t = messages({
     done: "Terminada",
   },
 });
+
+const finale = messages(FINALE_TEXT);
 
 const FROM = "/players/$player";
 
@@ -258,7 +259,8 @@ function LeagueLink({ league, className, children, role }: { league: ProfileLeag
 }
 
 function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
-  const heads = [t.place, t.points, t.wl, t.pokemonLeague, t.cup];
+  const allScored = leagues.every((league) => league.scored);
+  const heads = [t.place, t.points, t.wl, (allScored ? finale.weapon : finale.league).name, t.cup];
   return (
     <div role="table" aria-label={t.league} className="overflow-hidden rounded-[18px] border-3 bg-card">
       <div role="row" className={cn("grid min-h-12 items-center border-b-3 bg-box px-5 font-heading text-xl text-muted-foreground", LEAGUE_COLUMNS)}>
@@ -287,13 +289,14 @@ function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
               {t.ordinal(league.place)}
             </span>
             <span role="cell" className="text-center font-heading text-[2rem]">
-              {league.points}
+              {pointsText(league.points)}
             </span>
             <span role="cell" className="text-center font-heading text-[1.625rem] text-subtle">
               {league.wins}–{league.losses}
             </span>
-            <span role="cell" className="flex justify-center">
+            <span role="cell" className="flex flex-col items-center justify-center gap-0.5">
               <TriesPips best={league.best} />
+              {league.scored && !allScored && <span className="font-heading text-base leading-none text-muted-foreground">{finale.weapon.name}</span>}
             </span>
             <span role="cell" className={cn("text-center font-heading text-[1.625rem]", cup.ink)}>
               {cup.label}
@@ -314,7 +317,7 @@ function LeagueCards({ leagues }: { leagues: ProfileLeague[] }) {
         const cup = cupLabel(league);
         const boxes = [
           { label: t.place, value: t.ordinal(league.place), ink: league.place === 1 ? "text-yellow" : "text-foreground", size: "text-[1.75rem]" },
-          { label: t.points, value: String(league.points), ink: "text-foreground", size: "text-[1.75rem]" },
+          { label: t.points, value: pointsText(league.points), ink: "text-foreground", size: league.scored ? "text-xl" : "text-[1.75rem]" },
           { label: t.wl, value: `${league.wins}–${league.losses}`, ink: "text-subtle", size: "text-2xl" },
           { label: t.cup, value: cup.label, ink: cup.ink, size: "text-[1.375rem]" },
         ];
@@ -337,7 +340,7 @@ function LeagueCards({ leagues }: { leagues: ProfileLeague[] }) {
               ))}
             </span>
             <span className="flex items-center gap-2.5">
-              <span className="font-heading text-lg text-muted-foreground">{t.pokemonLeague}</span>
+              <span className="font-heading text-lg text-muted-foreground">{(league.scored ? finale.weapon : finale.league).name}</span>
               <TriesPips best={league.best} />
             </span>
           </LeagueLink>

@@ -20,10 +20,13 @@ import {
   cupSlots,
   type LeagueCup,
   type MatchCup,
+  type CupDraw,
   type CupMember,
   type CupTeams,
   FAINTED_PER_GAME,
   fellProblem,
+  type Finale,
+  FINALE_TEXT,
   type GameInput,
   gameInput,
   type HatchedEggs,
@@ -53,6 +56,8 @@ import {
   tryInput,
   wins,
   type LeagueClock,
+  type Scoring,
+  winPoints,
 } from "../../shared/league.js";
 import type { TeamPool } from "../../shared/pool.js";
 import type { SheetPokemon } from "../../shared/snapshot.js";
@@ -68,6 +73,8 @@ import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, readyRoom, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { liveOf } from "./live.js";
+import { heldOf } from "./settings.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { matchFormatOf } from "./showdown-formats.js";
 import { startWhenReady } from "./showdown-ready.js";
@@ -89,15 +96,15 @@ const t = says({
     order: `The games must run ${gameNumbers} with none missing`,
     score: "That would not fit the score the match keeps from the Trainer League app",
     badTry: `Combats won from 0 to ${LEAGUE_COMBATS}, and where each Pokémon fell`,
-    notPlayer: "Only the league's players log their Pokémon League tries, and an admin for any of them",
+    notPlayer: (finale: Finale) => `Only the league's players log their ${finale.name} tries, and an admin for any of them`,
     noTeam: "No such team of the try's player",
-    partySize: `A Pokémon League team brings 1 to ${PARTY_SIZE} Pokémon`,
+    partySize: (finale: Finale) => `${finale.team} brings 1 to ${PARTY_SIZE} Pokémon`,
     notFree: "A pasted team holds only Any Pokémon members",
     fell: "A Pokémon can only fall in a combat the try reached",
     noTry: "No such try",
     notYours: "Only the try's player or an admin changes it",
     teamByAdmin: "Only an admin changes the team a try was played with",
-    tryTeam: "Pokémon League try",
+    tryTeam: (finale: Finale) => `${finale.name} try`,
     badMode: "Open or closed",
     badPairs: "Pairs of two players and the one who rests, or none",
     noRound: "No such round",
@@ -146,15 +153,15 @@ const t = says({
     order: `Las partidas tienen que ir ${gameNumbers} sin huecos`,
     score: "No encajaría con el resultado que el combate conserva de la app de la Liga",
     badTry: `Combates ganados de 0 a ${LEAGUE_COMBATS}, y dónde cayó cada Pokémon`,
-    notPlayer: "Solo los jugadores de la liga anotan sus intentos de la Liga Pokémon, y un administrador los de cualquiera de ellos",
+    notPlayer: (finale: Finale) => `Solo los jugadores de la liga anotan sus intentos de ${finale.the}, y un administrador los de cualquiera de ellos`,
     noTeam: "El jugador del intento no tiene ese equipo",
-    partySize: `Un equipo de la Liga Pokémon lleva de 1 a ${PARTY_SIZE} Pokémon`,
+    partySize: (finale: Finale) => `${finale.team} lleva de 1 a ${PARTY_SIZE} Pokémon`,
     notFree: "Un equipo pegado solo lleva miembros de Cualquier Pokémon",
     fell: "Un Pokémon solo puede caer en un combate al que llegó el intento",
     noTry: "Ese intento no existe",
     notYours: "Solo el jugador del intento o un administrador puede cambiarlo",
     teamByAdmin: "Solo un administrador cambia el equipo con el que se jugó un intento",
-    tryTeam: "Intento de la Liga Pokémon",
+    tryTeam: (finale: Finale) => `Intento de ${finale.the}`,
     badMode: "Abierta o cerrada",
     badPairs: "Parejas de dos jugadores y el que descansa, o ninguno",
     noRound: "Esa ronda no existe",
@@ -194,6 +201,24 @@ const t = says({
 });
 
 export const league = new Hono();
+
+const finales = says(FINALE_TEXT);
+
+const finaleOf = (c: Context, scored: boolean): Finale => (scored ? finales(c).weapon : finales(c).league);
+
+async function scoringOf(row: SeriesRow, players: string[]): Promise<Omit<Scoring, "cup"> | null> {
+  const held = await heldOf(row.id);
+  if (!held) return null;
+  const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
+  const runs = new Map<string, number>();
+  const deaths = new Map<string, number>();
+  for (const player of live ? players : []) {
+    const own = live!(player);
+    if (own.run) runs.set(player, own.run.total);
+    deaths.set(player, own.deaths);
+  }
+  return { weights: held.settings, run: runs, deaths };
+}
 
 const setter = alias(user, "setter");
 
@@ -334,12 +359,16 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
   const next = placed.find((r) => r.round === undefined);
   const [onGame] = row.gameId ? await db.select({ name: game.name }).from(game).where(eq(game.id, row.gameId)) : [];
   const combats = new Map([...best].map(([player, one]) => [player, one.combatsWon]));
-  const table = (results: typeof matches) =>
+  const scoring = await scoringOf(row, players.map((p) => p.id));
+  const [cupHeld] = scoring ? await db.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, row.id)) : [];
+  const draw = cupHeld ? cupState(db, cupHeld.id).draw : null;
+  const table = (results: typeof matches, over: CupDraw | null) =>
     standings(
       players.map((p) => p.id),
       results.map((m) => ({ a: m.playerA, b: m.playerB, gamesA: m.gamesA, gamesB: m.gamesB, faintedA: m.faintedA, faintedB: m.faintedB })),
       combats,
       row.id,
+      scoring && { ...scoring, cup: over },
     );
   return {
     number: row.number,
@@ -388,12 +417,13 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
       };
     }),
     next: next ? { number: next.number, milestone: next.milestone.name } : null,
-    standings: table(matches),
-    after: ordered.map((_, index) => table(matches.filter((m) => ordered.slice(0, index + 1).some(({ round }) => round!.id === m.roundId)))),
+    standings: table(matches, draw),
+    after: ordered.map((_, index) => table(matches.filter((m) => ordered.slice(0, index + 1).some(({ round }) => round!.id === m.roundId)), null)),
     tries: listed,
     hatched: await hatchedOf(row.id, players.map((p) => p.id)),
     cup: await cupOf(row.id),
     finished: reader.admin ? await finishedOf(row.id, players.map((p) => p.id)) : null,
+    scored: scoring !== null,
     enrolled: enrolled.some((p) => p.id === reader.id),
     admin: !!reader.admin,
   };
@@ -535,6 +565,7 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
       reader,
     ),
     format: await matchFormatOf(row),
+    winPoints: winPoints((await heldOf(row.id))?.settings ?? null),
     admin: !!reader.admin,
   };
 }
@@ -842,7 +873,7 @@ const filled = (slots: TeamSlots) => slots.filter((member) => member !== null);
 
 type TryTeam = TryInput["team"];
 
-async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<{ slots: TeamSlots } | Response> {
+async function tryMembers(c: Context, player: string, picked: TryTeam, finale: Finale): Promise<{ slots: TeamSlots } | Response> {
   let slots: TeamSlots;
   if ("id" in picked) {
     const [held] = await db.select({ slots: team.slots }).from(team).where(and(eq(team.id, picked.id), eq(team.ownerId, player), freeTeam()));
@@ -853,11 +884,11 @@ async function tryMembers(c: Context, player: string, picked: TryTeam): Promise<
     if (!backedBy(slots, [], true)) return c.json({ error: t(c).notFree }, 400);
   }
   const members = filled(slots);
-  if (members.length === 0 || members.length > PARTY_SIZE) return c.json({ error: t(c).partySize }, 400);
+  if (members.length === 0 || members.length > PARTY_SIZE) return c.json({ error: t(c).partySize(finale) }, 400);
   return { slots };
 }
 
-function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: TeamPool, by: string): string {
+function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool: TeamPool, by: string, finale: Finale): string {
   if ("id" in picked) {
     lockTryTeam(tx, picked.id, by);
     return picked.id;
@@ -867,7 +898,7 @@ function placeTryTeam(c: Context, tx: Tx, picked: TryTeam, player: string, pool:
   insertTeam(tx, {
     id,
     ownerId: player,
-    name: nextTeamName(names.map((n) => n.name), t(c).tryTeam),
+    name: nextTeamName(names.map((n) => n.name), t(c).tryTeam(finale)),
     anyPokemon: true,
     slots: picked.slots,
     pool,
@@ -884,18 +915,19 @@ league.post("/:number/league/tries", async (c) => {
   const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const page = await leagueOf(row, reader);
-  if (!reader.admin && !page.players.some((p) => p.id === reader.id)) return c.json({ error: t(c).notPlayer }, 403);
+  const finale = finaleOf(c, page.scored);
+  if (!reader.admin && !page.players.some((p) => p.id === reader.id)) return c.json({ error: t(c).notPlayer(finale) }, 403);
   const input = await body(c.req.raw, tryInput);
   if (!input) return c.json({ error: t(c).badTry }, 400);
   const player = reader.admin ? input.player : reader.id;
-  if (!player || (input.player !== undefined && input.player !== player) || !page.players.some((p) => p.id === player)) return c.json({ error: t(c).notPlayer }, 403);
-  const read = await tryMembers(c, player, input.team);
+  if (!player || (input.player !== undefined && input.player !== player) || !page.players.some((p) => p.id === player)) return c.json({ error: t(c).notPlayer(finale) }, 403);
+  const read = await tryMembers(c, player, input.team, finale);
   if (read instanceof Response) return read;
   const members = filled(read.slots);
   if (input.fell.length !== members.length) return c.json({ error: t(c).badTry }, 400);
   if (fellProblem(input.combatsWon, input.fell)) return c.json({ error: t(c).fell }, 400);
   write((tx) => {
-    const teamId = placeTryTeam(c, tx, input.team, player, seriesPool(tx, row.id), reader.id);
+    const teamId = placeTryTeam(c, tx, input.team, player, seriesPool(tx, row.id), reader.id, finale);
     tx.insert(leagueTry)
       .values({
       id: crypto.randomUUID(),
@@ -932,9 +964,10 @@ league.put("/:number/league/tries/:id", (c) =>
     const [held] = await db.select({ members: leagueTry.members, playerId: leagueTry.playerId, teamId: leagueTry.teamId }).from(leagueTry).where(eq(leagueTry.id, id));
     if (!held) return c.json({ error: t(c).noTry }, 404);
     const picked = input.team;
+    const finale = finaleOf(c, (await heldOf(row.id)) !== null);
     let species = held.members.map((member) => member.species);
     if (picked) {
-      const read = await tryMembers(c, held.playerId, picked);
+      const read = await tryMembers(c, held.playerId, picked, finale);
       if (read instanceof Response) return read;
       species = filled(read.slots).map((member) => member.species);
     }
@@ -943,7 +976,7 @@ league.put("/:number/league/tries/:id", (c) =>
     write((tx) => {
       let teamId = held.teamId;
       if (picked) {
-        teamId = placeTryTeam(c, tx, picked, held.playerId, seriesPool(tx, row.id), reader.id);
+        teamId = placeTryTeam(c, tx, picked, held.playerId, seriesPool(tx, row.id), reader.id, finale);
         if (held.teamId && held.teamId !== teamId) {
           const other = tx
             .select({ id: leagueTry.id })

@@ -18,6 +18,7 @@ import { capsOf, heldOf, rewardItemsOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
+import { leagueOf } from "./league.js";
 import { snapshotOfState } from "../../shared/sync.js";
 import { fightPocketsOf } from "../../shared/items.js";
 
@@ -66,6 +67,11 @@ seriesRoutes.get("/:number", async (c) => {
     .where(eq(series.id, row.id));
   const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
   const held = await heldOf(row.id);
+  const standings = held ? (await leagueOf(row, user)).standings : [];
+  const pointsOf = (player: string) => {
+    const standing = standings.find((one) => one.player === player);
+    return standing?.parts ? { run: standing.parts.run, battles: standing.parts.league + standing.parts.cup, total: standing.points } : null;
+  };
   const page: SeriesPage = {
     number: row.number,
     name: row.name,
@@ -78,7 +84,7 @@ seriesRoutes.get("/:number", async (c) => {
     settings: held,
     rewardItems: rewardItemsOf(chosen?.items, held),
     milestones: await milestonesOf(row.id),
-    trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, canUpload: mayUpload(user, row, trainer.id) })),
+    trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, points: pointsOf(trainer.id), canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
     itemMaps: await hasItemMaps(row.gameId),
   };

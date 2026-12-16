@@ -7,9 +7,9 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { SnapshotDownload } from "./snapshot-download";
 import { setAt } from "@/lib/admin-format";
-import { playTime, syncedAgo } from "@/lib/records";
+import { playTime, pointsText, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
-import { locale, messages } from "../../shared/i18n";
+import { messages } from "../../shared/i18n";
 import type { Trainer } from "../../shared/series";
 
 const t = messages({
@@ -27,6 +27,8 @@ const t = messages({
     pc: "Pokémon",
     teams: "Teams",
     points: "Points",
+    run: (points: string) => `Run ${points}`,
+    battles: (points: string) => `Battles ${points}`,
     fainted: "Fainted",
     journey: "Time",
     openPc: (name: string, milestone: string) => `Open ${name}'s PC at ${milestone}`,
@@ -52,6 +54,8 @@ const t = messages({
     pc: "Pokémon",
     teams: "Equipos",
     points: "Puntos",
+    run: (points: string) => `Partida ${points}`,
+    battles: (points: string) => `Combates ${points}`,
     fainted: "Debilitados",
     journey: "Tiempo",
     openPc: (name: string, milestone: string) => `Abrir el PC de ${name} en ${milestone}`,
@@ -77,9 +81,9 @@ const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5
 
 const ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
 
-const SCORED_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_4.5rem]";
+const SCORED_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_6.5rem]";
 
-const SCORED_ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_4.5rem_2.75rem]";
+const SCORED_ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_6.5rem_2.75rem]";
 
 function columnsOf(admin: boolean, scored: boolean): string {
   return scored ? (admin ? SCORED_ADMIN_COLUMNS : SCORED_COLUMNS) : admin ? ADMIN_COLUMNS : COLUMNS;
@@ -259,7 +263,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
 
         <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
 
-        <span className={cn("col-span-2 grid gap-2 sm:contents", scored ? "grid-cols-5" : "grid-cols-4")}>
+        <span className={cn("col-span-2 grid gap-2 sm:contents", scored ? "grid-cols-[repeat(4,minmax(0,1fr))_auto]" : "grid-cols-4")}>
           {live ? (
             <>
               <Stat label={t.pc} value={live.pokemon ?? undefined} to={{ player: trainer.id, number, label: t.openLivePc(trainer.name) }} />
@@ -274,7 +278,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
             </>
           )}
           <Stat label={t.teams} value={milestone && !shown ? undefined : trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
-          {scored && <Stat label={t.points} value={live?.run ? pointsOf(live.run.total) : undefined} />}
+          {scored && <PointsStat points={trainer.points} />}
         </span>
 
         <span className={cn("col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1", !admin && "sm:hidden")}>
@@ -318,8 +322,18 @@ const quiet =
 
 type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot?: string });
 
-function pointsOf(total: number): string {
-  return total.toLocaleString(locale, { maximumFractionDigits: 2 });
+function PointsStat({ points }: { points: Trainer["points"] }) {
+  return (
+    <div className="flex min-w-0 flex-col sm:items-end">
+      <Stat label={t.points} value={points ? pointsText(points.total) : undefined} />
+      {points && (
+        <span className="flex flex-col px-1 font-heading text-sm leading-none whitespace-nowrap text-muted-foreground tabular-nums sm:items-end sm:text-base sm:leading-none">
+          <span>{t.run(points.run === null ? "—" : pointsText(points.run))}</span>
+          <span>{t.battles(pointsText(points.battles))}</span>
+        </span>
+      )}
+    </div>
+  );
 }
 
 function Lives({ lives, className }: { lives: { left: number; start: number | null }; className?: string }) {

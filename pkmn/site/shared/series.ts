@@ -168,6 +168,8 @@ export const trainerSources = z.object({ progress: setByHand.nullable() });
 
 export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable(), run: runPoints.nullable() });
 
+export const trainerPoints = z.object({ run: z.number().nullable(), battles: z.number(), total: z.number() });
+
 export const trainer = z.object({
   id: z.string(),
   name: z.string(),
@@ -176,6 +178,7 @@ export const trainer = z.object({
   teams: z.int(),
   snapshots: z.array(trainerSnapshot),
   live: trainerLive.nullable(),
+  points: trainerPoints.nullable(),
   cupPc: z.string().nullable(),
   sources: trainerSources.optional(),
 });

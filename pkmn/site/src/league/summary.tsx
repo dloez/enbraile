@@ -8,6 +8,7 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK } from "@/components/scene";
 import { cupNow } from "@/league/cup";
 import { api } from "@/lib/api";
+import { pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import { type LeaguePage, leaguePage, played, winnerOf } from "../../shared/league";
@@ -17,9 +18,10 @@ const t = messages({
   en: {
     standings: (open: number, all: number) => `Standings after ${open} of ${all} rounds`,
     finalStandings: "Final standings",
-    points: (n: number) => `${n} pts`,
+    cupStandings: "Standings with the cup under way",
+    points: (n: number) => `${pointsText(n)} pts`,
     you: "You",
-    podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} points, ${wins}–${losses}`,
+    podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
     round: (n: number, all: number) => `Round ${n} of ${all}`,
     toPlay: (n: number) => `${n} to play`,
     allPlayed: "All played",
@@ -42,9 +44,10 @@ const t = messages({
   es: {
     standings: (open: number, all: number) => `Clasificación tras ${open} de ${all} rondas`,
     finalStandings: "Clasificación final",
-    points: (n: number) => `${n} pts`,
+    cupStandings: "Clasificación con la copa en juego",
+    points: (n: number) => `${pointsText(n)} pts`,
     you: "Tú",
-    podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} puntos, ${wins}–${losses}`,
+    podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
     round: (n: number, all: number) => `Ronda ${n} de ${all}`,
     toPlay: (n: number) => `${n} por jugar`,
     allPlayed: "Todo jugado",
@@ -85,6 +88,7 @@ export function useLeague(number: number, rounds: boolean): { league: League | n
 }
 
 function standingsLabel(page: LeaguePage): string {
+  if (page.scored && page.cup && !page.cup.champion) return t.cupStandings;
   return page.cup ? t.finalStandings : t.standings(page.rounds.length, page.roundMilestones.length);
 }
 
@@ -104,7 +108,7 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
       {top.map((row, index) => {
         const name = nameOf(row.player);
         const step = STEP[index]!;
-        const first = index === 0;
+        const first = row.place === 1;
         return (
           <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
             <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">

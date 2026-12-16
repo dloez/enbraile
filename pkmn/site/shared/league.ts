@@ -1,5 +1,7 @@
 import * as z from "zod";
+import type { Messages } from "./i18n.js";
 import type { MilestoneMark } from "./series.js";
+import type { SeriesSettings } from "./series-settings.js";
 import { teamSlots } from "./team.js";
 
 export const POINTS_PER_WIN = 1;
@@ -27,6 +29,21 @@ export const CUP_BROUGHT = 6;
 export const EGGS_PER_WIN = 1;
 
 export const EGGS_PER_COMBAT = 1;
+
+type FinaleText = { name: string; the: string; team: string; aTry: string };
+
+export const FINALE_TEXT: Messages<{ league: FinaleText; weapon: FinaleText }> = {
+  en: {
+    league: { name: "Pokémon League", the: "the Pokémon League", team: "A Pokémon League team", aTry: "a Pokémon League try" },
+    weapon: { name: "El Arma Definitiva", the: "El Arma Definitiva", team: "A team for El Arma Definitiva", aTry: "a try at El Arma Definitiva" },
+  },
+  es: {
+    league: { name: "Liga Pokémon", the: "la Liga Pokémon", team: "Un equipo de la Liga Pokémon", aTry: "un intento de la Liga Pokémon" },
+    weapon: { name: "El Arma Definitiva", the: "El Arma Definitiva", team: "Un equipo de El Arma Definitiva", aTry: "un intento de El Arma Definitiva" },
+  },
+};
+
+export type Finale = FinaleText;
 
 export const LEAGUE_MODES = ["open", "closed"] as const;
 
@@ -190,10 +207,15 @@ export const leagueCup = z.object({
   at: z.string(),
 });
 
+export const scoreParts = z.object({ run: z.number().nullable(), league: z.number(), cup: z.number() });
+
+export type ScoreParts = z.infer<typeof scoreParts>;
+
 export const standing = z.object({
   player: z.string(),
   place: z.int(),
-  points: z.int(),
+  points: z.number(),
+  parts: scoreParts.nullable(),
   wins: z.int(),
   losses: z.int(),
   gamesWon: z.int(),
@@ -201,7 +223,8 @@ export const standing = z.object({
   fainted: z.int(),
   best: z.int().nullable(),
   eggsWon: z.int(),
-  tie: z.object({ beat: z.array(z.string()), lostTo: z.array(z.string()) }).nullable(),
+  tie: z.object({ beat: z.array(z.string()), lostTo: z.array(z.string()), fewerDeaths: z.array(z.string()), moreDeaths: z.array(z.string()) }).nullable(),
+  won: z.object({ with: z.array(z.string()) }).nullable(),
 });
 
 export const tryMember = z.object({ species: z.string().min(1), fell: z.int().min(1).max(LEAGUE_COMBATS).nullable() });
@@ -240,6 +263,7 @@ export const leaguePage = z.object({
   hatched: z.array(hatchedEggs),
   cup: leagueCup.nullable(),
   finished: z.array(z.string()).nullable(),
+  scored: z.boolean(),
   enrolled: z.boolean(),
   admin: z.boolean(),
 });
@@ -271,7 +295,7 @@ export const gameInput = z.object({
   replay: z.url({ protocol: /^https?$/ }).max(500).nullable(),
 });
 
-const matchSide = z.object({ id: z.string(), name: z.string(), place: z.int().nullable(), points: z.int(), seed: z.int().nullable() });
+const matchSide = z.object({ id: z.string(), name: z.string(), place: z.int().nullable(), points: z.number(), seed: z.int().nullable() });
 
 export const matchCup = z.object({
   kind: cupKind,
@@ -387,6 +411,7 @@ export const matchPage = z.object({
   summaries: z.array(gameSummary),
   showdown: z.object({ game: z.int(), play: z.string().nullable(), watch: z.string().nullable() }).nullable(),
   format: matchFormat,
+  winPoints: z.number(),
   admin: z.boolean(),
 });
 
@@ -557,7 +582,30 @@ export function drawOrder(seed: string, player: string): number {
   return hash;
 }
 
-export function standings(players: string[], results: Result[], best: ReadonlyMap<string, number>, seed: string): Standing[] {
+export type BattleWeights = Pick<SeriesSettings, "matchWin" | "gameWin" | "cupChampion" | "cupFinalist" | "cupSemifinal">;
+
+export type Scoring = {
+  weights: BattleWeights;
+  run: ReadonlyMap<string, number>;
+  deaths: ReadonlyMap<string, number>;
+  cup: Pick<CupDraw, "slots" | "champion"> | null;
+};
+
+export function cupPoints(cup: Pick<CupDraw, "slots">, player: string, weights: BattleWeights): number {
+  return cup.slots.reduce((sum, slot) => {
+    if (slot.winner === null || (slot.a !== player && slot.b !== player)) return sum;
+    if (slot.left === 0) return sum + (slot.winner === player ? weights.cupChampion : weights.cupFinalist);
+    return slot.left === 1 && slot.winner !== player ? sum + weights.cupSemifinal : sum;
+  }, 0);
+}
+
+export function winPoints(weights: BattleWeights | null): number {
+  return weights ? weights.matchWin + GAMES_TO_WIN * weights.gameWin : POINTS_PER_WIN;
+}
+
+const hundredths = (points: number) => Math.round(points * 100);
+
+export function standings(players: string[], results: Result[], best: ReadonlyMap<string, number>, seed: string, scoring: Scoring | null = null): Standing[] {
   const rows = new Map(players.map((player) => [player, { player, wins: 0, losses: 0, gamesWon: 0, gamesLost: 0, fainted: 0, beat: new Set<string>() }]));
   for (const match of results) {
     const winner = winnerOf(match);
@@ -575,9 +623,21 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
     a.fainted += match.faintedA ?? 0;
     b.fainted += match.faintedB ?? 0;
   }
-  const points = (player: string) => rows.get(player)!.wins * POINTS_PER_WIN + (best.get(player) ?? 0) * POINTS_PER_COMBAT;
+  const partsOf = (player: string, { weights, run, cup }: Scoring): ScoreParts => {
+    const row = rows.get(player)!;
+    return { run: run.get(player) ?? null, league: row.wins * weights.matchWin + row.gamesWon * weights.gameWin, cup: cup ? cupPoints(cup, player, weights) : 0 };
+  };
+  const parts = new Map(scoring ? players.map((player) => [player, partsOf(player, scoring)]) : []);
+  const totals = new Map(
+    players.map((player) => {
+      const own = parts.get(player);
+      return [player, own ? (hundredths(own.run ?? 0) + hundredths(own.league) + hundredths(own.cup)) / 100 : rows.get(player)!.wins * POINTS_PER_WIN + (best.get(player) ?? 0) * POINTS_PER_COMBAT];
+    }),
+  );
+  const points = (player: string) => totals.get(player)!;
+  const deaths = (player: string) => scoring?.deaths.get(player) ?? 0;
   const beat = (x: string, y: string) => rows.get(x)!.beat.has(y);
-  const byDraw = (group: string[]) => [...group].sort((x, y) => drawOrder(seed, y) - drawOrder(seed, x));
+  const byDraw = (group: string[]) => [...group].sort((x, y) => deaths(x) - deaths(y) || drawOrder(seed, y) - drawOrder(seed, x));
   const settle = (group: string[]): string[] => {
     if (group.length < 2) return group;
     if (group.length === 2) {
@@ -592,13 +652,29 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
   };
   const levels = [...new Set(players.map(points))].sort((x, y) => y - x);
   const order = levels.flatMap((level) => settle(players.filter((player) => points(player) === level)));
+  const tieOf = (player: string, tied: string[]): Standing["tie"] => {
+    if (tied.length === 0) return null;
+    if (!scoring) return { beat: tied.filter((other) => beat(player, other)), lostTo: tied.filter((other) => beat(other, player)), fewerDeaths: [], moreDeaths: [] };
+    const level = [player, ...tied];
+    const among = (one: string) => level.filter((other) => beat(one, other)).length;
+    const even = tied.filter((other) => among(other) === among(player));
+    return {
+      beat: tied.filter((other) => among(other) < among(player)),
+      lostTo: tied.filter((other) => among(other) > among(player)),
+      fewerDeaths: even.filter((other) => deaths(other) > deaths(player)),
+      moreDeaths: even.filter((other) => deaths(other) < deaths(player)),
+    };
+  };
+  const winners = scoring?.cup?.champion ? order.filter((player) => points(player) === points(order[0]!)) : [];
   return order.map((player, index) => {
     const row = rows.get(player)!;
     const tied = players.filter((other) => other !== player && points(other) === points(player));
+    const won = winners.includes(player);
     return {
       player,
-      place: index + 1,
+      place: won ? 1 : index + 1,
       points: points(player),
+      parts: parts.get(player) ?? null,
       wins: row.wins,
       losses: row.losses,
       gamesWon: row.gamesWon,
@@ -606,7 +682,8 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
       fainted: row.fainted,
       best: best.get(player) ?? null,
       eggsWon: row.wins * EGGS_PER_WIN + (best.get(player) ?? 0) * EGGS_PER_COMBAT,
-      tie: tied.length === 0 ? null : { beat: tied.filter((other) => beat(player, other)), lostTo: tied.filter((other) => beat(other, player)) },
+      tie: won ? null : tieOf(player, tied),
+      won: won ? { with: tied } : null,
     };
   });
 }

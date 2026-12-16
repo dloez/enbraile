@@ -6,14 +6,13 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { locale, messages } from "../../shared/i18n";
-import { LEAGUE_COMBATS, type LeaguePage, type LeagueTry } from "../../shared/league";
+import { type Finale, FINALE_TEXT, LEAGUE_COMBATS, type LeaguePage, type LeagueTry } from "../../shared/league";
 
 const TryDialog = lazy(() => import("@/league/try-dialog").then((m) => ({ default: m.TryDialog })));
 
 const t = messages({
   en: {
     log: "Log a try",
-    heading: "Pokémon League",
     fame: "Hall of Fame",
     entry: (n: number, attempt: number, at: string) => `Entry ${n} · try ${attempt} · ${at}`,
     you: "You",
@@ -31,13 +30,12 @@ const t = messages({
     team: "Team",
     edit: "Edit",
     editLabel: (name: string, n: number) => `Edit ${name}'s try ${n}`,
-    tries: "Pokémon League tries",
-    heldYou: "Its Pokémon show once you reach the Pokémon League",
-    heldAll: "Its Pokémon show once every player reaches the Pokémon League",
+    tries: (finale: Finale) => `${finale.name} tries`,
+    heldYou: (finale: Finale) => `Its Pokémon show once you reach ${finale.the}`,
+    heldAll: (finale: Finale) => `Its Pokémon show once every player reaches ${finale.the}`,
   },
   es: {
     log: "Anotar un intento",
-    heading: "Liga Pokémon",
     fame: "Salón de la Fama",
     entry: (n: number, attempt: number, at: string) => `Entrada ${n} · intento ${attempt} · ${at}`,
     you: "Tú",
@@ -55,11 +53,17 @@ const t = messages({
     team: "Equipo",
     edit: "Editar",
     editLabel: (name: string, n: number) => `Editar el intento ${n} de ${name}`,
-    tries: "Intentos de la Liga Pokémon",
-    heldYou: "Sus Pokémon se ven cuando llegues a la Liga Pokémon",
-    heldAll: "Sus Pokémon se ven cuando todos los jugadores lleguen a la Liga Pokémon",
+    tries: (finale: Finale) => `Intentos de ${finale.the}`,
+    heldYou: (finale: Finale) => `Sus Pokémon se ven cuando llegues a ${finale.the}`,
+    heldAll: (finale: Finale) => `Sus Pokémon se ven cuando todos los jugadores lleguen a ${finale.the}`,
   },
 });
+
+const finales = messages(FINALE_TEXT);
+
+export function finaleText(scored: boolean): Finale {
+  return scored ? finales.weapon : finales.league;
+}
 
 export function combatsLabel(best: number | null): string {
   return best === null ? t.none : t.combats(best);
@@ -100,7 +104,8 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
   const [open, setOpen] = useState<string | null>(me);
   const [editing, setEditing] = useState<Editing | null>(null);
   const canLog = league.admin || me !== null;
-  const held = league.enrolled ? t.heldYou : t.heldAll;
+  const finale = finaleText(league.scored);
+  const held = (league.enrolled ? t.heldYou : t.heldAll)(finale);
   const rooms = roomNames(league.game);
   const rows = league.standings
     .map((row) => {
@@ -112,7 +117,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
   return (
     <>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <h2 className="m-0 font-heading text-[2.5rem] leading-none font-normal sm:text-5xl">{t.heading}</h2>
+        <h2 className="m-0 font-heading text-[2.5rem] leading-none font-normal sm:text-5xl">{finale.name}</h2>
         {canLog && (
           <Button variant="go" onClick={() => setEditing({ mode: "log" })} className="w-full pb-1 text-[1.5625rem] sm:ml-auto sm:min-h-13 sm:w-auto sm:px-5 sm:text-[1.625rem]">
             <Plus className="size-3.5" strokeWidth={4} />
@@ -170,7 +175,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
       )}
       <section aria-labelledby="gauntlet-title" className="flex flex-col">
         <h3 id="gauntlet-title" className="sr-only">
-          {t.tries}
+          {t.tries(finale)}
         </h3>
         <div aria-hidden="true" className="hidden items-end gap-4 pb-2 sm:grid sm:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_7.5rem]">
           <span />
@@ -251,6 +256,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
         <Suspense fallback={null}>
           <TryDialog
             number={league.number}
+            finale={finale}
             editing={editing.mode === "edit" ? { one: editing.one, name: nameOf(editing.one.player) } : null}
             me={me}
             players={league.standings.map((row) => ({ id: row.player, name: nameOf(row.player) }))}

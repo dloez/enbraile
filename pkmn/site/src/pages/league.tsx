@@ -7,9 +7,10 @@ import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
 import { CupView, cupStatus } from "@/league/cup";
 import { EggsCell, EggsEdit, EggsEditor, EggsLine } from "@/league/eggs";
-import { combatsLabel, Pips, Tries } from "@/league/tries";
+import { combatsLabel, finaleText, Pips, Tries } from "@/league/tries";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import {
@@ -22,6 +23,7 @@ import {
   type PairsInput,
   played,
   type RoundTeamState,
+  type ScoreParts,
   type Standing,
   winnerOf,
 } from "../../shared/league";
@@ -47,8 +49,7 @@ const t = messages({
     wonIn: (n: number) => `Won in round ${n}`,
     standingsAfter: (n: number) => `Standings after round ${n}`,
     vsMark: "VS",
-    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} points, ${wins}–${losses}`,
-    tries: "Pokémon League",
+    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
     cup: "Cup",
     status: (open: number, all: number, done: number, total: number) => `${open} of ${all} rounds · ${done} of ${total} played`,
     standings: "Standings",
@@ -59,12 +60,20 @@ const t = messages({
     wl: "W–L",
     games: "Games",
     fainted: "Fainted",
-    pokemonLeague: "Pokémon League",
     eggs: "Eggs hatched",
     you: "You",
     beat: (names: string) => `Ahead of ${names} on head-to-head`,
     lostTo: (names: string) => `Behind ${names} on head-to-head`,
     drawn: "Tie settled by a draw",
+    fewerDeaths: (names: string) => `Ahead of ${names} with fewer deaths`,
+    moreDeaths: (names: string) => `Behind ${names} with more deaths`,
+    wonSeries: "Wins the series",
+    sharesSeries: (names: string) => `Shares the series win with ${names}`,
+    fromRun: "Run",
+    fromBattles: "Battles",
+    scoredFrom: (run: string, battles: string) => `Run ${run} · Battles ${battles}`,
+    roundPoints: (n: number) => `Won in round ${n}`,
+    gainedPoints: (points: string, n: number) => `won ${points} points in round ${n}`,
     fromWins: "Wins",
     fromCombats: "Pokémon League combats",
     pointsFrom: (wins: number, combats: number) => `${wins} from wins, ${combats} from the Pokémon League`,
@@ -106,8 +115,7 @@ const t = messages({
     wonIn: (n: number) => `Ganó en la ronda ${n}`,
     standingsAfter: (n: number) => `Clasificación tras la ronda ${n}`,
     vsMark: "VS",
-    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${points} puntos, ${wins}–${losses}`,
-    tries: "Liga Pokémon",
+    skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
     cup: "Copa",
     status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas · ${done} de ${total} jugados`,
     standings: "Clasificación",
@@ -118,12 +126,20 @@ const t = messages({
     wl: "V–D",
     games: "Partidas",
     fainted: "Debilitados",
-    pokemonLeague: "Liga Pokémon",
     eggs: "Eclosionados",
     you: "Tú",
     beat: (names: string) => `Por delante de ${names} en el cara a cara`,
     lostTo: (names: string) => `Por detrás de ${names} en el cara a cara`,
     drawn: "Empate decidido por sorteo",
+    fewerDeaths: (names: string) => `Por delante de ${names} por tener menos muertes`,
+    moreDeaths: (names: string) => `Por detrás de ${names} por tener más muertes`,
+    wonSeries: "Gana la serie",
+    sharesSeries: (names: string) => `Comparte la victoria de la serie con ${names}`,
+    fromRun: "Partida",
+    fromBattles: "Combates",
+    scoredFrom: (run: string, battles: string) => `Partida ${run} · Combates ${battles}`,
+    roundPoints: (n: number) => `Ganados en la ronda ${n}`,
+    gainedPoints: (points: string, n: number) => `ganó ${points} puntos en la ronda ${n}`,
     fromWins: "Victorias",
     fromCombats: "Combates de la Liga Pokémon",
     pointsFrom: (wins: number, combats: number) => `${wins} por victorias, ${combats} por la Liga Pokémon`,
@@ -192,7 +208,7 @@ export function LeaguePage() {
   const views = [
     { value: "overview", label: t.overview },
     { value: "rounds", label: t.rounds },
-    { value: "tries", label: t.tries },
+    { value: "tries", label: finaleText(league.scored).name },
     { value: "cup", label: t.cup },
   ] as const;
 
@@ -267,10 +283,19 @@ function LeagueHero({
 type Named = { league: League; me: string | null; nameOf: (id: string) => string };
 
 function tieNote(row: Standing, nameOf: (id: string) => string): string | null {
+  if (row.won) return row.won.with.length ? t.sharesSeries(row.won.with.map(nameOf).join(", ")) : t.wonSeries;
   if (!row.tie) return null;
   if (row.tie.beat.length) return t.beat(row.tie.beat.map(nameOf).join(", "));
   if (row.tie.lostTo.length) return t.lostTo(row.tie.lostTo.map(nameOf).join(", "));
+  if (row.tie.fewerDeaths.length) return t.fewerDeaths(row.tie.fewerDeaths.map(nameOf).join(", "));
+  if (row.tie.moreDeaths.length) return t.moreDeaths(row.tie.moreDeaths.map(nameOf).join(", "));
   return t.drawn;
+}
+
+const battlesOf = (parts: ScoreParts) => parts.league + parts.cup;
+
+function partsText(parts: ScoreParts): string {
+  return t.scoredFrom(parts.run === null ? "—" : pointsText(parts.run), pointsText(battlesOf(parts)));
 }
 
 const STANDING_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_52px] sm:grid-cols-[56px_minmax(10rem,1fr)_84px_72px_84px_84px_150px_112px]";
@@ -304,7 +329,7 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
               {t.fainted}
             </span>
             <span role="columnheader" className="text-center">
-              {t.pokemonLeague}
+              {finaleText(league.scored).name}
             </span>
             <span role="columnheader" className="text-center">
               {t.eggs}
@@ -321,7 +346,7 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
             const toggle = () => setEditing(open ? null : row.player);
             return (
               <div key={row.player} className={cn("border-b-2 border-border/60", row.player === me && "bg-yellow/6")}>
-                <div role="row" className={cn("grid min-h-17 items-center gap-2.5 py-2 pr-2 pl-1 text-foreground hover:bg-row-hi/60 sm:min-h-20 sm:gap-0 sm:p-0", columns)}>
+                <div role="row" className={cn("grid min-h-17 items-center gap-2.5 py-2 pr-2 pl-1 text-foreground hover:bg-row-hi/60 sm:min-h-20 sm:gap-0 sm:p-0", row.parts && "sm:py-2", columns)}>
                   <span role="cell" className={cn("text-center font-heading text-[2rem] sm:text-5xl", first ? "text-yellow" : "text-faint")}>
                     {row.place}
                   </span>
@@ -348,11 +373,12 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
                       <span className="flex sm:hidden">
                         {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} compact /> : <EggsLine won={row.eggsWon} eggs={eggs} />}
                       </span>
+                      {row.parts && <span className="font-heading text-[1.0625rem] leading-none text-subtle sm:text-lg sm:leading-none">{partsText(row.parts)}</span>}
                       {note && <span className="text-xs font-bold text-muted-foreground sm:text-[0.8125rem]">{note}</span>}
                     </span>
                   </span>
                   <span role="cell" className="flex flex-col items-end leading-[0.95] sm:items-center">
-                    <span className={cn("font-heading text-4xl sm:text-[2.75rem]", first ? "text-yellow" : "text-foreground")}>{row.points}</span>
+                    <span className={cn("font-heading", row.parts ? "text-3xl sm:text-4xl" : "text-4xl sm:text-[2.75rem]", first ? "text-yellow" : "text-foreground")}>{pointsText(row.points)}</span>
                     <span className="font-heading text-sm text-muted-foreground sm:hidden">{t.pts(row.points)}</span>
                   </span>
                   <span role="cell" className="hidden text-center font-heading text-[1.625rem] sm:block">
@@ -605,13 +631,20 @@ function RoundRecap({ round, nameOf }: { round: LeagueRound; nameOf: (id: string
 }
 
 function Skyline({ league, me, nameOf, round }: Named & { round: LeagueRound | null }) {
-  const gained = new Set((round?.matches ?? []).map(winnerOf).filter((id): id is string => id !== null));
   const at = round ? league.rounds.findIndex((r) => r.number === round.number) : -1;
+  const pointsAt = (index: number, player: string) => league.after[index]?.find((row) => row.player === player)?.parts?.league ?? 0;
+  const gained = new Map(
+    league.scored
+      ? league.players.flatMap(({ id }) => (pointsAt(at, id) > pointsAt(at - 1, id) ? [[id, pointsAt(at, id) - pointsAt(at - 1, id)] as const] : []))
+      : (round?.matches ?? []).flatMap((match) => [winnerOf(match)].flatMap((id) => (id === null ? [] : [[id, POINTS_PER_WIN] as const]))),
+  );
   const back = at >= 0 && at < league.rounds.length - 1;
   const rows = back ? (league.after[at] ?? league.standings) : league.standings;
   const columns = { gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` };
+  const tallest = Math.max(1, ...rows.map((row) => (row.parts ? Math.max(0, row.parts.run ?? 0) + battlesOf(row.parts) : row.points)));
+  const scale = league.scored ? { "--unit": `calc(var(--sky) / ${tallest})` } : {};
   const segment = "relative grid w-full place-items-center border-3 border-ink font-heading text-lg leading-none text-ink shadow-[inset_0_-4px_0_var(--edge)] sm:text-2xl";
-  const blocks = { backgroundImage: "repeating-linear-gradient(to top, transparent 0 calc(var(--unit) - 2px), var(--edge) calc(var(--unit) - 2px) var(--unit))" };
+  const blocks = league.scored ? { minHeight: "1.75rem" } : { backgroundImage: "repeating-linear-gradient(to top, transparent 0 calc(var(--unit) - 2px), var(--edge) calc(var(--unit) - 2px) var(--unit))" };
   return (
     <section aria-labelledby="sky-title" className="flex flex-col gap-4 sm:gap-5">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
@@ -621,50 +654,50 @@ function Skyline({ league, me, nameOf, round }: Named & { round: LeagueRound | n
         <span aria-hidden="true" className="flex flex-wrap items-center gap-x-4 gap-y-1 font-heading text-lg text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-3.5 rounded-[4px] border-2 border-ink bg-cyan" />
-            {t.fromWins}
+            {league.scored ? t.fromBattles : t.fromWins}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-3.5 rounded-[4px] border-2 border-ink bg-yellow" />
-            {t.fromCombats}
+            {league.scored ? t.fromRun : t.fromCombats}
           </span>
           {round && gained.size > 0 && (
             <span className="flex items-center gap-1.5">
-              <span className="rounded-sm bg-green px-1.5 text-sm leading-5 text-ink sm:text-base">+{POINTS_PER_WIN}</span>
-              {t.wonIn(round.number)}
+              <span className="rounded-sm bg-green px-1.5 text-sm leading-5 text-ink sm:text-base">+{league.scored ? "" : POINTS_PER_WIN}</span>
+              {league.scored ? t.roundPoints(round.number) : t.wonIn(round.number)}
             </span>
           )}
         </span>
       </div>
-      <ol className="m-0 grid list-none items-end gap-2 border-b-3 border-border p-0 [--unit:0.875rem] sm:gap-8 sm:px-10 sm:[--unit:1.375rem]" style={columns}>
+      <ol className={cn("m-0 grid list-none items-end gap-2 border-b-3 border-border p-0 sm:gap-8 sm:px-10", league.scored ? "[--sky:11rem] sm:[--sky:17rem]" : "[--unit:0.875rem] sm:[--unit:1.375rem]")} style={{ ...columns, ...scale }}>
         {rows.map((row) => {
           const name = nameOf(row.player);
-          const wins = row.wins * POINTS_PER_WIN;
-          const combats = row.points - wins;
-          const fresh = gained.has(row.player);
+          const wins = row.parts ? battlesOf(row.parts) : row.wins * POINTS_PER_WIN;
+          const combats = row.parts ? (row.parts.run ?? 0) : row.points - wins;
+          const fresh = gained.get(row.player);
           return (
             <li key={row.player} className="min-w-0">
               <Link
                 to="/players/$player"
                 params={{ player: row.player }}
-                aria-label={`${t.skyLabel(row.place, name, row.points, row.wins, row.losses)}; ${t.pointsFrom(wins, combats)}${fresh && round ? `; ${t.gainedIn(round.number)}` : ""}`}
+                aria-label={`${t.skyLabel(row.place, name, row.points, row.wins, row.losses)}; ${row.parts ? partsText(row.parts) : t.pointsFrom(wins, combats)}${fresh && round ? `; ${league.scored ? t.gainedPoints(pointsText(fresh), round.number) : t.gainedIn(round.number)}` : ""}`}
                 className="group flex flex-col items-center gap-2 rounded-t-lg pt-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
               >
-                <span aria-hidden="true" className="flex items-center gap-1.5">
-                  <span className={cn("font-heading text-[1.75rem] leading-none sm:text-[2.75rem]", row.place === 1 ? "text-yellow" : "text-white")}>{row.points}</span>
-                  {fresh && <span className="rounded-sm bg-green px-1 font-heading text-sm leading-5 text-ink sm:px-1.5 sm:text-base">+{POINTS_PER_WIN}</span>}
+                <span aria-hidden="true" className={cn("flex items-center gap-1.5", league.scored && "max-sm:flex-col max-sm:gap-0.5")}>
+                  <span className={cn("font-heading leading-none", row.parts ? "text-2xl sm:text-[2.25rem]" : "text-[1.75rem] sm:text-[2.75rem]", row.place === 1 ? "text-yellow" : "text-white")}>{pointsText(row.points)}</span>
+                  {fresh !== undefined && <span className="rounded-sm bg-green px-1 font-heading text-sm leading-5 text-ink sm:px-1.5 sm:text-base">+{pointsText(fresh)}</span>}
                 </span>
                 <span aria-hidden="true" className="transition-transform group-hover:-translate-y-1 motion-reduce:transition-none">
                   <PlayerBadge name={name} colour={playerColour(name)} size="row" />
                 </span>
                 <span aria-hidden="true" className="flex w-full flex-col-reverse">
                   {wins > 0 && (
-                    <span className={cn(segment, "bg-cyan", combats === 0 && "rounded-t-md")} style={{ ...blocks, height: `calc(${wins} * var(--unit))` }}>
-                      {wins}
+                    <span className={cn(segment, "bg-cyan", combats <= 0 && "rounded-t-md")} style={{ ...blocks, height: `calc(${wins} * var(--unit))` }}>
+                      {pointsText(wins)}
                     </span>
                   )}
                   {combats > 0 && (
                     <span className={cn(segment, "rounded-t-md bg-yellow", wins > 0 && "border-b-0")} style={{ ...blocks, height: `calc(${combats} * var(--unit))` }}>
-                      {combats}
+                      {pointsText(combats)}
                     </span>
                   )}
                 </span>

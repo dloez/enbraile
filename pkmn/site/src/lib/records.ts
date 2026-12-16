@@ -33,6 +33,10 @@ export function playTime(seconds: number | null): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
+export function pointsText(points: number): string {
+  return points.toLocaleString(locale, { maximumFractionDigits: 2, useGrouping: false });
+}
+
 export function money(amount: number | null): string {
   return amount === null ? "—" : `₽${amount.toLocaleString(locale)}`;
 }

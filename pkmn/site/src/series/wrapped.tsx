@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Backdrop, Confetti, delay, Headline, Rise } from "@/league/cup-reveal";
 import { api } from "@/lib/api";
-import { money, playTime } from "@/lib/records";
+import { money, playTime, pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { setSoundOn, sfx, soundOn } from "@/series/wrapped-sound";
 import { messages } from "../../shared/i18n";
@@ -68,7 +68,7 @@ const t = messages({
     standingsTitle: "The standings",
     standingsTag: "So far…",
     pts: (n: number) => `${n} pts`,
-    record: (w: number, l: number, p: number) => `${w}W · ${l}L · ${p} pts`,
+    record: (w: number, l: number, p: number) => `${w}W · ${l}L · ${pointsText(p)} pts`,
     outroLines: ["Thanks", "for", "playing"],
     outroNote: (n: number) => `${n} trainers, one story`,
     close: "Close",
@@ -133,7 +133,7 @@ const t = messages({
     standingsTitle: "La clasificación",
     standingsTag: "De momento…",
     pts: (n: number) => `${n} pts`,
-    record: (w: number, l: number, p: number) => `${w}V · ${l}D · ${p} pts`,
+    record: (w: number, l: number, p: number) => `${w}V · ${l}D · ${pointsText(p)} pts`,
     outroLines: ["Gracias", "por", "jugar"],
     outroNote: (n: number) => `${n} entrenadores, una historia`,
     close: "Cerrar",

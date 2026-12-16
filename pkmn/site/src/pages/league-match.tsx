@@ -12,7 +12,7 @@ import { SummaryBody, SummaryHead } from "@/components/pc/summary";
 import { GameIconsProvider } from "@/lib/item-icons";
 import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { ordinal } from "@/lib/records";
+import { ordinal, pointsText } from "@/lib/records";
 import { stageName } from "@/league/cup";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
@@ -31,7 +31,6 @@ import {
   type MatchPage,
   matchPage,
   type MatchTeam,
-  POINTS_PER_WIN,
   tally,
 } from "../../shared/league";
 import { teamPage, type TeamPage } from "../../shared/team";
@@ -54,7 +53,7 @@ const t = messages({
     seed: (n: number) => `Seed ${n}`,
     onward: (stage: string, name: string | null) => (name ? `Into the ${stage.toLowerCase()} against ${name}` : `Into the ${stage.toLowerCase()}`),
     champion: "Champion of the cup",
-    standing: (place: number | null, points: number) => `${place === null ? "Unranked" : ordinal(place, "en")} · ${points} ${points === 1 ? "point" : "points"}`,
+    standing: (place: number | null, points: number) => `${place === null ? "Unranked" : ordinal(place, "en")} · ${pointsText(points)} ${points === 1 ? "point" : "points"}`,
     you: "You",
     team: (name: string) => `${name}'s team`,
     noTeam: "No team on the site yet",
@@ -135,7 +134,7 @@ const t = messages({
     seed: (n: number) => `Cabeza de serie ${n}`,
     onward: (stage: string, name: string | null) => (name ? `Siguiente: ${stage.toLowerCase()} contra ${name}` : `Siguiente: ${stage.toLowerCase()}`),
     champion: "Campeón de la copa",
-    standing: (place: number | null, points: number) => `${place === null ? "Sin puesto" : ordinal(place, "es")} · ${points} ${points === 1 ? "punto" : "puntos"}`,
+    standing: (place: number | null, points: number) => `${place === null ? "Sin puesto" : ordinal(place, "es")} · ${pointsText(points)} ${points === 1 ? "punto" : "puntos"}`,
     you: "Tú",
     team: (name: string) => `Equipo de ${name}`,
     noTeam: "Aún no hay equipo en la web",
@@ -217,7 +216,7 @@ function numbered(match: MatchPage, n: number): number | null {
 }
 
 function afterWin(match: MatchPage): string {
-  if (match.round) return `${t.round(match.round.number)} · ${t.point(POINTS_PER_WIN)}`;
+  if (match.round) return `${t.round(match.round.number)} · ${t.point(match.winPoints)}`;
   if (!match.cup) return "";
   if (match.cup.onward) return t.onward(stageName({ kind: "bracket", left: match.cup.onward.left, group: match.cup.group }, true), match.cup.onward.opponent);
   return match.cup.kind === "group" ? stageName(match.cup) : t.champion;

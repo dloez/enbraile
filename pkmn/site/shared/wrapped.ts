@@ -65,7 +65,7 @@ export const wrappedSlide = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("awards"), awards: z.array(z.object({ key: z.enum(AWARD_KEYS), ranked: z.array(named) })) }),
   z.object({
     kind: z.literal("league"),
-    podium: z.array(z.object({ name: z.string(), wins: z.int(), losses: z.int(), points: z.int() })),
+    podium: z.array(z.object({ name: z.string(), wins: z.int(), losses: z.int(), points: z.number() })),
     champion: z.string().nullable(),
     final: z.object({ a: z.string(), b: z.string() }).nullable(),
   }),

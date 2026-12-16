@@ -178,7 +178,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   const mine = series.trainers.find((trainer) => trainer.id === me);
   const admin = series.trainers.some((trainer) => trainer.sources);
-  const scored = series.ingestion === "automatic" && series.settings !== null;
+  const scored = series.settings !== null;
   let round = 0;
   const stops: Stop[] = series.milestones
     .filter((m) => m.roundGymId === null)

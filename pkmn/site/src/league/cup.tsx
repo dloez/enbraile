@@ -8,6 +8,7 @@ import { CupReveal } from "@/league/cup-reveal";
 import { modeName } from "@/league/round-admin";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { pointsText } from "@/lib/records";
 import { messages } from "../../shared/i18n";
 import { CUP_MAX, type CupKind, type CupSlotView, cupProblem, cupShape, cupSlots, firstRound, type GroupRow, type LeagueCup, type LeagueMode, type LeaguePage as League, leaguePage, MATCH_GAMES, played, winnerOf } from "../../shared/league";
 
@@ -36,7 +37,7 @@ const t = messages({
     teaserTitle: "The cup is coming",
     whoEnters: "Who enters",
     enters: (name: string) => `${name} enters the cup`,
-    pts: (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`,
+    pts: (n: number) => `${pointsText(n)} ${n === 1 ? "pt" : "pts"}`,
     finished: "Finished the story",
     playing: "Still playing",
     out: "Stays out",
@@ -81,7 +82,7 @@ const t = messages({
     teaserTitle: "Se acerca la copa",
     whoEnters: "Quién entra",
     enters: (name: string) => `${name} entra en la copa`,
-    pts: (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`,
+    pts: (n: number) => `${pointsText(n)} ${n === 1 ? "pt" : "pts"}`,
     finished: "Terminó la historia",
     playing: "Sigue jugando",
     out: "Se queda fuera",

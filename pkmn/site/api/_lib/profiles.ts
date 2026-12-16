@@ -139,6 +139,7 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
         cupOn: page.cup !== null,
         place: standing.place,
         points: standing.points,
+        scored: page.scored,
         wins: standing.wins,
         losses: standing.losses,
         best: standing.best,

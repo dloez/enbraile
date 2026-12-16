@@ -148,7 +148,8 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
   const nameOf = (id: string) => names.get(id) ?? "?";
   const champion = page.cup?.champion ?? null;
   const finalSlot = page.cup && !champion ? page.cup.slots.find((slot) => slot.left === 0 && slot.a && slot.b) : undefined;
-  const top = champion ? [...page.standings].sort((a, b) => Number(b.player === champion) - Number(a.player === champion)) : page.standings;
+  const crowned = page.scored ? page.standings.flatMap((s) => (s.won ? [nameOf(s.player)] : [])).join(", ") : champion ? nameOf(champion) : "";
+  const top = champion && !page.scored ? [...page.standings].sort((a, b) => Number(b.player === champion) - Number(a.player === champion)) : page.standings;
   return {
     milestones: milestones.map((m) => m.name),
     road: milestones.filter((m) => m.mark !== "tournament").map((m) => m.name),
@@ -156,7 +157,7 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
     league: page.standings.length
       ? {
           podium: top.slice(0, 3).map((s) => ({ name: nameOf(s.player), wins: s.wins, losses: s.losses, points: s.points })),
-          champion: champion ? nameOf(champion) : null,
+          champion: crowned || null,
           final: finalSlot ? { a: nameOf(finalSlot.a!), b: nameOf(finalSlot.b!) } : null,
         }
       : null,
