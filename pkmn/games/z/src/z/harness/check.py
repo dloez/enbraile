@@ -1932,6 +1932,7 @@ GROUPS = {
         "league-rewards",
         "shinies",
         "fallen-eggs",
+        "prison",
         "options",
         "points-left",
         "sprites",
@@ -15668,7 +15669,7 @@ begin
   rows.push(step.call("gift", gift, [PBSpecies.getName(gift.species), "Regalo"], lambda { send(:pbNickname, gift) }))
   $PokemonGlobal.z_prison = true
   lent = make.call({species}, 10)
-  rows.push(step.call("gift in the prison", lent, [], lambda { send(:pbNickname, lent) }))
+  rows.push(step.call("gift in the prison", lent, ["", "Preso"], lambda { send(:pbNickname, lent) }))
   $PokemonGlobal.z_prison = prison_before
   bscene = PokeBattle_DebugSceneNoGraphics.new
   [:pbDisplayMessage, :pbDisplayPausedMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
@@ -15948,8 +15949,8 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     )
     out, name, entered, said, asked, left = steps["gift in the prison"]
     result.expect(
-        len(asked) == 1 and not entered and name != "Regalo",
-        f"gift in the prison: Z's own question asked ({asked}), answered no, kept '{name}'",
+        name == "Preso" and not asked and said == [NICKNAMES_REQUIRED],
+        f"gift in the prison: as any other, a blank name refused, then named '{name}'",
     )
     out, name, entered, said, asked, left = steps["catch"]
     result.expect(
@@ -21529,6 +21530,190 @@ def check_points_left(session: Session, result: CheckResult) -> None:
     result.expect(read["restored"] == [True] * 5, f"everything put back: {read['restored']}")
 
 
+PRISON_LINE = "package prison ready"
+PRISON_OWN = re.compile(
+    r"\b(?:ARON|AGGRON|AGGRONITA|NUMEL|CAMERUPT|CAMERUPTITA|BUNEARY|LOPUNNY|LOPUNNYTE"
+    r"|Aron|Numel|Buneary)\b|^(?:304|306|322|323|427|428)(?:_1)?$"
+)
+PRISON_SEEDS = 200
+PRISON_SOURCE = """
+r = {}
+world = $PokemonGlobal
+name = lambda { |mod, id| getConstantName(mod, id) }
+party_before = $Trainer.party
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+before = [world.z_prison_picks, world.z_prison, world.z_stones_obtained, world.z_shinies, world.z_shiny_badges,
+          ZAutosave.due.dup]
+bag_before = $PokemonBag.pockets.map { |pocket| pocket.is_a?(Array) ? pocket.map { |slot| slot.dup } : pocket }
+said = []
+raised = []
+kernel = class << Kernel; self; end
+sync = class << ZSync; self; end
+kernel.send(:alias_method, :z_check_prison_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |text, *rest| said.push(text); 0 }
+sync.send(:alias_method, :z_check_prison_event, :event)
+sync.send(:define_method, :event) { |kind, data| raised.push([kind, data]) }
+Object.send(:alias_method, :z_check_prison_name, :z_nicknames_enter_pokemon_name)
+Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Preso" }
+begin
+  pool = ZPrison.candidates([])
+  r["pool"] = pool.keys.sort.map do |species|
+    [name.call(PBSpecies, species), pool[species].map do |stone, form|
+      made = ZDraw.forcing([species, 0]) { PokeBattle_Pokemon.new(species, 60, $Trainer) }
+      made.setItem(stone)
+      made.makeMega
+      [name.call(PBItems, stone), form, made.species == species, made.form == form && ZDraw.mega_stone?(stone)]
+    end]
+  end
+  r["sprites"] = pool.keys.reject { |species| pbResolveBitmap(sprintf("Graphics/Characters/%03d", species)) }
+  r["seeds"] = (1..{seeds}).map { |seed| ZPrison.draw(seed, []).map { |species, stone, _form| [name.call(PBSpecies, species), name.call(PBItems, stone)] } }
+  r["again"] = ZPrison.draw(7, []) == ZPrison.draw(7, [])
+  first = ZPrison.draw(7, [])
+  r["obtained"] = ZPrison.draw(7, first.map { |entry| entry[1] }).any? { |entry| first.map { |old| old[1] }.include?(entry[1]) }
+  world.z_stones_obtained = []
+  words = lambda do |map_events|
+    found = []
+    map_events.each do |event|
+      event.pages.each do |page|
+        found.push(page.graphic.character_name)
+        page.list.each do |command|
+          values = command.parameters
+          found.push(values[0]) if [101, 355, 655].include?(command.code)
+          values[1].list.each { |step| found.push(step.parameters[0]) if step.code == 41 } if command.code == 209
+        end
+      end
+    end
+    found
+  end
+  r["cases"] = [["GENGAR", "GARDEVOIR", "CHARIZARD"], ["LOPUNNY", "AGGRON", "CAMERUPT"]].map do |names|
+    world.z_prison_picks = names.map { |one| id = getConst(PBSpecies, one); [id] + pool[id].sort[0] }
+    changed = []
+    kept = []
+    ZPrison::MAPS.each do |map|
+      raw = load_data(sprintf("Data/Map%03d.rxdata", map)).events.values
+      old = words.call(raw)
+      new = words.call(raw.map { |event| ZPrison.building { ZPrison.event(map, event) } })
+      old.each_index { |index| changed.push([map, old[index], new[index]]) if old[index] != new[index] }
+      kept.push(words.call(raw) == old)
+    end
+    [names.map { |one| [one, getConst(PBSpecies, one), PBSpecies.getName(getConst(PBSpecies, one))] }, changed, kept.uniq]
+  end
+  plain = load_data("Data/Map225.rxdata").events.values
+  r["outside"] = plain.all? { |event| ZPrison.event(225, event).equal?(event) }
+  mark = world.z_package_version
+  world.z_package_version = nil
+  r["unmarked"] = plain.all? { |event| ZPrison.building { ZPrison.event(225, event).equal?(event) } }
+  world.z_package_version = mark
+  world.z_prison = true
+  r["given"] = (0..2).map do |index|
+    $Trainer.party = []
+    world.z_stones_obtained = []
+    said.clear
+    raised.clear
+    ZPrison.give(index)
+    pokemon = $Trainer.party[0]
+    got = [name.call(PBSpecies, pokemon.species), pokemon.level, pokemon.form, pokemon.name]
+    pokemon.setItem(0)
+    ZPrison.give_stone(pokemon, index)
+    got.push(name.call(PBItems, pokemon.item), pokemon.hasMegaForm?)
+    [got, raised.map { |kind, data| [kind, data["species"], data["nickname"] || data["stone"], data["owned"]] }, said.last,
+     ZAutosave.due.include?(ZAutosave::CAPTURE) && ZAutosave.due.include?(ZAutosave::MEGA)]
+  end
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_prison_message)
+  sync.send(:alias_method, :event, :z_check_prison_event)
+  Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_prison_name)
+  Object.send(:private, :z_nicknames_enter_pokemon_name)
+  $Trainer.party = party_before
+  $Trainer.owned = owned_before
+  $Trainer.seen = seen_before
+  world.z_prison_picks, world.z_prison, world.z_stones_obtained, world.z_shinies, world.z_shiny_badges = before[0, 5]
+  ZAutosave.due.replace(before[5])
+  $PokemonBag.pockets.each_with_index { |pocket, index| pocket.replace(bag_before[index]) if pocket.is_a?(Array) }
+end
+r
+"""
+
+
+def check_prison(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, PRISON_LINE))
+    result.expect(count == 1, f"{count} '{PRISON_LINE}' log lines")
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    read = eval_json(session, PRISON_SOURCE.replace("{seeds}", str(PRISON_SEEDS)))
+    data = official_data()
+    cap = default_settings()["settings"]["catchMax"]
+    totals = {s["species"]: sum(s["stats"]) for s in data["species"] if s["form"] == 0}
+    wanted = {s["stone"]: s["species"] for s in data["mega_stones"] if totals[s["species"]] <= cap}
+    pool = {stone: species for species, stones in read["pool"] for stone, *_ in stones}
+    result.expect(pool == wanted, f"{len(read['pool'])} species, {len(pool)} stones in the pool")
+    broken = [
+        [species, stone]
+        for species, stones in read["pool"]
+        for stone, _, same, mega in stones
+        if not (same and mega)
+    ]
+    result.expect(
+        not broken, f"each Mega Evolves from its plain form with a stone the feed knows: {broken}"
+    )
+    result.expect(read["sprites"] == [], f"each has a walking sprite: {read['sprites']}")
+    seeds = read["seeds"]
+    result.expect(
+        all(len({species for species, _ in drawn}) == 3 for drawn in seeds)
+        and all(pool[stone] == species for drawn in seeds for species, stone in drawn),
+        f"{len(seeds)} seeds: three different species, each with its own stone",
+    )
+    met = {species for drawn in seeds for species, _ in drawn}
+    result.expect(len(met) == len(read["pool"]), f"{len(met)} species drawn among them")
+    result.expect(read["again"] is True, "the same seed draws the same three")
+    result.expect(read["obtained"] is False, "no stone the player already got")
+    for names, changed, kept in read["cases"]:
+        label = ", ".join(shown for _, _, shown in names)
+        left = [
+            entry for entry in changed if names[0][0] == "GENGAR" and PRISON_OWN.search(entry[2])
+        ]
+        maps = sorted({entry[0] for entry in changed})
+        result.expect(
+            not left and maps == [225, 226, 227, 249, 250, 252, 253] and kept == [True],
+            f"{label}: {len(changed)} graphics, scripts and texts changed on maps {maps}, "
+            f"the game's own untouched; left {left}",
+        )
+        asked = [new for _, _, new in changed if new.startswith("¿Te gusta")]
+        result.expect(
+            asked == [f"¿Te gusta {shown}?" for _, _, shown in names], f"the choice: {asked}"
+        )
+        turned = [new for map_, _, new in changed if map_ == 249 and "species =" in new]
+        result.expect(
+            turned == [f"pokemon.species = PBSpecies::{name}" for name, _, _ in names],
+            f"the training keeps the species: {turned}",
+        )
+    own = {"304", "322", "427"}
+    shown = {old for _, changed, _ in read["cases"] for _, old, _ in changed}
+    result.expect(own <= shown, "the three's own sprites were among them")
+    result.expect(
+        read["outside"] is True and read["unmarked"] is True,
+        "only a map's own events, on a save the package set up",
+    )
+    names = [name for name, _, _ in read["cases"][1][0]]
+    for name, (got, raised, said, due) in zip(names, read["given"], strict=True):
+        stone = next(stone for stone, species in sorted(pool.items()) if species == name)
+        result.expect(
+            got == [name, 5, 0, "Preso", stone, True],
+            f"given: {got}",
+        )
+        result.expect(
+            raised
+            == [
+                ["capture", raised[0][1], "Preso", None],
+                ["mega", raised[1][1], raised[1][2], True],
+            ]
+            and due,
+            f"a capture and a Mega Stone for the feed, with an autosave: {raised}; '{said}'",
+        )
+
+
 SPRITES_SOURCE = f"""
 {list(CORE_FORMS)!r}.map do |form|
   [false, true].map do |shiny|
@@ -24851,6 +25036,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "league-rewards-reload": check_league_rewards_reload,
     "shinies": check_shinies,
     "fallen-eggs": check_fallen_eggs,
+    "prison": check_prison,
     "options": check_options,
     "points-left": check_points_left,
     "sprites": check_sprites,
@@ -24910,6 +25096,7 @@ SENDING_CHECKS = frozenset(
         "shinies",
         "fallen-eggs",
         "points-left",
+        "prison",
     }
 )
 

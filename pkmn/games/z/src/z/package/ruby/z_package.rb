@@ -46,6 +46,8 @@ module ZPackage
                     "Vuelve a descargar el juego de la Randomlocke."
   SYNC_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío de la partida al sitio (%s). " \
                "Vuelve a descargar el juego de la Randomlocke."
+  PRISON_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los Pokémon de la prisión (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
   SUBMIT_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío del PC desde el menú (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
 
@@ -135,6 +137,7 @@ module ZPackage
     follow_site_settings
     take_admin_actions
     offer_submit
+    draw_prison
     show_settings
     tell_points_left
     install_hooks
@@ -337,6 +340,13 @@ module ZPackage
     raise sprintf(SUBMIT_ERROR, error.message)
   end
 
+  def self.draw_prison
+    ZPrison.install
+  rescue Exception => error
+    log_exception("prison", error)
+    raise sprintf(PRISON_ERROR, error.message)
+  end
+
   def self.show_settings
     ZOptions.install
   rescue Exception => error
@@ -387,6 +397,7 @@ module ZPackage
     $PokemonGlobal.z_credits = false
     $PokemonGlobal.z_submitted = false
     $PokemonGlobal.z_prison = false
+    $PokemonGlobal.z_prison_picks = nil
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false
     $PokemonGlobal.z_gym_rewards = {}

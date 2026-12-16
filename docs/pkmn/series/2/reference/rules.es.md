@@ -11,7 +11,7 @@
 - **Solo puedes usar una calculadora de daño mientras juegas el locke,** para los combates del propio juego, incluida El Arma Definitiva. Para la liga y la copa no vale nunca: ni en sus combates, ni para elegir o preparar tu equipo, aunque no calcules contra ningún Pokémon de un rival.
 - **Puedes usar cualquier otra ayuda:** guías o lo que quieras.
 - **No cambies los EV ni los IV por ningún medio.** Los EV que ganas combatiendo son normales. Las mentas sí se pueden usar.
-- **El Pokémon de la prisión es tuyo y puedes usarlo, con su megapiedra.** Tras el gimnasio 6, en la prisión eliges entre Aron, Numel y Buneary. La historia lo convierte en Aggron, Camerupt o Lopunny de nivel 60, con su megapiedra, y se guarda en tu PC cuando recuperas tu equipo. Desde entonces es como cualquier otro: si se debilita, muere.
+- **El Pokémon de la prisión es tuyo y puedes usarlo, con su megapiedra.** Tras el gimnasio 6, en la prisión eliges entre tres Pokémon al azar que pueden megaevolucionar. La historia sube el tuyo al nivel 60 y le da su megapiedra, y se guarda en tu PC cuando recuperas tu equipo. Desde entonces es como cualquier otro: si cae, muere.
 - **Si quieres empezar una partida nueva, reinicia antes tu progreso en el sitio,** con «Reiniciar mi progreso», al final de tu página de la serie. Empiézala solo después y no vuelvas a jugar la anterior. El reinicio borra tu partida del sitio para siempre, todos lo ven en el feed y no se puede hacer si ya has enviado tu PC para la copa. Si no reinicias, el sitio cuenta las dos partidas como una sola: las muertes y los puntos de la anterior se quedan.
 
 ## La liga

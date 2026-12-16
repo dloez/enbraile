@@ -62,7 +62,7 @@ export const t = messages({
       gifts: "An admin may also give you any item or any Pokémon. It reaches you the next time the game connects, and the game tells you. The Pokémon needs a nickname and joins your team or, if it doesn't fit, goes to the PC.",
       giftsFree: (max: string) =>
         `The limits on what comes up at random don't hold for what an admin gives: it may be a Pokémon above ${max} base stat total or above the level cap, a species you have already had, or an item that never comes up.`,
-      nickname: "Every Pokémon needs a nickname, also when you rename it. A blank one or the species' own name is refused. Only the prison's Pokémon can go without.",
+      nickname: "Every Pokémon needs a nickname, also when you rename it. A blank one or the species' own name is refused.",
       set: "Battles are always in Set style: no free switch after a knockout.",
       wipe: "If every Pokémon you own is dead, you are not out. The game starts no more battles until the group decides what to do and an admin carries it out.",
       prison: "The prison section is outside the Nuzlocke: no death there counts, not even in the fight against Cintia, which you play with your own team. What you do catch there uses up the map as anywhere else.",
@@ -399,7 +399,7 @@ export const t = messages({
       gifts: "Un admin también puede darte cualquier objeto o Pokémon. Te llega la próxima vez que el juego se conecte, y te avisa. El Pokémon necesita un mote y entra en tu equipo o, si no cabe, va al PC.",
       giftsFree: (max: string) =>
         `Los límites de lo que sale al azar no valen para lo que da un admin: puede ser un Pokémon de más de ${max} de estadísticas base o por encima del nivel máximo, una especie que ya hayas tenido o un objeto que no sale nunca.`,
-      nickname: "Todo Pokémon necesita un mote, también cuando se lo cambias. No se acepta dejarlo en blanco ni repetir el nombre de la especie. Solo el de la prisión puede quedarse sin él.",
+      nickname: "Todo Pokémon necesita un mote, también cuando se lo cambias. No se acepta dejarlo en blanco ni repetir el nombre de la especie.",
       set: "Los combates son siempre en modo Fijo: no puedes cambiar gratis tras debilitar a un rival.",
       wipe: "Si mueren todos tus Pokémon, no quedas eliminado. El juego no empieza más combates hasta que el grupo decida qué hacer y un admin lo aplique.",
       prison: "La parte de la prisión queda fuera del Nuzlocke: allí ninguna muerte cuenta, ni siquiera en el combate contra Cintia, que juegas con tu equipo. Lo que captures allí sí gasta el mapa, como en cualquier otro sitio.",

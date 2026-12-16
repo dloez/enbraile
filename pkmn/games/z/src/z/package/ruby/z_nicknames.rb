@@ -16,10 +16,6 @@ module ZNicknames
     ZPackage.applied? && pokemon.is_a?(PokeBattle_Pokemon) && !pokemon.isEgg?
   end
 
-  def self.gift_forced?(pokemon)
-    forced?(pokemon) && !ZNuzlocke.in_prison?
-  end
-
   def self.species_name(pokemon)
     PBSpecies.getName(pokemon.species)
   end
@@ -69,7 +65,7 @@ module ZNicknames
 
       alias_method :z_nicknames_nickname, :pbNickname
       def pbNickname(pokemon)
-        return z_nicknames_nickname(pokemon) unless ZNicknames.gift_forced?(pokemon)
+        return z_nicknames_nickname(pokemon) unless ZNicknames.forced?(pokemon)
         pokemon.name = pbEnterPokemonName(ZNicknames.help(pokemon), 0, 10, "", pokemon)
       end
       private :pbEnterPokemonName, :z_nicknames_enter_pokemon_name, :pbNickname, :z_nicknames_nickname

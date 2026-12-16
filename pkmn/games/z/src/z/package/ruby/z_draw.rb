@@ -13,6 +13,7 @@ module ZDraw
   GIFT_EGG = 10
   LEAGUE_REWARD = 11
   FALLEN_EGG = 12
+  PRISON = 13
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -51,6 +52,10 @@ module ZDraw
     stones = RandomizedChallenge::POKEMON_MEGA_STONES
     stones.values.each do |value|
       [value].flatten.each { |item| @stones.push(item) if item.is_a?(Integer) && item > 0 && !@stones.include?(item) }
+    end
+    ZOfficialData::MEGA_STONES.each do |name, _species, _form|
+      item = ZOfficial.constant(PBItems, name)
+      @stones.push(item) unless @stones.include?(item)
     end
     ZOfficialData::MEGAS.each do |name, _form|
       species = ZOfficial.constant(PBSpecies, name)
