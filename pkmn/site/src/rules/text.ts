@@ -267,7 +267,10 @@ export const t = messages({
       allExample: (team: number) => `Your team has ${team}, and the same ${team} play the first game and the second.`,
     },
     points: {
-      rule: "The site works them out from what the game sends. Whoever has the most after the cup wins the series. If there is a tie, the win is shared.",
+      winner: "The series has one winner: whoever has the most points in total once the cup ends. If there is a tie, the win is shared.",
+      total: "Your total adds up your run, which is how well you play the locke, and your battles, which are the league and the cup. The two weigh about the same, so neither the best run nor winning the cup makes you the winner by itself.",
+      rule: "The site works the points out from what the game sends and from the results of the battles.",
+      winnerExample: "You win the cup, but many Pokémon died in your run: 90 points from the run and 70 from battles, 160 in total. Another player loses the final but played a better locke: 120 and 55, 175 in total. They win the series.",
       run: "Your run",
       battles: "Battles",
       stretch: "Each stretch, from one gym to the next",
@@ -599,7 +602,10 @@ export const t = messages({
       allExample: (team: number) => `Tu equipo tiene ${team}, y los mismos ${team} juegan la primera partida y la segunda.`,
     },
     points: {
-      rule: "Los calcula la web con lo que envía el juego. Quien tenga más después de la copa gana la serie. Si hay empate, se comparte la victoria.",
+      winner: "La serie tiene un solo ganador: quien más puntos tenga en total cuando acabe la copa. Si hay empate, se comparte la victoria.",
+      total: "Tu total suma tu partida, que es lo bien que juegas el locke, y tus combates, que son la liga y la copa. Las dos partes pesan más o menos lo mismo, así que ni la mejor partida ni ganar la copa te dan la serie por sí solas.",
+      rule: "La web calcula los puntos con lo que envía el juego y con los resultados de los combates.",
+      winnerExample: "Ganas la copa, pero en tu partida murieron muchos Pokémon: 90 puntos de la partida y 70 de combates, 160 en total. Otro jugador pierde la final, pero jugó mejor el locke: 120 y 55, 175 en total. Gana la serie.",
       run: "Tu partida",
       battles: "Combates",
       stretch: "Cada tramo, de un gimnasio al siguiente",

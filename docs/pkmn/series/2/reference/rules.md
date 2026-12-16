@@ -52,7 +52,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **Your PC for the cup is the one you submit from the game's menu** after beating El Arma Definitiva. The cup doesn't start until all of us have submitted ours: submitting is saying you are ready. What happens after you submit doesn't count unless you submit again.
 - **You pick six Pokémon for the whole cup.** They are fixed when it starts, and you bring four to each game. There are no bans for now.
 - **The bracket comes from the points at the end of the league:** 1st against 6th, 2nd against 5th and 3rd against 4th, with the first and second on opposite sides. If players are tied on points, whoever won the league match between them goes ahead (with three or more tied, whoever won the most among them). If they are still level, whoever has fewer dead Pokémon and, as a last resort, a random draw. The losers play a round robin for the remaining place. Then semifinals and final, all best of three.
-- **The cup adds points,** it isn't a separate title. Whoever has the most points at the end wins the series. If there is a tie, for now, the win is shared.
+- **The cup adds points,** it isn't a separate title. The series has one winner: whoever has the most points at the end, adding up their run, the league and the cup. If there is a tie, for now, the win is shared.
 
 ### Rivals' PCs
 
@@ -246,7 +246,7 @@ How the league, El Arma Definitiva and the cup are played is in [Player Rules](#
 
 ## Points
 
-- **The series' winner is the points leader after the cup.** Players tied on the most points share the win, for now.
+- **The series has one winner, the points leader after the cup,** by the total of the run's points and the battles'. Neither the best run nor the cup wins it by itself. Players tied on the most points share the win, for now.
 - **The run and the battles weigh about the same:** the run's points (PvE) and the battles' points (PvP) each carry about half of the spread between players. A player who finishes the locke without a death but comes last in the battles ends close to one who did the opposite.
 
 ### The Run's Points

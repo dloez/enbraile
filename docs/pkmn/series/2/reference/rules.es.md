@@ -44,7 +44,7 @@ Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combate
 - **Tu PC para la copa es el que envías desde el menú del juego** tras superar El Arma Definitiva. La copa no empieza hasta que todos hayamos enviado el nuestro: enviarlo es decir que estás listo. Lo que pase después de enviarlo no cuenta si no lo vuelves a enviar.
 - **Eliges seis Pokémon para toda la copa.** Quedan fijos cuando empieza, y en cada partida llevas cuatro. De momento no hay bloqueos.
 - **El cuadro sale de los puntos al terminar la liga:** 1.º contra 6.º, 2.º contra 5.º y 3.º contra 4.º, con el primero y el segundo en lados opuestos. Si hay empate a puntos, va por delante quien ganó el enfrentamiento de liga entre los empatados (si son tres o más, quien ganó más). Si siguen igual, quien tenga menos Pokémon muertos y, como último recurso, por sorteo. Los que pierden juegan un triangular por la plaza que falta. Después, semifinales y final, todo al mejor de tres.
-- **La copa suma puntos,** no es un título aparte. Gana la serie quien más puntos tenga al acabar. Si hay empate, de momento, se comparte la victoria.
+- **La copa suma puntos,** no es un título aparte. La serie tiene un solo ganador: quien más puntos tenga al acabar, sumando su partida, la liga y la copa. Si hay empate, de momento, se comparte la victoria.
 
 ## El PC de los rivales
 

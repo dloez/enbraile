@@ -527,12 +527,13 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         id="points"
         examples={
           <>
+            <Example>{t.points.winnerExample}</Example>
             <Example>{t.points.example(STRETCH.deaths, STRETCH.trainers, figure(stretchScore(settings)))}</Example>
             <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(finale.won), figure(finale.lost), figure(finale.score))}</Example>
           </>
         }
       >
-        <Points items={[t.points.rule, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
+        <Points items={[t.points.winner, t.points.total, t.points.rule, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}
