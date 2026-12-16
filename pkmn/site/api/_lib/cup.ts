@@ -15,7 +15,7 @@ export type CupRefusal = "exists" | "started" | "noCup" | "roundsOpen" | "noShee
 
 export type CupMove = { done: true } | { done: false; refused: CupRefusal };
 
-export type CupStart = CupMove | { done: false; refused: "strong"; limit: StrongLimit; players: string[] };
+export type CupStart = CupMove | { done: false; refused: "strong"; limit: StrongLimit; players: string[] } | { done: false; refused: "banned"; limit: StrongLimit; teams: { player: string; species: string[] }[] };
 
 export class CupConflict extends Error {}
 
@@ -207,7 +207,7 @@ export function openCup(seriesId: string, standings: readonly string[], entrants
 }
 
 export async function startCup(seriesId: string, by: string | null): Promise<CupStart> {
-  const { baseTotal } = await import("../../shared/dex.js");
+  const { bannedSpecies, baseTotal } = await import("../../shared/dex.js");
   return write((tx): CupStart => {
     const held = tx.select({ id: cup.id, state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).get();
     if (!held) return { done: false, refused: "noCup" };
@@ -216,6 +216,11 @@ export async function startCup(seriesId: string, by: string | null): Promise<Cup
     const limit = strongLimitOf(heldIn(tx, seriesId));
     if (limit) {
       const teams = tx.select({ ownerId: team.ownerId, slots: team.slots }).from(team).where(eq(team.cupId, held.id)).all();
+      const banned = teams.flatMap((one) => {
+        const species = bannedSpecies(one.slots, limit);
+        return species.length > 0 ? [{ player: one.ownerId, species }] : [];
+      });
+      if (banned.length > 0) return { done: false, refused: "banned", limit, teams: banned };
       const players = teams.filter((one) => one.slots.filter((member) => member !== null && isStrong(baseTotal(member.species), limit)).length > limit.most).map((one) => one.ownerId);
       if (players.length > 0) return { done: false, refused: "strong", limit, players };
     }

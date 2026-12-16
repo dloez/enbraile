@@ -124,6 +124,7 @@ export const t = messages({
     strong: {
       rule: (limit: number, from: string, to: string) =>
         limit === 0 ? `Your team can't hold any Pokémon of ${from} to ${to} base stat total, both included.` : `Your team holds at most ${limit} Pokémon of ${from} to ${to} base stat total, both included. You may own as many as you like in the PC.`,
+      banned: (to: string) => `No Pokémon above ${to} may be in your team, nor in a league or cup team. If an admin gives you one, it goes to the PC and stays there.`,
       current: "What counts is the Pokémon as it is now, not its last evolution. A Mega Evolution counts as its base form.",
       arrives: "When one more would join the team, by catching it, as a gift, from an egg or by evolving, the game sends it to the PC. You keep it, but you can't carry it.",
       pc: "To use it, leave another strong one in the PC first. The game doesn't let you leave the PC with too many.",
@@ -451,6 +452,7 @@ export const t = messages({
     strong: {
       rule: (limit: number, from: string, to: string) =>
         limit === 0 ? `Tu equipo no puede llevar ningún Pokémon de ${from} a ${to} de estadísticas base, ambos incluidos.` : `Tu equipo lleva como mucho ${limit} Pokémon de ${from} a ${to} de estadísticas base, ambos incluidos. En el PC puedes tener todos los que quieras.`,
+      banned: (to: string) => `Ningún Pokémon de más de ${to} puede ir en tu equipo, ni en uno de la liga o de la copa. Si un admin te da uno, va al PC y se queda allí.`,
       current: "Cuenta el Pokémon tal y como está ahora, no su última evolución. Una megaevolución cuenta como su forma base.",
       arrives: "Cuando uno más fuera a entrar en el equipo, por captura, regalo, huevo o al evolucionar, el juego lo manda al PC. Es tuyo, pero no puedes llevarlo.",
       pc: "Para usarlo, deja antes otro de los fuertes en el PC. El juego no te deja salir del PC con demasiados.",

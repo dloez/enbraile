@@ -11,6 +11,13 @@ module ZStrong
                      "no puedes sacar otro."
   OVER = "Tu equipo lleva más de {1} Pokémon con un total de estadísticas base de {2} a {3}. " \
          "Deja alguno en el Rancho para continuar."
+  BANNED_SENT = "{1} fue enviado al Rancho, a la caja \"{2}\": ningún Pokémon con un total de estadísticas base " \
+                "de más de {3} puede ir en tu equipo."
+  BANNED_REFUSED = "{1} no puede ir en tu equipo: su total de estadísticas base pasa de {2}."
+  BANNED_FULL = "{1} no puede ir en tu equipo, porque su total de estadísticas base pasa de {2}, y el Rancho está lleno. " \
+                "Libera un hueco en una caja para continuar."
+  BANNED_ALONE = "{1} no puede ir en tu equipo, porque su total de estadísticas base pasa de {2}. " \
+                 "Saca del PC otro Pokémon que siga en pie para continuar."
 
   @pending = []
 
@@ -66,6 +73,37 @@ module ZStrong
     on? && count > limit
   end
 
+  def self.banned?(pokemon)
+    !pokemon.nil? && !pokemon.isEgg? && ZPackage.applied? && total(pokemon) > line[1]
+  end
+
+  def self.party_held?
+    on? && !ZRewards.party_lent?
+  end
+
+  def self.unfit?(pokemon)
+    party_held? && banned?(pokemon)
+  end
+
+  def self.kept_out?(pokemon)
+    third?(pokemon) || unfit?(pokemon)
+  end
+
+  def self.alone?(pokemon)
+    $Trainer.party.all? { |member| member.equal?(pokemon) || member.isEgg? }
+  end
+
+  def self.alone_text
+    pokemon = $Trainer.party.find { |member| member.hp > 0 && unfit?(member) }
+    pokemon && _INTL(BANNED_ALONE, pokemon.name, line[1])
+  end
+
+  def self.sent_text(pokemon, box)
+    name = $PokemonStorage[box].name
+    return _INTL(BANNED_SENT, pokemon.name, name, line[1]) if banned?(pokemon)
+    text(SENT, pokemon.name, name)
+  end
+
   def self.text(message, *values)
     from, max, limit = line
     args = values.dup
@@ -80,8 +118,9 @@ module ZStrong
   def self.send_to_pc(pokemon, how)
     $Trainer.party.delete_if { |member| member.equal?(pokemon) }
     box = $PokemonStorage.pbStoreCaught(pokemon)
-    ZPackage.log("#{species_name(pokemon)} sent to box #{box} as the party's strong one over the limit (#{how})")
-    yield text(SENT, pokemon.name, $PokemonStorage[box].name)
+    why = banned?(pokemon) ? "for a total above #{line[1]}" : "as the party's strong one over the limit"
+    ZPackage.log("#{species_name(pokemon)} sent to box #{box} #{why} (#{how})")
+    yield sent_text(pokemon, box)
   end
 
   def self.joined(pokemon)
@@ -95,27 +134,48 @@ module ZStrong
     pending = pending.select { |pokemon| $Trainer.party.any? { |member| member.equal?(pokemon) } }
     kept = $Trainer.party.count { |member| strong?(member) && !pending.any? { |made| made.equal?(member) } }
     pending.each do |pokemon|
-      next unless strong?(pokemon)
-      if kept < limit
+      banned = unfit?(pokemon)
+      next unless banned ? !alone?(pokemon) : strong?(pokemon)
+      if !banned && kept < limit
         kept += 1
       elsif $PokemonStorage.full?
-        ZPackage.log("#{species_name(pokemon)} kept in the party over the strong limit: the PC is full")
+        ZPackage.log("#{species_name(pokemon)} kept in the party #{banned ? "above #{line[1]}" : 'over the strong limit'}: the PC is full")
       else
         send_to_pc(pokemon, "evolution or hatch") { |message| Kernel.pbMessage(message) }
       end
     end
   end
 
+  def self.send_banned
+    $Trainer.party.select { |member| unfit?(member) }.each do |pokemon|
+      next if alone?(pokemon)
+      make_room(pokemon) while $PokemonStorage.full? && ZNuzlocke.own?(pokemon)
+      next if alone?(pokemon) || !ZNuzlocke.own?(pokemon)
+      send_to_pc(pokemon, "party") { |message| Kernel.pbMessage(message) }
+    end
+  end
+
+  def self.make_room(pokemon)
+    ZPackage.log("#{species_name(pokemon)} is above #{line[1]} and the PC is full: storage opened")
+    Kernel.pbMessage(_INTL(BANNED_FULL, pokemon.name, line[1]))
+    open_storage
+  end
+
+  def self.open_storage
+    pbFadeOutIn(99999) do
+      PokemonStorageScreen.new(PokemonStorageScene.new, $PokemonStorage).pbStartScreen(ORGANISE)
+    end
+  end
+
   def self.after_map
     return unless on? && $Trainer && ZNuzlocke.map_idle?
     send_pending
+    send_banned
     return unless over?
     ZPackage.log("party over the strong limit with #{count}: storage opened")
     loop do
       Kernel.pbMessage(text(OVER))
-      pbFadeOutIn(99999) do
-        PokemonStorageScreen.new(PokemonStorageScene.new, $PokemonStorage).pbStartScreen(ORGANISE)
-      end
+      open_storage
       break unless over?
     end
     ZPackage.log("party back within the strong limit")
@@ -136,6 +196,18 @@ module ZStrong
     refused
   end
 
+  def self.refusal(command, pokemon)
+    if banned?(pokemon)
+      ZPackage.log("#{species_name(pokemon)} kept out of the party for a total above #{line[1]}")
+      return _INTL(BANNED_REFUSED, pokemon.name, line[1])
+    end
+    withdrawal_refused?(command, pokemon) ? text(WITHDRAW_REFUSED) : nil
+  end
+
+  def self.placing_refusal(selected, pokemon)
+    selected[0] == -1 && banned?(pokemon) ? refusal(ORGANISE, pokemon) : nil
+  end
+
   def self.install_hooks
     PokeBattle_BattleCommon.module_eval do
       alias_method :z_strong_store_caught, :pbStorePokemon
@@ -149,7 +221,7 @@ module ZStrong
     Object.class_eval do
       alias_method :z_strong_store_gift, :pbStorePokemon
       def pbStorePokemon(pokemon)
-        return z_strong_store_gift(pokemon) unless ZStrong.third?(pokemon) && !$PokemonStorage.full?
+        return z_strong_store_gift(pokemon) unless ZStrong.kept_out?(pokemon) && !$PokemonStorage.full?
         pokemon.pbRecordFirstMoves
         ZStrong.send_to_pc(pokemon, "gift") { |message| Kernel.pbMessage(message) }
       end
@@ -195,11 +267,25 @@ module ZStrong
       alias_method :z_strong_withdraw, :pbWithdraw
       def pbWithdraw(selected, heldpoke)
         pokemon = heldpoke || @storage[selected[0], selected[1]]
-        if ZStrong.withdrawal_refused?(@z_strong_command, pokemon)
-          pbDisplay(ZStrong.text(ZStrong::WITHDRAW_REFUSED))
+        refusal = ZStrong.refusal(@z_strong_command, pokemon)
+        if refusal
+          pbDisplay(refusal)
           return false
         end
         z_strong_withdraw(selected, heldpoke)
+      end
+
+      [:pbPlace, :pbSwap].each do |name|
+        inner = "z_strong_#{name}"
+        alias_method inner, name
+        define_method(name) do |selected|
+          refusal = ZStrong.placing_refusal(selected, pbHeldPokemon)
+          if refusal
+            pbDisplay(refusal)
+            next false
+          end
+          send(inner, selected)
+        end
       end
     end
     Events.onMapUpdate += proc { |_sender, _e| ZStrong.after_map }

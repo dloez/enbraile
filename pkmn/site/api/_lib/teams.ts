@@ -67,6 +67,7 @@ const t = says({
     notLeague: "Only a league team is locked in",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots before locking in` : `Fill ${need} slots before locking in`),
     tooStrong: (most: number, from: number, upTo: number) => `A round or cup team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
+    banned: (names: string, upTo: number) => `No Pokémon above ${upTo} base stat total plays in a round or cup team: ${names}`,
     ownerClones: "Only the team's owner or an admin clones it",
     drafting: "A game of this team's match without a result has bans or picks in",
     adminFixes: "An admin changes only the members of a locked league team, keeping its size",
@@ -93,6 +94,7 @@ const t = says({
     notLeague: "Solo se bloquea un equipo de liga",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos antes de bloquearlo` : `Llena ${need} huecos antes de bloquearlo`),
     tooStrong: (most: number, from: number, upTo: number) => `Un equipo de ronda o de copa lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
+    banned: (names: string, upTo: number) => `Ningún Pokémon con más de ${upTo} de estadísticas base juega en un equipo de ronda o de copa: ${names}`,
     ownerClones: "Solo el dueño del equipo o un administrador lo clona",
     drafting: "Una partida sin resultado del combate de este equipo ya tiene vetos o elecciones",
     adminFixes: "Un administrador solo cambia los miembros de un equipo de liga bloqueado, sin cambiar su tamaño",
@@ -220,6 +222,11 @@ async function teamLimitOf(home: { matchId: string | null; cupId: string | null 
 async function strongIn(slots: TeamSlots, limit: StrongLimit): Promise<number> {
   const { baseTotal } = await import("../../shared/dex.js");
   return slots.filter((member) => member !== null && isStrong(baseTotal(member.species), limit)).length;
+}
+
+async function bannedIn(slots: TeamSlots, limit: StrongLimit): Promise<string[]> {
+  const { bannedSpecies } = await import("../../shared/dex.js");
+  return bannedSpecies(slots, limit);
 }
 
 async function livingOn(teamId: string): Promise<LivingMon[] | null> {
@@ -948,6 +955,8 @@ teams.post("/:id/lock", async (c) => {
   if (!held.league) return c.json({ error: t(c).notLeague }, 400);
   if (held.lockedAt) return c.json({ error: t(c).locked }, 409);
   const strong = await teamLimitOf(held);
+  const banned = strong ? await bannedIn(held.slots, strong) : [];
+  if (strong && banned.length > 0) return c.json({ error: t(c).banned(banned.join(", "), strong.upTo) }, 400);
   const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId && !strong ? null : await livingOn(id), strong);
   if (held.slots.filter((member) => member !== null).length < need) return c.json({ error: t(c).fillFirst(need, held.slots.length) }, 400);
   if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);

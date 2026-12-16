@@ -121,7 +121,7 @@ module ZNuzlocke
 
   def self.wiped?
     party = $Trainer.party.reject { |member| member.isEgg? }
-    !party.empty? && party.all? { |member| member.hp <= 0 }
+    !party.empty? && party.all? { |member| member.hp <= 0 || ZStrong.unfit?(member) }
   end
 
   def self.living_in_storage
@@ -129,7 +129,7 @@ module ZNuzlocke
     $PokemonStorage.maxBoxes.times do |box|
       $PokemonStorage.maxPokemon(box).times do |index|
         pokemon = $PokemonStorage[box, index]
-        count += 1 if pokemon && !pokemon.isEgg? && pokemon.hp > 0
+        count += 1 if pokemon && !pokemon.isEgg? && pokemon.hp > 0 && !ZStrong.banned?(pokemon)
       end
     end
     count
@@ -185,7 +185,7 @@ module ZNuzlocke
     living_again if wiped_out?
     ZPackage.log("party wiped with #{living} living in the PC: storage opened")
     loop do
-      Kernel.pbMessage(_INTL(WIPED))
+      Kernel.pbMessage(ZStrong.alone_text || _INTL(WIPED))
       pbFadeOutIn(99999) do
         PokemonStorageScreen.new(PokemonStorageScene.new, $PokemonStorage).pbStartScreen(STORAGE_ORGANISE)
       end

@@ -476,9 +476,13 @@ export function isStrong(total: number | null, limit: StrongLimit): boolean {
   return total !== null && total >= limit.from && total <= limit.upTo;
 }
 
+export function isBanned(total: number | null, limit: StrongLimit): boolean {
+  return total !== null && total > limit.upTo;
+}
+
 export function lockNeeds(kind: "round" | "cup", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
   if (living === null || (kind === "cup" && !strong)) return size;
-  const usable = living.filter((mon) => fieldable(mon.tags));
+  const usable = living.filter((mon) => fieldable(mon.tags) && !(strong && isBanned(mon.total, strong)));
   const over = strong ? Math.max(0, usable.filter((mon) => isStrong(mon.total, strong)).length - strong.most) : 0;
   return Math.max(1, Math.min(size, usable.length - over));
 }

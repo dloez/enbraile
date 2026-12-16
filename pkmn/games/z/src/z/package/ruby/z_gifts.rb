@@ -12,6 +12,7 @@ module ZGifts
   NO_NATURE = "the game has no such nature"
   NO_BAG_ROOM = "no room in the Bag"
   NO_ROOM = "no room in the party or the PC"
+  NO_PC_ROOM = "no room in the PC, where one above the line goes"
   GIVEN_SLOT = 9
   MOST_MOVES = 4
 
@@ -130,6 +131,7 @@ module ZGifts
     return NO_ROOM unless ZRewards.room_for_egg?
     pokemon = built(action)
     return pokemon if pokemon.is_a?(String)
+    return NO_PC_ROOM if ZStrong.banned?(pokemon) && $PokemonStorage.full?
     ZActions.announce(sprintf(POKEMON_NOTICE, PBSpecies.getName(pokemon.species)))
     send(:pbNickname, pokemon)
     notice = nil
@@ -151,7 +153,7 @@ module ZGifts
 
   def self.store(pokemon)
     notice = nil
-    if ZStrong.third?(pokemon) && !$PokemonStorage.full?
+    if ZStrong.kept_out?(pokemon) && !$PokemonStorage.full?
       ZStrong.send_to_pc(pokemon, "admin gift") { |message| notice = message }
     elsif $Trainer.party.length < ZRewards::PARTY_SIZE
       $Trainer.party.push(pokemon)

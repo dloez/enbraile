@@ -130,6 +130,8 @@ const t = says({
     noPc: "The site needs a PC of every entrant before the cup opens",
     cupStrong: (most: number, from: number, upTo: number, names: string) =>
       `Over the limit of ${most} Pokémon of ${from} to ${upTo} base stat total: ${names}. They must change their team before the cup starts; an admin unlocks one already locked`,
+    cupBanned: (upTo: number, names: string) =>
+      `No Pokémon above ${upTo} base stat total plays in the cup: ${names}. They must change their team before the cup starts; an admin unlocks one already locked`,
     building: "The cup has not started yet",
     unbannable: `A team of fewer than ${BAN_MIN_MEMBERS} Pokémon cannot be banned`,
     cupSize: `The cup needs an even number of players, from ${CUP_MIN} to ${CUP_MAX}`,
@@ -191,6 +193,8 @@ const t = says({
     noPc: "La web necesita un PC de cada participante antes de abrir la copa",
     cupStrong: (most: number, from: number, upTo: number, names: string) =>
       `Pasan del límite de ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}: ${names}. Tienen que cambiar su equipo antes de que empiece la copa; si ya está bloqueado, lo desbloquea un administrador`,
+    cupBanned: (upTo: number, names: string) =>
+      `Ningún Pokémon con más de ${upTo} de estadísticas base juega en la copa: ${names}. Tienen que cambiar su equipo antes de que empiece la copa; si ya está bloqueado, lo desbloquea un administrador`,
     building: "La copa aún no ha empezado",
     unbannable: `No se puede vetar a un equipo de menos de ${BAN_MIN_MEMBERS} Pokémon`,
     cupSize: `La copa necesita un número par de jugadores, de ${CUP_MIN} a ${CUP_MAX}`,
@@ -840,6 +844,11 @@ league.post("/:number/league/cup/start", requireAdmin, async (c) => {
   const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const moved = await startCup(row.id, reader.id);
+  if (!moved.done && moved.refused === "banned") {
+    const { players } = await leagueOf(row, reader);
+    const names = moved.teams.map(({ player, species }) => `${players.find((p) => p.id === player)?.name ?? player} (${species.join(", ")})`);
+    return c.json({ error: t(c).cupBanned(moved.limit.upTo, names.join(", ")) }, 409);
+  }
   if (!moved.done && moved.refused === "strong") {
     const { most, from, upTo } = moved.limit;
     const names = (await leagueOf(row, reader)).players.filter((p) => moved.players.includes(p.id)).map((p) => p.name);

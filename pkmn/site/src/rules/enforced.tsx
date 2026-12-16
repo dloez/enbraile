@@ -393,7 +393,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         )
         }
       >
-        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.current, t.strong.arrives, t.strong.pc, t.strong.counts, t.strong.daycare, t.strong.prison, t.strong.both]} />
+        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.banned(max), t.strong.current, t.strong.arrives, t.strong.pc, t.strong.counts, t.strong.daycare, t.strong.prison, t.strong.both]} />
       </Card>
       <Card
         id="levels"

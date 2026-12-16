@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
+import { isBanned } from "../../shared/league.js";
 import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
@@ -10,6 +11,7 @@ import { readerOf } from "./reader.js";
 import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { submittedPcs } from "./series-data.js";
 import { heldOf } from "./settings.js";
+import { strongLimitOf } from "./teams.js";
 
 const t = says({
   en: {
@@ -53,7 +55,10 @@ async function found(c: Context): Promise<Found | Response> {
 }
 
 async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<AdminGame> {
-  const current = (await heldOf(seriesRow.id))?.version ?? null;
+  const { baseTotal } = await import("../../shared/dex.js");
+  const held = await heldOf(seriesRow.id);
+  const current = held?.version ?? null;
+  const limit = strongLimitOf(held);
   const [kept] = await db.select({ minimum: series.minPackageVersion }).from(series).where(eq(series.id, seriesRow.id));
   const minimum = kept?.minimum ?? null;
   const [row] = await db
@@ -74,7 +79,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     .where(and(eq(seriesEvent.seriesId, seriesRow.id), eq(seriesEvent.userId, playerRow.id), eq(seriesEvent.kind, UNFINISHED_KIND)))
     .orderBy(desc(seriesEvent.at));
   const flags: GameFlag[] = [
-    ...(wipe && row && row.state.pokemon.length === 0 ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
+    ...(wipe && row && row.state.pokemon.every((mon) => limit !== null && isBanned(baseTotal(mon.species), limit)) ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
     ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
     ...unfinished.flatMap(({ id, at, data }) => {
       const fight = unfinishedData.safeParse(data);

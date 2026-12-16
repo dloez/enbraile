@@ -1603,6 +1603,19 @@ STRONG_SENT = (
     '{1} fue enviado al Rancho, a la caja "{2}": tu equipo no puede llevar más de {3} Pokémon '
     "con un total de estadísticas base de {4} a {5}."
 )
+STRONG_BANNED_SENT = (
+    '{1} fue enviado al Rancho, a la caja "{2}": ningún Pokémon con un total de estadísticas base '
+    "de más de {3} puede ir en tu equipo."
+)
+STRONG_BANNED_REFUSED = "{1} no puede ir en tu equipo: su total de estadísticas base pasa de {2}."
+STRONG_BANNED_ALONE = (
+    "{1} no puede ir en tu equipo, porque su total de estadísticas base pasa de {2}. "
+    "Saca del PC otro Pokémon que siga en pie para continuar."
+)
+STRONG_BANNED_FULL = (
+    "{1} no puede ir en tu equipo, porque su total de estadísticas base pasa de {2}, y el Rancho "
+    "está lleno. Libera un hueco en una caja para continuar."
+)
 STRONG_EXIT_REFUSED = (
     "Tu equipo no puede llevar más de {1} Pokémon con un total de estadísticas base de {2} a {3}. "
     "Deja alguno en el Rancho antes de salir."
@@ -17055,6 +17068,9 @@ strong = {strong}
 weak = :{weak}
 pre, evolved = {evolution}
 mega_species, mega_stone = {mega}
+banned = :{banned}
+banned_pre, banned_evolved = {banned_evolution}
+wiped_before = $PokemonGlobal.z_wiped_out
 in_party = lambda { |mon| $Trainer.party.any? { |member| member.equal?(mon) } }
 in_pc = lambda do |mon|
   found = nil
@@ -17078,6 +17094,7 @@ pc_scene = Object.new
 (class << pc_scene; self; end).send(:define_method, :pbShowCommands) { |message, commands| asked.push(message.to_s); 0 }
 (class << pc_scene; self; end).send(:define_method, :pbWithdraw) { |*args| nil }
 (class << pc_scene; self; end).send(:define_method, :pbRefresh) { nil }
+[:pbPlace, :pbSwap, :pbHold].each { |quiet| (class << pc_scene; self; end).send(:define_method, quiet) { |*args| nil } }
 scenes = []
 opened = []
 Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
@@ -17238,6 +17255,123 @@ begin
       nets.push([jailed, idle, opened.dup, said.dup, $Trainer.party.size])
     end
     r["net"] = nets
+    bans = {}
+    PokemonStorageScreen.send(:define_method, :pbStartScreen) { |command| opened.push(command) }
+    a, b, c = s.call
+    big = make.call(banned, 50)
+    bans["gift"] = gift.call("gift a banned one", [a], big)
+    baby = make.call(banned_pre, 50)
+    other = make.call(weak, 10)
+    bans["evolution"] = evolve.call("evolve into a banned one", [other, baby], [baby], banned_evolved)[0]
+    big = make.call(banned, 50)
+    other = make.call(weak, 10)
+    $Trainer.party = [a, b, other, big]
+    said.clear
+    opened.clear
+    ZStrong.after_map
+    bans["sweep"] = row.call("a banned one put in the party", big, opened.size)
+    settings["catchMax"] = ZStrong.total(a) - 1
+    $Trainer.party = [other, a]
+    said.clear
+    ZStrong.after_map
+    bans["lowered"] = row.call("one above a lowered catchMax", a, settings["catchMax"])
+    settings.replace(settings_before)
+    egg = make.call(banned, 1)
+    egg.eggsteps = 10
+    $Trainer.party = [other, egg]
+    said.clear
+    ZStrong.after_map
+    bans["egg"] = [in_party.call(egg), said.dup]
+    big = make.call(banned, 50)
+    $Trainer.party = [other, big]
+    said.clear
+    $PokemonGlobal.z_prison = true
+    ZStrong.after_map
+    $PokemonGlobal.z_prison = prison_before
+    bans["prison"] = [in_party.call(big), said.dup]
+    lent_before = $game_variables[ZSync::PARTY_VARIABLE]
+    $game_variables[ZSync::PARTY_VARIABLE] = [other]
+    ZStrong.after_map
+    bans["lent"] = [in_party.call(big), said.dup]
+    $game_variables[ZSync::PARTY_VARIABLE] = lent_before
+    big = make.call(banned, 50)
+    storage.pbStoreCaught(big)
+    slot = in_pc.call(big)
+    fresh = lambda do
+      said.clear
+      PokemonStorageScreen.new(pc_scene, storage)
+    end
+    $Trainer.party = [other]
+    [0, 2].each do |command|
+      screen = fresh.call
+      screen.instance_variable_set(:@z_strong_command, command)
+      out = screen.pbWithdraw(slot, nil)
+      bans["withdraw #{command}"] = [big.name, out, in_party.call(big), said.dup]
+    end
+    $PokemonGlobal.z_prison = true
+    out = fresh.call.pbWithdraw(slot, nil)
+    bans["withdraw in the prison"] = [big.name, out, in_party.call(big), said.dup]
+    $PokemonGlobal.z_prison = prison_before
+    screen = fresh.call
+    screen.pbHold(slot)
+    out = screen.pbPlace([-1, 1])
+    bans["place"] = [big.name, out, in_party.call(big), said.dup]
+    said.clear
+    out = screen.pbSwap([-1, 0])
+    bans["swap"] = [big.name, out, in_party.call(big), said.dup]
+    said.clear
+    screen.pbPlace(slot)
+    bans["put back"] = [big.name, in_pc.call(big) == slot, screen.pbHeldPokemon.nil?, said.dup]
+    storage_meta = class << storage; self; end
+    storage_meta.send(:define_method, :full?) { opened.empty? }
+    begin
+      big = make.call(banned, 50)
+      $Trainer.party = [other, big]
+      said.clear
+      opened.clear
+      ZStrong.after_map
+      bans["full"] = row.call("a banned one with the PC full", big, opened.dup.inspect)
+      opened.clear
+      gifts = class << ZGifts; self; end
+      gifts.send(:alias_method, :z_check_built, :built)
+      gifts.send(:define_method, :built) { |action| big }
+      $Trainer.party = [other]
+      bans["gift with the PC full"] = ZGifts.give_pokemon({ "id" => "check" })
+    ensure
+      gifts.send(:alias_method, :built, :z_check_built) if gifts
+      storage_meta.send(:remove_method, :full?)
+    end
+    living = class << ZNuzlocke; self; end
+    living.send(:alias_method, :z_check_living, :living_in_storage)
+    big = make.call(banned, 50)
+    count = ZNuzlocke.living_in_storage
+    storage.pbStoreCaught(big)
+    bans["living"] = [count, ZNuzlocke.living_in_storage]
+    bans["only"] = [0, 1].map do |left|
+      living.send(:define_method, :living_in_storage) { left }
+      $PokemonGlobal.z_wiped_out = nil
+      ZSync.drop_pending
+      big = make.call(banned, 50)
+      $Trainer.party = [big]
+      said.clear
+      opened.clear
+      ZStrong.after_map
+      alone = [$Trainer.party.size, ZNuzlocke.wiped?]
+      PokemonStorageScreen.send(:define_method, :pbStartScreen) do |command|
+        opened.push(command)
+        $Trainer.party.push(other) if opened.size == 2
+      end
+      ZNuzlocke.after_wipe
+      held = ZNuzlocke.battles_held?
+      $Trainer.party = [big, other]
+      ZStrong.after_map
+      ZNuzlocke.after_wipe
+      [big.name, alone, said.dup, opened.dup, held, ZNuzlocke.battles_held?, in_party.call(big), ZSync.pending.map { |entry| entry["kind"] }]
+    end
+    $Trainer.party = []
+    bans["no party yet"] = ZNuzlocke.wiped?
+    living.send(:alias_method, :living_in_storage, :z_check_living)
+    r["bans"] = bans
   ensure
     PokemonStorageScreen.send(:alias_method, :pbStartScreen, :z_check_start_screen)
   end
@@ -17257,6 +17391,7 @@ ensure
   storage.currentBox = box_before
   settings.replace(settings_before)
   $PokemonGlobal.z_prison = prison_before
+  $PokemonGlobal.z_wiped_out = wiped_before
   $PokemonGlobal.z_credits = credits_before
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
@@ -17303,7 +17438,15 @@ def strong_picks() -> dict[str, Any]:
         and low <= sum(e["stats"]) <= high
         and totals[(e["species"], 0)] < low
     )
+    banned = next(e["species"] for e in plain if sum(e["stats"]) > high)
+    banned_evolution = next(
+        (e["evolves_from"], e["species"])
+        for e in plain
+        if sum(e["stats"]) > high and e["evolves_from"] and totals[(e["evolves_from"], 0)] < low
+    )
     return {
+        "banned": banned,
+        "banned_evolution": banned_evolution,
         "low": low,
         "high": high,
         "limit": settings["strongPerTeam"],
@@ -17323,6 +17466,8 @@ def strong_source(picks: dict[str, Any]) -> str:
             "{strong}", "[" + ", ".join(f":{name}" for name in picks["strong"]) + "]"
         )
         .replace("{weak}", picks["weak"])
+        .replace("{banned}", picks["banned"])
+        .replace("{banned_evolution}", ", ".join(f":{x}" for x in picks["banned_evolution"]))
         .replace("{nickname}", STRONG_NICKNAME)
         .replace("{evolution}", f":{pre}, :{evolved}")
         .replace("{mega}", f":{mega_species}, :{stone}")
@@ -17333,6 +17478,61 @@ def strong_text(template: str, *values: Any) -> str:
     for index, value in enumerate(values, start=1):
         template = template.replace(f"{{{index}}}", str(value))
     return template
+
+
+def check_banned_party(result: CheckResult, bans: dict[str, Any], high: int) -> None:
+    def sent(name: str, box: str | None) -> str:
+        return strong_text(STRONG_BANNED_SENT, name, box, high)
+
+    for label in ("gift", "evolution", "sweep", "full"):
+        case, out, name, in_party, box, said, asked, size = bans[label]
+        wanted = [sent(name, box)]
+        if label == "gift":
+            said = said[-1:]
+        if label == "full":
+            wanted.insert(0, strong_text(STRONG_BANNED_FULL, name, high))
+        result.expect(
+            not in_party and box is not None and said == wanted and not asked,
+            f"{case}: {name} sent to box {box!r}, {size} left in the party, opened {out}: {said}",
+        )
+    case, lowered, name, in_party, box, said, _, _ = bans["lowered"]
+    result.expect(
+        not in_party and said == [strong_text(STRONG_BANNED_SENT, name, box, lowered)],
+        f"{case} ({lowered}): {said}",
+    )
+    result.expect(bans["full"][1] == "[2]", "with the PC full it opens once, until it has room")
+    for label in ("egg", "prison", "lent"):
+        stays, said = bans[label]
+        result.expect(stays and not said, f"{label}: a banned one is left where it is")
+    for label in ("withdraw 0", "withdraw 2", "withdraw in the prison", "place", "swap"):
+        name, out, in_party, said = bans[label]
+        result.expect(
+            out is False
+            and not in_party
+            and said == [strong_text(STRONG_BANNED_REFUSED, name, high)],
+            f"PC, {label}: refused, {said}",
+        )
+    name, back, free, said = bans["put back"]
+    result.expect(back and free and not said, f"PC: {name} held can be put back in its box")
+    result.expect(
+        bans["gift with the PC full"] == "no room in the PC, where one above the line goes",
+        f"a gift with the PC full: {bans['gift with the PC full']}",
+    )
+    before, after = bans["living"]
+    result.expect(before == after, f"one in the PC is not counted to play on: {before}, {after}")
+    for living, row in enumerate(bans["only"]):
+        name, (size, wiped), said, opened, held, again, stays, kinds = row
+        alone = strong_text(STRONG_BANNED_ALONE, name, high)
+        if living:
+            fine = opened == [2, 2] and said[:2] == [alone] * 2 and not held and not kinds
+        else:
+            fine = opened == [] and held and kinds == ["wipe"]
+        result.expect(
+            size == 1 and wiped and fine and not again and not stays,
+            f"the party's only one, {living} living in the PC: said {said}, PC opened {opened},"
+            f" battles held {held} and {again} once one is back, events {kinds}",
+        )
+    result.expect(bans["no party yet"] is False, "an empty party before the starter is not a wipe")
 
 
 def check_strong_party(session: Session, result: CheckResult) -> None:
@@ -17452,6 +17652,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
                 f"a third in the party on the idle map ({idle}): the message and the PC in Organise mode "
                 f"{opened}, until the party holds {size}",
             )
+    check_banned_party(result, read["bans"], high)
     lines = [x for x in bridge_log(session) if STRONG_SENT_LINE.search(x)][sent_before:]
     hows = [match.group(3) for x in lines if (match := STRONG_SENT_LINE.search(x))]
     want_hows = ["catch", "catch", "catch", "gift", *["evolution or hatch"] * 3, "catch"]
@@ -20970,10 +21171,13 @@ def check_gift_blank(session: Session, result: CheckResult, actions: list[str]) 
         given["reported"]
         and mon.get("total", 0) > 600
         and mon["level"] == 100
-        and mon["party"]
+        and mon["party"] is False
+        and given["data"].get("pc") is True
+        and f"más de {default_settings()['settings']['catchMax']}" in given["status"]["notices"][-1]
         and len(mon["moves"]) > 0
         and mon["ability"] in [name for name, _ in mon["own"]],
-        f"one above the 600 line and the level cap given all the same, the rest left to the game: {mon}",
+        f"one above the 600 line and the level cap given all the same, the rest left to the game,"
+        f" and sent to the PC: {mon}, {given['status']['notices'][-1:]}",
     )
 
 
