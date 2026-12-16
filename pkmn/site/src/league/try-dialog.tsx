@@ -8,14 +8,14 @@ import { segButton, segTrack } from "@/teams/components/editors";
 import { EVERY_SPECIES, readShowdownTeam } from "@/teams/showdown";
 import { messages } from "../../shared/i18n";
 import { SelectField } from "@/components/select-field";
-import { type Finale, LEAGUE_COMBATS, lastCombat, leaguePage, type LeaguePage, type LeaguePlayer, type LeagueTry, PARTY_SIZE } from "../../shared/league";
+import { LEAGUE_COMBATS, lastCombat, leaguePage, type LeaguePage, type LeaguePlayer, type LeagueTry, PARTY_SIZE } from "../../shared/league";
 import { describeMember } from "../../shared/species";
 import { teamList, type TeamRow } from "../../shared/team";
 
 const t = messages({
   en: {
     failed: "Something went wrong",
-    logTitle: (finale: Finale) => `Log ${finale.aTry}`,
+    logTitle: "Log a Pokémon League try",
     logShort: "Log a try",
     editTitle: (name: string, n: number) => `${name}'s try ${n}`,
     close: "Close",
@@ -30,7 +30,7 @@ const t = messages({
     loading: "Loading the teams…",
     noTeams: `No team of 1 to ${PARTY_SIZE} Pokémon yet: paste one instead`,
     read: (n: number) => (n === 1 ? "1 Pokémon read, as a new Any Pokémon team" : `${n} Pokémon read, as a new Any Pokémon team`),
-    tooMany: (finale: Finale) => `${finale.team} brings at most ${PARTY_SIZE}`,
+    tooMany: `A Pokémon League team brings at most ${PARTY_SIZE}`,
     leftOut: "Left out:",
     won: "Combats won",
     caps: ["None", "Elite 1", "Elite 2", "Elite 3", "Elite 4", "Rival"],
@@ -49,7 +49,7 @@ const t = messages({
   },
   es: {
     failed: "Algo ha fallado",
-    logTitle: (finale: Finale) => `Anotar ${finale.aTry}`,
+    logTitle: "Anotar un intento de la Liga Pokémon",
     logShort: "Anotar un intento",
     editTitle: (name: string, n: number) => `Intento ${n} de ${name}`,
     close: "Cerrar",
@@ -64,7 +64,7 @@ const t = messages({
     loading: "Cargando los equipos…",
     noTeams: `Aún no hay un equipo de 1 a ${PARTY_SIZE} Pokémon: pega uno`,
     read: (n: number) => (n === 1 ? "1 Pokémon leído, como un equipo nuevo de Cualquier Pokémon" : `${n} Pokémon leídos, como un equipo nuevo de Cualquier Pokémon`),
-    tooMany: (finale: Finale) => `${finale.team} lleva como mucho ${PARTY_SIZE}`,
+    tooMany: `Un equipo de la Liga Pokémon lleva como mucho ${PARTY_SIZE}`,
     leftOut: "Se han quedado fuera:",
     won: "Combates ganados",
     caps: ["Ninguno", "Élite 1", "Élite 2", "Élite 3", "Élite 4", "Rival"],
@@ -93,7 +93,6 @@ const brought = (row: TeamRow) => row.members.filter((species): species is strin
 
 export function TryDialog({
   number,
-  finale,
   editing,
   me,
   players,
@@ -102,7 +101,6 @@ export function TryDialog({
   onSaved,
 }: {
   number: number;
-  finale: Finale;
   editing: { one: LeagueTry; name: string } | null;
   me: string | null;
   players: readonly LeaguePlayer[];
@@ -215,7 +213,7 @@ export function TryDialog({
             ) : (
               <>
                 <span className="sm:hidden">{t.logShort}</span>
-                <span className="hidden sm:inline">{t.logTitle(finale)}</span>
+                <span className="hidden sm:inline">{t.logTitle}</span>
               </>
             )}
           </DialogTitle>
@@ -306,7 +304,7 @@ export function TryDialog({
                   placeholder={"Metagross @ Life Orb\nAbility: Clear Body\n- Meteor Mash\n..."}
                   className="resize-none rounded-xl border-3 bg-ink px-3 py-3 font-sans text-[0.9375rem] leading-[1.4] font-semibold text-foreground outline-none placeholder:text-faint focus-visible:border-primary sm:px-3.5"
                 />
-                {read && read.added > 0 && <p className={cn("m-0 text-sm font-bold", tooMany ? "text-destructive" : "text-muted-foreground")}>{tooMany ? t.tooMany(finale) : t.read(read.added)}</p>}
+                {read && read.added > 0 && <p className={cn("m-0 text-sm font-bold", tooMany ? "text-destructive" : "text-muted-foreground")}>{tooMany ? t.tooMany : t.read(read.added)}</p>}
                 {read && read.left.length > 0 && (
                   <div className="flex flex-col gap-1 text-sm">
                     <p className="m-0 font-bold">{t.leftOut}</p>

@@ -129,7 +129,7 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
   return pages.flatMap((page, at) => {
     const row = held[at]!;
     const standing = page.standings.find((one) => one.player === player);
-    if (!standing || (page.rounds.length === 0 && page.tries.length === 0 && !page.cup)) return [];
+    if (!standing || (page.rounds.length === 0 && page.standings.every((one) => one.best === null && one.finale === null) && !page.cup)) return [];
     return [
       {
         number: row.number,
@@ -143,6 +143,7 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
         wins: standing.wins,
         losses: standing.losses,
         best: standing.best,
+        finale: standing.finale,
         cup: page.cup && cupReach(page.cup, player),
       },
     ];

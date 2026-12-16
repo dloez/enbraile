@@ -17,7 +17,7 @@ export const runPoints = z.object({
   deaths: z.int(),
   thresholdReached: z.boolean(),
   stretches: z.array(runStretch),
-  league: z.object({ points: z.number(), firstBlock: z.int(), secondBlock: z.int(), deaths: z.int() }).nullable(),
+  league: z.object({ points: z.number(), firstBlock: z.int(), secondBlock: z.int(), fell: z.boolean(), deaths: z.int() }).nullable(),
 });
 
 export type RunPoints = z.infer<typeof runPoints>;
@@ -61,6 +61,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   let league = { deaths: 0, counted: 0, cost: 0, firstBlock: 0, secondBlock: 0 };
   let firstTry = new Set<number>();
   let secondTry = new Set<number>();
+  const lost = new Set<number>();
 
   const deathCost = (under: number) => (threshold === 0 || deaths <= threshold ? under : hundredths(settings.deathAfterThreshold));
   const closeTo = (stretches: number) => {
@@ -117,6 +118,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
       case "league": {
         if (!inLeague) break;
         const { fight, block, won } = event.data;
+        if (!won) lost.add(fight);
         if (block === 1) {
           if (won) {
             firstTry.add(fight);
@@ -149,6 +151,6 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
     deaths,
     thresholdReached,
     stretches: closed.map(({ h, stretch }) => ({ points: points(h), deaths: stretch.deaths, trainers: stretch.trainers, miniBosses: stretch.miniBosses, blackouts: stretch.blackouts })),
-    league: inLeague ? { points: points(leagueH), firstBlock: league.firstBlock, secondBlock: league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0, deaths: league.deaths } : null,
+    league: inLeague ? { points: points(leagueH), firstBlock: league.firstBlock, secondBlock: league.firstBlock === FIRST_BLOCK_FIGHTS ? league.secondBlock : 0, fell: lost.has(won + 1), deaths: league.deaths } : null,
   };
 }

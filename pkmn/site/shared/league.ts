@@ -1,7 +1,7 @@
 import * as z from "zod";
 import type { Messages } from "./i18n.js";
 import type { MilestoneMark } from "./series.js";
-import type { SeriesSettings } from "./series-settings.js";
+import { LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
 import { teamSlots } from "./team.js";
 
 export const POINTS_PER_WIN = 1;
@@ -30,20 +30,10 @@ export const EGGS_PER_WIN = 1;
 
 export const EGGS_PER_COMBAT = 1;
 
-type FinaleText = { name: string; the: string; team: string; aTry: string };
-
-export const FINALE_TEXT: Messages<{ league: FinaleText; weapon: FinaleText }> = {
-  en: {
-    league: { name: "Pokémon League", the: "the Pokémon League", team: "A Pokémon League team", aTry: "a Pokémon League try" },
-    weapon: { name: "El Arma Definitiva", the: "El Arma Definitiva", team: "A team for El Arma Definitiva", aTry: "a try at El Arma Definitiva" },
-  },
-  es: {
-    league: { name: "Liga Pokémon", the: "la Liga Pokémon", team: "Un equipo de la Liga Pokémon", aTry: "un intento de la Liga Pokémon" },
-    weapon: { name: "El Arma Definitiva", the: "El Arma Definitiva", team: "Un equipo de El Arma Definitiva", aTry: "un intento de El Arma Definitiva" },
-  },
+export const FINALE_NAMES: Messages<{ league: string; weapon: string }> = {
+  en: { league: "Pokémon League", weapon: "El Arma Definitiva" },
+  es: { league: "Liga Pokémon", weapon: "El Arma Definitiva" },
 };
-
-export type Finale = FinaleText;
 
 export const LEAGUE_MODES = ["open", "closed"] as const;
 
@@ -216,6 +206,10 @@ export const scoreParts = z.object({ run: z.number().nullable(), league: z.numbe
 
 export type ScoreParts = z.infer<typeof scoreParts>;
 
+export const finaleRun = z.object({ won: z.int().min(0).max(LEAGUE_FIGHTS), fell: z.boolean() });
+
+export type FinaleRun = z.infer<typeof finaleRun>;
+
 export const standing = z.object({
   player: z.string(),
   place: z.int(),
@@ -227,6 +221,7 @@ export const standing = z.object({
   gamesLost: z.int(),
   fainted: z.int(),
   best: z.int().nullable(),
+  finale: finaleRun.nullable(),
   eggsWon: z.int(),
   tie: z.object({ beat: z.array(z.string()), lostTo: z.array(z.string()), fewerDeaths: z.array(z.string()), moreDeaths: z.array(z.string()) }).nullable(),
   won: z.object({ with: z.array(z.string()) }).nullable(),
@@ -596,6 +591,7 @@ export type Scoring = {
   weights: BattleWeights;
   run: ReadonlyMap<string, number>;
   deaths: ReadonlyMap<string, number>;
+  finale: ReadonlyMap<string, FinaleRun>;
   cup: Pick<CupDraw, "slots" | "champion"> | null;
 };
 
@@ -689,7 +685,8 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
       gamesLost: row.gamesLost,
       fainted: row.fainted,
       best: best.get(player) ?? null,
-      eggsWon: row.wins * EGGS_PER_WIN + (best.get(player) ?? 0) * EGGS_PER_COMBAT,
+      finale: scoring?.finale.get(player) ?? null,
+      eggsWon: scoring ? 0 : row.wins * EGGS_PER_WIN + (best.get(player) ?? 0) * EGGS_PER_COMBAT,
       tie: won ? null : tieOf(player, tied),
       won: won ? { with: tied } : null,
     };

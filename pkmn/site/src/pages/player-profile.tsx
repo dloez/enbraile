@@ -6,6 +6,7 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { stageName } from "@/league/cup";
+import { FinaleBest, runLabel } from "@/league/finale";
 import { combatsLabel, Pips } from "@/league/tries";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { ProfileFrame } from "@/components/page-frames";
 import { BANNER_SIZE, gameLine, PHONE_BANNER_SIZE } from "@/pages/series-list";
 import { messages } from "../../shared/i18n";
-import { FINALE_TEXT } from "../../shared/league";
+import { FINALE_NAMES } from "../../shared/league";
 import { type CareerTotals, type ProfileLeague, type ProfilePage, type ProfileSeries, profilePage } from "../../shared/profile";
 
 const t = messages({
@@ -80,7 +81,7 @@ const t = messages({
   },
 });
 
-const finale = messages(FINALE_TEXT);
+const finale = messages(FINALE_NAMES);
 
 const FROM = "/players/$player";
 
@@ -235,11 +236,13 @@ function StateChip({ league, className }: { league: ProfileLeague; className: st
   return <span className={cn("rounded-[5px] font-heading", state.running ? "bg-red text-white" : "bg-ink text-subtle", className)}>{state.label}</span>;
 }
 
-function TriesPips({ best }: { best: number | null }) {
+function TriesPips({ league }: { league: ProfileLeague }) {
+  const { scored, best, finale: run } = league;
+  const none = (scored ? run : best) === null;
   return (
     <>
-      {best === null ? <span className="font-heading text-2xl text-faint">—</span> : <Pips won={best} size="md" />}
-      <span className="sr-only">{combatsLabel(best)}</span>
+      {none ? <span className="font-heading text-2xl text-faint">—</span> : scored ? <FinaleBest run={run} size="md" /> : <Pips won={best ?? 0} size="md" />}
+      <span className="sr-only">{!scored ? combatsLabel(best) : run && runLabel(run)}</span>
     </>
   );
 }
@@ -260,7 +263,7 @@ function LeagueLink({ league, className, children, role }: { league: ProfileLeag
 
 function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
   const allScored = leagues.every((league) => league.scored);
-  const heads = [t.place, t.points, t.wl, (allScored ? finale.weapon : finale.league).name, t.cup];
+  const heads = [t.place, t.points, t.wl, allScored ? finale.weapon : finale.league, t.cup];
   return (
     <div role="table" aria-label={t.league} className="overflow-hidden rounded-[18px] border-3 bg-card">
       <div role="row" className={cn("grid min-h-12 items-center border-b-3 bg-box px-5 font-heading text-xl text-muted-foreground", LEAGUE_COLUMNS)}>
@@ -295,8 +298,8 @@ function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
               {league.wins}–{league.losses}
             </span>
             <span role="cell" className="flex flex-col items-center justify-center gap-0.5">
-              <TriesPips best={league.best} />
-              {league.scored && !allScored && <span className="font-heading text-base leading-none text-muted-foreground">{finale.weapon.name}</span>}
+              <TriesPips league={league} />
+              {league.scored && !allScored && <span className="font-heading text-base leading-none text-muted-foreground">{finale.weapon}</span>}
             </span>
             <span role="cell" className={cn("text-center font-heading text-[1.625rem]", cup.ink)}>
               {cup.label}
@@ -340,8 +343,8 @@ function LeagueCards({ leagues }: { leagues: ProfileLeague[] }) {
               ))}
             </span>
             <span className="flex items-center gap-2.5">
-              <span className="font-heading text-lg text-muted-foreground">{(league.scored ? finale.weapon : finale.league).name}</span>
-              <TriesPips best={league.best} />
+              <span className="font-heading text-lg text-muted-foreground">{league.scored ? finale.weapon : finale.league}</span>
+              <TriesPips league={league} />
             </span>
           </LeagueLink>
         );

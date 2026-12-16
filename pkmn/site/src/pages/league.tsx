@@ -7,7 +7,8 @@ import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
 import { CupView, cupStatus } from "@/league/cup";
 import { EggsCell, EggsEdit, EggsEditor, EggsLine } from "@/league/eggs";
-import { combatsLabel, finaleText, Pips, Tries } from "@/league/tries";
+import { FinaleBest, FinaleView, finaleLabel } from "@/league/finale";
+import { combatsLabel, finaleName, Pips, Tries } from "@/league/tries";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { pointsText } from "@/lib/records";
@@ -208,7 +209,7 @@ export function LeaguePage() {
   const views = [
     { value: "overview", label: t.overview },
     { value: "rounds", label: t.rounds },
-    { value: "tries", label: finaleText(league.scored).name },
+    { value: "tries", label: finaleName(league.scored) },
     { value: "cup", label: t.cup },
   ] as const;
 
@@ -224,6 +225,8 @@ export function LeaguePage() {
       <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
         {view === "rounds" ? (
           <TableView league={league} me={me} nameOf={nameOf} onChange={setLeague} />
+        ) : view === "tries" && league.scored ? (
+          <FinaleView league={league} me={me} nameOf={nameOf} />
         ) : view === "tries" ? (
           <Tries league={league} me={me} nameOf={nameOf} onChange={setLeague} />
         ) : view === "cup" ? (
@@ -300,9 +303,11 @@ function partsText(parts: ScoreParts): string {
 
 const STANDING_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_52px] sm:grid-cols-[56px_minmax(10rem,1fr)_84px_72px_84px_84px_150px_112px]";
 
+const SCORED_COLUMNS = "grid-cols-[30px_minmax(0,1fr)_52px] sm:grid-cols-[56px_minmax(10rem,1fr)_84px_72px_84px_84px_200px]";
+
 function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const columns = STANDING_COLUMNS;
+  const columns = league.scored ? SCORED_COLUMNS : STANDING_COLUMNS;
   const eggsOf = (player: string): HatchedEggs => league.hatched.find((h) => h.player === player) ?? { player, count: 0, saved: null, set: null };
   return (
     <section aria-labelledby="standings-title" className="flex flex-col gap-2">
@@ -329,11 +334,13 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
               {t.fainted}
             </span>
             <span role="columnheader" className="text-center">
-              {finaleText(league.scored).name}
+              {finaleName(league.scored)}
             </span>
-            <span role="columnheader" className="text-center">
-              {t.eggs}
-            </span>
+            {!league.scored && (
+              <span role="columnheader" className="text-center">
+                {t.eggs}
+              </span>
+            )}
           </div>
         </div>
         <div role="rowgroup">
@@ -364,15 +371,17 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
                         {row.player === me && <span className="rounded-sm bg-yellow px-1.5 font-heading text-sm text-ink sm:text-[0.9375rem]">{t.you}</span>}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-                        <Pips won={row.best ?? 0} size="sm" />
-                        <span className="sr-only">{combatsLabel(row.best)}</span>
+                        {league.scored ? <FinaleBest run={row.finale} size="sm" /> : <Pips won={row.best ?? 0} size="sm" />}
+                        <span className="sr-only">{league.scored ? finaleLabel(row) : combatsLabel(row.best)}</span>
                         <span className="font-heading text-[1.0625rem] whitespace-nowrap text-muted-foreground">
                           {row.wins}–{row.losses} · {row.gamesWon}–{row.gamesLost}
                         </span>
                       </span>
-                      <span className="flex sm:hidden">
-                        {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} compact /> : <EggsLine won={row.eggsWon} eggs={eggs} />}
-                      </span>
+                      {!league.scored && (
+                        <span className="flex sm:hidden">
+                          {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} compact /> : <EggsLine won={row.eggsWon} eggs={eggs} />}
+                        </span>
+                      )}
                       {row.parts && <span className="font-heading text-[1.0625rem] leading-none text-subtle sm:text-lg sm:leading-none">{partsText(row.parts)}</span>}
                       {note && <span className="text-xs font-bold text-muted-foreground sm:text-[0.8125rem]">{note}</span>}
                     </span>
@@ -391,12 +400,14 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
                     {row.fainted}
                   </span>
                   <span role="cell" className="hidden items-center justify-center gap-2 sm:flex">
-                    <Pips won={row.best ?? 0} size="md" />
-                    <span className="sr-only">{combatsLabel(row.best)}</span>
+                    {league.scored ? <FinaleBest run={row.finale} size="md" /> : <Pips won={row.best ?? 0} size="md" />}
+                    <span className="sr-only">{league.scored ? finaleLabel(row) : combatsLabel(row.best)}</span>
                   </span>
-                  <span role="cell" className="hidden items-center justify-center sm:flex">
-                    {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} /> : <EggsCell won={row.eggsWon} eggs={eggs} />}
-                  </span>
+                  {!league.scored && (
+                    <span role="cell" className="hidden items-center justify-center sm:flex">
+                      {league.admin ? <EggsEdit won={row.eggsWon} eggs={eggs} name={name} open={open} onClick={toggle} /> : <EggsCell won={row.eggsWon} eggs={eggs} />}
+                    </span>
+                  )}
                 </div>
                 {open && (
                   <EggsEditor
