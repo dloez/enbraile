@@ -18888,6 +18888,111 @@ def check_shop_gifts(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+CRAFTS_ON_THE_SPOT = (
+    (58, ("BRASACANDENTE", "POLVOBRILLANTE"), "POLVOEXPLOSIVO"),
+    (59, ("MADERA", "VIRUTASFERREAS"), "HACHAENDEBLE"),
+    (61, ("POLVODEHUESO", "EXTRACTOSOMBRIO", "ECTOPLASMA"), "LLAVEMERCURICA"),
+)
+CRAFT_DRAWS = 200
+GATE_ROCK = (136, 9)
+GATE_BAGS = (
+    ((), 49, True),
+    (("BRASACANDENTE",), 49, True),
+    (("POLVOBRILLANTE",), 49, True),
+    (("BRASACANDENTE", "POLVOBRILLANTE"), 2, True),
+    (("BRASACANDENTE", "POLVOBRILLANTE"), 3, False),
+    (("POLVOEXPLOSIVO",), 0, False),
+)
+CRAFTS_SOURCE = """
+r = {}
+call = /pbItemBall\\((?:PBItems::|:)(\\w+)/
+taken = /pbDeleteItem\\((?:PBItems::|:)(\\w+)/
+r["spot"] = $data_common_events.compact.map do |event|
+  text = event.list.select { |c| c.code == 355 }.map { |c| c.parameters[0].to_s }.join("\\n")
+  [event.id, text.scan(taken).flatten, text.scan(call).flatten]
+end.select { |row| !row[1].empty? && !row[2].empty? }
+r["given"] = {crafted}.map do |name|
+  id = getID(PBItems, name.to_sym)
+  (0...{draws}).map { RandomizedChallenge.determine_random_item(id) }.uniq.map { |got| getConstantName(PBItems, got) }
+end
+r["game"] = {crafted}.map { |name| RandomizedChallenge.z_shops_unrandomizable_item?(getID(PBItems, name.to_sym)) }
+names = {gate_items}
+held = names.map { |name| $PokemonBag.pbQuantity(name.to_sym) }
+recipes = $game_variables[RECETAS_CRAFTEO]
+meta = class << ZShops; self; end
+list = load_data(sprintf("Data/Map%03d.rxdata", {gate_map})).events[{gate_event}].pages[0].list
+meta.send(:alias_method, :z_check_map_id, :map_id)
+meta.send(:define_method, :map_id) { {gate_map} }
+begin
+  r["gate"] = {bags}.map do |bag, known|
+    names.each { |name| $PokemonBag.pbDeleteItem(name.to_sym, $PokemonBag.pbQuantity(name.to_sym)) if $PokemonBag.pbQuantity(name.to_sym) > 0 }
+    bag.each { |name| $PokemonBag.pbStoreItem(name.to_sym, 1) }
+    $game_variables[RECETAS_CRAFTEO] = known
+    set = ZShops.event_list(list, {gate_event})
+    [set.equal?(list), set.size == list.size, set.any? { |c| c.code == 111 && c.parameters[1] == "true" },
+     set.any? { |c| c.code == 101 && c.parameters[0] == ZShops::GATE_PUSH },
+     set.any? { |c| c.code == 355 && c.parameters[0].to_s.include?("POLVOEXPLOSIVO") }]
+  end
+  r["other"] = ZShops.event_list(list, {gate_event} + 1).equal?(list)
+ensure
+  meta.send(:alias_method, :map_id, :z_check_map_id)
+  $game_variables[RECETAS_CRAFTEO] = recipes
+  names.each_with_index do |name, index|
+    now = $PokemonBag.pbQuantity(name.to_sym)
+    $PokemonBag.pbDeleteItem(name.to_sym, now) if now > 0
+    $PokemonBag.pbStoreItem(name.to_sym, held[index]) if held[index] > 0
+  end
+end
+r
+"""
+
+
+def crafts_source() -> str:
+    bags = ", ".join(f"[{ruby_list(list(bag))}, {known}]" for bag, known, _ in GATE_BAGS)
+    replacements = {
+        "{crafted}": ruby_list([crafted for _, _, crafted in CRAFTS_ON_THE_SPOT]),
+        "{draws}": str(CRAFT_DRAWS),
+        "{gate_items}": ruby_list(["BRASACANDENTE", "POLVOBRILLANTE", "POLVOEXPLOSIVO"]),
+        "{gate_map}": str(GATE_ROCK[0]),
+        "{gate_event}": str(GATE_ROCK[1]),
+        "{bags}": f"[{bags}]",
+    }
+    source = CRAFTS_SOURCE
+    for key, value in replacements.items():
+        source = source.replace(key, value)
+    return source
+
+
+def check_shop_crafts(session: Session, result: CheckResult) -> None:
+    read = eval_json(session, crafts_source())
+    expected = [[event, list(taken), [made]] for event, taken, made in CRAFTS_ON_THE_SPOT]
+    result.expect(
+        read["spot"] == expected,
+        f"{len(read['spot'])} common events craft an item on the spot: {read['spot']}",
+    )
+    for (_, _, crafted), given, kept in zip(
+        CRAFTS_ON_THE_SPOT, read["given"], read["game"], strict=True
+    ):
+        result.expect(
+            given == [crafted],
+            f"{crafted} crafted on the spot {CRAFT_DRAWS} times: {', '.join(given[:5])} "
+            f"(Z itself {'keeps' if kept else 'randomizes'} it)",
+        )
+    for (bag, known, pushed), gate in zip(GATE_BAGS, read["gate"], strict=True):
+        same, sized, opened, asked, taking = gate
+        right = (
+            not same and sized and opened and asked and not taking
+            if pushed
+            else same and taking and not opened and not asked
+        )
+        result.expect(
+            right,
+            f"Gruta Tierraunida's rock with {', '.join(bag) or 'nothing'} and recipe {known}: "
+            + ("gives way to a push" if not same else "Z's own"),
+        )
+    result.expect(read["other"], "the same list on another event is left alone")
+
+
 def check_shops(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, SHOPS_LINE))
     result.expect(count == 1, f"{count} '{SHOPS_LINE}' log lines")
@@ -18901,6 +19006,7 @@ def check_shops(session: Session, result: CheckResult) -> None:
     check_shop_tile(result, read)
     check_shop_league(result, read)
     check_shop_gifts(result, read)
+    check_shop_crafts(session, result)
 
 
 COMPETITIVE_SOURCE = """

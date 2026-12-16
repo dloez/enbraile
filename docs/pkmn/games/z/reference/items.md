@@ -84,6 +84,19 @@ Read on 2026-12-16 from the base game's map and common event files (`Data/MapNNN
 | Recipes that break a rule (discovery: shiny potions, IV and EV items, Pokémon outside the rules, mints; and revives) | 31–36 Inyección PS … Inyección Carburante (one ingredient each: Azúcar Meloso, Fibra Elástica, Virutas Férreas, Fluido Onírico, Esquirlas Frías, Pluma Suave); 39–41 and 44–46 the six Chapas (Grava Seca plus one other); the nine "Imbuida" evolution stones, which raise every IV by 7 ([IV and EV Items](#iv-and-ev-items)); the Hierba Revivir, a revive; 48 Poción Brillante (Polvo Brillante, Rocío Matinal, Escama Dura); 49 Embrión M (3 Polvo de Hueso, 3 Fluido Onírico, Gen Misterioso), which the tank in Laboratorio Flare (map 5 event 25) grows into a wild Lv 95 Mewtwo battle (event 26, on S734). No recipe makes a mint, a Mega Stone or a Chapa Radiante | Observed: one Inyección PS crafted from one Azúcar Meloso ("¿Quieres crear 1 Inyección PS?", Sí). Game data: the recipe list and the tank |
 | The other recipes | Poké Balls Caseras, type Amuletos (more encounters of one type for 500 steps), Polvo Explosivo, Hachuela Endeble, Llave Mercúrica, PP Máximos, 47 Master Ball (3 Baya Zidra, Guijarro, Escama Dura) | Game data |
 
+## Obstacles
+
+Read on 2026-12-16 from the base game's map files and tilesets, with a passability search over every map of the world, transfers and connections included, story switches ignored; only Gruta Tierraunida's rock and Ruta 15's door were tried in the running game, on the package.
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| Kinds | 121 events take a crafted item to open: cracked rocks (Polvo Explosivo), small trees (Hachuela Endeble) and sealed doors (Llave Mercúrica), one item each | Game data |
+| The tutorial's rock | Cueva Grisalla (map 16 events 14 and 15), the way to gym 1. Olivier gives the recipe and both ingredients with `pbReceiveItem`, and event 17 gives either again when it is missing | Game data |
+| The rock on the way to gym 5 | Gruta Tierraunida (map 136 event 9), between Ruta 11 and Ciudad Relieve (map 133), which has gym 5. No other way leads there without Surf, and the Surf item (`SURFMONTURA`) is given in Ciudad Relieve (event 64) | Game data: the search |
+| The rest | No other rock or tree separates the player from a map but Lugar Misterioso (maps 411 and 412, from Estación Luminalia). The sealed doors alone lead to side rooms, among them Volcanion's (map 464), Eternatus' (403) and the Árbol Yantra's with the Zygardita (451) | Game data: the search. What the rooms are for in the story was not read further |
+| Supply before gym 5 | About 14 Brasas Candentes in item balls the player can reach, against some 30 optional rocks; the one mart that sells Brasa Candente and Polvo Brillante (Pueblo Acrílico, map 25 event 48) opens on S691, set in Barco Encallado (map 404) | Game data |
+| Under Z's randomizer | Item balls of ingredients are never swapped (`UNRANDOMIZABLE_ITEMS`), but what wild Pokémon hold, and so drop, is random (`wildHoldItems`, `247_RandomMain.rb:1035`) | Game data |
+
 ## Battle Points, the Battle Tower and the Points System
 
 | Item | Value | How verified |

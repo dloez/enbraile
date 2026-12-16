@@ -36,6 +36,17 @@ module ZShops
   LEAGUE_MENU = "Curar Pokémon"
   LEAGUE_CHOICE = "Comprar megapiedra"
   LEAGUE_SCRIPT = "ZShops.buy_league_stone"
+  CRAFTED_ON_THE_SPOT = ["POLVOEXPLOSIVO", "HACHAENDEBLE", "LLAVEMERCURICA"]
+  GATE_MAP = 136
+  GATE_EVENT = 9
+  GATE_ITEM = "POLVOEXPLOSIVO"
+  GATE_INGREDIENTS = ["BRASACANDENTE", "POLVOBRILLANTE"]
+  GATE_RECIPE = 3
+  GATE_USES = /pb(?:Quantity|DeleteItem)\((?:PBItems::|:)POLVOEXPLOSIVO\b/
+  GATE_PUSH = "La roca está tan agrietada que cedería con un buen empujón. ¿Empujarla?"
+  SHOW_TEXT = 101
+  CONDITION = 111
+  ON_SCRIPT = 12
   SHOW_CHOICES = 102
   WHEN = 402
   BRANCH_END = 404
@@ -56,6 +67,7 @@ module ZShops
   @mints = {}
   @iv_ev = {}
   @named = {}
+  @crafted = {}
   @competitive = {}
   @buying = false
 
@@ -78,6 +90,7 @@ module ZShops
     @named = { "vitamins" => kept_out, "shinyPotion" => ids(ZRandom::SHINY_POTION),
                "outsideRules" => ids(OUTSIDE_RULES) }
     @competitive = ids(COMPETITIVE)
+    @crafted = ids(CRAFTED_ON_THE_SPOT)
     install_hooks
     ZPackage.log("shops ready: #{MINTS.size} mints, #{@iv_ev.size} IV and EV items, " \
                  "#{@named['outsideRules'].size} items outside the rules, #{@competitive.size} competitive items named")
@@ -208,6 +221,10 @@ module ZShops
     kept
   end
 
+  def self.crafted?(item)
+    on? && @crafted[item_id(item)] == true
+  end
+
   def self.received_item(item)
     return item unless gift_banned?(item)
     given = item_id(RandomizedChallenge.determine_random_item(item_id(item)))
@@ -319,12 +336,47 @@ module ZShops
       list.any? { |entry| entry.code == 121 && entry.parameters == TILE_SWITCH }
   end
 
+  def self.gate_rock?(event_id, list)
+    map_id == GATE_MAP && event_id == GATE_EVENT &&
+      list.any? { |entry| entry.code == CONDITION && entry.parameters[1].to_s =~ GATE_USES }
+  end
+
+  def self.holds?(name)
+    $PokemonBag.pbQuantity(item_id(name.to_sym)) > 0
+  end
+
+  def self.gate_passable?
+    holds?(GATE_ITEM) ||
+      ($game_variables[RECETAS_CRAFTEO] >= GATE_RECIPE && GATE_INGREDIENTS.all? { |name| holds?(name) })
+  end
+
+  def self.gate_list(list)
+    return list if gate_passable?
+    asked = false
+    ZPackage.log("gate rock gives way to a push: no #{GATE_ITEM} and none to be made")
+    list.map do |entry|
+      if entry.code == CONDITION && entry.parameters[1].to_s =~ GATE_USES
+        asked = true
+        command(CONDITION, entry.indent, [ON_SCRIPT, "true"])
+      elsif entry.code == SHOW_TEXT && asked
+        asked = false
+        command(SHOW_TEXT, entry.indent, [GATE_PUSH])
+      elsif entry.code == SCRIPT && entry.parameters[0].to_s =~ GATE_USES
+        command(BLANK, entry.indent, [])
+      else
+        entry
+      end
+    end
+  end
+
   def self.event_list(list, event_id)
     return list unless on? && list.is_a?(Array) && $game_map
     if PRIZE_MAPS.include?(map_id)
       prize_list(list)
     elsif map_id == LEAGUE_MAP && event_id == LEAGUE_EVENT && league_stone_open?
       league_list(list)
+    elsif gate_rock?(event_id, list)
+      gate_list(list)
     elsif tile?(event_id, list) && banned_kinds(CRAFTING_BANS).include?("shinyPotion")
       ZPackage.log("Torre Oscura's tile does nothing: shinyPotion banned")
       [command(BLANK, 0, [])]
@@ -418,6 +470,12 @@ module ZShops
       alias_method :z_shops_initialize, :initialize
       def initialize(scene, stock)
         z_shops_initialize(scene, ZShops.recipes(stock))
+      end
+    end
+    class << RandomizedChallenge
+      alias_method :z_shops_unrandomizable_item?, :unrandomizable_item?
+      def unrandomizable_item?(item)
+        ZShops.crafted?(item) || z_shops_unrandomizable_item?(item)
       end
     end
     class << Kernel
