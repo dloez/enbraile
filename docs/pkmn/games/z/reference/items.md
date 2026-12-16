@@ -1,6 +1,6 @@
 # Items and Shops
 
-What Pokémon Z v2.19 sells and hands out that series 2's shop, nature and ability rules depend on: the mints, the Mini Seta's ability change, the competitive held items, the IV and EV items, crafting, the Battle Points exchange and the Cenizas Sagradas. How series 2 uses these facts is in [Series 2 Rules](../../../series/2/reference/rules.md); this doc only gives the facts. Mega Stones are in [Mega Evolution](mega-evolution.md), the Poción Brillante in [Shinies](shinies.md), the game's randomizer and what it does to items in [Randomizer](randomizer.md).
+What Pokémon Z v2.19 sells and hands out that series 2's shop, nature and ability rules depend on: the mints, the Mini Seta's ability change, the competitive held items, the IV and EV items, the Rare Candies, crafting, the Battle Points exchange and the Cenizas Sagradas. How series 2 uses these facts is in [Series 2 Rules](../../../series/2/reference/rules.md); this doc only gives the facts. Mega Stones are in [Mega Evolution](mega-evolution.md), the Poción Brillante in [Shinies](shinies.md), the game's randomizer and what it does to items in [Randomizer](randomizer.md).
 
 Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game from the title, seed 4242, save folder `zitems`), `20261211-140203` (booted from the snapshot `zfacts-postgame`, which has S800 "JUEGO PASADO" on, save folder `zitems2`) and `20261211-141249` (the same snapshot, save folder `zitems3`). Two kinds of evidence are used:
 
@@ -62,6 +62,18 @@ Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game f
 | EV-lowering berries | Baya Grana … Baya Tamate: Pueblo Acrílico (map 24 event 38) and Huerto Vánitas (map 156 event 4) | Game data: the maps' `pbPokemonMart` stocks and `MapInfos.rxdata` names, read by `z check shops` and `z eval` on 2026-12-12 |
 | Pokésencia Refinada | `POKESENCIAREFINADA`, item 675, 100,000: "Aumenta los Puntos de Esfuerzo del Pokémon en todas las estadísticas y no se consume al usarla". No event names it, and of the scripts only its handler and the randomizer's lists do | Game data |
 | Imbuida stones | Piedra Fuego, Agua, Hoja, Trueno, Lunar, Solar, Alba, Día and Noche Imbuida (`FIRESTONEIMBUIDA` … `DUSKSTONEIMBUIDA`, items 847–855, 40,000): evolve a Pokémon as the plain stone does and raise each of its IVs by 7, to at most 31 each and 186 in all (`116_PItem_ItemEffects.rb:784`–`821`); crafting makes them ([Crafting](#crafting)) | Game data |
+
+## Rare Candies
+
+Read on 2026-12-16 from the base game's map and common event files (`Data/MapNNN.rxdata`, `CommonEvents.rxdata`) and the extracted scripts, not in the running game.
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The cups | An event the player examines, with no condition, message or limit, runs `$PokemonBag.pbStoreItem(:RARECANDY,10)`: 10 Caramelos Raros straight to the bag each time. They stand in the "Centro Pokémon" maps (such as map 10 event 19 and map 18 event 9) and in Pueblo Acrílico (25/27), Casa Grande (68/27), Fort Leviatán (125/39), Palacio Luminalia (193/29), Almacén de Pokémon (254/3) and the Gran Hotel Luminalia (405 and 429, events 10 and 11) | Game data |
+| The game's own hint | Pueblo Lienzo (3/47, and 504/47): "Puedes conseguir Caramelos Raros infinitos \"hablando\" con las tazas de los Centros Pokémon." | Game data |
+| Otro Lugar (445/12, on S739) | "Conseguir caramelos" gives 100 | Game data |
+| Other sources | The lottery in Ciudad Luminalia - Oeste (162/18), for its last four digits; Pickup's common list (`098_PField_Field.rb:1075`) | Game data |
+| Under Z's randomizer and series 2's package | The cups are not swapped: they store the item directly, through neither `pbItemBall` nor `pbReceiveItem`, and the package's two wrappers of `pbStoreItem` (`z_captures.rb`, `z_stones.rb`) leave it alone | Read in the code |
 
 ## Crafting
 
