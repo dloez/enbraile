@@ -11,8 +11,10 @@ import { cn } from "@/lib/utils";
 import { CARD_IDS, Enforced } from "@/rules/enforced";
 import { GameInfo } from "@/rules/game-info";
 import { t } from "@/rules/text";
-import { lang } from "../../shared/i18n";
+import { lang, messages } from "../../shared/i18n";
 import { type SeriesRulesPage as Page, seriesRulesPage } from "../../shared/series-rules";
+
+const plain = messages({ en: { rules: "Rules" }, es: { rules: "Reglas" } });
 
 const titleClass = "m-0 font-heading text-[2.125rem] font-normal sm:text-4xl";
 
@@ -43,9 +45,10 @@ export function SeriesRulesPage() {
   if (!page) return <SeriesRulesFrame />;
 
   const rules = lang === "es" ? page.rulesEs || page.rules : page.rules || page.rulesEs;
+  const rulesTitle = page.settings ? t.sections.yours : plain.rules;
   return (
     <>
-      <Header page={page} hasRules={rules.trim() !== ""} />
+      <Header page={page} rulesTitle={rules.trim() === "" ? null : rulesTitle} />
       <main className="flex flex-col gap-6 pt-5 pb-6 sm:gap-8 sm:pt-6">
         {page.settings && (
           <section id="enforced" aria-labelledby="enforced-title" className={cn(readPage, "flex-none scroll-mt-4 gap-3 sm:gap-3.5")}>
@@ -67,7 +70,7 @@ export function SeriesRulesPage() {
             <Enforced settings={page.settings.settings} rewardItems={page.rewardItems} />
           </section>
         )}
-        <Rules id="yours" rules={rules} title={page.settings ? t.sections.yours : undefined} note={page.settings ? t.yoursNote : undefined} />
+        <Rules id="yours" rules={rules} title={rulesTitle} note={page.settings ? t.yoursNote : undefined} />
         <section id="game" aria-labelledby="game-title" className={cn(readPage, "flex-none scroll-mt-4 gap-3 pb-8 sm:gap-3.5")}>
           <h2 id="game-title" className={titleClass}>
             {t.sections.game}
@@ -79,10 +82,10 @@ export function SeriesRulesPage() {
   );
 }
 
-function Header({ page, hasRules }: { page: Page; hasRules: boolean }) {
+function Header({ page, rulesTitle }: { page: Page; rulesTitle: string | null }) {
   const look = SCENE_LOOK[page.scene];
   const desktop = useMediaQuery("(min-width: 40rem)");
-  const links = [page.settings && (["enforced", t.sections.enforced] as const), hasRules && (["yours", t.sections.yours] as const), ["game", t.sections.game] as const].filter((link) => !!link);
+  const links = [page.settings && (["enforced", t.sections.enforced] as const), rulesTitle && (["yours", rulesTitle] as const), ["game", t.sections.game] as const].filter((link) => !!link);
   const name = cn("m-0 font-heading text-6xl leading-[0.8] font-normal text-white sm:text-7xl", look.title);
   return (
     <section aria-labelledby="series-title" className={cn("relative overflow-hidden", look.ground)}>

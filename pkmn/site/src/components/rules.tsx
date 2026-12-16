@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
-  en: { rules: "Rules", contents: "Contents", rulesContents: "Rules contents" },
-  es: { rules: "Reglas", contents: "Índice", rulesContents: "Índice de las reglas" },
+  en: { contents: "Contents", rulesContents: "Rules contents" },
+  es: { contents: "Índice", rulesContents: "Índice de las reglas" },
 });
 
 interface MdNode {
@@ -114,7 +114,7 @@ function Index({ entries, active, className }: { entries: Entry[]; active: strin
   );
 }
 
-export function Rules({ rules, title = t.rules, note, id }: { rules: string; title?: string; note?: string; id?: string }) {
+export function Rules({ rules, title, note, id }: { rules: string; title: string; note?: string; id: string }) {
   const entries = useMemo(() => contents(rules), [rules]);
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {

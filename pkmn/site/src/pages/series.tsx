@@ -2,7 +2,6 @@ import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { readPage } from "@/components/page";
-import { Rules } from "@/components/rules";
 import { Cartridge } from "@/components/cartridge";
 import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
@@ -18,7 +17,7 @@ import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { downloadLink } from "../../shared/games";
-import { lang, messages } from "../../shared/i18n";
+import { messages } from "../../shared/i18n";
 import { type SeriesPage as Series, seriesPage } from "../../shared/series";
 
 const t = messages({
@@ -89,7 +88,6 @@ export function SeriesPage() {
         {!gone && <RoundSection number={series.number} league={league} me={me} />}
         <Trainers series={series} onChanged={reload} />
       </main>
-      {!series.settings && <Rules rules={lang === "es" ? series.rulesEs || series.rules : series.rules || series.rulesEs} />}
     </>
   );
 }
@@ -114,36 +112,38 @@ function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode })
   }
 
   return (
-    <section aria-labelledby="series-title" className={cn("relative h-55 overflow-hidden sm:h-65", look.ground)}>
+    <section aria-labelledby="series-title" className={cn("relative overflow-hidden", look.ground)}>
       <SceneArt scene={series.scene} width={desktop ? 360 : 98} height={desktop ? 65 : 55} />
-      <div className={cn(readPage, "relative h-full items-start gap-4.5 pt-7 sm:gap-5.5 sm:pt-10")}>
+      <div className={cn(readPage, "relative min-h-55 items-start gap-4.5 pt-7 pb-4 sm:min-h-65 sm:gap-5.5 sm:pt-10")}>
         <h1
           id="series-title"
           className={cn("m-0 font-heading text-[4.75rem] leading-[0.8] font-normal text-white sm:text-8xl", look.title)}
         >
           {series.name}
         </h1>
-        {series.game && (
+        {(series.game || series.hasRules) && (
           <div
             className={cn(
-              "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border-3 p-2 pl-3 sm:gap-5.5 sm:p-2.5 sm:pl-3.5",
+              "relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border-3 p-2 pl-3 sm:gap-5.5 sm:p-2.5 sm:pl-3.5",
               look.panel,
             )}
           >
-            <span className="flex items-center gap-2.5 sm:gap-3">
-              <Cartridge name={series.game} className="size-8.5 sm:size-10" />
-              <span className="flex flex-col leading-tight">
-                <span className="text-[1.0625rem] font-extrabold sm:text-xl">{first}</span>
-                {rest.length > 0 && <span className={cn("text-sm font-bold", look.panelSub)}>{rest.join(" + ")}</span>}
+            {series.game && (
+              <span className="flex items-center gap-2.5 sm:gap-3">
+                <Cartridge name={series.game} className="size-8.5 sm:size-10" />
+                <span className="flex flex-col leading-tight">
+                  <span className="text-[1.0625rem] font-extrabold sm:text-xl">{first}</span>
+                  {rest.length > 0 && <span className={cn("text-sm font-bold", look.panelSub)}>{rest.join(" + ")}</span>}
+                </span>
               </span>
-            </span>
+            )}
             {series.canDownload && (
               <button type="button" disabled={busy} onClick={() => void fetchGame()} className={cn(buttonClass, look.button)}>
                 <PixelIcon name="download" className="size-4" />
                 {t.download}
               </button>
             )}
-            {series.settings && (
+            {series.hasRules && (
               <Link to="/series/$number/rules" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>
                 <PixelIcon name="menu" className="size-4" />
                 {t.rules}

@@ -179,8 +179,7 @@ export const overrideDone = z.object({});
 
 export const seriesPage = seriesBanner.extend({
   ingestion,
-  rules: z.string(),
-  rulesEs: z.string(),
+  hasRules: z.boolean(),
   settings: heldSettings.nullable(),
   rewardItems: z.record(z.string(), gameItem),
   milestones: z.array(seriesMilestone),

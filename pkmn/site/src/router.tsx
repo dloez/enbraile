@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
 import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, seriesRulesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
@@ -30,6 +30,9 @@ const seriesListRoute = createRoute({
 const seriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/series/$number",
+  beforeLoad: ({ params, location }) => {
+    if (location.hash) throw redirect({ to: "/series/$number/rules", params, hash: location.hash, replace: true });
+  },
   loader: ({ params }) => {
     seriesPage.load();
     prefetch(`/series/${encodeURIComponent(params.number)}`);

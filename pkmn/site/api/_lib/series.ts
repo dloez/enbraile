@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
@@ -60,7 +60,10 @@ seriesRoutes.get("/:number", async (c) => {
   const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const chosen = await gameOf(row);
-  const [{ rules, rulesEs }] = await db.select({ rules: series.rules, rulesEs: series.rulesEs }).from(series).where(eq(series.id, row.id));
+  const [{ written }] = await db
+    .select({ written: sql<number>`trim(${series.rules} || ${series.rulesEs}, char(32, 9, 10, 13)) <> ''`.mapWith(Boolean) })
+    .from(series)
+    .where(eq(series.id, row.id));
   const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
   const held = await heldOf(row.id);
   const page: SeriesPage = {
@@ -71,8 +74,7 @@ seriesRoutes.get("/:number", async (c) => {
     hidden: row.hidden,
     game: chosen?.name ?? null,
     ingestion: row.ingestion,
-    rules,
-    rulesEs,
+    hasRules: held !== null || written,
     settings: held,
     rewardItems: rewardItemsOf(chosen?.items, held),
     milestones: await milestonesOf(row.id),

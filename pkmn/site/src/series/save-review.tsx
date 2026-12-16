@@ -20,7 +20,7 @@ export const reviewText = messages({
       fixed: "Fixed once the series starts.",
       players: "Changes who plays the series.",
       milestones: "Changes the series page's track and where snapshots go.",
-      rules: "Shown on the series page.",
+      rules: "Shown on the series' rules page.",
     },
   },
   es: {
@@ -38,7 +38,7 @@ export const reviewText = messages({
       fixed: "Fijo una vez empieza la serie.",
       players: "Cambia quién juega la serie.",
       milestones: "Cambia el recorrido de la página de la serie y dónde van las capturas.",
-      rules: "Se muestran en la página de la serie.",
+      rules: "Se muestran en la página de reglas de la serie.",
     },
   },
 });
