@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
-import { CUP_TEAM_SIZE, type CupMatch, GAMES_TO_WIN, cupDraw, type CupProblem, cupProblem, isStrong, type LeagueMode, type StrongLimit } from "../../shared/league.js";
+import { type CupMatch, GAMES_TO_WIN, cupDraw, type CupProblem, cupProblem, cupRules, isStrong, type LeagueMode, type StrongLimit } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { snapshotOfState } from "../../shared/sync.js";
 import { emptySlots } from "../../shared/team.js";
@@ -131,7 +131,7 @@ function standInFor(tx: Tx, seriesId: string, player: string, at: CupMilestone, 
 }
 
 export function giveCupTeams(tx: Tx, seriesId: string): void {
-  const held = tx.select({ id: cup.id, state: cup.state }).from(cup).where(eq(cup.seriesId, seriesId)).get();
+  const held = tx.select({ id: cup.id, state: cup.state, mode: cup.mode }).from(cup).where(eq(cup.seriesId, seriesId)).get();
   if (!held) return;
   const entrants = tx.select({ player: cupEntrant.playerId }).from(cupEntrant).where(eq(cupEntrant.cupId, held.id)).all().map((one) => one.player);
   const made = tx
@@ -153,6 +153,7 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
     return (sheet && !sheet.standIn) || !at.scored ? sheet?.id : standInFor(tx, seriesId, owner, at, sheet);
   };
   const row = tx.select({ number: series.number }).from(series).where(eq(series.id, seriesId)).get();
+  const size = cupRules(held.mode, heldIn(tx, seriesId)?.settings ?? null).team;
   for (const owner of entrants) {
     const have = made.find((one) => one.ownerId === owner);
     if (have && have.sources > 0 && held.state === "started") continue;
@@ -167,7 +168,7 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
       ownerId: owner,
       name: `Series ${row!.number} cup`,
       anyPokemon: false,
-      slots: emptySlots(CUP_TEAM_SIZE),
+      slots: emptySlots(size),
       pool: seriesPool(tx, seriesId),
       sources: [sheet],
       cupId: held.id,

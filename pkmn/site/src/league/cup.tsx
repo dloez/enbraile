@@ -8,7 +8,7 @@ import { CupReveal } from "@/league/cup-reveal";
 import { modeName } from "@/league/round-admin";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { pointsText } from "@/lib/records";
+import { countWord, pointsText } from "@/lib/records";
 import { messages } from "../../shared/i18n";
 import { CUP_MAX, type CupKind, type CupSlotView, cupProblem, cupShape, cupSlots, firstRound, type GroupRow, type LeagueCup, type LeagueMode, type LeaguePage as League, leaguePage, MATCH_GAMES, played, winnerOf } from "../../shared/league";
 
@@ -47,8 +47,9 @@ const t = messages({
     start: "Start the cup",
     open: "Open team building",
     building: "Team building",
-    buildingNote: "Each entrant builds one team of eight from their Tournament snapshot. When an admin starts the cup, every team locks as it stands and the matches open.",
-    scoredNote: "Each entrant builds one team for the whole cup from the PC they submitted from the game after the credits, or from their latest PC on the site while they have submitted none. When an admin starts the cup, every team locks as it stands and the matches open.",
+    buildingNote: (n: number) => `Each entrant builds one team of ${countWord(n, "en")} from their Tournament snapshot. When an admin starts the cup, every team locks as it stands and the matches open.`,
+    scoredNote: (n: number, brought: number) =>
+      `Each entrant builds one team of ${countWord(n, "en")} for the whole cup from the PC they submitted from the game after the credits, or from their latest PC on the site while they have submitted none. They bring ${countWord(brought, "en")} to each game, with no bans. When an admin starts the cup, every team locks as it stands and the matches open.`,
     locked: "Locked",
     stillBuilding: "Building",
     lockedCount: (n: number, of: number) => `${n} of ${of} locked`,
@@ -93,8 +94,9 @@ const t = messages({
     start: "Empezar la copa",
     open: "Abrir la creación de equipos",
     building: "Creación de equipos",
-    buildingNote: "Cada participante crea un equipo de ocho con su instantánea de Torneo. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.",
-    scoredNote: "Cada participante crea un equipo para toda la copa con el PC que envió desde el juego tras los créditos o, mientras no envíe ninguno, con el último PC suyo que tenga la web. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.",
+    buildingNote: (n: number) => `Cada participante crea un equipo de ${countWord(n, "es")} con su instantánea de Torneo. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.`,
+    scoredNote: (n: number, brought: number) =>
+      `Cada participante crea un equipo de ${countWord(n, "es")} para toda la copa con el PC que envió desde el juego tras los créditos o, mientras no envíe ninguno, con el último PC suyo que tenga la web. Lleva ${countWord(brought, "es")} a cada partida, sin vetos. Cuando un administrador empiece la copa, todos los equipos se bloquean tal como estén y se abren los combates.`,
     locked: "Bloqueado",
     stillBuilding: "Creando",
     lockedCount: (n: number, of: number) => `${n} de ${of} bloqueados`,
@@ -127,6 +129,8 @@ const MATCH = "/series/$number/league/matches/$id";
 function emptyCup(entrants: number): LeagueCup {
   return {
     mode: "open",
+    team: 0,
+    brought: 0,
     state: "started",
     locked: [],
     seeds: Array.from({ length: entrants }, (_, at) => `seed-${at + 1}`),
@@ -582,7 +586,7 @@ function CupBuilding({ league, cup, nameOf, onChange }: Named & { cup: LeagueCup
         </h2>
         <span className="font-heading text-xl text-muted-foreground">{t.lockedCount(cup.locked.length, cup.seeds.length)}</span>
       </div>
-      <p className="m-0 text-sm text-muted-foreground">{league.scored ? t.scoredNote : t.buildingNote}</p>
+      <p className="m-0 text-sm text-muted-foreground">{league.scored ? t.scoredNote(cup.team, cup.brought) : t.buildingNote(cup.team)}</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {cup.seeds.map((player, at) => {
           const name = nameOf(player);

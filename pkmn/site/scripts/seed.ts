@@ -1007,15 +1007,6 @@ async function seedTheHiddenSeries(): Promise<string | null> {
   return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state and one capture`;
 }
 
-async function seedTheSettings(): Promise<string | null> {
-  const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
-  if (!row) return null;
-  const [held] = await db.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, row.id)).limit(1);
-  if (held) return null;
-  await db.insert(seriesSettings).values({ seriesId: row.id, version: 1, settings: DEFAULT_SETTINGS, changedBy: null });
-  return `series 2's default settings as version 1`;
-}
-
 const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[] = [
   { player: "Red", minutesAgo: 300, event: { kind: "capture", data: { species: "Zoroark", nickname: "Zorro", level: 30, map: "Ruta 19", pc: 27 } } },
   { player: "Blue", minutesAgo: 295, event: { kind: "capture", data: { species: "Pelipper", nickname: "Pico", level: 24, map: "Ruta 12", pc: 18 } } },
@@ -1177,7 +1168,6 @@ async function main() {
   const seededFinished = await seedTheFinishedSeries();
   const seededBuilds = await seedTheBuildSeries();
   const seededCup = await seedTheCup();
-  const seededSettings = await seedTheSettings();
   const seededCupGame = await seedTheCupGame();
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
@@ -1185,7 +1175,7 @@ async function main() {
   const seededHidden = await seedTheHiddenSeries();
   const seededExam = await seedTheExamSeries();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}${seededExam ? `; and ${seededExam}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}${seededExam ? `; and ${seededExam}` : ""}`,
   );
 }
 

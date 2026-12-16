@@ -260,6 +260,13 @@
       "when": 1797397228121,
       "tag": "0036_cup-stand-ins",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797398885036,
+      "tag": "0037_cup-team",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,8 @@
     "martBans": "live",
     "craftingBans": "live",
     "oneCompetitiveEach": "live",
+    "cupTeam": "live",
+    "cupBrought": "live",
     "stretchPoints": "live",
     "stretchDeath": "live",
     "stretchDeathsMax": "live",
@@ -210,6 +212,8 @@
       "megaStones"
     ],
     "oneCompetitiveEach": true,
+    "cupTeam": 6,
+    "cupBrought": 4,
     "stretchPoints": 10,
     "stretchDeath": 1,
     "stretchDeathsMax": 4,

@@ -35,6 +35,7 @@ export const t = messages({
       saving: "Saving and the site",
       rounds: "The PC for each round",
       credits: "After the credits",
+      cup: "The cup's team",
       points: "Points",
     },
     run: {
@@ -240,6 +241,15 @@ export const t = messages({
       failed: "If the submission fails, the game tells you and doesn't repeat it by itself: submit it again from the menu.",
       example: "You submit your PC and later hatch an egg. That Pokémon can't play the cup until you submit your PC again.",
     },
+    cup: {
+      team: (n: number) => `You build one team of ${n} Pokémon for the whole cup. Once the cup starts, it doesn't change.`,
+      brought: (n: number) => `Before each game you pick on the site the ${n === 1 ? "Pokémon" : n} you bring. Neither of you sees the other's pick until you have both picked.`,
+      all: "You bring your whole team to each game, and you confirm it on the site before each one.",
+      noBans: "There are no bans.",
+      example: (team: number, brought: number) =>
+        `Your team has ${team}. You bring ${brought} to the first game and leave ${team - brought} out. For the second you pick ${brought} again from the same ${team}, the same ones or not.`,
+      allExample: (team: number) => `Your team has ${team}, and the same ${team} play the first game and the second.`,
+    },
     points: {
       rule: "The site works them out from what the game sends. Whoever has the most after the cup wins the series. If there is a tie, the win is shared.",
       run: "Your run",
@@ -341,6 +351,7 @@ export const t = messages({
       saving: "El guardado y la web",
       rounds: "El PC de cada jornada",
       credits: "Tras los créditos",
+      cup: "El equipo de la copa",
       points: "Puntos",
     },
     run: {
@@ -545,6 +556,15 @@ export const t = messages({
       again: "Puedes enviarlo otra vez hasta que empiece la copa: cuenta el último. Cuando empieza, la web ya no admite más.",
       failed: "Si el envío falla, el juego te avisa y no lo repite solo: vuelve a enviarlo desde el menú.",
       example: "Envías tu PC y después abres un huevo. Ese Pokémon no puede jugar la copa hasta que vuelvas a enviar tu PC.",
+    },
+    cup: {
+      team: (n: number) => `Montas un equipo de ${n} Pokémon para toda la copa. Cuando empieza la copa, ya no cambia.`,
+      brought: (n: number) => `Antes de cada partida eliges en la web ${n === 1 ? "el Pokémon que llevas" : `los ${n} que llevas`}. Ninguno de los dos ve lo que elige el otro hasta que habéis elegido ambos.`,
+      all: "Llevas tu equipo entero a cada partida y lo confirmas en la web antes de cada una.",
+      noBans: "No hay vetos.",
+      example: (team: number, brought: number) =>
+        `Tu equipo tiene ${team}. Llevas ${brought} a la primera partida y dejas fuera ${team - brought}. Para la segunda vuelves a elegir ${brought} entre los mismos ${team}, los mismos o no.`,
+      allExample: (team: number) => `Tu equipo tiene ${team}, y los mismos ${team} juegan la primera partida y la segunda.`,
     },
     points: {
       rule: "Los calcula la web con lo que envía el juego. Quien tenga más después de la copa gana la serie. Si hay empate, se comparte la victoria.",

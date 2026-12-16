@@ -33,6 +33,15 @@ export function playTime(seconds: number | null): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
+const COUNT_WORDS: Readonly<Record<Lang, readonly string[]>> = {
+  en: ["none", "one", "two", "three", "four", "five", "six", "seven", "eight"],
+  es: ["ninguno", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho"],
+};
+
+export function countWord(n: number, lang: Lang): string {
+  return COUNT_WORDS[lang][n] ?? String(n);
+}
+
 export function pointsText(points: number): string {
   return points.toLocaleString(locale, { maximumFractionDigits: 2, useGrouping: false });
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { type Context, Hono } from "hono";
 import type * as z from "zod";
@@ -14,7 +14,8 @@ import {
   CUP_MAX,
   CUP_MIN,
   CUP_TEAM_SIZE,
-  cupBans,
+  type CupRules,
+  cupRules,
   cupInput,
   cupShape,
   cupSlots,
@@ -74,6 +75,7 @@ import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, t
 import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { liveOf } from "./live.js";
+import type { SeriesSettings } from "../../shared/series-settings.js";
 import { heldOf } from "./settings.js";
 import { findShown, freeTeam, leaguesSeenBy, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { matchFormatOf } from "./showdown-formats.js";
@@ -136,14 +138,14 @@ const t = says({
     badPick: (n: number) => `The player who picks and ${n} of their team`,
     notSide: "Only a player bans and picks, and only for themselves",
     noDraft: "Only a cup match's games have bans and picks",
-    noBans: "A closed cup's games have no bans",
+    noBans: "This cup's games have no bans",
     notOpen: "That game is not open for bans and picks",
     banned: "Your ban for this game is in",
     barred: "You won the last game, so you cannot ban the Pokémon you banned in it again",
     slot: "That is not one of the other player's Pokémon",
     bansFirst: "Both bans go in before the picks",
-    picked: `Your ${CUP_BROUGHT} for this game are in`,
-    pick: (n: number) => `Pick ${n} of your Pokémon, none of them banned`,
+    picked: (n: number) => `Your ${n} for this game are in`,
+    pick: (n: number, bans: boolean) => (bans ? `Pick ${n} of your Pokémon, none of them banned` : `Pick ${n} of your Pokémon`),
   },
   es: {
     signIn: "Inicia sesión primero",
@@ -196,14 +198,14 @@ const t = says({
     badPick: (n: number) => `El jugador que elige y ${n} de su equipo`,
     notSide: "Solo un jugador veta y elige, y solo por sí mismo",
     noDraft: "Solo las partidas de un combate de copa tienen vetos y elecciones",
-    noBans: "Las partidas de una copa cerrada no tienen vetos",
+    noBans: "Las partidas de esta copa no tienen vetos",
     notOpen: "Esa partida no está abierta para vetos y elecciones",
     banned: "Tu veto para esta partida ya está",
     barred: "Ganaste la partida anterior, así que no puedes volver a vetar el Pokémon que vetaste en ella",
     slot: "Ese no es uno de los Pokémon del otro jugador",
     bansFirst: "Primero van los dos vetos y luego las elecciones",
-    picked: `Tus ${CUP_BROUGHT} para esta partida ya están`,
-    pick: (n: number) => `Elige ${n} de tus Pokémon, ninguno vetado`,
+    picked: (n: number) => `Tus ${n} para esta partida ya están`,
+    pick: (n: number, bans: boolean) => (bans ? `Elige ${n} de tus Pokémon, ninguno vetado` : `Elige ${n} de tus Pokémon`),
   },
 });
 
@@ -266,7 +268,7 @@ async function hatchedOf(seriesId: string, players: string[]): Promise<HatchedEg
   });
 }
 
-async function cupOf(seriesId: string): Promise<LeagueCup | null> {
+async function cupOf(seriesId: string, settings: SeriesSettings | null): Promise<LeagueCup | null> {
   const [held] = await db.select().from(cup).where(eq(cup.seriesId, seriesId));
   if (!held) return null;
   const { seeds, rows, draw } = await cupState(db, held.id);
@@ -274,9 +276,13 @@ async function cupOf(seriesId: string): Promise<LeagueCup | null> {
     ? await db.select({ matchId: leagueGame.matchId, winner: leagueGame.winnerId }).from(leagueGame).where(inArray(leagueGame.matchId, rows.map((r) => r.id)))
     : [];
   const won = (match: string | undefined, player: string | null) => games.filter((g) => g.matchId === match && g.winner === player).length;
-  const locked = (await db.select({ ownerId: team.ownerId }).from(team).where(and(eq(team.cupId, held.id), isNotNull(team.lockedAt)))).map((one) => one.ownerId);
+  const teams = await db.select({ ownerId: team.ownerId, size: team.size, lockedAt: team.lockedAt }).from(team).where(eq(team.cupId, held.id));
+  const locked = teams.filter((one) => one.lockedAt !== null).map((one) => one.ownerId);
+  const rules = cupRules(held.mode, settings);
   return {
     mode: held.mode,
+    team: teams.length ? Math.max(...teams.map((one) => one.size)) : rules.team,
+    brought: rules.brought,
     state: held.state,
     locked: seeds.filter((player) => locked.includes(player)),
     seeds,
@@ -428,7 +434,7 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
     after: ordered.map((_, index) => table(matches.filter((m) => ordered.slice(0, index + 1).some(({ round }) => round!.id === m.roundId)), null)),
     tries: listed,
     hatched: await hatchedOf(row.id, players.map((p) => p.id)),
-    cup: await cupOf(row.id),
+    cup: await cupOf(row.id, (await heldOf(row.id))?.settings ?? null),
     finished: reader.admin ? await finishedOf(row.id, players.map((p) => p.id)) : null,
     scored: scoring !== null,
     enrolled: enrolled.some((p) => p.id === reader.id),
@@ -539,7 +545,10 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
   const drafted = !round && page.cup?.state !== "building";
   const sides = drafted ? await sidesOf(db, matchId) : [];
   const held = drafted ? await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b }) : [];
-  const owes = owesBan(match, mode, held);
+  const settings = (await heldOf(row.id))?.settings ?? null;
+  const rules = cupRules(mode, settings);
+  const owes = owesBan(match, rules, held);
+  const format = await matchFormatOf(row);
   return {
     id: match.id,
     number: page.number,
@@ -556,7 +565,7 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
     games: played,
     unrecorded: whole ? { a: 0, b: 0 } : { a: (match.gamesA ?? 0) - won.gamesA, b: (match.gamesB ?? 0) - won.gamesB },
     next: nextGame(match, played),
-    draft: drafted ? draftOf(match, played, mode, teams, sides, held, owes, reader) : null,
+    draft: drafted ? draftOf(match, played, mode, rules, teams, sides, held, owes, reader) : null,
     summaries: drafted ? summariesOf(match, played, teams, sides, owes, reader) : [],
     showdown: showdownLinks(
       matchId,
@@ -564,8 +573,8 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
       match,
       reader,
     ),
-    format: await matchFormatOf(row),
-    winPoints: winPoints((await heldOf(row.id))?.settings ?? null),
+    format: round ? format : { ...format, brought: format.brought !== null && format.brought < rules.brought ? format.brought : null },
+    winPoints: winPoints(settings),
     admin: !!reader.admin,
   };
 }
@@ -587,14 +596,15 @@ function sizeOf(held: TeamsHeld, player: string): number {
   return members(held.find((one) => one.ownerId === player)?.slots ?? []);
 }
 
-function owesBan(match: { a: string; b: string }, mode: LeagueMode, held: TeamsHeld): (player: string) => boolean {
-  return (player) => cupBans(mode) && canBan(sizeOf(held, player === match.a ? match.b : match.a));
+function owesBan(match: { a: string; b: string }, rules: CupRules, held: TeamsHeld): (player: string) => boolean {
+  return (player) => rules.bans && canBan(sizeOf(held, player === match.a ? match.b : match.a));
 }
 
 function draftOf(
   match: { a: string; b: string; gamesA: number | null; gamesB: number | null },
   games: LeagueGame[],
   mode: LeagueMode,
+  rules: CupRules,
   teams: { a: MatchTeam; b: MatchTeam },
   sides: SideRow[],
   held: TeamsHeld,
@@ -605,7 +615,6 @@ function draftOf(
   const number = next ?? games.at(-1)?.number ?? null;
   if (number === null) return null;
   const at = (player: string, n: number) => sides.find((side) => side.playerId === player && side.number === n);
-  const bans = cupBans(mode);
   const bothBanned = [match.a, match.b].every((player) => !owes(player) || at(player, number)?.ban != null);
   const bothPicked = [match.a, match.b].every((player) => at(player, number)?.picks != null);
   const side = (player: string, shown: boolean): GameSide => {
@@ -614,17 +623,18 @@ function draftOf(
     const other = player === match.a ? match.b : match.a;
     return {
       bans: owes(player),
-      brings: bringCount(sizeOf(held, player), owes(other) && at(other, number)?.ban != null),
+      brings: bringCount(rules.brought, sizeOf(held, player), owes(other) && at(other, number)?.ban != null),
       banned: mine?.ban != null,
       ban: own || bothBanned ? (mine?.ban ?? null) : null,
-      barred: own && bans ? barredBan(player, number, games, (n) => at(player, n)?.ban ?? null) : null,
+      barred: own && rules.bans ? barredBan(player, number, games, (n) => at(player, n)?.ban ?? null) : null,
       picked: mine?.picks != null,
       picks: own || (bothPicked && shown) ? (mine?.picks ?? null) : null,
     };
   };
   return {
     number,
-    bans,
+    bans: rules.bans,
+    brought: rules.brought,
     open: next !== null && started({ playerA: match.a, playerB: match.b }, mode, held),
     a: side(match.a, teams.a.state === "shown"),
     b: side(match.b, teams.b.state === "shown"),
@@ -691,9 +701,13 @@ const refusalStatus: Record<Refusal, 400 | 403 | 404 | 409> = {
   pick: 400,
 };
 
-function refusalText(c: Context, refused: Refusal): string {
+const cupGame = (page: MatchPage) => ({ brought: page.draft?.brought ?? CUP_BROUGHT, bans: page.draft?.bans ?? true });
+
+function refusalText(c: Context, refused: Refusal, page: MatchPage): string {
   const said = t(c);
-  return refused === "pick" ? said.pick(CUP_BROUGHT) : said[refused];
+  const { brought, bans } = cupGame(page);
+  if (refused === "pick") return said.pick(brought, bans);
+  return refused === "picked" ? said.picked(brought) : said[refused];
 }
 
 async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: string) => Move) {
@@ -702,33 +716,35 @@ async function moveOn(c: Context, make: (matchId: string, input: GameInput, by: 
   const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const matchId = c.req.param("id") ?? "";
-  if (!(await matchOf(row, matchId, reader))) return c.json({ error: t(c).noMatch }, 404);
+  const page = await matchOf(row, matchId, reader);
+  if (!page) return c.json({ error: t(c).noMatch }, 404);
   const input = await body(c.req.raw, gameInput);
   if (!input) return c.json({ error: t(c).badGame }, 400);
   const moved = await make(matchId, input, reader.id);
-  if (!moved.done) return c.json({ error: refusalText(c, moved.refused) }, refusalStatus[moved.refused]);
+  if (!moved.done) return c.json({ error: refusalText(c, moved.refused, page) }, refusalStatus[moved.refused]);
   await startWhenReady(matchId);
   return c.json(await matchOf(row, matchId, reader));
 }
 
-async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: string, make: (matchId: string, number: number, input: z.infer<S>, by: string) => Move | Promise<Move>) {
+async function draftOn<S extends z.ZodType>(c: Context, schema: S, bad: (page: MatchPage) => string, make: (matchId: string, number: number, input: z.infer<S>, by: string) => Move | Promise<Move>) {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number") ?? "", reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const matchId = c.req.param("id") ?? "";
-  if (!(await matchOf(row, matchId, reader))) return c.json({ error: t(c).noMatch }, 404);
+  const page = await matchOf(row, matchId, reader);
+  if (!page) return c.json({ error: t(c).noMatch }, 404);
   const input = await body(c.req.raw, schema);
-  if (!input) return c.json({ error: bad }, 400);
+  if (!input) return c.json({ error: bad(page) }, 400);
   const moved = await make(matchId, Number(c.req.param("game")), input, reader.id);
-  if (!moved.done) return c.json({ error: refusalText(c, moved.refused) }, refusalStatus[moved.refused]);
+  if (!moved.done) return c.json({ error: refusalText(c, moved.refused, page) }, refusalStatus[moved.refused]);
   return c.json(await matchOf(row, matchId, reader));
 }
 
-league.post("/:number/league/matches/:id/games/:game/ban", (c) => draftOn(c, banInput, t(c).badBan, (matchId, number, input, by) => banIn(matchId, number, input.player, input.slot, by)));
+league.post("/:number/league/matches/:id/games/:game/ban", (c) => draftOn(c, banInput, () => t(c).badBan, (matchId, number, input, by) => banIn(matchId, number, input.player, input.slot, by)));
 
 league.post("/:number/league/matches/:id/games/:game/pick", (c) =>
-  draftOn(c, pickInput, t(c).badPick(CUP_BROUGHT), async (matchId, number, input, by) => {
+  draftOn(c, pickInput, (page) => t(c).badPick(cupGame(page).brought), async (matchId, number, input, by) => {
     const moved = await pickSix(matchId, number, input.player, input.slots, by);
     if (moved.done) await startWhenReady(matchId);
     return moved;

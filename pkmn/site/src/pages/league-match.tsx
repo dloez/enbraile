@@ -20,7 +20,6 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { TypeTag } from "@/components/pc/summary";
 import { dexName } from "../../shared/dex-text";
 import {
-  CUP_BROUGHT,
   FAINTED_PER_GAME,
   type GameDraft,
   type GameInput,
@@ -31,6 +30,7 @@ import {
   type MatchPage,
   matchPage,
   type MatchTeam,
+  ROUND_TEAM_SIZE,
   tally,
 } from "../../shared/league";
 import { teamPage, type TeamPage } from "../../shared/team";
@@ -81,7 +81,7 @@ const t = messages({
     replay: "Replay",
     edit: "Edit",
     editGame: (n: number | null) => (n === null ? "Edit game" : `Edit game ${n}`),
-    viewGame: (n: number | null) => (n === null ? "Game's bans and picks" : `Game ${n}'s bans and picks`),
+    viewGame: (n: number | null, bans: boolean) => `Game${n === null ? "" : ` ${n}`}'s ${bans ? "bans and picks" : "picks"}`,
     result: "Result",
     faintedTotal: (n: number) => `${n} fainted`,
     wins: (name: string) => `${name} wins`,
@@ -96,16 +96,16 @@ const t = messages({
     record: (n: number) => `Record game ${n}`,
     save: (n: number | null) => (n === null ? "Save game" : `Save game ${n}`),
     bansTitle: (n: number) => `Game ${n} · Bans`,
-    yourSix: (n: number) => `Game ${n} · Your ${CUP_BROUGHT}`,
-    pickingSix: (n: number) => `Game ${n} · Picking ${CUP_BROUGHT}`,
+    yourSix: (n: number, of: number) => `Game ${n} · Your ${of}`,
+    pickingSix: (n: number, of: number) => `Game ${n} · Picking ${of}`,
     playTitle: (n: number) => `Game ${n} · Play`,
     bansSub: "Bans",
-    pickingSub: `Picking ${CUP_BROUGHT}`,
+    pickingSub: (of: number) => `Picking ${of}`,
     playingSub: "Playing",
     choosing: "Choosing",
     noBan: "No ban",
     banned: "Banned",
-    sixIn: `${CUP_BROUGHT} in`,
+    sixIn: (of: number) => `${of} in`,
     yourBan: "Your ban",
     ban: "Ban",
     banName: (name: string) => `Ban ${name}`,
@@ -118,7 +118,7 @@ const t = messages({
     clauses: (clauses: readonly string[], noMega: boolean, brought: number | null) => [...clauses, ...(noMega ? ["no Mega Evolution"] : []), brought === null ? "team preview" : `bring ${brought} at team preview`].join(" · "),
     play: "Play on Showdown",
     watch: "Watch on Showdown",
-    copySix: `Copy my ${CUP_BROUGHT} for Showdown`,
+    copySix: (of: number) => `Copy my ${of} for Showdown`,
     copied: "Copied",
     copyFailed: "Copy failed",
   },
@@ -166,7 +166,7 @@ const t = messages({
     replay: "Repetición",
     edit: "Editar",
     editGame: (n: number | null) => (n === null ? "Editar la partida" : `Editar la partida ${n}`),
-    viewGame: (n: number | null) => (n === null ? "Vetos y elecciones de la partida" : `Vetos y elecciones de la partida ${n}`),
+    viewGame: (n: number | null, bans: boolean) => `${bans ? "Vetos y elecciones" : "Elecciones"} de la partida${n === null ? "" : ` ${n}`}`,
     result: "Resultado",
     faintedTotal: (n: number) => `${n} debilitados`,
     wins: (name: string) => `${name} gana`,
@@ -181,16 +181,16 @@ const t = messages({
     record: (n: number) => `Anotar la partida ${n}`,
     save: (n: number | null) => (n === null ? "Guardar la partida" : `Guardar la partida ${n}`),
     bansTitle: (n: number) => `Partida ${n} · Vetos`,
-    yourSix: (n: number) => `Partida ${n} · Tus ${CUP_BROUGHT}`,
-    pickingSix: (n: number) => `Partida ${n} · Eligiendo ${CUP_BROUGHT}`,
+    yourSix: (n: number, of: number) => `Partida ${n} · Tus ${of}`,
+    pickingSix: (n: number, of: number) => `Partida ${n} · Eligiendo ${of}`,
     playTitle: (n: number) => `Partida ${n} · A jugar`,
     bansSub: "Vetos",
-    pickingSub: `Eligiendo ${CUP_BROUGHT}`,
+    pickingSub: (of: number) => `Eligiendo ${of}`,
     playingSub: "Jugando",
     choosing: "Eligiendo",
     noBan: "Sin veto",
     banned: "Vetado",
-    sixIn: `${CUP_BROUGHT} elegidos`,
+    sixIn: (of: number) => `${of} elegidos`,
     yourBan: "Tu veto",
     ban: "Vetar",
     banName: (name: string) => `Vetar a ${name}`,
@@ -203,7 +203,7 @@ const t = messages({
     clauses: (clauses: readonly string[], noMega: boolean, brought: number | null) => [...clauses, ...(noMega ? ["sin Megaevolución"] : []), brought === null ? "vista previa de equipos" : `se llevan ${brought} en la vista previa`].join(" · "),
     play: "Jugar en Showdown",
     watch: "Ver en Showdown",
-    copySix: `Copiar mis ${CUP_BROUGHT} para Showdown`,
+    copySix: (of: number) => `Copiar mis ${of} para Showdown`,
     copied: "Copiado",
     copyFailed: "No se pudo copiar",
   },
@@ -768,7 +768,7 @@ function MemberSummary({ teamId, slot, item, onClose }: { teamId: string; slot: 
 
 type Slot = { key: string; title: string; sub: string; kind: "played" | "unrecorded" | "next"; game?: MatchPage["games"][number] };
 
-const NOW_SUB: Record<"ban" | "pick" | "play", string> = { ban: t.bansSub, pick: t.pickingSub, play: t.playingSub };
+const nowSub = (phase: "ban" | "pick" | "play", brought: number) => ({ ban: t.bansSub, pick: t.pickingSub(brought), play: t.playingSub })[phase];
 
 function slotsOf(match: MatchPage, decided: boolean, phase: Phase | null, nameOf: (id: string) => string): Slot[] {
   const slots: Slot[] = match.games.map((game) => ({
@@ -785,7 +785,7 @@ function slotsOf(match: MatchPage, decided: boolean, phase: Phase | null, nameOf
     for (let i = 0; i < count; i++) slots.push({ key: `u${player}${i}`, title: t.noReplay, sub: t.won(nameOf(player)), kind: "unrecorded" });
   }
   if (!decided && match.next !== null) {
-    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: match.cup?.building ? t.afterStart : phase && phase !== "done" ? NOW_SUB[phase] : t.toPlay, kind: "next" });
+    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: match.cup?.building ? t.afterStart : phase && phase !== "done" && match.draft ? nowSub(phase, match.draft.brought) : t.toPlay, kind: "next" });
   }
   return slots;
 }
@@ -831,7 +831,7 @@ function GameSlots({
               <button
                 type="button"
                 aria-pressed={viewed}
-                aria-label={t.viewGame(numbered(match, slot.game!.number))}
+                aria-label={t.viewGame(numbered(match, slot.game!.number), match.draft?.bans ?? true)}
                 onClick={() => onView(slot.game!.number)}
                 className="absolute -inset-0.75 cursor-pointer rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               />
@@ -890,7 +890,7 @@ function draftRows(match: MatchPage, draft: GameDraft, phase: "ban" | "pick" | "
         ? { ...base, state: t.banned, ink: "text-coral", icon: null, sprite: memberSprite(match.teams[otherSide(key)], own.ban) }
         : { ...base, state: t.choosing, ink: "text-warning", icon: "wait" };
     }
-    return { ...base, state: t.sixIn, ink: "text-green", icon: "check" };
+    return { ...base, state: t.sixIn(draft.brought), ink: "text-green", icon: "check" };
   });
 }
 
@@ -959,8 +959,8 @@ function ResultPanel({
         ? t.bansTitle(draft.number)
         : drafting === "pick"
           ? mine && !draft[mine].picked
-            ? t.yourSix(draft.number)
-            : t.pickingSix(draft.number)
+            ? t.yourSix(draft.number, draft.brought)
+            : t.pickingSix(draft.number, draft.brought)
           : t.playTitle(draft.number)
       : playing && match.showdown
         ? t.playTitle(match.showdown.game)
@@ -1010,6 +1010,7 @@ function ResultPanel({
           format={match.format}
           team={mine ? match.teams[mine] : null}
           picks={mine ? (draft ? draft[mine].picks : filledOf(match.teams[mine])) : null}
+          brought={draft?.brought ?? ROUND_TEAM_SIZE}
         />
       )}
       {formFor !== null && formFor !== undefined ? (
@@ -1145,7 +1146,7 @@ function PickBox({
   );
 }
 
-function PlayBox({ game, showdown, format, team, picks }: { game: number; showdown: MatchPage["showdown"]; format: MatchPage["format"]; team: MatchTeam | null; picks: number[] | null }) {
+function PlayBox({ game, showdown, format, team, picks, brought }: { game: number; showdown: MatchPage["showdown"]; format: MatchPage["format"]; team: MatchTeam | null; picks: number[] | null; brought: number }) {
   return (
     <div className="mt-auto flex flex-col gap-3">
       {showdown?.play && (
@@ -1163,12 +1164,12 @@ function PlayBox({ game, showdown, format, team, picks }: { game: number; showdo
         <span className="font-heading text-2xl">{format.name}</span>
         <span className="text-sm font-bold text-subtle">{t.clauses(format.clauses, format.megaBanned, format.brought)}</span>
       </div>
-      {team?.state === "shown" && picks && <CopySix key={`${game}:${team.id}`} teamId={team.id} picks={picks} />}
+      {team?.state === "shown" && picks && <CopySix key={`${game}:${team.id}`} teamId={team.id} picks={picks} count={brought} />}
     </div>
   );
 }
 
-function CopySix({ teamId, picks }: { teamId: string; picks: number[] }) {
+function CopySix({ teamId, picks, count }: { teamId: string; picks: number[]; count: number }) {
   const [text, setText] = useState<string | null>(null);
   const six = picks.join(",");
   const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
@@ -1210,7 +1211,7 @@ function CopySix({ teamId, picks }: { teamId: string; picks: number[] }) {
       <svg viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden="true" className="size-4 fill-primary">
         <path d="M3 0h7v7H8V2H3zM0 3h7v7H0z" />
       </svg>
-      {copied === "copied" ? t.copied : copied === "failed" ? t.copyFailed : t.copySix}
+      {copied === "copied" ? t.copied : copied === "failed" ? t.copyFailed : t.copySix(count)}
     </Button>
   );
 }

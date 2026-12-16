@@ -12,6 +12,7 @@ import { CategoryTag, TypeTag, typeStyle } from "@/components/pc/summary";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { countWord } from "@/lib/records";
 import { liveSlots } from "@/teams/dex";
 import { showdownTeam } from "@/teams/showdown";
 import { holding } from "@/teams/summary";
@@ -30,7 +31,7 @@ const t = messages({
     failed: "Something went wrong",
     seed: (n: number) => `Seed ${n}`,
     introLines: ["Meet", "the", "contenders"],
-    introNote: (n: number) => `${n} trainers · eight Pokémon each`,
+    introNote: (n: number, of: number) => `${n} trainers · ${countWord(of, "en")} Pokémon each`,
     introHint: "Click the right side or press → to begin",
     outroLines: ["Let", "the cup", "begin"],
     outroNote: (n: number) => `${n} teams, one champion`,
@@ -71,7 +72,7 @@ const t = messages({
     failed: "Algo ha fallado",
     seed: (n: number) => `Cabeza de serie ${n}`,
     introLines: ["Conoce", "a los", "aspirantes"],
-    introNote: (n: number) => `${n} entrenadores · ocho Pokémon cada uno`,
+    introNote: (n: number, of: number) => `${n} entrenadores · ${countWord(of, "es")} Pokémon cada uno`,
     introHint: "Haz clic a la derecha o pulsa → para empezar",
     outroLines: ["Que", "empiece", "la copa"],
     outroNote: (n: number) => `${n} equipos, un campeón`,
@@ -315,7 +316,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
         )}
         {!error && !entries && <p className="m-auto font-heading text-2xl text-muted-foreground">{t.loading}</p>}
         {entries && intro && (
-          <Headline key={slide} eyebrow={series} lines={t.introLines} note={t.introNote(count)} hint={t.introHint} icon={<PixelIcon name="cup" className="size-20 text-yellow sm:size-28" />} />
+          <Headline key={slide} eyebrow={series} lines={t.introLines} note={t.introNote(count, cup.team)} hint={t.introHint} icon={<PixelIcon name="cup" className="size-20 text-yellow sm:size-28" />} />
         )}
         {outro && <Outro key={slide} count={count} />}
         {entry && shown === 0 && graph && analysis && <TeamShape key={`${at}-graph`} name={name} analysis={analysis} />}
@@ -331,7 +332,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
                 </span>
               </span>
             </div>
-            <ol aria-live="polite" className="m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 sm:gap-4">
+            <ol aria-live="polite" className={cn("m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:gap-4", cup.team > 6 ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
               {members.map((member, index) => (
                 <li key={`${entry.player}-${index}`} className="flex min-w-0">
                   {index < shown ? (

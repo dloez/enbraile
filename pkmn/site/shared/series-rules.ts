@@ -5,7 +5,7 @@ import { seriesBanner, seriesMilestone, seriesShowdown } from "./series.js";
 import { POOL_GENS } from "./pool.js";
 import type { Lang } from "./i18n.js";
 
-export const CARD_IDS = ["run", "nuzlocke", "captures", "random", "moves", "nests", "evolutions", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "saving", "rounds", "credits", "points"] as const;
+export const CARD_IDS = ["run", "nuzlocke", "captures", "random", "moves", "nests", "evolutions", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "saving", "rounds", "credits", "cup", "points"] as const;
 
 export type CardId = (typeof CARD_IDS)[number];
 

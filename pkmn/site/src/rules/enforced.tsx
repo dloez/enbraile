@@ -511,6 +511,12 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
       </Card>
       <Card
+        id="cup"
+        examples={<Example>{settings.cupBrought < settings.cupTeam ? t.cup.example(settings.cupTeam, settings.cupBrought) : t.cup.allExample(settings.cupTeam)}</Example>}
+      >
+        <Points items={[t.cup.team(settings.cupTeam), settings.cupBrought < settings.cupTeam ? t.cup.brought(settings.cupBrought) : t.cup.all, t.cup.noBans]} />
+      </Card>
+      <Card
         id="points"
         examples={
           <>
