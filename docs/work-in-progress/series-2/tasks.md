@@ -4,7 +4,7 @@ Series 2's work after its questions were settled and the group accepted them on 
 
 ## Cover the battles' Gen 7 data and effects in series 2's rulebook, with examples
 
-**Attempted once:** 2026-12-16: the rulebook section, cards and docs are written, but the validator's second round failed on one phrase (Aromatherapy's substitute in the Heal Bell rule, `rules.md`), corrected afterwards and not validated. The work is on the local branch `wq/cover-battles`: start from it and validate it.
+**Attempted twice:** 2026-12-16: everything is written on the local branch `wq/cover-battles-2` (it replaces `wq/cover-battles`) and cleared by a validator but one sentence, what Magic Bounce does not send back from behind Protect (`rules.md`, and `text.ts` in both languages), corrected after the last validation round and not validated.
 
 The second half of the rulebook's coverage ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "How much does the rulebook cover?"): battles play Gen 7's official data and effects where Pokémon Z has its own, so a player who knows Pokémon Z or a later generation is caught out. The run's half is covered, Eviolite included (the `evolutions` card). Knock Off and Beast Boost are this half's examples from the owner. The rules page has an Abilities and moves card (`moves` in `src/rules/enforced.tsx`), and the game's box says only that stats, types, abilities and moves are Gen 7's. The many rounding and ordering items are one rule for a player, that damage is worked out as on the group's Showdown, not one each. Claude drafts in English and Spanish; the owner reads it and proposes corrections afterwards.
 
@@ -19,6 +19,8 @@ The second half of the rulebook's coverage ([Discovery → Series Gates and the 
 - Forbidden: a rule the package does not play; a figure the docs do not support.
 
 **Touches:** `docs/pkmn/series/2/reference/`, `pkmn/site/src/rules/`, `docs/pkmn/site/`
+**Needs the author:**
+- Does the branch `wq/cover-battles-2` go in as it stands? Its open sentence reads: "Magic Bounce also sends back Spikes, Toxic Spikes, Stealth Rock and Sticky Web, and moves such as Growl to both foes. It doesn't send back a move that Protect has already stopped, and in the middle of Fly it sends nothing back." It agrees with `bounce_held?` in `z_abilities.rb`, as the run's orchestrator read it.
 
 ## Gate a series behind a rules exam
 
