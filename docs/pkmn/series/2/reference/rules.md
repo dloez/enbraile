@@ -133,11 +133,11 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 
 ## Level Cap
 
-- **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's cap is by default its leader's highest level, and holds until that gym's badge: 15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90 and 90 for gyms 1 to 12, none after gym 12. Trainers above the cap keep their levels.
+- **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and no Rare Candy raises its level. Each gym's cap is by default its leader's highest level, and holds until that gym's badge: 15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90 and 90 for gyms 1 to 12, none after gym 12. Trainers above the cap keep their levels.
   - Experience past the cap is lost, not kept for after the badge: a Pokémon stops at the first point of the cap's level. It holds for battles, catches and the Day Care.
-  - The game never lets the player use more Rare Candies than the levels left to the cap.
+  - Below the cap, the game never lets the player use more Rare Candies than the levels left to the cap.
   - A Pokémon already above the cap keeps its level and gains nothing until the cap passes it ([The Level Caps](../../../games/z/explanation/package-design.md#the-level-caps)).
-- **A Rare Candy evolves a Pokémon at the cap (package)** that meets its evolution's conditions, without raising its level, and is used up; on any other Pokémon at the cap it does nothing and is kept. _Not in the package yet: today it is refused at the cap._
+- **A Rare Candy evolves a Pokémon at the cap (package)** that meets its evolution's conditions with no item used on it, such as a level or friendship, without raising its level, and is used up, also when the player stops the evolution; on any other Pokémon at the cap it does nothing and is kept. The same holds above the cap ([The Level Caps](../../../games/z/explanation/package-design.md#the-level-caps)).
 - **Battles among the players are at Level 50.**
 
 ## Natures and Abilities

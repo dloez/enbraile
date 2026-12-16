@@ -87,17 +87,34 @@ module ZLevelCaps
   def self.candy(original, item, pokemon, scene)
     level = cap
     return original.call(item, pokemon, scene) if level.nil?
-    if pokemon.level >= level
-      scene.pbDisplay(_INTL(NO_EFFECT))
-      ZPackage.log("rare candy refused at the cap #{level}: level #{pokemon.level}")
-      return false
-    end
+    return candy_at_cap(pokemon, level, scene) if pokemon.level >= level
     @candy = [item, level - pokemon.level]
     begin
       lifted { original.call(item, pokemon, scene) }
     ensure
       @candy = nil
     end
+  end
+
+  def self.candy_at_cap(pokemon, level, scene)
+    newspecies = pbCheckEvolution(pokemon)
+    if newspecies <= 0
+      scene.pbDisplay(_INTL(NO_EFFECT))
+      ZPackage.log("rare candy refused at the cap #{level}: level #{pokemon.level}")
+      return false
+    end
+    species = pokemon.species
+    pbFadeOutInWithMusic(99999) do
+      evolution = PokemonEvolutionScene.new
+      evolution.pbStartScreen(pokemon, newspecies)
+      evolution.pbEvolution
+      evolution.pbEndScreen
+    end
+    scene.pbHardRefresh
+    names = [species, newspecies].map { |id| getConstantName(PBSpecies, id) }
+    outcome = pokemon.species == species ? "cancelled" : "done"
+    ZPackage.log("rare candy at the cap #{level}: level #{pokemon.level}, evolution #{names.join(' to ')} #{outcome}")
+    true
   end
 
   def self.quantity(item, count)

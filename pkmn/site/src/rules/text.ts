@@ -131,17 +131,18 @@ export const t = messages({
       toPc: "To the PC",
     },
     levels: {
-      rule: "Each gym has a level cap. On reaching it, a Pokémon gains no more experience and takes no Rare Candy until you win the badge.",
+      rule: "Each gym has a level cap. On reaching it, a Pokémon gains no more experience and can't go up a level, even with a Rare Candy, until you win the badge.",
       leader: "Each cap is the highest level of that gym's leader.",
       after: (gyms: number) => `After gym ${gyms} there is no cap.`,
       lost: "The experience that goes past the cap is lost: it isn't kept for after the badge. That holds for battles, catches and the Day Care.",
-      candies: "The game never lets you use more Rare Candies than the levels you have left to the cap.",
+      candies: "Below the cap, the game never lets you use more Rare Candies than the levels you have left to the cap.",
+      evolves: "At the cap, a Rare Candy evolves a Pokémon that can already evolve without a stone or any other item used on it, and its level doesn't go up. The candy is used up, even if you stop the evolution. On any other Pokémon at the cap it does nothing and isn't used up.",
       trainers: "Trainers have no cap: they keep their levels.",
       moves: "In the league and the cup, each Pokémon may use the moves it already knows, the TMs in your bag and the moves it learns by level up to the cap of your next gym. With all 12 badges, those of any level.",
       anyMoves: "In league and cup teams, a Pokémon may use any move it learns by level, besides those it knows and the TMs in your bag.",
       gym: (n: number) => `Gym ${n}`,
       example: (badges: number, cap: number, next: number) =>
-        `With ${badges} badges your cap is ${cap}. A Pokémon at level ${cap} stays there however much it fights, and a Rare Candy has no effect and isn't used up. When you win the next badge, the cap goes up to ${next}.`,
+        `With ${badges} badges your cap is ${cap}. A Pokémon at level ${cap} stays there however much it fights. If it can already evolve, a Rare Candy evolves it and it stays at level ${cap}; if not, the candy has no effect and isn't used up. When you win the next badge, the cap goes up to ${next}.`,
     },
     shinies: {
       base: (odds: string) => `A wild Pokémon, a gift or the starter is shiny 1 in ${odds} times.`,
@@ -448,17 +449,18 @@ export const t = messages({
       toPc: "Al PC",
     },
     levels: {
-      rule: "Cada gimnasio tiene un nivel máximo. Al llegar a él, un Pokémon no gana más experiencia ni admite Caramelos Raros hasta que consigas la medalla.",
+      rule: "Cada gimnasio tiene un nivel máximo. Al llegar a él, un Pokémon no gana más experiencia ni sube de nivel, ni siquiera con un Caramelo Raro, hasta que consigas la medalla.",
       leader: "Cada límite es el nivel más alto del líder de ese gimnasio.",
       after: (gyms: number) => `Tras el gimnasio ${gyms} no hay límite.`,
       lost: "La experiencia que pasa del límite se pierde: no se guarda para después de la medalla. Vale para los combates, las capturas y la Guardería.",
-      candies: "El juego nunca te deja usar más Caramelos Raros que los niveles que te faltan hasta el límite.",
+      candies: "Por debajo del límite, el juego nunca te deja usar más Caramelos Raros que los niveles que te faltan hasta el límite.",
+      evolves: "En el límite, un Caramelo Raro hace evolucionar al Pokémon que ya pueda hacerlo sin usarle una piedra ni otro objeto, y su nivel no sube. El caramelo se gasta aunque canceles la evolución. A cualquier otro Pokémon en el límite no le hace efecto y no se gasta.",
       trainers: "Los entrenadores no tienen límite: conservan sus niveles.",
       moves: "En la liga y en la copa, cada Pokémon puede usar los movimientos que ya sabe, las MT de tu mochila y los que aprende por nivel hasta el límite de tu próximo gimnasio. Si tienes las 12 medallas, los de cualquier nivel.",
       anyMoves: "En los equipos de la liga y de la copa, un Pokémon puede usar cualquier movimiento que aprenda por nivel, además de los que ya sabe y las MT de tu mochila.",
       gym: (n: number) => `Gimnasio ${n}`,
       example: (badges: number, cap: number, next: number) =>
-        `Con ${badges} medallas tu límite es ${cap}. Un Pokémon a nivel ${cap} se queda ahí por mucho que pelee, y un Caramelo Raro no le hace efecto ni se gasta. Al ganar la siguiente medalla, el límite sube a ${next}.`,
+        `Con ${badges} medallas tu límite es ${cap}. Un Pokémon a nivel ${cap} se queda ahí por mucho que pelee. Si ya puede evolucionar, un Caramelo Raro lo hace evolucionar y sigue a nivel ${cap}; si no, no le hace efecto ni se gasta. Al ganar la siguiente medalla, el límite sube a ${next}.`,
     },
     shinies: {
       base: (odds: string) => `Un Pokémon salvaje, de regalo o inicial es shiny 1 de cada ${odds} veces.`,
