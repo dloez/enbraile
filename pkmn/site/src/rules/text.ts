@@ -201,7 +201,8 @@ export const t = messages({
       sourcesSold: "Mega Stones are found on the map, won as a reward or bought in shops.",
       league: "At El Arma Definitiva, the place where the game ends, Floette sells you one Mega Stone before the final battles: the one you want, only once, at its price.",
       rolled: "The stones on the map are random and different in each game, and none comes up twice. The ones a character gives you are always the same.",
-      recent: "They are for species up to generation 7, but the Mega may be more recent: Feraligatr's, for example, can come up.",
+      recent: "Any official Mega Stone in the game can come up, whatever generation the Mega is from, as long as its Pokémon is one you can get in this series, so up to generation 7.",
+      exampleRecent: "You pick up a stone and it is Feraligatr's. Its Mega came out after generation 7, but Feraligatr is from generation 2, so its stone can come up.",
       example: "You go where a guide says the Lucarionite is. There will be a Mega Stone there, but almost certainly a different one.",
     },
     shops: {
@@ -531,7 +532,8 @@ export const t = messages({
       sourcesSold: "Las megapiedras se encuentran por el mapa, se ganan como premio o se compran en tiendas.",
       league: "En El Arma Definitiva, el lugar donde termina el juego, Floette te vende una megapiedra antes de los combates finales: la que quieras, una sola vez y pagando su precio.",
       rolled: "Las piedras del mapa son aleatorias y distintas en cada partida, y ninguna sale dos veces. Las que te da un personaje son siempre las mismas.",
-      recent: "Son de especies hasta la generación 7, pero la megaevolución puede ser más reciente: puede salir, por ejemplo, la de Feraligatr.",
+      recent: "Puede salir cualquier megapiedra oficial que tenga el juego, sea de la generación que sea la megaevolución, siempre que su Pokémon sea de los que puedes conseguir en esta serie, es decir, hasta la generación 7.",
+      exampleRecent: "Recoges una piedra y es la de Feraligatr. Su megaevolución salió después de la generación 7, pero Feraligatr es de la segunda, así que su piedra puede salir.",
       example: "Vas a donde una guía dice que está la Lucarita. Allí habrá una megapiedra, pero casi seguro que será otra.",
     },
     shops: {

@@ -462,6 +462,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         examples={
           <>
             {settings.rollPlacedStones && <Example>{t.megas.example}</Example>}
+            {settings.rollPlacedStones && <Example>{t.megas.exampleRecent}</Example>}
           </>
         }
       >
