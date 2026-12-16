@@ -29,6 +29,8 @@ export class ApiError extends Error {
   }
 }
 
+export const GATE_EVENT = "series-gate";
+
 export function apiUrl(path: string): string {
   return `/api${path}`;
 }
@@ -68,6 +70,7 @@ export async function api<T extends z.ZodType>(path: string, schema: T, init?: {
     }));
   const json: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
+    if (typeof json === "object" && json !== null && "gate" in json) dispatchEvent(new Event(GATE_EVENT));
     const message = typeof json === "object" && json !== null && "error" in json ? String(json.error) : response.statusText;
     throw new ApiError(message || t.failed(response.status), response.status, Number(response.headers.get("retry-after")));
   }

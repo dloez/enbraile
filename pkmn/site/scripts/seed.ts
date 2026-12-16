@@ -14,13 +14,14 @@ import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { refreshItemMaps } from "../api/_lib/map-items.js";
 import { openCup, startCup } from "../api/_lib/cup.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { cup, examQuestion, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
 import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
 import { seriesPool } from "../api/_lib/series-pool.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
 import type { MilestoneMark } from "../shared/series.js";
+import type { ExamQuestionInput } from "../shared/exam.js";
 import { DEFAULT_SETTINGS, settingsFileOf } from "../shared/series-settings.js";
 import { RELEASE_MANIFEST, type ReleaseManifest } from "../shared/games.js";
 import { extrasPrefix } from "../api/_lib/player-keys.js";
@@ -105,6 +106,40 @@ const hiddenSeries = {
     ["Epílogo", "none"],
   ] satisfies [string, MilestoneMark][],
   event: { kind: "capture", data: { species: "Pikachu", nickname: "Prueba", level: 5, map: "Ruta 1", pc: null } } satisfies SeriesEventOf,
+};
+
+const examSeries = {
+  number: 5,
+  name: "Exam test",
+  players: ["Red"],
+  milestones: [
+    ["Gym 1", "none"],
+    ["El Arma Definitiva", "league"],
+    ["Epílogo", "none"],
+  ] satisfies [string, MilestoneMark][],
+  rules: "## Fair play\n\n- **No reloading** to undo what happened. See [the league](#the-league).\n\n## The league\n\n- Open teams: both see each other's team before the battle.",
+  rulesEs: "## Juego limpio\n\n- **No se recarga** para deshacer lo que ha pasado. Mira [la liga](#la-liga).\n\n## La liga\n\n- Equipos abiertos: cada uno ve el equipo del otro antes del combate.",
+  questions: [
+    {
+      question: { en: "A Pokémon of yours faints. What happens to it?", es: "Se debilita un Pokémon tuyo. ¿Qué pasa con él?" },
+      answers: [
+        { text: { en: "It is dead for the rest of the run", es: "Está muerto el resto de la partida" }, right: true },
+        { text: { en: "It comes back at the Pokémon Center", es: "Vuelve en el Centro Pokémon" }, right: false },
+        { text: { en: "It comes back after the next gym", es: "Vuelve tras el siguiente gimnasio" }, right: false },
+      ],
+      why: { en: "Nothing a player does brings a fainted Pokémon back.", es: "Nada de lo que haga un jugador devuelve a un Pokémon debilitado." },
+      section: { en: "rule-nuzlocke", es: "rule-nuzlocke" },
+    },
+    {
+      question: { en: "May you reload to undo a death?", es: "¿Puedes recargar para deshacer una muerte?" },
+      answers: [
+        { text: { en: "Yes, once per gym", es: "Sí, una vez por gimnasio" }, right: false },
+        { text: { en: "No, never", es: "No, nunca" }, right: true },
+      ],
+      why: { en: "What happened stays, reload or not.", es: "Lo que ha pasado se queda, recargues o no." },
+      section: { en: "fair-play", es: "juego-limpio" },
+    },
+  ] satisfies ExamQuestionInput[],
 };
 
 const seedState: SyncState = {
@@ -1037,6 +1072,39 @@ async function seedTheFeed(): Promise<string | null> {
   return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, and the credits among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive applied, queued by ${admin.name}`;
 }
 
+async function seedTheExamSeries(): Promise<string | null> {
+  const [existing] = await db.select({ id: series.id }).from(series).where(eq(series.number, examSeries.number));
+  if (existing) return null;
+  const [zGame] = await db.select({ id: game.id }).from(game).where(eq(game.name, seedZGame.name));
+  const players = rowsOf(examSeries.players);
+  if (!zGame || players.length !== examSeries.players.length) throw new Error(`${seedZGame.name} or ${examSeries.players.join(", ")} is missing`);
+  const id = crypto.randomUUID();
+  write((tx) => {
+    tx.insert(series).values({
+      id,
+      number: examSeries.number,
+      name: examSeries.name,
+      gameId: zGame.id,
+      scene: "route",
+      showdown: seedDoubles,
+      ingestion: "automatic",
+      rules: examSeries.rules,
+      rulesEs: examSeries.rulesEs,
+      state: "running",
+      hidden: true,
+      examGate: true,
+      startedAt: new Date(),
+    }).run();
+    tx.insert(seriesPlayer).values(players.map((p) => ({ seriesId: id, userId: p.id }))).run();
+    tx.insert(milestone).values(examSeries.milestones.map(([name, mark], position) => ({ id: crypto.randomUUID(), seriesId: id, position, name, mark }))).run();
+    tx.insert(seriesSettings).values({ seriesId: id, version: 1, settings: DEFAULT_SETTINGS, changedBy: null }).run();
+    tx.insert(examQuestion)
+      .values(examSeries.questions.map(({ answers, ...question }) => ({ id: crypto.randomUUID(), seriesId: id, ...question, answers: answers.map((answer) => ({ id: crypto.randomUUID(), ...answer })) })))
+      .run();
+  });
+  return `${examSeries.name} (series ${examSeries.number}) running hidden with the rules exam on, ${examSeries.questions.length} questions and ${examSeries.players.join(" and ")}, who has not passed it`;
+}
+
 async function main() {
   requireLocal("seed");
 
@@ -1062,8 +1130,9 @@ async function main() {
   const seededWrapped = await seedTheWrapped();
   const seededFeed = await seedTheFeed();
   const seededHidden = await seedTheHiddenSeries();
+  const seededExam = await seedTheExamSeries();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededSettings ? `, holding ${seededSettings}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}${seededExam ? `; and ${seededExam}` : ""}`,
   );
 }
 

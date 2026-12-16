@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { messages, type Messages } from "./i18n.js";
 
-type ChecklistText = { rules: string; game: string; milestone: string; finished: (series: string) => string };
+type ChecklistText = { exam: string; rules: string; game: string; milestone: string; finished: (series: string) => string };
 import { exportReport } from "./snapshot.js";
 import { GYMS, heldSettings } from "./series-settings.js";
 import { gameItem } from "./items.js";
@@ -16,8 +16,8 @@ export const SCENE_NAMES: Record<Scene, string> = messages({
 });
 
 export const CHECKLIST_TEXT: Messages<ChecklistText> = {
-  en: { rules: "Rules written", game: "A game with its file", milestone: "At least one milestone", finished: (series: string) => `${series} finished` },
-  es: { rules: "Reglas escritas", game: "Un juego con su archivo", milestone: "Al menos un hito", finished: (series: string) => `${series} terminada` },
+  en: { exam: "At least one exam question", rules: "Rules written", game: "A game with its file", milestone: "At least one milestone", finished: (series: string) => `${series} finished` },
+  es: { exam: "Al menos una pregunta del examen", rules: "Reglas escritas", game: "Un juego con su archivo", milestone: "Al menos un hito", finished: (series: string) => `${series} terminada` },
 };
 
 const checklistText = messages(CHECKLIST_TEXT);
@@ -78,6 +78,7 @@ export const seriesInput = z.object({
   rules: z.string().max(100_000),
   rulesEs: z.string().max(100_000),
   hidden: z.boolean(),
+  examGate: z.boolean(),
   playerIds: z.array(z.string().min(1)).max(100),
   milestones: z.array(milestoneInput).max(30),
 });
@@ -110,6 +111,8 @@ export const adminSeries = z.object({
   rulesEs: z.string(),
   state: seriesState,
   hidden: z.boolean(),
+  examGate: z.boolean(),
+  examQuestions: z.number().int(),
   playerIds: z.array(z.string()),
   milestones: z.array(milestone),
   snapshots: z.number().int(),
@@ -197,6 +200,8 @@ export function startChecklist(
     gameHasFile: boolean;
     milestones: number;
     hidden: boolean;
+    examGate: boolean;
+    examQuestions: number;
     otherRunning: string | null;
   },
   text: ChecklistText = checklistText,
@@ -206,6 +211,7 @@ export function startChecklist(
     { label: text.game, done: draft.gameHasFile },
     { label: text.milestone, done: draft.milestones >= 1 },
   ];
+  if (draft.examGate) items.push({ label: text.exam, done: draft.examQuestions >= 1 });
   if (draft.otherRunning && !draft.hidden) items.push({ label: text.finished(draft.otherRunning), done: false });
   return items;
 }

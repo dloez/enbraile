@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { isStrong, LEAGUE_LEVEL, type LivingMon, lockNeeds, type StrongLimit } from "../../shared/league.js";
 import type { Snapshot } from "../../shared/snapshot.js";
@@ -30,12 +30,13 @@ import {
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightPocketsOf } from "../../shared/items.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
+import { examRefusal } from "./access.js";
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
-import { hiddenPairs, leagueTeam, mainRunning, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { examsOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, savesSeenBy, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
 import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
@@ -492,6 +493,17 @@ async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<b
   return rows.length === ids.length && rows.every((row) => seen(row.seriesId, row.owner, row.milestoneId));
 }
 
+teams.use("/:id/*", async (c, next) => {
+  const reader = await viewer(c.req.raw);
+  const owed = reader ? await examsOwed(reader) : [];
+  if (reader && owed.length > 0) {
+    const mine = and(eq(team.id, c.req.param("id")), eq(team.ownerId, reader.id));
+    const [held] = await db.select({ id: team.id }).from(team).where(and(mine, not(notInSeries(owed.map((one) => one.id)))));
+    if (held) return examRefusal(c);
+  }
+  await next();
+});
+
 teams.get("/snapshots", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
@@ -648,6 +660,7 @@ teams.get("/waiting", async (c) => {
     .where(
       and(
         isNull(leagueMatch.gamesA),
+        seriesShown(reader),
         or(eq(leagueMatch.playerA, reader.id), eq(leagueMatch.playerB, reader.id)),
         sql`not exists (select 1 from ${team} where ${team.matchId} = ${leagueMatch.id} and ${team.ownerId} = ${reader.id})`,
       ),
@@ -671,7 +684,7 @@ teams.get("/to-build", async (c) => {
   const rows = await db
     .select({ id: team.id })
     .from(team)
-    .where(and(eq(team.ownerId, reader.id), isNull(team.lockedAt), leagueTeam()));
+    .where(and(eq(team.ownerId, reader.id), isNull(team.lockedAt), leagueTeam(), await teamsSeenBy(reader)));
   const leagues = await leaguesOf(rows.map((row) => row.id), reader);
   const count = rows.filter((row) => teamState(teamKind({ league: leagues.get(row.id) ?? null }), false) === "todo").length;
   return c.json({ count });

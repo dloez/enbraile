@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { apiFetch, forgetEarly, takeEarly } from "@/lib/api";
+import { apiFetch, forgetEarly, GATE_EVENT, takeEarly } from "@/lib/api";
 
-export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean };
+export type SessionUser = { id: string; name: string; image: string | null; admin: boolean; allowed: boolean; exams: number[] };
 
 type Session = { user: SessionUser } | null;
 
@@ -37,10 +37,13 @@ function subscribe(listener: () => void) {
   if (listeners.size === 1) {
     if (state.isPending) void load();
     addEventListener("focus", refresh);
+    addEventListener(GATE_EVENT, refresh);
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) removeEventListener("focus", refresh);
+    if (listeners.size > 0) return;
+    removeEventListener("focus", refresh);
+    removeEventListener(GATE_EVENT, refresh);
   };
 }
 
@@ -65,6 +68,7 @@ export const authClient = {
   useSession(): State {
     return useSyncExternalStore(subscribe, () => state);
   },
+  refresh: load,
   signIn: {
     async username(credentials: { username: string; password: string }): Promise<Failure> {
       const response = await post("/sign-in/username", credentials);

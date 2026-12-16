@@ -8,12 +8,12 @@ import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { CARD_IDS, Enforced } from "@/rules/enforced";
+import { Enforced } from "@/rules/enforced";
 import { GameInfo } from "@/rules/game-info";
 import { RulesSearch } from "@/rules/search";
 import { t } from "@/rules/text";
 import { lang, messages } from "../../shared/i18n";
-import { type SeriesRulesPage as Page, seriesRulesPage } from "../../shared/series-rules";
+import { CARD_IDS, rulesIn, type SeriesRulesPage as Page, seriesRulesPage } from "../../shared/series-rules";
 
 const plain = messages({ en: { rules: "Rules" }, es: { rules: "Reglas" } });
 
@@ -46,7 +46,7 @@ export function SeriesRulesPage() {
   }
   if (!page) return <SeriesRulesFrame />;
 
-  const rules = lang === "es" ? page.rulesEs || page.rules : page.rules || page.rulesEs;
+  const rules = rulesIn(lang, page);
   const rulesTitle = page.settings ? t.sections.yours : plain.rules;
   return (
     <>

@@ -182,6 +182,22 @@ Found by series 2's work queue (2026-12-14). `check_move_relic_song` (`pkmn/game
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`
 
+### pkmn/site: drop `followSeries` from the stored default of a series' Showdown format
+
+Found by series 2's work queue (2026-12-16). `series.showdown`'s SQL default, set by `drizzle/0026_series-showdown.sql`, still holds `followSeries: true`, which `DEFAULT_SHOWDOWN` (`pkmn/site/shared/showdown.ts`) no longer has and `0027_showdown-mega-own.sql` removed from the rows alone. So every `npm run db:generate` proposes rebuilding the whole `series` table, and when a column is added to `series` in the same change the generated copy reads that column from the old table, where it does not exist (trimmed by hand from `0033_rules-exam.sql`).
+
+**Do:**
+- [ ] Write the migration that gives the column its current default, read for what rebuilding `series` does to its child rows, its checks and its one-running index, and take the key off any row made since 0027.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; the migration applied to a copy of a seeded file keeps every series, player, milestone, save and snapshot row; `npm run db:generate` then finds nothing to change.
+- Human-run: none.
+- Reuse: none.
+- Neighbors: every table that points at `series`.
+- Forbidden: a row lost to a cascade while the table is rebuilt.
+
+**Touches:** `pkmn/site/drizzle/`
+
 ## Ideas
 
 ### pkmn/site: enforce a series' rules in team building

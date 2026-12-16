@@ -4,7 +4,7 @@ import { type CupMatch, cupRunning, leagueSeen, pairsHidden, type SavedCup, type
 import { type AdminSeries, CHECKLIST_TEXT, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
-import { cup, cupEntrant, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
@@ -18,7 +18,7 @@ export { seriesColumns };
 
 export type Viewer = { id: string; admin?: boolean | null };
 
-export function seriesShown(reader: Viewer | undefined): SQL {
+export function seriesListed(reader: Viewer | undefined): SQL {
   if (reader?.admin) return ne(series.state, "draft");
   const own = reader
     ? exists(
@@ -29,6 +29,28 @@ export function seriesShown(reader: Viewer | undefined): SQL {
       )
     : undefined;
   return and(ne(series.state, "draft"), own ? or(eq(series.hidden, false), own) : eq(series.hidden, false))!;
+}
+
+function examOwed(reader: Viewer): SQL {
+  return and(
+    eq(series.examGate, true),
+    ne(series.state, "draft"),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(seriesPlayer)
+        .where(and(eq(seriesPlayer.seriesId, series.id), eq(seriesPlayer.userId, reader.id), isNull(seriesPlayer.examPassedAt))),
+    ),
+  )!;
+}
+
+export function seriesShown(reader: Viewer | undefined): SQL {
+  return reader && !reader.admin ? and(seriesListed(reader), not(examOwed(reader)))! : seriesListed(reader);
+}
+
+export async function examsOwed(reader: Viewer): Promise<{ id: string; number: number }[]> {
+  if (reader.admin) return [];
+  return db.select({ id: series.id, number: series.number }).from(series).where(examOwed(reader)).orderBy(asc(series.number));
 }
 
 export const mainRunning = (): SQL => and(eq(series.state, "running"), eq(series.hidden, false))!;
@@ -118,7 +140,7 @@ export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
   return away.length ? and(shown, notInSeries(away)) : shown;
 }
 
-function notInSeries(away: string[]): SQL {
+export function notInSeries(away: string[]): SQL {
   const one = { one: sql`1` };
   return and(
     notExists(
@@ -301,15 +323,19 @@ export async function viewer(request: Request) {
   return (await readerOf(request)) ?? undefined;
 }
 
-export async function findShown(param: string, reader: Viewer): Promise<SeriesRow | undefined> {
+async function findWhere(param: string, reader: Viewer, shown: SQL): Promise<SeriesRow | undefined> {
   const number = Number(param);
   if (!Number.isInteger(number)) return undefined;
   const [row] = await db
     .select(seriesColumns)
     .from(series)
-    .where(and(eq(series.number, number), reader.admin ? undefined : seriesShown(reader)));
+    .where(and(eq(series.number, number), reader.admin ? undefined : shown));
   return row;
 }
+
+export const findShown = (param: string, reader: Viewer) => findWhere(param, reader, seriesShown(reader));
+
+export const findListed = (param: string, reader: Viewer) => findWhere(param, reader, seriesListed(reader));
 
 export async function findRules(param: string, reader: Viewer): Promise<FullSeriesRow | undefined> {
   const number = Number(param);
@@ -322,10 +348,10 @@ export async function findRules(param: string, reader: Viewer): Promise<FullSeri
   return row;
 }
 
-export async function seesSeries(reader: Viewer, row: Pick<SeriesRow, "id" | "state" | "hidden">): Promise<boolean> {
+export async function seesSeries(reader: Viewer, row: Pick<SeriesRow, "id">): Promise<boolean> {
   if (reader.admin) return true;
-  if (row.state === "draft") return false;
-  return !row.hidden || (await plays(row.id, reader.id));
+  const [seen] = await db.select({ id: series.id }).from(series).where(and(eq(series.id, row.id), seriesShown(reader)));
+  return seen !== undefined;
 }
 
 export function mayUpload(reader: Viewer, row: SeriesRow, playerId: string): boolean {
@@ -467,6 +493,8 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
   const milestones = listedMilestones(db, row.id);
   const chosen = await gameOf(row);
   const running = await otherRunning(row);
+  const [exam] = await db.select({ questions: count() }).from(examQuestion).where(eq(examQuestion.seriesId, row.id));
+  const examQuestions = exam?.questions ?? 0;
   const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(save.seriesId, row.id));
   return {
     id: row.id,
@@ -482,12 +510,14 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     rulesEs: row.rulesEs,
     state: row.state,
     hidden: row.hidden,
+    examGate: row.examGate,
+    examQuestions,
     playerIds: players.map((p) => p.id),
     milestones,
     snapshots: taken?.snapshots ?? 0,
     checklist:
       row.state === "draft"
-        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, hidden: row.hidden, otherRunning: running }, text)
+        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, hidden: row.hidden, examGate: row.examGate, examQuestions, otherRunning: running }, text)
         : [],
     otherRunning: running,
     startedAt: row.startedAt?.toISOString() ?? null,

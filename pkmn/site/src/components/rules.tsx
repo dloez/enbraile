@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { readPage } from "@/components/page";
-import { hasId, headingIds, headingsOf } from "@/lib/headings";
 import { cn } from "@/lib/utils";
+import { hasId, headingIds, type Section, sectionsOf } from "../../shared/headings";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
@@ -17,12 +17,6 @@ interface MdNode {
   value?: string;
   children?: MdNode[];
   data?: { hProperties?: Record<string, string> };
-}
-
-interface Entry {
-  id: string;
-  text: string;
-  depth: number;
 }
 
 const SOURCE = "https://github.com/dloez/enbraile/blob/main/docs/pkmn/series/1/reference/rules.md";
@@ -50,11 +44,13 @@ function markHeadings() {
   };
 }
 
-function contents(rules: string): Entry[] {
-  const next = headingIds();
-  return headingsOf(rules)
-    .filter(({ depth }) => hasId(depth))
-    .map(({ text, depth }) => ({ id: next(text), text, depth }));
+function RuleLink({ children, href }: { children?: ReactNode; href?: string }) {
+  const link = target(href);
+  return (
+    <a href={link.href} target={link.away ? "_blank" : undefined} rel={link.away ? "noreferrer" : undefined} className="text-primary underline underline-offset-2">
+      {children}
+    </a>
+  );
 }
 
 const RULES: Components = {
@@ -66,19 +62,7 @@ const RULES: Components = {
   ul: ({ children }) => <ul className="m-0 mb-3 list-disc pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="m-0 mb-3 list-decimal pl-5">{children}</ol>,
   li: ({ children }) => <li className="mb-1.5">{children}</li>,
-  a: ({ children, href }) => {
-    const link = target(href);
-    return (
-      <a
-        href={link.href}
-        target={link.away ? "_blank" : undefined}
-        rel={link.away ? "noreferrer" : undefined}
-        className="text-primary underline underline-offset-2"
-      >
-        {children}
-      </a>
-    );
-  },
+  a: RuleLink,
   strong: ({ children }) => <strong className="font-extrabold text-white">{children}</strong>,
   code: ({ children }) => <code className="rounded-sm bg-muted px-1 text-base">{children}</code>,
   blockquote: ({ children }) => <blockquote className="m-0 mb-3 border-l-3 border-cell-hi pl-3.5 text-subtle">{children}</blockquote>,
@@ -92,7 +76,20 @@ const RULES: Components = {
   hr: () => <hr className="my-4 border-t-3 border-cell" />,
 };
 
-function Index({ entries, active, className }: { entries: Entry[]; active: string | null; className?: string }) {
+const ANCHORLESS: Components = {
+  ...RULES,
+  a: ({ children, href }) => (target(href).away ? <RuleLink href={href}>{children}</RuleLink> : <>{children}</>),
+};
+
+export function RuleText({ text }: { text: string }) {
+  return (
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml components={ANCHORLESS}>
+      {text}
+    </Markdown>
+  );
+}
+
+function Index({ entries, active, className }: { entries: Section[]; active: string | null; className?: string }) {
   return (
     <ol className={cn("m-0 flex list-none flex-col gap-0.5 p-0", className)}>
       {entries.map((entry) => (
@@ -115,7 +112,7 @@ function Index({ entries, active, className }: { entries: Entry[]; active: strin
 }
 
 export function Rules({ rules, title, note, id }: { rules: string; title: string; note?: string; id: string }) {
-  const entries = useMemo(() => contents(rules), [rules]);
+  const entries = useMemo(() => sectionsOf(rules), [rules]);
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
     const targets = entries.map((entry) => document.getElementById(entry.id)).filter((el): el is HTMLElement => el !== null);

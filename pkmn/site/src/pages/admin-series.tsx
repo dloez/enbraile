@@ -13,6 +13,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
+import { ExamEditor } from "@/series/exam-editor";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
 import { type Rulebook, rulebookOf } from "@/series/rulebook";
@@ -66,6 +67,12 @@ const t = messages({
       everyone: "Every player sees it once it starts.",
       hidden: "Only admins and its players see it, beside the running series; fixed once started, deletable in any state.",
     },
+    exam: "Rules exam",
+    examOptions: { off: "Off", on: "On" },
+    examNotes: {
+      off: "Players enter the series with no exam.",
+      on: "Players see nothing of the series but the exam until they pass it; admins skip it. Fixed once started.",
+    },
     players: "Players",
     gamesOf: "Each player's game, its state, settings and flags:",
     deathsOf: "Deaths, to mark one as not counting:",
@@ -82,7 +89,7 @@ const t = messages({
     checklist: "Checklist",
     done: "Done",
     missing: "Missing",
-    runningNote: "Players, milestones, settings and rules can still change. The game, scene, Showdown format and who sees it stay as they started.",
+    runningNote: "Players, milestones, settings and rules can still change. The game, scene, Showdown format, rules exam and who sees it stay as they started.",
     finishedNote: "Only the rules and the settings can still change.",
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
@@ -153,6 +160,12 @@ const t = messages({
       everyone: "Todos los jugadores la ven en cuanto empieza.",
       hidden: "Solo la ven los admins y sus jugadores, junto a la serie en curso; fija una vez empezada, se borra en cualquier estado.",
     },
+    exam: "Examen de reglas",
+    examOptions: { off: "No", on: "Sí" },
+    examNotes: {
+      off: "Los jugadores entran en la serie sin examen.",
+      on: "Los jugadores no ven nada de la serie salvo el examen hasta que lo aprueban; los admins se lo saltan. Fijo una vez empezada.",
+    },
     players: "Jugadores",
     gamesOf: "La partida de cada jugador, su estado, ajustes y avisos:",
     deathsOf: "Muertes, para marcar una como que no cuenta:",
@@ -169,7 +182,7 @@ const t = messages({
     checklist: "Lista de comprobación",
     done: "Hecho",
     missing: "Falta",
-    runningNote: "Los jugadores, los hitos, los ajustes y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown y quién la ve se quedan como empezaron.",
+    runningNote: "Los jugadores, los hitos, los ajustes y las reglas aún pueden cambiar. El juego, la escena, el formato de Showdown, el examen de reglas y quién la ve se quedan como empezaron.",
     finishedNote: "Solo las reglas y los ajustes pueden cambiar aún.",
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
@@ -225,6 +238,8 @@ const INGESTION_NOTES: Record<SeriesInput["ingestion"], string> = t.ingestionNot
 
 const SEEN_BY = ["everyone", "hidden"] as const;
 
+const EXAM_GATE = ["off", "on"] as const;
+
 const THUMB_SIZE: Record<Scene, [number, number]> = { night: [160, 40], route: [160, 55] };
 
 const sectionClass = "flex min-w-0 flex-col gap-3.5 rounded-2xl border-3 bg-card p-4 sm:px-6 sm:pt-5 sm:pb-6";
@@ -255,6 +270,7 @@ function draftOf(series: AdminSeries): Draft {
     rules: series.rules,
     rulesEs: series.rulesEs,
     hidden: series.hidden,
+    examGate: series.examGate,
     playerIds: series.playerIds,
     milestones: series.milestones,
   };
@@ -351,7 +367,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
     setSettingsDraftState(action);
   };
   const chosen = games.find((g) => g.id === draft.gameId);
-  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, otherRunning: series.otherRunning });
+  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, examGate: draft.examGate, examQuestions: series.examQuestions, otherRunning: series.otherRunning });
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
   const synced = series.ingestion === "automatic";
   const liveGames = running && synced;
@@ -384,6 +400,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
       if (differs("ingestion")) details.push({ label: t.arrive, was: INGESTION_NAMES[before.ingestion], now: INGESTION_NAMES[draft.ingestion], note: fixed });
       if (differs("siteSpends")) details.push({ label: t.spends, was: t.spendModes[spendMode(before)], now: t.spendModes[spendMode(draft)], note: fixed });
       if (differs("hidden")) details.push({ label: t.seenBy, was: t.seenByOptions[before.hidden ? "hidden" : "everyone"], now: t.seenByOptions[draft.hidden ? "hidden" : "everyone"], note: fixed });
+      if (differs("examGate")) details.push({ label: t.exam, was: t.examOptions[before.examGate ? "on" : "off"], now: t.examOptions[draft.examGate ? "on" : "off"], note: fixed });
       if (details.length) out.push({ title: t.series, blocks: blocksOf(details) });
     }
     if (!finished && differs("playerIds")) {
@@ -588,6 +605,18 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
                   className="self-stretch sm:self-start"
                 />
                 <span className="text-[0.8125rem] text-muted-foreground">{t.seenByNotes[draft.hidden ? "hidden" : "everyone"]}</span>
+                <span id="exam-gate-label" className="mt-2 font-heading text-xl text-muted-foreground">
+                  {t.exam}
+                </span>
+                <Segmented
+                  labelledBy="exam-gate-label"
+                  size="lg"
+                  options={EXAM_GATE.map((gate) => ({ value: gate, label: t.examOptions[gate], disabled: !editable && (gate === "on") !== draft.examGate }))}
+                  value={draft.examGate ? "on" : "off"}
+                  onChange={(gate) => editable && change({ examGate: gate === "on" })}
+                  className="self-stretch sm:self-start"
+                />
+                <span className="text-[0.8125rem] text-muted-foreground">{t.examNotes[draft.examGate ? "on" : "off"]}</span>
               </div>
               <div className="flex flex-col gap-1.5">
                 <span id="scene-label" className="font-heading text-xl text-muted-foreground">
@@ -738,6 +767,16 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
           {synced && <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />}
 
           <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} saved={series} rulebook={rulebookOf(series.number)} others={others} onChange={change} />
+
+          {draft.examGate && (
+            <ExamEditor
+              series={series}
+              settingsVersion={held.held?.version ?? null}
+              onQuestions={(examQuestions) => setSeries((now) => ({ ...now, examQuestions }))}
+              sectionClass={sectionClass}
+              headingClass={headingClass}
+            />
+          )}
         </div>
 
         <aside aria-label={t.saveAndStart} className="flex flex-col gap-4 max-lg:order-first lg:sticky lg:top-6 lg:w-90 lg:flex-none">

@@ -146,6 +146,7 @@ adminSeries.put("/:id", async (c) => {
           rules: input.rules,
           rulesEs: input.rulesEs,
           hidden: input.hidden,
+          examGate: input.examGate,
         })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
         .returning()

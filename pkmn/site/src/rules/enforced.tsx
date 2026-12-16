@@ -1,5 +1,5 @@
 import { Minus, Plus, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { spriteOfName } from "@/analysis/sprite";
 import { iconButtonClass } from "@/components/controls";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { t } from "@/rules/text";
 import { oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
+import type { CardId } from "../../shared/series-rules";
 import { FIRST_BLOCK_FIGHTS, fightTotals, followsLeaders, GYMS, LEADER_LEVELS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
@@ -17,11 +18,11 @@ const odds = (raw: number) => {
   return n === null ? "∞" : figure(n);
 };
 
-export const CARD_IDS = ["run", "nuzlocke", "captures", "random", "moves", "nests", "evolutions", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "saving", "rounds", "credits", "points"] as const;
-
-type CardId = (typeof CARD_IDS)[number];
+export const OnlyCard = createContext<CardId | null>(null);
 
 function Card({ id, children, examples }: { id: CardId; children: ReactNode; examples?: ReactNode }) {
+  const only = useContext(OnlyCard);
+  if (only !== null && only !== id) return null;
   return (
     <section id={`rule-${id}`} aria-labelledby={`rule-${id}-title`} className="flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5">
       <h3 id={`rule-${id}-title`} className="m-0 font-heading text-3xl font-normal text-primary">

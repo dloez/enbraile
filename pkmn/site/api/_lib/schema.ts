@@ -13,6 +13,7 @@ import { INGESTION_MODES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../s
 import { DEFAULT_SHOWDOWN, type SeriesShowdown } from "../../shared/showdown.js";
 import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
+import type { ExamAnswer, Said } from "../../shared/exam.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
 import { type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
 
@@ -110,6 +111,7 @@ export const series = sqliteTable(
     rulesEs: text("rules_es").notNull().default(""),
     state: text("state", { enum: SERIES_STATES }).notNull().default("draft"),
     hidden: flag("hidden").notNull().default(false),
+    examGate: flag("exam_gate").notNull().default(false),
     startedAt: stamp("started_at"),
     finishedAt: stamp("finished_at"),
     createdAt: stamp("created_at").notNull().default(now),
@@ -145,8 +147,25 @@ export const seriesPlayer = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    examPassedAt: stamp("exam_passed_at"),
   },
   (table) => [primaryKey({ columns: [table.seriesId, table.userId] }), index("series_player_user_id_idx").on(table.userId)],
+);
+
+export const examQuestion = sqliteTable(
+  "exam_question",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id")
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
+    question: json<Said>("question").notNull(),
+    answers: json<ExamAnswer[]>("answers").notNull(),
+    why: json<Said>("why").notNull(),
+    section: json<Said>("section").notNull(),
+    createdAt: stamp("created_at").notNull().default(now),
+  },
+  (table) => [index("exam_question_series_id_idx").on(table.seriesId)],
 );
 
 export const playerKey = sqliteTable(

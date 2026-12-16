@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { newSetInput, type SavedSet, setInput, setsIn, type SetTeam } from "../../shared/set.js";
 import { body } from "./body.js";
 import { db, folded } from "./db.js";
 import { pokemonSet, series, team } from "./schema.js";
-import { seriesShown, viewer } from "./series-data.js";
+import { examsOwed, seriesShown, viewer } from "./series-data.js";
 import { says } from "./i18n.js";
 import { ownTags } from "./tags.js";
 
@@ -41,11 +41,12 @@ sets.get("/", async (c) => {
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const species = c.req.query("species");
   const number = Number(c.req.query("series"));
+  const owed = await examsOwed(reader);
   const rows = await db
     .select({ set: pokemonSet, series: series.number })
     .from(pokemonSet)
     .innerJoin(series, eq(series.id, pokemonSet.seriesId))
-    .where(and(eq(pokemonSet.ownerId, reader.id), species ? eq(pokemonSet.species, species) : undefined, Number.isInteger(number) && number > 0 ? eq(series.number, number) : undefined))
+    .where(and(eq(pokemonSet.ownerId, reader.id), owed.length ? notInArray(pokemonSet.seriesId, owed.map((one) => one.id)) : undefined, species ? eq(pokemonSet.species, species) : undefined, Number.isInteger(number) && number > 0 ? eq(series.number, number) : undefined))
     .orderBy(asc(series.number), asc(folded(pokemonSet.species)), asc(folded(pokemonSet.name)));
   const held = await teamsWithSets(reader.id);
   const list: SavedSet[] = rows.map(({ set: row, series: number }) => ({

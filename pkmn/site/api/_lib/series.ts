@@ -10,7 +10,7 @@ import { buildGen } from "../../shared/games.js";
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findRules, findShown, gameOf, seriesShown, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findRules, findShown, gameOf, seriesListed, liveSeen, mayUpload, milestonesOf, plays, savesSeenBy, trainersOf, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, unbuilt, withoutBuild, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -49,7 +49,7 @@ seriesRoutes.get("/", async (c) => {
     .select({ number: series.number, name: series.name, scene: series.scene, state: series.state, hidden: series.hidden, game: game.name })
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
-    .where(seriesShown(reader))
+    .where(seriesListed(reader))
     .orderBy(desc(series.number));
   return c.json(rows satisfies SeriesBanner[]);
 });

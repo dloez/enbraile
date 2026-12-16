@@ -3,6 +3,17 @@ import { heldSettings } from "./series-settings.js";
 import { gameItem } from "./items.js";
 import { seriesBanner, seriesMilestone, seriesShowdown } from "./series.js";
 import { POOL_GENS } from "./pool.js";
+import type { Lang } from "./i18n.js";
+
+export const CARD_IDS = ["run", "nuzlocke", "captures", "random", "moves", "nests", "evolutions", "strong", "levels", "shinies", "eggs", "rewards", "megas", "shops", "saving", "rounds", "credits", "points"] as const;
+
+export type CardId = (typeof CARD_IDS)[number];
+
+export const cardAnchor = (card: CardId) => `rule-${card}`;
+
+export function rulesIn(lang: Lang, { rules, rulesEs }: { rules: string; rulesEs: string }): string {
+  return lang === "es" ? rulesEs || rules : rules || rulesEs;
+}
 
 export const rulesGame = z.object({
   name: z.string(),

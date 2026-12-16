@@ -232,6 +232,13 @@
       "when": 1797381837800,
       "tag": "0032_round-pcs",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797391200034,
+      "tag": "0033_rules-exam",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { requireAllowed } from "./access.js";
+import { holdGates, requireAllowed } from "./access.js";
 import { adminGame } from "./admin-game.js";
 import { adminReads } from "./admin-reads.js";
 import { adminRoutes } from "./admin-routes.js";
@@ -24,6 +24,8 @@ import { players } from "./players.js";
 import { profiles } from "./profiles.js";
 import { readerOf, renewedCookies } from "./reader.js";
 import { saveUploads } from "./save-uploads.js";
+import { adminExams, exams } from "./exam.js";
+import { examsOwed } from "./series-data.js";
 import { user } from "./schema.js";
 import { seriesRoutes } from "./series.js";
 import { adminSettingsRoutes, settingsRoutes } from "./settings.js";
@@ -46,6 +48,7 @@ app.onError((error, c) => {
 
 app.use(limitRequests);
 app.use(requireAllowed);
+app.use("/series/:number/*", holdGates);
 
 app.get("/health", (c) => {
   c.header("cache-control", "no-store");
@@ -59,7 +62,7 @@ app.get("/me", async (c) => {
   c.header("cache-control", "private, no-store");
   const reader = await readerOf(c.req.raw);
   for (const cookie of renewedCookies(c.req.raw)) c.header("set-cookie", cookie, { append: true });
-  return c.json(reader ? { user: { id: reader.id, name: reader.name, image: reader.image, admin: reader.admin, allowed: reader.allowed } } : null);
+  return c.json(reader ? { user: { id: reader.id, name: reader.name, image: reader.image, admin: reader.admin, allowed: reader.allowed, exams: (await examsOwed(reader)).map((one) => one.number) } } : null);
 });
 
 app.post("/join", async (c) => {
@@ -81,12 +84,14 @@ app.route("/series", overrides);
 app.route("/series", league);
 app.route("/series", wrapped);
 app.route("/series", settingsRoutes);
+app.route("/series", exams);
 app.route("/series", sync);
 app.route("/admin/series", adminSeries);
 app.route("/admin/series", adminSettingsRoutes);
 app.route("/admin/series", adminDeaths);
 app.route("/admin/series", adminGame);
 app.route("/admin/series", adminKeys);
+app.route("/admin/series", adminExams);
 app.route("/teams", teams);
 app.route("/sets", sets);
 app.route("/tags", tags);

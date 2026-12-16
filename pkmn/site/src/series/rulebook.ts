@@ -1,4 +1,4 @@
-import { hasId, headingIds, headingsOf } from "@/lib/headings";
+import { hasId, headingIds, headingsOf } from "../../shared/headings";
 
 export interface Rulebook {
   rules?: string;
