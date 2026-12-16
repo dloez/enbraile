@@ -1804,6 +1804,10 @@ SHOPS_GIFTS = (
     "GRENINJITA",
     "POTION",
 )
+FALLEN_LINE = "package fallen ready"
+FALLEN_SPECIES = ("PICHU", "RATTATA")
+FALLEN_FREE = "EEVEE"
+FALLEN_EGG_TEXT = "Huevo de una especie que habías perdido."
 SHINIES_LINE = "package shinies ready"
 SHINIES_SPECIES = "RATTATA"
 SHINIES_EGG_SPECIES = "PICHU"
@@ -1925,6 +1929,7 @@ GROUPS = {
         "gym-rewards",
         "league-rewards",
         "shinies",
+        "fallen-eggs",
         "options",
         "sprites",
     )
@@ -2490,7 +2495,7 @@ end
  gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
  ZDraw.wild_entry(map + 1, original) == ZDraw.wild_entry(map + 1, original),
  other_table,
- egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true] }}]
+ egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true && !ZFallen.species[poke.species]] }}]
 """
 
 
@@ -2641,7 +2646,7 @@ def check_draw(session: Session, result: CheckResult) -> None:
     result.expect(
         all((name, form) in egg_pool and not owned for name, form, owned in egg_gifts),
         f"{len(egg_gifts)} gift eggs in the {len(egg_pool)} catchable species-forms of "
-        f"{egg_low}–{egg_high}, none owned, {len({row[0] for row in egg_gifts})} species",
+        f"{egg_low}–{egg_high}, none owned but fallen, {len({row[0] for row in egg_gifts})} species",
     )
     saved = eval_json(session, "pbSave")
     result.expect(saved is True, f"pbSave answered {saved}")
@@ -20487,13 +20492,14 @@ begin
   asked.clear
   ZAutosave.due.clear
   size = $Trainer.party.size
+  lost = ZFallen.species
   ZShinies.map_update
   bonus = $Trainer.party.size > size ? $Trainer.party.last : nil
   window = ZDraw.egg_range(ZDraw.badges)
   r["window"] = window
   r["bonus"] = [said.dup, asked.dup, state.call,
                 bonus ? [bonus.isEgg?, species_name.call(bonus.species), bonus.form, bonus.obtainText,
-                         $Trainer.owned[bonus.species] == true] : nil]
+                         $Trainer.owned[bonus.species] == true && !lost[bonus.species]] : nil]
   ZShinies.map_update
   r["bonus_again"] = [$Trainer.party.size, ZShinies.owed]
   $Trainer.party = []
@@ -20732,7 +20738,7 @@ def check_shiny_hatches(
         and bonus[4] is False
         and bonus[3] == "Huevo de un Pokémon shiny.",
         f"the owed egg given: {bonus}, in the {len(pool)} catchable species-forms of {low}–{high}, "
-        f"not owned",
+        f"not owned but fallen",
     )
     result.expect(
         state[4] == 0 and state[5] == 1 and state[6] == ["egg"] and len(said) == 1,
@@ -20839,6 +20845,258 @@ def check_shinies(session: Session, result: CheckResult) -> None:
         f"settings, counts, party, due and the map's wild table put back: {read['restored']}",
     )
     check_shiny_autosave(session, result)
+
+
+FALLEN_SOURCE = """
+r = {}
+said = []
+kernel = class << Kernel; self; end
+name_of = lambda { |id| getConstantName(PBSpecies, id) }
+named = lambda { |eggs| (eggs || []).map { |species, form| [name_of.call(species), form] } }
+settings = ZPackage.settings
+keys = ["eggShinyBase", "eggShinyRiseOn", "shinyEggChain"]
+saved = keys.map { |key| settings[key] }
+fields = [:z_shinies, :z_shiny_badges, :z_egg_drought, :z_shiny_eggs_owed, :z_shiny_eggs_given, :z_fallen_eggs, :eggs]
+fields_before = fields.map { |name| $PokemonGlobal.send(name) }
+party_before = $Trainer.party
+badges_before = $Trainer.badges.clone
+owned_before = $Trainer.owned.clone
+seen_before = $Trainer.seen.clone
+due_before = ZAutosave.due.clone
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species|
+  pause_random_species
+  begin
+    PokeBattle_Pokemon.new(getConst(PBSpecies, species), 5, $Trainer)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+dead = lambda do |species|
+  mon = make.call(species)
+  mon.z_dead = true
+  mon.hp = 0
+  mon
+end
+badges = lambda { |count| $Trainer.instance_variable_set(:@badges, Array.new(count, true)) }
+own_all = lambda { |but| ZDraw.draws.each { |species, *_rest| $Trainer.owned[species] = !but.include?(name_of.call(species)) } }
+hatch = lambda do |egg|
+  egg.eggsteps = 0
+  ZAutosave.due.clear
+  send(:pbHatch, egg)
+end
+shown = lambda { |pick| pick && [name_of.call(pick[1]), pick[2], named.call(pick[3])] }
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| false }
+Object.send(:alias_method, :z_check_hatch_animation, :pbHatchAnimation)
+Object.send(:define_method, :pbHatchAnimation) { |*args| true }
+begin
+  put_aside.call
+  settings["eggShinyBase"] = 0
+  settings["eggShinyRiseOn"] = false
+  $PokemonGlobal.z_fallen_eggs = []
+  $PokemonGlobal.z_shiny_eggs_owed = 0
+  $PokemonGlobal.z_shinies = 0
+  $PokemonGlobal.eggs = [nil] * 6
+  badges.call(2)
+  first, second = {species}
+  own_all.call([])
+  living = make.call(:PIKACHU)
+  $Trainer.party = [living]
+  r["none"] = shown.call(ZRewards.egg_pick(2))
+  fallen = dead.call(first)
+  $Trainer.party = [living, fallen]
+  r["one"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living]
+  box = $PokemonStorage.pbStoreCaught(fallen)
+  r["in_pc"] = [box, shown.call(ZRewards.egg_pick(2))]
+  $Trainer.party = [living, make.call(first)]
+  r["twin"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living]
+  fallen.z_fight = 1
+  r["finale"] = shown.call(ZRewards.egg_pick(2))
+  fallen.z_fight = nil
+  waiting = ZRewards.make_egg(getConst(PBSpecies, first), 0)
+  waiting.eggsteps = 100
+  $Trainer.party = [living, waiting]
+  r["egg_held"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living]
+  $PokemonGlobal.eggs[0] = waiting
+  r["incubator"] = shown.call(ZRewards.egg_pick(2))
+  $PokemonGlobal.eggs[0] = nil
+  $PokemonGlobal.z_fallen_eggs = [[[getConst(PBSpecies, first), 0]]]
+  r["egg_owed"] = shown.call(ZRewards.egg_pick(2))
+  $PokemonGlobal.z_fallen_eggs = []
+  own_all.call(["{free}"])
+  $Trainer.party = [living, dead.call(second)]
+  picks = (1..12).map { |gym| ZRewards.egg_pick(2, ZRewards.gym_key(gym)) }
+  r["picks"] = picks.map { |pick| shown.call(pick) }
+  r["again"] = (1..12).map { |gym| ZRewards.egg_pick(2, ZRewards.gym_key(gym)) } == picks
+  r["shiny_pick"] = shown.call([nil] + ZShinies.egg_pick(0))
+  gift = ZDraw.egg_gift { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIDGEY), 1) }
+  r["gift"] = [name_of.call(gift.species), gift.form, named.call(gift.z_next_eggs)]
+  pick = picks.sort_by { |entry| entry[3].size }.last
+  r["pick"] = shown.call(pick)
+  ZRewards.give_egg(pick, "check")
+  egg = $Trainer.party.last
+  r["given"] = [egg.isEgg?, name_of.call(egg.species), egg.form, named.call(egg.z_next_eggs)]
+  copy = Marshal.load(Marshal.dump(egg))
+  r["egg_saved"] = copy.z_next_eggs == egg.z_next_eggs
+  own_all.call([])
+  badges.call(8)
+  $Trainer.party = [living, dead.call("{free}"), egg]
+  r["hatched"] = []
+  while egg
+    r["hatched"].push([name_of.call(egg.species), egg.form])
+    hatch.call(egg)
+    owed = ZFallen.owed.map { |eggs| named.call(eggs) }
+    r["global_saved"] = Marshal.load(Marshal.dump($PokemonGlobal)).z_fallen_eggs == ZFallen.owed if r["hatched"].size == 1
+    if r["hatched"].size == 1
+      size = $Trainer.party.size
+      rewards = class << ZRewards; self; end
+      rewards.send(:alias_method, :z_check_room, :room_for_egg?)
+      rewards.send(:define_method, :room_for_egg?) { false }
+      begin
+        ZFallen.map_update
+      ensure
+        rewards.send(:alias_method, :room_for_egg?, :z_check_room)
+      end
+      r["no_room"] = [$Trainer.party.size - size, ZFallen.owed.size]
+    end
+    said.clear
+    ZAutosave.due.clear
+    size = $Trainer.party.size
+    ZFallen.map_update
+    fresh = $Trainer.party.size > size ? $Trainer.party.last : nil
+    (r["steps"] ||= []).push([owed, $Trainer.party.size - size, said.size, ZAutosave.due.dup,
+                             fresh && fresh.obtainText, egg.z_next_eggs.nil?])
+    egg = fresh
+  end
+  ZFallen.map_update
+  r["end"] = [ZFallen.owed.size, ZShinies.owed]
+  own_all.call(["{free}"])
+  $Trainer.party = [living]
+  empty_pc.call
+  pick = ZRewards.egg_pick(2)
+  ZRewards.give_egg(pick, "check")
+  late = $Trainer.party.last
+  $Trainer.owned[late.species] = true
+  $Trainer.party = [living, dead.call("{free}"), late]
+  hatch.call(late)
+  r["died_after"] = [shown.call(pick), name_of.call(late.species), ZFallen.owed.size]
+  settings["eggShinyBase"] = 65536
+  settings["shinyEggChain"] = true
+  both = ZRewards.make_egg(getConst(PBSpecies, first), 0, [[getConst(PBSpecies, second), 0]])
+  $Trainer.party = [living, both]
+  hatch.call(both)
+  r["shiny"] = [both.isShiny?, ZFallen.owed.size, ZShinies.owed]
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
+  Object.send(:private, :pbHatchAnimation)
+  keys.each_with_index { |key, index| settings[key] = saved[index] }
+  fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", fields_before[index]) }
+  $Trainer.party = party_before
+  $Trainer.instance_variable_set(:@badges, badges_before)
+  $Trainer.owned.replace(owned_before)
+  $Trainer.seen.replace(seen_before)
+  put_back.call
+  ZAutosave.due.replace(due_before)
+end
+r["restored"] = [keys.map { |key| settings[key] } == saved,
+                 fields.map { |name| $PokemonGlobal.send(name) } == fields_before,
+                 $Trainer.party.equal?(party_before), $Trainer.badges == badges_before,
+                 $Trainer.owned == owned_before, own_kept.call, ZAutosave.due == due_before]
+r
+"""
+
+
+def fallen_source() -> str:
+    return (
+        (OWN_ASIDE_SOURCE + FALLEN_SOURCE)
+        .replace("{species}", json.dumps(FALLEN_SPECIES))
+        .replace("{free}", FALLEN_FREE)
+    )
+
+
+def fallen_chain(pick: list[Any]) -> list[list[Any]]:
+    return [[pick[0], pick[1]], *pick[2]]
+
+
+def check_fallen_draws(result: CheckResult, read: dict[str, Any]) -> None:
+    first = [FALLEN_SPECIES[0], 0, []]
+    result.expect(read["none"] is None, f"every species owned, none fallen: {read['none']}")
+    result.expect(read["one"] == first, f"one fallen in the party: the egg draws {read['one']}")
+    box, drawn = read["in_pc"]
+    result.expect(box >= 0 and drawn == first, f"fallen in the PC (box {box}): {drawn}")
+    for label, case in (
+        ("twin", "another of its species alive"),
+        ("finale", "fallen in one of El Arma Definitiva's fights"),
+        ("egg_held", "its species in an unhatched egg"),
+        ("incubator", "its species in an egg in the incubator"),
+        ("egg_owed", "its species in an egg owed"),
+    ):
+        result.expect(read[label] is None, f"{case}: not drawn ({read[label]})")
+    pool = {*FALLEN_SPECIES, FALLEN_FREE}
+    chains = [fallen_chain(pick) for pick in [*read["picks"], read["shiny_pick"], read["gift"]]]
+    for chain in chains:
+        names = [name for name, _ in chain]
+        result.expect(
+            len(set(names)) == len(names)
+            and set(names) <= pool
+            and names[-1] == FALLEN_FREE
+            and FALLEN_FREE not in names[:-1],
+            f"two fallen and {FALLEN_FREE} never owned: {' then '.join(names)}",
+        )
+    result.expect(read["again"] is True, "the twelve gyms' eggs drawn the same twice")
+    result.expect(len({len(chain) for chain in chains}) > 1, "chains of different lengths")
+
+
+def check_fallen_hatches(result: CheckResult, read: dict[str, Any]) -> None:
+    chain = fallen_chain(read["pick"])
+    result.expect(len(chain) > 1, f"the longest one given: {chain}")
+    result.expect(
+        read["given"] == [True, *read["pick"]] and read["egg_saved"] and read["global_saved"],
+        f"the egg carries its next ones {read['given'][3]}, kept when saved, and so is what is owed",
+    )
+    result.expect(
+        read["hatched"] == chain,
+        f"with 8 badges, every species owned and {FALLEN_FREE} dead by then, the hatches are "
+        f"still {read['hatched']}",
+    )
+    result.expect(read["no_room"] == [0, 1], f"no room, the egg waits: {read['no_room']}")
+    for index, (owed, gained, messages, due, text, cleared) in enumerate(read["steps"]):
+        left = chain[index + 1 :]
+        wanted = [[left], 1, 1, ["egg"], FALLEN_EGG_TEXT] if left else [[], 0, 0, [], None]
+        result.expect(
+            [owed, gained, messages, due, text] == wanted and cleared,
+            f"hatch {index + 1}: owed {owed}, {gained} egg given, due {due}, {text!r}",
+        )
+    result.expect(read["end"] == [0, 0], f"nothing owed at the end: {read['end']}")
+    pick, hatched, owed = read["died_after"]
+    result.expect(
+        pick == [FALLEN_FREE, 0, []] and hatched == FALLEN_FREE and owed == 0,
+        f"{hatched} fallen after its egg was drawn: {owed} owed",
+    )
+    result.expect(
+        read["shiny"] == [True, 1, 1],
+        f"a shiny hatch of a fallen species owes both: {read['shiny']}",
+    )
+
+
+def check_fallen_eggs(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, FALLEN_LINE))
+    result.expect(count == 1, f"{count} '{FALLEN_LINE}' log lines")
+    ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
+    read = eval_json(session, fallen_source())
+    check_fallen_draws(result, read)
+    check_fallen_hatches(result, read)
+    result.expect(read["restored"] == [True] * 7, f"everything put back: {read['restored']}")
 
 
 OPTIONS_LINE = "package options section ready"
@@ -24316,6 +24574,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "league-rewards-save": check_league_rewards_save,
     "league-rewards-reload": check_league_rewards_reload,
     "shinies": check_shinies,
+    "fallen-eggs": check_fallen_eggs,
     "options": check_options,
     "sprites": check_sprites,
     "sync": check_sync,
@@ -24372,6 +24631,7 @@ SENDING_CHECKS = frozenset(
         "league-rewards",
         "league-rewards-save",
         "shinies",
+        "fallen-eggs",
     }
 )
 

@@ -456,7 +456,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
           </>
         }
       >
-        <Points items={[t.eggs.range, t.eggs.free, t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain]} />
+        <Points items={[t.eggs.range, t.eggs.fallen, t.eggs.free, t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain]} />
       </Card>
       <Card
         id="rewards"

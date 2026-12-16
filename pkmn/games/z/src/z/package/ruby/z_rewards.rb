@@ -100,10 +100,8 @@ module ZRewards
   end
 
   def self.egg_pick(badges, key = gym_key(badges), given_species = [])
-    forms = ZDraw.egg_forms(badges).reject { |species, _forms| given_species.include?(species) }
-    return nil if forms.empty?
-    species, form = ZDraw.pick_from(forms.keys.sort, forms, ZDraw.extend_parts(key, EGG_PART))
-    [EGG, species, form]
+    pick = ZFallen.draw(badges, ZDraw.extend_parts(key, EGG_PART), given_species)
+    pick && [EGG, *pick]
   end
 
   def self.room_for_egg?
@@ -222,7 +220,9 @@ module ZRewards
 
   def self.describe_part(part)
     case part[0]
-    when EGG then "#{part[0]} #{getConstantName(PBSpecies, part[1])} form #{part[2]}"
+    when EGG
+      eggs = [[part[1], part[2]]] + (part[3] || [])
+      "#{part[0]} " + eggs.map { |species, form| "#{getConstantName(PBSpecies, species)} form #{form}" }.join(", then ")
     when MEGA_STONE then "#{part[0]} #{getConstantName(PBItems, part[1])}"
     when MINT then part[1] ? "#{part[0]} #{getConstantName(PBItems, part[1])}" : part[0]
     when TM
@@ -285,7 +285,7 @@ module ZRewards
 
   def self.league_species
     league_given.values.map { |granted| granted.select { |part| part.is_a?(Array) && part[0] == EGG } }.
-      inject([]) { |found, eggs| found.concat(eggs.map { |egg| egg[1] }) }
+      inject([]) { |found, eggs| found.concat(eggs.map { |egg| [egg[1]] + (egg[3] || []).map { |species, _form| species } }.flatten) }
   end
 
   def self.league_parts(fight)
@@ -439,14 +439,15 @@ module ZRewards
     chosen >= 0 && chosen < mints.size ? mints[chosen] : nil
   end
 
-  def self.make_egg(species, form)
+  def self.make_egg(species, form, following = nil)
     egg = ZDraw.forcing([species, form]) { PokeBattle_Pokemon.new(species, EGGINITIALLEVEL, $Trainer) }
     ZDraw.set_form(egg, form)
+    egg.z_next_eggs = following
     egg
   end
 
   def self.give_egg(option, text)
-    egg = make_egg(option[1], option[2])
+    egg = make_egg(option[1], option[2], option[3])
     return nil unless egg.species == option[1] && egg.form == option[2]
     Kernel.pbMessage(_INTL(EGG_GOT, $Trainer.name))
     send(:pbGenerateEgg, egg, text)

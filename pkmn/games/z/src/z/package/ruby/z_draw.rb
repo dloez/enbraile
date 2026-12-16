@@ -12,6 +12,7 @@ module ZDraw
   SHINY_EGG = 9
   GIFT_EGG = 10
   LEAGUE_REWARD = 11
+  FALLEN_EGG = 12
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -142,9 +143,9 @@ module ZDraw
     [0, window(badges)[1]]
   end
 
-  def self.egg_forms(badges)
+  def self.egg_forms(badges, fallen)
     low, high = egg_range(badges)
-    forms_in(low, high, catch_max, proc { |species| !$Trainer.nil? && $Trainer.owned[species] == true })
+    forms_in(low, high, catch_max, proc { |species| $Trainer.owned[species] == true && !fallen[species] })
   end
 
   def self.egg_gift
@@ -221,7 +222,7 @@ module ZDraw
       @context["forms"][pokemon.object_id] = pick[1]
       return pick
     end
-    gift_pick(original)
+    gift_pick(pokemon, original)
   end
 
   def self.event_id
@@ -229,7 +230,7 @@ module ZDraw
     pbMapInterpreter.instance_variable_get(:@event_id) || 0
   end
 
-  def self.gift_pick(original)
+  def self.gift_pick(pokemon, original)
     unless @gift_owner.equal?($PokemonGlobal)
       @gift_counts = {}
       @gift_owner = $PokemonGlobal
@@ -239,8 +240,9 @@ module ZDraw
     count = @gift_counts[key] || 0
     @gift_counts[key] = count + 1
     if @egg_gift
-      forms = egg_forms(badges)
-      return pick_from(forms.keys.sort, forms, [GIFT_EGG, map, key[1], original, count]) unless forms.empty?
+      species, form, following = ZFallen.draw(badges, [GIFT_EGG, map, key[1], original, count])
+      pokemon.z_next_eggs = following
+      return [species, form] if species
       ZPackage.log("gift egg on map #{map}: no species left from 0 to the window's highest, drawn from the window")
     end
     pick([GIFT, map, key[1], original, count], badges, true)

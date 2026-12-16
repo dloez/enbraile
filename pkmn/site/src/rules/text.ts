@@ -165,7 +165,8 @@ export const t = messages({
       example: (gyms: number, odds: string, base: string) => `You have gone ${gyms} gyms without a shiny: each wild Pokémon now has a 1 in ${odds} chance. You catch one and go back to 1 in ${base}.`,
     },
     eggs: {
-      range: "Any egg hatches a Pokémon between 0 and the highest base stat total of your badges, of a species you have never had.",
+      range: "Any egg hatches a Pokémon between 0 and the highest base stat total of your badges, of a species you have never had or one you have lost: all of yours are dead.",
+      fallen: "If it hatches a species you have lost, the game gives you another egg. That is decided when you get the egg, by who is dead then, so opening it sooner or later changes nothing. The ones who fall in El Arma Definitiva don't count, because they come back for the cup.",
       free: "An egg never uses up a map.",
       daycare: "Two Pokémon left at the Day Care never give an egg. You can still leave them there and take them back.",
       base: (odds: string) => `It hatches shiny 1 in ${odds} times.`,
@@ -501,7 +502,8 @@ export const t = messages({
       example: (gyms: number, odds: string, base: string) => `Llevas ${gyms} gimnasios sin shiny: cada Pokémon salvaje tiene ya 1 posibilidad entre ${odds}. Capturas uno y vuelves a 1 entre ${base}.`,
     },
     eggs: {
-      range: "De cualquier huevo sale un Pokémon entre 0 y el máximo de estadísticas base de tus medallas, de una especie que nunca hayas tenido.",
+      range: "De cualquier huevo sale un Pokémon entre 0 y el máximo de estadísticas base de tus medallas, de una especie que nunca hayas tenido o de una que hayas perdido: todos los tuyos están muertos.",
+      fallen: "Si sale una especie que habías perdido, el juego te da otro huevo. Se decide al recibir el huevo, según quién esté muerto entonces, así que abrirlo antes o después no cambia nada. Los que caen en El Arma Definitiva no cuentan, porque vuelven para la copa.",
       free: "Un huevo nunca gasta un mapa.",
       daycare: "Dos Pokémon en la Guardería nunca dan un huevo. Puedes dejarlos allí y recogerlos igualmente.",
       base: (odds: string) => `Sale shiny 1 de cada ${odds} veces.`,

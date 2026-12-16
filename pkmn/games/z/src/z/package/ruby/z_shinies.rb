@@ -117,9 +117,7 @@ module ZShinies
   end
 
   def self.egg_pick(index)
-    forms = ZDraw.egg_forms(ZDraw.badges)
-    return nil if forms.empty?
-    ZDraw.pick_from(forms.keys.sort, forms, [ZDraw::SHINY_EGG, index])
+    ZFallen.draw(ZDraw.badges, [ZDraw::SHINY_EGG, index])
   end
 
   def self.map_update
@@ -136,7 +134,7 @@ module ZShinies
       ZPackage.log("no egg for the shiny hatch: no species left from 0 to the window's highest")
       return
     end
-    egg = ZRewards.make_egg(pick[0], pick[1])
+    egg = ZRewards.make_egg(*pick)
     Kernel.pbMessage(_INTL(EGG_GOT, $Trainer.name))
     send(:pbGenerateEgg, egg, _INTL(EGG_TEXT))
     $PokemonGlobal.z_shiny_eggs_given = index + 1

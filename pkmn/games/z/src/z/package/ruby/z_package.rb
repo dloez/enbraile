@@ -40,6 +40,8 @@ module ZPackage
                   "Vuelve a descargar el juego de la Randomlocke."
   SHINIES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las probabilidades shiny (%s). " \
                   "Vuelve a descargar el juego de la Randomlocke."
+  FALLEN_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los huevos de especies perdidas (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
   SYNC_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío de la partida al sitio (%s). " \
@@ -127,6 +129,7 @@ module ZPackage
     follow_shop_rules
     offer_gym_rewards
     roll_shinies
+    hatch_fallen
     sync_with_site
     mark_battles
     follow_site_settings
@@ -287,6 +290,13 @@ module ZPackage
     raise sprintf(SHINIES_ERROR, error.message)
   end
 
+  def self.hatch_fallen
+    ZFallen.install
+  rescue Exception => error
+    log_exception("fallen", error)
+    raise sprintf(FALLEN_ERROR, error.message)
+  end
+
   def self.sync_with_site
     ZSync.install
   rescue Exception => error
@@ -380,6 +390,7 @@ module ZPackage
     $PokemonGlobal.z_egg_drought = 0
     $PokemonGlobal.z_shiny_eggs_owed = 0
     $PokemonGlobal.z_shiny_eggs_given = 0
+    $PokemonGlobal.z_fallen_eggs = []
     log("new game set up: difficulty #{$PokemonSystem.difficulty}, nuzlocke #{$PokemonGlobal.nuzlocke}, " \
         "battle style #{$PokemonSystem.battlestyle}, mark #{$PokemonGlobal.z_package_version}, " \
         "draw seed #{$PokemonGlobal.z_draw_seed}, deaths #{$PokemonGlobal.z_deaths}")
