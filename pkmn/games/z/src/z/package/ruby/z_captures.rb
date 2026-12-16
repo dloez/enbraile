@@ -106,16 +106,17 @@ module ZCaptures
 
   def self.encounter(battle)
     return nil unless limited?(battle)
-    battle.party2.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| [pokemon.species, kind(pokemon)] }
+    battle.party2.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| [pokemon, pokemon.species, kind(pokemon)] }
   end
 
-  def self.finish(encounter, map, decision)
+  def self.finish(encounter, map, decision, caught)
     @fixed.clear
     return unless encounter && !used?(map)
-    seen = encounter.map { |species, kind| "#{species_name(species)} (#{kind})" }.join(", ")
-    counting = encounter.find { |_species, kind| kind == COUNTS }
-    if counting
-      used_maps[map] = counting[0]
+    seen = encounter.map { |_pokemon, species, kind| "#{species_name(species)} (#{kind})" }.join(", ")
+    using = encounter.find { |_pokemon, _species, kind| kind == COUNTS }
+    using ||= encounter.find { |pokemon, _species, kind| kind == DUPLICATE && pokemon.equal?(caught) }
+    if using
+      used_maps[map] = using[1]
       ZPackage.log("map #{map} used by #{seen}, decision #{decision}")
     else
       ZPackage.log("map #{map} left unused by #{seen}, decision #{decision}")
@@ -178,8 +179,16 @@ module ZCaptures
         map = ZCaptures.map_id
         encounter = ZCaptures.encounter(self)
         decision = z_captures_start_battle(canlose)
-        ZCaptures.finish(encounter, map, decision)
+        ZCaptures.finish(encounter, map, decision, z_captures_caught)
         decision
+      end
+    end
+    PokeBattle_Battle.send(:attr_accessor, :z_captures_caught)
+    class << BallHandlers
+      alias_method :z_captures_on_catch, :onCatch
+      def onCatch(ball, battle, pokemon)
+        battle.z_captures_caught = pokemon if battle.is_a?(PokeBattle_Battle)
+        z_captures_on_catch(ball, battle, pokemon)
       end
     end
     PokeBattle_BattleCommon.module_eval do

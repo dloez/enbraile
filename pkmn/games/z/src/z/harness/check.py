@@ -14220,15 +14220,22 @@ bscene = PokeBattle_DebugSceneNoGraphics.new
 end
 mine = make.call({mine}, 20)
 battle_for = lambda do |foe, trainer|
-  made = PokeBattle_Battle.new(bscene, [mine], [foe], $Trainer, trainer ? PokeBattle_Trainer.new("B", 1) : nil)
+  made = PokeBattle_Battle.new(bscene, [mine], [foe].flatten, $Trainer, trainer ? PokeBattle_Trainer.new("B", 1) : nil)
   made.internalbattle = true
   (class << made; self; end).send(:define_method, :pbDisplay) { |msg| said.push(msg.to_s) }
   made
 end
 decision = 0
+caught = nil
 kernel = class << Kernel; self; end
 PokeBattle_Battle.send(:alias_method, :z_check_start_battle, :z_captures_start_battle)
-PokeBattle_Battle.send(:define_method, :z_captures_start_battle) { |*args| @decision = decision }
+PokeBattle_Battle.send(:define_method, :z_captures_start_battle) do |*args|
+  if decision == 4
+    $Trainer.setOwned(caught.species)
+    BallHandlers.onCatch(getConst(PBItems, :POKEBALL), self, caught)
+  end
+  @decision = decision
+end
 Object.send(:alias_method, :z_check_interpreter_running, :pbMapInterpreterRunning?)
 running = false
 Object.send(:define_method, :pbMapInterpreterRunning?) { running }
@@ -14239,11 +14246,14 @@ Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Regalo" 
 begin
   [{plain}, {owned}].each { |species| family.call(species).each { |member| $Trainer.owned[member] = false } }
   $game_switches[215] = false
-  fight = lambda do |label, foe, trainer, ending|
+  fight = lambda do |label, foe, trainer, ending, *others|
     $PokemonGlobal.z_encounters.delete(map)
     decision = ending
+    caught = foe
     kind = ZCaptures.kind(foe)
-    returned = battle_for.call(foe, trainer).pbStartBattle(false)
+    owned = $Trainer.owned.clone
+    returned = battle_for.call(others + [foe], trainer).pbStartBattle(false)
+    $Trainer.owned = owned
     [label, name.call(foe.species), kind, returned, $PokemonGlobal.z_encounters.has_key?(map), $PokemonGlobal.z_encounters[map] ? name.call($PokemonGlobal.z_encounters[map]) : nil]
   end
   generate = lambda do |species, in_event|
@@ -14265,7 +14275,16 @@ begin
   rows.push(fight.call("shiny, fled", shiny, false, 3))
   family.call({owned}).each { |member| $Trainer.owned[member] = false }
   $Trainer.owned[family.call({owned}).last] = true
+  rows.push(fight.call("duplicate, fled", make.call({owned}, 5), false, 3))
+  rows.push(fight.call("duplicate, knocked out", make.call({owned}, 5), false, 1))
+  rows.push(fight.call("duplicate, lost to", make.call({owned}, 5), false, 2))
   rows.push(fight.call("duplicate, caught", make.call({owned}, 5), false, 4))
+  shiny = make.call({owned}, 5)
+  shiny.makeShiny
+  rows.push(fight.call("shiny of an owned family, caught", shiny, false, 4))
+  rows.push(fight.call("shiny beside a duplicate, caught", shiny, false, 4, make.call({owned}, 5)))
+  rows.push(fight.call("duplicate beside a shiny, caught", make.call({owned}, 5), false, 4, shiny))
+  rows.push(fight.call("fixed legendary beside a duplicate, caught", generate.call({legendary}, true), false, 4, make.call({owned}, 5)))
   $Trainer.owned[family.call({owned}).last] = false
   fixed = generate.call({legendary}, true)
   rows.push(fight.call("fixed legendary, caught", fixed, false, 4))
@@ -14289,8 +14308,8 @@ begin
   ZCaptures.instance_variable_get(:@fixed).clear
   ball = getConst(PBItems, :POKEBALL)
   throw = lambda do |label, foe, trainer, used|
-    $PokemonGlobal.z_encounters.delete(map)
-    $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain}) if used
+    $PokemonGlobal.z_encounters.delete(map) unless used == "kept"
+    $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain}) if used == true
     made = battle_for.call(foe, trainer)
     made.battlers[0].pbInitialize(mine, 0, false)
     made.battlers[1].pbInitialize(foe, 0, false)
@@ -14307,6 +14326,11 @@ begin
   $Trainer.owned[family.call({owned}).last] = true
   throws.push(throw.call("duplicate on a used map", make.call({owned}, 5), false, true))
   throws.push(throw.call("duplicate on an unused map", make.call({owned}, 5), false, false))
+  fight.call("duplicate, fled", make.call({owned}, 5), false, 3)
+  throws.push(throw.call("plain where a duplicate was fled", make.call({plain}, 5), false, "kept"))
+  fight.call("duplicate, caught", make.call({owned}, 5), false, 4)
+  throws.push(throw.call("plain where a duplicate was caught", make.call({plain}, 5), false, "kept"))
+  throws.push(throw.call("duplicate where a duplicate was caught", make.call({owned}, 5), false, "kept"))
   $Trainer.owned[family.call({owned}).last] = false
   throws.push(throw.call("fixed legendary on a used map", generate.call({legendary}, true), false, true))
   ZCaptures.instance_variable_get(:@fixed).clear
@@ -14593,7 +14617,14 @@ def check_captures(session: Session, result: CheckResult) -> None:
     expected_fights = {
         "plain before the first Poké Ball, fled": ("counts", False),
         "shiny, fled": ("shiny", False),
-        "duplicate, caught": ("duplicate", False),
+        "duplicate, fled": ("duplicate", False),
+        "duplicate, knocked out": ("duplicate", False),
+        "duplicate, lost to": ("duplicate", False),
+        "duplicate, caught": ("duplicate", True),
+        "shiny of an owned family, caught": ("shiny", False),
+        "shiny beside a duplicate, caught": ("shiny", False),
+        "duplicate beside a shiny, caught": ("duplicate", True),
+        "fixed legendary beside a duplicate, caught": ("fixed legendary", False),
         "fixed legendary, caught": ("fixed legendary", False),
         "fight whose Poké Balls deflect (S215), won": ("counts", False),
         "trainer, won": ("counts", False),
@@ -14605,8 +14636,9 @@ def check_captures(session: Session, result: CheckResult) -> None:
     map_id = read["map"]
     for label, species, kind, decision, used, holder in read["fights"]:
         want_kind, want_used = expected_fights[label]
+        want_holder = CAPTURES_OWNED if want_kind == "duplicate" else CAPTURES_PLAIN
         result.expect(
-            kind == want_kind and used == want_used and (not used or holder == CAPTURES_PLAIN),
+            kind == want_kind and used == want_used and (not used or holder == want_holder),
             f"map {map_id}, {label}: {species} judged {kind}, decision {decision}, map "
             f"{'used by ' + str(holder) if used else 'left unused'}",
         )
@@ -14623,6 +14655,9 @@ def check_captures(session: Session, result: CheckResult) -> None:
         "shiny on a used map": True,
         "duplicate on a used map": False,
         "duplicate on an unused map": True,
+        "plain where a duplicate was fled": True,
+        "plain where a duplicate was caught": False,
+        "duplicate where a duplicate was caught": False,
         "fixed legendary on a used map": True,
         "fight whose Poké Balls deflect (S215), used map": True,
     }
