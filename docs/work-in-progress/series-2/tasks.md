@@ -147,6 +147,26 @@ The play-through runs the group `newgame` at each gym and milestone, and at the 
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`
 
+## Run the game's checks on several copies at once
+
+The owner's ask of 2026-12-16. A round of the group `newgame` takes about 5 minutes, and a change is checked at several points of the story (a new game, 12 badges, past the credits, after a reload), one after another on one game: that day's entry on late saves launched the game more than 30 times in two hours. Nothing in the harness asks for one game: the working copy, the data root and the port each have their setting (`Z_GAME_DIR`, `Z_DATA`, `Z_BRIDGE_PORT`), the lock file is the data root's, and a game is stopped by its process or its folder ([Runtime Design → Data Root and Settings](../../pkmn/games/z/explanation/runtime-design.md#data-root-and-settings)). A game takes about 260 MB of memory and little CPU; a working copy is 0.9 GB.
+
+**Do:**
+- [ ] One command that runs rounds side by side, each on a working copy, data root and port of its own: given the starts to check (a new game, a save, a snapshot, a reload), it installs the same package on as many copies as it is told, copies each start in, runs its round, stops its game and prints one result per start. The copies stand beside `Pokemon Z-enbraile-2` under names of their own; the owner's `Pokemon Z-enbraile` is never one.
+- [ ] Split one round's checks between copies too, if the first part shows it pays: `abilities` alone takes about half of it, so it bounds the round unless it is split.
+- [ ] Keep one at a time what shares something outside the copy: the checks that use the local site's player and series, and `draw-reload` after its `draw`.
+- [ ] Write it in How to Run the Harness and Runtime Design, with how many copies paid off here, and replace there whatever says one game runs at a time.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the same starts run one after another and side by side, with the same results and both times in the report; one start made to fail shows as failed and stops no other; no game and no lock left after a run, an interrupted one included.
+- Human-run: none.
+- Reuse: `z.settings.Settings`; `z install --harness`; `harness/launch.py`; `expand` and `run_checks` in `harness/check.py`.
+- Neighbors: Añil's harness, which this does not touch; the play-through, which checks the save at each gym.
+- Forbidden: a check's expectation loosened or a case dropped to go faster; a game stopped that the command did not start; a test runner.
+
+**Touches:** `pkmn/games/z/src/z/`, `docs/pkmn/games/z/`
+**After:** Let the whole `z check` run on a save late in the story
+
 ## Play series 2's package through the whole game
 
 Each package rule has its own `z check`, run mostly on a new game or a snapshot near the start; nothing has driven one save through the whole story with every hook installed together, where the package's wraps of Pokémon Z's own code meet maps, events and fights no check has reached (owner, 2026-12-11: test the modifications thoroughly before the series, as Añil had a check for each feature, [Randomlocke Design → How the Checks Run](../../pkmn/games/anil/explanation/randomlocke-design.md#how-the-checks-run)).
@@ -174,7 +194,7 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Write series 2's base exam questions; Settle whether a Pokémon an admin gives above 600 may be played; Settle whether a revive or a gift after the credits reaches the cup without a new submit; Catch a game closed after a battle ends and before its autosave; Let the whole `z check` run on a save late in the story
+**After:** Write series 2's base exam questions; Settle whether a Pokémon an admin gives above 600 may be played; Settle whether a revive or a gift after the credits reaches the cup without a new submit; Catch a game closed after a battle ends and before its autosave; Let the whole `z check` run on a save late in the story; Run the game's checks on several copies at once
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready?
 - Two open questions in the backlog would change the package the run plays, and the rulebook: [does a rematch after a new badge keep the trainer's earlier team](../backlog.md#pkmngamesz-does-a-rematch-after-a-new-badge-keep-the-trainers-earlier-team), where the package draws a new one, which the rulebook now states as it is, marked open, and [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Are they answered before the run, or does it play the package as built?
