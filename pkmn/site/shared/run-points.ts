@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { CUP_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
 import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
+import { trainerExpired, trainerKey } from "./trainer-stretches.js";
 
 export const STRETCHES = GYMS + 1;
 
@@ -99,7 +100,8 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
       case "trainer": {
         if (inLeague) break;
         const { type, name, party } = event.data;
-        const key = `${type}\u0000${name}\u0000${party}`;
+        if (trainerExpired(type, name, party, open)) break;
+        const key = trainerKey(type, name, party);
         if (!beaten.has(key)) {
           beaten.add(key);
           if (storyTrainer(type)) stretches[open]!.trainers++;

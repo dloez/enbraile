@@ -258,6 +258,7 @@ For each stretch closed:
 - **10 points,** minus **1 per death** in that stretch, counting at most **4 deaths** per stretch (deaths past 4 still count toward the death threshold).
 - **0.05 points per story trainer beaten,** each trainer once; gym leaders, rematches and El Arma Definitiva are not story trainers here. The ten Élite Azoth grunts of El Arma Definitiva's dungeon, fought before the final fights, are story trainers.
 - **1 more point per mini-boss beaten,** from the series' mini-boss list.
+- **A trainer or mini-boss left behind stops giving points:** each belongs to the next gym after its area on the story's route, and beating it once that gym's badge is won gives nothing; beating it earlier counts in the stretch being played. Gyms 11 and 12 can be won in either order, so that part's trainers count until both badges are won, and those after it until the first entry to El Arma Definitiva. Which gym each area belongs to is in [Story and Fights → The Gym Each Trainer Belongs To](../../../games/z/reference/story.md#the-gym-each-trainer-belongs-to), and the rules page lists it.
 - **3 points off per blackout,** on top of its deaths.
 
 El Arma Definitiva:

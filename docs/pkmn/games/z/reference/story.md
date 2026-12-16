@@ -105,6 +105,33 @@ The hall's own names: V257 is "Liga Pokemon" and counts through fights 1–5. S7
 | A loss in fights 6–8 | The player is sent to the last respawn point: AZ in map 492 if he was spoken to, else the guard in map 486. Map 492's restart event gives back any party `pbPartyChanger` holds. The way up to Alca (map 492 event 8) resets V261 and S814–S818, so the chain starts again from fight 6 | Observed: a stubbed loss at fight 8 put the player at map 492 (19, 36) with the full party back. Walking up to map 490 reset V261 to 0, and Alca's event was back on page 0. Game data: map 492 events 6 and 8 |
 | Where the story ends | After fight 8, scenes (maps 498–501) lead to map 502, where the player is free and Primula sets the respawn point. Talking to Aure starts a scripted wild Auretosk Lv 100 (`pbWildBattle`, its result not checked by the event), then sets S800 "JUEGO PASADO". The epilogue (maps 503, 505–507, the last three named "Epílogo", "Epílogo 2" and "Epílogo 3" in `MapInfos.rxdata`) shows the credit pictures `cred1`–`cred6` and enters the Hall of Fame, and the player is left in Pueblo Lienzo (map 504) | Observed: with the wild battle stubbed, S800 was on after the talk, the epilogue ran to map 504, and the Hall of Fame held one entry. Game data: map 502 events 4 and 7, map 505 event 32, map 506 event 12, map 507 event 3. Map 502 event 4 (command 162) is the only command in the maps and common events that sets S800, and map 507 event 3 (command 131) the only one that calls `pbHallOfFameEntry`, read on 2026-12-15 |
 
+## The Gym Each Trainer Belongs To
+
+The first gym after each trainer's area on the story's route, which series 2 uses to stop paying for trainers left behind ([Series 2 Rules → The Run's Points](../../../series/2/reference/rules.md#the-runs-points)). Read on 2026-12-16 from the base game's map events, not played. Each gym's own trainers belong to it. The trainers are counted by type, name and number, so a rival's three starter variants count three times; the full list is in the site's code, `pkmn/site/shared/trainer-stretches.ts`.
+
+| Gym | Areas with trainers | Trainers |
+|-----|---------------------|----------|
+| 1 | Pueblo Lienzo, Ruta 2, Cueva Grisalla, Ruta 3 | 23 |
+| 2 | Ruta 4, Bosque Ladera, Pueblo Collage, Ruta 5, Santuario de los Reyes | 24 |
+| 3 | Chateau Rosillon, Vieja Biblioteca, Ruta 6, Pantano Profano, Cueva Lóbrega, Cueva Refulgente, Madriguera Profunda, Pueblo Profano, Taller Quemado, Academia Novarte, Colina de Tormenta | 35 |
+| 4 | Ruta 8 Este, Ruta 8 Oeste, Chateau Lanto, Pueblo Bodegón, Cámara Druídica | 26 |
+| 5 | Restaurante Le Chonk, Ruta 10, Ruta 9, Fort Leviatán, Ruta 11, Isla Certijo, Gruta Tierraunida, La Tarasque, Catacumbas Septentrionales | 29 |
+| 6 | Ruta 12, Hospicio Caduco, Viejo Vánitas, Casa de Entrenamiento | 39 |
+| 7 | Ruta 13, Ciudad Luminalia - Oeste, Ciudad Luminalia - Sur, Palacio Luminalia, Criptas de Luminalia, Cámaras de Reflexión, Prisión del Olvido, Pirineos de Kalos, Hostal Batik, Torre Oscura | 57 |
+| 8 | Ruta 14, Fábrica de Pokéball, Isla Montesanto | 23 |
+| 9 | Ruta 15, Ruta 16, Gruta Helada, Ruta 17, Ruta 18, Ciudad Fluxus, Antigua Forja Inundada | 40 |
+| 10 | Ruta 19, Cueva Desenlace, Pueblo Mosaico, Ruta 20 | 24 |
+| 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Pesadilla del Circo, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 14 |
+| El Arma Definitiva | Ruta 23, Ruta 24, Ruta 25, Torre Maestra, Ciudad Yantra, El Arma Definitiva, Ruta 26 | 40 |
+
+How each boundary was placed:
+
+- **Gates read in the events:** Ciudad Grisalla's north exit opens on S88 (gym 1); Hisopo sends the player to Chateau Rosillon's opera after gym 2; Ruta 8 Este's two gardeners leave on S150 (gym 3); Ruta 12 needs Surf, given in Ciudad Relieve (gym 5); the guards to Ruta 15 leave on S498, set by the scene in Anturia's cauldron hall after gym 8; the old man on the way to Ruta 19 leaves on S559 (gym 9); the Puerta Yantra needs S744, past gyms 11 and 12.
+- **By the route alone,** with no gate found: what lies past Pueblo Bodegón (gym 4), Pueblo Vánitas (gym 6) and Pantano Profano's way to Ciudad Romantis (gym 7).
+- **Badges 11 and 12** come from two arcs playable in either order (Villa Pokémon, map 356 event 30, and Costa Sanguina, map 444 event 7), so their trainers are kept together.
+- **Side quests** go by when they open, the later gym when in doubt: Isla Montesanto and its Loto from the Fábrica de Pokéball (S531), Mariano and Luciano in Pueblo Acrílico from its hidden room (S495).
+- **Check:** no trainer's strongest Pokémon is above the highest level of the leader it is tied to.
+
 ## Not Checked
 
 - **Real battles:** every fight above was stubbed. Whether the battle scene honours the double flag, the AI, the items in the teams and the battle's own handling of the party were not run.
