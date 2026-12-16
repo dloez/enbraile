@@ -2,7 +2,7 @@ module ZCaptures
   NO_BALLS = 215
   QUICK_BALL = 4
   FAMILY_DEPTH = 10
-  REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya tuviste un encuentro!"
+  REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya tuviste un encuentro!"
   ENDED = "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes."
   ENDED_SUBMITTED = "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que ya tienes."
   COUNTS = "counts"
@@ -12,6 +12,7 @@ module ZCaptures
 
   @legendaries = {}
   @fixed = []
+  @places = nil
 
   def self.legendaries
     @legendaries
@@ -45,12 +46,23 @@ module ZCaptures
     ZPackage.log("captures limited from the first Poké Ball, #{getConstantName(PBItems, item)}")
   end
 
-  def self.used_maps
+  def self.places
+    @places ||= load_data("Data/MapInfos.rxdata").inject({}) do |found, (map, info)|
+      found[map] = ZSync.text(info.name)
+      found
+    end
+  end
+
+  def self.used_places
     $PokemonGlobal.z_encounters ||= {}
   end
 
+  def self.used_maps
+    places.keys.select { |map| used?(map) }.sort
+  end
+
   def self.used?(map = map_id)
-    used_maps.has_key?(map)
+    used_places.has_key?(places[map])
   end
 
   def self.species_name(species)
@@ -117,7 +129,7 @@ module ZCaptures
     using = encounter.find { |_pokemon, _species, kind| kind == COUNTS }
     using ||= encounter.find { |pokemon, _species, kind| kind == DUPLICATE && pokemon.equal?(caught) }
     if using
-      used_maps[map] = using[1]
+      used_places[places[map]] = using[1]
       ZPackage.log("map #{map} used by #{seen}, decision #{decision}")
     else
       ZPackage.log("map #{map} left unused by #{seen}, decision #{decision}")

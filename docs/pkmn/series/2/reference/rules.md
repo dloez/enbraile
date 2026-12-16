@@ -115,7 +115,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
   - **Any wild battle counts,** one an event starts included, unless its Pokémon is one of the exceptions above, a fixed legendary encounter, or that of an Alpha nest or of one of the story's boss fights.
   - **On a used map the Poké Ball is refused before it is thrown:** neither the ball nor the turn is spent.
   - **A battle against two wild Pokémon** gives one catch at most, and uses the map if either of them counted.
-  - **A place is what the sign at the top of the screen names:** maps that share a name share one encounter, such as the eight of Ruta 25, though each has its own random Pokémon. _Not in the package yet: today each of them counts apart._
+  - **A place is what the sign at the top of the screen names (package):** maps that share a name share one encounter, such as the eight of Ruta 25, though each has its own random Pokémon.
 - **A legendary is a Pokémon like any other (package).** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
 - **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused, at a catch, a gift and a hatch, where the game goes straight to the name screen, and when one is renamed. The Pokémon got in the prison is given with no name required.
 - **Set battle style.**

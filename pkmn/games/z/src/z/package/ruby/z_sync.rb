@@ -594,10 +594,6 @@ try {
     end
   end
 
-  def self.used
-    ($PokemonGlobal.z_encounters || {}).keys.sort
-  end
-
   def self.state
     living = []
     fainted = []
@@ -641,7 +637,7 @@ try {
       "counters" => { "deaths" => ZNuzlocke.deaths, "shinies" => ZShinies.count,
                       "saves" => $game_system.save_count, "events" => $PokemonGlobal.z_sync_events || 0 },
       "wild" => wild,
-      "used" => used
+      "used" => ZCaptures.used_maps
     }
   end
 

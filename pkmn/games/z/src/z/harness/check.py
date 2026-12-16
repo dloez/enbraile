@@ -1551,6 +1551,9 @@ CAPTURES_PLAIN = "RATTATA"
 CAPTURES_OWNED = "ZUBAT"
 CAPTURES_LEGENDARY = "ARTICUNO"
 CAPTURES_GIFT = "EEVEE"
+CAPTURES_SHARED = "Ruta 25"
+CAPTURES_SHARED_MAPS = 8
+CAPTURES_APART = "Ruta 24"
 CAPTURES_ENDED_SUBMITTED = (
     "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon:"
     " en ella lucharán los que ya tienes."
@@ -1560,7 +1563,7 @@ CAPTURES_ENDED = (
     " en la copa lucharán los que ya tienes."
 )
 CAPTURES_REFUSED = (
-    "¡La regla de una captura por mapa te impide atrapar un Pokémon en un mapa en el que ya "
+    "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya "
     "tuviste un encuentro!"
 )
 CAPTURES_ITEM_CHOICE = 3
@@ -15288,6 +15291,8 @@ name = lambda { |species| species.is_a?(Integer) && species > 0 ? getConstantNam
 r["legendaries"] = ZCaptures.legendaries.keys.map { |species| name.call(species) }
 map = $game_map.map_id
 r["map"] = map
+place = ZCaptures.places[map]
+r["place"] = [place, $game_map.name]
 $PokemonGlobal.z_encounters ||= {}
 used_before = $PokemonGlobal.z_encounters.clone
 wild_before = ($PokemonGlobal.z_draw_wild || {})[map]
@@ -15325,6 +15330,8 @@ end
 decision = 0
 caught = nil
 kernel = class << Kernel; self; end
+captures = class << ZCaptures; self; end
+captures.send(:alias_method, :z_check_map_id, :map_id)
 PokeBattle_Battle.send(:alias_method, :z_check_start_battle, :z_captures_start_battle)
 PokeBattle_Battle.send(:define_method, :z_captures_start_battle) do |*args|
   if decision == 4
@@ -15347,14 +15354,14 @@ begin
   $Trainer.owned = Array.new(owned_before.size, false)
   $game_switches[215] = false
   fight = lambda do |label, foe, trainer, ending, *others|
-    $PokemonGlobal.z_encounters.delete(map)
+    $PokemonGlobal.z_encounters.delete(place)
     decision = ending
     caught = foe
     kind = ZCaptures.kind(foe)
     owned = $Trainer.owned.clone
     returned = battle_for.call(others + [foe], trainer).pbStartBattle(false)
     $Trainer.owned = owned
-    [label, name.call(foe.species), kind, returned, $PokemonGlobal.z_encounters.has_key?(map), $PokemonGlobal.z_encounters[map] ? name.call($PokemonGlobal.z_encounters[map]) : nil]
+    [label, name.call(foe.species), kind, returned, $PokemonGlobal.z_encounters.has_key?(place), $PokemonGlobal.z_encounters[place] ? name.call($PokemonGlobal.z_encounters[place]) : nil]
   end
   generate = lambda do |species, in_event|
     running = in_event
@@ -15396,9 +15403,9 @@ begin
   rows.push(fight.call("plain, knocked out", make.call({plain}, 5), false, 1))
   rows.push(fight.call("plain, caught", make.call({plain}, 5), false, 4))
   decision = 3
-  kept = $PokemonGlobal.z_encounters[map]
+  kept = $PokemonGlobal.z_encounters[place]
   battle_for.call(make.call({owned}, 5), false).pbStartBattle(false)
-  rows.push(["second plain on the used map, fled", name.call(getConst(PBSpecies, {owned})), ZCaptures::COUNTS, 3, true, $PokemonGlobal.z_encounters[map] == kept ? name.call(kept) : "changed"])
+  rows.push(["second plain on the used map, fled", name.call(getConst(PBSpecies, {owned})), ZCaptures::COUNTS, 3, true, $PokemonGlobal.z_encounters[place] == kept ? name.call(kept) : "changed"])
   r["fights"] = rows
   r["kinds"] = [
     ["legendary from an event", ZCaptures.kind(generate.call({legendary}, true))],
@@ -15408,8 +15415,8 @@ begin
   ZCaptures.instance_variable_get(:@fixed).clear
   ball = getConst(PBItems, :POKEBALL)
   throw = lambda do |label, foe, trainer, used|
-    $PokemonGlobal.z_encounters.delete(map) unless used == "kept"
-    $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain}) if used == true
+    $PokemonGlobal.z_encounters.delete(place) unless used == "kept"
+    $PokemonGlobal.z_encounters[place] = getConst(PBSpecies, {plain}) if used == true
     made = battle_for.call(foe, trainer)
     made.battlers[0].pbInitialize(mine, 0, false)
     made.battlers[1].pbInitialize(foe, 0, false)
@@ -15451,7 +15458,7 @@ begin
     ended.push(throw.call("shiny on an unused map", shiny, false, false))
     ended.push(throw.call("fixed legendary on an unused map", generate.call({legendary}, true), false, false))
     ZCaptures.instance_variable_get(:@fixed).clear
-    $PokemonGlobal.z_encounters.delete(map)
+    $PokemonGlobal.z_encounters.delete(place)
     made = battle_for.call(make.call({plain}, 5), false)
     made.battlers[0].pbInitialize(mine, 0, false)
     made.battlers[1].pbInitialize(made.party2[0], 0, false)
@@ -15488,7 +15495,7 @@ begin
     shiny = make.call({plain}, 5)
     shiny.makeShiny
     [["plain on a used map", make.call({plain}, 5)], ["shiny on a used map", shiny]].each do |label, foe|
-      $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+      $PokemonGlobal.z_encounters[place] = getConst(PBSpecies, {plain})
       made = battle_for.call(foe, false)
       made.battlers[0].pbInitialize(mine, 0, false)
       made.battlers[1].pbInitialize(foe, 0, false)
@@ -15504,7 +15511,7 @@ begin
     PokeBattle_Scene.send(:alias_method, :z_captures_command_menu, :z_check_command_menu)
   end
   r["quick"] = quick
-  $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
+  $PokemonGlobal.z_encounters[place] = getConst(PBSpecies, {plain})
   foe = make.call({plain}, 5)
   made = battle_for.call(foe, false)
   made.battlers[0].pbInitialize(mine, 0, false)
@@ -15515,25 +15522,42 @@ begin
   registered = made.pbRegisterItem(0, ball)
   r["register"] = [registered, before, $PokemonBag.pbQuantity(ball), made.choices[0][0]]
   $PokemonBag.pbDeleteItem(ball, 1)
-  $PokemonGlobal.z_encounters.delete(map)
+  $PokemonGlobal.z_encounters.delete(place)
   gift = make.call({gift}, 5)
   given = send(:pbAddPokemon, gift)
   egg = make.call({gift}, 1)
   hatching = send(:pbGenerateEgg, egg)
-  r["gifts"] = [given, hatching, $PokemonGlobal.z_encounters.has_key?(map), gift.name, egg.isEgg?]
-  $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
-  r["state_used"] = [ZSync.state["used"], $PokemonGlobal.z_encounters.keys.sort]
+  r["gifts"] = [given, hatching, $PokemonGlobal.z_encounters.has_key?(place), gift.name, egg.isEgg?]
+  $PokemonGlobal.z_encounters = {}
+  names = {}
+  load_data("Data/MapInfos.rxdata").each { |id, info| (names[info.name] ||= []).push(id) }
+  shared = names["{shared}"].sort
+  here = shared.first
+  captures.send(:define_method, :map_id) { here }
+  decision = 3
+  battle_for.call(make.call({plain}, 5), false).pbStartBattle(false)
+  thrown = [shared, names["{apart}"]].flatten.map do |id|
+    here = id
+    _label, _used, allowed, words = throw.call(id, make.call({plain}, 5), false, "kept")
+    [id, allowed, words]
+  end
+  r["shared"] = [shared, names["{apart}"], $PokemonGlobal.z_encounters.keys, thrown, ZSync.state["used"]]
+  captures.send(:alias_method, :map_id, :z_check_map_id)
+  $PokemonGlobal.z_encounters = {}
+  $PokemonGlobal.z_encounters[place] = getConst(PBSpecies, {plain})
+  r["state_used"] = [ZSync.state["used"], $PokemonGlobal.z_encounters.keys]
   saved = pbSave
   objects = []
   File.open(RTP.getSaveFileName("Game.rxdata"), "rb") { |io| objects << Marshal.load(io) until io.eof? }
   global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
-  r["saved"] = [saved, global && global.z_encounters && global.z_encounters[map] ? name.call(global.z_encounters[map]) : nil]
+  r["saved"] = [saved, global && global.z_encounters && global.z_encounters[place] ? name.call(global.z_encounters[place]) : nil]
 ensure
   PokeBattle_Battle.send(:alias_method, :z_captures_start_battle, :z_check_start_battle)
   Object.send(:alias_method, :pbMapInterpreterRunning?, :z_check_interpreter_running)
   Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
   Object.send(:private, :z_nicknames_enter_pokemon_name)
   kernel.send(:alias_method, :pbMessage, :z_check_message)
+  captures.send(:alias_method, :map_id, :z_check_map_id)
   ZCaptures.instance_variable_get(:@fixed).clear
   $PokemonGlobal.z_encounters = used_before
   $PokemonGlobal.z_draw_wild[map] = wild_before if $PokemonGlobal.z_draw_wild
@@ -15665,6 +15689,8 @@ def captures_source() -> str:
         "{owned}": f":{CAPTURES_OWNED}",
         "{legendary}": f":{CAPTURES_LEGENDARY}",
         "{gift}": f":{CAPTURES_GIFT}",
+        "{shared}": CAPTURES_SHARED,
+        "{apart}": CAPTURES_APART,
     }
     source = CAPTURES_SOURCE
     for key, value in replacements.items():
@@ -15824,11 +15850,25 @@ def check_captures(session: Session, result: CheckResult) -> None:
         given is True and hatching is True and is_egg and not used,
         f"a gift ({gift_name}) and an egg added on an unused map leave it unused",
     )
-    sent, used_maps = read["state_used"]
+    place, sign = read["place"]
+    result.expect(place == sign, f"map {map_id}'s place is the name its sign shows, {place}")
+    shared, apart, held, thrown, sent = read["shared"]
     result.expect(
-        sent == used_maps and map_id in sent,
-        f"the synced state's used maps are the save's by map id, map {map_id} among them: "
-        f"{len(sent)} sent, {len(used_maps)} in the save",
+        len(shared) == CAPTURES_SHARED_MAPS and held == [CAPTURES_SHARED],
+        f"a Pokémon fled on map {shared[0]} uses {held}, the name of {len(shared)} maps {shared}",
+    )
+    for shared_id, allowed, said in thrown:
+        want = shared_id in apart
+        result.expect(
+            allowed is want and said == ([] if want else [CAPTURES_REFUSED]),
+            f"Poké Ball on map {shared_id}, {CAPTURES_APART if want else CAPTURES_SHARED}: "
+            f"{'thrown' if allowed else 'refused'}" + (f", said {said}" if said else ""),
+        )
+    result.expect(sent == shared, f"the synced state then sends every map of that name: {sent}")
+    sent, used_places = read["state_used"]
+    result.expect(
+        used_places == [place] and map_id in sent,
+        f"map {map_id} used, the save holds {used_places} and the synced state sends {sent}",
     )
     saved, kept = read["saved"]
     result.expect(
