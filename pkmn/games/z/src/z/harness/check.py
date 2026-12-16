@@ -1806,8 +1806,9 @@ SHOPS_GIFTS = (
 )
 FALLEN_LINE = "package fallen ready"
 FALLEN_SPECIES = ("PICHU", "RATTATA")
+FALLEN_FAMILIES = (("PICHU", "PIKACHU"), ("RATTATA", "RATICATE"))
 FALLEN_FREE = "EEVEE"
-FALLEN_EGG_TEXT = "Huevo de una especie que habías perdido."
+FALLEN_EGG_TEXT = "Huevo de una familia que habías perdido."
 SHINIES_LINE = "package shinies ready"
 SHINIES_SPECIES = "RATTATA"
 SHINIES_EGG_SPECIES = "PICHU"
@@ -20903,7 +20904,7 @@ begin
   badges.call(2)
   first, second = {species}
   own_all.call([])
-  living = make.call(:PIKACHU)
+  living = make.call(:SNORLAX)
   $Trainer.party = [living]
   r["none"] = shown.call(ZRewards.egg_pick(2))
   fallen = dead.call(first)
@@ -20914,6 +20915,8 @@ begin
   r["in_pc"] = [box, shown.call(ZRewards.egg_pick(2))]
   $Trainer.party = [living, make.call(first)]
   r["twin"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living, make.call("{relative}")]
+  r["relative"] = shown.call(ZRewards.egg_pick(2))
   $Trainer.party = [living]
   fallen.z_fight = 1
   r["finale"] = shown.call(ZRewards.egg_pick(2))
@@ -20922,6 +20925,10 @@ begin
   waiting.eggsteps = 100
   $Trainer.party = [living, waiting]
   r["egg_held"] = shown.call(ZRewards.egg_pick(2))
+  waiting_relative = ZRewards.make_egg(getConst(PBSpecies, "{relative}"), 0)
+  waiting_relative.eggsteps = 100
+  $Trainer.party = [living, waiting_relative]
+  r["relative_egg"] = shown.call(ZRewards.egg_pick(2))
   $Trainer.party = [living]
   $PokemonGlobal.eggs[0] = waiting
   r["incubator"] = shown.call(ZRewards.egg_pick(2))
@@ -20929,7 +20936,12 @@ begin
   $PokemonGlobal.z_fallen_eggs = [[[getConst(PBSpecies, first), 0]]]
   r["egg_owed"] = shown.call(ZRewards.egg_pick(2))
   $PokemonGlobal.z_fallen_eggs = []
+  empty_pc.call
+  own_all.call([first])
+  $Trainer.party = [living, dead.call("{relative}")]
+  r["younger"] = (1..12).map { |gym| shown.call(ZRewards.egg_pick(2, ZRewards.gym_key(gym))) }
   own_all.call(["{free}"])
+  $PokemonStorage.pbStoreCaught(fallen)
   $Trainer.party = [living, dead.call(second)]
   picks = (1..12).map { |gym| ZRewards.egg_pick(2, ZRewards.gym_key(gym)) }
   r["picks"] = picks.map { |pick| shown.call(pick) }
@@ -21019,6 +21031,7 @@ def fallen_source() -> str:
         (OWN_ASIDE_SOURCE + FALLEN_SOURCE)
         .replace("{species}", json.dumps(FALLEN_SPECIES))
         .replace("{free}", FALLEN_FREE)
+        .replace("{relative}", FALLEN_FAMILIES[0][1])
     )
 
 
@@ -21027,29 +21040,44 @@ def fallen_chain(pick: list[Any]) -> list[list[Any]]:
 
 
 def check_fallen_draws(result: CheckResult, read: dict[str, Any]) -> None:
-    first = [FALLEN_SPECIES[0], 0, []]
+    family = FALLEN_FAMILIES[0]
     result.expect(read["none"] is None, f"every species owned, none fallen: {read['none']}")
-    result.expect(read["one"] == first, f"one fallen in the party: the egg draws {read['one']}")
+    result.expect(
+        read["one"] is not None and read["one"][0] in family and not read["one"][2],
+        f"one fallen in the party: the egg draws {read['one']}",
+    )
     box, drawn = read["in_pc"]
-    result.expect(box >= 0 and drawn == first, f"fallen in the PC (box {box}): {drawn}")
+    result.expect(box >= 0 and drawn == read["one"], f"fallen in the PC (box {box}): {drawn}")
     for label, case in (
         ("twin", "another of its species alive"),
+        ("relative", "another of its family alive"),
+        ("relative_egg", "another of its family in an unhatched egg"),
         ("finale", "fallen in one of El Arma Definitiva's fights"),
         ("egg_held", "its species in an unhatched egg"),
         ("incubator", "its species in an egg in the incubator"),
         ("egg_owed", "its species in an egg owed"),
     ):
         result.expect(read[label] is None, f"{case}: not drawn ({read[label]})")
-    pool = {*FALLEN_SPECIES, FALLEN_FREE}
+    young, old = family
+    for chain in map(fallen_chain, read["younger"]):
+        names = [name for name, _ in chain]
+        result.expect(
+            names in ([young], [old, young]),
+            f"{old} dead and {young} never owned, every other owned: {' then '.join(names)}",
+        )
+    result.expect(
+        {pick[0] for pick in read["younger"]} == {young, old}, f"both {young} and {old} drawn first"
+    )
     chains = [fallen_chain(pick) for pick in [*read["picks"], read["shiny_pick"], read["gift"]]]
     for chain in chains:
         names = [name for name, _ in chain]
+        lost = [
+            next((index for index, each in enumerate(FALLEN_FAMILIES) if name in each), None)
+            for name in names[:-1]
+        ]
         result.expect(
-            len(set(names)) == len(names)
-            and set(names) <= pool
-            and names[-1] == FALLEN_FREE
-            and FALLEN_FREE not in names[:-1],
-            f"two fallen and {FALLEN_FREE} never owned: {' then '.join(names)}",
+            names[-1] == FALLEN_FREE and None not in lost and len(set(lost)) == len(lost),
+            f"two fallen and {FALLEN_FREE} never owned, each family once: {' then '.join(names)}",
         )
     result.expect(read["again"] is True, "the twelve gyms' eggs drawn the same twice")
     result.expect(len({len(chain) for chain in chains}) > 1, "chains of different lengths")

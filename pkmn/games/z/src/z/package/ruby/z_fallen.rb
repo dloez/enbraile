@@ -1,6 +1,6 @@
 module ZFallen
   EGG_GOT = "¡{1} ha recibido un huevo!"
-  EGG_TEXT = "Huevo de una especie que habías perdido."
+  EGG_TEXT = "Huevo de una familia que habías perdido."
 
   def self.install
     install_hooks
@@ -33,27 +33,30 @@ module ZFallen
       (lost ? fallen : held)[pokemon.species] = true
     end
     owed.each { |eggs| eggs.each { |species, _form| held[species] = true } }
-    fallen.reject { |species, _lost| held[species] }
+    lost = {}
+    fallen.each_key do |species|
+      family = ZCaptures.family(species)
+      family.each { |member| lost[member] = true } unless family.any? { |member| held[member] }
+    end
+    lost
   end
 
   def self.draw(badges, parts, left_out = [])
-    fallen = species
-    forms = ZDraw.egg_forms(badges, fallen).reject { |species, _forms| left_out.include?(species) }
-    return nil if forms.empty?
-    species, form = ZDraw.pick_from(forms.keys.sort, forms, parts)
-    [species, form, following(species, forms, parts, fallen)]
-  end
-
-  def self.following(species, forms, parts, fallen)
+    lost = species
+    drawn = left_out.dup
     eggs = []
-    while fallen[species]
-      drawn = species
-      forms = forms.reject { |other, _forms| other == drawn }
+    loop do
+      forms = ZDraw.egg_forms(badges, lost).reject { |member, _forms| drawn.include?(member) }
       break if forms.empty?
-      eggs.push(ZDraw.pick_from(forms.keys.sort, forms, ZDraw.extend_parts(parts, ZDraw::FALLEN_EGG, eggs.size)))
-      species = eggs.last[0]
+      key = eggs.empty? ? parts : ZDraw.extend_parts(parts, ZDraw::FALLEN_EGG, eggs.size - 1)
+      eggs.push(ZDraw.pick_from(forms.keys.sort, forms, key))
+      last = eggs.last[0]
+      break unless lost[last]
+      drawn.push(last)
+      family = ZCaptures.family(last)
+      lost = lost.reject { |member, _lost| family.include?(member) }
     end
-    eggs
+    eggs.empty? ? nil : [eggs[0][0], eggs[0][1], eggs[1..-1]]
   end
 
   def self.hatched(pokemon)
