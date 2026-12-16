@@ -1573,6 +1573,7 @@ STRONG_LINE = "package strong party ready"
 STRONG_SENT_LINE = re.compile(
     r"package (\w+) sent to box (-?\d+) as the party's strong one over the limit \((.+)\)$"
 )
+STRONG_NICKNAME = "Fuerte"
 STRONG_LEAVE = "¿Salir de la Caja?"
 STRONG_MORE_CHANGES = "¿Hacer más cambios?"
 STRONG_SENT = (
@@ -15932,7 +15933,7 @@ def check_old_settings(session: Session, result: CheckResult) -> None:
 
 
 STRONG_SOURCE = """
-r = {}
+r = { "events" => [] }
 said = []
 asked = []
 kernel = class << Kernel; self; end
@@ -15958,6 +15959,10 @@ prison_before = $PokemonGlobal.z_prison
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 pending_before = ZStrong.pending.dup
+sync_before = [:@player, :@pending, :@pending_game].map { |name| [name, ZSync.instance_variable_get(name)] }
+events_before = $PokemonGlobal.z_sync_events
+shinies_before = [$PokemonGlobal.z_shinies, $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought]
+due_before = ZAutosave.due.dup
 strong = {strong}
 weak = :{weak}
 pre, evolved = {evolution}
@@ -15970,6 +15975,8 @@ in_pc = lambda do |mon|
 end
 row = lambda do |label, mon, out|
   slot = in_pc.call(mon)
+  r["events"].push([label, ZSync.pending.map { |entry| [entry["kind"], entry["data"]["nickname"], entry["data"]["pc"], ZSync.all_pokemon.size] }])
+  ZSync.drop_pending
   [label, out.to_s, mon.name, in_party.call(mon), slot ? storage[slot[0]].name : nil, said.dup, asked.dup, $Trainer.party.size]
 end
 bscene = PokeBattle_DebugSceneNoGraphics.new
@@ -15977,7 +15984,7 @@ bscene = PokeBattle_DebugSceneNoGraphics.new
   bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
 end
 (class << bscene; self; end).send(:define_method, :pbDisplayPausedMessage) { |message| said.push(message.to_s) }
-(class << bscene; self; end).send(:define_method, :pbNameEntry) { |helptext, pokemon| "Fuerte" }
+(class << bscene; self; end).send(:define_method, :pbNameEntry) { |helptext, pokemon| "{nickname}" }
 pc_scene = Object.new
 (class << pc_scene; self; end).send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
 (class << pc_scene; self; end).send(:define_method, :pbShowCommands) { |message, commands| asked.push(message.to_s); 0 }
@@ -16005,6 +16012,8 @@ PokemonEvolutionScene.send(:define_method, :z_strong_evolution) do |*args|
     @pokemon.calcStats
   end
 end
+ZSync.instance_variable_set(:@player, { "site" => "", "series" => 0, "id" => "", "key" => "" })
+ZSync.drop_pending
 begin
   catch = lambda do |label, members, mon|
     $Trainer.party = members
@@ -16044,6 +16053,9 @@ begin
   full = [a, b]
   4.times { full.push(make.call(weak, 10)) }
   rows.push(catch.call("catch a third into a full party", full, c))
+  a, b, c = s.call
+  c.makeShiny
+  rows.push(catch.call("catch a shiny third", [a, b], c))
   a, b, c = s.call
   rows.push(catch.call("catch a second", [a, make.call(weak, 10)], b))
   a, b, c = s.call
@@ -16159,6 +16171,10 @@ ensure
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
   ZStrong.pending.replace(pending_before)
+  sync_before.each { |name, value| ZSync.instance_variable_set(name, value) }
+  $PokemonGlobal.z_sync_events = events_before
+  $PokemonGlobal.z_shinies, $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought = shinies_before
+  ZAutosave.due.replace(due_before)
 end
 r["party"] = [saved_party.size, $Trainer.party.size]
 r["left"] = made.count { |mon| $Trainer.party.any? { |member| member.equal?(mon) } }
@@ -16216,6 +16232,7 @@ def strong_source(picks: dict[str, Any]) -> str:
             "{strong}", "[" + ", ".join(f":{name}" for name in picks["strong"]) + "]"
         )
         .replace("{weak}", picks["weak"])
+        .replace("{nickname}", STRONG_NICKNAME)
         .replace("{evolution}", f":{pre}, :{evolved}")
         .replace("{mega}", f":{mega_species}, :{stone}")
     )
@@ -16270,6 +16287,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
 
     placed("catch a third", 0, False)
     placed("catch a third into a full party", 0, False)
+    placed("catch a shiny third", 0, False)
     placed("catch a second", 0, True)
     placed("catch a weak one with two", 0, True)
     is_mega, mega_total, counted = read["mega"]
@@ -16299,6 +16317,21 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
     joins = not (raised <= picks["totals"][2] <= high and counted >= limit)
     placed("catch a third with strongFrom above the first", 0, joins)
     placed("catch a third in the prison", 0, True)
+    for label, events in read["events"]:
+        captures = [entry[1:] for entry in events if entry[0] == "capture"]
+        if label.startswith("catch"):
+            name = rows[label][0][1]
+            result.expect(
+                len(captures) == 1
+                and captures[0][0] == name == STRONG_NICKNAME
+                and captures[0][1] == captures[0][2],
+                f"{label}: one capture event, nickname and PC size {captures}",
+            )
+        else:
+            result.expect(not captures, f"{label}: no capture event {captures}")
+        if label == "catch a shiny third":
+            shinies = [entry for entry in events if entry[0] == "shiny"]
+            result.expect(len(shinies) == 1, f"{label}: {len(shinies)} shiny event beside it")
     leave, more = STRONG_LEAVE, STRONG_MORE_CHANGES
     exit_refused = strong_text(STRONG_EXIT_REFUSED, limit, low, high)
     withdraw_refused = strong_text(STRONG_WITHDRAW_REFUSED, limit, low, high)
@@ -16330,7 +16363,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
             )
     lines = [x for x in bridge_log(session) if STRONG_SENT_LINE.search(x)][sent_before:]
     hows = [match.group(3) for x in lines if (match := STRONG_SENT_LINE.search(x))]
-    want_hows = ["catch", "catch", "gift", *["evolution or hatch"] * 3, "catch"]
+    want_hows = ["catch", "catch", "catch", "gift", *["evolution or hatch"] * 3, "catch"]
     result.expect(hows == want_hows, f"{len(hows)} 'sent to box' log lines: {hows}")
     before_party, after_party = read["party"]
     result.expect(

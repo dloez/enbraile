@@ -143,6 +143,7 @@ module ZStrong
         return z_strong_store_caught(pokemon) unless ZStrong.third?(pokemon) && !$PokemonStorage.full?
         pokemon.heal
         ZStrong.send_to_pc(pokemon, "catch") { |message| pbDisplayPaused(message) }
+        ZCaptures.caught(pokemon)
       end
     end
     Object.class_eval do

@@ -163,23 +163,6 @@ The owner's decision of 2026-12-15 ([Competition Format → Decisions](../../pkm
 
 **Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`, `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/2/`
 
-## Report a caught Pokémon that goes straight to the PC as the third strong one
-
-Found on 2026-12-16 while building the rule that a caught duplicate uses up its map. The game reports a capture from `ZCaptures.caught`, called by the capture rule's hook on the battle's `pbStorePokemon`. When the Pokémon caught would be the party's third strong one, the wrap in `z_strong.rb`, installed after it, sends it to the PC and returns without calling that hook (`z_strong.rb:142`), so the site gets no `capture` event and the feed shows no catch. `ZCaptures.caught` is the only caller of `ZSync.captured`.
-
-**Do:**
-- [ ] Report the capture on that path too, once, after its nickname, as every other catch.
-- [ ] Add the `z check` case, raise the package version as a package change does, and correct Package Design → The Sync, item 1, if where the capture is caught changes.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; a `z check` case where a third strong Pokémon caught sends one `capture` event with its nickname, and an ordinary catch still sends one.
-- Human-run: none.
-- Reuse: `ZCaptures.caught`, `ZSync.captured`, `ZStrong.send_to_pc`.
-- Neighbors: a third strong gift, which is no capture; the autosave after a catch; the shiny's own event.
-- Forbidden: two events for one catch.
-
-**Touches:** `pkmn/games/z/src/z/package/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`
-
 ## Keep the one-hit KO moves out of the random moves
 
 The owner's rule of 2026-12-15 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): Fissure, Sheer Cold, Guillotine and Horn Drill must not come up in the locke. Today they can: all four are in the data file's official moves, which is what `ZRandom.official_move?` lets `invalid_move?` pass, and Z's own `MOVEBLACKLIST` (`247_RandomMain.rb:19`) names none of them.
@@ -296,7 +279,7 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 - Forbidden: a check passed by eval where the entry says in play; a test file or test runner (the repository has none: a change is checked by running it).
 
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
-**After:** Show every PC at any time across the whole site; Stop the Day Care from giving eggs; Let a Rare Candy evolve a Pokémon at the level cap; Keep the one-hit KO moves out of the random moves; Tell the admins when a battle started and never ended; Score series 2's battles and run its cup on the site; Give a player an item or a Pokémon from the admin page; Gate a series behind a rules exam; Write series 2's base exam questions; Keep the site's damage calc off series 2's teams; Report a caught Pokémon that goes straight to the PC as the third strong one
+**After:** Show every PC at any time across the whole site; Stop the Day Care from giving eggs; Let a Rare Candy evolve a Pokémon at the level cap; Keep the one-hit KO moves out of the random moves; Tell the admins when a battle started and never ended; Score series 2's battles and run its cup on the site; Give a player an item or a Pokémon from the admin page; Gate a series behind a rules exam; Write series 2's base exam questions; Keep the site's damage calc off series 2's teams
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready?
 - Two open questions in the backlog would change the package the run plays, and the rulebook: [does a rematch after a new badge keep the trainer's earlier team](../backlog.md#pkmngamesz-does-a-rematch-after-a-new-badge-keep-the-trainers-earlier-team), where the rulebook says the same team on every rematch and the package draws a new one, and [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Are they answered before the run, or does it play the package as built?
