@@ -373,7 +373,7 @@ module ZPackage
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false
     $PokemonGlobal.z_gym_rewards = {}
-    $PokemonGlobal.z_league_beaten = 0
+    $PokemonGlobal.z_league_won = {}
     $PokemonGlobal.z_league_rewards = {}
     $PokemonGlobal.z_shinies = 0
     $PokemonGlobal.z_shiny_badges = 0

@@ -12,7 +12,7 @@ module ZRewards
   TM_PART = 2
   PARTY_SIZE = 6
   LEAGUE_BADGES = 12
-  BLOCKS = [(1..5), (6..8)]
+  LEAGUE_FIGHTS = (1..8)
   RETRY_SECONDS = 5
   QUIET_UPDATES = 10
 
@@ -28,8 +28,7 @@ module ZRewards
   EGG_TEXT = "Recompensa del gimnasio {1}."
   EGG_GOT = "¡{1} ha recibido un huevo!"
   NO_ROOM = "No tienes espacio en la Mochila."
-  BLOCK_TEXTS = ["¡Has superado los cinco primeros combates de El Arma Definitiva! Aquí tienes tus recompensas.",
-                 "¡Has superado El Arma Definitiva! Aquí tienes tus recompensas."]
+  FIGHT_TEXT = "¡Has ganado el combate {1} de El Arma Definitiva! Aquí tienes tu recompensa."
   LEAGUE_EGG_TEXT = "Recompensa del combate {1} de El Arma Definitiva."
   LEAGUE_HELD = "No tienes sitio para todas las recompensas de El Arma Definitiva. Las que faltan te esperan: las recibirás en cuanto lo tengas."
 
@@ -257,14 +256,14 @@ module ZRewards
     pay_league
   end
 
-  def self.league_beaten
-    $PokemonGlobal.z_league_beaten || 0
+  def self.league_won
+    $PokemonGlobal.z_league_won ||= {}
   end
 
-  def self.block_beaten(block)
-    return unless on? && block > league_beaten
-    $PokemonGlobal.z_league_beaten = block
-    ZPackage.log("league block #{block} beaten: fights #{league_owed.join(', ')} to reward")
+  def self.fight_won(fight)
+    return if !on? || ZSync.run_over? || league_won[fight]
+    league_won[fight] = true
+    ZPackage.log("league fight #{fight} won for the first time: fights #{league_owed.join(', ')} to reward")
   end
 
   def self.league_given
@@ -272,8 +271,7 @@ module ZRewards
   end
 
   def self.league_owed
-    record = league_given
-    BLOCKS.first(league_beaten).map { |fights| fights.to_a }.flatten.reject { |fight| record.has_key?(fight) }
+    LEAGUE_FIGHTS.select { |fight| league_won[fight] && !league_given.has_key?(fight) }
   end
 
   def self.league_held?
@@ -321,19 +319,14 @@ module ZRewards
   end
 
   def self.pay_league
-    return if league_beaten == 0 || party_lent? || league_held?
+    return if party_lent? || league_held?
     owed = league_owed
     return if owed.empty?
-    announced = nil
     paid = false
     owed.each do |fight|
       bundle = league_bundle(fight)
       next unless bundle
-      block = BLOCKS.index { |fights| fights.include?(fight) }
-      unless bundle.empty? || announced == block
-        announced = block
-        Kernel.pbMessage(_INTL(BLOCK_TEXTS[block]))
-      end
+      Kernel.pbMessage(_INTL(FIGHT_TEXT, fight)) unless bundle.empty?
       granted = bundle.empty? ? [NOTHING] : grant_league(fight, bundle)
       next unless granted
       league_given[fight] = granted
@@ -461,7 +454,7 @@ module ZRewards
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_gym_rewards, :z_league_beaten, :z_league_rewards)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_gym_rewards, :z_league_won, :z_league_rewards)
     Scene_Map.class_eval do
       alias_method :z_rewards_create_spritesets, :createSpritesets
       def createSpritesets

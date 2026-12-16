@@ -238,7 +238,7 @@ function FightRewards({ fights, nameOf }: { fights: RewardPart[][]; nameOf: (ite
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.rewards.league}</h4>
-      <Points items={[t.rewards.leagueRule, t.rewards.leagueRoom, draws(fights.flat(), "megaStone") && t.rewards.leagueSkip, draws(blocks[0]!.fights.flat(), "egg") && t.rewards.leagueHatch]} />
+      <Points items={[t.rewards.leagueRule, t.rewards.leagueRoom, draws(fights.flat(), "megaStone") && t.rewards.leagueSkip, draws(fights.flat(), "egg") && t.rewards.leagueHatch]} />
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
         {blocks.map((block) => (
           <div key={block.from} className="flex min-w-0 flex-col gap-1">
@@ -463,7 +463,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         examples={
           <>
             {hasDraw("megaStone") && <Example>{t.rewards.example}</Example>}
-            {settings.leagueRewards.slice(0, FIRST_BLOCK_FIGHTS).some((parts) => parts.length > 0) && <Example>{t.rewards.leagueExample}</Example>}
+            {settings.leagueRewards.slice(0, 2).every((parts) => parts.length > 0) && <Example>{t.rewards.leagueExample}</Example>}
           </>
         }
       >

@@ -344,7 +344,7 @@ try {
 
   def self.battled(battle, decision)
     fight = on? ? league_fight(battle) : nil
-    ZRewards.block_beaten(1) if fight == FIRST_BLOCK && decision == ZAutosave::WON
+    ZRewards.fight_won(fight) if fight && decision == ZAutosave::WON
     league(fight, decision == ZAutosave::WON) if fight && (decision == ZAutosave::WON || decision == ZAutosave::LOST)
     blackout(!fight.nil?) if decision == ZAutosave::LOST && on?
     beaten(battle) if decision == ZAutosave::WON && battle.opponent
@@ -384,7 +384,6 @@ try {
 
   def self.game_beaten
     return if submitted?
-    ZRewards.block_beaten(2)
     ZAutosave.event(ZAutosave::CREDITS)
     event(CREDITS, "team" => living_team.map { |pokemon| species_name(pokemon) })
   rescue Exception => error

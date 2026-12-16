@@ -1766,10 +1766,7 @@ LEAGUE_FIGHTS = (
     ("ALCAFINAL2", "el Arma Definitiva"),
     ("ALCAFINAL3", "Alca"),
 )
-LEAGUE_BLOCK_TEXTS = (
-    "¡Has superado los cinco primeros combates de El Arma Definitiva! Aquí tienes tus recompensas.",
-    "¡Has superado El Arma Definitiva! Aquí tienes tus recompensas.",
-)
+LEAGUE_FIGHT_TEXT = "¡Has ganado el combate {} de El Arma Definitiva! Aquí tienes tu recompensa."
 LEAGUE_HELD_START = "No tienes sitio para todas las recompensas de El Arma Definitiva."
 LEAGUE_EGG_TEXT = "Recompensa del combate {} de El Arma Definitiva."
 LEAGUE_BADGES = 12
@@ -19879,7 +19876,7 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
 
 
 LEAGUE_PAID_SOURCE = """
-$z_check_league = [$PokemonGlobal.z_league_beaten, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma, $PokemonGlobal.z_submitted]
+$z_check_league = [$PokemonGlobal.z_league_won, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma, $PokemonGlobal.z_submitted]
 $PokemonGlobal.z_credits = false
 $PokemonGlobal.z_submitted = false
 paid = {}
@@ -19891,7 +19888,7 @@ true
 LEAGUE_PUT_BACK_SOURCE = """
 held = $z_check_league
 if held
-  $PokemonGlobal.z_league_beaten = held[0]
+  $PokemonGlobal.z_league_won = held[0]
   $PokemonGlobal.z_league_rewards = held[1]
   $PokemonGlobal.z_credits = held[2]
   $PokemonGlobal.z_arma = held[3]
@@ -19953,7 +19950,7 @@ LEAGUE_SOURCE = """
 r = {}
 %s
 settings = ZPackage.settings
-fields = [:z_league_beaten, :z_league_rewards, :z_gym_rewards, :z_draw_trainers, :tm_moves, :given_tm_moves]
+fields = [:z_league_won, :z_league_rewards, :z_gym_rewards, :z_draw_trainers, :tm_moves, :given_tm_moves]
 fields_before = fields.map { |name| $PokemonGlobal.send(name) }
 copies = fields_before.map { |value| value.is_a?(Integer) || value.nil? ? value : value.dup }
 rewards_before = settings["leagueRewards"]
@@ -19987,7 +19984,7 @@ end
 start = lambda do |party|
   $PokemonGlobal.z_credits = false
   $PokemonGlobal.z_submitted = false
-  $PokemonGlobal.z_league_beaten = 0
+  $PokemonGlobal.z_league_won = {}
   $PokemonGlobal.z_league_rewards = {}
   $Trainer.party = Array.new(party) { make.call(:PIKACHU) }
   clear.call
@@ -20008,11 +20005,10 @@ begin
   $PokemonGlobal.z_gym_rewards = all_gyms.dup
   start.call(6)
   fights = {fights}
-  fights[0, 3].each { |type, name| fight.call(type, name, 1) }
-  fight.call(fights[3][0], fights[3][1], 2)
-  r["lost_4"] = pay.call
+  fight.call(fights[0][0], fights[0][1], 2)
+  r["lost_1"] = pay.call
   $game_variables[ZSync::PARTY_VARIABLE] = [make.call(:PIKACHU)]
-  fights[0, 5].each { |type, name| fight.call(type, name, 1) }
+  fight.call(fights[0][0], fights[0][1], 1)
   r["lent"] = pay.call
   $game_variables[ZSync::PARTY_VARIABLE] = 0
   $PokemonGlobal.z_gym_rewards.delete(12)
@@ -20026,22 +20022,30 @@ begin
   kernel.send(:alias_method, :pbMessage, :z_check_stand_in)
   kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push([message.to_s, nil, nil]); false }
   settings["gymRewards"] = gym_rewards_before
-  r["won_5"] = pay.call
-  r["again_5"] = pay.call
+  r["won_1"] = pay.call
+  r["again_1"] = pay.call
+  fight.call(fights[1][0], fights[1][1], 2)
+  r["lost_2"] = pay.call
+  fight.call(fights[0][0], fights[0][1], 1)
+  r["rewon_1"] = pay.call
+  r["won"] = fights[1, 2].map { |type, name| fight.call(type, name, 1); pay.call }
+  fight.call(fights[3][0], fights[3][1], 1)
+  fight.call(fights[4][0], fights[4][1], 2)
+  r["lost_5"] = pay.call
   fights[0, 5].each { |type, name| fight.call(type, name, 1) }
-  r["rewon_5"] = pay.call
-  fight.call(fights[5][0], fights[5][1], 1)
-  fight.call(fights[6][0], fights[6][1], 2)
-  r["lost_7"] = pay.call
+  r["won_5"] = pay.call
   $Trainer.party = Array.new(4) { make.call(:PIKACHU) }
+  r["last"] = fights[5, 3].map { |type, name| fight.call(type, name, 1); pay.call }
   credits.call
   r["credits"] = pay.call
-  credits.call
-  r["again_credits"] = pay.call
   first = record.call
   start.call(6)
-  credits.call
+  fights.each { |type, name| fight.call(type, name, 1) }
   r["redrawn"] = pay.call["record"] == first
+  start.call(6)
+  $PokemonGlobal.z_submitted = true
+  fight.call(fights[0][0], fights[0][1], 1)
+  r["run_over"] = pay.call
   start.call(6)
   fights[0, 5].each { |type, name| fight.call(type, name, 1) }
   room = 4
@@ -20068,8 +20072,8 @@ begin
   r["changed"] = pay.call
   after = counts.call
   r["gained"] = [after[0] - before[0], after[1] - before[1], item_name.call(mint)]
-  credits.call
-  r["changed_credits"] = pay.call
+  fights[5, 3].each { |type, name| fight.call(type, name, 1) }
+  r["changed_last"] = pay.call
 ensure
   $z_check_unstub.call
   bag.send(:remove_method, :pbCanStore?) if bag.instance_methods(false).map { |name| name.to_s }.include?("pbCanStore?")
@@ -20112,10 +20116,10 @@ begin
   next_egg = ZRewards.egg_pick(12, ZRewards.league_key(5), ZRewards.league_species)
   ZAutosave.due.clear
   saved = pbSave
-  result = { "saved" => saved ? true : false, "beaten" => ZRewards.league_beaten, "record" => record.call,
+  result = { "saved" => saved ? true : false, "won" => ZRewards.league_won.keys.sort, "record" => record.call,
              "owed" => ZRewards.league_owed, "next" => shown.call([next_egg])[0],
              "eggs" => eggs_in.call($Trainer.party).size + eggs_in.call(stored.call).size, "seed" => $PokemonGlobal.z_draw_seed }
-  $PokemonGlobal.z_league_beaten = 0
+  $PokemonGlobal.z_league_won = {}
   ZAutosave.due.clear
 ensure
   $z_check_unstub.call
@@ -20129,7 +20133,7 @@ LEAGUE_RELOAD_SOURCE = """
 %s
 $z_check_unstub.call
 $z_check_unstub = nil
-{ "beaten" => ZRewards.league_beaten, "record" => record.call, "owed" => ZRewards.league_owed,
+{ "won" => ZRewards.league_won.keys.sort, "record" => record.call, "owed" => ZRewards.league_owed,
   "eggs" => eggs_in.call($Trainer.party).size + eggs_in.call(stored.call).size,
   "seed" => $PokemonGlobal.z_draw_seed, "saves" => ZAutosave.saves, "idle" => ZNuzlocke.map_idle? }
 """
@@ -20156,7 +20160,7 @@ def league_texts(paid: dict[str, Any]) -> list[str]:
 
 
 def check_league_eggs(
-    result: CheckResult, label: str, paid: dict[str, Any], fights: range, where: str, block: int
+    result: CheckResult, label: str, paid: dict[str, Any], fights: range, where: str
 ) -> None:
     found = {fight: parts[0] for fight, parts in paid["record"] if fight in fights}
     eggs = [egg for egg in paid[where] if egg[2] in {LEAGUE_EGG_TEXT.format(n) for n in fights}]
@@ -20164,8 +20168,7 @@ def check_league_eggs(
         sorted(found) == list(fights)
         and [[part[1], part[2]] for _, part in sorted(found.items())]
         == [egg[:2] for egg in sorted(eggs, key=lambda egg: egg[2])],
-        f"{label}: an egg for each of fights {fights.start} to {fights.stop - 1} in the"
-        f" {where}: {eggs}",
+        f"{label}: an egg for each of fights {list(fights)} in the {where}: {eggs}",
     )
     pool = expected_forms(*expected_egg_range(LEAGUE_BADGES), True)
     result.expect(
@@ -20174,8 +20177,8 @@ def check_league_eggs(
     )
     texts = league_texts(paid)
     result.expect(
-        texts.count(LEAGUE_BLOCK_TEXTS[block]) == 1
-        and not any(LEAGUE_BLOCK_TEXTS[1 - block] == text for text in texts)
+        [text for text in texts if text.startswith("¡Has ganado")]
+        == [LEAGUE_FIGHT_TEXT.format(n) for n in fights]
         and not any(size for _, size, _ in paid["said"])
         and paid["due"] == ["reward"],
         f"{label}: said {sorted(set(texts))}, no menu, autosave due {paid['due']}",
@@ -20230,10 +20233,10 @@ def check_league_changed(result: CheckResult, read: dict[str, Any]) -> None:
         f"3 candies and the {mint} picked in the bag ({candies}, {mints}); the one menu lists the"
         f" mints alone, with no way back: {menus}",
     )
-    last = read["changed_credits"]
+    last = read["changed_last"]
     result.expect(
         league_kinds(last["record"][5:]) == [(6, ["egg"]), (7, ["nothing"]), (8, ["item"])],
-        f"and at the credits: {last['record'][5:]}",
+        f"and the last three: {last['record'][5:]}",
     )
 
 
@@ -20251,44 +20254,53 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
         ),
     )
     result.expect(read["sync_off"] is True, "the sync off, with no player's key: wins still mark")
-    lost = read["lost_4"]
+    lost = read["lost_1"]
     result.expect(
         not lost["record"] and not lost["said"] and not lost["party"] and not lost["pc"],
-        f"a loss at fight 4 gives nothing: {lost['record']}",
+        f"a loss at fight 1 gives nothing: {lost['record']}",
     )
     lent = read["lent"]
     result.expect(
         not lent["record"] and not lent["said"],
-        "fight 5 won with the party lent away (V172): nothing given until it is back",
+        "fight 1 won with the party lent away (V172): nothing given until it is back",
     )
     result.expect(
         read["gym_first"] == [True, []],
         f"a gym's reward still to choose goes first: {read['gym_first']}",
     )
-    won = read["won_5"]
-    check_league_eggs(result, "fight 5 won, a full party", won, range(1, 6), "pc", 0)
-    result.expect(won["size"] == 6 and not won["party"], "the full party is left as it was")
+    first = read["won_1"]
+    check_league_eggs(result, "fight 1 won, a full party", first, range(1, 2), "pc")
+    result.expect(first["size"] == 6 and not first["party"], "the full party is left as it was")
     for key, label in (
-        ("again_5", "the next update"),
-        ("rewon_5", "the five won again"),
-        ("lost_7", "a loss at fight 7"),
+        ("again_1", "the next update"),
+        ("lost_2", "a loss at fight 2"),
+        ("rewon_1", "fight 1 won again"),
     ):
         paid = read[key]
         result.expect(
-            paid["record"] == won["record"] and not paid["said"] and paid["pc"] == won["pc"],
+            paid["record"] == first["record"] and not paid["said"] and paid["pc"] == first["pc"],
             f"{label}: nothing more given",
         )
-    ended = read["credits"]
-    result.expect(len(ended["party"]) == 2, "at the credits, two places in the party filled first")
-    ended = {**ended, "pc": ended["party"] + ended["pc"]}
-    check_league_eggs(result, "the credits", ended, range(6, 9), "pc", 1)
+    for number, paid in enumerate(read["won"], 2):
+        check_league_eggs(result, f"fight {number} won", paid, range(number, number + 1), "pc")
+    check_league_eggs(result, "fight 4 won and 5 lost", read["lost_5"], range(4, 5), "pc")
+    check_league_eggs(result, "the five won in one try", read["won_5"], range(5, 6), "pc")
+    for number, paid in enumerate(read["last"], 6):
+        where = "party" if number < 8 else "pc"
+        check_league_eggs(result, f"fight {number} won", paid, range(number, number + 1), where)
+    ended = read["last"][-1]
+    result.expect(len(ended["party"]) == 2, "the party's two free places filled first")
     species = [parts[0][1] for _, parts in ended["record"]]
     result.expect(len(set(species)) == 8, f"eight different species: {species}")
     result.expect(
-        read["again_credits"]["record"] == ended["record"] and not read["again_credits"]["said"],
-        "the credits again: nothing more given",
+        read["credits"]["record"] == ended["record"] and not read["credits"]["said"],
+        "the credits: nothing more given",
     )
     result.expect(read["redrawn"] is True, "owed again from the start, the same eight are drawn")
+    over = read["run_over"]
+    result.expect(
+        not over["record"] and not over["said"], "a fight won once the run is over gives nothing"
+    )
     check_league_held(result, read)
     check_league_changed(result, read)
     result.expect(read["restored"] == [True] * 6, f"everything put back: {read['restored']}")
@@ -20297,7 +20309,7 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
 def check_league_rewards_save(session: Session, result: CheckResult) -> None:
     ready = eval_json(
         session,
-        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, ZRewards.league_beaten,"
+        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, ZRewards.league_won.size,"
         " ZRewards.next_gym]",
     )
     if ready != [True, True, True, 0, None]:
@@ -20306,7 +20318,7 @@ def check_league_rewards_save(session: Session, result: CheckResult) -> None:
     read = eval_json(session, league_source(LEAGUE_SAVE_SOURCE))
     result.expect(
         read["saved"]
-        and read["beaten"] == 1
+        and read["won"] == [1, 2, 3, 4, 5]
         and [fight for fight, _ in read["record"]] == [1, 2, 3, 4]
         and read["owed"] == [5]
         and read["eggs"] == 4,
@@ -23407,7 +23419,8 @@ $z_check_unbeaten = {
   "respawn" => [global.pokecenterMapId, global.pokecenterX, global.pokecenterY, global.pokecenterDirection]
 }
 global.z_arma = nil
-global.z_league_beaten = 1
+global.z_league_won = {}
+(1..5).each { |won| global.z_league_won[won] = true }
 """
     + SUBMIT_STAND_INS
     + """
@@ -23539,7 +23552,8 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         result.see(f"said: {no['said']}")
         result.expect(
             no["result"] == ""
-            and "termina aquí" in no["said"][0]
+            and "sigue en pie" in no["said"][0]
+            and "termina aquí" in no["said"][1]
             and not any("ha caído" in text for text in no["said"])
             and "no hay vuelta atrás" in no["said"][-1]
             and "Envías tu PC" in no["said"][-2]
@@ -23627,7 +23641,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             f" bytes), Finalista alive: {read['saved_team']}",
         )
         quiet = wait_for_submit(session, lambda s: not s["busy"])
-        blocks = eval_json(session, "$PokemonGlobal.z_league_beaten.to_i")
+        fights = eval_json(session, "ZRewards.league_won.keys.sort")
         stored = len(site_rows("select id from series_event"))
         raised = eval_json(session, UNBEATEN_DEATH_SOURCE % 0)
         raised += eval_json(
@@ -23640,19 +23654,17 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         wait_for_submit(session, lambda s: s["saves"] > quiet["saves"])
         time.sleep(SUBMIT_QUIET_SECONDS)
         after = submit_status(session)
-        credits, beaten = eval_json(
-            session, "[ZSync.past_credits?, $PokemonGlobal.z_league_beaten.to_i]"
-        )
+        credits, won = eval_json(session, "[ZSync.past_credits?, ZRewards.league_won.keys.sort]")
         result.expect(
             not raised
             and not after["outbox"]
             and after["uploads"] == quiet["uploads"]
             and len(site_rows("select id from series_event")) == stored
             and not credits
-            and beaten == blocks,
+            and won == fights,
             "a death, an entry, a fight won and the credits' switch afterwards: raised"
-            f" {raised}, sent {after['uploads'] - quiet['uploads']}, credits {credits}, blocks"
-            f" beaten {blocks} → {beaten}, so no egg of theirs",
+            f" {raised}, sent {after['uploads'] - quiet['uploads']}, credits {credits}, fights"
+            f" won {fights} → {won}, so no egg of theirs",
         )
         eval_json(session, f"$PokemonGlobal.pokecenterMapId = {UNBEATEN_HEART}\ntrue")
         found = move_to(session, UNBEATEN_GUARD, UNBEATEN_GUARD[0])

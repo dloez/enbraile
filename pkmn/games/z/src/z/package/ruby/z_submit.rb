@@ -5,7 +5,8 @@ module ZSubmit
   ROW = 48
   MARGIN = 24
   INTRO = "El Arma Definitiva ha caído y tu historia está escrita. Solo queda una batalla por librar: la copa."
-  WARNING = "Aún no has superado El Arma Definitiva. Si envías ahora tu PC para la copa, tu partida termina aquí: " \
+  UNBEATEN_INTRO = "El Arma Definitiva sigue en pie, pero tu historia no acaba con ella. Aún te queda una batalla por librar: la copa."
+  WARNING = "Si envías ahora tu PC para la copa, tu partida termina aquí: " \
             "no habrá más intentos ni más puntos."
   SUMMON = "Vas a enviar al sitio tu PC para la copa: allí lucharán tus Pokémon, tal y como estén ahora."
   PREPARE = "Antes de dar el paso, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no llega a la copa."
@@ -241,7 +242,10 @@ module ZSubmit
       say(sprintf(ROUND_SUMMON, gym))
       return say(ROUND_PREPARE)
     end
-    say(WARNING) if last
+    if last
+      say(UNBEATEN_INTRO)
+      say(WARNING)
+    end
     say(INTRO) if ZSync.past_credits?
     say(SUMMON)
     say(PREPARE)
