@@ -132,8 +132,7 @@ const t = messages({
       story: "Story trainer beaten",
       miniBoss: "Mini-boss beaten",
       miniBosses: "Trainers that count as mini-bosses",
-      fights: "Each fight won at El Arma Definitiva",
-      fightsNote: "Only the best try counts: the best of the first five fights and, once those are beaten, the best of the last three. Winning a fight again gives nothing more.",
+      fights: "Each fight won at El Arma Definitiva (Only best try)",
       fightsTotal: (n: string) => `${n} in all`,
       match: "League match won",
       game: "League game won",
@@ -249,8 +248,7 @@ const t = messages({
       story: "Entrenador de la historia vencido",
       miniBoss: "Minijefe vencido",
       miniBosses: "Entrenadores que cuentan como minijefes",
-      fights: "Cada combate ganado en El Arma Definitiva",
-      fightsNote: "Solo cuenta el mejor intento: el mejor de los cinco primeros combates y, una vez superados, el mejor de los tres últimos. Volver a ganar un combate no da nada más.",
+      fights: "Cada combate ganado en El Arma Definitiva (Solo el mejor intento)",
       fightsTotal: (n: string) => `${n} en total`,
       match: "Enfrentamiento ganado",
       game: "Partida ganada",
@@ -1022,28 +1020,25 @@ function PartView({ part, draft, locked, items, set }: { part: Part; draft: Seri
     const points = draft[part.fights] as number[];
     const totals = fightTotals(points);
     return (
-      <span className="flex w-full flex-col gap-2.5">
-        <span className="grid w-full grid-cols-2 gap-x-3 gap-y-2.5 @min-[44rem]:grid-cols-4">
-          {points.map((value, index) => (
-            <label key={index} className="flex min-w-0 flex-col gap-1">
-              <span className="text-[0.8125rem] leading-tight text-subtle">
-                {index + 1}. {settingText.fights[index]}
-              </span>
-              <span className="flex items-center gap-2">
-                <NumberField
-                  label={`${index + 1}. ${settingText.fights[index]}`}
-                  value={value}
-                  min={0}
-                  max={meta.max}
-                  sign="+"
-                  onChange={(next) => set(part.fights, points.map((one, i) => (i === index ? (next ?? Number.NaN) : one)) as never)}
-                />
-                <span className="text-[0.8125rem] text-muted-foreground tabular-nums">{w.fightsTotal(Number.isNaN(totals[index]) ? "—" : figure(totals[index]!))}</span>
-              </span>
-            </label>
-          ))}
-        </span>
-        <span className="max-w-[75ch] text-[0.8125rem] leading-snug font-normal text-muted-foreground">{w.fightsNote}</span>
+      <span className="grid w-full grid-cols-2 gap-x-3 gap-y-2.5 @min-[44rem]:grid-cols-4">
+        {points.map((value, index) => (
+          <label key={index} className="flex min-w-0 flex-col gap-1">
+            <span className="text-[0.8125rem] leading-tight text-subtle">
+              {index + 1}. {settingText.fights[index]}
+            </span>
+            <span className="flex items-center gap-2">
+              <NumberField
+                label={`${index + 1}. ${settingText.fights[index]}`}
+                value={value}
+                min={0}
+                max={meta.max}
+                sign="+"
+                onChange={(next) => set(part.fights, points.map((one, i) => (i === index ? (next ?? Number.NaN) : one)) as never)}
+              />
+              <span className="text-[0.8125rem] text-muted-foreground tabular-nums">{w.fightsTotal(Number.isNaN(totals[index]) ? "—" : figure(totals[index]!))}</span>
+            </span>
+          </label>
+        ))}
       </span>
     );
   }

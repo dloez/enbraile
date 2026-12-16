@@ -196,7 +196,6 @@ function Score({ title, rows }: { title: string; rows: [string, number, "+" | "â
 
 function Finale({ settings }: { settings: SeriesSettings }) {
   const totals = fightTotals(settings.leagueFights);
-  const { won, lost, score } = finaleScore(settings);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.points.finale}</h4>
@@ -221,10 +220,7 @@ function Finale({ settings }: { settings: SeriesSettings }) {
             ))}
           </tbody>
         </table>
-        <div className="flex min-w-0 flex-col gap-3">
-          <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
-          <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(won), figure(lost), figure(score))}</Example>
-        </div>
+        <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
       </div>
     </div>
   );
@@ -259,7 +255,6 @@ function FightRewards({ fights, nameOf }: { fights: RewardPart[][]; nameOf: (ite
           </div>
         ))}
       </div>
-      {first && <Example>{t.rewards.leagueExample}</Example>}
     </div>
   );
 }
@@ -303,6 +298,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
   const max = figure(settings.catchMax);
   const family = familyOut(settings);
   const strong = strongExample(settings);
+  const finale = finaleScore(settings);
   const nameOf = (item: string) => (rewardItems[item] ? gameItemLabel(rewardItems[item]) : item);
   const rewards = settings.gymRewards.map((reward) => ({ text: rewardText(reward.parts, nameOf), reward }));
   const hasDraw = (draw: string) => settings.gymRewards.some((reward) => reward.parts.some((part) => "draw" in part && part.draw === draw));
@@ -444,6 +440,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         examples={
           <>
             {hasDraw("megaStone") && <Example>{t.rewards.example}</Example>}
+            {settings.leagueRewards.slice(0, FIRST_BLOCK_FIGHTS).some((parts) => parts.length > 0) && <Example>{t.rewards.leagueExample}</Example>}
           </>
         }
       >
@@ -530,6 +527,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         examples={
           <>
             <Example>{t.points.example(STRETCH.deaths, STRETCH.trainers, figure(stretchScore(settings)))}</Example>
+            <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(finale.won), figure(finale.lost), figure(finale.score))}</Example>
           </>
         }
       >
