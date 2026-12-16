@@ -35,10 +35,11 @@ Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combate
 - **Quien muere allí sigue muerto** para todos los intentos siguientes. Para la copa, los que murieron en sus 8 combates vuelven. El que muere fuera de ellos, entrenando entre intentos, también resta puntos y sigue muerto para la copa.
 - **Tras los créditos se acaba la partida, pero tu PC aún no está listo.** Abre los huevos que te dio El Arma Definitiva y prepara los Pokémon que tienes, sobre todo las evoluciones: la copa se juega con ellos tal y como los envíes. No consigas ninguno nuevo: el juego ya no te deja capturar.
 - **Cuando tengas el PC listo, envíalo tú** desde la misma opción del menú del juego, cuando quieras tras los créditos. El juego revive a los que murieron en los 8 combates de El Arma Definitiva, guarda y envía esa partida. Puedes volver a enviarlo hasta que empiece la copa, y cuenta el último.
+- **Si no consigues superarla, también puedes enviar tu PC,** con la misma opción, desde que entras por primera vez. Al enviarlo termina tu partida: no hay más intentos ni más puntos.
 
 ## La copa
 
-- **Tu PC para la copa es el que envías desde el menú del juego** tras superar El Arma Definitiva. Si no has enviado ninguno cuando empieza la copa, juegas con el último PC tuyo que tenga la web.
+- **Tu PC para la copa es el que envías desde el menú del juego** tras superar El Arma Definitiva. La copa no empieza hasta que todos hayamos enviado el nuestro: enviarlo es decir que estás listo. Lo que pase después de enviarlo no cuenta si no lo vuelves a enviar.
 - **Eliges seis Pokémon para toda la copa.** Quedan fijos cuando empieza, y en cada partida llevas cuatro. De momento no hay bloqueos.
 - **El cuadro sale de los puntos al terminar la liga:** 1.º contra 6.º, 2.º contra 5.º y 3.º contra 4.º, con el primero y el segundo en lados opuestos. Si hay empate a puntos, va por delante quien ganó el enfrentamiento de liga entre los empatados (si son tres o más, quien ganó más). Si siguen igual, quien tenga menos Pokémon muertos y, como último recurso, por sorteo. Los que pierden juegan un triangular por la plaza que falta. Después, semifinales y final, todo al mejor de tres.
 - **La copa suma puntos,** no es un título aparte. Gana la serie quien más puntos tenga al acabar. Si hay empate, de momento, se comparte la victoria.
