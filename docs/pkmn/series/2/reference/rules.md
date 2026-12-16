@@ -61,33 +61,64 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **Everyone plays the same game:** Pokémon Z v2.19, in Spanish, with the group's own package, on Normal difficulty (package). Each new game is randomized on its own.
 - **Only Gen 1–7 (package).** Every random Pokémon (wild, trainer, gift, starter and egg) is a Gen 1–7 species in an official Gen 1–7 form, Alolan forms included; every random move and ability is an official Gen 1–7 one. No evolution into Gen 8 or later. None of Pokémon Z's own species, forms, moves or abilities.
 - **No Z-Moves.**
+- **A new game starts by itself under these rules (package):** Normal difficulty, Set style, Pokémon Z's own Nuzlocke off and its randomizer on, with no menu that asks for a mode ([What a New Game Does](../../../games/z/explanation/package-design.md#what-a-new-game-does)). The rules hold only in a game begun with the package; a save from any other Pokémon Z plays as it did.
 - **The game and the site talk to each other (package).** The game reports what happens as it happens, grants rewards as they are earned, and pulls the series' settings from the site.
 - **The game autosaves locally (package),** into the player's own save slot, right after every death, capture, shiny met, wild battle, trainer beaten, badge and blackout, once the battle and any event around it have ended; after each autosave the game sends the site what happened since its last confirmed upload and its state (party, PC, bag, badges and counters), and at a gym, at Cintia's fight won after the Cámaras de Reflexión and at El Arma Definitiva its save file too, which the site keeps with that milestone's snapshot as the backup; after the credits it sends nothing by itself, only the PC the player submits for the cup, save file included, as it sends the one they submit for a league round ([Battles Among the Players](#battles-among-the-players)); the game sends no other save.
 - **"El Arma Definitiva" in these rules means Pokémon Z's finale, its 8 fights through to the credits,** not the dungeon before them: the Reyes Eternos Tornasola, Aure and Primula, then Malvo and Malvo "del linaje Rojo"; then in its heart Alca, "el Arma Definitiva" (a double battle) and Alca once more, one Pokémon against one. Pokémon Z's Elite Four, which comes after gym 6, is plain story.
 
 ## Randomizer
 
-- **Every Pokémon is random:** wild, trainer, gift and starter Pokémon. Items, TMs, abilities and learnsets are random too, as in series 1 ([Series 1 Rules → Randomizer](../../1/reference/rules.md#randomizer)).
+- **Every Pokémon is random:** wild, trainer, gift and starter Pokémon, but those of the story's boss fights (below). Items, TMs, abilities and learnsets are random too, as in series 1 ([Series 1 Rules → Randomizer](../../1/reference/rules.md#randomizer)).
 - **No random move is a one-hit KO move (package):** Fissure, Sheer Cold, Guillotine and Horn Drill are never drawn, for a level-up list or a TM, and are banned in the story as in battles among the players. The other clauses, such as Sleep and Evasion, hold only in battles among the players. _Not in the package yet: today the four can be drawn._
-- **Each game's randomization is fixed (package):** a map's wild Pokémon are drawn the first time the player meets one there, in the window of the badges held then, and then stay, more badges included; a trainer's team and a gift are the same on every reload and rematch.
+- **Each game's randomization is fixed (package):** a map's wild Pokémon are drawn the first time the player meets one there, in the window of the badges held then, and then stay, more badges included; a trainer's team is the same on every reload and on a rematch with the same badges, and a gift is the same on every reload ([The Fixed Draw](../../../games/z/explanation/package-design.md#the-fixed-draw)). _Open: with a badge more, a rematch draws the trainer a new team today ([the question](../../../../work-in-progress/backlog.md#pkmngamesz-does-a-rematch-after-a-new-badge-keep-the-trainers-earlier-team))._
+- **One table per map (package):** every wild Pokémon of a map, in the grass, in the water, on a rod or met in an event, comes from that map's table, where each species Pokémon Z places there stands for one drawn species.
+- **The three starters (package)** are different species of Pokémon Z's own list of starters, kept to those that fit the first window.
+- **Never drawn (package):** a Pokémon already Mega Evolved, or a form that exists only in battle.
+- **A change of the windows during the series reaches only the maps and trainers not met yet (package).**
+- **Each species has its own random abilities and level-up moves, the same for every Pokémon of that species in one game.** The moves come at the levels of its own list, and those up to the third gym's level have at most 70 power; with more than three badges Pokémon Z's own list of weak moves is left out. A species with one ability and a hidden one gets two ordinary random abilities and no hidden one.
+- **The Advanced Pokédex shows the run's own lists (package),** abilities and level-up moves, and so do the summary, the move relearner and the Mini Seta ([The Random Pools](../../../games/z/explanation/package-design.md#the-random-pools)).
+- **Found TMs teach a random move,** and one TM holds one move per game: found again, it gets a new move, which both copies then teach.
+- **Metronome calls only the official Gen 1–7 moves that Gen 7's Metronome can call (package).**
 - **Random Pokémon grow stronger with badges (package):** a species is drawn from a base-stat-total window that rises with the badge count, on Pokémon Z's own schedule cut at 600: 0–420 up to 1 badge, 0–460 at 2, 360–500 at 3, 380–520 at 4, 400–560 at 5, 420–600 at 6 and 440–600 from 7. Species are judged by official Gen 7 base stats, which the package restores along with official types, abilities and moves. A trainer's Pokémon that holds a Mega Stone is the exception: it is drawn from every species that can Mega Evolve, whatever the window.
 - **Nothing above 600 base stat total can be caught (package):** no wild, gift, starter or egg Pokémon is above 600, nor one whose last evolution is above 600. Trainers in the story are not held to this.
 - **The Alpha nests are fought (package):** each nest ("Nido Alfa") is an optional fight with a strong wild Pokémon, random under the same rules as any wild Pokémon and fixed for the game, which leaves its items when beaten: the items are random like any other found item and held to the same bans ([Shops, Crafting and Items](#shops-crafting-and-items)). Pokémon Z's randomizer skips these fights; the package brings them back. Beating a nest gives no run points; a Pokémon that faints there is dead as anywhere, and its death counts.
+  - **The fight:** the Pokémon has the level and the raised stats Pokémon Z gives that nest, and gives no experience. A Poké Ball thrown at it is deflected, and it uses up no map.
+  - **A nest lost** holds the same Pokémon on the next try, after another badge too.
+  - **The hint before the fight is wrong here:** "sientes la presencia de un Pokémon Roca muy poderoso" is Pokémon Z's own text and names a type of its own list, so the drawn Pokémon may be of any type.
+  - **Seven more fights of the same kind** follow the nests' rules, such as the cursed Muk's and the two whose Alpha Pokémon leave a crafting ingredient. Crafting ingredients are given as they are, never swapped ([The Alpha Nests](../../../games/z/explanation/package-design.md#the-alpha-nests)).
+- **The story's 17 boss fights against a single wild Pokémon are played as Pokémon Z wrote them (package):** their Pokémon is not random, a Poké Ball thrown at it is deflected, and the fight uses up no map. Trainers are not among them: their teams are random ([The Alpha Nests](../../../games/z/explanation/package-design.md#the-alpha-nests)).
+
+## Evolutions
+
+- **Nothing evolves into a species past Gen 7 or into one of Pokémon Z's own (package).** The Pokémon stays as it is, or takes another evolution it has. It holds for every way of evolving ([Evolutions](../../../games/z/explanation/package-design.md#evolutions)).
+- **How and at what level a Pokémon evolves is Pokémon Z's, not Gen 7's:** the package leaves that as it is. No official species needs a trade. Ivysaur evolves at level 45 and not 32, and Haunter at level 45 with no trade ([Changes to Official Data → Evolutions](../../../games/z/reference/official-data.md#evolutions)).
+- **The Eviolite ("Mineral Evolutivo") works only on a Pokémon that can still evolve under these rules (package).** Primeape, whose one evolution in Pokémon Z is Annihilape, gets nothing from it; Scyther, which still evolves into Scizor, does.
+- **Pokémon Z's own "Supermin. Evolutivo" works only on a Pokémon with two evolutions in a row still ahead under these rules (package).**
 
 ## Nuzlocke
 
 - **Fainted means dead (package).** Nothing revives a fainted Pokémon in play.
+  - The dead Pokémon stays where it was, and in the party it takes up its place until the player leaves it in the PC.
+  - No item ball, gift, shop, recipe, buried item or Pokémon with Pickup gives a revive item. A gift that was one is a random item instead. One used all the same does nothing and is not spent.
+- **A party with every Pokémon fainted and a living one in the PC (package):** once the player is back on the map, the game opens the PC and does not let them go on until the party holds a living Pokémon.
 - **An admin may revive a Pokémon to settle a case,** such as a total wipe or a death the rules did not mean. The admin picks one of the player's fallen Pokémon on the site; the game takes the revive at its next connection and brings the Pokémon back at full health with "Un admin ha revivido a <nombre>." once the player is on the map and out of battle (package), and the feed shows it as an admin change. A revive does not take the death off the count: that is the site's separate correction, below.
 - **Every death counts (package).** Each fainted Pokémon adds one to the player's death counter. The counter has a threshold, 30 for now: reaching it costs points once and makes each later death cost more ([Points](#points)), but never stops the run.
 - **The site keeps the death count,** from the deaths the game reports, never from the counter the game keeps. An admin who finds a death that should not count marks it as not counting on the site, which takes it off the player's count and points and shows the correction in the feed; nothing is sent to the game, and the admin can undo it.
 - **Only the first encounter on each map counts (package),** from the first Poké Ball the player gets, as in series 1. A wild battle fled, won or lost uses the map as a catch does, and Poké Balls are then refused there. Gifts and shinies leave the map's encounter unused. So does a duplicate (a Pokémon of an evolutionary family the player has ever had, dead or released ones included) that is not caught: the player may skip it and catch the next one, or catch it, which uses the map. A shiny may still be caught on a used map.
+  - **Before the first Poké Ball** nothing uses a map, so the first battle of the story costs none.
+  - **Any wild battle counts,** one an event starts included, unless its Pokémon is one of the exceptions above, a fixed legendary encounter, or that of an Alpha nest or of one of the story's boss fights.
+  - **On a used map the Poké Ball is refused before it is thrown:** neither the ball nor the turn is spent.
+  - **A battle against two wild Pokémon** gives one catch at most, and uses the map if either of them counted.
+  - **Maps that share a name are separate maps,** each with its own encounter and its own random Pokémon, such as the eight of Ruta 25. _Open: whether they should share one ([the question](../../../../work-in-progress/backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture))._
 - **A legendary is a Pokémon like any other (package).** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
-- **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused. The Pokémon got in the prison is given with no name required.
+- **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused, at a catch, a gift and a hatch, where the game goes straight to the name screen, and when one is renamed. The Pokémon got in the prison is given with no name required.
 - **Set battle style.**
 - **Marts sell no healing items, battle items or vitamins,** and none are bought on the visit that starts the challenge. Healing items found or received may be used. The Pokévial is allowed.
 - **A total wipe does not put the player out.** What happens to them is not settled: the group decides when the case comes, and an admin carries it out with the admin tools. The save is never lost. With nothing alive in the party or the PC, the game says "Todos tus Pokémon han caído. Un admin revisará tu caso.", starts no wild or trainer battle until a Pokémon lives again, and keeps reaching the site, which shows the wipe in the feed and flags the player to admins (package).
 - **No reloading to undo what happened (package):** deaths and captures are reported to the site as they happen, so a reload does not erase them.
 - **The prison section is outside the locke (package).** In Pokémon Z, after gym 6, the party is taken away and the player fights with the Pokémon they choose there; no faint counts until the party is given back. That Pokémon then stays in the PC, the player's to use, its Mega Stone included.
+  - The fight against Cintia in the middle of it, fought with the player's own party, is inside the section: no faint there counts either. A Pokémon already dead stays dead.
+  - Wild battles in the prison do follow the one encounter per map. A Pokémon caught there is the player's like any other.
 
 ## Strong Pokémon
 
@@ -95,10 +126,16 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **At most 2 Pokémon of 570 to 600 base stat total, both included, in any team (package),** in the story's party and in every team for battles among the players. Owning more is allowed.
 - **A Pokémon counts by its current form.** One that evolves to 570 or more starts counting. A Mega Evolution never counts: its base form does.
 - **A third in the story's party goes to the PC (package).** A Pokémon of 570 to 600 that the player catches, is given or hatches while the party already holds 2 is sent to the PC, and so is a party Pokémon whose evolution makes it the third: it evolves, then goes. Inside the PC the party can be arranged freely; the PC cannot be left while the party holds a third.
+  - A dead Pokémon counts while it is in the party; an egg does not count until it hatches.
+  - A third cannot be taken out of the PC, and one that comes in another way, such as from the Day Care, makes the game open the PC until one is left there.
+  - The limit does not act in the prison section ([The Strong Pokémon Limit](../../../games/z/explanation/package-design.md#the-strong-pokémon-limit)).
 
 ## Level Cap
 
 - **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and takes no Rare Candy. Each gym's cap is by default its leader's highest level, and holds until that gym's badge: 15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90 and 90 for gyms 1 to 12, none after gym 12. Trainers above the cap keep their levels.
+  - Experience past the cap is lost, not kept for after the badge: a Pokémon stops at the first point of the cap's level. It holds for battles, catches and the Day Care.
+  - The game never lets the player use more Rare Candies than the levels left to the cap.
+  - A Pokémon already above the cap keeps its level and gains nothing until the cap passes it ([The Level Caps](../../../games/z/explanation/package-design.md#the-level-caps)).
 - **A Rare Candy evolves a Pokémon at the cap (package)** that meets its evolution's conditions, without raising its level, and is used up; on any other Pokémon at the cap it does nothing and is kept. _Not in the package yet: today it is refused at the cap._
 - **Battles among the players are at Level 50.**
 
@@ -112,19 +149,21 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 ## Shinies
 
 - **The base wild shiny rate is 164 in 65,536, 1 in 400** (0.25%), against series 1's about 1 in 502. Pokémon Z makes a Pokémon shiny when a value drawn from its personal ID is below a threshold out of 65,536 ([Shinies → The Shiny Roll](../../../games/z/reference/shinies.md#the-shiny-roll)); its own threshold is 100, about 1 in 655, and the package sets it to 164 for wild Pokémon (package).
+- **When it is rolled (package):** a wild, gift or starter Pokémon when it appears, an egg when it hatches. What came out never changes afterwards, whatever the odds do. Trainers' Pokémon keep Pokémon Z's own odds.
+- **A shiny counts once it is the player's (package),** caught, given or hatched. One met and not caught neither counts toward the cap nor puts the odds back.
 - **The odds rise by 55 in 65,536 for each gym beaten since the player's last shiny,** up to double the base rate, 328 in 65,536 (1 in 200), reached three gyms after the last shiny; getting a shiny puts the odds back at the base. Gift Pokémon and the starter roll at the same odds. Only the 12 gyms raise them, not El Arma Definitiva. A setting that can be switched off (package).
 - **What that means for a run:** series 1's players fought about 40 wild battles a stretch (23 to 47 by player), fled ones included; at that pace a player meets about 2.2 wild shinies over the run, 91% of players at least one and about 1% reach the cap of 6. Pokémon Z's denser maps may push the pace to 55, about 2.9 shinies and 5% reaching the cap; a lighter player, at about 24 a stretch, meets about 1.4 ([Competition Format → Decisions](../explanation/competition-format.md#decisions)).
-- **Eggs hatch shiny at 1 in 100,** 655 in 65,536, **rising by 110 for each egg the player hatches without a shiny,** up to double, 1,310 in 65,536 (about 1 in 50), reached after six such eggs; getting a shiny, from an egg or not, puts it back at 655 (package). A setting that can be switched off, as the wild rise is. **An egg that hatches shiny gives the player another egg** ([Eggs](#eggs)), which may hatch shiny and give another in turn, with no limit to the chain (package). A shiny from an egg counts toward the cap and puts both the wild and the egg odds back at the base like any other; a player already holding 6 shinies hatches no shiny, so gets no further egg.
+- **Eggs hatch shiny at 1 in 100,** 655 in 65,536, **rising by 110 for each egg the player hatches without a shiny,** up to double, 1,310 in 65,536 (about 1 in 50), reached after six such eggs; getting a shiny, from an egg or not, puts it back at 655 (package). A setting that can be switched off, as the wild rise is. **An egg that hatches shiny gives the player another egg** ([Eggs](#eggs)), which may hatch shiny and give another in turn, with no limit to the chain; with no room in the party or the PC, that egg waits until there is (package). A shiny from an egg counts toward the cap and puts both the wild and the egg odds back at the base like any other; a player already holding 6 shinies hatches no shiny, so gets no further egg.
 - **At most 6 shinies per player,** from any source. A player holding 6 meets no further shiny: nothing rolls shiny for them, wild, gift, starter or egg (package). Fainted shinies still count, and a shiny cannot be released (package).
 - **A shiny never uses up the map's encounter.**
 - **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package).
 
 ## Mega Evolution
 
-- **Mega Evolution is allowed (package)** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6. While the series' Mega Evolution setting is off, no Pokémon Mega Evolves in the game.
+- **Mega Evolution is allowed (package)** from when Pokémon Z gives the Mega item ("Megaevolución"), after gym 6. While the series' Mega Evolution setting is off, no Pokémon Mega Evolves in the game, the trainers' included.
 - **On the group's Showdown, Mega Evolution is the cup battle settings' own switch,** on by default as the game's is: while it is off, series 2's formats ban it in battle ("Mega Clause"), and the stones may still be held.
 - **Mega Stones come only from finds and gym rewards,** plus **one stone of the player's choice, bought once,** when they reach El Arma Definitiva. No other shop sells them (package).
-- **The Mega Stones placed in the world are rolled for each new game (package):** each becomes a random stone, none twice, from every official Mega Stone Pokémon Z holds for a Gen 1–7 species that can be caught, however late that Mega was published; Pokémon Z's own Megas are left out. The Pokémon got in the prison keeps its stone ([Mega Evolution](../../../games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
+- **The Mega Stones placed in the world are rolled for each new game (package):** each becomes a random stone, none twice, from every official Mega Stone Pokémon Z holds for a Gen 1–7 species that can be caught, however late that Mega was published; Pokémon Z's own Megas are left out, and so Feraligatr's stone can come up though its Mega is later than Gen 7. A stone that a character gives or that the story rewards is Pokémon Z's own choice, not rolled. The Pokémon got in the prison keeps its stone ([Mega Evolution](../../../games/z/reference/mega-evolution.md#where-each-stone-comes-from)).
 - **One Mega Evolution per battle for each trainer,** in the story and on Showdown, which both the game and Showdown hold to by themselves. A team may carry several Mega Stones.
 - **Trainers Mega Evolve** as Pokémon Z has them.
 
@@ -135,6 +174,12 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 - **An egg** ([Eggs](#eggs)). Its species is fixed when the reward is chosen; it hatches after its steps whenever the player wants. Not offered when no species qualifies.
 - **A Mega Stone,** from gym 7, once Mega Evolution is unlocked: a random stone the player lacks, for a species they own alive. Not offered when there is none. The menu does not say which stone it is: the player learns it only after choosing it (package).
 - **A Mini Seta and a mint of the player's choice.**
+
+How the menu works (package, [Gym Rewards](../../../games/z/explanation/package-design.md#gym-rewards)):
+
+- **It opens once the gym's own scene has ended** and cannot be cancelled. The game asks to confirm the choice. If the game is closed with the menu open, it opens again when the save is loaded.
+- **A reward with items that do not fit in the bag** is not given: the game says so and goes back to the menu.
+- **The mint is chosen from all 21.**
 
 ## Eggs
 
@@ -149,7 +194,25 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 - **At most one of each competitive item bought (package)** in any shop, as in series 1 ([Series 1 Rules → Rules in Every Battle](../../1/reference/rules.md#rules-in-every-battle)).
 - **What a random item can never be (package):** the Poción Brillante, a vitamin or any other IV or EV item (wings, Bottle Caps, power items, EV berries, the "Imbuida" stones), an item that revives, a Mega Stone, a key item, or one of those Pokémon Z itself leaves out ([The Random Pools](../../../games/z/explanation/package-design.md#the-random-pools)). It holds for item balls, the nests' items and the items gift Pokémon hold. Mints, Mini Setas, Rare Candies, competitive items and the Master Ball can come up. The Mega Stones placed in the world are rolled apart ([Mega Evolution](#mega-evolution)).
 - **What the random items leave out, no mart sells (package):** every item kept out of item balls and random held items (the Poción Brillante, the vitamins and every other IV or EV item) is off the marts' shelves too.
-- **Crafting recipes and Battle Tower prizes that break a rule are removed (package):** shiny potions, IV and EV items, Pokémon outside the rules, mints and Mega Stones. The rest stays as Pokémon Z has it.
+- **Crafting recipes and Battle Tower prizes that break a rule are removed (package):** shiny potions, IV and EV items, Pokémon outside the rules, mints and Mega Stones. The rest stays as Pokémon Z has it, but for the Master Ball the Battle Points buy: the randomizer swaps it as it swaps an item ball, so the points give a random item.
+- **A gift that breaks a rule is swapped (package):** where the story gives a Poción Brillante or an IV or EV item, the player gets a random item instead. Mints and Mega Stones given by the story are kept.
+- **A shop that sold only banned items sells nothing (package),** such as the Herbolario of Ciudad Romantis, which sold only mints. It holds from the start of the game.
+- **The tile of Torre Oscura that makes the next Pokémon shiny does nothing (package).**
+- **What counts as a competitive item:** the 73 items Pokémon Z's shops sell with an effect when held in battle, the Gems, type-resist berries and incenses included. Selling the one bought does not let the player buy another; one found, given or won is not counted ([Shops, Crafting and Prizes](../../../games/z/explanation/package-design.md#shops-crafting-and-prizes)).
+
+## Saving, Connecting and Updates
+
+How the game saves and talks to the site, beside what [The Game](#the-game) says:
+
+- **The autosave is silent (package)** and waits for the battle and the scene around it to end. Besides the events named there it follows a hatch, a gym reward, a Mega Stone got for the first time, the egg of a shiny hatch, El Arma Definitiva entered, the credits, a total wipe and an admin's revive ([The Autosave](../../../games/z/explanation/package-design.md#the-autosave)).
+- **The game can be played offline (package).** What happens is kept beside the save and sent when there is a connection again; nothing is lost and the player does nothing ([The Sync](../../../games/z/explanation/package-design.md#the-sync)).
+- **Each player's download carries their own key,** by which the site knows whose game it is.
+- **New settings arrive by themselves (package),** with a connection, and apply on the map, out of battle, with the notice "Los ajustes de la Randomlocke se han actualizado a la versión N.". Offline, the game plays on with the last ones it got ([The Site's Settings](../../../games/z/explanation/package-design.md#the-sites-settings)).
+- **The game updates itself when it is opened (package),** with a connection: it downloads the new version and restarts. If the player has already loaded their save, the new version runs from the next start. An update never touches a save ([The Package Update](../../../games/z/explanation/package-design.md#the-package-update)).
+- **A version the site no longer takes (package):** the game asks the player to restart it, so that it updates. What is played until then is kept and sent afterwards.
+- **An admin's revive also arrives with a connection (package)** and applies once ([Admin Actions](../../../games/z/explanation/package-design.md#admin-actions)).
+- **After the credits (package)** the game still takes new settings, updates and an admin's revive.
+- **Once the series is finished (package)** the game goes on playing and saving, and sends nothing more.
 
 ## Battles Among the Players
 
@@ -159,6 +222,8 @@ How the league, El Arma Definitiva and the cup are played is in [Player Rules](#
 - **The six hold at most 2 Pokémon of 570–600** ([Strong Pokémon](#strong-pokémon)).
 - **Level-up moves only up to the level cap of the gym the player is heading to** when the PC was taken, plus the moves a Pokémon knows and the TMs in the bag; the team builder offers only those. A PC taken after El Arma Definitiva has no cap, so any move of its learnset. Beating the round's gym raises the level cap in the game, so a Pokémon may be levelled up to the new one before the PC is submitted; battles are at Level 50 all the same.
 - **A round has two PCs, each a whole save that never changes the other:** the one the game sends by itself on beating the round's gym, and the one the player submits for the round from the game's Pokémon menu, which the round is played with when there is one (package). The option shows from the round's gym until the next gym is beaten or El Arma Definitiva first entered. Submitting for the rounds is a setting that can be switched off, and then the gym's PC is the round's, except where one was already submitted. The site refuses a submit once the player's team for the round is locked or its match has begun; a team begun before moves to the submitted PC, and a member no longer alive in it drops out.
+- **The game learns from the site which gyms open a round (package),** so a new game shows the option only after it has connected once; from then on it shows offline too ([The Round's PC](../../../games/z/explanation/package-design.md#the-rounds-pc)).
+- **A submit that fails is not sent later (package),** the cup's or a round's: the game says so, and the player submits again from the menu ([The Cup's PC](../../../games/z/explanation/package-design.md#the-cups-pc)).
 - **The cup's bracket and the tie-breaks of its losers' triangular are series 1's** ([Series 1 Rules → Final Tournament](../../1/reference/rules.md#final-tournament)).
 - **El Arma Definitiva is two leagues combined, in the game's two blocks:** a loss in the first five fights restarts them from Tornasola; a loss in the last three restarts those from the first Alca fight. **The best try** is the most of the first block's five won in one try, plus, once it is beaten, the most of the last three won in one try. It is beaten when the credits roll.
 - **A Pokémon that dies in it stays dead for every later try (package),** one that dies in the first block for the second too, whatever the game heals at the checkpoint between them, and its death counts.
