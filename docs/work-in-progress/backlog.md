@@ -182,6 +182,22 @@ Found by series 2's work queue (2026-12-14). `check_move_relic_song` (`pkmn/game
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`, `pkmn/games/z/src/z/package/ruby/z_abilities.rb`
 
+### pkmn/games/z: load a trainer's team without Z's form messages
+
+Found by series 2's work queue (2026-12-16). When a randomised trainer loads, Z sets each drawn Pokémon back to form 0 (`247_RandomMain.rb:1303`). Species whose forms have a move of their own then run `onSetForm` (`123_Pokemon_MultipleForms.rb`), which takes that move away and says so with `Kernel.pbMessage`. The moves are the original Pokémon's, so a move that happens to be a form's is lost: with one seed at 12 badges, loading Olivier says "Furfrou ha olvidado Acua Cola..." and loading Tornasola, in El Arma Definitiva, "Sawsbuck ha olvidado Carantoña...". It is Z's own code, not the package's, and the player would read it as the fight loads. `z check draw` and `random-pools` print each one they meet. The checks that load trainers against the local site (`sync`, `old-settings`, `finale`, `milestones`, `submit`) do not stand the message in, so one could hold them.
+
+**Do:**
+- [ ] Load a trainer's team without the message and with the moves its data gives, and stand the message in where those checks load a trainer.
+
+**Acceptance:**
+- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check draw` and `random-pools` at 12 badges printing no message of the game's.
+- Human-run: none.
+- Reuse: `ZRandom`'s hook on `form=`; `LOAD_TRAINER_SOURCE` in `check.py`.
+- Neighbors: Rotom's guillotine form (Package Design → The Random Pools); the player's own form changes, which keep their message.
+- Forbidden: a change to the player's own Pokémon.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_random.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/`
+
 ### pkmn/site: drop `followSeries` from the stored default of a series' Showdown format
 
 Found by series 2's work queue (2026-12-16). `series.showdown`'s SQL default, set by `drizzle/0026_series-showdown.sql`, still holds `followSeries: true`, which `DEFAULT_SHOWDOWN` (`pkmn/site/shared/showdown.ts`) no longer has and `0027_showdown-mega-own.sql` removed from the rows alone. So every `npm run db:generate` proposes rebuilding the whole `series` table, and when a column is added to `series` in the same change the generated copy reads that column from the old table, where it does not exist (trimmed by hand from `0033_rules-exam.sql`).

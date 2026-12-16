@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Any
 
 from z.harness.investigate import Session
+from z.harness.launch import START_SAVE_DIR
 from z.harness.lock import read_lock
 from z.install.deploy import game_dir, read_stamp
-from z.install.windows import window_title
+from z.install.windows import to_unc, window_title
 from z.package.sources import (
     PLAYER_FILE,
     SETTINGS_FILE,
@@ -1273,6 +1274,7 @@ MOVE_FINAL_TIE_CASES = (
 )
 MOVE_FINAL_TIE_DAMAGE = range(100, 2000)
 MOVE_FINAL_TIE_TOP_STAT = 4000
+MOVE_FINAL_TIE_GUARD_STAT = 100
 MOVE_SCREEN_BREAKS = {"brick-break": "GHOST", "psychic-fangs": "DARK"}
 MOVE_SCREEN_BREAK_SETUPS = ("hit", "miss", "immune", "ally", "protect", "fly")
 MOVE_SCREEN_KEPT = ("protect", "fly")
@@ -1540,11 +1542,9 @@ CONTRARY_MESSAGE = "activado!"
 CONTRARY_FAILED = "¡Pero falló!"
 WONDER_GUARD_MESSAGE = "evitó el daño usando Superguarda"
 WONDER_GUARD_FUTURE = (("future-sight", "FIGHTING"), ("doom-desire", "ROCK"))
-NUZLOCKE_PARTY_ROOM = 4
 NUZLOCKE_PRISON_MAPS = (221, 254)
 NUZLOCKE_MART = ("POKEBALL", "REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas")
 CAPTURES_LINE = "package captures ready"
-CAPTURES_PARTY_ROOM = 4
 CAPTURES_MINE = "PIKACHU"
 CAPTURES_PLAIN = "RATTATA"
 CAPTURES_OWNED = "ZUBAT"
@@ -1563,13 +1563,11 @@ CAPTURES_QUICK_BALL = 4
 WILD_CALL = re.compile(r"(?:PBSpecies::|(?<=[(,])\s*:)([A-Z][A-Z0-9_]*)")
 NICKNAMES_LINE = "package nicknames forced"
 NICKNAMES_SPECIES = "PIKACHU"
-NICKNAMES_PARTY_ROOM = 5
 NICKNAMES_REQUIRED = (
     "Cada Pokémon necesita un mote: no puede quedarse en blanco ni llamarse como su especie."
 )
 AUTOSAVE_LINE = "package autosave ready"
 AUTOSAVE_SAVED_LINE = re.compile(r"package autosave (\d+|failed) into (.+) after (.+)$")
-AUTOSAVE_PARTY_ROOM = 5
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
@@ -1994,6 +1992,48 @@ class CheckResult:
         return not self.failures
 
 
+LOAD_TRAINER_SOURCE = """
+load_trainer = lambda do |type, name, party|
+  kernel = class << Kernel; self; end
+  kernel.send(:alias_method, :z_check_load_message, :pbMessage)
+  kernel.send(:define_method, :pbMessage) do |message, *rest|
+    ($z_check_loading ||= []).push([getConstantName(PBTrainers, type), name, party, message.to_s])
+    0
+  end
+  begin
+    pbLoadTrainer(type, name, party)
+  ensure
+    kernel.send(:alias_method, :pbMessage, :z_check_load_message)
+  end
+end
+"""
+
+OWN_ASIDE_SOURCE = """
+own_slots = lambda do
+  found = []
+  $PokemonStorage.maxBoxes.times do |box|
+    $PokemonStorage.maxPokemon(box).times { |slot| found.push([box, slot, $PokemonStorage[box, slot]]) if $PokemonStorage[box, slot] }
+  end
+  found
+end
+own_bag = lambda { $PokemonBag.pockets.map { |pocket| pocket.is_a?(Array) ? pocket.map { |slot| slot.dup } : pocket } }
+empty_pc = lambda { own_slots.call.each { |box, slot, _mon| $PokemonStorage[box, slot] = nil } }
+own_before = [own_slots.call, own_bag.call, $PokemonGlobal.daycare, $PokemonStorage.currentBox]
+put_aside = lambda do
+  empty_pc.call
+  $PokemonBag.pockets.each { |pocket| pocket.clear if pocket.is_a?(Array) }
+  $PokemonGlobal.daycare = [[nil, 0], [nil, 0]]
+end
+put_back = lambda do
+  empty_pc.call
+  own_before[0].each { |box, slot, mon| $PokemonStorage[box, slot] = mon }
+  $PokemonBag.pockets.each_with_index { |pocket, index| pocket.replace(own_before[1][index]) if pocket.is_a?(Array) }
+  $PokemonGlobal.daycare = own_before[2]
+  $PokemonStorage.currentBox = own_before[3]
+end
+own_kept = lambda { [own_slots.call, own_bag.call, $PokemonGlobal.daycare, $PokemonStorage.currentBox] == own_before }
+"""
+
 LEADER_LEVELS = (15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90)
 
 
@@ -2007,6 +2047,12 @@ def bridge_log(session: Session) -> list[str]:
     if not path.is_file():
         return []
     return path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+def see_load_messages(session: Session, result: CheckResult) -> None:
+    shown = eval_json(session, "said = $z_check_loading || []\n$z_check_loading = nil\nsaid.uniq")
+    for kind, name, party, message in shown:
+        result.see(f"loading {kind} {name} {party}, the game's own message: {message!r}")
 
 
 def log_lines(session: Session, marker: str) -> list[str]:
@@ -2063,6 +2109,28 @@ def modes_source() -> str:
     )
 
 
+CONTINUED_SOURCE = """
+path = {path}
+objects = []
+File.open(path, "rb") { |io| objects << Marshal.load(io) until io.eof? } if File.exist?(path)
+trainer = objects.find { |o| o.is_a?(PokeBattle_Trainer) }
+global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+variables = objects.find { |o| o.is_a?(Game_Variables) }
+same = trainer && global && global.z_draw_seed && [global.z_draw_seed, trainer.id] == [$PokemonGlobal.z_draw_seed, $Trainer.id]
+[same ? {starters}.map { |id| variables[id] } : nil, ZDraw.starters]
+"""
+
+
+def continued_starters(session: Session) -> tuple[list[int] | None, list[int]]:
+    name = eval_json(session, "File.basename(ZAutosave.save_file)")
+    path = to_unc(session.session_dir / START_SAVE_DIR / name)
+    source = CONTINUED_SOURCE.replace("{path}", json.dumps(path)).replace(
+        "{starters}", repr(list(STARTER_VARIABLES))
+    )
+    saved, drawn = eval_json(session, source)
+    return saved, drawn
+
+
 def check_modes(session: Session, result: CheckResult) -> None:
     modes = eval_json(session, modes_source())
     switches = {id: value for id, value in modes["switches"]}
@@ -2089,14 +2157,24 @@ def check_modes(session: Session, result: CheckResult) -> None:
     result.expect(modes["ability_mode"] == ABILITY_MODE, f"abilities {modes['ability_mode']}")
     starters = [variables[id] for id in STARTER_VARIABLES]
     drawn = log_lines(session, RANDOMIZER_LINE)
-    result.expect(
-        len(drawn) == 1 and f"starters {starters}" in drawn[0],
-        f"starters {starters}, drawn once at the carriage ({len(drawn)} log lines)",
-    )
+    saved, from_seed = continued_starters(session)
+    if saved is None:
+        result.expect(
+            len(drawn) == 1 and f"starters {starters}" in drawn[0],
+            f"starters {starters}, drawn once at the carriage ({len(drawn)} log lines)",
+        )
+    else:
+        result.see("this session continued the save it started with, of the same seed and trainer")
+        result.expect(
+            not drawn and starters == saved == from_seed,
+            f"starters {starters}, as in that save {saved} and as the seed draws them "
+            f"{from_seed}, not drawn again ({len(drawn)} log lines)",
+        )
     result.expect(modes["mark"] == PACKAGE_VERSION, f"save mark {modes['mark']}")
+    wanted_lines = 1 if saved is None else 0
     for marker in (NEW_GAME_LINE, CARRIAGE_LINE):
         count = len(log_lines(session, marker))
-        result.expect(count == 1, f"{count} '{marker}' log lines")
+        result.expect(count == wanted_lines, f"{count} '{marker}' log lines")
 
 
 SAVE_MARK_SOURCE = (
@@ -2316,13 +2394,13 @@ DRAW_STATE_SOURCE = """
  end]
 """
 
-DRAW_TRAINERS_SOURCE = f"""
+DRAW_TRAINERS_SOURCE = f"""{LOAD_TRAINER_SOURCE}
 data = load_data("Data/trainers.dat")
 sample = []
 data.each_with_index {{ |trainer, index| sample.push(trainer) if index % {DRAW_TRAINER_STEP} == 0 }}
 data.select {{ |trainer| trainer[3].any? {{ |poke| ZDraw.mega_stone?(poke[TPITEM]) }} }}[0, {DRAW_MEGA_TRAINERS}].each {{ |trainer| sample.push(trainer) }}
 read = lambda do |trainer|
-  loaded = pbLoadTrainer(trainer[0], trainer[1], trainer[4])
+  loaded = load_trainer.call(trainer[0], trainer[1], trainer[4])
   loaded[2].map do |poke|
     mega = ZDraw.mega_stone?(poke.item)
     [getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.item > 0 ? getConstantName(PBItems, poke.item) : nil,
@@ -2347,9 +2425,9 @@ end
 [first, again, other_seed, other_badges]
 """
 
-DRAW_TRAINERS_RELOAD_SOURCE = """
+DRAW_TRAINERS_RELOAD_SOURCE = f"""{LOAD_TRAINER_SOURCE}
 %s.map do |name, trainer_name, party|
-  loaded = pbLoadTrainer(getConst(PBTrainers, name), trainer_name, party)
+  loaded = load_trainer.call(getConst(PBTrainers, name), trainer_name, party)
   [[name, trainer_name, party], loaded[2].map do |poke|
     mega = ZDraw.mega_stone?(poke.item)
     [getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.item > 0 ? getConstantName(PBItems, poke.item) : nil,
@@ -2472,6 +2550,7 @@ def check_draw(session: Session, result: CheckResult) -> None:
         f"{sum(len(stones) for _, stones in megas)} stones, each giving an official Mega",
     )
     first, again, other_seed, other_badges = eval_json(session, DRAW_TRAINERS_SOURCE)
+    see_load_messages(session, result)
     teams = [team for _, team in first]
     result.expect(teams == again, f"{len(teams)} trainers load the same team twice")
     trainer_pool = pools[(badges, False)]
@@ -2570,6 +2649,7 @@ def check_draw_reload(session: Session, result: CheckResult) -> None:
         + "]"
     )
     loaded = eval_json(session, source)
+    see_load_messages(session, result)
     same = sum(1 for (_, a), (_, b) in zip(loaded, record["trainers"], strict=True) if a == b)
     result.expect(same == len(keys), f"{same} of {len(keys)} trainers load the recorded team")
 
@@ -2727,14 +2807,17 @@ begin
       $Trainer.formlastseen[id] = last
     end
     battler.pbInitPokemon(poke, 0)
-    box = PokemonDataBox.new(battler, false, viewport)
+    box = nil
     begin
+      $Trainer.owned[id] = false
+      box = PokemonDataBox.new(battler, false, viewport)
       ZScreenCheck.watch(box.bitmap, seen)
       seen.clear
       box.refresh
       shown.push(ZScreenCheck.blts(seen, {BATTLE_BOX_TYPES_Y}, {TYPE_ROW}))
     ensure
-      box.dispose
+      $Trainer.owned[id] = owned
+      box.dispose if box
     end
     info = nil
     if form == 0
@@ -3407,10 +3490,10 @@ def ohko_species_source(first: int, last: int) -> str:
 def ohko_trainers_source(first: int) -> str:
     return (
         OHKO_KEPT_SOURCE
-        % f"""
+        % f"""{LOAD_TRAINER_SOURCE}
   slots = [TPMOVE1, TPMOVE2, TPMOVE3, TPMOVE4]
   read = lambda do |trainer|
-    pbLoadTrainer(trainer[0], trainer[1], trainer[4])[2].map {{ |poke| poke.moves.map {{ |move| move.id }} }}
+    load_trainer.call(trainer[0], trainer[1], trainer[4])[2].map {{ |poke| poke.moves.map {{ |move| move.id }} }}
   end
   (load_data("Data/trainers.dat")[{first}, {OHKO_TRAINERS_BATCH}] || []).map do |trainer|
     [[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
@@ -3473,6 +3556,7 @@ def check_random_ohko(
     trainers: list[Any] = []
     while found := eval_json(session, ohko_trainers_source(len(trainers))):
         trainers.extend(found)
+    see_load_messages(session, result)
     loadable = {
         tuple(entry[0]): entry
         for entry in reversed(trainers)
@@ -7994,6 +8078,8 @@ results["FINAL_TIE"] = {final_tie_cases}.map do |name, move, screen, battle_kind
   made = steady.call(snorlax, strong)
   made.doublebattle = battle_kind == "double"
   user = made.battlers[0]
+  made.battlers[1].defense = {final_tie_guard}
+  made.battlers[1].spdef = {final_tie_guard}
   side = made.battlers[1].pbOwnSide
   at = lambda do |stat|
     user.attack = stat
@@ -13382,6 +13468,16 @@ def check_move_screens(result: CheckResult, read: dict[str, Any]) -> None:
         )
 
 
+ABILITIES_POINTS_SOURCE = """
+points_before = $game_variables[POKEBATTLE_POINTS_VARIABLE]
+begin
+%s
+ensure
+  $game_variables[POKEBATTLE_POINTS_VARIABLE] = points_before
+end
+"""
+
+
 def check_abilities(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, ABILITIES_LINE))
     result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
@@ -13528,6 +13624,7 @@ def check_abilities(session: Session, result: CheckResult) -> None:
             .replace("{screen_damage_cases}", screen_damage_cases())
             .replace("{final_tie_cases}", final_tie_cases())
             .replace("{final_tie_top}", str(MOVE_FINAL_TIE_TOP_STAT))
+            .replace("{final_tie_guard}", str(MOVE_FINAL_TIE_GUARD_STAT))
             .replace("{power_cases}", power_cases())
             .replace("{weakened_cases}", weakened_cases())
             .replace("{semi_doubling_cases}", semi_doubling_cases())
@@ -13674,12 +13771,12 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 flag_cases((official_symbol(move), types) for move, types in WONDER_GUARD_FUTURE),
             )
         )
-        read.update(eval_json(session, source))
+        read.update(eval_json(session, ABILITIES_POINTS_SOURCE % source))
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
         "{uses}", str(ABILITY_FLINCH_BATCH)
     )
     rolled = [
-        eval_json(session, rolled_source)
+        eval_json(session, ABILITIES_POINTS_SOURCE % rolled_source)
         for _ in range(ABILITY_FLINCH_USES // ABILITY_FLINCH_BATCH)
     ]
     function, effect, *_, kings_rock = rolled[0]
@@ -13884,17 +13981,22 @@ r["pickup"] = [:pbPickup, :z_nuzlocke_pickup].map do |method|
   end
   [got.size, got.select { |id| is_revive.call(id) }.size]
 end
-party = $Trainer.party
+party_before = $Trainer.party
+members_before = party_before.dup
+party = []
 deaths_before = $PokemonGlobal.z_deaths
 prison_before = $PokemonGlobal.z_prison
+credits_before = $PokemonGlobal.z_credits
 v172 = $game_variables[172]
 dead = make.call(:PIKACHU, 20)
 prisoner = make.call(:BULBASAUR, 20)
 fighter = make.call(:CHARMANDER, 20)
 foe = make.call(:RATTATA, 20)
 added = [dead, prisoner, fighter]
-r["party_before"] = party.size
+r["party_before"] = party_before.size
 begin
+  $Trainer.party = party
+  $PokemonGlobal.z_credits = false
   added.each { |mon| party.push(mon) }
   $PokemonGlobal.z_prison = false
   base = ZNuzlocke.deaths
@@ -14102,12 +14204,14 @@ begin
     kernel.send(:alias_method, :pbMessage, :z_check_message)
   end
 ensure
-  added.each { |mon| party.delete_if { |member| member.equal?(mon) } }
+  $Trainer.party = party_before
   $PokemonGlobal.z_deaths = deaths_before
   $PokemonGlobal.z_prison = prison_before
+  $PokemonGlobal.z_credits = credits_before
   $game_variables[172] = v172
 end
 r["party_after"] = $Trainer.party.size
+r["party_same"] = $Trainer.party.equal?(party_before) && $Trainer.party == members_before && $PokemonGlobal.z_credits == credits_before
 r["cleaned_save"] = pbSave
 r
 """
@@ -14317,11 +14421,6 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
     if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
         raise CheckError("no game set up by the package with random items on is loaded")
-    room = eval_json(session, "$Trainer.party.size")
-    if room > NUZLOCKE_PARTY_ROOM:
-        raise CheckError(
-            f"the party holds {room}: the check adds 3, so at most {NUZLOCKE_PARTY_ROOM}"
-        )
     deaths_before = eval_json(session, "$PokemonGlobal.z_deaths")
     logged = len(log_lines(session, "package death "))
     wipe_logged = len(log_lines(session, "package "))
@@ -14333,7 +14432,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
-        read["party_after"] == read["party_before"] and deaths_after == deaths_before,
+        read["party_same"] and deaths_after == deaths_before,
         f"party {read['party_before']} → {read['party_after']} and deaths {deaths_before} → "
         f"{deaths_after} put back, and saved again ({read['cleaned_save']})",
     )
@@ -14376,8 +14475,9 @@ owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 balls_switch = $game_switches[215]
 started_before = $PokemonGlobal.z_captures_started
-party = $Trainer.party
-party_before = party.size
+ended_before = $PokemonGlobal.z_credits
+party_before = $Trainer.party
+members_before = party_before.dup
 paused = $PokemonGlobal.pause_random_species
 said = []
 make = lambda do |species, level|
@@ -14419,7 +14519,9 @@ kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_
 Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
 Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "Regalo" }
 begin
-  [{plain}, {owned}].each { |species| family.call(species).each { |member| $Trainer.owned[member] = false } }
+  $Trainer.party = []
+  $PokemonGlobal.z_credits = false
+  $Trainer.owned = Array.new(owned_before.size, false)
   $game_switches[215] = false
   fight = lambda do |label, foe, trainer, ending, *others|
     $PokemonGlobal.z_encounters.delete(map)
@@ -14591,7 +14693,6 @@ begin
   egg = make.call({gift}, 1)
   hatching = send(:pbGenerateEgg, egg)
   r["gifts"] = [given, hatching, $PokemonGlobal.z_encounters.has_key?(map), gift.name, egg.isEgg?]
-  party.delete_if { |member| member.equal?(gift) || member.equal?(egg) }
   $PokemonGlobal.z_encounters[map] = getConst(PBSpecies, {plain})
   r["state_used"] = [ZSync.state["used"], $PokemonGlobal.z_encounters.keys.sort]
   saved = pbSave
@@ -14613,8 +14714,11 @@ ensure
   $Trainer.seen = seen_before
   $game_switches[215] = balls_switch
   $PokemonGlobal.z_captures_started = started_before
+  $PokemonGlobal.z_credits = ended_before
+  $Trainer.party = party_before
 end
-r["party"] = [party_before, $Trainer.party.size]
+r["party"] = [$Trainer.party.equal?(party_before) && $Trainer.party == members_before, $Trainer.party.size,
+              $PokemonGlobal.z_credits == ended_before]
 r["cleaned_save"] = pbSave
 r
 """
@@ -14636,8 +14740,9 @@ make = lambda do |species, level|
     paused ? pause_random_species : resume_random_species
   end
 end
-party = $Trainer.party
-party_before = party.size
+party_before = $Trainer.party
+members_before = party_before.dup
+party = []
 prison_before = $PokemonGlobal.z_prison
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
@@ -14662,6 +14767,7 @@ step = lambda do |label, pokemon, given, action|
   [label, out.to_s, pokemon ? pokemon.name : nil, entered.dup, said.dup, asked.dup, answers.dup]
 end
 begin
+  $Trainer.party = party
   rows = []
   mon = make.call({species}, 10)
   own = PBSpecies.getName(mon.species)
@@ -14686,7 +14792,6 @@ begin
   made.internalbattle = true
   rows.push(step.call("catch", caught, ["", "Atrapado"], lambda { made.pbStorePokemon(caught); party.any? { |member| member.equal?(caught) } }))
   rows.push(step.call("battle question after the catch", nil, [], lambda { made.pbDisplayConfirm("¿Otra pregunta?") }))
-  party.delete_if { |member| member.equal?(caught) }
   r["steps"] = rows
   hatched = make.call({species}, 1)
   question = _INTL(ZNicknames::HATCH_QUESTION, hatched.name)
@@ -14714,11 +14819,12 @@ ensure
   kernel.send(:alias_method, :z_nicknames_message_display, :z_check_message_display)
   kernel.send(:alias_method, :z_nicknames_show_commands, :z_check_show_commands)
   PokeBattle_Battle.send(:alias_method, :z_nicknames_display_confirm, :z_check_display_confirm)
+  $Trainer.party = party_before
   $PokemonGlobal.z_prison = prison_before
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
 end
-r["party"] = [party_before, $Trainer.party.size]
+r["party"] = [$Trainer.party.equal?(party_before) && $Trainer.party == members_before, $Trainer.party.size]
 r
 """
 
@@ -14773,11 +14879,6 @@ def check_captures(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{CAPTURES_LINE}' log lines")
     if eval_json(session, "ZPackage.applied? && ZDraw.on?") is not True:
         raise CheckError("no game set up by the package with the randomizer on is loaded")
-    room = eval_json(session, "$Trainer.party.size")
-    if room > CAPTURES_PARTY_ROOM:
-        raise CheckError(
-            f"the party holds {room}: the check adds 2, so at most {CAPTURES_PARTY_ROOM}"
-        )
     legendaries = set(official_data()["legendaries"])
     read = eval_json(session, captures_source())
     result.expect(
@@ -14900,11 +15001,11 @@ def check_captures(session: Session, result: CheckResult) -> None:
         saved is True and kept == CAPTURES_PLAIN,
         f"pbSave, the save keeps map {map_id} used by {kept}",
     )
-    before_party, after_party = read["party"]
+    same_party, size, same_credits = read["party"]
     result.expect(
-        before_party == after_party and read["cleaned_save"] is True,
-        f"party {before_party} → {after_party} put back, encounters, owned flags and wild table "
-        f"put back and saved again ({read['cleaned_save']})",
+        same_party and same_credits and read["cleaned_save"] is True,
+        f"the party of {size} put back ({same_party}), the credits, encounters, owned flags and "
+        f"wild table put back and saved again ({read['cleaned_save']})",
     )
 
 
@@ -14917,8 +15018,6 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{NICKNAMES_LINE}' log lines")
     if eval_json(session, "ZPackage.applied?") is not True:
         raise CheckError("no game set up by the package is loaded")
-    if eval_json(session, "$Trainer.party.size") > NICKNAMES_PARTY_ROOM:
-        raise CheckError(f"the party holds more than {NICKNAMES_PARTY_ROOM}: the check adds 1")
     read = eval_json(session, nicknames_source())
     steps = {row[0]: row[1:] for row in read["steps"]}
     out, name, entered, said, asked, left = steps["name screen"]
@@ -14966,8 +15065,8 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(
         hooked and ebs, f"the hatch scene's pbMain wrapped ({hooked}), the EBS one ({ebs})"
     )
-    before_party, after_party = read["party"]
-    result.expect(before_party == after_party, f"party {before_party} → {after_party} put back")
+    same_party, size = read["party"]
+    result.expect(same_party, f"the party of {size} put back ({same_party})")
 
 
 AUTOSAVE_SETUP_SOURCE = """
@@ -14985,9 +15084,13 @@ PokeBattle_Battle.send(:alias_method, :z_check_autosave_battle, :z_autosave_star
 PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = $z_check_decision }
 victim = make.call(:PIKACHU, 5)
 victim.name = "Autoguardado"
-$Trainer.party.push(victim)
+living = make.call(:PIKACHU, 5)
+living.name = "Acompañante"
+[victim, living].each { |mon| mon.makeNotShiny }
 $z_check_autosave = {
   "victim" => victim,
+  "party" => $Trainer.party,
+  "members" => $Trainer.party.dup,
   "deaths" => $PokemonGlobal.z_deaths,
   "badges" => $Trainer.badges.clone,
   "rewards" => ($PokemonGlobal.z_gym_rewards || {}).clone,
@@ -15000,7 +15103,11 @@ $z_check_autosave = {
     made.pbStartBattle(false)
   end
 }
-[ZAutosave.saves, ZAutosave.due.dup]
+$Trainer.party = [victim, living]
+held = $Trainer.badges.clone
+held[$Trainer.badges.rindex(true)] = false if held.all? { |badge| badge }
+$Trainer.badges = held
+[ZAutosave.saves, ZAutosave.due.dup, $z_check_autosave["badges"].select { |badge| badge }.size, $Trainer.numbadges]
 """
 
 AUTOSAVE_READ_SOURCE = """
@@ -15028,10 +15135,11 @@ kept = trainer.party.find { |mon| mon.personalID == victim.personalID && mon.nam
 AUTOSAVE_CLEANUP_SOURCE = """
 state = $z_check_autosave
 if state
-  $Trainer.party.delete_if { |mon| mon.equal?(state["victim"]) }
+  $Trainer.party = state["party"]
   $PokemonGlobal.z_deaths = state["deaths"]
-  $Trainer.badges.replace(state["badges"])
+  $Trainer.badges = state["badges"]
   $PokemonGlobal.z_gym_rewards = state["rewards"]
+  ZAutosave.instance_variable_set(:@badges, $Trainer.numbadges)
 end
 if PokeBattle_Battle.method_defined?(:z_check_autosave_battle)
   PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_autosave_battle)
@@ -15043,7 +15151,8 @@ if interpreter.singleton_methods.include?("running?")
 end
 $z_check_autosave = nil
 ZAutosave.due.clear
-pbSave
+[pbSave, state ? $Trainer.party == state["members"] : true, $Trainer.party.size, $Trainer.numbadges,
+ $PokemonGlobal.z_deaths, ($PokemonGlobal.z_gym_rewards || {}).size]
 """
 
 AUTOSAVE_BLOCK_SOURCE = """
@@ -15143,21 +15252,18 @@ def check_autosave(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{AUTOSAVE_LINE}' log lines")
     ready = eval_json(
         session,
-        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, $Trainer.party.size]",
+        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]",
     )
-    if ready[0] is not True or ready[1] is not True or ready[2] is not True:
-        raise CheckError(f"no game set up by the package idle on a map: {ready[:3]}")
-    if eval_json(session, "$Trainer.badges.all? { |badge| badge }") is True:
-        raise CheckError("every badge is held: the check sets one more")
-    if ready[3] > AUTOSAVE_PARTY_ROOM:
-        raise CheckError(f"the party holds more than {AUTOSAVE_PARTY_ROOM}: the check adds 1")
+    if ready != [True, True, True]:
+        raise CheckError(f"no game set up by the package idle on a map: {ready}")
     start = autosave_count(session)
     settled = wait_for_autosave(session, start, AUTOSAVE_QUIET_SECONDS)
     if settled != start:
         result.see(f"an autosave already due was taken first ({start} → {settled})")
     try:
-        before, due = eval_json(session, AUTOSAVE_SETUP_SOURCE)
+        before, due, held, left = eval_json(session, AUTOSAVE_SETUP_SOURCE)
         result.expect(due == [], f"nothing due after adding a Pokémon to the party: {due}")
+        result.see(f"{held} badges held, {left} for the check, which wins one more")
         quiet = wait_for_autosave(session, before, AUTOSAVE_QUIET_SECONDS)
         result.expect(
             quiet == before,
@@ -15187,8 +15293,14 @@ def check_autosave(session: Session, result: CheckResult) -> None:
         eval_json(session, AUTOSAVE_UNBLOCK_SOURCE)
         check_autosave_saved(session, result, "the event ended", before, ["wild battle"], since)
     finally:
-        cleaned = eval_json(session, AUTOSAVE_CLEANUP_SOURCE)
-        result.see(f"party, deaths and badges put back and saved again ({cleaned})")
+        cleaned, same_party, size, badges, deaths, rewards = eval_json(
+            session, AUTOSAVE_CLEANUP_SOURCE
+        )
+        result.expect(
+            cleaned is True and same_party,
+            f"party of {size}, {badges} badges, {deaths} deaths and {rewards} gyms' rewards put "
+            f"back and saved again ({cleaned})",
+        )
 
 
 SYNC_SETUP_SOURCE = """
@@ -16130,12 +16242,14 @@ box_before = storage.currentBox
 settings = ZPackage.settings
 settings_before = settings.dup
 prison_before = $PokemonGlobal.z_prison
+credits_before = $PokemonGlobal.z_credits
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 pending_before = ZStrong.pending.dup
 sync_before = [:@player, :@pending, :@pending_game].map { |name| [name, ZSync.instance_variable_get(name)] }
 events_before = $PokemonGlobal.z_sync_events
-shinies_before = [$PokemonGlobal.z_shinies, $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought]
+shiny_fields = [:z_shinies, :z_shiny_badges, :z_egg_drought, :z_shiny_eggs_owed, :z_shiny_eggs_given]
+shinies_before = shiny_fields.map { |name| $PokemonGlobal.send(name) }
 due_before = ZAutosave.due.dup
 strong = {strong}
 weak = :{weak}
@@ -16189,6 +16303,7 @@ end
 ZSync.instance_variable_set(:@player, { "site" => "", "series" => 0, "id" => "", "key" => "" })
 ZSync.drop_pending
 begin
+  $PokemonGlobal.z_credits = false
   catch = lambda do |label, members, mon|
     $Trainer.party = members
     said.clear
@@ -16342,15 +16457,17 @@ ensure
   storage.currentBox = box_before
   settings.replace(settings_before)
   $PokemonGlobal.z_prison = prison_before
+  $PokemonGlobal.z_credits = credits_before
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
   ZStrong.pending.replace(pending_before)
   sync_before.each { |name, value| ZSync.instance_variable_set(name, value) }
   $PokemonGlobal.z_sync_events = events_before
-  $PokemonGlobal.z_shinies, $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought = shinies_before
+  shiny_fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", shinies_before[index]) }
   ZAutosave.due.replace(due_before)
 end
 r["party"] = [saved_party.size, $Trainer.party.size]
+r["credits"] = $PokemonGlobal.z_credits == credits_before
 r["left"] = made.count { |mon| $Trainer.party.any? { |member| member.equal?(mon) } }
 r
 """
@@ -16541,7 +16658,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
     result.expect(hows == want_hows, f"{len(hows)} 'sent to box' log lines: {hows}")
     before_party, after_party = read["party"]
     result.expect(
-        before_party == after_party and read["left"] == 0,
+        before_party == after_party and read["credits"] and read["left"] == 0,
         f"party {before_party} → {after_party} put back, the check's Pokémon gone from party and PC",
     )
 
@@ -16566,6 +16683,9 @@ daycare_before = $PokemonGlobal.daycare.map { |slot| slot.dup }
 candy = getConst(PBItems, :RARECANDY)
 candies_before = $PokemonBag.pbQuantity(candy)
 party_before = $Trainer.party
+due_before = ZAutosave.due.dup
+shiny_fields = [:z_shinies, :z_shiny_badges, :z_egg_drought, :z_shiny_eggs_owed, :z_shiny_eggs_given]
+shinies_before = shiny_fields.map { |name| $PokemonGlobal.send(name) }
 gym_levels = ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) }
 start = lambda { |mon, level| PBExperience.pbGetStartExperience(level, mon.growthrate) }
 badges = lambda { |count| $Trainer.instance_variable_set(:@badges, Array.new(count, true)) }
@@ -16814,6 +16934,8 @@ ensure
   $Trainer.party = party_before
   $Trainer.instance_variable_set(:@badges, badges_before)
   $PokemonGlobal.daycare = daycare_before
+  shiny_fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", shinies_before[index]) }
+  ZAutosave.due.replace(due_before)
   now = $PokemonBag.pbQuantity(candy)
   $PokemonBag.pbDeleteItem(candy, now) if now > 0
   $PokemonBag.pbStoreItem(candy, candies_before) if candies_before > 0
@@ -16822,7 +16944,8 @@ r["restored"] = [settings["levelCaps"] == caps_before, $Trainer.numbadges, $Poke
                  ZLevelCaps::GYM_LEVELS.map { |name| Object.const_get(name) } == gym_levels,
                  made.none? { |mon| ZStrong.pending.any? { |other| other.equal?(mon) } || $Trainer.party.any? { |other| other.equal?(mon) } },
                  made.none? { |mon| (0...storage.maxBoxes).any? { |b| (0...storage.maxPokemon(b)).any? { |i| storage[b, i].equal?(mon) } } },
-                 storage.currentBox == box_before && $Trainer.owned == owned_before && $Trainer.seen == seen_before]
+                 storage.currentBox == box_before && $Trainer.owned == owned_before && $Trainer.seen == seen_before,
+                 shiny_fields.map { |name| $PokemonGlobal.send(name) } == shinies_before && ZAutosave.due == due_before]
 r
 """
 
@@ -17007,8 +17130,9 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     )
     restored = read["restored"]
     result.expect(
-        restored == [True, badges_before, *[True] * 5],
-        f"settings, badges ({restored[1]}), candies, Z's own caps, the party, the PC and the Pokédex flags put back",
+        restored == [True, badges_before, *[True] * 6],
+        f"settings, badges ({restored[1]}), candies, Z's own caps, the party, the PC, the Pokédex flags, "
+        "the shiny counts and the autosaves due put back",
     )
 
 
@@ -17181,7 +17305,9 @@ mart = lambda do |stock|
 end
 Object.send(:alias_method, :z_check_pokemon_mart, :z_nuzlocke_pokemon_mart)
 Object.send(:define_method, :z_nuzlocke_pokemon_mart) { |stock, *rest| marted = stock.map { |id| name.call(id) } }
+sold_before = $PokemonGlobal.z_bought
 begin
+  $PokemonGlobal.z_bought = {}
   r["marts"] = marts.map do |map, id, page, text|
     stock = text.scan(/:(\\w+)/).map { |m| m[0] }.select { |n| getID(PBItems, n) rescue false }
     [map, id, page, stock, mart.call(stock.map { |n| n.to_sym })]
@@ -17196,6 +17322,7 @@ begin
   settings["martBans"] = []
   r["mart_none"] = mart.call(sample)
 ensure
+  $PokemonGlobal.z_bought = sold_before
   settings["martBans"] = saved_marts
   Object.send(:alias_method, :z_nuzlocke_pokemon_mart, :z_check_pokemon_mart)
   Object.send(:private, :z_nuzlocke_pokemon_mart)
@@ -17289,6 +17416,8 @@ bought_before = $PokemonGlobal.z_league_stone
 stone = ZShops.league_stones[{stone_index}]
 cost = $ItemData[stone][ITEMPRICE]
 held = $PokemonBag.pbQuantity(stone)
+obtained_before = ($PokemonGlobal.z_stones_obtained || []).dup
+due_before = ZAutosave.due.dup
 begin
   $PokemonGlobal.z_league_stone = nil
   rows = []
@@ -17331,6 +17460,8 @@ ensure
   $PokemonBag.pbDeleteItem(stone, $PokemonBag.pbQuantity(stone) - held) if $PokemonBag.pbQuantity(stone) > held
   $Trainer.money = money
   $PokemonGlobal.z_league_stone = bought_before
+  $PokemonGlobal.z_stones_obtained = obtained_before
+  ZAutosave.due.replace(due_before)
   kernel.send(:alias_method, :pbMessage, :z_check_message)
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
 end
@@ -17952,6 +18083,8 @@ end
 badges_before = $Trainer.badges.clone
 party_before = $Trainer.party
 record_before = $PokemonGlobal.z_gym_rewards
+shiny_fields = [:z_shinies, :z_shiny_badges, :z_egg_drought, :z_shiny_eggs_owed, :z_shiny_eggs_given]
+shinies_before = shiny_fields.map { |name| $PokemonGlobal.send(name) }
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 due_before = ZAutosave.due.clone
@@ -17960,7 +18093,7 @@ tracked = [seta]
 ZRewards.mints.each { |item| tracked.push(item) }
 ZStones.pool.each { |item| tracked.push(item) }
 ZRewards.machines.keys.sort.each { |item| tracked.push(item) }
-bag_before = tracked.map { |item| [item, $PokemonBag.pbQuantity(item)] }
+obtained_before = $PokemonGlobal.z_stones_obtained
 machines_before = ZRewards.machines.keys.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
 tm_moves_before = $PokemonGlobal.tm_moves
 tm_moves_saved = tm_moves_before ? tm_moves_before.clone : nil
@@ -18008,6 +18141,8 @@ begin
   r["idle"] = [ZNuzlocke.map_idle?, ZNuzlocke.in_prison?, $game_temp.in_battle]
   r["windows"] = (0..12).map { |count| ZDraw.window(count) }
   r["egg_ranges"] = (1..12).map { |gym| ZDraw.egg_range(gym) }
+  put_aside.call
+  $PokemonGlobal.z_stones_obtained = []
   $Trainer.party = []
   badges.call(2)
   record.call(1)
@@ -18156,13 +18291,11 @@ ensure
   $PokemonGlobal.z_gym_rewards = record_before
   $Trainer.owned.replace(owned_before)
   $Trainer.seen.replace(seen_before)
-  bag_before.each do |item, count|
-    now = $PokemonBag.pbQuantity(item)
-    $PokemonBag.pbDeleteItem(item, now) if now > 0
-    $PokemonBag.pbStoreItem(item, count) if count > 0
-  end
+  put_back.call
+  $PokemonGlobal.z_stones_obtained = obtained_before
   ZAutosave.due.replace(due_before)
   machines_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
+  shiny_fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", shinies_before[index]) }
   tm_moves_before.replace(tm_moves_saved) if tm_moves_before
   $PokemonGlobal.tm_moves = tm_moves_before
   given_moves_before.replace(given_moves_saved) if given_moves_before
@@ -18171,17 +18304,19 @@ end
 r["restored"] = [settings["gymRewards"].equal?(saved_rewards),
                  $Trainer.numbadges, $Trainer.party.equal?(party_before),
                  $PokemonGlobal.z_gym_rewards.equal?(record_before),
-                 bag_before.all? { |item, count| $PokemonBag.pbQuantity(item) == count },
+                 own_kept.call && $PokemonGlobal.z_stones_obtained.equal?(obtained_before),
                  ZAutosave.due == due_before,
                  machines_before.all? { |item, move| $ItemData[item][ITEMMACHINE] == move } &&
-                   $PokemonGlobal.tm_moves == tm_moves_saved && $PokemonGlobal.given_tm_moves == given_moves_saved]
+                   $PokemonGlobal.tm_moves == tm_moves_saved && $PokemonGlobal.given_tm_moves == given_moves_saved,
+                 shiny_fields.map { |name| $PokemonGlobal.send(name) } == shinies_before]
 r
 """
 
 
 def rewards_source() -> str:
     return (
-        REWARDS_SOURCE.replace("{stone_species}", REWARDS_STONE_SPECIES)
+        (OWN_ASIDE_SOURCE + REWARDS_SOURCE)
+        .replace("{stone_species}", REWARDS_STONE_SPECIES)
         .replace("{mint}", str(REWARDS_MINT))
         .replace("{tm_item}", REWARDS_TM[0])
     )
@@ -18427,8 +18562,8 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
     check_rewards_tm(result, read)
     restored = read["restored"]
     result.expect(
-        restored == [True, badges_before, True, True, True, True, True],
-        f"settings, badges ({restored[1]}), party, record, bag, due and TM moves put back: "
+        restored == [True, badges_before, *[True] * 6],
+        f"settings, badges ({restored[1]}), party, record, bag, due, TM moves and shiny counts put back: "
         f"{restored}",
     )
 
@@ -18519,9 +18654,6 @@ seen_before = $Trainer.seen.clone
 due_before = ZAutosave.due.clone
 beaten_before = $game_switches[800]
 credits_before = $PokemonGlobal.z_credits
-box_before = $PokemonStorage.currentBox
-kept = stored.call
-bag_before = $PokemonBag.pockets.map { |pocket| pocket.is_a?(Array) ? pocket.map { |slot| slot.dup } : pocket }
 machines_before = ZRewards.machines.keys.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
 switches = $game_switches.instance_variable_get(:@data)
 held_before = [ZRewards.instance_variable_get(:@held), ZRewards.instance_variable_get(:@told)]
@@ -18539,20 +18671,13 @@ clear = lambda do
   ZRewards.instance_variable_set(:@held, nil)
   ZRewards.instance_variable_set(:@told, nil)
 end
-sweep = lambda do
-  $PokemonStorage.maxBoxes.times do |box|
-    $PokemonStorage.maxPokemon(box).times do |slot|
-      mon = $PokemonStorage[box, slot]
-      $PokemonStorage[box, slot] = nil if mon && !kept.any? { |one| one.equal?(mon) }
-    end
-  end
-end
 start = lambda do |party|
+  $PokemonGlobal.z_credits = false
   $PokemonGlobal.z_league_beaten = 0
   $PokemonGlobal.z_league_rewards = {}
   $Trainer.party = Array.new(party) { make.call(:PIKACHU) }
   clear.call
-  sweep.call
+  empty_pc.call
 end
 pay = lambda do
   said.clear
@@ -18563,6 +18688,7 @@ pay = lambda do
 end
 credits = lambda { switches[800] = false; $game_switches[800] = true }
 begin
+  put_aside.call
   r["sync_off"] = ZSync.player.nil?
   $Trainer.instance_variable_set(:@badges, Array.new(12, true))
   $PokemonGlobal.z_gym_rewards = all_gyms.dup
@@ -18644,9 +18770,7 @@ ensure
   $Trainer.instance_variable_set(:@badges, badges_before)
   $Trainer.owned.replace(owned_before)
   $Trainer.seen.replace(seen_before)
-  $PokemonBag.pockets.each_with_index { |pocket, index| pocket.replace(bag_before[index]) if pocket.is_a?(Array) }
-  sweep.call
-  $PokemonStorage.currentBox = box_before
+  put_back.call
   ZRewards.instance_variable_set(:@held, held_before[0])
   ZRewards.instance_variable_set(:@told, held_before[1])
   ZAutosave.due.replace(due_before)
@@ -18654,7 +18778,8 @@ ensure
   $z_check_unstub = nil
 end
 r["restored"] = [fields.map { |name| $PokemonGlobal.send(name) } == copies, $Trainer.party.equal?(party_before),
-                 stored.call.size == kept.size, $game_switches[800] == beaten_before,
+                 own_kept.call,
+                 $game_switches[800] == beaten_before, $PokemonGlobal.z_credits == credits_before,
                  settings["leagueRewards"].equal?(rewards_before)]
 r
 """
@@ -18801,12 +18926,11 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
     ready = eval_json(session, "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?]")
     if ready != [True, True, True]:
         raise CheckError(f"no game set up by the package idle on a map: {ready}")
-    if not eval_json(session, "ZSync.player.nil?"):
-        raise CheckError(f"{PLAYER_FILE} is in the working copy: its fights would be sent")
     eval_json(session, FINALE_SETUP_SOURCE % ((FINALE_BEATEN,) * 5))
     read = eval_json(
         session,
-        league_source(LEAGUE_SOURCE).replace(
+        OWN_ASIDE_SOURCE
+        + league_source(LEAGUE_SOURCE).replace(
             json.dumps(LEAGUE_FIGHTS[:5], ensure_ascii=False),
             json.dumps(LEAGUE_FIGHTS, ensure_ascii=False),
         ),
@@ -18852,7 +18976,7 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
     result.expect(read["redrawn"] is True, "owed again from the start, the same eight are drawn")
     check_league_held(result, read)
     check_league_changed(result, read)
-    result.expect(read["restored"] == [True] * 5, f"everything put back: {read['restored']}")
+    result.expect(read["restored"] == [True] * 6, f"everything put back: {read['restored']}")
 
 
 def check_league_rewards_save(session: Session, result: CheckResult) -> None:
@@ -18916,6 +19040,9 @@ party_before = $Trainer.party
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 due_before = ZAutosave.due.clone
+map = $game_map.map_id
+wild_before = ($PokemonGlobal.z_draw_wild || {})[map]
+wild_before = wild_before.clone if wild_before
 paused = $PokemonGlobal.pause_random_species
 make = lambda do |species, level|
   pause_random_species
@@ -19126,18 +19253,23 @@ ensure
   $Trainer.party = party_before
   $Trainer.owned.replace(owned_before)
   $Trainer.seen.replace(seen_before)
+  $PokemonGlobal.z_draw_wild[map] = wild_before if $PokemonGlobal.z_draw_wild
+  $PokemonGlobal.z_draw_wild.delete(map) if $PokemonGlobal.z_draw_wild && wild_before.nil?
   ZAutosave.due.replace(due_before)
 end
 r["restored"] = [keys.all? { |key| settings[key] == saved[key] },
                  fields.map { |name| $PokemonGlobal.send(name) } == fields_before,
-                 $Trainer.party.equal?(party_before), ZAutosave.due == due_before]
+                 $Trainer.party.equal?(party_before), ZAutosave.due == due_before,
+                 ($PokemonGlobal.z_draw_wild || {})[map] == wild_before]
 r
 """
 
 SHINIES_AUTOSAVE_SOURCE = """
 settings = ZPackage.settings
 $z_check_shinies = [settings["wildShinyBase"], settings["wildShinyRiseOn"], $PokemonGlobal.z_shinies,
-                    $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought]
+                    $PokemonGlobal.z_shiny_badges, $PokemonGlobal.z_egg_drought, $Trainer.party]
+$PokemonGlobal.z_shinies = 0
+$Trainer.party = []
 settings["wildShinyRiseOn"] = false
 settings["wildShinyBase"] = 65536
 paused = $PokemonGlobal.pause_random_species
@@ -19149,7 +19281,6 @@ ensure
 end
 settings["wildShinyBase"] = $z_check_shinies[0]
 settings["wildShinyRiseOn"] = $z_check_shinies[1]
-$z_check_shinies.push(gift)
 $Trainer.party.push(gift)
 [ZAutosave.saves, gift.isShiny?]
 """
@@ -19157,10 +19288,12 @@ $Trainer.party.push(gift)
 SHINIES_AUTOSAVE_CLEANUP_SOURCE = """
 state = $z_check_shinies
 if state
-  $Trainer.party.delete_if { |mon| mon.equal?(state[5]) }
+  $Trainer.party = state[5]
   $PokemonGlobal.z_shinies = state[2]
   $PokemonGlobal.z_shiny_badges = state[3]
   $PokemonGlobal.z_egg_drought = state[4]
+  ZPackage.settings["wildShinyBase"] = state[0]
+  ZPackage.settings["wildShinyRiseOn"] = state[1]
 end
 $z_check_shinies = nil
 ZAutosave.due.clear
@@ -19375,8 +19508,8 @@ def check_shinies(session: Session, result: CheckResult) -> None:
     check_shiny_cap(result, read, settings)
     check_shiny_release(result, read)
     result.expect(
-        read["restored"] == [True, True, True, True],
-        f"settings, counts, party and due put back: {read['restored']}",
+        read["restored"] == [True] * 5,
+        f"settings, counts, party, due and the map's wild table put back: {read['restored']}",
     )
     check_shiny_autosave(session, result)
 
@@ -22378,6 +22511,31 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
 }
 
 
+SENDING_CHECKS = frozenset(
+    {
+        "nuzlocke",
+        "captures",
+        "nicknames",
+        "autosave",
+        "strong-party",
+        "level-caps",
+        "shops",
+        "gym-rewards",
+        "league-rewards",
+        "league-rewards-save",
+        "shinies",
+    }
+)
+
+
+def refuse_player_key(session: Session) -> None:
+    held = (game_dir(session.settings) / PLAYER_FILE).is_file()
+    if held or not eval_json(session, "ZSync.player.nil?"):
+        raise CheckError(
+            f"{PLAYER_FILE} is in the working copy: what the check makes up would be sent"
+        )
+
+
 def expand(names: tuple[str, ...]) -> list[str]:
     wanted: list[str] = []
     for name in names or ("newgame",):
@@ -22394,6 +22552,8 @@ def run_checks(session: Session, names: list[str]) -> list[CheckResult]:
     for name in names:
         result = CheckResult(name)
         try:
+            if name in SENDING_CHECKS:
+                refuse_player_key(session)
             CHECKS[name](session, result)
         except CheckError as error:
             result.expect(False, str(error))
