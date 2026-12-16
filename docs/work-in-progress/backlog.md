@@ -135,10 +135,10 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 
 ### pkmn/games/z: fix the findings link in the runtime reference
 
-`docs/pkmn/games/z/reference/runtime.md:11` (the Source row) links series 2's findings as `../../../work-in-progress/series-2/pokemon-z-findings.md`, which resolves to `docs/pkmn/work-in-progress/` and does not exist; from `docs/pkmn/games/z/reference/` it needs four `../`. Since `cea3818`. Found by the series 2 gardener pass, 2026-12-11. The findings doc is non-authoritative and goes when series 2's idea dir closes, so the row may instead cite what it needs ([Install the Game](../pkmn/games/z/how-to/install-the-game.md)) rather than link the findings.
+`docs/pkmn/games/z/reference/runtime.md:11` (the Source row) links series 2's findings as `../../../work-in-progress/series-2/pokemon-z-findings.md`, which resolves to `docs/pkmn/work-in-progress/` and does not exist; from `docs/pkmn/games/z/reference/` it needs four `../`. Since `cea3818`. Found by the series 2 gardener pass, 2026-12-11. The findings doc is non-authoritative and goes when series 2's idea dir closes, so the row may instead cite what it needs ([Install the Game](../pkmn/games/z/how-to/install-the-game.md)) rather than link the findings. A second one, found on 2026-12-16: `docs/pkmn/games/z/explanation/runtime-design.md` links How to Install the Game at `#3-build-the-package-release-for-the-site`, whose heading is now "3. Build the game zip (for the site)".
 
 **Do:**
-- [ ] Repoint or replace the link so it resolves, and check every relative link in `docs/pkmn/games/z/` resolves.
+- [ ] Repoint or replace both links so they resolve, and check every relative link and its anchor in `docs/pkmn/games/z/` resolves.
 
 **Acceptance:**
 - Claude-run: a relative-link check over `docs/pkmn/games/z/` reports nothing missing.
@@ -147,7 +147,7 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 - Neighbors: the other rows of the same table.
 - Forbidden: none.
 
-**Touches:** `docs/pkmn/games/z/reference/runtime.md`
+**Touches:** `docs/pkmn/games/z/reference/runtime.md`, `docs/pkmn/games/z/explanation/runtime-design.md`
 
 ### pkmn/site: say on the admin form that a finished series' settings still change
 
