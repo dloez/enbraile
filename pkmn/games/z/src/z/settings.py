@@ -2,13 +2,14 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_DATA = Path.home() / ".local" / "share" / "enbraile" / "z"
 DEFAULT_GAME_SUBDIR = r"Documents\Pokemon\Pokemon Z-enbraile"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="Z_")
 
-    data: Path = Path.home() / ".local" / "share" / "enbraile" / "z"
+    data: Path = DEFAULT_DATA
     game_dir: str | None = None
     bridge_port: int = 24741
 
@@ -19,6 +20,10 @@ class Settings(BaseSettings):
     @property
     def saves(self) -> Path:
         return self.data / "saves"
+
+    @property
+    def rounds(self) -> Path:
+        return self.data / "rounds"
 
     @property
     def snapshots(self) -> Path:

@@ -23,10 +23,12 @@ from z.harness.launch import (
     stop,
 )
 from z.harness.lock import LockError
+from z.harness.rounds import MOST_COPIES, RoundsError, run_rounds, summary_lines
 from z.harness.session_log import LOG_FORMAT
 from z.harness.snapshot import SnapshotError, SnapshotInfo, list_snapshots
 from z.harness.snapshot import restore as restore_snapshot
 from z.harness.snapshot import save as save_snapshot
+from z.harness.starts import StartError, parse_start
 from z.harness.state import GameState, StateError, read_state
 from z.install.builds import BUILDS, DEFAULT_BUILD
 from z.install.deploy import DeployError, deploy
@@ -48,6 +50,7 @@ INVESTIGATION_ERRORS = (
 )
 
 DEFAULT_SAVE = "main"
+DEFAULT_COPIES = 8
 STATE_EVENTS = 10
 PRESS_TICKS = 1
 SETTLE_TICKS = 30
@@ -389,5 +392,48 @@ def check_command(names: tuple[str, ...]) -> None:
         for line in result.lines:
             click.echo(f"  {line}")
     failed = [result.name for result in results if not result.passed]
+    if failed:
+        raise click.ClickException(f"failed: {', '.join(failed)}")
+
+
+@z.command("rounds")
+@click.argument("names", nargs=-1)
+@click.option(
+    "--start",
+    "starts",
+    multiple=True,
+    required=True,
+    help="A game to check: new, save:NAME or snapshot:NAME, with +reload after it to save and "
+    "load it again first. Give one per start.",
+)
+@click.option(
+    "--copies",
+    type=click.IntRange(1, MOST_COPIES),
+    default=DEFAULT_COPIES,
+    show_default=True,
+    help="How many games run at once, each on its own working copy.",
+)
+@click.option(
+    "--seed",
+    type=click.IntRange(0, SEED_LIMIT - 1),
+    help="RNG seed of every start; a random one is used and printed when omitted.",
+)
+def rounds_command(
+    names: tuple[str, ...], starts: tuple[str, ...], copies: int, seed: int | None
+) -> None:
+    logging.getLogger().setLevel(logging.WARNING)
+    try:
+        wanted = [parse_start(start) for start in starts]
+        rounds = run_rounds(wanted, names, copies, seed, click.echo)
+    except (StartError, CheckError, RoundsError) as error:
+        raise click.UsageError(str(error)) from error
+    except (GameFilesError, InteropError, OSError) as error:
+        raise click.ClickException(str(error)) from error
+    for result in rounds.results:
+        for line in summary_lines(result):
+            click.echo(line)
+    click.echo(f"{rounds.copies} copies, {rounds.seconds:.0f} s, seed {rounds.seed}")
+    click.echo(f"every line read: {rounds.folder}")
+    failed = [result.label for result in rounds.results if not result.passed]
     if failed:
         raise click.ClickException(f"failed: {', '.join(failed)}")

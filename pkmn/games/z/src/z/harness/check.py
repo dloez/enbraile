@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import hmac
 import json
@@ -9,7 +10,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -6578,6 +6580,10 @@ results["SPREAD_BOUNCE"] = spread_bounced.map do |move|
 end
 relic = lambda do |setup|
   made = steady.call([:MELOETTA, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  made.battlers[0].pokemon.form = 0
+  made.battlers[0].form = 0
+  made.battlers[0].pbUpdate(true)
+  made.battlers[0].ability = 0
   first, second = made.battlers[1], made.battlers[3]
   [:defense, :spdef, :speed].each { |stat| second.send("#{stat}=", first.send(stat)) }
   second.instance_variable_set(:@totalhp, first.totalhp)
@@ -13507,13 +13513,9 @@ end
 """
 
 
-def check_abilities(session: Session, result: CheckResult) -> None:
-    count = len(log_lines(session, ABILITIES_LINE))
-    result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
-    if eval_json(session, "!!$PokemonGlobal") is not True:
-        raise CheckError("no game is loaded")
+def abilities_requests() -> list[str]:
     flagged = "[" + ", ".join(f":{name}" for name in flag_tested()) + "]"
-    read: dict[str, Any] = {}
+    requests: list[str] = []
     for part in ABILITIES_PARTS:
         source = (
             (ABILITIES_PRELUDE + part)
@@ -13800,14 +13802,34 @@ def check_abilities(session: Session, result: CheckResult) -> None:
                 flag_cases((official_symbol(move), types) for move, types in WONDER_GUARD_FUTURE),
             )
         )
-        read.update(eval_json(session, ABILITIES_POINTS_SOURCE % source))
+        requests.append(ABILITIES_POINTS_SOURCE % source)
     rolled_source = ABILITIES_PRELUDE + ABILITIES_ROLLED_SOURCE.replace(
         "{uses}", str(ABILITY_FLINCH_BATCH)
     )
-    rolled = [
-        eval_json(session, ABILITIES_POINTS_SOURCE % rolled_source)
-        for _ in range(ABILITY_FLINCH_USES // ABILITY_FLINCH_BATCH)
-    ]
+    batches = ABILITY_FLINCH_USES // ABILITY_FLINCH_BATCH
+    return requests + [ABILITIES_POINTS_SOURCE % rolled_source] * batches
+
+
+def read_abilities(
+    session: Session, result: CheckResult, share: int = 0, shares: int = 1
+) -> dict[int, Any]:
+    count = len(log_lines(session, ABILITIES_LINE))
+    result.expect(count == 1, f"{count} '{ABILITIES_LINE}' log lines")
+    if eval_json(session, "!!$PokemonGlobal") is not True:
+        raise CheckError("no game is loaded")
+    requests = list(enumerate(abilities_requests()))
+    return {index: eval_json(session, source) for index, source in requests[share::shares]}
+
+
+def check_abilities(session: Session, result: CheckResult) -> None:
+    judge_abilities(result, read_abilities(session, result))
+
+
+def judge_abilities(result: CheckResult, answers: dict[int, Any]) -> None:
+    read: dict[str, Any] = {}
+    for index in range(len(ABILITIES_PARTS)):
+        read.update(answers[index])
+    rolled = [answers[index] for index in range(len(ABILITIES_PARTS), len(answers))]
     function, effect, *_, kings_rock = rolled[0]
     read["rolled"] = [
         function,
@@ -15316,7 +15338,9 @@ said = []
 make = lambda do |species, level|
   pause_random_species
   begin
-    PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+    mon.makeNotShiny
+    mon
   ensure
     paused ? pause_random_species : resume_random_species
   end
@@ -24346,6 +24370,27 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
 }
 
 
+SITE_CHECKS = frozenset(
+    {
+        "sync",
+        "site-settings",
+        "old-settings",
+        "admin-revive",
+        "admin-gifts",
+        "outdated-package",
+        "series-finished",
+        "package-update",
+        "finale",
+        "milestones",
+        "submit",
+        "submit-unbeaten",
+        "submit-round",
+        "battle-mark",
+        "battle-mark-leave",
+        "battle-mark-lost",
+        "battle-mark-reload",
+    }
+)
 SENDING_CHECKS = frozenset(
     {
         "nuzlocke",
@@ -24361,6 +24406,19 @@ SENDING_CHECKS = frozenset(
         "shinies",
     }
 )
+
+
+@contextmanager
+def site_turn(name: str) -> Generator[None]:
+    if name not in SITE_CHECKS or not SYNC_DB.parent.is_dir():
+        yield
+        return
+    folder = os.open(SYNC_DB.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(folder)
 
 
 def refuse_player_key(session: Session) -> None:
@@ -24389,7 +24447,8 @@ def run_checks(session: Session, names: list[str]) -> list[CheckResult]:
         try:
             if name in SENDING_CHECKS:
                 refuse_player_key(session)
-            CHECKS[name](session, result)
+            with site_turn(name):
+                CHECKS[name](session, result)
         except CheckError as error:
             result.expect(False, str(error))
         results.append(result)

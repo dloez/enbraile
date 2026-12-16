@@ -6,7 +6,7 @@ Launch Pokémon Z under the bridge, read its state, drive it, check a new game a
 
 - The game installed with `--harness`, as in [How to Install the Game](install-the-game.md).
 - A Windows desktop session: the game window opens on Windows.
-- No other `z` game running from the same data root. Añil's games may run alongside: they use their own working copy, data root and port.
+- No other `z` game running from the same data root: each game has a working copy, a data root and a port of its own (`Z_GAME_DIR`, `Z_DATA`, `Z_BRIDGE_PORT`). To check several games at once, use `z rounds` ([step 8](#8-check-several-starts-at-once)), which sets the three for each. Añil's games may run alongside.
 
 Every command below runs from `pkmn/games/z/`.
 
@@ -109,7 +109,32 @@ A check makes up deaths, captures, rewards and blackouts, which the game would s
 
 The window has to be shown: `package` reads its title from Windows, which gives none for a window launched with `--hidden`.
 
-### 8. Stop
+### 8. Check several starts at once
+
+```sh
+uv run z rounds --start new --start save:NAME --start snapshot:NAME --start new+reload
+```
+
+brings each start up by itself on a working copy of its own, runs the group `newgame` on it, stops its game and prints one result per start, with the lines that failed; it fails if any start did. Each start is one of:
+
+- `new`: a new game, driven from the title past the carriage;
+- `save:NAME`: the save folder of that name, only its `.rxdata` copied, continued from the load screen;
+- `snapshot:NAME`: that snapshot, booted, saved and continued, since `modes` reads the save a session began with;
+- any of them with `+reload`: `draw` is run, the game is saved, stopped and continued, and `draw-reload` is run before the rest.
+
+A save or snapshot of an older package version fails `modes` and `save-mark`, which want the running version's mark. The options:
+
+- `--copies N` sets how many games run at once, up to 8, the default. With at least twice as many copies as starts, each start's round is split between them, `abilities` by its requests. A round is split over at most four copies. On 2026-12-16 four starts took about 4 minutes on eight copies, and one start 2 minutes on four; the same round on one game takes about 6.
+- `--seed N` fixes the RNG seed of every start; without it a random one is used, and printed.
+- Named checks run only those, e.g. `uv run z rounds captures shops --start new`.
+
+The copies are `Pokemon Z-enbraile-check-1` and up, beside the other working copies, 0.9 GB each, with data roots in `~/.local/share/enbraile/z/copies/` and ports from 24761. Each is made the first time it is used, which takes about 6 minutes for four at once, and is only brought up to date after that (6 s). `Z_GAME_DIR` and `Z_BRIDGE_PORT` are not read; the starts' saves and snapshots are, from the data root, and are never written.
+
+The checks that use the local site run one at a time, whatever the number of copies. The checks in steps of their own (`league-rewards-save`, `league-rewards-reload`, `battle-mark-leave`, `battle-mark-lost` and `battle-mark-reload`) are refused: run them by hand as in [step 4](#4-check-a-game).
+
+Every line the checks read is in `~/.local/share/enbraile/z/rounds/<time>/`, one file per start. Ctrl-C stops the games the command started and nothing else. A game's own logs are in its copy's data root, under `sessions/`, and its process's log is `worker.log` there.
+
+### 9. Stop
 
 ```sh
 uv run z stop

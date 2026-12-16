@@ -62,6 +62,9 @@ class BridgeClient:
     def wait_without_timeout(self) -> None:
         self._sock.settimeout(None)
 
+    def wait_up_to(self, seconds: float) -> None:
+        self._sock.settimeout(seconds)
+
     def close(self) -> None:
         self._reader.close()
         self._sock.close()
