@@ -2,7 +2,7 @@ import { useParams } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { GateHeader } from "@/components/gate-header";
-import { SeriesRulesFrame } from "@/components/page-frames";
+import { SeriesGateFrame } from "@/components/page-frames";
 import { readPage } from "@/components/page";
 import { PixelIcon } from "@/components/pixel-icon";
 import { buttonVariants } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export function SaveGatePage() {
       {error}
     </p>
   );
-  if (!gate) return error ? <main className={cn(readPage, "py-7 sm:py-9")}>{alert}</main> : <SeriesRulesFrame />;
+  if (!gate) return error ? <main className={cn(readPage, "py-7 sm:py-9")}>{alert}</main> : <SeriesGateFrame />;
 
   return (
     <>

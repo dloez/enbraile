@@ -177,7 +177,7 @@ export const SceneArt = memo(function SceneArt({
 
 export const SCENE_TITLE_ROOM = "-mx-[4px] -mt-[4px] -mb-[8px] max-w-[calc(100%+8px)] px-[4px] pt-[4px] pb-[8px]";
 
-export const SCENE_LOOK: Record<Scene, { ground: string; title: string; chip: string; panel: string; panelSub: string; button: string }> = {
+export const SCENE_LOOK: Record<Scene, { ground: string; title: string; chip: string; panel: string; panelSub: string; button: string; tab: string }> = {
   night: {
     ground: "bg-scene-night-sky-1",
     title: "[text-shadow:0_5px_0_var(--scene-night-shadow)]",
@@ -185,6 +185,7 @@ export const SCENE_LOOK: Record<Scene, { ground: string; title: string; chip: st
     panel: "border-scene-night-panel-edge bg-scene-night-panel text-white",
     panelSub: "text-scene-night-panel-sub",
     button: "",
+    tab: "hover:bg-scene-night-panel-edge",
   },
   route: {
     ground: "bg-scene-route-sky-1",
@@ -194,5 +195,6 @@ export const SCENE_LOOK: Record<Scene, { ground: string; title: string; chip: st
     panel: "border-ink bg-scene-route-panel text-ink",
     panelSub: "text-scene-route-panel-sub",
     button: "bg-ink/10 text-ink hover:bg-ink/20",
+    tab: "hover:bg-white",
   },
 };

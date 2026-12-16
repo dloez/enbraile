@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { readPage } from "@/components/page";
@@ -111,6 +111,17 @@ function Index({ entries, active, className }: { entries: Section[]; active: str
   );
 }
 
+const bodies = new Map<string, ReactElement>();
+
+export function rulesBody(rules: string): ReactElement {
+  const held = bodies.get(rules);
+  if (held) return held;
+  const body = Markdown({ remarkPlugins: [remarkGfm, markHeadings], skipHtml: true, components: RULES, children: rules });
+  bodies.clear();
+  bodies.set(rules, body);
+  return body;
+}
+
 export function Rules({ rules, title, note, id }: { rules: string; title: string; note?: string; id: string }) {
   const entries = useMemo(() => sectionsOf(rules), [rules]);
   const [active, setActive] = useState<string | null>(null);
@@ -152,9 +163,7 @@ export function Rules({ rules, title, note, id }: { rules: string; title: string
             </nav>
           )}
           <div>
-            <Markdown remarkPlugins={[remarkGfm, markHeadings]} skipHtml components={RULES}>
-              {rules}
-            </Markdown>
+            {rulesBody(rules)}
           </div>
         </div>
       </div>

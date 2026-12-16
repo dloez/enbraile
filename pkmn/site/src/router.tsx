@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
-import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesListPage, seriesPage, seriesRulesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
+import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesLayout, seriesListPage, seriesPage, seriesRulesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
 import type { LeagueView } from "@/pages/league";
 import { BOX_RULES, type BoxRule } from "../shared/pool";
@@ -27,24 +27,35 @@ const seriesListRoute = createRoute({
   component: seriesListPage.Page,
 });
 
-const seriesRoute = createRoute({
+const seriesLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/series/$number",
+  loader: ({ params, cause }) => {
+    seriesLayout.load();
+    if (cause === "stay") return;
+    prefetch(`/series/${encodeURIComponent(params.number)}`);
+    prefetch(`/series/${encodeURIComponent(params.number)}/league`);
+  },
+  component: seriesLayout.Page,
+});
+
+const seriesRoute = createRoute({
+  getParentRoute: () => seriesLayoutRoute,
+  path: "/",
   beforeLoad: ({ params, location }) => {
     if (location.hash) throw redirect({ to: "/series/$number/rules", params, hash: location.hash, replace: true });
   },
   loader: ({ params }) => {
     seriesPage.load();
     prefetch(`/series/${encodeURIComponent(params.number)}`);
-    prefetch(`/series/${encodeURIComponent(params.number)}/league`);
     prefetch(`/series/${encodeURIComponent(params.number)}/quiz`);
   },
   component: seriesPage.Page,
 });
 
 const seriesRulesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/series/$number/rules",
+  getParentRoute: () => seriesLayoutRoute,
+  path: "/rules",
   loader: ({ params }) => {
     seriesRulesPage.load();
     prefetch(`/series/${encodeURIComponent(params.number)}/rules`);
@@ -281,8 +292,7 @@ const routeTree = rootRoute.addChildren([
   adminMcpRoute,
   homeRoute,
   seriesListRoute,
-  seriesRoute,
-  seriesRulesRoute,
+  seriesLayoutRoute.addChildren([seriesRoute, seriesRulesRoute]),
   leagueRoute,
   leagueMatchRoute,
   playerProfileRoute,

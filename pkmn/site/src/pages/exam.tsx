@@ -1,7 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { GateHeader } from "@/components/gate-header";
-import { SeriesRulesFrame } from "@/components/page-frames";
+import { SeriesGateFrame } from "@/components/page-frames";
 import { readPage } from "@/components/page";
 import { PixelIcon } from "@/components/pixel-icon";
 import { RuleText } from "@/components/rules";
@@ -104,7 +104,7 @@ export function ExamPage() {
       {error}
     </p>
   );
-  if (!exam) return error ? <main className={cn(readPage, "py-7 sm:py-9")}>{alert}</main> : <SeriesRulesFrame />;
+  if (!exam) return error ? <main className={cn(readPage, "py-7 sm:py-9")}>{alert}</main> : <SeriesGateFrame />;
 
   const all = exam.questions.length;
   const done = Object.keys(given).length;

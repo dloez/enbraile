@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { AdminDeathsFrame, AdminGameFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MapItemsFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesListFrame, SeriesRulesFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
+import { AdminDeathsFrame, AdminGameFrame, AdminGamesFrame, AdminHomeFrame, AdminPlayersFrame, AdminSeriesFrame, AdminSeriesListFrame, LeagueFrame, MapItemsFrame, MatchFrame, PcFrame, PlayerSeriesFrame, ProfileFrame, SeriesFrame, SeriesGateFrame, SeriesLayoutFrame, SeriesListFrame, SeriesRulesFrame, TeamFrame, TeamsFrame } from "@/components/page-frames";
 
 function lazyPage(load: () => Promise<ComponentType>, Frame: ComponentType) {
   let loaded: ComponentType | null = null;
@@ -16,10 +16,11 @@ function lazyPage(load: () => Promise<ComponentType>, Frame: ComponentType) {
 }
 
 export const seriesListPage = lazyPage(() => import("@/pages/series-list").then((m) => m.SeriesListPage), SeriesListFrame);
+export const seriesLayout = lazyPage(() => import("@/pages/series-layout").then((m) => m.SeriesLayout), SeriesLayoutFrame);
 export const seriesPage = lazyPage(() => import("@/pages/series").then((m) => m.SeriesPage), SeriesFrame);
 export const seriesRulesPage = lazyPage(() => import("@/pages/series-rules").then((m) => m.SeriesRulesPage), SeriesRulesFrame);
-export const examPage = lazyPage(() => import("@/pages/exam").then((m) => m.ExamPage), SeriesRulesFrame);
-export const saveGatePage = lazyPage(() => import("@/pages/save-gate").then((m) => m.SaveGatePage), SeriesRulesFrame);
+export const examPage = lazyPage(() => import("@/pages/exam").then((m) => m.ExamPage), SeriesGateFrame);
+export const saveGatePage = lazyPage(() => import("@/pages/save-gate").then((m) => m.SaveGatePage), SeriesGateFrame);
 export const leaguePage = lazyPage(() => import("@/pages/league").then((m) => m.LeaguePage), LeagueFrame);
 export const leagueMatchPage = lazyPage(() => import("@/pages/league-match").then((m) => m.LeagueMatchPage), MatchFrame);
 export const profilePage = lazyPage(() => import("@/pages/player-profile").then((m) => m.PlayerProfilePage), ProfileFrame);

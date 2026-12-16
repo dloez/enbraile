@@ -87,10 +87,24 @@ export function SeriesListFrame() {
   );
 }
 
+export function SeriesHeaderFrame() {
+  return <Placeholder className="h-72 flex-none" />;
+}
+
+export function SeriesLayoutFrame() {
+  return (
+    <>
+      <SeriesHeaderFrame />
+      <main className={cn(readPage, "flex-none gap-5 pt-5 pb-10 sm:pt-6")}>
+        <Placeholder className="h-120 rounded-2xl" />
+      </main>
+    </>
+  );
+}
+
 export function SeriesFrame() {
   return (
     <>
-      <Placeholder className="h-55 sm:h-65" />
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
         <section aria-labelledby="round-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
           <h2 id="round-title" className="m-0 flex min-h-11 items-center font-heading text-[2.125rem] font-normal sm:text-4xl">
@@ -109,10 +123,18 @@ export function SeriesFrame() {
   );
 }
 
-export function SeriesRulesFrame() {
+export function SeriesGateFrame() {
   return (
     <>
       <Placeholder className="h-45 sm:h-52" />
+      <SeriesRulesFrame />
+    </>
+  );
+}
+
+export function SeriesRulesFrame() {
+  return (
+    <>
       <main className={cn(readPage, "flex-none gap-5 pt-5 pb-10 sm:pt-6")}>
         <Placeholder className="h-11 w-full max-w-160 rounded-xl" />
         <Placeholder className="h-120 rounded-2xl" />

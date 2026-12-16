@@ -1,41 +1,28 @@
-import { Link, useParams } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { readPage } from "@/components/page";
-import { Cartridge } from "@/components/cartridge";
 import { PixelIcon } from "@/components/pixel-icon";
 import { SeriesFrame } from "@/components/page-frames";
-import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { UploadDialog } from "@/components/upload-dialog";
 import { SnapshotDownload } from "@/series/snapshot-download";
+import { useSeries } from "@/series/series-context";
 import { WrappedEntry } from "@/series/wrapped-entry";
 import { SelectField } from "@/components/select-field";
 import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { RoundSection, ScenePodium, useLeague } from "@/league/summary";
-import { api } from "@/lib/api";
+import { RoundSection } from "@/league/summary";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { downloadLink } from "../../shared/games";
 import { messages } from "../../shared/i18n";
-import { type SeriesPage as Series, seriesPage } from "../../shared/series";
+import type { SeriesPage as Series } from "../../shared/series";
 
 const t = messages({
   en: {
-    failed: "Something went wrong",
-    download: "Download",
-    items: "Items",
-    rules: "Rules",
     trainers: "Trainers",
     upload: "Upload snapshot",
     snapshots: "Snapshots",
     latest: "Latest",
   },
   es: {
-    failed: "Algo ha fallado",
-    download: "Descargar",
-    items: "Objetos",
-    rules: "Reglas",
     trainers: "Entrenadores",
     upload: "Subir captura",
     snapshots: "Capturas",
@@ -43,28 +30,16 @@ const t = messages({
   },
 });
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : t.failed;
-}
-
 export function SeriesPage() {
-  const { number } = useParams({ from: "/series/$number" });
-  const [series, setSeries] = useState<Series | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSeries(null);
-    setError(null);
-    api(`/series/${encodeURIComponent(number)}`, seriesPage).then(setSeries, (caught: unknown) => setError(message(caught)));
-  }, [number]);
-
-  function reload() {
-    api(`/series/${encodeURIComponent(number)}`, seriesPage).then(setSeries, () => undefined);
-  }
-
+  const { series, error, league, gone, reload } = useSeries();
   const { data: session } = authClient.useSession();
   const me = session?.user.id ?? null;
-  const { league, gone } = useLeague(Number(number), series ? series.milestones.some((m) => m.mark === "round") : true);
+  const returning = useRef(series !== null);
+
+  useEffect(() => {
+    if (returning.current) reload();
+    returning.current = false;
+  }, [reload]);
 
   if (error) {
     return (
@@ -76,95 +51,12 @@ export function SeriesPage() {
     );
   }
   if (!series) return <SeriesFrame />;
-  const entry = <WrappedEntry series={series} open={series.state === "finished" || league?.page.cup?.state === "started"} pending={series.state !== "finished" && !league && !gone} />;
-
   return (
-    <>
-      <SeriesHeader series={series} podium={
-          league && <ScenePodium number={series.number} league={league} scene={series.scene} me={me} />
-        } />
-      <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-        {entry}
-        {!gone && <RoundSection number={series.number} league={league} me={me} />}
-        <Trainers series={series} onChanged={reload} />
-      </main>
-    </>
-  );
-}
-
-function SeriesHeader({ series, podium }: { series: Series; podium: ReactNode }) {
-  const look = SCENE_LOOK[series.scene];
-  const desktop = useMediaQuery("(min-width: 40rem)");
-  const [download, setDownload] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [first, ...rest] = (series.game ?? "").split(" + ");
-
-  async function fetchGame() {
-    setBusy(true);
-    setDownload(null);
-    try {
-      const { url } = await api(`/series/${series.number}/download`, downloadLink);
-      window.location.assign(url);
-    } catch (caught) {
-      setDownload(message(caught));
-    }
-    setBusy(false);
-  }
-
-  return (
-    <section aria-labelledby="series-title" className={cn("relative overflow-hidden", look.ground)}>
-      <SceneArt scene={series.scene} width={desktop ? 360 : 98} height={desktop ? 65 : 55} />
-      <div className={cn(readPage, "relative min-h-55 items-start gap-4.5 pt-7 pb-4 sm:min-h-65 sm:gap-5.5 sm:pt-10")}>
-        <h1
-          id="series-title"
-          className={cn("m-0 font-heading text-[4.75rem] leading-[0.8] font-normal text-white sm:text-8xl", look.title)}
-        >
-          {series.name}
-        </h1>
-        {(series.game || series.hasRules) && (
-          <div
-            className={cn(
-              "relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border-3 p-2 pl-3 sm:gap-5.5 sm:p-2.5 sm:pl-3.5",
-              look.panel,
-            )}
-          >
-            {series.game && (
-              <span className="flex items-center gap-2.5 sm:gap-3">
-                <Cartridge name={series.game} className="size-8.5 sm:size-10" />
-                <span className="flex flex-col leading-tight">
-                  <span className="text-[1.0625rem] font-extrabold sm:text-xl">{first}</span>
-                  {rest.length > 0 && <span className={cn("text-sm font-bold", look.panelSub)}>{rest.join(" + ")}</span>}
-                </span>
-              </span>
-            )}
-            {series.canDownload && (
-              <button type="button" disabled={busy} onClick={() => void fetchGame()} className={cn(buttonClass, look.button)}>
-                <PixelIcon name="download" className="size-4" />
-                {t.download}
-              </button>
-            )}
-            {series.hasRules && (
-              <Link to="/series/$number/rules" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>
-                <PixelIcon name="menu" className="size-4" />
-                {t.rules}
-              </Link>
-            )}
-            {series.itemMaps && (
-              <Link to="/series/$number/items" params={{ number: String(series.number) }} className={cn(buttonClass, look.button)}>
-                <PixelIcon name="ball" className="size-4" />
-                {t.items}
-              </Link>
-            )}
-          </div>
-        )}
-        {download && (
-          <p role="alert" className="m-0 rounded-md bg-ink px-2 text-sm text-destructive">
-            {download}
-          </p>
-        )}
-        {podium}
-      </div>
-    </section>
+    <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
+      <WrappedEntry series={series} open={series.state === "finished" || league?.page.cup?.state === "started"} pending={series.state !== "finished" && !league && !gone} />
+      {!gone && <RoundSection number={series.number} league={league} me={me} />}
+      <Trainers series={series} onChanged={reload} />
+    </main>
   );
 }
 
