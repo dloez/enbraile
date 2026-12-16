@@ -55,6 +55,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 3300,
   },
   server: {
+    fs: {
+      allow: [".", "../../docs/pkmn/series"],
+    },
     proxy: {
       "/api": `http://localhost:${apiPort}`,
       "/.well-known": `http://localhost:${apiPort}`,

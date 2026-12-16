@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - pkmn/site/**
+      - docs/pkmn/series/*/reference/rules*.md
       - .github/workflows/pkmn-api.yml
   workflow_dispatch:
 

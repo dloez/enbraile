@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { readPage } from "@/components/page";
+import { hasId, headingIds, headingsOf } from "@/lib/headings";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 
@@ -26,14 +27,6 @@ interface Entry {
 
 const SOURCE = "https://github.com/dloez/enbraile/blob/main/docs/pkmn/series/1/reference/rules.md";
 
-function slug(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s/g, "-");
-}
-
 function target(href: string | undefined): { href: string | undefined; away: boolean } {
   if (!href || href.startsWith("#")) return { href, away: false };
   if (/^[a-z]+:/i.test(href)) return { href, away: true };
@@ -44,21 +37,11 @@ function textOf(node: MdNode): string {
   return node.value ?? (node.children ?? []).map(textOf).join("");
 }
 
-function ids() {
-  const taken = new Map<string, number>();
-  return (text: string) => {
-    const base = slug(text) || "section";
-    const n = taken.get(base) ?? 0;
-    taken.set(base, n + 1);
-    return n === 0 ? base : `${base}-${n}`;
-  };
-}
-
-function headingIds() {
+function markHeadings() {
   return (tree: MdNode) => {
-    const next = ids();
+    const next = headingIds();
     const walk = (node: MdNode) => {
-      if (node.type === "heading" && (node.depth === 2 || node.depth === 3)) {
+      if (node.type === "heading" && node.depth && hasId(node.depth)) {
         node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id: next(textOf(node)) } };
       }
       node.children?.forEach(walk);
@@ -68,17 +51,10 @@ function headingIds() {
 }
 
 function contents(rules: string): Entry[] {
-  const next = ids();
-  const entries: Entry[] = [];
-  let fenced = false;
-  for (const line of rules.split("\n")) {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const match = !fenced && /^(#{2,3})\s+(.+?)\s*#*\s*$/.exec(line);
-    if (!match) continue;
-    const text = match[2].replace(/[*_`]/g, "");
-    entries.push({ id: next(text), text, depth: match[1].length });
-  }
-  return entries;
+  const next = headingIds();
+  return headingsOf(rules)
+    .filter(({ depth }) => hasId(depth))
+    .map(({ text, depth }) => ({ id: next(text), text, depth }));
 }
 
 const RULES: Components = {
@@ -177,7 +153,7 @@ export function Rules({ rules, title = t.rules, note, id }: { rules: string; tit
             </details>
           )}
           <div>
-            <Markdown remarkPlugins={[remarkGfm, headingIds]} skipHtml components={RULES}>
+            <Markdown remarkPlugins={[remarkGfm, markHeadings]} skipHtml components={RULES}>
               {rules}
             </Markdown>
           </div>

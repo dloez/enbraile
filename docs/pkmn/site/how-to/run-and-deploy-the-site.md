@@ -95,7 +95,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enb
 
 ### 7. Deploy
 
-Push to `main`. A push touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml`: the gate, then the API's and the frontend's images, which Flux's image automation `enbraile-production` in `dloez` rolls out within minutes ([How to Run the Site's API on tom → Get the images](run-the-api-on-tom.md#2-get-the-images)). The API's Deployment rolls out with `Recreate`: the old pod closes the file, and the new one applies any new migration before it listens, so a deploy has a few seconds of `503`. `kubectl -n pkmn rollout status deploy/pkmn-api` and `deploy/pkmn-web` follow it. A branch other than `main` builds nothing and has no preview: check it on the local stack.
+Push to `main`. A push touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/*/reference/rules*.md`) runs `.github/workflows/pkmn-api.yml`: the gate, then the API's and the frontend's images, which Flux's image automation `enbraile-production` in `dloez` rolls out within minutes ([How to Run the Site's API on tom → Get the images](run-the-api-on-tom.md#2-get-the-images)). The API's Deployment rolls out with `Recreate`: the old pod closes the file, and the new one applies any new migration before it listens, so a deploy has a few seconds of `503`. `kubectl -n pkmn rollout status deploy/pkmn-api` and `deploy/pkmn-web` follow it. A branch other than `main` builds nothing and has no preview: check it on the local stack.
+
+A changed rulebook reaches players only when an admin loads it: once the deploy is out, open the series at `/admin/series/<id>`, press "Load the rulebook" in Rules, then Save and confirm ([The pkmn Site → Series](../explanation/site.md#series), "The bundled rulebooks").
 
 ### Import series 1's league
 

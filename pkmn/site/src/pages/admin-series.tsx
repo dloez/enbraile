@@ -15,11 +15,12 @@ import { cn } from "@/lib/utils";
 import { STATE_CHIP, STATE_NAMES } from "@/pages/admin-series-list";
 import { KeysEditor } from "@/series/keys";
 import { PackageMinimumEditor } from "@/series/package-minimum";
+import { type Rulebook, rulebookOf } from "@/series/rulebook";
 import { blocksOf, type ReviewChange, type ReviewGroup, reviewText, SaveReview } from "@/series/save-review";
 import { changesGames, listChange, SettingsEditor, settingChanges, useSeriesItems } from "@/series/settings-editor";
 import { type AdminSettings, adminSettings, type SeriesSettings, seriesSettings, SITE_SETTINGS } from "../../shared/series-settings";
 import { type Game, gameList, zBuild } from "../../shared/games";
-import { messages, type Lang } from "../../shared/i18n";
+import { locale, messages, type Lang } from "../../shared/i18n";
 import { type Player, playerList } from "../../shared/players";
 import { BATTLE_SETTINGS_TITLE, ShowdownFields, showdownSummary } from "@/series/showdown-format";
 import {
@@ -111,6 +112,12 @@ const t = messages({
     rulesLabel: "Rules in Markdown",
     markdown: "Markdown",
     rulesLanguage: "Rules language",
+    rulebookTitle: "The repository's rulebook",
+    rulebookDiffers: (languages: string) => `The rules in this form differ from the repository's rulebook in ${languages}.`,
+    rulebookLoaded: "The repository's rulebook is in this form. Save to put it in the series.",
+    rulebookSame: (languages: string) => `The series has the repository's rulebook in ${languages}.`,
+    loadRulebook: "Load the rulebook",
+    languages: { en: "English", es: "Spanish" },
     order: "Order",
     added: "Added",
     removed: "Removed",
@@ -192,6 +199,12 @@ const t = messages({
     rulesLabel: "Reglas en Markdown",
     markdown: "Markdown",
     rulesLanguage: "Idioma de las reglas",
+    rulebookTitle: "El reglamento del repositorio",
+    rulebookDiffers: (languages: string) => `Las reglas de este formulario son distintas del reglamento del repositorio en ${languages}.`,
+    rulebookLoaded: "El reglamento del repositorio ya está en este formulario. Guarda para ponerlo en la serie.",
+    rulebookSame: (languages: string) => `La serie tiene el reglamento del repositorio en ${languages}.`,
+    loadRulebook: "Cargar el reglamento",
+    languages: { en: "inglés", es: "español" },
     order: "Orden",
     added: "Añadido",
     removed: "Quitado",
@@ -724,7 +737,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
 
           {synced && <PackageMinimumEditor seriesId={series.id} sectionClass={sectionClass} headingClass={headingClass} />}
 
-          <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} others={others} onChange={change} />
+          <RulesEditor rules={draft.rules} rulesEs={draft.rulesEs} saved={series} rulebook={rulebookOf(series.number)} others={others} onChange={change} />
         </div>
 
         <aside aria-label={t.saveAndStart} className="flex flex-col gap-4 max-lg:order-first lg:sticky lg:top-6 lg:w-90 lg:flex-none">
@@ -992,14 +1005,53 @@ function MoveButton({ label, icon, disabled, onClick }: { label: string; icon: "
   );
 }
 
+const RULES_LANGUAGES = [
+  { key: "rulesEs", name: t.languages.es },
+  { key: "rules", name: t.languages.en },
+] as const;
+
+function RulebookNotice({
+  rulebook,
+  draft,
+  saved,
+  onLoad,
+}: {
+  rulebook: Rulebook;
+  draft: { rules: string; rulesEs: string };
+  saved: { rules: string; rulesEs: string };
+  onLoad: () => void;
+}) {
+  const held = RULES_LANGUAGES.filter(({ key }) => rulebook[key] !== undefined);
+  const unlike = (text: { rules: string; rulesEs: string }) => held.filter(({ key }) => rulebook[key] !== text[key].trim());
+  const names = (languages: readonly { name: string }[]) => new Intl.ListFormat(locale).format(languages.map(({ name }) => name));
+  const differing = unlike(draft);
+  const pending = unlike(saved).length > 0;
+  return (
+    <div role="group" aria-label={t.rulebookTitle} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl bg-box px-3.5 py-2.5">
+      <p aria-live="polite" className={cn("m-0 min-w-56 flex-1 text-[0.9375rem]", differing.length > 0 ? "font-bold text-warning" : pending ? "font-bold text-white" : "text-subtle")}>
+        {differing.length > 0 ? t.rulebookDiffers(names(differing)) : pending ? t.rulebookLoaded : t.rulebookSame(names(held))}
+      </p>
+      {differing.length > 0 && (
+        <button type="button" onClick={onLoad} className={buttonVariants({ className: "min-h-10.5 px-4 text-[1.375rem]" })}>
+          {t.loadRulebook}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function RulesEditor({
   rules,
   rulesEs,
+  saved,
+  rulebook,
   others,
   onChange,
 }: {
   rules: string;
   rulesEs: string;
+  saved: { rules: string; rulesEs: string };
+  rulebook: Rulebook | undefined;
   others: AdminSeries[];
   onChange: (next: { rules?: string; rulesEs?: string }) => void;
 }) {
@@ -1023,6 +1075,7 @@ function RulesEditor({
           </div>
         )}
       </div>
+      {rulebook && <RulebookNotice rulebook={rulebook} draft={{ rules, rulesEs }} saved={saved} onLoad={() => onChange(rulebook)} />}
       <Segmented
         label={t.rulesLanguage}
         options={[

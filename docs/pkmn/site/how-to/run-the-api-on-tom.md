@@ -22,7 +22,7 @@ docker build -t pkmn-web --build-arg VITE_ROOT_URL=http://localhost:58780 -f pkm
 
 `pkmn/site/Dockerfile` bundles `api/_lib/server.ts` with esbuild (`npm run build:api`, into `dist-api/`) and ships it with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening and closes the file. `npm start` runs the same entry point from source, on `PORT`.
 
-`pkmn/site/web.Dockerfile` is the frontend: the Vite build served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. The page calls only its own origin and nginx passes the calls on, so the browser makes no cross-origin call and the API answers no CORS. One build argument shapes it, optional: `VITE_ROOT_URL`, the root site's origin, where a signed-out reader is sent with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
+`pkmn/site/web.Dockerfile` is the frontend: the Vite build, made with `docs/pkmn/series/` beside it for the [bundled rulebooks](../explanation/site.md#series), served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. The page calls only its own origin and nginx passes the calls on, so the browser makes no cross-origin call and the API answers no CORS. One build argument shapes it, optional: `VITE_ROOT_URL`, the root site's origin, where a signed-out reader is sent with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
 
 Run them on one Docker network, the frontend's published port the one origin of the page, `/api/` and `/.well-known/`:
 
@@ -34,7 +34,7 @@ Signed out, a page on the frontend lands on home's page with `?return=`; home's 
 
 ### 2. Get the images
 
-A push to `main` touching `pkmn/site/` runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate, then two images with the same tag `main-<UTC timestamp>-<short sha>`, both for `linux/arm64`:
+A push to `main` touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/*/reference/rules*.md`) runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate, then two images with the same tag `main-<UTC timestamp>-<short sha>`, both for `linux/arm64`:
 
 | Image | Built from | Arguments | Serves |
 |-------|-----------|-----------|--------|
