@@ -6,6 +6,7 @@ module ZLevelCaps
   @leaders = nil
   @gaining = false
   @candy = nil
+  @own_levels = nil
 
   def self.install
     caps = ZPackage.settings["levelCaps"]
@@ -45,18 +46,39 @@ module ZLevelCaps
 
   def self.lifted
     return yield unless on?
-    saved = GYM_LEVELS.map { |name| Object.const_get(name) }
-    GYM_LEVELS.each { |name| set_constant(name, PBExperience::MAXLEVEL) }
+    saved = gym_levels
+    set_gym_levels(Array.new(saved.size, PBExperience::MAXLEVEL))
     begin
       yield
     ensure
-      GYM_LEVELS.each_with_index { |name, index| set_constant(name, saved[index]) }
+      set_gym_levels(saved)
     end
+  end
+
+  def self.gym_levels
+    GYM_LEVELS.map { |name| Object.const_get(name) }
+  end
+
+  def self.set_gym_levels(levels)
+    GYM_LEVELS.each_with_index { |name, index| set_constant(name, levels[index]) }
   end
 
   def self.set_constant(name, value)
     Object.send(:remove_const, name)
     Object.const_set(name, value)
+  end
+
+  def self.menu_opening
+    return unless on?
+    shown = cap || PBExperience::MAXLEVEL
+    @own_levels = gym_levels
+    set_gym_levels(Array.new(@own_levels.size, shown))
+  end
+
+  def self.menu_drawn
+    return unless @own_levels
+    set_gym_levels(@own_levels)
+    @own_levels = nil
   end
 
   def self.gaining
@@ -150,6 +172,21 @@ module ZLevelCaps
       alias_method :z_level_caps_quantity, :pbQuantity
       def pbQuantity(item)
         ZLevelCaps.quantity(item, z_level_caps_quantity(item))
+      end
+    end
+    DP_PauseMenu.class_eval do
+      alias_method :z_level_caps_initialize, :initialize
+      def initialize
+        ZLevelCaps.menu_opening
+        z_level_caps_initialize
+      ensure
+        ZLevelCaps.menu_drawn
+      end
+
+      alias_method :z_level_caps_main, :main
+      def main
+        ZLevelCaps.menu_drawn
+        z_level_caps_main
       end
     end
     original = ItemHandlers::UseOnPokemon[:RARECANDY]

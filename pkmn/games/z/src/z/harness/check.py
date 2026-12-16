@@ -1578,6 +1578,8 @@ DAY_CARE_SPECIES = "BIDOOF"
 DAY_CARE_ROLL_STEPS = 256
 DAY_CARE_ROLLS = 40
 LEVEL_CAPS_LINE = "package level caps ready"
+LEVEL_CAPS_MENU = "Nivel Máx.: {}"
+LEVEL_CAPS_MOST = 100
 LEVEL_CAPS_SPECIES = "BIDOOF"
 LEVEL_CAPS_EVOLVES = ("CATERPIE", "METAPOD")
 LEVEL_CAPS_NO_EVOLUTION = "TAUROS"
@@ -16748,6 +16750,43 @@ begin
   outside = make.call(:{species}, cap)
   outside.exp = start.call(outside, cap + 5)
   r["daycare"] = [start.call(care, cap), steps, [outside.level, outside.exp == start.call(outside, cap + 5)]]
+  drawn = []
+  menu = lambda do |label|
+    drawn.clear
+    inside = nil
+    opened = lambda { inside = ZLevelCaps.gym_levels }
+    DP_PauseMenu.send(:define_method, :z_level_caps_main) { opened.call; dispose }
+    DP_PauseMenu.new
+    [label, ZLevelCaps.cap, drawn.select { |text| text.index("Nivel M") == 0 }, inside == gym_levels,
+     ["Medallas: #{$Trainer.numbadges}", "$#{$Trainer.money}"].all? { |text| drawn.include?(text) }]
+  end
+  menu_index_before = $PokemonGlobal.last_menu_index
+  mark_before = $PokemonGlobal.instance_variable_get(:@z_package_version)
+  drawing_public = Object.public_method_defined?(:pbDrawTextPositions)
+  Object.send(:alias_method, :z_check_draw_positions, :pbDrawTextPositions)
+  Object.send(:define_method, :pbDrawTextPositions) do |bitmap, rows|
+    rows.each { |row| drawn.push(row[0].to_s) }
+    z_check_draw_positions(bitmap, rows)
+  end
+  DP_PauseMenu.send(:alias_method, :z_check_menu_main, :z_level_caps_main)
+  begin
+    menus = (0..caps_before.size).map { |count| badges.call(count); menu.call("#{count} badges") }
+    badges.call(0)
+    settings["levelCaps"][0] = raised
+    menus.push(menu.call("a setting of #{raised}"))
+    settings["levelCaps"][0] = nil
+    menus.push(menu.call("an unset cap"))
+    settings["levelCaps"] = caps_before.dup
+    $PokemonGlobal.instance_variable_set(:@z_package_version, nil)
+    r["own_menu"] = menu.call("no package mark")
+  ensure
+    $PokemonGlobal.instance_variable_set(:@z_package_version, mark_before)
+    DP_PauseMenu.send(:alias_method, :z_level_caps_main, :z_check_menu_main)
+    Object.send(:alias_method, :pbDrawTextPositions, :z_check_draw_positions)
+    Object.send(drawing_public ? :public : :private, :pbDrawTextPositions)
+    $PokemonGlobal.last_menu_index = menu_index_before
+  end
+  r["menus"] = menus
   type = getConst(PBTrainers, "{trainer}")
   raw = load_data("Data/trainers.dat").find { |trainer| trainer[0] == type }
   loaded = pbLoadTrainer(type, raw[1], raw[4])
@@ -16861,6 +16900,24 @@ def check_candy_at_cap(read: dict[str, Any], picks: dict[str, Any], result: Chec
     )
 
 
+def check_menu_cap(read: dict[str, Any], caps: int, result: CheckResult) -> None:
+    menus = read["menus"]
+    result.expect(len(menus) == caps + 3, f"the pause menu opened {len(menus)} times")
+    for label, cap, lines, own, others in menus:
+        want = LEVEL_CAPS_MENU.format(LEVEL_CAPS_MOST if cap is None else cap)
+        result.expect(
+            lines == [want] and own and others,
+            f"pause menu, {label}: {lines}, the cap {cap}; Z's own caps back once drawn {own}, "
+            f"medals and money there {others}",
+        )
+    _, _, lines, own, others = read["own_menu"]
+    z_own = read["gym_levels"][0]
+    result.expect(
+        lines == [LEVEL_CAPS_MENU.format(z_own)] and own and others,
+        f"pause menu of a game the package did not set up: {lines}, Z's own {z_own}",
+    )
+
+
 def check_level_caps(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, LEVEL_CAPS_LINE))
     result.expect(count == 1, f"{count} '{LEVEL_CAPS_LINE}' log lines")
@@ -16925,6 +16982,7 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
         f"Rare Candy at Z's own cap {before} with the setting at {raised}: Lv {after}, offered {chosen}",
     )
     check_candy_at_cap(read, picks, result)
+    check_menu_cap(read, len(caps), result)
     lines = [x for x in bridge_log(session) if LEVEL_CAPS_CANDY_LINE.search(x)][candy_lines:]
     ends = [line.rsplit(" ", 1)[1] for line in lines]
     done, refused = ends.count("done"), sum(" refused at " in line for line in lines)
