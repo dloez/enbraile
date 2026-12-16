@@ -37,6 +37,7 @@ export const adminExam = z.object({
   questions: z.array(z.object({ id: z.string(), question: said(500), answers: z.array(examAnswer), why: said(1000), section: said(200) })),
   sections: z.record(z.enum(LANGS), z.array(z.object({ id: z.string(), card: z.enum(CARD_IDS).nullable(), text: z.string() }))),
   players: z.array(z.object({ id: z.string(), name: z.string(), passedAt: z.string().nullable() })),
+  baseLeft: z.int(),
 });
 
 export type AdminExam = z.infer<typeof adminExam>;

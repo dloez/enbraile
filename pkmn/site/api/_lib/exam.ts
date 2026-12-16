@@ -3,6 +3,7 @@ import { type Context, Hono } from "hono";
 import { type AdminExam, adminExam, type ExamPage, examQuestionInput, type ExamQuestionInput, examReset, type ExamResult, examRuleOf, examSections, examTry } from "../../shared/exam.js";
 import { LANGS } from "../../shared/i18n.js";
 import { requireAdmin } from "./admin.js";
+import { type BaseQuestion, baseExamOf } from "./base-exam.js";
 import { body } from "./body.js";
 import { db, folded, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
@@ -20,6 +21,8 @@ const t = says({
     changed: "The questions changed: take the exam again",
     incomplete: "A question needs its text, 2 to 6 answers with one of them right, why, and a rule section, all in Spanish and English",
     noSection: "That rule section is not on this series' rules page in Spanish and English",
+    noBase: "Every question of the base set is already in this series",
+    baseSections: "The base set teaches rule sections this series does not have: load its rulebook, choose its game and save first",
     noQuestion: "No such question",
     lastQuestion: "A series with the exam keeps at least one question",
     notPlayer: "Not a player of this series",
@@ -33,6 +36,8 @@ const t = says({
     changed: "Las preguntas han cambiado: repite el examen",
     incomplete: "Una pregunta necesita su texto, de 2 a 6 respuestas con una correcta, el porqué y una sección de las reglas, todo en español y en inglés",
     noSection: "Esa sección no está en la página de reglas de esta serie en español y en inglés",
+    noBase: "Esta serie ya tiene todas las preguntas de la base",
+    baseSections: "Las preguntas de la base enseñan secciones que esta serie no tiene: carga su reglamento, elige su juego y guarda antes",
     noQuestion: "Esa pregunta no existe",
     lastQuestion: "Una serie con examen conserva al menos una pregunta",
     notPlayer: "No es jugador de esta serie",
@@ -128,6 +133,13 @@ async function findSeries(id: string): Promise<FullSeriesRow | undefined> {
   return row;
 }
 
+const baseId = (seriesId: string, key: string) => `${seriesId}-${key}`;
+
+function baseLeft(row: FullSeriesRow, held: { id: string }[]): BaseQuestion[] {
+  const ids = new Set(held.map(({ id }) => id));
+  return baseExamOf(row.number).filter(({ key }) => !ids.has(baseId(row.id, key)));
+}
+
 async function adminViewOf(row: FullSeriesRow): Promise<AdminExam> {
   const players = await db
     .select({ id: user.id, name: user.name, passedAt: seriesPlayer.examPassedAt })
@@ -135,10 +147,12 @@ async function adminViewOf(row: FullSeriesRow): Promise<AdminExam> {
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
     .where(eq(seriesPlayer.seriesId, row.id))
     .orderBy(asc(folded(user.name)));
+  const questions = questionsOf(row.id);
   return adminExam.parse({
-    questions: questionsOf(row.id),
+    questions,
     sections: examSections(row, (await heldOf(row.id)) !== null),
     players: players.map((player) => ({ ...player, passedAt: player.passedAt?.toISOString() ?? null })),
+    baseLeft: baseLeft(row, questions).length,
   });
 }
 
@@ -163,6 +177,24 @@ adminExams.post("/:id/exam/questions", async (c) => {
   const input = await questionIn(c, row);
   if (input instanceof Response) return input;
   await db.insert(examQuestion).values({ id: crypto.randomUUID(), seriesId: row.id, ...stored(input) });
+  return c.json(await adminViewOf(row), 201);
+});
+
+adminExams.post("/:id/exam/base", async (c) => {
+  const row = await findSeries(c.req.param("id"));
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const cards = (await heldOf(row.id)) !== null;
+  const refused = write((tx) => {
+    const left = baseLeft(row, questionsOf(row.id, tx));
+    if (left.length === 0) return "noBase" as const;
+    if (!left.every(({ section }) => examRuleOf(section, row, cards))) return "baseSections" as const;
+    const now = Date.now();
+    tx.insert(examQuestion)
+      .values(left.map(({ key, ...question }, at) => ({ id: baseId(row.id, key), seriesId: row.id, ...stored(examQuestionInput.parse(question)), createdAt: new Date(now + at) })))
+      .run();
+    return null;
+  });
+  if (refused) return c.json({ error: t(c)[refused] }, 409);
   return c.json(await adminViewOf(row), 201);
 });
 

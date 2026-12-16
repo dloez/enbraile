@@ -35,6 +35,8 @@ const t = messages({
     remove: "Delete",
     confirmRemove: "Confirm delete",
     noSection: "Its rule section is no longer in the rules",
+    base: (n: number) => (n === 1 ? "The repository has 1 base question for this series that isn't here." : `The repository has ${n} base questions for this series that aren't here.`),
+    addBase: (n: number): string => (n === 1 ? "Add it" : "Add them"),
     passes: "Passes",
     passedOn: (date: string) => `Passed on ${date}`,
     notPassed: "Not passed yet",
@@ -64,6 +66,8 @@ const t = messages({
     remove: "Borrar",
     confirmRemove: "Confirmar borrado",
     noSection: "Su sección ya no está en las reglas",
+    base: (n: number) => (n === 1 ? "El repositorio tiene 1 pregunta base de esta serie que no está aquí." : `El repositorio tiene ${n} preguntas base de esta serie que no están aquí.`),
+    addBase: (n: number): string => (n === 1 ? "Añadirla" : "Añadirlas"),
     passes: "Aprobados",
     passedOn: (date: string) => `Aprobó el ${date}`,
     notPassed: "Aún no ha aprobado",
@@ -153,6 +157,14 @@ export function ExamEditor({
       )}
       {exam && (
         <>
+          {exam.baseLeft > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl bg-box px-3.5 py-2.5">
+              <p className="m-0 min-w-56 flex-1 text-[0.9375rem] text-subtle">{t.base(exam.baseLeft)}</p>
+              <button type="button" disabled={busy || editing !== null} onClick={() => void send("/base", "POST")} className={buttonVariants({ className: "min-h-10.5 px-4 text-[1.375rem]" })}>
+                {t.addBase(exam.baseLeft)}
+              </button>
+            </div>
+          )}
           {exam.questions.length > 0 && (
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
               {exam.questions.map((question, index) => (
