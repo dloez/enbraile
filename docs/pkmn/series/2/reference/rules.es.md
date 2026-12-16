@@ -8,7 +8,7 @@
 
 ## Durante la partida
 
-- **Nada de calculadoras de daño, nunca:** ni en la historia, ni en la liga, ni en El Arma Definitiva, ni en la copa.
+- **Solo puedes usar una calculadora de daño mientras juegas el locke,** para los combates del propio juego, incluida El Arma Definitiva. Para la liga y la copa no vale nunca: ni en sus combates, ni para elegir o preparar tu equipo, aunque no calcules contra ningún Pokémon de un rival.
 - **Puedes usar cualquier otra ayuda:** guías o lo que quieras.
 - **No cambies los EV ni los IV por ningún medio.** Los EV que ganas combatiendo son normales. Las mentas sí se pueden usar.
 - **El Pokémon de la prisión es tuyo y puedes usarlo, con su megapiedra.** Tras el gimnasio 6, en la prisión eliges entre Aron, Numel y Buneary. La historia lo convierte en Aggron, Camerupt o Lopunny de nivel 60, con su megapiedra, y se guarda en tu PC cuando recuperas tu equipo. Desde entonces es como cualquier otro: si se debilita, muere.
@@ -24,7 +24,7 @@ Combates entre nosotros mientras avanza la historia.
 - **Juegas la jornada con el PC que envías** desde la opción del menú del juego, tras ganar el gimnasio de la jornada. Puedes volver a enviarlo hasta que bloquees tu equipo, ganes el siguiente gimnasio o entres por primera vez en El Arma Definitiva, lo que pase antes, y cuenta el último. Si no envías ninguno, juegas con el PC que tenías al ganar el gimnasio.
 - **De los Pokémon vivos de ese PC eliges seis,** sabiendo ya quién es tu rival. Esos seis no cambian durante el enfrentamiento, y en cada partida llevas cuatro.
 - **Prepara tu PC antes de enviarlo:** abre el huevo del gimnasio y, sobre todo, evoluciona a tus Pokémon, porque juegan la jornada tal y como los envíes. Lo que captures antes de enviarlo también cuenta, y el que muera antes no puede jugar.
-- **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco hagáis partidas de prueba.
+- **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco uses una calculadora de daño para preparar tu equipo ni hagáis partidas de prueba.
 - **Podéis cambiar las reglas de vuestro enfrentamiento** si los dos estáis de acuerdo.
 - **Si alguien entra con la liga empezada,** juega desde la siguiente jornada, sin recuperar las anteriores.
 

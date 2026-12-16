@@ -16,7 +16,7 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z, in two
 
 ### During the run
 
-- **No damage calculators, ever:** not in the story, the league, El Arma Definitiva or the cup.
+- **You may use a damage calculator only while you play the locke,** for the fights of the game itself, El Arma Definitiva included. It is never allowed for the league or the cup: not in their battles, and not to choose or build your team, even if you calculate against no rival's Pokémon.
 - **You may use any other aid:** guides or anything else you like.
 - **Don't change EVs or IVs by any means.** The EVs you earn by battling are normal. Mints are allowed.
 - **The prison's Pokémon is yours and you may use it, with its Mega Stone.** After gym 6, in the prison, you choose between Aron, Numel and Buneary. The story turns it into a level 60 Aggron, Camerupt or Lopunny with its Mega Stone, and it goes to your PC when you get your team back. From then on it is like any other: if it faints, it dies.
@@ -32,7 +32,7 @@ Battles among ourselves while the story goes on.
 - **You play the round with the PC you submit** from the option in the game's menu, after beating the round's gym. You may submit again until you lock your team, beat the next gym or first enter El Arma Definitiva, whichever comes first, and the last one counts. If you submit none, you play with the PC you had on beating the gym.
 - **From the living Pokémon in that PC you pick six,** already knowing your rival. Those six don't change during the match, and you bring four to each game.
 - **Prepare your PC before you submit it:** hatch the gym's egg and, above all, evolve your Pokémon, because they play the round exactly as you submit them. What you catch before submitting counts too, and whoever dies before it can't play.
-- **Don't calculate or practise your matchups against other players.** No practice games either.
+- **Don't calculate or practise your matchups against other players.** No damage calculator to build your team, and no practice games either.
 - **You may change the rules of your own match** if you both agree.
 - **Someone who joins with the league under way** plays from the next round, without making up the earlier ones.
 

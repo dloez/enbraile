@@ -138,13 +138,13 @@ const SERIES_2: BaseQuestion[] = [
     key: "calculator",
     question: { en: "When may you use a damage calculator?", es: "¿Cuándo puedes usar una calculadora de daño?" },
     answers: [
-      { text: { en: "Only in the story", es: "Solo en la historia" }, right: false },
-      { text: { en: "Never", es: "Nunca" }, right: true },
-      { text: { en: "Whenever you aren't playing against another of us", es: "Siempre que no juegues contra otro de nosotros" }, right: false },
+      { text: { en: "Only for the game's own fights, while you play the locke", es: "Solo para los combates del propio juego, mientras juegas el locke" }, right: true },
+      { text: { en: "Never", es: "Nunca" }, right: false },
+      { text: { en: "Also to build your cup team, if you don't calculate against a rival's Pokémon", es: "También para preparar tu equipo de la copa, si no calculas contra los Pokémon de un rival" }, right: false },
     ],
     why: {
-      en: "No damage calculators in the story, the league, El Arma Definitiva or the cup. Guides and the like are allowed.",
-      es: "Nada de calculadoras de daño en la historia, en la liga, en El Arma Definitiva ni en la copa. Las guías y ayudas parecidas sí se pueden usar.",
+      en: "It is allowed while you play the locke, El Arma Definitiva included. For the league and the cup it never is, not even to build your team without looking at any rival.",
+      es: "Se puede usar mientras juegas el locke, incluida El Arma Definitiva. Para la liga y la copa no vale nunca, ni siquiera para preparar tu equipo sin mirar a ningún rival.",
     },
     section: DURING_THE_RUN,
   },

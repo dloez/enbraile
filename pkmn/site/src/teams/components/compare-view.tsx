@@ -33,7 +33,7 @@ const t = messages({
     loading: "Loading…",
     empty: (names: string) => `No Pokémon to compare in ${names}`,
     pickTwo: "Pick at least two teams with Pokémon",
-    barred: (names: string) => `No Head to head or Matchups for ${names}: their series' rules allow no damage calculator`,
+    barred: (names: string) => `No Head to head or Matchups for ${names}: their series' rules allow no damage calculator for teams`,
     scoreboard: "Scoreboard",
     teams: "Teams",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
@@ -71,7 +71,7 @@ const t = messages({
     loading: "Cargando…",
     empty: (names: string) => `No hay Pokémon que comparar en ${names}`,
     pickTwo: "Elige al menos dos equipos con Pokémon",
-    barred: (names: string) => `Sin Cara a cara ni Enfrentamientos para ${names}: las reglas de su serie no permiten calculadoras de daño`,
+    barred: (names: string) => `Sin Cara a cara ni Enfrentamientos para ${names}: las reglas de su serie no permiten calculadoras de daño para los equipos`,
     scoreboard: "Marcador",
     teams: "Equipos",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
