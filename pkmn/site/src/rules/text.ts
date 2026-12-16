@@ -157,6 +157,7 @@ export const t = messages({
     eggs: {
       range: "Any egg hatches a Pokémon between 0 and the highest base stat total of your badges, of a species you have never had.",
       free: "An egg never uses up a map.",
+      daycare: "Two Pokémon left at the Day Care never give an egg. You can still leave them there and take them back.",
       base: (odds: string) => `It hatches shiny 1 in ${odds} times.`,
       rise: (best: string) => `Each egg that hatches without being shiny improves the odds, up to 1 in ${best}.`,
       chain: "If it hatches shiny, the game gives you another egg. If you have no room, it waits until you do.",
@@ -475,6 +476,7 @@ export const t = messages({
     eggs: {
       range: "De cualquier huevo sale un Pokémon entre 0 y el máximo de estadísticas base de tus medallas, de una especie que nunca hayas tenido.",
       free: "Un huevo nunca gasta un mapa.",
+      daycare: "Dos Pokémon en la Guardería nunca dan un huevo. Puedes dejarlos allí y recogerlos igualmente.",
       base: (odds: string) => `Sale shiny 1 de cada ${odds} veces.`,
       rise: (best: string) => `Cada huevo que se abre sin ser shiny mejora la probabilidad, hasta 1 entre ${best}.`,
       chain: "Si sale shiny, el juego te da otro huevo. Si no tienes sitio, te espera hasta que lo tengas.",

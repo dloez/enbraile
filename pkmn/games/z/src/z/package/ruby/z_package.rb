@@ -26,6 +26,8 @@ module ZPackage
                  "Vuelve a descargar el juego de la Randomlocke."
   LEVEL_CAPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los límites de nivel (%s). " \
                      "Vuelve a descargar el juego de la Randomlocke."
+  DAY_CARE_ERROR = "Error del paquete de la Randomlocke: no se pudieron quitar los huevos de la Guardería (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
   NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
   AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
@@ -112,6 +114,7 @@ module ZPackage
     limit_captures
     hold_strong_party
     cap_levels
+    stop_breeding
     force_nicknames
     fit_move_text
     autosave_after_events
@@ -219,6 +222,13 @@ module ZPackage
   rescue Exception => error
     log_exception("level caps", error)
     raise sprintf(LEVEL_CAPS_ERROR, error.message)
+  end
+
+  def self.stop_breeding
+    ZDayCare.install
+  rescue Exception => error
+    log_exception("day care", error)
+    raise sprintf(DAY_CARE_ERROR, error.message)
   end
 
   def self.force_nicknames

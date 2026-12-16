@@ -429,12 +429,6 @@ module ZDraw
       end
       private :pbGenerateEgg
 
-      alias_method :z_draw_day_care_egg, :pbDayCareGenerateEgg
-      def pbDayCareGenerateEgg
-        ZDraw.egg_gift { z_draw_day_care_egg }
-      end
-      private :pbDayCareGenerateEgg
-
       alias_method :z_draw_max_bst_cap, :max_bst_cap
       def max_bst_cap(badges = nil)
         ZDraw.window(badges || ZDraw.badges)[1]

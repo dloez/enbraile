@@ -1573,6 +1573,10 @@ AUTOSAVE_PARTY_ROOM = 5
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
+DAY_CARE_LINE = "package day care gives no eggs"
+DAY_CARE_SPECIES = "BIDOOF"
+DAY_CARE_ROLL_STEPS = 256
+DAY_CARE_ROLLS = 40
 LEVEL_CAPS_LINE = "package level caps ready"
 LEVEL_CAPS_SPECIES = "BIDOOF"
 LEVEL_CAPS_EVOLVES = ("CATERPIE", "METAPOD")
@@ -1888,6 +1892,7 @@ GROUPS = {
         "autosave",
         "strong-party",
         "level-caps",
+        "day-care",
         "shops",
         "competitive",
         "megas",
@@ -16949,6 +16954,134 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     )
 
 
+DAY_CARE_SOURCE = """
+r = {}
+world = $PokemonGlobal
+paused = world.pause_random_species
+make = lambda do |gender|
+  pause_random_species
+  begin
+    pokemon = PokeBattle_Pokemon.new(getConst(PBSpecies, :{species}), 5)
+    gender == 0 ? pokemon.makeMale : pokemon.makeFemale
+    pokemon
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+raw = lambda { |name| world.instance_variable_get(name) }
+names = [:@daycareEgg, :@daycareEggSteps, :@z_package_version]
+kept = names.map { |name| raw.call(name) }
+daycare_before = world.daycare
+party_before = $Trainer.party
+callbacks = Events.onStepTaken.instance_variable_get(:@callbacks)
+found = callbacks.select { |callback| callback.inspect.include?("PField_DayCare") }
+r["handlers"] = [found.size, callbacks.size]
+walk = lambda { |steps| steps.times { found[0].call(nil, []) } }
+begin
+  world.daycare = [[nil, 0], [nil, 0]]
+  pair = [make.call(0), make.call(1)]
+  third = make.call(0)
+  $Trainer.party = [third, pair[0], pair[1]]
+  2.times { pbDayCareDeposit(1) }
+  r["pair"] = [pbDayCareDeposited, pbDayCareGetCompat, $Trainer.party.size]
+  eggs = 0
+  rolls = 0
+  {rolls}.times do
+    walk.call({roll_steps} - 1)
+    last = raw.call(:@daycareEggSteps)
+    walk.call(1)
+    rolls += 1 if last == {roll_steps} - 1 && raw.call(:@daycareEggSteps) == 0
+    eggs += 1 if raw.call(:@daycareEgg) != 0 || world.daycareEgg != 0 || pbEggGenerated?
+  end
+  r["walked"] = [rolls, eggs]
+  cap = ZLevelCaps.cap
+  r["levels"] = [cap, pair.map { |mon| mon.level }]
+  world.instance_variable_set(:@daycareEgg, 1)
+  r["waiting"] = [pbEggGenerated?, raw.call(:@daycareEgg)]
+  send(:pbDayCareGenerateEgg)
+  r["given"] = [$Trainer.party.size, $Trainer.party.any? { |mon| mon.isEgg? }]
+  pbDayCareWithdraw(0)
+  pbDayCareWithdraw(1)
+  r["back"] = [$Trainer.party.size, $Trainer.party[1].equal?(pair[0]), $Trainer.party[2].equal?(pair[1]), pbDayCareDeposited]
+  2.times { pbDayCareDeposit(1) }
+  world.instance_variable_set(:@z_package_version, nil)
+  own = 0
+  while own < {rolls} && !pbEggGenerated?
+    walk.call({roll_steps})
+    own += 1
+  end
+  r["own"] = [own, pbEggGenerated?]
+  world.instance_variable_set(:@z_package_version, kept[2])
+  r["own_marked"] = [pbEggGenerated?, raw.call(:@daycareEgg)]
+ensure
+  $Trainer.party = party_before
+  world.daycare = daycare_before
+  names.each_with_index { |name, index| world.instance_variable_set(name, kept[index]) }
+end
+r["restored"] = [names.map { |name| raw.call(name) } == kept, world.daycare.equal?(daycare_before), $Trainer.party.equal?(party_before)]
+r
+"""
+
+
+def day_care_source() -> str:
+    return (
+        DAY_CARE_SOURCE.replace("{species}", DAY_CARE_SPECIES)
+        .replace("{rolls}", str(DAY_CARE_ROLLS))
+        .replace("{roll_steps}", str(DAY_CARE_ROLL_STEPS))
+    )
+
+
+def check_day_care(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, DAY_CARE_LINE))
+    result.expect(count == 1, f"{count} '{DAY_CARE_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, day_care_source())
+    handlers, every = read["handlers"]
+    result.expect(
+        handlers == 1, f"{handlers} of {every} step handlers is the Day Care's, run on its own"
+    )
+    left, compat, party = read["pair"]
+    result.expect(
+        left == 2 and compat > 0 and party == 1,
+        f"{left} {DAY_CARE_SPECIES} left through the Day Care, compatibility {compat}",
+    )
+    rolls, eggs = read["walked"]
+    result.expect(
+        rolls == DAY_CARE_ROLLS and eggs == 0,
+        f"{rolls} rolls for an egg in {DAY_CARE_ROLLS * DAY_CARE_ROLL_STEPS} steps: {eggs} eggs",
+    )
+    cap, levels = read["levels"]
+    result.expect(
+        all(5 < level and (cap is None or level <= cap) for level in levels),
+        f"both gained experience up to the cap {cap}: Lv {levels}",
+    )
+    generated, flag = read["waiting"]
+    result.expect(
+        generated is False and flag == 0,
+        f"an egg already waiting: there {generated}, the flag back to {flag}",
+    )
+    size, egg = read["given"]
+    result.expect(size == 1 and egg is False, f"the egg's giving gives none: party of {size}")
+    size, first, second, left = read["back"]
+    result.expect(
+        size == 3 and first and second and left == 0,
+        f"both taken back, the same two: party of {size}, {left} left there",
+    )
+    tries, generated = read["own"]
+    result.expect(
+        generated is True,
+        f"the same pair on a save the package did not set up: an egg after {tries} rolls",
+    )
+    generated, flag = read["own_marked"]
+    result.expect(
+        generated is False and flag == 0, f"that egg on a save the package set up: {generated}"
+    )
+    result.expect(
+        read["restored"] == [True] * 3, "the mark, the Day Care, its egg and the party put back"
+    )
+
+
 SHOPS_SOURCE = """
 r = {}
 name = lambda { |id| id.is_a?(Integer) ? getConstantName(PBItems, id) : id.to_s }
@@ -22159,6 +22292,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "autosave": check_autosave,
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
+    "day-care": check_day_care,
     "shops": check_shops,
     "competitive": check_competitive,
     "megas": check_megas,

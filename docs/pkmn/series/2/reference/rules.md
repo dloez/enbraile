@@ -186,7 +186,7 @@ How the menu works (package, [Gym Rewards](../../../games/z/explanation/package-
 
 - **Only gym rewards, El Arma Definitiva and the game's own gift eggs give eggs.** League wins give none.
 - **El Arma Definitiva gives one egg per fight, 8 in all (package):** five together when the first five fights are beaten, and three at the credits. The first five may hatch in time for the last three fights. Each is given once, with no menu to choose from. What each fight gives is a setting, a bundle of parts as a gym reward is, or nothing. A reward with no room in the party, the PC or the bag waits until there is; a part that can never be given, such as a Mega Stone with no living Pokémon to hold it, is lost.
-- **No breeding (package):** two Pokémon left at the Day Care never give an egg. The Day Care is otherwise open. _Not in the package yet: today they can give one._
+- **No breeding (package):** two Pokémon left at the Day Care never give an egg. The Day Care is otherwise open: Pokémon can be left there and taken back, and gain experience up to the level cap.
 - **Every egg,** a gym reward's, El Arma Definitiva's, the bonus egg of a shiny hatch and the game's own gift eggs, hatches a Pokémon of base stat total 0 up to the current window's highest (the window for the player's badges at the time), with no species the player owns and nothing outside the rules.
 - **An egg never uses up a map's encounter.**
 
