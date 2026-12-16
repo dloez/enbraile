@@ -9,7 +9,11 @@ export const TRAINER_KIND = "trainer";
 
 export const RUN_KINDS = [TRAINER_KIND, "arma", "league", "credits"] as const;
 
-export const EVENT_KINDS = [...FEED_KINDS, ...RUN_KINDS] as const;
+export const UNFINISHED_KIND = "unfinished";
+
+export const ADMIN_KINDS = [UNFINISHED_KIND] as const;
+
+export const EVENT_KINDS = [...FEED_KINDS, ...RUN_KINDS, ...ADMIN_KINDS] as const;
 
 export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as const;
 
@@ -68,12 +72,20 @@ export const leagueData = z.object({ fight: z.int().min(1).max(8), block: z.unio
 
 export const creditsData = z.object({ team: z.array(text).max(6) });
 
+export const unfinishedData = z.object({
+  map: text,
+  battle: z.enum(["wild", "trainer"]),
+  foes: z.array(text).min(1).max(2),
+  party: z.array(z.object({ species: text, nickname: text, level: z.int().min(1).max(100), hp: z.int().min(0), most: z.int().min(1) })).max(6),
+});
+
 export const seriesEventOf = z.discriminatedUnion("kind", [
   ...feedEvent.options,
   z.object({ kind: z.literal(TRAINER_KIND), data: trainerData }),
   z.object({ kind: z.literal("arma"), data: armaData }),
   z.object({ kind: z.literal("league"), data: leagueData }),
   z.object({ kind: z.literal("credits"), data: creditsData }),
+  z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData }),
 ]);
 
 export function actionOf(event: SeriesEventOf): string | null {

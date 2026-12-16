@@ -267,6 +267,13 @@
       "when": 1797398885036,
       "tag": "0037_cup-team",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797400882158,
+      "tag": "0038_battle-unfinished",
+      "breakpoints": true
     }
   ]
 }

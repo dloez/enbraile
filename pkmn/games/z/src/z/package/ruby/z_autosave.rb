@@ -81,6 +81,7 @@ module ZAutosave
 
   def self.map_update
     return unless on?
+    ZBattleMark.update
     ZSync.update
     ZSettings.update
     ZActions.update

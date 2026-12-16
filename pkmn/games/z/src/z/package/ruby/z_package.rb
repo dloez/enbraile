@@ -119,6 +119,7 @@ module ZPackage
     offer_gym_rewards
     roll_shinies
     sync_with_site
+    mark_battles
     follow_site_settings
     take_admin_actions
     offer_submit
@@ -267,6 +268,12 @@ module ZPackage
   rescue Exception => error
     log_exception("sync", error)
     raise sprintf(SYNC_ERROR, error.message)
+  end
+
+  def self.mark_battles
+    ZBattleMark.install
+  rescue Exception => error
+    log_exception("battle mark", error)
   end
 
   def self.follow_site_settings

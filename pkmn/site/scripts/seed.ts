@@ -1029,6 +1029,22 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf }[]
   { player: "Red", minutesAgo: 16, event: { kind: "league", data: { fight: 2, block: 1, won: false, map: "El Arma Definitiva" } } },
   { player: "Red", minutesAgo: 15, event: { kind: "blackout", data: { where: "El Arma Definitiva", party: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], league: true } } },
   { player: "Red", minutesAgo: 10, event: { kind: "credits", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  {
+    player: "Blue",
+    minutesAgo: 45,
+    event: {
+      kind: "unfinished",
+      data: {
+        map: "Ruta 9",
+        battle: "trainer",
+        foes: ["Motorista Teo"],
+        party: [
+          { species: "Dewgong", nickname: "Foca", level: 25, hp: 12, most: 88 },
+          { species: "Pelipper", nickname: "Pico", level: 24, hp: 0, most: 71 },
+        ],
+      },
+    },
+  },
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
@@ -1113,7 +1129,7 @@ async function seedTheFeed(): Promise<string | null> {
         .run();
     }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, and the credits among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits and a battle of Blue's that never ended among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

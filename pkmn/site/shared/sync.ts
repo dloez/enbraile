@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { UNFINISHED_KIND, unfinishedData } from "./feed.js";
 import { gameDex, gameEntry, gameForm } from "./game-dex.js";
 import { GAME_ITEM, gameItem } from "./items.js";
 import { GYMS, REWARD_COUNT_MAX } from "./series-settings.js";
@@ -151,6 +152,7 @@ export const actionGift = z.discriminatedUnion("kind", [
 export const gameFlag = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wipe"), since: z.string() }),
   z.object({ kind: z.literal("oldSettings"), since: z.string(), running: z.int(), current: z.int() }),
+  z.object({ kind: z.literal(UNFINISHED_KIND), since: z.string(), id: z.string(), fight: unfinishedData }),
 ]);
 
 export const adminGame = z.object({

@@ -168,7 +168,7 @@ Series 2's rules are settings the site holds as data, edited by admins and drawn
 
 ### pkmn/games/z: make `z check abilities`' Relic Song check steady
 
-Found by series 2's work queue (2026-12-14). `check_move_relic_song` (`pkmn/games/z/src/z/harness/check.py`, reading `results["RELIC_SONG"]`) fails on some runs and passes on others, on the unmodified package too: that day, eight runs in a row of its "one foe" case on the base package left Meloetta's form at 1 three times and 0 five times, with the "se ha transformado" message shown each time (the pass's own runs, not repeated by the queue).
+Found by series 2's work queue (2026-12-14). `check_move_relic_song` (`pkmn/games/z/src/z/harness/check.py`, reading `results["RELIC_SONG"]`) fails on some runs and passes on others, on the unmodified package too: that day, eight runs in a row of its "one foe" case on the base package left Meloetta's form at 1 three times and 0 five times, with the "se ha transformado" message shown each time (the pass's own runs, not repeated by the queue). On 2026-12-16 it failed in three runs of three, two on package v14 and one on v13, and in two of them Sheer Force left form 1 with no form change: the Meloetta the check builds (`steady.call([:MELOETTA, …])`) seems to start in either form while the check expects form 0.
 
 **Do:**
 - [ ] Find what puts the form back, or what the test misses, and make the case deterministic.

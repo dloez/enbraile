@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
+import { UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
 import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
@@ -67,9 +68,18 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
         .orderBy(desc(seriesEvent.at))
         .limit(1)
     : [];
+  const unfinished = await db
+    .select({ id: seriesEvent.id, at: seriesEvent.at, data: seriesEvent.data })
+    .from(seriesEvent)
+    .where(and(eq(seriesEvent.seriesId, seriesRow.id), eq(seriesEvent.userId, playerRow.id), eq(seriesEvent.kind, UNFINISHED_KIND)))
+    .orderBy(desc(seriesEvent.at));
   const flags: GameFlag[] = [
     ...(wipe && row && row.state.pokemon.length === 0 ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
     ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
+    ...unfinished.flatMap(({ id, at, data }) => {
+      const fight = unfinishedData.safeParse(data);
+      return fight.success ? [{ kind: UNFINISHED_KIND, since: at.toISOString(), id, fight: fight.data } as const] : [];
+    }),
   ];
   const synced: AdminGame["game"] = row
     ? {

@@ -38,6 +38,11 @@ const t = messages({
     wipeNote: (since: string) => `Nothing alive in the party or the PC · since ${since}`,
     oldSettings: "Uploads on old settings",
     oldSettingsNote: (running: number, current: number, since: string) => `Runs v${running}, current v${current} · since ${since}`,
+    unfinished: { wild: "Started a wild battle and never ended it", trainer: "Started a trainer battle and never ended it" },
+    unfinishedNote: (foes: string, map: string, at: string) => `Against ${foes} · ${map} · started ${at}`,
+    unfinishedParty: "Party at the start",
+    unfinishedCause: "The game was closed mid-battle, by the player, a crash or a power cut: all three leave the same mark. Nothing was taken off.",
+    hp: (hp: number, most: number) => `${hp}/${most} HP`,
     state: "State",
     trainer: "Trainer",
     money: "Money",
@@ -87,6 +92,11 @@ const t = messages({
     wipeNote: (since: string) => `Nada vivo en el equipo ni en el PC · desde el ${since}`,
     oldSettings: "Sube con ajustes antiguos",
     oldSettingsNote: (running: number, current: number, since: string) => `Juega con la v${running}, la actual es la v${current} · desde el ${since}`,
+    unfinished: { wild: "Empezó un combate salvaje y no lo terminó", trainer: "Empezó un combate contra un entrenador y no lo terminó" },
+    unfinishedNote: (foes: string, map: string, at: string) => `Contra ${foes} · ${map} · empezó el ${at}`,
+    unfinishedParty: "Equipo al empezar",
+    unfinishedCause: "El juego se cerró en pleno combate, por el jugador, un fallo del juego o un corte de luz: los tres dejan la misma marca. No se ha descontado nada.",
+    hp: (hp: number, most: number) => `${hp}/${most} PS`,
     state: "Estado",
     trainer: "Entrenador",
     money: "Dinero",
@@ -134,13 +144,38 @@ function Fact({ label, children, className }: { label: string; children: ReactNo
   );
 }
 
+type UnfinishedFight = Extract<GameFlag, { kind: "unfinished" }>["fight"];
+
+function flagTitle(flag: GameFlag): string {
+  if (flag.kind === "wipe") return t.wipe;
+  return flag.kind === "oldSettings" ? t.oldSettings : t.unfinished[flag.fight.battle];
+}
+
+function flagNote(flag: GameFlag): string {
+  if (flag.kind === "wipe") return t.wipeNote(setAt(flag.since));
+  if (flag.kind === "oldSettings") return t.oldSettingsNote(flag.running, flag.current, setAt(flag.since));
+  return t.unfinishedNote(flag.fight.foes.join(" + "), flag.fight.map, setAt(flag.since));
+}
+
+function UnfinishedParty({ party }: { party: UnfinishedFight["party"] }) {
+  return (
+    <>
+      {party.length > 0 && (
+        <span className="text-[0.8125rem] text-foreground">
+          {t.unfinishedParty}: {party.map((mon) => `${mon.nickname} (${mon.species}, ${t.lv(mon.level)}) ${t.hp(mon.hp, mon.most)}`).join(" · ")}
+        </span>
+      )}
+      <span className="text-[0.8125rem] text-subtle">{t.unfinishedCause}</span>
+    </>
+  );
+}
+
 function Flag({ flag }: { flag: GameFlag }) {
   return (
     <li className="flex flex-col gap-0.5 rounded-xl border-2 border-destructive bg-box px-3.5 py-2.5">
-      <span className="font-heading text-2xl leading-none text-destructive">{flag.kind === "wipe" ? t.wipe : t.oldSettings}</span>
-      <span className="text-[0.8125rem] font-bold text-muted-foreground">
-        {flag.kind === "wipe" ? t.wipeNote(setAt(flag.since)) : t.oldSettingsNote(flag.running, flag.current, setAt(flag.since))}
-      </span>
+      <span className="font-heading text-2xl leading-none text-destructive">{flagTitle(flag)}</span>
+      <span className="text-[0.8125rem] font-bold text-muted-foreground">{flagNote(flag)}</span>
+      {flag.kind === "unfinished" && <UnfinishedParty party={flag.fight.party} />}
     </li>
   );
 }
@@ -361,7 +396,7 @@ export function AdminGamePage() {
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {loaded.flags.map((flag) => (
-              <Flag key={flag.kind} flag={flag} />
+              <Flag key={flag.kind === "unfinished" ? flag.id : flag.kind} flag={flag} />
             ))}
           </ul>
         )}

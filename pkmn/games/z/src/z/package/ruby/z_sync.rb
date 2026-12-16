@@ -234,6 +234,14 @@ try {
     ZPackage.log_exception("sync event #{kind}", error)
   end
 
+  def self.report(entry)
+    return false if @finished || past_credits?
+    outbox.push(entry) unless outbox.any? { |held| held["id"] == entry["id"] }
+    write_outbox
+    ZPackage.log("sync event #{entry['id']} #{entry['kind']}, into the outbox: #{ZPackageJSON.encode(entry['data'])}")
+    true
+  end
+
   def self.past_credits?
     $PokemonGlobal.z_credits == true
   end
