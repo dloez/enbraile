@@ -5,6 +5,7 @@ import { ledgerSpends, spentAt } from "../../shared/spends.js";
 import { db } from "./db.js";
 import { game, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
 import { teamsSeenBy, type Viewer } from "./series-data.js";
+import { gameView } from "./team-changes.js";
 import { money, pokemonFields, spendableItems } from "./snapshot-parts.js";
 
 type Source = { id: string; seriesId: string; playerId: string; data: Snapshot };
@@ -19,6 +20,16 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
     .where(and(inArray(series.id, seriesIds), eq(series.siteSpends, true), eq(series.ingestion, "manual")));
   const teamShown = await teamsSeenBy(reader);
   const out = new Map<string, Snapshot>();
+  const fromGame = await db
+    .select({ id: snapshot.id, takenAt: snapshot.takenAt })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .innerJoin(series, eq(series.id, save.seriesId))
+    .where(and(inArray(snapshot.id, sources.map((s) => s.id)), eq(series.ingestion, "automatic")));
+  for (const { id, takenAt } of fromGame) {
+    const source = sources.find((s) => s.id === id)!;
+    out.set(id, gameView(db, { ...source, takenAt }, asOf, teamShown));
+  }
   const pairs = new Map<string, Source[]>();
   for (const source of sources.filter((s) => kept.some((k) => k.id === s.seriesId))) {
     const key = `${source.seriesId} ${source.playerId}`;

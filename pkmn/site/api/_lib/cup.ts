@@ -7,6 +7,7 @@ import { type CupMilestone, cupMilestone } from "./milestones.js";
 import { heldIn } from "./settings.js";
 import { insertTeam, strongLimitOf } from "./teams.js";
 import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, save, series, snapshot, team, teamSource } from "./schema.js";
+import { chargeTeam } from "./team-changes.js";
 
 export type CupRefusal = "exists" | "started" | "noCup" | "roundsOpen" | "noSheet" | CupProblem;
 
@@ -182,7 +183,8 @@ export async function startCup(seriesId: string, by: string | null): Promise<Cup
     }
     const now = new Date();
     tx.update(cup).set({ state: "started", startedBy: by, startedAt: now }).where(eq(cup.id, held.id)).run();
-    tx.update(team).set({ lockedAt: now }).where(and(eq(team.cupId, held.id), isNull(team.lockedAt))).run();
+    const locked = tx.update(team).set({ lockedAt: now }).where(and(eq(team.cupId, held.id), isNull(team.lockedAt))).returning({ id: team.id }).all();
+    for (const { id } of locked) chargeTeam(tx, id);
     settleCup(tx, held.id);
     return { done: true };
   });

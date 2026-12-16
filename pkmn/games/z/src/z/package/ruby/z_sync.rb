@@ -6,7 +6,7 @@ module ZSync
   GYM_KIND = "gym"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
   CREDITS = "credits"
-  AFTER_CREDITS = %w(revive giftItem giftPokemon unapplied)
+  AFTER_CREDITS = %w(revive giftItem giftPokemon teamChange unapplied)
   LISTEN_SECONDS = 300
   CHECKPOINT_TRAINER = "CINTIA"
   PARTY_VARIABLE = 172
@@ -627,7 +627,8 @@ try {
       "counters" => { "deaths" => ZNuzlocke.deaths, "shinies" => ZShinies.count,
                       "saves" => $game_system.save_count, "events" => $PokemonGlobal.z_sync_events || 0 },
       "wild" => wild,
-      "used" => ZCaptures.used_maps
+      "used" => ZCaptures.used_maps,
+      "abilityChange" => ZTeamChanges.ability_change_open?
     }
   end
 
@@ -1093,7 +1094,6 @@ try {
   end
 
   def self.listen_due?
-    return false unless run_over?
     game, frame = @listened
     !game.equal?($PokemonGlobal) || (Graphics.frame_count - frame).abs >= LISTEN_SECONDS * Graphics.frame_rate
   end

@@ -62,6 +62,7 @@ The values above are illustrative; `bag` always holds all eight pockets.
 | `records` | object | `GameStats`' battle counts: `trainerBattlesWon`, `trainerBattlesLost`, `wildBattlesWon`, `wildBattlesLost` (fleeing included) and `blackouts` (`@blacked_out_count`), each an integer or null |
 | `hallOfFame` | integer or null | How many teams `$PokemonGlobal@hallOfFame` holds; 0 before the League is won; null in an old export's snapshot |
 | `usedEncounters` | array of integers | The map IDs whose first encounter is used (`challenge_encs`), ascending |
+| `abilityChange` | boolean, optional | Whether the game already let the player change abilities, as a Pokémon Z game's state says; absent in other games' snapshots |
 | `saveSlot` | string or null | The Multi Save slot name (`Partida 1`) |
 | `randomlockeVersion` | integer or null | The save's `@randomlocke_version` |
 | `notices` | array of strings | The export's notices ([Save Export → Notices](../explanation/save-export.md#notices)), the version notice included |

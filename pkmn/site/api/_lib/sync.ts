@@ -6,6 +6,7 @@ import type { ReleaseManifest } from "../../shared/games.js";
 import { epilogueOf, suggestMilestone } from "../../shared/save-upload.js";
 import type { MilestoneMark } from "../../shared/series.js";
 import {
+  GAME_NATURES,
   MILESTONE_EVENT_KINDS,
   snapshotOfState,
   SYNC_FUTURE_MS,
@@ -25,6 +26,9 @@ import {
   syncMilestone,
   syncSubmit,
   syncUpload,
+  TEAM_CHANGE_EVENT,
+  TEAM_CHANGE_KINDS,
+  teamChangeData,
   UNAPPLIED_KIND,
   unappliedData,
   withItemIds,
@@ -34,7 +38,8 @@ import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
 import { type GameSave, keepGameMilestone, submitCupPc } from "./ingest.js";
-import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot } from "./schema.js";
+import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot, team } from "./schema.js";
+import { standing } from "./team-changes.js";
 import { lastReset } from "./restart.js";
 import { milestonesOf } from "./series-data.js";
 import { heldOf } from "./settings.js";
@@ -88,17 +93,26 @@ function signatureOf(secret: string, text: string): string {
 
 export function waitingActions(tx: Reader, seriesId: string, userId: string) {
   return tx
-    .select({ id: gameAction.id, kind: gameAction.kind, personalId: gameAction.personalId, gift: gameAction.gift })
+    .select({ id: gameAction.id, kind: gameAction.kind, personalId: gameAction.personalId, gift: gameAction.gift, change: gameAction.change })
     .from(gameAction)
-    .where(and(eq(gameAction.seriesId, seriesId), eq(gameAction.userId, userId), isNull(gameAction.outcome)))
+    .leftJoin(team, eq(team.id, gameAction.teamId))
+    .where(and(eq(gameAction.seriesId, seriesId), eq(gameAction.userId, userId), isNull(gameAction.outcome), standing()))
     .orderBy(gameAction.queuedAt)
     .all();
 }
 
-function sentAction({ id, personalId, gift }: ReturnType<typeof waitingActions>[number]): SyncAction[] {
+const natureOf = (id: string) => GAME_NATURES.find((nature) => nature.toLowerCase() === id);
+
+function sentAction({ id, personalId, gift, change }: ReturnType<typeof waitingActions>[number]): SyncAction[] {
   if (gift?.kind === "giftItem") return [{ id, kind: gift.kind, item: gift.item.item, count: gift.count }];
   if (gift) return [{ ...gift, id, species: gift.species.id, form: gift.form.form, ability: gift.ability?.id ?? null, moves: gift.moves.map((move) => move.id) }];
-  return personalId === null ? [] : [{ id, kind: "revive", personalId }];
+  if (personalId === null) return [];
+  if (change?.kind === "changeAbility") return [{ ...change, id, personalId }];
+  if (change) {
+    const nature = natureOf(change.nature);
+    return nature ? [{ id, kind: change.kind, personalId, nature }] : [];
+  }
+  return [{ id, kind: "revive", personalId }];
 }
 
 async function heldKey(keyId: string) {
@@ -165,7 +179,14 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
   const now = Date.now();
   const refused: string[] = [];
   const unapplied: { id: string; action: string; reason: string; at: Date }[] = [];
+  const changed: { action: string; at: Date }[] = [];
   const rows = upload.events.flatMap((event) => {
+    if (event.kind === TEAM_CHANGE_EVENT) {
+      const read = teamChangeData.safeParse(event.data);
+      if (read.success) changed.push({ action: read.data.action, at: heldAt(event.at, now) });
+      else refused.push(event.id);
+      return [];
+    }
     if (event.kind === UNAPPLIED_KIND) {
       const read = unappliedData.safeParse(event.data);
       if (read.success) unapplied.push({ id: event.id, action: read.data.action, reason: read.data.reason, at: heldAt(event.at, now) });
@@ -209,6 +230,11 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
       }
       tx.insert(seriesEvent).values(row).onConflictDoNothing({ target: seriesEvent.id }).run();
     }
+    for (const one of changed)
+      tx.update(gameAction)
+        .set({ outcome: "applied", closedAt: one.at })
+        .where(and(ofPlayer(one.action), inArray(gameAction.kind, [...TEAM_CHANGE_KINDS]), isNull(gameAction.outcome)))
+        .run();
     for (const one of unapplied)
       tx.update(gameAction)
         .set({ outcome: "unapplied", closedAt: one.at, reason: one.reason })

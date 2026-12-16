@@ -81,6 +81,7 @@ import { matchFormatOf } from "./showdown-formats.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { cupMilestone } from "./milestones.js";
 import { hatchedIn, pokemonFields } from "./snapshot-parts.js";
+import { carriedPokemon } from "./team-changes.js";
 import { insertTeam, lockTryTeam } from "./teams.js";
 
 const gameNumbers = Array.from({ length: MATCH_GAMES }, (_, at) => at + 1).join(", ");
@@ -892,13 +893,19 @@ league.get("/:number/league/cup/teams", async (c) => {
     .where(eq(team.cupId, held.id));
   const shownIds = owned.filter((one) => one.seen).map((one) => one.id);
   const sheetRows = shownIds.length
-    ? await db.select({ id: snapshot.id, pokemon: sheetPokemon }).from(teamSource).innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId)).where(inArray(teamSource.teamId, shownIds))
+    ? await db
+        .select({ teamId: teamSource.teamId, id: snapshot.id, takenAt: snapshot.takenAt, pokemon: pokemonFields("species", "nickname", "ability", "nature", "personalId") })
+        .from(teamSource)
+        .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
+        .where(inArray(teamSource.teamId, shownIds))
     : [];
-  const sheets = new Map(sheetRows.map((one) => [one.id, one.pokemon]));
+  const sheetsOf = ({ id, ownerId, lockedAt }: (typeof owned)[number]) =>
+    new Map(sheetRows.flatMap((one) => (one.teamId === id ? [[one.id, row.ingestion === "automatic" ? carriedPokemon(db, row.id, ownerId, lockedAt, one.takenAt, one.pokemon) : one.pokemon] as const] : [])));
   const teams: CupTeams["teams"] = seeds.map((player) => {
     const one = owned.find((h) => h.ownerId === player);
     if (!one) return { player, team: { state: "none" } };
     if (!one.seen) return { player, team: { state: "hidden", locked: one.lockedAt !== null, reveal: held.mode === "closed" ? "result" : "all" } };
+    const sheets = sheetsOf(one);
     return { player, team: { state: "shown", id: one.id, name: one.name, locked: one.lockedAt !== null, members: one.slots.map((member) => cupMember(member, sheets)) } };
   });
   return c.json({ teams } satisfies CupTeams);

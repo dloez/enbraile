@@ -16,7 +16,7 @@ import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import type { ExamAnswer, Said } from "../../shared/exam.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
-import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState } from "../../shared/sync.js";
+import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState, type TeamChange } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -223,9 +223,9 @@ export const gameAction = sqliteTable(
     personalId: integer("personal_id"),
     pokemon: json<ActionPokemon>("pokemon"),
     gift: json<ActionGift>("gift"),
-    queuedBy: text("queued_by")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
+    change: json<TeamChange>("change"),
+    teamId: text("team_id").references((): AnySQLiteColumn => team.id, { onDelete: "set null" }),
+    queuedBy: text("queued_by").references(() => user.id, { onDelete: "restrict" }),
     queuedAt: stamp("queued_at").notNull().default(now),
     outcome: text("outcome", { enum: GAME_ACTION_OUTCOMES }),
     closedAt: stamp("closed_at"),
@@ -236,6 +236,8 @@ export const gameAction = sqliteTable(
     foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),
     index("game_action_player_idx").on(table.seriesId, table.userId),
     index("game_action_user_id_idx").on(table.userId),
+    index("game_action_team_id_idx").on(table.teamId),
+    check("game_action_source", sql`(${table.queuedBy} IS NULL) = (${table.change} IS NOT NULL)`),
     oneOf("game_action_kind", table.kind, GAME_ACTION_KINDS),
     oneOf("game_action_outcome", table.outcome, GAME_ACTION_OUTCOMES),
   ],

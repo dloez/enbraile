@@ -16,14 +16,16 @@ const t = messages({
     unknownItem: (name: string, item: string) => `${name}'s ${item}: not an item the site can give`,
     notItsAbility: (name: string, ability: string) => `${name}'s ${ability}: not one of its abilities`,
     noSetas: (name: string, ability: string) => `${name}'s ${ability}: not enough Mini Setas left`,
-    noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it in its bag and not enough money to buy one`,
+    noAbilityChange: (name: string, ability: string) => `${name}'s ${ability}: the game did not let abilities be changed yet`,
+    noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it left in its bag, and none it can buy`,
   },
   es: {
     noneLeft: (name: string, item: string) => `${item} de ${name}: no queda ninguno en su mochila`,
     unknownItem: (name: string, item: string) => `${item} de ${name}: la web no puede dar ese objeto`,
     notItsAbility: (name: string, ability: string) => `${ability} de ${name}: no es una de sus habilidades`,
     noSetas: (name: string, ability: string) => `${ability} de ${name}: no quedan Mini Setas suficientes`,
-    noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no hay menta de ella en su mochila ni dinero para comprarla`,
+    noAbilityChange: (name: string, ability: string) => `${ability} de ${name}: el juego aún no dejaba cambiar habilidades`,
+    noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no queda menta de ella en su mochila ni puede comprarla`,
   },
 });
 
@@ -81,7 +83,8 @@ export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedS
     const ability = mon.abilities.find((a) => a.id === set.ability);
     if (!ability) left.push(t.notItsAbility(name, describeAbility(set.ability).name));
     else if (!ability.current) {
-      if (setasOf(stock.sheet.items) - setasNeeded(next, stocks, member.source, slot) >= stock.costs.abilitySetas) built.ability = ability.id;
+      if (!stock.costs.abilityChange) left.push(t.noAbilityChange(name, ability.name));
+      else if (setasOf(stock.sheet.items) - setasNeeded(next, stocks, member.source, slot) >= stock.costs.abilitySetas) built.ability = ability.id;
       else left.push(t.noSetas(name, ability.name));
     }
   }

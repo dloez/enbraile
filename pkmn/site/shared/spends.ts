@@ -1,6 +1,7 @@
 import type { GameCosts } from "./games.js";
 import { MINI_SETA, mintNature } from "./items.js";
 import type { SheetPokemon, Snapshot } from "./snapshot.js";
+import type { ActionPokemon, TeamChange } from "./sync.js";
 import { isFree, type TeamSlots } from "./team.js";
 
 export type LedgerPokemon = Pick<SheetPokemon, "species" | "ability" | "nature" | "personalId">;
@@ -29,7 +30,7 @@ function countedAt(position: number, spends: readonly Spend[]): Spend[] {
   return spends.filter((spend) => spend.position <= position);
 }
 
-function spentItems(items: Snapshot["items"], counted: readonly Spend[]): Snapshot["items"] {
+export function spentItems(items: Snapshot["items"], counted: readonly Spend[]): Snapshot["items"] {
   let left = items;
   const setas = counted.reduce((sum, spend) => sum + spend.setas, 0);
   if (setas > 0) left = take(left, (item) => item === MINI_SETA, setas);
@@ -101,6 +102,44 @@ function spendOf(team: LedgerTeam, snapshots: readonly LedgerSnapshot[], spends:
     }
     return [spend];
   });
+}
+
+export function carried<M extends LedgerPokemon>(pokemon: readonly M[], spends: readonly Spend[]): M[] {
+  return withBought(pokemon, spends);
+}
+
+const spendable = (item: string) => item === MINI_SETA || mintNature(item) !== null;
+
+const quantityIn = (items: Snapshot["items"], item: string) => items.reduce((sum, entry) => (entry.item === item ? sum + entry.quantity : sum), 0);
+
+export function capped(items: Snapshot["items"], most: Snapshot["items"]): Snapshot["items"] {
+  return items.flatMap((entry) => {
+    if (!spendable(entry.item)) return [entry];
+    const quantity = Math.min(entry.quantity, quantityIn(most, entry.item));
+    return quantity > 0 ? [{ ...entry, quantity }] : [];
+  });
+}
+
+export type TeamCharge = { personalId: number; pokemon: ActionPokemon; change: TeamChange };
+
+export function changesOf(slots: TeamSlots, source: string, view: Snapshot, abilitySetas: number): { charges: TeamCharge[]; setasShort: boolean; mintsShort: boolean } {
+  const charges = slots.flatMap((member): TeamCharge[] => {
+    if (!member || isFree(member) || member.source !== source) return [];
+    const mon = view.pokemon[member.index];
+    if (!mon || mon.species !== member.species || mon.personalId == null) return [];
+    const of = { personalId: mon.personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
+    return [
+      ...(member.ability !== null && member.ability !== mon.ability ? [{ ...of, change: { kind: "changeAbility" as const, ability: member.ability, setas: abilitySetas } }] : []),
+      ...(member.nature !== null && member.nature !== mon.nature ? [{ ...of, change: { kind: "changeNature" as const, nature: member.nature } }] : []),
+    ];
+  });
+  const natures = charges.flatMap(({ change }) => (change.kind === "changeNature" ? [change.nature] : []));
+  const setas = charges.reduce((sum, { change }) => (change.kind === "changeAbility" ? sum + change.setas : sum), 0);
+  return {
+    charges,
+    setasShort: setas > quantityIn(view.items, MINI_SETA),
+    mintsShort: natures.some((nature) => natures.filter((one) => one === nature).length > view.items.reduce((sum, entry) => (mintNature(entry.item) === nature ? sum + entry.quantity : sum), 0)),
+  };
 }
 
 export function ledgerSpends(snapshots: readonly LedgerSnapshot[], teams: readonly LedgerTeam[], costs: GameCosts): Spend[] {

@@ -24,6 +24,7 @@ Combates entre nosotros mientras avanza la historia.
 - **Juegas la jornada con el PC que tenías al ganar su gimnasio.** El juego lo envía solo, justo antes de que elijas la recompensa del gimnasio, y no se puede volver a enviar ni cambiar.
 - **De los Pokémon vivos de ese PC eliges seis,** sabiendo ya quién es tu rival. Esos seis no cambian durante el enfrentamiento, y en cada partida llevas cuatro.
 - **Prepara tu PC antes de enfrentarte al líder:** abre tus huevos y, sobre todo, evoluciona a tus Pokémon, porque juegan la jornada tal y como estaban al ganar el gimnasio. Lo que captures, abras o evoluciones después, incluida la recompensa del gimnasio, cuenta a partir del siguiente gimnasio.
+- **Las Mini Setas y las mentas que usa tu equipo se gastan en tu partida al bloquearlo,** y esos Pokémon se quedan con la nueva habilidad o naturaleza. Puedes cambiar habilidades desde que entras en la Academia Novarte, y naturalezas solo con mentas que tengas.
 - **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco uses una calculadora de daño para preparar tu equipo ni hagáis partidas de prueba.
 - **Podéis cambiar las reglas de vuestro enfrentamiento** si los dos estáis de acuerdo.
 - **Si alguien entra con la liga empezada,** juega desde la siguiente jornada, sin recuperar las anteriores.

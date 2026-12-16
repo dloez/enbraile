@@ -35,7 +35,7 @@ import { preloadGraph, SheetAnalysis } from "@/teams/components/sheet-analysis";
 import { currentAbility } from "../../shared/mon";
 import { liveSlots, memberMon } from "@/teams/dex";
 import { asSet, holding, type Held } from "@/teams/summary";
-import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, ownMon, ownOf, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
+import { EMPTY_SHEET, formatMoney, freeCount, giveItem, isFree, lastFilled, moneyLeft, natureFrom, overspentOn, ownMon, ownOf, putFree, putMember, removeMember, resized, setAbility, setNickname, setasLeft, setFree, setMove, setNature, spreadShown, takeItem, usedBy, PICK_SIZE, TEAM_SIZE, TEAM_SIZES, type Slots, type Stocks } from "@/teams/team";
 import { analysedSlots, filledAt, loadPick, pickedOf, savePick, togglePicked, type Pick, type Scope } from "@/teams/pick";
 import { ANY_POKEMON, showdownTeam } from "@/teams/showdown";
 import { hasToggle, teamDone, teamKind, teamMade, teamPage, teamName, NICKNAME_MAX, type TeamLeague, type TeamPage, type TeamSource, type TeamSourceRow } from "../../shared/team";
@@ -105,6 +105,7 @@ const t = messages({
     lockIn: "Lock in",
     lockName: (name: string) => `Lock in ${name}?`,
     lockNote: "Once locked, nothing in it can change; only an admin can unlock it.",
+    gameSpends: "The game then takes the Mini Setas and mints this team uses from your Bag and changes those Pokémon for good, the next time it is open and connected.",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots to lock it in` : `Fill ${need} slots to lock it in`),
     round: (n: number) => `Round ${n}`,
     unlock: "Unlock",
@@ -174,6 +175,7 @@ const t = messages({
     lockIn: "Bloquear",
     lockName: (name: string) => `¿Bloquear ${name}?`,
     lockNote: "Una vez bloqueado no se puede cambiar nada; solo un administrador puede desbloquearlo.",
+    gameSpends: "El juego quitará de tu mochila las Mini Setas y las mentas que usa este equipo y cambiará esos Pokémon para siempre, la próxima vez que esté abierto y con conexión.",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos para bloquearlo` : `Llena ${need} huecos para bloquearlo`),
     round: (n: number) => `Ronda ${n}`,
     unlock: "Desbloquear",
@@ -668,7 +670,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   }
 
   const summary = panel.t === "sum";
-  const overspent = held.some((h) => setasLeft(slots, stocks, h.id) < 0 || (moneyLeft(slots, stocks, h.id) ?? 0) < 0);
+  const overspent = held.some((h) => overspentOn(slots, stocks, h.id));
   const sourceChips = (
     <>
       {held.map((h) => (
@@ -677,6 +679,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           held={h}
           setas={setasLeft(slots, stocks, h.id)}
           money={moneyLeft(slots, stocks, h.id)}
+          buysMints={stocks.get(h.id)?.costs.mintPrice !== null}
           onRemove={owned && !fixed && sourceCount > 1 && usedBy(slots, h.id) === 0 ? () => removeSource(h.id) : undefined}
         />
       ))}
@@ -733,6 +736,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 page.strongLimit,
               )}
               size={size}
+              spends={page.gameSpends && slots.some((member) => ownOf(member)?.ability != null || ownOf(member)?.nature != null)}
               settled={() => writes.current}
               onDone={onReload}
             />
@@ -986,7 +990,7 @@ function SourcesFold({ held, anyPokemon, over, children }: { held: readonly Held
   );
 }
 
-function SourceChip({ held, setas, money, onRemove }: { held: Held; setas: number; money: number | null; onRemove?: () => void }) {
+function SourceChip({ held, setas, money, buysMints, onRemove }: { held: Held; setas: number; money: number | null; buysMints: boolean; onRemove?: () => void }) {
   return (
     <span className={cn("flex min-h-8.5 items-center gap-2 rounded-lg border-3 bg-ink pl-1.5 font-heading text-xl", onRemove ? "pr-1" : "pr-3")}>
       <PlayerBadge name={held.owner} colour={held.colour} size="cell" />
@@ -996,10 +1000,12 @@ function SourceChip({ held, setas, money, onRemove }: { held: Held; setas: numbe
         {setas}
         <span className="sr-only">{t.setasLeft}</span>
       </span>
-      <span title={money === null ? t.noMoney : t.moneyLeft} className={cn("tabular-nums", money !== null && money < 0 ? "text-coral" : "text-subtle")}>
-        {money === null ? "$?" : formatMoney(money)}
-        <span className="sr-only">{` ${money === null ? t.noMoney : t.moneyLeft}`}</span>
-      </span>
+      {buysMints && (
+        <span title={money === null ? t.noMoney : t.moneyLeft} className={cn("tabular-nums", money !== null && money < 0 ? "text-coral" : "text-subtle")}>
+          {money === null ? "$?" : formatMoney(money)}
+          <span className="sr-only">{` ${money === null ? t.noMoney : t.moneyLeft}`}</span>
+        </span>
+      )}
       {onRemove && (
         <button
           type="button"
@@ -1307,6 +1313,7 @@ function LockButton({
   filled,
   need,
   size,
+  spends,
   settled,
   onDone,
 }: {
@@ -1315,6 +1322,7 @@ function LockButton({
   filled: number;
   need: number;
   size: number;
+  spends: boolean;
   settled: () => Promise<unknown>;
   onDone: () => void;
 }) {
@@ -1355,6 +1363,7 @@ function LockButton({
         <DialogContent aria-describedby={undefined} className="bg-card sm:max-w-sm">
           <DialogTitle className="font-heading text-2xl">{t.lockName(name)}</DialogTitle>
           <p className="m-0 text-subtle">{t.lockNote}</p>
+          {spends && <p className="m-0 text-subtle">{t.gameSpends}</p>}
           {error && (
             <p role="alert" className="m-0 text-destructive">
               {error}

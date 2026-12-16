@@ -12,8 +12,9 @@ import { setAt } from "@/lib/admin-format";
 import { money, playTime, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import type { BattleEnding } from "../../shared/feed";
+import { describeAbility, describeNature } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
-import { type AdminGame, adminGame, type GameActionInput, type GameFlag } from "../../shared/sync";
+import { type AdminGame, adminGame, type GameActionInput, type GameFlag, type TeamChange } from "../../shared/sync";
 
 const t = messages({
   en: {
@@ -63,10 +64,11 @@ const t = messages({
     livePc: "Live PC",
     deaths: "Deaths",
     actions: "Actions",
-    actionsNote: "A revive or a gift reaches the game with its next upload's answer, or within five minutes of play once the player's run is over, when it counts for the cup only once the player submits their PC again, and applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
+    actionsNote: "A revive or a gift reaches the game when it next starts, or within five minutes of play if it is open, and waits here until then. Once the player's run is over it counts for the cup only when they submit their PC again. It applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
     noFainted: "No fainted Pokémon to revive",
     revive: "Revive",
     gift: "Gift",
+    lockedTeam: "Locked team",
     waiting: "Waiting",
     queued: "Queued",
     revived: (name: string) => `Revive ${name}`,
@@ -122,10 +124,11 @@ const t = messages({
     livePc: "PC en directo",
     deaths: "Muertes",
     actions: "Acciones",
-    actionsNote: "Una reanimación o un regalo llega al juego con la respuesta a su próxima subida, o en cinco minutos de juego si la partida del jugador ya ha terminado, cuando solo cuenta para la copa si el jugador vuelve a enviar su PC, y se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
+    actionsNote: "Una reanimación o un regalo llega al juego la próxima vez que se abra, o en cinco minutos si ya está abierto, y hasta entonces espera aquí. Si la partida del jugador ya ha terminado, solo cuenta para la copa cuando vuelva a enviar su PC. Se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
     noFainted: "No hay Pokémon caídos que reanimar",
     revive: "Reanimar",
     gift: "Regalo",
+    lockedTeam: "Equipo bloqueado",
     waiting: "En espera",
     queued: "En cola",
     revived: (name: string) => `Reanimar a ${name}`,
@@ -269,6 +272,12 @@ function StateSection({ game }: { game: NonNullable<AdminGame["game"]> }) {
   );
 }
 
+const monName = (mon: AdminGame["actions"][number]["pokemon"]) => mon?.nickname ?? mon?.species ?? "?";
+
+function changeLabel(change: TeamChange): string {
+  return change.kind === "changeAbility" ? describeAbility(change.ability).name : (describeNature(change.nature)?.name ?? change.nature);
+}
+
 function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: AdminGame; path: string; busy: boolean; onRevive: (personalId: number) => void; onGive: (gift: GameActionInput) => Promise<boolean> }) {
   return (
     <>
@@ -308,7 +317,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
           {loaded.actions.map((action) => (
             <li key={action.id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 rounded-xl border-2 border-cell bg-box px-3.5 py-2">
               <span className="font-heading text-xl leading-none">
-                {action.gift ? `${t.gift} · ${giftLabel(action.gift)}` : `${t.revive} · ${action.pokemon?.nickname ?? action.pokemon?.species ?? "?"}`}
+                {action.gift ? `${t.gift} · ${giftLabel(action.gift)}` : action.change ? `${t.lockedTeam} · ${monName(action.pokemon)} → ${changeLabel(action.change)}` : `${t.revive} · ${monName(action.pokemon)}`}
               </span>
               <span className={cn("text-[0.8125rem] font-bold", action.outcome === "applied" ? "text-green" : action.outcome === "unapplied" ? "text-destructive" : "text-warning")}>
                 {t.outcome[action.outcome ?? "waiting"]}

@@ -1,6 +1,6 @@
 import { Dex } from "@pkmn/dex";
 import { describeNature, describePokemon, statAt } from "./describe.js";
-import { DEFAULT_COSTS, type GameCosts } from "./games.js";
+import type { TeamCosts } from "./games.js";
 import { STATS, type Mon } from "./mon.js";
 import type { Sheet } from "./snapshot.js";
 import { isFree, spreadShown, type OwnMember, type ShownFreeMember, type ShownMember, type ShownSlots, type TeamSource } from "./team.js";
@@ -12,7 +12,7 @@ export interface Stock {
   mons: readonly Mon[];
   money: number | null;
   mints: ReadonlyMap<string, number>;
-  costs: GameCosts;
+  costs: TeamCosts;
   pockets: readonly number[];
 }
 
@@ -35,7 +35,7 @@ export function stockOf(source: TeamSource): Stock {
     mons: source.snapshot.pokemon.map((p, index) => ({ ...describePokemon(p, index, false, source.spreadHidden, source.buildsShown !== null && !source.buildsShown.includes(index)), levelCap: source.levelCap })),
     money: source.snapshot.trainer.money,
     mints: mintsOf(source),
-    costs: source.costs ?? DEFAULT_COSTS,
+    costs: source.costs,
     pockets: source.fightPockets,
   };
 }

@@ -117,7 +117,7 @@ feed.get("/", async (c) => {
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
   const taken = posts.flatMap((post) => post.events.flatMap((event) => actionOf(event.event) ?? []));
   const actorRows = taken.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy, gift: gameAction.gift }).from(gameAction).where(inArray(gameAction.id, taken)) : [];
-  const actors = new Map(actorRows.map((row) => [row.id, row.by]));
+  const actors = new Map(actorRows.flatMap((row) => (row.by ? [[row.id, row.by] as const] : [])));
   const items = new Map(actorRows.flatMap((row) => (row.gift?.kind === "giftItem" ? [[row.id, row.gift.item] as const] : [])));
   const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors, ...actors.values()])].filter((id) => !names.has(id));
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);

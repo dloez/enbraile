@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { gameCosts } from "./games.js";
+import { teamCosts } from "./games.js";
 import { freePool, teamPool } from "./pool.js";
 import { exportReport, snapshotSchema } from "./snapshot.js";
 import { levelCap } from "./series-settings.js";
@@ -155,7 +155,7 @@ export const teamSource = teamSourceRow.extend({
   gameId: z.string().nullable(),
   snapshot: snapshotSchema,
   missing: exportReport.nullable(),
-  costs: gameCosts,
+  costs: teamCosts,
   fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),
   buildsShown: z.array(z.int()).nullable(),
@@ -175,6 +175,7 @@ export const teamPage = z.object({
   lockedAt: z.string().nullable(),
   canEdit: z.boolean(),
   canLock: z.boolean(),
+  gameSpends: z.boolean(),
   canUnlock: z.boolean(),
   canClone: z.boolean(),
   canFix: z.boolean(),

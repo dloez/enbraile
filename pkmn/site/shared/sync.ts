@@ -23,7 +23,13 @@ export const SYNC_GEN = 7;
 
 export const syncEventId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-export const GAME_ACTION_KINDS = ["revive", "giftItem", "giftPokemon"] as const;
+export const TEAM_CHANGE_KINDS = ["changeAbility", "changeNature"] as const;
+
+export const GAME_ACTION_KINDS = ["revive", "giftItem", "giftPokemon", ...TEAM_CHANGE_KINDS] as const;
+
+export const TEAM_CHANGE_EVENT = "teamChange";
+
+export const teamChangeData = z.object({ action: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
 
 export const GIFT_COUNT_MAX = REWARD_COUNT_MAX;
 
@@ -85,6 +91,7 @@ export const syncState = sheetSchema.extend({
   counters: z.record(z.string(), z.int()),
   wild: z.array(z.object({ map: z.int(), species: z.array(z.string().min(1)) })),
   used: z.array(z.int()),
+  abilityChange: z.boolean().default(false),
 });
 
 export const syncUpload = z.object({
@@ -132,12 +139,21 @@ const pokemonWanted = {
 
 const reviveWanted = { kind: z.literal("revive"), personalId: z.int() };
 
+const natureId = z.string().regex(/^[a-z]+$/);
+
+export const teamChange = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("changeAbility"), ability: z.string().min(1), setas: z.int().min(0) }),
+  z.object({ kind: z.literal("changeNature"), nature: natureId }),
+]);
+
 export const gameActionInput = z.discriminatedUnion("kind", [z.object(reviveWanted), z.object(itemWanted), z.object(pokemonWanted)]);
 
 export const syncAction = z.discriminatedUnion("kind", [
   z.object({ id: syncEventId, ...reviveWanted }),
   z.object({ id: syncEventId, ...itemWanted }),
   z.object({ id: syncEventId, ...pokemonWanted }),
+  z.object({ id: syncEventId, kind: z.literal("changeAbility"), personalId: z.int(), ability: z.string(), setas: z.int().min(0) }),
+  z.object({ id: syncEventId, kind: z.literal("changeNature"), personalId: z.int(), nature: z.enum(GAME_NATURES) }),
 ]);
 
 export const syncActions = z.object({ actions: z.array(syncAction) });
@@ -189,6 +205,7 @@ export const adminGame = z.object({
       kind: z.enum(GAME_ACTION_KINDS),
       pokemon: actionPokemon.nullable(),
       gift: actionGift.nullable(),
+      change: teamChange.nullable(),
       by: z.string(),
       at: z.string(),
       outcome: z.enum(GAME_ACTION_OUTCOMES).nullable(),
@@ -224,6 +241,7 @@ export function snapshotOfState(state: SyncState): Snapshot {
     records: { trainerBattlesWon: null, trainerBattlesLost: null, wildBattlesWon: null, wildBattlesLost: null, blackouts: null },
     hallOfFame: null,
     usedEncounters: [],
+    abilityChange: state.abilityChange === true,
     saveSlot: null,
     randomlockeVersion: null,
     notices: [],
@@ -247,6 +265,8 @@ export type SyncMilestoneAnswer = z.infer<typeof syncMilestoneAnswer>;
 export type GameFlag = z.infer<typeof gameFlag>;
 
 export type SyncAction = z.infer<typeof syncAction>;
+
+export type TeamChange = z.infer<typeof teamChange>;
 
 export type GameActionInput = z.infer<typeof gameActionInput>;
 

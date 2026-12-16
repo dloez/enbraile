@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
 import { isBanned } from "../../shared/league.js";
@@ -9,9 +9,10 @@ import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
 import { lastReset } from "./restart.js";
-import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, team, user } from "./schema.js";
 import { submittedPcs } from "./series-data.js";
 import { heldOf } from "./settings.js";
+import { standing } from "./team-changes.js";
 import { strongLimitOf } from "./teams.js";
 
 const t = says({
@@ -113,14 +114,15 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
       }
     : null;
   const actionRows = await db
-    .select()
+    .select(getTableColumns(gameAction))
     .from(gameAction)
-    .where(and(eq(gameAction.seriesId, seriesRow.id), eq(gameAction.userId, playerRow.id)))
+    .leftJoin(team, eq(team.id, gameAction.teamId))
+    .where(and(eq(gameAction.seriesId, seriesRow.id), eq(gameAction.userId, playerRow.id), standing()))
     .orderBy(desc(gameAction.queuedAt));
-  const adminIds = [...new Set(actionRows.map((action) => action.queuedBy))];
+  const adminIds = [...new Set(actionRows.flatMap((action) => action.queuedBy ?? []))];
   const admins = adminIds.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, adminIds)) : [];
   const names = new Map(admins.map((admin) => [admin.id, admin.name]));
-  const waiting = new Set(actionRows.flatMap((action) => (action.outcome === null ? [action.personalId] : [])));
+  const waiting = new Set(actionRows.flatMap((action) => (action.kind === "revive" && action.outcome === null ? [action.personalId] : [])));
   const revived = revivedSince(actionRows, row?.stateAt);
   const fainted = (row?.state.fainted ?? []).filter((mon) => mon.personalId === null || !revived.has(mon.personalId)).map((mon) => ({
     species: mon.species,
@@ -134,7 +136,8 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     kind: action.kind,
     pokemon: action.pokemon,
     gift: action.gift,
-    by: names.get(action.queuedBy) ?? "?",
+    change: action.change,
+    by: action.queuedBy === null ? playerRow.name : (names.get(action.queuedBy) ?? "?"),
     at: action.queuedAt.toISOString(),
     outcome: action.outcome,
     closedAt: action.closedAt?.toISOString() ?? null,
@@ -190,7 +193,7 @@ function reviveOf(tx: Reader, where: Found, personalId: number): Wanted | Refusa
   const asked = tx
     .select({ kind: gameAction.kind, personalId: gameAction.personalId, outcome: gameAction.outcome, closedAt: gameAction.closedAt })
     .from(gameAction)
-    .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, personalId)))
+    .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, personalId), eq(gameAction.kind, "revive")))
     .all();
   if (!mon || revivedSince(asked, held?.stateAt).has(personalId)) return "notFainted";
   return asked.some((action) => action.outcome === null) ? "waiting" : { personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };

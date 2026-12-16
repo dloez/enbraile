@@ -49,6 +49,9 @@ const t = messages({
     moneyLeft: (money: string) => `${money} left`,
     mintInBag: (n: number) => `Mint in bag ×${n}`,
     mintFor: (money: string) => `Mint ${money}`,
+    noMint: "No mint",
+    abilityClosed: "In this PC the game did not let abilities be changed yet.",
+    heldMintRule: "A new nature takes a mint of it from the bag; mints are never bought. The in-game nature costs nothing.",
     mintRule: "A new nature takes a mint of it: one from the bag first, else one bought at the game's mart. The in-game nature costs nothing.",
   },
   es: {
@@ -86,6 +89,9 @@ const t = messages({
     moneyLeft: (money: string) => `Quedan ${money}`,
     mintInBag: (n: number) => `Menta en mochila ×${n}`,
     mintFor: (money: string) => `Menta ${money}`,
+    noMint: "Sin menta",
+    abilityClosed: "En este PC el juego aún no dejaba cambiar habilidades.",
+    heldMintRule: "Una naturaleza nueva gasta su menta de la mochila; las mentas nunca se compran. La naturaleza del juego no cuesta nada.",
     mintRule: "Una naturaleza nueva pide su menta: primero una de la mochila y, si no hay, una comprada en la tienda del juego. La naturaleza del juego no cuesta nada.",
   },
 });
@@ -331,6 +337,7 @@ export function AbilityEditor({ slots, stocks, slot, back, onBack, onPick }: {
   if (!own) return <FreeAbilities mon={mon} using={using} back={back} onBack={onBack} onPick={onPick} />;
   const cost = stocks.get(own.source)?.costs.abilitySetas ?? 0;
   const left = setasLeft(slots, stocks, own.source, slot);
+  const open = stocks.get(own.source)?.costs.abilityChange ?? true;
   return (
     <>
       <EditorHead
@@ -341,6 +348,7 @@ export function AbilityEditor({ slots, stocks, slot, back, onBack, onPick }: {
         aside={<span className="flex-none font-heading text-[1.1875rem] text-muted-foreground">{t.setasLeft(left)}</span>}
       />
       <div className={cn(editorScroll, "gap-2")}>
+        {!open && <p className="m-0 flex-none text-sm leading-[1.4] text-prose">{t.abilityClosed}</p>}
         {mon.abilities.length === 0 && <p className="my-6 text-center font-heading text-2xl text-muted-foreground">{t.noAbilities}</p>}
         {mon.abilities.map((a) => {
           const on = a.id === using;
@@ -349,7 +357,7 @@ export function AbilityEditor({ slots, stocks, slot, back, onBack, onPick }: {
               key={a.id}
               ability={a}
               on={on}
-              off={!a.current && !on && left < cost}
+              off={!a.current && !on && (!open || left < cost)}
               onPick={() => onPick(a.id)}
               tag={
                 a.current ? (
@@ -385,6 +393,7 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
   const inGame = own ? (ownMon(own, stocks)?.nature?.id ?? null) : null;
   const using = mon.nature?.id ?? null;
   const money = own ? moneyLeft(slots, stocks, own.source, slot) : null;
+  const heldOnly = own !== null && stocks.get(own.source)?.costs.mintPrice === null;
   return (
     <>
       <EditorHead
@@ -393,7 +402,7 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
         back={back}
         onBack={onBack}
         aside={
-          own && (
+          own && !heldOnly && (
             <span className="flex-none font-heading text-[1.1875rem] text-muted-foreground" title={t.moneyForMints}>
               {money === null ? t.noMoney : t.moneyLeft(formatMoney(money))}
             </span>
@@ -404,7 +413,7 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
         {NATURES.map((n) => {
           const on = n.id === using;
           const price = own && n.id !== inGame ? naturePrice(slots, stocks, own.source, slot, n.id) : null;
-          const off = !on && price !== null && price.by === "money" && !price.affordable;
+          const off = !on && price !== null && price.by !== "mint" && !price.affordable;
           const mints = own && price?.by === "mint" ? mintsLeft(slots, stocks, own.source, n.id, slot) : 0;
           return (
             <button
@@ -422,6 +431,8 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
                   <span className="flex-none rounded-sm bg-cyan px-1.75 font-heading text-[1.0625rem] text-ink">{t.inGame}</span>
                 ) : price?.by === "mint" ? (
                   <span className="flex-none rounded-sm bg-warning px-1.5 font-heading text-[1.0625rem] text-ink">{t.mintInBag(mints)}</span>
+                ) : price?.by === "none" ? (
+                  <span className="flex-none font-heading text-[1.0625rem] text-muted-foreground">{t.noMint}</span>
                 ) : (
                   <span className="flex-none rounded-sm bg-warning px-1.5 font-heading text-[1.0625rem] text-ink">{price && price.price === 0 ? t.free : t.mintFor(formatMoney(price?.price ?? 0))}</span>
                 ))}
@@ -431,7 +442,7 @@ export function NatureEditor({ slots, stocks, slot, back, onBack, onPick }: {
       </div>
       {own && (
         <p className="m-0 flex-none text-sm leading-[1.4] text-prose">
-          {t.mintRule}
+          {heldOnly ? t.heldMintRule : t.mintRule}
         </p>
       )}
     </>

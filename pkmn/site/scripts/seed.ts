@@ -158,6 +158,7 @@ const seedState: SyncState = {
   counters: { deaths: 0, shinies: 1, saves: 4, events: 3 },
   wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
   used: [3, 5],
+  abilityChange: true,
 };
 
 const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], milestone: "Tournament", extraPlayTime: 7200 };

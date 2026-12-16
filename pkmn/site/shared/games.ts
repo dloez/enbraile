@@ -16,6 +16,10 @@ export const gameCosts = z.object({
   mintPrice: z.number().int().min(0).max(MAX_COST),
 });
 
+export const teamCosts = gameCosts.extend({ mintPrice: gameCosts.shape.mintPrice.nullable(), abilityChange: z.boolean() });
+
+export type TeamCosts = z.infer<typeof teamCosts>;
+
 export const DEFAULT_COSTS: GameCosts = { abilitySetas: DEFAULT_ABILITY_SETAS, mintPrice: DEFAULT_MINT_PRICE };
 
 export const zipName = z

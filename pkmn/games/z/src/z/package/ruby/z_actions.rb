@@ -77,7 +77,8 @@ module ZActions
 
   def self.takes?(action)
     return false unless action.is_a?(Hash) && action["id"].is_a?(String)
-    action["kind"] == REVIVE ? action["personalId"].is_a?(Integer) : ZGifts.gift?(action)
+    return action["personalId"].is_a?(Integer) if action["kind"] == REVIVE
+    ZTeamChanges.kind?(action) ? ZTeamChanges.change?(action) : ZGifts.gift?(action)
   end
 
   def self.fetched(text, headers)
@@ -138,9 +139,18 @@ module ZActions
     nil
   end
 
+  def self.run(action)
+    return revive(action) if action["kind"] == REVIVE
+    ZTeamChanges.kind?(action) ? ZTeamChanges.apply(action) : ZGifts.give(action)
+  end
+
+  def self.held?(action)
+    ZGifts.held?(action) || ZTeamChanges.held?(action)
+  end
+
   def self.apply(action)
     @applying = true
-    reason = action["kind"] == REVIVE ? revive(action) : ZGifts.give(action)
+    reason = run(action)
     unapplied(action, reason) if reason
   rescue StandardError => error
     ZPackage.log_exception("admin action apply", error)
@@ -154,7 +164,7 @@ module ZActions
     return if @pending.empty?
     return drop_pending unless @pending_game.equal?($PokemonGlobal)
     return unless !@applying && ZPackage.applied? && ZAutosave.due.empty? && ZNuzlocke.map_idle? && !$game_temp.in_battle
-    action = @pending.find { |one| !ZGifts.held?(one) }
+    action = @pending.find { |one| !held?(one) }
     apply(action) if action
   rescue StandardError => error
     ZPackage.log_exception("admin action apply", error)

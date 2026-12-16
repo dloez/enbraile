@@ -21,7 +21,8 @@ const t = messages({
     unknownSpecies: (species: string) => `${species}: not a species the site can give`,
     allOnTeam: (species: string) => `${species}: every one in the team's sources is already on the team`,
     notInSources: (species: string) => `${species}: not in the team's sources`,
-    noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it in its bag and not enough money to buy one`,
+    noAbilityChange: (name: string, ability: string) => `${name}'s ${ability}: the game did not let abilities be changed yet`,
+    noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it left in its bag, and none it can buy`,
     noneLeft: (name: string, item: string) => `${name}'s ${item}: none left in its bag`,
   },
   es: {
@@ -33,7 +34,8 @@ const t = messages({
     unknownSpecies: (species: string) => `${species}: la web no puede dar esa especie`,
     allOnTeam: (species: string) => `${species}: todos los de las fuentes del equipo ya están en el equipo`,
     notInSources: (species: string) => `${species}: no está en las fuentes del equipo`,
-    noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no hay menta de ella en su mochila ni dinero para comprarla`,
+    noAbilityChange: (name: string, ability: string) => `${ability} de ${name}: el juego aún no dejaba cambiar habilidades`,
+    noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no queda menta de ella en su mochila ni puede comprarla`,
     noneLeft: (name: string, item: string) => `${item} de ${name}: no queda ninguno en su mochila`,
   },
 });
@@ -178,6 +180,7 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
     if (set.ability) {
       const ability = mon.abilities.find((a) => a.id === toID(set.ability));
       if (!ability) left.push(t.notItsAbility(name, set.ability));
+      else if (!ability.current && !stock.costs.abilityChange) left.push(t.noAbilityChange(name, ability.name));
       else if (!ability.current) member.ability = ability.id;
     }
 

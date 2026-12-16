@@ -43,6 +43,7 @@ import { cupMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
+import { chargeTeam, shortfallOf } from "./team-changes.js";
 import { startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
@@ -61,6 +62,9 @@ const t = says({
     team: "Team",
     locked: "This team is locked",
     notLocked: "This team is not locked",
+    abilityClosed: "The game did not let you change abilities yet in this PC: put back each Pokémon's own ability",
+    fewSetas: "You don't have enough Mini Setas left in the game for this team's abilities",
+    noMint: "You don't have a mint left in the game for one of this team's natures",
     leagueSet: "A league team's sources, size and visibility are set by its match",
     leagueKept: "A league team stays with its match",
     ownerLocks: "Only the team's owner locks it in",
@@ -88,6 +92,9 @@ const t = says({
     team: "Equipo",
     locked: "Este equipo está bloqueado",
     notLocked: "Este equipo no está bloqueado",
+    abilityClosed: "En este PC el juego aún no dejaba cambiar habilidades: devuelve a cada Pokémon la suya",
+    fewSetas: "No te quedan Mini Setas suficientes en el juego para las habilidades de este equipo",
+    noMint: "No te queda en el juego una menta para alguna de las naturalezas de este equipo",
     leagueSet: "Las fuentes, el tamaño y la visibilidad de un equipo de liga los fija su enfrentamiento",
     leagueKept: "Un equipo de liga se queda con su enfrentamiento",
     ownerLocks: "Solo el dueño del equipo puede bloquearlo",
@@ -245,6 +252,7 @@ export function lockTryTeam(tx: Tx, id: string, by: string): void {
     .set({ lockedAt: new Date(), lockedBy: by })
     .where(and(eq(team.id, id), isNull(team.lockedAt)))
     .run();
+  chargeTeam(tx, id);
   tx.update(team).set({ private: false }).where(eq(team.id, id)).run();
 }
 
@@ -698,6 +706,14 @@ async function heldSeries(ids: readonly string[], number: number | null): Promis
   return row !== undefined;
 }
 
+function settledSlots(slots: TeamSlots, views: ReadonlyMap<string, Snapshot>): TeamSlots {
+  return slots.map((member) => {
+    const mon = member && !isFree(member) ? views.get(member.source)?.pokemon[member.index] : undefined;
+    if (!member || isFree(member) || mon?.species !== member.species) return member;
+    return { ...member, ability: member.ability === mon.ability ? null : member.ability, nature: member.nature === mon.nature ? null : member.nature };
+  });
+}
+
 export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage | null> {
   const [row] = await db
     .select({
@@ -729,6 +745,8 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
       abilitySetas: game.abilitySetas,
       mintPrice: game.mintPrice,
       baseBuild: game.baseBuild,
+      ingestion: series.ingestion,
+      seriesState: series.state,
     })
     .from(teamSource)
     .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
@@ -747,6 +765,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;
   const capOf = await capsOf(sources.map((s) => s.seriesId));
+  const slots = locked ? row.slots : settledSlots(row.slots, new Map(sources.map((s) => [s.id, s.data])));
   const page: TeamPage = {
     id: row.id,
     name: row.name,
@@ -756,6 +775,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     lockedAt: row.lockedAt?.toISOString() ?? null,
     canEdit: mine && !locked,
     canLock: mine && !locked && (league?.kind === "cup" || league?.kind === "round"),
+    gameSpends: league !== null && sources.some((s) => s.ingestion === "automatic" && s.seriesState !== "finished" && s.playerId === row.ownerId),
     canUnlock: !!reader.admin && locked,
     canClone: locked && (mine || !!reader.admin),
     canFix: !!reader.admin && locked && league !== null,
@@ -772,7 +792,11 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         gameId: s.gameId,
         snapshot: shown ? s.data : withoutBuild(withoutSpreads(s.data), members),
         missing: s.missing,
-        costs: s.abilitySetas === null || s.mintPrice === null ? DEFAULT_COSTS : { abilitySetas: s.abilitySetas, mintPrice: s.mintPrice },
+        costs: {
+          abilitySetas: s.abilitySetas ?? DEFAULT_COSTS.abilitySetas,
+          mintPrice: s.ingestion === "automatic" ? null : (s.mintPrice ?? DEFAULT_COSTS.mintPrice),
+          abilityChange: s.ingestion !== "automatic" || s.data.abilityChange === true,
+        },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
         buildsShown: shown ? null : [...members],
@@ -782,7 +806,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     homeSeries,
     anyPokemon: row.anyPokemon,
     private: row.private,
-    slots: seesSpreads(reader, row.ownerId) ? row.slots : slotsWithoutSpreads(row.slots),
+    slots: seesSpreads(reader, row.ownerId) ? slots : slotsWithoutSpreads(slots),
     pool: row.pool,
     freePool: row.freePool,
     updatedAt: row.updatedAt.toISOString(),
@@ -899,6 +923,7 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
     if (tries.some((one) => one.members.length !== members.length)) return "tryCount" as const;
     const now = new Date();
     tx.update(team).set({ slots, fixedBy: reader.id, fixedAt: now, updatedAt: now }).where(eq(team.id, id)).run();
+    chargeTeam(tx, id);
     for (const one of tries) {
       tx.update(leagueTry)
         .set({ members: one.members.map((was, at) => ({ species: members[at]?.species ?? was.species, fell: was.fell })), editedBy: reader.id, editedAt: now })
@@ -941,12 +966,20 @@ teams.post("/:id/lock", async (c) => {
   const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId && !strong ? null : await livingOn(id), strong);
   if (held.slots.filter((member) => member !== null).length < need) return c.json({ error: t(c).fillFirst(need, held.slots.length) }, 400);
   if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);
-  const [done] = await db
-    .update(team)
-    .set({ lockedAt: new Date(), lockedBy: reader.id, dropped: [] })
-    .where(and(eq(team.id, id), isNull(team.lockedAt)))
-    .returning({ id: team.id });
-  if (!done) return c.json({ error: t(c).locked }, 409);
+  const refused = write((tx) => {
+    const short = shortfallOf(tx, id);
+    if (short) return short;
+    const done = tx
+      .update(team)
+      .set({ lockedAt: new Date(), lockedBy: reader.id, dropped: [] })
+      .where(and(eq(team.id, id), isNull(team.lockedAt)))
+      .returning({ id: team.id })
+      .get();
+    if (!done) return "locked" as const;
+    chargeTeam(tx, id);
+    return null;
+  });
+  if (refused) return c.json({ error: t(c)[refused] }, refused === "locked" ? 409 : 400);
   if (held.matchId) await startWhenReady(held.matchId);
   return c.json({});
 });

@@ -22530,6 +22530,288 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
         )
 
 
+CHANGE_TEAM = "check-team-changes"
+CHANGE_FALLBACK_SECONDS = 2.0
+
+CHANGE_SETUP_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+pause_random_species
+begin
+  made = [:PIKACHU, :CHARMANDER].map { |name| PokeBattle_Pokemon.new(getConst(PBSpecies, name), 9, $Trainer) }
+ensure
+  paused ? pause_random_species : resume_random_species
+end
+made.each do |mon|
+  mon.name = "Cambio"
+  mon.shinyflag = false
+  mon.setAbility(0)
+  mon.setNature(:HARDY)
+  $Trainer.party.push(mon)
+end
+slot = proc do |mon|
+  own = ZSync.ability_id(mon.ability)
+  entry = mon.getAbilityList.reverse.find { |ability, _at| ZSync.ability_id(ability) != own }
+  entry && [ZSync.ability_id(entry[0]), entry[1]]
+end
+first = slot.call(made[0])
+second = slot.call(made[1])
+made[1].species = getConst(PBSpecies, :CHARMELEON)
+made[1].calcStats
+$z_check_changes = made
+$z_check_visited = [$PokemonGlobal.visitedMaps[90], $PokemonGlobal.visitedMaps[25], $game_switches[257]]
+$PokemonBag.pbStoreItem(getConst(PBItems, :TINYMUSHROOM), 2)
+$PokemonBag.pbStoreItem(getConst(PBItems, :MODESTMINT), 1)
+ZAutosave.event(ZAutosave::ADMIN)
+[made.map { |mon| mon.personalID }, first, second]
+"""
+
+CHANGE_STATUS_SOURCE = """
+$z_check_changes.map do |mon|
+  [mon.abilityIndex, ZSync.ability_id(mon.ability), getConstantName(PBNatures, mon.nature), mon.spatk, mon.attack]
+end
+"""
+
+CHANGE_OPEN_SOURCE = """
+global = $PokemonGlobal
+read = [[nil, nil, false], [true, nil, false], [nil, true, false], [nil, true, true]].map do |expert, dendro, opened|
+  global.visitedMaps[90] = expert
+  global.visitedMaps[25] = dendro
+  $game_switches[257] = opened
+  ZSync.state["abilityChange"]
+end
+global.visitedMaps[90], global.visitedMaps[25], $game_switches[257] = $z_check_visited
+read
+"""
+
+CHANGE_CLEANUP_SOURCE = """
+$z_check_changes = nil
+if $z_check_visited
+  $PokemonGlobal.visitedMaps[90], $PokemonGlobal.visitedMaps[25], $game_switches[257] = $z_check_visited
+end
+$z_check_visited = nil
+"""
+
+
+def queue_change(personal_id: int, change: dict[str, Any], label: str) -> str:
+    series, player, _admin = site_actors()
+    action = f"check-{label}-{int(time.time())}"
+    site_write(
+        "insert into game_action (id, series_id, user_id, kind, personal_id, pokemon, change, team_id)"
+        " values (?, ?, ?, ?, ?, ?, ?, ?)",
+        action,
+        series,
+        player,
+        change["kind"],
+        personal_id,
+        json.dumps({"species": "pikachu", "nickname": "Cambio", "level": 9}),
+        json.dumps(change),
+        CHANGE_TEAM,
+    )
+    return action
+
+
+def lock_check_team(locked: bool) -> None:
+    site_write(
+        "update team set locked_at = ? where id = ?",
+        int(time.time() * 1000) if locked else None,
+        CHANGE_TEAM,
+    )
+
+
+def ask_at_load(session: Session, action: str) -> dict[str, Any]:
+    eval_json(session, "ZSync.instance_variable_set(:@listened, nil)\ntrue")
+    return wait_for_gift(
+        session,
+        lambda s: (
+            action in s["done"]
+            and not s["outbox"]
+            and not s["busy"]
+            and not s["due"]
+            and not s["pending_events"]
+        ),
+        REVIVE_WAIT_SECONDS,
+    )
+
+
+def change_outcome(action: str) -> tuple[Any, Any]:
+    row = site_action(action)
+    return row.get("outcome"), row.get("reason")
+
+
+def check_changes_spend(
+    session: Session, result: CheckResult, actions: list[str], made: list[Any]
+) -> None:
+    (first, second), picked, evolved = made
+    uploads = gift_status(session)["uploads"]
+    ability = {"kind": "changeAbility", "ability": picked[0], "setas": 1}
+    cancelled = queue_change(first, ability, "cancelled")
+    actions.append(cancelled)
+    lock_check_team(False)
+    eval_json(session, "ZSync.instance_variable_set(:@listened, nil)\ntrue")
+    time.sleep(CHANGE_FALLBACK_SECONDS * 2)
+    status = gift_status(session)
+    result.expect(
+        cancelled not in status["done"] and status["uploads"] == uploads,
+        "a change of a team that is not locked is never sent",
+    )
+    site_write("delete from game_action where id = ?", cancelled)
+    lock_check_team(True)
+    action = queue_change(first, ability, "ability")
+    actions.append(action)
+    status = ask_at_load(session, action)
+    mon = eval_json(session, CHANGE_STATUS_SOURCE)[0]
+    bag = eval_json(session, GIFT_BAG_SOURCE % json.dumps(["TINYMUSHROOM", "MODESTMINT"]))
+    result.expect(
+        mon[:2] == [picked[1], picked[0]] and bag["TINYMUSHROOM"] == 1,
+        f"asked for by the game itself as a save is loaded: ability {mon[:2]}, Mini Setas {bag}",
+    )
+    result.expect(
+        change_outcome(action) == ("applied", None), f"the site: {change_outcome(action)}"
+    )
+    before = eval_json(session, CHANGE_STATUS_SOURCE)[0]
+    action = queue_change(first, {"kind": "changeNature", "nature": "modest"}, "nature")
+    actions.append(action)
+    status = ask_at_load(session, action)
+    mon = eval_json(session, CHANGE_STATUS_SOURCE)[0]
+    bag = eval_json(session, GIFT_BAG_SOURCE % json.dumps(["TINYMUSHROOM", "MODESTMINT"]))
+    result.expect(
+        mon[2] == "MODEST"
+        and mon[3] >= before[3]
+        and mon[4] <= before[4]
+        and mon[3:] != before[3:],
+        f"nature {before[2:]} to {mon[2:]} (Sp. Atk, Attack)",
+    )
+    result.expect(
+        bag["MODESTMINT"] == 0 and change_outcome(action) == ("applied", None),
+        f"its mint spent: {bag}; the site: {change_outcome(action)}",
+    )
+    result.see(f"notices: {status['notices']}")
+    for label, change in (
+        ("same-ability", ability),
+        ("same-nature", {"kind": "changeNature", "nature": "modest"}),
+    ):
+        action = queue_change(first, change, label)
+        actions.append(action)
+        ask_at_load(session, action)
+        bag = eval_json(session, GIFT_BAG_SOURCE % json.dumps(["TINYMUSHROOM", "MODESTMINT"]))
+        result.expect(
+            bag["TINYMUSHROOM"] == 1 and change_outcome(action) == ("applied", None),
+            f"{label}: already so, nothing spent: {bag}, {change_outcome(action)}",
+        )
+    action = queue_change(
+        second, {"kind": "changeAbility", "ability": evolved[0], "setas": 1}, "evolved"
+    )
+    actions.append(action)
+    ask_at_load(session, action)
+    mon = eval_json(session, CHANGE_STATUS_SOURCE)[1]
+    result.expect(
+        mon[0] == evolved[1] and change_outcome(action) == ("applied", None),
+        f"an ability of the species it evolved from puts it in that slot: {evolved}, now {mon[:2]}",
+    )
+
+
+def check_changes_refused(
+    session: Session, result: CheckResult, actions: list[str], made: list[Any]
+) -> None:
+    (first, second), _picked, _evolved = made
+    for label, personal_id, change, reason in (
+        (
+            "no-mint",
+            second,
+            {"kind": "changeNature", "nature": "modest"},
+            "no mint of that nature in the Bag",
+        ),
+        (
+            "no-nature",
+            second,
+            {"kind": "changeNature", "nature": "docile"},
+            "the game has no mint of that nature",
+        ),
+        (
+            "gone",
+            1,
+            {"kind": "changeNature", "nature": "bold"},
+            "not in the party, the PC or the Day Care",
+        ),
+        (
+            "not-its",
+            first,
+            {"kind": "changeAbility", "ability": "wonderguard", "setas": 1},
+            "not an ability of that Pokémon",
+        ),
+    ):
+        before = eval_json(session, CHANGE_STATUS_SOURCE)
+        action = queue_change(personal_id, change, label)
+        actions.append(action)
+        ask_at_load(session, action)
+        result.expect(
+            change_outcome(action) == ("unapplied", reason)
+            and eval_json(session, CHANGE_STATUS_SOURCE) == before,
+            f"{label}: {change_outcome(action)}",
+        )
+    eval_json(session, "$PokemonGlobal.z_prison = true")
+    action = queue_change(second, {"kind": "changeNature", "nature": "hardy"}, "prison")
+    actions.append(action)
+    eval_json(session, "ZSync.instance_variable_set(:@listened, nil)\ntrue")
+    held = wait_for_gift(session, lambda s: action in s["pending"], REVIVE_WAIT_SECONDS)
+    time.sleep(CHANGE_FALLBACK_SECONDS)
+    result.expect(
+        action in held["pending"] and action not in gift_status(session)["done"],
+        "in the prison a change waits",
+    )
+    eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
+    ask_at_load(session, action)
+    result.expect(
+        change_outcome(action)[0] is not None, f"then it is taken: {change_outcome(action)}"
+    )
+
+
+def check_team_changes(session: Session, result: CheckResult) -> None:
+    check_sync_ready(session, result)
+    actions: list[str] = []
+    events = site_event_ids()
+    _series, player, _admin = site_actors()
+    try:
+        site_write(
+            "insert into team (id, owner_id, name, slots, locked_at) values (?, ?, ?, ?, ?)",
+            CHANGE_TEAM,
+            player,
+            "Comprobación",
+            json.dumps([None] * 6),
+            int(time.time() * 1000),
+        )
+        eval_json(session, GIFT_SETUP_SOURCE % GIFT_NAME)
+        eval_json(session, GIFT_BAG_SOURCE % json.dumps(["TINYMUSHROOM", "MODESTMINT"]))
+        made = eval_json(session, CHANGE_SETUP_SOURCE)
+        result.see(f"Pikachu's and Charmander's other abilities: {made[1]}, {made[2]}")
+        wait_for_gift(
+            session,
+            lambda s: (
+                not s["outbox"] and not s["busy"] and not s["due"] and not s["pending_events"]
+            ),
+            REVIVE_WAIT_SECONDS,
+        )
+        opened = eval_json(session, CHANGE_OPEN_SOURCE)
+        result.expect(
+            opened == [False, True, False, True],
+            f"abilities open with the Academia Novarte entered, or Dendro's town and switch: {opened}",
+        )
+        check_changes_spend(session, result, actions, made)
+        check_changes_refused(session, result, actions, made)
+        raised = site_event_ids() - events
+        result.expect(not raised, f"nothing in the feed: {raised}")
+    finally:
+        eval_json(session, f"{CHANGE_CLEANUP_SOURCE}\ntrue")
+        party = eval_json(session, GIFT_CLEANUP_SOURCE)
+        for action in actions:
+            site_write("delete from game_action where id = ?", action)
+        site_write("delete from team where id = ?", CHANGE_TEAM)
+        sync_player_file(session, None)
+        result.see(
+            f"the Bag, the party and the site's {len(actions)} changes put back (party {party})"
+        )
+
+
 OUTDATED_SAVE = "outdated check"
 OUTDATED_WHERE = "Comprobación"
 OUTDATED_HOLD_SECONDS = 3.0
@@ -25045,6 +25327,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "old-settings": check_old_settings,
     "admin-revive": check_admin_revive,
     "admin-gifts": check_admin_gifts,
+    "team-changes": check_team_changes,
     "outdated-package": check_outdated_package,
     "series-finished": check_series_finished,
     "package-update": check_package_update,
@@ -25067,6 +25350,7 @@ SITE_CHECKS = frozenset(
         "old-settings",
         "admin-revive",
         "admin-gifts",
+        "team-changes",
         "outdated-package",
         "series-finished",
         "package-update",

@@ -32,6 +32,7 @@ Battles among ourselves while the story goes on.
 - **You play the round with the PC you had on beating its gym.** The game sends it by itself, just before you choose the gym's reward, and it can't be sent again or changed.
 - **From the living Pokémon in that PC you pick six,** already knowing your rival. Those six don't change during the match, and you bring four to each game.
 - **Prepare your PC before you fight the leader:** hatch your eggs and, above all, evolve your Pokémon, because they play the round exactly as they were on beating the gym. What you catch, hatch or evolve afterwards, the gym's reward included, counts from the next gym on.
+- **The Mini Setas and mints your team uses are spent in your game when you lock it,** and those Pokémon keep the new ability or nature. You can change abilities once you have entered the Academia Novarte, and natures only with mints you have.
 - **Don't calculate or practise your matchups against other players.** No damage calculator to build your team, and no practice games either.
 - **You may change the rules of your own match** if you both agree.
 - **Someone who joins with the league under way** plays from the next round, without making up the earlier ones.
@@ -153,6 +154,11 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 
 - **Natures are changed only with mints found or chosen as a gym reward,** never bought; the marts sell none (package).
 - **Abilities are changed with Mini Setas,** as in series 1: one Mini Seta changes one Pokémon's ability.
+- **A league or cup team can change them too, and locking it spends for real (site, package):** the game takes each Mini Seta and mint the team uses out of the Bag and changes those Pokémon's abilities and natures for good, the next time it is open with a connection ([Locked Teams' Changes](../../../games/z/explanation/package-design.md#locked-teams-changes)).
+  - **An ability can be changed only if the game already allowed it in the team's PC:** from when the player has entered the Academia Novarte, in Ciudad Novarte, whose expert changes them.
+  - **A nature can be changed only with a mint of it** in the team's PC and still in the Bag; none is bought.
+  - **The site locks no team whose Mini Setas or mints are no longer in the Bag,** nor one already promised to another locked team.
+  - **Moves are left out:** the ones picked on the site change nothing in the game.
 - **The random abilities leave out the ones that work only on their own species (package):** Forecast, Flower Gift, Zen Mode, Stance Change, Shields Down, Schooling, Disguise, Battle Bond, Multitype and RKS System, and Power Construct, which Pokémon Z lacks. Every other official Gen 1–7 ability can be drawn, Plus, Minus, Harvest, Honey Gather and Contrary included, but Wonder Guard: Shedinja always has Wonder Guard as its one ability, and no other Pokémon gets it.
 - **Moves are changed as in series 1.**
 
@@ -227,7 +233,7 @@ How the game saves and talks to the site, beside what [The Game](#the-game) says
 - **New settings arrive by themselves (package),** with a connection, and apply on the map, out of battle, with the notice "Los ajustes de la Randomlocke se han actualizado a la versión N.". Offline, the game plays on with the last ones it got ([The Site's Settings](../../../games/z/explanation/package-design.md#the-sites-settings)).
 - **The game updates itself when it is opened (package),** with a connection: it downloads the new version and restarts. If the player has already loaded their save, the new version runs from the next start. An update never touches a save ([The Package Update](../../../games/z/explanation/package-design.md#the-package-update)).
 - **A version the site no longer takes (package):** the game asks the player to restart it, so that it updates. What is played until then is kept and sent afterwards.
-- **An admin's revive or gift also arrives with a connection (package)** and applies once ([Admin Actions](../../../games/z/explanation/package-design.md#admin-actions)).
+- **An admin's revive or gift, and what a locked team spends, also arrive with a connection (package),** when the game is next opened if it is closed, and apply once ([Admin Actions](../../../games/z/explanation/package-design.md#admin-actions)).
 - **After the credits (package)** the game still takes new settings, updates and an admin's revive or gift.
 - **Once the series is finished (package)** the game goes on playing and saving, and sends nothing more.
 

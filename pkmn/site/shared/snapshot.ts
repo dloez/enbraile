@@ -171,6 +171,7 @@ export const snapshotSchema = sheetSchema.extend({
   }),
   hallOfFame: z.int().nullable(),
   usedEncounters: z.array(z.int()),
+  abilityChange: z.boolean().optional(),
   saveSlot: z.string().nullable(),
   randomlockeVersion: z.int().nullable(),
   notices: z.array(z.string()),

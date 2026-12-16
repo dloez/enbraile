@@ -22,6 +22,7 @@ import { revealed } from "./series-data.js";
 import { heldIn } from "./settings.js";
 import { type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../../shared/showdown.js";
 import { cup, gameSide, leagueGame, leagueMatch, leagueRound, series, team } from "./schema.js";
+import { chargeTeam } from "./team-changes.js";
 
 export type Refusal =
   | "noMatch"
@@ -86,7 +87,10 @@ function move(matchId: string, input: GameInput, by: string | null, place: (matc
         const sum = tally(sides, after.map(played));
         const result = decided(sum.gamesA, sum.gamesB) ? sum : { gamesA: null, gamesB: null, faintedA: null, faintedB: null };
         tx.update(leagueMatch).set(result).where(eq(leagueMatch.id, matchId)).run();
-        if (match.gamesA === null && result.gamesA !== null) tx.update(team).set({ lockedAt: new Date() }).where(and(teamsOn(match), isNull(team.lockedAt))).run();
+        if (match.gamesA === null && result.gamesA !== null) {
+          const locked = tx.update(team).set({ lockedAt: new Date() }).where(and(teamsOn(match), isNull(team.lockedAt))).returning({ id: team.id }).all();
+          for (const { id } of locked) chargeTeam(tx, id);
+        }
       }
       if (match.cupId) settleCup(tx, match.cupId);
       return { done: true };
