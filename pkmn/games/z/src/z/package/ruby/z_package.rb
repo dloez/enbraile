@@ -57,6 +57,9 @@ module ZPackage
   CARRIAGE_EVENT = 1
   CARRIAGE_RANDOM_MENU = [0, 804, 0]
   CARRIAGE_RANDOM_END = "final"
+  CHALLENGES_MAP = 405
+  CHALLENGES_EVENT = 24
+  CHALLENGES_SWITCH = 758
 
   NORMAL_DIFFICULTY = 0
   SET_STYLE = 1
@@ -343,6 +346,10 @@ module ZPackage
       parameters == CARRIAGE_RANDOM_MENU && applied?
   end
 
+  def self.challenges_shut?(event, switch)
+    switch == CHALLENGES_SWITCH && event.map_id == CHALLENGES_MAP && event.id == CHALLENGES_EVENT && applied?
+  end
+
   def self.transfer_busy?
     $game_temp.player_transferring || $game_temp.message_window_showing || $game_temp.transition_processing
   end
@@ -420,6 +427,13 @@ module ZPackage
         ZPackage.log("carriage random menu skipped")
         @parameters = [ZPackage::CARRIAGE_RANDOM_END]
         command_119
+      end
+    end
+    Game_Event.class_eval do
+      alias_method :z_package_switch_on, :switchIsOn?
+      def switchIsOn?(id)
+        return false if ZPackage.challenges_shut?(self, id)
+        z_package_switch_on(id)
       end
     end
   end

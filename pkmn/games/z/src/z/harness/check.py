@@ -1583,6 +1583,10 @@ DAY_CARE_LINE = "package day care gives no eggs"
 DAY_CARE_SPECIES = "BIDOOF"
 DAY_CARE_ROLL_STEPS = 256
 DAY_CARE_ROLLS = 40
+CHALLENGES_SWITCH = 758
+CHALLENGES_PLACE = (405, 24)
+CHALLENGES_MAPS = (415, 418)
+CHALLENGES_OFFERED = ["Combates aleatorios", "Revancha de Regentes P1", "Revancha de Regentes P2"]
 LEVEL_CAPS_LINE = "package level caps ready"
 LEVEL_CAPS_MENU = "Nivel Máx.: {}"
 LEVEL_CAPS_MOST = 100
@@ -1915,6 +1919,7 @@ GROUPS = {
         "strong-party",
         "level-caps",
         "day-care",
+        "challenges",
         "shops",
         "competitive",
         "megas",
@@ -18330,6 +18335,115 @@ def check_day_care(session: Session, result: CheckResult) -> None:
     )
 
 
+CHALLENGES_SOURCE = """
+r = {}
+world = $PokemonGlobal
+mark = world.z_package_version
+switch = $game_switches[%d]
+place = %s
+halls = %s
+ways = []
+readers = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%%03d.rxdata", map)) rescue next
+  data.events.keys.sort.each do |id|
+    pages = data.events[id].pages
+    pages.each_with_index do |page, number|
+      page.list.each do |command|
+        to = command.parameters
+        next unless command.code == 201 && to[0] == 0 && halls.include?(to[1]) && !halls.include?(map)
+        ways.push([map, id, number, to[1]])
+      end
+    end
+    asked = pages.any? do |page|
+      on = page.condition
+      (on.switch1_valid && on.switch1_id == %d) || (on.switch2_valid && on.switch2_id == %d)
+    end
+    readers.push([map, data.events[id]]) if asked
+  end
+end
+r["ways"] = ways
+page_of = lambda do |map, event|
+  stand = Game_Event.allocate
+  stand.instance_variable_set(:@map_id, map)
+  stand.instance_variable_set(:@event, event)
+  stand.instance_variable_set(:@id, event.id)
+  stand.refresh
+  event.pages.index(stand.instance_variable_get(:@page))
+end
+read = lambda do
+  shut = nil
+  others = []
+  readers.each do |map, event|
+    page = page_of.call(map, event)
+    if [map, event.id] == place
+      list = event.pages[page].list
+      choices = list.select { |command| command.code == 102 }.map { |command| command.parameters[0] }
+      moves = list.select { |command| command.code == 201 }.map { |command| command.parameters[1] }
+      shut = [page, choices[0] || [], moves]
+    else
+      others.push([map, event.id, page])
+    end
+  end
+  [shut, others, $game_switches[%d]]
+end
+begin
+  $game_switches[%d] = false
+  r["before"] = read.call
+  $game_switches[%d] = true
+  r["marked"] = read.call
+  world.z_package_version = nil
+  r["unmarked"] = read.call
+ensure
+  world.z_package_version = mark
+  $game_switches[%d] = switch
+end
+r["restored"] = [world.z_package_version == mark, $game_switches[%d] == switch]
+r
+"""
+
+
+def challenges_source() -> str:
+    switch = CHALLENGES_SWITCH
+    places = (list(CHALLENGES_PLACE), list(CHALLENGES_MAPS))
+    return CHALLENGES_SOURCE % (switch, *places, *[switch] * 7)
+
+
+def check_challenges(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, challenges_source())
+    tower, rematches = CHALLENGES_MAPS
+    result.expect(
+        read["ways"] == [[*CHALLENGES_PLACE, 1, to] for to in (tower, rematches, rematches)],
+        f"the ways into maps {tower} and {rematches} from any other map: {read['ways']}",
+    )
+    (page, choices, moves), _, on = read["before"]
+    result.expect(
+        (page, choices, moves, on) == (0, [], [], False),
+        f"S{CHALLENGES_SWITCH} off: page {page}, choices {choices}, transfers {moves}",
+    )
+    (page, choices, moves), marked, on = read["marked"]
+    result.expect(
+        (page, choices, moves, on) == (0, [], [], True),
+        f"S{CHALLENGES_SWITCH} on: page {page}, choices {choices}, transfers {moves}, the switch {on}",
+    )
+    (page, choices, moves), unmarked, on = read["unmarked"]
+    result.expect(
+        page == 1
+        and choices[:3] == CHALLENGES_OFFERED
+        and moves == [tower, rematches, rematches]
+        and on is True,
+        f"the same on a save the package did not set up: page {page}, choices {choices}, "
+        f"transfers {moves}",
+    )
+    result.expect(
+        len(marked) > 0 and marked == unmarked and marked != read["before"][1],
+        f"the {len(marked)} other events that read S{CHALLENGES_SWITCH} follow it on both: {marked}",
+    )
+    result.expect(read["restored"] == [True] * 2, "the mark and the switch put back")
+
+
 SHOPS_SOURCE = """
 r = {}
 name = lambda { |id| id.is_a?(Integer) ? getConstantName(PBItems, id) : id.to_s }
@@ -24201,6 +24315,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
     "day-care": check_day_care,
+    "challenges": check_challenges,
     "shops": check_shops,
     "competitive": check_competitive,
     "megas": check_megas,

@@ -210,8 +210,8 @@ const SERIES_2: BaseQuestion[] = [
   {
     key: "battle-tower",
     question: {
-      en: "The Gran Hotel Luminalia lets you into the Battle Tower and the gym leaders' rematches. When may you play them?",
-      es: "El Gran Hotel Luminalia te deja entrar en la Torre Batalla y en las revanchas de los líderes. ¿Cuándo puedes jugarlas?",
+      en: "The Battle Tower and the gym leaders' rematches are in the Gran Hotel Luminalia. When may you play them?",
+      es: "La Torre Batalla y las revanchas de los líderes están en el Gran Hotel Luminalia. ¿Cuándo puedes jugarlas?",
     },
     answers: [
       { text: { en: "Never: they are out of the series", es: "Nunca: quedan fuera de la serie" }, right: true },
@@ -219,8 +219,8 @@ const SERIES_2: BaseQuestion[] = [
       { text: { en: "Only to train before El Arma Definitiva", es: "Solo para entrenar antes de El Arma Definitiva" }, right: false },
     ],
     why: {
-      en: "The game opens them before El Arma Definitiva, but they aren't played in the series, before or after the credits.",
-      es: "El juego las abre antes de El Arma Definitiva, pero en la serie no se juegan, ni antes ni después de los créditos.",
+      en: "They aren't played in the series, before or after the credits: the game doesn't let you in.",
+      es: "En la serie no se juegan, ni antes ni después de los créditos: el juego no te deja entrar.",
     },
     section: EL_ARMA_DEFINITIVA,
   },

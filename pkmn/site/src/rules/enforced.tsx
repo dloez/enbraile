@@ -499,6 +499,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
             settings.craftingBans.includes("shinyPotion") && t.shops.swappedPotion,
             settings.craftingBans.includes("ivEvItems") && t.shops.swappedIvEv,
             t.shops.masterBall,
+            t.shops.tower,
             settings.craftingBans.includes("shinyPotion") && t.shops.tile,
             settings.oneCompetitiveEach && t.shops.one,
           ]} />
