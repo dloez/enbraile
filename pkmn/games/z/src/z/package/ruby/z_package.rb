@@ -12,6 +12,8 @@ module ZPackage
                "Vuelve a descargar el juego de la Randomlocke."
   EVOLUTION_ERROR = "Error del paquete de la Randomlocke: no se pudieron limitar las evoluciones (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
+  ITEMS_ERROR = "Error del paquete de la Randomlocke: no se pudieron dar a los objetos su efecto oficial (%s). " \
+                    "Vuelve a descargar el juego de la Randomlocke."
   RANDOM_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar el modo random (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
   NESTS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los Nidos Alfa (%s). " \
@@ -107,6 +109,7 @@ module ZPackage
     apply_official_data
     prepare_draw
     limit_evolutions
+    give_items_effect
     limit_random_pools
     bring_back_nests
     prepare_stones
@@ -173,6 +176,13 @@ module ZPackage
   rescue Exception => error
     log_exception("evolutions", error)
     raise sprintf(EVOLUTION_ERROR, error.message)
+  end
+
+  def self.give_items_effect
+    ZItems.install
+  rescue Exception => error
+    log_exception("items", error)
+    raise sprintf(ITEMS_ERROR, error.message)
   end
 
   def self.limit_random_pools

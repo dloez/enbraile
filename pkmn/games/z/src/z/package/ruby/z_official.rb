@@ -949,6 +949,7 @@ module ZOfficial
     elsif type == MessageTypes::MoveDescriptions
       return @descriptions[id]
     elsif type == MessageTypes::ItemDescriptions
+      return ZItems.text(id) if ZItems.text(id)
       return nil unless $ItemData && pbIsMachine?(id)
       move = $ItemData[id][ITEMMACHINE]
       return @descriptions[move] || MessageTypes.get(MessageTypes::MoveDescriptions, move)

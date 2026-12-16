@@ -341,8 +341,16 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
         <Points items={[t.random.all, t.random.current, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.never, t.random.changed]} />
         <Windows settings={settings} />
       </Card>
-      <Card id="moves" examples={<Example>{t.moves.example}</Example>}>
-        <Points items={[t.moves.lists, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
+      <Card
+        id="moves"
+        examples={
+          <>
+            <Example>{t.moves.exampleGen}</Example>
+            <Example>{t.moves.example}</Example>
+          </>
+        }
+      >
+        <Points items={[t.moves.gen, t.moves.texts, t.moves.newItems, t.moves.lists, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
       </Card>
       <Card id="nests" examples={<Example>{t.nests.example}</Example>}>
         <Points items={[t.nests.fight, t.nests.same, t.nests.free, t.nests.items, t.nests.bosses]} />

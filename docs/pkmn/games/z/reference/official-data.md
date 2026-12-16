@@ -1704,6 +1704,64 @@ Compared on 2026-12-12, for the same 624 moves: `a` in `PBS/moves.txt` against `
 
 The package plays `@pkmn/dex`'s flag for each ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 22).
 
+## Held Items
+
+Official Gen 1–7 held items whose battle effect is not Gen 7's in the game as shipped, read on 2026-12-16 in the scripts' tests of a battler's item (`080` to `084`), against `@pkmn/dex` 0.10.11's Gen 7 text and the item handlers of the Showdown server commit `pkmn/showdown/Dockerfile` pins. The package gives each its Gen 7 effect ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 60); the items whose multiplier only rounds differently are under [The Base Power Multiplier](#the-base-power-multiplier) and [The Final Damage Multiplier](#the-final-damage-multiplier).
+
+| Item | Z | Gen 7 |
+|------|---|-------|
+| Shell Bell (Cascabel Concha) | Heals 1/5 of the damage dealt (`080:1895`) | 1/8 |
+| Float Stone (Piedra Pómez) | Halves weight (`080:182`) and raises Speed ×1.25 (`080:832`) | Halves weight |
+| Iron Ball (Bola Férrea) | Halves Speed, grounds, and raises Defense ×1.25 against physical moves (`082:1325`); a Ground move counts a Flying-type holder's other type | Halves Speed and grounds; a Ground move is neutral on a Flying-type holder, unless Roost has taken its Flying type or Ingrain, Smack Down or Gravity grounds it too (`onEffectiveness`) |
+| Light Ball (Bolaluminosa) | Attack and Special Attack ×1.75 for Pikachu and ×1.5 for Raichu (`082:1224`, `082:1229`) | ×2 for Pikachu alone |
+| Lagging Tail (Cola Plúmbea) | Its holder moves last (`084:1190`), and Attack ×2 with physical moves for Cubone, Marowak and Z's Marolier (`082:1214`) | Its holder moves last |
+| Thick Club (Hueso Grueso) | No battle effect | Attack ×2 for Cubone and Marowak |
+| Focus Band (Cinta Focus) | Its 1 in 10 chance is rolled only when the hit would take all of its holder's maximum HP, so at full HP alone (`082:1582`, `082:1591`) | 1 in 10 at any HP |
+| Metal Powder (Polvo Metálico) | Ditto's Defense and Special Defense ×1.5 (`082:1353`) | Defense ×2 |
+| Deep Sea Scale (Escama Marina) | Clamperl's Defense ×2, against physical moves (`082:1349`) | Special Defense ×2 |
+| Soul Dew (Rocío Bondad) | Latias' and Latios' Special Attack and Special Defense ×1.5 (`082:1242`, `082:1358`) | Power ×1.2 for their Psychic and Dragon moves |
+| Bright Powder, Lax Incense (Polvo Brillo, Incienso Suave) | The foe's accuracy divided by 1.1 (`082:676`, `082:679`) | The foe's accuracy ×0.9 |
+| The Gems | ×1.3 for the hit that uses the Gem up (`082:958`) | ×1.3 for every hit of that move |
+| Figy, Wiki, Mago, Aguav and Iapapa Berry (Baya Higog, Wiki, Ango, Guaya, Pabaya) | Heal 1/8 of maximum HP at half or less (`080:2062`, `080:2267`) | 1/2 of maximum HP at a quarter or less, at half or less with Gluttony |
+| Those five, the Oran and Sitrus Berries (Baya Aranja, Zidra) and Berry Juice (Zumo de Baya) | Eaten at the end of the round (`pbBerryCureCheck` with `hpcure` true, `084:3693`), under Heal Block too | Eaten as soon as the HP is low enough, and kept under Heal Block |
+| The berries that weaken a super effective hit, and the Chilan Berry (Baya Chilan) | Eaten by a holder behind a substitute, or facing Unnerve | Kept in both cases |
+| Enigma, Jaboca and Rowap Berry (Baya Enigma, Jaboca, Magua) | Eaten by a holder facing Unnerve | Kept |
+| Air Balloon (Globo Helio) | Stays when the hit is taken by its holder's substitute (`080:1801`) | Pops |
+| Assault Vest (Chaleco Asalto) | Me First cannot be chosen (`084:985`) | Me First can be chosen, the one status move that can |
+
+The Deep Sea Tooth is Gen 7's. Left as Z has them, with or without the package:
+
+- **Big Root** rounds Aqua Ring's, Ingrain's and Leech Seed's heal down after ×1.3 (`084:3704`, `084:3715`, `084:3734`) where Showdown's chains 5324/4096, and the accuracy items' decimals (Wide Lens, Zoom Lens, Micle Berry) round apart from its numerators: at most 1 HP or one point of accuracy.
+- **Shell Bell** heals target by target, with a message each time, where Showdown's heals once after the move; the HP healed is the same, unless its holder is hurt between two targets while almost at full HP.
+- **Micle Berry** is eaten right after a hit, where Showdown's is eaten as the round ends.
+- **Focus Band** does not act on the damage a confused holder does to itself, where Showdown's does.
+- **Bug Bite** heals its user with a stolen Sitrus Berry under Heal Block, where Showdown's heals nothing.
+- **Red Card** stays when the attacker has no Pokémon to switch to; **Weakness Policy** when both its stats are at +6, and **Absorb Bulb**, **Cell Battery** and the **Liechi, Ganlon, Salac, Petaya and Apicot Berries** when theirs is; a **Gem** when a Pledge move waits for its partner, and when the move is one of fixed damage, such as Seismic Toss or Super Fang; and **Metronome** keeps its count after a move that failed.
+- **The trainers' estimate of accuracy** divides by 1.1 for Bright Powder and Lax Incense (`085:3836`).
+
+### Items Used in Battle
+
+The bag's healing items and X items, read the same day in their handlers, on the map and in battle (`116_PItem_ItemEffects.rb`), against the Ultra Sun and Ultra Moon descriptions of PokeAPI's `item_flavor_text` at commit `bc92d3b`. The package gives each its Gen 7 effect, for the player and for the trainers that use one ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 61).
+
+| Item | Z | Gen 7 |
+|------|---|-------|
+| Super Potion (Superpoción) | 50 HP | 60 HP |
+| Hyper Potion (Hiperpoción) | 150 HP, 200 from a trainer (`084_PokeBattle_Battle.rb`, `pbEnemyUseItem`) | 120 HP |
+| Fresh Water (Agua Fresca) | 50 HP | 30 HP |
+| Soda Pop (Refresco) | 100 HP | 50 HP |
+| Lemonade (Limonada) | 150 HP | 70 HP |
+| Energy Powder (Polvoenergía) | 50 HP | 60 HP |
+| Energy Root (Raíz Energía) | 200 HP | 120 HP |
+| Sweet Heart (Corazón Dulce) | 150 HP on the map (`116:846`), 20 in battle (`116:1728`) | 20 HP |
+| Rage Candy Bar (Caramelo Furia) | 20 HP (`116:842`, `116:1720`) | Cures every status |
+| Lumiose Galette (Crepe Luminalia) | Nothing: it has no handler, though its text says it cures | Cures every status |
+| X Attack and the other X items for a stat or accuracy | One stage | Two stages ("sharply") |
+| Dire Hit (Directo) | One critical-hit stage (`116:2437`) | Two |
+| Guard Spec. (Protección Especial) | Sets Mist and then raises `NameError`, on `attacker` (`116:2476`) | Mist for five turns |
+| Red and Yellow Flute (Flauta Roja, Amarilla) | Cannot be used: the bag opens them as items for the Pokémon in battle, and their handlers are for one of the party (`116:2111`, `116:2122`) | Cure infatuation and confusion |
+
+The X items of two, three and six stages (`XATTACK2` and the like) and Dire Hit 2 and 3, the Wonder Launcher's in Gen 5 and in no Gen 7 game, and Z's own Vendaje keep Z's effect; the Launcher's Reset Urge, Ability Urge, Item Urge and Item Drop have no handler in Z and do nothing. The Potion, Max Potion, Moomoo Milk, Full Restore, the single-status medicines, the Revives and the PP items already heal as Gen 7's.
+
 ## The Base Power Multiplier
 
 Compared on 2026-12-13, against Showdown's `sim/battle.ts` and `sim/battle-actions.ts`. Z chains its base power multipliers in 4096ths, each step rounded half up (`082:761`–`082:1114`), as Showdown's `chainModify` chains the `BasePower` event's, and then applies the chained multiplier to the base power rounded half up, `basedmg=(basedmg*damagemult*1.0/0x1000).round` (`082:1116`). Showdown's `runEvent` applies it through `modify`, `tr((tr(value * modifier) + 2048 - 1) / 4096)`, rounded half down (`sim/battle.ts:939`), and `getDamage` deals no damage when that power is 0 (`if (!basePower) return 0`, `sim/battle-actions.ts:1710`), while Z's goes on with power 0 into the formula, which adds 2 (`082:1366`). So wherever the power times the multiplier ends in exactly a half, Z's is 1 higher: Spark (65) under Electric Terrain (×6144/4096) has 98 in Z and 97 in Showdown's, as Psybeam (65) under Psychic Terrain. Every base power multiplier goes through it: the terrains, Mud Sport and Water Sport, Charge, Helping Hand, Me First, Minimize's trampling moves, the type-boosting items and the abilities' (Technician and the rest). The package plays Showdown's ([Package Design → Z's Own Effects](../explanation/package-design.md#zs-own-effects), item 49). The factors Z chains are not all Showdown's numerators, below.

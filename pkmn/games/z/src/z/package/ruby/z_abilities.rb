@@ -742,7 +742,7 @@ module ZAbilities
   end
 
   def self.stat_rounding?(product)
-    !@calc.nil? && (product % 1 == 0.5 || @calc[3])
+    !@calc.nil? && (product % 1 == 0.5 || @calc[3] || @calc[4])
   end
 
   def self.stat_round(product, value, frame)
@@ -750,8 +750,8 @@ module ZAbilities
     return value if index.nil?
     attacker, opponent, move = @calc
     case STAT_ROUNDS[index][3]
-    when :attack then product *= attack_stat(attacker, opponent, move)
-    when :defense then product *= defense_stat(attacker, opponent, move)
+    when :attack then product *= attack_stat(attacker, opponent, move) * ZItems.attack_factor(attacker, opponent, move)
+    when :defense then product *= defense_stat(attacker, opponent, move) * ZItems.defense_factor(attacker, opponent, move)
     end
     (product - 0.5).ceil
   end
@@ -1891,7 +1891,7 @@ module ZAbilities
     end
     modifiers.push(SHEER_FORCE_BOOST) if held.include?(:SHEERFORCE) && sheer_force_move?(move)
     modifiers.push(TOUGH_CLAWS_BOOST) if held.include?(:TOUGHCLAWS) && move.isContactMove?
-    modifiers
+    modifiers.concat(ZItems.power_modifiers(attacker, type))
   end
 
   def self.final_recording(record)
@@ -2110,7 +2110,7 @@ module ZAbilities
     field = attacker.battle.field
     gravity = field.effects[PBEffects::Gravity]
     previous = @accuracy_held
-    @accuracy_held = [move, wonder, tangled, gravity > 0]
+    @accuracy_held = [move, wonder, tangled, gravity > 0, ZItems.evasive?(opponent)]
     opponent.stages[PBStats::EVASION] = 0 if keen
     field.effects[PBEffects::Gravity] = 0
     begin
@@ -2129,6 +2129,7 @@ module ZAbilities
     modifier = MODIFIER_BASE
     modifier = chained(modifier, TANGLED_FEET_MODIFIER) if held[2]
     modifier = chained(modifier, ZOfficial::GRAVITY_ACCURACY) if held[3]
+    modifier = chained(modifier, ZItems::EVASIVE_ACCURACY) if held[4]
     return value if modifier == MODIFIER_BASE
     (value * modifier + MODIFIER_BASE / 2 - 1) / MODIFIER_BASE
   end
@@ -2228,7 +2229,7 @@ module ZAbilities
       def pbRecoverHP(amt, anim = false)
         frame = caller[0].to_s
         return 0 if ZAbilities.weather_heal_blocked?(self, frame) || ZOfficial.round_heal_blocked?(self, frame)
-        z_abilities_recover_hp(amt, anim)
+        z_abilities_recover_hp(ZItems.trainer_heal(amt), anim)
       end
 
       alias_method :z_abilities_set_status, :status=
@@ -2491,6 +2492,7 @@ module ZAbilities
       def round(*args)
         value = z_abilities_round(*args)
         value = ZAbilities.stat_round(self, value, caller[0].to_s) if ZAbilities.stat_rounding?(self)
+        value = ZItems.speed_round(self, value, caller[0].to_s) if ZItems.speed_rounding?(self)
         if ZAbilities.final_watching?
           frame = caller[0].to_s
           value = ZAbilities.damage_step(self, value, frame)
@@ -2523,7 +2525,8 @@ module ZAbilities
         @z_powerless = false
         @z_doublings = 0
         previous = ZAbilities.calc
-        ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_held(attacker, opponent)]
+        ZAbilities.calc = [attacker, opponent, self, ZAbilities.stat_held(attacker, opponent),
+                           ZItems.stat_held?(attacker, opponent), ZAbilities.gem_boosted?(attacker)]
         recorded = ZAbilities.final_recording([])
         counted = ZAbilities.bond_counting(attacker)
         begin

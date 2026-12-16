@@ -99,6 +99,10 @@ export const t = messages({
       tms: "The TMs you find teach a random move. If you find the same TM again, it changes move, and both copies teach the new one.",
       ohko: "Fissure, Sheer Cold, Guillotine and Horn Drill never come up: no Pokémon learns them by level, no TM teaches them and no trainer uses them. Only Metronome can still call one.",
       metronome: "Metronome only calls moves it could call in generation 7.",
+      gen: "Battles follow generation 7. To find out what a move, an ability or an item does, look it up in a source such as WikiDex, and read what it says for the seventh generation: it may show the latest games first.",
+      texts: "The game's own text for an ability may still describe Pokémon Z's version. Generation 7's is the one that counts.",
+      newItems: "Items that don't exist in generation 7 can come up too, such as the Loaded Dice (Dado Trucado) or Pokémon Z's own. The bag describes them.",
+      exampleGen: "Knock Off has 65 power and hits half as hard again if the target holds an item it can lose. Beast Boost raises its holder's highest stat each time it knocks out a Pokémon with a move.",
       example: "In your game, Pidgey learns a Fire move by level. Every Pidgey you get learns it, and someone else's Pidgey almost certainly doesn't.",
     },
     nests: {
@@ -422,6 +426,10 @@ export const t = messages({
       tms: "Las MT que encuentras enseñan un movimiento aleatorio. Si vuelves a encontrar la misma MT, cambia de movimiento y las dos copias enseñan el nuevo.",
       ohko: "Fisura, Frío Polar, Guillotina y Perforador no salen nunca: ningún Pokémon los aprende por nivel, ninguna MT los enseña y ningún entrenador los usa. Solo Metrónomo puede llegar a usar uno.",
       metronome: "Metrónomo solo usa movimientos que podía usar en la generación 7.",
+      gen: "Los combates siguen la generación 7. Para saber qué hace un movimiento, una habilidad o un objeto, búscalo en una fuente como WikiDex y lee lo que pone para la séptima generación: puede que salgan primero los juegos más recientes.",
+      texts: "El texto que da el juego de una habilidad puede ser todavía el de la versión de Pokémon Z. Vale lo que hace en la generación 7.",
+      newItems: "También pueden salir objetos que no existen en la generación 7, como el Dado Trucado o los propios de Pokémon Z. La mochila los describe.",
+      exampleGen: "Desarme tiene 65 de potencia y pega la mitad más fuerte si el objetivo lleva un objeto que pueda perder. Ultraimpulso sube la característica más alta de quien lo tiene cada vez que debilita a un Pokémon con un movimiento.",
       example: "En tu partida, Pidgey aprende por nivel un movimiento de tipo Fuego. Lo aprenden todos los Pidgey que consigas, y los de otro jugador casi seguro que no.",
     },
     nests: {

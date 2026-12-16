@@ -1373,9 +1373,10 @@ MOVE_ARROWS_STATES = (
     "RINGTARGET_LEVITATE",
     "RINGTARGET_LEVITATE_MOLDBREAKER",
 )
-MOVE_ARROWS_AIRBORNE = (
+MOVE_ARROWS_NEUTRAL = (
     "airborne",
     "LEVITATE",
+    "IRONBALL",
     "RINGTARGET_MAGNETRISE",
     "RINGTARGET_TELEKINESIS",
     "RINGTARGET_LEVITATE",
@@ -1885,6 +1886,7 @@ GROUPS = {
         "random-items",
         "advanced-dex",
         "abilities",
+        "items",
         "placed-stones",
         "nuzlocke",
         "captures",
@@ -13295,7 +13297,7 @@ def check_move_ground(result: CheckResult, read: dict[str, Any]) -> None:
     )
     for types, states in read["ARROWS_TYPE"]:
         for state, typemod in states:
-            neutral = "FLYING" in types and state in MOVE_ARROWS_AIRBORNE
+            neutral = "FLYING" in types and state in MOVE_ARROWS_NEUTRAL
             listed = [name for name in types if not (name == "FLYING" and state == "ROOST")] or [
                 "NORMAL"
             ]
@@ -13910,6 +13912,804 @@ def check_abilities(session: Session, result: CheckResult) -> None:
     check_move_power_flags(result, read)
     check_move_kings_rock(result, read)
     check_move_targets(result, read)
+
+
+ITEMS_LINE = "package official items given their Gen 7 effect"
+ITEM_STATS = (101, 51)
+ITEM_STAB = 6144
+ITEM_DOUBLE = 8192
+ITEM_SOUL_DEW = 4915
+ITEM_ASSAULT_VEST = 6144
+ITEM_CLEAR_AMULET = 4506
+ITEM_OWN_VEST = 5734
+ITEM_GEM = 5325
+ITEM_EVASIVE = 3686
+ITEM_DAMAGE_CASES = (
+    (
+        "light_ball_physical",
+        "PIKACHU",
+        "LIGHTBALL",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        ITEM_DOUBLE,
+        None,
+        None,
+    ),
+    (
+        "light_ball_special",
+        "PIKACHU",
+        "LIGHTBALL",
+        "SNORLAX",
+        None,
+        "PSYCHIC",
+        90,
+        ITEM_DOUBLE,
+        None,
+        None,
+    ),
+    ("light_ball_raichu", "RAICHU", "LIGHTBALL", "SNORLAX", None, "BODYSLAM", 85, None, None, None),
+    (
+        "lagging_tail_marowak",
+        "MAROWAK",
+        "LAGGINGTAIL",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        None,
+        None,
+        None,
+    ),
+    (
+        "lagging_tail_marolier",
+        "MAROLIER",
+        "LAGGINGTAIL",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        None,
+        None,
+        None,
+    ),
+    (
+        "thick_club_cubone",
+        "CUBONE",
+        "THICKCLUB",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        ITEM_DOUBLE,
+        None,
+        None,
+    ),
+    (
+        "thick_club_marowak",
+        "MAROWAK",
+        "THICKCLUB",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        ITEM_DOUBLE,
+        None,
+        None,
+    ),
+    (
+        "thick_club_special",
+        "MAROWAK",
+        "THICKCLUB",
+        "SNORLAX",
+        None,
+        "PSYCHIC",
+        90,
+        None,
+        None,
+        None,
+    ),
+    (
+        "thick_club_marolier",
+        "MAROLIER",
+        "THICKCLUB",
+        "SNORLAX",
+        None,
+        "BODYSLAM",
+        85,
+        None,
+        None,
+        None,
+    ),
+    ("iron_ball_defense", "PIKACHU", None, "SNORLAX", "IRONBALL", "BODYSLAM", 85, None, None, None),
+    (
+        "metal_powder_physical",
+        "PIKACHU",
+        None,
+        "DITTO",
+        "METALPOWDER",
+        "BODYSLAM",
+        85,
+        None,
+        ITEM_DOUBLE,
+        None,
+    ),
+    (
+        "metal_powder_special",
+        "PIKACHU",
+        None,
+        "DITTO",
+        "METALPOWDER",
+        "PSYCHIC",
+        90,
+        None,
+        None,
+        None,
+    ),
+    (
+        "deep_sea_scale_special",
+        "PIKACHU",
+        None,
+        "CLAMPERL",
+        "DEEPSEASCALE",
+        "PSYCHIC",
+        90,
+        None,
+        ITEM_DOUBLE,
+        None,
+    ),
+    (
+        "deep_sea_scale_physical",
+        "PIKACHU",
+        None,
+        "CLAMPERL",
+        "DEEPSEASCALE",
+        "BODYSLAM",
+        85,
+        None,
+        None,
+        None,
+    ),
+    (
+        "deep_sea_tooth",
+        "CLAMPERL",
+        "DEEPSEATOOTH",
+        "SNORLAX",
+        None,
+        "PSYCHIC",
+        90,
+        ITEM_DOUBLE,
+        None,
+        None,
+    ),
+    (
+        "soul_dew_psychic",
+        "LATIAS",
+        "SOULDEW",
+        "SNORLAX",
+        None,
+        "PSYCHIC",
+        90,
+        None,
+        None,
+        ITEM_SOUL_DEW,
+    ),
+    (
+        "soul_dew_dragon",
+        "LATIOS",
+        "SOULDEW",
+        "SNORLAX",
+        None,
+        "DRAGONPULSE",
+        85,
+        None,
+        None,
+        ITEM_SOUL_DEW,
+    ),
+    (
+        "soul_dew_other_type",
+        "LATIAS",
+        "SOULDEW",
+        "SNORLAX",
+        None,
+        "SLUDGEBOMB",
+        90,
+        None,
+        None,
+        None,
+    ),
+    ("soul_dew_defense", "PIKACHU", None, "LATIAS", "SOULDEW", "SLUDGEBOMB", 90, None, None, None),
+    (
+        "assault_vest_kept",
+        "PIKACHU",
+        None,
+        "SNORLAX",
+        "ASSAULTVEST",
+        "PSYCHIC",
+        90,
+        None,
+        ITEM_ASSAULT_VEST,
+        None,
+    ),
+    (
+        "clear_amulet_later",
+        "PIKACHU",
+        None,
+        "SNORLAX",
+        "CLEARAMULET",
+        "BODYSLAM",
+        85,
+        None,
+        ITEM_CLEAR_AMULET,
+        None,
+    ),
+    (
+        "corazasalto_own",
+        "PIKACHU",
+        None,
+        "SNORLAX",
+        "CORAZAASALTO",
+        "PSYCHIC",
+        90,
+        None,
+        ITEM_OWN_VEST,
+        None,
+    ),
+)
+ITEM_STAB_CASES = ("soul_dew_psychic", "soul_dew_dragon")
+ITEM_SPEED = 101
+ITEM_SPEED_CASES = (
+    ("FLOATSTONE", "SNORLAX", None),
+    ("CHOICESCARF", "SNORLAX", 6144),
+    ("IRONBALL", "SNORLAX", 2048),
+    ("QUICKPOWDER", "DITTO", 8192),
+    ("TABLAESQUI", "BIBAREL", 6144),
+)
+ITEM_ACCURACIES = (("BRIGHTPOWDER", "TACKLE", 100), ("LAXINCENSE", "PLAYROUGH", 90))
+ITEM_FLAVORED = ("FIGYBERRY", "WIKIBERRY", "MAGOBERRY", "AGUAVBERRY", "IAPAPABERRY")
+ITEM_FIELD_HEALS = {
+    "POTION": 20,
+    "SUPERPOTION": 60,
+    "HYPERPOTION": 120,
+    "SWEETHEART": 20,
+    "FRESHWATER": 30,
+    "SODAPOP": 50,
+    "LEMONADE": 70,
+    "MOOMOOMILK": 100,
+    "ENERGYPOWDER": 60,
+    "ENERGYROOT": 120,
+    "BERRYJUICE": 20,
+}
+ITEM_STATUS_HEALS = ("RAGECANDYBAR", "CREPE", "FULLHEAL")
+ITEM_STAGED = (
+    ("XATTACK", "ATTACK", 2),
+    ("XDEFEND", "DEFENSE", 2),
+    ("XSPECIAL", "SPATK", 2),
+    ("XSPDEF", "SPDEF", 2),
+    ("XSPEED", "SPEED", 2),
+    ("XACCURACY", "ACCURACY", 2),
+    ("XATTACK3", "ATTACK", 3),
+)
+ITEM_TRAINER_HEALS = {"POTION": 20, "SUPERPOTION": 60, "HYPERPOTION": 120}
+ITEM_ROUGH_CASES = (
+    ("light_ball", "PIKACHU", "LIGHTBALL", "SNORLAX", None, "BODYSLAM", 2.0),
+    ("light_ball_raichu", "RAICHU", "LIGHTBALL", "SNORLAX", None, "BODYSLAM", 1.0),
+    ("lagging_tail", "MAROWAK", "LAGGINGTAIL", "SNORLAX", None, "BODYSLAM", 1.0),
+    ("thick_club", "MAROWAK", "THICKCLUB", "SNORLAX", None, "BODYSLAM", 2.0),
+    ("soul_dew", "LATIAS", "SOULDEW", "SNORLAX", None, "PSYCHIC", 1.2),
+    ("soul_dew_other_type", "LATIAS", "SOULDEW", "SNORLAX", None, "SLUDGEBOMB", 1.0),
+    ("soul_dew_defense", "PIKACHU", None, "LATIAS", "SOULDEW", "SLUDGEBOMB", 1.0),
+    ("deep_sea_scale", "PIKACHU", None, "CLAMPERL", "DEEPSEASCALE", "PSYCHIC", 0.5),
+)
+ITEM_ROUGH_MARGIN = 0.03
+ITEM_TEXTS = {
+    "SUPERPOTION": "60 PS",
+    "HYPERPOTION": "120 PS",
+    "SWEETHEART": "20 PS",
+    "FRESHWATER": "30 PS",
+    "SODAPOP": "50 PS",
+    "LEMONADE": "70 PS",
+    "ENERGYPOWDER": "60 PS",
+    "ENERGYROOT": "120 PS",
+    "RAGECANDYBAR": "todos los problemas de estado",
+    "XATTACK": "Aumenta mucho el Ataque en",
+    "XDEFEND": "Aumenta mucho la Defensa en",
+    "XSPECIAL": "Aumenta mucho el Ataque Especial",
+    "XSPDEF": "Aumenta mucho la Defensa Especial",
+    "XSPEED": "Aumenta mucho la Velocidad",
+    "XACCURACY": "Aumenta mucho la Precisión",
+    "SHELLBELL": "recupera algunos PS",
+    "FLOATSTONE": "reduce el peso del Pokémon que la lleve.",
+    "IRONBALL": "Reduce la Velocidad. Los",
+    "LIGHTBALL": "debe llevar Pikachu",
+    "LAGGINGTAIL": "más lento de lo normal.",
+    "THICKCLUB": "de Cubone y Marowak",
+    "SOULDEW": "Psíquico y Dragón",
+    "DEEPSEASCALE": "Sube la Defensa Especial",
+    "CORAZAASALTO": None,
+    "CLEARAMULET": None,
+    "XATTACK3": None,
+}
+
+ITEMS_SOURCE = """
+def scene.pbDisplay(msg)
+  $z_check_log.push(msg.to_s)
+  nil
+end
+stat = lambda { |name| getConst(PBStats, name.to_sym) }
+hold = lambda { |made, index, name| made.battlers[index].item = name ? item.call(name.to_sym) : 0 }
+fixed = lambda do |made, roll|
+  made.instance_variable_set(:@z_check_fixed, roll)
+  def made.pbRandom(x)
+    [@z_check_fixed, x - 1].min
+  end
+  made
+end
+results["DAMAGE"] = {damage_cases}.map do |name, user, user_item, foe, foe_item, move|
+  made = steady.call([user.to_sym, foe.to_sym, :SNORLAX, :SNORLAX], level)
+  hold.call(made, 0, user_item)
+  hold.call(made, 1, foe_item)
+  made.battlers[0].attack = made.battlers[0].spatk = {attack}
+  made.battlers[1].defense = made.battlers[1].spdef = {defense}
+  [name, damage.call(made, 0, move.to_sym, 1)]
+end
+made = steady.call([:PIKACHU, :DITTO, :SNORLAX, :SNORLAX], level)
+hold.call(made, 1, :METALPOWDER)
+made.battlers[1].effects[PBEffects::Transform] = true
+made.battlers[0].attack = {attack}
+made.battlers[1].defense = {defense}
+results["TRANSFORMED"] = damage.call(made, 0, :BODYSLAM, 1)
+results["SPEED"] = {speed_cases}.map do |name, species|
+  made = battle.call([species.to_sym, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  hold.call(made, 0, name)
+  made.battlers[0].speed = {speed}
+  [name, made.battlers[0].pbSpeed]
+end
+made = battle.call(snorlax, level)
+before = made.battlers[0].weight
+hold.call(made, 0, :FLOATSTONE)
+results["WEIGHT"] = [before, made.battlers[0].weight]
+made = battle.call([:SNORLAX, :CHARIZARD, :SNORLAX, :SNORLAX], level)
+ground = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :EARTHQUAKE)))
+modifier = lambda do |type|
+  kind = getConst(PBTypes, type)
+  [ground.pbTypeModifier(kind, made.battlers[0], made.battlers[1]), made.pbTypeModifier(kind, made.battlers[0], made.battlers[1])]
+end
+hold.call(made, 1, :IRONBALL)
+results["GROUND"] = [modifier.call(:GROUND), modifier.call(:ELECTRIC)]
+made.battlers[1].effects[PBEffects::Ingrain] = true
+results["GROUND"].push(modifier.call(:GROUND)[0])
+made.battlers[1].effects[PBEffects::Ingrain] = false
+made.battlers[1].effects[PBEffects::Roost] = true
+results["GROUND"].push(modifier.call(:GROUND)[0])
+results["SHELLBELL"] = [:BODYSLAM, :TACKLE].map do |move|
+  made = steady.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  hold.call(made, 0, :SHELLBELL)
+  made.battlers[0].hp = 1
+  use.call(made, 0, move, 1)
+  [lost.call(made, 1), made.battlers[0].hp - 1, $z_check_log.select { |line| line.include?("Cascabel") }.size]
+end
+results["SPREAD_BELL"] = [:EARTHQUAKE, :ROCKSLIDE].map do |move|
+  made = steady.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  hold.call(made, 0, :SHELLBELL)
+  made.battlers[0].hp = 1
+  use.call(made, 0, move, 1)
+  [move.to_s, [1, 2, 3].map { |index| lost.call(made, index) }, made.battlers[0].hp - 1]
+end
+results["FOCUSBAND"] = [[5, 0], [5, 1], [nil, 0], [nil, 1]].map do |hp, roll|
+  made = fixed.call(battle.call([:MACHAMP, :PICHU, :SNORLAX, :SNORLAX], [100, 5, 50, 50]), roll)
+  hold.call(made, 1, :FOCUSBAND)
+  made.battlers[1].hp = hp if hp
+  use.call(made, 0, :TACKLE, 1)
+  [hp, roll, made.battlers[1].hp, $z_check_log.any? { |line| line.include?("Cinta Focus") }]
+end
+results["ACCURACY"] = {accuracies}.map do |name, move|
+  [name, nil].map do |held|
+    made = battle.call(snorlax, level)
+    hold.call(made, 1, held)
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+    (0...100).select { |roll| fixed.call(made, roll); chosen.pbAccuracyCheck(made.battlers[0], made.battlers[1]) }.size
+  end
+end
+eaten = lambda do |name, numerator, denominator, setup|
+  made = fixed.call(battle.call([:BLISSEY, :SNORLAX, :SNORLAX, :SNORLAX], [100, 50, 50, 50]), 1)
+  holder = made.battlers[0]
+  holder.pokemon.setNature(0)
+  hold.call(made, 0, name)
+  case setup
+  when "gluttony" then holder.ability = ability.call(:GLUTTONY)
+  when "healblock" then holder.effects[PBEffects::HealBlock] = 5
+  when "unnerve" then made.battlers[1].ability = ability.call(:UNNERVE)
+  when "nature" then holder.pokemon.setNature(5)
+  end
+  holder.hp = holder.totalhp * numerator / denominator
+  before = holder.hp
+  holder.pbBerryCureCheck
+  [name.to_s, setup, holder.totalhp, before, holder.hp - before, holder.item == 0, holder.effects[PBEffects::Confusion] > 0]
+end
+results["FLAVORED"] = {flavored}.map { |name| [eaten.call(name, 1, 4, nil), eaten.call(name, 2, 5, nil), eaten.call(name, 2, 5, "gluttony")] }
+results["NATURE"] = [eaten.call(:FIGYBERRY, 1, 4, "nature"), eaten.call(:WIKIBERRY, 1, 4, "nature")]
+results["HEALING"] = [[:ORANBERRY, nil], [:SITRUSBERRY, nil], [:BERRYJUICE, nil], [:SITRUSBERRY, "healblock"], [:BERRYJUICE, "healblock"],
+                      [:FIGYBERRY, "healblock"], [:SITRUSBERRY, "unnerve"]].map { |name, setup| eaten.call(name, 1, 5, setup) }
+made = steady.call([:SNORLAX, :SNORLAX, :SNORLAX, :SNORLAX], level)
+hold.call(made, 1, :SITRUSBERRY)
+made.battlers[1].hp = made.battlers[1].totalhp / 2 + 5
+use.call(made, 0, :TACKLE, 1)
+results["AFTER_HIT"] = [made.battlers[1].item == 0, $z_check_log.any? { |line| line.include?("Zidra") }]
+results["ROUND_HEALING"] = [[:LEFTOVERS, :SNORLAX], [:BLACKSLUDGE, :GENGAR], [:BLACKSLUDGE, :SNORLAX]].map do |name, species|
+  made = steady.call([:SNORLAX, species, :SNORLAX, :SNORLAX], level)
+  hold.call(made, 1, name)
+  foe = made.battlers[1]
+  foe.hp = foe.totalhp / 2
+  before = foe.hp
+  4.times { foe.pbBerryCureCheck }
+  use.call(made, 0, :WATERGUN, 1)
+  after = foe.hp
+  hit = foe.damagestate.hplost
+  made.pbEndOfRoundPhase
+  [name.to_s, species.to_s, foe.totalhp, before - hit - after, foe.hp - after]
+end
+results["HIT_BERRIES"] = [[:JABOCABERRY, :TACKLE], [:ROWAPBERRY, :WATERGUN], [:ENIGMABERRY, :BRICKBREAK]].map do |name, move|
+  [name.to_s].concat([false, true].map do |unnerved|
+    made = steady.call([:PIKACHU, :SNORLAX, :SNORLAX, :SNORLAX], level)
+    made.battlers[0].ability = ability.call(:UNNERVE) if unnerved
+    hold.call(made, 1, name)
+    use.call(made, 0, move, 1)
+    made.battlers[1].item == 0
+  end)
+end
+results["BERSERK"] = [:BERSERK, nil].map do |name|
+  made = steady.call([:MACHAMP, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  foe = made.battlers[1]
+  foe.ability = ability.call(name) if name
+  hold.call(made, 1, :SITRUSBERRY)
+  foe.hp = foe.totalhp / 2 + 5
+  use.call(made, 0, :DOUBLEHIT, 1)
+  lines = $z_check_log.map { |line| line.include?("Zidra") ? "berry" : (line.include?("veces") ? "count" : nil) }.compact
+  [foe.item == 0, foe.stages[PBStats::SPATK], lines]
+end
+made = steady.call(snorlax, level)
+hold.call(made, 1, :SITRUSBERRY)
+made.battlers[1].hp = made.battlers[1].totalhp / 2
+made.pbEndOfRoundPhase
+results["ROUND_END"] = made.battlers[1].item == 0
+results["WEAKENING"] = [nil, "held", "substitute", "unnerve"].map do |setup|
+  made = steady.call([:PIKACHU, :SNORLAX, :SNORLAX, :SNORLAX], level)
+  hold.call(made, 1, setup && :CHILANBERRY)
+  made.battlers[1].effects[PBEffects::Substitute] = 50 if setup == "substitute"
+  made.battlers[0].ability = ability.call(:UNNERVE) if setup == "unnerve"
+  made.battlers[0].attack = {attack}
+  made.battlers[1].defense = {defense}
+  damage.call(made, 0, :BODYSLAM, 1)
+end
+results["GEM"] = [nil, :NORMALGEM].map do |held|
+  made = steady.call([:MACHAMP, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  hold.call(made, 0, held)
+  made.battlers[0].attack = {attack}
+  made.battlers[1].defense = {defense}
+  use.call(made, 0, :DOUBLEHIT, 1)
+  first = lost.call(made, 1)
+  made.instance_variable_set(:@turncount, made.turncount + 1)
+  made.battlers[1].hp = made.battlers[1].totalhp
+  use.call(made, 0, :DOUBLEHIT, 1)
+  [first, lost.call(made, 1), made.battlers[0].item]
+end
+made = steady.call(snorlax, level)
+hold.call(made, 1, :AIRBALLOON)
+made.battlers[1].effects[PBEffects::Substitute] = 50
+use.call(made, 0, :TACKLE, 1)
+results["BALLOON"] = [made.battlers[1].item, made.battlers[1].hp == made.battlers[1].totalhp]
+made = battle.call(snorlax, level)
+hold.call(made, 0, :ASSAULTVEST)
+[:MEFIRST, :GROWL, :TACKLE].each_with_index do |move, index|
+  made.battlers[0].moves[index] = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+end
+results["VEST_CHOICE"] = [0, 1, 2].map { |index| !!made.pbCanChooseMove?(0, index, false) }
+heroic = $game_switches[666]
+$game_switches[666] = false
+begin
+  results["HEALS"] = {heals}.map do |name|
+    id = item.call(name.to_sym)
+    field = make.call(:BLISSEY, 100)
+    field.hp = 1
+    used = ItemHandlers::UseOnPokemon[id].call(id, field, scene)
+    made = battle.call([:BLISSEY, :SNORLAX, :SNORLAX, :SNORLAX], [100, 50, 50, 50])
+    made.battlers[0].hp = 1
+    fought = ItemHandlers::BattleUseOnPokemon[id].call(id, made.battlers[0].pokemon, made.battlers[0], scene)
+    [name, used, field.hp - 1, fought, made.battlers[0].hp - 1]
+  end
+  results["STATUS_HEALS"] = {status_heals}.map do |name|
+    id = item.call(name.to_sym)
+    field = make.call(:BLISSEY, 100)
+    field.hp = 1
+    field.status = PBStatuses::BURN
+    used = ItemHandlers::UseOnPokemon[id].call(id, field, scene)
+    made = battle.call(snorlax, level)
+    made.battlers[0].hp = 1
+    made.battlers[0].status = PBStatuses::PARALYSIS
+    made.battlers[0].effects[PBEffects::Confusion] = 3
+    fought = ItemHandlers::BattleUseOnPokemon[id].call(id, made.battlers[0].pokemon, made.battlers[0], scene)
+    [name, used, field.status, field.hp, fought, made.battlers[0].status, made.battlers[0].effects[PBEffects::Confusion], made.battlers[0].hp]
+  end
+  $game_switches[666] = true
+  made = battle.call(snorlax, level)
+  made.battlers[0].hp = 1
+  id = item.call(:SUPERPOTION)
+  results["HEROIC"] = [!!ItemHandlers::BattleUseOnPokemon[id].call(id, made.battlers[0].pokemon, made.battlers[0], scene), made.battlers[0].hp]
+ensure
+  $game_switches[666] = heroic
+end
+trigger = lambda do |made, name|
+  id = item.call(name.to_sym)
+  !!ItemHandlers::BattleUseOnBattler[id].call(id, made.battlers[0], scene)
+end
+results["STAGED"] = {staged}.map do |name, raised|
+  made = battle.call(snorlax, level)
+  used = trigger.call(made, name)
+  stages_after = made.battlers[0].stages[stat.call(raised)]
+  made.battlers[0].stages[stat.call(raised)] = 6
+  [name, used, stages_after, trigger.call(made, name)]
+end
+made = battle.call(snorlax, level)
+results["DIREHIT"] = [trigger.call(made, :DIREHIT), made.battlers[0].effects[PBEffects::FocusEnergy], trigger.call(made, :DIREHIT)]
+made = battle.call(snorlax, level)
+results["GUARDSPEC"] = [trigger.call(made, :GUARDSPEC), made.battlers[0].pbOwnSide.effects[PBEffects::Mist], trigger.call(made, :GUARDSPEC)]
+made = battle.call(snorlax, level)
+made.battlers[0].effects[PBEffects::Attract] = 1
+made.battlers[0].effects[PBEffects::Confusion] = 3
+results["FLUTES"] = [ItemHandlers.hasBattleUseOnBattler(item.call(:REDFLUTE)), ItemHandlers.hasBattleUseOnBattler(item.call(:YELLOWFLUTE)),
+                     trigger.call(made, :REDFLUTE), trigger.call(made, :YELLOWFLUTE),
+                     made.battlers[0].effects[PBEffects::Attract], made.battlers[0].effects[PBEffects::Confusion],
+                     trigger.call(made, :REDFLUTE), trigger.call(made, :YELLOWFLUTE)]
+trainer = lambda do |name|
+  made = battle.call([:SNORLAX, :BLISSEY, :SNORLAX, :SNORLAX], [50, 100, 50, 50])
+  made.internalbattle = true
+  made.items = [item.call(name.to_sym)]
+  made.battlers[1].hp = 1
+  made.pbEnemyUseItem(item.call(name.to_sym), made.battlers[1])
+  made
+end
+results["TRAINER_HEALS"] = {trainer_heals}.map { |name| [name, trainer.call(name).battlers[1].hp - 1] }
+results["TRAINER_STAGED"] = {trainer_staged}.map { |name, raised| [name, trainer.call(name).battlers[1].stages[stat.call(raised)]] }
+results["ROUGH"] = {rough_cases}.map do |name, user, user_item, foe, foe_item, move|
+  made = steady.call([user.to_sym, foe.to_sym, :SNORLAX, :SNORLAX], [100, 50, 50, 50])
+  read = [true, false].map do |held|
+    hold.call(made, 0, held ? user_item : nil)
+    hold.call(made, 1, held ? foe_item : nil)
+    chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move.to_sym)))
+    made.pbRoughDamage(chosen, made.battlers[0], made.battlers[1], 100, 90)
+  end
+  [name].concat(read)
+end
+shipped = readItemList("Data/items.dat")
+results["TEXTS"] = {texts}.map do |name|
+  id = item.call(name.to_sym)
+  data = $ItemData[id]
+  kept = [ITEMPOCKET, ITEMPRICE, ITEMUSE, ITEMBATTLEUSE, ITEMTYPE].all? { |field| data[field] == shipped[id][field] }
+  [name, pbGetMessage(MessageTypes::ItemDescriptions, id), shipped[id][ITEMDESC], kept, pbIsKeyItem?(id)]
+end
+results
+"""
+
+
+def item_damage(
+    name: str, power: int, attack: int | None, defense: int | None, base: int | None
+) -> int:
+    dealt = stat_damage(
+        power if base is None else modified(power, base),
+        ITEM_STATS[0] if attack is None else modified(ITEM_STATS[0], attack),
+        ITEM_STATS[1] if defense is None else modified(ITEM_STATS[1], defense),
+    )
+    return modified(dealt, ITEM_STAB) if name in ITEM_STAB_CASES else dealt
+
+
+def check_items_held(result: CheckResult, read: dict[str, Any]) -> None:
+    for (name, dealt), case in zip(read["DAMAGE"], ITEM_DAMAGE_CASES, strict=True):
+        _, user, own, foe, held, move, power, attack, defense, base = case
+        wanted = item_damage(name, power, attack, defense, base)
+        plain = item_damage(name, power, None, None, None)
+        result.expect(
+            dealt == wanted,
+            f"{name}: {user} with {own} dealt {dealt} with {move} to {foe} with {held}, "
+            f"expected {wanted} ({plain} with no item)",
+        )
+    plain = item_damage("", 85, None, None, None)
+    result.expect(
+        read["TRANSFORMED"] == plain,
+        f"metal_powder_transformed: dealt {read['TRANSFORMED']}, expected {plain}",
+    )
+    for (name, speed), (_, species, modifier) in zip(read["SPEED"], ITEM_SPEED_CASES, strict=True):
+        wanted = ITEM_SPEED if modifier is None else modified(ITEM_SPEED, modifier)
+        result.expect(
+            speed == wanted, f"speed {name}: {species}'s {ITEM_SPEED} is {speed}, expected {wanted}"
+        )
+    before, after = read["WEIGHT"]
+    result.expect(after * 2 == before, f"Float Stone: weight {before} to {after}, expected half")
+    grounded, electric, rooted, roosting = read["GROUND"]
+    result.expect(
+        grounded == [8, 8] and electric == [16, 16] and rooted == roosting == 16,
+        f"Iron Ball on Charizard: Ground {grounded}, Electric {electric}, Ground while rooted {rooted} "
+        f"and roosting {roosting} (damage and AI, in eighths); expected [8, 8], [16, 16], 16 and 16",
+    )
+    for dealt, gained, messages in read["SHELLBELL"]:
+        result.expect(
+            gained == max(dealt // 8, 1) != dealt // 5 and messages == 1,
+            f"Shell Bell: dealt {dealt}, healed {gained} with {messages} message, "
+            f"expected {max(dealt // 8, 1)} (a fifth is {dealt // 5})",
+        )
+    for move, dealt, gained in read["SPREAD_BELL"]:
+        result.expect(
+            gained == sum(dealt) // 8 and sum(1 for loss in dealt if loss) > 1,
+            f"Shell Bell: {move} dealt {dealt}, healed {gained}, expected {sum(dealt) // 8}",
+        )
+    for hp, roll, left, told in read["FOCUSBAND"]:
+        held = roll == 0
+        result.expect(
+            left == int(held) and told == held,
+            f"Focus Band at {'full' if hp is None else hp} HP, roll {roll} of 10: left at {left} HP, "
+            f"message {told}; expected {int(held)}",
+        )
+    for (name, move, accuracy), (held, plain) in zip(
+        ITEM_ACCURACIES, read["ACCURACY"], strict=True
+    ):
+        wanted = modified(accuracy, ITEM_EVASIVE)
+        result.expect(
+            held == wanted and plain == accuracy,
+            f"{name}: {move} hits on {held} of 100 rolls, expected {wanted} ({plain} without it)",
+        )
+
+
+def check_items_berries(result: CheckResult, read: dict[str, Any]) -> None:
+    for low, half, gluttony in read["FLAVORED"]:
+        eaten, starved = low[2] // 2, gluttony[2] // 2
+        result.expect(
+            low[4:] == [eaten, True, False]
+            and half[4:6] == [0, False]
+            and gluttony[4:6] == [starved, True],
+            f"{low[0]}: at {low[3]} of {low[2]} HP healed {low[4]}, at {half[3]} of {half[2]} {half[4]}, "
+            f"at {gluttony[3]} of {gluttony[2]} with Gluttony {gluttony[4]}; expected {eaten}, 0 and {starved}",
+        )
+    disliked, liked = read["NATURE"]
+    result.expect(
+        disliked[6] and not liked[6],
+        f"a Bold holder confused by the Figy Berry {disliked[6]}, by the Wiki Berry {liked[6]}; expected True, False",
+    )
+    wanted = {"ORANBERRY": 10, "BERRYJUICE": 20}
+    for name, setup, total, before, gained, gone, _ in read["HEALING"]:
+        amount = 0 if setup else wanted.get(name, total // 4)
+        result.expect(
+            gained == amount and gone == (not setup),
+            f"{name} at {before} of {total} HP{f' under {setup}' if setup else ''}: healed {gained}, "
+            f"eaten {gone}; expected {amount}",
+        )
+    result.expect(
+        read["AFTER_HIT"] == [True, True],
+        f"Sitrus Berry eaten right after the hit: {read['AFTER_HIT']}",
+    )
+    for name, species, total, between, ticked in read["ROUND_HEALING"]:
+        wanted = -(total // 8) if (name, species) == ("BLACKSLUDGE", "SNORLAX") else total // 16
+        result.expect(
+            between == 0 and ticked == wanted,
+            f"{name} on {species}: {between} HP apart from the hit before the round ends, {ticked} when it "
+            f"ends; expected 0 and {wanted}",
+        )
+    for name, plain, unnerved in read["HIT_BERRIES"]:
+        result.expect(
+            plain and not unnerved,
+            f"{name} eaten when hit {plain}, against Unnerve {unnerved}; expected True, False",
+        )
+    result.see(f"a Sitrus Berry in a two-hit move, with Berserk and without: {read['BERSERK']}")
+    result.expect(
+        all(eaten for eaten, *_ in read["BERSERK"]) and read["BERSERK"][0][1] == 1,
+        "the Berserk holder rose once and ate its berry",
+    )
+    result.expect(
+        read["ROUND_END"] is True, f"Sitrus Berry eaten as the round ends: {read['ROUND_END']}"
+    )
+    plain, held, substitute, unnerve = read["WEAKENING"]
+    result.expect(
+        held == modified(plain, 2048) and substitute == unnerve == plain,
+        f"Chilan Berry: {plain} without it, {held} with it, {substitute} behind a Substitute, {unnerve} "
+        f"against Unnerve; expected {modified(plain, 2048)}, {plain} and {plain}",
+    )
+    plain, boosted = (2 * stat_damage(power, *ITEM_STATS) for power in (35, modified(35, ITEM_GEM)))
+    result.expect(
+        read["GEM"] == [[plain, plain, 0], [boosted, plain, 0]],
+        f"Normal Gem on Double Hit, then again next turn: {read['GEM']}; expected {plain} and {plain} "
+        f"without it, {boosted} and {plain} with it",
+    )
+    result.expect(
+        read["BALLOON"] == [0, True],
+        f"Air Balloon popped by a hit on its holder's Substitute: {read['BALLOON']}",
+    )
+    result.expect(
+        read["VEST_CHOICE"] == [True, False, True],
+        f"Assault Vest lets Me First, Growl and Tackle be chosen: {read['VEST_CHOICE']}; expected True, False, True",
+    )
+
+
+def check_items_used(result: CheckResult, read: dict[str, Any]) -> None:
+    for name, used, healed, fought, recovered in read["HEALS"]:
+        wanted = ITEM_FIELD_HEALS[name]
+        result.expect(
+            [used, healed, fought, recovered] == [True, wanted, True, wanted],
+            f"{name}: healed {healed} from the bag and {recovered} in battle, expected {wanted}",
+        )
+    for name, *state in read["STATUS_HEALS"]:
+        result.expect(
+            state == [True, 0, 1, True, 0, 0, 1],
+            f"{name}: used, status and HP from the bag, then used, status, confusion and HP in battle: "
+            f"{state}; expected [True, 0, 1, True, 0, 0, 1]",
+        )
+    result.expect(
+        read["HEROIC"] == [False, 1],
+        f"a Super Potion in Heroic mode: {read['HEROIC']}, expected refused",
+    )
+    for (name, used, stages, again), (_, raised, wanted) in zip(
+        read["STAGED"], ITEM_STAGED, strict=True
+    ):
+        result.expect(
+            used and stages == wanted and not again,
+            f"{name}: {raised} {stages:+d}, used again at the top {again}; expected {wanted:+d}, False",
+        )
+    result.expect(
+        read["DIREHIT"] == [True, 2, False],
+        f"Dire Hit: {read['DIREHIT']}, expected two stages and no second use",
+    )
+    result.expect(
+        read["GUARDSPEC"] == [True, 5, False],
+        f"Guard Spec.: {read['GUARDSPEC']}, expected five turns, once",
+    )
+    result.expect(
+        read["FLUTES"] == [True, True, True, True, -1, 0, False, False],
+        f"Red and Yellow Flute: {read['FLUTES']}, expected usable, infatuation and confusion gone, then refused",
+    )
+    for name, healed in read["TRAINER_HEALS"]:
+        wanted = ITEM_TRAINER_HEALS[name]
+        result.expect(healed == wanted, f"a trainer's {name} healed {healed}, expected {wanted}")
+    for name, stages in read["TRAINER_STAGED"]:
+        result.expect(stages == 2, f"a trainer's {name} raised {stages} stages, expected 2")
+
+
+def check_items(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, ITEMS_LINE))
+    result.expect(count == 1, f"{count} '{ITEMS_LINE}' log lines")
+    if eval_json(session, "!!$PokemonGlobal") is not True:
+        raise CheckError("no game is loaded")
+    source = (
+        (ABILITIES_PRELUDE + ITEMS_SOURCE)
+        .replace("{damage_cases}", flag_cases(case[:6] for case in ITEM_DAMAGE_CASES))
+        .replace("{attack}", str(ITEM_STATS[0]))
+        .replace("{defense}", str(ITEM_STATS[1]))
+        .replace("{speed_cases}", flag_cases(case[:2] for case in ITEM_SPEED_CASES))
+        .replace("{speed}", str(ITEM_SPEED))
+        .replace("{accuracies}", flag_cases(case[:2] for case in ITEM_ACCURACIES))
+        .replace("{flavored}", ruby_names(ITEM_FLAVORED))
+        .replace("{heals}", ruby_names(ITEM_FIELD_HEALS))
+        .replace("{status_heals}", ruby_names(ITEM_STATUS_HEALS))
+        .replace("{staged}", flag_cases(case[:2] for case in ITEM_STAGED))
+        .replace("{trainer_heals}", ruby_names(ITEM_TRAINER_HEALS))
+        .replace("{trainer_staged}", flag_cases(case[:2] for case in ITEM_STAGED if case[2] == 2))
+        .replace("{rough_cases}", flag_cases(case[:6] for case in ITEM_ROUGH_CASES))
+        .replace("{texts}", ruby_names(ITEM_TEXTS))
+    )
+    read = eval_json(session, source)
+    check_items_held(result, read)
+    check_items_berries(result, read)
+    check_items_used(result, read)
+    for (name, held, plain), case in zip(read["ROUGH"], ITEM_ROUGH_CASES, strict=True):
+        ratio = held / plain
+        result.expect(
+            abs(ratio - case[6]) <= ITEM_ROUGH_MARGIN * case[6],
+            f"the AI's estimate, {name}: {held} against {plain}, x{ratio:.2f}, expected x{case[6]}",
+        )
+    for name, text, shipped, kept, key in read["TEXTS"]:
+        wanted = ITEM_TEXTS[name]
+        result.expect(
+            kept and not key and (text == shipped if wanted is None else wanted in text),
+            f"{name}: pocket, price, uses and type as shipped {kept}, key item {key}, text '{text}'",
+        )
 
 
 NUZLOCKE_SOURCE = """
@@ -22476,6 +23276,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "advanced-dex": check_advanced_dex,
     "nests": check_nests,
     "abilities": check_abilities,
+    "items": check_items,
     "placed-stones": check_placed_stones,
     "nuzlocke": check_nuzlocke,
     "captures": check_captures,
