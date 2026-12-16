@@ -59,6 +59,9 @@ export const t = messages({
       party: "If your whole team dies but you have someone alive in the PC, the game opens the PC and you can't go on until you take one out.",
       body: "A dead Pokémon takes up its place in the team until you leave it in the PC.",
       admin: "Only an admin can revive one, to settle a case. The game does it the next time it connects and tells you.",
+      gifts: "An admin may also give you any item or any Pokémon. It reaches you the next time the game connects, and the game tells you. The Pokémon needs a nickname and joins your team or, if it doesn't fit, goes to the PC.",
+      giftsFree: (max: string) =>
+        `The limits on what comes up at random don't hold for what an admin gives: it may be a Pokémon above ${max} base stat total or above the level cap, a species you have already had, or an item that never comes up.`,
       nickname: "Every Pokémon needs a nickname, also when you rename it. A blank one or the species' own name is refused. Only the prison's Pokémon can go without.",
       set: "Battles are always in Set style: no free switch after a knockout.",
       wipe: "If every Pokémon you own is dead, you are not out. The game starts no more battles until the group decides what to do and an admin carries it out.",
@@ -79,7 +82,7 @@ export const t = messages({
     random: {
       all: "Wild, gift, starter and trainers' Pokémon are random, from a range of base stat total that rises with your badges. The exception is the trainers' Pokémon that hold a Mega Stone, which can be from any range.",
       current: "The range looks at the stats of the Pokémon as it appears, not at its last evolution.",
-      top: (max: string) => `Nothing above ${max} can be yours, and neither can a Pokémon whose last evolution goes above ${max}. It is the only part of the draw that looks at evolutions.`,
+      top: (max: string) => `The draw never gives you a Pokémon above ${max}, nor one whose last evolution goes above ${max}. It is the only time it looks at evolutions.`,
       fixed: "Each map's Pokémon are drawn the first time you meet one there, with the badges you have then. They don't change afterwards, even if you reload or come back with more badges.",
       trainers: "Each trainer's team is fixed too: if you lose and come back with the same badges, they carry the same Pokémon.",
       starters: "The three starters come from Pokémon Z's own list, from those that fit your first range.",
@@ -134,6 +137,7 @@ export const t = messages({
       rule: "Each gym has a level cap. On reaching it, a Pokémon gains no more experience and can't go up a level, even with a Rare Candy, until you win the badge.",
       leader: "Each cap is the highest level of that gym's leader.",
       after: (gyms: number) => `After gym ${gyms} there is no cap.`,
+      menu: (gyms: number) => `The game's menu shows your current cap, as «Nivel Máx.». After gym ${gyms} it shows 100.`,
       lost: "The experience that goes past the cap is lost: it isn't kept for after the badge. That holds for battles, catches and the Day Care.",
       candies: "Below the cap, the game never lets you use more Rare Candies than the levels you have left to the cap.",
       evolves: "At the cap, a Rare Candy evolves a Pokémon that can already evolve without a stone or any other item used on it, and its level doesn't go up. The candy is used up, even if you stop the evolution. On any other Pokémon at the cap it does nothing and isn't used up.",
@@ -147,7 +151,7 @@ export const t = messages({
     shinies: {
       base: (odds: string) => `A wild Pokémon, a gift or the starter is shiny 1 in ${odds} times.`,
       rise: (best: string) => `Each gym you beat without getting a shiny improves the odds, up to 1 in ${best}. When you get one, from anywhere, they go back to the start.`,
-      cap: (n: number) => `You can have at most ${n} shinies, dead ones included. From there on the game gives you no more.`,
+      cap: (n: number) => `You can have at most ${n} shinies, dead ones included. From there on the game gives you no more. Only an admin can still give you one, and it counts too.`,
       keep: "A shiny can always be caught, even on a used map, and it can't be released.",
       met: "A shiny you meet and don't catch doesn't count: it takes up no place, and your odds stay as they were.",
       trainers: "Trainers' Pokémon follow Pokémon Z's own odds, not these.",
@@ -378,6 +382,9 @@ export const t = messages({
       party: "Si muere todo tu equipo pero te queda alguno vivo en el PC, el juego abre el PC y no puedes seguir hasta que saques uno.",
       body: "Un Pokémon muerto ocupa su sitio en el equipo hasta que lo dejas en el PC.",
       admin: "Solo un admin puede revivir a uno, para resolver un caso. El juego lo hace la próxima vez que se conecte y te avisa.",
+      gifts: "Un admin también puede darte cualquier objeto o Pokémon. Te llega la próxima vez que el juego se conecte, y te avisa. El Pokémon necesita un mote y entra en tu equipo o, si no cabe, va al PC.",
+      giftsFree: (max: string) =>
+        `Los límites de lo que sale al azar no valen para lo que da un admin: puede ser un Pokémon de más de ${max} de estadísticas base o por encima del nivel máximo, una especie que ya hayas tenido o un objeto que no sale nunca.`,
       nickname: "Todo Pokémon necesita un mote, también cuando se lo cambias. No se acepta dejarlo en blanco ni repetir el nombre de la especie. Solo el de la prisión puede quedarse sin él.",
       set: "Los combates son siempre en modo Fijo: no puedes cambiar gratis tras debilitar a un rival.",
       wipe: "Si mueren todos tus Pokémon, no quedas eliminado. El juego no empieza más combates hasta que el grupo decida qué hacer y un admin lo aplique.",
@@ -398,7 +405,7 @@ export const t = messages({
     random: {
       all: "Los Pokémon salvajes, de regalo, iniciales y de los entrenadores son aleatorios, dentro de un rango de estadísticas base que sube con tus medallas. La excepción son los Pokémon con megapiedra de los entrenadores, que pueden ser de cualquier rango.",
       current: "El rango mira las estadísticas del Pokémon tal y como aparece, no las de su última evolución.",
-      top: (max: string) => `Nada por encima de ${max} puede ser tuyo, ni tampoco un Pokémon cuya última evolución pase de ${max}. Es lo único del sorteo que mira las evoluciones.`,
+      top: (max: string) => `El sorteo nunca te da un Pokémon por encima de ${max}, ni tampoco uno cuya última evolución pase de ${max}. Es la única vez que el sorteo mira las evoluciones.`,
       fixed: "Los Pokémon de cada mapa se sortean la primera vez que te sale uno allí, con las medallas que tengas entonces. Ya no cambian, aunque recargues o vuelvas con más medallas.",
       trainers: "El equipo de cada entrenador también queda fijado: si pierdes y vuelves con las mismas medallas, lleva los mismos Pokémon.",
       starters: "Los tres iniciales salen de la lista de Pokémon Z, entre los que entran en tu primer rango.",
@@ -453,6 +460,7 @@ export const t = messages({
       rule: "Cada gimnasio tiene un nivel máximo. Al llegar a él, un Pokémon no gana más experiencia ni sube de nivel, ni siquiera con un Caramelo Raro, hasta que consigas la medalla.",
       leader: "Cada límite es el nivel más alto del líder de ese gimnasio.",
       after: (gyms: number) => `Tras el gimnasio ${gyms} no hay límite.`,
+      menu: (gyms: number) => `El menú del juego te enseña tu límite actual, en «Nivel Máx.». Tras el gimnasio ${gyms} marca 100.`,
       lost: "La experiencia que pasa del límite se pierde: no se guarda para después de la medalla. Vale para los combates, las capturas y la Guardería.",
       candies: "Por debajo del límite, el juego nunca te deja usar más Caramelos Raros que los niveles que te faltan hasta el límite.",
       evolves: "En el límite, un Caramelo Raro hace evolucionar al Pokémon que ya pueda hacerlo sin usarle una piedra ni otro objeto, y su nivel no sube. El caramelo se gasta aunque canceles la evolución. A cualquier otro Pokémon en el límite no le hace efecto y no se gasta.",
@@ -466,7 +474,7 @@ export const t = messages({
     shinies: {
       base: (odds: string) => `Un Pokémon salvaje, de regalo o inicial es shiny 1 de cada ${odds} veces.`,
       rise: (best: string) => `Cada gimnasio que superas sin conseguir un shiny mejora la probabilidad, hasta 1 entre ${best}. Cuando consigues uno, venga de donde venga, vuelve al principio.`,
-      cap: (n: number) => `Puedes tener ${n} shinies como mucho, contando los muertos. A partir de ahí el juego no te da más.`,
+      cap: (n: number) => `Puedes tener ${n} shinies como mucho, contando los muertos. A partir de ahí el juego no te da más. Solo un admin puede darte otro, y también cuenta.`,
       keep: "Un shiny siempre se puede capturar, también en un mapa gastado, y no se puede soltar.",
       met: "Un shiny que ves y no capturas no cuenta: no ocupa ningún hueco y tu probabilidad sigue como estaba.",
       trainers: "Los Pokémon de los entrenadores siguen la probabilidad de Pokémon Z, no esta.",

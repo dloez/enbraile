@@ -316,7 +316,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
     <div className="flex flex-col gap-4">
       <RunByBadges settings={settings} />
       <Card id="nuzlocke">
-        <Points items={[t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.prison]} />
+        <Points items={[t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max), t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.prison]} />
       </Card>
       <Card
         id="captures"
@@ -395,7 +395,7 @@ export function Enforced({ settings, rewardItems }: { settings: SeriesSettings; 
           </>
         }
       >
-        <Points items={[t.levels.rule, t.levels.lost, t.levels.candies, t.levels.evolves, followsLeaders(settings.levelCaps) && t.levels.leader, t.levels.after(GYMS), t.levels.trainers, settings.learnableMoves === "cap" ? t.levels.moves : t.levels.anyMoves]} />
+        <Points items={[t.levels.rule, t.levels.lost, t.levels.candies, t.levels.evolves, followsLeaders(settings.levelCaps) && t.levels.leader, t.levels.after(GYMS), t.levels.menu(GYMS), t.levels.trainers, settings.learnableMoves === "cap" ? t.levels.moves : t.levels.anyMoves]} />
         <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-6">
           {BADGES.slice(0, GYMS).map((badges) => (
             <li key={badges} className="flex flex-col items-center rounded-lg bg-cell px-2 py-1.5">

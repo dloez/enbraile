@@ -22,29 +22,6 @@ The second half of the rulebook's coverage ([Discovery → Series Gates and the 
 **Needs the author:**
 - Does the branch `wq/cover-battles-2` go in as it stands? Its open sentence reads: "Magic Bounce also sends back Spikes, Toxic Spikes, Stealth Rock and Sticky Web, and moves such as Growl to both foes. It doesn't send back a move that Protect has already stopped, and in the middle of Fly it sends nothing back." It agrees with `bounce_held?` in `z_abilities.rb`, as the run's orchestrator read it.
 
-## Bring series 2's rulebook and rules page level with what landed on 2026-12-16
-
-Found by the gardener on 2026-12-16, reading that day's landings side by side. Each behaviour below is built and in Package Design or The pkmn Site; what players and readers are told of it lags:
-- **Gifts are on no card.** The rulebook says an admin may give any item or Pokémon ([Series 2 Rules → Nuzlocke](../../pkmn/series/2/reference/rules.md#nuzlocke)), but `pkmn/site/src/rules/text.ts` names only the revive (`nuzlocke.admin`), and its `shinies.cap` says that from the cap on "the game gives you no more", while a shiny gift is given past it.
-- **The pause menu's level cap is in neither.** "Nivel Máx.: N" is the cap in force since package v18 ([The Level Caps](../../pkmn/games/z/explanation/package-design.md#the-level-caps), step 6).
-- **The Player Rules send the player to the wrong place.** They put the submit option in "el menú Pokémon del juego" ("the game's Pokémon menu"), but it is a row of the pause menu, where "Pokémon" is another row that opens the party (`z_submit.rb`; `206_Menu_Mejorado.rb:1342`). The cup's own rule and the cards say "el menú del juego".
-- **The rulebook's "Mostly not yet seen in game" paragraph** says no rule it does not list is verified in the running game. It leaves out some Package Design records as seen on 2026-12-16, such as a duplicate caught using up the map, the Day Care giving no egg and an admin's gifts. It also calls the reward eggs since 2026-12-15 "not yet seen in game", as Package Design → Gym Rewards does, while [The Round's PC](../../pkmn/games/z/explanation/package-design.md#the-rounds-pc) tells of one taken from the menu and hatched.
-- **Two site docs show old shapes:** The pkmn Site → Games, "The sync", ends with each waiting action as `{ id, kind, personalId }`, a revive's alone, and [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md) prints a sync answer without its `rounds`.
-
-**Do:**
-- [ ] State the gifts on the rules page's cards in both languages, a shiny one past the cap included, and the pause menu's cap in `rules.md` and on the Level cap card.
-- [ ] Say "el menú del juego" ("the game's menu") for the submit option in `rules.es.md`, `rules.md` and Competition Format.
-- [ ] Correct the paragraph, Package Design → Gym Rewards and the two site docs from what Package Design and the code record, claiming no more than was seen.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; the rules page driven through `verify-site` in both languages; `grep -rn "menú Pokémon\|Pokémon menu" docs/pkmn/series/2` finds nothing; each rule the paragraph gains named in the report with the Package Design paragraph that saw it.
-- Human-run: the owner reads the changed Player Rules lines, and an admin loads the rulebook again where a series already holds it.
-- Reuse: the rulebook's own sentences; `CARD_IDS`.
-- Neighbors: the branch `wq/cover-battles-2`, which edits the same files; series 1's rulebook.
-- Forbidden: a rule changed; a behaviour called seen in game from a check that stood its screen in.
-
-**Touches:** `docs/pkmn/series/2/`, `pkmn/site/src/rules/`, `docs/pkmn/site/`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Write series 2's base exam questions
 
 The pregenerated base set for series 2, focused on teaching its most important rules ([Discovery → Series Gates and the Rulebook](discovery.md#series-gates-and-the-rulebook), "What is the exam?"), in Spanish and English, each linked to its rule section, entered so an admin can add more.

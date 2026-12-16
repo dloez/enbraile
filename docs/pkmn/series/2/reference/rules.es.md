@@ -20,7 +20,7 @@ Combates entre nosotros mientras avanza la historia.
 - **Somos 6 jugadores y hay 5 jornadas:** te enfrentas una vez a cada rival. Las jornadas se abren tras los gimnasios 4, 6, 8, 10 y 12.
 - **Los emparejamientos se anuncian los viernes.** Cada enfrentamiento se juega cuando os venga bien a los dos, sin fecha límite. Tampoco hay límite de gimnasios: puedes ir por delante en la historia.
 - **Es al mejor de tres, en dobles y con las hojas de equipo abiertas,** en el Showdown del grupo.
-- **Juegas la jornada con el PC que envías** desde la opción del menú Pokémon del juego, tras ganar el gimnasio de la jornada. Puedes volver a enviarlo hasta que bloquees tu equipo, ganes el siguiente gimnasio o entres por primera vez en El Arma Definitiva, lo que pase antes, y cuenta el último. Si no envías ninguno, juegas con el PC que tenías al ganar el gimnasio.
+- **Juegas la jornada con el PC que envías** desde la opción del menú del juego, tras ganar el gimnasio de la jornada. Puedes volver a enviarlo hasta que bloquees tu equipo, ganes el siguiente gimnasio o entres por primera vez en El Arma Definitiva, lo que pase antes, y cuenta el último. Si no envías ninguno, juegas con el PC que tenías al ganar el gimnasio.
 - **De los Pokémon vivos de ese PC eliges seis,** sabiendo ya quién es tu rival. Esos seis no cambian durante el enfrentamiento, y en cada partida llevas cuatro.
 - **Prepara tu PC antes de enviarlo:** abre el huevo del gimnasio y, sobre todo, evoluciona a tus Pokémon, porque juegan la jornada tal y como los envíes. Lo que captures antes de enviarlo también cuenta, y el que muera antes no puede jugar.
 - **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco hagáis partidas de prueba.
@@ -34,7 +34,7 @@ Es el final de Pokémon Z. En estas reglas, El Arma Definitiva son sus 8 combate
 - **Puedes intentarla las veces que quieras,** y cuenta tu mejor intento. Si pierdes en los cinco primeros combates, vuelves al primero. Si pierdes en los tres últimos, repites solo esos tres. Entre los dos bloques puedes salir, capturar y entrenar.
 - **Quien muere allí sigue muerto** para todos los intentos siguientes. Para la copa, los que murieron en sus 8 combates vuelven. El que muere fuera de ellos, entrenando entre intentos, también resta puntos y sigue muerto para la copa.
 - **Tras los créditos se acaba la partida, pero tu PC aún no está listo.** Abre los huevos que te dio El Arma Definitiva y prepara los Pokémon que tienes, sobre todo las evoluciones: la copa se juega con ellos tal y como los envíes. No consigas ninguno nuevo: el juego ya no te deja capturar.
-- **Cuando tengas el PC listo, envíalo tú** desde la misma opción del menú Pokémon del juego, cuando quieras tras los créditos. El juego revive a los que murieron en los 8 combates de El Arma Definitiva, guarda y envía esa partida. Puedes volver a enviarlo hasta que empiece la copa, y cuenta el último.
+- **Cuando tengas el PC listo, envíalo tú** desde la misma opción del menú del juego, cuando quieras tras los créditos. El juego revive a los que murieron en los 8 combates de El Arma Definitiva, guarda y envía esa partida. Puedes volver a enviarlo hasta que empiece la copa, y cuenta el último.
 
 ## La copa
 
