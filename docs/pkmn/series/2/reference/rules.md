@@ -123,7 +123,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 
 ## Strong Pokémon
 
-- **Nothing above 600 base stat total in any team,** in the story or in battles among the players. 600 itself is allowed.
+- **Nothing above 600 base stat total in any team,** in the story or in battles among the players. 600 itself is allowed. One that an admin gives stays in the PC. _Neither the package nor the site holds a given one to it yet: today it can join a team._
 - **At most 2 Pokémon of 570 to 600 base stat total, both included, in any team (package),** in the story's party and in every team for battles among the players. Owning more is allowed.
 - **A Pokémon counts by its current form.** One that evolves to 570 or more starts counting. A Mega Evolution never counts: its base form does.
 - **A third in the story's party goes to the PC (package).** A Pokémon of 570 to 600 that the player catches, is given or hatches while the party already holds 2 is sent to the PC, and so is a party Pokémon whose evolution makes it the third: it evolves, then goes. Inside the PC the party can be arranged freely; the PC cannot be left while the party holds a third.
