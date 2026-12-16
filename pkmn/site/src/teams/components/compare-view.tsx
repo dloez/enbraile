@@ -33,7 +33,7 @@ const t = messages({
     loading: "Loading…",
     empty: (names: string) => `No Pokémon to compare in ${names}`,
     pickTwo: "Pick at least two teams with Pokémon",
-    barred: (names: string) => `Left out of Head to head and Matchups, which the series' rules keep off a rival's team or PC: ${names}`,
+    barred: (names: string) => `No Head to head or Matchups for ${names}: their series' rules allow no damage calculator`,
     scoreboard: "Scoreboard",
     teams: "Teams",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
@@ -71,7 +71,7 @@ const t = messages({
     loading: "Cargando…",
     empty: (names: string) => `No hay Pokémon que comparar en ${names}`,
     pickTwo: "Elige al menos dos equipos con Pokémon",
-    barred: (names: string) => `Fuera de Cara a cara y Enfrentamientos, que las reglas de la serie no dejan usar contra el equipo o el PC de un rival: ${names}`,
+    barred: (names: string) => `Sin Cara a cara ni Enfrentamientos para ${names}: las reglas de su serie no permiten calculadoras de daño`,
     scoreboard: "Marcador",
     teams: "Equipos",
     stats: (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) =>
@@ -214,18 +214,16 @@ function Comparison({ ids, wide }: { ids: readonly string[]; wide: boolean }) {
               {t.empty(result.empty.join(", "))}
             </p>
           )}
-          {result.teams.length >= MIN_COMPARED && result.barred.length > 0 && (
-            <p className="m-0 text-sm font-bold text-warning">
-              {t.barred(result.barred.join(", "))}
-            </p>
-          )}
           {result.teams.length < MIN_COMPARED ? (
             <p className="m-auto font-heading text-2xl text-muted-foreground">{t.pickTwo}</p>
           ) : wide ? (
             <>
               <div className="flex min-h-full items-start gap-6">
                 <WideScoreboard teams={result.teams} rows={result.rows} />
-                {result.open.length > 0 && <HeadToHead teams={result.open} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />}
+                <div className="flex w-115 flex-none flex-col gap-4">
+                  <BarredNote names={result.barred} />
+                  {result.open.length > 0 && <HeadToHead teams={result.open} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />}
+                </div>
               </div>
               {result.open.length >= MIN_COMPARED && <Matchups teams={result.open} gen={result.filters.gen} wide calc={calc} onCalc={setCalc} />}
             </>
@@ -233,6 +231,7 @@ function Comparison({ ids, wide }: { ids: readonly string[]; wide: boolean }) {
             <>
               <TeamHeads teams={result.teams} />
               <PhoneScoreboard teams={result.teams} rows={result.rows} />
+              <BarredNote names={result.barred} />
               {result.open.length > 0 && <HeadToHead teams={result.open} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />}
               {result.open.length >= MIN_COMPARED && <Matchups teams={result.open} gen={result.filters.gen} wide={false} calc={calc} onCalc={setCalc} />}
             </>
@@ -241,6 +240,11 @@ function Comparison({ ids, wide }: { ids: readonly string[]; wide: boolean }) {
       )}
     </>
   );
+}
+
+function BarredNote({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return <p className="m-0 rounded-[18px] border-3 bg-card px-4.5 py-4 text-sm font-bold text-warning">{t.barred(names.join(", "))}</p>;
 }
 
 function OwnerMark({ owner, className }: { owner: Compared["owner"]; className?: string }) {
@@ -419,7 +423,7 @@ function HeadToHead({ teams, gen, wide, calc, onCalc }: { teams: readonly Compar
   return (
     <section
       aria-labelledby="compare-calc"
-      className={cn("flex flex-col gap-3 rounded-[18px] border-3 bg-card", wide ? "w-115 flex-none self-start px-4.5 py-4" : "p-3.5")}
+      className={cn("flex flex-col gap-3 rounded-[18px] border-3 bg-card", wide ? "px-4.5 py-4" : "p-3.5")}
     >
       <h2 id="compare-calc" className={cn("m-0 font-heading leading-none font-normal", wide ? "text-[1.875rem]" : "text-[1.625rem]")}>
         {t.headToHead}
