@@ -53,7 +53,7 @@ function Example({ children, figure: drawing }: { children: ReactNode; figure?: 
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-ink px-4 py-3.5">
       <p className="m-0 max-w-[75ch] text-base leading-relaxed text-subtle">
-        <strong className="mr-2 font-heading text-xl font-normal text-yellow">{t.example}</strong>
+        <strong className="mr-1 font-heading text-xl font-normal text-yellow">{t.example}</strong>{" "}
         {children}
       </p>
       {drawing}

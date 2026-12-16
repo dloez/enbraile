@@ -14,10 +14,10 @@ function size(bytes: number): string {
   return `${Math.round(bytes / 1_000_000).toLocaleString(locale)} MB`;
 }
 
-function Box({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+function Box({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col gap-3 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5", className)}>
-      <h3 className="m-0 font-heading text-3xl font-normal text-primary">{title}</h3>
+    <section id={`game-${id}`} aria-labelledby={`game-${id}-title`} className={cn("flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5", className)}>
+      <h3 id={`game-${id}-title`} className="m-0 font-heading text-3xl font-normal text-primary">{title}</h3>
       {children}
     </section>
   );
@@ -44,7 +44,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {game && (
-        <Box title={g.base}>
+        <Box id="base" title={g.base}>
           <Facts
             rows={[
               [g.base, version && !game.name.includes(version) ? `${game.name} ${version}` : game.name],
@@ -56,7 +56,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
           />
         </Box>
       )}
-      <Box title={g.battles}>
+      <Box id="battles" title={g.battles}>
         <Facts
           rows={[
             [g.where, g.whereValue],
@@ -70,7 +70,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
         />
       </Box>
       {game && zBuild(game.build) && (
-        <Box title={g.changes} className="lg:col-span-2">
+        <Box id="changes" title={g.changes} className="lg:col-span-2">
           <ul className="m-0 flex max-w-[75ch] list-disc flex-col gap-1.5 pl-5 text-base leading-relaxed marker:text-muted-foreground sm:text-lg">
             {g.z.map((line) => (
               <li key={line}>{line}</li>
@@ -79,7 +79,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
         </Box>
       )}
       {page.milestones.length > 0 && (
-        <Box title={g.milestones} className="lg:col-span-2">
+        <Box id="milestones" title={g.milestones} className="lg:col-span-2">
           {page.milestones.some((m) => m.mark === "round") && <p className="m-0 text-muted-foreground">{g.milestonesNote}</p>}
           <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
             {page.milestones.filter((m) => m.roundGymId === null).map((m) => {

@@ -647,6 +647,10 @@
   94% { filter: grayscale(1) brightness(0.6); opacity: 0.55; }
   100% { filter: none; opacity: 1; }
 }
+::highlight(rules-search) {
+  background-color: var(--yellow);
+  color: var(--ink);
+}
 @media (prefers-reduced-motion: no-preference) {
   .feed-hop:hover,
   .feed-story:hover .feed-face {

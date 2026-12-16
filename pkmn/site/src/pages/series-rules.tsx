@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { SeriesRulesFrame } from "@/components/page-frames";
 import { readPage } from "@/components/page";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CARD_IDS, Enforced } from "@/rules/enforced";
 import { GameInfo } from "@/rules/game-info";
+import { RulesSearch } from "@/rules/search";
 import { t } from "@/rules/text";
 import { lang, messages } from "../../shared/i18n";
 import { type SeriesRulesPage as Page, seriesRulesPage } from "../../shared/series-rules";
@@ -22,6 +23,7 @@ export function SeriesRulesPage() {
   const { number } = useParams({ from: "/series/$number/rules" });
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setPage(null);
@@ -49,7 +51,8 @@ export function SeriesRulesPage() {
   return (
     <>
       <Header page={page} rulesTitle={rules.trim() === "" ? null : rulesTitle} />
-      <main className="flex flex-col gap-6 pt-5 pb-6 sm:gap-8 sm:pt-6">
+      <main ref={main} className="flex flex-col gap-6 pt-5 pb-6 sm:gap-8 sm:pt-6">
+        <RulesSearch within={main} />
         {page.settings && (
           <section id="enforced" aria-labelledby="enforced-title" className={cn(readPage, "flex-none scroll-mt-4 gap-3 sm:gap-3.5")}>
             <div className="flex flex-wrap items-baseline gap-x-3">

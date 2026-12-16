@@ -147,10 +147,12 @@ export function Rules({ rules, title, note, id }: { rules: string; title: string
         )}
         <div className="min-w-0 flex-1 rounded-2xl border-3 bg-card px-4.5 pt-4.5 pb-1 text-base leading-relaxed sm:px-8 sm:py-6.5 sm:text-lg">
           {entries.length > 0 && (
-            <details className="mb-4 rounded-xl border-3 bg-box lg:hidden">
-              <summary className="min-h-11 cursor-pointer list-inside px-3.5 py-2 font-heading text-[1.375rem] text-subtle">{t.contents}</summary>
-              <Index entries={entries} active={null} className="px-1.5 pb-2" />
-            </details>
+            <nav aria-label={t.rulesContents} className="mb-4 lg:hidden">
+              <details className="rounded-xl border-3 bg-box">
+                <summary className="min-h-11 cursor-pointer list-inside px-3.5 py-2 font-heading text-[1.375rem] text-subtle">{t.contents}</summary>
+                <Index entries={entries} active={null} className="px-1.5 pb-2" />
+              </details>
+            </nav>
           )}
           <div>
             <Markdown remarkPlugins={[remarkGfm, markHeadings]} skipHtml components={RULES}>
