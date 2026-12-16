@@ -1004,5 +1004,4 @@ The package logs `update off, no z_player.json`, or `update STEP fetch N by CLIE
 
 ## Open
 
-- See [pkmn/games/z: does a rematch after a new badge keep the trainer's earlier team?](../../../../work-in-progress/backlog.md#pkmngamesz-does-a-rematch-after-a-new-badge-keep-the-trainers-earlier-team).
 - See [pkmn/games/z: should maps that share a name share one capture?](../../../../work-in-progress/backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture).

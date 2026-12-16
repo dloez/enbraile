@@ -147,7 +147,7 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 **After:** Write series 2's base exam questions; Keep a Pokémon above 600 that an admin gives out of every team; Hold the cup until every player has submitted their PC, and post each submit in the feed; Show in the feed a game closed in a battle, or after it and before its autosave; Run the game's checks on several copies at once
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready?
-- Two open questions in the backlog would change the package the run plays, and the rulebook: [does a rematch after a new badge keep the trainer's earlier team](../backlog.md#pkmngamesz-does-a-rematch-after-a-new-badge-keep-the-trainers-earlier-team), where the package draws a new one, which the rulebook now states as it is, marked open, and [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Are they answered before the run, or does it play the package as built?
+- An open question in the backlog would change the package the run plays, and the rulebook: [should maps that share a name share one capture](../backlog.md#pkmngamesz-should-maps-that-share-a-name-share-one-capture). Is it answered before the run, or does it play the package as built?
 
 ## Show the series' settings in the game, in an "En Braile" section
 
