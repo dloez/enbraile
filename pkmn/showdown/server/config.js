@@ -517,6 +517,7 @@ function answerAdmin(request, response) {
 exports.startuphook = () => {
 	Rooms.global.lastBattle = Math.max(Rooms.global.lastBattle, Math.floor(Date.now() / 1000));
 	http.createServer(answerAdmin).listen(adminPort(), ADMIN_HOST);
+	if (!Config.usesqlite) clearTimeout(Chat.PrivateMessages.clearInterval);
 	try {
 		if (pruneFormats().length) {
 			Rooms.global.formatList = '';
