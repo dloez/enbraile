@@ -633,13 +633,13 @@
   100% { opacity: 1; }
 }
 @keyframes feed-faint {
-  0% { filter: none; opacity: 1; transform: none; }
-  12% { filter: brightness(3); opacity: 1; transform: none; }
-  16% { filter: none; opacity: 1; transform: translateX(-3px); }
-  20% { filter: brightness(3); transform: translateX(3px); }
-  24% { filter: grayscale(1) brightness(0.7); opacity: 0.4; transform: translateY(8px); }
-  94% { filter: grayscale(1) brightness(0.7); opacity: 0.4; transform: translateY(8px); }
-  100% { filter: none; opacity: 1; transform: none; }
+  0% { filter: none; opacity: 1; }
+  12% { filter: brightness(3); opacity: 1; }
+  16% { filter: none; opacity: 1; }
+  20% { filter: brightness(3); }
+  24% { filter: grayscale(1) brightness(0.7); opacity: 0.4; }
+  94% { filter: grayscale(1) brightness(0.7); opacity: 0.4; }
+  100% { filter: none; opacity: 1; }
 }
 @keyframes feed-ballfaint {
   0% { filter: none; opacity: 1; }
@@ -652,7 +652,6 @@
   color: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .feed-hop:hover,
   .feed-story:hover .feed-face {
     animation: feed-hopx 0.25s steps(2) infinite alternate !important;
   }

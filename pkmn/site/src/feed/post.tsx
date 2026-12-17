@@ -10,7 +10,8 @@ import { actionOf, REACTIONS, type BattleEnding, type CaptureData, type FeedKind
 import { messages } from "../../shared/i18n";
 import { type GameItem, gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { BadgeArt, Backdrop, GIFT, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
-import { itemOf, megaOf, speciesOf, sprite } from "./dex";
+import { itemOf, megaOf, speciesOf } from "./dex";
+import { MonImage } from "./mon";
 
 function ordinalEn(n: number): string {
   const tens = n % 100;
@@ -280,12 +281,12 @@ function BoxText({ className, children }: { className?: string; children: ReactN
   return <span className={cn("font-heading text-2xl leading-[0.95] whitespace-nowrap text-white", className)}>{children}</span>;
 }
 
-function Lifted({ src, alt, className, imgClass, children }: { src: string; alt: string; className?: string; imgClass?: string; children?: ReactNode }) {
+function Lifted({ species, shiny, paused, alt, imgClass, children }: { species: string; shiny?: boolean; paused?: boolean; alt: string; imgClass?: string; children?: ReactNode }) {
   return (
-    <span className={cn("feed-hop relative size-37.5 sm:size-47.5", className)}>
+    <span className="relative size-37.5 sm:size-47.5">
       {children}
       <span aria-hidden="true" className="absolute inset-x-[14%] bottom-[6%] h-[12%] rounded-[50%] bg-edge" />
-      <img src={src} alt={alt} className={cn("relative block size-full object-contain [image-rendering:pixelated]", imgClass)} />
+      <MonImage species={species} shiny={shiny} paused={paused} alt={alt} className={cn("relative block size-full origin-bottom", imgClass)} />
     </span>
   );
 }
@@ -303,7 +304,7 @@ function Banner({ post }: { post: FeedPost }) {
   let sparks: string | undefined;
   if (event.kind === "capture") {
     const d = event.data;
-    visual = <Lifted src={sprite(d.species)} alt={d.species} />;
+    visual = <Lifted species={d.species} alt={d.species} />;
     kicker = post.also.length ? t.newCatches(post.also.length + 1) : t.newCatch;
     title = d.nickname;
     sub = d.species;
@@ -325,7 +326,7 @@ function Banner({ post }: { post: FeedPost }) {
     );
   } else if (event.kind === "death") {
     const d = event.data;
-    visual = <Lifted src={sprite(d.species)} alt={d.species} className="animate-[feed-bob_1.2s_steps(2)_infinite_alternate]" imgClass="opacity-55 grayscale brightness-125" />;
+    visual = <Lifted species={d.species} paused alt={d.species} imgClass="opacity-55 grayscale brightness-125" />;
     kicker = post.correction ? t.notCountedKick : t.inMemory;
     title = d.nickname;
     sub = `${d.species} · ${t.lv(d.level)}`;
@@ -357,7 +358,7 @@ function Banner({ post }: { post: FeedPost }) {
   } else if (event.kind === "shiny") {
     const d = event.data;
     visual = (
-      <Lifted src={sprite(d.species, true)} alt={t.shinyAlt(d.species)}>
+      <Lifted species={d.species} shiny alt={t.shinyAlt(d.species)}>
         <Halo />
       </Lifted>
     );
@@ -395,7 +396,7 @@ function Banner({ post }: { post: FeedPost }) {
           <Box label={t.team}>
             <span className="flex gap-0.5">
               {d.team.map((species, i) => (
-                <img key={i} src={sprite(species)} alt={species} className="block size-9 object-contain [image-rendering:pixelated] sm:size-11" />
+                <MonImage key={i} species={species} alt={species} className="block size-9 sm:size-11" />
               ))}
             </span>
           </Box>
@@ -406,17 +407,14 @@ function Banner({ post }: { post: FeedPost }) {
     const d = event.data;
     const stone = itemOf(d.stone);
     const icon = stone.exists ? Icons.getItem(stone.name) : null;
-    const unevolved = sprite(d.species);
     visual = (
       <span className="relative grid size-45 place-items-center sm:size-55">
         {d.owned && <MegaGlow className="absolute inset-0 size-full animate-feed-glow" />}
-        <img
-          src={sprite(megaOf(d.stone, d.species))}
+        <MonImage
+          species={megaOf(d.stone, d.species)}
+          fallback={d.species}
           alt={t.mega(d.species)}
-          onError={({ currentTarget }) => {
-            if (currentTarget.src !== unevolved) currentTarget.src = unevolved;
-          }}
-          className={cn("relative block size-30 object-contain [image-rendering:pixelated] sm:size-37.5", d.owned ? "[filter:drop-shadow(2px_0_0_var(--feed-mega-edge))_drop-shadow(-2px_0_0_var(--feed-mega-edge))_drop-shadow(0_2px_0_var(--feed-mega-edge))_drop-shadow(0_-2px_0_var(--feed-mega-edge))]" : "grayscale brightness-[0.55]")}
+          className={cn("relative block size-30 sm:size-37.5", d.owned ? "[filter:drop-shadow(2px_0_0_var(--feed-mega-edge))_drop-shadow(-2px_0_0_var(--feed-mega-edge))_drop-shadow(0_2px_0_var(--feed-mega-edge))_drop-shadow(0_-2px_0_var(--feed-mega-edge))]" : "grayscale brightness-[0.55]")}
         />
         {icon && (
           <span role="img" aria-label={itemName(d.stone)} className="absolute top-0 left-0 z-2 grid size-14 animate-[feed-bob_0.7s_steps(2)_infinite_alternate] place-items-center sm:size-16">
@@ -444,7 +442,7 @@ function Banner({ post }: { post: FeedPost }) {
     visual = (
       <span className="grid grid-cols-3 gap-1">
         {d.party.map((species, i) => (
-          <img key={i} src={sprite(species)} alt={t.fainted(species)} className="block size-14 object-contain opacity-55 grayscale brightness-125 [image-rendering:pixelated] sm:size-17" />
+          <MonImage key={i} species={species} paused alt={t.fainted(species)} className="block size-14 opacity-55 grayscale brightness-125 sm:size-17" />
         ))}
       </span>
     );
@@ -462,7 +460,7 @@ function Banner({ post }: { post: FeedPost }) {
     );
   } else if (event.kind === "revive") {
     const d = event.data;
-    visual = <Lifted src={sprite(d.species)} alt={d.species} />;
+    visual = <Lifted species={d.species} alt={d.species} />;
     kicker = t.reviveKick;
     title = d.nickname;
     sub = `${d.species} · ${t.lv(d.level)}`;
@@ -496,7 +494,7 @@ function Banner({ post }: { post: FeedPost }) {
   } else if (event.kind === "giftPokemon") {
     const d = event.data;
     visual = (
-      <Lifted src={sprite(d.species, d.shiny)} alt={d.shiny ? t.shinyAlt(d.species) : d.species}>
+      <Lifted species={d.species} shiny={d.shiny} alt={d.shiny ? t.shinyAlt(d.species) : d.species}>
         {d.shiny && <Halo />}
       </Lifted>
     );
@@ -575,11 +573,12 @@ function Banner({ post }: { post: FeedPost }) {
       <span className="flex flex-col items-center gap-2.5">
         <span className="grid grid-cols-3 gap-1">
           {d.party.map((species, i) => (
-            <img
+            <MonImage
               key={i}
-              src={sprite(species)}
+              species={species}
+              paused
               alt={t.fainted(species)}
-              className="block size-14 object-contain [image-rendering:pixelated] sm:size-17"
+              className="block size-14 sm:size-17"
               style={{ animation: `feed-faint 6s steps(1) ${i * 0.45}s infinite` }}
             />
           ))}
@@ -644,7 +643,7 @@ function AlsoCaught({ also }: { also: CaptureData[] }) {
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {shown.map((mon, i) => (
           <li key={i} className="flex min-h-12 items-center gap-2.5 px-1">
-            <img src={sprite(mon.species)} alt={mon.species} className="feed-hop block size-12 flex-none object-contain [image-rendering:pixelated]" />
+            <MonImage species={mon.species} alt={mon.species} className="block size-12 flex-none" />
             <span className="flex min-w-0 flex-1 flex-col leading-[1.15]">
               <span className="truncate font-heading text-2xl text-white">{mon.nickname}</span>
               <span className="truncate text-[0.8125rem] font-bold text-muted-foreground">

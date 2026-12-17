@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { FEED_POLL_MS, feedReply, type FeedPost, type FeedReply, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { BALL, EmptyMark, GraveIcon, Pixel, StarIcon } from "./art";
-import { sprite } from "./dex";
+import { MonImage } from "./mon";
 import { Post } from "./post";
 
 const t = messages({
@@ -171,7 +171,7 @@ function Highlights({ reply, name }: { reply: FeedReply; name: string | null }) 
           <div className="flex gap-1.5">
             {reply.shinies.map((s, i) => (
               <span key={i} title={t.shinyOf(s.species, s.player.name)} className="relative grid flex-1 place-items-center rounded-[10px] bg-box pt-1">
-                <img src={sprite(s.species, true)} alt={t.shinyOf(s.species, s.player.name)} className="block size-12 object-contain [image-rendering:pixelated]" />
+                <MonImage species={s.species} shiny alt={t.shinyOf(s.species, s.player.name)} className="block size-12" />
                 <span className="absolute right-0.75 bottom-0.75">
                   <PlayerBadge name={s.player.name} colour={playerColour(s.player.name)} size="cell" />
                 </span>
