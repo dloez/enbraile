@@ -8,7 +8,7 @@ from z.bridge.protocol import PROTOCOL_VERSION, Handshake, Reply, Role
 
 HOST = "127.0.0.1"
 CONNECT_RETRY_SECONDS = 0.5
-REPLY_TIMEOUT_SECONDS = 30.0
+REPLY_TIMEOUT_SECONDS = 120.0
 
 
 class BridgeError(Exception):

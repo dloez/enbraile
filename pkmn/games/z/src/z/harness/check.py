@@ -15497,6 +15497,101 @@ def check_nuzlocke_deaths(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+CHALLENGE_START_SOURCE = """
+make = lambda do
+  pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
+  pokemon.makeNotShiny
+  pokemon
+end
+world = $PokemonGlobal
+held = [world.z_captures_started, world.z_challenge_due, world.z_deaths, world.z_prison, world.z_credits, world.z_submitted, world.z_wiped_out]
+own = $Trainer.party
+due = ZAutosave.due.dup
+sent = []
+said = []
+sync = class << ZSync; self; end
+kernel = class << Kernel; self; end
+sync.send(:alias_method, :z_check_challenge_event, :event)
+sync.send(:define_method, :event) { |kind, data| sent.push(kind) }
+kernel.send(:alias_method, :z_check_challenge_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+begin
+  world.z_prison = false
+  world.z_credits = false
+  world.z_submitted = false
+  world.z_wiped_out = false
+  rows = [[false, "CRISANTO1"], [true, "CRISANTO1"], [true, "ALCA1"], [true, "CINTIA"]].map do |started, type|
+    world.z_prison = type == "CINTIA"
+    world.z_captures_started = started
+    world.z_deaths = 0
+    fallen = make.call
+    $Trainer.party = [fallen]
+    trainer = PokeBattle_Trainer.new("A", 1)
+    trainer.z_sync_trainer = [type, "A", 0]
+    battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [fallen], [make.call], $Trainer, trainer)
+    sent.clear
+    ZSync.battling(battle) { fallen.hp = 0 }
+    ZSync.battled(battle, ZAutosave::LOST)
+    kinds = sent.dup
+    ZNuzlocke.after_wipe unless started
+    quiet = said.empty? && !ZNuzlocke.wiped_out?
+    type == "ALCA1" ? ZNuzlocke.heal_uncounted(battle) : fallen.heal
+    [type, started, world.z_deaths, fallen.hp > 0, kinds, quiet]
+  end
+  $Trainer.party = own
+  world.z_prison = false
+  said.clear
+  world.z_captures_started = false
+  world.z_challenge_due = false
+  ZCaptures.tell_start
+  before = said.size
+  ZCaptures.stored(getConst(PBItems, :POTION))
+  ZCaptures.stored(getConst(PBItems, :POKEBALL))
+  3.times { ZCaptures.tell_start }
+  ZCaptures.stored(getConst(PBItems, :GREATBALL))
+  ZCaptures.tell_start
+  [rows, before, said]
+ensure
+  sync.send(:alias_method, :event, :z_check_challenge_event)
+  sync.send(:remove_method, :z_check_challenge_event)
+  kernel.send(:alias_method, :pbMessage, :z_check_challenge_message)
+  kernel.send(:remove_method, :z_check_challenge_message)
+  $Trainer.party = own
+  ZAutosave.due.replace(due)
+  world.z_captures_started, world.z_challenge_due, world.z_deaths, world.z_prison, world.z_credits, world.z_submitted, world.z_wiped_out = held
+end
+"""
+CHALLENGE_STARTED = (
+    "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en"
+    " cada lugar solo cuenta el primer encuentro. ¡Buena suerte!"
+)
+
+
+def check_challenge_start(session: Session, result: CheckResult) -> None:
+    rows, before, said = eval_json(session, CHALLENGE_START_SOURCE)
+    first, counted, unwinnable, jailed = rows
+    result.expect(
+        first == ["CRISANTO1", False, 0, True, [], True],
+        f"a fight lost before the first Poké Ball: no death, no blackout, healed, no wipe {first}",
+    )
+    result.expect(
+        counted[:5] == ["CRISANTO1", True, 1, False, ["death", "blackout"]],
+        f"the same fight lost after it: a death and a blackout {counted}",
+    )
+    result.expect(
+        unwinnable[:5] == ["ALCA1", True, 0, True, []],
+        f"Alca's fight in Petrocueva lost: no death, no blackout, healed {unwinnable}",
+    )
+    result.expect(
+        jailed[:5] == ["CINTIA", True, 0, True, []],
+        f"a fight lost in the prison: no death, no blackout, healed {jailed}",
+    )
+    result.expect(
+        before == 0 and said == [CHALLENGE_STARTED],
+        f"the start told once, on the idle map after the first Poké Ball: {before}, {said}",
+    )
+
+
 def check_nuzlocke_prison(result: CheckResult, read: dict[str, Any]) -> None:
     rows = read["changer"]
     if rows is None:
@@ -15949,6 +16044,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     lines = log_lines(session, "package death ")[logged:]
     named = [m.group(2) for line in lines if (m := NUZLOCKE_DEATH_LINE.search(line))]
     result.expect(named == ["PIKACHU", "CHARMANDER"], f"'package death' log lines name {named}")
+    check_challenge_start(session, result)
 
 
 CAPTURES_CALLS_SOURCE = """
@@ -15987,6 +16083,7 @@ owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 balls_switch = $game_switches[215]
 started_before = $PokemonGlobal.z_captures_started
+start_due_before = $PokemonGlobal.z_challenge_due
 ended_before = $PokemonGlobal.z_credits
 submitted_before = $PokemonGlobal.z_submitted
 party_before = $Trainer.party
@@ -16254,6 +16351,7 @@ ensure
   $Trainer.seen = seen_before
   $game_switches[215] = balls_switch
   $PokemonGlobal.z_captures_started = started_before
+  $PokemonGlobal.z_challenge_due = start_due_before
   $PokemonGlobal.z_credits = ended_before
   $PokemonGlobal.z_submitted = submitted_before
   $Trainer.party = party_before
@@ -19200,8 +19298,14 @@ begin
       id = getConst(PBSpecies, name)
       [trade.call(id, 0), trade.call(id, 0), trade.call(id, 1)]
     end
-    [$Trainer.numbadges, ZDraw.window($Trainer.numbadges), made]
+    [$Trainer.numbadges, ZTrades.pick, made]
   end
+  totals = (0...300).map do |count|
+    world.z_trades = { ZTrades.place => count }
+    pick = ZTrades.pick
+    ZDraw.draws.find { |entry| entry[0] == pick[0] && entry[1] == pick[1] }[2]
+  end
+  window = ZDraw.window($Trainer.numbadges)
   $Trainer.party.replace([make.call(other, "D")])
   $z_check_said.clear
   TradeExpert.new(0.1)
@@ -19211,7 +19315,7 @@ begin
     $z_check_said.clear
     [ZTrades.takes_first?(name), $z_check_said.size]
   end
-  [rows, fallen, first, ZDraw.catch_max]
+  [rows, fallen, first, ZDraw.catch_max, totals, window]
 ensure
   $Trainer.party.replace(party)
   $Trainer.owned.replace(owned)
@@ -19252,11 +19356,11 @@ def check_trades(session: Session, result: CheckResult) -> None:
     )
     names = ", ".join(f":{name}" for name in TRADE_GIVEN)
     cases = ", ".join(f'["{states}", :{name}]' for _, states, name, _, _ in TRADE_FIRST_CASES)
-    rows, fallen, first, most = eval_json(
+    rows, fallen, first, most, totals, window = eval_json(
         session, TRADES_SOURCE.replace("{names}", f"[{names}]").replace("{cases}", f"[{cases}]")
     )
     others = []
-    for badges, (low, top), made in rows:
+    for badges, _, made in rows:
         done = [trade for trades in made for trade in trades if trade[0]]
         result.expect(
             len(done) == 3 * len(TRADE_GIVEN) and all(trade[2] for trade in done),
@@ -19264,10 +19368,10 @@ def check_trades(session: Session, result: CheckResult) -> None:
         )
         result.expect(
             all(
-                trade[0][2] is not None and low <= trade[0][2] <= top and trade[0][3] <= most
+                trade[0][2] is not None and trade[0][2] <= most and trade[0][3] <= most
                 for trade in done
             ),
-            f"each official, catchable and from the window {low}-{top}: "
+            f"each official and catchable, {most} at most: "
             f"{sorted({trade[0][2] for trade in done})}",
         )
         result.expect(
@@ -19289,6 +19393,16 @@ def check_trades(session: Session, result: CheckResult) -> None:
             "neither the fallen Pokémon nor the egg of the party can be chosen",
         )
     result.expect(any(others), "a later trade at the same place offers another")
+    result.expect(
+        len({tuple(pick) for _, pick, _ in rows}) == 1,
+        f"the same trade offers the same Pokémon at any number of badges: {[row[1] for row in rows]}",
+    )
+    low, top = window
+    result.expect(
+        min(totals) < low and max(totals) <= most,
+        f"{len(totals)} trades drawn at 12 badges, from {min(totals)} to {max(totals)}, past the"
+        f" window {low}-{top}",
+    )
     result.expect(
         fallen[0] == [False] and fallen[2] == 1, f"a party all fallen trades nothing: {fallen}"
     )
@@ -26622,6 +26736,30 @@ def expand(names: tuple[str, ...]) -> list[str]:
     return wanted
 
 
+CHALLENGE_ON_SOURCE = """
+if ZPackage.applied?
+  $z_check_challenge = [$PokemonGlobal, $PokemonGlobal.z_captures_started]
+  $PokemonGlobal.z_captures_started = true
+end
+true
+"""
+CHALLENGE_BACK_SOURCE = """
+world, started = $z_check_challenge
+world.z_captures_started = started if world && world.equal?($PokemonGlobal)
+$z_check_challenge = nil
+true
+"""
+
+
+@contextmanager
+def challenge_started(session: Session) -> Generator[None]:
+    eval_json(session, CHALLENGE_ON_SOURCE)
+    try:
+        yield
+    finally:
+        eval_json(session, CHALLENGE_BACK_SOURCE)
+
+
 def run_checks(session: Session, names: list[str]) -> list[CheckResult]:
     results = []
     for name in names:
@@ -26629,7 +26767,7 @@ def run_checks(session: Session, names: list[str]) -> list[CheckResult]:
         try:
             if name in SENDING_CHECKS:
                 refuse_player_key(session)
-            with site_turn(name):
+            with site_turn(name), challenge_started(session):
                 CHECKS[name](session, result)
         except CheckError as error:
             result.expect(False, str(error))

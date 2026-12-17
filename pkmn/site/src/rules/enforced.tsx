@@ -333,7 +333,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
     <div className="flex flex-col gap-4">
       <RunByBadges settings={settings} levelCaps={levelCaps} />
       <Card id="nuzlocke">
-        <Points items={[t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max), t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.prison]} />
+        <Points items={[t.nuzlocke.start, t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max), t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.unwinnable, t.nuzlocke.prison]} />
       </Card>
       <Card
         id="captures"
@@ -355,7 +355,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.random.all, t.random.current, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.never, t.random.changed]} />
+        <Points items={[t.random.all, t.random.current, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.trade(max), t.random.never, t.random.changed]} />
         <Windows settings={settings} />
       </Card>
       <Card

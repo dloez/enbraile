@@ -27,6 +27,7 @@ module ZSync
   OUTDATED_SECONDS = 300
   OUTDATED_NOTICE = "El sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
                     "Reinicia el juego para actualizarlo: lo que juegues hasta entonces se enviará después."
+  UNWINNABLE = ["ALCA1"]
   LEAGUE_FIGHTS = %w(ALTOMANDOF1 ALTOMANDOF2 ALTOMANDOF3 ALTOMANDOF4 MALVOFINAL ALCAFINAL1 ALCAFINAL2 ALCAFINAL3)
   FIRST_BLOCK = 5
   GUARD_MAP = 486
@@ -390,6 +391,18 @@ try {
     nil
   end
 
+  def self.battle
+    @battle
+  end
+
+  def self.unwinnable?(battle)
+    return false unless battle && battle.opponent
+    opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
+    opponents.compact.any? do |trainer|
+      trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer && UNWINNABLE.include?(trainer.z_sync_trainer[0])
+    end
+  end
+
   def self.fight_on
     @battle && !run_over? ? league_fight(@battle) : nil
   end
@@ -402,8 +415,10 @@ try {
     fight = on? ? league_fight(battle) : nil
     ZRewards.fight_won(fight) if fight && decision == ZAutosave::WON
     league(fight, decision == ZAutosave::WON) if fight && (decision == ZAutosave::WON || decision == ZAutosave::LOST)
-    blackout(!fight.nil?) if decision == ZAutosave::LOST && on?
     beaten(battle) if decision == ZAutosave::WON && battle.opponent
+    return unless decision == ZAutosave::LOST && on?
+    free = ZNuzlocke.uncounted(battle)
+    free ? ZPackage.log("blackout #{free} not counted") : blackout(!fight.nil?)
   rescue Exception => error
     ZPackage.log_exception("sync battle end", error)
   end

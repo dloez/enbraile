@@ -2,6 +2,7 @@ module ZCaptures
   NO_BALLS = 215
   QUICK_BALL = 4
   FAMILY_DEPTH = 10
+  STARTED = "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en cada lugar solo cuenta el primer encuentro. ¡Buena suerte!"
   REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya tuviste un encuentro!"
   ENDED = "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes."
   ENDED_SUBMITTED = "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que ya tienes."
@@ -43,7 +44,15 @@ module ZCaptures
     item = ZNuzlocke.item_id(item)
     return unless on? && !started? && pbIsPokeBall?(item)
     $PokemonGlobal.z_captures_started = true
-    ZPackage.log("captures limited from the first Poké Ball, #{getConstantName(PBItems, item)}")
+    $PokemonGlobal.z_challenge_due = true
+    ZPackage.log("challenge started: deaths and captures count from the first Poké Ball, #{getConstantName(PBItems, item)}")
+  end
+
+  def self.tell_start
+    return unless on? && $PokemonGlobal.z_challenge_due && ZNuzlocke.map_idle? && !$game_temp.in_battle
+    $PokemonGlobal.z_challenge_due = false
+    ZPackage.log("challenge start told")
+    Kernel.pbMessage(_INTL(STARTED))
   end
 
   def self.places
@@ -168,7 +177,7 @@ module ZCaptures
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_encounters, :z_captures_started)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_encounters, :z_captures_started, :z_challenge_due)
     PokemonBag.class_eval do
       alias_method :z_captures_store_item, :pbStoreItem
       def pbStoreItem(item, qty = 1)
@@ -235,5 +244,6 @@ module ZCaptures
         z_captures_battle_use_on_battler(item, battler, scene)
       end
     end
+    Events.onMapUpdate += proc { |_sender, _e| ZCaptures.tell_start }
   end
 end

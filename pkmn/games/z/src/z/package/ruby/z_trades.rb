@@ -41,7 +41,7 @@ module ZTrades
 
   def self.pick
     map, event = place
-    ZDraw.pick([ZDraw::TRADE, map, event, made[[map, event]] || 0], ZDraw.badges, true)
+    ZDraw.pick([ZDraw::TRADE, map, event, made[[map, event]] || 0], ZDraw.badges, true, ZDraw.seed, [0, ZDraw.catch_max])
   end
 
   def self.offers(pokemon)

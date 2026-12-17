@@ -60,6 +60,18 @@ module ZNuzlocke
     $PokemonGlobal.z_prison == true
   end
 
+  def self.uncounted(battle = ZSync.battle)
+    return "before the first Poké Ball" unless ZCaptures.started?
+    return "in the prison" if in_prison?
+    ZSync.unwinnable?(battle) ? "in a fight nobody can win" : nil
+  end
+
+  def self.heal_uncounted(battle)
+    return unless on? && ZSync.unwinnable?(battle)
+    $Trainer.party.each { |member| member.heal unless member.isEgg? }
+    ZPackage.log("party healed after a fight nobody can win")
+  end
+
   def self.own?(pokemon)
     $Trainer && $Trainer.party.any? { |member| member.equal?(pokemon) }
   end
@@ -72,10 +84,8 @@ module ZNuzlocke
 
   def self.fainted(pokemon)
     return unless on? && !pokemon.isEgg? && !pokemon.z_dead && own?(pokemon)
-    if in_prison?
-      ZPackage.log("faint in the prison not counted: #{species_name(pokemon)}")
-      return
-    end
+    free = uncounted
+    return ZPackage.log("faint #{free} not counted: #{species_name(pokemon)}") if free
     pokemon.z_dead = true
     pokemon.z_fight = ZSync.fight_on
     $PokemonGlobal.z_deaths = deaths + 1
@@ -256,7 +266,7 @@ module ZNuzlocke
   end
 
   def self.after_wipe
-    return unless on? && $Trainer && !in_prison? && map_idle?
+    return unless on? && $Trainer && ZCaptures.started? && !in_prison? && map_idle?
     unless wiped?
       living_again if wiped_out?
       return
@@ -307,7 +317,9 @@ module ZNuzlocke
           self.doublebattle = false
           ZPackage.log("wild double fight made single: one Pokémon able to fight in the party")
         end
-        z_nuzlocke_start_battle(canlose)
+        decision = z_nuzlocke_start_battle(canlose)
+        ZNuzlocke.heal_uncounted(self)
+        decision
       end
     end
     PokemonStorageScreen.class_eval do

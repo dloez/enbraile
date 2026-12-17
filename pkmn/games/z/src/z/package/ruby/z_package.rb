@@ -430,6 +430,7 @@ module ZPackage
     $PokemonGlobal.z_prison_picks = nil
     $PokemonGlobal.z_encounters = {}
     $PokemonGlobal.z_captures_started = false
+    $PokemonGlobal.z_challenge_due = false
     $PokemonGlobal.z_gym_rewards = {}
     $PokemonGlobal.z_league_won = {}
     $PokemonGlobal.z_league_rewards = {}
