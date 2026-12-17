@@ -1063,12 +1063,12 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   },
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
-  { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "Gardevoirite", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
-  { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "Gyaradosite", species: "Gyarados", owned: false, map: "Ruta 11" } } },
+  { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "GARDEVOIRITA", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
+  { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "GYARADOSITA", species: "Gyarados", owned: false, map: "Ruta 11" } } },
   { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
   { player: "Blue", minutesAgo: 1600, event: { kind: "death", data: { species: "Sandslash", nickname: "Púas", level: 20, foe: "Wild Onix", map: "Cueva Roca" } } },
-  { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Budew", map: "Ruta 4" } } },
-  { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Egg"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
+  { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Nidoran♀", map: "Ruta 4" } } },
+  { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Huevo", "ABOMASNOWITA"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
 ];
 
 const seedReactions: { player: string; minutesAgo: number; by: string; glyph: Reaction }[] = [

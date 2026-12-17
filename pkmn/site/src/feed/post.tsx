@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dex } from "@pkmn/dex";
-import { Icons, Sprites } from "@pkmn/img";
+import { Icons } from "@pkmn/img";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { MiniSeta, Mint } from "@/components/pc/bag";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { actionOf, REACTIONS, type BattleEnding, type CaptureData, type FeedKind
 import { messages } from "../../shared/i18n";
 import { type GameItem, gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { BadgeArt, Backdrop, GIFT, Halo, KIND_ICON, Kicker, MegaGlow, Pixel, sceneShadow, type FeedScene } from "./art";
+import { itemOf, megaOf, speciesOf, sprite } from "./dex";
 
 function ordinalEn(n: number): string {
   const tens = n % 100;
@@ -217,10 +218,6 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   unfinished: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
 };
 
-function sprite(species: string, shiny = false): string {
-  return Sprites.getPokemon(species, { gen: "gen5", shiny }).url;
-}
-
 function mintOf(name: string): string | null {
   const nature = Dex.natures.get(mintNature(name) ?? "");
   return nature.exists ? t.mint(dexName("natures", nature.id, nature.name)) : null;
@@ -228,11 +225,12 @@ function mintOf(name: string): string | null {
 
 function itemName(name: string): string {
   if (name === MINI_SETA) return t.miniSeta;
-  return mintOf(name) ?? dexName("items", Dex.items.get(name).id, name);
+  const item = itemOf(name);
+  return mintOf(name) ?? dexName("items", item.id, item.exists ? item.name : name);
 }
 
 function hasItemArt(name: string): boolean {
-  return name === MINI_SETA || mintOf(name) !== null || Dex.items.get(name).exists;
+  return name === MINI_SETA || mintOf(name) !== null || itemOf(name).exists;
 }
 
 function givenText(item: GameItem | null, { name, count }: { name: string; count: number }): string {
@@ -254,7 +252,7 @@ function ItemSprite({ name, label = itemName(name) }: { name: string; label?: st
         <Mint className="size-9" />
       </span>
     );
-  const item = Dex.items.get(name);
+  const item = itemOf(name);
   if (!item.exists) return null;
   const icon = Icons.getItem(item.name);
   return (
@@ -264,13 +262,8 @@ function ItemSprite({ name, label = itemName(name) }: { name: string; label?: st
   );
 }
 
-function megaOf(stone: string, species: string): string {
-  const evolves = Dex.items.get(stone).megaStone;
-  return (evolves && Object.values(evolves)[0]) || `${species}-Mega`;
-}
-
 function typesOf(species: string): string[] {
-  const entry = Dex.species.get(species);
+  const entry = speciesOf(species);
   return entry.exists ? [...entry.types] : [];
 }
 
@@ -411,13 +404,18 @@ function Banner({ post }: { post: FeedPost }) {
     );
   } else if (event.kind === "mega") {
     const d = event.data;
-    const icon = Dex.items.get(d.stone).exists ? Icons.getItem(Dex.items.get(d.stone).name) : null;
+    const stone = itemOf(d.stone);
+    const icon = stone.exists ? Icons.getItem(stone.name) : null;
+    const unevolved = sprite(d.species);
     visual = (
       <span className="relative grid size-45 place-items-center sm:size-55">
         {d.owned && <MegaGlow className="absolute inset-0 size-full animate-feed-glow" />}
         <img
           src={sprite(megaOf(d.stone, d.species))}
           alt={t.mega(d.species)}
+          onError={({ currentTarget }) => {
+            if (currentTarget.src !== unevolved) currentTarget.src = unevolved;
+          }}
           className={cn("relative block size-30 object-contain [image-rendering:pixelated] sm:size-37.5", d.owned ? "[filter:drop-shadow(2px_0_0_var(--feed-mega-edge))_drop-shadow(-2px_0_0_var(--feed-mega-edge))_drop-shadow(0_2px_0_var(--feed-mega-edge))_drop-shadow(0_-2px_0_var(--feed-mega-edge))]" : "grayscale brightness-[0.55]")}
         />
         {icon && (

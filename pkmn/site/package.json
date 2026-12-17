@@ -18,7 +18,8 @@
     "dex-es": "tsx scripts/dex-es.ts",
     "default-settings": "tsx scripts/default-settings.ts",
     "trainer-stretches": "tsx scripts/trainer-stretches.ts",
-    "draw-totals": "tsx scripts/draw-totals.ts"
+    "draw-totals": "tsx scripts/draw-totals.ts",
+    "mega-stones": "tsx scripts/mega-stones.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",

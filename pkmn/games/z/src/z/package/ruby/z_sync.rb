@@ -17,6 +17,7 @@ module ZSync
   TEXT_MOST = 60
   OUTSIDE_BATTLE = "Fuera de combate"
   EGG_REWARD = "Huevo"
+  NAME_SIGNS = { "NIDORANfE" => "♀", "NIDORANmA" => "♂" }
   REWARD_NAMES_MOST = 4
   CURL = "curl.exe"
   CSCRIPT = "cscript.exe"
@@ -195,8 +196,9 @@ try {
   end
 
   def self.species_name(pokemon)
-    suffix = pokemon.form == 0 ? "" : (@showdown[[constant(PBSpecies, pokemon.species), pokemon.form]] || [nil, ""])[1]
-    text(PBSpecies.getName(pokemon.species) + (suffix.empty? ? "" : "-#{suffix}"))
+    name = constant(PBSpecies, pokemon.species)
+    suffix = pokemon.form == 0 ? "" : (@showdown[[name, pokemon.form]] || [nil, ""])[1]
+    text(PBSpecies.getName(pokemon.species) + NAME_SIGNS.fetch(name, "") + (suffix.empty? ? "" : "-#{suffix}"))
   end
 
   def self.living_team

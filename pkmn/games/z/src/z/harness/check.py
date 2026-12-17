@@ -23028,7 +23028,25 @@ def sprite_file(resolved: Any) -> str | None:
     return name if name.lower().endswith(".png") else f"{name}.png"
 
 
+FEED_NAMES_SOURCE = """
+named = Struct.new(:species, :form)
+rows = ZOfficialData::SHOWDOWN_SPECIES.map do |name, form, _id, _suffix|
+  [name, form, ZSync.species_name(named.new(getID(PBSpecies, name.to_sym), form))]
+end
+held = {}
+rows.each { |name, form, text| (held[text] ||= []).push([name, form]) }
+{ "count" => rows.size, "shared" => held.select { |_text, list| list.size > 1 },
+  "nidoran" => rows.select { |name, _form, _text| name[0, 7] == "NIDORAN" }.map { |row| row[2] } }
+"""
+
+
 def check_sprites(session: Session, result: CheckResult) -> None:
+    names = eval_json(session, FEED_NAMES_SOURCE)
+    result.expect(
+        not names["shared"] and names["nidoran"] == ["Nidoran♀", "Nidoran♂"],
+        f"{names['count']} species and forms each have a feed name of their own:"
+        f" shared {names['shared']}, {names['nidoran']}",
+    )
     target = game_dir(session.settings)
     meteor = (target / BATTLERS / f"{MINIOR}.png").read_bytes()
     meteor_back = (target / BATTLERS / f"{MINIOR}b.png").read_bytes()
