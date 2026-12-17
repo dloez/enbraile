@@ -1538,6 +1538,35 @@ NUZLOCKE_WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso.
 NUZLOCKE_TOTAL_WIPE_LINE = "party and PC wiped: battles held back"
 NUZLOCKE_HELD_LINE = "battle held back, every Pokémon fallen"
 NUZLOCKE_LIVING_LINE = "a Pokémon lives again: battles allowed"
+NUZLOCKE_LAST_ONE = "¡Ése es tu último Pokémon!"
+NUZLOCKE_WIPED_PARTIES = (
+    ("", "", False),
+    ("", "L", True),
+    ("", "D", True),
+    ("E", "", True),
+    ("E", "L", True),
+    ("DE", "L", True),
+    ("D", "", True),
+    ("EL", "", False),
+    ("DL", "", False),
+)
+NUZLOCKE_STORAGE_MOVES = (
+    ("D", 0, "pbStore", "", False),
+    ("DEE", 0, "pbStore", "", False),
+    ("DEE", 0, "pbRelease", "", False),
+    ("DEE", 0, "pbHold", "", False),
+    ("DEE", 0, "pbSwap", "E", False),
+    ("DEE", 0, "pbSwap", "L", True),
+    ("DEE", 1, "pbStore", "", True),
+    ("E", 0, "pbStore", "", False),
+    ("E", 0, "pbHold", "", False),
+    ("E", 0, "pbSwap", "L", True),
+    ("EE", 0, "pbStore", "", True),
+    ("DD", 0, "pbStore", "", True),
+    ("DD", 0, "pbRelease", "", True),
+    ("DD", 0, "pbHold", "", True),
+    ("DL", 0, "pbStore", "", True),
+)
 NUZLOCKE_RANDOM_DRAWS = 2000
 NUZLOCKE_HELD_DRAWS = 500
 NUZLOCKE_BALL_DRAWS = 20
@@ -15734,6 +15763,75 @@ def check_nuzlocke_lone_fighter(session: Session, result: CheckResult) -> None:
         )
 
 
+LAST_IN_PARTY_SOURCE = """
+make = lambda do |state|
+  pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
+  pokemon.shinyflag = false
+  pokemon.eggsteps = 100 if state == "E"
+  pokemon.instance_variable_set(:@hp, 0) if state == "D"
+  pokemon
+end
+many = lambda { |states| states.split("").map { |state| make.call(state) } }
+own = $Trainer.party
+storage = $PokemonStorage
+said = []
+scene = Object.new
+meta = class << scene; self; end
+meta.send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
+meta.send(:define_method, :pbShowCommands) { |message, commands| 1 }
+meta.send(:define_method, :pbChooseBox) { |message| 0 }
+[:pbStore, :pbRelease, :pbHold, :pbSwap, :pbRefresh].each { |name| meta.send(:define_method, name) { |*args| nil } }
+begin
+  wiped = {wiped}.map do |states, stored|
+    $PokemonStorage = PokemonStorage.new
+    $Trainer.party = many.call(states)
+    many.call(stored).each { |pokemon| $PokemonStorage.pbStoreCaught(pokemon) }
+    ZNuzlocke.wiped?
+  end
+  moves = {moves}.map do |states, slot, name, held|
+    $PokemonStorage = PokemonStorage.new
+    $Trainer.party = many.call(states)
+    pokemon = $Trainer.party[slot]
+    screen = PokemonStorageScreen.new(scene, $PokemonStorage)
+    screen.instance_variable_set(:@heldpkmn, many.call(held)[0])
+    said.clear
+    args = [[-1, slot]]
+    args.push(nil) if ["pbStore", "pbRelease"].include?(name)
+    screen.send(name, *args)
+    [!$Trainer.party.any? { |member| member.equal?(pokemon) }, said.dup]
+  end
+  [wiped, moves]
+ensure
+  $PokemonStorage = storage
+  $Trainer.party = own
+end
+"""
+
+
+def check_nuzlocke_last_in_party(session: Session, result: CheckResult) -> None:
+    parties = ", ".join(f'["{party}", "{pc}"]' for party, pc, _ in NUZLOCKE_WIPED_PARTIES)
+    moves = ", ".join(
+        f'["{party}", {slot}, "{name}", "{held}"]'
+        for party, slot, name, held, _ in NUZLOCKE_STORAGE_MOVES
+    )
+    source = LAST_IN_PARTY_SOURCE.replace("{wiped}", f"[{parties}]")
+    wiped, moved = eval_json(session, source.replace("{moves}", f"[{moves}]"))
+    for (party, pc, expected), got in zip(NUZLOCKE_WIPED_PARTIES, wiped, strict=True):
+        result.expect(
+            got is expected,
+            f"party {party or 'empty'} with {pc or 'nothing'} in the PC (L living, D dead, E egg): "
+            f"wiped {got}",
+        )
+    for (party, slot, name, held, leaves), (left, said) in zip(
+        NUZLOCKE_STORAGE_MOVES, moved, strict=True
+    ):
+        result.expect(
+            left is leaves and (NUZLOCKE_LAST_ONE in said) is not leaves,
+            f"PC {name} of slot {slot} of party {party}, held {held or 'none'}: "
+            f"{'left the party' if left else 'stayed'}, said {said}",
+        )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -15750,6 +15848,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_wipe(result, read)
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     check_nuzlocke_lone_fighter(session, result)
+    check_nuzlocke_last_in_party(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,
@@ -18100,7 +18199,12 @@ begin
       [big.name, alone, said.dup, opened.dup, held, ZNuzlocke.battles_held?, in_party.call(big), ZSync.pending.map { |entry| entry["kind"] }]
     end
     $Trainer.party = []
-    bans["no party yet"] = ZNuzlocke.wiped?
+    begin
+      $PokemonStorage = PokemonStorage.new
+      bans["no party yet"] = ZNuzlocke.wiped?
+    ensure
+      $PokemonStorage = storage
+    end
     living.send(:alias_method, :living_in_storage, :z_check_living)
     r["bans"] = bans
   ensure

@@ -5,9 +5,11 @@ module ZNuzlocke
   PRISON_END_MAP = 254
   LAST_FIGHT_SWITCH = 822
   STORAGE_ORGANISE = 2
+  STORAGE_PARTY = -1
   NOT_USED = 0
   NO_EFFECT = "No tendrá ningún efecto."
   WIPED = "Todos los Pokémon de tu equipo están debilitados. Saca del PC un Pokémon que siga en pie para continuar."
+  LAST_ONE = "¡Ése es tu último Pokémon!"
   PRISON_SENT = "{1} fue enviado al Rancho, a la caja \"{2}\"."
   PRISON_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
@@ -167,8 +169,25 @@ module ZNuzlocke
   end
 
   def self.wiped?
-    party = $Trainer.party.reject { |member| member.isEgg? }
-    !party.empty? && party.all? { |member| member.hp <= 0 || ZStrong.unfit?(member) }
+    return any_stored? if $Trainer.party.empty?
+    $Trainer.party.all? { |member| member.isEgg? || member.hp <= 0 || ZStrong.unfit?(member) }
+  end
+
+  def self.any_stored?
+    $PokemonStorage.boxes.any? { |box| box.nitems > 0 }
+  end
+
+  def self.last_in_party?(selected)
+    return false unless on? && selected[0] == STORAGE_PARTY
+    pokemon = $Trainer.party[selected[1]]
+    return false if pokemon.nil? || !ZStrong.alone?(pokemon)
+    !pokemon.isEgg? || $Trainer.party.size == 1
+  end
+
+  def self.keeps_last?(selected, held)
+    return false unless last_in_party?(selected) && (held.nil? || held.isEgg?)
+    ZPackage.log("#{species_name($Trainer.party[selected[1]])} kept in the party: no other there but eggs")
+    true
   end
 
   def self.living_in_storage
@@ -280,6 +299,19 @@ module ZNuzlocke
           ZPackage.log("wild double fight made single: one Pokémon able to fight in the party")
         end
         z_nuzlocke_start_battle(canlose)
+      end
+    end
+    PokemonStorageScreen.class_eval do
+      [:pbStore, :pbRelease, :pbHold, :pbSwap].each do |name|
+        inner = "z_nuzlocke_#{name}"
+        alias_method inner, name
+        define_method(name) do |selected, *rest|
+          if rest[0].nil? && ZNuzlocke.keeps_last?(selected, pbHeldPokemon)
+            pbDisplay(_INTL(ZNuzlocke::LAST_ONE))
+            next false
+          end
+          send(inner, selected, *rest)
+        end
       end
     end
     class << ItemHandlers
