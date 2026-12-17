@@ -8,7 +8,9 @@ import { SnapshotDownload } from "@/series/snapshot-download";
 import { useSeries } from "@/series/series-context";
 import { WrappedEntry } from "@/series/wrapped-entry";
 import { SelectField } from "@/components/select-field";
-import { BadgeHead, BadgeRow, badgeSet, type Stop, stopOf } from "@/series/badge-case";
+import { BadgeHead, BadgeRow, badgeSet, placeOf, type Stop, stopOf } from "@/series/badge-case";
+import { RouteMap } from "@/series/route-map";
+import { PointsTable } from "@/league/points-table";
 import { RoundSection } from "@/league/summary";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -54,8 +56,9 @@ export function SeriesPage() {
   return (
     <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
       <WrappedEntry series={series} open={series.state === "finished" || league?.page.cup?.state === "started"} pending={series.state !== "finished" && !league && !gone} />
-      {!gone && <RoundSection number={series.number} league={league} me={me} />}
+      {series.trainers.some((trainer) => trainer.points) && <PointsTable number={series.number} trainers={series.trainers} me={me} linked={series.milestones.some((m) => m.mark === "round")} champion={league?.page.cup?.champion ?? null} />}
       <Trainers series={series} onChanged={reload} />
+      {!gone && <RoundSection number={series.number} league={league} me={me} />}
     </main>
   );
 }
@@ -63,17 +66,19 @@ export function SeriesPage() {
 function Trainers({ series, onChanged }: { series: Series; onChanged: () => void }) {
   const { data } = authClient.useSession();
   const me = data?.user.id ?? null;
-  const [choice, setMilestone] = useState<string | null | undefined>(undefined);
-  const saved = new Set(series.trainers.flatMap((trainer) => trainer.snapshots.map((s) => s.milestone)));
-  const milestone = choice === undefined ? (series.milestones.findLast((m) => saved.has(m.name))?.name ?? null) : choice;
+  const [milestone, setMilestone] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<string | null>(null);
   const uploading = series.trainers.find((trainer) => trainer.id === uploadFor);
   const mine = series.trainers.find((trainer) => trainer.id === me);
   const admin = series.trainers.some((trainer) => trainer.sources);
-  const scored = series.settings !== null;
   let round = 0;
   const stops: Stop[] = series.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
   const ordered = [...series.trainers].sort((a, b) => stopOf(b, stops) - stopOf(a, stops) || a.name.localeCompare(b.name));
+
+  const set = badgeSet(series.game);
+  const travellers = ordered.map((trainer) => ({ trainer, place: placeOf(trainer, stops, set) }));
+  const [following, setFollowing] = useState<string | null>(null);
+  const followed = travellers.find(({ trainer }) => trainer.id === following) ?? travellers.find(({ trainer }) => trainer.id === me) ?? travellers[0] ?? null;
 
   return (
     <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
@@ -82,14 +87,14 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}
           </h2>
-          {saved.size > 0 && (
+          {series.milestones.length > 0 && (
             <SelectField
               label={t.snapshots}
               size="sm"
               value={milestone ?? ""}
               onChange={(next) => setMilestone(next || null)}
               all={t.latest}
-              options={series.milestones.filter((m) => saved.has(m.name)).map((m) => ({ value: m.name, label: m.name }))}
+              options={series.milestones.map((m) => ({ value: m.name, label: m.name }))}
             />
           )}
         </span>
@@ -105,17 +110,18 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
           </span>
         )}
       </div>
+      {stops.length > 0 && <RouteMap stops={stops} set={set} travellers={travellers} followed={followed} me={me} milestone={milestone} onPick={(next) => setMilestone(next === milestone ? null : next)} />}
       <div className="overflow-hidden rounded-2xl border-3 bg-card">
         <div className="sm:overflow-x-auto">
-          <div className="sm:min-w-288">
-            <BadgeHead stops={stops} admin={admin} scored={scored} milestone={milestone} saved={saved} onPick={(next) => setMilestone(next === milestone ? null : next)} />
-            {ordered.map((trainer, index) => (
+          <div className="sm:min-w-248">
+            <BadgeHead admin={admin} />
+            {travellers.map(({ trainer, place }, index) => (
               <BadgeRow
                 key={trainer.id}
                 seriesNumber={series.number}
                 admin={admin}
-                scored={scored}
-                set={badgeSet(series.game)}
+                set={set}
+                place={place}
                 trainer={trainer}
                 stops={stops}
                 you={trainer.id === me}
@@ -124,6 +130,7 @@ function Trainers({ series, onChanged }: { series: Series; onChanged: () => void
                 onPick={setMilestone}
                 onUpload={() => setUploadFor(trainer.id)}
                 onChanged={onChanged}
+                onFollow={setFollowing}
               />
             ))}
           </div>

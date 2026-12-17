@@ -5,6 +5,7 @@ type ChecklistText = { exam: string; rules: string; game: string; milestone: str
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
 import { gameItem } from "./items.js";
+import { lateGym } from "./late-gyms.js";
 import { runPoints } from "./run-points.js";
 import { SHOWDOWN_CLAUSES, SHOWDOWN_GAME_TYPES, SHOWDOWN_GENS, SHOWDOWN_GIMMICKS, SHOWDOWN_TEAM, type SeriesShowdown } from "./showdown.js";
 
@@ -152,9 +153,9 @@ export const trainerSnapshot = z.object({
 
 export const trainerSources = z.object({ progress: setByHand.nullable() });
 
-export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable(), run: runPoints.nullable() });
+export const trainerLive = z.object({ pokemon: z.int().nullable(), deaths: z.int(), playTime: z.number().nullable(), syncedAt: z.string().nullable(), run: runPoints.nullable(), lateGym: lateGym.nullable() });
 
-export const trainerPoints = z.object({ run: z.number().nullable(), battles: z.number(), total: z.number() });
+export const trainerPoints = z.object({ place: z.int(), run: z.number().nullable(), league: z.number(), cup: z.number().nullable(), total: z.number() });
 
 export const trainer = z.object({
   id: z.string(),

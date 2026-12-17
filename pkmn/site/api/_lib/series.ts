@@ -4,6 +4,7 @@ import type { SearchPage } from "../../shared/search.js";
 import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
+import { POINTS_PER_COMBAT, POINTS_PER_WIN } from "../../shared/league.js";
 import type { SeriesBanner, SeriesPage } from "../../shared/series.js";
 import type { SeriesRulesPage } from "../../shared/series-rules.js";
 import { buildGen } from "../../shared/games.js";
@@ -67,10 +68,13 @@ seriesRoutes.get("/:number", async (c) => {
     .where(eq(series.id, row.id));
   const live = row.ingestion === "automatic" ? await liveOf(row.id) : null;
   const held = await heldOf(row.id);
-  const standings = held ? (await leagueOf(row, user)).standings : [];
+  const milestones = await milestonesOf(row.id);
+  const standings = held || milestones.some((at) => at.mark === "round") ? (await leagueOf(row, user)).standings : [];
   const pointsOf = (player: string) => {
     const standing = standings.find((one) => one.player === player);
-    return standing?.parts ? { run: standing.parts.run, battles: standing.parts.league + standing.parts.cup, total: standing.points } : null;
+    if (!standing) return null;
+    const parts = standing.parts ?? { run: (standing.best ?? 0) * POINTS_PER_COMBAT, league: standing.wins * POINTS_PER_WIN, cup: null };
+    return { place: standing.place, ...parts, total: standing.points };
   };
   const page: SeriesPage = {
     number: row.number,
@@ -83,7 +87,7 @@ seriesRoutes.get("/:number", async (c) => {
     hasRules: held !== null || written,
     settings: held,
     rewardItems: rewardItemsOf(chosen?.items, held),
-    milestones: await milestonesOf(row.id),
+    milestones,
     trainers: (await trainersOf(row.id, user, live)).map((trainer) => ({ ...trainer, points: pointsOf(trainer.id), canUpload: mayUpload(user, row, trainer.id) })),
     canDownload: chosen?.fileKey != null && (!!user.admin || (await plays(row.id, user.id))),
     itemMaps: await hasItemMaps(row.gameId),
@@ -257,6 +261,8 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, row.id), eq(save.userId, player.id)))
     .orderBy(asc(milestone.position));
+  const at = taken.findIndex((one) => one.milestone === c.req.query("until"));
+  const cut = at === -1 ? taken.length - 1 : at;
   const page: JourneyPage = {
     player,
     series: { number: row.number, name: row.name },
@@ -281,7 +287,8 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
       };
     }),
     latest: taken.at(-1)?.milestone ?? null,
-    fallen: fallenAcross(taken, (await import("../../shared/species.js")).describeMember),
+    until: taken[at]?.milestone ?? null,
+    fallen: fallenAcross(taken.slice(0, cut + 1), (await import("../../shared/species.js")).describeMember),
   };
   return c.json(page);
 });

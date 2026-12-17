@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { deathCounts, feedEvent, seriesEventOf } from "../../shared/feed.js";
+import { firstLateGym } from "../../shared/late-gyms.js";
 import { RUN_EVENT_KINDS, type RunEvent, runPointsOf } from "../../shared/run-points.js";
 import type { TrainerLive } from "../../shared/series.js";
 import type { SyncState } from "../../shared/sync.js";
@@ -34,6 +35,7 @@ export async function liveOf(seriesId: string): Promise<(userId: string) => Trai
       deaths: counts.get(userId) ?? 0,
       playTime: state?.state.playTime ?? null,
       syncedAt: state ? state.syncedAt.toISOString() : null,
+      lateGym: firstLateGym(runs.get(userId) ?? []),
       run: held ? runPointsOf(runs.get(userId) ?? [], held.settings) : null,
     };
   };

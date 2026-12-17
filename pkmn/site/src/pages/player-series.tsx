@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { Link, useLocation, useParams, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { buttonClass } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -39,6 +39,8 @@ const t = messages({
     pcAt: (name: string, milestone: string) => `${name}'s PC at ${milestone}`,
     fainted: "Fainted",
     fallen: "Fallen",
+    until: (milestone: string) => `Up to ${milestone}`,
+    all: "See all",
     level: (level: number | null) => `Lv. ${level ?? "?"}`,
     by: (milestone: string) => `by ${milestone}`,
   },
@@ -65,6 +67,8 @@ const t = messages({
     pcAt: (name: string, milestone: string) => `PC de ${name} en ${milestone}`,
     fainted: "Debilitados",
     fallen: "Caídos",
+    until: (milestone: string) => `Hasta ${milestone}`,
+    all: "Ver todos",
     level: (level: number | null) => `Nv. ${level ?? "?"}`,
     by: (milestone: string) => `hasta ${milestone}`,
   },
@@ -78,12 +82,13 @@ function message(error: unknown): string {
 
 export function PlayerSeriesPage() {
   const { player, number } = useParams({ from: FROM });
+  const { until } = useSearch({ from: FROM });
   const hash = useLocation({ select: (location) => location.hash });
   const [page, setPage] = useState<JourneyPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data } = authClient.useSession();
   const you = data?.user.id === player;
-  const path = `/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(player)}/journey`;
+  const path = `/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(player)}/journey${until === undefined ? "" : `?until=${encodeURIComponent(until)}`}`;
   const reload = () => void api(path, journeyPage).then(setPage, (caught: unknown) => setError(message(caught)));
 
   useEffect(() => {
@@ -118,7 +123,7 @@ export function PlayerSeriesPage() {
     <main className={cn(toolPage, "gap-6 pt-3 pb-9 sm:gap-7 sm:pt-5 sm:pb-10")}>
       <Head page={page} />
       <Journey page={page} />
-      <Fallen fallen={page.fallen} />
+      <Fallen page={page} />
       {you && <Restart key={page.series.number} number={page.series.number} onReset={reload} />}
     </main>
   );
@@ -301,7 +306,8 @@ function Cell({ value }: { value: { main: string; sub?: string; alarm?: boolean;
   );
 }
 
-function Fallen({ fallen }: { fallen: FallenMon[] }) {
+function Fallen({ page }: { page: JourneyPage }) {
+  const { fallen, until } = page;
   return (
     <section aria-labelledby="fallen" className="flex flex-col gap-3 sm:gap-3.5">
       <div className="flex items-baseline gap-3 sm:gap-3.5">
@@ -309,6 +315,20 @@ function Fallen({ fallen }: { fallen: FallenMon[] }) {
           {t.fallen}
         </h2>
         <span className="font-heading text-[1.75rem] text-muted-foreground sm:text-3xl">{fallen.length}</span>
+        {until && (
+          <>
+            <span className="rounded-sm bg-cell px-2 font-heading text-xl text-subtle">{t.until(until)}</span>
+            <Link
+              to="/players/$player/series/$number"
+              params={{ player: page.player.id, number: String(page.series.number) }}
+              search={{}}
+              hash="fallen"
+              className="font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t.all}
+            </Link>
+          </>
+        )}
       </div>
       {fallen.length > 0 && (
         <div className="flex flex-col gap-2.5 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] sm:gap-3.5">

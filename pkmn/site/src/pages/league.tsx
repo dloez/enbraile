@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type CSSProperties, useEffect, useState } from "react";
 import { Segmented } from "@/components/controls";
-import { toolPage } from "@/components/page";
+import { readPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
@@ -10,6 +10,7 @@ import { EggsCell, EggsEdit, EggsEditor, EggsLine } from "@/league/eggs";
 import { FinaleBest, FinaleView, finaleLabel } from "@/league/finale";
 import { combatsLabel, finaleName, Pips, Tries } from "@/league/tries";
 import { api } from "@/lib/api";
+import { useSeries } from "@/series/series-context";
 import { authClient } from "@/lib/auth-client";
 import { pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
@@ -32,8 +33,6 @@ import {
 const t = messages({
   en: {
     failed: "Something went wrong",
-    breadcrumb: "Breadcrumb",
-    series: (n: number) => `Series ${n}`,
     title: "League",
     view: "View",
     overview: "Matchday",
@@ -98,8 +97,6 @@ const t = messages({
   },
   es: {
     failed: "Algo ha fallado",
-    breadcrumb: "Ruta de navegación",
-    series: (n: number) => `Serie ${n}`,
     title: "Liga",
     view: "Vista",
     overview: "Jornada",
@@ -182,18 +179,25 @@ export function LeaguePage() {
   const { view = "overview" } = useSearch({ from: FROM });
   const navigate = useNavigate();
   const { data: session } = authClient.useSession();
-  const [league, setLeague] = useState<League | null>(null);
+  const { league: held, setLeague: share } = useSeries();
+  const [read, setRead] = useState<League | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setLeague(null);
+    setRead(null);
     setError(null);
-    api(`/series/${encodeURIComponent(number)}/league`, leaguePage).then(setLeague, (caught: unknown) => setError(message(caught)));
+    api(`/series/${encodeURIComponent(number)}/league`, leaguePage).then(setRead, (caught: unknown) => setError(message(caught)));
   }, [number]);
+
+  const league = read ?? held?.page ?? null;
+  const setLeague = (page: League) => {
+    setRead(page);
+    share(page);
+  };
 
   if (error) {
     return (
-      <main className={cn(toolPage, "py-7 sm:py-9")}>
+      <main className={cn(readPage, "py-7 sm:py-9")}>
         <p role="alert" className="m-0 text-destructive">
           {error}
         </p>
@@ -215,14 +219,13 @@ export function LeaguePage() {
 
   return (
     <>
-      <LeagueHero
-        league={league}
+      <LeagueBar
         view={view}
         views={views}
         status={view === "cup" && league.cup ? cupStatus(league.cup) : t.status(league.rounds.length, league.roundMilestones.length, matches.filter(played).length + hiddenPlayed(league), matches.length + hiddenPairs(league))}
         onView={(value) => void navigate({ to: FROM, params: { number }, search: value === "overview" ? {} : { view: value }, replace: true })}
       />
-      <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
+      <main className={cn(readPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
         {view === "rounds" ? (
           <TableView league={league} me={me} nameOf={nameOf} onChange={setLeague} />
         ) : view === "tries" && league.scored ? (
@@ -239,41 +242,24 @@ export function LeaguePage() {
   );
 }
 
-function LeagueHero({
-  league,
+function LeagueBar({
   view,
   views,
   status,
   onView,
-}: { league: League; view: LeagueView; views: readonly { value: LeagueView; label: string }[]; status: string; onView: (view: LeagueView) => void }) {
+}: { view: LeagueView; views: readonly { value: LeagueView; label: string }[]; status: string; onView: (view: LeagueView) => void }) {
   return (
-    <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-          <nav aria-label={t.breadcrumb} className="flex font-heading text-xl sm:text-2xl">
-            <Link
-              to="/series/$number"
-              params={{ number: String(league.number) }}
-              className="-my-2 flex min-h-11 items-center gap-2 text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <svg viewBox="0 0 14 18" aria-hidden="true" className="h-3 w-2 fill-current">
-                <path d="M12 2L2 9l10 7z" />
-              </svg>
-              {t.series(league.number)}
-            </Link>
-          </nav>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-            <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.title}</h1>
-            <Segmented
-              label={t.view}
-              size="lg"
-              options={views}
-              value={view}
-              onChange={onView}
-              className="w-full sm:w-auto max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-lg/none max-sm:[&>button]:whitespace-normal"
-            />
-          </div>
-        </div>
+    <div className={cn(readPage, "flex-none pt-4 sm:pt-5.5")}>
+      <h2 className="sr-only">{t.title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <Segmented
+          label={t.view}
+          size="lg"
+          options={views}
+          value={view}
+          onChange={onView}
+          className="w-full sm:w-auto max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-lg/none max-sm:[&>button]:whitespace-normal"
+        />
         <p className="m-0 flex flex-col font-heading leading-[1.05] sm:items-end">
           <span className="text-base text-muted-foreground sm:text-lg">{t.season}</span>
           <span className="text-xl sm:text-2xl">{status}</span>

@@ -7,17 +7,21 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { TrainerAdmin } from "@/components/trainer-admin";
 import { SnapshotDownload } from "./snapshot-download";
 import { setAt } from "@/lib/admin-format";
-import { playTime, pointsText, syncedAgo } from "@/lib/records";
+import { playTime, syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
-import type { Trainer } from "../../shared/series";
+import { LATE_GYMS } from "../../shared/late-gyms";
+import { isGym, type Trainer } from "../../shared/series";
 
 const t = messages({
   en: {
     you: "You",
     trainer: "Trainer",
-    start: "Start",
-    round: (n: number) => `Round ${n}`,
+    badges: "Badges",
+    next: "Next",
+    or: "or",
+    finished: "Finished",
+    bothLate: "Gyms 11 and 12",
     notStarted: "Not started",
     cupPc: "Cup PC submitted",
     cupPcAt: (at: string) => `PC for the cup submitted ${at}`,
@@ -26,9 +30,6 @@ const t = messages({
     none: "none",
     pc: "Pokémon",
     teams: "Teams",
-    points: "Points",
-    run: (points: string) => `Run ${points}`,
-    battles: (points: string) => `Battles ${points}`,
     fainted: "Fainted",
     journey: "Time",
     openPc: (name: string, milestone: string) => `Open ${name}'s PC at ${milestone}`,
@@ -43,8 +44,11 @@ const t = messages({
   es: {
     you: "Tú",
     trainer: "Entrenador",
-    start: "Salida",
-    round: (n: number) => `Ronda ${n}`,
+    badges: "Medallas",
+    next: "Siguiente",
+    or: "o",
+    finished: "Terminado",
+    bothLate: "Gimnasios 11 y 12",
     notStarted: "Sin empezar",
     cupPc: "PC de copa enviado",
     cupPcAt: (at: string) => `PC para la copa enviado el ${at}`,
@@ -53,9 +57,6 @@ const t = messages({
     none: "ninguna",
     pc: "Pokémon",
     teams: "Equipos",
-    points: "Puntos",
-    run: (points: string) => `Partida ${points}`,
-    battles: (points: string) => `Combates ${points}`,
     fainted: "Debilitados",
     journey: "Tiempo",
     openPc: (name: string, milestone: string) => `Abrir el PC de ${name} en ${milestone}`,
@@ -75,32 +76,54 @@ export function stopOf(trainer: Trainer, stops: Stop[]): number {
   return trainer.progress ? stops.findIndex((s) => s.name === trainer.progress) : -1;
 }
 
-const COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem]";
-
-const ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
-
-const SCORED_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_6.5rem]";
-
-const SCORED_ADMIN_COLUMNS = "sm:grid-cols-[minmax(11rem,1fr)_minmax(36rem,3fr)_4rem_4.5rem_5rem_4rem_6.5rem_2.75rem]";
-
-function columnsOf(admin: boolean, scored: boolean): string {
-  return scored ? (admin ? SCORED_ADMIN_COLUMNS : SCORED_COLUMNS) : admin ? ADMIN_COLUMNS : COLUMNS;
+export function lateStop(set: BadgeSet | null, stops: Stop[]): number {
+  if (!set?.lateGyms) return -1;
+  return stops.findIndex((stop, index) => isGym(stop.name, LATE_GYMS[0]) && isGym(stops[index + 1]?.name ?? "", LATE_GYMS[1]));
 }
 
-export type BadgeSet = { dir: string; icons: Record<string, string> };
+export function snapshotAt(trainer: Trainer, milestone: string): Trainer["snapshots"][number] | undefined {
+  const [eleven, twelve] = LATE_GYMS;
+  const swapped = trainer.live?.lateGym === twelve;
+  const badge = swapped && isGym(milestone, eleven) ? twelve : swapped && isGym(milestone, twelve) ? eleven : null;
+  return trainer.snapshots.find((s) => (badge === null ? s.milestone === milestone : isGym(s.milestone, badge)));
+}
+
+export type Place = { here: number; reached: Set<number>; next: number[]; label: string | null };
+
+export function placeOf(trainer: Trainer, stops: Stop[], set: BadgeSet | null): Place {
+  const at = stopOf(trainer, stops);
+  const late = lateStop(set, stops);
+  const reached = new Set([...stops.keys()].filter((index) => index <= at));
+  if (late !== -1 && at === late && trainer.live?.lateGym === LATE_GYMS[1]) {
+    reached.delete(late);
+    reached.add(late + 1);
+    return { here: late + 1, reached, next: [late], label: stops[late + 1]!.name };
+  }
+  const next = at === stops.length - 1 ? [] : late !== -1 && at === late - 1 ? [late, late + 1] : [at + 1];
+  return { here: at, reached, next, label: late !== -1 && at === late + 1 ? t.bothLate : trainer.progress };
+}
+
+const COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_4rem]";
+
+const ADMIN_COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
+
+const columnsOf = (admin: boolean) => (admin ? ADMIN_COLUMNS : COLUMNS);
+
+export type BadgeSet = { dir: string; gyms: number; lateGyms: boolean; cup: string | null; icons: Record<string, string> };
 
 const BADGE_SETS: Record<string, BadgeSet> = {
-  "Pokémon Añil": { dir: "/badges/anil", icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
+  "Pokémon Añil": { dir: "/badges/anil", gyms: 8, lateGyms: false, cup: null, icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
+  "Pokémon Z": { dir: "/badges/z", gyms: 12, lateGyms: true, cup: "Epílogo", icons: { "Cámaras de Reflexión": "camaras-de-reflexion.png", "El Arma Definitiva": "arma-definitiva.png" } },
 };
 
 export function badgeSet(game: string | null): BadgeSet | null {
   return BADGE_SETS[(game ?? "").split(" + ")[0]!.trim()] ?? null;
 }
 
-function gymOf(stop: Stop): number | null {
+function gymOf(stop: Stop, gyms: number): number | null {
   const match = /(\d+)$/.exec(stop.name);
   const n = match ? Number(match[1]) : NaN;
-  return stop.mark !== "tournament" && n >= 1 && n <= 8 ? n : null;
+  return stop.mark !== "tournament" && n >= 1 && n <= gyms ? n : null;
 }
 
 function shortOf(stop: Stop): string {
@@ -111,21 +134,20 @@ function shortOf(stop: Stop): string {
     .join("");
 }
 
-function Emblem({ stop, set, reached, here }: { stop: Stop; set: BadgeSet | null; reached: boolean; here: boolean }) {
-  const gym = gymOf(stop);
+export function Emblem({ stop, set, reached }: { stop: Stop; set: BadgeSet | null; reached: boolean }) {
+  const gym = gymOf(stop, set?.gyms ?? 8);
   const dim = !reached && "opacity-25 grayscale";
-  const bob = here && "animate-track-bob motion-reduce:animate-none";
-  if (stop.mark === "tournament") return <PixelIcon name="cup" className={cn("size-6 text-yellow drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim, bob)} />;
+  if (stop.mark === "tournament" || stop.name === set?.cup) return <PixelIcon name="cup" className={cn("size-6 text-yellow drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim)} />;
   const icon = set?.icons[stop.name];
   if (icon)
-    return <img src={`${set.dir}/${icon}`} alt="" draggable={false} className={cn("size-7 object-contain [image-rendering:pixelated] sm:size-10", dim, bob)} />;
+    return <img src={`${set.dir}/${icon}`} alt="" draggable={false} className={cn("size-7 object-contain [image-rendering:pixelated] sm:size-10", dim)} />;
   if (gym !== null && set)
     return (
       <img
         src={`${set.dir}/${gym}.png`}
         alt=""
         draggable={false}
-        className={cn("size-6 object-contain drop-shadow-[0_2px_0_var(--ink)] sm:size-9", dim, bob)}
+        className={cn("size-6 object-contain drop-shadow-[0_2px_0_var(--ink)] sm:size-9", dim)}
       />
     );
   return (
@@ -140,66 +162,47 @@ function Emblem({ stop, set, reached, here }: { stop: Stop; set: BadgeSet | null
   );
 }
 
-function BadgeStrip({ trainer, stops, set, milestone }: { trainer: Trainer; stops: Stop[]; set: BadgeSet | null; milestone: string | null }) {
-  const at = stopOf(trainer, stops);
+function Badges({ stops, set, place, label }: { stops: Stop[]; set: BadgeSet | null; place: Place; label: string }) {
+  const gyms = [...stops.keys()].filter((index) => gymOf(stops[index]!, set?.gyms ?? 8) !== null);
+  const won = gyms.filter((index) => place.reached.has(index)).length;
   return (
-    <span
-      role="group"
-      aria-label={t.race(trainer.name, trainer.progress ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)}
-      className="col-span-2 grid items-stretch sm:col-span-1 sm:self-stretch"
-      style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}
-    >
-      {stops.map((stop, index) => (
-        <span
-          key={stop.name}
-          title={stop.name}
-          className={cn("grid h-10 place-items-center rounded-md sm:h-auto sm:min-h-13 sm:rounded-none", stop.name === milestone && "bg-primary/10")}
-        >
-          <Emblem stop={stop} set={set} reached={index <= at} here={index === at} />
-        </span>
-      ))}
+    <span role="group" aria-label={label} className="flex items-center gap-2.5">
+      <span aria-hidden="true" className="flex gap-0.5 sm:gap-0.75">
+        {gyms.map((index, order) => (
+          <span key={index} className={cn("h-4 w-1.5 rounded-xs sm:w-2", order < won ? "bg-yellow" : "bg-cell-hi")} />
+        ))}
+      </span>
+      <span className="font-heading text-2xl leading-none tabular-nums">{won}</span>
     </span>
   );
 }
 
-export function BadgeHead({ stops, admin, scored, milestone, saved, onPick }: { stops: Stop[]; admin: boolean; scored: boolean; milestone: string | null; saved: Set<string>; onPick: (milestone: string) => void }) {
+function Next({ stops, set, place }: { stops: Stop[]; set: BadgeSet | null; place: Place }) {
+  if (place.next.length === 0) return <span className="font-heading text-[1.375rem] leading-none text-yellow">{t.finished}</span>;
+  return (
+    <span className="flex items-center gap-2 font-heading text-[1.375rem] leading-none">
+      {place.next.map((index, order) => (
+        <span key={index} className="flex items-center gap-2">
+          {order > 0 && <span className="text-xl text-muted-foreground">{t.or}</span>}
+          <Emblem stop={stops[index]!} set={set} reached />
+          {place.next.length === 1 && <span>{stops[index]!.name}</span>}
+        </span>
+      ))}
+      {place.next.length > 1 && <span className="sr-only">{place.next.map((index) => stops[index]!.name).join(` ${t.or} `)}</span>}
+    </span>
+  );
+}
+
+export function BadgeHead({ admin }: { admin: boolean }) {
   const head = "font-heading text-xl leading-none text-subtle";
   return (
-    <div aria-hidden="true" className={cn("hidden items-end gap-3 border-b-3 bg-box px-4 pt-3.5 pb-3 sm:grid", columnsOf(admin, scored))}>
-      <span className={head}>{t.trainer}</span>
-      <span className="grid items-end self-stretch" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
-        {stops.map((stop) => {
-          const picked = stop.name === milestone;
-          const pickable = saved.has(stop.name);
-          const body = (
-            <>
-              <span
-                className={cn(
-                  "text-center font-heading text-lg leading-[0.85] text-balance decoration-2 underline-offset-4",
-                  picked ? "text-primary underline" : stop.mark === "tournament" ? "text-yellow" : stop.round ? "text-round-ink" : "text-foreground",
-                  pickable && !picked && "underline decoration-faint decoration-dotted group-hover:text-primary group-hover:decoration-primary group-hover:decoration-solid",
-                )}
-              >
-                {stop.mark === "tournament" ? <PixelIcon name="cup" className="mx-auto size-6 text-yellow" /> : stop.name}
-              </span>
-              <span className="flex h-5 items-center">
-                {stop.round > 0 && <span className="rounded-sm bg-round px-1 font-heading text-sm leading-5 whitespace-nowrap text-white">{t.round(stop.round)}</span>}
-              </span>
-            </>
-          );
-          const cell = cn("-mt-3.5 -mb-3 flex flex-col items-center justify-end gap-1.5 self-stretch px-0.5 pt-3.5 pb-3", picked && "bg-primary/10");
-          return pickable ? (
-            <button key={stop.name} type="button" tabIndex={-1} onClick={() => onPick(stop.name)} className={cn(cell, "group cursor-pointer")}>
-              {body}
-            </button>
-          ) : (
-            <span key={stop.name} className={cell}>
-              {body}
-            </span>
-          );
-        })}
-      </span>
-      {[t.pc, t.fainted, t.journey, t.teams, ...(scored ? [t.points] : [])].map((label) => (
+    <div aria-hidden="true" className={cn("hidden items-center gap-3 border-b-3 bg-box px-4 py-2.5 sm:grid", columnsOf(admin))}>
+      {[t.trainer, t.badges, t.next].map((label) => (
+        <span key={label} className={head}>
+          {label}
+        </span>
+      ))}
+      {[t.pc, t.fainted, t.journey, t.teams].map((label) => (
         <span key={label} className={cn(head, "text-right")}>
           {label}
         </span>
@@ -212,9 +215,9 @@ export function BadgeHead({ stops, admin, scored, milestone, saved, onPick }: { 
 type Props = {
   seriesNumber: number;
   admin: boolean;
-  scored: boolean;
   set: BadgeSet | null;
   trainer: Trainer;
+  place: Place;
   stops: Stop[];
   you: boolean;
   last: boolean;
@@ -222,19 +225,19 @@ type Props = {
   onPick: (milestone: string) => void;
   onUpload: () => void;
   onChanged: () => void;
+  onFollow: (trainer: string | null) => void;
 };
 
-export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you, last, milestone, onPick, onUpload, onChanged }: Props) {
+export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you, last, milestone, onPick, onUpload, onChanged, onFollow }: Props) {
   const colour = playerColour(trainer.name);
-  const shown = milestone ? trainer.snapshots.find((s) => s.milestone === milestone) : trainer.snapshots.at(-1);
+  const shown = milestone ? snapshotAt(trainer, milestone) : trainer.snapshots.at(-1);
   const live = milestone ? null : trainer.live;
   const [editing, setEditing] = useState(false);
   const number = String(seriesNumber);
 
-
   return (
-    <div className={cn(!last && "border-b-3", you && "bg-yellow/6")}>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-4 sm:pl-4", columnsOf(admin, scored))}>
+    <div onPointerEnter={() => onFollow(trainer.id)} onPointerLeave={() => onFollow(null)} onFocus={() => onFollow(trainer.id)} onBlur={() => onFollow(null)} className={cn("hover:bg-cell/50", !last && "border-b-3", you && "bg-yellow/6 hover:bg-yellow/12")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 pb-3 sm:min-h-21 sm:py-0 sm:pr-4 sm:pl-4", columnsOf(admin))}>
         <span className="flex min-w-0 items-center gap-2.5 sm:py-1.5">
           <Link
             to="/players/$player"
@@ -244,7 +247,6 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
             <PlayerBadge name={trainer.name} colour={colour} size="row" />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate font-heading text-[1.625rem] leading-none sm:text-[1.75rem]">{trainer.name}</span>
-              <span className={cn("hidden truncate font-heading text-lg leading-none sm:block", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
               {shown?.lives && <Lives lives={shown.lives} className="hidden truncate text-lg leading-none sm:block" />}
               {trainer.live && <Synced at={trainer.live.syncedAt} className="hidden truncate text-lg leading-none sm:block" />}
               {trainer.cupPc && <CupPc at={trainer.cupPc} className="hidden truncate text-lg leading-none sm:block" />}
@@ -253,15 +255,17 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base leading-5.5 text-ink">{t.you}</span>}
         </span>
         <span className="flex flex-col items-end gap-0.5 sm:hidden">
-          <span className={cn("font-heading text-xl", trainer.progress ? "text-muted-foreground" : "text-faint")}>{trainer.progress ?? t.notStarted}</span>
           {shown?.lives && <Lives lives={shown.lives} className="text-lg leading-none" />}
           {trainer.live && <Synced at={trainer.live.syncedAt} className="text-lg leading-none" />}
           {trainer.cupPc && <CupPc at={trainer.cupPc} className="text-lg leading-none" />}
         </span>
 
-        <BadgeStrip trainer={trainer} stops={stops} set={set} milestone={milestone ?? shown?.milestone ?? null} />
+        <Badges stops={stops} set={set} place={place} label={t.race(trainer.name, place.label ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)} />
+        <span className="flex justify-end sm:justify-start">
+          <Next stops={stops} set={set} place={place} />
+        </span>
 
-        <span className={cn("col-span-2 grid gap-2 sm:contents", scored ? "grid-cols-[repeat(4,minmax(0,1fr))_auto]" : "grid-cols-4")}>
+        <span className={"col-span-2 grid grid-cols-4 gap-2 sm:contents"}>
           {live ? (
             <>
               <Stat label={t.pc} value={live.pokemon ?? undefined} to={{ player: trainer.id, number, label: t.openLivePc(trainer.name) }} />
@@ -271,16 +275,15 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
           ) : (
             <>
               <Stat label={t.pc} value={shown?.pokemon} to={shown && { player: trainer.id, number, snapshot: shown.milestone, label: t.openPc(trainer.name, shown.milestone) }} />
-              <Stat label={t.fainted} value={shown?.fainted} alarm to={{ player: trainer.id, number, hash: "fallen", label: t.fallenOf(trainer.name) }} />
+              <Stat label={t.fainted} value={shown?.fainted} alarm to={{ player: trainer.id, number, hash: "fallen", until: milestone ? shown?.milestone : undefined, label: t.fallenOf(trainer.name) }} />
               <Stat label={t.journey} value={shown ? playTime(shown.playTime) : undefined} to={{ player: trainer.id, number, hash: "journey", label: t.journeyOf(trainer.name) }} />
             </>
           )}
           <Stat label={t.teams} value={milestone && !shown ? undefined : trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
-          {scored && <PointsStat points={trainer.points} />}
         </span>
 
         <span className={cn("col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1", !admin && "sm:hidden")}>
-          {shown && <span className="mr-auto font-heading text-base text-muted-foreground sm:hidden">{t.shownAt(shown.milestone)}</span>}
+          {shown && <span className="mr-auto font-heading text-base text-muted-foreground sm:hidden">{t.shownAt(milestone ?? shown.milestone)}</span>}
           {trainer.sources && (
             <button
               type="button"
@@ -318,21 +321,7 @@ export function BadgeRow({ seriesNumber, admin, scored, set, trainer, stops, you
 const quiet =
   "grid size-9 flex-none cursor-pointer place-items-center rounded-lg text-faint outline-none hover:bg-cell hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50";
 
-type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey" } | { player: string; number: string; snapshot?: string });
-
-function PointsStat({ points }: { points: Trainer["points"] }) {
-  return (
-    <div className="flex min-w-0 flex-col sm:items-end">
-      <Stat label={t.points} value={points ? pointsText(points.total) : undefined} />
-      {points && (
-        <span className="flex flex-col px-1 font-heading text-sm leading-none whitespace-nowrap text-muted-foreground tabular-nums sm:items-end sm:text-base sm:leading-none">
-          <span>{t.run(points.run === null ? "—" : pointsText(points.run))}</span>
-          <span>{t.battles(pointsText(points.battles))}</span>
-        </span>
-      )}
-    </div>
-  );
-}
+type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "fallen" | "journey"; until?: string } | { player: string; number: string; snapshot?: string });
 
 function Lives({ lives, className }: { lives: { left: number; start: number | null }; className?: string }) {
   return <span className={cn("font-heading", lives.left === 0 ? "text-destructive" : "text-muted-foreground", className)}>{t.lives(lives.left, lives.start)}</span>;
@@ -375,7 +364,7 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
     );
   if ("hash" in to)
     return (
-      <Link to="/players/$player/series/$number" params={{ player: to.player, number: to.number }} hash={to.hash} aria-label={to.label} className={link}>
+      <Link to="/players/$player/series/$number" params={{ player: to.player, number: to.number }} search={to.until === undefined ? {} : { until: to.until }} hash={to.hash} aria-label={to.label} className={link}>
         {body}
       </Link>
     );

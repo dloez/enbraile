@@ -66,8 +66,8 @@ const seriesRulesRoute = createRoute({
 export type LeagueSearch = { view?: Exclude<LeagueView, "overview"> };
 
 const leagueRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/series/$number/league",
+  getParentRoute: () => seriesLayoutRoute,
+  path: "/league",
   validateSearch: (search: Record<string, unknown>): LeagueSearch =>
     search.view === "rounds" || search.view === "tries" || search.view === "cup" ? { view: search.view } : {},
   loader: ({ params }) => {
@@ -97,12 +97,16 @@ const playerProfileRoute = createRoute({
   component: profilePage.Page,
 });
 
+export type PlayerSeriesSearch = { until?: string };
+
 const playerSeriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/players/$player/series/$number",
-  loader: ({ params }) => {
+  validateSearch: (search: Record<string, unknown>): PlayerSeriesSearch => (typeof search.until === "string" && search.until !== "" ? { until: search.until } : {}),
+  loaderDeps: ({ search }) => ({ until: search.until }),
+  loader: ({ params, deps }) => {
     playerSeriesPage.load();
-    prefetch(`/series/${encodeURIComponent(params.number)}/trainers/${encodeURIComponent(params.player)}/journey`);
+    prefetch(`/series/${encodeURIComponent(params.number)}/trainers/${encodeURIComponent(params.player)}/journey${deps.until === undefined ? "" : `?until=${encodeURIComponent(deps.until)}`}`);
   },
   component: playerSeriesPage.Page,
 });
@@ -292,8 +296,7 @@ const routeTree = rootRoute.addChildren([
   adminMcpRoute,
   homeRoute,
   seriesListRoute,
-  seriesLayoutRoute.addChildren([seriesRoute, seriesRulesRoute]),
-  leagueRoute,
+  seriesLayoutRoute.addChildren([seriesRoute, seriesRulesRoute, leagueRoute]),
   leagueMatchRoute,
   playerProfileRoute,
   playerSeriesRoute,

@@ -1,0 +1,213 @@
+import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { cn } from "@/lib/utils";
+import { messages } from "../../shared/i18n";
+import type { Trainer } from "../../shared/series";
+import { type BadgeSet, Emblem, lateStop, type Place, type Stop } from "./badge-case";
+
+const t = messages({
+  en: {
+    map: "Route",
+    start: "Start",
+    round: (n: number) => `Round ${n}`,
+    snapshotsAt: (milestone: string) => `Snapshots at ${milestone}`,
+  },
+  es: {
+    map: "Ruta",
+    start: "Salida",
+    round: (n: number) => `Ronda ${n}`,
+    snapshotsAt: (milestone: string) => `Capturas en ${milestone}`,
+  },
+});
+
+type Node = number | "start" | "fork" | "join";
+
+type Point = { x: number; y: number };
+
+type Plan = { height: number; points: Map<Node, Point>; roads: [Node, Node][] };
+
+type Course = { before: Node[]; pair: [number, number] | null; after: Node[] };
+
+const COLUMNS = [12.8, 37.6, 62.4, 87.2] as const;
+
+const ROW = 128;
+
+const JOIN_WIDTH = 0.6;
+
+const SHOWN_AT_STOP = 3;
+
+function courseOf(stops: Stop[], late: number, start: boolean): Course {
+  const all: Node[] = [...(start ? (["start"] as const) : []), ...stops.keys()];
+  if (late === -1) return { before: all, pair: null, after: [] };
+  const at = all.indexOf(late);
+  return { before: all.slice(0, at), pair: [late, late + 1], after: all.slice(at + 2) };
+}
+
+function chain(nodes: Node[]): [Node, Node][] {
+  return nodes.slice(1).map((node, index) => [nodes[index]!, node]);
+}
+
+function widePlan({ before, pair, after }: Course): Plan {
+  const points = new Map<Node, Point>();
+  const width = before.length + after.length + (pair ? 1 + JOIN_WIDTH : 0);
+  const middle = 178;
+  let used = 0;
+  const next = (size = 1) => {
+    used += size;
+    return ((used - size / 2) / width) * 100;
+  };
+  before.forEach((node, index) => points.set(node, { x: next(), y: (index % 2 === 0 ? 150 : 206) - (pair ? 0 : 52) }));
+  if (!pair) return { height: 262, points, roads: chain(before) };
+  const x = next();
+  points.set(pair[0], { x, y: 92 });
+  points.set(pair[1], { x, y: 264 });
+  points.set("join", { x: next(JOIN_WIDTH), y: middle });
+  for (const node of after) points.set(node, { x: next(), y: middle });
+  const last = before.at(-1);
+  return { height: 350, points, roads: [...chain(before), ...pair.flatMap((node): [Node, Node][] => [...(last === undefined ? [] : [[last, node] as [Node, Node]]), [node, "join"]]), ...chain(["join", ...after])] };
+}
+
+function narrowPlan({ before, pair, after }: Course): Plan {
+  const points = new Map<Node, Point>();
+  let y = 72;
+  let leftward = false;
+  const column = (index: number) => COLUMNS[leftward ? 3 - index : index]!;
+  const rows = (nodes: Node[], toEdge: boolean) => {
+    for (let from = 0; from < nodes.length; from += 4) {
+      const row = nodes.slice(from, from + 4);
+      const spread = toEdge && row.length < 4;
+      const [first, last] = [column(0), column(3)];
+      row.forEach((node, index) => points.set(node, { x: spread ? (row.length === 1 ? last : first + ((last - first) * index) / (row.length - 1)) : column(index), y }));
+      leftward = !leftward;
+      y += ROW;
+    }
+  };
+  rows(before, pair !== null);
+  if (!pair) return { height: y - ROW + 92, points, roads: chain(before) };
+  y += 36;
+  const [beside, ...rest] = after;
+  points.set("fork", { x: column(0), y });
+  points.set(pair[0], { x: column(1), y: y - 60 });
+  points.set(pair[1], { x: column(1), y: y + 66 });
+  points.set("join", { x: column(2), y });
+  if (beside !== undefined) points.set(beside, { x: column(3), y });
+  leftward = !leftward;
+  y += ROW + 12;
+  rows(rest, false);
+  const last = before.at(-1);
+  return {
+    height: (rest.length > 0 ? y - ROW : y - ROW - 12 + 66) + 92,
+    points,
+    roads: [...chain(before), ...(last === undefined ? [] : [[last, "fork"] as [Node, Node]]), ...pair.flatMap((node): [Node, Node][] => [["fork", node], [node, "join"]]), ...chain(["join", ...after])],
+  };
+}
+
+function roadPath({ points, roads }: Plan): string {
+  return roads
+    .map(([from, to]) => {
+      const a = points.get(from)!;
+      const b = points.get(to)!;
+      return a.x === b.x || a.y === b.y ? `M${a.x} ${a.y}L${b.x} ${b.y}` : `M${a.x} ${a.y}H${(a.x + b.x) / 2}V${b.y}H${b.x}`;
+    })
+    .join("");
+}
+
+export type Traveller = { trainer: Trainer; place: Place };
+
+function nodeOf({ here, reached }: Place, late: number): Node {
+  if (here === -1) return "start";
+  return late !== -1 && here === late + 1 && reached.has(late) ? "join" : here;
+}
+
+type Props = {
+  stops: Stop[];
+  set: BadgeSet | null;
+  travellers: Traveller[];
+  followed: Traveller | null;
+  me: string | null;
+  milestone: string | null;
+  onPick: (milestone: string) => void;
+};
+
+export function RouteMap(props: Props) {
+  const late = lateStop(props.set, props.stops);
+  const course = courseOf(props.stops, late, props.travellers.some(({ place }) => place.here === -1));
+  return (
+    <div role="group" aria-label={t.map} className="overflow-hidden rounded-2xl border-3 bg-pc [background-image:repeating-conic-gradient(var(--pc-check)_0_25%,transparent_0_50%)] [background-size:56px_56px]">
+      <Course {...props} late={late} plan={narrowPlan(course)} className="lg:hidden" />
+      <Course {...props} late={late} plan={widePlan(course)} className="hidden lg:block" />
+    </div>
+  );
+}
+
+function Course({ stops, set, travellers, followed, me, milestone, onPick, late, plan, className }: Props & { late: number; plan: Plan; className: string }) {
+  const at = ({ x, y }: Point) => ({ left: `${x}%`, top: y });
+  const walked = (node: Node) => {
+    if (!followed) return false;
+    const { reached } = followed.place;
+    if (node === "start") return true;
+    if (node === "fork") return reached.has(late) || reached.has(late + 1);
+    if (node === "join") return reached.has(late) && reached.has(late + 1);
+    return reached.has(node);
+  };
+  const trail = !followed || followed.trainer.id === me ? "var(--yellow)" : `var(--player-${playerColour(followed.trainer.name) + 1})`;
+  const everywhere = roadPath(plan);
+  const done = roadPath({ ...plan, roads: plan.roads.filter(([from, to]) => walked(from) && walked(to)) });
+  const road = { vectorEffect: "non-scaling-stroke", strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
+  const lateRound = late === -1 ? 0 : stops[late + 1]!.round;
+
+  return (
+    <div className={cn("relative", className)} style={{ height: plan.height }}>
+      <svg aria-hidden="true" viewBox={`0 0 100 ${plan.height}`} preserveAspectRatio="none" className="absolute inset-0 size-full">
+        <path d={everywhere} {...road} stroke="var(--ink)" strokeWidth={22} />
+        <path d={everywhere} {...road} stroke="var(--subtle)" strokeWidth={12} />
+        <path d={done} {...road} stroke={trail} strokeWidth={12} />
+      </svg>
+      {stops.map((stop, index) => {
+        const point = plan.points.get(index)!;
+        const picked = stop.name === milestone;
+        const tile = cn("grid size-13 place-items-center rounded-xl border-3 bg-ink lg:size-14", picked ? "border-primary ring-3 ring-primary/50" : "border-cell-hi");
+        const border = !picked && walked(index) ? { borderColor: trail } : undefined;
+        const emblem = <Emblem stop={stop} set={set} reached={travellers.some(({ place }) => place.reached.has(index))} />;
+        const round = index === late + 1 && late !== -1 ? 0 : stop.round;
+        return (
+          <div key={stop.name} className="absolute flex w-21 -translate-x-1/2 -translate-y-6.5 flex-col items-center gap-1 lg:-translate-y-7" style={at(point)}>
+            <button type="button" aria-pressed={picked} aria-label={t.snapshotsAt(stop.name)} title={t.snapshotsAt(stop.name)} onClick={() => onPick(stop.name)} style={border} className={cn(tile, "cursor-pointer outline-none hover:border-primary! focus-visible:ring-3 focus-visible:ring-ring/50")}>
+              {emblem}
+            </button>
+            <span className="rounded-sm bg-ink px-1.5 pb-0.5 text-center font-heading text-lg leading-[0.9] text-balance text-foreground">{stop.name}</span>
+            {round > 0 && <RoundTag round={round} />}
+          </div>
+        );
+      })}
+      {plan.points.has("start") && (
+        <span className="absolute -translate-x-1/2 translate-y-4 rounded-sm bg-ink px-1.5 pb-0.5 font-heading text-lg leading-none" style={at(plan.points.get("start")!)}>
+          {t.start}
+        </span>
+      )}
+      {lateRound > 0 && (
+        <span className="absolute flex -translate-x-1/2 translate-y-3.5" style={at(plan.points.get("join")!)}>
+          <RoundTag round={lateRound} />
+        </span>
+      )}
+      {[...plan.points].map(([node, point]) => {
+        const here = travellers.filter(({ place }) => nodeOf(place, late) === node).toSorted((a, b) => Number(b.trainer.id === me) - Number(a.trainer.id === me));
+        if (here.length === 0) return null;
+        const more = here.length - SHOWN_AT_STOP;
+        return (
+          <span key={node} className={cn("absolute z-1 flex -translate-x-1/2", typeof node === "number" ? "-translate-y-13.5 lg:-translate-y-14.5" : "-translate-y-9")} style={at(point)}>
+            {here.slice(0, SHOWN_AT_STOP).map(({ trainer }, index) => (
+              <span key={trainer.id} className={cn(index > 0 && "-ml-3", trainer.id === followed?.trainer.id && "z-1 animate-track-bob motion-reduce:animate-none")}>
+                <PlayerBadge name={trainer.name} colour={playerColour(trainer.name)} size="xs" />
+              </span>
+            ))}
+            {more > 0 && <span className="z-1 -ml-2 self-end rounded-sm bg-ink px-1 font-heading text-lg leading-none">+{more}</span>}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function RoundTag({ round }: { round: number }) {
+  return <span className="rounded-sm bg-round px-1 font-heading text-base leading-4.5 whitespace-nowrap text-white">{t.round(round)}</span>;
+}

@@ -7,32 +7,22 @@ import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 
 const t = messages({
-  en: { league: "League", teams: "Teams", series: "Series", trainers: "Trainers", career: "Career", journey: "Journey" },
-  es: { league: "Liga", teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
+  en: { teams: "Teams", series: "Series", trainers: "Trainers", career: "Career", journey: "Journey" },
+  es: { teams: "Equipos", series: "Series", trainers: "Entrenadores", career: "Trayectoria", journey: "Recorrido" },
 });
 
 export const ROUND_ROW = "h-36 sm:h-40";
 
 export function LeagueFrame() {
   return (
-    <>
-      <div className={cn(toolPage, "flex-none gap-4 pt-4 sm:gap-5 sm:pt-5.5")}>
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-          <Placeholder className="h-7 w-24 rounded-md" />
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-            <h1 className="m-0 font-heading text-[3.25rem] leading-[0.85] font-normal text-white sm:text-6xl">{t.league}</h1>
-            <Placeholder className="h-14.5 rounded-xl sm:w-120" />
-          </div>
-        </div>
+    <main className={cn(readPage, "gap-7 pt-4 pb-10 sm:gap-9 sm:pt-5.5 sm:pb-12")}>
+      <Placeholder className="h-14.5 rounded-xl sm:w-120" />
+      <div className="flex flex-col gap-3 sm:gap-3.5">
+        <Placeholder className="h-11 w-64 rounded-xl" />
+        <Placeholder className="h-18 rounded-2xl sm:h-21" />
+        <Placeholder className="h-18 rounded-2xl sm:h-21" />
       </div>
-      <main className={cn(toolPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
-        <div className="flex flex-col gap-3 sm:gap-3.5">
-          <Placeholder className="h-11 w-64 rounded-xl" />
-          <Placeholder className="h-18 rounded-2xl sm:h-21" />
-          <Placeholder className="h-18 rounded-2xl sm:h-21" />
-        </div>
-      </main>
-    </>
+    </main>
   );
 }
 
@@ -106,17 +96,12 @@ export function SeriesFrame() {
   return (
     <>
       <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-        <section aria-labelledby="round-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
-          <h2 id="round-title" className="m-0 flex min-h-11 items-center font-heading text-[2.125rem] font-normal sm:text-4xl">
-            {t.league}
-          </h2>
-          <Placeholder className={cn(ROUND_ROW, "rounded-[18px]")} />
-        </section>
+        <Placeholder className="mb-4 h-72 rounded-2xl sm:mb-5.5 sm:h-80" />
         <section aria-labelledby="trainers-title" className="flex flex-col gap-3 sm:gap-3.5">
           <h2 id="trainers-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
             {t.trainers}
           </h2>
-          <Placeholder className="h-[60rem] rounded-2xl sm:h-[42rem]" />
+          <Placeholder className="h-[90rem] rounded-2xl sm:h-[58rem]" />
         </section>
       </main>
     </>

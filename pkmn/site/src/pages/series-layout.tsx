@@ -25,6 +25,7 @@ const t = messages({
     items: "Items",
     overview: "Overview",
     rules: "Rules",
+    league: "League",
     pages: "Pages of the series",
     draft: "Draft",
   },
@@ -34,6 +35,7 @@ const t = messages({
     items: "Objetos",
     overview: "Resumen",
     rules: "Reglas",
+    league: "Liga",
     pages: "Páginas de la serie",
     draft: "Borrador",
   },
@@ -88,7 +90,8 @@ function SeriesPages({ number }: { number: string }) {
   }, [rules]);
 
   const { data: session } = authClient.useSession();
-  const { league, gone } = useLeague(Number(number), series ? series.milestones.some((m) => m.mark === "round") : !error);
+  const rounds = series?.milestones.some((m) => m.mark === "round") ?? false;
+  const { league, gone, setPage } = useLeague(Number(number), series ? rounds : !error);
   const shown: HeaderSeries | null = series ?? (error && rules ? { ...rules, game: rules.game?.name ?? null, hasRules: true, canDownload: false, itemMaps: false } : null);
 
   return (
@@ -98,6 +101,7 @@ function SeriesPages({ number }: { number: string }) {
         error,
         league,
         gone,
+        setLeague: setPage,
         reload: () => void api(path, seriesPage).then(setSeries, () => undefined),
         rules,
         rulesError,
@@ -108,6 +112,7 @@ function SeriesPages({ number }: { number: string }) {
         <SeriesHeader
           series={shown}
           overview={series !== null}
+          rounds={rounds}
           podium={league && <ScenePodium number={shown.number} league={league} scene={shown.scene} me={session?.user.id ?? null} />}
         />
       ) : (
@@ -118,13 +123,14 @@ function SeriesPages({ number }: { number: string }) {
   );
 }
 
-function SeriesHeader({ series, overview, podium }: { series: HeaderSeries; overview: boolean; podium: ReactNode }) {
+function SeriesHeader({ series, overview, rounds, podium }: { series: HeaderSeries; overview: boolean; rounds: boolean; podium: ReactNode }) {
   const look = SCENE_LOOK[series.scene];
   const desktop = useMediaQuery("(min-width: 40rem)");
   const [download, setDownload] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [first, ...rest] = (series.game ?? "").split(" + ");
   const params = { number: String(series.number) };
+  const tabs = series.hasRules || rounds;
   const tab = {
     className: "inline-flex items-center rounded-t-lg border-3 border-b-0 px-4.5 font-heading text-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
     activeProps: { className: "min-h-11.75 border-red bg-background pb-0.75 text-white" },
@@ -186,21 +192,28 @@ function SeriesHeader({ series, overview, podium }: { series: HeaderSeries; over
             {download}
           </p>
         )}
-        {series.hasRules && (
+        {tabs && (
           <nav aria-label={t.pages} className="relative z-10 mt-auto flex items-end gap-1.5">
             {overview && (
               <Link to="/series/$number" params={params} activeOptions={{ exact: true }} {...tab}>
                 {t.overview}
               </Link>
             )}
-            <Link to="/series/$number/rules" params={params} {...tab}>
-              {t.rules}
-            </Link>
+            {series.hasRules && (
+              <Link to="/series/$number/rules" params={params} {...tab}>
+                {t.rules}
+              </Link>
+            )}
+            {rounds && (
+              <Link to="/series/$number/league" params={params} activeOptions={{ includeSearch: false }} {...tab}>
+                {t.league}
+              </Link>
+            )}
           </nav>
         )}
         {podium}
       </div>
-      {series.hasRules && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-5 h-0.75 bg-red" />}
+      {tabs && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-5 h-0.75 bg-red" />}
     </section>
   );
 }

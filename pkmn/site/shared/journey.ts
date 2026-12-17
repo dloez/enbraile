@@ -33,6 +33,7 @@ export const journeyPage = z.object({
   columns: z.array(journeyColumn),
   latest: z.string().nullable(),
   fallen: z.array(fallenMon),
+  until: z.string().nullable(),
 });
 
 export type JourneyRecord = z.infer<typeof journeyRecord>;

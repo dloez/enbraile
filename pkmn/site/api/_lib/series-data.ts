@@ -343,12 +343,13 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
           : {}),
       }));
     const handProgress = own?.progress ?? null;
+    const played = live ? live(player.id) : null;
     return {
       ...player,
       progress: handProgress ?? snapshots.at(-1)?.milestone ?? null,
       teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
-      live: live ? live(player.id) : null,
+      live: played && handProgress !== null ? { ...played, lateGym: null } : played,
       cupPc: submitted?.get(player.id)?.toISOString() ?? null,
       ...(reader.admin ? { sources: { progress: handProgress === null ? null : byHand(own?.progressSetBy ?? null, own?.progressSetAt ?? null) } } : {}),
     };

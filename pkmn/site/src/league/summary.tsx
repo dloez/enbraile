@@ -19,6 +19,7 @@ const t = messages({
     standings: (open: number, all: number) => `Standings after ${open} of ${all} rounds`,
     finalStandings: "Final standings",
     cupStandings: "Standings with the cup under way",
+    seriesWinner: "Winner of the series",
     points: (n: number) => `${pointsText(n)} pts`,
     you: "You",
     podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
@@ -31,6 +32,8 @@ const t = messages({
     champion: "Champion",
     allRounds: "See the league",
     bracket: "Bracket",
+    noRounds: "No round has been opened yet",
+    first: (n: number, milestone: string) => `Round ${n} at ${milestone}`,
     league: "League",
     playing: "Playing",
     finalScore: "Final",
@@ -45,6 +48,7 @@ const t = messages({
     standings: (open: number, all: number) => `Clasificación tras ${open} de ${all} rondas`,
     finalStandings: "Clasificación final",
     cupStandings: "Clasificación con la copa en juego",
+    seriesWinner: "Ganador de la serie",
     points: (n: number) => `${pointsText(n)} pts`,
     you: "Tú",
     podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
@@ -57,6 +61,8 @@ const t = messages({
     champion: "Campeón",
     allRounds: "Ver la liga",
     bracket: "Cuadro",
+    noRounds: "Aún no se ha abierto ninguna ronda",
+    first: (n: number, milestone: string) => `Ronda ${n} en ${milestone}`,
     league: "Liga",
     playing: "En juego",
     finalScore: "Jugado",
@@ -71,7 +77,7 @@ const t = messages({
 
 export type League = { page: LeaguePage; nameOf: (id: string) => string };
 
-export function useLeague(number: number, rounds: boolean): { league: League | null; gone: boolean } {
+export function useLeague(number: number, rounds: boolean): { league: League | null; gone: boolean; setPage: (page: LeaguePage) => void } {
   const [page, setPage] = useState<LeaguePage | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -81,15 +87,33 @@ export function useLeague(number: number, rounds: boolean): { league: League | n
     if (rounds) api(`/series/${number}/league`, leaguePage).then(setPage, () => setFailed(true));
   }, [number, rounds]);
 
-  if (!rounds || failed || (page && page.roundMilestones.length === 0)) return { league: null, gone: true };
-  if (!page) return { league: null, gone: false };
+  if (!rounds || failed || (page && page.roundMilestones.length === 0)) return { league: null, gone: true, setPage };
+  if (!page) return { league: null, gone: false, setPage };
   const names = new Map(page.players.map((p) => [p.id, p.name]));
-  return { league: { page, nameOf: (id) => names.get(id) ?? "?" }, gone: false };
+  return { league: { page, nameOf: (id) => names.get(id) ?? "?" }, gone: false, setPage };
 }
 
 function standingsLabel(page: LeaguePage): string {
   if (page.scored && page.cup && !page.cup.champion) return t.cupStandings;
-  return page.cup ? t.finalStandings : t.standings(page.rounds.length, page.roundMilestones.length);
+  return page.scored && page.cup ? t.finalStandings : t.standings(page.rounds.length, page.roundMilestones.length);
+}
+
+type Step = { player: string; place: number; line: string; label: string };
+
+function stepsOf({ page, nameOf }: League): { title: string; steps: Step[] } {
+  const cup = page.cup;
+  if (!page.scored && cup?.champion) {
+    return { title: t.seriesWinner, steps: [{ player: cup.champion, place: 1, line: t.champion, label: nameOf(cup.champion) }] };
+  }
+  return {
+    title: standingsLabel(page),
+    steps: page.standings.slice(0, STEP.length).map((row) => ({
+      player: row.player,
+      place: row.place,
+      line: `${t.points(row.points)} · ${row.wins}–${row.losses}`,
+      label: t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses),
+    })),
+  };
 }
 
 const STEP = [
@@ -99,10 +123,10 @@ const STEP = [
 ] as const;
 
 export function ScenePodium({ number, league, scene, me }: { number: number; league: League; scene: Scene; me: string | null }) {
-  const { page, nameOf } = league;
+  const { nameOf } = league;
   const look = SCENE_LOOK[scene];
-  const top = page.standings.slice(0, STEP.length);
-  const label = `${standingsLabel(page)}: ${top.map((row) => t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses)).join("; ")}`;
+  const { title, steps: top } = stepsOf(league);
+  const label = `${title}: ${top.map((row) => row.label).join("; ")}`;
   const steps = (
     <ol aria-hidden="true" className="m-0 flex list-none items-end p-0">
       {top.map((row, index) => {
@@ -110,14 +134,14 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
         const step = STEP[index]!;
         const first = row.place === 1;
         return (
-          <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
+          <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order, top.length === 1 && "mx-auto max-w-40")}>
             <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
               {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
               <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
               <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7", "decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
               <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
                 {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
-                {t.points(row.points)} · {row.wins}–{row.losses}
+                {row.line}
               </span>
             </span>
             <span
@@ -137,7 +161,7 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
   );
   const place = "absolute right-8 bottom-0 hidden w-100 lg:block";
   return (
-    <Link to="/series/$number/league" params={{ number: String(number) }} aria-label={label} className={cn("group rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50", place)}>
+    <Link to="/series/$number/league" params={{ number: String(number) }} search={!league.page.scored && league.page.cup?.champion ? { view: "cup" } : {}} aria-label={label} className={cn("group rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50", place)}>
       {steps}
     </Link>
   );
@@ -207,7 +231,7 @@ export function status(round: Round): string {
 export function RoundSection({ number, league, me }: { number: number; league: League | null; me: string | null }) {
   const round = league && roundOf(league, me);
   return (
-    <section aria-labelledby="round-title" className="mb-4 flex flex-col gap-3 sm:mb-5.5 sm:gap-3.5">
+    <section aria-labelledby="round-title" className="mt-4 flex flex-col gap-3 sm:mt-5.5 sm:gap-3.5">
       <div className="flex items-center gap-x-4">
         <h2 id="round-title" className="m-0 flex min-h-11 min-w-0 items-center gap-x-3 font-heading text-[2.125rem] font-normal whitespace-nowrap sm:text-4xl">
           {round ? (round.cup ? `${t.cup} · ${round.sub}` : t.round(round.number, round.total)) : t.league}
@@ -244,6 +268,11 @@ export function RoundSection({ number, league, me }: { number: number; league: L
             </li>
           ))}
         </ol>
+      ) : league ? (
+        <div className={cn(ROUND_ROW, "flex flex-col items-center justify-center gap-2 rounded-[18px] border-3 border-dashed px-4 text-center font-heading")}>
+          <p className="m-0 text-2xl leading-none text-muted-foreground sm:text-3xl">{t.noRounds}</p>
+          {league.page.next && <p className="m-0 text-xl leading-none text-subtle">{t.first(league.page.next.number, league.page.next.milestone)}</p>}
+        </div>
       ) : (
         <Placeholder className={cn(ROUND_ROW, "rounded-[18px]")} />
       )}
