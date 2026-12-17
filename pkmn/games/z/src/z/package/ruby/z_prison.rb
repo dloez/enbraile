@@ -17,6 +17,7 @@ module ZPrison
   STONE_GIVEN = "¡{1} lleva ahora la megapiedra {2}!"
 
   @building = false
+  @giving = false
 
   def self.install
     install_hooks
@@ -140,10 +141,21 @@ module ZPrison
     event
   end
 
+  def self.giving
+    @giving = true
+    yield
+  ensure
+    @giving = false
+  end
+
+  def self.kept_out?
+    on? && ZNuzlocke.in_prison? && !$PokemonGlobal.z_prison_picks.nil? && !@giving && !$PokemonStorage.full?
+  end
+
   def self.give(index)
     species = picks[index][0]
     before = $Trainer.party.dup
-    added = ZDraw.forcing([species, PLAIN]) { send(:pbAddPokemon, species, LEVEL) }
+    added = giving { ZDraw.forcing([species, PLAIN]) { send(:pbAddPokemon, species, LEVEL) } }
     pokemon = $Trainer.party.find { |member| !before.any? { |held| held.equal?(member) } }
     return added unless pokemon
     ZPackage.log("prison's #{name(PBSpecies, pokemon.species)} given")
@@ -163,6 +175,15 @@ module ZPrison
 
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_prison_picks)
+    Object.class_eval do
+      alias_method :z_prison_store_pokemon, :pbStorePokemon
+      def pbStorePokemon(pokemon)
+        return z_prison_store_pokemon(pokemon) unless ZPrison.kept_out?
+        pokemon.pbRecordFirstMoves
+        ZNuzlocke.send_to_pc(pokemon)
+      end
+      private :pbStorePokemon, :z_prison_store_pokemon
+    end
     Game_Map.class_eval do
       alias_method :z_prison_setup, :setup
       def setup(map_id)

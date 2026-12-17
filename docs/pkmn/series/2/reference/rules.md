@@ -128,6 +128,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
   - **The three to choose from are random (package):** three different species, fixed for the game, from every Gen 1–7 species that can Mega Evolve with an official Mega Stone and can be caught, whatever the base-stat-total window. The one chosen keeps its species all along, is nicknamed like any other, and gets its own Mega Stone, one the player has not got before. It uses no map. The feed shows it as a capture and its stone as a Mega Stone found.
   - The fight against Cintia in the middle of it, fought with the player's own party, is inside the section: no faint there counts either. A Pokémon already dead stays dead.
   - Wild battles in the prison do follow the one encounter per map. A Pokémon caught there is the player's like any other.
+  - An egg that hatches there, or one taken out of the incubator, goes to the PC, not to the party (package).
 
 ## Strong Pokémon
 

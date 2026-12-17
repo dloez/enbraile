@@ -7,6 +7,8 @@ module ZNuzlocke
   NOT_USED = 0
   NO_EFFECT = "No tendrá ningún efecto."
   WIPED = "Todos los Pokémon de tu equipo están debilitados. Saca del PC un Pokémon que siga en pie para continuar."
+  PRISON_SENT = "{1} fue enviado al Rancho, a la caja \"{2}\"."
+  PRISON_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
   WIPED_OUT_ENDED = "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso."
   HELD_BATTLES = [
@@ -103,9 +105,47 @@ module ZNuzlocke
       $PokemonGlobal.z_prison = true
       ZPackage.log("prison entered: faints not counted")
     elsif $game_map.map_id == PRISON_END_MAP && in_prison?
+      store_prison_party if ZRewards.party_lent?
       $PokemonGlobal.z_prison = false
       ZPackage.log("prison left: faints counted again")
     end
+  end
+
+  def self.stored?(pokemon)
+    $PokemonStorage.maxBoxes.times do |box|
+      $PokemonStorage.maxPokemon(box).times do |index|
+        return true if $PokemonStorage[box, index].equal?(pokemon)
+      end
+    end
+    false
+  end
+
+  def self.open_storage
+    pbFadeOutIn(99999) do
+      PokemonStorageScreen.new(PokemonStorageScene.new, $PokemonStorage).pbStartScreen(STORAGE_ORGANISE)
+    end
+  end
+
+  def self.store_prison_party
+    send(:pbHealAll)
+    $Trainer.party.delete_if { |member| stored?(member) }
+    until $Trainer.party.empty?
+      pokemon = $Trainer.party[0]
+      if $PokemonStorage.full?
+        ZPackage.log("#{species_name(pokemon)} leaves the prison and the PC is full: storage opened")
+        Kernel.pbMessage(_INTL(PRISON_FULL, pokemon.name))
+        open_storage
+        next
+      end
+      send_to_pc(pokemon)
+      $Trainer.party.shift
+    end
+  end
+
+  def self.send_to_pc(pokemon)
+    box = $PokemonStorage.pbStoreCaught(pokemon)
+    ZPackage.log("#{species_name(pokemon)} sent to box #{box}, kept out of the prison's party")
+    Kernel.pbMessage(_INTL(PRISON_SENT, pokemon.name, $PokemonStorage[box].name))
   end
 
   def self.mart_stock(stock)
@@ -186,9 +226,7 @@ module ZNuzlocke
     ZPackage.log("party wiped with #{living} living in the PC: storage opened")
     loop do
       Kernel.pbMessage(ZStrong.alone_text || _INTL(WIPED))
-      pbFadeOutIn(99999) do
-        PokemonStorageScreen.new(PokemonStorageScene.new, $PokemonStorage).pbStartScreen(STORAGE_ORGANISE)
-      end
+      open_storage
       break unless wiped?
     end
     ZPackage.log("party has a living Pokémon again")

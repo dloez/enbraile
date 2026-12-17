@@ -21641,6 +21641,79 @@ begin
     [got, raised.map { |kind, data| [kind, data["species"], data["nickname"] || data["stone"], data["owned"]] }, said.last,
      ZAutosave.due.include?(ZAutosave::CAPTURE) && ZAutosave.due.include?(ZAutosave::MEGA)]
   end
+  storage_before = $PokemonStorage
+  eggs_before = world.eggs
+  begin
+    r["hatched"] = [true, false].map do |jailed|
+      $PokemonStorage = PokemonStorage.new
+      $Trainer.party = []
+      hatchling = PokeBattle_Pokemon.new(PBSpecies::EEVEE, 1, $Trainer)
+      world.eggs = [hatchling]
+      world.z_prison = jailed
+      kernel.send(:alias_method, :z_check_prison_confirm, :pbConfirmMessage)
+      kernel.send(:define_method, :pbConfirmMessage) { |*args| true }
+      begin
+        send(:takeEgg, hatchling, 0)
+      ensure
+        kernel.send(:alias_method, :pbConfirmMessage, :z_check_prison_confirm)
+      end
+      ZPrison.give(0) if jailed
+      [$Trainer.party.map { |pokemon| pokemon.name == "Preso" }, $PokemonStorage[0, 0].equal?(hatchling), ZPrison.kept_out?]
+    end
+  ensure
+    $PokemonStorage = storage_before
+    world.eggs = eggs_before
+  end
+  storage_before = $PokemonStorage
+  held_before = $game_variables[ZSync::PARTY_VARIABLE]
+  nuzlocke = class << ZNuzlocke; self; end
+  nuzlocke.send(:alias_method, :z_check_prison_storage, :open_storage)
+  map = $game_map
+  begin
+    map.instance_variable_set(:@z_check_map_id, ZNuzlocke::PRISON_END_MAP)
+    def map.map_id
+      @z_check_map_id
+    end
+    r["warehouse"] = [false, true].map do |full|
+      $PokemonStorage = PokemonStorage.new
+      mons = [:PIKACHU, :EEVEE, :SNORLAX, :DITTO].map { |species| PokeBattle_Pokemon.new(getConst(PBSpecies, species), 20, $Trainer) }
+      own, lent, caught, filler = mons
+      if full
+        $PokemonStorage.maxBoxes.times do |box|
+          $PokemonStorage.maxPokemon(box).times { |slot| $PokemonStorage[box, slot] = filler }
+        end
+      end
+      opened = 0
+      nuzlocke.send(:define_method, :open_storage) do
+        opened += 1
+        $PokemonStorage[1, opened] = nil
+      end
+      world.z_prison = true
+      $game_variables[ZSync::PARTY_VARIABLE] = [own]
+      $Trainer.party = [lent, caught]
+      lent.hp = 0
+      caught.hp = 0
+      said.clear
+      $PokemonStorage.pbStoreCaught($Trainer.party[0])
+      send(:pbPartyChanger)
+      kept = [lent, caught].map do |pokemon|
+        count = 0
+        $PokemonStorage.maxBoxes.times do |box|
+          $PokemonStorage.maxPokemon(box).times { |slot| count += 1 if $PokemonStorage[box, slot].equal?(pokemon) }
+        end
+        [count, pokemon.hp == pokemon.totalhp, pokemon.z_dead == true]
+      end
+      [kept, $Trainer.party.map { |pokemon| pokemon.equal?(own) }, opened, said.size, world.z_prison]
+    end
+  ensure
+    class << map
+      remove_method :map_id
+    end
+    map.instance_variable_set(:@z_check_map_id, nil)
+    nuzlocke.send(:alias_method, :open_storage, :z_check_prison_storage)
+    $PokemonStorage = storage_before
+    $game_variables[ZSync::PARTY_VARIABLE] = held_before
+  end
 ensure
   kernel.send(:alias_method, :pbMessage, :z_check_prison_message)
   sync.send(:alias_method, :event, :z_check_prison_event)
@@ -21732,6 +21805,24 @@ def check_prison(session: Session, result: CheckResult) -> None:
             ]
             and due,
             f"a capture and a Mega Stone for the feed, with an autosave: {raised}; '{said}'",
+        )
+    result.expect(
+        read["hatched"] == [[[True], True, True], [[False], False, False]],
+        "a hatchling asked into the party: in the prison to the PC, the prison's Pokémon first in "
+        f"the party; outside, in the party {read['hatched']}",
+    )
+    for full, (kept, party, opened, said, jailed) in zip(
+        (False, True), read["warehouse"], strict=True
+    ):
+        result.expect(
+            kept == [[1, True, False]] * 2
+            and party == [True]
+            and opened == (2 if full else 0)
+            and said == (4 if full else 1)
+            and jailed is False,
+            f"the warehouse, PC full {full}: the prison's Pokémon and a catch there in the PC once "
+            f"each, healed and not dead {kept}, the own party back {party}, PC opened {opened}, "
+            f"{said} messages",
         )
 
 
