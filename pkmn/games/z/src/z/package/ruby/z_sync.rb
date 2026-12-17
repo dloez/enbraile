@@ -83,6 +83,7 @@ try {
   @player = nil
   @pending = []
   @pending_game = nil
+  @taken_up = nil
   @outbox = nil
   @outbox_path = nil
   @milestones = nil
@@ -233,17 +234,66 @@ try {
   def self.event(kind, data)
     return unless on? && @player
     return if run_over? && !AFTER_CREDITS.include?(kind)
+    take_up_unsent
     drop_pending unless @pending_game.equal?($PokemonGlobal)
     @pending_game = $PokemonGlobal
     entry = { "id" => next_id, "kind" => kind, "at" => now, "data" => data }
     @pending.push(entry)
+    unsent.push(entry)
     ZPackage.log("sync event #{entry['id']} #{kind}: #{ZPackageJSON.encode(data)}")
   rescue Exception => error
     ZPackage.log_exception("sync event #{kind}", error)
   end
 
+  def self.unsent
+    $PokemonGlobal.z_sync_unsent ||= []
+  end
+
+  def self.forget_unsent(entries)
+    ids = entries.map { |entry| entry["id"] }
+    unsent.delete_if { |entry| ids.include?(entry["id"]) }
+  end
+
+  def self.take_up_unsent
+    return if @taken_up.equal?($PokemonGlobal)
+    @taken_up = $PokemonGlobal
+    return if unsent.empty?
+    waiting = outbox.map { |entry| entry["id"] }
+    missing = unsent.reject { |entry| waiting.include?(entry["id"]) }
+    return if missing.empty?
+    return forget_unsent(missing) if File.exist?(outbox_file) && taken_save == this_save
+    @pending = missing
+    @pending_game = $PokemonGlobal
+    ZAutosave.event(ZAutosave::UNSENT)
+    ZPackage.log("sync #{missing.size} events of the save taken up again, the outbox never took this save: " \
+                 "#{missing.map { |entry| entry['id'] }.join(', ')}")
+  end
+
+  def self.this_save
+    { "game" => $PokemonGlobal.z_draw_seed, "saves" => $game_system.save_count }
+  end
+
+  def self.taken_save
+    return nil unless File.exist?(taken_file)
+    ZPackageJSON.decode(File.open(taken_file, "rb") { |io| io.read })
+  rescue StandardError => error
+    ZPackage.log_exception("sync taken save", error)
+    nil
+  end
+
+  def self.write_taken
+    write(taken_file, ZPackageJSON.encode(this_save))
+  end
+
+  def self.slot_saved
+    write_taken if on? && @player && @pending.empty? && @taken_up.equal?($PokemonGlobal)
+  rescue StandardError => error
+    ZPackage.log_exception("sync slot saved", error)
+  end
+
   def self.report(entry)
     return false if @finished || run_over?
+    take_up_unsent
     outbox.push(entry) unless outbox.any? { |held| held["id"] == entry["id"] }
     write_outbox
     ZPackage.log("sync event #{entry['id']} #{entry['kind']}, into the outbox: #{ZPackageJSON.encode(entry['data'])}")
@@ -643,6 +693,10 @@ try {
     "#{base}.z_outbox.json"
   end
 
+  def self.taken_file
+    "#{base}.z_taken.json"
+  end
+
   def self.state_file
     "#{base}.z_state.json"
   end
@@ -787,6 +841,7 @@ try {
 
   def self.keep_milestone(entry, state_text)
     path = milestone_file(entry["id"])
+    return if milestones.include?(entry["id"]) && File.exist?(path)
     held = held_gym(entry)
     write(path, "{\"event\":#{ZPackageJSON.encode(entry['id'])},#{held || saved_game(state_text)}}")
     File.delete(gym_file(entry["data"]["badge"])) if held
@@ -842,6 +897,7 @@ try {
     @pending = []
     write_outbox
     write(state_file, "{\"at\":#{now},\"state\":#{state_text}}")
+    write_taken
     @due = true
     ZPackage.log("sync outbox #{box.size} events, state #{state_text.size} bytes into #{state_file}")
   rescue Exception => error
@@ -861,6 +917,7 @@ try {
     @pending.each { |entry| outbox.push(entry) }
     @pending = []
     write_outbox
+    write_taken
     ZPackage.log("sync outbox #{outbox.size} events after the run, no state written")
   end
 
@@ -895,6 +952,7 @@ try {
 
   def self.keep_copy
     replace(copy_file, ZAutosave.save_file)
+    write_taken
   end
 
   def self.drop_copy
@@ -902,6 +960,7 @@ try {
   end
 
   def self.drop_pending
+    forget_unsent(@pending) if @pending_game.equal?($PokemonGlobal)
     @pending = []
   end
 
@@ -1193,6 +1252,7 @@ try {
     box = outbox
     index = last ? box.index { |entry| entry["id"] == last } : nil
     dropped = index ? box.slice!(0..index) : []
+    forget_unsent(dropped)
     write_outbox
     @failures = 0
     @outdated = nil
@@ -1221,6 +1281,7 @@ try {
   def self.series_finished(answer)
     box = outbox
     dropped = box.size
+    forget_unsent(box)
     box.clear
     write_outbox
     milestones.dup.each { |id| drop_milestone(id) }
@@ -1281,6 +1342,7 @@ try {
 
   def self.update
     return unless on? && @player
+    take_up_unsent
     notice_outdated
     if @upload
       poll
@@ -1314,7 +1376,7 @@ try {
         ZSync.copy || z_sync_save_file_name(name)
       end
     end
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle

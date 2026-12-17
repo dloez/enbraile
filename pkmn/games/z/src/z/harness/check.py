@@ -16925,8 +16925,36 @@ end
  ZSync.pending.map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }]
 """
 
+SYNC_STOPPED_SOURCE = """
+objects = []
+File.open(ZAutosave.save_file, "rb") { |io| objects << Marshal.load(io) until io.eof? }
+global = objects.find { |o| o.is_a?(PokemonGlobalMetadata) }
+listed = (global.z_sync_unsent || []).map { |entry| entry["id"] }
+sync = class << ZSync; self; end
+sync.send(:alias_method, :z_check_sync_saved, :saved)
+sync.send(:define_method, :saved) { nil }
+[listed, $z_check_sync["beat"].call("%s", "%s", %d)[2]]
+"""
+
+SYNC_LOST_SOURCE = """
+sync = class << ZSync; self; end
+sync.send(:alias_method, :saved, :z_check_sync_saved)
+sync.send(:remove_method, :z_check_sync_saved)
+held = ZSync.outbox.map { |entry| entry["id"] }
+File.delete(ZSync.outbox_file)
+ZSync.instance_variable_set(:@outbox, nil)
+ZSync.instance_variable_set(:@pending, [])
+ZSync.instance_variable_set(:@taken_up, nil)
+held
+"""
+
 SYNC_CLEANUP_SOURCE = """
 state = $z_check_sync
+sync = class << ZSync; self; end
+if ZSync.respond_to?(:z_check_sync_saved)
+  sync.send(:alias_method, :saved, :z_check_sync_saved)
+  sync.send(:remove_method, :z_check_sync_saved)
+end
 if state
   $Trainer.name = state["trainer"]
   state["given"].each do |item, count|
@@ -17308,6 +17336,25 @@ def check_sync(session: Session, result: CheckResult) -> None:
         result.expect(
             not site_events([event[0] for event in backlog]),
             "offline: the site holds none of the backlog",
+        )
+        listed, stopped = eval_json(session, SYNC_STOPPED_SOURCE % SYNC_TRAINER)
+        result.expect(
+            listed == offline["outbox"],
+            f"offline: the save on disk lists the events the site has not confirmed: {listed}",
+        )
+        wait_for_sync(session, lambda s: s["saves"] > offline["saves"], AUTOSAVE_WAIT_SECONDS)
+        held_before = eval_json(session, SYNC_LOST_SOURCE)
+        backlog += stopped
+        taken_up = wait_for_sync(
+            session, lambda s: s["saves"] > offline["saves"] + 1, AUTOSAVE_WAIT_SECONDS
+        )
+        result.expect(
+            held_before == listed
+            and len(stopped) == 1
+            and taken_up["outbox"] == [event[0] for event in backlog]
+            and taken_up["pending"] == 0,
+            f"a save whose events never reached the outbox, {held_before}, and the outbox gone:"
+            f" the next load's outbox holds {taken_up['outbox']}",
         )
         eval_json(session, "ZSync.client = :winhttp")
         started = time.time()

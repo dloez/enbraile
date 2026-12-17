@@ -15,6 +15,7 @@ module ZAutosave
   LEAGUE_ENTERED = "league entered"
   CREDITS = "credits"
   SUBMIT = "submit"
+  UNSENT = "unsent events"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -127,6 +128,7 @@ module ZAutosave
       ZSync.copy = nil
     end
     saved ? ZSync.replace(part, path) : drop_part(part)
+    ZSync.slot_saved if saved
     saved
   rescue SystemCallError => error
     ZPackage.log_exception("save", error) unless @failing

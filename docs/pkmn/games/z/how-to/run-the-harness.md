@@ -91,7 +91,7 @@ A check makes up deaths, captures, rewards and blackouts, which the game would s
 
 1. Stop the game with `uv run z stop`.
 2. Move `z_player.json` out of the working copy (`Z_GAME_DIR`), to a folder of your own. The checks that make events fail and change nothing while it is there. The game reads the file when it starts, so moving it under a running game is not enough.
-3. Copy the save, and only the save, into a save folder of its own. The other files beside it are what the sync has sent and still has to send:
+3. Copy the save, and only the save, into a save folder of its own. The other files beside it are what the sync has sent and still has to send. The save lists the events the site has not confirmed too, so a copy opened with the key would send them:
 
    ```sh
    mkdir ~/.local/share/enbraile/z/saves/main-check
