@@ -14,6 +14,8 @@
     --font-heading: 'Jersey 10', sans-serif;
     --font-sans: 'Nunito', system-ui, sans-serif;
     --animate-track-bob: track-bob 0.5s steps(2) infinite alternate;
+    --animate-champion-rays: wrapped-spin 40s linear infinite;
+    --animate-champion-fall: champion-fall 4s steps(40) infinite;
     --animate-pc-nudge-up: pc-nudge-up 0.5s steps(2) infinite alternate;
     --animate-pc-nudge-down: pc-nudge-down 0.5s steps(2) infinite alternate;
     --animate-nav-sweep: nav-sweep 0.9s linear infinite;
@@ -456,6 +458,11 @@
 @keyframes track-bob {
   from { transform: translateY(0); }
   to { transform: translateY(-4px); }
+}
+
+@keyframes champion-fall {
+  from { transform: translateY(-16px) rotate(0); }
+  to { transform: translateY(320px) rotate(540deg); }
 }
 
 @keyframes scene-drift {

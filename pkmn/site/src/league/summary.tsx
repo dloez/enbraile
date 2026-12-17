@@ -6,6 +6,7 @@ import { ROUND_ROW } from "@/components/page-frames";
 import { Placeholder } from "@/components/placeholder";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK } from "@/components/scene";
+import { Champion } from "@/league/champion";
 import { cupNow } from "@/league/cup";
 import { api } from "@/lib/api";
 import { pointsText } from "@/lib/records";
@@ -98,24 +99,6 @@ function standingsLabel(page: LeaguePage): string {
   return page.scored && page.cup ? t.finalStandings : t.standings(page.rounds.length, page.roundMilestones.length);
 }
 
-type Step = { player: string; place: number; line: string; label: string };
-
-function stepsOf({ page, nameOf }: League): { title: string; steps: Step[] } {
-  const cup = page.cup;
-  if (!page.scored && cup?.champion) {
-    return { title: t.seriesWinner, steps: [{ player: cup.champion, place: 1, line: t.champion, label: nameOf(cup.champion) }] };
-  }
-  return {
-    title: standingsLabel(page),
-    steps: page.standings.slice(0, STEP.length).map((row) => ({
-      player: row.player,
-      place: row.place,
-      line: `${t.points(row.points)} · ${row.wins}–${row.losses}`,
-      label: t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses),
-    })),
-  };
-}
-
 const STEP = [
   { order: "order-2", block: "h-20 border-ink bg-yellow text-ink" },
   { order: "order-1", block: "h-14" },
@@ -123,10 +106,19 @@ const STEP = [
 ] as const;
 
 export function ScenePodium({ number, league, scene, me }: { number: number; league: League; scene: Scene; me: string | null }) {
-  const { nameOf } = league;
+  const { page, nameOf } = league;
   const look = SCENE_LOOK[scene];
-  const { title, steps: top } = stepsOf(league);
-  const label = `${title}: ${top.map((row) => row.label).join("; ")}`;
+  const link = "group absolute right-8 bottom-0 hidden w-100 rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  if (!page.scored && page.cup?.champion) {
+    const name = nameOf(page.cup.champion);
+    return (
+      <Link to="/series/$number/league" params={{ number: String(number) }} search={{ view: "cup" }} aria-label={`${t.seriesWinner}: ${name}`} className={cn(link, "top-0 lg:block")}>
+        <Champion name={name} />
+      </Link>
+    );
+  }
+  const top = page.standings.slice(0, STEP.length);
+  const label = `${standingsLabel(page)}: ${top.map((row) => t.podium(row.place, nameOf(row.player), row.points, row.wins, row.losses)).join("; ")}`;
   const steps = (
     <ol aria-hidden="true" className="m-0 flex list-none items-end p-0">
       {top.map((row, index) => {
@@ -134,14 +126,14 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
         const step = STEP[index]!;
         const first = row.place === 1;
         return (
-          <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order, top.length === 1 && "mx-auto max-w-40")}>
+          <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
             <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
-              {first && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
+              {row.won && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
               <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
               <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7", "decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
               <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
                 {row.player === me && <span className="rounded-[3px] bg-yellow px-1 text-base leading-5 text-ink">{t.you}</span>}
-                {row.line}
+                {t.points(row.points)} · {row.wins}–{row.losses}
               </span>
             </span>
             <span
@@ -159,9 +151,8 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
       })}
     </ol>
   );
-  const place = "absolute right-8 bottom-0 hidden w-100 lg:block";
   return (
-    <Link to="/series/$number/league" params={{ number: String(number) }} search={!league.page.scored && league.page.cup?.champion ? { view: "cup" } : {}} aria-label={label} className={cn("group rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50", place)}>
+    <Link to="/series/$number/league" params={{ number: String(number) }} aria-label={label} className={cn(link, "lg:block")}>
       {steps}
     </Link>
   );

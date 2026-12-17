@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { buttonClass, Toggle } from "@/components/controls";
+import { buttonClass, Segmented, Toggle } from "@/components/controls";
 import { ComboField, type ComboOption } from "@/components/combo-field";
 import { SelectField } from "@/components/select-field";
 import { Bag } from "@/components/pc/bag";
@@ -19,8 +19,9 @@ const t = messages({
   en: {
     cell: (name: string, species: string, level: number | null, fainted: boolean, taken: boolean) =>
       `${name}, ${species}, level ${level ?? "unknown"}${fainted ? ", fainted" : ""}${taken ? ", in the team" : ""}`,
-    hideFainted: "Hide the fainted Pokémon",
-    showFainted: "Show the fainted Pokémon",
+    show: "Pokémon to show",
+    alive: (n: number) => `Alive · ${n}`,
+    all: "All",
     fainted: (n: number) => `Fainted · ${n}`,
     scrollUp: "Scroll up",
     scrollDown: "Scroll down",
@@ -46,8 +47,9 @@ const t = messages({
   es: {
     cell: (name: string, species: string, level: number | null, fainted: boolean, taken: boolean) =>
       `${name}, ${species}, nivel ${level ?? "desconocido"}${fainted ? ", debilitado" : ""}${taken ? ", en el equipo" : ""}`,
-    hideFainted: "Ocultar los Pokémon debilitados",
-    showFainted: "Mostrar los Pokémon debilitados",
+    show: "Pokémon a mostrar",
+    alive: (n: number) => `Vivos · ${n}`,
+    all: "Todos",
     fainted: (n: number) => `Debilitados · ${n}`,
     scrollUp: "Subir",
     scrollDown: "Bajar",
@@ -142,14 +144,7 @@ export function FaintedMark({ className }: { className?: string }) {
   );
 }
 
-export function FaintedToggle({ count, shown, onChange }: { count: number; shown: boolean; onChange: (shown: boolean) => void }) {
-  return (
-    <Toggle pressed={shown} onChange={onChange} title={shown ? t.hideFainted : t.showFainted}>
-      <FaintedMark className={shown ? "fill-current" : undefined} />
-      {t.fainted(count)}
-    </Toggle>
-  );
-}
+export type BoxShow = "alive" | "fainted" | "all";
 
 const CHECKER = {
   backgroundImage:
@@ -357,8 +352,10 @@ export function SummarySheet({ mon, tms, open, onClose, top, footer, gaps, serie
   );
 }
 
-export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters, filter, mark, top, view = (mon) => mon, footer, series, initial }: {
+export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters, filter, mark, top, view = (mon) => mon, footer, series, initial, show, onShow }: {
   mons: readonly Mon[];
+  show: BoxShow;
+  onShow: (show: BoxShow) => void;
   series?: number;
   initial?: number;
   items: readonly BagItem[];
@@ -376,9 +373,8 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters,
   const wide = useMediaQuery("(min-width: 64rem)");
   const [picked, setPicked] = useState<number | null>(() => (initial !== undefined && mons.some((mon) => mon.index === initial) ? initial : null));
   const [bagOpen, setBagOpen] = useState(false);
-  const [showFainted, setShowFainted] = useState(false);
   const faintedCount = mons.filter((mon) => mon.fainted).length;
-  const shown = showFainted ? mons : mons.filter((mon) => !mon.fainted);
+  const shown = show === "all" ? mons : mons.filter((mon) => mon.fainted === (show === "fainted"));
   const selectedMon = shown.find((mon) => mon.index === picked) ?? (wide ? shown[0] : undefined);
   const selected = selectedMon?.index ?? null;
 
@@ -394,7 +390,18 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters,
           mark={mark}
           actions={
             <>
-              {faintedCount > 0 && <FaintedToggle count={faintedCount} shown={showFainted} onChange={setShowFainted} />}
+              {(faintedCount > 0 || show !== "alive") && (
+                <Segmented
+                  label={t.show}
+                  options={[
+                    { value: "alive", label: t.alive(mons.length - faintedCount) },
+                    { value: "fainted", label: t.fainted(faintedCount) },
+                    { value: "all", label: t.all },
+                  ]}
+                  value={show}
+                  onChange={onShow}
+                />
+              )}
               <BagButton onClick={() => setBagOpen(true)} />
             </>
           }

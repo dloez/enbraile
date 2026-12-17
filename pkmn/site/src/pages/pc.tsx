@@ -9,7 +9,7 @@ import { GameIconsProvider } from "@/lib/item-icons";
 import { cn } from "@/lib/utils";
 import { syncedAgo } from "@/lib/records";
 import { PcFrame } from "@/components/page-frames";
-import { SnapshotPc } from "@/components/pc/pc-box";
+import { type BoxShow, SnapshotPc } from "@/components/pc/pc-box";
 import { AddToTeam, useOwnTeams } from "@/teams/components/add-to-team";
 import { boxKey, CompareStatsButton } from "@/teams/components/stats-compare-button";
 import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
@@ -61,7 +61,7 @@ function message(error: unknown): string {
 
 export function PcPage() {
   const { player, number } = useParams({ from: FROM });
-  const { snapshot, mon } = useSearch({ from: FROM });
+  const { snapshot, mon, show = "alive" } = useSearch({ from: FROM });
   const navigate = useNavigate();
   const { data } = authClient.useSession();
   const [page, setPage] = useState<Pc | null>(null);
@@ -111,7 +111,11 @@ export function PcPage() {
   const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);
 
   function pick(milestone: string) {
-    void navigate({ to: FROM, params: { player, number }, search: milestone === LIVE ? {} : { snapshot: milestone } });
+    void navigate({ to: FROM, params: { player, number }, search: { ...(milestone === LIVE ? {} : { snapshot: milestone }), ...(show === "alive" ? {} : { show }) } });
+  }
+
+  function choose(next: BoxShow) {
+    void navigate({ to: FROM, params: { player, number }, search: { ...(snapshot === undefined ? {} : { snapshot }), ...(next === "alive" ? {} : { show: next }) }, replace: true });
   }
 
   return (
@@ -124,6 +128,8 @@ export function PcPage() {
             mons={mons}
             series={page.series.number}
             initial={mon}
+            show={show}
+            onShow={choose}
             items={page.pc.items}
             setas={page.pc.setas}
             money={page.pc.money}

@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/site-shell";
 import { prefetch } from "@/lib/api";
 import { adminDeathsPage, adminGamePage, adminGamesPage, adminHomePage, adminPlayersPage, adminSeriesListPage, adminSeriesPage, leagueMatchPage, leaguePage, mapItemsPage, pcPage, playerSeriesPage, profilePage, quizPage, searchPage, seriesLayout, seriesListPage, seriesPage, seriesRulesPage, teamPage, teamsPage } from "@/lib/lazy-pages";
 import { HomePage } from "@/pages/home";
+import type { BoxShow } from "@/components/pc/pc-box";
 import type { LeagueView } from "@/pages/league";
 import { BOX_RULES, type BoxRule } from "../shared/pool";
 import type { TeamKind, TeamState } from "../shared/team";
@@ -97,21 +98,17 @@ const playerProfileRoute = createRoute({
   component: profilePage.Page,
 });
 
-export type PlayerSeriesSearch = { until?: string };
-
 const playerSeriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/players/$player/series/$number",
-  validateSearch: (search: Record<string, unknown>): PlayerSeriesSearch => (typeof search.until === "string" && search.until !== "" ? { until: search.until } : {}),
-  loaderDeps: ({ search }) => ({ until: search.until }),
-  loader: ({ params, deps }) => {
+  loader: ({ params }) => {
     playerSeriesPage.load();
-    prefetch(`/series/${encodeURIComponent(params.number)}/trainers/${encodeURIComponent(params.player)}/journey${deps.until === undefined ? "" : `?until=${encodeURIComponent(deps.until)}`}`);
+    prefetch(`/series/${encodeURIComponent(params.number)}/trainers/${encodeURIComponent(params.player)}/journey`);
   },
   component: playerSeriesPage.Page,
 });
 
-export type PcSearch = { snapshot?: string; mon?: number };
+export type PcSearch = { snapshot?: string; mon?: number; show?: Exclude<BoxShow, "alive"> };
 
 const pcRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -119,6 +116,7 @@ const pcRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): PcSearch => ({
     ...(typeof search.snapshot === "string" && search.snapshot !== "" ? { snapshot: search.snapshot } : {}),
     ...(typeof search.mon === "number" && Number.isInteger(search.mon) && search.mon >= 0 ? { mon: search.mon } : {}),
+    ...(search.show === "fainted" || search.show === "all" ? { show: search.show } : {}),
   }),
   loaderDeps: ({ search }) => ({ snapshot: search.snapshot }),
   loader: ({ params, deps }) => {

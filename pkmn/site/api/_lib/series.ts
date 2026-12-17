@@ -261,8 +261,6 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, row.id), eq(save.userId, player.id)))
     .orderBy(asc(milestone.position));
-  const at = taken.findIndex((one) => one.milestone === c.req.query("until"));
-  const cut = at === -1 ? taken.length - 1 : at;
   const page: JourneyPage = {
     player,
     series: { number: row.number, name: row.name },
@@ -287,8 +285,7 @@ seriesRoutes.get("/:number/trainers/:player/journey", async (c) => {
       };
     }),
     latest: taken.at(-1)?.milestone ?? null,
-    until: taken[at]?.milestone ?? null,
-    fallen: fallenAcross(taken.slice(0, cut + 1), (await import("../../shared/species.js")).describeMember),
+    fallen: fallenAcross(taken, (await import("../../shared/species.js")).describeMember),
   };
   return c.json(page);
 });

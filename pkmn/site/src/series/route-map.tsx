@@ -31,9 +31,13 @@ const COLUMNS = [12.8, 37.6, 62.4, 87.2] as const;
 
 const ROW = 128;
 
-const JOIN_WIDTH = 0.6;
+const PER_ROW = 2;
 
-const SHOWN_AT_STOP = 3;
+const STACK_ROW = 38;
+
+type Crowd = (node: Node) => number;
+
+const above = (crowd: Crowd, node: Node, free: number) => Math.max(0, crowd(node) - free) * STACK_ROW;
 
 function courseOf(stops: Stop[], late: number, start: boolean): Course {
   const all: Node[] = [...(start ? (["start"] as const) : []), ...stops.keys()];
@@ -46,27 +50,31 @@ function chain(nodes: Node[]): [Node, Node][] {
   return nodes.slice(1).map((node, index) => [nodes[index]!, node]);
 }
 
-function widePlan({ before, pair, after }: Course): Plan {
+function widePlan({ before, pair, after }: Course, crowd: Crowd): Plan {
   const points = new Map<Node, Point>();
-  const width = before.length + after.length + (pair ? 1 + JOIN_WIDTH : 0);
+  const width = before.length + after.length + (pair ? 2 : 0);
   const middle = 178;
   let used = 0;
-  const next = (size = 1) => {
-    used += size;
-    return ((used - size / 2) / width) * 100;
+  const next = () => ((used++ + 0.5) / width) * 100;
+  const settle = (height: number, roads: Plan["roads"]): Plan => {
+    const highest = Math.min(...[...points].map(([node, { y }]) => y - (typeof node === "number" ? 26 : 4) - crowd(node) * STACK_ROW));
+    const down = Math.max(0, 12 - highest);
+    for (const point of points.values()) point.y += down;
+    return { height: height + down, points, roads };
   };
   before.forEach((node, index) => points.set(node, { x: next(), y: (index % 2 === 0 ? 150 : 206) - (pair ? 0 : 52) }));
-  if (!pair) return { height: 262, points, roads: chain(before) };
+  if (!pair) return settle(262, chain(before));
   const x = next();
   points.set(pair[0], { x, y: 92 });
-  points.set(pair[1], { x, y: 264 });
-  points.set("join", { x: next(JOIN_WIDTH), y: middle });
+  const lower = above(crowd, pair[1], 2);
+  points.set(pair[1], { x, y: 264 + lower });
+  points.set("join", { x: next(), y: middle });
   for (const node of after) points.set(node, { x: next(), y: middle });
   const last = before.at(-1);
-  return { height: 350, points, roads: [...chain(before), ...pair.flatMap((node): [Node, Node][] => [...(last === undefined ? [] : [[last, node] as [Node, Node]]), [node, "join"]]), ...chain(["join", ...after])] };
+  return settle(350 + lower, [...chain(before), ...pair.flatMap((node): [Node, Node][] => [...(last === undefined ? [] : [[last, node] as [Node, Node]]), [node, "join"]]), ...chain(["join", ...after])]);
 }
 
-function narrowPlan({ before, pair, after }: Course): Plan {
+function narrowPlan({ before, pair, after }: Course, crowd: Crowd): Plan {
   const points = new Map<Node, Point>();
   let y = 72;
   let leftward = false;
@@ -76,6 +84,7 @@ function narrowPlan({ before, pair, after }: Course): Plan {
       const row = nodes.slice(from, from + 4);
       const spread = toEdge && row.length < 4;
       const [first, last] = [column(0), column(3)];
+      y += Math.max(...row.map((node) => above(crowd, node, 1)));
       row.forEach((node, index) => points.set(node, { x: spread ? (row.length === 1 ? last : first + ((last - first) * index) / (row.length - 1)) : column(index), y }));
       leftward = !leftward;
       y += ROW;
@@ -83,15 +92,16 @@ function narrowPlan({ before, pair, after }: Course): Plan {
   };
   rows(before, pair !== null);
   if (!pair) return { height: y - ROW + 92, points, roads: chain(before) };
-  y += 36;
   const [beside, ...rest] = after;
+  y += 36 + Math.max(...[pair[0], "join" as const, ...(beside === undefined ? [] : [beside])].map((node) => above(crowd, node, 1)));
+  const lower = above(crowd, pair[1], 1);
   points.set("fork", { x: column(0), y });
   points.set(pair[0], { x: column(1), y: y - 60 });
-  points.set(pair[1], { x: column(1), y: y + 66 });
+  points.set(pair[1], { x: column(1), y: y + 66 + lower });
   points.set("join", { x: column(2), y });
   if (beside !== undefined) points.set(beside, { x: column(3), y });
   leftward = !leftward;
-  y += ROW + 12;
+  y += ROW + 12 + lower;
   rows(rest, false);
   const last = before.at(-1);
   return {
@@ -131,10 +141,11 @@ type Props = {
 export function RouteMap(props: Props) {
   const late = lateStop(props.set, props.stops);
   const course = courseOf(props.stops, late, props.travellers.some(({ place }) => place.here === -1));
+  const crowd: Crowd = (node) => Math.ceil(props.travellers.filter(({ place }) => nodeOf(place, late) === node).length / PER_ROW);
   return (
     <div role="group" aria-label={t.map} className="overflow-hidden rounded-2xl border-3 bg-pc [background-image:repeating-conic-gradient(var(--pc-check)_0_25%,transparent_0_50%)] [background-size:56px_56px]">
-      <Course {...props} late={late} plan={narrowPlan(course)} className="lg:hidden" />
-      <Course {...props} late={late} plan={widePlan(course)} className="hidden lg:block" />
+      <Course {...props} late={late} plan={narrowPlan(course, crowd)} className="lg:hidden" />
+      <Course {...props} late={late} plan={widePlan(course, crowd)} className="hidden lg:block" />
     </div>
   );
 }
@@ -190,17 +201,19 @@ function Course({ stops, set, travellers, followed, me, milestone, onPick, late,
         </span>
       )}
       {[...plan.points].map(([node, point]) => {
-        const here = travellers.filter(({ place }) => nodeOf(place, late) === node).toSorted((a, b) => Number(b.trainer.id === me) - Number(a.trainer.id === me));
+        const here = travellers.filter(({ place }) => nodeOf(place, late) === node).toSorted((a, b) => Number(a.trainer.id === me) - Number(b.trainer.id === me));
         if (here.length === 0) return null;
-        const more = here.length - SHOWN_AT_STOP;
         return (
-          <span key={node} className={cn("absolute z-1 flex -translate-x-1/2", typeof node === "number" ? "-translate-y-13.5 lg:-translate-y-14.5" : "-translate-y-9")} style={at(point)}>
-            {here.slice(0, SHOWN_AT_STOP).map(({ trainer }, index) => (
-              <span key={trainer.id} className={cn(index > 0 && "-ml-3", trainer.id === followed?.trainer.id && "z-1 animate-track-bob motion-reduce:animate-none")}>
+          <span
+            key={node}
+            className={cn("pointer-events-none absolute z-1 flex w-18 -translate-x-1/2 flex-wrap-reverse justify-center gap-1.5", typeof node === "number" ? "-translate-y-[calc(100%+1.5rem)] lg:-translate-y-[calc(100%+1.625rem)]" : "-translate-y-[calc(100%+0.25rem)]")}
+            style={at(point)}
+          >
+            {here.map(({ trainer }) => (
+              <span key={trainer.id} className={cn("pointer-events-auto", trainer.id === followed?.trainer.id && "animate-track-bob motion-reduce:animate-none")}>
                 <PlayerBadge name={trainer.name} colour={playerColour(trainer.name)} size="xs" />
               </span>
             ))}
-            {more > 0 && <span className="z-1 -ml-2 self-end rounded-sm bg-ink px-1 font-heading text-lg leading-none">+{more}</span>}
           </span>
         );
       })}
