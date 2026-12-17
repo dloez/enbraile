@@ -7,7 +7,6 @@ module ZTeamChanges
   DENDRO_SWITCH = 257
   ABILITY_NOTICE = "Equipo bloqueado en el sitio: %s tiene ahora la habilidad %s. Has gastado: %s."
   NATURE_NOTICE = "Equipo bloqueado en el sitio: %s tiene ahora la naturaleza %s. Has gastado: %s."
-  NOT_FOUND = "not in the party, the PC or the Day Care"
   NO_ABILITY = "not an ability of that Pokémon"
   NO_NATURE = "the game has no mint of that nature"
   NO_SETAS = "not enough Mini Setas in the Bag"
@@ -35,12 +34,6 @@ module ZTeamChanges
     visited[EXPERT_MAP] || (visited[DENDRO_MAP] && $game_switches[DENDRO_SWITCH]) ? true : false
   end
 
-  def self.target(personal_id)
-    ZActions.target(personal_id) || $PokemonGlobal.daycare.map { |entry| entry[0] }.find do |pokemon|
-      pokemon && pokemon.personalID == personal_id
-    end
-  end
-
   def self.slot_in(list, ability)
     entry = list.find { |one, _slot| ZSync.ability_id(one) == ability }
     entry && entry[1]
@@ -60,8 +53,8 @@ module ZTeamChanges
   end
 
   def self.apply(action)
-    pokemon = target(action["personalId"])
-    return NOT_FOUND unless pokemon
+    pokemon = ZActions.target(action["personalId"])
+    return ZActions::NOT_FOUND unless pokemon
     action["kind"] == ABILITY ? change_ability(action, pokemon) : change_nature(action, pokemon)
   end
 

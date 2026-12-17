@@ -222,6 +222,7 @@ try {
         found.push(pokemon) if pokemon
       end
     end
+    ZDayCare.pokemon.each { |pokemon| found.push(pokemon) }
     found.reject { |pokemon| pokemon.isEgg? }
   end
 

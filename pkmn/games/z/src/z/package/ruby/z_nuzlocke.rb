@@ -11,7 +11,7 @@ module ZNuzlocke
   WIPED = "Todos los Pokémon de tu equipo están debilitados. Saca del PC un Pokémon que siga en pie para continuar."
   LAST_ONE = "¡Ése es tu último Pokémon!"
   PRISON_SENT = "{1} fue enviado al Rancho, a la caja \"{2}\"."
-  PRISON_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
+  PC_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
   WIPED_OUT_ENDED = "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso."
   HELD_BATTLES = [
@@ -135,15 +135,19 @@ module ZNuzlocke
     end
   end
 
+  def self.make_room(pokemon)
+    ZPackage.log("#{species_name(pokemon)} has no room in the PC, which is full: storage opened")
+    Kernel.pbMessage(_INTL(PC_FULL, pokemon.name))
+    open_storage
+  end
+
   def self.store_prison_party
     send(:pbHealAll)
     $Trainer.party.delete_if { |member| stored?(member) }
     until $Trainer.party.empty?
       pokemon = $Trainer.party[0]
       if $PokemonStorage.full?
-        ZPackage.log("#{species_name(pokemon)} leaves the prison and the PC is full: storage opened")
-        Kernel.pbMessage(_INTL(PRISON_FULL, pokemon.name))
-        open_storage
+        make_room(pokemon)
         next
       end
       send_to_pc(pokemon)
@@ -190,12 +194,16 @@ module ZNuzlocke
     true
   end
 
+  def self.living?(pokemon)
+    !pokemon.isEgg? && pokemon.hp > 0 && !ZStrong.banned?(pokemon)
+  end
+
   def self.living_in_storage
     count = 0
     $PokemonStorage.maxBoxes.times do |box|
       $PokemonStorage.maxPokemon(box).times do |index|
         pokemon = $PokemonStorage[box, index]
-        count += 1 if pokemon && !pokemon.isEgg? && pokemon.hp > 0 && !ZStrong.banned?(pokemon)
+        count += 1 if pokemon && living?(pokemon)
       end
     end
     count
@@ -254,6 +262,7 @@ module ZNuzlocke
       return
     end
     living = living_in_storage
+    living = ZDayCare.give_back_living if living == 0
     return wipe_out if living == 0
     living_again if wiped_out?
     ZPackage.log("party wiped with #{living} living in the PC: storage opened")

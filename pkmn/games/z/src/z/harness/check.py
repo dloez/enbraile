@@ -15111,6 +15111,7 @@ credits_before = $PokemonGlobal.z_credits
 submitted_before = $PokemonGlobal.z_submitted
 v172 = $game_variables[172]
 last_fight_before = $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH]
+daycare_before = $PokemonGlobal.daycare
 dead = make.call(:PIKACHU, 20)
 prisoner = make.call(:BULBASAUR, 20)
 fighter = make.call(:CHARMANDER, 20)
@@ -15296,6 +15297,7 @@ begin
     end
     begin
       out = {}
+      $PokemonGlobal.daycare = [[nil, 0], [nil, 0]]
       $Trainer.party = [dead]
       $PokemonGlobal.z_wiped_out = false
       ZNuzlocke.instance_variable_set(:@told, nil)
@@ -15324,6 +15326,23 @@ begin
       opened.clear
       ZNuzlocke.after_wipe
       out["pc"] = [ZNuzlocke.wiped_out?, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }]
+      left = make.call(:SQUIRTLE, 20)
+      $Trainer.party = [dead]
+      $PokemonGlobal.daycare = [[left, 20], [nil, 0]]
+      $z_check_living = 0
+      $z_check_said = []
+      opened.clear
+      ZAutosave.due.delete(ZAutosave::WIPE)
+      own_money = $Trainer.money
+      begin
+        ZNuzlocke.after_wipe
+      ensure
+        $Trainer.money = own_money
+        $PokemonStorage.maxBoxes.times do |one|
+          $PokemonStorage.maxPokemon(one).times { |at| $PokemonStorage[one, at] = nil if $PokemonStorage[one, at].equal?(left) }
+        end
+      end
+      out["day_care"] = [ZNuzlocke.wiped_out?, ZAutosave.due.include?(ZAutosave::WIPE), ZDayCare.pokemon.size, opened.dup, $z_check_said.size]
       r["total_wipe"] = out
     ensure
       ZNuzlocke::HELD_BATTLES.each do |name, inner, refused|
@@ -15331,6 +15350,7 @@ begin
         Object.send(:private, inner)
       end
       storage.send(:alias_method, :living_in_storage, :z_check_living_in_storage)
+      $PokemonGlobal.daycare = daycare_before
       $PokemonGlobal.z_wiped_out = wiped_before
       ZNuzlocke.instance_variable_set(:@told, nil)
       ZAutosave.due.delete(ZAutosave::WIPE) unless due_before
@@ -15559,6 +15579,12 @@ def check_nuzlocke_total_wipe(result: CheckResult, read: dict[str, Any], logged:
         not wiped_out and opened == [2, 2] and party == [False, True],
         f"a living Pokémon back in the PC lifts the hold ({wiped_out}) and opens storage {opened} "
         f"until one is taken ({party}), after {said[:1]}",
+    )
+    wiped_out, due, left, opened, said = out["day_care"]
+    result.expect(
+        not wiped_out and not due and left == 0 and opened == [2, 2] and said == 3,
+        f"a living Pokémon only at the Day Care: held {wiped_out}, wipe due {due}, {left} left "
+        f"there, storage opened {opened}, {said} messages",
     )
     counts = [
         sum(1 for line in logged if NUZLOCKE_TOTAL_WIPE_LINE in line),
@@ -15832,6 +15858,68 @@ def check_nuzlocke_last_in_party(session: Session, result: CheckResult) -> None:
         )
 
 
+DAY_CARE_LIVING_CASES = (
+    ("one living, two levels gained, and one dead", "LD", 1000, ["L"], 700, "D"),
+    ("two living and $250", "LL", 250, ["L", "L"], 0, ""),
+    ("one living and no money", "-L", 0, ["L"], 0, ""),
+    ("one dead", "D-", 1000, [], 1000, "D"),
+    ("one above the line", "M-", 1000, [], 1000, "M"),
+    ("nothing", "--", 1000, [], 1000, ""),
+)
+
+DAY_CARE_LIVING_SOURCE = """
+make = lambda do |state|
+  species = getConst(PBSpecies, state == "M" ? :MEWTWO : :PIKACHU)
+  pokemon = ZDraw.forcing([species, 0]) { PokeBattle_Pokemon.new(species, 20, $Trainer) }
+  pokemon.shinyflag = false
+  pokemon.name = state
+  pokemon.instance_variable_set(:@hp, 0) if state == "D"
+  pokemon.z_dead = true if state == "D"
+  pokemon
+end
+own = $Trainer.party
+storage = $PokemonStorage
+world = $PokemonGlobal
+daycare = world.daycare
+money = $Trainer.money
+said = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+begin
+  {cases}.map do |states, held|
+    $PokemonStorage = PokemonStorage.new
+    $Trainer.party = [make.call("D")]
+    $Trainer.money = held
+    world.daycare = states.split("").map { |state| state == "-" ? [nil, 0] : [make.call(state), 18] }
+    said.clear
+    counted = ZSync.all_pokemon.size
+    back = ZDayCare.give_back_living
+    stored = $PokemonStorage.boxes.map { |box| box.pokemon.compact.map { |pokemon| pokemon.name } }.flatten
+    [back, stored, $Trainer.money, ZDayCare.pokemon.map { |pokemon| pokemon.name }.join, said.size, counted, ZSync.all_pokemon.size]
+  end
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  $PokemonStorage = storage
+  $Trainer.party = own
+  $Trainer.money = money
+  world.daycare = daycare
+end
+"""
+
+
+def check_nuzlocke_day_care(session: Session, result: CheckResult) -> None:
+    cases = ", ".join(f'["{there}", {money}]' for _, there, money, _, _, _ in DAY_CARE_LIVING_CASES)
+    read = eval_json(session, DAY_CARE_LIVING_SOURCE.replace("{cases}", f"[{cases}]"))
+    for (name, there, _, back, money, left), got in zip(DAY_CARE_LIVING_CASES, read, strict=True):
+        owned = 1 + len(there.replace("-", ""))
+        result.expect(
+            got == [len(back), back, money, left, len(back), owned, owned],
+            f"a fallen party with {name} at the Day Care: {got[0]} sent to the PC, ${got[2]} left, "
+            f"{got[3] or 'nothing'} still there, {got[5]} and then {got[6]} Pokémon counted",
+        )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -15849,6 +15937,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     check_nuzlocke_lone_fighter(session, result)
     check_nuzlocke_last_in_party(session, result)
+    check_nuzlocke_day_care(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,

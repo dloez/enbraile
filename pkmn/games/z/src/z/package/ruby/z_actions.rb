@@ -3,7 +3,7 @@ module ZActions
   NOTICE = "Un admin ha revivido a %s."
   REVIVE = "revive"
   UNAPPLIED = "unapplied"
-  NOT_FOUND = "not in the party or the PC"
+  NOT_FOUND = "not in the party, the PC or the Day Care"
   NOT_FALLEN = "not fallen"
   NOT_MADE = "the game failed to make it"
 

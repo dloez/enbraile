@@ -116,7 +116,7 @@ module ZRewards
         yield pokemon if pokemon
       end
     end
-    ($PokemonGlobal.daycare || []).each { |slot| yield slot[0] if slot.is_a?(Array) && slot[0] }
+    ZDayCare.pokemon.each { |pokemon| yield pokemon }
   end
 
   def self.stone_candidates
