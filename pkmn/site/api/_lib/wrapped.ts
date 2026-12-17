@@ -7,7 +7,7 @@ import { body } from "./body.js";
 import { db, descNullsFirst } from "./db.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
-import { cup, milestone, quizAnswer, quizBet, quizVote, quizPlayer, quizSession, save, seriesPlayer, snapshot, user } from "./schema.js";
+import { tournament, milestone, quizAnswer, quizBet, quizVote, quizPlayer, quizSession, save, seriesPlayer, snapshot, user } from "./schema.js";
 import { findShown, milestonesOf, plays, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 
@@ -15,7 +15,7 @@ const t = says({
   en: {
     signIn: "Sign in first",
     noSeries: "No such series",
-    notFinished: "Wrapped opens once the cup has started",
+    notFinished: "Wrapped opens once the tournament has started",
     locked: "Wrapped opens after the series' live quiz",
     hostOnly: "Only an admin hosts the quiz",
     noQuiz: "No quiz is running",
@@ -29,7 +29,7 @@ const t = says({
   es: {
     signIn: "Inicia sesión primero",
     noSeries: "Esa serie no existe",
-    notFinished: "El resumen se abre cuando empieza la copa",
+    notFinished: "El resumen se abre cuando empieza el torneo",
     locked: "El resumen se abre tras el concurso en directo de la serie",
     hostOnly: "Solo un administrador presenta el concurso",
     noQuiz: "No hay ningún concurso en marcha",
@@ -139,8 +139,8 @@ export async function factsOf(row: SeriesRow): Promise<Facts> {
   const page = await leagueOf(row, { id: "", admin: true });
   const names = new Map(page.players.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? "?";
-  const champion = page.cup?.champion ?? null;
-  const finalSlot = page.cup && !champion ? page.cup.slots.find((slot) => slot.left === 0 && slot.a && slot.b) : undefined;
+  const champion = page.tournament?.champion ?? null;
+  const finalSlot = page.tournament && !champion ? page.tournament.slots.find((slot) => slot.left === 0 && slot.a && slot.b) : undefined;
   const crowned = page.scored ? page.standings.flatMap((s) => (s.won ? [nameOf(s.player)] : [])).join(", ") : champion ? nameOf(champion) : "";
   const top = champion && !page.scored ? [...page.standings].sort((a, b) => Number(b.player === champion) - Number(a.player === champion)) : page.standings;
   return {
@@ -237,7 +237,7 @@ async function rankOf(session: Session) {
 
 async function finalResult(row: SeriesRow): Promise<{ ids: [string, string]; games: [number, number] } | null> {
   const page = await leagueOf(row, { id: "", admin: true });
-  const slot = page.cup?.slots.find((one) => one.left === 0 && one.a && one.b);
+  const slot = page.tournament?.slots.find((one) => one.left === 0 && one.a && one.b);
   if (!slot || slot.gamesA === null || slot.gamesB === null || Math.max(slot.gamesA, slot.gamesB) < 2) return null;
   return { ids: [slot.a!, slot.b!], games: [slot.gamesA, slot.gamesB] };
 }
@@ -350,7 +350,7 @@ async function stateOf(row: SeriesRow, reader: Viewer): Promise<QuizState> {
 
 async function opens(row: SeriesRow): Promise<boolean> {
   if (row.state === "finished") return true;
-  const [held] = await db.select({ state: cup.state }).from(cup).where(eq(cup.seriesId, row.id));
+  const [held] = await db.select({ state: tournament.state }).from(tournament).where(eq(tournament.seriesId, row.id));
   return held?.state === "started";
 }
 

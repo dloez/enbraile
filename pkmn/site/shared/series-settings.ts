@@ -7,7 +7,7 @@ export const SETTING_APPLIES = ["live", "newGame"] as const;
 
 export type SettingApplies = (typeof SETTING_APPLIES)[number];
 
-export const SETTING_GROUPS = ["nuzlocke", "randomizer", "levelCaps", "shinies", "megas", "gymRewards", "shops", "cup", "points"] as const;
+export const SETTING_GROUPS = ["nuzlocke", "randomizer", "levelCaps", "shinies", "megas", "gymRewards", "shops", "tournament", "points"] as const;
 
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
@@ -115,8 +115,8 @@ export const SETTING_META = {
   martBans: { group: "shops", applies: "live", kind: "choices", options: MART_BANS },
   craftingBans: { group: "shops", applies: "live", kind: "choices", options: CRAFTING_BANS },
   oneCompetitiveEach: { group: "shops", applies: "live", ...check },
-  cupTeam: { group: "cup", applies: "live", kind: "number", min: 6, max: 8, step: 1 },
-  cupBrought: { group: "cup", applies: "live", kind: "number", min: 1, max: 6, step: 1 },
+  tournamentTeam: { group: "tournament", applies: "live", kind: "number", min: 6, max: 8, step: 1 },
+  tournamentBrought: { group: "tournament", applies: "live", kind: "number", min: 1, max: 6, step: 1 },
   stretchPoints: { group: "points", applies: "live", ...weight() },
   stretchDeath: { group: "points", applies: "live", ...weight() },
   stretchDeathsMax: { group: "points", applies: "live", ...count(99) },
@@ -131,16 +131,16 @@ export const SETTING_META = {
   deathAfterThreshold: { group: "points", applies: "live", ...weight() },
   matchWin: { group: "points", applies: "live", ...weight() },
   gameWin: { group: "points", applies: "live", ...weight() },
-  cupChampion: { group: "points", applies: "live", ...weight() },
-  cupFinalist: { group: "points", applies: "live", ...weight() },
-  cupSemifinal: { group: "points", applies: "live", ...weight() },
+  tournamentChampion: { group: "points", applies: "live", ...weight() },
+  tournamentFinalist: { group: "points", applies: "live", ...weight() },
+  tournamentSemifinal: { group: "points", applies: "live", ...weight() },
 } as const satisfies Record<string, SettingMeta>;
 
 export type SettingKey = keyof typeof SETTING_META;
 
 export const SETTING_KEYS = Object.keys(SETTING_META) as SettingKey[];
 
-export const SITE_SETTINGS: ReadonlySet<SettingKey> = new Set<SettingKey>([...SETTING_KEYS.filter((key) => SETTING_META[key].group === "points" || SETTING_META[key].group === "cup"), "deathThreshold", "megasPerBattle", "learnableMoves"]);
+export const SITE_SETTINGS: ReadonlySet<SettingKey> = new Set<SettingKey>([...SETTING_KEYS.filter((key) => SETTING_META[key].group === "points" || SETTING_META[key].group === "tournament"), "deathThreshold", "megasPerBattle", "learnableMoves"]);
 
 export const bstWindow = z.object({ badges: z.number().int().min(0).max(GYMS), min: z.number().int().min(0).max(800), max: z.number().int().min(0).max(800) });
 
@@ -328,8 +328,8 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   martBans: [...MART_BANS],
   craftingBans: [...CRAFTING_BANS],
   oneCompetitiveEach: true,
-  cupTeam: 6,
-  cupBrought: 4,
+  tournamentTeam: 6,
+  tournamentBrought: 4,
   stretchPoints: 10,
   stretchDeath: 1,
   stretchDeathsMax: 4,
@@ -387,9 +387,9 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
   deathAfterThreshold: 2,
   matchWin: 10,
   gameWin: 2,
-  cupChampion: 30,
-  cupFinalist: 20,
-  cupSemifinal: 10,
+  tournamentChampion: 30,
+  tournamentFinalist: 20,
+  tournamentSemifinal: 10,
 };
 
 export function orderedSettings(settings: SeriesSettings): SeriesSettings {
@@ -450,7 +450,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       megas: "Mega Evolution",
       gymRewards: "Gym rewards",
       shops: "Shops, crafting and items",
-      cup: "The cup",
+      tournament: "The tournament",
       points: "Points",
     },
     labels: {
@@ -482,8 +482,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       martBans: "Marts sell no",
       craftingBans: "Recipes and prizes removed",
       oneCompetitiveEach: "One of each competitive item",
-      cupTeam: "Pokémon in a cup team",
-      cupBrought: "Pokémon brought to each cup game",
+      tournamentTeam: "Pokémon in a tournament team",
+      tournamentBrought: "Pokémon brought to each tournament game",
       stretchPoints: "Per stretch",
       stretchDeath: "Per death in a stretch",
       stretchDeathsMax: "Deaths counted per stretch",
@@ -498,9 +498,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       deathAfterThreshold: "Per death past the threshold",
       matchWin: "Per match won",
       gameWin: "Per game won",
-      cupChampion: "Cup champion",
-      cupFinalist: "Cup finalist",
-      cupSemifinal: "Cup semifinal loser",
+      tournamentChampion: "Tournament champion",
+      tournamentFinalist: "Tournament finalist",
+      tournamentSemifinal: "Tournament semifinal loser",
     },
     options: {
       any: "Any level",
@@ -548,7 +548,7 @@ export const SETTING_TEXT: Messages<SettingText> = {
       megas: "Megaevolución",
       gymRewards: "Premios de gimnasio",
       shops: "Tiendas, crafteo y objetos",
-      cup: "La copa",
+      tournament: "El torneo",
       points: "Puntos",
     },
     labels: {
@@ -580,8 +580,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
       martBans: "Las tiendas no venden",
       craftingBans: "Recetas y premios quitados",
       oneCompetitiveEach: "Uno de cada objeto competitivo",
-      cupTeam: "Pokémon en un equipo de la copa",
-      cupBrought: "Pokémon por partida de la copa",
+      tournamentTeam: "Pokémon en un equipo del torneo",
+      tournamentBrought: "Pokémon por partida del torneo",
       stretchPoints: "Por tramo",
       stretchDeath: "Por muerte en un tramo",
       stretchDeathsMax: "Muertes contadas por tramo",
@@ -596,9 +596,9 @@ export const SETTING_TEXT: Messages<SettingText> = {
       deathAfterThreshold: "Por muerte pasado el umbral",
       matchWin: "Por enfrentamiento ganado",
       gameWin: "Por partida ganada",
-      cupChampion: "Campeón de la copa",
-      cupFinalist: "Finalista de la copa",
-      cupSemifinal: "Semifinalista de la copa",
+      tournamentChampion: "Campeón del torneo",
+      tournamentFinalist: "Finalista del torneo",
+      tournamentSemifinal: "Semifinalista del torneo",
     },
     options: {
       any: "Cualquier nivel",

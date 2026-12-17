@@ -16,7 +16,7 @@ const t = messages({
 });
 
 const PAGE_WORDS = {
-  league: ["league", "liga", "standings", "clasificacion", "matchday", "jornada", "cup", "copa"],
+  league: ["league", "liga", "standings", "clasificacion", "round", "ronda", "tournament", "torneo"],
   items: ["items", "objetos", "item balls", "hidden items", "objetos ocultos", "where items are", "donde estan los objetos", "atlas"],
   search: ["abilities", "habilidades", "ability search", "buscar habilidades", "moves", "movimientos", "move search", "buscar movimientos", "who learns", "quien aprende"],
   pc: ["pc", "your pc", "tu pc", "boxes", "cajas"],

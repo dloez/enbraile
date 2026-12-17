@@ -6,7 +6,7 @@ Nothing here is merged. The code is on the branch `pkmn-sqlite-spike`, in `pkmn/
 
 ## Verdict
 
-**Go, with these changes.** The match and cup write paths were ported to SQLite and run. On the same moves they return the same answers and leave the same rows as the Postgres code. The real match page read returns deep-equal JSON on both engines. Better Auth signs in and reads sessions on SQLite. The conversion copies every table with matching checksums. Measured on one machine, with Postgres behind a localhost TCP round trip per statement, writes are about 17 to 28 times faster and the league clock read tens of times faster. Reads that walk snapshot JSON are slower unless that JSON is stored as SQLite JSONB.
+**Go, with these changes.** The match and tournament write paths were ported to SQLite and run. On the same moves they return the same answers and leave the same rows as the Postgres code. The real match page read returns deep-equal JSON on both engines. Better Auth signs in and reads sessions on SQLite. The conversion copies every table with matching checksums. Measured on one machine, with Postgres behind a localhost TCP round trip per statement, writes are about 17 to 28 times faster and the league clock read tens of times faster. Reads that walk snapshot JSON are slower unless that JSON is stored as SQLite JSONB.
 
 What the port must do:
 
@@ -97,7 +97,7 @@ Better Auth 1.7.12's drizzle adapter (`node_modules/@better-auth/drizzle-adapter
 - `POST /api/auth/sign-in/username` as `admin` answered 200 with a token;
 - `GET /api/auth/get-session` read the session back;
 - `GET /api/auth/dev/sign-in?username=red` set the cookie;
-- Red then read the cup final's match page (200) and the league clock (`{"clock":"164"}`).
+- Red then read the tournament final's match page (200) and the league clock (`{"clock":"164"}`).
 
 Discord sign-in was not run (**not verified**).
 
@@ -107,9 +107,9 @@ Discord sign-in was not run (**not verified**).
 
 `spike/sqlite/drivers/txscan.py` found every `db.transaction(` in `api/_lib/` and `scripts/` and listed what each awaits. The flagged ones were then read by hand. Results:
 
-- **25 transactions** in `api/_lib/`: teams 6, cup 3, rounds 3, admin-series 3, match 2, overrides 2, ingest 2, league 2, tags 1, players 1.
+- **25 transactions** in `api/_lib/`: teams 6, tournament 3, rounds 3, admin-series 3, match 2, overrides 2, ingest 2, league 2, tags 1, players 1.
 - **10** more in `scripts/`: seed 8, league-import 1, accounts 1.
-- **21 `.for("update")`**: teams 9, cup 7, match 2, rounds 2, ingest 1.
+- **21 `.for("update")`**: teams 9, tournament 7, match 2, rounds 2, ingest 1.
 - **No advisory locks** in pkmn.
 
 **Every transaction awaits only database calls.** The rest of the work sits outside them:
@@ -126,10 +126,10 @@ So every transaction can become synchronous with no I/O moved. This confirms the
 
 ### What replaces the locks
 
-- The `FOR UPDATE` row locks serialise writers that read, decide, then write: a match's games, a cup's draw, a series' rounds and a team's slots.
+- The `FOR UPDATE` row locks serialise writers that read, decide, then write: a match's games, a tournament's draw, a series' rounds and a team's slots.
 - On one SQLite connection in one process, a synchronous transaction runs from `BEGIN` to `COMMIT` without yielding the event loop. No other request's statement can run inside it or between its read and its write (case B).
 - `write()` opens it with `BEGIN IMMEDIATE`, so the write lock is taken before the first read. Against a second process on the file, such as a `kubectl exec` script, the transaction waits up to `busy_timeout` at `BEGIN` rather than failing mid-way.
-- Each `FOR UPDATE` is therefore dropped, and `lockCup` is deleted.
+- Each `FOR UPDATE` is therefore dropped, and `lockTournament` is deleted.
 - Reads outside transactions stay `await db.select()…`: the sync driver's builders resolve immediately (`spike/sqlite/noop-check.ts` prints the row), so read-only code keeps its shape.
 
 The helper, in `spike/sqlite/db.ts` and `conn.ts`:
@@ -151,18 +151,18 @@ Before (`api/_lib/match.ts:64`):
 ```ts
 async function move(matchId: string, input: GameInput, by: string | null, place: …): Promise<Move> {
   return db.transaction(async (tx): Promise<Move> => {
-    const [home] = await tx.select({ cupId: leagueMatch.cupId }).from(leagueMatch).where(eq(leagueMatch.id, matchId));
-    if (home?.cupId) await lockCup(tx, home.cupId);
+    const [home] = await tx.select({ tournamentId: leagueMatch.tournamentId }).from(leagueMatch).where(eq(leagueMatch.id, matchId));
+    if (home?.tournamentId) await lockTournament(tx, home.tournamentId);
     const [match] = await tx.select().from(leagueMatch).where(eq(leagueMatch.id, matchId)).for("update");
     if (!match) return { done: false, refused: "noMatch" };
-    if (await cupBuilding(tx, match.cupId)) return { done: false, refused: "building" };
+    if (await tournamentBuilding(tx, match.tournamentId)) return { done: false, refused: "building" };
     …
     if (held) await tx.update(leagueGame).set(written).where(eq(leagueGame.id, held.id));
     else await tx.insert(leagueGame).values({ id: crypto.randomUUID(), matchId, number, ...written });
     …
-    if (match.cupId) await settleCup(tx, match.cupId);
+    if (match.tournamentId) await settleTournament(tx, match.tournamentId);
     return { done: true };
-  }).catch(cupRefusal);
+  }).catch(tournamentRefusal);
 }
 ```
 
@@ -174,16 +174,16 @@ function move(matchId: string, input: GameInput, by: string | null, place: …):
     return write((tx): Move => {
       const match = tx.select().from(leagueMatch).where(eq(leagueMatch.id, matchId)).get();
       if (!match) return { done: false, refused: "noMatch" };
-      if (cupBuilding(tx, match.cupId)) return { done: false, refused: "building" };
+      if (tournamentBuilding(tx, match.tournamentId)) return { done: false, refused: "building" };
       …
       if (held) tx.update(leagueGame).set(written).where(eq(leagueGame.id, held.id)).run();
       else tx.insert(leagueGame).values({ id: crypto.randomUUID(), matchId, number, ...written }).run();
       …
-      if (match.cupId) settleCup(tx, match.cupId);
+      if (match.tournamentId) settleTournament(tx, match.tournamentId);
       return { done: true };
     });
   } catch (error) {
-    if (error instanceof CupConflict) return { done: false, refused: "later" };
+    if (error instanceof TournamentConflict) return { done: false, refused: "later" };
     throw error;
   }
 }
@@ -193,22 +193,22 @@ The pattern:
 
 - `await tx.select()` becomes `.all()` or `.get()`; `await tx.insert/update/delete` becomes `.run()`;
 - helpers that take a `tx` become synchronous;
-- the first `select` and `lockCup`, which only existed to take the cup's row lock first, are gone.
+- the first `select` and `lockTournament`, which only existed to take the tournament's row lock first, are gone.
 
 The callers in `league.ts` still `await` the result, which is harmless on a plain value.
 
 ### Ported and checked
 
-`spike/sqlite/match.ts`, `cup.ts` and `league-bits.ts` port all of `match.ts` and `cup.ts`, plus `insertTeam` and `revealed()`. They type-check under the site's strict options (`npx tsc -p spike/tsconfig.json`).
+`spike/sqlite/match.ts`, `tournament.ts` and `league-bits.ts` port all of `match.ts` and `tournament.ts`, plus `insertTeam` and `revealed()`. They type-check under the site's strict options (`npx tsc -p spike/tsconfig.json`).
 
 `spike/sqlite/equivalence.ts` drives the same 20 moves through the Postgres modules on a clone of the seeded database (`pkmn_eq`) and through the port on its conversion:
 
-- bans on the series 2 cup final: by the wrong player, a barred slot, Red's, then Blue's;
+- bans on the series 2 tournament final: by the wrong player, a barred slot, Red's, then Blue's;
 - picks: before the bans, both sides, then again;
 - recording games 2 and 3, fixing game 2, recording past the end, fixing game 1 to the other winner, and a missing match;
-- the cup: opening series 1's (rounds open), opening series 3's with a bad size, opening it with six, again, starting it (every match walks over), and cancelling the started cup.
+- the tournament: opening series 1's (rounds open), opening series 3's with a bad size, opening it with six, again, starting it (every match walks over), and cancelling the started tournament.
 
-Every refusal matched, and every resulting row matched: cups, entrants, matches, games, sides and teams, with ids and times left out. Output, 2026-12-07:
+Every refusal matched, and every resulting row matched: tournaments, entrants, matches, games, sides and teams, with ids and times left out. Output, 2026-12-07:
 
 ```
 same  ban by someone else: {"done":false,"refused":"notSide"}
@@ -216,10 +216,10 @@ same  ban the barred slot: {"done":false,"refused":"barred"}
 same  Red bans: {"done":true}
 …
 same  fix game 1 to Blue: {"done":false,"refused":"past"}
-same  open series 3 cup: {"done":true}
-same  start series 3 cup: {"done":true}
-same  cancel a started cup: {"done":false,"refused":"started"}
-same  rows of cups: 2 vs 2
+same  open series 3 tournament: {"done":true}
+same  start series 3 tournament: {"done":true}
+same  cancel a started tournament: {"done":false,"refused":"started"}
+same  rows of tournaments: 2 vs 2
 same  rows of entrants: 8 vs 8
 same  rows of matches: 10 vs 10
 same  rows of games: 3 vs 3
@@ -232,7 +232,7 @@ Concurrency is not re-tested on the port, since case B already proves it for any
 ## Traps the Port Must Handle
 
 1. **Correlated `sql` fragments lose their qualifiers.** In a select over one table with no join, drizzle's SQLite dialect writes every column of the selection's `sql` fragments without its table name (`isSingleTable` in `node_modules/drizzle-orm/sqlite-core/dialect.js:263`). The pg dialect has no such branch.
-   - Inside a correlated subquery this rebinds names silently. `revealed()` returned as a field rendered `where "cup_id" = "cup_id"` (always true) and failed at run time with `ambiguous column name: id`.
+   - Inside a correlated subquery this rebinds names silently. `revealed()` returned as a field rendered `where "tournament_id" = "tournament_id"` (always true) and failed at run time with `ambiguous column name: id`.
    - Columns in a nested `sql` object are left alone. So the fix is to wrap the fragment (`qualified()` in `spike/sqlite/league-bits.ts`), which production code already does in `sql<boolean>\`(${revealed()})\``.
    - Every `sql` field with a subquery needs this check.
 2. **A builder not run does nothing.** Inside `write()`, a `tx.update(…)` without `.run()` neither errors nor writes (`spike/sqlite/noop-check.ts`: `written: false`). tsc does not catch it. Proposed guard, **not verified**: typescript-eslint's `no-floating-promises`, which flags unhandled thenables, which drizzle's builders are. It would join the gate, which today is `tsc -b` alone.
@@ -249,7 +249,7 @@ Postgres had a sequence bumped by 13 statement-level triggers and one row trigge
 The SQLite clock (`spike/sqlite/clock.ts`) is:
 
 - a one-row table `league_clock (id = 1, value)`;
-- 42 row triggers: `AFTER INSERT`, `UPDATE` and `DELETE` on each of the same 13 tables, plus three on `team` with the old `WHEN` condition (the row is in a match or a cup).
+- 42 row triggers: `AFTER INSERT`, `UPDATE` and `DELETE` on each of the same 13 tables, plus three on `team` with the old `WHEN` condition (the row is in a match or a tournament).
 
 `ensureClock()` runs at every start, after migrations:
 
@@ -265,7 +265,7 @@ The clock is read with `readClock()`, a primary-key select, served as a string a
 ```
 triggers: 42
 rename a free team: clock 218 -> 218 (+0) 1
-rename a cup team: clock 218 -> 219 (+1) 1
+rename a tournament team: clock 218 -> 219 (+1) 1
 record a round game: clock 219 -> 221 (+2) {"done":true}
 an update that matches no row: clock 221 -> 221 (+0) 0
 a refused move: clock 221 -> 221 (+0) {"done":false,"refused":"noMatch"}
@@ -338,8 +338,8 @@ To time the real `matchOf` and `leagueOf` from `api/_lib/league.ts`, a throwaway
 
 | Read | Postgres median (max) | SQLite median (max) | Same JSON |
 |---|---|---|---|
-| Cup final as Red | 47.4 (52.0) | 16.3 (29.8) | yes, 3,505 bytes |
-| Cup final as admin | 39.7 (41.7) | 15.8 (20.3) | yes |
+| Tournament final as Red | 47.4 (52.0) | 16.3 (29.8) | yes, 3,505 bytes |
+| Tournament final as admin | 39.7 (41.7) | 15.8 (20.3) | yes |
 | Series 1 round match as Red | 26.6 (27.9) | 4.0 (5.5) | yes |
 | Series 1 league page as Red | 17.6 (18.5) | 3.2 (4.1) | yes, 18,496 bytes |
 
@@ -409,7 +409,7 @@ The bug is real on the versions to pin:
 
 1. It applies the baseline with `migrated()`.
 2. It reads every table through the Postgres drizzle schema and inserts it through the SQLite one, pairing the tables by name. JSON, booleans and timestamps convert through the column types.
-3. With foreign keys off, it loads in one immediate transaction, because `team`, `league_match` and `league_cup` refer to each other.
+3. With foreign keys off, it loads in one immediate transaction, because `team`, `league_match` and `league_tournament` refer to each other.
 4. It installs the clock at Postgres's `last_value + 1`.
 5. It runs `foreign_key_check` and `integrity_check`.
 6. It reads every table back through both schemas and compares the counts and a SHA-256 of the rows, each canonicalised with sorted keys and ISO dates.
@@ -442,15 +442,15 @@ Run on the seeded local stack grown to 98 snapshots, 2026-12-07:
 
 | Operation | Postgres | SQLite |
 |---|---|---|
-| Record a game: fix a cup final game (`fixGame`, settles the cup) | 12.55 ms | 0.72 ms |
+| Record a game: fix a tournament final game (`fixGame`, settles the tournament) | 12.55 ms | 0.72 ms |
 | Fix a round game | 4.53 ms | 0.16 ms |
 | League clock read | 0.46 ms | 0.01 ms |
-| Match page, cup final as Red (`matchOf`, text storage) | 47.4 ms | 16.3 ms |
+| Match page, tournament final as Red (`matchOf`, text storage) | 47.4 ms | 16.3 ms |
 | Snapshot walks | see [Snapshot Reads](#text-json-or-jsonb) | |
 
-"A game being recorded" is timed with `fixGame`. It runs the same `move` transaction as `recordGame` (read the match and its games, write the game, recount the match, settle the cup), and it can repeat on the same game without the match closing after two wins.
+"A game being recorded" is timed with `fixGame`. It runs the same `move` transaction as `recordGame` (read the match and its games, write the game, recount the match, settle the tournament), and it can repeat on the same game without the match closing after two wins.
 
-`write()` rolls back on a throw: `noop-check.ts` updated a team inside it and then threw, and the name was unchanged afterwards (`rolledBack: true`). The same path returns `later` on a `CupConflict`, which the equivalence run never reached.
+`write()` rolls back on a throw: `noop-check.ts` updated a team inside it and then threw, and the name was unchanged afterwards (`rolledBack: true`). The same path returns `later` on a `TournamentConflict`, which the equivalence run never reached.
 
 **Writes and the WAL** (`spike/sqlite/bench-writes.ts`):
 
@@ -487,12 +487,12 @@ Two Postgres-only reads named in the brief were not ported or run. They are size
 
 ## Full-Port Inventory
 
-From reading `api/_lib/` and `scripts/`, plus a type-check of the whole site with the SQLite schema and `db.ts` swapped in. That type-check gave 57 errors: `teams.ts` 13, `league.ts` 11, `cup.ts` 10, `league-import.ts` 7, `rounds.ts` 5, `series-data.ts` 4, `match.ts` 2, and 1 each in `ingest`, `seed`, `wipe-imports`, `item-icons` and `admin-create`. Raw-SQL idioms were found by grep, since tsc misses them. Effort is a guess in working days.
+From reading `api/_lib/` and `scripts/`, plus a type-check of the whole site with the SQLite schema and `db.ts` swapped in. That type-check gave 57 errors: `teams.ts` 13, `league.ts` 11, `tournament.ts` 10, `league-import.ts` 7, `rounds.ts` 5, `series-data.ts` 4, `match.ts` 2, and 1 each in `ingest`, `seed`, `wipe-imports`, `item-icons` and `admin-create`. Raw-SQL idioms were found by grep, since tsc misses them. Effort is a guess in working days.
 
 | Module | What changes | Effort |
 |---|---|---|
 | `schema.ts`, `db.ts`, migrations | Move in the spike's schema, `db.ts`, `write()`, `migrated()` and the clock. JSONB custom type on the four snapshot documents. Regenerate the baseline and delete `drizzle/` | 0.5 |
-| `match.ts`, `cup.ts` | Move in the port (done in the spike) | 0.5 |
+| `match.ts`, `tournament.ts` | Move in the port (done in the spike) | 0.5 |
 | `teams.ts` | 6 transactions, 9 `FOR UPDATE`, `homeMatches` and `drafting` sync, `livingOn` → `speciesList()`, `startOver`'s whole-snapshot read through `json()` | 1.5 |
 | `rounds.ts`, `overrides.ts`, `ingest.ts`, `admin-series.ts`, `tags.ts`, `players.ts` | 13 transactions to sync. `rounds.ts`'s `leagueOf(tx)` becomes sync. `overrides.ts:74` `jsonb_typeof`. `ingest.ts`'s snapshot upsert writes JSONB | 1.5 |
 | `league.ts` | 2 transactions, `hatchedOf` (window), clock route, `alias`, `sql<boolean>` ×2 | 0.5 |
@@ -527,7 +527,7 @@ All of it is under `pkmn/site/spike/` and outside the gate's `tsconfig.api.json`
 **Meant to be kept**, moved into `api/_lib/` and `scripts/` by the port:
 
 - `sqlite/schema.ts`, `db.ts`, `conn.ts` (becomes `api/_lib/db.ts`) and `clock.ts`;
-- `match.ts`, `cup.ts`, `league-bits.ts` (its pieces go back to `series-data.ts` and `teams.ts`) and `snapshot-parts.ts`;
+- `match.ts`, `tournament.ts`, `league-bits.ts` (its pieces go back to `series-data.ts` and `teams.ts`) and `snapshot-parts.ts`;
 - `drizzle.config.ts` and `drizzle/0000_baseline.sql` (regenerated after JSONB);
 - `convert.ts`.
 

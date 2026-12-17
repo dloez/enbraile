@@ -1609,11 +1609,11 @@ CAPTURES_SHARED = "Ruta 25"
 CAPTURES_SHARED_MAPS = 8
 CAPTURES_APART = "Ruta 24"
 CAPTURES_ENDED_SUBMITTED = (
-    "Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que "
+    "Ya has enviado tu PC para el torneo y no puedes atrapar más Pokémon: en él lucharán los que "
     "ya tienes. Aún puedes abrir huevos y evolucionar."
 )
 CAPTURES_ENDED = (
-    "Ya has pasado los créditos y no puedes atrapar más Pokémon: en la copa lucharán los que ya "
+    "Ya has pasado los créditos y no puedes atrapar más Pokémon: en el torneo lucharán los que ya "
     "tienes. Aún puedes abrir huevos y evolucionar."
 )
 CAPTURES_ACCOMPANIED = (
@@ -16865,7 +16865,7 @@ def check_captures(session: Session, result: CheckResult) -> None:
     _, _, allowed, said = read["ended_submitted"]
     result.expect(
         not allowed and said == [CAPTURES_ENDED_SUBMITTED],
-        f"the cup's PC submitted before the credits, Poké Ball refused: said {said}",
+        f"the tournament's PC submitted before the credits, Poké Ball refused: said {said}",
     )
     chosen, said, left = read["ended_quick"]
     result.expect(
@@ -26548,7 +26548,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
         )
 
 
-SUBMIT_OPTION = "¡A la copa!"
+SUBMIT_OPTION = "¡Al torneo!"
 SUBMIT_QUIET_SECONDS = 6.0
 SUBMIT_PARTY_ROOM = 2
 SUBMIT_STAND_INS = """
@@ -26662,19 +26662,19 @@ $Trainer.party.size
 """
 
 
-def cup_posts() -> list[str]:
+def tournament_posts() -> list[str]:
     rows = site_rows(
         "select e.id from series_event e join series s on s.id = e.series_id"
         ' join "user" u on u.id = e.user_id'
-        " where s.number = ? and u.name = ? and e.kind = 'cupPc'",
+        " where s.number = ? and u.name = ? and e.kind = 'tournamentPc'",
         SYNC_SERIES,
         SYNC_PLAYER,
     )
     return [row["id"] for row in rows]
 
 
-def drop_cup_posts(keep: list[str]) -> None:
-    for post in cup_posts():
+def drop_tournament_posts(keep: list[str]) -> None:
+    for post in tournament_posts():
         if post not in keep:
             site_write("delete from series_event where id = ?", post)
 
@@ -26713,7 +26713,7 @@ def submitted_names(row: sqlite3.Row | None) -> tuple[list[str], list[str]]:
 def check_submit(session: Session, result: CheckResult) -> None:
     check_sync_ready(session, result)
     kept = {row["id"] for row in site_snapshots().values()}
-    posts = cup_posts()
+    posts = tournament_posts()
     events: list[list[Any]] = []
     actions: list[str] = []
     try:
@@ -26876,17 +26876,17 @@ def check_submit(session: Session, result: CheckResult) -> None:
             f"an admin's revive after the credits: {held.get('outcome')} by"
             f" {held.get('event_id')}, the site's PC and Epílogo as submitted",
         )
-        cup = f"check-cup-{int(time.time())}"
+        tournament = f"check-tournament-{int(time.time())}"
         site_write(
-            "insert into league_cup (id, series_id, mode, state)"
+            "insert into league_tournament (id, series_id, mode, state)"
             " select ?, id, 'open', 'started' from series where number = ?",
-            cup,
+            tournament,
             SYNC_SERIES,
         )
         try:
             closed = submit_pc(session)
         finally:
-            site_write("delete from league_cup where id = ?", cup)
+            site_write("delete from league_tournament where id = ?", tournament)
         shut = site_snapshots().get(MILESTONE_EPILOGUE)
         now = site_state()
         result.expect(
@@ -26898,7 +26898,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
             and state is not None
             and now is not None
             and now["state_at"] == state["state_at"],
-            f"once the cup starts: {closed['result']}, said {closed['said'][-1]!r}, Epílogo and"
+            f"once the tournament starts: {closed['result']}, said {closed['said'][-1]!r}, Epílogo and"
             " the live PC unchanged",
         )
         minimum = site_package()["min_package_version"]
@@ -26926,7 +26926,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
         eval_json(session, SUBMIT_CLEANUP_SOURCE)
         eval_json(session, FINALE_CLEANUP_SOURCE % (FINALE_BEATEN, FINALE_BEATEN))
         dropped = drop_site_snapshots(kept)
-        drop_cup_posts(posts)
+        drop_tournament_posts(posts)
         for action in actions:
             held = site_action(action)
             site_write("delete from game_action where id = ?", action)
@@ -27069,7 +27069,7 @@ def move_to(session: Session, spot: tuple[int, int, int], arrive: int) -> int:
 def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
     check_sync_ready(session, result)
     kept = {row["id"] for row in site_snapshots().values()}
-    posts = cup_posts()
+    posts = tournament_posts()
     events: list[list[Any]] = []
     dead = [["Firme", False, None, True], ["Finalista", True, 1, False]]
     dead += [["Entreacto", True, None, False], ["Reserva", False, None, True]]
@@ -27077,7 +27077,9 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
     place = None
     try:
         if kept or posts:
-            raise CheckError(f"Red already holds snapshots or cup PCs in Series {SYNC_SERIES}")
+            raise CheckError(
+                f"Red already holds snapshots or tournament PCs in Series {SYNC_SERIES}"
+            )
         if eval_json(session, "$Trainer.party.size") > SUBMIT_PARTY_ROOM:
             raise CheckError(f"the party holds more than {SUBMIT_PARTY_ROOM}: the check adds 4")
         eval_json(session, LEAGUE_PAID_SOURCE)
@@ -27111,7 +27113,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             and "Envías tu PC" in no["said"][-2]
             and not read["over"]
             and read["team"] == dead
-            and not cup_posts(),
+            and not tournament_posts(),
             "it says what is given up and that the game goes on, and asks twice; a No to the second "
             "leaves all as it was",
         )
@@ -27136,7 +27138,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         sync_player_file(session, SYNC_SITE)
         time.sleep(SUBMIT_QUIET_SECONDS)
         result.expect(
-            MILESTONE_EPILOGUE not in site_snapshots() and not cup_posts(),
+            MILESTONE_EPILOGUE not in site_snapshots() and not tournament_posts(),
             "back online, no PC goes by itself",
         )
         minimum = site_package()["min_package_version"]
@@ -27177,7 +27179,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             and "puedes seguir jugando" in first["said"][-1]
             and {"Firme", "Finalista"} <= set(living)
             and {"Entreacto", "Reserva"} <= set(fallen)
-            and len(cup_posts()) == 1,
+            and len(tournament_posts()) == 1,
             f"the submit answers {first['result']}: Epílogo holds {living} living, {fallen}"
             " fallen, one post in the feed",
         )
@@ -27272,7 +27274,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         )
     finally:
         wait_for_submit(session, lambda s: not s["busy"])
-        drop_cup_posts(posts)
+        drop_tournament_posts(posts)
         if place and eval_json(session, "$game_map.map_id") != place[0]:
             eval_json(session, "$PokemonGlobal.z_submitted = false\ntrue")
             move_to(session, place, place[0])
@@ -27520,7 +27522,7 @@ begin
   r["credits"] = fight.call("after the credits", false, 1)
   $PokemonGlobal.z_credits = credits
   $PokemonGlobal.z_submitted = true
-  r["submitted"] = fight.call("after the cup's PC", false, 1)
+  r["submitted"] = fight.call("after the tournament's PC", false, 1)
   $PokemonGlobal.z_submitted = false
   r["closed"] = fight.call("the game closed", true, "closed")
   ZBattleMark.update
@@ -27667,7 +27669,7 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
         )
         result.expect(
             read["submitted"][2][0] is None and read["submitted"][3] is None,
-            "nor does one after the cup's PC submitted before the credits",
+            "nor does one after the tournament's PC submitted before the credits",
         )
         _, answered, during, after, _ = read["closed"]
         result.expect(

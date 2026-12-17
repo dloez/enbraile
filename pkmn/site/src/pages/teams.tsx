@@ -73,10 +73,10 @@ const t = messages({
     allStates: "All",
     everyone: "Everyone",
     you: (name: string) => `${name} (you)`,
-    kinds: { free: "Free", round: "Round", cup: "Cup", try: "League try" } satisfies Record<TeamKind, string>,
+    kinds: { free: "Free", round: "League", tournament: "Tournament", try: "Pokémon League try" } satisfies Record<TeamKind, string>,
     states: { todo: "To build", locked: "Locked", edit: "Editable" } satisfies Record<TeamState, string>,
-    leagueTry: (n: number) => `League try ${n}`,
-    roundMatch: (round: number, opponent: string | null) => (opponent ? `Round ${round} v ${opponent}` : `Round ${round}`),
+    leagueTry: (n: number) => `Pokémon League try ${n}`,
+    roundMatch: (round: number, opponent: string | null) => (opponent ? `League round ${round} v ${opponent}` : `League round ${round}`),
     waiting: (milestone: string) => `Reach ${milestone} and upload its snapshot to get your team`,
     reach: (milestone: string) => `Reach ${milestone} in the game to get your team`,
     toSeries: "Upload it on the series page",
@@ -125,10 +125,10 @@ const t = messages({
     allStates: "Todos",
     everyone: "Todos",
     you: (name: string) => `${name} (tú)`,
-    kinds: { free: "Libre", round: "Ronda", cup: "Copa", try: "Intento de liga" } satisfies Record<TeamKind, string>,
+    kinds: { free: "Libre", round: "Liga", tournament: "Torneo", try: "Intento de la Liga Pokémon" } satisfies Record<TeamKind, string>,
     states: { todo: "Por montar", locked: "Bloqueado", edit: "Editable" } satisfies Record<TeamState, string>,
-    leagueTry: (n: number) => `Intento de liga ${n}`,
-    roundMatch: (round: number, opponent: string | null) => (opponent ? `Ronda ${round} contra ${opponent}` : `Ronda ${round}`),
+    leagueTry: (n: number) => `Intento de la Liga Pokémon ${n}`,
+    roundMatch: (round: number, opponent: string | null) => (opponent ? `Ronda de liga ${round} contra ${opponent}` : `Ronda de liga ${round}`),
     waiting: (milestone: string) => `Llega a ${milestone} y sube su captura para tener tu equipo`,
     reach: (milestone: string) => `Llega a ${milestone} en el juego para tener tu equipo`,
     toSeries: "Súbela en la página de la serie",
@@ -598,7 +598,7 @@ function RowBody({ team, showOwner, mine, filled, picking = false }: { team: Tea
       <span className={cn("flex min-w-0 items-start gap-3", picking && "pr-10")}>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="truncate font-heading text-[2rem] leading-[0.9]">{team.name}</span>
-          <span className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden">
+          <span className="flex min-h-6 min-w-0 items-center gap-1.5 max-sm:flex-wrap sm:h-6 sm:overflow-hidden">
             {team.league && <KindChip league={team.league} />}
             {team.state === "todo" && <Chip className="bg-round text-white">{t.states.todo}</Chip>}
             {team.state === "locked" && (
@@ -672,13 +672,13 @@ function Chip({ className, title, children }: { className: string; title?: strin
 const KIND_CHIP: { [K in TeamLeague["kind"]]: { className: string; icon: PixelIconName } } = {
   try: { className: "border-2 border-try-rim bg-try-fill text-try", icon: "league" },
   round: { className: "border-2 border-round-team-rim bg-round-team-fill text-round-team", icon: "flag" },
-  cup: { className: "border-2 border-cup-rim bg-cup-fill text-cup", icon: "cup" },
+  tournament: { className: "border-2 border-tournament-rim bg-tournament-fill text-tournament", icon: "trophy" },
 };
 
 function kindLabel(league: TeamLeague): string {
   if (league.kind === "try") return t.leagueTry(league.number);
   if (league.kind === "round") return t.roundMatch(league.round, league.opponent);
-  return t.kinds.cup;
+  return t.kinds.tournament;
 }
 
 function KindChip({ league }: { league: TeamLeague }) {

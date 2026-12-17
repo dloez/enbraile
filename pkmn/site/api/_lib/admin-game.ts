@@ -1,6 +1,6 @@
 import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { CUP_PC_KIND, deathData, UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
+import { TOURNAMENT_PC_KIND, deathData, UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
 import { isKeptOut } from "../../shared/league.js";
 import { undoneBySave } from "../../shared/older-save.js";
 import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
@@ -73,7 +73,7 @@ function saveFlags(events: readonly SentEvent[], held: Pick<typeof playerState.$
     const death = event.kind === "death" ? deathData.safeParse(event.data) : undefined;
     return death?.success ? [death.data] : [];
   });
-  const over = events.some((event) => event.kind === "credits" || event.kind === CUP_PC_KIND);
+  const over = events.some((event) => event.kind === "credits" || event.kind === TOURNAMENT_PC_KIND);
   const site = events.filter((event) => event.kind === "death").length;
   const game = counters.deaths ?? 0;
   return [
@@ -172,8 +172,8 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     notInState: notInState(action, row?.stateAt),
   }));
   const submitted = await submittedPcs(seriesRow.id);
-  const cupPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
-  return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, cupPc, reset: lastReset(db, seriesRow.id, playerRow.id)?.toISOString() ?? null, fainted, actions };
+  const tournamentPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
+  return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, tournamentPc, reset: lastReset(db, seriesRow.id, playerRow.id)?.toISOString() ?? null, fainted, actions };
 }
 
 adminGame.get("/:id/players/:player/game", async (c) => {

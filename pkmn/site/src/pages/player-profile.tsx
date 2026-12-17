@@ -5,7 +5,7 @@ import { toolPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK, SceneArt } from "@/components/scene";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { stageName } from "@/league/cup";
+import { stageName } from "@/league/tournament";
 import { FinaleBest, runLabel } from "@/league/finale";
 import { combatsLabel, Pips } from "@/league/tries";
 import { api } from "@/lib/api";
@@ -39,9 +39,9 @@ const t = messages({
     place: "Place",
     points: "Points",
     wl: "W–L",
-    cup: "Cup",
+    tournament: "Tournament",
     champion: "Champion",
-    round: (n: number) => `Round ${n}`,
+    round: (n: number) => `League round ${n}`,
     ordinal: (n: number) => ordinal(n, "en"),
     open: (series: string) => `Open ${series}'s league`,
     reached: "Reached",
@@ -69,9 +69,9 @@ const t = messages({
     place: "Puesto",
     points: "Puntos",
     wl: "V–D",
-    cup: "Copa",
+    tournament: "Torneo",
     champion: "Campeón",
-    round: (n: number) => `Ronda ${n}`,
+    round: (n: number) => `Ronda de liga ${n}`,
     ordinal: (n: number) => ordinal(n, "es"),
     open: (series: string) => `Abrir la liga de ${series}`,
     reached: "Llegó a",
@@ -221,14 +221,14 @@ const LEAGUE_COLUMNS = "grid-cols-[minmax(0,1fr)_120px_120px_120px_200px_180px_4
 
 function leagueState(league: ProfileLeague): { label: string; running: boolean } {
   if (league.state !== "running") return { label: t.done, running: false };
-  if (league.cupOn) return { label: t.cup, running: true };
+  if (league.tournamentOn) return { label: t.tournament, running: true };
   return { label: league.round === null ? t.playing : t.round(league.round), running: true };
 }
 
-function cupLabel(league: ProfileLeague): { label: string; ink: string } {
-  if (!league.cup) return { label: "—", ink: "text-faint" };
-  if (league.cup.champion) return { label: t.champion, ink: "text-yellow" };
-  return { label: stageName(league.cup, true), ink: "text-foreground" };
+function tournamentLabel(league: ProfileLeague): { label: string; ink: string } {
+  if (!league.tournament) return { label: "—", ink: "text-faint" };
+  if (league.tournament.champion) return { label: t.champion, ink: "text-yellow" };
+  return { label: stageName(league.tournament, true), ink: "text-foreground" };
 }
 
 function StateChip({ league, className }: { league: ProfileLeague; className: string }) {
@@ -263,7 +263,7 @@ function LeagueLink({ league, className, children, role }: { league: ProfileLeag
 
 function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
   const allScored = leagues.every((league) => league.scored);
-  const heads = [t.place, t.points, t.wl, allScored ? finale.weapon : finale.league, t.cup];
+  const heads = [t.place, t.points, t.wl, allScored ? finale.weapon : finale.league, t.tournament];
   return (
     <div role="table" aria-label={t.league} className="overflow-hidden rounded-[18px] border-3 bg-card">
       <div role="row" className={cn("grid min-h-12 items-center border-b-3 bg-box px-5 font-heading text-xl text-muted-foreground", LEAGUE_COLUMNS)}>
@@ -276,7 +276,7 @@ function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
         <span />
       </div>
       {leagues.map((league, index) => {
-        const cup = cupLabel(league);
+        const tournament = tournamentLabel(league);
         return (
           <LeagueLink
             key={league.number}
@@ -301,8 +301,8 @@ function LeagueTable({ leagues }: { leagues: ProfileLeague[] }) {
               <TriesPips league={league} />
               {league.scored && !allScored && <span className="font-heading text-base leading-none text-muted-foreground">{finale.weapon}</span>}
             </span>
-            <span role="cell" className={cn("text-center font-heading text-[1.625rem]", cup.ink)}>
-              {cup.label}
+            <span role="cell" className={cn("text-center font-heading text-[1.625rem]", tournament.ink)}>
+              {tournament.label}
             </span>
             <Chevron className="h-5 w-3.5 justify-self-end" />
           </LeagueLink>
@@ -317,12 +317,12 @@ function LeagueCards({ leagues }: { leagues: ProfileLeague[] }) {
     <>
       <h3 className="m-0 mt-1 font-heading text-[1.75rem] font-normal">{t.league}</h3>
       {leagues.map((league) => {
-        const cup = cupLabel(league);
+        const tournament = tournamentLabel(league);
         const boxes = [
           { label: t.place, value: t.ordinal(league.place), ink: league.place === 1 ? "text-yellow" : "text-foreground", size: "text-[1.75rem]" },
           { label: t.points, value: pointsText(league.points), ink: "text-foreground", size: league.scored ? "text-xl" : "text-[1.75rem]" },
           { label: t.wl, value: `${league.wins}–${league.losses}`, ink: "text-subtle", size: "text-2xl" },
-          { label: t.cup, value: cup.label, ink: cup.ink, size: "text-[1.375rem]" },
+          { label: t.tournament, value: tournament.label, ink: tournament.ink, size: "text-[1.375rem]" },
         ];
         return (
           <LeagueLink key={league.number} league={league} className="flex flex-col gap-2.5 rounded-[14px] border-3 bg-card p-3 hover:border-primary">

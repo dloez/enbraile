@@ -8,13 +8,15 @@ const t = messages({
   en: {
     map: "Route",
     start: "Start",
-    round: (n: number) => `Round ${n}`,
+    round: (n: number) => `League round ${n}`,
+    roundShort: (n: number) => `Round ${n}`,
     snapshotsAt: (milestone: string) => `Snapshots at ${milestone}`,
   },
   es: {
     map: "Ruta",
     start: "Salida",
-    round: (n: number) => `Ronda ${n}`,
+    round: (n: number) => `Ronda de liga ${n}`,
+    roundShort: (n: number) => `Ronda ${n}`,
     snapshotsAt: (milestone: string) => `Capturas en ${milestone}`,
   },
 });
@@ -226,5 +228,12 @@ function Course({ stops, set, travellers, followed, me, milestone, onPick, late,
 }
 
 function RoundTag({ round }: { round: number }) {
-  return <span className="rounded-sm bg-round px-1 font-heading text-base leading-4.5 whitespace-nowrap text-white">{t.round(round)}</span>;
+  return (
+    <span className="rounded-sm bg-round px-1 font-heading text-base leading-4.5 whitespace-nowrap text-white">
+      <span className="max-lg:sr-only">{t.round(round)}</span>
+      <span aria-hidden="true" className="lg:hidden">
+        {t.roundShort(round)}
+      </span>
+    </span>
+  );
 }

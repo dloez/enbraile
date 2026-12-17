@@ -6,7 +6,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { TypeTag } from "@/components/pc/summary";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
-import { Backdrop, Confetti, delay, Rise } from "@/league/cup-reveal";
+import { Backdrop, Confetti, delay, Rise } from "@/league/tournament-reveal";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { GOLD, hueOf, hueOfSlide, Podium, SlideView, SoundToggle, Spinner } from "@/series/wrapped";
@@ -58,7 +58,7 @@ const t = messages({
       league: { short: "League length", question: "The league should be…", options: ["Fine as it was", "Shorter"], chips: ["Fine", "Shorter"] },
       tournament: { short: "Tournament length", question: "The tournament should be…", options: ["Fine as it was", "Shorter"], chips: ["Fine", "Shorter"] },
       format: { short: "Battle format", question: "Battle format", options: ["Singles, 1v1, as now", "Doubles, 2v2"], chips: ["Singles", "Doubles"] },
-      sheets: { short: "Open or closed sheets", question: "League and cup games should be played with…", options: ["Closed sheets: teams hidden until the battle", "Open sheets: both teams shown"], chips: ["Closed", "Open"] },
+      sheets: { short: "Open or closed sheets", question: "League and tournament games should be played with…", options: ["Closed sheets: teams hidden until the battle", "Open sheets: both teams shown"], chips: ["Closed", "Open"] },
       rivalPc: { short: "Rival's PC", question: "Before a match, how much of your rival's PC should you see?", options: ["All of it", "Limited (e.g. species only)", "None"], chips: ["All", "Limited", "None"] },
     } satisfies Record<PollKey, { short: string; question: string; options: string[]; chips: string[] }>,
     betEyebrow: "Place your bets",
@@ -138,7 +138,7 @@ const t = messages({
       league: { short: "Duración de la liga", question: "La liga debería ser…", options: ["Bien como estaba", "Más corta"], chips: ["Bien", "Más corta"] },
       tournament: { short: "Duración del torneo", question: "El torneo debería ser…", options: ["Bien como estaba", "Más corto"], chips: ["Bien", "Más corto"] },
       format: { short: "Formato de combate", question: "Formato de combate", options: ["Individual, 1v1, como ahora", "Dobles, 2v2"], chips: ["Individual", "Dobles"] },
-      sheets: { short: "Hoja abierta o cerrada", question: "Los combates de liga y copa deberían jugarse con…", options: ["Hoja cerrada: equipos ocultos hasta el combate", "Hoja abierta: ambos equipos a la vista"], chips: ["Cerrada", "Abierta"] },
+      sheets: { short: "Hoja abierta o cerrada", question: "Los combates de liga y torneo deberían jugarse con…", options: ["Hoja cerrada: equipos ocultos hasta el combate", "Hoja abierta: ambos equipos a la vista"], chips: ["Cerrada", "Abierta"] },
       rivalPc: { short: "PC del rival", question: "Antes de un combate, ¿cuánto del PC de tu rival deberías ver?", options: ["Todo", "Limitado (p. ej. solo especies)", "Nada"], chips: ["Todo", "Limitado", "Nada"] },
     } satisfies Record<PollKey, { short: string; question: string; options: string[]; chips: string[] }>,
     betEyebrow: "Haced vuestras apuestas",
@@ -291,7 +291,7 @@ export function QuizPage() {
   const key = !session ? "none" : session.phase === "live" ? `${session.step}-${session.question?.closed ? "r" : "q"}` : session.phase;
 
   return (
-    <div style={style} className="cup-reveal fixed inset-0 z-50 flex flex-col overflow-hidden bg-ink">
+    <div style={style} className="tournament-reveal fixed inset-0 z-50 flex flex-col overflow-hidden bg-ink">
       <Backdrop key={key} />
       <header className="relative z-10 flex items-center justify-between gap-4 px-4 pt-3 sm:px-6 sm:pt-4">
         <span className="flex items-center gap-2.5 font-heading text-2xl leading-none text-subtle">

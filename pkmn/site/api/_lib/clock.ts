@@ -11,8 +11,8 @@ const TICKING = [
   "snapshot",
   "team_source",
   "league_round",
-  "league_cup",
-  "league_cup_entrant",
+  "league_tournament",
+  "league_tournament_entrant",
   "league_match",
   "league_game",
   "league_game_side",
@@ -23,7 +23,7 @@ const OPS = ["insert", "update", "delete"] as const;
 
 const TICK = "UPDATE league_clock SET value = value + 1 WHERE id = 1;";
 
-const inLeague = (row: "NEW" | "OLD") => `(${row}.match_id IS NOT NULL OR ${row}.cup_id IS NOT NULL)`;
+const inLeague = (row: "NEW" | "OLD") => `(${row}.match_id IS NOT NULL OR ${row}.tournament_id IS NOT NULL)`;
 
 const teamWhen: Record<(typeof OPS)[number], string> = {
   insert: inLeague("NEW"),

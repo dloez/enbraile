@@ -5,7 +5,7 @@ import { readPage } from "@/components/page";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { LeagueFrame } from "@/components/page-frames";
 import { modeName, PairsCard, RoundAdmin } from "@/league/round-admin";
-import { CupView, cupStatus } from "@/league/cup";
+import { TournamentView, tournamentStatus } from "@/league/tournament";
 import { EggsCell, EggsEdit, EggsEditor, EggsLine } from "@/league/eggs";
 import { FinaleBest, FinaleView, finaleLabel } from "@/league/finale";
 import { combatsLabel, finaleName, Pips, Tries } from "@/league/tries";
@@ -35,24 +35,24 @@ const t = messages({
     failed: "Something went wrong",
     title: "League",
     view: "View",
-    overview: "Matchday",
+    overview: "Rounds",
     rounds: "Table",
     season: "Season",
-    pickRound: "Round to show",
+    pickRound: "League round to show",
     winner: "Winner",
     faintedN: (n: number) => `${n} fainted`,
     recapPlayed: "Played",
     recapSweeps: "2–0 sweeps",
     recapFainted: "Pokémon fainted",
     recapMost: (n: number) => `Most fainted, ${n}`,
-    gainedIn: (n: number) => `won a point in round ${n}`,
-    wonIn: (n: number) => `Won in round ${n}`,
-    standingsAfter: (n: number) => `Standings after round ${n}`,
+    gainedIn: (n: number) => `won a point in league round ${n}`,
+    wonIn: (n: number) => `Won in league round ${n}`,
+    standingsAfter: (n: number) => `Standings after league round ${n}`,
     vsMark: "VS",
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
-    cup: "Cup",
-    status: (open: number, all: number, done: number, total: number) => `${open} of ${all} rounds · ${done} of ${total} played`,
-    statusAt: (round: number, all: number, done: number, total: number) => `Round ${round} of ${all} · ${done} of ${total} played`,
+    tournament: "Tournament",
+    status: (open: number, all: number, done: number, total: number) => `${open} of ${all} league rounds · ${done} of ${total} played`,
+    statusAt: (round: number, all: number, done: number, total: number) => `League round ${round} of ${all} · ${done} of ${total} played`,
     standings: "Standings",
     place: "#",
     trainer: "Trainer",
@@ -73,26 +73,26 @@ const t = messages({
     fromRun: "Run",
     fromBattles: "Battles",
     scoredFrom: (run: string, battles: string) => `Run ${run} · Battles ${battles}`,
-    roundPoints: (n: number) => `Won in round ${n}`,
-    gainedPoints: (points: string, n: number) => `won ${points} points in round ${n}`,
+    roundPoints: (n: number) => `Won in league round ${n}`,
+    gainedPoints: (points: string, n: number) => `won ${points} points in league round ${n}`,
     fromWins: "Wins",
     fromCombats: "Pokémon League combats",
     pointsFrom: (wins: number, combats: number) => `${wins} from wins, ${combats} from the Pokémon League`,
-    round: (n: number) => `Round ${n}`,
+    round: (n: number) => `League round ${n}`,
     short: (n: number) => `R${n}`,
-    stage: (n: number, milestone: string) => `Round ${n} · ${milestone}`,
+    stage: (n: number, milestone: string) => `League round ${n} · ${milestone}`,
     vs: (name: string) => `vs ${name}`,
     allPlayed: "All played",
     toPlay: (n: number) => `${n} to play`,
     bye: (name: string) => `${name} rests`,
     waiting: (milestone: string) => `Reach ${milestone} and upload its snapshot to get your team`,
-    lockToSeeAll: "Lock your round team to see this round's pairs",
+    lockToSeeAll: "Lock your league team to see this round's pairs",
     hiddenPair: "Hidden pair",
     hiddenPairs: (n: number) => (n === 1 ? "1 pair shows once both its players lock" : `${n} pairs show once both their players lock`),
     matchLabel: (a: string, b: string, score: string | null) => `${a} vs ${b}, ${score ?? "to play"}`,
-    roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} vs ${b}, round ${n}, ${score ?? "to play"}`,
+    roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} vs ${b}, league round ${n}, ${score ?? "to play"}`,
     headToHead: "Head to head",
-    noRounds: "No round has been opened yet",
+    noRounds: "No league round has been opened yet",
     notThere: "Not there yet",
     opens: (milestone: string) => `opens when either reaches ${milestone}`,
     teamStates: { locked: "Locked", building: "Building", save: "Needs the save" } satisfies Record<RoundTeamState, string>,
@@ -102,24 +102,24 @@ const t = messages({
     failed: "Algo ha fallado",
     title: "Liga",
     view: "Vista",
-    overview: "Jornada",
+    overview: "Rondas",
     rounds: "Tabla",
     season: "Temporada",
-    pickRound: "Ronda a mostrar",
+    pickRound: "Ronda de liga a mostrar",
     winner: "Ganador",
     faintedN: (n: number) => `${n} debilitados`,
     recapPlayed: "Jugados",
     recapSweeps: "Victorias 2–0",
     recapFainted: "Pokémon debilitados",
     recapMost: (n: number) => `Más debilitados, ${n}`,
-    gainedIn: (n: number) => `ganó un punto en la ronda ${n}`,
-    wonIn: (n: number) => `Ganó en la ronda ${n}`,
-    standingsAfter: (n: number) => `Clasificación tras la ronda ${n}`,
+    gainedIn: (n: number) => `ganó un punto en la ronda de liga ${n}`,
+    wonIn: (n: number) => `Ganó en la ronda de liga ${n}`,
+    standingsAfter: (n: number) => `Clasificación tras la ronda de liga ${n}`,
     vsMark: "VS",
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
-    cup: "Copa",
-    status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas · ${done} de ${total} jugados`,
-    statusAt: (round: number, all: number, done: number, total: number) => `Ronda ${round} de ${all} · ${done} de ${total} jugados`,
+    tournament: "Torneo",
+    status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas de liga · ${done} de ${total} jugados`,
+    statusAt: (round: number, all: number, done: number, total: number) => `Ronda de liga ${round} de ${all} · ${done} de ${total} jugados`,
     standings: "Clasificación",
     place: "#",
     trainer: "Entrenador",
@@ -140,26 +140,26 @@ const t = messages({
     fromRun: "Partida",
     fromBattles: "Combates",
     scoredFrom: (run: string, battles: string) => `Partida ${run} · Combates ${battles}`,
-    roundPoints: (n: number) => `Ganados en la ronda ${n}`,
-    gainedPoints: (points: string, n: number) => `ganó ${points} puntos en la ronda ${n}`,
+    roundPoints: (n: number) => `Ganados en la ronda de liga ${n}`,
+    gainedPoints: (points: string, n: number) => `ganó ${points} puntos en la ronda de liga ${n}`,
     fromWins: "Victorias",
     fromCombats: "Combates de la Liga Pokémon",
     pointsFrom: (wins: number, combats: number) => `${wins} por victorias, ${combats} por la Liga Pokémon`,
-    round: (n: number) => `Ronda ${n}`,
+    round: (n: number) => `Ronda de liga ${n}`,
     short: (n: number) => `R${n}`,
-    stage: (n: number, milestone: string) => `Ronda ${n} · ${milestone}`,
+    stage: (n: number, milestone: string) => `Ronda de liga ${n} · ${milestone}`,
     vs: (name: string) => `contra ${name}`,
     allPlayed: "Todo jugado",
     toPlay: (n: number) => `${n} por jugar`,
     bye: (name: string) => `${name} descansa`,
     waiting: (milestone: string) => `Llega a ${milestone} y sube su captura para tener tu equipo`,
-    lockToSeeAll: "Bloquea tu equipo de ronda para ver las parejas de esta ronda",
+    lockToSeeAll: "Bloquea tu equipo de liga para ver las parejas de esta ronda",
     hiddenPair: "Pareja oculta",
     hiddenPairs: (n: number) => (n === 1 ? "1 pareja se ve cuando sus dos jugadores bloqueen" : `${n} parejas se ven cuando sus dos jugadores bloqueen`),
     matchLabel: (a: string, b: string, score: string | null) => `${a} contra ${b}, ${score ?? "por jugar"}`,
-    roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} contra ${b}, ronda ${n}, ${score ?? "por jugar"}`,
+    roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} contra ${b}, ronda de liga ${n}, ${score ?? "por jugar"}`,
     headToHead: "Cara a cara",
-    noRounds: "Aún no se ha abierto ninguna ronda",
+    noRounds: "Aún no se ha abierto ninguna ronda de liga",
     notThere: "Aún no ha llegado",
     opens: (milestone: string) => `se abre cuando uno llegue a ${milestone}`,
     teamStates: { locked: "Bloqueado", building: "Montando", save: "Falta la captura" } satisfies Record<RoundTeamState, string>,
@@ -169,7 +169,7 @@ const t = messages({
 
 const FROM = "/series/$number/league";
 
-export type LeagueView = "overview" | "rounds" | "tries" | "cup";
+export type LeagueView = "overview" | "rounds" | "tries" | "tournament";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
@@ -219,7 +219,7 @@ export function LeaguePage() {
     { value: "overview", label: t.overview },
     { value: "rounds", label: t.rounds },
     { value: "tries", label: finaleName(league.scored) },
-    { value: "cup", label: t.cup },
+    { value: "tournament", label: t.tournament },
   ] as const;
 
   return (
@@ -227,7 +227,7 @@ export function LeaguePage() {
       <LeagueBar
         view={view}
         views={views}
-        status={view === "cup" && league.cup ? cupStatus(league.cup) : leagueStatus(league)}
+        status={view === "tournament" && league.tournament ? tournamentStatus(league.tournament) : leagueStatus(league)}
         onView={(value) => void navigate({ to: FROM, params: { number }, search: value === "overview" ? {} : { view: value }, replace: true })}
       />
       <main className={cn(readPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
@@ -237,10 +237,10 @@ export function LeaguePage() {
           <FinaleView league={league} me={me} nameOf={nameOf} />
         ) : view === "tries" ? (
           <Tries league={league} me={me} nameOf={nameOf} onChange={setLeague} />
-        ) : view === "cup" ? (
-          <CupView league={league} nameOf={nameOf} onChange={setLeague} />
+        ) : view === "tournament" ? (
+          <TournamentView league={league} nameOf={nameOf} onChange={setLeague} />
         ) : (
-          <Matchday league={league} me={me} nameOf={nameOf} onChange={setLeague} />
+          <Rounds league={league} me={me} nameOf={nameOf} onChange={setLeague} />
         )}
       </main>
     </>
@@ -286,7 +286,7 @@ function tieNote(row: Standing, nameOf: (id: string) => string): string | null {
   return t.drawn;
 }
 
-const battlesOf = (parts: ScoreParts) => parts.league + parts.cup;
+const battlesOf = (parts: ScoreParts) => parts.league + parts.tournament;
 
 function partsText(parts: ScoreParts): string {
   return t.scoredFrom(parts.run === null ? "—" : pointsText(parts.run), pointsText(battlesOf(parts)));
@@ -445,7 +445,7 @@ function TableView({ league, me, nameOf, onChange }: Named & { onChange: (league
   );
 }
 
-function Matchday({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
+function Rounds({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   const [draft, setDraft] = useState<PairsInput | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const round = league.rounds.find((r) => r.number === (picked ?? league.current));

@@ -198,7 +198,7 @@ export const adminGame = z.object({
     })
     .nullable(),
   flags: z.array(gameFlag),
-  cupPc: z.object({ at: z.string().nullable() }).nullable(),
+  tournamentPc: z.object({ at: z.string().nullable() }).nullable(),
   reset: z.string().nullable(),
   fainted: z.array(actionPokemon.extend({ personalId: z.int().nullable(), waiting: z.boolean() })),
   actions: z.array(

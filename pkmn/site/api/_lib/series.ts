@@ -75,7 +75,7 @@ seriesRoutes.get("/:number", async (c) => {
   const pointsOf = (player: string) => {
     const standing = standings.find((one) => one.player === player);
     if (!standing) return null;
-    const parts = standing.parts ?? { run: (standing.best ?? 0) * POINTS_PER_COMBAT, league: standing.wins * POINTS_PER_WIN, cup: null };
+    const parts = standing.parts ?? { run: (standing.best ?? 0) * POINTS_PER_COMBAT, league: standing.wins * POINTS_PER_WIN, tournament: null };
     return { place: standing.place, ...parts, total: standing.points };
   };
   const page: SeriesPage = {

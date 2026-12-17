@@ -15,6 +15,9 @@ Terms of series 2 that are new or mean something different from [series 1's](../
 | PvE Points | The half of the points from the run: the locke, stretch by stretch, and El Arma Definitiva's best try | Run points |
 | Stretch | The part of the run closed by a milestone: each of the 12 gyms, then El Arma Definitiva; scored on its own | Tramo |
 | El Arma Definitiva (milestone) | The milestone after gym 12 that is not a gym: entering the final fights at the guard of the hall of the four. It closes the 13th stretch, as series 1's Victory Road came before its League | |
-| PvP Points | The half of the points from the battles among the players: the league rounds and the cup | |
+| PvP Points | The half of the points from the battles among the players: the league rounds and the tournament | |
+| League | The battles among the players while the story goes on, in five league rounds. Never short for the Pokémon League, which is always written in full | Liga |
+| League Round | One of the league's five rounds, after gyms 4, 6, 8, 10 and 12: "League round 3" on the site | Ronda de liga |
+| Tournament | The bracket among the players once the league is over, the series' last battles | Torneo |
 | Package | Series 2's own build of Pokémon Z, which enforces rules, reports to the site and pulls the series' settings | Paquete |
 | Setting | A number or switch of the rules the game pulls from the site, changeable during the series | Configuración |

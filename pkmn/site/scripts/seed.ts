@@ -13,11 +13,11 @@ import { ingest, savePrefix } from "../api/_lib/ingest.js";
 import { refreshGameDex } from "../api/_lib/game-dex.js";
 import { refreshItemIcons } from "../api/_lib/item-icons.js";
 import { refreshItemMaps } from "../api/_lib/map-items.js";
-import { openCup, startCup } from "../api/_lib/cup.js";
+import { openTournament, startTournament } from "../api/_lib/tournament.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
-import { cup, examQuestion, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
+import { tournament, examQuestion, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
 import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
-import { CUP_BROUGHT, CUP_TEAM_SIZE, standings } from "../shared/league.js";
+import { TOURNAMENT_BROUGHT, TOURNAMENT_TEAM_SIZE, standings } from "../shared/league.js";
 import { seriesPool } from "../api/_lib/series-pool.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../shared/showdown.js";
 import { suggestMilestone } from "../shared/save-upload.js";
@@ -252,7 +252,7 @@ function seedReplayLog(a: string, b: string): string {
 
 const seedFreeReplay = { id: "gen9serie1amistoso-1", format: "[Gen 9] Serie 1 Amistoso", players: ["Blue", "Red"] };
 
-const seedCupGame = { winner: "Red", faintedA: 3, faintedB: 6, bans: { Red: 0, Blue: 1 } };
+const seedTournamentGame = { winner: "Red", faintedA: 3, faintedB: 6, bans: { Red: 0, Blue: 1 } };
 
 const seedFix = { player: "Red" };
 
@@ -776,10 +776,10 @@ async function seedTheFinishedSeries(): Promise<string | null> {
   return latest ? `${finishedSeries.name} finished, on the night sky, with ${seedSnapshot.player}'s ${chosen.name} snapshot copied from their latest in ${seedSeries.name}, two hours longer` : `${finishedSeries.name} finished, on the night sky`;
 }
 
-async function seedTheCup(): Promise<string | null> {
+async function seedTheTournament(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
   if (!row) throw new Error(`${finishedSeries.name} is missing`);
-  const [held] = await db.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, row.id));
+  const [held] = await db.select({ id: tournament.id }).from(tournament).where(eq(tournament.seriesId, row.id));
   if (held) return null;
   const players = await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
   const sheets = await db
@@ -800,18 +800,18 @@ async function seedTheCup(): Promise<string | null> {
     }
   });
   const order = standings(players.map((p) => p.id), [], new Map(), row.id).map((s) => s.player);
-  const opened = await openCup(row.id, order, order, "open", null);
-  if (!opened.done) throw new Error(`The seed's cup was refused: ${opened.refused}`);
+  const opened = await openTournament(row.id, order, order, "open", null);
+  if (!opened.done) throw new Error(`The seed's tournament was refused: ${opened.refused}`);
   write((tx) => {
     const made = tx
       .select({ id: team.id, source: teamSource.snapshotId })
       .from(team)
       .innerJoin(teamSource, eq(teamSource.teamId, team.id))
-      .innerJoin(cup, eq(cup.id, team.cupId))
-      .where(eq(cup.seriesId, row.id)).all();
+      .innerJoin(tournament, eq(tournament.id, team.tournamentId))
+      .where(eq(tournament.seriesId, row.id)).all();
     for (const one of made) {
       const held = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, one.source)).get();
-      const picked = held!.data.pokemon.slice(0, CUP_TEAM_SIZE).map((p, index) => ({
+      const picked = held!.data.pokemon.slice(0, TOURNAMENT_TEAM_SIZE).map((p, index) => ({
         source: one.source,
         index,
         species: p.species,
@@ -820,19 +820,19 @@ async function seedTheCup(): Promise<string | null> {
         nature: index === 0 ? (p.nature === "adamant" ? "modest" : "adamant") : null,
         moves: Array.from({ length: MOVE_SLOTS }, (_, at) => p.moves?.current[at] ?? null),
       }));
-      const slots = [...picked, ...Array.from({ length: CUP_TEAM_SIZE - picked.length }, () => null)];
+      const slots = [...picked, ...Array.from({ length: TOURNAMENT_TEAM_SIZE - picked.length }, () => null)];
       tx.update(team).set({ slots, lockedAt: new Date() }).where(eq(team.id, one.id)).run();
     }
   });
-  const started = await startCup(row.id, null);
-  if (!started.done) throw new Error(`The seed's cup start was refused: ${started.refused}`);
-  return `each player's ${finishedSeries.milestone} snapshot, its cup opened, each team filled with its snapshot's first ${CUP_TEAM_SIZE}, the first given another ability and nature, and locked, and started with ${finishedSeries.players.join(" and ")}, their final to play`;
+  const started = await startTournament(row.id, null);
+  if (!started.done) throw new Error(`The seed's tournament start was refused: ${started.refused}`);
+  return `each player's ${finishedSeries.milestone} snapshot, its tournament opened, each team filled with its snapshot's first ${TOURNAMENT_TEAM_SIZE}, the first given another ability and nature, and locked, and started with ${finishedSeries.players.join(" and ")}, their final to play`;
 }
 
-async function seedTheCupGame(): Promise<string | null> {
+async function seedTheTournamentGame(): Promise<string | null> {
   const [row] = await db.select({ id: series.id }).from(series).where(eq(series.number, finishedSeries.number));
   if (!row) throw new Error(`${finishedSeries.name} is missing`);
-  const [final] = await db.select().from(leagueMatch).innerJoin(cup, eq(cup.id, leagueMatch.cupId)).where(eq(cup.seriesId, row.id));
+  const [final] = await db.select().from(leagueMatch).innerJoin(tournament, eq(tournament.id, leagueMatch.tournamentId)).where(eq(tournament.seriesId, row.id));
   if (!final) return null;
   const match = final.league_match;
   if (match.gamesA !== null) return null;
@@ -847,9 +847,9 @@ async function seedTheCupGame(): Promise<string | null> {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(and(eq(save.seriesId, row.id), eq(milestone.name, finishedSeries.milestone)));
   const [held] = sheets;
-  if (!held || held.snapshot.data.pokemon.length < CUP_TEAM_SIZE) return null;
-  const red = idOf(seedCupGame.winner);
-  const sides = players.map((p) => ({ ...p, ban: seedCupGame.bans[p.name as keyof typeof seedCupGame.bans] }));
+  if (!held || held.snapshot.data.pokemon.length < TOURNAMENT_TEAM_SIZE) return null;
+  const red = idOf(seedTournamentGame.winner);
+  const sides = players.map((p) => ({ ...p, ban: seedTournamentGame.bans[p.name as keyof typeof seedTournamentGame.bans] }));
   if (!red || sides.some((side) => side.ban === undefined)) throw new Error(`${finishedSeries.name}'s final is not ${finishedSeries.players.join(" v ")}`);
   for (const side of sides) {
     const banned = await banIn(match.id, 1, side.id, side.ban, side.id);
@@ -857,13 +857,13 @@ async function seedTheCupGame(): Promise<string | null> {
   }
   for (const side of sides) {
     const against = sides.find((other) => other.id !== side.id)!.ban;
-    const six = Array.from({ length: CUP_TEAM_SIZE }, (_, at) => at).filter((at) => at !== against).slice(0, CUP_BROUGHT);
+    const six = Array.from({ length: TOURNAMENT_TEAM_SIZE }, (_, at) => at).filter((at) => at !== against).slice(0, TOURNAMENT_BROUGHT);
     const picked = await pickSix(match.id, 1, side.id, six, side.id);
     if (!picked.done) throw new Error(`The seed's pick was refused: ${picked.refused}`);
   }
-  const recorded = await recordGame(match.id, { winner: red, faintedA: seedCupGame.faintedA, faintedB: seedCupGame.faintedB, replay: null }, null);
-  if (!recorded.done) throw new Error(`The seed's cup game was refused: ${recorded.refused}`);
-  return `game 1 banned, picked and won by ${seedCupGame.winner}, game 2's bans open`;
+  const recorded = await recordGame(match.id, { winner: red, faintedA: seedTournamentGame.faintedA, faintedB: seedTournamentGame.faintedB, replay: null }, null);
+  if (!recorded.done) throw new Error(`The seed's tournament game was refused: ${recorded.refused}`);
+  return `game 1 banned, picked and won by ${seedTournamentGame.winner}, game 2's bans open`;
 }
 
 async function seedTheFix(): Promise<string | null> {
@@ -874,8 +874,8 @@ async function seedTheFix(): Promise<string | null> {
   const [held] = await db
     .select({ id: team.id, name: team.name, fixedAt: team.fixedAt })
     .from(team)
-    .innerJoin(cup, eq(cup.id, team.cupId))
-    .where(and(eq(cup.seriesId, row.id), eq(team.ownerId, player.id), isNotNull(team.lockedAt)));
+    .innerJoin(tournament, eq(tournament.id, team.tournamentId))
+    .where(and(eq(tournament.seriesId, row.id), eq(team.ownerId, player.id), isNotNull(team.lockedAt)));
   if (!held || held.fixedAt) return null;
   await db.update(team).set({ fixedBy: fixer.id, fixedAt: new Date() }).where(eq(team.id, held.id));
   return `${seedFix.player}'s "${held.name}" marked fixed by ${admin.name}`;
@@ -1063,7 +1063,7 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Red", minutesAgo: 16, event: { kind: "league", data: { fight: 2, block: 1, won: false, map: "El Arma Definitiva" } } },
   { player: "Red", minutesAgo: 15, event: { kind: "blackout", data: { where: "El Arma Definitiva", party: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], league: true } } },
   { player: "Red", minutesAgo: 10, event: { kind: "credits", data: { team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
-  { player: "Red", minutesAgo: 5, event: { kind: "cupPc", data: { living: 32 } } },
+  { player: "Red", minutesAgo: 5, event: { kind: "tournamentPc", data: { living: 32 } } },
   {
     player: "Blue",
     minutesAgo: 45,
@@ -1178,7 +1178,7 @@ async function seedTheFeed(): Promise<string | null> {
         .run();
     }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the cup, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the tournament, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {
@@ -1232,15 +1232,15 @@ async function main() {
   const seededTry = await seedTheTry();
   const seededFinished = await seedTheFinishedSeries();
   const seededBuilds = await seedTheBuildSeries();
-  const seededCup = await seedTheCup();
-  const seededCupGame = await seedTheCupGame();
+  const seededTournament = await seedTheTournament();
+  const seededTournamentGame = await seedTheTournamentGame();
   const seededFix = await seedTheFix();
   const seededWrapped = await seedTheWrapped();
   const seededFeed = await seedTheFeed();
   const seededHidden = await seedTheHiddenSeries();
   const seededExam = await seedTheExamSeries();
   console.log(
-    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededCup ? (seededFinished ? `, with ${seededCup}` : `; and ${finishedSeries.name} with ${seededCup}`) : ""}${seededCupGame ? `, ${seededCupGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}${seededExam ? `; and ${seededExam}` : ""}`,
+    `Seeded admin ${admin.name} (password ${admin.password}), test players ${testPlayers.map(({ name, allowed }) => (allowed ? name : `${name} (waiting)`)).join(", ")}, the game ${seedGame.name} with a stand-in zip${seededZGame ? `, ${seededZGame}` : ""}, and ${seedSeries.name} running on it with ${seedSeries.players.join(" and ")}${seededLeague ? ` and ${seededLeague}` : ""}${seededReplay ? `, ${seededReplay}` : ""}${seededFreeReplay ? `, ${seededFreeReplay}` : ""}${seededSnapshot ? `, with ${seededSnapshot}` : ""}${seededTeam ? `, and ${seededTeam}` : ""}${seededSet ? `, and ${seededSet}` : ""}${seededTags ? `, and ${seededTags}` : ""}${seededTry ? `, and ${seededTry}` : ""}${seededFinished ? `; and ${seededFinished}` : ""}${seededTournament ? (seededFinished ? `, with ${seededTournament}` : `; and ${finishedSeries.name} with ${seededTournament}`) : ""}${seededTournamentGame ? `, ${seededTournamentGame}` : ""}${seededFix ? `, and ${seededFix}` : ""}${seededWrapped ? `; and ${seededWrapped}` : ""}${seededFeed ? `; and ${seededFeed}` : ""}${seededBuilds ? `; and ${seededBuilds}` : ""}${seededHidden ? `; and ${seededHidden}` : ""}${seededExam ? `; and ${seededExam}` : ""}`,
   );
 }
 

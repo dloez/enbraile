@@ -15,7 +15,7 @@ const t = messages({
     lead: "To play this series again from a new save, reset your progress here first.",
     last: (at: string) => `You last reset it on ${at}.`,
     open: "Reset my progress",
-    cupPc: "You have submitted your PC for the cup, so your run is over and can't be reset.",
+    tournamentPc: "You have submitted your PC for the tournament, so your run is over and can't be reset.",
     title: "Reset your progress?",
     description: "This can't be undone, not even by an admin.",
     deleted: "Deleted from the site",
@@ -42,7 +42,7 @@ const t = messages({
     lead: "Para volver a jugar esta serie con una partida nueva, reinicia antes tu progreso aquí.",
     last: (at: string) => `Lo reiniciaste por última vez el ${at}.`,
     open: "Reiniciar mi progreso",
-    cupPc: "Ya has enviado tu PC para la copa: tu partida ha terminado y no se puede reiniciar.",
+    tournamentPc: "Ya has enviado tu PC para el torneo: tu partida ha terminado y no se puede reiniciar.",
     title: "¿Reiniciar tu progreso?",
     description: "No se puede deshacer, ni siquiera un admin puede.",
     deleted: "Se borra del sitio",
@@ -133,9 +133,9 @@ export function Restart({ number, onReset }: { number: number; onReset: () => vo
         {t.heading}
       </h2>
       <p className="m-0 text-[0.9375rem] text-subtle">
-        {page.cupPc ? t.cupPc : t.lead} {page.last && t.last(setAt(page.last))}
+        {page.tournamentPc ? t.tournamentPc : t.lead} {page.last && t.last(setAt(page.last))}
       </p>
-      {!page.cupPc && (
+      {!page.tournamentPc && (
         <button type="button" onClick={() => show(true)} className={cn(riskClass(false), "self-start")}>
           {t.open}
         </button>

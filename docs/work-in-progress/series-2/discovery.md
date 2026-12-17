@@ -83,8 +83,8 @@ Each item cites where it comes from: "meeting" is the group's meeting of 2026-12
 - **Gen 1–7 Pokémon are allowed.** _(meeting, 2026-12-10, §1; the poll leaned the same way, 3 for Gen 1–7 against 2 for Gen 1–9)_
 - **Alolan forms are in; Z-Moves are out.** _(owner, 2026-12-10)_
 - **The latest Pokémon Z release, in Spanish:** v2.19 on 2026-12-10 ([Pokémon Z Findings](pokemon-z-findings.md)). _(owner, 2026-12-10)_
-- **"The Pokémon League" in series 2's rules is Pokémon Z's finale, not its Elite Four:** the battles against the "Reyes Eternos" at El Arma Definitiva, at the end of the story. Z's Elite Four comes right after gym 6 and is plain story, its deaths counting like any other ([Pokémon Z Findings](pokemon-z-findings.md)). Every rule below that names the Pokémon League (its deaths and retries, the one Mega Stone bought before it, the cup PC freezing when it is beaten, nothing improving a PC after it) means the finale. _(owner, 2026-12-10)_ Checked in game, the finale is 8 fights in two blocks, and the League is all of them through to the credits ([Series 2 Rules → The Pokémon League](../../pkmn/series/2/reference/rules.md#el-arma-definitiva)). _(owner, 2026-12-11; called El Arma Definitiva in the rules since 2026-12-15)_
-- **Series 1's Pokémon League rules apply to the finale:** it may be retried at will; a Pokémon that dies in it stays dead for later tries (and counts toward the death counter) but comes back for the cup; the best try counts, now in the run's half of the points. _(owner, 2026-12-10)_
+- **"The Pokémon League" in series 2's rules is Pokémon Z's finale, not its Elite Four:** the battles against the "Reyes Eternos" at El Arma Definitiva, at the end of the story. Z's Elite Four comes right after gym 6 and is plain story, its deaths counting like any other ([Pokémon Z Findings](pokemon-z-findings.md)). Every rule below that names the Pokémon League (its deaths and retries, the one Mega Stone bought before it, the tournament PC freezing when it is beaten, nothing improving a PC after it) means the finale. _(owner, 2026-12-10)_ Checked in game, the finale is 8 fights in two blocks, and the League is all of them through to the credits ([Series 2 Rules → The Pokémon League](../../pkmn/series/2/reference/rules.md#el-arma-definitiva)). _(owner, 2026-12-11; called El Arma Definitiva in the rules since 2026-12-15)_
+- **Series 1's Pokémon League rules apply to the finale:** it may be retried at will; a Pokémon that dies in it stays dead for later tries (and counts toward the death counter) but comes back for the tournament; the best try counts, now in the run's half of the points. _(owner, 2026-12-10)_
 - **A Randomlocke again:** random wild, trainer, gift and starter Pokémon, items, TMs, abilities and learnsets, each new game randomized on its own, as in series 1. _(owner, 2026-12-10)_
 
 ### The Package
@@ -151,7 +151,7 @@ Scoped with the owner on 2026-12-11; each item is the owner's answer unless mark
 
 - **Every series 1 rule carries over unless the meeting changed it.** What the meeting's minutes do not mention stays as series 1 has it ([Series 1 Rules](../../pkmn/series/1/reference/rules.md)). Some were likely missed, so each is re-evaluated, and the owner says per rule whether the group is asked or the owner decides. _(owner, 2026-12-10)_
 - **The group accepted the answers of 2026-12-10 and the carried-over rules.** _(owner, 2026-12-10)_
-- **Re-evaluated with the owner, 2026-12-10;** the clashes found are settled in the sections above (legendary and shiny encounters, the postgame, League deaths, the Showdown format, the site's calcs, the cup). **Carried unchanged** from [Series 1 Rules → The Group's Rules](../../pkmn/series/1/reference/rules.md#the-groups-rules) and its Nuzlocke: one capture per map with the first-Pokémon, gift and duplicates clauses; mandatory nicknames; Set battle style; marts selling no healing items, battle items or vitamins, and none bought on the visit that starts the challenge; the Pokévial; at most one of each competitive item bought; no breeding; no changing EVs or IVs; guides allowed; no glitches; a pair may agree to change their match's rules; pairings announced on Fridays, no deadline, no gym cap; the cup's bracket and triangular; any move of a Pokémon's learnset in the cup. Abilities and moves stay as easy to change as in series 1 (polls `abilities` and `moves`, 6–0 each).
+- **Re-evaluated with the owner, 2026-12-10;** the clashes found are settled in the sections above (legendary and shiny encounters, the postgame, League deaths, the Showdown format, the site's calcs, the tournament). **Carried unchanged** from [Series 1 Rules → The Group's Rules](../../pkmn/series/1/reference/rules.md#the-groups-rules) and its Nuzlocke: one capture per map with the first-Pokémon, gift and duplicates clauses; mandatory nicknames; Set battle style; marts selling no healing items, battle items or vitamins, and none bought on the visit that starts the challenge; the Pokévial; at most one of each competitive item bought; no breeding; no changing EVs or IVs; guides allowed; no glitches; a pair may agree to change their match's rules; pairings announced on Fridays, no deadline, no gym cap; the tournament's bracket and triangular; any move of a Pokémon's learnset in the tournament. Abilities and moves stay as easy to change as in series 1 (polls `abilities` and `moves`, 6–0 each).
 
 ### Fainted Pokémon
 
@@ -181,8 +181,8 @@ Scoped with the owner on 2026-12-14.
 
 ### Points
 
-- **The run (PvE: the locke and the Pokémon League) and the battles among the players (PvP: the league rounds and the cup) weigh about 50/50.** A player who finishes the locke without losing a Pokémon but comes last in PvP can tie with one who did the opposite. _(owner, 2026-12-10)_
-- **The series' winner is the points leader** after the cup, by a formula that rewards playing the locke well and the battles (the league and the cup) 50/50; the cup is part of the points, not a separate title. _(owner, 2026-12-10)_
+- **The run (PvE: the locke and the Pokémon League) and the battles among the players (PvP: the league rounds and the tournament) weigh about 50/50.** A player who finishes the locke without losing a Pokémon but comes last in PvP can tie with one who did the opposite. _(owner, 2026-12-10)_
+- **The series' winner is the points leader** after the tournament, by a formula that rewards playing the locke well and the battles (the league and the tournament) 50/50; the tournament is part of the points, not a separate title. _(owner, 2026-12-10)_
 - **Beating story trainers earns run points:** a little for each trainer beaten (each counts once, so it cannot be farmed), and a larger bonus for each mini-boss on a configurable list (rivals, the Azoth alchemists, AZ and the like). How much fights weigh is Claude's to set by simulation, below deaths, so a death-free run still beats a full clear with many deaths. _(owner, 2026-12-11)_
 - **Each blackout in the story costs run points,** on top of the deaths it counts; the Pokémon League (Z's finale) is exempt, its retries paying only their deaths. The cost is set by simulation. _(owner, 2026-12-11)_
 - **The formula is set by simulation,** not by hand: how the points are given is whatever the simulations show balances the two halves. Series 1's figures are not enough on their own, since series 1's players did not play the locke at full stretch, having nothing to gain from it. _(owner, 2026-12-10)_ Set on 2026-12-11: [Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points), from [Points Simulation](points-simulation.md).
@@ -237,14 +237,14 @@ Superseded on 2026-12-15: there is no Egg+; every egg draws from base stat total
 - **A Mega Stone taken as a gym reward posts twice in the feed, in the gym's rewards and as its own Mega post,** as the package sends it. _(owner, 2026-12-14)_
 ### Battles Among the Players
 
-- **The league and the cup are doubles, four of six (VGC), open sheet.** _(meeting, 2026-12-10, §8; doubles in the cup locked, the owner, 2026-12-10)_ How many are brought may change later.
-- **No bans in the cup for now;** likely revisited. _(owner, 2026-12-10)_
+- **The league and the tournament are doubles, four of six (VGC), open sheet.** _(meeting, 2026-12-10, §8; doubles in the tournament locked, the owner, 2026-12-10)_ How many are brought may change later.
+- **No bans in the tournament for now;** likely revisited. _(owner, 2026-12-10)_
 - **A match's six stay the same through its Bo3;** each game the player chooses which four to bring. _(owner, 2026-12-10)_
-- **In the cup, one six for the whole cup,** locked when the cup starts and used against every opponent; four chosen each game. _(owner, 2026-12-10)_
-- **A player's cup PC freezes when they beat the Pokémon League;** one who has not beaten it when the cup starts plays from their PC as it stands then. _(owner, 2026-12-10)_
+- **In the tournament, one six for the whole tournament,** locked when the tournament starts and used against every opponent; four chosen each game. _(owner, 2026-12-10)_
+- **A player's tournament PC freezes when they beat the Pokémon League;** one who has not beaten it when the tournament starts plays from their PC as it stands then. _(owner, 2026-12-10)_
 - **A hard level cap per gym, configurable and set once Z's gyms are known, and every PvP game at Level 50,** as in series 1. _(owner, 2026-12-10)_
 - **Games are played on the group's Showdown in a Gen 7 doubles format (provisional until Pokémon Z is checked):** Gen 7 has Mega Evolution and Alolan forms built in and no Terastal, which Gen 9 lacks or adds; the group's Showdown adds a series 2 format (on "[Gen 7] Doubles Custom Game") that bans Z-Crystals and holds the rules above, beside series 1's Gen 9 presets ([The Private Showdown](../../pkmn/showdown/explanation/showdown.md), "The league preset"). It holds only if the game gives nothing from after Gen 7 (moves, abilities, items) and none of its own species or moves. _(Claude, 2026-12-10, the owner leaving the choice to "whatever fits the rules"; Terastal Clause is then moot)_
-- **Pokémon League deaths count toward the death counter, and those Pokémon still come back for the cup,** as in series 1. _(owner, 2026-12-10; since 2026-12-15 only those that died in one of its 8 fights)_
+- **Pokémon League deaths count toward the death counter, and those Pokémon still come back for the tournament,** as in series 1. _(owner, 2026-12-10; since 2026-12-15 only those that died in one of its 8 fights)_
 - **The site's damage calc and matchups grid cannot be pointed at a rival's team or PC in series 2;** they stay for a player's own teams and the story. This holds "no calcular ni practicar matchups" while "durante el locke se permite calculadora". _(owner, 2026-12-10; since 2026-12-16 a damage calculator is allowed only while playing the locke)_
 - **Each player battles every other once: 5 rounds among 6 players.** _(meeting, 2026-12-10, §8)_
 - **6 players, and a player who joins mid-league plays from the next round drawn,** with no catch-up matches, as in series 1. _(owner, 2026-12-10)_
@@ -253,17 +253,17 @@ Superseded on 2026-12-15: there is no Egg+; every egg draws from base stat total
 - **The PC freezes when the round's gym is beaten; knowing the rival, each player picks six from the living Pokémon in it (at most 2 of 550–600) and brings four each game.** _(owner, 2026-12-10; since 2026-12-16 from before the gym's reward, [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions))_
 - **Series 1's clauses (Species, Sleep, OHKO, Evasion Moves), no Item Clause.** _(owner, 2026-12-10)_ Its Terastal Clause is moot in a Gen 7 format.
 - **Points and ties follow the points formula** ([Points](#points)), which replaces series 1's point per win and its Pokémon League points. _(Claude, 2026-12-10, from the owner's 50/50 points)_
-- **The cup is seeded by points at the end of the league,** as series 1 seeded it by league points. _(Claude, 2026-12-10, carrying series 1's seeding into the points formula)_
+- **The tournament is seeded by points at the end of the league,** as series 1 seeded it by league points. _(Claude, 2026-12-10, carrying series 1's seeding into the points formula)_
 
 ### After the Pokémon League
 
-- **Nothing can improve a PC once the Pokémon League is beaten:** no captures, and nothing else that grows the PC. A player may still enter the game. This replaces series 1's postgame (its item hunt, legendary sidequest and quitting to save a Pokémon). _(owner, 2026-12-10; since 2026-12-15 the eggs its fights give still hatch, and the player then submits the cup's PC)_
+- **Nothing can improve a PC once the Pokémon League is beaten:** no captures, and nothing else that grows the PC. A player may still enter the game. This replaces series 1's postgame (its item hunt, legendary sidequest and quitting to save a Pokémon). _(owner, 2026-12-10; since 2026-12-15 the eggs its fights give still hatch, and the player then submits the tournament's PC)_
 - **What enforces it is the series' end: once the series is marked finished, the site ingests nothing more from the game.** The game does not refuse captures, gifts, eggs or trades after the credits, and the site does not flag them from the events. _(owner, 2026-12-14; since 2026-12-15 the game refuses captures)_
 
 ### Rivals' PCs
 
 - **Every player's whole PC is public, everything in it, as on the site today, and each player knows their rival before building their team.** _(meeting, 2026-12-10, §9)_ This overrides the poll's lean towards a limited view (3 limited, 2 all, 1 none) and follows the earlier note that watching rivals' PCs is crucial.
-- **No PC is ever hidden, live ones included,** whatever the round or cup: the site shows every PC at any time, in every series ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), "Every PC shows at any time"). _(owner, 2026-12-16; replaces the live PC following the saves rule, owner, 2026-12-14)_
+- **No PC is ever hidden, live ones included,** whatever the round or tournament: the site shows every PC at any time, in every series ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), "Every PC shows at any time"). _(owner, 2026-12-16; replaces the live PC following the saves rule, owner, 2026-12-14)_
 
 ### Series Gates and the Rulebook
 
@@ -288,7 +288,7 @@ Scoped with the owner on 2026-12-15. They replace the waiting page's old owed-sa
 - **A duplicate catch means catching the next one** ("captura duplicada, es pillar al siguiente"): a dupe does not use up the map's encounter, as series 1's duplicates clause has it ([Series 1 Rules → Nuzlocke](../../pkmn/series/1/reference/rules.md#nuzlocke)). _(meeting, 2026-12-10, notes; since 2026-12-15 a duplicate that is caught does use up the map, owner, [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions))_
 - **No reloading to undo what happened, and the game enforces it:** each death and capture is sent to the site as it happens, so a reload cannot erase it. Series 1's no-glitches rule stays. _(owner, 2026-12-10)_
 - **No calculating or practising matchups** for battles among the players. _(meeting, 2026-12-10, notes)_
-- **During the run, a damage calculator or any other aid is allowed.** _(meeting, 2026-12-10, notes; a damage calculator barred by the owner on 2026-12-15 and allowed again by the group on 2026-12-16, but never for the league or the cup, [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions))_
+- **During the run, a damage calculator or any other aid is allowed.** _(meeting, 2026-12-10, notes; a damage calculator barred by the owner on 2026-12-15 and allowed again by the group on 2026-12-16, but never for the league or the tournament, [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions))_
 - **AI may be asked questions, but not used to build systems that optimise teams.** _(meeting, 2026-12-10, notes)_
 
 ### Wanted Tools
@@ -323,7 +323,7 @@ Series 1's live quiz ended with 15 polls on the next series ([The pkmn Site → 
 | `league` | The league should be… | Fine as it was: 6 · Shorter: 0 | not discussed |
 | `tournament` | The tournament should be… | Fine as it was: 6 · Shorter: 0 | not discussed |
 | `format` | Battle format | Singles, 1v1, as now: 1 · Doubles, 2v2: 5 | doubles |
-| `sheets` | League and cup games should be played with… | Closed sheets: teams hidden until the battle: 1 · Open sheets: both teams shown: 5 | open |
+| `sheets` | League and tournament games should be played with… | Closed sheets: teams hidden until the battle: 1 · Open sheets: both teams shown: 5 | open |
 | `rivalPc` | Before a match, how much of your rival's PC should you see? | All of it: 2 · Limited (e.g. species only): 3 · None: 1 | all of it |
 
 The polls the meeting did not discuss were settled with the owner ([Series 1's Rules](#series-1s-rules)).

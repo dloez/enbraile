@@ -8,8 +8,8 @@ import { messages } from "../../shared/i18n";
 import type { Trainer } from "../../shared/series";
 
 const t = messages({
-  en: { title: "Points", trainer: "Trainer", place: "Place", game: "Game", league: "League", cup: "Cup", total: "Total", you: "You", champion: "Cup champion" },
-  es: { title: "Puntos", trainer: "Entrenador", place: "Puesto", game: "Juego", league: "Liga", cup: "Copa", total: "Total", you: "Tú", champion: "Campeón de la copa" },
+  en: { title: "Points", trainer: "Trainer", place: "Place", game: "Game", league: "League", tournament: "Tournament", total: "Total", you: "You", champion: "Tournament champion" },
+  es: { title: "Puntos", trainer: "Entrenador", place: "Puesto", game: "Juego", league: "Liga", tournament: "Torneo", total: "Total", you: "Tú", champion: "Campeón del torneo" },
 });
 
 const cell = "px-1.5 py-2 text-right whitespace-nowrap tabular-nums sm:px-4";
@@ -19,12 +19,12 @@ const link = "decoration-2 underline-offset-4 outline-none hover:text-primary ho
 type Props = { number: number; trainers: Trainer[]; me: string | null; linked: boolean; champion: string | null };
 
 export function PointsTable({ number, trainers, me, linked, champion }: Props) {
-  const to = (view: "league" | "cup", children: ReactNode, head = false) =>
+  const to = (view: "league" | "tournament", children: ReactNode, head = false) =>
     linked ? (
       <Link
         to="/series/$number/league"
         params={{ number: String(number) }}
-        search={view === "cup" ? { view } : {}}
+        search={view === "tournament" ? { view } : {}}
         tabIndex={head ? undefined : -1}
         className={cn(link, "-my-2 inline-flex min-h-11 min-w-8 items-center justify-end rounded-md", head && "text-primary")}
       >
@@ -56,7 +56,14 @@ export function PointsTable({ number, trainers, me, linked, champion }: Props) {
               {[
                 { label: t.game, content: t.game },
                 { label: t.league, content: to("league", t.league, true) },
-                { label: t.cup, content: to("cup", t.cup, true) },
+                { label: t.tournament, content: to(
+                    "tournament",
+                    <>
+                      <PixelIcon name="trophy" className="size-5 sm:hidden" />
+                      <span className="max-sm:sr-only">{t.tournament}</span>
+                    </>,
+                    true,
+                  ) },
                 { label: t.total, content: t.total },
               ].map(({ label, content }) => (
                 <th key={label} scope="col" className={cn(cell, "font-normal", label === t.total && "text-yellow")}>
@@ -87,12 +94,12 @@ export function PointsTable({ number, trainers, me, linked, champion }: Props) {
                   <td className={cn(cell, "text-muted-foreground")}>{points.run === null ? "—" : pointsText(points.run)}</td>
                   <td className={cn(cell, "text-muted-foreground")}>{to("league", pointsText(points.league))}</td>
                   <td className={cn(cell, "text-muted-foreground")}>{to(
-                      "cup",
-                      points.cup !== null ? (
-                        pointsText(points.cup)
+                      "tournament",
+                      points.tournament !== null ? (
+                        pointsText(points.tournament)
                       ) : id === champion ? (
                         <span title={t.champion} className="flex text-yellow">
-                          <PixelIcon name="cup" className="size-6 sm:size-7" />
+                          <PixelIcon name="trophy" className="size-6 sm:size-7" />
                           <span className="sr-only">{t.champion}</span>
                         </span>
                       ) : (

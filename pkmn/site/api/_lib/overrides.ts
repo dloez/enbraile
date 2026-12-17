@@ -5,7 +5,7 @@ import { faintedInput, livesInput, moveInput, progressInput } from "../../shared
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, violates, write } from "./db.js";
-import { giveCupTeams } from "./cup.js";
+import { giveTournamentTeams } from "./tournament.js";
 import { giveRoundTeams } from "./rounds.js";
 import { copySuffix, standsOn, startOver } from "./teams.js";
 import { dropIfUnused, saveFor } from "./ingest.js";
@@ -188,7 +188,7 @@ overrides.post("/:number/trainers/:player/snapshots/:milestone/move", requireAdm
       tx.update(snapshot).set({ milestoneId: chosen.id, movedBy: found.adminId, movedAt: new Date() }).where(eq(snapshot.id, held.id)).run();
       startOver(tx, found.seriesId, held.id, suffix, chosen.id);
       giveRoundTeams(tx, found.seriesId);
-      giveCupTeams(tx, found.seriesId);
+      giveTournamentTeams(tx, found.seriesId);
       return null;
     });
     if (refused) return c.json({ error: t(c)[refused] }, 409);
@@ -211,7 +211,7 @@ overrides.delete("/:number/trainers/:player/snapshots/:milestone", requireAdmin,
     startOver(tx, found.seriesId, held.id, suffix, null);
     tx.delete(snapshot).where(eq(snapshot.id, held.id)).run();
     giveRoundTeams(tx, found.seriesId);
-    giveCupTeams(tx, found.seriesId);
+    giveTournamentTeams(tx, found.seriesId);
     return null;
   });
   if (refused) return c.json({ error: t(c)[refused] }, 409);

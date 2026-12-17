@@ -55,8 +55,8 @@ export function SeriesPage() {
   if (!series) return <SeriesFrame />;
   return (
     <main className={cn(readPage, "flex-none gap-3 pt-5 pb-6 sm:gap-3.5 sm:pt-6 sm:pb-8")}>
-      <WrappedEntry series={series} open={series.state === "finished" || league?.page.cup?.state === "started"} pending={series.state !== "finished" && !league && !gone} />
-      {series.trainers.some((trainer) => trainer.points) && <PointsTable number={series.number} trainers={series.trainers} me={me} linked={series.milestones.some((m) => m.mark === "round")} champion={league?.page.cup?.champion ?? null} />}
+      <WrappedEntry series={series} open={series.state === "finished" || league?.page.tournament?.state === "started"} pending={series.state !== "finished" && !league && !gone} />
+      {series.trainers.some((trainer) => trainer.points) && <PointsTable number={series.number} trainers={series.trainers} me={me} linked={series.milestones.some((m) => m.mark === "round")} champion={league?.page.tournament?.champion ?? null} />}
       <Trainers series={series} onChanged={reload} />
       {!gone && <RoundSection number={series.number} league={league} me={me} />}
     </main>

@@ -21,7 +21,7 @@ A claim marked **not verified** was not confirmed against a primary source. Noth
 
 None of these is a performance limit. They are a rewrite and a reordering ([SQLite](#3-sqlite-per-app-with-litestream)).
 
-**Files: keep them on Backblaze B2 for now (option C), and move only the database.** The limit the cup hit was Neon's transfer, not B2's. B2's pricing page, as fetched on 2026-12-07, bills nothing for Class A, B or C calls, and egress is free up to three times the data stored. Today a browser talks to B2 directly. A store on `tom` would send every 16 MiB upload part through the 2 GB VPS and the home uplink. It would also put the files on the one drive `tom`'s own docs call its weak point ([The Cluster as Measured](#the-cluster-as-measured)). If the owner keeps the goal of leaving B2, the store to run is **PGSTY Silo** (the renamed `pgsty/minio` the local stack already uses) on a single-replica Longhorn volume.
+**Files: keep them on Backblaze B2 for now (option C), and move only the database.** The limit the tournament hit was Neon's transfer, not B2's. B2's pricing page, as fetched on 2026-12-07, bills nothing for Class A, B or C calls, and egress is free up to three times the data stored. Today a browser talks to B2 directly. A store on `tom` would send every 16 MiB upload part through the 2 GB VPS and the home uplink. It would also put the files on the one drive `tom`'s own docs call its weak point ([The Cluster as Measured](#the-cluster-as-measured)). If the owner keeps the goal of leaving B2, the store to run is **PGSTY Silo** (the renamed `pgsty/minio` the local stack already uses) on a single-replica Longhorn volume.
 
 **What the cluster showed overturns two assumptions in the plan.** These are evidence, not questions:
 
@@ -59,7 +59,7 @@ The entry's other questions, logs and alerts and an outside uptime check, left t
 - So even a full series of 66 snapshots is about 25 MB of JSON.
 - The database's total size was not measured: Neon's console was not read.
 
-**Transfer.** The cup's limit was Neon's 5 GB of monthly transfer, used up in five days, after which pkmn moved to Neon's Launch plan on 2026-12-05. Most of that transfer was whole snapshots read every 5 s by the match page. `listFields` and `itemsMatching` (`api/_lib/snapshot-parts.ts`) cut the match page's read from 862 to 39 KB ([The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage), and Decisions). On `tom` the database sits beside the API, so transfer stops costing anything under either engine.
+**Transfer.** The tournament's limit was Neon's 5 GB of monthly transfer, used up in five days, after which pkmn moved to Neon's Launch plan on 2026-12-05. Most of that transfer was whole snapshots read every 5 s by the match page. `listFields` and `itemsMatching` (`api/_lib/snapshot-parts.ts`) cut the match page's read from 862 to 39 KB ([The pkmn Site → Data and Storage](../../pkmn/site/explanation/site.md#data-and-storage), and Decisions). On `tom` the database sits beside the API, so transfer stops costing anything under either engine.
 
 **Postgres features used**, with what SQLite would need instead:
 
@@ -72,12 +72,12 @@ The entry's other questions, logs and alerts and an outside uptime check, left t
 | `jsonb_array_length` inside `CHECK` | `team_slots_size`, `pokemon_set_moves`, `league_try_members` | `json_array_length` works in a SQLite `CHECK` |
 | `GREATEST` in a `CHECK` | `league_match_score` | `max(a, b)` |
 | A sequence plus 13 `FOR EACH STATEMENT` triggers and one `FOR EACH ROW` (the league clock) | `drizzle/0041_league_clock.sql`, `0042_league_clock_triggers.sql`; read with `last_value`/`is_called` in `league.ts:620` | No sequences, and only `FOR EACH ROW` triggers. A one-row counter table bumped by row triggers. The reason a sequence was chosen ("`nextval` takes no lock and so cannot deadlock against the match module's row locks") does not arise with a single writer. Bulk writes bump it once per row, harmless for a "has it moved?" clock |
-| `SELECT … FOR UPDATE` (21) | `match.ts`, `rounds.ts`, `cup.ts`, `teams.ts`, `ingest.ts` | None. SQLite has one writer, so a write transaction started with `BEGIN IMMEDIATE` serialises them. This holds only if every write transaction takes the write lock before it reads |
-| Interactive transactions (25 `db.transaction(async …)`) with awaits inside | `teams.ts`, `match.ts`, `cup.ts`, `rounds.ts`, `ingest.ts`, `league.ts`, `overrides.ts`, `admin-series.ts`, `tags.ts`, `players.ts` | **The largest cost** ([below](#drizzles-sqlite-transactions)) |
+| `SELECT … FOR UPDATE` (21) | `match.ts`, `rounds.ts`, `tournament.ts`, `teams.ts`, `ingest.ts` | None. SQLite has one writer, so a write transaction started with `BEGIN IMMEDIATE` serialises them. This holds only if every write transaction takes the write lock before it reads |
+| Interactive transactions (25 `db.transaction(async …)`) with awaits inside | `teams.ts`, `match.ts`, `tournament.ts`, `rounds.ts`, `ingest.ts`, `league.ts`, `overrides.ts`, `admin-series.ts`, `tags.ts`, `players.ts` | **The largest cost** ([below](#drizzles-sqlite-transactions)) |
 | `selectDistinctOn` | `league.ts:203` (`hatchedOf`) | A window function (`row_number() over (partition by …)`) |
 | `regexp_replace(lower(…), '[^a-z0-9]+', '', 'g')` | `showdown.ts:348` | A registered function, or a stored normalised ID |
 | Partial unique indexes | `series_one_running_idx`, `quiz_session_one_open` | Supported, and Drizzle's sqlite-core has `.where()` on an index |
-| 8 `pgEnum`s | `scene`, `ingestion`, `series_state`, `milestone_mark`, `league_mode`, `cup_state`, `showdown_outcome`, `quiz_phase` | `text` with a `CHECK`, or Drizzle's `text({ enum })` |
+| 8 `pgEnum`s | `scene`, `ingestion`, `series_state`, `milestone_mark`, `league_mode`, `tournament_state`, `showdown_outcome`, `quiz_phase` | `text` with a `CHECK`, or Drizzle's `text({ enum })` |
 | `onConflictDoUpdate` with `setWhere`, `excluded.*`, `RETURNING` | `showdown.ts:205`, `ingest.ts:146`, `scripts/league-import.ts:387`, `wrapped.ts:499` | Supported (`ON CONFLICT … DO UPDATE … WHERE`, `RETURNING` since 3.35) |
 | 50 `timestamp` columns without time zone; `defaultNow()` | throughout | `integer({ mode: "timestamp_ms" })`, the shape Better Auth's CLI generates. Postgres keeps them as they are; the container's time zone must stay UTC, as on Vercel (**not verified** on Vercel) |
 | Better Auth over `user`, `session`, `account`, `verification` | `api/_lib/auth.ts` (`drizzleAdapter(db, { provider: "pg" })`) | `provider: "sqlite"`. Leave the adapter's `transaction` option off, its default, with better-sqlite3 ([Better Auth → Drizzle adapter](https://www.better-auth.com/docs/adapters/drizzle)) |
@@ -281,7 +281,7 @@ Every `db.transaction` in pkmn and zombies is `async` and awaits queries inside 
 
 There are two ways out:
 
-- **better-sqlite3:** rewrite each of the 37 transactions (25 in pkmn, 12 in zombies) as a synchronous function using `.run()`, `.get()` and `.all()`, with any async work moved before or after it. This is a real refactor of `teams.ts`, `match.ts`, `cup.ts`, `rounds.ts` and zombies' `runs.ts`, `coach.ts` and `maps.ts`.
+- **better-sqlite3:** rewrite each of the 37 transactions (25 in pkmn, 12 in zombies) as a synchronous function using `.run()`, `.get()` and `.all()`, with any async work moved before or after it. This is a real refactor of `teams.ts`, `match.ts`, `tournament.ts`, `rounds.ts` and zombies' `runs.ts`, `coach.ts` and `maps.ts`.
 - **libsql:** Drizzle's libsql driver does `await client.transaction()` and awaits the callback (same file tree, `libsql/session.js`), so the code keeps its shape. How `@libsql/client` isolates two concurrent transactions on one local file in one process is **not verified**, and that is exactly the case the `FOR UPDATE`s guard today. It would need a test before anything depends on it.
 
 **Migrations.**

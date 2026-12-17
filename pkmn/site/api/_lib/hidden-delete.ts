@@ -3,7 +3,7 @@ import { abortUploadsUnder, deleteObject, objectsUnder } from "./files.js";
 import { db, write } from "./db.js";
 import { dropIfUnused, savePrefix } from "./ingest.js";
 import { extrasPrefix } from "./player-keys.js";
-import { cup, leagueMatch, leagueRound, leagueTry, pokemonTag, save, series, showdownBattle, snapshot, team, teamSource } from "./schema.js";
+import { tournament, leagueMatch, leagueRound, leagueTry, pokemonTag, save, series, showdownBattle, snapshot, team, teamSource } from "./schema.js";
 import { freed } from "./teams.js";
 
 async function filesOf(seriesId: string) {
@@ -17,8 +17,8 @@ async function filesOf(seriesId: string) {
     .from(showdownBattle)
     .innerJoin(leagueMatch, eq(leagueMatch.id, showdownBattle.matchId))
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
-    .where(or(eq(leagueRound.seriesId, seriesId), eq(cup.seriesId, seriesId)));
+    .leftJoin(tournament, eq(tournament.id, leagueMatch.tournamentId))
+    .where(or(eq(leagueRound.seriesId, seriesId), eq(tournament.seriesId, seriesId)));
   return { kept: snapshots.flatMap((row) => [row.fileKey, row.rolledKey]), logs: battles.map((row) => row.logKey) };
 }
 
@@ -49,14 +49,14 @@ export async function deleteHiddenSeries(seriesId: string): Promise<boolean> {
       .selectDistinct({ id: team.id, slots: team.slots })
       .from(team)
       .innerJoin(teamSource, eq(teamSource.teamId, team.id))
-      .where(and(inArray(teamSource.snapshotId, ids), isNull(team.matchId), isNull(team.cupId)))
+      .where(and(inArray(teamSource.snapshotId, ids), isNull(team.matchId), isNull(team.tournamentId)))
       .all();
     for (const one of resting) {
       const slots = snapshots.reduce((kept, sheet) => freed(kept, sheet.id, sheet.data.pokemon), one.slots);
       tx.update(team).set({ slots, anyPokemon: true }).where(eq(team.id, one.id)).run();
     }
     for (const id of ids) tx.delete(pokemonTag).where(like(pokemonTag.key, `snap:${id}:%`)).run();
-    tx.delete(cup).where(eq(cup.seriesId, seriesId)).run();
+    tx.delete(tournament).where(eq(tournament.seriesId, seriesId)).run();
     tx.delete(leagueRound).where(eq(leagueRound.seriesId, seriesId)).run();
     tx.delete(series).where(eq(series.id, seriesId)).run();
     return true;

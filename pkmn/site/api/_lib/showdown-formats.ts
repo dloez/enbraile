@@ -10,7 +10,7 @@ const RELOAD_TIMEOUT_MS = 10 * 1000;
 export async function showdownFormats(): Promise<ShowdownFormatEntry[]> {
   const rows = await db.select({ id: series.id, number: series.number, showdown: series.showdown }).from(series).orderBy(desc(series.number));
   const formats: ShowdownFormatEntry[] = [];
-  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown, (await heldOf(row.id))?.settings.cupBrought ?? null));
+  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown, (await heldOf(row.id))?.settings.tournamentBrought ?? null));
   return formats;
 }
 

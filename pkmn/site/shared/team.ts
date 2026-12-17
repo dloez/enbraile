@@ -12,7 +12,7 @@ export const TEAM_SIZES = [6, 7, 8] as const;
 
 export const PICK_SIZE = 6;
 
-export const TEAM_KINDS = ["free", "round", "cup", "try"] as const;
+export const TEAM_KINDS = ["free", "round", "tournament", "try"] as const;
 
 export const TEAM_STATES = ["todo", "locked", "edit"] as const;
 
@@ -129,7 +129,7 @@ export const teamSourceRow = z.object({
 export const teamLeague = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("try"), series: z.int(), number: z.int(), at: z.string() }),
   z.object({ kind: z.literal("round"), series: z.int(), match: z.string().nullable(), round: z.int(), milestone: z.string(), opponent: z.string().nullable() }),
-  z.object({ kind: z.literal("cup"), series: z.int() }),
+  z.object({ kind: z.literal("tournament"), series: z.int() }),
 ]);
 
 export const teamRow = z.object({
@@ -240,7 +240,7 @@ export function hasToggle(kind: TeamKind, locked: boolean): boolean {
 
 export function teamState(kind: TeamKind, locked: boolean): TeamState {
   if (locked) return "locked";
-  return kind === "round" || kind === "cup" ? "todo" : "edit";
+  return kind === "round" || kind === "tournament" ? "todo" : "edit";
 }
 
 export type TeamSourceRow = z.infer<typeof teamSourceRow>;

@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { gameItem } from "./items.js";
 
-export const CUP_PC_KIND = "cupPc";
+export const TOURNAMENT_PC_KIND = "tournamentPc";
 
 export const UNFINISHED_KIND = "unfinished";
 
@@ -9,7 +9,7 @@ export const RESET_KIND = "reset";
 
 export const CREDITS_KIND = "credits";
 
-const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND, RESET_KIND] as const;
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", TOURNAMENT_PC_KIND, RESET_KIND] as const;
 
 export const FEED_KINDS = [...SAVED_KINDS, CREDITS_KIND, UNFINISHED_KIND] as const;
 
@@ -55,7 +55,7 @@ export const giftItemData = z.object({ action, item: text, name: text, count: z.
 
 export const giftPokemonData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100), shiny: z.boolean(), pc: z.boolean() });
 
-export const cupPcData = z.object({ living: z.int().min(0) });
+export const tournamentPcData = z.object({ living: z.int().min(0) });
 
 export const resetData = z.object({});
 
@@ -89,7 +89,7 @@ export const creditsData = z.object({ team: z.array(text).max(6) });
 export const feedEvent = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,
   z.object({ kind: z.literal(CREDITS_KIND), data: creditsData }),
-  z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData }),
+  z.object({ kind: z.literal(TOURNAMENT_PC_KIND), data: tournamentPcData }),
   z.object({ kind: z.literal(RESET_KIND), data: resetData }),
   z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData.omit({ party: true }) }),
 ]);
@@ -117,7 +117,7 @@ export function actionOf(event: SeriesEventOf | FeedEvent): string | null {
 
 export type SeriesEventOf = z.infer<typeof seriesEventOf>;
 
-export type CupPcData = z.infer<typeof cupPcData>;
+export type TournamentPcData = z.infer<typeof tournamentPcData>;
 
 export type ResetData = z.infer<typeof resetData>;
 
@@ -200,7 +200,7 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
         open.at = event.at;
         continue;
       }
-      const numbered = kind === "shiny" || kind === "blackout" || kind === CUP_PC_KIND || countedDeath(event);
+      const numbered = kind === "shiny" || kind === "blackout" || kind === TOURNAMENT_PC_KIND || countedDeath(event);
       const nth = numbered ? (counts[kind] = (counts[kind] ?? 0) + 1) : null;
       const post: GroupedPost = { key: event.id, seriesId: event.seriesId, userId: event.userId, at: event.at, events: [event], nth, correction: null };
       posts.push(post);

@@ -83,7 +83,7 @@ Without it, the server sees every player at the address of the Pangolin connecto
 
 The server image that loads every series' formats from the site ([Series Formats](../explanation/showdown.md#series-formats)) and the site that serves them, with its migration `0026_series-showdown.sql`, go live together, once: from then on a new series or a change to a series' format needs no Showdown deploy.
 
-1. Pick a moment with no league or cup battle running (the site's `showdown/admin/rooms` lists none with `"league": true`). A battle started under the old presets' room ids reports a finish the new site cannot place, and an old server cannot read the new site's room ids.
+1. Pick a moment with no league or tournament battle running (the site's `showdown/admin/rooms` lists none with `"league": true`). A battle started under the old presets' room ids reports a finish the new site cannot place, and an old server cannot read the new site's room ids.
 2. Merge the change. The "showdown image" workflow builds the server image and the API's own image is built as [How to Run the Site's API on tom](../../site/how-to/run-the-api-on-tom.md) says; roll out both. The site's API applies the migration at start. No variable or secret is new: the server fetches with `SHOWDOWN_LOGIN_SERVER` and `SHOWDOWN_SECRET`, and the site asks it with `SHOWDOWN_SERVER_URL` and `SHOWDOWN_SECRET`, all already set.
 3. If the server started before the site's new API was up, it holds no series formats and asks again every 30 s; to load them at once, `site_write` `POST showdown/admin/formats/reload` through the `pkmn-site` MCP.
 

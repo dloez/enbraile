@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { CUP_PC_KIND, RESET_KIND, type ResetData } from "../../shared/feed.js";
+import { TOURNAMENT_PC_KIND, RESET_KIND, type ResetData } from "../../shared/feed.js";
 import type { RestartDone, RestartPage } from "../../shared/restart.js";
-import { giveCupTeams } from "./cup.js";
+import { giveTournamentTeams } from "./tournament.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { dropIfUnused } from "./ingest.js";
@@ -17,14 +17,14 @@ const t = says({
     noSeries: "No such series",
     notPlayer: "You don't play this series",
     notOffered: "Progress can be reset only in a running series the game syncs",
-    cupPc: "You have already submitted your PC for the cup: your run is over",
+    tournamentPc: "You have already submitted your PC for the tournament: your run is over",
   },
   es: {
     signIn: "Inicia sesión primero",
     noSeries: "Esa serie no existe",
     notPlayer: "No juegas esta serie",
     notOffered: "Solo se puede reiniciar el progreso en una serie en curso que el juego sincroniza",
-    cupPc: "Ya has enviado tu PC para la copa: tu partida ha terminado",
+    tournamentPc: "Ya has enviado tu PC para el torneo: tu partida ha terminado",
   },
 });
 
@@ -48,7 +48,7 @@ const submitted = (tx: Reader, seriesId: string, userId: string) =>
   tx
     .select({ id: seriesEvent.id })
     .from(seriesEvent)
-    .where(and(ofPlayer(seriesId, userId), eq(seriesEvent.kind, CUP_PC_KIND)))
+    .where(and(ofPlayer(seriesId, userId), eq(seriesEvent.kind, TOURNAMENT_PC_KIND)))
     .limit(1)
     .get() !== undefined;
 
@@ -78,14 +78,14 @@ function offered(tx: Reader, seriesId: string): boolean {
   return row?.state === "running" && row.ingestion === "automatic";
 }
 
-type Refusal = "notOffered" | "cupPc";
+type Refusal = "notOffered" | "tournamentPc";
 
 type Reset = { at: Date; kept: string[]; keys: (string | null)[] };
 
 function resetProgress(seriesId: string, userId: string, suffix: string): Reset | Refusal {
   return write((tx): Reset | Refusal => {
     if (!offered(tx, seriesId)) return "notOffered";
-    if (submitted(tx, seriesId, userId)) return "cupPc";
+    if (submitted(tx, seriesId, userId)) return "tournamentPc";
     const at = new Date();
     const held = snapshotsOf(tx, seriesId, userId);
     const dropped = held.filter((one) => !one.stands);
@@ -94,7 +94,7 @@ function resetProgress(seriesId: string, userId: string, suffix: string): Reset 
       tx.delete(snapshot).where(eq(snapshot.id, id)).run();
     }
     giveRoundTeams(tx, seriesId);
-    giveCupTeams(tx, seriesId);
+    giveTournamentTeams(tx, seriesId);
     tx.update(save)
       .set({ progressId: null, progressSetBy: null, progressSetAt: null, hatchedSet: null, hatchedSetBy: null, hatchedSetAt: null, hatchedImported: false })
       .where(and(eq(save.seriesId, seriesId), eq(save.userId, userId)))
@@ -125,7 +125,7 @@ restarts.get("/:number/restart", async (c) => {
   const { seriesId, userId } = found;
   const page: RestartPage = {
     offered: offered(db, seriesId),
-    cupPc: submitted(db, seriesId, userId),
+    tournamentPc: submitted(db, seriesId, userId),
     kept: snapshotsOf(db, seriesId, userId).flatMap((one) => (one.stands ? [one.milestone] : [])),
     last: lastReset(db, seriesId, userId)?.toISOString() ?? null,
   };

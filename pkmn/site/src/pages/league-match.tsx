@@ -13,7 +13,7 @@ import { GameIconsProvider } from "@/lib/item-icons";
 import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { ordinal, pointsText } from "@/lib/records";
-import { stageName } from "@/league/cup";
+import { stageName } from "@/league/tournament";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import { PixelIcon } from "@/components/pixel-icon";
@@ -46,25 +46,25 @@ const t = messages({
     breadcrumb: "Breadcrumb",
     series: (n: number) => `Series ${n}`,
     league: "League",
-    round: (n: number) => `Round ${n}`,
-    stage: (n: number) => `Round ${n} · Bo${MATCH_GAMES}`,
-    cup: (stage: string) => `Cup · ${stage}`,
-    cupStage: (stage: string) => `${stage} · Bo${MATCH_GAMES}`,
+    round: (n: number) => `League round ${n}`,
+    stage: (n: number) => `League round ${n} · Bo${MATCH_GAMES}`,
+    tournament: (stage: string) => `Tournament · ${stage}`,
+    tournamentStage: (stage: string) => `${stage} · Bo${MATCH_GAMES}`,
     seed: (n: number) => `Seed ${n}`,
     onward: (stage: string, name: string | null) => (name ? `Into the ${stage.toLowerCase()} against ${name}` : `Into the ${stage.toLowerCase()}`),
-    champion: "Champion of the cup",
+    champion: "Champion of the tournament",
     standing: (place: number | null, points: number) => `${place === null ? "Unranked" : ordinal(place, "en")} · ${pointsText(points)} ${points === 1 ? "point" : "points"}`,
     you: "You",
     team: (name: string) => `${name}'s team`,
     noTeam: "No team on the site yet",
-    uploadFor: (milestone: string, round: boolean) => `Upload your ${milestone} snapshot to get your ${round ? "round" : "cup"} team`,
-    reachFor: (milestone: string) => `Reach ${milestone} in the game to get your round team`,
+    uploadFor: (milestone: string, round: boolean) => `Upload your ${milestone} snapshot to get your ${round ? "league" : "tournament"} team`,
+    reachFor: (milestone: string) => `Reach ${milestone} in the game to get your league team`,
     notThere: (name: string, milestone: string) => `${name} has not reached ${milestone} yet`,
     toSeries: "Upload it on the series page",
     waitingFor: (name: string, milestone: string) => `Waiting for ${name}'s ${milestone} snapshot`,
     hiddenLocked: (name: string) => `${name} has locked their team`,
     hiddenBuilding: (name: string) => `${name} is building their team`,
-    reveal: { all: "It shows once every cup player has locked theirs", both: "It shows once both players have locked theirs", result: "It shows once the match has its result" },
+    reveal: { all: "It shows once every tournament player has locked theirs", both: "It shows once both players have locked theirs", result: "It shows once the match has its result" },
     openTeam: (team: string) => `Open ${team}`,
     locked: "Locked",
     toBuild: "To build",
@@ -79,7 +79,7 @@ const t = messages({
     gameSub: (name: string, a: number, b: number) => `${name} won · ${a}–${b} fainted`,
     noReplay: "No replay",
     toPlay: "To play",
-    afterStart: "Once the cup starts",
+    afterStart: "Once the tournament starts",
     replay: "Replay",
     edit: "Edit",
     editGame: (n: number | null) => (n === null ? "Edit game" : `Edit game ${n}`),
@@ -130,26 +130,26 @@ const t = messages({
     breadcrumb: "Ruta de navegación",
     series: (n: number) => `Serie ${n}`,
     league: "Liga",
-    round: (n: number) => `Ronda ${n}`,
-    stage: (n: number) => `Ronda ${n} · Bo${MATCH_GAMES}`,
-    cup: (stage: string) => `Copa · ${stage}`,
-    cupStage: (stage: string) => `${stage} · Bo${MATCH_GAMES}`,
+    round: (n: number) => `Ronda de liga ${n}`,
+    stage: (n: number) => `Ronda de liga ${n} · Bo${MATCH_GAMES}`,
+    tournament: (stage: string) => `Torneo · ${stage}`,
+    tournamentStage: (stage: string) => `${stage} · Bo${MATCH_GAMES}`,
     seed: (n: number) => `Cabeza de serie ${n}`,
     onward: (stage: string, name: string | null) => (name ? `Siguiente: ${stage.toLowerCase()} contra ${name}` : `Siguiente: ${stage.toLowerCase()}`),
-    champion: "Campeón de la copa",
+    champion: "Campeón del torneo",
     standing: (place: number | null, points: number) => `${place === null ? "Sin puesto" : ordinal(place, "es")} · ${pointsText(points)} ${points === 1 ? "punto" : "puntos"}`,
     you: "Tú",
     team: (name: string) => `Equipo de ${name}`,
     noTeam: "Aún no hay equipo en la web",
-    uploadFor: (milestone: string, round: boolean) => `Sube tu captura de ${milestone} para tener tu equipo de ${round ? "ronda" : "copa"}`,
-    reachFor: (milestone: string) => `Llega a ${milestone} en el juego para tener tu equipo de ronda`,
+    uploadFor: (milestone: string, round: boolean) => `Sube tu captura de ${milestone} para tener tu equipo de ${round ? "liga" : "torneo"}`,
+    reachFor: (milestone: string) => `Llega a ${milestone} en el juego para tener tu equipo de liga`,
     notThere: (name: string, milestone: string) => `${name} aún no ha llegado a ${milestone}`,
     toSeries: "Súbela en la página de la serie",
     waitingFor: (name: string, milestone: string) => `Esperando la captura de ${milestone} de ${name}`,
     hiddenLocked: (name: string) => `${name} ha bloqueado su equipo`,
     hiddenBuilding: (name: string) => `${name} está montando su equipo`,
     reveal: {
-      all: "Se verá cuando todos los jugadores de la copa hayan bloqueado el suyo",
+      all: "Se verá cuando todos los jugadores del torneo hayan bloqueado el suyo",
       both: "Se verá cuando los dos jugadores hayan bloqueado el suyo",
       result: "Se verá cuando el enfrentamiento tenga su resultado",
     },
@@ -167,7 +167,7 @@ const t = messages({
     gameSub: (name: string, a: number, b: number) => `Ganó ${name} · ${a}–${b} debilitados`,
     noReplay: "Sin repetición",
     toPlay: "Por jugar",
-    afterStart: "Cuando empiece la copa",
+    afterStart: "Cuando empiece el torneo",
     replay: "Repetición",
     edit: "Editar",
     editGame: (n: number | null) => (n === null ? "Editar la partida" : `Editar la partida ${n}`),
@@ -223,9 +223,9 @@ function numbered(match: MatchPage, n: number): number | null {
 
 function afterWin(match: MatchPage): string {
   if (match.round) return `${t.round(match.round.number)} · ${t.point(match.winPoints)}`;
-  if (!match.cup) return "";
-  if (match.cup.onward) return t.onward(stageName({ kind: "bracket", left: match.cup.onward.left, group: match.cup.group }, true), match.cup.onward.opponent);
-  return match.cup.kind === "group" ? stageName(match.cup) : t.champion;
+  if (!match.tournament) return "";
+  if (match.tournament.onward) return t.onward(stageName({ kind: "bracket", left: match.tournament.onward.left, group: match.tournament.group }, true), match.tournament.onward.opponent);
+  return match.tournament.kind === "group" ? stageName(match.tournament) : t.champion;
 }
 
 function message(error: unknown): string {
@@ -450,19 +450,19 @@ export function LeagueMatchPage() {
         <Link
           to="/series/$number/league"
           params={{ number: String(match.number) }}
-          search={match.cup ? { view: "cup" } : {}}
+          search={match.tournament ? { view: "tournament" } : {}}
           className="text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {t.league}
         </Link>
         <Chevron />
-        <span>{match.round ? t.round(match.round.number) : match.cup ? t.cup(stageName(match.cup, true)) : null}</span>
+        <span>{match.round ? t.round(match.round.number) : match.tournament ? t.tournament(stageName(match.tournament, true)) : null}</span>
       </nav>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
         <Side side={match.a} you={match.a.id === me} />
         <h1 className="m-0 flex flex-col items-center gap-0.5 font-heading font-normal">
-          <span className="text-[0.9375rem] whitespace-nowrap text-muted-foreground sm:text-xl">{match.round ? t.stage(match.round.number) : match.cup ? t.cupStage(stageName(match.cup, true)) : null}</span>
+          <span className="text-[0.9375rem] whitespace-nowrap text-muted-foreground sm:text-xl">{match.round ? t.stage(match.round.number) : match.tournament ? t.tournamentStage(stageName(match.tournament, true)) : null}</span>
           <span className="text-5xl leading-[0.85] whitespace-nowrap text-white sm:text-[4.75rem]">
             {scoreA} – {scoreB}
           </span>
@@ -796,7 +796,7 @@ function slotsOf(match: MatchPage, decided: boolean, phase: Phase | null, nameOf
     for (let i = 0; i < count; i++) slots.push({ key: `u${player}${i}`, title: t.noReplay, sub: t.won(nameOf(player)), kind: "unrecorded" });
   }
   if (!decided && match.next !== null) {
-    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: match.cup?.building ? t.afterStart : phase && phase !== "done" && match.draft ? nowSub(phase, match.draft.brought) : t.toPlay, kind: "next" });
+    slots.push({ key: `n${match.next}`, title: t.game(match.next), sub: match.tournament?.building ? t.afterStart : phase && phase !== "done" && match.draft ? nowSub(phase, match.draft.brought) : t.toPlay, kind: "next" });
   }
   return slots;
 }
@@ -943,7 +943,7 @@ function ResultPanel({
   const draft = match.draft;
   const drafting = draft && (phase === "ban" || phase === "pick" || phase === "play") ? phase : null;
   const editGame = editing === null ? undefined : match.games.find((g) => g.number === editing);
-  const formFor = editGame?.number ?? (match.admin && !match.cup?.building && drafting !== "ban" && drafting !== "pick" ? match.next : null);
+  const formFor = editGame?.number ?? (match.admin && !match.tournament?.building && drafting !== "ban" && drafting !== "pick" ? match.next : null);
   const playing = !editGame && (drafting === "play" || (!drafting && match.showdown !== null));
   const winner = decided ? (match.gamesA! > match.gamesB! ? match.a : match.b) : null;
   const rows: Row[] =

@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { type AnySQLiteColumn, check, customType, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
-import { CUP_STATES, CUP_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
+import { TOURNAMENT_STATES, TOURNAMENT_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { DroppedMember, TeamSlots } from "../../shared/team.js";
 import type { GameDex } from "../../shared/game-dex.js";
@@ -353,7 +353,7 @@ export const team = sqliteTable(
       .default(now)
       .$onUpdate(() => new Date()),
     matchId: text("match_id").references((): AnySQLiteColumn => leagueMatch.id, { onDelete: "cascade" }),
-    cupId: text("cup_id").references((): AnySQLiteColumn => cup.id, { onDelete: "cascade" }),
+    tournamentId: text("tournament_id").references((): AnySQLiteColumn => tournament.id, { onDelete: "cascade" }),
     lockedAt: stamp("locked_at"),
     lockedBy: text("locked_by").references(() => user.id, { onDelete: "set null" }),
     fixedBy: text("fixed_by").references(() => user.id, { onDelete: "set null" }),
@@ -363,8 +363,8 @@ export const team = sqliteTable(
   (table) => [
     index("team_owner_id_idx").on(table.ownerId),
     unique("team_match_owner_unique").on(table.matchId, table.ownerId),
-    unique("team_cup_owner_unique").on(table.cupId, table.ownerId),
-    check("team_one_league", sql`${table.matchId} IS NULL OR ${table.cupId} IS NULL`),
+    unique("team_tournament_owner_unique").on(table.tournamentId, table.ownerId),
+    check("team_one_league", sql`${table.matchId} IS NULL OR ${table.tournamentId} IS NULL`),
     check("team_size", sql`${table.size} BETWEEN 6 AND 8`),
     check("team_slots_size", sql`json_array_length(${table.slots}) = ${table.size}`),
     check("team_locked_by", sql`${table.lockedBy} IS NULL OR ${table.lockedAt} IS NOT NULL`),
@@ -458,40 +458,40 @@ export const leagueRound = sqliteTable(
   (table) => [unique("league_round_milestone_unique").on(table.milestoneId), index("league_round_series_id_idx").on(table.seriesId), oneOf("league_round_mode", table.mode, LEAGUE_MODES)],
 );
 
-export const cup = sqliteTable(
-  "league_cup",
+export const tournament = sqliteTable(
+  "league_tournament",
   {
     id: text("id").primaryKey(),
     seriesId: text("series_id")
       .notNull()
-      .unique("league_cup_series_unique")
+      .unique("league_tournament_series_unique")
       .references(() => series.id, { onDelete: "cascade" }),
     mode: text("mode", { enum: LEAGUE_MODES }).notNull(),
-    state: text("state", { enum: CUP_STATES }).notNull(),
+    state: text("state", { enum: TOURNAMENT_STATES }).notNull(),
     openedBy: text("opened_by").references(() => user.id, { onDelete: "set null" }),
     openedAt: stamp("opened_at").notNull().default(now),
     startedBy: text("started_by").references(() => user.id, { onDelete: "set null" }),
     startedAt: stamp("started_at"),
   },
-  (table) => [oneOf("league_cup_mode", table.mode, LEAGUE_MODES), oneOf("league_cup_state", table.state, CUP_STATES)],
+  (table) => [oneOf("league_tournament_mode", table.mode, LEAGUE_MODES), oneOf("league_tournament_state", table.state, TOURNAMENT_STATES)],
 );
 
-export const cupEntrant = sqliteTable(
-  "league_cup_entrant",
+export const tournamentEntrant = sqliteTable(
+  "league_tournament_entrant",
   {
-    cupId: text("cup_id")
+    tournamentId: text("tournament_id")
       .notNull()
-      .references(() => cup.id, { onDelete: "cascade" }),
+      .references(() => tournament.id, { onDelete: "cascade" }),
     playerId: text("player_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     seed: integer("seed").notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.cupId, table.playerId] }),
-    unique("league_cup_entrant_seed_unique").on(table.cupId, table.seed),
-    index("league_cup_entrant_player_id_idx").on(table.playerId),
-    check("league_cup_entrant_seed", sql`${table.seed} >= 1`),
+    primaryKey({ columns: [table.tournamentId, table.playerId] }),
+    unique("league_tournament_entrant_seed_unique").on(table.tournamentId, table.seed),
+    index("league_tournament_entrant_player_id_idx").on(table.playerId),
+    check("league_tournament_entrant_seed", sql`${table.seed} >= 1`),
   ],
 );
 
@@ -500,7 +500,7 @@ export const leagueMatch = sqliteTable(
   {
     id: text("id").primaryKey(),
     roundId: text("round_id").references(() => leagueRound.id, { onDelete: "cascade" }),
-    cupId: text("cup_id").references(() => cup.id, { onDelete: "cascade" }),
+    tournamentId: text("tournament_id").references(() => tournament.id, { onDelete: "cascade" }),
     slot: text("slot"),
     position: integer("position").notNull(),
     playerA: text("player_a")
@@ -517,8 +517,8 @@ export const leagueMatch = sqliteTable(
   },
   (table) => [
     unique("league_match_round_position_unique").on(table.roundId, table.position),
-    unique("league_match_cup_slot_unique").on(table.cupId, table.slot),
-    check("league_match_home", sql`(${table.roundId} IS NULL) <> (${table.cupId} IS NULL) AND (${table.cupId} IS NULL) = (${table.slot} IS NULL)`),
+    unique("league_match_tournament_slot_unique").on(table.tournamentId, table.slot),
+    check("league_match_home", sql`(${table.roundId} IS NULL) <> (${table.tournamentId} IS NULL) AND (${table.tournamentId} IS NULL) = (${table.slot} IS NULL)`),
     index("league_match_player_a_idx").on(table.playerA),
     index("league_match_player_b_idx").on(table.playerB),
     check("league_match_two_players", sql`${table.playerA} <> ${table.playerB}`),
@@ -573,7 +573,7 @@ export const gameSide = sqliteTable(
     primaryKey({ columns: [table.matchId, table.number, table.playerId] }),
     index("league_game_side_player_id_idx").on(table.playerId),
     check("league_game_side_number", sql`${table.number} BETWEEN 1 AND ${n(MATCH_GAMES)}`),
-    check("league_game_side_ban", sql`(${table.ban} IS NULL) = (${table.bannedAt} IS NULL) AND (${table.ban} IS NULL OR ${table.ban} BETWEEN 0 AND ${n(CUP_TEAM_SIZE - 1)})`),
+    check("league_game_side_ban", sql`(${table.ban} IS NULL) = (${table.bannedAt} IS NULL) AND (${table.ban} IS NULL OR ${table.ban} BETWEEN 0 AND ${n(TOURNAMENT_TEAM_SIZE - 1)})`),
     check("league_game_side_picks", sql`(${table.picks} IS NULL) = (${table.pickedAt} IS NULL)`),
   ],
 );

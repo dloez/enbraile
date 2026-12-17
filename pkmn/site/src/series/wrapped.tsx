@@ -5,7 +5,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Backdrop, Confetti, delay, Headline, Rise } from "@/league/cup-reveal";
+import { Backdrop, Confetti, delay, Headline, Rise } from "@/league/tournament-reveal";
 import { api } from "@/lib/api";
 import { money, playTime, pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,7 @@ const t = messages({
     champion: "Champion",
     leader: "Top of the table",
     versus: "vs",
-    finalNote: "One match left. One cup. No second chances.",
+    finalNote: "One match left. One tournament. No second chances.",
     chapter: (n: number) => `Chapter ${n}`,
     chapters: {
       journey: { title: "The Journey", tag: "Hundreds of hours. One long road." },
@@ -119,7 +119,7 @@ const t = messages({
     champion: "Campeón",
     leader: "En cabeza",
     versus: "vs",
-    finalNote: "Queda un combate. Una copa. Sin segundas oportunidades.",
+    finalNote: "Queda un combate. Un torneo. Sin segundas oportunidades.",
     chapter: (n: number) => `Capítulo ${n}`,
     chapters: {
       journey: { title: "El Viaje", tag: "Cientos de horas. Un camino muy largo." },
@@ -190,7 +190,7 @@ export function SoundToggle() {
 export function StageTitle({ children }: { children: ReactNode }) {
   return (
     <DialogTitle className="m-0 flex items-center gap-2.5 font-heading text-2xl leading-none font-normal text-subtle">
-      <PixelIcon name="cup" className="size-5 text-yellow" />
+      <PixelIcon name="trophy" className="size-5 text-yellow" />
       {children}
     </DialogTitle>
   );
@@ -201,14 +201,14 @@ export function Wrapped({ number, name }: { number: number; name: string }) {
   return (
     <>
       <Button type="button" variant="go" onClick={() => setOpen(true)} className="gap-2 text-xl">
-        <PixelIcon name="cup" />
+        <PixelIcon name="trophy" />
         {t.open}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
           aria-describedby={undefined}
-          className="cup-reveal top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-ink p-0 ring-0 duration-300 sm:max-w-none data-open:zoom-in-100 data-closed:zoom-out-100"
+          className="tournament-reveal top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-ink p-0 ring-0 duration-300 sm:max-w-none data-open:zoom-in-100 data-closed:zoom-out-100"
         >
           {open && <Story number={number} series={name} onClose={() => setOpen(false)} />}
         </DialogContent>
@@ -408,7 +408,7 @@ export function SlideView({ slide, series, standings = [] }: { slide: WrappedSli
       return (
         <>
           <Confetti />
-          <Headline eyebrow={t.title(series)} lines={t.outroLines} note={t.outroNote(slide.trainers)} icon={<PixelIcon name="cup" className="size-24 text-yellow drop-shadow-[0_6px_0_var(--drop)] sm:size-32" />} />
+          <Headline eyebrow={t.title(series)} lines={t.outroLines} note={t.outroNote(slide.trainers)} icon={<PixelIcon name="trophy" className="size-24 text-yellow drop-shadow-[0_6px_0_var(--drop)] sm:size-32" />} />
         </>
       );
   }
@@ -768,7 +768,7 @@ function Awards({ slide }: { slide: Extract<WrappedSlide, { kind: "awards" }> })
           return (
             <li key={one.key} style={hueOf(name)} className={cn("flex min-w-28 flex-col items-center gap-1", won ? "animate-reveal-pop" : "opacity-35", done && "animate-reveal-pop")}>
               <span className="flex items-center gap-1.5">
-                <PixelIcon name="cup" className={cn("size-6", won ? "text-yellow" : "text-faint")} />
+                <PixelIcon name="trophy" className={cn("size-6", won ? "text-yellow" : "text-faint")} />
                 {won ? <PlayerBadge name={name} colour={playerColour(name)} size="xs" /> : <span className="size-8 rounded-[7px] border-3 border-dashed border-face-hi" />}
               </span>
               <span className={cn("max-w-32 truncate font-heading text-lg", won ? "text-(--hue)" : "text-faint")}>{won ? t.awards[one.key].title : "?"}</span>
@@ -795,7 +795,7 @@ export function Podium({ rows }: { rows: { name: string; line: string }[] }) {
           <li key={one.name} style={hueOf(one.name)} className={cn("flex w-1/3 max-w-60 flex-col items-center gap-2", step.order)}>
             {index === 0 && (
               <span className="animate-reveal-pop" style={delay(step.wait + 700)}>
-                <PixelIcon name="cup" className="size-12 text-yellow sm:size-16" />
+                <PixelIcon name="trophy" className="size-12 text-yellow sm:size-16" />
               </span>
             )}
             <span className="animate-reveal-pop" style={delay(step.wait + 400)}>

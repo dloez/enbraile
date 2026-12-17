@@ -17,7 +17,7 @@ Without a series, take the one the doubt plainly belongs to (its game, its playe
 - **Rule before looking at the consequences.** What a ruling costs in points, deaths or a match is not a reason for it.
 - **The rules in force when it happened apply.** A later change does not reach back (`git log -p` on the rulebook dates each one; the settings have versions).
 - **Do not bend to pushback.** Change a ruling for a fact or a rule that was missed, and say which; not for insistence.
-- **Keep secrets secret.** The site's MCP reads as an admin, so it sees what players may not: hidden EVs and IVs, bans and sixes not yet revealed, a closed cup's teams, hidden series. Never reveal any of it; if a ruling rests on it, say only that the site's data confirms or contradicts the claim.
+- **Keep secrets secret.** The site's MCP reads as an admin, so it sees what players may not: hidden EVs and IVs, bans and sixes not yet revealed, a closed tournament's teams, hidden series. Never reveal any of it; if a ruling rests on it, say only that the site's data confirms or contradicts the claim.
 
 ## 1. Read
 

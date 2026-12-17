@@ -153,7 +153,7 @@ Series 2's rules are settings the site holds as data, edited by admins and drawn
 
 **Do:**
 - [ ] Give series 1 a settings version holding its rulebook's numbers and switches, extending the settings structure where series 1 has a rule series 2 lacks, and show it on series 1's page.
-- [ ] Make series 1's league and cup read their constants from its settings, with no change to any result already recorded.
+- [ ] Make series 1's league and tournament read their constants from its settings, with no change to any result already recorded.
 - [ ] Drive it through `verify-site`.
 
 **Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/1/`

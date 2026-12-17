@@ -22,9 +22,9 @@ export const ROUND_TEAM_SIZE = 6;
 
 export const LEAGUE_LEVEL = 50;
 
-export const CUP_TEAM_SIZE = 8;
+export const TOURNAMENT_TEAM_SIZE = 8;
 
-export const CUP_BROUGHT = 6;
+export const TOURNAMENT_BROUGHT = 6;
 
 export const EGGS_PER_WIN = 1;
 
@@ -39,11 +39,11 @@ export const LEAGUE_MODES = ["open", "closed"] as const;
 
 export const leagueMode = z.enum(LEAGUE_MODES);
 
-export const CUP_STATES = ["building", "started"] as const;
+export const TOURNAMENT_STATES = ["building", "started"] as const;
 
-export const cupState = z.enum(CUP_STATES);
+export const tournamentState = z.enum(TOURNAMENT_STATES);
 
-export type CupState = z.infer<typeof cupState>;
+export type TournamentState = z.infer<typeof tournamentState>;
 
 export const leaguePlayer = z.object({ id: z.string(), name: z.string() });
 
@@ -104,13 +104,13 @@ export function storyMilestones(milestones: readonly { id: string; mark: Milesto
   return from < 0 ? [] : milestones.slice(from).map((at) => at.id);
 }
 
-export const CUP_KINDS = ["first", "group", "bracket"] as const;
+export const TOURNAMENT_KINDS = ["first", "group", "bracket"] as const;
 
-export const cupKind = z.enum(CUP_KINDS);
+export const tournamentKind = z.enum(TOURNAMENT_KINDS);
 
-export const cupSlot = z.object({
+export const tournamentSlot = z.object({
   key: z.string(),
-  kind: cupKind,
+  kind: tournamentKind,
   left: z.int().nullable(),
   match: z.string().nullable(),
   a: z.string().nullable(),
@@ -132,21 +132,21 @@ export const groupRow = z.object({
   through: z.boolean(),
 });
 
-export const leagueCup = z.object({
+export const leagueTournament = z.object({
   mode: leagueMode,
   team: z.int(),
   brought: z.int(),
-  state: cupState,
+  state: tournamentState,
   locked: z.array(z.string()),
   submitted: z.array(z.string()).nullable(),
   seeds: z.array(z.string()),
-  slots: z.array(cupSlot),
+  slots: z.array(tournamentSlot),
   group: z.array(groupRow),
   champion: z.string().nullable(),
   at: z.string(),
 });
 
-export const scoreParts = z.object({ run: z.number().nullable(), league: z.number(), cup: z.number() });
+export const scoreParts = z.object({ run: z.number().nullable(), league: z.number(), tournament: z.number() });
 
 export type ScoreParts = z.infer<typeof scoreParts>;
 
@@ -206,7 +206,7 @@ export const leaguePage = z.object({
   after: z.array(z.array(standing)),
   tries: z.array(leagueTry),
   hatched: z.array(hatchedEggs),
-  cup: leagueCup.nullable(),
+  tournament: leagueTournament.nullable(),
   finished: z.array(z.string()).nullable(),
   scored: z.boolean(),
   admin: z.boolean(),
@@ -241,8 +241,8 @@ export const gameInput = z.object({
 
 const matchSide = z.object({ id: z.string(), name: z.string(), place: z.int().nullable(), points: z.number(), seed: z.int().nullable() });
 
-export const matchCup = z.object({
-  kind: cupKind,
+export const matchTournament = z.object({
+  kind: tournamentKind,
   left: z.int().nullable(),
   group: z.int(),
   onward: z.object({ left: z.int(), opponent: z.string().nullable() }).nullable(),
@@ -268,7 +268,7 @@ export const matchTeam = z.discriminatedUnion("state", [
   z.object({ state: z.literal("shown"), id: z.string(), name: z.string(), locked: z.boolean(), members: z.array(matchMember.nullable()) }),
 ]);
 
-export const cupMember = matchMember.extend({
+export const tournamentMember = matchMember.extend({
   ability: z.object({ id: z.string(), name: z.string(), desc: z.string() }).nullable(),
   moves: z.array(
     z.object({
@@ -285,30 +285,30 @@ export const cupMember = matchMember.extend({
   ),
 });
 
-export const cupTeam = z.discriminatedUnion("state", [
+export const tournamentTeam = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none") }),
   z.object({ state: z.literal("hidden"), locked: z.boolean(), reveal: teamReveal }),
-  z.object({ state: z.literal("shown"), id: z.string(), name: z.string(), locked: z.boolean(), members: z.array(cupMember.nullable()) }),
+  z.object({ state: z.literal("shown"), id: z.string(), name: z.string(), locked: z.boolean(), members: z.array(tournamentMember.nullable()) }),
 ]);
 
-export const cupTeams = z.object({ teams: z.array(z.object({ player: z.string(), team: cupTeam })) });
+export const tournamentTeams = z.object({ teams: z.array(z.object({ player: z.string(), team: tournamentTeam })) });
 
-export type CupMember = z.infer<typeof cupMember>;
+export type TournamentMember = z.infer<typeof tournamentMember>;
 
-export type CupTeam = z.infer<typeof cupTeam>;
+export type TournamentTeam = z.infer<typeof tournamentTeam>;
 
-export type CupTeams = z.infer<typeof cupTeams>;
+export type TournamentTeams = z.infer<typeof tournamentTeams>;
 
-const cupSlotAt = z.int().min(0).max(CUP_TEAM_SIZE - 1);
+const tournamentSlotAt = z.int().min(0).max(TOURNAMENT_TEAM_SIZE - 1);
 
 export const gameSide = z.object({
   bans: z.boolean(),
   brings: z.int(),
   banned: z.boolean(),
-  ban: cupSlotAt.nullable(),
-  barred: cupSlotAt.nullable(),
+  ban: tournamentSlotAt.nullable(),
+  barred: tournamentSlotAt.nullable(),
   picked: z.boolean(),
-  picks: z.array(cupSlotAt).nullable(),
+  picks: z.array(tournamentSlotAt).nullable(),
 });
 
 export const gameDraft = z.object({
@@ -320,13 +320,13 @@ export const gameDraft = z.object({
   b: gameSide,
 });
 
-const summarySide = z.object({ ban: cupSlotAt.nullable(), picks: z.array(cupSlotAt).nullable() });
+const summarySide = z.object({ ban: tournamentSlotAt.nullable(), picks: z.array(tournamentSlotAt).nullable() });
 
 export const gameSummary = z.object({ number: z.int(), a: summarySide, b: summarySide });
 
-export const banInput = z.object({ player: z.string().min(1), slot: cupSlotAt });
+export const banInput = z.object({ player: z.string().min(1), slot: tournamentSlotAt });
 
-export const pickInput = z.object({ player: z.string().min(1), slots: z.array(cupSlotAt).min(1).max(CUP_BROUGHT) });
+export const pickInput = z.object({ player: z.string().min(1), slots: z.array(tournamentSlotAt).min(1).max(TOURNAMENT_BROUGHT) });
 
 export const leagueClock = z.object({ clock: z.string() });
 
@@ -341,7 +341,7 @@ export const matchPage = z.object({
   number: z.int(),
   name: z.string(),
   round: z.object({ number: z.int(), milestone: z.string() }).nullable(),
-  cup: matchCup.nullable(),
+  tournament: matchTournament.nullable(),
   a: matchSide,
   b: matchSide,
   teams: z.object({ a: matchTeam, b: matchTeam }),
@@ -363,7 +363,7 @@ export const matchPage = z.object({
 
 export const openInput = z.object({ mode: leagueMode });
 
-export const cupInput = z.object({ players: z.array(z.string().min(1)).max(64), mode: leagueMode });
+export const tournamentInput = z.object({ players: z.array(z.string().min(1)).max(64), mode: leagueMode });
 
 export const pairsInput = z.object({
   pairs: z.array(z.tuple([z.string().min(1), z.string().min(1)])).max(64),
@@ -372,12 +372,12 @@ export const pairsInput = z.object({
 
 export type LeagueMode = z.infer<typeof leagueMode>;
 export type PairsInput = z.infer<typeof pairsInput>;
-export type CupKind = z.infer<typeof cupKind>;
-export type CupSlotView = z.infer<typeof cupSlot>;
+export type TournamentKind = z.infer<typeof tournamentKind>;
+export type TournamentSlotView = z.infer<typeof tournamentSlot>;
 export type GroupRow = z.infer<typeof groupRow>;
-export type LeagueCup = z.infer<typeof leagueCup>;
-export type MatchCup = z.infer<typeof matchCup>;
-export type CupInput = z.infer<typeof cupInput>;
+export type LeagueTournament = z.infer<typeof leagueTournament>;
+export type MatchTournament = z.infer<typeof matchTournament>;
+export type TournamentInput = z.infer<typeof tournamentInput>;
 export type LeaguePlayer = z.infer<typeof leaguePlayer>;
 export type LeagueMatch = z.infer<typeof leagueMatch>;
 export type RoundTeamState = z.infer<typeof roundTeamState>;
@@ -461,10 +461,10 @@ export function nextGame(match: Pick<Result, "a" | "b" | "gamesA" | "gamesB">, g
   return decided(won.gamesA, won.gamesB) ? null : games.length + 1;
 }
 
-export type CupRules = { team: number; brought: number; bans: boolean; draft: boolean };
+export type TournamentRules = { team: number; brought: number; bans: boolean; draft: boolean };
 
-export function cupRules(mode: LeagueMode, settings: Pick<SeriesSettings, "cupTeam" | "cupBrought"> | null): CupRules {
-  return settings ? { team: settings.cupTeam, brought: settings.cupBrought, bans: false, draft: false } : { team: CUP_TEAM_SIZE, brought: CUP_BROUGHT, bans: mode === "open", draft: true };
+export function tournamentRules(mode: LeagueMode, settings: Pick<SeriesSettings, "tournamentTeam" | "tournamentBrought"> | null): TournamentRules {
+  return settings ? { team: settings.tournamentTeam, brought: settings.tournamentBrought, bans: false, draft: false } : { team: TOURNAMENT_TEAM_SIZE, brought: TOURNAMENT_BROUGHT, bans: mode === "open", draft: true };
 }
 
 export function barredBan(player: string, number: number, games: readonly Pick<LeagueGame, "number" | "winner">[], banOf: (number: number) => number | null): number | null {
@@ -494,8 +494,8 @@ export function isKeptOut(total: number | null, limit: StrongLimit): boolean {
   return isBanned(total, limit) || (limit.most === 0 && isStrong(total, limit));
 }
 
-export function lockNeeds(kind: "round" | "cup", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
-  if (living === null || (kind === "cup" && !strong)) return size;
+export function lockNeeds(kind: "round" | "tournament", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
+  if (living === null || (kind === "tournament" && !strong)) return size;
   const usable = living.filter((mon) => fieldable(mon.tags) && !(strong && isBanned(mon.total, strong)));
   const over = strong ? Math.max(0, usable.filter((mon) => isStrong(mon.total, strong)).length - strong.most) : 0;
   return Math.max(1, Math.min(size, usable.length - over));
@@ -538,21 +538,21 @@ export function drawOrder(seed: string, player: string): number {
   return hash;
 }
 
-export type BattleWeights = Pick<SeriesSettings, "matchWin" | "gameWin" | "cupChampion" | "cupFinalist" | "cupSemifinal">;
+export type BattleWeights = Pick<SeriesSettings, "matchWin" | "gameWin" | "tournamentChampion" | "tournamentFinalist" | "tournamentSemifinal">;
 
 export type Scoring = {
   weights: BattleWeights;
   run: ReadonlyMap<string, number>;
   deaths: ReadonlyMap<string, number>;
   finale: ReadonlyMap<string, FinaleRun>;
-  cup: Pick<CupDraw, "slots" | "champion"> | null;
+  tournament: Pick<TournamentDraw, "slots" | "champion"> | null;
 };
 
-export function cupPoints(cup: Pick<CupDraw, "slots">, player: string, weights: BattleWeights): number {
-  return cup.slots.reduce((sum, slot) => {
+export function tournamentPoints(tournament: Pick<TournamentDraw, "slots">, player: string, weights: BattleWeights): number {
+  return tournament.slots.reduce((sum, slot) => {
     if (slot.winner === null || (slot.a !== player && slot.b !== player)) return sum;
-    if (slot.left === 0) return sum + (slot.winner === player ? weights.cupChampion : weights.cupFinalist);
-    return slot.left === 1 && slot.winner !== player ? sum + weights.cupSemifinal : sum;
+    if (slot.left === 0) return sum + (slot.winner === player ? weights.tournamentChampion : weights.tournamentFinalist);
+    return slot.left === 1 && slot.winner !== player ? sum + weights.tournamentSemifinal : sum;
   }, 0);
 }
 
@@ -580,15 +580,15 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
     a.fainted += match.faintedA ?? 0;
     b.fainted += match.faintedB ?? 0;
   }
-  const partsOf = (player: string, { weights, run, cup }: Scoring): ScoreParts => {
+  const partsOf = (player: string, { weights, run, tournament }: Scoring): ScoreParts => {
     const row = rows.get(player)!;
-    return { run: run.get(player) ?? null, league: row.wins * weights.matchWin + row.gamesWon * weights.gameWin, cup: cup ? cupPoints(cup, player, weights) : 0 };
+    return { run: run.get(player) ?? null, league: row.wins * weights.matchWin + row.gamesWon * weights.gameWin, tournament: tournament ? tournamentPoints(tournament, player, weights) : 0 };
   };
   const parts = new Map(scoring ? players.map((player) => [player, partsOf(player, scoring)]) : []);
   const totals = new Map(
     players.map((player) => {
       const own = parts.get(player);
-      return [player, own ? (hundredths(own.run ?? 0) + hundredths(own.league) + hundredths(own.cup)) / 100 : rows.get(player)!.wins * POINTS_PER_WIN + (best.get(player) ?? 0) * POINTS_PER_COMBAT];
+      return [player, own ? (hundredths(own.run ?? 0) + hundredths(own.league) + hundredths(own.tournament)) / 100 : rows.get(player)!.wins * POINTS_PER_WIN + (best.get(player) ?? 0) * POINTS_PER_COMBAT];
     }),
   );
   const points = (player: string) => totals.get(player)!;
@@ -622,7 +622,7 @@ export function standings(players: string[], results: Result[], best: ReadonlyMa
       moreDeaths: even.filter((other) => deaths(other) < deaths(player)),
     };
   };
-  const winners = scoring?.cup?.champion ? order.filter((player) => points(player) === points(order[0]!)) : [];
+  const winners = scoring?.tournament?.champion ? order.filter((player) => points(player) === points(order[0]!)) : [];
   return order.map((player, index) => {
     const row = rows.get(player)!;
     const tied = players.filter((other) => other !== player && points(other) === points(player));
@@ -737,23 +737,23 @@ export function drawRound(players: readonly string[], met: ReadonlySet<string>, 
   return drawSeason(players, met, rested, Math.max(1, rounds), random)[0] ?? null;
 }
 
-export const CUP_MIN = 2;
+export const TOURNAMENT_MIN = 2;
 
-export const CUP_MAX = 6;
+export const TOURNAMENT_MAX = 6;
 
-export const cupStarts = (entrants: number) => entrants >= CUP_MIN && entrants <= CUP_MAX && entrants % 2 === 0;
+export const tournamentStarts = (entrants: number) => entrants >= TOURNAMENT_MIN && entrants <= TOURNAMENT_MAX && entrants % 2 === 0;
 
-export type CupFeed = { seed: number } | { winner: string } | { loser: string } | { group: number };
+export type TournamentFeed = { seed: number } | { winner: string } | { loser: string } | { group: number };
 
-export type CupSlot = { key: string; kind: CupKind; left: number | null; a: CupFeed; b: CupFeed };
+export type TournamentSlot = { key: string; kind: TournamentKind; left: number | null; a: TournamentFeed; b: TournamentFeed };
 
-export type CupProblem = "size" | "player" | "twice";
+export type TournamentProblem = "size" | "player" | "twice";
 
-export function cupProblem(players: readonly string[], entrants: readonly string[]): CupProblem | null {
+export function tournamentProblem(players: readonly string[], entrants: readonly string[]): TournamentProblem | null {
   const known = new Set(players);
   if (entrants.some((player) => !known.has(player))) return "player";
   if (new Set(entrants).size !== entrants.length) return "twice";
-  return cupStarts(entrants.length) ? null : "size";
+  return tournamentStarts(entrants.length) ? null : "size";
 }
 
 export function seedOrder(size: number): number[] {
@@ -765,7 +765,7 @@ export function seedOrder(size: number): number[] {
   return order;
 }
 
-export function cupShape(entrants: number) {
+export function tournamentShape(entrants: number) {
   const half = entrants / 2;
   const plain = (entrants & (entrants - 1)) === 0;
   let size = 1;
@@ -779,44 +779,44 @@ export function firstRound(entrants: number): [number, number][] {
 
 const firstKey = (k: number) => `f${k}`;
 
-export function cupSlots(entrants: number): CupSlot[] {
-  if (!cupStarts(entrants)) return [];
-  const { half, plain, size, rounds, qualifiers } = cupShape(entrants);
-  const winner = (k: number): CupFeed => ({ winner: firstKey(k) });
-  let leaves: CupFeed[];
+export function tournamentSlots(entrants: number): TournamentSlot[] {
+  if (!tournamentStarts(entrants)) return [];
+  const { half, plain, size, rounds, qualifiers } = tournamentShape(entrants);
+  const winner = (k: number): TournamentFeed => ({ winner: firstKey(k) });
+  let leaves: TournamentFeed[];
   if (plain) {
     leaves = seedOrder(half).map(winner);
   } else {
-    const pairs: [number, CupFeed, CupFeed][] = [];
+    const pairs: [number, TournamentFeed, TournamentFeed][] = [];
     for (let k = 1; k <= qualifiers; k++) pairs.push([k + 1, winner(k + 1), { group: k }]);
     const rest = [1, ...Array.from({ length: half - qualifiers - 1 }, (_, at) => qualifiers + 2 + at)];
     for (let at = 0; at < rest.length / 2; at++) pairs.push([rest[at]!, winner(rest[at]!), winner(rest[rest.length - 1 - at]!)]);
     pairs.sort((x, y) => x[0] - y[0]);
     leaves = seedOrder(size / 2).flatMap((place) => [pairs[place - 1]![1], pairs[place - 1]![2]]);
   }
-  const first: CupSlot[] = leaves.flatMap((feed) => {
+  const first: TournamentSlot[] = leaves.flatMap((feed) => {
     if (!("winner" in feed)) return [];
     const k = Number(feed.winner.slice(1));
     const [a, b] = firstRound(entrants)[k - 1]!;
     return [{ key: feed.winner, kind: "first" as const, left: plain ? rounds : null, a: { seed: a }, b: { seed: b } }];
   });
-  const group: CupSlot[] = [];
+  const group: TournamentSlot[] = [];
   for (let i = 1; i <= (plain ? 0 : half); i++) {
     for (let j = i + 1; j <= half; j++) group.push({ key: `g${i}-${j}`, kind: "group", left: null, a: { loser: firstKey(i) }, b: { loser: firstKey(j) } });
   }
-  const bracket: CupSlot[] = [];
+  const bracket: TournamentSlot[] = [];
   for (let round = 1; round <= rounds; round++) {
     for (let at = 1; at <= size / 2 ** round; at++) {
-      const [a, b]: [CupFeed, CupFeed] = round === 1 ? [leaves[2 * at - 2]!, leaves[2 * at - 1]!] : [{ winner: `b${round - 1}-${2 * at - 1}` }, { winner: `b${round - 1}-${2 * at}` }];
+      const [a, b]: [TournamentFeed, TournamentFeed] = round === 1 ? [leaves[2 * at - 2]!, leaves[2 * at - 1]!] : [{ winner: `b${round - 1}-${2 * at - 1}` }, { winner: `b${round - 1}-${2 * at}` }];
       bracket.push({ key: `b${round}-${at}`, kind: "bracket", left: rounds - round, a, b });
     }
   }
   return [...first, ...group, ...bracket];
 }
 
-export type CupMatch = { a: string; b: string } & Pick<Result, "gamesA" | "gamesB" | "faintedA" | "faintedB">;
+export type TournamentMatch = { a: string; b: string } & Pick<Result, "gamesA" | "gamesB" | "faintedA" | "faintedB">;
 
-export function groupTable(seeds: readonly string[], players: readonly string[], matches: readonly CupMatch[], qualifiers: number): GroupRow[] {
+export function groupTable(seeds: readonly string[], players: readonly string[], matches: readonly TournamentMatch[], qualifiers: number): GroupRow[] {
   const rows = new Map(players.map((player) => [player, { player, wins: 0, losses: 0, gameDiff: 0, monDiff: 0, beat: new Set<string>() }]));
   let decided = 0;
   for (const match of matches) {
@@ -843,19 +843,19 @@ export function groupTable(seeds: readonly string[], players: readonly string[],
   return list.map(({ beat: _beat, ...row }, index) => ({ ...row, through: settled && index < qualifiers }));
 }
 
-export type CupReach = { kind: CupKind; left: number | null; group: number; champion: boolean };
+export type TournamentReach = { kind: TournamentKind; left: number | null; group: number; champion: boolean };
 
-export function cupReach(cup: Pick<LeagueCup, "seeds" | "slots" | "champion">, player: string): CupReach | null {
-  const at = cup.slots.findLast((slot) => slot.a === player || slot.b === player);
-  return at ? { kind: at.kind, left: at.left, group: cupShape(cup.seeds.length).half, champion: cup.champion === player } : null;
+export function tournamentReach(tournament: Pick<LeagueTournament, "seeds" | "slots" | "champion">, player: string): TournamentReach | null {
+  const at = tournament.slots.findLast((slot) => slot.a === player || slot.b === player);
+  return at ? { kind: at.kind, left: at.left, group: tournamentShape(tournament.seeds.length).half, champion: tournament.champion === player } : null;
 }
 
-export type DrawnSlot = Omit<CupSlot, "a" | "b"> & { a: string | null; b: string | null; winner: string | null };
+export type DrawnSlot = Omit<TournamentSlot, "a" | "b"> & { a: string | null; b: string | null; winner: string | null };
 
-export type CupDraw = { slots: DrawnSlot[]; group: GroupRow[]; champion: string | null };
+export type TournamentDraw = { slots: DrawnSlot[]; group: GroupRow[]; champion: string | null };
 
-export function cupDraw(seeds: readonly string[], played: ReadonlyMap<string, CupMatch>): CupDraw {
-  const { qualifiers } = cupShape(seeds.length);
+export function tournamentDraw(seeds: readonly string[], played: ReadonlyMap<string, TournamentMatch>): TournamentDraw {
+  const { qualifiers } = tournamentShape(seeds.length);
   const drawn = new Map<string, DrawnSlot>();
   const loserOf = (key: string) => {
     const at = drawn.get(key);
@@ -863,14 +863,14 @@ export function cupDraw(seeds: readonly string[], played: ReadonlyMap<string, Cu
   };
   let group: GroupRow[] = [];
   let grouped = false;
-  const feed = (from: CupFeed): string | null => {
+  const feed = (from: TournamentFeed): string | null => {
     if ("seed" in from) return seeds[from.seed - 1] ?? null;
     if ("winner" in from) return drawn.get(from.winner)?.winner ?? null;
     if ("loser" in from) return loserOf(from.loser);
     const row = group[from.group - 1];
     return row?.through ? row.player : null;
   };
-  const slots = cupSlots(seeds.length);
+  const slots = tournamentSlots(seeds.length);
   for (const slot of slots) {
     if (slot.kind === "bracket" && qualifiers > 0 && !grouped) {
       grouped = true;
@@ -890,10 +890,10 @@ export function cupDraw(seeds: readonly string[], played: ReadonlyMap<string, Cu
   return { slots: all, group, champion: all.at(-1)?.winner ?? null };
 }
 
-export function cupRunning(seeds: readonly string[], played: ReadonlyMap<string, CupMatch>): Set<string> {
-  const draw = cupDraw(seeds, played);
+export function tournamentRunning(seeds: readonly string[], played: ReadonlyMap<string, TournamentMatch>): Set<string> {
+  const draw = tournamentDraw(seeds, played);
   if (draw.champion) return new Set();
-  const { plain } = cupShape(seeds.length);
+  const { plain } = tournamentShape(seeds.length);
   const out = new Set<string>();
   for (const slot of draw.slots) {
     const loser = slot.winner === null ? null : slot.winner === slot.a ? slot.b : slot.a;

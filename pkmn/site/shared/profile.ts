@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { cupKind, finaleRun } from "./league.js";
+import { tournamentKind, finaleRun } from "./league.js";
 import { scene, seriesState } from "./series.js";
 
 const count = z.int().nullable();
@@ -35,7 +35,7 @@ export const profileLeague = z.object({
   name: z.string(),
   state: seriesState,
   round: z.int().nullable(),
-  cupOn: z.boolean(),
+  tournamentOn: z.boolean(),
   place: z.int(),
   points: z.number(),
   scored: z.boolean(),
@@ -43,7 +43,7 @@ export const profileLeague = z.object({
   losses: z.int(),
   best: z.int().nullable(),
   finale: finaleRun.nullable(),
-  cup: z.object({ kind: cupKind, left: z.int().nullable(), group: z.int(), champion: z.boolean() }).nullable(),
+  tournament: z.object({ kind: tournamentKind, left: z.int().nullable(), group: z.int(), champion: z.boolean() }).nullable(),
 });
 
 export const profilePage = z.object({

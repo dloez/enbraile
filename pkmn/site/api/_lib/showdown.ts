@@ -12,7 +12,7 @@ import { putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
 import { readyFormatName, readyGame, type ReadyGame, readyRoom, type ReadySix, recordGame } from "./match.js";
-import { cup, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
+import { tournament, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
 import { mainRunning, seesSeries, type SeriesRow, seriesColumns, type Viewer, viewer } from "./series-data.js";
 import { showdownFormats } from "./showdown-formats.js";
 import { teamPageOf } from "./teams.js";
@@ -164,8 +164,8 @@ async function teamFormats(who: Reader): Promise<Map<string, string>> {
     .from(team)
     .leftJoin(leagueMatch, eq(leagueMatch.id, team.matchId))
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .leftJoin(cup, or(eq(cup.id, team.cupId), eq(cup.id, leagueMatch.cupId)))
-    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .leftJoin(tournament, or(eq(tournament.id, team.tournamentId), eq(tournament.id, leagueMatch.tournamentId)))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, tournament.seriesId)))
     .where(eq(team.ownerId, who.id));
   return new Map(rows.map((row) => [row.id, closedFormatId(row)]));
 }
@@ -292,8 +292,8 @@ async function playable(): Promise<Playable[]> {
     .select({ match: leagueMatch, row: seriesColumns })
     .from(leagueMatch)
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
-    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .leftJoin(tournament, eq(tournament.id, leagueMatch.tournamentId))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, tournament.seriesId)))
     .where(and(isNull(leagueMatch.gamesA), ne(series.state, "draft")));
   const games: Playable[] = [];
   for (const { match, row } of rows) {
@@ -452,8 +452,8 @@ async function seriesOfMatch(matchId: string): Promise<SeriesRow | undefined> {
     .select({ row: seriesColumns })
     .from(leagueMatch)
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-    .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
-    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, cup.seriesId)))
+    .leftJoin(tournament, eq(tournament.id, leagueMatch.tournamentId))
+    .innerJoin(series, or(eq(series.id, leagueRound.seriesId), eq(series.id, tournament.seriesId)))
     .where(eq(leagueMatch.id, matchId));
   return found?.row;
 }

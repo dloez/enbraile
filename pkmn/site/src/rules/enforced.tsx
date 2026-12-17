@@ -509,7 +509,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         <Points items={[t.saving.save, t.saving.sent, t.saving.closed, t.saving.notPosted, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
       </Card>
       <Card id="rounds" examples={<Example>{t.rounds.example}</Example>}>
-        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once, ...(settings.learnableMoves !== "cap" ? [t.rounds.anyMoves] : [levelCaps[3] != null && t.rounds.moves(4, figure(levelCaps[3])), t.rounds.cupMoves]), t.rounds.calc, t.rounds.before]} />
+        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once, ...(settings.learnableMoves !== "cap" ? [t.rounds.anyMoves] : [levelCaps[3] != null && t.rounds.moves(4, figure(levelCaps[3])), t.rounds.tournamentMoves]), t.rounds.calc, t.rounds.before]} />
         <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.rounds.rest}</h4>
         <Described rows={t.rounds.prepare} />
         <Points items={[t.rounds.spent]} />
@@ -520,10 +520,10 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         <Points items={[t.credits.quiet, settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.postgame, t.credits.between, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
       </Card>
       <Card
-        id="cup"
-        examples={settings.cupBrought < settings.cupTeam && <Example>{t.cup.example(settings.cupTeam, settings.cupBrought)}</Example>}
+        id="tournament"
+        examples={settings.tournamentBrought < settings.tournamentTeam && <Example>{t.tournament.example(settings.tournamentTeam, settings.tournamentBrought)}</Example>}
       >
-        <Points items={[t.cup.team(settings.cupTeam), settings.cupBrought < settings.cupTeam ? t.cup.brought(settings.cupBrought, settings.cupTeam) : t.cup.all, t.cup.noBans]} />
+        <Points items={[t.tournament.team(settings.tournamentTeam), settings.tournamentBrought < settings.tournamentTeam ? t.tournament.brought(settings.tournamentBrought, settings.tournamentTeam) : t.tournament.all, t.tournament.noBans]} />
       </Card>
       <Card
         id="points"
@@ -559,9 +559,9 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
             rows={[
               [t.points.match, settings.matchWin, "+"],
               [t.points.game, settings.gameWin, "+"],
-              [t.points.champion, settings.cupChampion, "+"],
-              [t.points.finalist, settings.cupFinalist, "+"],
-              [t.points.semi, settings.cupSemifinal, "+"],
+              [t.points.champion, settings.tournamentChampion, "+"],
+              [t.points.finalist, settings.tournamentFinalist, "+"],
+              [t.points.semi, settings.tournamentSemifinal, "+"],
             ]}
           />
         </div>

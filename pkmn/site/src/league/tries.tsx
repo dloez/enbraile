@@ -123,7 +123,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
       {fame.length > 0 && (
         <section aria-labelledby="fame-title" className="flex flex-col gap-3 sm:gap-4">
           <h3 id="fame-title" className="m-0 flex items-center gap-2.5 font-heading text-3xl font-normal text-yellow sm:text-4xl">
-            <PixelIcon name="cup" className="size-6 animate-track-bob drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none sm:size-7" />
+            <PixelIcon name="trophy" className="size-6 animate-track-bob drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none sm:size-7" />
             {t.fame}
           </h3>
           <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[30rem]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -208,7 +208,7 @@ export function Tries({ league, me, nameOf, onChange }: { league: LeaguePage; me
                           )}
                           style={cleared ? { background: ROOM_FILL[at] } : undefined}
                         >
-                          {cleared ? at === LEAGUE_COMBATS - 1 ? <PixelIcon name="cup" className="size-5 sm:size-6" /> : <Check /> : fell ? "✕" : ""}
+                          {cleared ? at === LEAGUE_COMBATS - 1 ? <PixelIcon name="trophy" className="size-5 sm:size-6" /> : <Check /> : fell ? "✕" : ""}
                         </span>
                       );
                     })}

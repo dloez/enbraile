@@ -1,11 +1,11 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
-import { CUP_PC_KIND, type CupPcData } from "../../shared/feed.js";
+import { TOURNAMENT_PC_KIND, type TournamentPcData } from "../../shared/feed.js";
 import { EXPORT_REFUSALS, type ExportReport, readExport, type Sheet, type Snapshot } from "../../shared/snapshot.js";
 import { db, type Tx, write } from "./db.js";
 import { ExportError, itemFromShowdown, type TmRolls, type World } from "./export/export.js";
 import { exportZipSlot } from "./export/save-zip.js";
 import { deleteObject, putObject, readObject } from "./files.js";
-import { cupStarted, giveCupTeams } from "./cup.js";
+import { tournamentStarted, giveTournamentTeams } from "./tournament.js";
 import { giveRoundTeams } from "./rounds.js";
 import { enter } from "./save-gate.js";
 import { milestone, save, seriesEvent, snapshot } from "./schema.js";
@@ -151,7 +151,7 @@ function keep({ seriesId, userId }: { seriesId: string; userId: string }, milest
 function giveTeams(seriesId: string) {
   write((tx) => {
     giveRoundTeams(tx, seriesId);
-    giveCupTeams(tx, seriesId);
+    giveTournamentTeams(tx, seriesId);
   });
 }
 
@@ -251,13 +251,13 @@ const setByHand = ({ faintedSet, faintedSetBy, faintedSetAt, livesSet, livesSetB
   livesSetAt,
 });
 
-export async function submitCupPc(raw: GameSave, milestoneId: string): Promise<string | null> {
+export async function submitTournamentPc(raw: GameSave, milestoneId: string): Promise<string | null> {
   const { saveId, kept } = await storedSave(raw);
   type Done = { milestone: string; existing: ReturnType<typeof heldAt> };
   let done: Done | null = null;
   try {
     done = write((tx): Done | null => {
-      if (cupStarted(tx, raw.seriesId)) return null;
+      if (tournamentStarted(tx, raw.seriesId)) return null;
       const existing = heldAt(tx, saveId, milestoneId);
       const resting = existing ? teamsOn(tx, existing.id) : [];
       if (existing) tx.delete(snapshot).where(eq(snapshot.id, existing.id)).run();
@@ -265,9 +265,9 @@ export async function submitCupPc(raw: GameSave, milestoneId: string): Promise<s
       tx.insert(snapshot).values({ ...(existing ? setByHand(existing) : {}), id, saveId, milestoneId, ...valuesOf(kept) }).run();
       if (existing) moveTeams(tx, resting, existing, { id, data: kept.data });
       giveRoundTeams(tx, raw.seriesId);
-      giveCupTeams(tx, raw.seriesId);
+      giveTournamentTeams(tx, raw.seriesId);
       tx.insert(seriesEvent)
-        .values({ id: `${raw.seriesId}.${raw.userId}.${CUP_PC_KIND}-${id}`, seriesId: raw.seriesId, userId: raw.userId, kind: CUP_PC_KIND, at: raw.takenAt, data: { living: raw.data.pokemon.length } satisfies CupPcData })
+        .values({ id: `${raw.seriesId}.${raw.userId}.${TOURNAMENT_PC_KIND}-${id}`, seriesId: raw.seriesId, userId: raw.userId, kind: TOURNAMENT_PC_KIND, at: raw.takenAt, data: { living: raw.data.pokemon.length } satisfies TournamentPcData })
         .run();
       const name = tx.select({ name: milestone.name }).from(milestone).where(eq(milestone.id, milestoneId)).get();
       return { milestone: name!.name, existing };

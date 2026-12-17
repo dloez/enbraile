@@ -1,6 +1,6 @@
 import { and, asc, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { cupReach } from "../../shared/league.js";
+import { tournamentReach } from "../../shared/league.js";
 import { careerOf, type LatestRecord, type ProfileLeague, type ProfilePage } from "../../shared/profile.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { db } from "./db.js";
@@ -126,14 +126,14 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
   return pages.flatMap((page, at) => {
     const row = held[at]!;
     const standing = page.standings.find((one) => one.player === player);
-    if (!standing || (page.rounds.length === 0 && page.standings.every((one) => one.best === null && one.finale === null) && !page.cup)) return [];
+    if (!standing || (page.rounds.length === 0 && page.standings.every((one) => one.best === null && one.finale === null) && !page.tournament)) return [];
     return [
       {
         number: row.number,
         name: row.name,
         state: row.state,
         round: page.current,
-        cupOn: page.cup !== null,
+        tournamentOn: page.tournament !== null,
         place: standing.place,
         points: standing.points,
         scored: page.scored,
@@ -141,7 +141,7 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
         losses: standing.losses,
         best: standing.best,
         finale: standing.finale,
-        cup: page.cup && cupReach(page.cup, player),
+        tournament: page.tournament && tournamentReach(page.tournament, player),
       },
     ];
   });

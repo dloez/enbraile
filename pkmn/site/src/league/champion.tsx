@@ -55,7 +55,7 @@ export function Champion({ name }: { name: string }) {
       <span className="relative mt-4 flex flex-col items-center">
         <span className={cn("rounded-lg border-3 border-ink bg-ink px-4 pb-1 font-heading text-5xl leading-none text-white", "decoration-3 underline-offset-4 group-hover:underline")}>{name}</span>
         <span className="-mt-1.5 flex items-center gap-2 rounded-md border-3 border-ink bg-yellow px-2.5 font-heading text-2xl leading-7 text-ink">
-          <PixelIcon name="cup" className="size-4.5" />
+          <PixelIcon name="trophy" className="size-4.5" />
           {t.champion}
         </span>
       </span>

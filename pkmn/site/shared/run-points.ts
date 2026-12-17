@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { CUP_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
+import { TOURNAMENT_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
 import { gameMarkOf } from "./older-save.js";
 import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
 import { trainerExpired, trainerKey } from "./trainer-stretches.js";
@@ -8,7 +8,7 @@ export const STRETCHES = GYMS + 1;
 
 export const LEAGUE_TRAINERS = ["ALTOMANDOF1", "ALTOMANDOF2", "ALTOMANDOF3", "ALTOMANDOF4", "MALVOFINAL", "ALCAFINAL1", "ALCAFINAL2", "ALCAFINAL3"] as const;
 
-export const RUN_EVENT_KINDS = ["death", "blackout", "gym", "trainer", "arma", "league", "credits", CUP_PC_KIND] as const;
+export const RUN_EVENT_KINDS = ["death", "blackout", "gym", "trainer", "arma", "league", "credits", TOURNAMENT_PC_KIND] as const;
 
 const LEADER = /^LIDER\d+R?$/;
 
@@ -66,7 +66,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
   };
 
   for (const { event, uncounted } of ordered) {
-    if (event.kind === "credits" || event.kind === CUP_PC_KIND) break;
+    if (event.kind === "credits" || event.kind === TOURNAMENT_PC_KIND) break;
     switch (event.kind) {
       case "death": {
         if (uncounted) break;

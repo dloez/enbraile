@@ -54,13 +54,13 @@ export const DEFAULT_SHOWDOWN: SeriesShowdown = {
 
 export type ShowdownMode = "open" | "closed";
 
-export const SHOWDOWN_GAME_KINDS = ["closed", "open", "cup", "cupOpen"] as const;
+export const SHOWDOWN_GAME_KINDS = ["closed", "open", "tournament", "tournamentOpen"] as const;
 
 export type ShowdownGameKind = (typeof SHOWDOWN_GAME_KINDS)[number];
 
 export type ShowdownKind = ShowdownGameKind | "friendly";
 
-export const cupKindOf = (mode: ShowdownMode): ShowdownGameKind => (mode === "open" ? "cupOpen" : "cup");
+export const tournamentKindOf = (mode: ShowdownMode): ShowdownGameKind => (mode === "open" ? "tournamentOpen" : "tournament");
 
 export const SHOWDOWN_SECTION = "Enbraile";
 
@@ -68,7 +68,7 @@ export const SHOWDOWN_OPEN_RULE = "Force Open Team Sheets";
 
 export const SHOWDOWN_FRIENDLY_MOST = 8;
 
-const KIND_NAMES: Readonly<Record<ShowdownKind, string>> = { closed: "Liga", open: "Liga abierta", cup: "Copa", cupOpen: "Copa abierta", friendly: "Amistoso" };
+const KIND_NAMES: Readonly<Record<ShowdownKind, string>> = { closed: "Liga", open: "Liga abierta", tournament: "Torneo", tournamentOpen: "Torneo abierto", friendly: "Amistoso" };
 
 export const gimmickApplies = (gimmick: ShowdownGimmick, gen: ShowdownGen) => GIMMICK_GENS[gimmick].includes(gen);
 
@@ -91,7 +91,7 @@ export function leagueRules(showdown: SeriesShowdown): string[] {
   return [showdownBase(showdown), ...showdownClauses(showdown), ...(showdown.brought === null ? [] : [pickedRule(showdown.brought)])];
 }
 
-export function cupShowdown(showdown: SeriesShowdown, brought: number): SeriesShowdown {
+export function tournamentShowdown(showdown: SeriesShowdown, brought: number): SeriesShowdown {
   return { ...showdown, brought: Math.max(leastBrought(showdown.gameType), Math.min(brought, SHOWDOWN_TEAM)) };
 }
 
@@ -101,7 +101,7 @@ export function showdownFormatName(seriesNumber: number, showdown: SeriesShowdow
 
 export type ShowdownFormatEntry = { name: string; section: string; mod: string; gameType: ShowdownGameType; ruleset: string[]; megaBanned: boolean };
 
-export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, cupBrought: number | null): ShowdownFormatEntry[] {
+export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, tournamentBrought: number | null): ShowdownFormatEntry[] {
   const closed = leagueRules(showdown);
   const open = [...closed, SHOWDOWN_OPEN_RULE];
   const friendly = [...open.filter((rule) => !rule.startsWith("Picked Team Size")), `!! Max Team Size = ${SHOWDOWN_FRIENDLY_MOST}`, pickedRule(showdown.brought ?? SHOWDOWN_TEAM)];
@@ -113,8 +113,8 @@ export function seriesFormats(seriesNumber: number, showdown: SeriesShowdown, cu
     ruleset,
     megaBanned: megaBanned(showdown),
   });
-  const cup = cupBrought === null ? null : leagueRules(cupShowdown(showdown, cupBrought));
-  return [entry("closed", closed), entry("open", open), ...(cup ? [entry("cup", cup), entry("cupOpen", [...cup, SHOWDOWN_OPEN_RULE])] : []), entry("friendly", friendly)];
+  const tournament = tournamentBrought === null ? null : leagueRules(tournamentShowdown(showdown, tournamentBrought));
+  return [entry("closed", closed), entry("open", open), ...(tournament ? [entry("tournament", tournament), entry("tournamentOpen", [...tournament, SHOWDOWN_OPEN_RULE])] : []), entry("friendly", friendly)];
 }
 
 export function broughtOf(showdown: SeriesShowdown, six: number): number {
@@ -141,7 +141,7 @@ export function showdownBattleRoom(matchId: string, game: number, seriesNumber: 
   return `battle-${toID(showdownFormatName(seriesNumber, showdown, kind))}-${toID(matchId)}g${game}`;
 }
 
-export const SITE_ROOM = /^battle-gen[0-9]serie([0-9]+)(?:liga|copa)(?:abierta)?(?:doubles)?-([a-z0-9]+)g([0-9]+)$/;
+export const SITE_ROOM = /^battle-gen[0-9]serie([0-9]+)(?:liga(?:abierta)?|torneo(?:abierto)?)(?:doubles)?-([a-z0-9]+)g([0-9]+)$/;
 
 export const SHOWDOWN_SETTINGS = {
   modchat: /^(off|autoconfirmed|trusted|[+%@*#~])$/,

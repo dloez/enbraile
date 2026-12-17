@@ -38,15 +38,15 @@ import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
-import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
+import { tournament, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
 import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
-import { cupMilestone } from "./milestones.js";
+import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { chargeTeam, shortfallOf } from "./team-changes.js";
-import { startCupGames, startWhenReady } from "./showdown-ready.js";
+import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -68,13 +68,13 @@ const t = says({
     fewSetas: "You don't have enough Mini Setas left in the game for this team's abilities",
     noMint: "You don't have a mint left in the game for one of this team's natures",
     leagueSet: "A league team's sources, size and visibility are set by its match",
-    settingsSet: "A round or cup team's sources, size, visibility, moves and filters are set by its series",
+    settingsSet: "A league or tournament team's sources, size, visibility, moves and filters are set by its series",
     leagueKept: "A league team stays with its match",
     ownerLocks: "Only the team's owner locks it in",
     notLeague: "Only a league team is locked in",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots before locking in` : `Fill ${need} slots before locking in`),
-    tooStrong: (most: number, from: number, upTo: number) => `A round or cup team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
-    banned: (names: string, upTo: number) => `No Pokémon above ${upTo} base stat total plays in a round or cup team: ${names}`,
+    tooStrong: (most: number, from: number, upTo: number) => `A league or tournament team holds at most ${most} Pokémon of ${from} to ${upTo} base stat total`,
+    banned: (names: string, upTo: number) => `No Pokémon above ${upTo} base stat total plays in a league or tournament team: ${names}`,
     ownerClones: "Only the team's owner or an admin clones it",
     drafting: "A game of this team's match without a result has bans or picks in",
     adminFixes: "An admin changes only the members of a locked league team, keeping its size",
@@ -99,13 +99,13 @@ const t = says({
     fewSetas: "No te quedan Mini Setas suficientes en el juego para las habilidades de este equipo",
     noMint: "No te queda en el juego una menta para alguna de las naturalezas de este equipo",
     leagueSet: "Las fuentes, el tamaño y la visibilidad de un equipo de liga los fija su enfrentamiento",
-    settingsSet: "Las fuentes, el tamaño, la visibilidad, los movimientos y los filtros de un equipo de ronda o de copa los fija su serie",
+    settingsSet: "Las fuentes, el tamaño, la visibilidad, los movimientos y los filtros de un equipo de liga o de torneo los fija su serie",
     leagueKept: "Un equipo de liga se queda con su enfrentamiento",
     ownerLocks: "Solo el dueño del equipo puede bloquearlo",
     notLeague: "Solo se bloquea un equipo de liga",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos antes de bloquearlo` : `Llena ${need} huecos antes de bloquearlo`),
-    tooStrong: (most: number, from: number, upTo: number) => `Un equipo de ronda o de copa lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
-    banned: (names: string, upTo: number) => `Ningún Pokémon con más de ${upTo} de estadísticas base juega en un equipo de ronda o de copa: ${names}`,
+    tooStrong: (most: number, from: number, upTo: number) => `Un equipo de liga o de torneo lleva como mucho ${most} Pokémon con un total de estadísticas base de ${from} a ${upTo}`,
+    banned: (names: string, upTo: number) => `Ningún Pokémon con más de ${upTo} de estadísticas base juega en un equipo de liga o de torneo: ${names}`,
     ownerClones: "Solo el dueño del equipo o un administrador lo clona",
     drafting: "Una partida sin resultado del combate de este equipo ya tiene vetos o elecciones",
     adminFixes: "Un administrador solo cambia los miembros de un equipo de liga bloqueado, sin cambiar su tamaño",
@@ -116,7 +116,7 @@ const t = says({
 
 export const teams = new Hono();
 
-export type NewTeam = { id: string; ownerId: string; name: string; anyPokemon: boolean; slots: TeamSlots; pool: TeamPool; freePool?: FreePool; sources: readonly string[]; matchId?: string; cupId?: string; locked?: { at: Date; by: string | null }; private?: boolean };
+export type NewTeam = { id: string; ownerId: string; name: string; anyPokemon: boolean; slots: TeamSlots; pool: TeamPool; freePool?: FreePool; sources: readonly string[]; matchId?: string; tournamentId?: string; locked?: { at: Date; by: string | null }; private?: boolean };
 
 export function insertTeam(tx: Tx, made: NewTeam): void {
   tx.insert(team)
@@ -131,7 +131,7 @@ export function insertTeam(tx: Tx, made: NewTeam): void {
       ...(made.freePool ? { freePool: made.freePool } : {}),
       ...(made.private !== undefined ? { private: made.private } : {}),
       matchId: made.matchId ?? null,
-      cupId: made.cupId ?? null,
+      tournamentId: made.tournamentId ?? null,
       lockedAt: made.locked?.at ?? null,
       lockedBy: made.locked?.by ?? null,
     })
@@ -174,26 +174,26 @@ function sourceOf(row: SourceRow): TeamSourceRow {
 
 async function owned(id: string, ownerId: string) {
   const [row] = await db
-    .select({ matchId: team.matchId, cupId: team.cupId, lockedAt: team.lockedAt, slots: team.slots })
+    .select({ matchId: team.matchId, tournamentId: team.tournamentId, lockedAt: team.lockedAt, slots: team.slots })
     .from(team)
     .where(and(eq(team.id, id), eq(team.ownerId, ownerId)));
-  return row && { ...row, league: row.matchId !== null || row.cupId !== null };
+  return row && { ...row, league: row.matchId !== null || row.tournamentId !== null };
 }
 
-export function cupMatchesOf(tx: Reader, cupId: string, owner: string): string[] {
+export function tournamentMatchesOf(tx: Reader, tournamentId: string, owner: string): string[] {
   const rows = tx
     .select({ id: leagueMatch.id })
     .from(leagueMatch)
-    .where(and(eq(leagueMatch.cupId, cupId), or(eq(leagueMatch.playerA, owner), eq(leagueMatch.playerB, owner))))
+    .where(and(eq(leagueMatch.tournamentId, tournamentId), or(eq(leagueMatch.playerA, owner), eq(leagueMatch.playerB, owner))))
     .all();
   return rows.map((one) => one.id);
 }
 
 function homeMatches(tx: Tx, id: string): { league: boolean; matches: string[] } | null {
-  const home = tx.select({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId }).from(team).where(eq(team.id, id)).get();
+  const home = tx.select({ matchId: team.matchId, tournamentId: team.tournamentId, ownerId: team.ownerId }).from(team).where(eq(team.id, id)).get();
   if (!home) return null;
-  const ids = home.matchId ? [home.matchId] : home.cupId ? cupMatchesOf(tx, home.cupId, home.ownerId) : [];
-  return { league: home.matchId !== null || home.cupId !== null, matches: ids };
+  const ids = home.matchId ? [home.matchId] : home.tournamentId ? tournamentMatchesOf(tx, home.tournamentId, home.ownerId) : [];
+  return { league: home.matchId !== null || home.tournamentId !== null, matches: ids };
 }
 
 function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
@@ -218,9 +218,9 @@ export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
   return held && { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam };
 }
 
-async function teamSettings(home: { matchId: string | null; cupId: string | null }): Promise<HeldSettings | null> {
-  const [row] = home.cupId
-    ? await db.select({ seriesId: cup.seriesId }).from(cup).where(eq(cup.id, home.cupId))
+async function teamSettings(home: { matchId: string | null; tournamentId: string | null }): Promise<HeldSettings | null> {
+  const [row] = home.tournamentId
+    ? await db.select({ seriesId: tournament.seriesId }).from(tournament).where(eq(tournament.id, home.tournamentId))
     : await db
         .select({ seriesId: leagueRound.seriesId })
         .from(leagueMatch)
@@ -299,13 +299,13 @@ export function underWay(tx: Reader, matchId: string): boolean {
 
 export function standsOn(tx: Reader, snapshotId: string, deleting: boolean): "underWay" | "played" | null {
   const homes = tx
-    .selectDistinct({ matchId: team.matchId, cupId: team.cupId, ownerId: team.ownerId })
+    .selectDistinct({ matchId: team.matchId, tournamentId: team.tournamentId, ownerId: team.ownerId })
     .from(teamSource)
     .innerJoin(team, eq(team.id, teamSource.teamId))
     .where(and(eq(teamSource.snapshotId, snapshotId), leagueTeam()))
     .all();
-  const cupHomes = homes.map((row) => (row.cupId ? cupMatchesOf(tx, row.cupId, row.ownerId) : []));
-  const matchIds = [...new Set([...homes.flatMap((row) => (row.matchId ? [row.matchId] : [])), ...cupHomes.flat()])].sort();
+  const tournamentHomes = homes.map((row) => (row.tournamentId ? tournamentMatchesOf(tx, row.tournamentId, row.ownerId) : []));
+  const matchIds = [...new Set([...homes.flatMap((row) => (row.matchId ? [row.matchId] : [])), ...tournamentHomes.flat()])].sort();
   if (matchIds.length === 0) return null;
   const matches = tx
     .select({ id: leagueMatch.id, gamesA: leagueMatch.gamesA })
@@ -353,11 +353,11 @@ export function freed(slots: TeamSlots, snapshotId: string, pokemon: readonly Sn
 
 export type Sheeted = { id: string; data: Pick<Snapshot, "pokemon" | "items" | "tms"> };
 
-type RestingTeam = Pick<typeof team.$inferSelect, "id" | "cupId" | "lockedAt" | "slots" | "dropped"> & { position: number };
+type RestingTeam = Pick<typeof team.$inferSelect, "id" | "tournamentId" | "lockedAt" | "slots" | "dropped"> & { position: number };
 
 export function teamsOn(tx: Reader, snapshotId: string): (RestingTeam & { matchId: string | null })[] {
   return tx
-    .select({ id: team.id, matchId: team.matchId, cupId: team.cupId, lockedAt: team.lockedAt, slots: team.slots, dropped: team.dropped, position: teamSource.position })
+    .select({ id: team.id, matchId: team.matchId, tournamentId: team.tournamentId, lockedAt: team.lockedAt, slots: team.slots, dropped: team.dropped, position: teamSource.position })
     .from(teamSource)
     .innerJoin(team, eq(team.id, teamSource.teamId))
     .where(eq(teamSource.snapshotId, snapshotId))
@@ -399,7 +399,7 @@ export function movedOnto(slots: TeamSlots, from: Sheeted, to: Sheeted): { slots
 export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted, to: Sheeted): void {
   for (const one of resting) {
     const { slots, dropped } = movedOnto(one.slots, from, to);
-    const reopened = one.cupId !== null && one.lockedAt !== null && dropped.length > 0;
+    const reopened = one.tournamentId !== null && one.lockedAt !== null && dropped.length > 0;
     tx.update(team)
       .set({ slots, dropped: [...one.dropped, ...dropped], ...(reopened ? { lockedAt: null, lockedBy: null } : {}) })
       .where(eq(team.id, one.id))
@@ -412,7 +412,7 @@ export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted
 export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): void {
   const sheet = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, snapshotId)).get();
   if (!sheet) return;
-  const cupAt = cupMilestone(tx, seriesId);
+  const tournamentAt = tournamentMilestone(tx, seriesId);
   const resting = tx
     .select({ matchId: leagueMatch.id, round: leagueRound.milestoneId })
     .from(teamSource)
@@ -421,9 +421,9 @@ export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: 
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .where(and(eq(teamSource.snapshotId, snapshotId), isNull(leagueMatch.gamesA)))
     .all();
-  const matchIds = [...new Set(resting.filter((row) => movedTo === null || (row.round ?? cupAt?.id) !== movedTo).map((row) => row.matchId))].sort();
-  const restingCup =
-    movedTo !== null && movedTo === cupAt?.id
+  const matchIds = [...new Set(resting.filter((row) => movedTo === null || (row.round ?? tournamentAt?.id) !== movedTo).map((row) => row.matchId))].sort();
+  const restingTournament =
+    movedTo !== null && movedTo === tournamentAt?.id
       ? []
       : tx
           .select({ id: team.id })
@@ -432,12 +432,12 @@ export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: 
           .where(
             and(
               eq(teamSource.snapshotId, snapshotId),
-              isNotNull(team.cupId),
-              sql`not exists (select 1 from ${leagueMatch} where ${leagueMatch.cupId} = ${team.cupId} and ${leagueMatch.gamesA} is not null and (${leagueMatch.playerA} = ${team.ownerId} or ${leagueMatch.playerB} = ${team.ownerId}))`,
+              isNotNull(team.tournamentId),
+              sql`not exists (select 1 from ${leagueMatch} where ${leagueMatch.tournamentId} = ${team.tournamentId} and ${leagueMatch.gamesA} is not null and (${leagueMatch.playerA} = ${team.ownerId} or ${leagueMatch.playerB} = ${team.ownerId}))`,
             ),
           )
           .all();
-  const homes = [...matchIds.map((matchId) => eq(team.matchId, matchId)), ...(restingCup.length ? [inArray(team.id, restingCup.map((one) => one.id))] : [])];
+  const homes = [...matchIds.map((matchId) => eq(team.matchId, matchId)), ...(restingTournament.length ? [inArray(team.id, restingTournament.map((one) => one.id))] : [])];
   for (const home of homes) {
     const held = tx
       .select({ id: team.id, ownerId: team.ownerId, name: team.name, slots: team.slots, pool: team.pool, freePool: team.freePool })
@@ -565,15 +565,15 @@ async function tryTeams(ids: readonly string[]): Promise<Map<string, TeamLeague>
   return new Map(rows.map((row) => [row.teamId ?? "", { kind: "try", series: row.seriesNumber, number: row.number, at: row.loggedAt.toISOString() }]));
 }
 
-async function cupTeams(ids: readonly string[]): Promise<Map<string, TeamLeague>> {
+async function tournamentTeams(ids: readonly string[]): Promise<Map<string, TeamLeague>> {
   if (ids.length === 0) return new Map();
   const rows = await db
     .select({ id: team.id, series: series.number })
     .from(team)
-    .innerJoin(cup, eq(cup.id, team.cupId))
-    .innerJoin(series, eq(series.id, cup.seriesId))
+    .innerJoin(tournament, eq(tournament.id, team.tournamentId))
+    .innerJoin(series, eq(series.id, tournament.seriesId))
     .where(inArray(team.id, [...ids]));
-  return new Map(rows.map((row) => [row.id, { kind: "cup", series: row.series }]));
+  return new Map(rows.map((row) => [row.id, { kind: "tournament", series: row.series }]));
 }
 
 const roundNumber = sql<number>`(select count(*) from ${milestone} as round_mark where round_mark.series_id = ${milestone.seriesId} and round_mark.mark = 'round' and round_mark.position <= ${milestone.position})`.mapWith(Number);
@@ -611,8 +611,8 @@ async function namesOf(players: readonly string[]): Promise<Map<string, string>>
 }
 
 async function leaguesOf(ids: readonly string[], reader: Viewer): Promise<Map<string, TeamLeague>> {
-  const [tries, cups, rounds] = await Promise.all([tryTeams(ids), cupTeams(ids), roundTeams(ids, reader)]);
-  return new Map([...tries, ...cups, ...rounds]);
+  const [tries, tournaments, rounds] = await Promise.all([tryTeams(ids), tournamentTeams(ids), roundTeams(ids, reader)]);
+  return new Map([...tries, ...tournaments, ...rounds]);
 }
 
 teams.get("/", async (c) => {
@@ -786,7 +786,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     league,
     lockedAt: row.lockedAt?.toISOString() ?? null,
     canEdit: mine && !locked,
-    canLock: mine && !locked && (league?.kind === "cup" || league?.kind === "round"),
+    canLock: mine && !locked && (league?.kind === "tournament" || league?.kind === "round"),
     gameSpends: league !== null && sources.some((s) => s.ingestion === "automatic" && s.seriesState !== "finished" && s.playerId === row.ownerId),
     canUnlock: !!reader.admin && locked,
     canClone: locked && (mine || !!reader.admin),
@@ -810,7 +810,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
-        levelCap: league?.kind === "cup" ? null : capOf(s.seriesId, roundGym === null ? { badges: s.data.trainer.badges } : { gym: roundGym }),
+        levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, roundGym === null ? { badges: s.data.trainer.badges } : { gym: roundGym }),
       };
     }),
     homeSeries,
@@ -974,7 +974,7 @@ teams.post("/:id/lock", async (c) => {
   const strong = strongLimitOf(await teamSettings(held));
   const banned = strong ? await bannedIn(held.slots, strong) : [];
   if (strong && banned.length > 0) return c.json({ error: t(c).banned(banned.join(", "), strong.upTo) }, 400);
-  const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId && !strong ? null : await livingOn(id), strong);
+  const need = lockNeeds(held.tournamentId ? "tournament" : "round", held.slots.length, held.tournamentId && !strong ? null : await livingOn(id), strong);
   if (held.slots.filter((member) => member !== null).length < need) return c.json({ error: t(c).fillFirst(need, held.slots.length) }, 400);
   if (strong && (await strongIn(held.slots, strong)) > strong.most) return c.json({ error: t(c).tooStrong(strong.most, strong.from, strong.upTo) }, 400);
   const refused = write((tx) => {
@@ -992,7 +992,7 @@ teams.post("/:id/lock", async (c) => {
   });
   if (refused) return c.json({ error: t(c)[refused] }, refused === "locked" ? 409 : 400);
   if (held.matchId) await startWhenReady(held.matchId);
-  if (held.cupId) await startCupGames(held.cupId);
+  if (held.tournamentId) await startTournamentGames(held.tournamentId);
   return c.json({});
 });
 

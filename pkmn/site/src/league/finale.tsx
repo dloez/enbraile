@@ -94,7 +94,7 @@ export function FinaleView({ league, me, nameOf }: { league: LeaguePage; me: str
                             : "border-cell bg-ink/30 text-faint",
                       )}
                     >
-                      {cleared ? last ? <PixelIcon name="cup" className="size-5 sm:size-6" /> : <Check /> : fell ? "✕" : at + 1}
+                      {cleared ? last ? <PixelIcon name="trophy" className="size-5 sm:size-6" /> : <Check /> : fell ? "✕" : at + 1}
                     </span>
                   );
                 })}

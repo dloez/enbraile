@@ -101,13 +101,13 @@ const t = messages({
     cancel: "Cancel",
     locked: "Locked",
     lockedTo: (to: string) => `Locked · ${to}`,
-    cup: "Cup",
+    tournament: "Tournament",
     lockIn: "Lock in",
     lockName: (name: string) => `Lock in ${name}?`,
     lockNote: "Once locked, nothing in it can change; only an admin can unlock it.",
     gameSpends: "The game then takes the Mini Setas and mints this team uses from your Bag and changes those Pokémon for good, the next time it is open and connected.",
     fillFirst: (need: number, size: number) => (need === size ? `Fill all ${size} slots to lock it in` : `Fill ${need} slots to lock it in`),
-    round: (n: number) => `Round ${n}`,
+    round: (n: number) => `League round ${n}`,
     unlock: "Unlock",
     clone: "Clone",
     cloneTitle: "Copy it into a new team of yours to edit",
@@ -171,13 +171,13 @@ const t = messages({
     cancel: "Cancelar",
     locked: "Bloqueado",
     lockedTo: (to: string) => `Bloqueado · ${to}`,
-    cup: "Copa",
+    tournament: "Torneo",
     lockIn: "Bloquear",
     lockName: (name: string) => `¿Bloquear ${name}?`,
     lockNote: "Una vez bloqueado no se puede cambiar nada; solo un administrador puede desbloquearlo.",
     gameSpends: "El juego quitará de tu mochila las Mini Setas y las mentas que usa este equipo y cambiará esos Pokémon para siempre, la próxima vez que esté abierto y con conexión.",
     fillFirst: (need: number, size: number) => (need === size ? `Llena los ${size} huecos para bloquearlo` : `Llena ${need} huecos para bloquearlo`),
-    round: (n: number) => `Ronda ${n}`,
+    round: (n: number) => `Ronda de liga ${n}`,
     unlock: "Desbloquear",
     clone: "Clonar",
     cloneTitle: "Cópialo en un equipo nuevo tuyo para editarlo",
@@ -351,7 +351,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
       live = false;
     };
   }, [owned, setLoads]);
-  const fixed = page.league?.kind === "cup" || page.league?.kind === "round";
+  const fixed = page.league?.kind === "tournament" || page.league?.kind === "round";
   const size = slots.length;
   const pickMode = size > TEAM_SIZE && pick.scope === "six";
   const picked = pickedOf(slots, pick);
@@ -734,7 +734,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               name={name}
               filled={filledAt(slots).length}
               need={lockNeeds(
-                page.league?.kind === "round" ? "round" : "cup",
+                page.league?.kind === "round" ? "round" : "tournament",
                 size,
                 page.sources[0]?.snapshot.pokemon.map((mon) => ({ tags: speciesTags(mon.species), total: baseTotal(mon.species) })) ?? null,
                 page.strongLimit,
@@ -934,7 +934,7 @@ const LOCKED_BADGE = "flex min-h-8.5 items-center gap-2 rounded-lg border-3 bord
 const LOCKED_LINK = "outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function LockedBadge({ league }: { league: TeamLeague | null }) {
-  const label = league?.kind === "cup" ? t.lockedTo(t.cup) : league?.kind === "round" ? t.lockedTo(t.round(league.round)) : t.locked;
+  const label = league?.kind === "tournament" ? t.lockedTo(t.tournament) : league?.kind === "round" ? t.lockedTo(t.round(league.round)) : t.locked;
   const body = (
     <>
       <PixelIcon name="lock" className="size-3.5" />
@@ -948,9 +948,9 @@ function LockedBadge({ league }: { league: TeamLeague | null }) {
         {body}
       </Link>
     );
-  if (league?.kind === "cup")
+  if (league?.kind === "tournament")
     return (
-      <Link to="/series/$number/league" params={{ number: String(league.series) }} search={{ view: "cup" }} className={className}>
+      <Link to="/series/$number/league" params={{ number: String(league.series) }} search={{ view: "tournament" }} className={className}>
         {body}
       </Link>
     );

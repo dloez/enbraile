@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { actionOf, CUP_PC_KIND, seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
+import { actionOf, TOURNAMENT_PC_KIND, seriesEventOf, type SeriesEventOf, TRAINER_KIND } from "../../shared/feed.js";
 import type { ReleaseManifest } from "../../shared/games.js";
 import { epilogueOf, suggestMilestone } from "../../shared/save-upload.js";
 import type { MilestoneMark } from "../../shared/series.js";
@@ -37,7 +37,7 @@ import { settingsFileOf } from "../../shared/series-settings.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
-import { type GameSave, keepGameMilestone, submitCupPc } from "./ingest.js";
+import { type GameSave, keepGameMilestone, submitTournamentPc } from "./ingest.js";
 import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot, team } from "./schema.js";
 import { standing } from "./team-changes.js";
 import { lastReset } from "./restart.js";
@@ -265,7 +265,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
       tx
         .select({ id: seriesEvent.id })
         .from(seriesEvent)
-        .where(and(eq(seriesEvent.seriesId, key.seriesId), eq(seriesEvent.userId, key.userId), eq(seriesEvent.kind, CUP_PC_KIND)))
+        .where(and(eq(seriesEvent.seriesId, key.seriesId), eq(seriesEvent.userId, key.userId), eq(seriesEvent.kind, TOURNAMENT_PC_KIND)))
         .limit(1)
         .get() !== undefined;
     return { last: lastEvent, refused, settings: current, actions, outdated: null, finished: false, submitted } satisfies SyncAnswer;
@@ -362,7 +362,7 @@ sync.post("/:number/sync/submit", async (c) => {
     console.warn(`sync: series ${key.number} has no milestone after its league for the PC player ${key.userId} submitted`);
     return c.json(NOTHING_TAKEN);
   }
-  const milestone = await submitCupPc(await gameSaveOf(key, upload.data, at), target.id);
+  const milestone = await submitTournamentPc(await gameSaveOf(key, upload.data, at), target.id);
   if (milestone === null) return c.json({ ...NOTHING_TAKEN, closed: true } satisfies SyncSubmitAnswer);
   return c.json({ ...(await record(key, upload.data)), milestone, kept: true, closed: false } satisfies SyncSubmitAnswer);
 });

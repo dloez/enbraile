@@ -7,7 +7,7 @@ import { Placeholder } from "@/components/placeholder";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { SCENE_LOOK } from "@/components/scene";
 import { Champion } from "@/league/champion";
-import { cupNow } from "@/league/cup";
+import { tournamentNow } from "@/league/tournament";
 import { api } from "@/lib/api";
 import { pointsText } from "@/lib/records";
 import { cn } from "@/lib/utils";
@@ -17,24 +17,24 @@ import type { Scene } from "../../shared/series";
 
 const t = messages({
   en: {
-    standings: (open: number, all: number) => `Standings after ${open} of ${all} rounds`,
+    standings: (open: number, all: number) => `Standings after ${open} of ${all} league rounds`,
     finalStandings: "Final standings",
-    cupStandings: "Standings with the cup under way",
+    tournamentStandings: "Standings with the tournament under way",
     seriesWinner: "Winner of the series",
     points: (n: number) => `${pointsText(n)} pts`,
     you: "You",
     podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
-    round: (n: number, all: number) => `Round ${n} of ${all}`,
+    round: (n: number, all: number) => `League round ${n} of ${all}`,
     toPlay: (n: number) => `${n} to play`,
     allPlayed: "All played",
     vs: "VS",
-    cup: "Cup",
+    tournament: "Tournament",
     done: "Done",
     champion: "Champion",
     allRounds: "See the league",
     bracket: "Bracket",
-    noRounds: "No round has been opened yet",
-    first: (n: number, milestone: string) => `Round ${n} at ${milestone}`,
+    noRounds: "No league round has been opened yet",
+    first: (n: number, milestone: string) => `League round ${n} at ${milestone}`,
     league: "League",
     playing: "Playing",
     finalScore: "Final",
@@ -46,24 +46,24 @@ const t = messages({
     matchLabel: (a: string, b: string, score: string | null, live: boolean) => `${a} vs ${b}, ${score ?? "to play"}${live ? ", playing" : ""}`,
   },
   es: {
-    standings: (open: number, all: number) => `Clasificación tras ${open} de ${all} rondas`,
+    standings: (open: number, all: number) => `Clasificación tras ${open} de ${all} rondas de liga`,
     finalStandings: "Clasificación final",
-    cupStandings: "Clasificación con la copa en juego",
+    tournamentStandings: "Clasificación con el torneo en juego",
     seriesWinner: "Ganador de la serie",
     points: (n: number) => `${pointsText(n)} pts`,
     you: "Tú",
     podium: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
-    round: (n: number, all: number) => `Ronda ${n} de ${all}`,
+    round: (n: number, all: number) => `Ronda de liga ${n} de ${all}`,
     toPlay: (n: number) => `${n} por jugar`,
     allPlayed: "Todo jugado",
     vs: "VS",
-    cup: "Copa",
-    done: "Terminada",
+    tournament: "Torneo",
+    done: "Terminado",
     champion: "Campeón",
     allRounds: "Ver la liga",
     bracket: "Cuadro",
-    noRounds: "Aún no se ha abierto ninguna ronda",
-    first: (n: number, milestone: string) => `Ronda ${n} en ${milestone}`,
+    noRounds: "Aún no se ha abierto ninguna ronda de liga",
+    first: (n: number, milestone: string) => `Ronda de liga ${n} en ${milestone}`,
     league: "Liga",
     playing: "En juego",
     finalScore: "Jugado",
@@ -95,8 +95,8 @@ export function useLeague(number: number, rounds: boolean): { league: League | n
 }
 
 function standingsLabel(page: LeaguePage): string {
-  if (page.scored && page.cup && !page.cup.champion) return t.cupStandings;
-  return page.scored && page.cup ? t.finalStandings : t.standings(page.current ?? 0, page.roundMilestones.length);
+  if (page.scored && page.tournament && !page.tournament.champion) return t.tournamentStandings;
+  return page.scored && page.tournament ? t.finalStandings : t.standings(page.current ?? 0, page.roundMilestones.length);
 }
 
 const STEP = [
@@ -109,10 +109,10 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
   const { page, nameOf } = league;
   const look = SCENE_LOOK[scene];
   const link = "group absolute right-8 bottom-0 hidden w-100 rounded-t-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-  if (!page.scored && page.cup?.champion) {
-    const name = nameOf(page.cup.champion);
+  if (!page.scored && page.tournament?.champion) {
+    const name = nameOf(page.tournament.champion);
     return (
-      <Link to="/series/$number/league" params={{ number: String(number) }} search={{ view: "cup" }} aria-label={`${t.seriesWinner}: ${name}`} className={cn(link, "top-0 lg:block")}>
+      <Link to="/series/$number/league" params={{ number: String(number) }} search={{ view: "tournament" }} aria-label={`${t.seriesWinner}: ${name}`} className={cn(link, "top-0 lg:block")}>
         <Champion name={name} />
       </Link>
     );
@@ -128,7 +128,7 @@ export function ScenePodium({ number, league, scene, me }: { number: number; lea
         return (
           <li key={row.player} className={cn("flex min-w-0 flex-1 flex-col items-center", step.order)}>
             <span aria-hidden="true" className="flex w-full min-w-0 flex-col items-center gap-1 pb-1.5">
-              {row.won && <PixelIcon name="cup" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
+              {row.won && <PixelIcon name="trophy" className="mb-2 size-7 animate-track-bob text-yellow drop-shadow-[0_3px_0_var(--ink)] motion-reduce:animate-none" />}
               <PlayerBadge name={name} colour={playerColour(name)} size="lg" />
               <span className={cn("max-w-full truncate rounded-sm px-1.5 font-heading text-2xl leading-7", "decoration-2 underline-offset-4 group-hover:underline", look.chip)}>{name}</span>
               <span className={cn("flex items-center gap-1.5 rounded-sm px-1.5 font-heading text-lg leading-6 whitespace-nowrap", look.chip)}>
@@ -162,7 +162,7 @@ type Fighter = { name: string | null; won: boolean | null };
 
 export type Battle = { key: string; a: Fighter; b: Fighter; score: string | null; live: boolean; match: string | null; mine: boolean };
 
-export type Round = { cup: boolean; number: number; total: number; tag: string; sub: string; left: number; champion: string | null; note: string | null; battles: Battle[] };
+export type Round = { tournament: boolean; number: number; total: number; tag: string; sub: string; left: number; champion: string | null; note: string | null; battles: Battle[] };
 
 export function roundOf(league: League, me: string | null): Round | null {
   const { page, nameOf } = league;
@@ -170,9 +170,9 @@ export function roundOf(league: League, me: string | null): Round | null {
     { name: nameOf(a), won: winner === null ? null : winner === a },
     { name: nameOf(b), won: winner === null ? null : winner === b },
   ];
-  if (page.cup) {
-    const cup = page.cup;
-    const stage = cupNow(cup);
+  if (page.tournament) {
+    const tournament = page.tournament;
+    const stage = tournamentNow(tournament);
     const battles = stage.slots.flatMap((slot): Battle[] => {
       if (!slot.a || !slot.b) return [];
       const done = slot.gamesA !== null;
@@ -181,13 +181,13 @@ export function roundOf(league: League, me: string | null): Round | null {
       return [{ key: slot.key, a, b, score: done ? `${slot.gamesA}–${slot.gamesB}` : `${slot.wonA}–${slot.wonB}`, live: !done, match: slot.match, mine: slot.a === me || slot.b === me }];
     });
     return {
-      cup: true,
+      tournament: true,
       number: 0,
       total: page.roundMilestones.length,
-      tag: t.cup,
+      tag: t.tournament,
       sub: stage.stage,
       left: stage.slots.filter((slot) => slot.a && slot.b && slot.gamesA === null).length,
-      champion: cup.champion ? nameOf(cup.champion) : null,
+      champion: tournament.champion ? nameOf(tournament.champion) : null,
       note: null,
       battles,
     };
@@ -203,7 +203,7 @@ export function roundOf(league: League, me: string | null): Round | null {
   }
   const yours = round.hidden?.yours;
   return {
-    cup: false,
+    tournament: false,
     number: round.number,
     total: page.roundMilestones.length,
     tag: t.round(round.number, page.roundMilestones.length),
@@ -216,7 +216,7 @@ export function roundOf(league: League, me: string | null): Round | null {
 }
 
 export function status(round: Round): string {
-  return round.left ? t.toPlay(round.left) : round.cup ? t.done : t.allPlayed;
+  return round.left ? t.toPlay(round.left) : round.tournament ? t.done : t.allPlayed;
 }
 
 export function RoundSection({ number, league, me }: { number: number; league: League | null; me: string | null }) {
@@ -225,10 +225,10 @@ export function RoundSection({ number, league, me }: { number: number; league: L
     <section aria-labelledby="round-title" className="mt-4 flex flex-col gap-3 sm:mt-5.5 sm:gap-3.5">
       <div className="flex items-center gap-x-4">
         <h2 id="round-title" className="m-0 flex min-h-11 min-w-0 items-center gap-x-3 font-heading text-[2.125rem] font-normal whitespace-nowrap sm:text-4xl">
-          {round ? (round.cup ? `${t.cup} · ${round.sub}` : t.round(round.number, round.total)) : t.league}
+          {round ? (round.tournament ? `${t.tournament} · ${round.sub}` : t.round(round.number, round.total)) : t.league}
           {round && (
             <span className="flex items-baseline gap-2.5 self-center pt-1 text-xl max-sm:text-lg">
-              {!round.cup && <span className="text-muted-foreground">{round.sub}</span>}
+              {!round.tournament && <span className="text-muted-foreground">{round.sub}</span>}
               <span className={round.left ? "text-warning" : "text-green"}>{status(round)}</span>
             </span>
           )}
@@ -236,18 +236,18 @@ export function RoundSection({ number, league, me }: { number: number; league: L
         <Link
           to="/series/$number/league"
           params={{ number: String(number) }}
-          search={round?.cup ? { view: "cup" } : {}}
+          search={round?.tournament ? { view: "tournament" } : {}}
           className="-my-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end gap-1.5 font-heading text-[1.375rem] text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="max-sm:sr-only">{round?.cup ? t.bracket : t.allRounds}</span>
+          <span className="max-sm:sr-only">{round?.tournament ? t.bracket : t.allRounds}</span>
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
       {round ? (
         <ol className={cn(ROUND_ROW, "m-0 grid list-none auto-cols-[16.5rem] grid-flow-col gap-3 overflow-x-auto p-0 sm:auto-cols-[minmax(17rem,1fr)] sm:gap-3.5")}>
           {round.champion && (
-            <li className="flex flex-col items-center justify-center gap-1.5 rounded-[18px] border-3 border-cup-rim bg-cup-fill">
-              <PixelIcon name="cup" className="size-6 animate-track-bob text-yellow motion-reduce:animate-none" />
+            <li className="flex flex-col items-center justify-center gap-1.5 rounded-[18px] border-3 border-tournament-rim bg-tournament-fill">
+              <PixelIcon name="trophy" className="size-6 animate-track-bob text-yellow motion-reduce:animate-none" />
               <PlayerBadge name={round.champion} colour={playerColour(round.champion)} size="lg" />
               <span className="font-heading text-lg leading-none text-yellow">{t.champion}</span>
               <span className="font-heading text-2xl leading-none">{round.champion}</span>
@@ -255,7 +255,7 @@ export function RoundSection({ number, league, me }: { number: number; league: L
           )}
           {round.battles.map((battle) => (
             <li key={battle.key} className="min-w-0">
-              <BattleCard number={number} battle={battle} note={battle.match === null && !round.cup ? round.note : null} />
+              <BattleCard number={number} battle={battle} note={battle.match === null && !round.tournament ? round.note : null} />
             </li>
           ))}
         </ol>

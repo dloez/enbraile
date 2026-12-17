@@ -3,11 +3,11 @@ import { type DrawnRound, drawRound, drawSeason, type LeagueMode, metIn, type Pa
 import { emptySlots } from "../../shared/team.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
-import { cup, leagueGame, leagueMatch, leagueRound, milestone, save, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
+import { tournament, leagueGame, leagueMatch, leagueRound, milestone, save, seriesPlayer, snapshot, team, teamSource } from "./schema.js";
 import { heldIn } from "./settings.js";
 import { insertTeam } from "./teams.js";
 
-export type RoundRefusal = "noRound" | "allOpen" | "cupOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
+export type RoundRefusal = "noRound" | "allOpen" | "tournamentOpen" | "noDraw" | "notNewest" | "started" | PairsProblem;
 
 export type RoundMove = { done: true } | { done: false; refused: RoundRefusal };
 
@@ -44,7 +44,7 @@ function history(rounds: readonly Round[]) {
 
 const before = (league: League, except: RoundRow | null) => history(league.rounds.filter((r) => r.row.id !== except?.id));
 
-const cupHeld = (tx: Reader, seriesId: string) => tx.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, seriesId)).get() !== undefined;
+const tournamentHeld = (tx: Reader, seriesId: string) => tx.select({ id: tournament.id }).from(tournament).where(eq(tournament.seriesId, seriesId)).get() !== undefined;
 
 function hasResults(tx: Reader, roundId: string): boolean {
   const matches = tx.select({ id: leagueMatch.id, gamesA: leagueMatch.gamesA }).from(leagueMatch).where(eq(leagueMatch.roundId, roundId)).all();
@@ -164,7 +164,7 @@ export function dropRounds(tx: Tx, milestoneIds: readonly string[]): void {
 }
 
 export function drawRounds(tx: Tx, seriesId: string, more = false): RoundMove {
-  if (!heldIn(tx, seriesId) || cupHeld(tx, seriesId)) return { done: false, refused: "cupOpen" };
+  if (!heldIn(tx, seriesId) || tournamentHeld(tx, seriesId)) return { done: false, refused: "tournamentOpen" };
   const league = leagueOf(tx, seriesId);
   const kept = begun(tx, seriesId, league.rounds);
   const open = league.milestones.filter((m) => !kept.some((r) => r.row.milestoneId === m.id));
@@ -236,7 +236,7 @@ export function openRound(seriesId: string, mode: LeagueMode): RoundMove {
     const league = leagueOf(tx, seriesId);
     const [next] = league.unopened;
     if (!next) return { done: false, refused: "allOpen" };
-    if (cupHeld(tx, seriesId)) return { done: false, refused: "cupOpen" };
+    if (tournamentHeld(tx, seriesId)) return { done: false, refused: "tournamentOpen" };
     const { met, rested } = before(league, null);
     const drawn = drawRound(league.players, new Set(met.keys()), rested, league.unopened.length, random);
     if (!drawn) return { done: false, refused: "noDraw" };

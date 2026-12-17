@@ -35,7 +35,7 @@ const ICONS = {
   },
   lock: { size: 10, paths: [["fill-current", "M3 0h4v1H3zM2 1h1v3H2zM7 1h1v3H7zM1 4h8v6H1z"]] },
   unlock: { size: 10, paths: [["fill-current", "M3 0h4v1H3zM2 1h1v3H2zM7 1h1v1H7zM1 4h8v6H1z"]] },
-  cup: {
+  trophy: {
     size: 12,
     paths: [["fill-current", "M2 0h8v1H2zM0 1h4v1H0zM5 1h7v1H5zM0 2h1v2H0zM3 2h1v2H3zM5 2h4v2H5zM11 2h1v2H11zM1 4h1v1H1zM3 4h6v1H3zM10 4h1v1H10zM2 5h8v1H2zM4 6h4v1H4zM5 7h2v2H5zM3 9h6v1H3zM2 10h8v2H2z"]],
   },

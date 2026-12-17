@@ -38,7 +38,7 @@ const t = messages({
     whereFell: (name: string) => `Where ${name} fell`,
     stood: "Stood",
     fellIn: (n: number) => `Fell in ${n}`,
-    beat: "Beat the League",
+    beat: "Beat the Pokémon League",
     stopped: (at: string, n: number) => `Stopped at ${at} · ${n} fell`,
     cancel: "Cancel",
     save: "Save the try",
@@ -72,7 +72,7 @@ const t = messages({
     whereFell: (name: string) => `Dónde cayó ${name}`,
     stood: "En pie",
     fellIn: (n: number) => `Cayó en ${n}`,
-    beat: "Ganó la Liga",
+    beat: "Ganó la Liga Pokémon",
     stopped: (at: string, n: number) => `Se quedó en ${at} · ${n} cayeron`,
     cancel: "Cancelar",
     save: "Guardar el intento",
@@ -130,7 +130,7 @@ export function TryDialog({
     api(`/teams?owner=${encodeURIComponent(player)}`, teamList).then(
       (rows) => {
         if (!live) return;
-        const usable = rows.filter((row) => row.league?.kind !== "cup" && row.league?.kind !== "round" && brought(row).length > 0 && brought(row).length <= PARTY_SIZE);
+        const usable = rows.filter((row) => row.league?.kind !== "tournament" && row.league?.kind !== "round" && brought(row).length > 0 && brought(row).length <= PARTY_SIZE);
         setTeams(usable);
         setPicked(usable[0]?.id ?? null);
         if (usable.length === 0) setFrom((now) => (now === "pick" ? "paste" : now));

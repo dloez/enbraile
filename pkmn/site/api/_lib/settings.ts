@@ -110,7 +110,7 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
     tx.insert(seriesSettings)
       .values({ seriesId: row.id, version: (last?.version ?? 0) + 1, settings, changedBy: reader?.id ?? null })
       .run();
-    return last?.settings.cupBrought !== settings.cupBrought;
+    return last?.settings.tournamentBrought !== settings.tournamentBrought;
   });
   if (broughtChanged) await reloadShowdownFormats();
   return c.json(await adminViewOf(row.id));

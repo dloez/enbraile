@@ -23,8 +23,8 @@ const t = messages({
     finished: "Finished",
     bothLate: "Gyms 11 and 12",
     notStarted: "Not started",
-    cupPc: "Cup PC submitted",
-    cupPcAt: (at: string) => `PC for the cup submitted ${at}`,
+    tournamentPc: "Tournament PC submitted",
+    tournamentPcAt: (at: string) => `PC for the tournament submitted ${at}`,
     lives: (left: number, start: number | null) => (start === null ? `Lives · ${left}` : `Lives · ${left} of ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} at ${at}; snapshots: ${snapshots}`,
     none: "none",
@@ -50,8 +50,8 @@ const t = messages({
     finished: "Terminado",
     bothLate: "Gimnasios 11 y 12",
     notStarted: "Sin empezar",
-    cupPc: "PC de copa enviado",
-    cupPcAt: (at: string) => `PC para la copa enviado el ${at}`,
+    tournamentPc: "PC de torneo enviado",
+    tournamentPcAt: (at: string) => `PC para el torneo enviado el ${at}`,
     lives: (left: number, start: number | null) => (start === null ? `Vidas · ${left}` : `Vidas · ${left} de ${start}`),
     race: (name: string, at: string, snapshots: string) => `${name} en ${at}; capturas: ${snapshots}`,
     none: "ninguna",
@@ -109,11 +109,11 @@ const ADMIN_COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minma
 
 const columnsOf = (admin: boolean) => (admin ? ADMIN_COLUMNS : COLUMNS);
 
-export type BadgeSet = { dir: string; gyms: number; lateGyms: boolean; cup: string | null; icons: Record<string, string> };
+export type BadgeSet = { dir: string; gyms: number; lateGyms: boolean; tournament: string | null; icons: Record<string, string> };
 
 const BADGE_SETS: Record<string, BadgeSet> = {
-  "Pokémon Añil": { dir: "/badges/anil", gyms: 8, lateGyms: false, cup: null, icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
-  "Pokémon Z": { dir: "/badges/z", gyms: 12, lateGyms: true, cup: "Epílogo", icons: { "Cámaras de Reflexión": "camaras-de-reflexion.png", "El Arma Definitiva": "arma-definitiva.png" } },
+  "Pokémon Añil": { dir: "/badges/anil", gyms: 8, lateGyms: false, tournament: null, icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
+  "Pokémon Z": { dir: "/badges/z", gyms: 12, lateGyms: true, tournament: "Epílogo", icons: { "Cámaras de Reflexión": "camaras-de-reflexion.png", "El Arma Definitiva": "arma-definitiva.png" } },
 };
 
 export function badgeSet(game: string | null): BadgeSet | null {
@@ -137,7 +137,7 @@ function shortOf(stop: Stop): string {
 export function Emblem({ stop, set, reached }: { stop: Stop; set: BadgeSet | null; reached: boolean }) {
   const gym = gymOf(stop, set?.gyms ?? 8);
   const dim = !reached && "opacity-25 grayscale";
-  if (stop.mark === "tournament" || stop.name === set?.cup) return <PixelIcon name="cup" className={cn("size-6 text-yellow drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim)} />;
+  if (stop.mark === "tournament" || stop.name === set?.tournament) return <PixelIcon name="trophy" className={cn("size-6 text-yellow drop-shadow-[0_2px_0_var(--ink)] sm:size-8", dim)} />;
   const icon = set?.icons[stop.name];
   if (icon)
     return <img src={`${set.dir}/${icon}`} alt="" draggable={false} className={cn("size-7 object-contain [image-rendering:pixelated] sm:size-10", dim)} />;
@@ -249,7 +249,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you,
               <span className="truncate font-heading text-[1.625rem] leading-none sm:text-[1.75rem]">{trainer.name}</span>
               {shown?.lives && <Lives lives={shown.lives} className="hidden truncate text-lg leading-none sm:block" />}
               {trainer.live && <Synced at={trainer.live.syncedAt} className="hidden truncate text-lg leading-none sm:block" />}
-              {trainer.cupPc && <CupPc at={trainer.cupPc} className="hidden truncate text-lg leading-none sm:block" />}
+              {trainer.tournamentPc && <TournamentPc at={trainer.tournamentPc} className="hidden truncate text-lg leading-none sm:block" />}
             </span>
           </Link>
           {you && <span className="flex-none rounded-sm bg-yellow px-1.5 font-heading text-base leading-5.5 text-ink">{t.you}</span>}
@@ -257,7 +257,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you,
         <span className="flex flex-col items-end gap-0.5 sm:hidden">
           {shown?.lives && <Lives lives={shown.lives} className="text-lg leading-none" />}
           {trainer.live && <Synced at={trainer.live.syncedAt} className="text-lg leading-none" />}
-          {trainer.cupPc && <CupPc at={trainer.cupPc} className="text-lg leading-none" />}
+          {trainer.tournamentPc && <TournamentPc at={trainer.tournamentPc} className="text-lg leading-none" />}
         </span>
 
         <Badges stops={stops} set={set} place={place} label={t.race(trainer.name, place.label ?? t.notStarted, trainer.snapshots.map((s) => s.milestone).join(", ") || t.none)} />
@@ -331,10 +331,10 @@ function Synced({ at, className }: { at: string | null; className?: string }) {
   return <span className={cn("font-heading", at === null ? "text-faint" : "text-muted-foreground", className)}>{syncedAgo(at)}</span>;
 }
 
-function CupPc({ at, className }: { at: string; className?: string }) {
+function TournamentPc({ at, className }: { at: string; className?: string }) {
   return (
-    <time dateTime={at} title={t.cupPcAt(setAt(at))} className={cn("font-heading text-yellow", className)}>
-      {t.cupPc}
+    <time dateTime={at} title={t.tournamentPcAt(setAt(at))} className={cn("font-heading text-yellow", className)}>
+      {t.tournamentPc}
     </time>
   );
 }

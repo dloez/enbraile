@@ -20,7 +20,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", credits: "Finish", cupPc: "Cup", reset: "New start", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", credits: "Finish", tournamentPc: "Tournament", reset: "New start", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -32,7 +32,7 @@ const t = messages({
     revivedVerb: (species: string) => `got ${species} back`,
     givenItem: (item: string) => `was given ${item}`,
     givenPokemon: (species: string) => `was given a ${species}`,
-    submittedPc: "submitted their PC for the cup",
+    submittedPc: "submitted their PC for the tournament",
     finishedRun: "beat El Arma Definitiva",
     finishKick: "The credits",
     finishTitle: (name: string) => `${name} finishes El Arma Definitiva`,
@@ -89,8 +89,8 @@ const t = messages({
     gift: "The gift",
     sentTo: "Went to",
     toParty: "The party",
-    cupKick: "The cup",
-    cupReady: (name: string) => `${name} is ready for the cup`,
+    tournamentKick: "The tournament",
+    tournamentReady: (name: string) => `${name} is ready for the tournament`,
     living: (n: number) => `${n} Pokémon`,
     submission: "Submission",
     nthSubmission: (n: number) => ordinalEn(n),
@@ -115,7 +115,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", credits: "Final", cupPc: "Copa", reset: "De cero", unfinished: "Juego cerrado" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", credits: "Final", tournamentPc: "Torneo", reset: "De cero", unfinished: "Juego cerrado" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -127,7 +127,7 @@ const t = messages({
     revivedVerb: (species: string) => `recuperó a ${species}`,
     givenItem: (item: string) => `recibió ${item}`,
     givenPokemon: (species: string) => `recibió a ${species}`,
-    submittedPc: "envió su PC para la copa",
+    submittedPc: "envió su PC para el torneo",
     finishedRun: "superó El Arma Definitiva",
     finishKick: "Los créditos",
     finishTitle: (name: string) => `${name} termina El Arma Definitiva`,
@@ -184,8 +184,8 @@ const t = messages({
     gift: "El regalo",
     sentTo: "Va a",
     toParty: "El equipo",
-    cupKick: "La copa",
-    cupReady: (name: string) => `El PC de ${name} está listo para la copa`,
+    tournamentKick: "El torneo",
+    tournamentReady: (name: string) => `El PC de ${name} está listo para el torneo`,
     living: (n: number) => `${n} Pokémon`,
     submission: "Envío",
     nthSubmission: (n: number) => `${n}.º`,
@@ -223,7 +223,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   credits: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
-  cupPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
+  tournamentPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
   reset: { rim: "border-border", ink: "text-primary", kick: "bg-primary", scene: "day" },
   unfinished: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
 };
@@ -534,14 +534,14 @@ function Banner({ post }: { post: FeedPost }) {
     title = t.finishTitle(name);
     sparks = "var(--yellow)";
     boxes = team.length > 0 && <TeamBox team={team} />;
-  } else if (event.kind === "cupPc") {
+  } else if (event.kind === "tournamentPc") {
     visual = (
       <span className="relative grid size-37.5 place-items-center sm:size-47.5">
-        <Pixel paths={KIND_ICON.cupPc} className="size-27.5 animate-feed-bob sm:size-35" />
+        <Pixel paths={KIND_ICON.tournamentPc} className="size-27.5 animate-feed-bob sm:size-35" />
       </span>
     );
-    kicker = t.cupKick;
-    title = t.cupReady(name);
+    kicker = t.tournamentKick;
+    title = t.tournamentReady(name);
     boxes = (
       <>
         <Box label={t.inPc}>
@@ -785,7 +785,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
   if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
   if (event.kind === "credits") return t.finishedRun;
-  if (event.kind === "cupPc") return t.submittedPc;
+  if (event.kind === "tournamentPc") return t.submittedPc;
   if (event.kind === "reset") return t.startedOver;
   if (event.kind === "unfinished") return event.data.ended ? t.closed.ended : t.closed.fighting;
   return t.blackedOut;

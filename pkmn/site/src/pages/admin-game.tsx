@@ -31,7 +31,7 @@ const t = messages({
     of: (current: number | null) => (current === null ? "The series holds no settings" : `Current v${current}`),
     answered: (n: number | null) => (n === null ? "No version answered yet" : `Last answer named v${n}`),
     lastEvent: "Last event",
-    cupPc: "PC for the cup",
+    tournamentPc: "PC for the tournament",
     submitted: (at: string) => `Submitted ${at}`,
     notSubmitted: "Not submitted yet",
     lastReset: (at: string) => `The player reset their progress on ${at}: nothing dated before it is kept`,
@@ -71,7 +71,7 @@ const t = messages({
     livePc: "Live PC",
     deaths: "Deaths",
     actions: "Actions",
-    actionsNote: "A revive or a gift reaches the game when it next starts, or within five minutes of play if it is open, and waits here until then. Once the player's run is over it counts for the cup only when they submit their PC again. It applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
+    actionsNote: "A revive or a gift reaches the game when it next starts, or within five minutes of play if it is open, and waits here until then. Once the player's run is over it counts for the tournament only when they submit their PC again. It applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
     noFainted: "No fainted Pokémon to revive",
     revive: "Revive",
     gift: "Gift",
@@ -80,7 +80,7 @@ const t = messages({
     queued: "Queued",
     revived: (name: string) => `Revive ${name}`,
     outcome: { waiting: "Waiting for the game", applied: "Applied", unapplied: "Not applied" },
-    notInCup: "Not in their cup PC yet",
+    notInTournament: "Not in their tournament PC yet",
     actionNote: (by: string, at: string) => `${by} · ${at}`,
     closed: (at: string) => `closed ${at}`,
   },
@@ -98,7 +98,7 @@ const t = messages({
     of: (current: number | null) => (current === null ? "La serie no tiene ajustes" : `Actual v${current}`),
     answered: (n: number | null) => (n === null ? "Aún no se ha respondido ninguna versión" : `La última respuesta dio la v${n}`),
     lastEvent: "Último evento",
-    cupPc: "PC para la copa",
+    tournamentPc: "PC para el torneo",
     submitted: (at: string) => `Enviado el ${at}`,
     notSubmitted: "Aún sin enviar",
     lastReset: (at: string) => `El jugador reinició su progreso el ${at}: no se guarda nada anterior`,
@@ -138,7 +138,7 @@ const t = messages({
     livePc: "PC en directo",
     deaths: "Muertes",
     actions: "Acciones",
-    actionsNote: "Una reanimación o un regalo llega al juego la próxima vez que se abra, o en cinco minutos si ya está abierto, y hasta entonces espera aquí. Si la partida del jugador ya ha terminado, solo cuenta para la copa cuando vuelva a enviar su PC. Se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
+    actionsNote: "Una reanimación o un regalo llega al juego la próxima vez que se abra, o en cinco minutos si ya está abierto, y hasta entonces espera aquí. Si la partida del jugador ya ha terminado, solo cuenta para el torneo cuando vuelva a enviar su PC. Se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
     noFainted: "No hay Pokémon caídos que reanimar",
     revive: "Reanimar",
     gift: "Regalo",
@@ -147,7 +147,7 @@ const t = messages({
     queued: "En cola",
     revived: (name: string) => `Reanimar a ${name}`,
     outcome: { waiting: "Esperando al juego", applied: "Aplicada", unapplied: "No aplicada" },
-    notInCup: "Aún no está en su PC para la copa",
+    notInTournament: "Aún no está en su PC para el torneo",
     actionNote: (by: string, at: string) => `${by} · ${at}`,
     closed: (at: string) => `cerrada el ${at}`,
   },
@@ -252,9 +252,9 @@ function GameSection({ loaded }: { loaded: AdminGame }) {
         <span className="ml-2 font-sans text-[0.8125rem] font-bold text-muted-foreground">{t.minimum(loaded.minimum)}</span>
       </Fact>
       <Fact label={t.lastEvent}>{game.lastEvent ?? "—"}</Fact>
-      {loaded.cupPc && (
-        <Fact label={t.cupPc} className={loaded.cupPc.at ? "text-stat-up" : "text-muted-foreground"}>
-          {loaded.cupPc.at ? t.submitted(setAt(loaded.cupPc.at)) : t.notSubmitted}
+      {loaded.tournamentPc && (
+        <Fact label={t.tournamentPc} className={loaded.tournamentPc.at ? "text-stat-up" : "text-muted-foreground"}>
+          {loaded.tournamentPc.at ? t.submitted(setAt(loaded.tournamentPc.at)) : t.notSubmitted}
         </Fact>
       )}
       <p className="m-0 text-[0.8125rem] text-subtle sm:col-span-2 lg:col-span-5">{t.answered(game.answered)}</p>
@@ -356,7 +356,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
                 {t.outcome[action.outcome ?? "waiting"]}
                 {action.reason ? ` · ${action.reason}` : ""}
               </span>
-              {loaded.cupPc && action.notInState && <span className="text-[0.8125rem] font-bold text-warning">{t.notInCup}</span>}
+              {loaded.tournamentPc && action.notInState && <span className="text-[0.8125rem] font-bold text-warning">{t.notInTournament}</span>}
               <span className="text-xs font-bold text-muted-foreground">
                 {t.queued} {t.actionNote(action.by, setAt(action.at))}
                 {action.closedAt ? ` · ${t.closed(setAt(action.closedAt))}` : ""}

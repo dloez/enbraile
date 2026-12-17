@@ -1,10 +1,10 @@
 import { and, asc, count, eq, exists, getTableColumns, inArray, isNotNull, isNull, ne, not, notExists, or, type SQL, sql } from "drizzle-orm";
 import { alias, type AnySQLiteTable } from "drizzle-orm/sqlite-core";
-import { type CupMatch, cupRunning, pairsHidden } from "../../shared/league.js";
+import { type TournamentMatch, tournamentRunning, pairsHidden } from "../../shared/league.js";
 import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
-import { cup, cupEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { tournament, tournamentEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
@@ -85,7 +85,7 @@ export async function seriesHiddenFrom(reader: Viewer): Promise<string[]> {
 const aliased = <T extends AnySQLiteTable>(table: T, name: string) => ({ as: sql`${table} ${sql.identifier(name)}`, columns: alias(table, name) });
 
 const shownMatch = aliased(leagueMatch, "shown_match");
-const shownCup = aliased(cup, "shown_cup");
+const shownTournament = aliased(tournament, "shown_tournament");
 const shownRound = aliased(leagueRound, "shown_round");
 const lockedTeam = aliased(team, "locked_team");
 
@@ -94,31 +94,31 @@ function lockedOn(match: typeof shownMatch.columns): SQL {
   return sql`(select count(*) from ${lockedTeam.as} where ${locked.matchId} = ${match.id} and ${locked.lockedAt} is not null)`;
 }
 
-export const leagueTeam = (): SQL => or(isNotNull(team.matchId), isNotNull(team.cupId))!;
+export const leagueTeam = (): SQL => or(isNotNull(team.matchId), isNotNull(team.tournamentId))!;
 
-export const freeTeam = (): SQL => and(isNull(team.matchId), isNull(team.cupId))!;
+export const freeTeam = (): SQL => and(isNull(team.matchId), isNull(team.tournamentId))!;
 
 export function revealed(): SQL<boolean> {
-  const [m, r, c] = [shownMatch.columns, shownRound.columns, shownCup.columns];
-  const e = cupEntrant;
+  const [m, r, c] = [shownMatch.columns, shownRound.columns, shownTournament.columns];
+  const e = tournamentEntrant;
   const locked = lockedTeam.columns;
   return sql`(exists (select 1 from ${shownMatch.as}
     left join ${shownRound.as} on ${r.id} = ${m.roundId}
     where ${m.id} = ${team.matchId} and (${m.gamesA} is not null or (${r.mode} = 'open' and ${lockedOn(m)} = 2)))
-  or exists (select 1 from ${shownCup.as}
-    where ${c.id} = ${team.cupId} and ${c.mode} = 'open' and ${c.state} = 'started' and not exists (select 1 from ${e}
-      where ${e.cupId} = ${c.id} and not exists (select 1 from ${lockedTeam.as}
-        where ${locked.cupId} = ${e.cupId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`.mapWith(Boolean);
+  or exists (select 1 from ${shownTournament.as}
+    where ${c.id} = ${team.tournamentId} and ${c.mode} = 'open' and ${c.state} = 'started' and not exists (select 1 from ${e}
+      where ${e.tournamentId} = ${c.id} and not exists (select 1 from ${lockedTeam.as}
+        where ${locked.tournamentId} = ${e.tournamentId} and ${locked.ownerId} = ${e.playerId} and ${locked.lockedAt} is not null))))`.mapWith(Boolean);
 }
 
-async function closedCupTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
-  const cups = await db.select({ id: cup.id }).from(cup).where(eq(cup.mode, "closed"));
-  if (cups.length === 0) return undefined;
-  const ids = cups.map((one) => one.id);
-  const entrants = await db.select({ cupId: cupEntrant.cupId, player: cupEntrant.playerId }).from(cupEntrant).where(inArray(cupEntrant.cupId, ids)).orderBy(asc(cupEntrant.seed));
+async function closedTournamentTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
+  const tournaments = await db.select({ id: tournament.id }).from(tournament).where(eq(tournament.mode, "closed"));
+  if (tournaments.length === 0) return undefined;
+  const ids = tournaments.map((one) => one.id);
+  const entrants = await db.select({ tournamentId: tournamentEntrant.tournamentId, player: tournamentEntrant.playerId }).from(tournamentEntrant).where(inArray(tournamentEntrant.tournamentId, ids)).orderBy(asc(tournamentEntrant.seed));
   const matches = await db
     .select({
-      cupId: leagueMatch.cupId,
+      tournamentId: leagueMatch.tournamentId,
       slot: leagueMatch.slot,
       a: leagueMatch.playerA,
       b: leagueMatch.playerB,
@@ -128,21 +128,21 @@ async function closedCupTeamsSeen(reader: Viewer): Promise<SQL | undefined> {
       faintedB: leagueMatch.faintedB,
     })
     .from(leagueMatch)
-    .where(inArray(leagueMatch.cupId, ids));
+    .where(inArray(leagueMatch.tournamentId, ids));
   const shown = ids.flatMap((id) => {
-    const seeds = entrants.filter((one) => one.cupId === id).map((one) => one.player);
-    const mine = matches.filter((one) => one.cupId === id);
-    const running = cupRunning(seeds, new Map(mine.filter((one) => one.slot !== null).map(({ cupId: _cup, slot, ...match }) => [slot!, match satisfies CupMatch])));
+    const seeds = entrants.filter((one) => one.tournamentId === id).map((one) => one.player);
+    const mine = matches.filter((one) => one.tournamentId === id);
+    const running = tournamentRunning(seeds, new Map(mine.filter((one) => one.slot !== null).map(({ tournamentId: _tournament, slot, ...match }) => [slot!, match satisfies TournamentMatch])));
     const met = mine.filter((one) => one.gamesA !== null && (one.a === reader.id || one.b === reader.id)).map((one) => (one.a === reader.id ? one.b : one.a));
     const owners = [...new Set([...seeds.filter((player) => !running.has(player)), ...met])];
-    return owners.length ? [and(eq(team.cupId, id), inArray(team.ownerId, owners))] : [];
+    return owners.length ? [and(eq(team.tournamentId, id), inArray(team.ownerId, owners))] : [];
   });
   return shown.length ? or(...shown) : undefined;
 }
 
 export async function teamsSeenBy(reader: Viewer): Promise<SQL | undefined> {
   if (reader.admin) return undefined;
-  const shown = or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false)), revealed(), await closedCupTeamsSeen(reader));
+  const shown = or(eq(team.ownerId, reader.id), and(freeTeam(), eq(team.private, false)), revealed(), await closedTournamentTeamsSeen(reader));
   const away = await seriesHiddenFrom(reader);
   return away.length ? and(shown, notInSeries(away)) : shown;
 }
@@ -169,14 +169,14 @@ export function notInSeries(away: string[]): SQL {
         .select(one)
         .from(leagueMatch)
         .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
-        .leftJoin(cup, eq(cup.id, leagueMatch.cupId))
-        .where(and(eq(leagueMatch.id, team.matchId), or(inArray(leagueRound.seriesId, away), inArray(cup.seriesId, away)))),
+        .leftJoin(tournament, eq(tournament.id, leagueMatch.tournamentId))
+        .where(and(eq(leagueMatch.id, team.matchId), or(inArray(leagueRound.seriesId, away), inArray(tournament.seriesId, away)))),
     ),
     notExists(
       db
         .select(one)
-        .from(cup)
-        .where(and(eq(cup.id, team.cupId), inArray(cup.seriesId, away))),
+        .from(tournament)
+        .where(and(eq(tournament.id, team.tournamentId), inArray(tournament.seriesId, away))),
     ),
   )!;
 }
@@ -350,7 +350,7 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
       teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
       live: played && handProgress !== null ? { ...played, lateGym: null } : played,
-      cupPc: submitted?.get(player.id)?.toISOString() ?? null,
+      tournamentPc: submitted?.get(player.id)?.toISOString() ?? null,
       ...(reader.admin ? { sources: { progress: handProgress === null ? null : byHand(own?.progressSetBy ?? null, own?.progressSetAt ?? null) } } : {}),
     };
   });

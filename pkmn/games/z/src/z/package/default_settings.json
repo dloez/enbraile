@@ -29,8 +29,8 @@
     "martBans": "live",
     "craftingBans": "live",
     "oneCompetitiveEach": "live",
-    "cupTeam": "live",
-    "cupBrought": "live",
+    "tournamentTeam": "live",
+    "tournamentBrought": "live",
     "stretchPoints": "live",
     "stretchDeath": "live",
     "stretchDeathsMax": "live",
@@ -45,9 +45,9 @@
     "deathAfterThreshold": "live",
     "matchWin": "live",
     "gameWin": "live",
-    "cupChampion": "live",
-    "cupFinalist": "live",
-    "cupSemifinal": "live"
+    "tournamentChampion": "live",
+    "tournamentFinalist": "live",
+    "tournamentSemifinal": "live"
   },
   "settings": {
     "deathThreshold": 30,
@@ -212,8 +212,8 @@
       "megaStones"
     ],
     "oneCompetitiveEach": true,
-    "cupTeam": 6,
-    "cupBrought": 4,
+    "tournamentTeam": 6,
+    "tournamentBrought": 4,
     "stretchPoints": 10,
     "stretchDeath": 1,
     "stretchDeathsMax": 4,
@@ -280,8 +280,8 @@
     "deathAfterThreshold": 2,
     "matchWin": 10,
     "gameWin": 2,
-    "cupChampion": 30,
-    "cupFinalist": 20,
-    "cupSemifinal": 10
+    "tournamentChampion": 30,
+    "tournamentFinalist": 20,
+    "tournamentSemifinal": 10
   }
 }

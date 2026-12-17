@@ -21,19 +21,19 @@ import { cn } from "@/lib/utils";
 import { dexDesc, dexName } from "../../shared/dex-text";
 import { messages } from "../../shared/i18n";
 import { type TeamPage, teamPage } from "../../shared/team";
-import { type CupMember, type CupTeam, type CupTeams, cupTeams, type LeagueCup } from "../../shared/league";
+import { type TournamentMember, type TournamentTeam, type TournamentTeams, tournamentTeams, type LeagueTournament } from "../../shared/league";
 
 const t = messages({
   en: {
     present: "Present the teams",
-    title: "The cup's teams",
+    title: "The tournament's teams",
     loading: "Loading the teams…",
     failed: "Something went wrong",
     seed: (n: number) => `Seed ${n}`,
     introLines: ["Meet", "the", "contenders"],
     introNote: (n: number, of: number) => `${n} trainers · ${countWord(of, "en")} Pokémon each`,
     introHint: "Click the right side or press → to begin",
-    outroLines: ["Let", "the cup", "begin"],
+    outroLines: ["Let", "the tournament", "begin"],
     outroNote: (n: number) => `${n} teams, one champion`,
     count: (n: number) => `${n} Pokémon`,
     revealed: (n: number, of: number) => `${n} of ${of} revealed`,
@@ -67,14 +67,14 @@ const t = messages({
   },
   es: {
     present: "Presentar los equipos",
-    title: "Los equipos de la copa",
+    title: "Los equipos del torneo",
     loading: "Cargando los equipos…",
     failed: "Algo ha fallado",
     seed: (n: number) => `Cabeza de serie ${n}`,
     introLines: ["Conoce", "a los", "aspirantes"],
     introNote: (n: number, of: number) => `${n} entrenadores · ${countWord(of, "es")} Pokémon cada uno`,
     introHint: "Haz clic a la derecha o pulsa → para empezar",
-    outroLines: ["Que", "empiece", "la copa"],
+    outroLines: ["Que", "empiece", "el torneo"],
     outroNote: (n: number) => `${n} equipos, un campeón`,
     count: (n: number) => `${n} Pokémon`,
     revealed: (n: number, of: number) => `${n} de ${of} revelados`,
@@ -108,10 +108,10 @@ const t = messages({
   },
 });
 
-type Entry = CupTeams["teams"][number];
+type Entry = TournamentTeams["teams"][number];
 
-function membersOf(team: CupTeam): CupMember[] {
-  return team.state === "shown" ? team.members.filter((member): member is CupMember => member !== null) : [];
+function membersOf(team: TournamentTeam): TournamentMember[] {
+  return team.state === "shown" ? team.members.filter((member): member is TournamentMember => member !== null) : [];
 }
 
 function hueOf(name: string): CSSProperties {
@@ -125,11 +125,11 @@ function analysisOf(page: TeamPage): Analysis | null {
   return team.length ? analyze(team, buildPool(page.pool)) : null;
 }
 
-const CUP_HUE = { "--hue": "var(--yellow)" } as CSSProperties;
+const TOURNAMENT_HUE = { "--hue": "var(--yellow)" } as CSSProperties;
 
 export const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
-export function CupReveal({ number, name, cup, nameOf }: { number: number; name: string; cup: LeagueCup; nameOf: (id: string) => string }) {
+export function TournamentReveal({ number, name, tournament, nameOf }: { number: number; name: string; tournament: LeagueTournament; nameOf: (id: string) => string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -141,16 +141,16 @@ export function CupReveal({ number, name, cup, nameOf }: { number: number; name:
         <DialogContent
           showCloseButton={false}
           aria-describedby={undefined}
-          className="cup-reveal top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-ink p-0 ring-0 duration-300 sm:max-w-none data-open:zoom-in-100 data-closed:zoom-out-100"
+          className="tournament-reveal top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-ink p-0 ring-0 duration-300 sm:max-w-none data-open:zoom-in-100 data-closed:zoom-out-100"
         >
-          {open && <Stage number={number} series={name} cup={cup} nameOf={nameOf} onClose={() => setOpen(false)} />}
+          {open && <Stage number={number} series={name} tournament={tournament} nameOf={nameOf} onClose={() => setOpen(false)} />}
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function Stage({ number, series, cup, nameOf, onClose }: { number: number; series: string; cup: LeagueCup; nameOf: (id: string) => string; onClose: () => void }) {
+function Stage({ number, series, tournament, nameOf, onClose }: { number: number; series: string; tournament: LeagueTournament; nameOf: (id: string) => string; onClose: () => void }) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [at, setAt] = useState(-1);
@@ -162,7 +162,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
 
   useEffect(() => {
     let live = true;
-    api(`/series/${number}/league/cup/teams`, cupTeams)
+    api(`/series/${number}/league/tournament/teams`, tournamentTeams)
       .then((got) => {
         if (!live) return;
         setEntries(got.teams);
@@ -261,8 +261,8 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
   });
 
   const name = entry ? nameOf(entry.player) : "";
-  const seed = entry ? cup.seeds.indexOf(entry.player) + 1 : 0;
-  const hue = entry ? hueOf(name) : CUP_HUE;
+  const seed = entry ? tournament.seeds.indexOf(entry.player) + 1 : 0;
+  const hue = entry ? hueOf(name) : TOURNAMENT_HUE;
   const slide = intro ? "intro" : outro ? "outro" : `${at}-${shown === 0 ? "card" : "grid"}`;
 
   return (
@@ -294,7 +294,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
         )}
         <div className="flex items-center justify-between gap-4">
           <DialogTitle className="m-0 flex items-center gap-2.5 font-heading text-2xl leading-none font-normal text-subtle">
-            <PixelIcon name="cup" className="size-5 text-yellow" />
+            <PixelIcon name="trophy" className="size-5 text-yellow" />
             {t.title}
           </DialogTitle>
           <DialogPrimitive.Close asChild>
@@ -316,7 +316,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
         )}
         {!error && !entries && <p className="m-auto font-heading text-2xl text-muted-foreground">{t.loading}</p>}
         {entries && intro && (
-          <Headline key={slide} eyebrow={series} lines={t.introLines} note={t.introNote(count, cup.team)} hint={t.introHint} icon={<PixelIcon name="cup" className="size-20 text-yellow sm:size-28" />} />
+          <Headline key={slide} eyebrow={series} lines={t.introLines} note={t.introNote(count, tournament.team)} hint={t.introHint} icon={<PixelIcon name="trophy" className="size-20 text-yellow sm:size-28" />} />
         )}
         {outro && <Outro key={slide} count={count} />}
         {entry && shown === 0 && graph && analysis && <TeamShape key={`${at}-graph`} name={name} analysis={analysis} />}
@@ -332,7 +332,7 @@ function Stage({ number, series, cup, nameOf, onClose }: { number: number; serie
                 </span>
               </span>
             </div>
-            <ol aria-live="polite" className={cn("m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:gap-4", cup.team > 6 ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+            <ol aria-live="polite" className={cn("m-0 grid w-full list-none grid-cols-2 gap-3 p-0 sm:gap-4", tournament.team > 6 ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
               {members.map((member, index) => (
                 <li key={`${entry.player}-${index}`} className="flex min-w-0">
                   {index < shown ? (
@@ -475,7 +475,7 @@ function Outro({ count }: { count: number }) {
   return (
     <>
       <Confetti />
-      <Headline eyebrow={t.title} lines={t.outroLines} note={t.outroNote(count)} icon={<PixelIcon name="cup" className="size-24 text-yellow drop-shadow-[0_6px_0_var(--drop)] sm:size-32" />} />
+      <Headline eyebrow={t.title} lines={t.outroLines} note={t.outroNote(count)} icon={<PixelIcon name="trophy" className="size-24 text-yellow drop-shadow-[0_6px_0_var(--drop)] sm:size-32" />} />
     </>
   );
 }
@@ -504,7 +504,7 @@ function Covered({ index }: { index: number }) {
   );
 }
 
-function Revealed({ member, wait, onLook }: { member: CupMember; wait: number | null; onLook: () => void }) {
+function Revealed({ member, wait, onLook }: { member: TournamentMember; wait: number | null; onLook: () => void }) {
   const item = member.item ? dexName("items", member.item.id, member.item.name) : null;
   const name = member.nickname ?? member.species;
   const moving = wait !== null;
@@ -541,7 +541,7 @@ function Revealed({ member, wait, onLook }: { member: CupMember; wait: number | 
   );
 }
 
-function Spotlight({ member, place, trainer, onClick }: { member: CupMember; place: string; trainer: string; onClick: (event: React.MouseEvent) => void }) {
+function Spotlight({ member, place, trainer, onClick }: { member: TournamentMember; place: string; trainer: string; onClick: (event: React.MouseEvent) => void }) {
   const item = member.item ? dexName("items", member.item.id, member.item.name) : null;
   const name = member.nickname ?? member.species;
   const [info, setInfo] = useState<"ability" | number | null>(null);

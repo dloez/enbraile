@@ -5,7 +5,7 @@ import { db, ascNullsLast } from "./db.js";
 import { documentPart } from "./snapshot-parts.js";
 import { readObject } from "./files.js";
 import { says } from "./i18n.js";
-import { cup, cupEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
+import { tournament, tournamentEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
 import { replayUrl } from "./showdown.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { identitiesBy } from "./home.js";
@@ -145,10 +145,10 @@ adminReads.get("/league/:number", async (c) => {
     .innerJoin(milestone, eq(milestone.id, leagueRound.milestoneId))
     .where(eq(leagueRound.seriesId, found.id))
     .orderBy(asc(milestone.position));
-  const [theCup] = await db.select().from(cup).where(eq(cup.seriesId, found.id));
-  const entrants = theCup ? await db.select().from(cupEntrant).where(eq(cupEntrant.cupId, theCup.id)).orderBy(asc(cupEntrant.seed)) : [];
+  const [theTournament] = await db.select().from(tournament).where(eq(tournament.seriesId, found.id));
+  const entrants = theTournament ? await db.select().from(tournamentEntrant).where(eq(tournamentEntrant.tournamentId, theTournament.id)).orderBy(asc(tournamentEntrant.seed)) : [];
 
-  const homes = [...rounds.map((round) => eq(leagueMatch.roundId, round.id)), ...(theCup ? [eq(leagueMatch.cupId, theCup.id)] : [])];
+  const homes = [...rounds.map((round) => eq(leagueMatch.roundId, round.id)), ...(theTournament ? [eq(leagueMatch.tournamentId, theTournament.id)] : [])];
   const matches = homes.length ? await db.select().from(leagueMatch).where(or(...homes)).orderBy(asc(leagueMatch.position)) : [];
   const matchIds = matches.map((match) => match.id);
   const [games, sides, teams, battles] = matchIds.length
@@ -159,8 +159,8 @@ adminReads.get("/league/:number", async (c) => {
         db.select().from(showdownBattle).where(inArray(showdownBattle.matchId, matchIds)).orderBy(ascNullsLast(showdownBattle.number), asc(showdownBattle.endedAt)),
       ])
     : [[], [], [], []];
-  const cupTeams = theCup
-    ? await db.select({ id: team.id, name: team.name, ownerId: team.ownerId, lockedAt: team.lockedAt, lockedBy: team.lockedBy, fixedBy: team.fixedBy, fixedAt: team.fixedAt }).from(team).where(eq(team.cupId, theCup.id))
+  const tournamentTeams = theTournament
+    ? await db.select({ id: team.id, name: team.name, ownerId: team.ownerId, lockedAt: team.lockedAt, lockedBy: team.lockedBy, fixedBy: team.fixedBy, fixedAt: team.fixedAt }).from(team).where(eq(team.tournamentId, theTournament.id))
     : [];
 
   const matchView = (match: (typeof matches)[number]) => ({
@@ -219,21 +219,21 @@ adminReads.get("/league/:number", async (c) => {
       createdAt: round.createdAt.toISOString(),
       matches: matches.filter((match) => match.roundId === round.id).map(matchView),
     })),
-    cup: theCup
+    tournament: theTournament
       ? {
-          mode: theCup.mode,
-          state: theCup.state,
-          opened: { by: person(theCup.openedBy), at: at(theCup.openedAt) },
-          started: theCup.startedAt ? { by: person(theCup.startedBy), at: at(theCup.startedAt) } : null,
+          mode: theTournament.mode,
+          state: theTournament.state,
+          opened: { by: person(theTournament.openedBy), at: at(theTournament.openedAt) },
+          started: theTournament.startedAt ? { by: person(theTournament.startedBy), at: at(theTournament.startedAt) } : null,
           entrants: entrants.map((entrant) => ({ seed: entrant.seed, player: person(entrant.playerId) })),
-          teams: cupTeams.map((row) => ({
+          teams: tournamentTeams.map((row) => ({
             id: row.id,
             name: row.name,
             owner: person(row.ownerId),
             locked: row.lockedAt ? { at: at(row.lockedAt), by: person(row.lockedBy) } : null,
             fixed: row.fixedAt ? { at: at(row.fixedAt), by: person(row.fixedBy) } : null,
           })),
-          matches: matches.filter((match) => match.cupId === theCup.id).map(matchView),
+          matches: matches.filter((match) => match.tournamentId === theTournament.id).map(matchView),
         }
       : null,
     tries: tries.map((row) => ({

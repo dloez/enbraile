@@ -1,36 +1,36 @@
 module ZSubmit
-  OPTION = "¡A la copa!"
+  OPTION = "¡Al torneo!"
   ICONS = ["trainercardA", "trainercardB"]
   PICTURES = "Graphics/Pictures/DP Pause Menu/"
   ROW = 48
   MARGIN = 24
-  INTRO = "El Arma Definitiva ha caído y tu historia está escrita. Solo queda una batalla por librar: la copa."
-  UNBEATEN_INTRO = "El Arma Definitiva sigue en pie, pero tu historia no acaba con ella. Aún te queda una batalla por librar: la copa."
-  WARNING = "Si envías ahora tu PC para la copa, renuncias a los combates de El Arma Definitiva que te queden, " \
+  INTRO = "El Arma Definitiva ha caído y tu historia está escrita. Solo queda una batalla por librar: el torneo."
+  UNBEATEN_INTRO = "El Arma Definitiva sigue en pie, pero tu historia no acaba con ella. Aún te queda una batalla por librar: el torneo."
+  WARNING = "Si envías ahora tu PC para el torneo, renuncias a los combates de El Arma Definitiva que te queden, " \
             "a atrapar más Pokémon y a sumar más puntos."
-  KEEP_PLAYING = "Podrás seguir jugando: abrir huevos, evolucionar a tus Pokémon y volver a enviar tu PC hasta que empiece la copa. " \
-                 "Y jugarás la copa como los demás."
-  SUMMON = "Vas a enviar al sitio tu PC para la copa: allí lucharán tus Pokémon, tal y como estén ahora."
-  PREPARE = "Antes de dar el paso, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no llega a la copa."
+  KEEP_PLAYING = "Podrás seguir jugando: abrir huevos, evolucionar a tus Pokémon y volver a enviar tu PC hasta que empiece el torneo. " \
+                 "Y jugarás el torneo como los demás."
+  SUMMON = "Vas a enviar al sitio tu PC para el torneo: allí lucharán tus Pokémon, tal y como estén ahora."
+  PREPARE = "Antes de dar el paso, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no llega al torneo."
   FALLEN = "Y los que cayeron en los combates de El Arma Definitiva se levantarán para luchar a tu lado una última vez."
-  ASK = "¿Ha llegado la hora? ¿Envías tu PC para la copa?"
+  ASK = "¿Ha llegado la hora? ¿Envías tu PC para el torneo?"
   ASK_AGAIN = "Esa renuncia no tiene vuelta atrás. ¿Seguro que quieres enviar tu PC sin vencer a El Arma Definitiva?"
-  SENDING = "Tu PC viaja hacia la copa..."
-  KEPT = "¡Tu destino está sellado! El sitio ya tiene tu PC para la copa. " \
+  SENDING = "Tu PC viaja hacia el torneo..."
+  KEPT = "¡Tu destino está sellado! El sitio ya tiene tu PC para el torneo. " \
          "Hasta que empiece puedes volver a enviarlo: contará el último."
-  FAILED = "El destino tendrá que esperar: el sitio no ha confirmado tu PC para la copa. " \
+  FAILED = "El destino tendrá que esperar: el sitio no ha confirmado tu PC para el torneo. " \
            "La partida está guardada. Comprueba tu conexión y vuelve a enviarlo desde este menú."
-  CLOSED = "Las puertas están cerradas: la copa ya ha empezado y el sitio no admite más envíos. " \
+  CLOSED = "Las puertas están cerradas: el torneo ya ha empezado y el sitio no admite más envíos. " \
            "Lucharás con el último PC tuyo que tenga."
   FINISHED = "El telón ha caído: la serie ha terminado y el sitio ya no recibe nada más."
-  OUTDATED = "Tu PC para la copa no se ha enviado: el sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
+  OUTDATED = "Tu PC para el torneo no se ha enviado: el sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
              "Reinicia el juego para actualizarlo y vuelve a enviarlo."
-  UNSAVED = "No se ha podido guardar la partida, así que tu PC para la copa no se ha enviado. Inténtalo de nuevo."
+  UNSAVED = "No se ha podido guardar la partida, así que tu PC para el torneo no se ha enviado. Inténtalo de nuevo."
   OVER = "Ya no puedes volver a los combates de El Arma Definitiva, atrapar Pokémon ni sumar puntos. " \
          "Pero puedes seguir jugando: abre tus huevos, evoluciona a tus Pokémon y vuelve a enviar tu PC si cambia."
   STILL_OPEN = "No has renunciado a nada: tu partida sigue tal y como estaba."
-  LEARNED = "El sitio ya tiene el PC para la copa que enviaste."
-  SHUT = "Ya has enviado tu PC para la copa: no puedes volver a los combates de El Arma Definitiva."
+  LEARNED = "El sitio ya tiene el PC para el torneo que enviaste."
+  SHUT = "Ya has enviado tu PC para el torneo: no puedes volver a los combates de El Arma Definitiva."
   GUARD_SPOT = [486, 24, 8, 8]
   GUARD_DOORS = [6, 10, 20]
   FINALE_MAPS = [427, 428, 488] + (490..502).to_a
@@ -122,7 +122,7 @@ module ZSubmit
   def self.learn
     end_run
     ZAutosave.event(ZAutosave::SUBMIT)
-    ZPackage.log("submit: the run ends, the site already had its PC for the cup")
+    ZPackage.log("submit: the run ends, the site already had its PC for the tournament")
     say(LEARNED)
     say(OVER)
   end

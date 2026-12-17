@@ -22,9 +22,9 @@ The run (PvE) is scored gym by gym:
 The battles among the players (PvP):
 
 - **League:** each league match won gives 10 points and each game won 2 points.
-- **Cup:** 30 to the champion, 20 to the finalist, 10 to each semifinal loser and 0 to the rest.
+- **Tournament:** 30 to the champion, 20 to the finalist, 10 to each semifinal loser and 0 to the rest.
 
-**The winner is the points leader after the cup.** The cup is seeded by points when the league ends: the run's gyms, trainers and blackouts, plus the league.
+**The winner is the points leader after the tournament.** The tournament is seeded by points when the league ends: the run's gyms, trainers and blackouts, plus the league.
 
 What the proposal gives:
 
@@ -41,7 +41,7 @@ What the proposal gives:
 
 These were read on 2026-12-10 from the site's MCP (`series/1/league` and `series/1/wrapped`). Players are named A–F by their deaths, fewest first. "League" here is series 1's Elite Four, scored on its best try of 5 combats.
 
-| Player | Deaths (Wrapped) | League matches | Elite Four best try | League table | Cup |
+| Player | Deaths (Wrapped) | League matches | Elite Four best try | League table | Tournament |
 |--------|------------------|----------------|---------------------|--------------|-----|
 | A | 13 | 3–2 | 5/5 | 3rd | champion |
 | B | 18 | 3–2 | 1/5 | 5th | out in the triangular (0–2) |
@@ -54,9 +54,9 @@ What the model takes from series 1:
 
 - **Deaths:** 13–43 over 8 gyms and the Elite Four, 160 in all (mean about 27). Over Z's 12 gyms that pace is about 20–65.
 - **Trainer battles and blackouts:** 1,303 trainer battles won, 10 lost and 9 blackouts. That is about 217 trainer battles a player, and about 0.056 blackouts per death (9 of 160).
-- **Bo3 results:** 17 of the 24 matches (15 league, 9 cup) were 2–0 sweeps.
-- **Upsets:** the 6th seed beat the 1st, and a player who went 0–5 in the league reached the cup final. Match results carry a lot of luck beyond any fixed skill.
-- **No visible link between deaths and PvP:** the player with the most deaths topped the league, and the one with the fewest won the cup.
+- **Bo3 results:** 17 of the 24 matches (15 league, 9 tournament) were 2–0 sweeps.
+- **Upsets:** the 6th seed beat the 1st, and a player who went 0–5 in the league reached the tournament final. Match results carry a lot of luck beyond any fixed skill.
+- **No visible link between deaths and PvP:** the player with the most deaths topped the league, and the one with the fewest won the tournament.
 - **Caveats:** series 1's players had nothing to gain from a careful locke, and its battles were singles on frozen early teams, not doubles. These figures are an anchor, not the model.
 
 ## Pokémon Z's Trainers
@@ -182,13 +182,13 @@ Each number below is marked as series 1 data (**S1**), from Pokémon Z's files (
 
 ### The Battles Among the Players
 
-- **A player's strength in a phase is `s − τ·c − ρ·min(deaths, 30)/30 + noise(0.6)`.** A phase is each league round, played with the deaths up to its gym, and the cup, played with the deaths before the finale, since finale deaths come back for the cup (Discovery).
+- **A player's strength in a phase is `s − τ·c − ρ·min(deaths, 30)/30 + noise(0.6)`.** A phase is each league round, played with the deaths up to its gym, and the tournament, played with the deaths before the finale, since finale deaths come back for the tournament (Discovery).
 - **τ = 0.3 is the careful-player trade-off:** careful players field somewhat weaker teams because they play safe Pokémon and builds (A).
 - **ρ = 0.5 is the cost of a smaller pool:** dead Pokémon cannot be brought (A).
 - **The sign of the trade-off cannot be read from 6 players,** so the sensitivity run tries τ from −0.3 to 0.6 and ρ = 0.
 - **A match draws a matchup from N(0, 1.5),** because open sheets and team choice favour one side, and the match's 3 games each go to A with probability `sigmoid(strengthA − strengthB + matchup)` (A). Calibrated, 72% of matches are sweeps (S1: 17 of 24), and the player with the higher skill wins 69% of matches.
 - **The league is a round robin of 5 rounds.**
-- **The cup is series 1's bracket** ([Series 1 Rules → Final Tournament](../../pkmn/series/1/reference/rules.md#final-tournament)): seeds 1–6, 2–5 and 3–4, a losers' triangular decided on wins, then game difference, then seed (Pokémon difference is left out), semifinals and a final.
+- **The tournament is series 1's bracket** ([Series 1 Rules → Final Tournament](../../pkmn/series/1/reference/rules.md#final-tournament)): seeds 1–6, 2–5 and 3–4, a losers' triangular decided on wins, then game difference, then seed (Pokémon difference is left out), semifinals and a final.
 - **Being slower is not scored.** Matches have no deadline (S1, Discovery). The model holds a careful player's slowness only in fewer finale tries, fewer optional mini-bosses and τ.
 
 ### The Populations
@@ -212,7 +212,7 @@ Each candidate × population is run over 20,000 series.
 - **Replay:** the same six players played again with fresh luck (4,000 pairs of series). The table gives the Spearman correlation of the two final rankings and how often the same player wins.
 - **Bad gym:** 4 extra deaths in gym 6 for one player. The table gives the points lost and the change in final place, with the PvP results held fixed.
 - **Crossing the limit:** the points lost going from 29 deaths to 30.
-- **Scripted tie test:** a flawless locke (0 deaths, no blackout, full clear, finale 5/5) against three poor lockes, measured against the PvP range of 100 (5–0 with every game and the cup won, against 0–5 with no game won and out of the cup).
+- **Scripted tie test:** a flawless locke (0 deaths, no blackout, full clear, finale 5/5) against three poor lockes, measured against the PvP range of 100 (5–0 with every game and the tournament won, against 0–5 with no game won and out of the tournament).
   - **Series 1's worst:** 43 deaths (37 in the gyms, spread evenly, and 6 in a lost finale try), 2 blackouts, average clear, finale 3/5.
   - **At the limit:** 30 deaths (24 + 6), 1 blackout, average clear, finale 3/5.
   - **Chaos:** 78 deaths (6 a stretch + 6), 4 blackouts, mandatory fights only, finale 0/5.
@@ -453,7 +453,7 @@ Each is a series setting ([Discovery → Configuration](discovery.md#configurati
 | `finale_death_cap` | 8 | Finale deaths counted, over all tries |
 | `league_match_win` | 10 | Points per league match won |
 | `league_game_win` | 2 | Points per league game won (losing 1–2 still gives 2) |
-| `cup_points` | 30 / 20 / 10 / 0 | Champion / finalist / semifinal loser / out in the first round and triangular |
+| `tournament_points` | 30 / 20 / 10 / 0 | Champion / finalist / semifinal loser / out in the first round and triangular |
 
 The run's points for a player are:
 
@@ -483,11 +483,11 @@ The game facts below (the mini-boss marks, Ferrofaz and Pinot, the Lv 95 fights,
 - **The Lv 95 fights before the finale** (the Élite Azoth grunts, Malvo in Ciudad Yantra) were left out as the finale's approach. Both are story (checked 2026-12-11): Malvo is on the mini-boss list, and the ten grunts add at most 0.5 points at 0.05 each. On 2026-12-11 the run gained a 13th stretch after gym 12, closed by the El Arma Definitiva milestone and scored like a gym ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). The script above re-run with `gyms=13` and a 13th entry of 10 regular trainers, 1 mini-boss (Malvo) and 0 optional mini-bosses gave, for the chosen formula, a run share of 0.55, 0.63 and 0.46 (series 1-like, mixed, incentivised; 0.54, 0.62 and 0.45 with 12), a flawless locke of 209.4 points (197.9), and the same tie test (+10.1 against series 1's worst). The settings above still read 12.
 - **The finale's length:** the files show 5 fights at El Arma Definitiva and 2–3 more with Alca and the Weapon. The model uses 5, and 7 changes nothing in the split.
 - **The tie test's "poor locke"** and **ties in the final points:** ties are now rare (0.1%), and series 1's league tie-breaks (head-to-head, wins among the tied, then a draw) are one option ([Series 1 Rules → The League](../../pkmn/series/1/reference/rules.md#the-league)).
-- **"Last in PvP" read as 0 PvP points** (0–5 with no game won, out of the cup). A player who loses every match 1–2 still has 10 points.
-- **How heavy the limit is.** Reaching 30 costs 36 points, more than winning the cup and about three league match wins.
+- **"Last in PvP" read as 0 PvP points** (0–5 with no game won, out of the tournament). A player who loses every match 1–2 still has 10 points.
+- **How heavy the limit is.** Reaching 30 costs 36 points, more than winning the tournament and about three league match wins.
 - **The stretch cap of 4 counted deaths,** which makes a disastrous stretch cost no more in itself than a bad one, unless it reaches the limit.
-- **The PvP points:** 10 a match, 2 a game, and the cup at 30/20/10/0. Last in the triangular and first-round losers who go out score the same.
-- **Seeding the cup on the run's points through gym 12 plus the league,** since the finale usually comes after the last round.
+- **The PvP points:** 10 a match, 2 a game, and the tournament at 30/20/10/0. Last in the triangular and first-round losers who go out score the same.
+- **Seeding the tournament on the run's points through gym 12 plus the league,** since the finale usually comes after the last round.
 - **The model's assumptions** marked (A) above, chiefly:
   - the death totals (4 careful, 50 reckless over 12 gyms);
   - half the regular trainers mandatory;
@@ -579,10 +579,10 @@ POPULATIONS = {
 PVP = dict(
     league_match_win=10.0,
     league_game_win=2.0,
-    cup_champion=30.0,
-    cup_finalist=20.0,
-    cup_semifinalist=10.0,
-    cup_out=0.0,
+    tournament_champion=30.0,
+    tournament_finalist=20.0,
+    tournament_semifinalist=10.0,
+    tournament_out=0.0,
 )
 
 GYM_POINTS = 10.0
@@ -733,7 +733,7 @@ def run_league(rng, c, s, gd):
     return pts, wins, games, stats
 
 
-def run_cup(rng, c, s, gd, seeding_points):
+def run_tournament(rng, c, s, gd, seeding_points):
     n, p = c.shape
     rows = np.arange(n)
     st = strength(rng, s, c, gd.sum(-1))
@@ -764,12 +764,12 @@ def run_cup(rng, c, s, gd, seeding_points):
     sa_w, sa_l, _ = play(w16, w34)
     sb_w, sb_l, _ = play(tri_w, w25)
     champ, fin, _ = play(sa_w, sb_w)
-    cup = np.full((n, p), PVP["cup_out"])
-    cup[rows, sa_l] = PVP["cup_semifinalist"]
-    cup[rows, sb_l] = PVP["cup_semifinalist"]
-    cup[rows, fin] = PVP["cup_finalist"]
-    cup[rows, champ] = PVP["cup_champion"]
-    return cup, seed_of
+    tournament = np.full((n, p), PVP["tournament_out"])
+    tournament[rows, sa_l] = PVP["tournament_semifinalist"]
+    tournament[rows, sb_l] = PVP["tournament_semifinalist"]
+    tournament[rows, fin] = PVP["tournament_finalist"]
+    tournament[rows, champ] = PVP["tournament_champion"]
+    return tournament, seed_of
 
 
 def pve_points(f, run, scale=1.0, through_gym=None):
@@ -847,7 +847,7 @@ def poor_pve(f, poor, scale):
 
 
 def pvp_range():
-    return 5 * PVP["league_match_win"] + 10 * PVP["league_game_win"] + PVP["cup_champion"] - PVP["cup_out"]
+    return 5 * PVP["league_match_win"] + 10 * PVP["league_game_win"] + PVP["tournament_champion"] - PVP["tournament_out"]
 
 
 def solve_scale(f):
@@ -883,10 +883,10 @@ def series(rng_seed, f, scale, pop, n, profiles_in=None):
     run = run_locke(rng, c, s, o)
     league, wins, games, stats = run_league(rng, c, s, run["gd"])
     seeding = pve_points(f, run, scale, through_gym=MODEL["gyms"]) + league
-    cup, _ = run_cup(rng, c, s, run["gd"], seeding)
+    tournament, _ = run_tournament(rng, c, s, run["gd"], seeding)
     pve = pve_points(f, run, scale)
-    pvp = league + cup
-    return dict(run, c=c, s=s, o=o, pve=pve, pvp=pvp, league=league, cup=cup, stats=stats)
+    pvp = league + tournament
+    return dict(run, c=c, s=s, o=o, pve=pve, pvp=pvp, league=league, tournament=tournament, stats=stats)
 
 
 def final_rank(tot, rng):

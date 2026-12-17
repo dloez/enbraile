@@ -70,7 +70,7 @@ const leagueRoute = createRoute({
   getParentRoute: () => seriesLayoutRoute,
   path: "/league",
   validateSearch: (search: Record<string, unknown>): LeagueSearch =>
-    search.view === "rounds" || search.view === "tries" || search.view === "cup" ? { view: search.view } : {},
+    search.view === "rounds" || search.view === "tries" || search.view === "tournament" ? { view: search.view } : {},
   loader: ({ params }) => {
     leaguePage.load();
     prefetch(`/series/${encodeURIComponent(params.number)}/league`);
@@ -176,7 +176,7 @@ export type TeamsSearch = { player?: string; series?: number; kind?: TeamKind; s
 
 const oneOf = <T extends string>(options: readonly T[], value: unknown): T | undefined => options.find((option) => option === value);
 
-const TEAM_KINDS: readonly TeamKind[] = ["free", "round", "cup", "try"];
+const TEAM_KINDS: readonly TeamKind[] = ["free", "round", "tournament", "try"];
 
 const TEAM_STATES: readonly TeamState[] = ["todo", "locked", "edit"];
 

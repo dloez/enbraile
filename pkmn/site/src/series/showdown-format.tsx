@@ -19,7 +19,7 @@ import {
 
 const t = messages({
   en: {
-    title: "Cup battle settings",
+    title: "Tournament battle settings",
     sheets: "Team sheets",
     sheetModes: { closed: "Closed", open: "Open" },
     generation: "Generation",
@@ -37,7 +37,7 @@ const t = messages({
     megaOff: "no Mega Evolution",
   },
   es: {
-    title: "Ajustes de combate de la copa",
+    title: "Ajustes de combate del torneo",
     sheets: "Hojas de equipo",
     sheetModes: { closed: "Cerradas", open: "Abiertas" },
     generation: "Generación",

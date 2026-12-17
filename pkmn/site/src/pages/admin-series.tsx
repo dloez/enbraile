@@ -42,7 +42,7 @@ import {
 
 const t = messages({
   en: {
-    marks: { none: "Checkpoint", round: "Round", league: "League", tournament: "Tournament" },
+    marks: { none: "Checkpoint", round: "League round", league: "Pokémon League", tournament: "Tournament" },
     ingestion: { manual: "Manual", automatic: "Automatic" },
     ingestionNotes: { manual: "Players upload their own saves from the series page.", automatic: "Saves are read in without an upload." },
     spends: "League teams' spending",
@@ -61,7 +61,7 @@ const t = messages({
     noZip: (name: string) => `${name} (no zip)`,
     arrive: "Snapshots arrive",
     scene: "Scene",
-    showdown: "League and cup format",
+    showdown: "League and tournament format",
     seenBy: "Who sees it",
     seenByOptions: { everyone: "Everyone", hidden: "Hidden test series" },
     seenByNotes: {
@@ -141,7 +141,7 @@ const t = messages({
     settingsPartly: (error: string) => `The series was saved, the settings were not: ${error}`,
   },
   es: {
-    marks: { none: "Control", round: "Ronda", league: "Liga", tournament: "Torneo" },
+    marks: { none: "Control", round: "Ronda de liga", league: "Liga Pokémon", tournament: "Torneo" },
     ingestion: { manual: "Manual", automatic: "Automática" },
     ingestionNotes: { manual: "Los jugadores suben sus partidas desde la página de la serie.", automatic: "Las partidas se leen sin subirlas." },
     spends: "Gasto de los equipos de liga",
@@ -160,7 +160,7 @@ const t = messages({
     noZip: (name: string) => `${name} (sin zip)`,
     arrive: "Las capturas llegan",
     scene: "Escena",
-    showdown: "Formato de liga y copa",
+    showdown: "Formato de liga y torneo",
     seenBy: "Quién la ve",
     seenByOptions: { everyone: "Todos", hidden: "Serie de prueba oculta" },
     seenByNotes: {
@@ -974,13 +974,13 @@ function Milestones({
           {heads.map((m, index) => (
             <span key={m.id ?? `new-${index}`} className={cn("flex flex-col items-center gap-2 pt-2.5 pb-3", m.round > 0 && "bg-round/12")}>
               <span className={cn("flex h-5 items-center font-heading text-lg leading-none whitespace-nowrap sm:text-[1.1875rem]", m.round > 0 ? "text-round-ink" : "text-muted-foreground")}>
-                {m.mark === "tournament" ? <PixelIcon name="cup" className="size-4 text-yellow" /> : shortName(m.name)}
+                {m.mark === "tournament" ? <PixelIcon name="trophy" className="size-4 text-yellow" /> : shortName(m.name)}
               </span>
               <span className="relative grid h-6.5 w-full place-items-center max-sm:hidden">
                 <span className={cn("absolute inset-x-0 top-2.75 h-1 bg-cell-hi", index === 0 && "left-1/2", index === heads.length - 1 && "right-1/2")} />
                 {m.mark === "tournament" ? (
                   <span className="relative grid size-6.5 place-items-center rounded-full border-2 border-trophy-rim bg-trophy">
-                    <PixelIcon name="cup" className="size-3.5 text-yellow" />
+                    <PixelIcon name="trophy" className="size-3.5 text-yellow" />
                   </span>
                 ) : (
                   <span className={cn("relative rounded-full bg-cell", m.round > 0 ? "size-4.5 ring-3 ring-round" : "size-3 ring-3 ring-cell-hi")} />

@@ -32,12 +32,12 @@ async function startGame(matchId: string): Promise<void> {
 }
 
 export async function startWhenReady(matchId: string): Promise<void> {
-  const [match] = await db.select({ cupId: leagueMatch.cupId }).from(leagueMatch).where(eq(leagueMatch.id, matchId));
-  if (match?.cupId) await startCupGames(match.cupId);
+  const [match] = await db.select({ tournamentId: leagueMatch.tournamentId }).from(leagueMatch).where(eq(leagueMatch.id, matchId));
+  if (match?.tournamentId) await startTournamentGames(match.tournamentId);
   else if (match) await startGame(matchId);
 }
 
-export async function startCupGames(cupId: string): Promise<void> {
-  const open = await db.select({ id: leagueMatch.id }).from(leagueMatch).where(and(eq(leagueMatch.cupId, cupId), isNull(leagueMatch.gamesA)));
+export async function startTournamentGames(tournamentId: string): Promise<void> {
+  const open = await db.select({ id: leagueMatch.id }).from(leagueMatch).where(and(eq(leagueMatch.tournamentId, tournamentId), isNull(leagueMatch.gamesA)));
   await Promise.all(open.map(({ id }) => startGame(id)));
 }
