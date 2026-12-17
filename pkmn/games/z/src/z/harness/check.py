@@ -1929,6 +1929,7 @@ GROUPS = {
         "abilities",
         "items",
         "placed-stones",
+        "bosses",
         "nuzlocke",
         "captures",
         "nicknames",
@@ -15332,6 +15333,141 @@ LONE_FIGHTER_CASES = (
     ("none living", "DD", "wild", True, True),
 )
 
+BOSS_FIGHT_SOURCE = """
+switches = [409, 747, 215, 482, 661, 824, 825, 855]
+read = lambda { switches.map { |id| $game_switches[id] ? true : false } }
+lists = lambda do |pokemon|
+  [pokemon.getAbilityList.map { |ability, _| ability }, pokemon.getMoveList.map { |_, move| move }]
+end
+party = $Trainer.party.dup
+held = switches.map { |id| $game_switches[id] }
+partner = $PokemonGlobal.partner
+boosts = $game_variables[300]
+machines = $PokemonGlobal.tm_moves
+machine = getConst(PBItems, :TM01)
+taught = $ItemData[machine][ITEMMACHINE]
+$z_check_seen = []
+PokeBattle_Battle.class_eval do
+  alias_method :z_check_boss_start, :pbStartBattle
+  def pbStartBattle(*args)
+    ZBosses.started(self)
+    $z_check_seen.push($z_check_in_fight.call(self))
+    raise "stopped" if $z_check_decision.nil?
+    $z_check_decision
+  end
+end
+Object.class_eval do
+  alias_method :z_check_boss_animation, :pbBattleAnimation
+  def pbBattleAnimation(*args)
+    yield
+  end
+  alias_method :z_check_boss_standby, :pbSceneStandby
+  def pbSceneStandby(*args)
+    yield
+  end
+end
+class << Kernel
+  alias_method :z_check_boss_start_over, :pbStartOver
+  def pbStartOver(*args)
+  end
+end
+begin
+  mine = ZDraw.forcing([getConst(PBSpecies, :FURFROU), 0]) { PokeBattle_Pokemon.new(:FURFROU, 20, $Trainer) }
+  $Trainer.party.replace([mine])
+  random = lists.call(mine)
+  pause_random
+  own = lists.call(mine)
+  resume_random
+  $z_check_in_fight = lambda { |battle| [read.call, lists.call(mine), lists.call(battle.party2[0])] }
+  turn_on = lambda do
+    switches.each { |id| $game_switches[id] = id != 409 && id != 661 }
+    $PokemonGlobal.partner = [0, "A", 1, []]
+  end
+  $PokemonGlobal.tm_moves = { machine => taught == 1 ? 2 : 1 }
+  cases = [3, 2, nil].map do |decision|
+    $z_check_decision = decision
+    turn_on.call
+    $PokemonGlobal.partner = nil
+    answer = begin
+      pbBossFight(:FURFROU, 11, 0)
+    rescue RuntimeError => error
+      error.message
+    end
+    after = read.call
+    ZBosses.clean_up
+    [answer, after, read.call]
+  end
+  turn_on.call
+  ZBosses.clean_up
+  left = [read.call, $PokemonGlobal.partner, $ItemData[machine][ITEMMACHINE] == $PokemonGlobal.tm_moves[machine]]
+  switches.each { |id| $game_switches[id] = id == 409 || id == 215 }
+  ZBosses.clean_up
+  [random, own, $z_check_seen, cases, left, read.call]
+ensure
+  switches.each_with_index { |id, index| $game_switches[id] = held[index] }
+  $Trainer.party.replace(party)
+  $PokemonGlobal.partner = partner
+  $PokemonGlobal.tm_moves = machines
+  $game_variables[300] = boosts
+  $ItemData[machine][ITEMMACHINE] = taught
+  PokeBattle_Battle.class_eval { alias_method :pbStartBattle, :z_check_boss_start }
+  Object.class_eval do
+    alias_method :pbBattleAnimation, :z_check_boss_animation
+    alias_method :pbSceneStandby, :z_check_boss_standby
+  end
+  class << Kernel
+    alias_method :pbStartOver, :z_check_boss_start_over
+  end
+end
+"""
+BOSS_RESTORED = [True, *[False] * 7]
+
+
+def check_bosses(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZDraw.on? && !semi_random_mode? && ZNuzlocke.map_quiet?") is not True:
+        raise CheckError("no idle game set up by the package with the randomizer on is loaded")
+    hooked = eval_json(
+        session,
+        "[[Object, :z_bosses_boss_fight], [PokeBattle_Battle, :z_bosses_start_battle], "
+        "[PokeBattle_Pokemon, :z_bosses_ability_list], [PokeBattle_Pokemon, :z_bosses_move_list]]"
+        ".map { |owner, name| owner.method_defined?(name) || owner.private_method_defined?(name) }",
+    )
+    result.expect(
+        all(hooked),
+        f"pbBossFight, pbStartBattle, getAbilityList and getMoveList hooked: {hooked}",
+    )
+    random, own, seen, cases, left, other = eval_json(session, BOSS_FIGHT_SOURCE)
+    result.expect(
+        random != own, "a Furfrou's random abilities and level-up moves are not Pokémon Z's own"
+    )
+    result.expect(
+        len(seen) == 3 and all(switches[:2] == [True, False] for switches, _, _ in seen),
+        f"{len(seen)} story fights run with S409 on and S747 off: {[row[0][:2] for row in seen]}",
+    )
+    result.expect(
+        all(mine == random for _, mine, _ in seen),
+        "in them the player's Furfrou keeps the save's random abilities and moves",
+    )
+    result.expect(
+        all(boss == own for _, _, boss in seen),
+        "in them the boss Furfrou has Pokémon Z's own abilities and moves",
+    )
+    for name, expected, (answer, after, cleaned) in zip(
+        ("won", "lost", "broken off"), (True, False, "stopped"), cases, strict=True
+    ):
+        result.expect(
+            answer == expected and after[:2] == [True, False] and cleaned == BOSS_RESTORED,
+            f"a story fight {name} answers {answer}, with S409 on and S747 off at once, "
+            f"and the fight's switches off on the idle map",
+        )
+    result.expect(
+        left == [BOSS_RESTORED, None, True],
+        f"the switches and partner of a fight never fought are put back on the idle map, "
+        f"and the TMs teach the save's moves: {left}",
+    )
+    result.expect(other[2] is True, "S215 on without S855 or S747 is left alone")
+
+
 LONE_FIGHTER_SOURCE = """
 make = lambda do |state|
   pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
@@ -25560,6 +25696,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "random-items": check_random_items,
     "advanced-dex": check_advanced_dex,
     "nests": check_nests,
+    "bosses": check_bosses,
     "abilities": check_abilities,
     "items": check_items,
     "placed-stones": check_placed_stones,

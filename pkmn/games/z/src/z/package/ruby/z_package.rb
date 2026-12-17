@@ -18,6 +18,8 @@ module ZPackage
                  "Vuelve a descargar el juego de la Randomlocke."
   NESTS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los Nidos Alfa (%s). " \
                 "Vuelve a descargar el juego de la Randomlocke."
+  BOSSES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los combates contra jefes de la historia (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
   STONES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las megapiedras (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
   NUZLOCKE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el Nuzlocke (%s). " \
@@ -119,6 +121,7 @@ module ZPackage
     give_items_effect
     limit_random_pools
     bring_back_nests
+    fight_story_bosses
     prepare_stones
     enforce_nuzlocke
     limit_captures
@@ -208,6 +211,13 @@ module ZPackage
   rescue Exception => error
     log_exception("nests", error)
     raise sprintf(NESTS_ERROR, error.message)
+  end
+
+  def self.fight_story_bosses
+    ZBosses.install
+  rescue Exception => error
+    log_exception("story bosses", error)
+    raise sprintf(BOSSES_ERROR, error.message)
   end
 
   def self.prepare_stones

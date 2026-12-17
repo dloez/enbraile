@@ -93,7 +93,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
   - **A nest lost** holds the same Pokémon on the next try, after another badge too.
   - **The hint before the fight is wrong here:** "sientes la presencia de un Pokémon Roca muy poderoso" is Pokémon Z's own text and names a type of its own list, so the drawn Pokémon may be of any type.
   - **Seven more fights of the same kind** follow the nests' rules, such as the cursed Muk's and the two whose Alpha Pokémon leave a crafting ingredient. Crafting ingredients are given as they are, never swapped ([The Alpha Nests](../../../games/z/explanation/package-design.md#the-alpha-nests)).
-- **The story's 17 boss fights against a single wild Pokémon are played as Pokémon Z wrote them (package):** their Pokémon is not random, a Poké Ball thrown at it is deflected, and the fight uses up no map. Trainers are not among them: their teams are random ([The Alpha Nests](../../../games/z/explanation/package-design.md#the-alpha-nests)).
+- **The story's 17 boss fights against a single wild Pokémon are played as Pokémon Z wrote them (package):** their Pokémon is not random, a Poké Ball thrown at it is deflected, and the fight uses up no map. Trainers are not among them: their teams are random ([The Story's Bosses](../../../games/z/explanation/package-design.md#the-storys-bosses)).
 
 ## Evolutions
 
