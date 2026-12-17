@@ -40,6 +40,8 @@ module ZSync
   HMAC_FLAG = 8
   UTF8 = 65001
   REPLACE_AND_WAIT = 9
+  REPLACE_TRIES = 15
+  REPLACE_PAUSE = 0.02
   MILESTONE_START = "{\"event\":"
   GYM_START = "{\"file\":"
   CLIENT_SCRIPT = <<-JS
@@ -780,7 +782,12 @@ try {
 
   def self.replace(from, to)
     File.open(from, "r+b") { |io| io.fsync }
-    raise Errno::EACCES, to if api("kernel32", "MoveFileExA", "PPL", "L").call(from, to, REPLACE_AND_WAIT) == 0
+    move = api("kernel32", "MoveFileExA", "PPL", "L")
+    REPLACE_TRIES.times do |tried|
+      sleep(REPLACE_PAUSE) if tried > 0
+      return if move.call(from, to, REPLACE_AND_WAIT) != 0
+    end
+    raise Errno::EACCES, to
   end
 
   def self.event?(entry)

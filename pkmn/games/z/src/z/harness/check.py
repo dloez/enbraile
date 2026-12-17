@@ -17056,7 +17056,55 @@ def check_autosave_whole(session: Session, result: CheckResult) -> None:
         result.expect(got == want, f"a kept list {label}: entries read and file set aside {got}")
 
 
+REPLACE_HELD_TRIES = 4
+REPLACE_SOURCE = """
+key = ["kernel32", "MoveFileExA"]
+path = "#{ZAutosave.save_file}.check"
+ZSync.write(path, "before")
+real = ZSync.api("kernel32", "MoveFileExA", "PPL", "L")
+apis = ZSync.instance_variable_get(:@apis)
+held = Class.new do
+  attr_reader :asked
+  def initialize(real, refusals)
+    @real, @refusals, @asked = real, refusals, 0
+  end
+  def call(*args)
+    @asked += 1
+    @asked > @refusals ? @real.call(*args) : 0
+  end
+end
+begin
+  [%d, 1000].map do |refusals|
+    apis[key] = held.new(real, refusals)
+    written = begin
+      ZSync.write(path, "after #{refusals}")
+      true
+    rescue SystemCallError
+      false
+    end
+    [written, apis[key].asked, File.open(path, "rb") { |io| io.read }]
+  end
+ensure
+  apis[key] = real
+  [path, "#{path}.tmp"].each { |name| File.delete(name) if File.exist?(name) }
+end
+"""
+
+
+def check_file_held(session: Session, result: CheckResult) -> None:
+    brief, long = eval_json(session, REPLACE_SOURCE % REPLACE_HELD_TRIES)
+    result.expect(
+        brief == [True, REPLACE_HELD_TRIES + 1, f"after {REPLACE_HELD_TRIES}"],
+        f"a file another program holds for {REPLACE_HELD_TRIES} tries is replaced: {brief}",
+    )
+    result.expect(
+        long[0] is False and long[2] == f"after {REPLACE_HELD_TRIES}",
+        f"one held for good is left whole after {long[1]} tries: {long[2]!r}",
+    )
+
+
 def check_autosave(session: Session, result: CheckResult) -> None:
+    check_file_held(session, result)
     count = len(log_lines(session, AUTOSAVE_LINE))
     result.expect(count == 1, f"{count} '{AUTOSAVE_LINE}' log lines")
     ready = eval_json(
@@ -26562,6 +26610,7 @@ begin
   r["loaded"] = [read.call, ZSync.outbox.dup, mark["events"]]
   $Trainer.party = party
   fight.call("a wild battle lost", false, 2)
+  ZSync.forget_unsent(ZSync.pending.reject { |entry| pending.include?(entry) })
   ZSync.pending.replace([])
   before = told.call(read.call)
   r["autosaved"] = [before, ZAutosave.save, read.call]
@@ -26572,6 +26621,7 @@ ensure
   $PokemonGlobal.z_submitted = submitted
   $Trainer.party = party
   ZAutosave.due.replace(due)
+  ZSync.forget_unsent(ZSync.pending.reject { |entry| pending.include?(entry) })
   ZSync.pending.replace(pending)
 end
 r
