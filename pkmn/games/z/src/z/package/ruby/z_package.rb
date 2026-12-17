@@ -34,6 +34,8 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
+  TRADES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los intercambios (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
   AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
   SHOPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar las reglas de tiendas, crafteo y premios (%s). " \
@@ -129,6 +131,7 @@ module ZPackage
     cap_levels
     stop_breeding
     force_nicknames
+    hold_trades
     fit_move_text
     autosave_after_events
     follow_shop_rules
@@ -267,6 +270,13 @@ module ZPackage
   rescue Exception => error
     log_exception("nicknames", error)
     raise sprintf(NICKNAMES_ERROR, error.message)
+  end
+
+  def self.hold_trades
+    ZTrades.install
+  rescue Exception => error
+    log_exception("trades", error)
+    raise sprintf(TRADES_ERROR, error.message)
   end
 
   def self.fit_move_text

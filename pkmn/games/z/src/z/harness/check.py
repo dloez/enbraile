@@ -1912,6 +1912,17 @@ COMPETITIVE_ITEMS = (
 )
 COMPETITIVE_SOLD = ("FOCUSSASH", "LEFTOVERS", "POKEBALL", "SUPERREPEL")
 COMPETITIVE_WANTED = 3
+TRADES_LINE = "package trades ready"
+TRADE_EXPERTS = 15
+TRADERS = 57
+TRADE_GIVEN = ("CATERPIE", "EEVEE", "RATICATE", "PIDGEOT", "DRAGONITE")
+TRADE_FIRST_CASES = (
+    ("a living one first", "Lo", "MANKEY", True, 0),
+    ("a fallen one first", "Do", "MANKEY", False, 1),
+    ("the only living one first", "LD", "MANKEY", False, 1),
+    ("an egg of one first", "ELo", "MANKEY", False, 0),
+    ("another first", "oL", "MANKEY", False, 0),
+)
 COMPETITIVE_FULL_AFTER = 2
 GROUPS = {
     "newgame": (
@@ -1933,6 +1944,7 @@ GROUPS = {
         "nuzlocke",
         "captures",
         "nicknames",
+        "trades",
         "autosave",
         "strong-party",
         "level-caps",
@@ -18616,6 +18628,222 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     )
 
 
+TRADE_EVENTS_SOURCE = """
+asking = /pokemonParty\\[0\\]\\.species==/
+gives = lambda { |list| list.select { |entry| entry.code == 355 && entry.parameters[0].to_s.include?("pbRemovePokemonAt") }.size }
+conditions = lambda { |list, text| list.select { |entry| entry.code == 111 && entry.parameters[0] == 12 && entry.parameters[1].to_s =~ text }.size }
+traders = []
+experts = 0
+changed = 0
+lists = load_data("Data/CommonEvents.rxdata").compact.map { |event| ["common", event.id, 0, event.list] }
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |id|
+    data.events[id].pages.each_with_index { |page, index| lists.push([map, id, index, page.list]) }
+  end
+end
+lists.each do |map, id, index, list|
+  experts += list.select { |entry| entry.code == 355 && entry.parameters[0].to_s.include?("tradeExpert") }.size
+  held = ZTrades.event_list(list)
+  if gives.call(list) == 0
+    changed += 1 unless held.equal?(list)
+    next
+  end
+  traders.push([map, id, index, gives.call(list), conditions.call(list, asking), conditions.call(held, /takes_first/),
+                conditions.call(held, asking), held.size == list.size])
+end
+[experts, traders, changed]
+"""
+
+TRADES_SOURCE = """
+world = $PokemonGlobal
+species = getConst(PBSpecies, :MANKEY)
+other = getConst(PBSpecies, :EEVEE)
+make = lambda do |id, state|
+  pokemon = ZDraw.forcing([id, 0]) { PokeBattle_Pokemon.new(id, 20, $Trainer) }
+  pokemon.shinyflag = false
+  pokemon.eggsteps = 100 if state == "E"
+  if state == "D"
+    pokemon.z_dead = true
+    pokemon.instance_variable_set(:@hp, 0)
+  end
+  pokemon
+end
+party = $Trainer.party.dup
+owned = $Trainer.owned.dup
+seen = $Trainer.seen.dup
+badges = $Trainer.badges.dup
+trades = world.z_trades
+cached = $cachedTrade
+$z_check_said = []
+$z_check_able = []
+$z_check_asked = []
+class << Kernel
+  alias_method :z_check_trades_message, :pbMessage
+  def pbMessage(text, *rest)
+    $z_check_said.push(text)
+    0
+  end
+  alias_method :z_check_trades_confirm, :pbConfirmMessage
+  def pbConfirmMessage(text, *rest)
+    $z_check_said.push(text)
+    true
+  end
+end
+PokemonScreen.class_eval do
+  alias_method :z_check_trades_choose, :z_trades_choose_able
+  def z_trades_choose_able(able, *rest)
+    $z_check_able = $Trainer.party.map { |pokemon| able.call(pokemon) ? true : false }
+    $z_check_able.index(true) || -1
+  end
+end
+PokemonTradeScene.class_eval do
+  [:pbStartScreen, :pbTrade, :pbEndScreen].each do |name|
+    alias_method "z_check_#{name}", name
+    define_method(name) { |*args| nil }
+  end
+end
+TradeExpert.class_eval do
+  alias_method :z_check_trades_save, :saveCache
+  def saveCache
+  end
+end
+Object.class_eval do
+  alias_method :z_check_trades_fade, :pbFadeOutIn
+  def pbFadeOutIn(*args)
+    yield
+  end
+  alias_method :z_check_trades_fade_music, :pbFadeOutInWithMusic
+  def pbFadeOutInWithMusic(*args)
+    yield
+  end
+  alias_method :z_check_trades_name, :z_nicknames_enter_pokemon_name
+  def z_nicknames_enter_pokemon_name(*args)
+    $z_check_asked.push(args[4].species)
+    "Trueque"
+  end
+end
+begin
+  trade = lambda do |id, count|
+    world.z_trades = { ZTrades.place => count }
+    $Trainer.party.replace([make.call(other, "D"), make.call(other, "E"), make.call(id, "L")])
+    given = $Trainer.party[2]
+    $z_check_said.clear
+    $z_check_asked.clear
+    TradeExpert.new(0.1)
+    got = $Trainer.party[2]
+    if got.equal?(given)
+      [nil, $z_check_able.dup, false, []]
+    else
+      row = ZDraw.draws.find { |entry| entry[0] == got.species && entry[1] == got.form }
+      offer = _INTL("¿Cambiarías mi {1} por tu {2}?", PBSpecies.getName(got.species), PBSpecies.getName(id))
+      [[got.species, got.form, row && row[2], row && row[3], got.level, got.name, got.hp > 0], $z_check_able.dup,
+       $z_check_said.include?(offer), $z_check_asked.dup]
+    end
+  end
+  rows = [0, 3, 12].map do |count|
+    $Trainer.badges.each_index { |index| $Trainer.badges[index] = false }
+    count.times { |index| $Trainer.badges[index] = true }
+    made = {names}.map do |name|
+      id = getConst(PBSpecies, name)
+      [trade.call(id, 0), trade.call(id, 0), trade.call(id, 1)]
+    end
+    [$Trainer.numbadges, ZDraw.window($Trainer.numbadges), made]
+  end
+  $Trainer.party.replace([make.call(other, "D")])
+  $z_check_said.clear
+  TradeExpert.new(0.1)
+  fallen = [$z_check_able.dup, $z_check_said.size, $Trainer.party.size]
+  first = {cases}.map do |states, name|
+    $Trainer.party.replace(states.split("").map { |state| make.call(state == "o" ? other : species, state == "o" ? "L" : state) })
+    $z_check_said.clear
+    [ZTrades.takes_first?(name), $z_check_said.size]
+  end
+  [rows, fallen, first, ZDraw.catch_max]
+ensure
+  $Trainer.party.replace(party)
+  $Trainer.owned.replace(owned)
+  $Trainer.seen.replace(seen)
+  $Trainer.badges.replace(badges)
+  world.z_trades = trades
+  $cachedTrade = cached
+  class << Kernel
+    alias_method :pbMessage, :z_check_trades_message
+    alias_method :pbConfirmMessage, :z_check_trades_confirm
+  end
+  PokemonScreen.class_eval { alias_method :z_trades_choose_able, :z_check_trades_choose }
+  PokemonTradeScene.class_eval do
+    [:pbStartScreen, :pbTrade, :pbEndScreen].each { |name| alias_method name, "z_check_#{name}" }
+  end
+  TradeExpert.class_eval { alias_method :saveCache, :z_check_trades_save }
+  Object.class_eval do
+    alias_method :pbFadeOutIn, :z_check_trades_fade
+    alias_method :pbFadeOutInWithMusic, :z_check_trades_fade_music
+    alias_method :z_nicknames_enter_pokemon_name, :z_check_trades_name
+  end
+end
+"""
+
+
+def check_trades(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, TRADES_LINE))
+    result.expect(count == 1, f"{count} '{TRADES_LINE}' log lines")
+    if eval_json(session, "ZTrades.on?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    experts, traders, changed = eval_json(session, TRADE_EVENTS_SOURCE)
+    result.expect(experts == TRADE_EXPERTS, f"{experts} event calls of the trade expert")
+    wrong = [row for row in traders if row[3:] != [1, 1, 1, 0, True]]
+    result.expect(
+        len(traders) == TRADERS and not wrong and changed == 0,
+        f"{len(traders)} event pages take the party's first Pokémon, each asking the package "
+        f"first: wrong {wrong}, other pages changed {changed}",
+    )
+    names = ", ".join(f":{name}" for name in TRADE_GIVEN)
+    cases = ", ".join(f'["{states}", :{name}]' for _, states, name, _, _ in TRADE_FIRST_CASES)
+    rows, fallen, first, most = eval_json(
+        session, TRADES_SOURCE.replace("{names}", f"[{names}]").replace("{cases}", f"[{cases}]")
+    )
+    others = []
+    for badges, (low, top), made in rows:
+        done = [trade for trades in made for trade in trades if trade[0]]
+        result.expect(
+            len(done) == 3 * len(TRADE_GIVEN) and all(trade[2] for trade in done),
+            f"at {badges} badges the Pokémon got in {len(done)} trades is the one offered",
+        )
+        result.expect(
+            all(
+                trade[0][2] is not None and low <= trade[0][2] <= top and trade[0][3] <= most
+                for trade in done
+            ),
+            f"each official, catchable and from the window {low}-{top}: "
+            f"{sorted({trade[0][2] for trade in done})}",
+        )
+        result.expect(
+            all(
+                trade[0][4:] == [20, "Trueque", True] and trade[3] == [trade[0][0]]
+                for trade in done
+            ),
+            "each living, at the level given and named on the name screen",
+        )
+        firsts = [trade[0][:2] for trades in made for trade in trades[:2]]
+        laters = [trades[2][0][:2] for trades in made]
+        result.expect(
+            all(got == firsts[0] for got in firsts) and all(got == laters[0] for got in laters),
+            f"the same trade offers the same Pokémon whichever is given: {firsts[0]}, {laters[0]}",
+        )
+        others.append(firsts[0] != laters[0])
+        result.expect(
+            all(trade[1] == [False, False, True] for trades in made for trade in trades),
+            "neither the fallen Pokémon nor the egg of the party can be chosen",
+        )
+    result.expect(any(others), "a later trade at the same place offers another")
+    result.expect(
+        fallen[0] == [False] and fallen[2] == 1, f"a party all fallen trades nothing: {fallen}"
+    )
+    for (what, _, _, taken, said), got in zip(TRADE_FIRST_CASES, first, strict=True):
+        result.expect(got == [taken, said], f"a trader asked for a Mankey with {what}: {got}")
+
+
 DAY_CARE_SOURCE = """
 r = {}
 world = $PokemonGlobal
@@ -25779,6 +26007,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nuzlocke": check_nuzlocke,
     "captures": check_captures,
     "nicknames": check_nicknames,
+    "trades": check_trades,
     "autosave": check_autosave,
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,

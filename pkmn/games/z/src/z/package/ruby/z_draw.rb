@@ -14,6 +14,7 @@ module ZDraw
   LEAGUE_REWARD = 11
   FALLEN_EGG = 12
   PRISON = 13
+  TRADE = 14
   STARTERS = 3
   FIGHT_HANDLERS = 482
 
@@ -23,6 +24,7 @@ module ZDraw
   @pools = {}
   @creating = nil
   @forced = nil
+  @offered = nil
   @context = nil
   @gift_counts = {}
   @gift_owner = nil
@@ -212,6 +214,10 @@ module ZDraw
     @forced = nil
   end
 
+  def self.offer(pick)
+    @offered = pick
+  end
+
   def self.pick_for_new(pokemon, species)
     return nil unless on? && !wild_paused? && !random_species_paused?
     if @forced
@@ -227,6 +233,7 @@ module ZDraw
       @context["forms"][pokemon.object_id] = pick[1]
       return pick
     end
+    return @offered if @offered && @offered[0] == original
     gift_pick(pokemon, original)
   end
 
