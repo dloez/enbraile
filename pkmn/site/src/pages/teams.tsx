@@ -78,6 +78,7 @@ const t = messages({
     leagueTry: (n: number) => `League try ${n}`,
     roundMatch: (round: number, opponent: string | null) => (opponent ? `Round ${round} v ${opponent}` : `Round ${round}`),
     waiting: (milestone: string) => `Reach ${milestone} and upload its snapshot to get your team`,
+    reach: (milestone: string) => `Reach ${milestone} in the game to get your team`,
     toSeries: "Upload it on the series page",
     private: "Private",
     privateTitle: "Only you and admins see it",
@@ -129,6 +130,7 @@ const t = messages({
     leagueTry: (n: number) => `Intento de liga ${n}`,
     roundMatch: (round: number, opponent: string | null) => (opponent ? `Ronda ${round} contra ${opponent}` : `Ronda ${round}`),
     waiting: (milestone: string) => `Llega a ${milestone} y sube su captura para tener tu equipo`,
+    reach: (milestone: string) => `Llega a ${milestone} en el juego para tener tu equipo`,
     toSeries: "Súbela en la página de la serie",
     private: "Privado",
     privateTitle: "Solo tú y los administradores lo veis",
@@ -645,14 +647,16 @@ function Waiting({ wait }: { wait: TeamWait }) {
   return (
     <p className="m-0 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] border-3 border-dashed bg-box px-4 py-3 font-heading text-xl text-subtle sm:px-6">
       <KindChip league={{ kind: "round", series: wait.series, match: wait.match, round: wait.round, milestone: wait.milestone, opponent: wait.opponent }} />
-      <span>{t.waiting(wait.milestone)}</span>
-      <Link
-        to="/series/$number"
-        params={{ number: String(wait.series) }}
-        className="text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        {t.toSeries}
-      </Link>
+      <span>{wait.synced ? t.reach(wait.milestone) : t.waiting(wait.milestone)}</span>
+      {!wait.synced && (
+        <Link
+          to="/series/$number"
+          params={{ number: String(wait.series) }}
+          className="text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {t.toSeries}
+        </Link>
+      )}
     </p>
   );
 }

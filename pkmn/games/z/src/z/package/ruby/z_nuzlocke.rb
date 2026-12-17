@@ -272,7 +272,6 @@ module ZNuzlocke
       return
     end
     living = living_in_storage
-    living = ZDayCare.give_back_living if living == 0
     return wipe_out if living == 0
     living_again if wiped_out?
     ZPackage.log("party wiped with #{living} living in the PC: storage opened")

@@ -214,7 +214,7 @@ function Course({ stops, set, travellers, followed, me, milestone, onPick, late,
             style={at(point)}
           >
             {here.map(({ trainer }) => (
-              <span key={trainer.id} className={cn("pointer-events-auto", trainer.id === followed?.trainer.id && "animate-track-bob motion-reduce:animate-none")}>
+              <span key={trainer.id} className={cn("pointer-events-auto", trainer.id === me && "animate-track-bob motion-reduce:animate-none")}>
                 <PlayerBadge name={trainer.name} colour={playerColour(trainer.name)} size="xs" />
               </span>
             ))}

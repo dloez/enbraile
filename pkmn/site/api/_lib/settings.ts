@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { type AdminSettings, capsInForce, changedKeys, type GameLevels, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput, settingsProblem, SETTING_TEXT } from "../../shared/series-settings.js";
+import { type AdminSettings, capsInForce, changedKeys, type GameLevels, gymCapOf, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput, settingsProblem, SETTING_TEXT } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
@@ -9,6 +9,7 @@ import { readerOf } from "./reader.js";
 import type { GameItem } from "../../shared/items.js";
 import { game, series, seriesSettings, user } from "./schema.js";
 import { findShown, viewer } from "./series-data.js";
+import { reloadShowdownFormats } from "./showdown-formats.js";
 
 const t = says({
   en: {
@@ -40,7 +41,9 @@ export function heldIn(tx: Reader, seriesId: string): HeldSettings | null {
   return row ? { version: row.version, settings: orderedSettings(row.settings) } : null;
 }
 
-export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: string, badges: readonly boolean[]) => LevelCap | null> {
+export type CapAt = { badges: readonly boolean[] } | { gym: number };
+
+export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: string, at: CapAt) => LevelCap | null> {
   const caps = new Map<string, (number | null)[]>();
   for (const id of new Set(seriesIds)) {
     const held = await heldOf(id);
@@ -48,9 +51,10 @@ export async function capsOf(seriesIds: readonly string[]): Promise<(seriesId: s
     const [chosen] = await db.select({ levels: game.levels }).from(series).innerJoin(game, eq(game.id, series.gameId)).where(eq(series.id, id));
     caps.set(id, capsInForce(held.settings, chosen?.levels ?? null));
   }
-  return (seriesId, badges) => {
+  return (seriesId, at) => {
     const held = caps.get(seriesId);
-    return held ? levelCapOf(held, badges) : null;
+    if (!held) return null;
+    return "gym" in at ? gymCapOf(held, at.gym) : levelCapOf(held, at.badges);
   };
 }
 
@@ -94,7 +98,7 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
   if (problem) return c.json({ error: says(SETTING_TEXT)(c).problem(problem) }, 400);
   const reader = await readerOf(c.req.raw);
   const settings: SeriesSettings = orderedSettings(input.settings);
-  write((tx) => {
+  const broughtChanged = write((tx) => {
     const last = tx
       .select({ version: seriesSettings.version, settings: seriesSettings.settings })
       .from(seriesSettings)
@@ -102,11 +106,13 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
       .orderBy(desc(seriesSettings.version))
       .limit(1)
       .get();
-    if (last && changedKeys(last.settings, settings).length === 0) return;
+    if (last && changedKeys(last.settings, settings).length === 0) return false;
     tx.insert(seriesSettings)
       .values({ seriesId: row.id, version: (last?.version ?? 0) + 1, settings, changedBy: reader?.id ?? null })
       .run();
+    return last?.settings.cupBrought !== settings.cupBrought;
   });
+  if (broughtChanged) await reloadShowdownFormats();
   return c.json(await adminViewOf(row.id));
 });
 

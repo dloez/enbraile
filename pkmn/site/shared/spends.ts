@@ -1,7 +1,7 @@
 import type { GameCosts } from "./games.js";
 import { MINI_SETA, mintNature } from "./items.js";
 import type { SheetPokemon, Snapshot } from "./snapshot.js";
-import type { ActionPokemon, TeamChange } from "./sync.js";
+import type { ActionPokemon, ChargedChange } from "./sync.js";
 import { isFree, type TeamSlots } from "./team.js";
 
 export type LedgerPokemon = Pick<SheetPokemon, "species" | "ability" | "nature" | "personalId">;
@@ -120,7 +120,54 @@ export function capped(items: Snapshot["items"], most: Snapshot["items"]): Snaps
   });
 }
 
-export type TeamCharge = { personalId: number; pokemon: ActionPokemon; change: TeamChange };
+export type HiddenChange = { personalId: number; change: ChargedChange };
+
+export function undone<M extends Pick<LedgerPokemon, "ability" | "nature" | "personalId">>(pokemon: readonly M[], hidden: readonly HiddenChange[]): M[] {
+  return pokemon.map((mon) => {
+    if (mon.personalId == null) return mon;
+    let { ability, nature } = mon;
+    for (const { personalId, change } of hidden) {
+      if (personalId !== mon.personalId) continue;
+      if (change.kind === "changeAbility" && ability === change.ability) ability = change.was;
+      if (change.kind === "changeNature" && nature === change.nature) nature = change.was;
+    }
+    return { ...mon, ability, nature };
+  });
+}
+
+const matchesSpent = ({ change }: HiddenChange) => (item: string) => (change.kind === "changeAbility" ? item === MINI_SETA : mintNature(item) === change.nature);
+
+const spentCount = ({ change }: HiddenChange) => (change.kind === "changeAbility" ? change.setas : 1);
+
+function given<E extends { item: string; quantity: number }>(items: readonly E[], hidden: HiddenChange, fresh: E | undefined): E[] {
+  const matches = matchesSpent(hidden);
+  const count = spentCount(hidden);
+  const at = items.findIndex((entry) => matches(entry.item));
+  if (at >= 0) return items.map((entry, index) => (index === at ? { ...entry, quantity: entry.quantity + count } : entry));
+  return fresh && count > 0 ? [...items, { ...fresh, quantity: count }] : [...items];
+}
+
+export function withItemsBack(items: Snapshot["items"], hidden: readonly HiddenChange[], known: Snapshot["items"]): Snapshot["items"] {
+  return hidden.reduce((left, one) => given(left, one, known.find((entry) => matchesSpent(one)(entry.item))), items);
+}
+
+function bagBack(bag: Snapshot["bag"], hidden: readonly HiddenChange[], known: Snapshot["items"]): Snapshot["bag"] {
+  return hidden.reduce((pockets, one) => {
+    const fresh = known.find((entry) => matchesSpent(one)(entry.item));
+    const home = pockets.find(({ items }) => items.some((entry) => matchesSpent(one)(entry.item)))?.pocket ?? fresh?.pocket;
+    if (home == null) return pockets;
+    const held = pockets.some(({ pocket }) => pocket === home) ? pockets : [...pockets, { pocket: home, items: [] }].sort((a, b) => a.pocket - b.pocket);
+    const entry = fresh && { item: fresh.item, showdown: fresh.showdown, quantity: 0 };
+    return held.map((pocket) => (pocket.pocket === home ? { ...pocket, items: given(pocket.items, one, entry) } : pocket));
+  }, bag);
+}
+
+export function withoutHidden(data: Snapshot, hidden: readonly HiddenChange[], known: Snapshot["items"]): Snapshot {
+  if (hidden.length === 0) return data;
+  return { ...data, items: withItemsBack(data.items, hidden, known), bag: bagBack(data.bag, hidden, known), pokemon: undone(data.pokemon, hidden), fainted: undone(data.fainted, hidden) };
+}
+
+export type TeamCharge = { personalId: number; pokemon: ActionPokemon; change: ChargedChange };
 
 export function changesOf(slots: TeamSlots, source: string, view: Snapshot, abilitySetas: number): { charges: TeamCharge[]; setasShort: boolean; mintsShort: boolean } {
   const charges = slots.flatMap((member): TeamCharge[] => {
@@ -129,8 +176,8 @@ export function changesOf(slots: TeamSlots, source: string, view: Snapshot, abil
     if (!mon || mon.species !== member.species || mon.personalId == null) return [];
     const of = { personalId: mon.personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
     return [
-      ...(member.ability !== null && member.ability !== mon.ability ? [{ ...of, change: { kind: "changeAbility" as const, ability: member.ability, setas: abilitySetas } }] : []),
-      ...(member.nature !== null && member.nature !== mon.nature ? [{ ...of, change: { kind: "changeNature" as const, nature: member.nature } }] : []),
+      ...(member.ability !== null && member.ability !== mon.ability ? [{ ...of, change: { kind: "changeAbility" as const, ability: member.ability, setas: abilitySetas, was: mon.ability } }] : []),
+      ...(member.nature !== null && member.nature !== mon.nature ? [{ ...of, change: { kind: "changeNature" as const, nature: member.nature, was: mon.nature } }] : []),
     ];
   });
   const natures = charges.flatMap(({ change }) => (change.kind === "changeNature" ? [change.nature] : []));

@@ -42,18 +42,6 @@ const SIZES = {
   row: "size-8.5 rounded-lg ring-2 text-[1.375rem] sm:size-12.5 sm:ring-3 sm:text-3xl",
 } as const;
 
-const OUTLINE = {
-  cell: "[--edge-w:1px]",
-  xs: "[--edge-w:1.5px]",
-  sm: "[--edge-w:1.5px]",
-  lg: "[--edge-w:2px]",
-  xl: "[--edge-w:2.5px] sm:[--edge-w:3px]",
-  row: "[--edge-w:1.5px] sm:[--edge-w:2px]",
-} as const;
-
-const outline =
-  "[filter:drop-shadow(var(--edge-w)_0_0_var(--ink))_drop-shadow(calc(var(--edge-w)*-1)_0_0_var(--ink))_drop-shadow(0_var(--edge-w)_0_var(--ink))_drop-shadow(0_calc(var(--edge-w)*-1)_0_var(--ink))]";
-
 export function playerColour(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -64,10 +52,16 @@ const cache = new Map<string, string>();
 
 const gazeStyle = new Style(gaze as object);
 
+const OUTLINE = 'stroke="#10141d" stroke-width="10" stroke-linejoin="round" paint-order="stroke"';
+
+function outlined(svg: string): string {
+  return svg.replace(/(<g id="shape-[^>]*><\w+)/, `$1 ${OUTLINE}`);
+}
+
 function avatarOf(name: string): string {
   let uri = cache.get(name);
   if (!uri) {
-    uri = new Avatar(gazeStyle, { seed: name }).toDataUri();
+    uri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(outlined(new Avatar(gazeStyle, { seed: name }).toString()))}`;
     cache.set(name, uri);
   }
   return uri;
@@ -87,7 +81,7 @@ export function PlayerBadge({ name, colour, size = "sm", className }: { name: st
               className,
             )}
           >
-            <img src={avatarOf(name)} alt="" draggable={false} className={cn("size-full", OUTLINE[size], outline)} />
+            <img src={avatarOf(name)} alt="" draggable={false} className="size-full" />
           </span>
         </TooltipTrigger>
         <TooltipContent sideOffset={6} className="rounded-lg border-3 border-cell-hi bg-ink px-2.5 pt-1 pb-1.5 font-heading text-2xl leading-none text-white">

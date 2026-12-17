@@ -16,6 +16,10 @@ module ZPackage
                     "Vuelve a descargar el juego de la Randomlocke."
   RANDOM_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar el modo random (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
+  TEXTS_ERROR = "Error del paquete de la Randomlocke: no se pudieron corregir las descripciones (%s). " \
+                "Vuelve a descargar el juego de la Randomlocke."
+  MACHINES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las MT encontradas (%s). " \
+                   "Vuelve a descargar el juego de la Randomlocke."
   NESTS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los Nidos Alfa (%s). " \
                 "Vuelve a descargar el juego de la Randomlocke."
   BATTLE_CALLS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las llamadas del combate (%s). " \
@@ -33,8 +37,14 @@ module ZPackage
                  "Vuelve a descargar el juego de la Randomlocke."
   LEVEL_CAPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los límites de nivel (%s). " \
                      "Vuelve a descargar el juego de la Randomlocke."
-  DAY_CARE_ERROR = "Error del paquete de la Randomlocke: no se pudieron quitar los huevos de la Guardería (%s). " \
-                   "Vuelve a descargar el juego de la Randomlocke."
+  CLOSED_ERROR = "Error del paquete de la Randomlocke: no se pudieron cerrar la Guardería y el puesto de premios (%s). " \
+                 "Vuelve a descargar el juego de la Randomlocke."
+  FOSSILS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los fósiles (%s). " \
+                  "Vuelve a descargar el juego de la Randomlocke."
+  DIGS_ERROR = "Error del paquete de la Randomlocke: no se pudieron limitar las excavaciones (%s). " \
+               "Vuelve a descargar el juego de la Randomlocke."
+  EGGS_ERROR = "Error del paquete de la Randomlocke: no se pudo ocultar la especie de los huevos (%s). " \
+               "Vuelve a descargar el juego de la Randomlocke."
   NICKNAMES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los motes obligatorios (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
   TRADES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los intercambios (%s). " \
@@ -43,6 +53,10 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   SHOPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar las reglas de tiendas, crafteo y premios (%s). " \
                 "Vuelve a descargar el juego de la Randomlocke."
+  DROPS_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar lo que llevan los Pokémon salvajes (%s). " \
+                "Vuelve a descargar el juego de la Randomlocke."
+  BATTLE_ITEMS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los objetos del combate (%s). " \
+                       "Vuelve a descargar el juego de la Randomlocke."
   REWARDS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las recompensas de gimnasio (%s). " \
                   "Vuelve a descargar el juego de la Randomlocke."
   SHINIES_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar las probabilidades shiny (%s). " \
@@ -68,9 +82,13 @@ module ZPackage
   CARRIAGE_EVENT = 1
   CARRIAGE_RANDOM_MENU = [0, 804, 0]
   CARRIAGE_RANDOM_END = "final"
-  CHALLENGES_MAP = 405
-  CHALLENGES_EVENT = 24
   CHALLENGES_SWITCH = 758
+  BEATEN_SWITCH = 800
+  SHUT_EVENTS = {
+    CHALLENGES_SWITCH => [[405, 24]],
+    BEATEN_SWITCH => [[25, 44], [25, 46], [160, 48], [163, 49], [258, 26], [258, 27],
+                      [408, 26], [422, 7], [431, 24], [437, 22], [491, 1]]
+  }
 
   NORMAL_DIFFICULTY = 0
   SET_STYLE = 1
@@ -124,7 +142,9 @@ module ZPackage
     prepare_draw
     limit_evolutions
     give_items_effect
+    correct_texts
     limit_random_pools
+    find_machines
     bring_back_nests
     fight_story_bosses
     answer_battle_calls
@@ -134,12 +154,17 @@ module ZPackage
     respect_cancelled_swap
     hold_strong_party
     cap_levels
-    stop_breeding
+    close_events
+    draw_fossils
+    limit_digs
+    hide_eggs
     force_nicknames
     hold_trades
     fit_move_text
     autosave_after_events
     follow_shop_rules
+    limit_wild_drops
+    return_battle_items
     offer_gym_rewards
     roll_shinies
     hatch_fallen
@@ -207,11 +232,25 @@ module ZPackage
     raise sprintf(ITEMS_ERROR, error.message)
   end
 
+  def self.correct_texts
+    ZTexts.install
+  rescue Exception => error
+    log_exception("texts", error)
+    raise sprintf(TEXTS_ERROR, error.message)
+  end
+
   def self.limit_random_pools
     ZRandom.install
   rescue Exception => error
     log_exception("random pools", error)
     raise sprintf(RANDOM_ERROR, error.message)
+  end
+
+  def self.find_machines
+    ZMachines.install
+  rescue Exception => error
+    log_exception("found TMs", error)
+    raise sprintf(MACHINES_ERROR, error.message)
   end
 
   def self.bring_back_nests
@@ -277,11 +316,32 @@ module ZPackage
     raise sprintf(LEVEL_CAPS_ERROR, error.message)
   end
 
-  def self.stop_breeding
-    ZDayCare.install
+  def self.close_events
+    ZClosed.install
   rescue Exception => error
-    log_exception("day care", error)
-    raise sprintf(DAY_CARE_ERROR, error.message)
+    log_exception("closed events", error)
+    raise sprintf(CLOSED_ERROR, error.message)
+  end
+
+  def self.draw_fossils
+    ZFossils.install
+  rescue Exception => error
+    log_exception("fossils", error)
+    raise sprintf(FOSSILS_ERROR, error.message)
+  end
+
+  def self.limit_digs
+    ZDigs.install
+  rescue Exception => error
+    log_exception("digs", error)
+    raise sprintf(DIGS_ERROR, error.message)
+  end
+
+  def self.hide_eggs
+    ZEggs.install
+  rescue Exception => error
+    log_exception("eggs", error)
+    raise sprintf(EGGS_ERROR, error.message)
   end
 
   def self.force_nicknames
@@ -317,6 +377,20 @@ module ZPackage
   rescue Exception => error
     log_exception("shops", error)
     raise sprintf(SHOPS_ERROR, error.message)
+  end
+
+  def self.limit_wild_drops
+    ZDrops.install
+  rescue Exception => error
+    log_exception("wild drops", error)
+    raise sprintf(DROPS_ERROR, error.message)
+  end
+
+  def self.return_battle_items
+    ZBattleItems.install
+  rescue Exception => error
+    log_exception("battle items", error)
+    raise sprintf(BATTLE_ITEMS_ERROR, error.message)
   end
 
   def self.offer_gym_rewards
@@ -412,8 +486,9 @@ module ZPackage
       parameters == CARRIAGE_RANDOM_MENU && applied?
   end
 
-  def self.challenges_shut?(event, switch)
-    switch == CHALLENGES_SWITCH && event.map_id == CHALLENGES_MAP && event.id == CHALLENGES_EVENT && applied?
+  def self.shut?(event, switch)
+    shut = SHUT_EVENTS[switch]
+    !shut.nil? && shut.include?([event.map_id, event.id]) && applied?
   end
 
   def self.transfer_busy?
@@ -502,7 +577,7 @@ module ZPackage
     Game_Event.class_eval do
       alias_method :z_package_switch_on, :switchIsOn?
       def switchIsOn?(id)
-        return false if ZPackage.challenges_shut?(self, id)
+        return false if ZPackage.shut?(self, id)
         z_package_switch_on(id)
       end
     end

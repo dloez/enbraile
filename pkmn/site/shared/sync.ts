@@ -221,7 +221,18 @@ export const adminGame = z.object({
 export const giftCatalogue = z.object({ game: z.string().nullable(), items: z.array(gameItem), dex: gameDex.nullable() });
 
 export function withItemIds(state: SyncState, showdownItem: (item: string) => string | null): SyncState {
-  return { ...state, items: state.items.map((entry) => ({ ...entry, showdown: entry.showdown ?? showdownItem(entry.item) })) };
+  const read = <E extends { item: string; showdown: string | null }>(entry: E): E => ({ ...entry, showdown: entry.showdown ?? showdownItem(entry.item) });
+  const withHeld = <P extends SyncState["pokemon"][number] | SyncState["fainted"][number]>(mon: P): P => (mon.heldItem ? { ...mon, heldItem: read(mon.heldItem) } : mon);
+  const pokemon = state.pokemon.map(withHeld);
+  const fainted = state.fainted.map(withHeld);
+  const items = state.items.map(read);
+  for (const { heldItem } of [...pokemon, ...fainted]) {
+    if (!heldItem) continue;
+    const known = items.find((entry) => entry.item === heldItem.item);
+    if (known) known.quantity += 1;
+    else items.push({ ...heldItem, quantity: 1 });
+  }
+  return { ...state, pokemon, fainted, items };
 }
 
 export function snapshotOfState(state: SyncState): Snapshot {
@@ -269,6 +280,8 @@ export type GameFlag = z.infer<typeof gameFlag>;
 export type SyncAction = z.infer<typeof syncAction>;
 
 export type TeamChange = z.infer<typeof teamChange>;
+
+export type ChargedChange = TeamChange & { was: string | null };
 
 export type GameActionInput = z.infer<typeof gameActionInput>;
 

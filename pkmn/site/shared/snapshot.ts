@@ -75,6 +75,7 @@ export const pokemonSchema = z.object({
   stats: pokemonFields.stats.catch(null),
   moves: pokemonFields.moves.optional().catch(undefined),
   personalId: z.int().nullable().optional().catch(null),
+  heldItem: z.object({ item: id, showdown: id.nullable(), pocket: z.int().nullable() }).nullable().optional().catch(undefined),
   details: pokemonDetails.optional().catch(undefined),
 });
 

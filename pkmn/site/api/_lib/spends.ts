@@ -10,7 +10,9 @@ import { money, pokemonFields, spendableItems } from "./snapshot-parts.js";
 
 type Source = { id: string; seriesId: string; playerId: string; data: Snapshot };
 
-export async function spentSnapshots(sources: readonly Source[], asOf: Date | null, except: string, reader: Viewer): Promise<Map<string, Snapshot>> {
+export type Fielded = { ownerId: string; members: ReadonlyMap<string, ReadonlySet<number>> };
+
+export async function spentSnapshots(sources: readonly Source[], asOf: Date | null, except: string, fielded: Fielded, reader: Viewer): Promise<Map<string, Snapshot>> {
   const seriesIds = [...new Set(sources.map((s) => s.seriesId))];
   if (seriesIds.length === 0) return new Map();
   const kept = await db
@@ -28,7 +30,10 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
     .where(and(inArray(snapshot.id, sources.map((s) => s.id)), eq(series.ingestion, "automatic")));
   for (const { id, takenAt } of fromGame) {
     const source = sources.find((s) => s.id === id)!;
-    out.set(id, gameView(db, { ...source, takenAt }, asOf, teamShown));
+    const view = gameView(db, { ...source, takenAt }, asOf, teamShown);
+    const members = teamShown && source.playerId === fielded.ownerId ? fielded.members.get(id) : undefined;
+    const whole = members?.size ? gameView(db, { ...source, takenAt }, asOf).pokemon : [];
+    out.set(id, members?.size ? { ...view, pokemon: view.pokemon.map((mon, index) => (members.has(index) ? whole[index]! : mon)) } : view);
   }
   const pairs = new Map<string, Source[]>();
   for (const source of sources.filter((s) => kept.some((k) => k.id === s.seriesId))) {

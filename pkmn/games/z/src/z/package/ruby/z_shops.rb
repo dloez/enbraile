@@ -18,7 +18,7 @@ module ZShops
                  "FULLINCENSE", "LAXINCENSE", "LUCKINCENSE", "ODDINCENSE", "PUREINCENSE", "ROCKINCENSE",
                  "ROSEINCENSE", "SEAINCENSE", "WAVEINCENSE",
                  "BABIRIBERRY", "CHARTIBERRY", "CHILANBERRY", "CHOPLEBERRY", "COBABERRY", "COLBURBERRY",
-                 "HABANBERRY", "KASIBBERRY", "OCCABERRY", "PASSHOBERRY", "PAYAPABERRY", "RINDOBERRY",
+                 "HABANBERRY", "KASIBBERRY", "KEBIABERRY", "OCCABERRY", "PASSHOBERRY", "PAYAPABERRY", "RINDOBERRY",
                  "SHUCABERRY", "TANGABERRY", "WACANBERRY", "YACHEBERRY"]
   ONE_EACH = "oneCompetitiveEach"
   MART_BANS = "martBans"
@@ -216,7 +216,7 @@ module ZShops
 
   def self.recipes(stock)
     return stock unless on?
-    kept = stock.reject { |entry| crafting_banned?(entry[0]) }
+    kept = stock.reject { |entry| crafting_banned?(entry[0]) || ZRandom.amulet?(entry[0]) }
     ZPackage.log("crafting held to the rules: #{stock.size - kept.size} of #{stock.size} recipes out") if kept.size < stock.size
     kept
   end
@@ -228,7 +228,6 @@ module ZShops
   def self.received_item(item)
     return item if ZRewards.receiving? || !gift_banned?(item)
     given = item_id(RandomizedChallenge.determine_random_item(item_id(item)))
-    ZNests.teach_machine(given)
     ZPackage.log("received #{name(item)} given as #{name(given)}")
     given
   end

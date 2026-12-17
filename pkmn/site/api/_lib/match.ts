@@ -20,7 +20,7 @@ import { CupConflict, cupBuilding, settleCup } from "./cup.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { revealed } from "./series-data.js";
 import { heldIn } from "./settings.js";
-import { type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../../shared/showdown.js";
+import { cupKindOf, cupShowdown, type SeriesShowdown, showdownBattleRoom, showdownFormatName, type ShowdownGameKind } from "../../shared/showdown.js";
 import { cup, gameSide, leagueGame, leagueMatch, leagueRound, series, team } from "./schema.js";
 import { chargeTeam } from "./team-changes.js";
 
@@ -149,11 +149,11 @@ export type ReadySix = { player: string; team: string; slots: number[] };
 
 export type ReadyFormat = { series: number; showdown: SeriesShowdown };
 
-export type ReadyGame = { number: number; mode: LeagueMode; format: ReadyFormat; sixes: [ReadySix, ReadySix] };
+export type ReadyGame = { number: number; kind: ShowdownGameKind; format: ReadyFormat; sixes: [ReadySix, ReadySix] };
 
-export const readyRoom = (matchId: string, ready: ReadyGame) => showdownBattleRoom(matchId, ready.number, ready.format.series, ready.format.showdown, ready.mode);
+export const readyRoom = (matchId: string, ready: ReadyGame) => showdownBattleRoom(matchId, ready.number, ready.format.series, ready.format.showdown, ready.kind);
 
-export const readyFormatName = (ready: ReadyGame) => showdownFormatName(ready.format.series, ready.format.showdown, ready.mode);
+export const readyFormatName = (ready: ReadyGame) => showdownFormatName(ready.format.series, ready.format.showdown, ready.kind);
 
 function roundModeOf(tx: Reader, matchId: string): { mode: LeagueMode; format: ReadyFormat } | null {
   const held = tx
@@ -180,19 +180,22 @@ export function readyGame(tx: Reader, match: Pick<MatchRow, "id" | "cupId" | "pl
   const own = (player: string) => teams.find((one) => one.ownerId === player && one.lockedAt !== null);
   const [a, b] = [own(match.playerA), own(match.playerB)];
   if (!a || !b) return null;
+  const whole: ReadyGame["sixes"] = [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }];
   if (!match.cupId) {
     const round = roundModeOf(tx, match.id);
-    if (!round) return null;
-    return { number, mode: round.mode, format: round.format, sixes: [{ player: match.playerA, team: a.id, slots: filled(a.slots) }, { player: match.playerB, team: b.id, slots: filled(b.slots) }] };
+    return round && { number, kind: round.mode, format: round.format, sixes: whole };
   }
-  const mode = cupPlayed(tx, match)?.mode;
-  if (!mode || cupBuilding(tx, match.cupId) || !started(match, mode, teams)) return null;
+  const inCup = cupPlayed(tx, match);
+  if (!inCup || cupBuilding(tx, match.cupId) || !started(match, inCup.mode, teams)) return null;
+  const format = cupFormatOf(tx, match.cupId);
+  if (!format) return null;
+  const { mode, rules } = inCup;
+  if (!rules.draft) return { number, kind: cupKindOf(mode), format: { ...format, showdown: cupShowdown(format.showdown, rules.brought) }, sixes: whole };
   const sides = sidesOf(tx, match.id).filter((side) => side.number === number);
   const picks = (player: string) => sides.find((side) => side.playerId === player)?.picks ?? null;
   const [picksA, picksB] = [picks(match.playerA), picks(match.playerB)];
-  const format = cupFormatOf(tx, match.cupId);
-  if (!picksA || !picksB || !format) return null;
-  return { number, mode, format, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
+  if (!picksA || !picksB) return null;
+  return { number, kind: mode, format, sixes: [{ player: match.playerA, team: a.id, slots: [...picksA] }, { player: match.playerB, team: b.id, slots: [...picksB] }] };
 }
 
 type Draft = { match: MatchRow; games: GameRow[]; rules: CupRules; teams: ReturnType<typeof matchTeamsOf>; sides: SideRow[]; other: string };
@@ -204,7 +207,7 @@ function draftMove(matchId: string, number: number, player: string, by: string, 
     if (!match) return { done: false, refused: "noMatch" };
     if (player !== by || (player !== match.playerA && player !== match.playerB)) return { done: false, refused: "notSide" };
     const held = cupPlayed(tx, match);
-    if (!held) return { done: false, refused: "noDraft" };
+    if (!held?.rules.draft) return { done: false, refused: "noDraft" };
     if (cupBuilding(tx, match.cupId)) return { done: false, refused: "building" };
     const games = tx.select().from(leagueGame).where(eq(leagueGame.matchId, matchId)).orderBy(asc(leagueGame.number)).all();
     const next = nextGame({ a: match.playerA, b: match.playerB, gamesA: match.gamesA, gamesB: match.gamesB }, games.map(played));

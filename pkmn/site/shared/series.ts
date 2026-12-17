@@ -41,6 +41,11 @@ export function isGym(name: string, badge: number): boolean {
   return name.toLowerCase() === `gym ${badge}`;
 }
 
+export function gymOf(name: string): number | null {
+  const gym = /^gym (\d+)$/i.exec(name)?.[1];
+  return gym === undefined ? null : Number(gym);
+}
+
 export const scene = z.enum(SCENES);
 
 export const seriesShowdown: z.ZodType<SeriesShowdown> = z.object({

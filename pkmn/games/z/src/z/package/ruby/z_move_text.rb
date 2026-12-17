@@ -5,7 +5,7 @@ module ZMoveText
 
   def self.install
     install_hooks
-    ZPackage.log("move descriptions fitted to their box")
+    ZPackage.log("move and ability descriptions fitted to their box")
   end
 
   def self.fitting?
@@ -52,6 +52,12 @@ module ZMoveText
       alias_method :z_move_text_draw_selected_move, :drawSelectedMove
       def drawSelectedMove(*args)
         ZMoveText.fitting { z_move_text_draw_selected_move(*args) }
+      end
+    end
+    PokemonSummaryScene.class_eval do
+      alias_method :z_move_text_draw_page_three, :drawPageThree
+      def drawPageThree(*args)
+        ZMoveText.fitting { z_move_text_draw_page_three(*args) }
       end
     end
     MoveRelearnerScene.class_eval do

@@ -51,36 +51,8 @@ module ZItems
              :YELLOWFLUTE => [:Confusion, 0, "{1} ya no está confuso."] }
   OWN_MIST_TEXT = "¡Tu equipo ha sido cubierto por una Neblina!"
   FOE_MIST_TEXT = "¡El equipo enemigo ha sido cubierto por una Neblina!"
-  TEXTS = {
-    :FLOATSTONE => "Piedra muy ligera que reduce el peso del Pokémon que la lleve.",
-    :SHELLBELL => "Debe llevarla un Pokémon. Cada vez que este inflige daño, recupera algunos PS.",
-    :LAGGINGTAIL => "Es muy pesada y hace que el Pokémon que la lleva se mueva más lento de lo normal.",
-    :IRONBALL => "Reduce la Velocidad. Los Pokémon que levitan y los de tipo Volador se tornan sensibles a " \
-                 "movimientos de tipo Tierra.",
-    :LIGHTBALL => "Asombrosa esfera que debe llevar Pikachu y que aumenta su Ataque y su Ataque Especial.",
-    :THICKCLUB => "Un extraño tipo de hueso que potencia los ataques físicos de Cubone y Marowak cuando lo llevan.",
-    :SOULDEW => "Un orbe fantástico que debe llevar Latios o Latias. Potencia los movimientos de tipo Psíquico y " \
-                "Dragón.",
-    :DEEPSEASCALE => "Tiene un débil brillo rosado y debe llevarla Clamperl. Sube la Defensa Especial.",
-    :SUPERPOTION => "Medicina en espray que cura heridas y restaura 60 PS de un Pokémon.",
-    :HYPERPOTION => "Medicina en espray que cura heridas y restaura 120 PS de un Pokémon.",
-    :RAGECANDYBAR => "Caramelo típico de Pueblo Caoba. Cura todos los problemas de estado de un Pokémon.",
-    :SWEETHEART => "Chocolatina de sabor dulce. Restaura 20 PS de un Pokémon.",
-    :FRESHWATER => "Agua de alto contenido mineral que restaura 30 PS de un Pokémon.",
-    :SODAPOP => "Chispeante bebida gaseosa que restaura 50 PS de un Pokémon.",
-    :LEMONADE => "Bebida muy dulce que restaura 70 PS de un Pokémon.",
-    :ENERGYPOWDER => "Polvo medicinal muy amargo que restaura 60 PS de un Pokémon.",
-    :ENERGYROOT => "Raíz muy amarga que restaura 120 PS de un Pokémon.",
-    :XATTACK => "Aumenta mucho el Ataque en combate. Al cambiar de Pokémon, el efecto desaparece.",
-    :XDEFEND => "Aumenta mucho la Defensa en combate. Al cambiar de Pokémon, el efecto desaparece.",
-    :XSPECIAL => "Aumenta mucho el Ataque Especial en combate. Al cambiar de Pokémon, el efecto desaparece.",
-    :XSPDEF => "Aumenta mucho la Defensa Especial en combate. Al cambiar de Pokémon, el efecto desaparece.",
-    :XSPEED => "Aumenta mucho la Velocidad en combate. Al cambiar de Pokémon, el efecto desaparece.",
-    :XACCURACY => "Aumenta mucho la Precisión en combate. Al cambiar de Pokémon, el efecto desaparece."
-  }
   @guarded = {}
   @masked = {}
-  @texts = {}
 
   def self.install
     mask(ZAbilities::BATTLER_SCRIPT, BATTLER_MASKED)
@@ -90,22 +62,17 @@ module ZItems
     [@masked.keys, [:SHELLBELL, :ASSAULTVEST], ROUND_HEALING, HEALING, HIT_BERRIES, WEAKENING].each do |names|
       names.each { |name| @guarded[name] = true }
     end
-    TEXTS.each { |name, text| @texts[ZOfficial.constant(PBItems, name)] = text }
     install_used_items
     install_battler_hooks
     install_move_hooks
     install_battle_hooks
     ZPackage.log("official items given their Gen 7 effect: #{@guarded.size} held, " \
-                 "#{HEALS.size + STATUS_HEALS.size + STAGED.size + FLUTES.size + 1} used, #{@texts.size} texts")
+                 "#{HEALS.size + STATUS_HEALS.size + STAGED.size + FLUTES.size + 1} used")
   end
 
   def self.mask(script, tests)
     reads = ZAbilities.script_reads(script, tests.map { |_, read, offset, marker| [read, offset, marker] })
     tests.each_with_index { |test, index| (@masked[test[0]] ||= []).push(reads[index]) }
-  end
-
-  def self.text(id)
-    @texts[id]
   end
 
   def self.guarded?(item)

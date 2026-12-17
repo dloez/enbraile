@@ -96,7 +96,7 @@ export function useLeague(number: number, rounds: boolean): { league: League | n
 
 function standingsLabel(page: LeaguePage): string {
   if (page.scored && page.cup && !page.cup.champion) return t.cupStandings;
-  return page.scored && page.cup ? t.finalStandings : t.standings(page.rounds.length, page.roundMilestones.length);
+  return page.scored && page.cup ? t.finalStandings : t.standings(page.current ?? 0, page.roundMilestones.length);
 }
 
 const STEP = [
@@ -192,11 +192,11 @@ export function roundOf(league: League, me: string | null): Round | null {
       battles,
     };
   }
-  const round = page.rounds.at(-1);
+  const round = page.rounds.find((one) => one.number === page.current);
   if (!round) return null;
   const battles: Battle[] = round.matches.map((match) => {
     const [a, b] = fighters(match.a, match.b, winnerOf(match));
-    return { key: match.id, a, b, score: played(match) ? `${match.gamesA}–${match.gamesB}` : null, live: false, match: match.id, mine: match.a === me || match.b === me };
+    return { key: match.id, a, b, score: played(match) ? `${match.gamesA}–${match.gamesB}` : null, live: false, match: match.open ? match.id : null, mine: match.a === me || match.b === me };
   });
   for (let index = 0; index < (round.hidden?.pairs ?? 0); index++) {
     battles.push({ key: `hidden-${index}`, a: { name: null, won: null }, b: { name: null, won: null }, score: null, live: false, match: null, mine: false });

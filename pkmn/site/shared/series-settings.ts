@@ -279,10 +279,12 @@ export const levelCap = z.object({ gym: z.int().min(1).max(GYMS), level: z.int()
 export type LevelCap = z.infer<typeof levelCap>;
 
 export function levelCapOf(caps: readonly (number | null)[], badges: readonly boolean[]): LevelCap | null {
-  const won = badges.filter(Boolean).length;
-  if (badges.length === 0) return null;
-  const level = caps[won] ?? null;
-  return level === null ? null : { gym: won + 1, level };
+  return badges.length === 0 ? null : gymCapOf(caps, badges.filter(Boolean).length + 1);
+}
+
+export function gymCapOf(caps: readonly (number | null)[], gym: number): LevelCap | null {
+  const level = caps[gym - 1] ?? null;
+  return level === null ? null : { gym, level };
 }
 
 export const DEFAULT_SETTINGS: SeriesSettings = {

@@ -80,10 +80,13 @@ export function shinyRaw(settings: SeriesSettings, kind: Kind, steps: number): n
 
 export const STRETCH = { deaths: 2, trainers: 20, miniBosses: 1 } as const;
 
-export function stretchScore(settings: SeriesSettings): number {
-  const deaths = Math.min(STRETCH.deaths, settings.stretchDeathsMax) * settings.stretchDeath;
-  const score = settings.stretchPoints - deaths + STRETCH.trainers * settings.storyTrainer + STRETCH.miniBosses * settings.miniBoss;
-  return Math.round(score * 100) / 100;
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+export function stretchScore(settings: SeriesSettings): { lost: number; won: number; boss: number; score: number } {
+  const lost = cents(Math.min(STRETCH.deaths, settings.stretchDeathsMax) * settings.stretchDeath);
+  const won = cents(STRETCH.trainers * settings.storyTrainer);
+  const boss = cents(STRETCH.miniBosses * settings.miniBoss);
+  return { lost, won, boss, score: cents(settings.stretchPoints - lost + won + boss) };
 }
 
 export const FINALE = { deaths: 4, more: 2 } as const;
@@ -92,6 +95,12 @@ export function finaleScore(settings: SeriesSettings): { won: number; lost: numb
   const won = fightTotals(settings.leagueFights).at(-1) ?? 0;
   const lost = Math.min(FINALE.deaths + FINALE.more, settings.leagueDeathsMax) * settings.leagueDeath;
   return { won, lost, score: won - lost };
+}
+
+export function finaleTries(settings: SeriesSettings): { four: number; five: number; two: number; all: number } {
+  const totals = fightTotals(settings.leagueFights);
+  const [four, five, seven] = [totals[3]!, totals[4]!, totals[6]!];
+  return { four, five, two: cents(seven - five), all: seven };
 }
 
 export const BADGES = Array.from({ length: GYMS + 1 }, (_, badges) => badges);

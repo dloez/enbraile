@@ -1,10 +1,11 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, not, notInArray, or, type SQL } from "drizzle-orm";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import type { Snapshot } from "../../shared/snapshot.js";
-import { capped, carried, changesOf, type LedgerPokemon, type Spend, spentAt, spentItems, type TeamCharge } from "../../shared/spends.js";
+import { capped, carried, changesOf, type HiddenChange, type LedgerPokemon, type Spend, spentAt, spentItems, type TeamCharge, undone, withItemsBack, withoutHidden } from "../../shared/spends.js";
 import { GAME_NATURES, TEAM_CHANGE_KINDS } from "../../shared/sync.js";
 import type { Reader, Tx } from "./db.js";
 import { game, gameAction, playerState, save, series, snapshot, team, teamSource } from "./schema.js";
+import { spendableItems } from "./snapshot-parts.js";
 
 const isChange = inArray(gameAction.kind, [...TEAM_CHANGE_KINDS]);
 
@@ -36,18 +37,56 @@ export function carriedPokemon<M extends LedgerPokemon>(tx: Reader, seriesId: st
   return carried(pokemon, notIn(heldChanges(tx, seriesId, playerId, before), takenAt));
 }
 
+type Hidden = { teamId: string; one: HiddenChange };
+
+function hiddenChanges(tx: Reader, seriesId: string, playerId: string, at: Date, shown: SQL | undefined): Hidden[] {
+  if (!shown) return [];
+  return tx
+    .select({ teamId: team.id, personalId: gameAction.personalId, change: gameAction.change })
+    .from(gameAction)
+    .innerJoin(team, eq(team.id, gameAction.teamId))
+    .where(and(eq(gameAction.seriesId, seriesId), eq(gameAction.userId, playerId), isChange, eq(gameAction.outcome, "applied"), lte(gameAction.closedAt, at), not(shown)))
+    .orderBy(desc(gameAction.closedAt), desc(gameAction.queuedAt))
+    .all()
+    .flatMap(({ teamId, personalId, change }) => (change && personalId !== null ? [{ teamId, one: { personalId, change } }] : []));
+}
+
+function itemsBefore(tx: Reader, hidden: readonly Hidden[]): Snapshot["items"] {
+  if (hidden.length === 0) return [];
+  return tx
+    .select({ items: spendableItems() })
+    .from(teamSource)
+    .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
+    .where(inArray(teamSource.teamId, [...new Set(hidden.map(({ teamId }) => teamId))]))
+    .all()
+    .flatMap(({ items }) => items);
+}
+
+export function beforeHidden(tx: Reader, seriesId: string, playerId: string, at: Date, data: Snapshot, shown: SQL | undefined): Snapshot {
+  const hidden = hiddenChanges(tx, seriesId, playerId, at, shown);
+  return withoutHidden(data, hidden.map(({ one }) => one), itemsBefore(tx, hidden));
+}
+
+export function pokemonBeforeHidden<M extends LedgerPokemon>(tx: Reader, seriesId: string, playerId: string, at: Date, pokemon: readonly M[], shown: SQL | undefined): readonly M[] {
+  const hidden = hiddenChanges(tx, seriesId, playerId, at, shown);
+  return hidden.length ? undone(pokemon, hidden.map(({ one }) => one)) : pokemon;
+}
+
 export type GameSource = { id: string; seriesId: string; playerId: string; takenAt: Date; data: Snapshot };
 
 export function gameView(tx: Reader, source: GameSource, lockedAt: Date | null, shown?: SQL): Snapshot {
   const held = heldChanges(tx, source.seriesId, source.playerId, lockedAt, shown);
-  const view = spentAt(source.data, 0, notIn(held, source.takenAt));
+  const view = spentAt(beforeHidden(tx, source.seriesId, source.playerId, source.takenAt, source.data, shown), 0, notIn(held, source.takenAt));
   if (lockedAt) return view;
   const live = tx
     .select({ state: playerState.state, stateAt: playerState.stateAt })
     .from(playerState)
     .where(and(eq(playerState.seriesId, source.seriesId), eq(playerState.userId, source.playerId)))
     .get();
-  return live ? { ...view, items: capped(view.items, spentItems(live.state.items, notIn(held, live.stateAt))) } : view;
+  if (!live) return view;
+  const hidden = hiddenChanges(tx, source.seriesId, source.playerId, live.stateAt, shown);
+  const items = withItemsBack(live.state.items, hidden.map(({ one }) => one), itemsBefore(tx, hidden));
+  return { ...view, items: capped(view.items, spentItems(items, notIn(held, live.stateAt))) };
 }
 
 function gameSources(tx: Reader, teamId: string, ownerId: string) {

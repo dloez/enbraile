@@ -7,15 +7,17 @@ export const UNFINISHED_KIND = "unfinished";
 
 export const RESET_KIND = "reset";
 
+export const CREDITS_KIND = "credits";
+
 const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", CUP_PC_KIND, RESET_KIND] as const;
 
-export const FEED_KINDS = [...SAVED_KINDS, UNFINISHED_KIND] as const;
+export const FEED_KINDS = [...SAVED_KINDS, CREDITS_KIND, UNFINISHED_KIND] as const;
 
 export type FeedKind = (typeof FEED_KINDS)[number];
 
 export const TRAINER_KIND = "trainer";
 
-export const RUN_KINDS = [TRAINER_KIND, "arma", "league", "credits"] as const;
+export const RUN_KINDS = [TRAINER_KIND, "arma", "league", CREDITS_KIND] as const;
 
 export const EVENT_KINDS = [...SAVED_KINDS, ...RUN_KINDS, UNFINISHED_KIND] as const;
 
@@ -82,8 +84,11 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("giftPokemon"), data: giftPokemonData }),
 ]);
 
+export const creditsData = z.object({ team: z.array(text).max(6) });
+
 export const feedEvent = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,
+  z.object({ kind: z.literal(CREDITS_KIND), data: creditsData }),
   z.object({ kind: z.literal(CUP_PC_KIND), data: cupPcData }),
   z.object({ kind: z.literal(RESET_KIND), data: resetData }),
   z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData.omit({ party: true }) }),
@@ -97,14 +102,12 @@ export const armaData = z.object({ team: z.array(text).max(6) });
 
 export const leagueData = z.object({ fight: z.int().min(1).max(8), block: z.union([z.literal(1), z.literal(2)]), won: z.boolean(), map: text });
 
-export const creditsData = z.object({ team: z.array(text).max(6) });
-
 export const seriesEventOf = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,
   z.object({ kind: z.literal(TRAINER_KIND), data: trainerData }),
   z.object({ kind: z.literal("arma"), data: armaData }),
   z.object({ kind: z.literal("league"), data: leagueData }),
-  z.object({ kind: z.literal("credits"), data: creditsData }),
+  z.object({ kind: z.literal(CREDITS_KIND), data: creditsData }),
   z.object({ kind: z.literal(UNFINISHED_KIND), data: unfinishedData }),
 ]);
 

@@ -16,7 +16,7 @@ import { QUIZ_PHASES, type QuizStep } from "../../shared/wrapped.js";
 import type { GameLevels, SeriesSettings } from "../../shared/series-settings.js";
 import type { ExamAnswer, Said } from "../../shared/exam.js";
 import { EVENT_KINDS, REACTIONS } from "../../shared/feed.js";
-import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState, type TeamChange } from "../../shared/sync.js";
+import { type ActionGift, type ActionPokemon, GAME_ACTION_KINDS, GAME_ACTION_OUTCOMES, type SyncState, type ChargedChange } from "../../shared/sync.js";
 
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
 
@@ -224,7 +224,7 @@ export const gameAction = sqliteTable(
     personalId: integer("personal_id"),
     pokemon: json<ActionPokemon>("pokemon"),
     gift: json<ActionGift>("gift"),
-    change: json<TeamChange>("change"),
+    change: json<ChargedChange>("change"),
     teamId: text("team_id").references((): AnySQLiteColumn => team.id, { onDelete: "set null" }),
     queuedBy: text("queued_by").references(() => user.id, { onDelete: "restrict" }),
     queuedAt: stamp("queued_at").notNull().default(now),

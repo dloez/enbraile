@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import { spriteOfName } from "@/analysis/sprite";
 import { cn } from "@/lib/utils";
-import { BADGES, type ExampleMon, familyOut, FINALE, finaleScore, MONS, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
+import { BADGES, type ExampleMon, familyOut, FINALE, finaleScore, finaleTries, MONS, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
 import { bandInk } from "@/rules/band";
 import { t } from "@/rules/text";
 import type { BadgeSet } from "@/series/badge-case";
@@ -190,10 +190,23 @@ function Banned({ title, options }: { title: string; options: string[] }) {
   );
 }
 
-function Score({ title, rows }: { title: string; rows: [string, number, "+" | "−"][] }) {
+function Described({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="m-0">
+      {rows.map(([what, how]) => (
+        <div key={what} className="flex flex-col gap-x-4 border-t-2 border-cell py-1.5 sm:flex-row">
+          <dt className="flex-none font-bold text-white sm:w-44">{what}</dt>
+          <dd className="m-0">{how}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Score({ title, rows, note }: { title?: string; rows: [string, number, "+" | "−"][]; note?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h4 className="m-0 font-heading text-xl font-normal text-subtle">{title}</h4>
+      {title && <h4 className="m-0 font-heading text-xl font-normal text-subtle">{title}</h4>}
       <dl className="m-0">
         {rows.map(([label, value, sign]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-t-2 border-cell py-1.5">
@@ -204,16 +217,19 @@ function Score({ title, rows }: { title: string; rows: [string, number, "+" | "�
           </div>
         ))}
       </dl>
+      {note && <p className="m-0 text-[0.9375rem] text-muted-foreground">{note}</p>}
     </div>
   );
 }
 
 function Finale({ settings }: { settings: SeriesSettings }) {
   const totals = fightTotals(settings.leagueFights);
+  const finale = finaleScore(settings);
+  const tries = finaleTries(settings);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.points.finale}</h4>
-      <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
+      <Points items={[t.points.finaleRule]} />
       <Tiles
         className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8"
         tiles={settings.leagueFights.map((value, index) => ({
@@ -223,6 +239,12 @@ function Finale({ settings }: { settings: SeriesSettings }) {
           note: `${t.points.fightTotal} ${figure(totals[index]!)}`,
         }))}
       />
+      {settings.leagueDeath > 0 && <Score rows={[[t.points.leagueDeath(settings.leagueDeathsMax), settings.leagueDeath, "−"]]} />}
+      <Points items={[t.points.finaleDeaths, t.points.finaleRetry]} />
+      <div className="flex flex-wrap gap-3 *:min-w-0 *:flex-1 *:basis-80">
+        <Example>{t.points.finaleTries(figure(tries.four), figure(tries.five), figure(tries.two), figure(tries.all))}</Example>
+        <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(finale.won), figure(finale.lost), figure(finale.score))}</Example>
+      </div>
     </div>
   );
 }
@@ -302,7 +324,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
   const max = figure(settings.catchMax);
   const family = familyOut(settings);
   const strong = strongExample(settings);
-  const finale = finaleScore(settings);
+  const stretch = stretchScore(settings);
   const nameOf = (item: string) => (rewardItems[item] ? gameItemLabel(rewardItems[item]) : item);
   const rewards = settings.gymRewards.map((reward) => ({ text: rewardText(reward.parts, nameOf), reward }));
   const hasDraw = (draw: string) => settings.gymRewards.some((reward) => reward.parts.some((part) => "draw" in part && part.draw === draw));
@@ -316,7 +338,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
     <div className="flex flex-col gap-4">
       <RunByBadges settings={settings} levelCaps={levelCaps} set={badges} />
       <Card id="nuzlocke">
-        <Points items={[t.nuzlocke.start, t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.party, t.nuzlocke.dayCare, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.unwinnable, t.nuzlocke.prison, t.nuzlocke.prisonCatch, t.nuzlocke.admin, t.nuzlocke.uncounted, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max)]} />
+        <Points items={[t.nuzlocke.start, t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.unwinnable, t.nuzlocke.prison, t.nuzlocke.prisonCatch, t.nuzlocke.admin, t.nuzlocke.uncounted, t.nuzlocke.gifts(max)]} />
       </Card>
       <Card
         id="captures"
@@ -324,11 +346,12 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           <>
             <Example>{t.captures.example}</Example>
             <Example>{t.captures.exampleDupe}</Example>
-            <Example>{t.captures.exampleLegend}</Example>
           </>
         }
       >
-        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.always, t.captures.dupe, t.captures.names, t.captures.pair, t.captures.refused]} />
+        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.bosses, t.captures.always, t.captures.dupe, t.captures.names, t.captures.partner, t.captures.pair, t.captures.refused]} />
+        <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.captures.legends}</h4>
+        <Points items={[t.captures.legendsAnil, t.captures.legendsOnce, t.captures.legendsRandom, t.captures.legendsBoss]} />
       </Card>
       <Card
         id="random"
@@ -338,19 +361,14 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.random.all, t.random.current, t.random.trainerMegas, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.trade(max), t.random.tradeOthers, t.random.prison, t.random.prisonKeep, t.random.never, t.random.changed]} />
+        <Points items={[t.random.all, t.random.current, t.random.trainerMegas, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters(figure(Math.min(windowAt(settings.windows, 0).max, settings.catchMax))), t.random.trade(max), t.random.tradeOthers, t.random.fossils, t.random.dig, t.random.prison, t.random.never, t.random.changed]} />
         <Windows settings={settings} />
       </Card>
       <Card
         id="moves"
-        examples={
-          <>
-            <Example>{t.moves.exampleGen}</Example>
-            <Example>{t.moves.example}</Example>
-          </>
-        }
+        examples={<Example>{t.moves.example}</Example>}
       >
-        <Points items={[t.moves.gen, t.moves.texts, t.moves.newItems, t.moves.lists, t.moves.dex, t.moves.own, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
+        <Points items={[t.moves.gen, t.moves.newItems, t.moves.lists, t.moves.dex, t.moves.own, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
       </Card>
       <Card id="nests" examples={<Example>{t.nests.example}</Example>}>
         <Points items={[t.nests.fight, t.nests.same, t.nests.free, t.nests.items, t.nests.bosses]} />
@@ -393,7 +411,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         )
         }
       >
-        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.banned(max), t.strong.bannedSent, t.strong.both, t.strong.current, t.strong.counts, t.strong.arrives, t.strong.pc, t.strong.daycare, t.strong.prison]} />
+        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.banned(max), t.strong.both, t.strong.current, t.strong.counts, t.strong.arrives(settings.strongPerTeam)]} />
       </Card>
       <Card
         id="levels"
@@ -403,7 +421,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.levels.rule, t.levels.lost, settings.levelCapRule === "official" ? t.levels.official : settings.levelCapRule === "leader" && t.levels.leader, t.levels.menu(GYMS), t.levels.trainers, t.levels.freeCandies, t.levels.candies, t.levels.evolves, t.levels.noEffect]} />
+        <Points items={[t.levels.rule, t.levels.lost, settings.levelCapRule === "official" ? t.levels.official : settings.levelCapRule === "leader" && t.levels.leader, t.levels.menu(GYMS), t.levels.freeCandies, levelCaps[1] != null && t.levels.candies(levelCaps[1], levelCaps[1] - 7), t.levels.evolves]} />
         <Tiles className="grid-cols-3 sm:grid-cols-6 lg:grid-cols-12" tiles={BADGES.slice(0, GYMS).map((badges) => ({ key: badges, label: t.levels.gym(badges + 1), value: levelCaps[badges] ?? "—" }))} />
       </Card>
       <Card
@@ -420,6 +438,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         examples={
           <>
             {hasDraw("egg") && <Example>{t.eggs.example(4, figure(Math.min(windowAt(settings.windows, 4).max, settings.catchMax)))}</Example>}
+            <Example>{t.eggs.exampleWaits}</Example>
           </>
         }
       >
@@ -434,7 +453,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={rewards.length === 0 ? [t.rewards.none] : [t.rewards.rule, t.rewards.reopen, t.rewards.room, hasDraw("megaStone") && t.rewards.mega, t.rewards.missing, hasDraw("mint") && t.rewards.mint, hasDraw("tm") && t.rewards.tm]} />
+        <Points items={rewards.length === 0 ? [t.rewards.none] : [t.rewards.rule, t.rewards.reopen, t.rewards.room, hasDraw("megaStone") && t.rewards.mega, (hasDraw("megaStone") || hasDraw("egg")) && t.rewards.missing(hasDraw("megaStone"), hasDraw("egg")), hasDraw("mint") && t.rewards.mint, hasDraw("tm") && t.rewards.tm]} />
         {rewards.length > 0 && (
           <dl className="m-0">
             {rewards.map(({ text, reward }, index) => (
@@ -476,32 +495,42 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         }
       >
         <Banned title={t.shops.marts} options={settings.martBans} />
-        <Banned title={t.shops.crafting} options={settings.craftingBans} />
-        <Points items={[settings.martBans.includes("mints") && t.shops.herbalist, settings.martBans.includes("vitamins") && t.shops.martsToo, settings.oneCompetitiveEach && t.shops.one, t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, t.shops.swapped([t.shops.swapItems.revive, ...(["shinyPotion", "ivEvItems"] as const).filter((ban) => settings.craftingBans.includes(ban)).map((ban) => t.shops.swapItems[ban])]), t.shops.tower, settings.craftingBans.includes("shinyPotion") && t.shops.tile]} />
+        <Points items={[settings.martBans.includes("mints") && t.shops.herbalist, settings.martBans.includes("vitamins") && t.shops.martsToo, settings.oneCompetitiveEach && t.shops.one, settings.oneCompetitiveEach && t.shops.tms, t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, t.shops.swapped([t.shops.swapItems.revive, ...(["shinyPotion", "ivEvItems"] as const).filter((ban) => settings.craftingBans.includes(ban)).map((ban) => t.shops.swapItems[ban])]), t.shops.tower, t.shops.tokens, settings.craftingBans.includes("shinyPotion") && t.shops.tile]} />
+      </Card>
+      <Card id="crafting" examples={<Example>{t.crafting.example}</Example>}>
+        <Points items={[t.crafting.open, t.crafting.recipes, t.crafting.parts, t.crafting.drops, t.crafting.farm, t.crafting.kept]} />
+        <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.crafting.makes}</h4>
+        <Described rows={t.crafting.list} />
+        <Banned title={t.crafting.out} options={settings.craftingBans} />
+        <Points items={[t.crafting.noRevive]} />
       </Card>
       <Card id="saving">
-        <Points items={[t.saving.save, t.saving.sent, t.saving.closed, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
+        <Points items={[t.saving.save, t.saving.sent, t.saving.closed, t.saving.notPosted, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
       </Card>
       <Card id="rounds" examples={<Example>{t.rounds.example}</Example>}>
-        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once, settings.learnableMoves === "cap" ? t.rounds.moves : t.rounds.anyMoves, t.rounds.spent, t.rounds.changes, t.rounds.calc]} />
+        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once, ...(settings.learnableMoves !== "cap" ? [t.rounds.anyMoves] : [levelCaps[3] != null && t.rounds.moves(4, figure(levelCaps[3])), t.rounds.cupMoves]), t.rounds.calc, t.rounds.before]} />
+        <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.rounds.rest}</h4>
+        <Described rows={t.rounds.prepare} />
+        <Points items={[t.rounds.spent]} />
       </Card>
       <Card id="credits" examples={<Example>{t.credits.example}</Example>}>
-        <Points items={[t.credits.submit, t.credits.again, t.credits.early, t.credits.revive, t.credits.between, t.credits.eggs, t.credits.failed, settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet]} />
+        <p className="m-0 text-base leading-relaxed sm:text-lg">{t.credits.submit}</p>
+        <Points items={[t.credits.after, t.credits.early]} />
+        <Points items={[t.credits.quiet, settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.postgame, t.credits.between, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
       </Card>
       <Card
         id="cup"
         examples={settings.cupBrought < settings.cupTeam && <Example>{t.cup.example(settings.cupTeam, settings.cupBrought)}</Example>}
       >
-        <Points items={[t.cup.team(settings.cupTeam), settings.cupBrought < settings.cupTeam ? t.cup.brought(settings.cupBrought) : t.cup.all, t.cup.noBans]} />
+        <Points items={[t.cup.team(settings.cupTeam), settings.cupBrought < settings.cupTeam ? t.cup.brought(settings.cupBrought, settings.cupTeam) : t.cup.all, t.cup.noBans]} />
       </Card>
       <Card
         id="points"
         examples={
           <>
             <Example>{t.points.winnerExample}</Example>
-            <Example>{t.points.example(STRETCH.deaths, STRETCH.trainers, figure(stretchScore(settings)))}</Example>
+            <Example>{t.points.example(figure(settings.stretchPoints), STRETCH.deaths, figure(stretch.lost), STRETCH.trainers, figure(stretch.won), figure(stretch.boss), figure(stretch.score))}</Example>
             <Example>{t.points.expiresExample}</Example>
-            <Example>{t.points.finaleExample(FINALE.deaths, FINALE.more, figure(finale.won), figure(finale.lost), figure(finale.score))}</Example>
           </>
         }
       >
@@ -509,13 +538,13 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}
+            note={settings.leagueDeath > 0 ? t.points.finaleApart : undefined}
             rows={[
               [t.points.stretch, settings.stretchPoints, "+"],
               [t.points.death(settings.stretchDeathsMax), settings.stretchDeath, "−"],
               [t.points.trainer, settings.storyTrainer, "+"],
               [t.points.boss, settings.miniBoss, "+"],
               [t.points.blackout, settings.blackout, "−"],
-              [t.points.leagueDeath(settings.leagueDeathsMax), settings.leagueDeath, "−"],
               ...(settings.deathThreshold > 0
                 ? ([
                     [t.points.threshold(settings.deathThreshold), settings.deathThresholdPenalty, "−"],

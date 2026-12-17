@@ -132,7 +132,7 @@ async function leaguesOf(player: string, ids: string[], reader: Viewer): Promise
         number: row.number,
         name: row.name,
         state: row.state,
-        round: page.rounds.at(-1)?.number ?? null,
+        round: page.current,
         cupOn: page.cup !== null,
         place: standing.place,
         points: standing.points,

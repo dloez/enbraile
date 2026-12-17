@@ -1,9 +1,10 @@
 import { Dex, toID } from "@pkmn/dex";
 import { parsePaste, type PokemonSet } from "@/analysis/paste";
-import { displayName, STATS } from "../../shared/mon";
+import { canLearn, displayName, STATS } from "../../shared/mon";
+import { MOVE_RULE_LABELS, type MoveRule } from "../../shared/pool";
 import { describeItem, describeMove } from "../../shared/describe";
 import { ANY_ABILITIES, ANY_SPECIES_IDS, NATURES, speciesAbilities } from "@/teams/dex";
-import { emptySlots, freeSet, itemsLeft, MAX_TEAM_SIZE, naturePrice, TEAM_SIZE, MOVE_SLOTS, type FreeMember, type Member, type OwnMember, type Stocks } from "@/teams/team";
+import { emptySlots, freeSet, itemsLeft, MAX_TEAM_SIZE, setasLeft, naturePrice, TEAM_SIZE, MOVE_SLOTS, type FreeMember, type Member, type OwnMember, type Stocks } from "@/teams/team";
 import { describeMember } from "../../shared/species";
 import { EV_TOTAL, MAX_EV, MAX_IV, MAX_LEVEL, memberNickname, type TeamSlots } from "../../shared/team";
 import type { StatsTable } from "@pkmn/dex";
@@ -24,6 +25,9 @@ const t = messages({
     noAbilityChange: (name: string, ability: string) => `${name}'s ${ability}: the game did not let abilities be changed yet`,
     noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it left in its bag, and none it can buy`,
     noneLeft: (name: string, item: string) => `${name}'s ${item}: none left in its bag`,
+    noSetas: (name: string, ability: string) => `${name}'s ${ability}: not enough Mini Setas left`,
+    unlearnable: (name: string, move: string) => `${name}'s ${move}: it can't learn it in this game`,
+    ruled: (name: string, move: string, rule: string) => `${name}'s ${move}: not allowed by this team's moves, "${rule}"`,
   },
   es: {
     unknownNature: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: Showdown no conoce esa naturaleza`,
@@ -37,6 +41,9 @@ const t = messages({
     noAbilityChange: (name: string, ability: string) => `${ability} de ${name}: el juego aún no dejaba cambiar habilidades`,
     noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no queda menta de ella en su mochila ni puede comprarla`,
     noneLeft: (name: string, item: string) => `${item} de ${name}: no queda ninguno en su mochila`,
+    noSetas: (name: string, ability: string) => `${ability} de ${name}: no quedan Mini Setas suficientes`,
+    unlearnable: (name: string, move: string) => `${move} de ${name}: no puede aprenderlo en esta partida`,
+    ruled: (name: string, move: string, rule: string) => `${move} de ${name}: no lo permiten los movimientos de este equipo, «${rule}»`,
   },
 });
 
@@ -117,7 +124,7 @@ function readMoves(set: PokemonSet, member: Member, name: string, left: string[]
   }
 }
 
-export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon | null): ReadTeam {
+export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon | null, rule: MoveRule): ReadTeam {
   const sets = parsePaste(text, MAX_TEAM_SIZE);
   const slots = emptySlots(MAX_TEAM_SIZE);
   const left: string[] = [];
@@ -126,16 +133,20 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
   const all = [...stocks].flatMap(([source, stock]) => stock.mons.map((mon) => ({ source, stock, mon })));
   let added = 0;
 
+  const addFree = (set: PokemonSet, id: string) => {
+    const species = describeMember(id, set.species);
+    slots[added] = freeFromSet(set, id, species.name, left);
+    free.push(species.name);
+    added += 1;
+  };
+
   for (const set of sets) {
     const id = toID(set.species);
     const same = all.filter(({ source, mon }) => mon.species.id === id && !used.has(`${source}:${mon.index}`));
     const found = same.find(({ mon }) => set.nickname !== "" && mon.nickname === set.nickname) ?? same[0];
     if (!found) {
-      const species = describeMember(id, set.species);
-      if (any && any.species.has(id)) {
-        slots[added] = freeFromSet(set, id, species.name, left);
-        free.push(species.name);
-        added += 1;
+      if (any?.species.has(id)) {
+        addFree(set, id);
         continue;
       }
       left.push(
@@ -148,7 +159,7 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
       continue;
     }
     const { source, stock, mon } = found;
-    used.add(`${source}:${mon.index}`);
+    const problems: string[] = [];
     const name = displayName(mon);
     const member: OwnMember = {
       source,
@@ -162,29 +173,43 @@ export function readShowdownTeam(text: string, stocks: Stocks, any: AnyPokemon |
 
     if (set.natureGiven) {
       const nature = NATURES.find((n) => n.id === toID(set.nature));
-      if (!nature) left.push(t.unknownNature(name, set.nature));
+      if (!nature) problems.push(t.unknownNature(name, set.nature));
       else if (nature.id !== mon.nature?.id) {
         const price = naturePrice(slots, stocks, source, added, nature.id);
         if (price.by === "mint" || price.affordable) member.nature = nature.id;
-        else left.push(t.noMint(name, nature.name));
+        else problems.push(t.noMint(name, nature.name));
       }
     }
 
     if (set.item) {
       const item = describeItem({ item: toID(set.item), quantity: 1 });
-      if (!item.known) left.push(t.unknownItem(name, set.item));
-      else if (itemsLeft(stock, slots, source, item.id) <= 0) left.push(t.noneLeft(name, item.name));
+      if (!item.known) problems.push(t.unknownItem(name, set.item));
+      else if (itemsLeft(stock, slots, source, item.id) <= 0) problems.push(t.noneLeft(name, item.name));
       else member.item = item.id;
     }
 
     if (set.ability) {
       const ability = mon.abilities.find((a) => a.id === toID(set.ability));
-      if (!ability) left.push(t.notItsAbility(name, set.ability));
-      else if (!ability.current && !stock.costs.abilityChange) left.push(t.noAbilityChange(name, ability.name));
-      else if (!ability.current) member.ability = ability.id;
+      if (!ability) problems.push(t.notItsAbility(name, set.ability));
+      else if (!ability.current && !stock.costs.abilityChange) problems.push(t.noAbilityChange(name, ability.name));
+      else if (!ability.current) {
+        member.ability = ability.id;
+        if (setasLeft(slots.with(added, member), stocks, source) < 0) problems.push(t.noSetas(name, ability.name));
+      }
     }
 
-    readMoves(set, member, name, left);
+    readMoves(set, member, name, problems);
+    for (const id of member.moves) {
+      if (id === null) continue;
+      if (canLearn(mon, id, "any") === "no") problems.push(t.unlearnable(name, describeMove(id).name));
+      else if (canLearn(mon, id, rule) === "no") problems.push(t.ruled(name, describeMove(id).name, MOVE_RULE_LABELS[rule]));
+    }
+    if (problems.length > 0 && any?.species.has(id)) {
+      addFree(set, id);
+      continue;
+    }
+    left.push(...problems);
+    used.add(`${source}:${mon.index}`);
     const nickname = memberNickname.safeParse(set.nickname);
     if (nickname.success && nickname.data !== mon.nickname && nickname.data !== mon.species.name) member.nickname = nickname.data;
 

@@ -2,10 +2,11 @@ module ZCaptures
   NO_BALLS = 215
   QUICK_BALL = 4
   FAMILY_DEPTH = 10
-  STARTED = "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en cada lugar solo cuenta el primer encuentro. ¡Buena suerte!"
+  STARTED = "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en cada lugar solo cuenta el primer encuentro que tengas sin otro Entrenador a tu lado. ¡Buena suerte!"
   REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya tuviste un encuentro!"
-  ENDED = "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes."
-  ENDED_SUBMITTED = "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que ya tienes."
+  ENDED = "Ya has pasado los créditos y no puedes atrapar más Pokémon: en la copa lucharán los que ya tienes. Aún puedes abrir huevos y evolucionar."
+  ENDED_SUBMITTED = "Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que ya tienes. Aún puedes abrir huevos y evolucionar."
+  ACCOMPANIED = "¡No puedes atrapar Pokémon con otro Entrenador a tu lado! Este encuentro no gasta la captura del lugar."
   COUNTS = "counts"
   SHINY = "shiny"
   DUPLICATE = "duplicate"
@@ -126,8 +127,12 @@ module ZCaptures
     on? && started? && !battle.opponent && !$game_switches[NO_BALLS]
   end
 
+  def self.accompanied?(battle)
+    on? && battle.z_captures_accompanied == true && !battle.opponent && !$game_switches[NO_BALLS]
+  end
+
   def self.encounter(battle)
-    return nil unless limited?(battle)
+    return nil if !limited?(battle) || accompanied?(battle)
     battle.party2.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| [pokemon, pokemon.species, kind(pokemon)] }
   end
 
@@ -159,6 +164,10 @@ module ZCaptures
   def self.refusal(battler)
     battle = battler.battle
     ended = ended?(battle)
+    if !ended && accompanied?(battle)
+      ZPackage.log("ball refused beside a partner on map #{map_id}")
+      return ACCOMPANIED
+    end
     return nil unless ended || (limited?(battle) && used?)
     pokemon = target(battler).pokemon
     return nil unless pokemon
@@ -199,13 +208,14 @@ module ZCaptures
       alias_method :z_captures_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)
         map = ZCaptures.map_id
+        self.z_captures_accompanied = !$PokemonGlobal.partner.nil?
         encounter = ZCaptures.encounter(self)
         decision = z_captures_start_battle(canlose)
         ZCaptures.finish(encounter, map, decision, z_captures_caught)
         decision
       end
     end
-    PokeBattle_Battle.send(:attr_accessor, :z_captures_caught)
+    PokeBattle_Battle.send(:attr_accessor, :z_captures_caught, :z_captures_accompanied)
     class << BallHandlers
       alias_method :z_captures_on_catch, :onCatch
       def onCatch(ball, battle, pokemon)

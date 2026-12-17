@@ -61,6 +61,7 @@ export const leagueMatch = z.object({
   faintedB: z.int().nullable(),
   teamA: roundTeamState,
   teamB: roundTeamState,
+  open: z.boolean(),
 });
 
 export const HELD_BACK = ["upload", "lock"] as const;
@@ -71,6 +72,7 @@ export const leagueRound = z.object({
   mode: leagueMode,
   bye: z.string().nullable(),
   started: z.boolean(),
+  settled: z.boolean(),
   matches: z.array(leagueMatch),
   hidden: z.object({ pairs: z.int(), toPlay: z.int(), yours: z.enum(HELD_BACK).nullable() }).nullable(),
 });
@@ -89,6 +91,11 @@ export function pairsHidden(reader: string, round: PairedRound): { matches: Set<
     round.matches.filter((match) => match !== mine && !match.decided && !(match.locked.includes(match.a) && match.locked.includes(match.b))).map((match) => match.id),
   );
   return { matches, bye: round.bye !== null && round.bye !== reader && matches.size > 0, yours: false };
+}
+
+export function currentRound(rounds: readonly { number: number; toPlay: number }[], together: boolean): number | null {
+  const last = rounds.at(-1)?.number ?? null;
+  return together ? last : (rounds.find((round) => round.toPlay > 0)?.number ?? last);
 }
 
 export function storyMilestones(milestones: readonly { id: string; mark: MilestoneMark }[]): string[] {
@@ -194,6 +201,7 @@ export const leaguePage = z.object({
   players: z.array(leaguePlayer),
   rounds: z.array(leagueRound),
   next: z.object({ number: z.int(), milestone: z.string() }).nullable(),
+  current: z.int().nullable(),
   standings: z.array(standing),
   after: z.array(z.array(standing)),
   tries: z.array(leagueTry),
@@ -349,6 +357,7 @@ export const matchPage = z.object({
   showdown: z.object({ game: z.int(), play: z.string().nullable(), watch: z.string().nullable() }).nullable(),
   format: matchFormat,
   winPoints: z.number(),
+  synced: z.boolean(),
   admin: z.boolean(),
 });
 
@@ -452,10 +461,10 @@ export function nextGame(match: Pick<Result, "a" | "b" | "gamesA" | "gamesB">, g
   return decided(won.gamesA, won.gamesB) ? null : games.length + 1;
 }
 
-export type CupRules = { team: number; brought: number; bans: boolean };
+export type CupRules = { team: number; brought: number; bans: boolean; draft: boolean };
 
 export function cupRules(mode: LeagueMode, settings: Pick<SeriesSettings, "cupTeam" | "cupBrought"> | null): CupRules {
-  return settings ? { team: settings.cupTeam, brought: settings.cupBrought, bans: false } : { team: CUP_TEAM_SIZE, brought: CUP_BROUGHT, bans: mode === "open" };
+  return settings ? { team: settings.cupTeam, brought: settings.cupBrought, bans: false, draft: false } : { team: CUP_TEAM_SIZE, brought: CUP_BROUGHT, bans: mode === "open", draft: true };
 }
 
 export function barredBan(player: string, number: number, games: readonly Pick<LeagueGame, "number" | "winner">[], banOf: (number: number) => number | null): number | null {
@@ -675,15 +684,11 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
   return out;
 }
 
-export function drawRound(
-  players: readonly string[],
-  met: ReadonlySet<string>,
-  rested: ReadonlySet<string>,
-  rounds: number,
-  random: () => number,
-): { pairs: Pair[]; bye: string | null } | null {
+export type DrawnRound = { pairs: Pair[]; bye: string | null };
+
+export function drawSeason(players: readonly string[], met: ReadonlySet<string>, rested: ReadonlySet<string>, rounds: number, random: () => number): DrawnRound[] {
   const seats = players.length % 2 === 1 ? [...players, RESTS] : [...players];
-  if (seats.length < 2) return null;
+  if (players.length < 2) return [];
   const free = (x: string, y: string, used: ReadonlySet<string>) => {
     if (x === RESTS || y === RESTS) return !rested.has(x === RESTS ? y : x) && !used.has(pairKey(x, y));
     return !met.has(pairKey(x, y)) && !used.has(pairKey(x, y));
@@ -713,18 +718,23 @@ export function drawRound(
     };
     return matching(shuffled(seats, random), []);
   };
-  for (let depth = Math.max(1, rounds); depth >= 1; depth--) {
+  for (let depth = rounds; depth >= 1; depth--) {
     steps = 0;
     const found = season(depth, new Set());
     if (!found) continue;
-    const [round] = found as [Pair[]];
-    const bye = round.find((pair) => pair.includes(RESTS));
-    return {
-      pairs: shuffled(round.filter((pair) => !pair.includes(RESTS)), random).map((pair) => (random() < 0.5 ? pair : [pair[1], pair[0]])),
-      bye: bye ? (bye[0] === RESTS ? bye[1] : bye[0]) : null,
-    };
+    return found.map((round) => {
+      const bye = round.find((pair) => pair.includes(RESTS));
+      return {
+        pairs: shuffled(round.filter((pair) => !pair.includes(RESTS)), random).map((pair) => (random() < 0.5 ? pair : [pair[1], pair[0]])),
+        bye: bye ? (bye[0] === RESTS ? bye[1] : bye[0]) : null,
+      };
+    });
   }
-  return null;
+  return [];
+}
+
+export function drawRound(players: readonly string[], met: ReadonlySet<string>, rested: ReadonlySet<string>, rounds: number, random: () => number): DrawnRound | null {
+  return drawSeason(players, met, rested, Math.max(1, rounds), random)[0] ?? null;
 }
 
 export const CUP_MIN = 2;

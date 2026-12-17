@@ -227,7 +227,6 @@ try {
         found.push(pokemon) if pokemon
       end
     end
-    ZDayCare.pokemon.each { |pokemon| found.push(pokemon) }
     found.reject { |pokemon| pokemon.isEgg? }
   end
 
@@ -589,6 +588,16 @@ try {
     found
   end
 
+  def self.sheet_item(item, pocket)
+    { "item" => constant(PBItems, item), "showdown" => stone_id(item), "pocket" => pocket }
+  end
+
+  def self.held_item(pokemon)
+    item = pokemon.item
+    return nil unless item.is_a?(Integer) && item > 0
+    sheet_item(item, pbGetPocket(item))
+  end
+
   def self.sheet_pokemon(pokemon, machines = [], rolled = {})
     id, _suffix = showdown(pokemon)
     current = move_ids(pokemon.moves.select { |move| move && move.id > 0 }.map { |move| move.id })
@@ -603,6 +612,7 @@ try {
       "level" => pokemon.level,
       "nature" => constant(PBNatures, pokemon.nature).downcase,
       "ability" => ability_id(pokemon.ability),
+      "heldItem" => held_item(pokemon),
       "abilities" => abilities(pokemon),
       "types" => types,
       "ivs" => spread(pokemon.iv),
@@ -638,7 +648,7 @@ try {
         if move
           tms.push("item" => constant(PBItems, item), "move" => move_id(move)) if move_id(move)
         else
-          items.push("item" => constant(PBItems, item), "showdown" => stone_id(item), "pocket" => index, "quantity" => quantity)
+          items.push(sheet_item(item, index).merge("quantity" => quantity))
         end
       end
     end

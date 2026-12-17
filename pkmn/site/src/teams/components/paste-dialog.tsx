@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { readShowdownTeam, type AnyPokemon } from "@/teams/showdown";
 import type { Slots, Stocks } from "@/teams/team";
+import type { MoveRule } from "../../../shared/pool";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { messages } from "../../../shared/i18n";
@@ -11,7 +12,7 @@ const t = messages({
     title: "Paste from Showdown",
     team: "Showdown team",
     imported: (n: number) => `Imported ${n} Pokémon into a new team.`,
-    nothingColon: "Nothing to import:",
+    rejected: "The team can't be imported. Fix this and try again:",
     nothing: "Nothing to import.",
     asFree: "As free members:",
     leftOut: "Left out:",
@@ -24,7 +25,7 @@ const t = messages({
     title: "Pegar desde Showdown",
     team: "Equipo de Showdown",
     imported: (n: number) => (n === 1 ? "Se ha importado 1 Pokémon a un equipo nuevo." : `Se han importado ${n} Pokémon a un equipo nuevo.`),
-    nothingColon: "Nada que importar:",
+    rejected: "El equipo no se puede importar. Corrige esto y vuelve a intentarlo:",
     nothing: "Nada que importar.",
     asFree: "Como miembros libres:",
     leftOut: "Se han quedado fuera:",
@@ -37,6 +38,7 @@ const t = messages({
 interface PasteDialogProps {
   stocks: Stocks;
   any: AnyPokemon | null;
+  rule: MoveRule;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onImport: (slots: Slots) => Promise<string>;
@@ -50,7 +52,7 @@ interface Outcome {
   made: string | null;
 }
 
-export function PasteDialog({ stocks, any, open, onOpenChange, onImport, onOpen }: PasteDialogProps) {
+export function PasteDialog({ stocks, any, rule, open, onOpenChange, onImport, onOpen }: PasteDialogProps) {
   const [text, setText] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,9 +70,9 @@ export function PasteDialog({ stocks, any, open, onOpenChange, onImport, onOpen 
   }
 
   async function submit() {
-    const read = readShowdownTeam(text, stocks, any);
+    const read = readShowdownTeam(text, stocks, any, rule);
     setError(null);
-    if (read.added === 0) {
+    if (read.added === 0 || (!any && read.left.length > 0)) {
       setOutcome({ ...read, made: null });
       return;
     }
@@ -117,9 +119,9 @@ export function PasteDialog({ stocks, any, open, onOpenChange, onImport, onOpen 
         {outcome && (
           <div role="status" className="flex flex-col gap-1.5 text-sm">
             <p className="m-0 font-semibold">
-              {outcome.added > 0 ? t.imported(outcome.added) : outcome.left.length > 0 ? t.nothingColon : t.nothing}
+              {done ? t.imported(outcome.added) : outcome.left.length > 0 ? t.rejected : t.nothing}
             </p>
-            {outcome.free.length > 0 && (
+            {done && outcome.free.length > 0 && (
               <>
                 <p className="m-0 font-semibold">{t.asFree}</p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-subtle">
@@ -129,7 +131,7 @@ export function PasteDialog({ stocks, any, open, onOpenChange, onImport, onOpen 
                 </ul>
               </>
             )}
-            {outcome.added > 0 && outcome.left.length > 0 && <p className="m-0 font-semibold">{t.leftOut}</p>}
+            {done && outcome.left.length > 0 && <p className="m-0 font-semibold">{t.leftOut}</p>}
             {outcome.left.length > 0 && (
               <ul className="m-0 flex list-none flex-col gap-1 p-0 text-destructive">
                 {outcome.left.map((line, index) => (

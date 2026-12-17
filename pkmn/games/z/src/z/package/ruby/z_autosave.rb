@@ -16,6 +16,8 @@ module ZAutosave
   CREDITS = "credits"
   SUBMIT = "submit"
   UNSENT = "unsent events"
+  REVIVAL = "fossil revived"
+  DIG = "dig"
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -92,7 +94,7 @@ module ZAutosave
     save
   end
 
-  def self.save
+  def self.save(ends_event = false)
     kinds = @due.join(", ")
     if saves_refused?
       @due = []
@@ -101,7 +103,7 @@ module ZAutosave
       return false
     end
     ZSync.saving
-    saved = send(:pbSave)
+    saved = send(:pbSave, ends_event)
     ZSync.save_failed unless saved
     if saved
       @due = []

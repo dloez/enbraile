@@ -15,6 +15,7 @@ module ZDraw
   FALLEN_EGG = 12
   PRISON = 13
   TRADE = 14
+  FOSSIL = 15
   STARTERS = 3
   FIGHT_HANDLERS = 482
 

@@ -39,22 +39,9 @@ module ZNests
   def self.prize_item(original)
     item = RandomizedChallenge.determine_random_item(original)
     item = getID(PBItems, item) if item.is_a?(String) || item.is_a?(Symbol)
-    teach_machine(item)
     original = getID(PBItems, original) if original.is_a?(String) || original.is_a?(Symbol)
     ZPackage.log("nest prize #{getConstantName(PBItems, original)} drawn as #{getConstantName(PBItems, item)}")
     item
-  end
-
-  def self.teach_machine(item)
-    return unless pbIsTechnicalMachine?(item) && RandomizedChallenge::RANDOMIZE_TM_MOVES &&
-                  !RandomizedChallenge::UNRANDOMIZABLE_TMS.include?(item)
-    progressive = progressive_random_on? && $Trainer.numbadges < 3 &&
-                  RandomizedChallenge::MT_MOVES_RESPECT_PROGRESSIVE_RANDOM
-    move = progressive ? find_valid_move(true, 70, true) : find_valid_move(false, 0, true)
-    $PokemonGlobal.given_tm_moves << move
-    $PokemonGlobal.tm_moves ||= {}
-    $ItemData[item][ITEMMACHINE] = move
-    $PokemonGlobal.tm_moves[item] = move
   end
 
   def self.install_hooks

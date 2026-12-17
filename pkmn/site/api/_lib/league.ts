@@ -16,6 +16,7 @@ import {
   CUP_TEAM_SIZE,
   type CupRules,
   cupRules,
+  currentRound,
   cupInput,
   cupShape,
   cupSlots,
@@ -71,14 +72,15 @@ import { db, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { says } from "./i18n.js";
 import { banIn, fixGame, matchTeamsOf, members, type Move, pickSix, readyGame, type ReadyGame, readyRoom, recordGame, type Refusal, type SideRow, sidesOf, started, teamsOn } from "./match.js";
-import { openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
+import { arrivals, drawMissing, openRound, redrawRound, type RoundMove, type RoundRefusal, setPairs } from "./rounds.js";
 import { cup, game, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
 import { liveOf } from "./live.js";
 import type { SeriesSettings } from "../../shared/series-settings.js";
 import { heldOf } from "./settings.js";
 import { findShown, freeTeam, type SeriesRow, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { cupKindOf, cupShowdown } from "../../shared/showdown.js";
 import { matchFormatOf } from "./showdown-formats.js";
-import { startWhenReady } from "./showdown-ready.js";
+import { startCupGames, startWhenReady } from "./showdown-ready.js";
 import { cupMilestone } from "./milestones.js";
 import { hatchedIn, pokemonFields } from "./snapshot-parts.js";
 import { carriedPokemon } from "./team-changes.js";
@@ -113,7 +115,7 @@ const t = says({
     badPairs: "Pairs of two players and the one who rests, or none",
     noRound: "No such round",
     allOpen: "Every round is already open",
-    noDraw: "No draw is left where nobody meets someone they have met",
+    noDraw: "No other draw is left where nobody meets someone they have met",
     notNewest: "Only the newest round's pairs can change",
     started: "A match of the round has a game; its pairs stay",
     player: "Every player must be one of the league's",
@@ -140,7 +142,8 @@ const t = says({
     badBan: `The player who bans and one of the other's ${CUP_TEAM_SIZE}`,
     badPick: (n: number) => `The player who picks and ${n} of their team`,
     notSide: "Only a player bans and picks, and only for themselves",
-    noDraft: "Only a cup match's games have bans and picks",
+    noDraft: "This game's Pokémon are picked at Showdown's team preview",
+    notReached: (a: string, b: string, milestone: string) => `This match opens once ${a} or ${b} reaches ${milestone}`,
     noBans: "This cup's games have no bans",
     notOpen: "That game is not open for bans and picks",
     banned: "Your ban for this game is in",
@@ -176,7 +179,7 @@ const t = says({
     badPairs: "Parejas de dos jugadores y el que descansa, o ninguno",
     noRound: "Esa ronda no existe",
     allOpen: "Todas las rondas están ya abiertas",
-    noDraw: "No queda sorteo en el que nadie repita rival",
+    noDraw: "No queda otro sorteo en el que nadie repita rival",
     notNewest: "Solo cambian las parejas de la ronda más reciente",
     started: "Un combate de la ronda tiene una partida; sus parejas se quedan",
     player: "Cada jugador tiene que ser de la liga",
@@ -203,7 +206,8 @@ const t = says({
     badBan: `El jugador que veta y uno de los ${CUP_TEAM_SIZE} del otro`,
     badPick: (n: number) => `El jugador que elige y ${n} de su equipo`,
     notSide: "Solo un jugador veta y elige, y solo por sí mismo",
-    noDraft: "Solo las partidas de un combate de copa tienen vetos y elecciones",
+    noDraft: "Los Pokémon de esta partida se eligen en la vista previa de Showdown",
+    notReached: (a: string, b: string, milestone: string) => `Este combate se abre cuando ${a} o ${b} llegue a ${milestone}`,
     noBans: "Las partidas de esta copa no tienen vetos",
     notOpen: "Esa partida no está abierta para vetos y elecciones",
     banned: "Tu veto para esta partida ya está",
@@ -361,6 +365,8 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
   players.sort((x, y) => x.name.localeCompare(y.name));
   const known = new Set(players.map((p) => p.id));
   const scoring = await scoringOf(row, players.map((p) => p.id));
+  const arrived = scoring ? arrivals(db, row.id) : [];
+  const reached = (milestoneId: string, player: string) => arrived.some((one) => one.milestoneId === milestoneId && one.player === player);
   const logged = scoring ? [] : await db.select().from(leagueTry).where(eq(leagueTry.seriesId, row.id)).orderBy(asc(leagueTry.loggedAt), asc(leagueTry.id));
   const linked = logged.flatMap((one) => (one.teamId ? [one.teamId] : []));
   const seen = new Set(linked.length ? (await db.select({ id: team.id }).from(team).where(and(inArray(team.id, linked), await teamsSeenBy(reader)))).map((r) => r.id) : []);
@@ -420,6 +426,7 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
         mode: round!.mode,
         bye: hidden?.bye ? null : round!.byeId,
         started: own.some((match) => match.gamesA !== null || withGames.has(match.id)),
+        settled: !scoring || arrived.some((one) => one.milestoneId === m.id) || own.some((match) => match.gamesA !== null || withGames.has(match.id)),
         matches: own
           .filter((match) => !hidden?.matches.has(match.id))
           .map((match) => ({
@@ -432,11 +439,13 @@ export async function leagueOf(row: SeriesRow, reader: Viewer): Promise<LeaguePa
             faintedB: match.faintedB,
             teamA: teamState(match.id, match.playerA),
             teamB: teamState(match.id, match.playerB),
+            open: !scoring || !!reader.admin || match.gamesA !== null || withGames.has(match.id) || reached(m.id, match.playerA) || reached(m.id, match.playerB),
           })),
         hidden: hidden && unseen.length > 0 ? { pairs: unseen.length, toPlay: unseen.filter((match) => match.gamesA === null).length, yours: heldBack } : null,
       };
     }),
     next: next ? { number: next.number, milestone: next.milestone.name } : null,
+    current: currentRound(ordered.map(({ number, round }) => ({ number, toPlay: matches.filter((match) => match.roundId === round!.id && match.gamesA === null).length })), !scoring),
     standings: table(matches, draw),
     after: ordered.map((_, index) => table(matches.filter((m) => ordered.slice(0, index + 1).some(({ round }) => round!.id === m.roundId)), null)),
     tries: listed,
@@ -534,7 +543,7 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
   const page = await leagueOf(row, reader);
   const round = page.rounds.find((r) => r.matches.some((m) => m.id === matchId));
   const slot = page.cup?.slots.find((s) => s.match === matchId);
-  const match = round?.matches.find((m) => m.id === matchId) ?? (slot?.a && slot.b ? { ...slot, id: matchId, a: slot.a, b: slot.b } : undefined);
+  const match = round?.matches.find((m) => m.id === matchId && m.open) ?? (slot?.a && slot.b ? { ...slot, id: matchId, a: slot.a, b: slot.b } : undefined);
   const mode = round?.mode ?? page.cup?.mode;
   if (!match || !mode) return null;
   const games = await db.select().from(leagueGame).where(eq(leagueGame.matchId, matchId)).orderBy(asc(leagueGame.number));
@@ -548,13 +557,14 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
   };
   const whole = covers(match, played);
   const teams = await matchTeams(row, matchId, match, round ? { milestone: round.milestone, unplayed: match.gamesA === null } : null, mode, reader);
-  const drafted = !round && page.cup?.state !== "building";
-  const sides = drafted ? await sidesOf(db, matchId) : [];
-  const held = drafted ? await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b }) : [];
   const settings = (await heldOf(row.id))?.settings ?? null;
   const rules = cupRules(mode, settings);
+  const drafted = !round && rules.draft && page.cup?.state !== "building";
+  const sides = drafted ? await sidesOf(db, matchId) : [];
+  const held = drafted ? await matchTeamsOf(db, { id: matchId, cupId: await cupIdOf(matchId), playerA: match.a, playerB: match.b }) : [];
   const owes = owesBan(match, rules, held);
-  const format = await matchFormatOf(row);
+  const plain = round !== undefined || rules.draft;
+  const format = matchFormatOf(row.number, plain ? row.showdown : cupShowdown(row.showdown, rules.brought), !settings ? "closed" : round ? mode : cupKindOf(mode));
   return {
     id: match.id,
     number: page.number,
@@ -579,8 +589,9 @@ export async function matchOf(row: SeriesRow, matchId: string, reader: Viewer): 
       match,
       reader,
     ),
-    format: round ? format : { ...format, brought: format.brought !== null && format.brought < rules.brought ? format.brought : null },
+    format: round || !rules.draft ? format : { ...format, brought: format.brought !== null && format.brought < rules.brought ? format.brought : null },
     winPoints: winPoints(settings),
+    synced: row.ingestion === "automatic",
     admin: !!reader.admin,
   };
 }
@@ -680,8 +691,13 @@ league.get("/:number/league/matches/:id", async (c) => {
   const row = await findShown(c.req.param("number"), reader);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const page = await matchOf(row, c.req.param("id"), reader);
-  if (!page) return c.json({ error: t(c).noMatch }, 404);
-  return c.json(page);
+  if (page) return c.json(page);
+  const league = await leagueOf(row, reader);
+  const round = league.rounds.find((r) => r.matches.some((m) => m.id === c.req.param("id")));
+  const closed = round?.matches.find((m) => m.id === c.req.param("id"));
+  if (!round || !closed) return c.json({ error: t(c).noMatch }, 404);
+  const nameOf = (id: string) => league.players.find((p) => p.id === id)?.name ?? "?";
+  return c.json({ error: t(c).notReached(nameOf(closed.a), nameOf(closed.b), round.milestone) }, 409);
 });
 
 const refusalStatus: Record<Refusal, 400 | 403 | 404 | 409> = {
@@ -794,7 +810,7 @@ async function roundMove(c: Context, make: (seriesId: string) => RoundMove | nul
 league.post("/:number/league/rounds", requireAdmin, async (c) => {
   const input = await body(c.req.raw, openInput);
   if (!input) return c.json({ error: t(c).badMode }, 400);
-  return roundMove(c, (seriesId) => openRound(seriesId, input.mode));
+  return roundMove(c, async (seriesId) => ((await heldOf(seriesId)) ? drawMissing(seriesId) : openRound(seriesId, input.mode)));
 });
 
 const roundNumber = (c: Context) => Number(c.req.param("round"));
@@ -863,6 +879,8 @@ league.post("/:number/league/cup/start", requireAdmin, async (c) => {
     return c.json({ error: t(c).cupStrong(most, from, upTo, names.join(", ")) }, 409);
   }
   if (!moved.done) return c.json({ error: t(c)[cupRefusal[moved.refused].say] }, cupRefusal[moved.refused].status);
+  const [held] = await db.select({ id: cup.id }).from(cup).where(eq(cup.seriesId, row.id));
+  if (held) await startCupGames(held.id);
   return c.json(await leagueOf(row, reader));
 });
 

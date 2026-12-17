@@ -30,6 +30,7 @@ import {
 } from "../../shared/team.js";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightPocketsOf } from "../../shared/items.js";
+import { gymOf } from "../../shared/series.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import { gateRefusal } from "./access.js";
 import { body } from "./body.js";
@@ -38,13 +39,13 @@ import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
 import { cup, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
 import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
-import { seesSpreads, slotsWithoutSpreads, withoutBuild, withoutSpreads } from "./spreads.js";
+import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
 import { cupMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { chargeTeam, shortfallOf } from "./team-changes.js";
-import { startWhenReady } from "./showdown-ready.js";
+import { startCupGames, startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
 const t = says({
@@ -66,6 +67,7 @@ const t = says({
     fewSetas: "You don't have enough Mini Setas left in the game for this team's abilities",
     noMint: "You don't have a mint left in the game for one of this team's natures",
     leagueSet: "A league team's sources, size and visibility are set by its match",
+    settingsSet: "A round or cup team's sources, size, visibility, moves and filters are set by its series",
     leagueKept: "A league team stays with its match",
     ownerLocks: "Only the team's owner locks it in",
     notLeague: "Only a league team is locked in",
@@ -96,6 +98,7 @@ const t = says({
     fewSetas: "No te quedan Mini Setas suficientes en el juego para las habilidades de este equipo",
     noMint: "No te queda en el juego una menta para alguna de las naturalezas de este equipo",
     leagueSet: "Las fuentes, el tamaño y la visibilidad de un equipo de liga los fija su enfrentamiento",
+    settingsSet: "Las fuentes, el tamaño, la visibilidad, los movimientos y los filtros de un equipo de ronda o de copa los fija su serie",
     leagueKept: "Un equipo de liga se queda con su enfrentamiento",
     ownerLocks: "Solo el dueño del equipo puede bloquearlo",
     notLeague: "Solo se bloquea un equipo de liga",
@@ -196,16 +199,17 @@ function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
   return matchIds.some((matchId) => drafting(tx, matchId));
 }
 
-async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: number; strongLimit: StrongLimit | null }> {
-  const plain = { battleLevel: LEAGUE_LEVEL, strongLimit: null };
+async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: number; strongLimit: StrongLimit | null; poolFixed: boolean }> {
+  const plain = { battleLevel: LEAGUE_LEVEL, strongLimit: null, poolFixed: false };
   if (!league || league.kind === "try") return plain;
   const [row] = await db.select({ id: series.id, battleLevel: series.battleLevel }).from(series).where(eq(series.number, league.series));
   if (!row) return plain;
   const held = await heldOf(row.id);
-  if (!held) return { battleLevel: row.battleLevel, strongLimit: null };
+  if (!held) return { ...plain, battleLevel: row.battleLevel };
   return {
     battleLevel: row.battleLevel,
     strongLimit: strongLimitOf(held),
+    poolFixed: true,
   };
 }
 
@@ -213,7 +217,7 @@ export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
   return held && { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam };
 }
 
-async function teamLimitOf(home: { matchId: string | null; cupId: string | null }): Promise<StrongLimit | null> {
+async function teamSettings(home: { matchId: string | null; cupId: string | null }): Promise<HeldSettings | null> {
   const [row] = home.cupId
     ? await db.select({ seriesId: cup.seriesId }).from(cup).where(eq(cup.id, home.cupId))
     : await db
@@ -221,7 +225,7 @@ async function teamLimitOf(home: { matchId: string | null; cupId: string | null 
         .from(leagueMatch)
         .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
         .where(eq(leagueMatch.id, home.matchId ?? ""));
-  return row ? strongLimitOf(await heldOf(row.seriesId)) : null;
+  return row ? heldOf(row.seriesId) : null;
 }
 
 async function strongIn(slots: TeamSlots, limit: StrongLimit): Promise<number> {
@@ -658,7 +662,7 @@ teams.get("/waiting", async (c) => {
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
   const rows = await db
-    .select({ match: leagueMatch.id, a: leagueMatch.playerA, b: leagueMatch.playerB, series: series.number, round: roundNumber, milestone: milestone.name })
+    .select({ match: leagueMatch.id, a: leagueMatch.playerA, b: leagueMatch.playerB, seriesId: series.id, synced: sql<boolean>`${series.ingestion} = 'automatic'`.mapWith(Boolean), series: series.number, round: roundNumber, milestone: milestone.name })
     .from(leagueMatch)
     .innerJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .innerJoin(milestone, eq(milestone.id, leagueRound.milestoneId))
@@ -672,14 +676,18 @@ teams.get("/waiting", async (c) => {
       ),
     )
     .orderBy(desc(series.number), asc(milestone.position));
-  const names = await namesOf(rows.map((row) => (row.a === reader.id ? row.b : row.a)));
-  const hidden = await hiddenPairs(reader, rows.map((row) => row.match));
-  const list: TeamWait[] = rows.map((row) => ({
+  const drawn = new Set<string>();
+  for (const id of new Set(rows.map((row) => row.seriesId))) if (await heldOf(id)) drawn.add(id);
+  const next = rows.filter((row, at) => !drawn.has(row.seriesId) || rows.findIndex((one) => one.seriesId === row.seriesId) === at);
+  const names = await namesOf(next.map((row) => (row.a === reader.id ? row.b : row.a)));
+  const hidden = await hiddenPairs(reader, next.map((row) => row.match));
+  const list: TeamWait[] = next.map((row) => ({
     series: row.series,
     match: row.match,
     round: row.round,
     milestone: row.milestone,
     opponent: hidden.has(row.match) ? null : (names.get(row.a === reader.id ? row.b : row.a) ?? "?"),
+    synced: row.synced,
   }));
   return c.json(list);
 });
@@ -759,12 +767,14 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .orderBy(asc(teamSource.position));
   const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
-  const spent = await spentSnapshots(sources, row.lockedAt, row.id, reader);
+  const members = new Map(sources.map(({ id: source }) => [source, new Set(row.slots.flatMap((member) => (member && !isFree(member) && member.source === source ? [member.index] : [])))]));
+  const spent = await spentSnapshots(sources, row.lockedAt, row.id, { ownerId: row.ownerId, members }, reader);
   for (const s of sources) s.data = spent.get(s.id) ?? s.data;
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;
   const capOf = await capsOf(sources.map((s) => s.seriesId));
+  const roundGym = league?.kind === "round" ? gymOf(league.milestone) : null;
   const slots = locked ? row.slots : settledSlots(row.slots, new Map(sources.map((s) => [s.id, s.data])));
   const page: TeamPage = {
     id: row.id,
@@ -786,11 +796,10 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     fix: row.fixedAt ? { by: row.fixedBy, at: row.fixedAt.toISOString() } : null,
     sources: sources.map((s) => {
       const shown = seesSpreads(reader, s.playerId);
-      const members = new Set(row.ownerId === s.playerId ? row.slots.flatMap((member) => (member && !isFree(member) && member.source === s.id ? [member.index] : [])) : []);
       return {
         ...sourceOf(s),
         gameId: s.gameId,
-        snapshot: shown ? s.data : withoutBuild(withoutSpreads(s.data), members),
+        snapshot: shown ? s.data : withoutSpreads(s.data),
         missing: s.missing,
         costs: {
           abilitySetas: s.abilitySetas ?? DEFAULT_COSTS.abilitySetas,
@@ -799,8 +808,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
-        buildsShown: shown ? null : [...members],
-        levelCap: capOf(s.seriesId, s.data.trainer.badges),
+        levelCap: league?.kind === "cup" ? null : capOf(s.seriesId, roundGym === null ? { badges: s.data.trainer.badges } : { gym: roundGym }),
       };
     }),
     homeSeries,
@@ -854,6 +862,7 @@ teams.put("/:id", async (c) => {
   if (held.league && (input.sources !== undefined || input.anyPokemon !== undefined || input.private !== undefined || (input.slots && input.slots.length !== held.slots.length))) {
     return c.json({ error: t(c).leagueSet }, 400);
   }
+  if (held.league && (input.pool !== undefined || input.freePool !== undefined) && (await teamSettings(held))) return c.json({ error: t(c).settingsSet }, 400);
   const resourcing = input.sources !== undefined || input.anyPokemon !== undefined;
   const now = resourcing || input.slots ? await stored(id) : undefined;
   const sources = input.sources ?? (await sourceIds(id));
@@ -960,7 +969,7 @@ teams.post("/:id/lock", async (c) => {
   if (!held) return c.json({ error: t(c).ownerLocks }, 403);
   if (!held.league) return c.json({ error: t(c).notLeague }, 400);
   if (held.lockedAt) return c.json({ error: t(c).locked }, 409);
-  const strong = await teamLimitOf(held);
+  const strong = strongLimitOf(await teamSettings(held));
   const banned = strong ? await bannedIn(held.slots, strong) : [];
   if (strong && banned.length > 0) return c.json({ error: t(c).banned(banned.join(", "), strong.upTo) }, 400);
   const need = lockNeeds(held.cupId ? "cup" : "round", held.slots.length, held.cupId && !strong ? null : await livingOn(id), strong);
@@ -981,6 +990,7 @@ teams.post("/:id/lock", async (c) => {
   });
   if (refused) return c.json({ error: t(c)[refused] }, refused === "locked" ? 409 : 400);
   if (held.matchId) await startWhenReady(held.matchId);
+  if (held.cupId) await startCupGames(held.cupId);
   return c.json({});
 });
 

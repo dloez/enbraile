@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
-import { broughtOf, SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_MODES, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownFormatName, showdownName, SITE_ROOM, toID } from "../../shared/showdown.js";
+import { broughtOf, SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_GAME_KINDS, SHOWDOWN_SERVER_ID, showdownBattleRoom, showdownFormatName, showdownName, SITE_ROOM, toID } from "../../shared/showdown.js";
 import { TEAM_SIZE } from "../../shared/team.js";
 import { readerOf } from "./reader.js";
 import { db } from "./db.js";
@@ -382,7 +382,7 @@ export async function gameOfRoom(room: string) {
   if (!match) return null;
   const row = await seriesOfMatch(match.id);
   const number = Number(found[3]);
-  return row && SHOWDOWN_MODES.some((mode) => showdownBattleRoom(match.id, number, row.number, row.showdown, mode) === room) ? { match, number } : null;
+  return row && SHOWDOWN_GAME_KINDS.some((kind) => showdownBattleRoom(match.id, number, row.number, row.showdown, kind) === room) ? { match, number } : null;
 }
 
 const clampFainted = (brought: number, left: number) => Math.max(0, Math.min(FAINTED_PER_GAME, brought - left));

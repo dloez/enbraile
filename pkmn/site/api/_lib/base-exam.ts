@@ -106,15 +106,15 @@ const SERIES_2: BaseQuestion[] = [
   },
   {
     key: "gen-7",
-    question: { en: "The game's text for an official ability doesn't match what WikiDex says. Which one counts?", es: "El texto que da el juego de una habilidad oficial no coincide con lo que dice WikiDex. ¿Cuál vale?" },
+    question: { en: "You look up what an official move or ability does. Which generation's games does the series follow?", es: "Buscas qué hace un movimiento o una habilidad oficial. ¿Los juegos de qué generación sigue la serie?" },
     answers: [
-      { text: { en: "What WikiDex says for the seventh generation", es: "Lo que dice WikiDex para la séptima generación" }, right: true },
-      { text: { en: "What WikiDex says for the latest games", es: "Lo que dice WikiDex para los juegos más recientes" }, right: false },
-      { text: { en: "What the game's text says", es: "Lo que dice el texto del juego" }, right: false },
+      { text: { en: "The seventh", es: "Los de la séptima" }, right: true },
+      { text: { en: "The latest", es: "Los de la más reciente" }, right: false },
+      { text: { en: "The one the Pokémon comes from", es: "Los de aquella de la que viene el Pokémon" }, right: false },
     ],
     why: {
-      en: "Battles follow generation 7. The game's text for an ability may still describe Pokémon Z's version.",
-      es: "Los combates siguen la generación 7. El texto que da el juego de una habilidad puede ser todavía el de la versión de Pokémon Z.",
+      en: "Every battle follows generation 7, whatever generation a Pokémon, a move or an ability comes from. The game's own texts say what generation 7 does.",
+      es: "Todos los combates siguen la séptima generación, venga de la que venga un Pokémon, un movimiento o una habilidad. Los textos del propio juego dicen lo que hace la séptima.",
     },
     section: card("moves"),
   },
@@ -179,7 +179,7 @@ const SERIES_2: BaseQuestion[] = [
   },
   {
     key: "matchup",
-    question: { en: "You know who your next league rival is. How may you prepare?", es: "Ya sabes quién es tu próximo rival de la liga. ¿Cómo puedes prepararte?" },
+    question: { en: "You have known all your league rivals since the series started. How may you prepare for the next one?", es: "Conoces a todos tus rivales de la liga desde que empezó la serie. ¿Cómo puedes prepararte para el próximo?" },
     answers: [
       { text: { en: "Playing practice games with both teams", es: "Jugando partidas de prueba con los dos equipos" }, right: false },
       { text: { en: "Calculating how much damage your moves do to theirs", es: "Calculando cuánto daño hacen tus movimientos a los suyos" }, right: false },
@@ -196,12 +196,12 @@ const SERIES_2: BaseQuestion[] = [
     question: { en: "What do the other players see of your PC?", es: "¿Qué ven los demás jugadores de tu PC?" },
     answers: [
       { text: { en: "Nothing until the cup", es: "Nada hasta la copa" }, right: false },
-      { text: { en: "Your Pokémon, items and TMs, but not each Pokémon's moves or held item", es: "Tus Pokémon, tus objetos y tus MT, pero no los movimientos ni el objeto que lleva cada Pokémon" }, right: true },
-      { text: { en: "Everything, each Pokémon's moves and held item included", es: "Todo, incluidos los movimientos y el objeto que lleva cada Pokémon" }, right: false },
+      { text: { en: "Your Pokémon with their ability, nature, moves and held item, but not their IVs or EVs", es: "Tus Pokémon con su habilidad, su naturaleza, sus movimientos y el objeto que llevan, pero no sus IV ni sus EV" }, right: true },
+      { text: { en: "Everything, each Pokémon's IVs and EVs included", es: "Todo, incluidos los IV y los EV de cada Pokémon" }, right: false },
     ],
     why: {
-      en: "Every player's PC is public. Each Pokémon's IVs, EVs, nature, ability, moves and held item are seen only by its owner.",
-      es: "El PC de cada jugador es público. Los IV, los EV, la naturaleza, la habilidad, los movimientos y el objeto que lleva cada Pokémon solo los ve su dueño.",
+      en: "Every player's PC is public, each Pokémon's ability, nature, moves and held item included. Only its owner and the admins see its IVs and EVs. A league team stays hidden until both players have locked theirs.",
+      es: "El PC de cada jugador es público, con la habilidad, la naturaleza, los movimientos y el objeto de cada Pokémon. Sus IV y sus EV solo los ven su dueño y los admins. Un equipo de liga no se ve hasta que los dos jugadores han bloqueado el suyo.",
     },
     section: RIVALS_PCS,
   },

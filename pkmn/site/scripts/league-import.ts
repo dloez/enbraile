@@ -160,7 +160,7 @@ function readLog(replay: string, url: string | null, uploaded: number, log: stri
 }
 
 function pasteTeam(label: string, paste: { text: string; updated: string }, reports: string[]): { slots: TeamSlots; at: Date } {
-  const read = readShowdownTeam(paste.text, new Map(), EVERY_SPECIES);
+  const read = readShowdownTeam(paste.text, new Map(), EVERY_SPECIES, "any");
   if (read.left.length > 0) reports.push(`${label}'s paste leaves out ${read.left.join("; ")}`);
   return { slots: read.slots, at: new Date(paste.updated) };
 }
@@ -312,7 +312,7 @@ async function main() {
     const label = `${nameOfPlayer.get(one.player_id)}'s Pokémon League try ${one.try_number}`;
     const owner = siteId.get(one.player_id);
     if (!owner) throw new Error(`${label} belongs to no player of the dump`);
-    const read = readShowdownTeam(one.team_text, new Map(), EVERY_SPECIES);
+    const read = readShowdownTeam(one.team_text, new Map(), EVERY_SPECIES, "any");
     if (read.left.length > 0) reports.push(`${label}'s team leaves out ${read.left.join("; ")}`);
     const fell = one.pokemon.map((p) => p.fainted_in_combat);
     const members = read.slots.filter((member) => member !== null);

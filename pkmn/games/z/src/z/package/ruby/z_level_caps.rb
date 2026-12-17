@@ -119,18 +119,6 @@ module ZLevelCaps
     [after, limit(before, growth, level)].min
   end
 
-  def self.daycare?(pokemon)
-    daycare = $PokemonGlobal && $PokemonGlobal.daycare
-    !!daycare && daycare.any? { |slot| slot && slot[0].equal?(pokemon) }
-  end
-
-  def self.daycare_exp(pokemon, value)
-    return value unless daycare?(pokemon)
-    level = cap
-    return value if level.nil?
-    [value, limit(pokemon.exp, pokemon.growthrate, level)].min
-  end
-
   def self.candy(original, item, pokemon, scene)
     level = cap
     return original.call(item, pokemon, scene) if level.nil?
@@ -185,12 +173,6 @@ module ZLevelCaps
       alias_method :z_level_caps_add_experience, :pbAddExperience
       def pbAddExperience(currexp, expgain, growth)
         ZLevelCaps.battle_exp(currexp, z_level_caps_add_experience(currexp, expgain, growth), growth)
-      end
-    end
-    PokeBattle_Pokemon.class_eval do
-      alias_method :z_level_caps_set_exp, :exp=
-      def exp=(value)
-        z_level_caps_set_exp(ZLevelCaps.daycare_exp(self, value))
       end
     end
     PokemonBag.class_eval do

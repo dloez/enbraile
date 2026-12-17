@@ -664,7 +664,7 @@ module ZAbilities
   end
 
   def self.shield_dusted?(user, target)
-    !user.hasMoldBreaker && target.hasWorkingAbility(:SHIELDDUST)
+    target.hasWorkingItem(:COVERTCLOAK) || (!user.hasMoldBreaker && target.hasWorkingAbility(:SHIELDDUST))
   end
 
   def self.own_flinch?(move, user)
@@ -1519,7 +1519,7 @@ module ZAbilities
     pairs.push([target, :WEAKARMOR])
     pairs.push([target, :BERSERK])
     pairs.push([user, :EMERGENCYEXIT])
-    pairs.push([user, :POISONTOUCH]) if target.hasWorkingAbility(:SHIELDDUST)
+    pairs.push([user, :POISONTOUCH]) if target.hasWorkingAbility(:SHIELDDUST) || target.hasWorkingItem(:COVERTCLOAK)
     mummy = mummy_masked(user, target)
     pairs.push([mummy, :MUMMY]) if mummy
     pairs

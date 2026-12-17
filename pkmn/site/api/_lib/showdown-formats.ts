@@ -1,25 +1,26 @@
 import { desc } from "drizzle-orm";
-import { megaBanned, type SeriesShowdown, seriesFormats, showdownBase, showdownClauses, showdownFormatName, type ShowdownFormatEntry } from "../../shared/showdown.js";
+import { megaBanned, type SeriesShowdown, seriesFormats, showdownBase, showdownClauses, showdownFormatName, type ShowdownFormatEntry, type ShowdownGameKind } from "../../shared/showdown.js";
 import type { MatchFormat } from "../../shared/league.js";
 import { db } from "./db.js";
 import { series } from "./schema.js";
+import { heldOf } from "./settings.js";
 
 const RELOAD_TIMEOUT_MS = 10 * 1000;
 
 export async function showdownFormats(): Promise<ShowdownFormatEntry[]> {
   const rows = await db.select({ id: series.id, number: series.number, showdown: series.showdown }).from(series).orderBy(desc(series.number));
   const formats: ShowdownFormatEntry[] = [];
-  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown));
+  for (const row of rows) formats.push(...seriesFormats(row.number, row.showdown, (await heldOf(row.id))?.settings.cupBrought ?? null));
   return formats;
 }
 
-export async function matchFormatOf(row: { id: string; number: number; showdown: SeriesShowdown }): Promise<MatchFormat> {
+export function matchFormatOf(number: number, showdown: SeriesShowdown, kind: ShowdownGameKind): MatchFormat {
   return {
-    name: showdownFormatName(row.number, row.showdown, "closed"),
-    base: showdownBase(row.showdown),
-    clauses: showdownClauses(row.showdown),
-    brought: row.showdown.brought,
-    megaBanned: megaBanned(row.showdown),
+    name: showdownFormatName(number, showdown, kind),
+    base: showdownBase(showdown),
+    clauses: showdownClauses(showdown),
+    brought: showdown.brought,
+    megaBanned: megaBanned(showdown),
   };
 }
 

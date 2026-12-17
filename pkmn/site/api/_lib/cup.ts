@@ -123,7 +123,7 @@ export function giveCupTeams(tx: Tx, seriesId: string): void {
       name: `Series ${row!.number} cup`,
       anyPokemon: false,
       slots: emptySlots(size),
-      pool: seriesPool(tx, seriesId),
+      pool: heldIn(tx, seriesId) ? { ...seriesPool(tx, seriesId), moves: "any" } : seriesPool(tx, seriesId),
       sources: [sheet],
       cupId: held.id,
     });

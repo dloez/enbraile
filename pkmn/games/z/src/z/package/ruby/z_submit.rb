@@ -6,13 +6,15 @@ module ZSubmit
   MARGIN = 24
   INTRO = "El Arma Definitiva ha caído y tu historia está escrita. Solo queda una batalla por librar: la copa."
   UNBEATEN_INTRO = "El Arma Definitiva sigue en pie, pero tu historia no acaba con ella. Aún te queda una batalla por librar: la copa."
-  WARNING = "Si envías ahora tu PC para la copa, tu partida termina aquí: " \
-            "no habrá más intentos ni más puntos."
+  WARNING = "Si envías ahora tu PC para la copa, renuncias a los combates de El Arma Definitiva que te queden, " \
+            "a atrapar más Pokémon y a sumar más puntos."
+  KEEP_PLAYING = "Podrás seguir jugando: abrir huevos, evolucionar a tus Pokémon y volver a enviar tu PC hasta que empiece la copa. " \
+                 "Y jugarás la copa como los demás."
   SUMMON = "Vas a enviar al sitio tu PC para la copa: allí lucharán tus Pokémon, tal y como estén ahora."
   PREPARE = "Antes de dar el paso, abre tus huevos y evoluciona a tus Pokémon: un huevo sin abrir no llega a la copa."
   FALLEN = "Y los que cayeron en los combates de El Arma Definitiva se levantarán para luchar a tu lado una última vez."
   ASK = "¿Ha llegado la hora? ¿Envías tu PC para la copa?"
-  ASK_AGAIN = "Una vez enviado no hay vuelta atrás. ¿Seguro que quieres terminar aquí tu partida?"
+  ASK_AGAIN = "Esa renuncia no tiene vuelta atrás. ¿Seguro que quieres enviar tu PC sin vencer a El Arma Definitiva?"
   SENDING = "Tu PC viaja hacia la copa..."
   KEPT = "¡Tu destino está sellado! El sitio ya tiene tu PC para la copa. " \
          "Hasta que empiece puedes volver a enviarlo: contará el último."
@@ -24,8 +26,9 @@ module ZSubmit
   OUTDATED = "Tu PC para la copa no se ha enviado: el sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
              "Reinicia el juego para actualizarlo y vuelve a enviarlo."
   UNSAVED = "No se ha podido guardar la partida, así que tu PC para la copa no se ha enviado. Inténtalo de nuevo."
-  OVER = "Aquí termina tu partida: ya no puedes volver a los combates de El Arma Definitiva, atrapar Pokémon ni sumar puntos."
-  STILL_OPEN = "Tu partida sigue abierta, tal y como estaba."
+  OVER = "Ya no puedes volver a los combates de El Arma Definitiva, atrapar Pokémon ni sumar puntos. " \
+         "Pero puedes seguir jugando: abre tus huevos, evoluciona a tus Pokémon y vuelve a enviar tu PC si cambia."
+  STILL_OPEN = "No has renunciado a nada: tu partida sigue tal y como estaba."
   LEARNED = "El sitio ya tiene el PC para la copa que enviaste."
   SHUT = "Ya has enviado tu PC para la copa: no puedes volver a los combates de El Arma Definitiva."
   GUARD_SPOT = [486, 24, 8, 8]
@@ -201,6 +204,7 @@ module ZSubmit
     if last
       say(UNBEATEN_INTRO)
       say(WARNING)
+      say(KEEP_PLAYING)
     end
     say(INTRO) if ZSync.past_credits?
     say(SUMMON)

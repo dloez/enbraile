@@ -20,7 +20,7 @@ function ordinalEn(n: number): string {
 
 const t = messages({
   en: {
-    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", cupPc: "Cup", reset: "New start", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
+    kinds: { capture: "Capture", death: "Death", shiny: "Shiny", gym: "Gym", mega: "Mega Stone", blackout: "Blackout", wipe: "Wipe", revive: "Revive", giftItem: "Gift", giftPokemon: "Gift", credits: "Finish", cupPc: "Cup", reset: "New start", unfinished: "Game closed" } satisfies Record<FeedKind, string>,
     caught: (species: string) => `caught a ${species}`,
     caughtMany: (n: number) => `caught ${n} Pokémon`,
     lost: (species: string) => `lost a ${species}`,
@@ -33,6 +33,10 @@ const t = messages({
     givenItem: (item: string) => `was given ${item}`,
     givenPokemon: (species: string) => `was given a ${species}`,
     submittedPc: "submitted their PC for the cup",
+    finishedRun: "beat El Arma Definitiva",
+    finishKick: "The credits",
+    finishTitle: (name: string) => `${name} finishes El Arma Definitiva`,
+    weapon: "El Arma Definitiva",
     startedOver: "started over",
     resetKick: "New start",
     resetTitle: (name: string) => `${name} starts from zero`,
@@ -111,7 +115,7 @@ const t = messages({
     and: "and",
   },
   es: {
-    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", cupPc: "Copa", reset: "De cero", unfinished: "Juego cerrado" },
+    kinds: { capture: "Captura", death: "Muerte", shiny: "Shiny", gym: "Gimnasio", mega: "Megapiedra", blackout: "Derrota", wipe: "Sin Pokémon", revive: "Reanimación", giftItem: "Regalo", giftPokemon: "Regalo", credits: "Final", cupPc: "Copa", reset: "De cero", unfinished: "Juego cerrado" },
     caught: (species: string) => `capturó a ${species}`,
     caughtMany: (n: number) => `capturó ${n} Pokémon`,
     lost: (species: string) => `perdió a ${species}`,
@@ -124,6 +128,10 @@ const t = messages({
     givenItem: (item: string) => `recibió ${item}`,
     givenPokemon: (species: string) => `recibió a ${species}`,
     submittedPc: "envió su PC para la copa",
+    finishedRun: "superó El Arma Definitiva",
+    finishKick: "Los créditos",
+    finishTitle: (name: string) => `${name} termina El Arma Definitiva`,
+    weapon: "El Arma Definitiva",
     startedOver: "ha empezado de cero",
     resetKick: "Empieza de cero",
     resetTitle: (name: string) => `${name} empieza de cero`,
@@ -214,6 +222,7 @@ const LOOK: Record<FeedKind, { rim: string; ink: string; kick: string; scene: Fe
   revive: { rim: "border-border", ink: "text-green", kick: "bg-green", scene: "day" },
   giftItem: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
   giftPokemon: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "day" },
+  credits: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
   cupPc: { rim: "border-trophy-rim", ink: "text-yellow", kick: "bg-yellow", scene: "dusk" },
   reset: { rim: "border-border", ink: "text-primary", kick: "bg-primary", scene: "day" },
   unfinished: { rim: "border-border", ink: "text-subtle", kick: "bg-subtle", scene: "black" },
@@ -288,6 +297,18 @@ function Lifted({ species, shiny, alt, imgClass, children }: { species: string; 
       <span aria-hidden="true" className="absolute inset-x-[14%] bottom-[6%] h-[12%] rounded-[50%] bg-edge" />
       <MonImage species={species} shiny={shiny} alt={alt} className={cn("relative block size-full", imgClass)} />
     </span>
+  );
+}
+
+function TeamBox({ team }: { team: readonly string[] }) {
+  return (
+    <Box label={t.team}>
+      <span className="flex gap-0.5">
+        {team.map((species, i) => (
+          <MonImage key={i} species={species} alt={species} className="block size-9 sm:size-11" />
+        ))}
+      </span>
+    </Box>
   );
 }
 
@@ -393,13 +414,7 @@ function Banner({ post }: { post: FeedPost }) {
           </Box>
         )}
         {d.team.length > 0 && (
-          <Box label={t.team}>
-            <span className="flex gap-0.5">
-              {d.team.map((species, i) => (
-                <MonImage key={i} species={species} alt={species} className="block size-9 sm:size-11" />
-              ))}
-            </span>
-          </Box>
+          <TeamBox team={d.team} />
         )}
       </>
     );
@@ -512,6 +527,13 @@ function Banner({ post }: { post: FeedPost }) {
         </Box>
       </>
     );
+  } else if (event.kind === "credits") {
+    const { team } = event.data;
+    visual = <img src="/badges/z/arma-definitiva.png" alt={t.weapon} className="size-37.5 animate-feed-bob object-contain [image-rendering:pixelated] sm:size-47.5" />;
+    kicker = t.finishKick;
+    title = t.finishTitle(name);
+    sparks = "var(--yellow)";
+    boxes = team.length > 0 && <TeamBox team={team} />;
   } else if (event.kind === "cupPc") {
     visual = (
       <span className="relative grid size-37.5 place-items-center sm:size-47.5">
@@ -762,6 +784,7 @@ function verbOf(post: FeedPost): string {
   if (event.kind === "revive") return t.revivedVerb(event.data.species);
   if (event.kind === "giftItem") return t.givenItem(givenText(post.item, event.data));
   if (event.kind === "giftPokemon") return t.givenPokemon(event.data.species);
+  if (event.kind === "credits") return t.finishedRun;
   if (event.kind === "cupPc") return t.submittedPc;
   if (event.kind === "reset") return t.startedOver;
   if (event.kind === "unfinished") return event.data.ended ? t.closed.ended : t.closed.fighting;

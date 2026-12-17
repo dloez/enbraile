@@ -9,9 +9,11 @@ import { db, violates, write } from "./db.js";
 import { listedMilestones, placeMilestones } from "./milestones.js";
 import { game, gameAction, leagueRound, milestone, save, series, seriesPlayer, seriesSettings, snapshot, user } from "./schema.js";
 import { adminView, type FullSeriesRow } from "./series-data.js";
+import { heldOf } from "./settings.js";
 import { deleteHiddenSeries } from "./hidden-delete.js";
 import { says } from "./i18n.js";
 import { readerOf } from "./reader.js";
+import { drawRounds, dropRounds, unbegunRounds } from "./rounds.js";
 import { reloadShowdownFormats } from "./showdown-formats.js";
 
 const FINISHED_REASON = "series finished";
@@ -205,6 +207,7 @@ adminSeries.put("/:id/players", async (c) => {
       .insert(seriesPlayer)
       .values(added.map((userId) => ({ seriesId: row.id, userId, addedAt: new Date() })))
       .onConflictDoNothing();
+  if (added.length > 0 || dropped.length > 0) write((tx) => drawRounds(tx, row.id));
   return c.json(await adminView(row));
 });
 
@@ -234,11 +237,16 @@ adminSeries.put("/:id/milestones", async (c) => {
   }
   const opened = await db.select({ milestoneId: leagueRound.milestoneId }).from(leagueRound).where(eq(leagueRound.seriesId, row.id));
   const keepsRound = (id: string | null) => input.milestones.find((kept) => kept.id === id)?.mark === "round";
-  const unrounded = current.filter((m) => opened.some((r) => r.milestoneId === m.id) && !keepsRound(m.id)).map((m) => m.name);
-  if (unrounded.length > 0) return c.json({ error: t(c).roundsAt(unrounded) }, 409);
+  const unrounded = current.filter((m) => opened.some((r) => r.milestoneId === m.id) && !keepsRound(m.id));
+  const free = (await heldOf(row.id)) ? unbegunRounds(db, row.id) : [];
+  const played = unrounded.filter((m) => !free.includes(m.id ?? "")).map((m) => m.name);
+  if (played.length > 0) return c.json({ error: t(c).roundsAt(played) }, 409);
+  const marked = input.milestones.some((m) => m.mark === "round" && !opened.some((r) => r.milestoneId === m.id));
   write((tx) => {
+    dropRounds(tx, unrounded.flatMap((m) => (m.id ? [m.id] : [])));
     if (dropped.length > 0) tx.delete(milestone).where(inArray(milestone.id, dropped.map((m) => m.id))).run();
     placeMilestones(tx, row.id, input.milestones.map((m) => ({ id: m.id ?? crypto.randomUUID(), name: m.name, mark: m.mark })));
+    if (marked) drawRounds(tx, row.id);
   });
   return c.json(await adminView(row));
 });
@@ -251,14 +259,16 @@ adminSeries.post("/:id/start", async (c) => {
   const missing = view.checklist.filter((item) => !item.done);
   if (missing.length > 0) return c.json({ error: t(c).missing(missing.map((item) => item.label.toLowerCase())) }, 409);
   try {
-    const started = write((tx) =>
-      tx
+    const started = write((tx) => {
+      const done = tx
         .update(series)
         .set({ state: "running", startedAt: new Date() })
         .where(and(eq(series.id, row.id), eq(series.state, "draft")))
         .returning()
-        .get(),
-    );
+        .get();
+      if (done) drawRounds(tx, done.id);
+      return done;
+    });
     if (!started) return c.json({ error: t(c).draftStarts }, 409);
     return c.json(await adminView(started));
   } catch (error) {

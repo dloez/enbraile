@@ -41,9 +41,9 @@ export async function liveOf(seriesId: string): Promise<(userId: string) => Trai
   };
 }
 
-export async function stateOf(seriesId: string, userId: string): Promise<{ state: SyncState; syncedAt: Date } | undefined> {
+export async function stateOf(seriesId: string, userId: string): Promise<{ state: SyncState; stateAt: Date; syncedAt: Date } | undefined> {
   const [held] = await db
-    .select({ state: playerState.state, syncedAt: playerState.syncedAt })
+    .select({ state: playerState.state, stateAt: playerState.stateAt, syncedAt: playerState.syncedAt })
     .from(playerState)
     .where(and(eq(playerState.seriesId, seriesId), eq(playerState.userId, userId)));
   return held;

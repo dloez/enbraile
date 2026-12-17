@@ -142,7 +142,7 @@ export function TryDialog({
     };
   }, [teamed, player]);
 
-  const read = useMemo(() => (from === "paste" ? readShowdownTeam(text, EMPTY, EVERY_SPECIES) : null), [from, text]);
+  const read = useMemo(() => (from === "paste" ? readShowdownTeam(text, EMPTY, EVERY_SPECIES, "any") : null), [from, text]);
 
   const members: Shown[] = useMemo(() => {
     if (kept) return one.members.map((m) => ({ name: m.name, sprite: m.sprite }));

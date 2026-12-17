@@ -52,6 +52,7 @@ const t = messages({
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} points, ${wins}–${losses}`,
     cup: "Cup",
     status: (open: number, all: number, done: number, total: number) => `${open} of ${all} rounds · ${done} of ${total} played`,
+    statusAt: (round: number, all: number, done: number, total: number) => `Round ${round} of ${all} · ${done} of ${total} played`,
     standings: "Standings",
     place: "#",
     trainer: "Trainer",
@@ -92,6 +93,8 @@ const t = messages({
     roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} vs ${b}, round ${n}, ${score ?? "to play"}`,
     headToHead: "Head to head",
     noRounds: "No round has been opened yet",
+    notThere: "Not there yet",
+    opens: (milestone: string) => `opens when either reaches ${milestone}`,
     teamStates: { locked: "Locked", building: "Building", save: "Needs the save" } satisfies Record<RoundTeamState, string>,
     teamsLabel: (a: string, stateA: string, b: string, stateB: string) => `${a}: ${stateA}, ${b}: ${stateB}`,
   },
@@ -116,6 +119,7 @@ const t = messages({
     skyLabel: (place: number, name: string, points: number, wins: number, losses: number) => `${place}. ${name}, ${pointsText(points)} puntos, ${wins}–${losses}`,
     cup: "Copa",
     status: (open: number, all: number, done: number, total: number) => `${open} de ${all} rondas · ${done} de ${total} jugados`,
+    statusAt: (round: number, all: number, done: number, total: number) => `Ronda ${round} de ${all} · ${done} de ${total} jugados`,
     standings: "Clasificación",
     place: "#",
     trainer: "Entrenador",
@@ -156,6 +160,8 @@ const t = messages({
     roundLabel: (a: string, b: string, n: number, score: string | null) => `${a} contra ${b}, ronda ${n}, ${score ?? "por jugar"}`,
     headToHead: "Cara a cara",
     noRounds: "Aún no se ha abierto ninguna ronda",
+    notThere: "Aún no ha llegado",
+    opens: (milestone: string) => `se abre cuando uno llegue a ${milestone}`,
     teamStates: { locked: "Bloqueado", building: "Montando", save: "Falta la captura" } satisfies Record<RoundTeamState, string>,
     teamsLabel: (a: string, stateA: string, b: string, stateB: string) => `${a}: ${stateA}, ${b}: ${stateB}`,
   },
@@ -209,7 +215,6 @@ export function LeaguePage() {
   const names = new Map(league.players.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? "?";
   const me = session?.user.id && names.has(session.user.id) ? session.user.id : null;
-  const matches = league.rounds.flatMap((r) => r.matches);
   const views = [
     { value: "overview", label: t.overview },
     { value: "rounds", label: t.rounds },
@@ -222,7 +227,7 @@ export function LeaguePage() {
       <LeagueBar
         view={view}
         views={views}
-        status={view === "cup" && league.cup ? cupStatus(league.cup) : t.status(league.rounds.length, league.roundMilestones.length, matches.filter(played).length + hiddenPlayed(league), matches.length + hiddenPairs(league))}
+        status={view === "cup" && league.cup ? cupStatus(league.cup) : leagueStatus(league)}
         onView={(value) => void navigate({ to: FROM, params: { number }, search: value === "overview" ? {} : { view: value }, replace: true })}
       />
       <main className={cn(readPage, "gap-7 pt-6 pb-10 sm:gap-9 sm:pt-7 sm:pb-12")}>
@@ -416,6 +421,13 @@ function StandingsTable({ league, me, nameOf, onChange }: Named & { onChange: (l
   );
 }
 
+function leagueStatus(league: League): string {
+  const matches = league.rounds.flatMap((r) => r.matches);
+  const done = matches.filter(played).length + hiddenPlayed(league);
+  const total = matches.length + hiddenPairs(league);
+  return league.scored && league.current !== null ? t.statusAt(league.current, league.roundMilestones.length, done, total) : t.status(league.rounds.length, league.roundMilestones.length, done, total);
+}
+
 function hiddenPairs(league: League): number {
   return league.rounds.reduce((sum, round) => sum + (round.hidden?.pairs ?? 0), 0);
 }
@@ -436,15 +448,15 @@ function TableView({ league, me, nameOf, onChange }: Named & { onChange: (league
 function Matchday({ league, me, nameOf, onChange }: Named & { onChange: (league: League) => void }) {
   const [draft, setDraft] = useState<PairsInput | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const last = league.rounds.at(-1)?.number ?? null;
-  const round = league.rounds.find((r) => r.number === picked) ?? league.rounds.at(-1);
+  const round = league.rounds.find((r) => r.number === (picked ?? league.current));
+  const pairing = league.scored ? round : league.rounds.at(-1);
   const left = round ? round.matches.filter((m) => !played(m)).length + (round.hidden?.toPlay ?? 0) : 0;
   const hidden = round?.hidden;
   const table = round ? (league.after[league.rounds.indexOf(round)] ?? league.standings) : league.standings;
   const placeOf = (id: string) => table.find((row) => row.player === id)?.place ?? null;
   return (
     <>
-      {league.admin && <RoundAdmin league={league} draft={draft} onDraft={setDraft} onChange={onChange} />}
+      {league.admin && <RoundAdmin league={league} round={round} draft={draft} onDraft={setDraft} onChange={onChange} />}
       {!round ? (
         <p className="m-0 py-10 text-center font-heading text-3xl text-faint">{t.noRounds}</p>
       ) : (
@@ -469,7 +481,10 @@ function Matchday({ league, me, nameOf, onChange }: Named & { onChange: (league:
                     aria-checked={on}
                     aria-label={t.stage(number, milestone)}
                     disabled={!opened}
-                    onClick={() => setPicked(number === last ? null : number)}
+                    onClick={() => {
+                      if (league.scored) setDraft(null);
+                      setPicked(number === league.current ? null : number);
+                    }}
                     className={cn(
                       "h-10 flex-1 rounded-[9px] border-3 pb-0.5 font-heading text-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-12 sm:flex-none",
                       on ? "border-primary bg-border text-white" : opened ? "cursor-pointer border-border text-muted-foreground hover:border-primary hover:text-white" : "border-dashed border-cell text-faint",
@@ -481,13 +496,13 @@ function Matchday({ league, me, nameOf, onChange }: Named & { onChange: (league:
               })}
             </div>
           </div>
-          {draft && round.number === last ? (
+          {draft && round === pairing ? (
             <PairsCard league={league} round={round} draft={draft} onDraft={setDraft} nameOf={nameOf} />
           ) : (
             <ol className="m-0 flex list-none flex-col gap-3 p-0 sm:gap-3.5">
               {round.matches.map((match) => (
                 <li key={match.id}>
-                  <FightBanner number={league.number} match={match} mine={match.a === me || match.b === me} states={round.number === last && !played(match)} nameOf={nameOf} placeOf={placeOf} />
+                  <FightBanner number={league.number} match={match} mine={match.a === me || match.b === me} scored={league.scored} milestone={round.milestone} states={(league.scored || round === pairing) && !played(match)} nameOf={nameOf} placeOf={placeOf} />
                 </li>
               ))}
               {Array.from({ length: hidden?.pairs ?? 0 }, (_, at) => (
@@ -526,6 +541,8 @@ function FightBanner({
   number,
   match,
   mine,
+  scored,
+  milestone,
   states,
   nameOf,
   placeOf,
@@ -533,6 +550,8 @@ function FightBanner({
   number: number;
   match: LeagueMatch;
   mine: boolean;
+  scored: boolean;
+  milestone: string;
   states: boolean;
   nameOf: (id: string) => string;
   placeOf: (id: string) => number | null;
@@ -540,6 +559,7 @@ function FightBanner({
   const done = played(match);
   const winner = winnerOf(match);
   const label = t.matchLabel(nameOf(match.a), nameOf(match.b), score(match));
+  const stateName = (team: RoundTeamState) => (scored && team === "save" ? t.notThere : t.teamStates[team]);
   const side = (id: string, team: RoundTeamState, fainted: number | null, right: boolean) => {
     const name = nameOf(id);
     const place = placeOf(id);
@@ -550,20 +570,15 @@ function FightBanner({
         <span className={cn("flex h-8.5 min-w-0 flex-col justify-center gap-0.5 leading-none sm:h-12.5", right && "items-end")}>
           <span className={cn("max-w-full flex-none truncate font-heading text-2xl leading-none sm:text-[2rem]", winner === id ? "text-yellow" : "text-white")}>{name}</span>
           <span className={cn("max-w-full flex-none truncate font-heading text-sm sm:text-lg", states ? TEAM_TONE[team] : "text-muted-foreground")}>
-            {states ? t.teamStates[team] : facts || "\u00a0"}
+            {states ? stateName(team) : facts || "\u00a0"}
           </span>
         </span>
       </span>
     );
   };
-  return (
-    <Link
-      to={MATCH}
-      params={{ number: String(number), id: match.id }}
-      aria-label={states ? `${label}; ${t.teamsLabel(nameOf(match.a), t.teamStates[match.teamA], nameOf(match.b), t.teamStates[match.teamB])}` : label}
-      style={tint(nameOf(match.a), nameOf(match.b))}
-      className={cn(BANNER, "text-foreground outline-3 outline-offset-0 hover:outline-primary focus-visible:outline-primary", mine ? "outline-trophy-rim" : "outline-transparent")}
-    >
+  const named = states ? `${label}; ${t.teamsLabel(nameOf(match.a), stateName(match.teamA), nameOf(match.b), stateName(match.teamB))}` : label;
+  const body = (
+    <>
       {side(match.a, match.teamA, match.faintedA, false)}
       <span
         aria-hidden="true"
@@ -576,6 +591,18 @@ function FightBanner({
         <span className="skew-x-12 font-heading text-3xl leading-none whitespace-nowrap text-white tabular-nums sm:text-[2.75rem]">{score(match) ?? t.vsMark}</span>
       </span>
       {side(match.b, match.teamB, match.faintedB, true)}
+    </>
+  );
+  const frame = cn(BANNER, "text-foreground outline-3 outline-offset-0", mine ? "outline-trophy-rim" : "outline-transparent");
+  if (!match.open)
+    return (
+      <div role="group" aria-label={`${named}; ${t.opens(milestone)}`} title={t.opens(milestone)} style={tint(nameOf(match.a), nameOf(match.b))} className={frame}>
+        {body}
+      </div>
+    );
+  return (
+    <Link to={MATCH} params={{ number: String(number), id: match.id }} aria-label={named} style={tint(nameOf(match.a), nameOf(match.b))} className={cn(frame, "hover:outline-primary focus-visible:outline-primary")}>
+      {body}
     </Link>
   );
 }
@@ -635,7 +662,7 @@ function Skyline({ league, me, nameOf, round }: Named & { round: LeagueRound | n
       ? league.players.flatMap(({ id }) => (pointsAt(at, id) > pointsAt(at - 1, id) ? [[id, pointsAt(at, id) - pointsAt(at - 1, id)] as const] : []))
       : (round?.matches ?? []).flatMap((match) => [winnerOf(match)].flatMap((id) => (id === null ? [] : [[id, POINTS_PER_WIN] as const]))),
   );
-  const back = at >= 0 && at < league.rounds.length - 1;
+  const back = at >= 0 && round !== null && league.current !== null && round.number < league.current;
   const rows = back ? (league.after[at] ?? league.standings) : league.standings;
   const columns = { gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` };
   const tallest = Math.max(1, ...rows.map((row) => (row.parts ? Math.max(0, row.parts.run ?? 0) + battlesOf(row.parts) : row.points)));
@@ -797,6 +824,12 @@ function HeadToHead({ league, me, nameOf }: Named) {
                 const done = played(met.match);
                 const won = winnerOf(met.match) === row.player;
                 const result = score(met.match, met.side);
+                if (!met.match.open)
+                  return (
+                    <span key={other} role="cell" aria-label={t.roundLabel(name, nameOf(other), met.round, null)} className="grid place-items-center font-heading text-[0.8125rem] text-muted-foreground sm:text-[1.0625rem]">
+                      {t.short(met.round)}
+                    </span>
+                  );
                 return (
                   <span key={other} role="cell" className="flex p-0.75 sm:p-1.5">
                     <Link

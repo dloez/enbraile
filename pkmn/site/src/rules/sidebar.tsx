@@ -124,14 +124,14 @@ export function RulesSidebar({ page, entries, within, ready }: { page: SeriesRul
   const body = (
     <>
       <RulesSearch search={search} onPick={close} />
-      {ready && !search.asked && <CopyRules page={page} within={within} />}
+      {beside && ready && !search.asked && <CopyRules page={page} within={within} />}
       {(!search.listing || search.hits.length === 0) && <Index entries={entries} reading={reading} matched={matched} onPick={close} />}
     </>
   );
 
   if (beside) {
     return (
-      <aside aria-label={t.contents} className="pointer-events-auto absolute inset-y-0 right-[calc(100%-0.5rem)] w-64 pt-8 pb-8">
+      <aside aria-label={t.contents} className="pointer-events-auto absolute inset-y-0 right-[calc(100%-0.5rem)] w-[min(22rem,calc((100vw-86rem)/2-1rem))] pt-8 pb-8">
         <div ref={fitBeside} className="sticky top-4 flex flex-col gap-2.5 rounded-2xl border-3 bg-card p-2.5">{body}</div>
       </aside>
     );
@@ -139,7 +139,7 @@ export function RulesSidebar({ page, entries, within, ready }: { page: SeriesRul
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <div className="pointer-events-auto fixed bottom-4 left-4 z-20 flex items-center gap-2">
-        <SheetTrigger className={cn(buttonClass, "border-3 border-cell-hi bg-card shadow-lg")}>
+        <SheetTrigger className={cn(buttonClass, "border-3 border-cell-hi bg-card shadow-lg hover:border-primary hover:bg-cell")}>
           <List aria-hidden="true" className="size-4.5" />
           <Search aria-hidden="true" className="size-4.5" />
           <span className="sr-only sm:not-sr-only">{t.open}</span>
@@ -153,6 +153,11 @@ export function RulesSidebar({ page, entries, within, ready }: { page: SeriesRul
           className="rounded-lg border-3 border-cell-hi bg-card shadow-lg"
         />
       </div>
+      {ready && (
+        <div className="pointer-events-auto fixed right-4 bottom-4 z-20">
+          <CopyRules page={page} within={within} floating />
+        </div>
+      )}
       <SheetContent side="left" aria-describedby={undefined} onOpenAutoFocus={keepKeyboardDown} onEscapeKeyDown={(event) => search.query !== "" && event.target instanceof HTMLInputElement && event.preventDefault()} className="gap-2.5 border-r-3 bg-card p-3 text-base data-[side=left]:w-80 data-[side=left]:max-w-[88vw]">
         <SheetTitle className="text-2xl">{t.contents}</SheetTitle>
         {body}

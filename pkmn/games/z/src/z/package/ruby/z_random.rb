@@ -10,6 +10,9 @@ module ZRandom
                  "FIRESTONEIMBUIDA", "WATERSTONEIMBUIDA", "LEAFSTONEIMBUIDA", "THUNDERSTONEIMBUIDA", "MOONSTONEIMBUIDA",
                  "SUNSTONEIMBUIDA", "DAWNSTONEIMBUIDA", "SHINYSTONEIMBUIDA", "DUSKSTONEIMBUIDA"]
   KEPT_OUT = [SHINY_POTION, VITAMINS, IV_EV_ITEMS]
+  AMULETS = ["AMULETOBICHO", "AMULETOSINIESTRO", "AMULETODRAGON", "AMULETOELECTRICO", "AMULETOHADA", "AMULETOLUCHA",
+             "AMULETOFUEGO", "AMULETOVOLADOR", "AMULETOFANTASMA", "AMULETOPLANTA", "AMULETOTIERRA", "AMULETOHIELO",
+             "AMULETONORMAL", "AMULETOVENENO", "AMULETOPSIQUICO", "AMULETOROCA", "AMULETOACERO", "AMULETOAGUA"]
   REGULAR_SLOTS = 2
   ONE_HIT_KO_MOVES = ["FISSURE", "SHEERCOLD", "GUILLOTINE", "HORNDRILL"]
   ONE_HIT_KO_FORM = ["ROTOM", 6]
@@ -18,6 +21,7 @@ module ZRandom
   @ability_pool = []
   @own_species = {}
   @banned_items = {}
+  @amulets = {}
   @metronome = []
   @one_hit_ko = {}
 
@@ -53,6 +57,8 @@ module ZRandom
     KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
+    AMULETS.each { |name| @amulets[ZOfficial.constant(PBItems, name)] = true }
+    @banned_items.update(@amulets)
     ONE_HIT_KO_MOVES.each { |name| @one_hit_ko[ZOfficial.constant(PBMoves, name)] = true }
     @one_hit_ko_form = [ZOfficial.constant(PBSpecies, ONE_HIT_KO_FORM[0]), ONE_HIT_KO_FORM[1]]
     ZOfficialData::METRONOME_MOVES.each do |name|
@@ -139,6 +145,10 @@ module ZRandom
     on? && @banned_items[item] == true
   end
 
+  def self.amulet?(item)
+    @amulets[item.is_a?(Integer) ? item : getID(PBItems, item)] == true
+  end
+
   def self.banned_original?(item)
     item_id = item.is_a?(String) || item.is_a?(Symbol) ? getID(PBItems, item) : item
     banned_item?(item_id)
@@ -182,6 +192,11 @@ module ZRandom
     ret[2][4] = hidden.empty? ? nil : _INTL("HABILIDAD OCULTA: {1}", ability_names(hidden))
     ret[2][5] = nil
     ret
+  end
+
+  def self.dex_evolutions(species, evolutions)
+    form = seen_form(species)
+    evolutions.select { |evolution| ZEvolution.official?(evolution[2], form) }
   end
 
   def self.install_hooks
@@ -254,6 +269,11 @@ module ZRandom
       def getInfo
         ret = z_random_get_info
         ZRandom.on? ? ZRandom.dex_info(@species, ret) : ret
+      end
+
+      def pbGetEvolvedFormData(species)
+        evolutions = super
+        ZRandom.on? ? ZRandom.dex_evolutions(species, evolutions) : evolutions
       end
 
       alias_method :z_random_get_level_moves, :getLevelMoves

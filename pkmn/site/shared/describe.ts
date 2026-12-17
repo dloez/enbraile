@@ -36,7 +36,7 @@ function relabelDesc<T extends Named & { desc: string }>(kind: Exclude<DexKind, 
 export function localizePc(view: PcView): PcView {
   return {
     ...view,
-    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), abilities: m.abilities.map((a) => relabelDesc("abilities", a)) })),
+    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), heldItem: m.heldItem && relabel("items", m.heldItem), abilities: m.abilities.map((a) => relabelDesc("abilities", a)) })),
     moves: Object.fromEntries(Object.entries(view.moves).map(([id, move]) => [id, relabelDesc("moves", move)])),
     items: view.items.map((item) => relabelDesc("items", item)),
     tms: view.tms.map((tm) => ({ ...tm, label: tmLabel(tm.label), move: relabel("moves", tm.move), desc: tm.move.known ? dexDesc("moves", dexId(tm.move.id), tm.desc) : tm.desc })),
@@ -112,7 +112,12 @@ export function defensesOf(types: readonly string[], abilities: readonly Ability
   return Object.fromEntries(TYPES.map((attack) => [attack, damageTaken(9, attack, types, current?.id ?? null)]));
 }
 
-export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false, buildHidden = false): Mon {
+function heldOf(p: SheetPokemon): Named | null {
+  const held = p.heldItem ?? p.details?.heldItem;
+  return held ? named("items", held.showdown ?? held.item, gen.items.get(held.showdown ?? held.item)) : null;
+}
+
+export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false): Mon {
   const entry = gen.species.get(p.species);
   const types = p.types.map(typeName);
   const showdownTypes = entry.exists ? [...entry.types] : null;
@@ -156,7 +161,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     free: false,
     fainted,
     spreadHidden,
-    buildHidden,
+    heldItem: heldOf(p),
     personalId: p.personalId ?? null,
     forbidden: isForbidden(entry),
     levelCap: null,
@@ -234,19 +239,18 @@ export function describeMove(id: string): MoveInfo {
   };
 }
 
-function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHidden: boolean, buildHidden: boolean): Mon[] {
-  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden, buildHidden)]));
+function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHidden: boolean): Mon[] {
+  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden)]));
 }
 
 export function describePc(
   sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] },
   pockets: readonly number[],
   spreadHidden = false,
-  buildHidden = false,
 ): PcView {
-  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden, buildHidden));
+  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden));
   return packPc(
-    [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden, buildHidden)],
+    [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden)],
     fightItems(sheet.items, pockets).map(describeItem),
     sheet.tms.map(describeTm),
     setasOf(sheet.items),

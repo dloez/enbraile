@@ -17,9 +17,11 @@
 
 Combates entre nosotros mientras avanza la historia.
 
-- **Somos 6 jugadores y hay 5 jornadas:** te enfrentas una vez a cada rival. Las jornadas se abren tras los gimnasios 4, 6, 8, 10 y 12.
-- **Los emparejamientos se anuncian los viernes.** Cada enfrentamiento se juega cuando os venga bien a los dos, sin fecha límite. Tampoco hay límite de gimnasios: puedes ir por delante en la historia.
+- **Somos 6 jugadores y hay 5 jornadas:** te enfrentas una vez a cada rival. Los emparejamientos se sortean al empezar la serie y los puedes ver desde el primer día.
+- **Cada jornada empieza para ti al ganar su gimnasio:** el 4, el 6, el 8, el 10 y el 12. La web te da entonces tu equipo para rellenarlo con el PC que tenías en ese momento, aunque tu rival aún no haya llegado.
+- **Cada enfrentamiento se juega cuando os venga bien a los dos,** sin fecha límite. Tampoco hay límite de gimnasios: puedes ir por delante en la historia.
 - **Cada enfrentamiento es al mejor de tres y con las hojas de equipo abiertas:** cada uno ve el equipo del otro.
+- **Nadie ve tu equipo hasta que los dos lo habéis bloqueado.** En la copa, hasta que lo han bloqueado todos o un admin la empieza.
 - **Eliges seis Pokémon vivos para el enfrentamiento,** sabiendo ya quién es tu rival. No cambian durante el enfrentamiento, y en Showdown eliges los cuatro que llevas a cada partida.
 - **Prepara a tus Pokémon antes de enfrentarte al líder de un gimnasio con jornada:** abre tus huevos y, sobre todo, evoluciónalos. Juegan la jornada tal y como estaban al ganar el gimnasio.
 - **No calcules ni practiques los enfrentamientos contra otros jugadores.** Tampoco hagáis partidas de prueba.
@@ -32,7 +34,7 @@ Es el final de Pokémon Z: sus 8 combates finales, hasta los créditos. La mazmo
 
 - **Puedes intentarla las veces que quieras.** Si pierdes en los cinco primeros combates, vuelves al primero. Si pierdes en los tres últimos, repites solo esos tres. Entre los dos bloques puedes salir, capturar y entrenar.
 - **Prepara tu PC antes de enviarlo para la copa.** Abre tus huevos y evoluciona a tus Pokémon: juegan la copa tal y como los envíes.
-- **No consigas Pokémon nuevos tras los créditos,** salvo los de los huevos que te dio El Arma Definitiva.
+- **No consigas Pokémon nuevos tras los créditos, ni después de enviar tu PC si lo haces antes:** ni regalos, ni intercambios, ni huevos nuevos. Los huevos que ya tengas sí puedes abrirlos, incluidos los de El Arma Definitiva.
 
 ## La copa
 
@@ -43,4 +45,4 @@ Es el final de Pokémon Z: sus 8 combates finales, hasta los créditos. La mazmo
 
 ## El PC de los rivales
 
-- **El PC de cada jugador es público:** ves sus Pokémon, sus objetos y sus MT. Los IV, los EV, la naturaleza, la habilidad, los movimientos y el objeto que lleva cada Pokémon solo los ve su dueño.
+- **El PC de cada jugador es público:** ves sus objetos, sus MT y sus Pokémon, con la naturaleza, la habilidad, los movimientos y el objeto que lleva cada uno. Los IV y los EV solo los ve su dueño.

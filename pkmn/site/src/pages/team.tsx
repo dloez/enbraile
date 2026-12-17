@@ -515,7 +515,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   const analysis = (
     <>
       {size > TEAM_SIZE && <ScopeSwitch scope={pickMode ? "six" : "all"} filled={filledAt(slots).length} picked={picked.length} onScope={(scope) => choosePick({ ...pick, scope })} />}
-      <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} tagsOf={tagsOf} />
+      <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned && !page.poolFixed ? choosePool : undefined} tagsOf={tagsOf} />
     </>
   );
 
@@ -578,14 +578,14 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           back={backLabel(panel)}
           onBack={back}
           onApply={(set) => {
-            const applied = applySet(slots, stocks, slot, set);
+            const applied = applySet(slots, stocks, slot, set, pool.moves);
             save(applied.slots);
             return applied.left;
           }}
           onSaved={(set) => {
             const linked = slots.map((one, at) => (at === slot && one ? { ...one, set: set.id } : one));
             setSets((now) => [...now.filter((one) => one.id !== set.id), set]);
-            save(applyEverywhere(linked, stocks, set).slots);
+            save(applyEverywhere(linked, stocks, set, pool.moves).slots);
           }}
           onChanged={() => setSetLoads((n) => n + 1)}
         />
@@ -744,7 +744,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           <CopyButton slots={slots} stocks={stocks} level={page.battleLevel} />
           <CompareStatsButton gen={pool.gen} sources={[{ kind: "team", id: page.id, name, slots, stocks }]} start="all" disabled={filledAt(slots).length === 0} />
           {page.canClone && <CloneButton id={page.id} />}
-          {owned && (
+          {owned && !page.poolFixed && (
             <Popover>
               <PopoverTrigger className={buttonVariants({ className: "min-h-12" })}>
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
@@ -831,7 +831,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           {cards}
           <section aria-label={t.analysis} className="flex flex-col gap-2.5 rounded-[18px] border-3 bg-card px-4 pt-3 pb-4">
             {size > TEAM_SIZE && <ScopeSwitch scope={pickMode ? "six" : "all"} filled={filledAt(slots).length} picked={picked.length} onScope={(scope) => choosePick({ ...pick, scope })} />}
-            <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned ? choosePool : undefined} tagsOf={tagsOf} roomy />
+            <SheetAnalysis slots={analysed} stocks={stocks} name={name} pool={pool} onPool={owned && !page.poolFixed ? choosePool : undefined} tagsOf={tagsOf} roomy />
           </section>
         </>
       ) : (
@@ -891,11 +891,11 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           sets={owned ? sets : []}
           homeSeries={page.homeSeries}
           onSetTags={owned ? setSetTags : undefined}
-          onFreePool={owned ? chooseFreePool : setFreePool}
+          onFreePool={owned && !page.poolFixed ? chooseFreePool : setFreePool}
           onClose={() => setAdding(null)}
           onPut={(slot, mon, source, set) => {
             const put = putMember(slots, slot, mon, source);
-            const applied = set ? applySet(put, stocks, slot, set) : { slots: put, left: [] };
+            const applied = set ? applySet(put, stocks, slot, set, pool.moves) : { slots: put, left: [] };
             setLeftOut(set && applied.left.length > 0 ? { set: set.name, lines: applied.left } : null);
             save(applied.slots);
             setAdding(null);
@@ -914,6 +914,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
         <PasteDialog
           stocks={stocks}
           any={anyPokemon ? ANY_POKEMON : null}
+          rule={pool.moves}
           open={pasting}
           onOpenChange={setPasting}
           onImport={pasted}

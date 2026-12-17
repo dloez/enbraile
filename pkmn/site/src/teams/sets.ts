@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { currentAbility, displayName, type Mon } from "../../shared/mon";
+import { canLearn, currentAbility, displayName, type Mon } from "../../shared/mon";
+import { MOVE_RULE_LABELS, type MoveRule } from "../../shared/pool";
 import { defensesOf, describeAbility, describeItem, describeMove, describeNature } from "../../shared/describe";
 import { setasOf } from "../../shared/items";
 import { teamDone, teamPage } from "../../shared/team";
@@ -18,6 +19,8 @@ const t = messages({
     noSetas: (name: string, ability: string) => `${name}'s ${ability}: not enough Mini Setas left`,
     noAbilityChange: (name: string, ability: string) => `${name}'s ${ability}: the game did not let abilities be changed yet`,
     noMint: (name: string, nature: string) => `${name}'s ${nature} Nature: no mint of it left in its bag, and none it can buy`,
+    unlearnable: (name: string, move: string) => `${name}'s ${move}: it can't learn it in this game`,
+    ruled: (name: string, move: string, rule: string) => `${name}'s ${move}: not allowed by this team's moves, "${rule}"`,
   },
   es: {
     noneLeft: (name: string, item: string) => `${item} de ${name}: no queda ninguno en su mochila`,
@@ -26,6 +29,8 @@ const t = messages({
     noSetas: (name: string, ability: string) => `${ability} de ${name}: no quedan Mini Setas suficientes`,
     noAbilityChange: (name: string, ability: string) => `${ability} de ${name}: el juego aún no dejaba cambiar habilidades`,
     noMint: (name: string, nature: string) => `Naturaleza ${nature} de ${name}: no queda menta de ella en su mochila ni puede comprarla`,
+    unlearnable: (name: string, move: string) => `${move} de ${name}: no puede aprenderlo en esta partida`,
+    ruled: (name: string, move: string, rule: string) => `${move} de ${name}: no lo permiten los movimientos de este equipo, «${rule}»`,
   },
 });
 
@@ -49,7 +54,7 @@ export interface Applied {
   left: string[];
 }
 
-export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedSet): Applied {
+export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedSet, rule: MoveRule): Applied {
   const member = slots[slot];
   const shown = memberMon(member ?? null, stocks);
   if (!member || !shown || member.species !== set.species) return { slots, left: [] };
@@ -72,7 +77,13 @@ export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedS
   const mon = ownMon(member, stocks);
   const stock = stocks.get(member.source);
   if (!mon || !stock) return { slots, left: [] };
-  const built = { ...member, item: null as string | null, ability: null as string | null, nature: null as string | null, moves: [...set.moves], set: set.id };
+  const moves = set.moves.map((move) => {
+    if (move === null || canLearn(mon, move, rule) !== "no") return move;
+    const moveName = describeMove(move).name;
+    left.push(canLearn(mon, move, "any") === "no" ? t.unlearnable(name, moveName) : t.ruled(name, moveName, MOVE_RULE_LABELS[rule]));
+    return null;
+  });
+  const built = { ...member, item: null as string | null, ability: null as string | null, nature: null as string | null, moves, set: set.id };
   next[slot] = built;
   if (set.nature && set.nature !== mon.nature?.id) {
     const price = naturePrice(next, stocks, member.source, slot, set.nature);
@@ -97,12 +108,12 @@ export function applySet(slots: Slots, stocks: Stocks, slot: number, set: SavedS
   return { slots: next, left };
 }
 
-export function applyEverywhere(slots: Slots, stocks: Stocks, set: SavedSet): Applied {
+export function applyEverywhere(slots: Slots, stocks: Stocks, set: SavedSet, rule: MoveRule): Applied {
   let now = slots;
   const left: string[] = [];
   slots.forEach((member, slot) => {
     if (member?.set !== set.id) return;
-    const done = applySet(now, stocks, slot, set);
+    const done = applySet(now, stocks, slot, set, rule);
     now = done.slots;
     left.push(...done.left);
   });
@@ -112,7 +123,7 @@ export function applyEverywhere(slots: Slots, stocks: Stocks, set: SavedSet): Ap
 export async function applyToTeam(teamId: string, set: SavedSet): Promise<string[]> {
   const page = await api(`/teams/${encodeURIComponent(teamId)}`, teamPage);
   const stocks: Stocks = new Map(holding(page.sources).map((held) => [held.id, held]));
-  const done = applyEverywhere(liveSlots(page.slots, stocks), stocks, set);
+  const done = applyEverywhere(liveSlots(page.slots, stocks), stocks, set, page.pool.moves);
   await api(`/teams/${encodeURIComponent(teamId)}`, teamDone, { method: "PUT", body: { slots: done.slots } });
   return done.left;
 }
@@ -166,7 +177,7 @@ export function previewSet(mon: Mon, set: SavedSet | null): Mon {
 export async function applySetAt(teamId: string, slot: number, set: SavedSet): Promise<string[]> {
   const page = await api(`/teams/${encodeURIComponent(teamId)}`, teamPage);
   const stocks: Stocks = new Map(holding(page.sources).map((held) => [held.id, held]));
-  const done = applySet(liveSlots(page.slots, stocks), stocks, slot, set);
+  const done = applySet(liveSlots(page.slots, stocks), stocks, slot, set, page.pool.moves);
   await api(`/teams/${encodeURIComponent(teamId)}`, teamDone, { method: "PUT", body: { slots: done.slots } });
   return done.left;
 }

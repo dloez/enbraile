@@ -32,6 +32,10 @@ const t = messages({
     closed: "Closed",
     openRound: (n: number) => `Open round ${n}`,
     allOpen: "Every round is open",
+    drawMissing: "Draw the missing rounds",
+    allDrawn: "Every round is drawn",
+    playing: (n: number) => `Round ${n} has a game: its pairs stay`,
+    moves: "Changing a round redraws the others nobody has reached when they clash.",
     settingPairs: "Setting pairs",
     player: (match: number, side: number) => `Match ${match}, player ${side}`,
     rests: "Rests",
@@ -55,6 +59,10 @@ const t = messages({
     closed: "Cerrada",
     openRound: (n: number) => `Abrir la ronda ${n}`,
     allOpen: "Todas las rondas están abiertas",
+    drawMissing: "Sortear las rondas que faltan",
+    allDrawn: "Todas las rondas están sorteadas",
+    playing: (n: number) => `La ronda ${n} ya tiene una partida: sus parejas se quedan`,
+    moves: "Cambiar una ronda vuelve a sortear las que choquen y a las que nadie ha llegado.",
     settingPairs: "Poniendo parejas",
     player: (match: number, side: number) => `Combate ${match}, jugador ${side}`,
     rests: "Descansa",
@@ -75,21 +83,23 @@ function draftOf(round: LeagueRound): PairsInput {
 }
 
 function others(league: League, round: LeagueRound) {
-  return metIn(league.rounds.filter((r) => r.number !== round.number));
+  return metIn(league.rounds.filter((r) => r.number !== round.number && r.settled));
 }
 
 export function RoundAdmin({
   league,
+  round,
   draft,
   onDraft,
   onChange,
 }: {
   league: League;
+  round: LeagueRound | undefined;
   draft: PairsInput | null;
   onDraft: (draft: PairsInput | null) => void;
   onChange: (league: League) => void;
 }) {
-  const newest = league.rounds.at(-1);
+  const newest = league.scored ? round : league.rounds.at(-1);
   const [mode, setMode] = useState<LeagueMode | "">(newest?.mode ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +155,15 @@ export function RoundAdmin({
           </div>
         )}
         {pairable && <span aria-hidden="true" className="hidden w-0.75 self-stretch bg-border sm:block" />}
-        {league.next ? (
+        {league.scored ? (
+          league.next ? (
+            <Button type="button" variant="go" disabled={busy || draft !== null} onClick={() => void send(base, { method: "POST", body: { mode: "open" } })} className="text-[1.3125rem]">
+              {t.drawMissing}
+            </Button>
+          ) : (
+            <span className="font-heading text-xl text-green">{newest?.started ? t.playing(newest.number) : t.allDrawn}</span>
+          )
+        ) : league.next ? (
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-heading text-xl text-muted-foreground">{t.round(league.next.number)}</span>
             <span id="round-mode" className="sr-only">
@@ -177,6 +195,7 @@ export function RoundAdmin({
           <span className="font-heading text-xl text-green">{t.allOpen}</span>
         )}
       </div>
+      {league.scored && pairable && <p className="m-0 text-sm font-bold text-muted-foreground">{t.moves}</p>}
       {error && (
         <p role="alert" className="m-0 text-sm font-bold text-destructive">
           {error}

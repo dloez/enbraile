@@ -158,7 +158,6 @@ export const teamSource = teamSourceRow.extend({
   costs: teamCosts,
   fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),
-  buildsShown: z.array(z.int()).nullable(),
   levelCap: levelCap.nullable(),
 });
 
@@ -181,6 +180,7 @@ export const teamPage = z.object({
   canFix: z.boolean(),
   canRename: z.boolean(),
   calcBarred: z.boolean(),
+  poolFixed: z.boolean(),
   battleLevel: z.int(),
   strongLimit: z.object({ from: z.int(), upTo: z.int(), most: z.int() }).nullable(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
@@ -195,7 +195,7 @@ export const teamPage = z.object({
   updatedAt: z.string(),
 });
 
-export const teamWait = z.object({ series: z.int(), match: z.string(), round: z.int(), milestone: z.string(), opponent: z.string().nullable() });
+export const teamWait = z.object({ series: z.int(), match: z.string(), round: z.int(), milestone: z.string(), opponent: z.string().nullable(), synced: z.boolean() });
 
 export const teamWaits = z.array(teamWait);
 

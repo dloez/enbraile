@@ -944,15 +944,16 @@ module ZOfficial
   end
 
   def self.message(type, id)
+    text = ZTexts.message(type, id)
+    return text if text
     if type == MessageTypes::Abilities || type == MessageTypes::AbilityDescs
       return ZAbilities.message(type, id)
     elsif type == MessageTypes::MoveDescriptions
       return @descriptions[id]
     elsif type == MessageTypes::ItemDescriptions
-      return ZItems.text(id) if ZItems.text(id)
       return nil unless $ItemData && pbIsMachine?(id)
       move = $ItemData[id][ITEMMACHINE]
-      return @descriptions[move] || MessageTypes.get(MessageTypes::MoveDescriptions, move)
+      return MessageTypes.get(MessageTypes::MoveDescriptions, move)
     end
     nil
   end

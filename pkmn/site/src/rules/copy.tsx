@@ -10,6 +10,7 @@ import { rulesIn, type SeriesRulesPage } from "../../shared/series-rules";
 const t = messages({
   en: {
     copy: "Copy the rules for an AI",
+    short: "Copy for an AI",
     copied: "Copied",
     failed: "Couldn't copy",
     note: "Includes a note asking it to help you learn.",
@@ -27,6 +28,7 @@ const t = messages({
   },
   es: {
     copy: "Copiar las reglas para una IA",
+    short: "Copiar para una IA",
     copied: "Copiado",
     failed: "No se ha podido copiar",
     note: "Incluye una nota para que te ayude a aprender.",
@@ -66,7 +68,7 @@ function wholeText(page: SeriesRulesPage, root: Element): string {
     .join("\n\n");
 }
 
-export function CopyRules({ page, within }: { page: SeriesRulesPage; within: RefObject<HTMLElement | null> }) {
+export function CopyRules({ page, within, floating = false }: { page: SeriesRulesPage; within: RefObject<HTMLElement | null>; floating?: boolean }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
     if (state === "idle") return;
@@ -82,9 +84,11 @@ export function CopyRules({ page, within }: { page: SeriesRulesPage; within: Ref
   };
   const Icon = state === "copied" ? Check : Copy;
   return (
-    <button type="button" title={t.note} onClick={copy} className={cn(buttonVariants({ variant: "go" }), "w-full flex-none justify-center px-2 text-lg")}>
-      <Icon aria-hidden="true" className="size-4 flex-none" />
-      <span role="status">{state === "idle" ? t.copy : t[state]}</span>
+    <button type="button" aria-label={t.copy} title={floating ? `${t.copy}. ${t.note}` : t.note} onClick={copy} className={cn(buttonVariants({ variant: "go" }), floating ? "border-3 border-ink shadow-lg" : "w-full flex-none justify-center px-2 text-lg")}>
+      <Icon aria-hidden="true" className={cn("flex-none", floating ? "size-4.5" : "size-4")} />
+      <span role="status" className={cn(floating && state === "idle" && "sr-only sm:not-sr-only")}>
+        {state !== "idle" ? t[state] : floating ? t.short : t.copy}
+      </span>
     </button>
   );
 }

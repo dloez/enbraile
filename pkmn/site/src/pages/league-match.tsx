@@ -58,6 +58,8 @@ const t = messages({
     team: (name: string) => `${name}'s team`,
     noTeam: "No team on the site yet",
     uploadFor: (milestone: string, round: boolean) => `Upload your ${milestone} snapshot to get your ${round ? "round" : "cup"} team`,
+    reachFor: (milestone: string) => `Reach ${milestone} in the game to get your round team`,
+    notThere: (name: string, milestone: string) => `${name} has not reached ${milestone} yet`,
     toSeries: "Upload it on the series page",
     waitingFor: (name: string, milestone: string) => `Waiting for ${name}'s ${milestone} snapshot`,
     hiddenLocked: (name: string) => `${name} has locked their team`,
@@ -115,6 +117,7 @@ const t = messages({
     confirmSix: (n: number) => `Confirm these ${n}`,
     notBrought: "Not brought",
     onShowdown: "On Showdown",
+    chooseThere: "You choose who plays at team preview, seeing the other team.",
     clauses: (clauses: readonly string[], noMega: boolean, brought: number | null) => [...clauses, ...(noMega ? ["no Mega Evolution"] : []), brought === null ? "team preview" : `bring ${brought} at team preview`].join(" · "),
     play: "Play on Showdown",
     watch: "Watch on Showdown",
@@ -139,6 +142,8 @@ const t = messages({
     team: (name: string) => `Equipo de ${name}`,
     noTeam: "Aún no hay equipo en la web",
     uploadFor: (milestone: string, round: boolean) => `Sube tu captura de ${milestone} para tener tu equipo de ${round ? "ronda" : "copa"}`,
+    reachFor: (milestone: string) => `Llega a ${milestone} en el juego para tener tu equipo de ronda`,
+    notThere: (name: string, milestone: string) => `${name} aún no ha llegado a ${milestone}`,
     toSeries: "Súbela en la página de la serie",
     waitingFor: (name: string, milestone: string) => `Esperando la captura de ${milestone} de ${name}`,
     hiddenLocked: (name: string) => `${name} ha bloqueado su equipo`,
@@ -200,6 +205,7 @@ const t = messages({
     confirmSix: (n: number) => `Confirmar estos ${n}`,
     notBrought: "No va",
     onShowdown: "En Showdown",
+    chooseThere: "Eliges quién juega en la vista previa, viendo el equipo rival.",
     clauses: (clauses: readonly string[], noMega: boolean, brought: number | null) => [...clauses, ...(noMega ? ["sin Megaevolución"] : []), brought === null ? "vista previa de equipos" : `se llevan ${brought} en la vista previa`].join(" · "),
     play: "Jugar en Showdown",
     watch: "Ver en Showdown",
@@ -486,6 +492,7 @@ export function LeagueMatchPage() {
         <TeamColumn
           number={match.number}
           round={match.round !== null}
+          synced={match.synced}
           name={match.a.name}
           team={match.teams.a}
           you={match.a.id === me}
@@ -495,6 +502,7 @@ export function LeagueMatchPage() {
         <TeamColumn
           number={match.number}
           round={match.round !== null}
+          synced={match.synced}
           name={match.b.name}
           team={match.teams.b}
           you={match.b.id === me}
@@ -532,6 +540,7 @@ function Side({ side, you, end = false }: { side: MatchPage["a"]; you: boolean; 
 function TeamColumn({
   number,
   round,
+  synced,
   name,
   team,
   you,
@@ -540,6 +549,7 @@ function TeamColumn({
 }: {
   number: number;
   round: boolean;
+  synced: boolean;
   name: string;
   team: MatchTeam;
   you: boolean;
@@ -587,7 +597,8 @@ function TeamColumn({
       ) : (
         <div className="grid min-h-24 flex-1 place-items-center content-center gap-2 rounded-[14px] border-3 border-dashed bg-box px-4 py-4 text-center font-heading text-xl text-faint lg:min-h-80">
           {team.state === "none" && <p className="m-0">{t.noTeam}</p>}
-          {team.state === "waiting" && you && (
+          {team.state === "waiting" && synced && <p className={cn("m-0", you && "text-subtle")}>{you ? t.reachFor(team.milestone) : t.notThere(name, team.milestone)}</p>}
+          {team.state === "waiting" && !synced && you && (
             <>
               <p className="m-0 text-subtle">{t.uploadFor(team.milestone, round)}</p>
               <Link
@@ -599,7 +610,7 @@ function TeamColumn({
               </Link>
             </>
           )}
-          {team.state === "waiting" && !you && <p className="m-0">{t.waitingFor(name, team.milestone)}</p>}
+          {team.state === "waiting" && !synced && !you && <p className="m-0">{t.waitingFor(name, team.milestone)}</p>}
           {team.state === "hidden" && (
             <>
               <p className="m-0 text-subtle">{team.locked ? t.hiddenLocked(name) : t.hiddenBuilding(name)}</p>
@@ -1010,7 +1021,7 @@ function ResultPanel({
           format={match.format}
           team={mine ? match.teams[mine] : null}
           picks={mine ? (draft ? draft[mine].picks : filledOf(match.teams[mine])) : null}
-          brought={draft?.brought ?? ROUND_TEAM_SIZE}
+          brought={draft?.brought ?? (mine && match.teams[mine].state === "shown" ? filledOf(match.teams[mine]).length : ROUND_TEAM_SIZE)}
         />
       )}
       {formFor !== null && formFor !== undefined ? (
@@ -1163,6 +1174,7 @@ function PlayBox({ game, showdown, format, team, picks, brought }: { game: numbe
         <span className="font-heading text-xl text-muted-foreground">{t.onShowdown}</span>
         <span className="font-heading text-2xl">{format.name}</span>
         <span className="text-sm font-bold text-subtle">{t.clauses(format.clauses, format.megaBanned, format.brought)}</span>
+        {picks && format.brought !== null && format.brought < picks.length && <span className="text-sm font-bold text-subtle">{t.chooseThere}</span>}
       </div>
       {team?.state === "shown" && picks && <CopySix key={`${game}:${team.id}`} teamId={team.id} picks={picks} count={brought} />}
     </div>

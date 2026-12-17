@@ -84,6 +84,18 @@ Read on 2026-12-16 from the base game's map and common event files (`Data/MapNNN
 | Recipes that break a rule (discovery: shiny potions, IV and EV items, Pokémon outside the rules, mints; and revives) | 31–36 Inyección PS … Inyección Carburante (one ingredient each: Azúcar Meloso, Fibra Elástica, Virutas Férreas, Fluido Onírico, Esquirlas Frías, Pluma Suave); 39–41 and 44–46 the six Chapas (Grava Seca plus one other); the nine "Imbuida" evolution stones, which raise every IV by 7 ([IV and EV Items](#iv-and-ev-items)); the Hierba Revivir, a revive; 48 Poción Brillante (Polvo Brillante, Rocío Matinal, Escama Dura); 49 Embrión M (3 Polvo de Hueso, 3 Fluido Onírico, Gen Misterioso), which the tank in Laboratorio Flare (map 5 event 25) grows into a wild Lv 95 Mewtwo battle (event 26, on S734). No recipe makes a mint, a Mega Stone or a Chapa Radiante | Observed: one Inyección PS crafted from one Azúcar Meloso ("¿Quieres crear 1 Inyección PS?", Sí). Game data: the recipe list and the tank |
 | The other recipes | Poké Balls Caseras, type Amuletos (more encounters of one type for 500 steps), Polvo Explosivo, Hachuela Endeble, Llave Mercúrica, PP Máximos, 47 Master Ball (3 Baya Zidra, Guijarro, Escama Dura) | Game data |
 
+Read on 2026-12-17, in the map data and, where said, in the running game with series 2's package:
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The order | The 47 pages are alike: each adds 1 to V926, so whichever page is found gives the next recipe of the list. Recipe N comes with page N − 3 | Game data: all 47 events |
+| What series 2 leaves | 8 of the 50: the Poké, Super and Ultra Ball Caseras, Polvo Explosivo, Hachuela Endeble, Llave Mercúrica, PP Máximos (43) and Master Ball (47) | In game: `pbItemCrafter`'s list at V926 49, less the Hierba Revivir |
+| Where Amuletos lie | Six item balls: Chateau Rosillon (35/49) and Ruta 19 (299/13) Acero, Cueva Grisalla (54/17) Dragón, Ruta 13 (157/23) Psíquico, Prisión del Olvido (225/26) Fuego, Gruta Helada (243/11) Hielo. No mart, gift or wild Pokémon gives one. Series 2 draws another item in each | Game data |
+| Baya Kebia | One item ball, Ruta 3 (23/19); no mart | Game data |
+| Ingredients sold | Guijarro (100) in every Poké Mart; Madera (100) in the Aserradero (map 31 event 8); and Guijarro, Madera, Brasa Candente, Polvo Brillante, Virutas Férreas, Ectoplasma and Mineral Extraño in Pueblo Acrílico (25/48) on S691, which Cerúleo of Barco Encallado sets (404/10) once the book of the Biblioteca Yantra is taken (S689, 413/2). None of it needs the credits | Game data |
+| Baya Meloc, Aranja and Zidra | No mart sells them | Game data: every `pbPokemonMart` |
+| The Amuletos | For 500 steps, one encounter in two is picked among the map's own species of that type, when it has one. With the Amuleto Planta on Ruta 3, Morelull's place went from 217 encounters in 1,000 to 605. Under the randomizer the Pokémon in that place is the drawn one, of any type | In game, by eval |
+
 ## Obstacles
 
 Read on 2026-12-16 from the base game's map files and tilesets, with a passability search over every map of the world, transfers and connections included, story switches ignored; only Gruta Tierraunida's rock and Ruta 15's door were tried in the running game, on the package.
@@ -95,7 +107,7 @@ Read on 2026-12-16 from the base game's map files and tilesets, with a passabili
 | The rock on the way to gym 5 | Gruta Tierraunida (map 136 event 9), between Ruta 11 and Ciudad Relieve (map 133), which has gym 5. No other way leads there without Surf, and the Surf item (`SURFMONTURA`) is given in Ciudad Relieve (event 64) | Game data: the search |
 | The rest | No other rock or tree separates the player from a map but Lugar Misterioso (maps 411 and 412, from Estación Luminalia). The sealed doors alone lead to side rooms, among them Volcanion's (map 464), Eternatus' (403) and the Árbol Yantra's with the Zygardita (451) | Game data: the search. What the rooms are for in the story was not read further |
 | Supply before gym 5 | About 14 Brasas Candentes in item balls the player can reach, against some 30 optional rocks; the one mart that sells Brasa Candente and Polvo Brillante (Pueblo Acrílico, map 25 event 48) opens on S691, set in Barco Encallado (map 404) | Game data |
-| Under Z's randomizer | Item balls of ingredients are never swapped (`UNRANDOMIZABLE_ITEMS`), but what wild Pokémon hold, and so drop, is random (`wildHoldItems`, `247_RandomMain.rb:1035`) | Game data |
+| Under Z's randomizer | Item balls of ingredients are never swapped (`UNRANDOMIZABLE_ITEMS`), but what wild Pokémon hold, and so drop, is random (`wildHoldItems`, `247_RandomMain.rb:1035`); series 2's package gives each species its own ingredients and berries back ([Package Design → Shops, Crafting and Prizes](../explanation/package-design.md#shops-crafting-and-prizes)) | Game data |
 
 ## Battle Points, the Battle Tower and the Points System
 
@@ -104,6 +116,19 @@ Read on 2026-12-16 from the base game's map files and tilesets, with a passabili
 | Battle Points | V225 "PUNTOS BATALLA". Earned: 7 for a night of the Battle Tower in Gran Hotel Luminalia (map 415 event 15, `battle_tower_start` of `252_TorreBatalla.rb`, paid when V246 reaches 4), and 3 for each leader rematch in Gran Hotel Luminalia (map 418 event 19). The way to both, map 405 event 24, opens on S758, after Malvo's fight in Ciudad Yantra and before El Arma Definitiva (game data, 2026-12-16); series 2's package keeps it shut ([Package Design → The Battle Tower and the Rematches](../explanation/package-design.md#the-battle-tower-and-the-rematches)). The tower sets `$PokemonGlobal.nuzlocke` off and does not set it back on ([Challenge Modes](modes.md#nuzlocke)), and its lobby deletes healing and reviving items from the bag; its foes are Lv 100 with all IVs 31, drawn from the script's list | Game data |
 | The exchange, Gran Hotel Luminalia (map 405) | Event 25: Chapa Sabia, Espíritu or Ímpetu, 1 BP each. Event 26: Chapa Vigor, Fuerte or Robusta, 1 BP each. Event 28: Master Ball 5 BP, Poción Brillante 7 BP. Event 29: Heatranita, Darkranita or Zeraorita, 12 BP each. Map 429, the hotel's other copy, has events 25 and 26 only | Game data |
 | The points system | `230_Sistema_de_Puntos.rb` adds 3 to V234 "PUNTOS" per trainer win and takes 2 per fainted party Pokémon. Nothing reads V234: no script, no conditional branch and no page condition | Game data |
+
+## Fossils and Digs
+
+| Item | Value | How verified |
+|------|-------|--------------|
+| The fossils | Nine: Domo, Helix, Raíz, Garra, Cráneo, Coraza, Tapa and Pluma, and the Ámbar Viejo. Z has no Jaw or Sail Fossil | Observed by eval |
+| Who revives them | Pueblo Mosaico (map 290 event 63), all nine and the Piedra Espíritu, one of each kind per talk, at Lv 50; a Centro Pokémon (307/8), one Helix, Domo, Raíz and Garra, once each, at Lv 75. No other event gives a Pokémon for one | Game data, every map and common event |
+| Where the dig is | Petrocueva (132/4) and Andrea in Pueblo Acrílico (24/57, on S827), with the Martillo (item ball, Ciudad Luminalia - Este, 161/24) and the Cincel (item ball, Fondo del Lago, 324/6). Neither sets a switch, so the story needs no dig | Game data |
+| What a dig holds | 2, 3 or 4 items buried, 3 on average, drawn by weight from a list of 2,220 once the package takes the revives out: 140 are the seven fossils that can be buried (all but Tapa and Pluma), at most one a board, and 100 the Piedra Espíritu. So 18.4% of boards hold a fossil and 13.4% a Piedra Espíritu. Only what is uncovered before the wall falls is kept | Script (`165_PMinigame_Mining.rb`). Calculated: 400,000 boards drawn by the same rules outside the game; 300 by the game's own code gave 17.7% and 11.7% |
+| What series 2's two digs give | At most 8 items, 6 buried on average, with 0.37 fossils and 0.27 Piedras Espíritu: 0.64 revivals if everything is uncovered | Calculated from the row above |
+| Fossils elsewhere, under the randomizer | Nine of the 460 items an item ball can turn into, about 2%, and the 538 item balls the randomizer swaps, TMs left out, would hold some 10 in all if every one were picked up. The same 2% holds for each swapped item of an Alpha nest, and for a story gift the package swaps because it breaks a rule; every nest turns itself off once won. A gift Pokémon holds a random item 3 times in 10, a fossil 9 times in 352 of those. A placed Mega Stone's ball rolled as an item has the same 9 in 352. Beaten trainers give no random item (`random_items_from_trainers?` is off) and wild Pokémon hold none ([Package Design → Shops, Crafting and Prizes](../explanation/package-design.md#shops-crafting-and-prizes)). The only two laid by the game, Tapa and Pluma in Maraña Oscura (388/8 and 9), are swapped as any ball. No mart, character, recipe or Pickup list has one, so no source repeats. The Piedra Espíritu is on the randomizer's excluded list, so it comes only from a dig | Observed by eval: the pool by `excluded_item?`, the item balls by `unrandomizable_item?` and the trainers' switch. Game data and scripts for the rest |
+
+Series 2's package draws what a fossil gives and limits the digs ([Package Design → Fossils and Digs](../explanation/package-design.md#fossils-and-digs)).
 
 ## Cenizas Sagradas
 
@@ -118,5 +143,5 @@ Read on 2026-12-16 from the base game's map files and tilesets, with a passabili
 - **The Hospicio, Ciudad Relieve and Pueblo Acrílico shops not opened:** the wings, power items, Hospicio Inyecciones and Briof's page 0 rest on game data.
 - **An Alpha nest in the game as shipped and a Battle Tower night** were not played; their rewards rest on the events. One nest was played under the randomizer, with and without the package's fight ([Package Design → The Alpha Nests](../explanation/package-design.md#the-alpha-nests)).
 - **The Battle Points prizes** were not exchanged.
-- **The wild held-item odds** were measured on one species; the code that rolls them was not read.
+- **The wild held-item odds** were measured on one species; the code rolls 70, 20 and 10 in 100 for the three slots, 50, 30 and 20 with Compound Eyes or Frisk first in the party, and always the item when the three are the same (`098_PField_Field.rb:832`).
 - **Revivir and Revivir Máximo** are sold in the Pokémon Centers; their nuzlocke behaviour is in [Challenge Modes](modes.md#nuzlocke).

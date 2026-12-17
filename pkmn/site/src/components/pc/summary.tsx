@@ -14,6 +14,7 @@ type Lack = "ivs" | "evs";
 const t = messages({
   en: {
     nature: "Nature",
+    heldItem: "Held item",
     raises: "Raises ",
     lowers: "Lowers ",
     mismatch: (save: string, showdown: string) => `Save: ${save} · Showdown: ${showdown}`,
@@ -60,6 +61,7 @@ const t = messages({
   },
   es: {
     nature: "Naturaleza",
+    heldItem: "Objeto que lleva",
     raises: "Sube ",
     lowers: "Baja ",
     mismatch: (save: string, showdown: string) => `Partida: ${save} · Showdown: ${showdown}`,
@@ -187,37 +189,41 @@ function Info({ mon, series }: { mon: Mon; series?: number }) {
   });
   return (
     <>
-      {(n || !mon.buildHidden) && (
-        <section aria-labelledby="sum-nature" className="flex items-center gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 id="sum-nature" className="m-0 font-heading text-xl leading-none font-normal text-muted-foreground">
-              {t.nature}
-            </h3>
-            <span className="font-heading text-[1.625rem] leading-none">
-              {n?.name ?? "—"}
-              {n?.marked && <UnknownMark />}
-            </span>
-          </div>
-          {n?.plus && n.minus && n.plus !== n.minus && (
-            <>
-              <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-up/14 px-2.5 font-heading text-[1.3125rem] text-stat-up">
-                <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
-                  <path d="M2 0h1v1H2zM1 1h3v1H1zM0 2h5v2H0z" />
-                </svg>
-                <span className="sr-only">{t.raises}</span>
-                {STAT_LABELS[n.plus]}
-              </span>
-              <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-down/14 px-2.5 font-heading text-[1.3125rem] text-stat-down">
-                <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
-                  <path d="M0 0h5v2H0zM1 2h3v1H1zM2 3h1v1H2z" />
-                </svg>
-                <span className="sr-only">{t.lowers}</span>
-                {STAT_LABELS[n.minus]}
-              </span>
-            </>
-          )}
-        </section>
+      {mon.heldItem && (
+        <p className="m-0 flex flex-none items-baseline gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
+          <span className="font-heading text-xl leading-none text-muted-foreground">{t.heldItem}</span>
+          <span className="font-heading text-[1.375rem] leading-none">{mon.heldItem.name}</span>
+        </p>
       )}
+      <section aria-labelledby="sum-nature" className="flex items-center gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 id="sum-nature" className="m-0 font-heading text-xl leading-none font-normal text-muted-foreground">
+            {t.nature}
+          </h3>
+          <span className="font-heading text-[1.625rem] leading-none">
+            {n?.name ?? "—"}
+            {n?.marked && <UnknownMark />}
+          </span>
+        </div>
+        {n?.plus && n.minus && n.plus !== n.minus && (
+          <>
+            <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-up/14 px-2.5 font-heading text-[1.3125rem] text-stat-up">
+              <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
+                <path d="M2 0h1v1H2zM1 1h3v1H1zM0 2h5v2H0z" />
+              </svg>
+              <span className="sr-only">{t.raises}</span>
+              {STAT_LABELS[n.plus]}
+            </span>
+            <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-down/14 px-2.5 font-heading text-[1.3125rem] text-stat-down">
+              <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
+                <path d="M0 0h5v2H0zM1 2h3v1H1zM2 3h1v1H2z" />
+              </svg>
+              <span className="sr-only">{t.lowers}</span>
+              {STAT_LABELS[n.minus]}
+            </span>
+          </>
+        )}
+      </section>
 
       {mon.mismatch && mon.showdownTypes && (
         <p className="m-0 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm">
@@ -543,17 +549,15 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
     <>
       <div className="-mr-3.5 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
         {mon.levelCap && <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.upToCap(mon.levelCap.level, mon.levelCap.gym)}</p>}
-        {(knownRows.length > 0 || !mon.buildHidden) && (
-          <section aria-labelledby="sum-moves" className="flex flex-col gap-1">
-            <div className={cn(headClass, moveGrid)}>
-              <h3 id="sum-moves" className="col-span-2 m-0 text-xl font-normal">
-                {t.moves}
-              </h3>
-              <ColumnNames sort={sort} onSort={onSort} />
-            </div>
-            {knownRows.map((r) => row(r, false))}
-          </section>
-        )}
+        <section aria-labelledby="sum-moves" className="flex flex-col gap-1">
+          <div className={cn(headClass, moveGrid)}>
+            <h3 id="sum-moves" className="col-span-2 m-0 text-xl font-normal">
+              {t.moves}
+            </h3>
+            <ColumnNames sort={sort} onSort={onSort} />
+          </div>
+          {knownRows.map((r) => row(r, false))}
+        </section>
         {learnRows.length > 0 && (
           <section aria-labelledby="sum-learn" className="flex flex-col gap-0.5">
             <div className={cn(headClass, moveGrid)}>

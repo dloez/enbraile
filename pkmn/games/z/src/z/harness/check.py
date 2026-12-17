@@ -29,6 +29,7 @@ from z.package.sources import (
     default_settings,
     default_settings_bytes,
     official_data,
+    package_files,
     trainer_stretches,
 )
 from z.package.sprites import (
@@ -89,7 +90,7 @@ DRAW_OTHER_MAP_SPECIES = 5
 SCREEN_SPECIES_BATCH = 120
 SCREEN_MOVES_BATCH = 80
 SYSTEM_FONT_SIZE = 29
-MOVE_TEXT_LINE = "package move descriptions fitted to their box"
+MOVE_TEXT_LINE = "package move and ability descriptions fitted to their box"
 TYPE_ROW = 28
 DEX_TYPE_ROW = 32
 BUTTON_ROW = 46
@@ -132,7 +133,7 @@ OHKO_FORM_CASES = (
     (("TACKLE", "EMBER", "SPLASH", "SURF"), ["TACKLE", "EMBER", "SPLASH", "SURF"]),
 )
 OHKO_FORM_NEXT = (1, "OVERHEAT")
-BANNED_ITEMS = (
+VITAMIN_KIND = (
     "SHINYZADOR",
     "HPUP",
     "PROTEIN",
@@ -184,6 +185,27 @@ BANNED_ITEMS = (
     "SHINYSTONEIMBUIDA",
     "DUSKSTONEIMBUIDA",
 )
+AMULETS = (
+    "AMULETOBICHO",
+    "AMULETOSINIESTRO",
+    "AMULETODRAGON",
+    "AMULETOELECTRICO",
+    "AMULETOHADA",
+    "AMULETOLUCHA",
+    "AMULETOFUEGO",
+    "AMULETOVOLADOR",
+    "AMULETOFANTASMA",
+    "AMULETOPLANTA",
+    "AMULETOTIERRA",
+    "AMULETOHIELO",
+    "AMULETONORMAL",
+    "AMULETOVENENO",
+    "AMULETOPSIQUICO",
+    "AMULETOROCA",
+    "AMULETOACERO",
+    "AMULETOAGUA",
+)
+BANNED_ITEMS = (*VITAMIN_KIND, *AMULETS)
 MINTS = (
     "HASTYMINT",
     "MILDMINT",
@@ -1587,12 +1609,16 @@ CAPTURES_SHARED = "Ruta 25"
 CAPTURES_SHARED_MAPS = 8
 CAPTURES_APART = "Ruta 24"
 CAPTURES_ENDED_SUBMITTED = (
-    "¡Tu aventura ha terminado! Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon:"
-    " en ella lucharán los que ya tienes."
+    "Ya has enviado tu PC para la copa y no puedes atrapar más Pokémon: en ella lucharán los que "
+    "ya tienes. Aún puedes abrir huevos y evolucionar."
 )
 CAPTURES_ENDED = (
-    "¡Tu aventura ha terminado! Tras los créditos ya no puedes atrapar más Pokémon:"
-    " en la copa lucharán los que ya tienes."
+    "Ya has pasado los créditos y no puedes atrapar más Pokémon: en la copa lucharán los que ya "
+    "tienes. Aún puedes abrir huevos y evolucionar."
+)
+CAPTURES_ACCOMPANIED = (
+    "¡No puedes atrapar Pokémon con otro Entrenador a tu lado! Este encuentro no gasta la captura "
+    "del lugar."
 )
 CAPTURES_REFUSED = (
     "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya "
@@ -1623,14 +1649,82 @@ AUTOSAVE_SAVED_LINE = re.compile(r"package autosave (\d+|failed) into (.+) after
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
-DAY_CARE_LINE = "package day care gives no eggs"
-DAY_CARE_SPECIES = "BIDOOF"
-DAY_CARE_ROLL_STEPS = 256
-DAY_CARE_ROLLS = 40
+CLOSED_LINE = "package closed for the whole game"
+CLOSED_DAY_CARE = "La Guardería está cerrada: no cuidamos Pokémon ni entregamos huevos."
+CLOSED_PRIZES = (
+    "¡Ay, corazón, qué mala fortuna! El puesto de premios está cerrado: ya no se cambian fichas por "
+    "Pokémon."
+)
+CLOSED_EVENTS = (
+    (24, 33, CLOSED_DAY_CARE),
+    (24, 34, CLOSED_DAY_CARE),
+    (48, 5, CLOSED_DAY_CARE),
+    (56, 17, CLOSED_DAY_CARE),
+    (360, 47, CLOSED_PRIZES),
+)
+FOSSILS_LINE = "package fossils ready"
+FOSSIL_REVIVERS = {(290, 63): 10, (307, 8): 4}
+DIGS_LINE = "package digs ready"
+DIG_PLACES = [[24, 57], [132, 4]]
+DIG_LIMIT = 2
+DIG_ASKS = [
+    (
+        "Te quedan 2 excavaciones en toda la partida, y cada una cuenta aunque la dejes a medias. "
+        "¿Empezar a cavar?"
+    ),
+    "Esta es la última excavación de tu partida. Cuenta aunque la dejes a medias. ¿Empezar a cavar?",
+]
+DIG_NONE = "Pero ya no queda nada que excavar: has hecho las 2 excavaciones de tu partida."
+DIG_UNSAVED = (
+    "No se ha podido guardar la partida, así que la excavación no empieza ni cuenta. "
+    "Inténtalo de nuevo."
+)
 CHALLENGES_SWITCH = 758
 CHALLENGES_PLACE = (405, 24)
 CHALLENGES_MAPS = (415, 418)
 CHALLENGES_OFFERED = ["Combates aleatorios", "Revancha de Regentes P1", "Revancha de Regentes P2"]
+POSTGAME_SWITCH = 800
+POSTGAME_BRIOF_SWITCH = 595
+POSTGAME_SHUT = (
+    (25, 44, "Dandelio's paid trade"),
+    (25, 46, "Briof's postgame stock"),
+    (160, 48, "Crisanto"),
+    (163, 49, "the Florgesita's item ball"),
+    (258, 26, "Melia"),
+    (258, 27, "Floette"),
+    (408, 26, "Yveltal"),
+    (422, 7, "the way back into El Arma Definitiva"),
+    (431, 24, "Zygarde"),
+    (437, 22, "Xerneas"),
+    (491, 1, "the Grimmsnarlita's item ball"),
+)
+POSTGAME_OPEN = ((504, 4), (7, 22), (10, 22), (376, 15))
+DROPS_LINE = "package wild drops ready"
+DROPS_INGREDIENTS = 22
+DROPS_WILD = 300
+DROPS_CASES = (
+    ("MUNCHLAX", 0, ["LEFTOVERS"] * 3, [None] * 3),
+    ("PARAS", 0, ["TINYMUSHROOM", "BIGMUSHROOM", "BALMMUSHROOM"], [None] * 3),
+    (
+        "GROWLITHE",
+        0,
+        ["PECHABERRY", "ORANBERRY", "SITRUSBERRY"],
+        ["PECHABERRY", "ORANBERRY", "SITRUSBERRY"],
+    ),
+    ("RATTATA", 0, ["PELAJEFINO", "CHILANBERRY", None], ["PELAJEFINO", None, None]),
+    ("BASCULIN", 1, [None, "DEEPSEASCALE", None], [None] * 3),
+)
+DEX_EGGS = ("MANAPHY", "RIOLU")
+DEX_PARTY_OPTION = "Pokedex"
+MACHINES_LINE = "package found TMs ready"
+TEXTS_LINE = "package texts ready"
+TEXTS_FILE = "z_texts.rb"
+TEXTS_ROW = re.compile(r'^ +:(\w+) => "(.*)",?$', re.MULTILINE)
+TEXTS_BOXES = {"summary": (310, 6), "characteristics": (282, 2), "message": (476, 2)}
+TEXTS_SMALL_LINES = 3
+TEXTS_ITEM_BOX = (404, 3)
+TEXTS_MOVE_BOX = (238, 5)
+TEXTS_MOVE_SMALL_LINES = 6
 LEVEL_CAPS_LINE = "package level caps ready"
 LEVEL_CAPS_MENU = "Nivel Máx.: {}"
 LEVEL_CAPS_MOST = 100
@@ -1930,6 +2024,7 @@ COMPETITIVE_ITEMS = (
     "COLBURBERRY",
     "HABANBERRY",
     "KASIBBERRY",
+    "KEBIABERRY",
     "OCCABERRY",
     "PASSHOBERRY",
     "PAYAPABERRY",
@@ -1967,6 +2062,9 @@ GROUPS = {
         "random-pools",
         "random-items",
         "advanced-dex",
+        "found-tms",
+        "texts",
+        "held-items",
         "abilities",
         "items",
         "placed-stones",
@@ -1980,8 +2078,13 @@ GROUPS = {
         "autosave",
         "strong-party",
         "level-caps",
-        "day-care",
+        "closed",
+        "fossils",
+        "digs",
         "challenges",
+        "postgame",
+        "wild-drops",
+        "battle-items",
         "shops",
         "competitive",
         "megas",
@@ -2118,21 +2221,30 @@ own_slots = lambda do
 end
 own_bag = lambda { $PokemonBag.pockets.map { |pocket| pocket.is_a?(Array) ? pocket.map { |slot| slot.dup } : pocket } }
 empty_pc = lambda { own_slots.call.each { |box, slot, _mon| $PokemonStorage[box, slot] = nil } }
-own_before = [own_slots.call, own_bag.call, $PokemonGlobal.daycare, $PokemonStorage.currentBox]
+own_before = [own_slots.call, own_bag.call, $PokemonStorage.currentBox]
 put_aside = lambda do
   empty_pc.call
   $PokemonBag.pockets.each { |pocket| pocket.clear if pocket.is_a?(Array) }
-  $PokemonGlobal.daycare = [[nil, 0], [nil, 0]]
 end
 put_back = lambda do
   empty_pc.call
   own_before[0].each { |box, slot, mon| $PokemonStorage[box, slot] = mon }
   $PokemonBag.pockets.each_with_index { |pocket, index| pocket.replace(own_before[1][index]) if pocket.is_a?(Array) }
-  $PokemonGlobal.daycare = own_before[2]
-  $PokemonStorage.currentBox = own_before[3]
+  $PokemonStorage.currentBox = own_before[2]
 end
-own_kept = lambda { [own_slots.call, own_bag.call, $PokemonGlobal.daycare, $PokemonStorage.currentBox] == own_before }
+own_kept = lambda { [own_slots.call, own_bag.call, $PokemonStorage.currentBox] == own_before }
 """
+
+
+def package_texts(table: str) -> dict[str, str]:
+    source = package_files()[TEXTS_FILE].decode("utf-8")
+    rows = source.split(f"  {table} = {{\n", 1)[1].split("\n  }", 1)[0]
+    return dict(TEXTS_ROW.findall(rows))
+
+
+def with_own_aside(source: str) -> str:
+    return f"{OWN_ASIDE_SOURCE}put_aside.call\nbegin\n{source}\nensure\n  put_back.call\nend\n"
+
 
 LEADER_LEVELS = (15, 24, 34, 41, 46, 54, 67, 72, 78, 82, 90, 90)
 OFFICIAL_LEVELS = (17, 27, 36, 42, 50, 56, 70, 75, 80, 85, 94, 94)
@@ -3064,6 +3176,7 @@ def check_screen_species(session: Session, result: CheckResult, data: dict[str, 
 
 
 def check_screen_moves(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
+    texts = package_texts("MOVES")
     moves = {entry["move"]: entry for entry in data["moves"]}
     type_id = constant_ids(session, "PBTypes", {entry["type"] for entry in moves.values()})
     wrong: list[str] = []
@@ -3085,7 +3198,7 @@ def check_screen_moves(session: Session, result: CheckResult, data: dict[str, An
             accuracy = "---" if entry["accuracy"] == 0 else str(entry["accuracy"])
             power = None if entry["power"] is None else shown_power(entry["power"])
             kind = [type_id[entry["type"]]]
-            description = [entry["description"]]
+            description = [texts.get(entry["move"], entry["description"])]
             seen = {
                 "summary list": (listed[0], listed[1]),
                 "summary detail": (detail[0], detail[1], detail[2]),
@@ -3133,6 +3246,7 @@ def check_screen_moves(session: Session, result: CheckResult, data: dict[str, An
 
 def check_screen_machines(session: Session, result: CheckResult, data: dict[str, Any]) -> None:
     descriptions = {entry["move"]: entry["description"] for entry in data["moves"]}
+    descriptions |= package_texts("MOVES")
     machines = eval_json(session, SCREEN_MACHINES_SOURCE)
     wrong: list[str] = []
     official = 0
@@ -3971,7 +4085,7 @@ def check_random_items(session: Session, result: CheckResult) -> None:
     game_let_in = [name for name, out in zip(BANNED_ITEMS, game_excluded, strict=True) if not out]
     result.expect(
         not let_in,
-        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins and IV and EV items kept out of the random "
+        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins, IV and EV items and Amuletos kept out of the random "
         f"item pool, {len(game_let_in)} of them let in by Z's own list"
         + (f"; let in: {', '.join(let_in)}" if let_in else ""),
     )
@@ -4034,6 +4148,120 @@ rows
 """
 
 
+DEX_EVOLUTIONS_SOURCE = """
+scene = AdvancedPokedexScene.allocate
+{names}.map do |name|
+  species = getConst(PBSpecies, name)
+  last = $Trainer.formlastseen[species]
+  owned = $Trainer.owned[species]
+  begin
+    $Trainer.formlastseen[species] = [0, 0]
+    $Trainer.owned[species] = true
+    scene.instance_variable_set(:@species, species)
+    scene.instance_variable_set(:@infoPages, 3)
+    shown = scene.getInfo[4..-1].map { |column| column }.flatten.compact.map { |line| line.to_s }
+    own = pbGetEvolvedFormData(species).map { |evolution| evolution[2] }.uniq
+    [name, own.map { |target| [getConstantName(PBSpecies, target), PBSpecies.getName(target), ZEvolution.official?(target, 0)] }, shown]
+  ensure
+    $Trainer.formlastseen[species] = last
+    $Trainer.owned[species] = owned
+  end
+end
+"""
+
+
+def check_dex_evolutions(session: Session, result: CheckResult) -> None:
+    names = sorted({entry["species"] for entry in official_data()["species"]})
+    wrong = []
+    blocked = []
+    for name, targets, shown in eval_json(
+        session, DEX_EVOLUTIONS_SOURCE.replace("{names}", ruby_list(names))
+    ):
+        lines = [line.removeprefix("EVOLUCIÓN: ") for line in shown]
+        for target, label, allowed in targets:
+            listed = any(line.startswith(f"{label} ") for line in lines)
+            if listed != allowed:
+                wrong.append(f"{name} to {target}")
+            if not allowed:
+                blocked.append(f"{name} to {target}")
+    result.expect(
+        not wrong and len(blocked) > 0,
+        f"{len(names)} species' evolutions on the Advanced Pokédex: {len(blocked)} the package "
+        f"blocks are left out and every other is shown; wrong: {wrong}",
+    )
+
+
+DEX_EGG_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+mark = $PokemonGlobal.z_package_version
+seen = $Trainer.seen.dup
+make = lambda do |name, egg|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, name), 20, $Trainer)
+    mon.eggsteps = 100 if egg
+    mon.name = "Huevo" if egg
+    mon
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+commands = ["Datos", "Repartir Exp", "Mover", "Pokedex", "Salir"]
+scene = PokemonScreen_Scene.allocate
+shown = nil
+answer = 0
+(class << scene; self; end).send(:define_method, :z_eggs_show_commands) { |help, list, index| shown = list.dup; answer }
+ask = lambda do |pokemon|
+  scene.instance_variable_set(:@party, [pokemon])
+  scene.instance_variable_set(:@activecmd, 0)
+  scene.pbShowCommands("", commands)
+  offered = shown.dup
+  picked = (0...offered.size).map { |index| answer = index; commands[scene.pbShowCommands("", commands)] }
+  answer = -1
+  [offered, picked, scene.pbShowCommands("", commands)]
+end
+pictures = lambda do |egg|
+  bitmap = pbLoadPokemonBitmap(egg)
+  sum = [bitmap.bitmap.width, bitmap.bitmap.height] + (0...20).map { |at| bitmap.bitmap.get_pixel(bitmap.bitmap.width / 2, at * bitmap.bitmap.height / 20).to_s }
+  bitmap.dispose
+  [pbPokemonIconFile(egg), sum]
+end
+eggs = {eggs}.map { |name| make.call(name, true) }
+begin
+  r = {"egg" => ask.call(eggs[0]), "pokemon" => ask.call(make.call({eggs}[0], false)), "pictures" => eggs.map { |egg| pictures.call(egg) }}
+  $PokemonGlobal.z_package_version = nil
+  r["own"] = [ask.call(eggs[0])[0], eggs.map { |egg| pictures.call(egg) }]
+ensure
+  $PokemonGlobal.z_package_version = mark
+  $Trainer.seen.replace(seen)
+end
+r
+"""
+
+
+def check_dex_eggs(session: Session, result: CheckResult) -> None:
+    read = eval_json(session, DEX_EGG_SOURCE.replace("{eggs}", ruby_list(list(DEX_EGGS))))
+    offered, picked, back = read["egg"]
+    result.expect(
+        DEX_PARTY_OPTION not in offered and picked == offered and back == -1,
+        f"an egg's party menu offers {offered}, each doing what it says: {picked}, back {back}",
+    )
+    offered, picked, back = read["pokemon"]
+    result.expect(
+        DEX_PARTY_OPTION in offered and picked == offered and back == -1,
+        f"a Pokémon's offers {offered}",
+    )
+    special, plain = read["pictures"]
+    result.expect(
+        special == plain, f"an egg of {DEX_EGGS[0]} looks as one of {DEX_EGGS[1]}: {special[0]}"
+    )
+    offered, (special, plain) = read["own"]
+    result.expect(
+        DEX_PARTY_OPTION in offered and special != plain,
+        f"on a save the package did not set up both give it away: {special[0]}",
+    )
+
+
 def check_advanced_dex(session: Session, result: CheckResult) -> None:
     if eval_json(session, "ZPackage.applied? && random_enabled?") is not True:
         raise CheckError("no game set up by the package with its randomizer on is loaded")
@@ -4047,6 +4275,8 @@ def check_advanced_dex(session: Session, result: CheckResult) -> None:
             ".map { |name| [name, PBAbilities.getName(getConst(PBAbilities, name))] }",
         )
     )
+    check_dex_evolutions(session, result)
+    check_dex_eggs(session, result)
     rows = eval_json(session, advanced_dex_source())
     same_as_official = 0
     for species, form, ability, known, *shown, level, abilities, moves in rows:
@@ -9097,10 +9327,13 @@ def assist_cases() -> list[str]:
 def check_ability_registry(result: CheckResult, read: dict[str, Any]) -> None:
     data = official_data()
     added = data["added_abilities"]
-    wanted = [[a["ability"], a["id"], a["name"], a["description"]] for a in added]
+    texts = package_texts("ABILITIES")
+    wanted = [
+        [a["ability"], a["id"], a["name"], texts.get(a["ability"], a["description"])] for a in added
+    ]
     result.expect(
         read["registered"] == wanted,
-        f"{len(read['registered'])} abilities added in game with the data file's ids, names and texts: "
+        f"{len(read['registered'])} abilities added in game with the data file's ids and names, and its texts or the package's: "
         + ", ".join(f"{name} {number}" for name, number, *_ in read["registered"]),
     )
     ids = {a["id"] for a in added}
@@ -14578,15 +14811,15 @@ ITEM_TEXTS = {
     "XSPDEF": "Aumenta mucho la Defensa Especial",
     "XSPEED": "Aumenta mucho la Velocidad",
     "XACCURACY": "Aumenta mucho la Precisión",
-    "SHELLBELL": "recupera algunos PS",
-    "FLOATSTONE": "reduce el peso del Pokémon que la lleve.",
-    "IRONBALL": "Reduce la Velocidad. Los",
-    "LIGHTBALL": "debe llevar Pikachu",
-    "LAGGINGTAIL": "más lento de lo normal.",
-    "THICKCLUB": "de Cubone y Marowak",
+    "SHELLBELL": "1/8",
+    "FLOATSTONE": "a la mitad el peso",
+    "IRONBALL": "a la mitad la Velocidad",
+    "LIGHTBALL": "si la lleva Pikachu",
+    "LAGGINGTAIL": "actúa el último",
+    "THICKCLUB": "Cubone o Marowak",
     "SOULDEW": "Psíquico y Dragón",
-    "DEEPSEASCALE": "Sube la Defensa Especial",
-    "CORAZAASALTO": None,
+    "DEEPSEASCALE": "duplica su Defensa Especial",
+    "CORAZAASALTO": "un 40% la Defensa Especial",
     "CLEARAMULET": None,
     "XATTACK3": None,
 }
@@ -15106,7 +15339,7 @@ r["balls"] = revives.map do |id|
   [given.size, given.select { |got| is_revive.call(got) }.size]
 end
 r["mining"] = MiningGameScene::ITEMS.map { |entry| entry[0].to_s }.select { |name| {revives}.include?(name) }
-r["crafting"] = ItemCraft_Screen.new(nil, [[:REVIVALHERB, [:MUSGOAROMATICO, 1]], [:POKEBALLCASERA, [:GUIJARRO, 1]]]).instance_variable_get(:@stock).map { |entry| entry[0].to_s }
+r["crafting"] = ItemCraft_Screen.new(nil, [[:REVIVALHERB, [:MUSGOAROMATICO, 1]], [:AMULETOBICHO, [:MADERA, 1]], [:POKEBALLCASERA, [:GUIJARRO, 1]]]).instance_variable_get(:@stock).map { |entry| entry[0].to_s }
 marted = nil
 Object.send(:alias_method, :z_check_pokemon_mart, :z_nuzlocke_pokemon_mart)
 Object.send(:define_method, :z_nuzlocke_pokemon_mart) { |stock, *rest| marted = stock.map { |id| item_name.call(id) } }
@@ -15149,7 +15382,6 @@ credits_before = $PokemonGlobal.z_credits
 submitted_before = $PokemonGlobal.z_submitted
 v172 = $game_variables[172]
 last_fight_before = $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH]
-daycare_before = $PokemonGlobal.daycare
 dead = make.call(:PIKACHU, 20)
 prisoner = make.call(:BULBASAUR, 20)
 fighter = make.call(:CHARMANDER, 20)
@@ -15335,7 +15567,6 @@ begin
     end
     begin
       out = {}
-      $PokemonGlobal.daycare = [[nil, 0], [nil, 0]]
       $Trainer.party = [dead]
       $PokemonGlobal.z_wiped_out = false
       ZNuzlocke.instance_variable_set(:@told, nil)
@@ -15364,23 +15595,6 @@ begin
       opened.clear
       ZNuzlocke.after_wipe
       out["pc"] = [ZNuzlocke.wiped_out?, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }]
-      left = make.call(:SQUIRTLE, 20)
-      $Trainer.party = [dead]
-      $PokemonGlobal.daycare = [[left, 20], [nil, 0]]
-      $z_check_living = 0
-      $z_check_said = []
-      opened.clear
-      ZAutosave.due.delete(ZAutosave::WIPE)
-      own_money = $Trainer.money
-      begin
-        ZNuzlocke.after_wipe
-      ensure
-        $Trainer.money = own_money
-        $PokemonStorage.maxBoxes.times do |one|
-          $PokemonStorage.maxPokemon(one).times { |at| $PokemonStorage[one, at] = nil if $PokemonStorage[one, at].equal?(left) }
-        end
-      end
-      out["day_care"] = [ZNuzlocke.wiped_out?, ZAutosave.due.include?(ZAutosave::WIPE), ZDayCare.pokemon.size, opened.dup, $z_check_said.size]
       r["total_wipe"] = out
     ensure
       ZNuzlocke::HELD_BATTLES.each do |name, inner, refused|
@@ -15388,7 +15602,6 @@ begin
         Object.send(:private, inner)
       end
       storage.send(:alias_method, :living_in_storage, :z_check_living_in_storage)
-      $PokemonGlobal.daycare = daycare_before
       $PokemonGlobal.z_wiped_out = wiped_before
       ZNuzlocke.instance_variable_set(:@told, nil)
       ZAutosave.due.delete(ZAutosave::WIPE) unless due_before
@@ -15599,7 +15812,8 @@ end
 """
 CHALLENGE_STARTED = (
     "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en"
-    " cada lugar solo cuenta el primer encuentro. ¡Buena suerte!"
+    " cada lugar solo cuenta el primer encuentro que tengas sin otro Entrenador a tu lado."
+    " ¡Buena suerte!"
 )
 
 
@@ -15712,12 +15926,6 @@ def check_nuzlocke_total_wipe(result: CheckResult, read: dict[str, Any], logged:
         not wiped_out and opened == [2, 2] and party == [False, True],
         f"a living Pokémon back in the PC lifts the hold ({wiped_out}) and opens storage {opened} "
         f"until one is taken ({party}), after {said[:1]}",
-    )
-    wiped_out, due, left, opened, said = out["day_care"]
-    result.expect(
-        not wiped_out and not due and left == 0 and opened == [2, 2] and said == 3,
-        f"a living Pokémon only at the Day Care: held {wiped_out}, wipe due {due}, {left} left "
-        f"there, storage opened {opened}, {said} messages",
     )
     counts = [
         sum(1 for line in logged if NUZLOCKE_TOTAL_WIPE_LINE in line),
@@ -15991,68 +16199,6 @@ def check_nuzlocke_last_in_party(session: Session, result: CheckResult) -> None:
         )
 
 
-DAY_CARE_LIVING_CASES = (
-    ("one living, two levels gained, and one dead", "LD", 1000, ["L"], 700, "D"),
-    ("two living and $250", "LL", 250, ["L", "L"], 0, ""),
-    ("one living and no money", "-L", 0, ["L"], 0, ""),
-    ("one dead", "D-", 1000, [], 1000, "D"),
-    ("one above the line", "M-", 1000, [], 1000, "M"),
-    ("nothing", "--", 1000, [], 1000, ""),
-)
-
-DAY_CARE_LIVING_SOURCE = """
-make = lambda do |state|
-  species = getConst(PBSpecies, state == "M" ? :MEWTWO : :PIKACHU)
-  pokemon = ZDraw.forcing([species, 0]) { PokeBattle_Pokemon.new(species, 20, $Trainer) }
-  pokemon.shinyflag = false
-  pokemon.name = state
-  pokemon.instance_variable_set(:@hp, 0) if state == "D"
-  pokemon.z_dead = true if state == "D"
-  pokemon
-end
-own = $Trainer.party
-storage = $PokemonStorage
-world = $PokemonGlobal
-daycare = world.daycare
-money = $Trainer.money
-said = []
-kernel = class << Kernel; self; end
-kernel.send(:alias_method, :z_check_message, :pbMessage)
-kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
-begin
-  {cases}.map do |states, held|
-    $PokemonStorage = PokemonStorage.new
-    $Trainer.party = [make.call("D")]
-    $Trainer.money = held
-    world.daycare = states.split("").map { |state| state == "-" ? [nil, 0] : [make.call(state), 18] }
-    said.clear
-    counted = ZSync.all_pokemon.size
-    back = ZDayCare.give_back_living
-    stored = $PokemonStorage.boxes.map { |box| box.pokemon.compact.map { |pokemon| pokemon.name } }.flatten
-    [back, stored, $Trainer.money, ZDayCare.pokemon.map { |pokemon| pokemon.name }.join, said.size, counted, ZSync.all_pokemon.size]
-  end
-ensure
-  kernel.send(:alias_method, :pbMessage, :z_check_message)
-  $PokemonStorage = storage
-  $Trainer.party = own
-  $Trainer.money = money
-  world.daycare = daycare
-end
-"""
-
-
-def check_nuzlocke_day_care(session: Session, result: CheckResult) -> None:
-    cases = ", ".join(f'["{there}", {money}]' for _, there, money, _, _, _ in DAY_CARE_LIVING_CASES)
-    read = eval_json(session, DAY_CARE_LIVING_SOURCE.replace("{cases}", f"[{cases}]"))
-    for (name, there, _, back, money, left), got in zip(DAY_CARE_LIVING_CASES, read, strict=True):
-        owned = 1 + len(there.replace("-", ""))
-        result.expect(
-            got == [len(back), back, money, left, len(back), owned, owned],
-            f"a fallen party with {name} at the Day Care: {got[0]} sent to the PC, ${got[2]} left, "
-            f"{got[3] or 'nothing'} still there, {got[5]} and then {got[6]} Pokémon counted",
-        )
-
-
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -16070,7 +16216,6 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     check_nuzlocke_lone_fighter(session, result)
     check_nuzlocke_last_in_party(session, result)
-    check_nuzlocke_day_care(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,
@@ -16266,6 +16411,50 @@ begin
   throws.push(throw.call("fight whose Poké Balls deflect (S215), used map", make.call({plain}, 5), false, true))
   $game_switches[215] = false
   r["throws"] = throws
+  partner_before = $PokemonGlobal.partner
+  beside = []
+  leaving = false
+  beside_start = PokeBattle_Battle.instance_method(:z_captures_start_battle)
+  PokeBattle_Battle.send(:define_method, :z_captures_start_battle) do |*args|
+    foe = battlers[1]
+    battlers[0].pbInitialize(mine, 0, false)
+    foe.pbInitialize(party2[0], 0, false)
+    said.clear
+    allowed = ItemHandlers.triggerBattleUseOnBattler(ball, battlers[0], self)
+    beside[-1].push(allowed, said.dup)
+    $PokemonGlobal.partner = nil if leaving
+    @decision = decision
+  end
+  walk = lambda do |label, with, leaves, ending, *foes|
+    $PokemonGlobal.partner = with ? [0, "Melia", 1, []] : nil
+    leaving = leaves
+    decision = ending
+    caught = foes[0]
+    beside.push([label])
+    battle_for.call(foes, false).pbStartBattle(false)
+    beside[-1].push($PokemonGlobal.z_encounters.has_key?(place))
+  end
+  begin
+    $PokemonGlobal.z_encounters.delete(place)
+    plain = lambda { make.call({plain}, 5) }
+    shiny = make.call({plain}, 5)
+    shiny.makeShiny
+    walk.call("beside a partner, won", true, false, 1, plain.call, plain.call)
+    walk.call("beside a partner, fled", true, false, 3, plain.call, plain.call)
+    walk.call("beside a partner, lost", true, false, 2, plain.call, plain.call)
+    $Trainer.owned[family.call({owned}).last] = true
+    walk.call("beside a partner, one a duplicate", true, false, 1, make.call({owned}, 5), plain.call)
+    $Trainer.owned[family.call({owned}).last] = false
+    walk.call("beside a partner, a shiny", true, false, 1, shiny, plain.call)
+    walk.call("beside a partner, a fixed legendary", true, false, 1, generate.call({legendary}, true))
+    walk.call("beside a partner who leaves as it ends", true, true, 1, plain.call, plain.call)
+    walk.call("alone on the same map", false, false, 1, plain.call)
+    walk.call("beside a partner on the used map", true, false, 1, plain.call, plain.call)
+  ensure
+    PokeBattle_Battle.send(:define_method, :z_captures_start_battle, beside_start)
+    $PokemonGlobal.partner = partner_before
+  end
+  r["beside"] = beside
   credits_before = $PokemonGlobal.z_credits
   setting_before = ZPackage.settings["noCapturesAfterCredits"]
   ended = []
@@ -16634,6 +16823,15 @@ def check_captures(session: Session, result: CheckResult) -> None:
             allowed is want and (said == [CAPTURES_REFUSED] if not want else not said),
             f"Poké Ball, {label}: {'thrown' if allowed else 'refused'}"
             + (f", said {said}" if said else ""),
+        )
+    for label, allowed, said, used in read["beside"]:
+        alone = label.startswith("alone")
+        result.expect(
+            allowed is alone
+            and said == ([] if alone else [CAPTURES_ACCOMPANIED])
+            and used is (alone or label.endswith("used map")),
+            f"a wild battle {label}: the ball {'thrown' if allowed else 'refused'}, the map "
+            f"{'used' if used else 'unused'}" + (f", said {said}" if said else ""),
         )
     expected_ended = {
         "plain on an unused map": [CAPTURES_ENDED],
@@ -18847,7 +19045,6 @@ settings = ZPackage.settings
 caps_before = settings["levelCaps"].dup
 rule_before = settings["levelCapRule"]
 badges_before = $Trainer.badges.dup
-daycare_before = $PokemonGlobal.daycare.map { |slot| slot.dup }
 candy = getConst(PBItems, :RARECANDY)
 candies_before = $PokemonBag.pbQuantity(candy)
 party_before = $Trainer.party
@@ -19034,14 +19231,6 @@ begin
     end
   end
   r["quantity_after"] = $PokemonBag.pbQuantity(candy) == $PokemonBag.z_level_caps_quantity(candy) && ZLevelCaps.quantity(candy, {candies}) == {candies}
-  care = make.call(:{species}, cap - 1)
-  care.exp = start.call(care, cap) - 1
-  $PokemonGlobal.daycare[0] = [care, care.level]
-  steps = []
-  3.times { care.exp += 1; steps.push([care.level, care.exp]) }
-  outside = make.call(:{species}, cap)
-  outside.exp = start.call(outside, cap + 5)
-  r["daycare"] = [start.call(care, cap), steps, [outside.level, outside.exp == start.call(outside, cap + 5)]]
   drawn = []
   menu = lambda do |label|
     drawn.clear
@@ -19106,7 +19295,6 @@ ensure
   settings["levelCapRule"] = rule_before
   $Trainer.party = party_before
   $Trainer.instance_variable_set(:@badges, badges_before)
-  $PokemonGlobal.daycare = daycare_before
   shiny_fields.each_with_index { |name, index| $PokemonGlobal.send("#{name}=", shinies_before[index]) }
   ZAutosave.due.replace(due_before)
   now = $PokemonBag.pbQuantity(candy)
@@ -19298,14 +19486,6 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
         f"{refused} refused",
     )
     result.expect(read["quantity_after"], "the bag counts candies as before once the candy is used")
-    top, steps, outside = read["daycare"]
-    result.expect(
-        steps == [[cap, top]] * 3,
-        f"Day Care steps from one point below the cap: {steps} (Lv {cap} starts at {top})",
-    )
-    result.expect(
-        outside == [cap + 5, True], f"EXP set outside the Day Care passes the cap: Lv {outside[0]}"
-    )
     name, raw, loaded = read["trainer"]
     result.expect(
         raw == loaded and max(raw) > cap,
@@ -19663,131 +19843,842 @@ def check_trades(session: Session, result: CheckResult) -> None:
         result.expect(got == [taken, said], f"a trader asked for a Mankey with {what}: {got}")
 
 
-DAY_CARE_SOURCE = """
-r = {}
+CLOSED_SOURCE = """
 world = $PokemonGlobal
-paused = world.pause_random_species
-make = lambda do |gender|
-  pause_random_species
-  begin
-    pokemon = PokeBattle_Pokemon.new(getConst(PBSpecies, :{species}), 5)
-    gender == 0 ? pokemon.makeMale : pokemon.makeFemale
-    pokemon
-  ensure
-    paused ? pause_random_species : resume_random_species
+mark = world.z_package_version
+said = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+state = lambda { [$Trainer.party.dup, $Trainer.money, world.daycare.inspect, world.daycareEgg, world.coins] }
+before = state.call
+read = lambda do |map, event|
+  own = load_data(sprintf("Data/Map%03d.rxdata", map)).events[event].pages[0].list
+  talk = lambda do
+    interpreter = Interpreter.new
+    interpreter.setup(own, event, map)
+    interpreter.instance_variable_get(:@list)
   end
+  shut = talk.call
+  said.clear
+  shut.each { |command| Kernel.pbMessage(command.parameters[0]) if command.code == 101 }
+  words = said.dup
+  world.z_package_version = nil
+  open = talk.call.equal?(own)
+  world.z_package_version = mark
+  [map, event, shut.map { |command| command.code }, words, open]
 end
-raw = lambda { |name| world.instance_variable_get(name) }
-names = [:@daycareEgg, :@daycareEggSteps, :@z_package_version]
-kept = names.map { |name| raw.call(name) }
-daycare_before = world.daycare
-party_before = $Trainer.party
-callbacks = Events.onStepTaken.instance_variable_get(:@callbacks)
-found = callbacks.select { |callback| callback.inspect.include?("PField_DayCare") }
-r["handlers"] = [found.size, callbacks.size]
-walk = lambda { |steps| steps.times { found[0].call(nil, []) } }
 begin
-  world.daycare = [[nil, 0], [nil, 0]]
-  pair = [make.call(0), make.call(1)]
-  third = make.call(0)
-  $Trainer.party = [third, pair[0], pair[1]]
-  2.times { pbDayCareDeposit(1) }
-  r["pair"] = [pbDayCareDeposited, pbDayCareGetCompat, $Trainer.party.size]
-  eggs = 0
-  rolls = 0
-  {rolls}.times do
-    walk.call({roll_steps} - 1)
-    last = raw.call(:@daycareEggSteps)
-    walk.call(1)
-    rolls += 1 if last == {roll_steps} - 1 && raw.call(:@daycareEggSteps) == 0
-    eggs += 1 if raw.call(:@daycareEgg) != 0 || world.daycareEgg != 0 || pbEggGenerated?
-  end
-  r["walked"] = [rolls, eggs]
-  cap = ZLevelCaps.cap
-  r["levels"] = [cap, pair.map { |mon| mon.level }]
-  world.instance_variable_set(:@daycareEgg, 1)
-  r["waiting"] = [pbEggGenerated?, raw.call(:@daycareEgg)]
-  send(:pbDayCareGenerateEgg)
-  r["given"] = [$Trainer.party.size, $Trainer.party.any? { |mon| mon.isEgg? }]
-  pbDayCareWithdraw(0)
-  pbDayCareWithdraw(1)
-  r["back"] = [$Trainer.party.size, $Trainer.party[1].equal?(pair[0]), $Trainer.party[2].equal?(pair[1]), pbDayCareDeposited]
-  2.times { pbDayCareDeposit(1) }
-  world.instance_variable_set(:@z_package_version, nil)
-  own = 0
-  while own < {rolls} && !pbEggGenerated?
-    walk.call({roll_steps})
-    own += 1
-  end
-  r["own"] = [own, pbEggGenerated?]
-  world.instance_variable_set(:@z_package_version, kept[2])
-  r["own_marked"] = [pbEggGenerated?, raw.call(:@daycareEgg)]
+  rows = {staff}.map { |map, event| read.call(map, event) }
+  other = Interpreter.new
+  list = [RPG::EventCommand.new(0, 0, [])]
+  other.setup(list, 4, 48)
+  flip = load_data("Data/Map360.rxdata").events[12].pages[0].list
+  other.setup(flip, 12, 360)
+  played = other.instance_variable_get(:@list).equal?(flip)
+  other.setup(list, 4, 48)
+  {"rows" => rows, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
 ensure
-  $Trainer.party = party_before
-  world.daycare = daycare_before
-  names.each_with_index { |name, index| world.instance_variable_set(name, kept[index]) }
+  world.z_package_version = mark
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
 end
-r["restored"] = [names.map { |name| raw.call(name) } == kept, world.daycare.equal?(daycare_before), $Trainer.party.equal?(party_before)]
+"""
+
+
+def check_closed(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, CLOSED_LINE))
+    result.expect(count == 1, f"{count} '{CLOSED_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    staff = [[map_id, event] for map_id, event, _ in CLOSED_EVENTS]
+    read = eval_json(session, CLOSED_SOURCE.replace("{staff}", json.dumps(staff)))
+    for (map_id, event, text), (_, _, codes, said, own) in zip(
+        CLOSED_EVENTS, read["rows"], strict=True
+    ):
+        result.expect(
+            codes == [101, 0] and said == [text] and own,
+            f"map {map_id} event {event} says {said} and nothing else, {codes}; on a save the "
+            f"package did not set up, Z's own words: {own}",
+        )
+    result.expect(read["other"] is True, "another event of map 48 runs its own words")
+    result.expect(read["flip"] is True, "Gira-Voltorb, map 360 event 12, still runs")
+    result.expect(
+        read["same"] is True, "the party, the money, the tokens and the Day Care as they were"
+    )
+
+
+EVENT_CALLS_SOURCE = """
+found = Hash.new { |hash, key| hash[key] = [] }
+look = lambda do |place, list|
+  text = list.select { |entry| [111, 355, 655].include?(entry.code) }.map { |entry| entry.parameters.map { |value| value.to_s }.join(" ") }.join(" ")
+  found["dig"].push(place) if text.include?("pbMiningGame")
+  found["fossil"].push(place) if text =~ /FOSSIL|OLDAMBER/ && text.include?("pbAddPokemon")
+end
+Dir.glob("Data/Map[0-9][0-9][0-9].rxdata").sort.each do |path|
+  map = path[/[0-9]+/].to_i
+  load_data(path).events.each { |id, event| event.pages.each { |page| look.call([map, id], page.list) } }
+end
+load_data("Data/CommonEvents.rxdata").compact.each { |event| look.call([0, event.id], event.list) }
+{"dig" => found["dig"].uniq.sort, "fossil" => found["fossil"].uniq.sort}
+"""
+FOSSILS_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+keep = [world.z_fossils, $Trainer.party, $Trainer.owned.clone, $Trainer.seen.clone, $Trainer.badges.clone, ZAutosave.due.dup]
+r = {}
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| 0 }
+Object.send(:alias_method, :z_check_nickname, :pbNickname)
+Object.send(:define_method, :pbNickname) { |pokemon| nil }
+shinies = class << ZShinies; self; end
+shinies.send(:alias_method, :z_check_roll, :roll)
+shinies.send(:define_method, :roll) { |pokemon, kind| pokemon.shinyflag = false }
+interpreted = lambda do |map, event|
+  own = load_data(sprintf("Data/Map%03d.rxdata", map)).events[event].pages[0].list
+  interpreter = Interpreter.new
+  interpreter.setup(own, event, map)
+  [own, interpreter.instance_variable_get(:@list)]
+end
+names = (1..PBSpecies.maxValue).map { |id| PBSpecies.getName(id).to_s }.select { |name| name.size > 3 }
+revive = lambda do |map, event, number|
+  line = interpreted.call(map, event)[1].select { |entry| entry.code == 355 && entry.parameters[0].include?("ZFossils.revive") }[number].parameters[0]
+  given = eval(line)
+  got = $Trainer.party.last
+  [given, got.species, got.form, got.level, ZStrong.total(got)]
+end
+begin
+  r["lists"] = {revivers}.map do |map, event|
+    own, list = interpreted.call(map, event)
+    scripts = list.select { |entry| entry.code == 355 }.map { |entry| entry.parameters[0] }
+    words = list.select { |entry| [101, 401].include?(entry.code) }.map { |entry| entry.parameters[0].to_s }
+    world.z_package_version = nil
+    plain = interpreted.call(map, event)
+    world.z_package_version = mark
+    [map, event, scripts.select { |line| line.include?("ZFossils.revive") }.size, scripts.select { |line| line =~ /\\ApbAddPokemon/ }.size,
+     names.select { |name| words.any? { |line| line.include?(name) } }, plain[1].map { |entry| entry.parameters } == plain[0].map { |entry| entry.parameters }]
+  end
+  maps = ZCaptures.used_maps.inspect
+  r["runs"] = [0, 12].map do |badges|
+    $Trainer.badges.each_index { |index| $Trainer.badges[index] = index < badges }
+    [[290, 63, [0, 1, 2, 3]], [290, 63, [3, 9, 8, 0]], [307, 8, [0, 1, 2, 3]]].map do |map, event, order|
+      world.z_fossils = nil
+      order.map { |number| $Trainer.party = []; revive.call(map, event, number) }
+    end
+  end
+  r["window"] = [0, 12].map { |badges| ZDraw.window(badges) }
+  r["count"] = world.z_fossils
+  r["due"] = ZAutosave.due.include?(ZAutosave::REVIVAL)
+  r["maps"] = maps == ZCaptures.used_maps.inspect
+  Object.send(:alias_method, :z_check_full, :pbBoxesFull?)
+  Object.send(:define_method, :pbBoxesFull?) { true }
+  begin
+    r["full"] = [ZFossils.revive(:KABUTO, 50), world.z_fossils]
+  ensure
+    Object.send(:alias_method, :pbBoxesFull?, :z_check_full)
+  end
+ensure
+  world.z_package_version = mark
+  world.z_fossils, $Trainer.party = keep[0], keep[1]
+  $Trainer.owned, $Trainer.seen, $Trainer.badges = keep[2], keep[3], keep[4]
+  ZAutosave.due.replace(keep[5])
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  Object.send(:alias_method, :pbNickname, :z_check_nickname)
+  shinies.send(:alias_method, :roll, :z_check_roll)
+end
 r
 """
 
 
-def day_care_source() -> str:
-    return (
-        DAY_CARE_SOURCE.replace("{species}", DAY_CARE_SPECIES)
-        .replace("{rolls}", str(DAY_CARE_ROLLS))
-        .replace("{roll_steps}", str(DAY_CARE_ROLL_STEPS))
+def check_fossils(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, FOSSILS_LINE))
+    result.expect(count == 1, f"{count} '{FOSSILS_LINE}' log lines")
+    if eval_json(session, "ZDraw.on?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    places = [list(place) for place in FOSSIL_REVIVERS]
+    called = eval_json(session, EVENT_CALLS_SOURCE)["fossil"]
+    result.expect(called == places, f"the events that give a Pokémon for a fossil: {called}")
+    read = eval_json(
+        session, with_own_aside(FOSSILS_SOURCE.replace("{revivers}", json.dumps(places)))
+    )
+    for map_id, event, drawn, direct, named, own in read["lists"]:
+        result.expect(
+            drawn == FOSSIL_REVIVERS[map_id, event] and direct == 0 and not named and own,
+            f"map {map_id} event {event}: {drawn} revivals drawn by the package, {direct} by "
+            f"species, species named {named}; Z's own on a save of no package: {own}",
+        )
+    for runs, (low, top) in zip(read["runs"], read["window"], strict=True):
+        first = [row[1:3] for row in runs[0]]
+        result.expect(
+            all(row[0] is True and low <= row[4] <= top for run in runs for row in run),
+            f"each in the window {low}-{top}: {[[row[4] for row in run] for run in runs]}",
+        )
+        result.expect(
+            all([row[1:3] for row in run] == first for run in runs),
+            f"the nth revival is the same for other kinds and at the other reviver: {first}",
+        )
+        result.expect(
+            len({tuple(pick) for pick in first}) > 1, "and another revival gives another Pokémon"
+        )
+        levels = [sorted({row[3] for row in run}) for run in runs]
+        result.expect(levels == [[50], [50], [75]], f"at each reviver's own level: {levels}")
+    result.expect(
+        read["count"] == 4 and read["due"] and read["maps"],
+        f"{read['count']} counted, a save due {read['due']}, no map used {read['maps']}",
+    )
+    result.expect(
+        read["full"] == [False, 4], f"with the PC full, nothing given nor counted: {read['full']}"
     )
 
 
-def check_day_care(session: Session, result: CheckResult) -> None:
-    count = len(log_lines(session, DAY_CARE_LINE))
-    result.expect(count == 1, f"{count} '{DAY_CARE_LINE}' log lines")
+DIGS_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+keep = [world.z_digs, ZAutosave.due.dup]
+said = []
+asked = []
+steps = []
+agree = true
+saves = true
+kernel = class << Kernel; self; end
+saver = class << ZAutosave; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| asked.push(message.to_s); agree }
+saver.send(:alias_method, :z_check_save, :save)
+saver.send(:define_method, :save) { |*ends| steps.push(["save", world.z_digs, ends]); saves }
+MiningGame.send(:alias_method, :z_check_start, :pbStartScreen)
+MiningGame.send(:define_method, :pbStartScreen) { steps.push(["board", world.z_digs]) }
+dig = lambda do |answer, kept|
+  agree = answer
+  saves = kept
+  [said, asked, steps].each { |list| list.clear }
+  pbMiningGame
+  [asked.dup, said.dup, steps.dup, world.z_digs.to_i]
+end
+begin
+  world.z_digs = nil
+  rows = [[false, true], [true, false], [true, true], [false, true], [true, true], [true, true]].map { |answer, kept| dig.call(answer, kept) }
+  world.z_package_version = nil
+  rows.push(dig.call(true, true))
+  rows
+ensure
+  world.z_package_version = mark
+  world.z_digs = keep[0]
+  ZAutosave.due.replace(keep[1])
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  saver.send(:alias_method, :save, :z_check_save)
+  MiningGame.send(:alias_method, :pbStartScreen, :z_check_start)
+end
+"""
+
+
+def check_digs(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, DIGS_LINE))
+    result.expect(count == 1, f"{count} '{DIGS_LINE}' log lines")
     if eval_json(session, "ZPackage.applied?") is not True:
         raise CheckError("no game set up by the package is loaded")
-    read = eval_json(session, day_care_source())
-    handlers, every = read["handlers"]
-    result.expect(
-        handlers == 1, f"{handlers} of {every} step handlers is the Day Care's, run on its own"
+    called = eval_json(session, EVENT_CALLS_SOURCE)["dig"]
+    result.expect(called == DIG_PLACES, f"the events that open a dig: {called}")
+    limit = eval_json(session, "ZDigs::LIMIT")
+    result.expect(limit == DIG_LIMIT, f"{limit} digs in the whole game")
+    two, last = DIG_ASKS
+    wanted = {
+        "asked and refused": [[two], [], [], 0],
+        "agreed, the save refused": [[two], [DIG_UNSAVED], [["save", 1, [True]]], 0],
+        "the first dig": [[two], [], [["save", 1, [True]], ["board", 1]], 1],
+        "the last asked and refused": [[last], [], [], 1],
+        "the last dig": [[last], [], [["save", 2, [True]], ["board", 2]], 2],
+        "a third": [[], [DIG_NONE], [], 2],
+        "on a save of no package": [[], [], [["board", 2]], 2],
+    }
+    for (label, row), got in zip(wanted.items(), eval_json(session, DIGS_SOURCE), strict=True):
+        result.expect(got == row, f"{label}: {got}")
+
+
+POSTGAME_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+data = $game_switches.instance_variable_get(:@data)
+beaten = data[{switch}]
+moved = data[{briof}]
+traded = [25, 44, "A"]
+once = $game_self_switches[traded]
+read = lambda do |map, id|
+  event = load_data(sprintf("Data/Map%03d.rxdata", map)).events[id]
+  stand = Game_Event.allocate
+  stand.instance_variable_set(:@map_id, map)
+  stand.instance_variable_set(:@event, event)
+  stand.instance_variable_set(:@id, event.id)
+  [nil, false, true].map do |on|
+    world.z_package_version = on.nil? ? nil : mark
+    data[{switch}] = on != false
+    stand.instance_variable_set(:@page, nil)
+    stand.refresh
+    page = event.pages.index(stand.instance_variable_get(:@page))
+    page && (event.pages[page].condition.switch1_valid && event.pages[page].condition.switch1_id == {switch} ? "beaten" : page)
+  end
+end
+begin
+  data[{briof}] = true
+  $game_self_switches[traded] = true
+  [{shut}.map { |map, id| read.call(map, id) }, {open}.map { |map, id| read.call(map, id) }]
+ensure
+  world.z_package_version = mark
+  data[{switch}] = beaten
+  data[{briof}] = moved
+  $game_self_switches[traded] = once
+end
+"""
+
+
+def check_postgame(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    source = (
+        POSTGAME_SOURCE.replace("{switch}", str(POSTGAME_SWITCH))
+        .replace("{briof}", str(POSTGAME_BRIOF_SWITCH))
+        .replace("{shut}", json.dumps([[m, e] for m, e, _ in POSTGAME_SHUT]))
+        .replace("{open}", json.dumps([list(place) for place in POSTGAME_OPEN]))
     )
-    left, compat, party = read["pair"]
+    shut, still = eval_json(session, source)
+    for (map_id, event, what), (own, before, after) in zip(POSTGAME_SHUT, shut, strict=True):
+        result.expect(
+            own == "beaten" and after == before and after != "beaten",
+            f"map {map_id} event {event}, {what}: page {own} past the credits without the package, "
+            f"with it {'absent' if after is None else f'page {after}'}, as before them",
+        )
+    for (map_id, event), (own, _, after) in zip(POSTGAME_OPEN, still, strict=True):
+        result.expect(
+            own == after == "beaten",
+            f"map {map_id} event {event} keeps its page past the credits: {after}",
+        )
+
+
+MACHINES_SOURCE = """
+r = {}
+world = $PokemonGlobal
+said = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+every = (1..PBItems.maxValue).select { |item| ZMachines.machine?(item) && PBItems.getName(item).to_s != "" }
+pocket = $PokemonBag.pockets[pbGetPocket(every[0])]
+pocket_before = pocket.map { |slot| slot.dup }
+moves_before = world.tm_moves
+given_before = world.given_tm_moves
+taught_before = every.map { |item| [item, $ItemData[item][ITEMMACHINE]] }
+due_before = ZAutosave.due.dup
+taught = lambda { every.map { |item| $ItemData[item][ITEMMACHINE] } }
+name = lambda { |item| getConstantName(PBItems, item) }
+began = lambda do |owned|
+  pocket.clear
+  world.tm_moves = {}
+  world.given_tm_moves = []
+  taught_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
+  owned.each { |item| $PokemonBag.pbStoreItem(item, 1); ZMachines.teach(item) }
+end
+begin
+  ways = {"item ball" => lambda { |item| Kernel.pbItemBall(item) }, "gift" => lambda { |item| Kernel.pbReceiveItem(item) }}
+  r["found"] = ways.keys.sort.map do |way|
+    began.call(every[0, 40])
+    kept = every[0, 40].map { |item| [item, $ItemData[item][ITEMMACHINE]] }
+    got = []
+    30.times do |index|
+      held = pocket.map { |slot| slot[0] }
+      ways[way].call(every[index])
+      now = pocket.map { |slot| slot[0] }.reject { |item| held.include?(item) }
+      got.push(now.map { |item| [name.call(item), $ItemData[item][ITEMMACHINE], world.tm_moves[item]] })
+    end
+    [way, got, kept.all? { |item, move| $ItemData[item][ITEMMACHINE] == move }, pocket.all? { |slot| slot[1] == 1 }]
+  end
+  began.call(every)
+  before = taught.call
+  Kernel.pbReceiveItem(every[3])
+  10.times { Kernel.pbItemBall(every[5]) }
+  r["all"] = [taught.call == before, every.size]
+  began.call([])
+  RandomizedChallenge.randomize_tm_moves([every[9]])
+  shop = $ItemData[every[9]][ITEMMACHINE]
+  Kernel.pbReceiveItem(every[9])
+  r["shop"] = [name.call(every[9]), $ItemData[every[9]][ITEMMACHINE] == shop, $PokemonBag.pbQuantity(every[9])]
+ensure
+  pocket.replace(pocket_before)
+  world.tm_moves = moves_before
+  world.given_tm_moves = given_before
+  taught_before.each { |item, move| $ItemData[item][ITEMMACHINE] = move }
+  ZAutosave.due.replace(due_before)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+end
+r
+"""
+
+
+def check_machines(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, MACHINES_LINE))
+    result.expect(count == 1, f"{count} '{MACHINES_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
+        raise CheckError("no game set up by the package with random items on is loaded")
+    read = eval_json(session, with_own_aside(MACHINES_SOURCE))
+    for way, got, kept, single in read["found"]:
+        new = [machine for found in got for machine in found]
+        names = [name for name, _, _ in new]
+        moves = [move for _, move, _ in new]
+        result.expect(
+            len(new) > 0 and len(set(names)) == len(names) and len(set(moves)) == len(moves),
+            f"30 TMs the player owns found by {way}: {len(new)} other TMs got, each once, each "
+            "with a move of its own",
+        )
+        result.expect(
+            way != "gift" or len(new) == 30, f"{len(new)} of 30 gifts of an owned TM give another"
+        )
+        result.expect(
+            all(move == stored for _, move, stored in new), "their moves kept in the save"
+        )
+        result.expect(kept and single, f"the 40 TMs owned before keep their moves: {kept}")
+    kept, size = read["all"]
+    result.expect(kept, f"with all {size} TMs owned, finding more changes no move")
+    name, same, held = read["shop"]
     result.expect(
-        left == 2 and compat > 0 and party == 1,
-        f"{left} {DAY_CARE_SPECIES} left through the Day Care, compatibility {compat}",
+        same and held == 1, f"{name}, its move already drawn by a shop, keeps it once found: {same}"
     )
-    rolls, eggs = read["walked"]
-    result.expect(
-        rolls == DAY_CARE_ROLLS and eggs == 0,
-        f"{rolls} rolls for an egg in {DAY_CARE_ROLLS * DAY_CARE_ROLL_STEPS} steps: {eggs} eggs",
+
+
+TEXTS_SOURCE = """
+bitmap = Bitmap.new(512, 384)
+lines = lambda do |text, width, small|
+  small ? pbSetSmallFont(bitmap) : pbSetSystemFont(bitmap)
+  ZMoveText.lines(getLineBrokenChunks(bitmap, text, width, nil, true))
+end
+abilities = ZOfficialData::ABILITIES.map do |name|
+  id = getConst(PBAbilities, name)
+  text = pbGetMessage(MessageTypes::AbilityDescs, id)
+  [name, text, ZTexts::ABILITIES[name.to_sym], ZRandom.drawable_ability?(id), {boxes}.map { |width| lines.call(text, width, false) },
+   lines.call(text, {small}, true)]
+end
+items = ZTexts::ITEMS.keys.map do |name|
+  text = pbGetMessage(MessageTypes::ItemDescriptions, getConst(PBItems, name))
+  [name.to_s, text, ZTexts::ITEMS[name], lines.call(text, {item}, false)]
+end
+moves = ZTexts::MOVES.keys.map do |name|
+  text = pbGetMessage(MessageTypes::MoveDescriptions, getConst(PBMoves, name))
+  [name.to_s, text, ZTexts::MOVES[name], lines.call(text, {move}, false), lines.call(text, {move}, true)]
+end
+bitmap.dispose
+[abilities, items, moves]
+"""
+
+
+def check_texts(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, TEXTS_LINE))
+    result.expect(count == 1, f"{count} '{TEXTS_LINE}' log lines")
+    widths = [width for width, _ in TEXTS_BOXES.values()]
+    abilities, items, moves = eval_json(
+        session,
+        TEXTS_SOURCE.replace("{boxes}", json.dumps(widths))
+        .replace("{small}", str(TEXTS_BOXES["characteristics"][0]))
+        .replace("{item}", str(TEXTS_ITEM_BOX[0]))
+        .replace("{move}", str(TEXTS_MOVE_BOX[0])),
     )
-    cap, levels = read["levels"]
+    wrong = [
+        name for name, text, own, *_ in [*abilities, *items, *moves] if own not in (None, text)
+    ]
+    written = sum(1 for _, _, own, *_ in abilities if own)
     result.expect(
-        all(5 < level and (cap is None or level <= cap) for level in levels),
-        f"both gained experience up to the cap {cap}: Lv {levels}",
+        not wrong,
+        f"{written} of {len(abilities)} official abilities, {len(items)} items and {len(moves)} "
+        f"moves shown with the package's words; not shown: {wrong}",
     )
-    generated, flag = read["waiting"]
+    long = [
+        name
+        for name, _, _, drawable, (summary, large, message), small in abilities
+        if drawable
+        and (
+            summary > TEXTS_BOXES["summary"][1]
+            or (large > TEXTS_BOXES["characteristics"][1] and small > TEXTS_SMALL_LINES)
+            or message > TEXTS_BOXES["message"][1]
+        )
+    ]
+    long += [name for name, _, _, shown in items if shown > TEXTS_ITEM_BOX[1]]
+    long += [
+        name
+        for name, _, _, large, small in moves
+        if large > TEXTS_MOVE_BOX[1] and small > TEXTS_MOVE_SMALL_LINES
+    ]
+    result.expect(not long, f"every one fits its boxes; too long: {long}")
+
+
+DROPS_SOURCE = """
+r = {}
+name = lambda { |id| id.is_a?(Integer) && id > 0 ? getConstantName(PBItems, id) : nil }
+drawn = $PokemonGlobal.wild_held_items
+mark = $PokemonGlobal.z_package_version
+seen = $Trainer.seen.dup
+stand = lambda do |species, form|
+  mon = PokeBattle_Pokemon.allocate
+  {"species" => species, "form" => form, "personalID" => 0}.each { |field, value| mon.instance_variable_set("@#{field}", value) }
+  mon
+end
+bscene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbDisplayPausedMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation, :pbCommonAnimation, :pbFainted, :pbRefresh].each do |quiet|
+  bscene.instance_eval { (class << self; self; end).send(:define_method, quiet) { |*args| nil } }
+end
+fell = lambda do |item|
+  foe = ZDraw.forcing([getConst(PBSpecies, :RATTATA), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :RATTATA), 5, $Trainer) }
+  mine = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
+  foe.setItem(item)
+  made = PokeBattle_Battle.new(bscene, [mine], [foe], $Trainer, nil)
+  made.internalbattle = true
+  (class << made; self; end).send(:define_method, :pbDisplayPaused) { |msg| nil }
+  made.battlers[0].pbInitialize(mine, 0, false)
+  made.battlers[1].pbInitialize(foe, 0, false)
+  made.battlers[1].hp = 0
+  made.battlers[1].pbFaint(true)
+end
+begin
+  ball = getConst(PBItems, :MASTERBALL)
+  $PokemonGlobal.wild_held_items = Hash.new { |hash, key| [ball, ball, ball] }
+  r["cases"] = {cases}.map { |species, form| mon = stand.call(getConst(PBSpecies, species), form); [mon.wildHoldItems_random.map { |id| name.call(id) }, mon.wildHoldItems.map { |id| name.call(id) }] }
+  every = ZDraw.draws.map { |species, form, _total, _last| stand.call(species, form).wildHoldItems }
+  r["every"] = [every.size, every.flatten.map { |id| name.call(id) }.compact.uniq.sort]
+  here = $game_map.map_id
+  table = $PokemonGlobal.z_draw_wild && $PokemonGlobal.z_draw_wild[here]
+  $PokemonGlobal.z_draw_wild[here] = table.dup if table
+  wild = Array.new({wild}) { |index| send(:pbGenerateWildPokemon, index + 1, 10).item }
+  r["wild"] = wild.map { |id| name.call(id) }.compact.uniq.sort
+  r["bag"] = [:PELAJEFINO].map { |item| before = $PokemonBag.pbQuantity(item); fell.call(getConst(PBItems, item)); $PokemonBag.pbQuantity(item) - before }
+  $PokemonGlobal.z_package_version = nil
+  r["own"] = stand.call(getConst(PBSpecies, :RATTATA), 0).wildHoldItems.map { |id| name.call(id) }
+ensure
+  $PokemonGlobal.z_package_version = mark
+  $PokemonGlobal.wild_held_items = drawn
+  if $PokemonGlobal.z_draw_wild
+    table ? $PokemonGlobal.z_draw_wild[here] = table : $PokemonGlobal.z_draw_wild.delete(here)
+  end
+  $Trainer.seen.replace(seen)
+end
+r["berries"] = (1..PBItems.maxValue).select { |id| $ItemData[id] && pbIsBerry?(id) && ZDrops.berry?(id) }.map { |id| name.call(id) }
+r["ingredients"] = ZDrops::INGREDIENTS
+r["left_out"] = [ZShops.competitive.keys, ZRandom.banned_items.keys].flatten.map { |id| name.call(id) }.compact
+r
+"""
+
+
+def check_wild_drops(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, DROPS_LINE))
+    result.expect(count == 1, f"{count} '{DROPS_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && ZDraw.on?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    source = DROPS_SOURCE.replace(
+        "{cases}", json.dumps([[name, form] for name, form, _, _ in DROPS_CASES])
+    ).replace("{wild}", str(DROPS_WILD))
+    read = eval_json(session, with_own_aside(source))
+    for (name, form, own, kept), got in zip(DROPS_CASES, read["cases"], strict=True):
+        result.expect(
+            got == [own, kept],
+            f"{name} form {form}: Pokémon Z's {got[0]}, held in the wild {got[1]}, whatever the "
+            "randomizer had drawn",
+        )
+    berries, left_out = set(read["berries"]), set(read["left_out"])
+    allowed = berries | set(read["ingredients"])
+    size, items = read["every"]
     result.expect(
-        generated is False and flag == 0,
-        f"an egg already waiting: there {generated}, the flag back to {flag}",
+        set(items) <= allowed
+        and not berries & left_out
+        and "KEBIABERRY" not in berries
+        and len(read["ingredients"]) == DROPS_INGREDIENTS,
+        f"the {size} species-forms a wild Pokémon can be hold only ingredients and ordinary "
+        f"berries: {items}",
     )
-    size, egg = read["given"]
-    result.expect(size == 1 and egg is False, f"the egg's giving gives none: party of {size}")
-    size, first, second, left = read["back"]
     result.expect(
-        size == 3 and first and second and left == 0,
-        f"both taken back, the same two: party of {size}, {left} left there",
+        read["wild"] and set(read["wild"]) <= allowed,
+        f"{DROPS_WILD} wild Pokémon generated held {read['wild']}",
     )
-    tries, generated = read["own"]
+    result.expect(read["bag"] == [1], f"one beaten leaves its item in the bag: {read['bag']}")
     result.expect(
-        generated is True,
-        f"the same pair on a save the package did not set up: an egg after {tries} rolls",
+        read["own"] == ["MASTERBALL"] * 3,
+        f"on a save the package did not set up the draw stays: {read['own']}",
     )
-    generated, flag = read["own_marked"]
-    result.expect(
-        generated is False and flag == 0, f"that egg on a save the package set up: {generated}"
+
+
+BATTLE_ITEMS_LINE = "package battle items ready"
+BATTLE_ITEMS_HELD = (
+    "SITRUSBERRY",
+    "FOCUSSASH",
+    "FIREGEM",
+    "AIRBALLOON",
+    "WEAKNESSPOLICY",
+    "LEFTOVERS",
+)
+BATTLE_ITEMS_ENDS = (
+    ("a wild battle won", 1, False, 1, False),
+    ("a wild battle lost", 2, False, 1, False),
+    ("a wild battle fled", 3, False, 1, False),
+    ("a wild battle ended by a capture", 4, False, 1, False),
+    ("a trainer battle won", 1, True, 1, False),
+    ("a trainer battle lost", 2, True, 1, False),
+    ("a double wild battle won", 1, False, 2, False),
+    ("a double trainer battle won", 1, True, 2, False),
+    ("a wild battle beside a partner won", 1, False, 2, True),
+    ("a trainer battle beside a partner lost", 2, True, 2, True),
+)
+BATTLE_ITEMS_WILD = {
+    "nothing done": ("LEFTOVERS", "ORANBERRY", [], "LEFTOVERS", "ORANBERRY", "ORANBERRY"),
+    "Bestow on one with none": ("LEFTOVERS", None, ["BESTOW"], "LEFTOVERS", None, None),
+    "Bestow once its berry is eaten": (
+        "LEFTOVERS",
+        "ORANBERRY",
+        ["eat", "BESTOW"],
+        "LEFTOVERS",
+        None,
+        "ORANBERRY",
+    ),
+    "the same berry given once its own is eaten": (
+        "ORANBERRY",
+        "ORANBERRY",
+        ["eat", "BESTOW"],
+        "ORANBERRY",
+        None,
+        "ORANBERRY",
+    ),
+    "Trick once its berry is eaten": (
+        "LEFTOVERS",
+        "ORANBERRY",
+        ["eat", "TRICK"],
+        "LEFTOVERS",
+        None,
+        "ORANBERRY",
+    ),
+    "Trick": ("LEFTOVERS", "ORANBERRY", ["TRICK"], "LEFTOVERS", "ORANBERRY", "ORANBERRY"),
+    "Trick twice": (
+        "LEFTOVERS",
+        "ORANBERRY",
+        ["TRICK", "TRICK"],
+        "LEFTOVERS",
+        "ORANBERRY",
+        "ORANBERRY",
+    ),
+    "Trick with nothing to give": (None, "ORANBERRY", ["TRICK"], "ORANBERRY", None, None),
+    "Thief": (None, "ORANBERRY", ["THIEF"], "ORANBERRY", None, None),
+    "Knock Off": ("LEFTOVERS", "ORANBERRY", ["KNOCKOFF"], "LEFTOVERS", None, "ORANBERRY"),
+}
+
+BATTLE_ITEMS_SOURCE = """
+r = {}
+scene = PokeBattle_DebugSceneNoGraphics.new
+[:pbDisplayMessage, :pbDisplayPausedMessage, :pbDisplayConfirmMessage, :pbHPChanged, :pbDamageAnimation, :pbAnimation,
+ :pbCommonAnimation, :pbFainted, :pbRefresh, :pbEndBattle, :pbShowOpponent, :pbHideOpponent].each do |quiet|
+  (class << scene; self; end).send(:define_method, quiet) { |*args| nil }
+end
+(class << scene; self; end).send(:define_method, :pbNameEntry) { |*args| "Apodo" }
+own_party = $Trainer.party
+own_money = $Trainer.money
+own_owned = $Trainer.owned.clone
+own_started = $PokemonGlobal.z_captures_started
+own_variables = [$game_variables[1], $game_variables[2], $game_variables[3]]
+kernel = class << Kernel; self; end
+item = lambda { |name| name ? getConst(PBItems, name) : 0 }
+name = lambda { |id| id.to_i > 0 ? getConstantName(PBItems, id) : nil }
+make = lambda do |species, held|
+  id = getConst(PBSpecies, species)
+  pokemon = ZDraw.forcing([id, 0]) { PokeBattle_Pokemon.new(id, 50, $Trainer) }
+  pokemon.makeNotShiny
+  pokemon.setItem(item.call(held))
+  pokemon
+end
+battle = lambda do |party, foes, trainer, partner|
+  $Trainer.party = party
+  all = party.dup
+  all[6] = partner if partner
+  owner = partner ? [$Trainer, PokeBattle_Trainer.new("Melia", 1)] : $Trainer
+  made = PokeBattle_Battle.new(scene, all, foes, owner, trainer ? PokeBattle_Trainer.new("B", 1) : nil)
+  made.internalbattle = true
+  made.endspeech = ""
+  made.endspeechwin = ""
+  [:pbDisplay, :pbDisplayPaused, :pbDisplayBrief].each { |quiet| (class << made; self; end).send(:define_method, quiet) { |msg| nil } }
+  (class << made; self; end).send(:define_method, :pbDisplayConfirm) { |msg| false }
+  made.doublebattle = foes.size > 1
+  made.battlers[0].pbInitialize(party[0], 0, false)
+  made.battlers[1].pbInitialize(foes[0], 0, false)
+  if foes.size > 1
+    made.battlers[2].pbInitialize(partner || party[1], partner ? 6 : 1, false)
+    made.battlers[3].pbInitialize(foes[1], 1, false)
+  end
+  made
+end
+finish = lambda { |made, decision| made.decision = decision; made.pbEndOfBattle(true) }
+act = lambda do |made, user, target, move|
+  next made.battlers[target].pbConsumeItem if move == "eat"
+  next made.battlers[user].pbConsumeItem if move == "eat own"
+  used = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  made.battlers[target].damagestate.calcdamage = 9
+  made.battlers[target].damagestate.substitute = false
+  next used.pbEffect(made.battlers[user], made.battlers[target]) if ["BESTOW", "TRICK"].include?(move)
+  used.pbEffectAfterHit(made.battlers[user], made.battlers[target], {})
+end
+store = lambda do |made, foe, replace|
+  kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+  kernel.send(:define_method, :pbConfirmMessage) { |message| replace }
+  Object.send(:alias_method, :z_check_choose, :pbChoosePokemon)
+  Object.send(:define_method, :pbChoosePokemon) { |*args| pbSet(1, 0) }
+  begin
+    made.pbStorePokemon(foe)
+  ensure
+    kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+    Object.send(:alias_method, :pbChoosePokemon, :z_check_choose)
+    Object.send(:private, :pbChoosePokemon)
+  end
+end
+begin
+  $PokemonGlobal.z_captures_started = false
+  r["ends"] = {ends}.map do |label, decision, trainer, count, beside|
+    party = {held}.map { |held| make.call(:PIKACHU, held) }
+    made = battle.call(party, Array.new(count) { make.call(:RATTATA, nil) }, trainer, beside ? make.call(:MARILL, nil) : nil)
+    party.each_with_index do |pokemon, index|
+      next if index == party.size - 1
+      made.battlers[0].pbInitialize(pokemon, index, false)
+      made.battlers[0].pbConsumeItem
+    end
+    used = party.map { |pokemon| name.call(pokemon.item) }
+    party[1].hp = 0
+    finish.call(made, decision)
+    [label, used, $Trainer.party.map { |pokemon| name.call(pokemon.item) }]
+  end
+  r["wild"] = {wild}.map do |label, mine, foes, moves|
+    [:faint, :catch, :flee].map do |ending|
+      own = make.call(:BLASTOISE, mine)
+      foe = make.call(:RATTATA, foes)
+      made = battle.call([own], [foe], false, nil)
+      before = (1..PBItems.maxValue).map { |id| $PokemonBag.pbQuantity(id) }
+      moves.each { |move| act.call(made, 0, 1, move) }
+      if ending == :faint
+        made.battlers[1].hp = 0
+        made.battlers[1].pbFaint(true)
+        finish.call(made, 1)
+      elsif ending == :catch
+        made.pbStorePokemon(foe)
+        finish.call(made, 4)
+      else
+        finish.call(made, 3)
+      end
+      gained = (1..PBItems.maxValue).select { |id| $PokemonBag.pbQuantity(id) > before[id - 1] }.map { |id| name.call(id) }
+      [label, ending.to_s, name.call(own.item), gained, ending == :catch ? name.call(foe.item) : nil]
+    end
+  end
+  r["taken"] = ["THIEF", "KNOCKOFF"].map do |move|
+    own = make.call(:BLASTOISE, "LEFTOVERS")
+    made = battle.call([own], [make.call(:RATTATA, nil)], true, nil)
+    act.call(made, 1, 0, move)
+    during = name.call(own.item)
+    finish.call(made, 2)
+    [move, during, name.call(own.item)]
+  end
+  r["full"] = [[false, ["eat", "BESTOW"]], [true, []], [true, ["TRICK"]], [true, ["eat own"]]].map do |replace, moves|
+    own = make.call(:BLASTOISE, "SITRUSBERRY")
+    foe = make.call(:RATTATA, "ORANBERRY")
+    made = battle.call([own] + Array.new(5) { make.call(:PIKACHU, nil) }, [foe], false, nil)
+    moves.each { |move| act.call(made, 0, 1, move) }
+    store.call(made, foe, replace)
+    finish.call(made, 4)
+    [replace, moves, name.call(own.item), name.call(foe.item)]
+  end
+ensure
+  $Trainer.party = own_party
+  $Trainer.money = own_money
+  $Trainer.owned = own_owned
+  $PokemonGlobal.z_captures_started = own_started
+  own_variables.each_with_index { |value, index| $game_variables[index + 1] = value }
+end
+r
+"""
+
+
+def check_battle_items(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, BATTLE_ITEMS_LINE))
+    result.expect(count == 1, f"{count} '{BATTLE_ITEMS_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied? && ZDraw.on?") is not True:
+        raise CheckError("no game set up by the package with the randomizer on is loaded")
+    cases = [[label, case[0], case[1], case[2]] for label, case in BATTLE_ITEMS_WILD.items()]
+    source = (
+        BATTLE_ITEMS_SOURCE.replace("{ends}", json.dumps([list(end) for end in BATTLE_ITEMS_ENDS]))
+        .replace("{held}", ruby_list(list(BATTLE_ITEMS_HELD)))
+        .replace("{wild}", json.dumps(cases).replace("null", "nil"))
     )
+    read = eval_json(session, with_own_aside(source))
+    held = list(BATTLE_ITEMS_HELD)
+    for label, used, back in read["ends"]:
+        result.expect(
+            used == [None] * 5 + held[5:] and back == held,
+            f"after {label}, five items used up, one by a Pokémon that fainted, all back: {back}",
+        )
+    for rows in read["wild"]:
+        for label, ending, mine, gained, caught in rows:
+            *_, own, drop, kept = BATTLE_ITEMS_WILD[label]
+            wanted = [drop] if ending == "faint" and drop else []
+            result.expect(
+                mine == own
+                and gained == wanted
+                and caught == (kept if ending == "catch" else None),
+                f"{label}, then {ending}: the player's {mine}, dropped {gained}"
+                + (f", caught with {caught}" if ending == "catch" else ""),
+            )
+    for move, during, after in read["taken"]:
+        result.expect(
+            during is None and after == "LEFTOVERS",
+            f"a trainer's {move} takes it for the battle alone: {during}, then {after}",
+        )
+    for replace, moves, mine, caught in read["full"]:
+        result.expect(
+            mine == "SITRUSBERRY" and caught == "ORANBERRY",
+            f"a catch with the party full, {'one replaced' if replace else 'sent to the PC'}, "
+            f"after {moves or 'nothing'}: the player's {mine}, the caught one's {caught}",
+        )
+
+
+HELD_ITEMS_SOURCE = """
+make = lambda do |item|
+  mon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
+  mon.setItem(item ? getConst(PBItems, item) : 0)
+  mon.name = item ? item.to_s : "NADA"
+  mon
+end
+party = $Trainer.party
+begin
+  dead = make.call(:SUPEREVIOLITE)
+  dead.z_dead = true
+  dead.instance_variable_set(:@hp, 0)
+  $Trainer.party = [make.call(:LEFTOVERS), make.call(nil), dead]
+  $PokemonStorage[0, 0] = make.call(:GENGARITA)
+  $PokemonBag.pbStoreItem(:LEFTOVERS, 2)
+  $PokemonBag.pbStoreItem(:GENGARITA, 1)
+  $PokemonBag.pbStoreItem(:SUPEREVIOLITE, 1)
+  state = ZSync.state
+  ["pokemon", "fainted"].map { |list| state[list].map { |mon| [mon["nickname"], mon["heldItem"], mon.has_key?("heldItem")] } }.push(state["items"])
+ensure
+  $Trainer.party = party
+end
+"""
+
+
+def check_held_items(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    living, fallen, items = eval_json(session, with_own_aside(HELD_ITEMS_SOURCE))
+    bag = {item["item"]: item for item in items}
+    for where, rows in (("living", living), ("fallen", fallen)):
+        for name, held, there in rows:
+            wanted = (
+                None
+                if name == "NADA"
+                else {k: bag[name][k] for k in ("item", "showdown", "pocket")}
+            )
+            result.expect(there and held == wanted, f"a {where} Pokémon with {name}: sent {held}")
+    counts = {name: item["quantity"] for name, item in bag.items()}
     result.expect(
-        read["restored"] == [True] * 3, "the mark, the Day Care, its egg and the party put back"
+        counts == {"LEFTOVERS": 2, "GENGARITA": 1, "SUPEREVIOLITE": 1},
+        f"the items sent are the Bag's alone: {counts}",
     )
 
 
@@ -20137,9 +21028,9 @@ def check_shop_kinds(result: CheckResult, read: dict[str, Any]) -> None:
         result.expect(not inside, f"{kind} leaves out {', '.join(outside)}; holds {inside}")
     vitamins = set(kinds.get("mart vitamins", []))
     result.expect(
-        vitamins == set(BANNED_ITEMS),
-        f"mart vitamins is the {len(BANNED_ITEMS)} items random-items keeps out; "
-        f"missing {sorted(set(BANNED_ITEMS) - vitamins)}, extra {sorted(vitamins - set(BANNED_ITEMS))}",
+        vitamins == set(VITAMIN_KIND),
+        f"mart vitamins is the {len(VITAMIN_KIND)} vitamins, shiny and IV and EV items random-items keeps out; "
+        f"missing {sorted(set(VITAMIN_KIND) - vitamins)}, extra {sorted(vitamins - set(VITAMIN_KIND))}",
     )
     stones = len(kinds.get("mart megaStones", []))
     result.expect(
@@ -20597,8 +21488,8 @@ def check_competitive(session: Session, result: CheckResult) -> None:
     sold = set(read["sold"])
     unsold = [item for item in COMPETITIVE_ITEMS if item not in sold]
     result.expect(
-        not unsold,
-        f"every competitive item is sold by a mart of some map; not sold: {unsold}",
+        unsold == ["KEBIABERRY"],
+        f"every competitive item but the Baya Kebia is sold by a mart of some map; not sold: {unsold}",
     )
     result.see(
         f"marts list {len(sold)} items; {len(sold - set(listed))} are not competitive: "
@@ -21012,14 +21903,12 @@ begin
   if drawn_part
     drawn = drawn_part[1]
     held_before = $PokemonBag.pbQuantity(drawn)
-    given_count = ($PokemonGlobal.given_tm_moves || []).size
     said_tm, asked_tm, due_tm = run.call([tm_offered.index { |option| option[0][0] == "tm" }], [])
     taught = $ItemData[drawn][ITEMMACHINE]
     r["tm_draw"] = [shown.call($PokemonGlobal.z_gym_rewards[8]), item_name.call(drawn), held_before,
                     $PokemonBag.pbQuantity(drawn), move_name.call(taught),
                     move_name.call(($PokemonGlobal.tm_moves || {})[drawn]),
-                    ($PokemonGlobal.given_tm_moves || []).size > given_count &&
-                      $PokemonGlobal.given_tm_moves.include?(taught),
+                    ($PokemonGlobal.given_tm_moves || []).include?(taught),
                     due_tm]
   end
   rolled = getConst(PBMoves, :SPLASH)
@@ -21286,7 +22175,7 @@ def check_rewards_tm(result: CheckResult, read: dict[str, Any]) -> None:
     )
     result.expect(
         isinstance(taught, str) and taught == stored and given,
-        f"{name} teaches {taught} through teach_machine: in tm_moves {stored}, among the given "
+        f"{name} teaches {taught} once given: in tm_moves {stored}, among the given "
         f"TM moves {given}",
     )
     granted, rolled, gained, machine, stored, due = read["tm_listed"]
@@ -24297,7 +25186,7 @@ def check_changes_refused(
             "gone",
             1,
             {"kind": "changeNature", "nature": "bold"},
-            "not in the party, the PC or the Day Care",
+            "not in the party or the PC",
         ),
         (
             "not-its",
@@ -26169,14 +27058,16 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         result.expect(
             no["result"] == ""
             and "sigue en pie" in no["said"][0]
-            and "termina aquí" in no["said"][1]
+            and "renuncias a los combates" in no["said"][1]
+            and "Podrás seguir jugando" in no["said"][2]
             and not any("ha caído" in text for text in no["said"])
-            and "no hay vuelta atrás" in no["said"][-1]
+            and "no tiene vuelta atrás" in no["said"][-1]
             and "Envías tu PC" in no["said"][-2]
             and not read["over"]
             and read["team"] == dead
             and not cup_posts(),
-            "it warns that the run ends and asks twice; a No to the second leaves all as it was",
+            "it says what is given up and that the game goes on, and asks twice; a No to the second "
+            "leaves all as it was",
         )
         sync_player_file(session, SYNC_OFFLINE_SITE)
         offline = submit_pc(session)
@@ -26184,7 +27075,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         result.expect(
             offline["result"] == "failed"
             and "no ha confirmado" in offline["said"][-2]
-            and "sigue abierta" in offline["said"][-1]
+            and "No has renunciado a nada" in offline["said"][-1]
             and not read["over"]
             and not read["saved_submitted"]
             and read["team"] == dead
@@ -26237,7 +27128,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
         saved = s3_request("GET", row["file_key"]) if row else b""
         result.expect(
             first["result"] == "kept"
-            and "termina tu partida" in first["said"][-1]
+            and "puedes seguir jugando" in first["said"][-1]
             and {"Firme", "Finalista"} <= set(living)
             and {"Entreacto", "Reserva"} <= set(fallen)
             and len(cup_posts()) == 1,
@@ -26914,6 +27805,9 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "random-pools": check_random_pools,
     "random-items": check_random_items,
     "advanced-dex": check_advanced_dex,
+    "found-tms": check_machines,
+    "texts": check_texts,
+    "held-items": check_held_items,
     "nests": check_nests,
     "bosses": check_bosses,
     "battle-calls": check_battle_calls,
@@ -26928,8 +27822,13 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "autosave": check_autosave,
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
-    "day-care": check_day_care,
+    "closed": check_closed,
+    "fossils": check_fossils,
+    "digs": check_digs,
     "challenges": check_challenges,
+    "postgame": check_postgame,
+    "wild-drops": check_wild_drops,
+    "battle-items": check_battle_items,
     "shops": check_shops,
     "competitive": check_competitive,
     "megas": check_megas,
@@ -26988,6 +27887,11 @@ SITE_CHECKS = frozenset(
 )
 SENDING_CHECKS = frozenset(
     {
+        "fossils",
+        "digs",
+        "battle-items",
+        "wild-drops",
+        "found-tms",
         "nuzlocke",
         "captures",
         "nicknames",

@@ -117,7 +117,6 @@ module ZRewards
         yield pokemon if pokemon
       end
     end
-    ZDayCare.pokemon.each { |pokemon| yield pokemon }
   end
 
   def self.stone_candidates
@@ -431,7 +430,7 @@ module ZRewards
   def self.teach(part)
     case part[0]
     when TM
-      ZNests.teach_machine(part[1])
+      ZMachines.teach(part[1])
       [TM, part[1], $ItemData[part[1]][ITEMMACHINE]]
     when ITEM
       teach_listed(part[1])

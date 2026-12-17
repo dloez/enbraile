@@ -100,6 +100,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
           <div data-copy={stops.map((stop) => (stop.round > 0 ? `${stop.name} (${g.round(stop.round)})` : stop.name)).join(" → ")}>
             <RouteMap stops={stops} set={badgeSet(game?.name ?? null)} travellers={[]} followed={null} me={null} milestone={null} />
           </div>
+          {boxes.includes("changes") && <p className="m-0 text-base leading-relaxed sm:text-lg">{g.parallel}</p>}
         </Box>
       )}
     </div>
