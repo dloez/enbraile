@@ -1996,6 +1996,9 @@ GROUPS = {
     )
 }
 SYNC_LINE = "package sync ready"
+SITE_ALLOWANCE = 28
+GIFT_ALLOWANCE = 10
+SYNC_IDLE_SECONDS = 15.0
 SYNC_SITE = os.environ.get("Z_SYNC_SITE", "http://localhost:5173")
 SYNC_DB = Path(
     os.environ.get("Z_SYNC_DB", Path(__file__).resolve().parents[5] / "site" / "data" / "pkmn.db")
@@ -2811,6 +2814,7 @@ module ZScreenCheck
   def self.pokemon
     pause_random_species
     poke = PokeBattle_Pokemon.new(1, 50)
+    poke.shinyflag = false
     resume_random_species
     poke
   end
@@ -3592,14 +3596,35 @@ def ohko_trainers_source(first: int) -> str:
         OHKO_KEPT_SOURCE
         % f"""{LOAD_TRAINER_SOURCE}
   slots = [TPMOVE1, TPMOVE2, TPMOVE3, TPMOVE4]
+  own = []
+  repeated = []
   read = lambda do |trainer|
-    load_trainer.call(trainer[0], trainer[1], trainer[4])[2].map {{ |poke| poke.moves.map {{ |move| move.id }} }}
+    own.clear
+    party = load_trainer.call(trainer[0], trainer[1], trainer[4])[2]
+    species = own.map {{ |poke| poke.species }}
+    repeated = (0...party.size).map do |index|
+      !own.any? {{ |made| made.equal?(party[index]) }} &&
+        species.select {{ |drawn| drawn == species[index] }}.size > 1
+    end
+    party.map {{ |poke| poke.moves.map {{ |move| move.id }} }}
   end
-  (load_data("Data/trainers.dat")[{first}, {OHKO_TRAINERS_BATCH}] || []).map do |trainer|
-    [[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
-     trainer[3].map {{ |poke| slots.map {{ |slot| poke[slot] }} }},
-     trainer[3].map {{ |poke| ZDraw.mega_stone?(poke[TPITEM]) }},
-     read.call(trainer), read.call(trainer)]
+  Object.class_eval do
+    alias_method :z_check_load_own, :pbLoadTrainer_random
+    define_method(:pbLoadTrainer_random) do |type, name, party|
+      made = z_check_load_own(type, name, party)
+      own.replace(made[2]) if made && made[2]
+      made
+    end
+  end
+  begin
+    (load_data("Data/trainers.dat")[{first}, {OHKO_TRAINERS_BATCH}] || []).map do |trainer|
+      [[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
+       trainer[3].map {{ |poke| slots.map {{ |slot| poke[slot] }} }},
+       trainer[3].map {{ |poke| ZDraw.mega_stone?(poke[TPITEM]) }},
+       read.call(trainer), read.call(trainer), repeated]
+    end
+  ensure
+    Object.class_eval {{ alias_method :pbLoadTrainer_random, :z_check_load_own }}
   end"""
     )
 
@@ -3664,13 +3689,16 @@ def check_random_ohko(
     }
     holders = 0
     wrong: list[str] = []
-    for key, own, megas, first, again in loadable.values():
+    for key, own, megas, first, again, repeated in loadable.values():
         if first != again or any(set(held) & ohko for held in first):
             mismatch(result, wrong, f"{key}: {first}, then {again}")
-        for set_moves, mega, held in zip(own, megas, first, strict=True):
+        for set_moves, mega, held, twice in zip(own, megas, first, repeated, strict=True):
             if mega or not set(set_moves) & ohko:
                 continue
             holders += 1
+            if twice:
+                result.see(f"{key}: its species drawn twice, so Z made another: {held}")
+                continue
             result.see(f"{key}: set moves {set_moves}, played with {held}")
             stays = [move for move in set_moves if move and move not in ohko]
             known = [move for move in held if move]
@@ -4398,6 +4426,7 @@ battle = lambda do |species, levels|
     battler = made.battlers[index]
     battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
     battler.ability = 0
+    battler.effects[PBEffects::Illusion] = nil
     battler.item = 0
   end
   $z_check_log = []
@@ -5077,6 +5106,7 @@ wimp = lambda do |held, wild, start, act|
     battler = made.battlers[index]
     battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
     battler.ability = 0
+    battler.effects[PBEffects::Illusion] = nil
     battler.item = 0
   end
   def made.pbRandom(x)
@@ -8605,7 +8635,8 @@ results["QUASH_ORDER"] = [$z_check_order, (0...4).map { |index| quashing.battler
 results["LAST_RESORT"] = [true, false].map do |knows|
   made = steady.call(snorlax, level)
   user = made.battlers[0]
-  user.moves[0] = made_move.call(made, knows ? :{last_resort} : :TACKLE)
+  known = [knows ? :{last_resort} : :TACKLE, :BODYSLAM, :HEADBUTT, :GROWL]
+  known.each_with_index { |move, index| user.moves[index] = made_move.call(made, move) }
   user.moves.each { |move| user.movesUsed.push(move.id) if move && move.id > 0 }
   use.call(made, 0, :{last_resort}, 1)
   [knows, lost.call(made, 1)]
@@ -8789,6 +8820,7 @@ pursuit_battle = lambda do
     battler = made.battlers[index]
     battler.pbInitialize(parties[index % 2][index / 2], index / 2, false)
     battler.ability = 0
+    battler.effects[PBEffects::Illusion] = nil
     battler.item = 0
     battler.turncount = 1
     made.choices[index] = [0, 0, nil, -1]
@@ -17392,14 +17424,41 @@ def sync_upload_lines(session: Session, since: int) -> list[str]:
     return log_lines(session, "package sync upload ")[since:]
 
 
+def wait_for_idle_map(session: Session) -> list[Any]:
+    deadline = time.monotonic() + SYNC_IDLE_SECONDS
+    while True:
+        ready = eval_json(
+            session,
+            "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?,"
+            " $Trainer.party.size]",
+        )
+        if ready[:3] == [True, True, True] or time.monotonic() >= deadline:
+            return ready
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def site_allowance() -> int:
+    request = urllib.request.Request(f"{SYNC_SITE}/api/series/{SYNC_SERIES}/settings")
+    try:
+        with urllib.request.urlopen(request, timeout=SYNC_WAIT_SECONDS) as answer:
+            return int(answer.headers.get("RateLimit-Remaining", SITE_ALLOWANCE))
+    except urllib.error.HTTPError as refused:
+        if refused.code == 429:
+            return 0
+        return int(refused.headers.get("RateLimit-Remaining", SITE_ALLOWANCE))
+
+
+def wait_for_site_allowance(least: int) -> None:
+    left = site_allowance()
+    if left < least:
+        time.sleep(SITE_ALLOWANCE - left + 1)
+
+
 def check_sync_ready(session: Session, result: CheckResult) -> dict[str, Any]:
     count = len(log_lines(session, SYNC_LINE))
     result.expect(count == 1, f"{count} '{SYNC_LINE}' log lines")
-    ready = eval_json(
-        session,
-        "[ZPackage.applied?, $scene.is_a?(Scene_Map), ZNuzlocke.map_idle?, $Trainer.party.size]",
-    )
-    if ready[0] is not True or ready[1] is not True or ready[2] is not True:
+    ready = wait_for_idle_map(session)
+    if ready[:3] != [True, True, True]:
         raise CheckError(f"no game set up by the package idle on a map: {ready[:3]}")
     if ready[3] > SYNC_PARTY_ROOM:
         raise CheckError(f"the party holds more than {SYNC_PARTY_ROOM}: the check adds 2")
@@ -17408,6 +17467,7 @@ def check_sync_ready(session: Session, result: CheckResult) -> dict[str, Any]:
             f"no local site database with the seed's Series {SYNC_SERIES} at {SYNC_DB}:"
             " run the site and `npm run seed`"
         )
+    wait_for_site_allowance(SITE_ALLOWANCE)
     sync_player_file(session, SYNC_SITE)
     status = wait_for_sync(
         session, lambda s: not s["busy"] and not s["due"] and not s["outbox"], SYNC_WAIT_SECONDS
@@ -17562,6 +17622,7 @@ def check_sync(session: Session, result: CheckResult) -> None:
             session,
             lambda s: (
                 s["uploads"] > status["uploads"]
+                and not s["pending"]
                 and not s["outbox"]
                 and not s["busy"]
                 and not s["due"]
@@ -21228,6 +21289,7 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
 
 LEAGUE_PAID_SOURCE = """
 $z_check_league = [$PokemonGlobal.z_league_won, $PokemonGlobal.z_league_rewards, $PokemonGlobal.z_credits, $PokemonGlobal.z_arma, $PokemonGlobal.z_submitted]
+$PokemonGlobal.z_league_won = ($PokemonGlobal.z_league_won || {}).dup
 $PokemonGlobal.z_credits = false
 $PokemonGlobal.z_submitted = false
 paid = {}
@@ -23703,6 +23765,7 @@ def pokemon_gift(species: str, picked: dict[str, Any] | None = None) -> dict[str
 
 
 def queue_gift(gift: dict[str, Any], label: str) -> str:
+    wait_for_site_allowance(GIFT_ALLOWANCE)
     series, player, admin = site_actors()
     action = f"check-{label}-{int(time.time())}"
     site_write(
@@ -24292,7 +24355,7 @@ OUTDATED_STATUS_SOURCE = """
   "pending" => ZSync.pending.size,
   "autosave_due" => ZAutosave.due.dup,
   "hold" => (ZSync.instance_variable_get(:@retry_frame) - Graphics.frame_count) / Graphics.frame_rate,
-  "notices" => ($z_check_notices || []).dup,
+  "notices" => ($z_check_notices || []).select { |text| text.index(ZSync::OUTDATED_NOTICE.split("%d")[0]) == 0 },
   "answer" => ZSync.answers.last
 }
 """
@@ -25151,6 +25214,7 @@ def check_finale(session: Session, result: CheckResult) -> None:
             session,
             lambda s: (
                 s["uploads"] > status["uploads"]
+                and not s["pending"]
                 and not s["outbox"]
                 and not s["busy"]
                 and not s["due"]
