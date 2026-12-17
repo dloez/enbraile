@@ -15320,6 +15320,62 @@ def check_nuzlocke_total_wipe(result: CheckResult, read: dict[str, Any], logged:
     )
 
 
+LONE_FIGHTER_CASES = (
+    ("one living", "L", "wild", True, False),
+    ("one living, one dead", "LD", "wild", True, False),
+    ("one dead, one living", "DL", "wild", True, False),
+    ("one living, one egg", "LE", "wild", True, False),
+    ("two living", "LL", "wild", True, True),
+    ("two living, one dead between", "LDL", "wild", True, True),
+    ("one living, already single", "LD", "wild", False, False),
+    ("one living beside a partner", "LD", "partner", True, True),
+    ("none living", "DD", "wild", True, True),
+)
+
+LONE_FIGHTER_SOURCE = """
+make = lambda do |state|
+  pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
+  pokemon.eggsteps = 100 if state == "E"
+  pokemon.instance_variable_set(:@hp, 0) if state == "D"
+  pokemon
+end
+PokeBattle_Battle.send(:alias_method, :z_check_lone_fighter, :z_nuzlocke_start_battle)
+PokeBattle_Battle.send(:define_method, :z_nuzlocke_start_battle) { |canlose| [@doublebattle, canlose] }
+begin
+  {cases}.map do |states, kind, double|
+    party = states.split("").map { |state| make.call(state) }
+    foe = make.call("L")
+    player = $Trainer
+    if kind == "partner"
+      player = [$Trainer, PokeBattle_Trainer.new("A", 1)]
+      party[6] = make.call("L")
+    end
+    made = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, party, [foe], player, nil)
+    made.fullparty1 = kind == "partner"
+    made.doublebattle = double
+    made.z_captures_start_battle(true)
+  end
+ensure
+  PokeBattle_Battle.send(:alias_method, :z_nuzlocke_start_battle, :z_check_lone_fighter)
+  PokeBattle_Battle.send(:remove_method, :z_check_lone_fighter)
+end
+"""
+
+
+def check_nuzlocke_lone_fighter(session: Session, result: CheckResult) -> None:
+    cases = ", ".join(
+        f'["{states}", "{kind}", {str(double).lower()}]'
+        for _, states, kind, double, _ in LONE_FIGHTER_CASES
+    )
+    read = eval_json(session, LONE_FIGHTER_SOURCE.replace("{cases}", f"[{cases}]"))
+    for (name, _, _, double, expected), got in zip(LONE_FIGHTER_CASES, read, strict=True):
+        result.expect(
+            got == [expected, True],
+            f"a {'double' if double else 'single'} battle with {name} starts "
+            f"{'double' if got[0] else 'single'}",
+        )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -15335,6 +15391,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_given_back(result, read)
     check_nuzlocke_wipe(result, read)
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
+    check_nuzlocke_lone_fighter(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,

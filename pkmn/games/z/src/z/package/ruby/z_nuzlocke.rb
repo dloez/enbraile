@@ -96,6 +96,12 @@ module ZNuzlocke
     revive?(item) && dead?(pokemon)
   end
 
+  def self.lone_fighter?(battle)
+    return false unless on? && battle.doublebattle && battle.opponent.nil? && !battle.player.is_a?(Array)
+    first = battle.pbFindNextUnfainted(battle.party1, 0)
+    first >= 0 && battle.pbFindNextUnfainted(battle.party1, first + 1) < 0
+  end
+
   def self.revivable_in_party?
     $Trainer.party.any? { |member| !member.isEgg? && member.hp <= 0 && !dead?(member) }
   end
@@ -264,6 +270,16 @@ module ZNuzlocke
       def calcStats
         z_nuzlocke_calc_stats
         @hp = 0 if ZNuzlocke.dead?(self)
+      end
+    end
+    PokeBattle_Battle.class_eval do
+      alias_method :z_nuzlocke_start_battle, :pbStartBattle
+      def pbStartBattle(canlose = false)
+        if ZNuzlocke.lone_fighter?(self)
+          self.doublebattle = false
+          ZPackage.log("wild double fight made single: one Pokémon able to fight in the party")
+        end
+        z_nuzlocke_start_battle(canlose)
       end
     end
     class << ItemHandlers
