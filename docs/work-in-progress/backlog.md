@@ -16,6 +16,10 @@ The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### pkmn/games/z: should a faint count in a story fight that cannot be won?
+
+Series 2's rules count every death, and the prison is the one place where none counts. Alca's first fight, in Petrocueva (`ALCA1`, map 127), is a double battle against six Lv 100 Pokémon that Pokémon Z cuts off after two rounds, so nobody can win it: played on 2026-12-17 from its own event commands with six Lv 45 Pokémon set by eval, four died for good and the counter rose by four. Pokémon Z turned its own nuzlocke off for this fight and healed the party after it, as it does for the rival's first fights (`CRISANTO1` on map 3, `MELIA1` on map 14) and the revolutionaries of map 192. `CRISANTO1` can be won, but is fought with the starter alone, so a loss there would leave the run with no living Pokémon at its start (read in the events, not played). Recommended: no faint counts in `ALCA1` nor in `CRISANTO1`, which the package would treat as it does the prison, and the other fights keep counting, since they can be won with a team. The alternative keeps every death counting and warns of `ALCA1` in the Player Rules. Found by the bug hunt, 2026-12-17.
+
 ## Tasks
 
 ### pkmn/site: keep the header's search and flag from covering its links
