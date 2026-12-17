@@ -2,6 +2,7 @@ module ZUpdate
   PATH = "/api/series/%d/sync/release"
   RELEASE_FILE = "z_release.json"
   MKXP_FILE = "mkxp.json"
+  VERSION_FILE = "z_package_version.rb"
   MANIFEST_FILE = "z_update_manifest.json"
   HEADERS_FILE = "z_update_headers.txt"
   BODY_FILE = "z_update_body.bin"
@@ -252,7 +253,7 @@ module ZUpdate
   end
 
   def self.write_order(files)
-    last = [MKXP_FILE, RELEASE_FILE]
+    last = [MKXP_FILE, VERSION_FILE, RELEASE_FILE]
     order = files.reject { |name, _data| last.include?(name) }
     last.each do |name|
       found = files.find { |held, _data| held == name }
@@ -269,6 +270,46 @@ module ZUpdate
     end
   end
 
+  def self.staged(name)
+    "#{name}.tmp"
+  end
+
+  def self.stage(files)
+    files.each do |name, data|
+      make_folders(name)
+      File.open(staged(name), "wb") { |io| io.write(data) }
+      raise IOError, "#{staged(name)} was not kept whole" unless read(staged(name)) == data
+    end
+  end
+
+  def self.put_in_place(files)
+    replaced = []
+    stage(files)
+    files.each do |name, _data|
+      old = File.exist?(name) ? read(name) : nil
+      ZSync.replace(staged(name), name)
+      replaced.push([name, old])
+    end
+    @written = replaced.map { |name, _old| name }
+  rescue Exception
+    put_back(replaced)
+    files.each { |name, _data| undo(staged(name)) { File.delete(staged(name)) if File.exist?(staged(name)) } }
+    raise
+  end
+
+  def self.undo(name)
+    yield
+  rescue Exception => error
+    ZPackage.log_exception("update undo #{name}", error)
+  end
+
+  def self.put_back(replaced)
+    replaced.reverse.each do |name, old|
+      undo(name) { old ? ZSync.write(name, old) : File.delete(name) }
+    end
+    ZPackage.log("update stopped, #{replaced.size} files put back") unless replaced.empty?
+  end
+
   def self.body_fetched
     started = tick
     body = read(@answer)
@@ -276,11 +317,7 @@ module ZUpdate
     problem = body_problem(manifest, body)
     return stop("refused", "body: #{problem}") if problem
     @written = []
-    write_order(split(manifest, body)).each do |name, data|
-      make_folders(name)
-      ZSync.write(name, data)
-      @written.push(name)
-    end
+    put_in_place(write_order(split(manifest, body)))
     version = manifest["packageVersion"]
     took = (tick - started) & 0xFFFFFFFF
     if title?

@@ -2029,6 +2029,8 @@ SITE_SETTINGS_SAVE = "settings check"
 UPDATE_PATH = f"/api/series/{SYNC_SERIES}/sync/release"
 UPDATE_RELEASE_FILE = "z_release.json"
 UPDATE_MKXP_FILE = "mkxp.json"
+UPDATE_VERSION_FILE = "z_package_version.rb"
+UPDATE_LAST_FILES = (UPDATE_MKXP_FILE, UPDATE_VERSION_FILE, UPDATE_RELEASE_FILE)
 UPDATE_WAIT_SECONDS = 180.0
 UPDATE_S3 = os.environ.get("Z_SYNC_S3", "http://localhost:9000")
 UPDATE_S3_BUCKET = os.environ.get("Z_SYNC_S3_BUCKET", "pkmn-site")
@@ -24355,6 +24357,22 @@ ZUpdate.start
 true
 """
 
+UPDATE_HOLD_SOURCE = """
+$z_check_held_file = Win32API.new("kernel32", "CreateFileA", "PLLLLLL", "L").call(%s, 0x80000000, 3, 0, 3, 0, 0)
+$z_check_held_file != 0xFFFFFFFF && $z_check_held_file != -1
+"""
+
+UPDATE_LET_GO_SOURCE = """
+Win32API.new("kernel32", "CloseHandle", "L", "L").call($z_check_held_file) if $z_check_held_file
+$z_check_held_file = nil
+true
+"""
+
+UPDATE_ORDER_SOURCE = """
+names = %s
+ZUpdate.write_order(names.map { |name| [name, ""] }).map { |name, _data| name }
+"""
+
 UPDATE_STATUS_SOURCE = """
 { "outcome" => ZUpdate.outcome, "reason" => ZUpdate.reason, "busy" => !ZUpdate.step.nil?,
   "written" => ZUpdate.written, "client" => ZUpdate.client.to_s, "rounds" => ZUpdate.rounds,
@@ -24517,11 +24535,8 @@ def check_update_written(
     label: str,
 ) -> None:
     written = status["written"]
-    order_ok = (
-        len(written) == len(manifest["files"])
-        and written[-1] == UPDATE_RELEASE_FILE
-        and (UPDATE_MKXP_FILE not in written or written[-2] == UPDATE_MKXP_FILE)
-    )
+    last = [name for name in UPDATE_LAST_FILES if name in written]
+    order_ok = len(written) == len(manifest["files"]) and written[-len(last) :] == last
     wrong = files_matching(target, manifest)
     result.expect(
         status["outcome"] == "written" and order_ok and not wrong,
@@ -24550,6 +24565,39 @@ def check_update_refusals(session: Session, result: CheckResult) -> None:
     )
 
 
+def check_update_order(session: Session, result: CheckResult) -> None:
+    names = sorted([*UPDATE_LAST_FILES, "z_update.rb", "z_zeta.rb", "z_abilities.rb"])
+    order = eval_json(session, UPDATE_ORDER_SOURCE % json.dumps(names))
+    result.expect(
+        sorted(order) == names and order[-len(UPDATE_LAST_FILES) :] == list(UPDATE_LAST_FILES),
+        f"a release's files put in place in the order {order}",
+    )
+
+
+def check_update_held_file(
+    session: Session, result: CheckResult, target: Path, held: dict[str, bytes | None]
+) -> None:
+    locked = eval_json(session, UPDATE_HOLD_SOURCE % json.dumps(UPDATE_MKXP_FILE))
+    try:
+        status, lines = run_update(session, title=True)
+    finally:
+        eval_json(session, UPDATE_LET_GO_SOURCE)
+    untouched = files_held(target, list(held)) == held
+    staged = [path for path in held if (target / f"{path}.tmp").exists()]
+    put_back = [line for line in lines if "files put back" in line]
+    result.expect(
+        locked
+        and status["outcome"] == "failed"
+        and not status["written"]
+        and status["restarts"] == 0
+        and len(put_back) == 1
+        and untouched
+        and not staged,
+        f"{UPDATE_MKXP_FILE} held open by a program: {status['outcome']} ({status['reason']}),"
+        f" {put_back}, every file as it was ({untouched}), left over {staged}, no restart",
+    )
+
+
 def check_package_update(session: Session, result: CheckResult) -> None:
     check_sync_ready(session, result)
     target = game_dir(session.settings)
@@ -24561,6 +24609,7 @@ def check_package_update(session: Session, result: CheckResult) -> None:
     eval_json(session, UPDATE_STAND_IN)
     try:
         check_update_refusals(session, result)
+        check_update_order(session, result)
         served, _ = site_release_manifest()
         running = eval_json(session, "ZPackage::VERSION")
         status, lines = run_update(session, title=True)
@@ -24597,6 +24646,7 @@ def check_package_update(session: Session, result: CheckResult) -> None:
                 f" {status['outcome']} ({status['reason']}), nothing written ({untouched}),"
                 " no restart",
             )
+        check_update_held_file(session, result, target, held)
         status, lines = run_update(session, title=True, winhttp=True)
         check_update_written(result, target, manifest, status, "at the title, by WinHTTP")
         fetched = [line for line in lines if "fetched by" in line]
