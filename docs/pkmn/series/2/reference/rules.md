@@ -117,8 +117,7 @@ It is the end of Pokémon Z: its 8 final battles, through to the credits. The du
   - **Before the first Poké Ball** nothing uses a map, so the first battle of the story costs none.
   - **Any wild battle counts,** one an event starts included, unless its Pokémon is one of the exceptions above, a fixed legendary encounter, or that of an Alpha nest or of one of the story's boss fights.
   - **On a used map the Poké Ball is refused before it is thrown:** neither the ball nor the turn is spent.
-  - **While a character fights alongside the player, no Poké Ball can be thrown (package),** not even at a shiny, and the battle leaves the map unused. Once the character leaves, the first encounter counts as always.
-  - **A battle against two wild Pokémon** gives one catch at most, and uses the map if either of them counted.
+  - **While a character fights alongside the player, no Poké Ball can be thrown (package),** not even at a shiny, and the battle, the only kind against two wild Pokémon, leaves the map unused. Once the character leaves, the first encounter counts as always.
   - **A place is what the sign at the top of the screen names (package):** maps that share a name share one encounter, such as the eight of Ruta 25, though each has its own random Pokémon.
 - **A legendary is a Pokémon like any other (package).** Only base stats matter: a legendary met on a route is that map's catch. A fixed legendary encounter of the story stays a free extra catch where the package replaces it with a random Pokémon, as Añil did.
 - **Every Pokémon must be nicknamed (package):** a blank name or the species' own name is refused, at a catch, a gift, a trade and a hatch, where the game goes straight to the name screen, and when one is renamed. The Pokémon got in the prison needs one too.
