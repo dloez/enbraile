@@ -14845,6 +14845,7 @@ prison_before = $PokemonGlobal.z_prison
 credits_before = $PokemonGlobal.z_credits
 submitted_before = $PokemonGlobal.z_submitted
 v172 = $game_variables[172]
+last_fight_before = $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH]
 dead = make.call(:PIKACHU, 20)
 prisoner = make.call(:BULBASAUR, 20)
 fighter = make.call(:CHARMANDER, 20)
@@ -14961,6 +14962,22 @@ begin
     end
     r["changer"] = rows
   end
+  own = $Trainer.party
+  held = [dead, make.call(:SQUIRTLE, 20)]
+  r["given_back"] = [[false, false], [true, true], [true, false]].map do |last_fight, jailed|
+    $Trainer.party = [dead]
+    $game_variables[172] = held
+    $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] = last_fight
+    $PokemonGlobal.z_prison = jailed
+    Array.new(2) do
+      ZNuzlocke.give_back_party
+      [$Trainer.party.equal?(held), $game_variables[172].equal?(held), $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] == true]
+    end
+  end
+  $PokemonGlobal.z_prison = false
+  $game_variables[172] = v172
+  $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] = last_fight_before
+  $Trainer.party = own
   r["deaths"] = ZNuzlocke.deaths - base
   saved = pbSave
   objects = []
@@ -15068,6 +15085,7 @@ ensure
   $PokemonGlobal.z_credits = credits_before
   $PokemonGlobal.z_submitted = submitted_before
   $game_variables[172] = v172
+  $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] = last_fight_before
 end
 r["party_after"] = $Trainer.party.size
 r["party_same"] = $Trainer.party.equal?(party_before) && $Trainer.party == members_before && $PokemonGlobal.z_credits == credits_before
@@ -15211,6 +15229,20 @@ def check_nuzlocke_prison(result: CheckResult, read: dict[str, Any]) -> None:
     )
 
 
+def check_nuzlocke_given_back(result: CheckResult, read: dict[str, Any]) -> None:
+    before, jailed, lost = read["given_back"]
+    result.expect(
+        before == [[False, True, False]] * 2 and jailed == [[False, True, True]] * 2,
+        "a party held in V172 with the last fight's switch off, or in the prison, stays there: "
+        f"{before}, {jailed}",
+    )
+    result.expect(
+        lost == [[True, False, False]] * 2,
+        "a party held in V172 with the last fight's switch on comes back once, the switch off, "
+        f"and is not taken again: {lost}",
+    )
+
+
 def check_nuzlocke_wipe(result: CheckResult, read: dict[str, Any]) -> None:
     (jailed, _, _, jail_opened, jail_said, _), (_, idle, living, opened, said, party) = read["wipe"]
     result.expect(
@@ -15287,6 +15319,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_items(result, read)
     check_nuzlocke_deaths(result, read)
     check_nuzlocke_prison(result, read)
+    check_nuzlocke_given_back(result, read)
     check_nuzlocke_wipe(result, read)
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")

@@ -3,6 +3,7 @@ module ZNuzlocke
   BAG_REVIVES = ["SACREDASH"]
   PRISON_START_MAP = 221
   PRISON_END_MAP = 254
+  LAST_FIGHT_SWITCH = 822
   STORAGE_ORGANISE = 2
   NOT_USED = 0
   NO_EFFECT = "No tendrá ningún efecto."
@@ -214,6 +215,13 @@ module ZNuzlocke
     map_quiet? && !$game_player.moving?
   end
 
+  def self.give_back_party
+    return unless on? && $Trainer && $game_switches[LAST_FIGHT_SWITCH] && !in_prison? && ZRewards.party_lent? && map_quiet?
+    send(:pbPartyChanger)
+    $game_switches[LAST_FIGHT_SWITCH] = false
+    ZPackage.log("party of #{$Trainer.party.size} given back after the last fight of El Arma Definitiva lost")
+  end
+
   def self.after_wipe
     return unless on? && $Trainer && !in_prison? && map_idle?
     unless wiped?
@@ -331,6 +339,9 @@ module ZNuzlocke
         z_nuzlocke_initialize(scene, ZNuzlocke.on? ? stock.reject { |entry| ZNuzlocke.revive?(entry[0]) } : stock)
       end
     end
-    Events.onMapUpdate += proc { |_sender, _e| ZNuzlocke.after_wipe }
+    Events.onMapUpdate += proc do |_sender, _e|
+      ZNuzlocke.give_back_party
+      ZNuzlocke.after_wipe
+    end
   end
 end
