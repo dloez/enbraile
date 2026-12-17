@@ -45,4 +45,4 @@ Es el final de Pokémon Z: sus 8 combates finales, hasta los créditos. La mazmo
 
 ## El PC de los rivales
 
-- **El PC de cada jugador es público:** ves sus objetos, sus MT y sus Pokémon, con la naturaleza, la habilidad, los movimientos y el objeto que lleva cada uno. Los IV y los EV solo los ve su dueño.
+- **El PC de cada jugador es público:** ves sus Pokémon, con la naturaleza, la habilidad y los movimientos de cada uno, y su mochila, con sus objetos y sus MT. Lo que lleva un Pokémon aparece en la mochila, no en el Pokémon. Los IV y los EV solo los ve su dueño.

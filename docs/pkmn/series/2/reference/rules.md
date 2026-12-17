@@ -55,7 +55,7 @@ It is the end of Pokémon Z: its 8 final battles, through to the credits. The du
 
 ### Rivals' PCs
 
-- **Every player's PC is public:** you see their items, their TMs and their Pokémon, with each one's nature, ability, moves and held item. Only its owner sees its IVs and EVs.
+- **Every player's PC is public:** you see their Pokémon, with each one's nature, ability and moves, and their bag, with their items and TMs. What a Pokémon holds shows in the bag, not on the Pokémon. Only the owner sees the IVs and EVs.
 
 ## The Game
 

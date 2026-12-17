@@ -196,12 +196,12 @@ const SERIES_2: BaseQuestion[] = [
     question: { en: "What do the other players see of your PC?", es: "¿Qué ven los demás jugadores de tu PC?" },
     answers: [
       { text: { en: "Nothing until the cup", es: "Nada hasta la copa" }, right: false },
-      { text: { en: "Your Pokémon with their ability, nature, moves and held item, but not their IVs or EVs", es: "Tus Pokémon con su habilidad, su naturaleza, sus movimientos y el objeto que llevan, pero no sus IV ni sus EV" }, right: true },
+      { text: { en: "Your Pokémon with their ability, nature and moves, and your bag, but not their IVs or EVs", es: "Tus Pokémon con su habilidad, su naturaleza y sus movimientos, y tu mochila, pero no sus IV ni sus EV" }, right: true },
       { text: { en: "Everything, each Pokémon's IVs and EVs included", es: "Todo, incluidos los IV y los EV de cada Pokémon" }, right: false },
     ],
     why: {
-      en: "Every player's PC is public, each Pokémon's ability, nature, moves and held item included. Only its owner and the admins see its IVs and EVs. A league team stays hidden until both players have locked theirs.",
-      es: "El PC de cada jugador es público, con la habilidad, la naturaleza, los movimientos y el objeto de cada Pokémon. Sus IV y sus EV solo los ven su dueño y los admins. Un equipo de liga no se ve hasta que los dos jugadores han bloqueado el suyo.",
+      en: "Every player's PC is public: each Pokémon's ability, nature and moves, and the bag, where what they hold shows. Only its owner and the admins see its IVs and EVs. A league team stays hidden until both players have locked theirs.",
+      es: "El PC de cada jugador es público: la habilidad, la naturaleza y los movimientos de cada Pokémon, y la mochila, donde aparece lo que llevan. Sus IV y sus EV solo los ven su dueño y los admins. Un equipo de liga no se ve hasta que los dos jugadores han bloqueado el suyo.",
     },
     section: RIVALS_PCS,
   },
