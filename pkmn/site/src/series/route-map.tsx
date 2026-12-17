@@ -135,7 +135,7 @@ type Props = {
   followed: Traveller | null;
   me: string | null;
   milestone: string | null;
-  onPick: (milestone: string) => void;
+  onPick?: (milestone: string) => void;
 };
 
 export function RouteMap(props: Props) {
@@ -178,13 +178,17 @@ function Course({ stops, set, travellers, followed, me, milestone, onPick, late,
         const picked = stop.name === milestone;
         const tile = cn("grid size-13 place-items-center rounded-xl border-3 bg-ink lg:size-14", picked ? "border-primary ring-3 ring-primary/50" : "border-cell-hi");
         const border = !picked && walked(index) ? { borderColor: trail } : undefined;
-        const emblem = <Emblem stop={stop} set={set} reached={travellers.some(({ place }) => place.reached.has(index))} />;
+        const emblem = <Emblem stop={stop} set={set} reached={!onPick || travellers.some(({ place }) => place.reached.has(index))} />;
         const round = index === late + 1 && late !== -1 ? 0 : stop.round;
         return (
           <div key={stop.name} className="absolute flex w-21 -translate-x-1/2 -translate-y-6.5 flex-col items-center gap-1 lg:-translate-y-7" style={at(point)}>
-            <button type="button" aria-pressed={picked} aria-label={t.snapshotsAt(stop.name)} title={t.snapshotsAt(stop.name)} onClick={() => onPick(stop.name)} style={border} className={cn(tile, "cursor-pointer outline-none hover:border-primary! focus-visible:ring-3 focus-visible:ring-ring/50")}>
-              {emblem}
-            </button>
+            {onPick ? (
+              <button type="button" aria-pressed={picked} aria-label={t.snapshotsAt(stop.name)} title={t.snapshotsAt(stop.name)} onClick={() => onPick(stop.name)} style={border} className={cn(tile, "cursor-pointer outline-none hover:border-primary! focus-visible:ring-3 focus-visible:ring-ring/50")}>
+                {emblem}
+              </button>
+            ) : (
+              <span className={tile}>{emblem}</span>
+            )}
             <span className="rounded-sm bg-ink px-1.5 pb-0.5 text-center font-heading text-lg leading-[0.9] text-balance text-foreground">{stop.name}</span>
             {round > 0 && <RoundTag round={round} />}
           </div>

@@ -296,6 +296,9 @@
     --cup: var(--yellow);
     --cup-rim: #7a6420;
     --cup-fill: #2a2410;
+    --band-enforced: var(--cyan);
+    --band-yours: var(--player-5);
+    --band-game: var(--green);
     --trophy: #2a2416;
     --trophy-rim: #8a7330;
     --scene-night-sky-1: #0d1430;

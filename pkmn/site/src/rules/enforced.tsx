@@ -1,16 +1,17 @@
-import { Minus, Plus, X } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { X } from "lucide-react";
+import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import { spriteOfName } from "@/analysis/sprite";
-import { iconButtonClass } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import { BADGES, drawn, type ExampleMon, familyOut, FINALE, finaleScore, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
+import { BADGES, type ExampleMon, familyOut, FINALE, finaleScore, MONS, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
+import { bandInk } from "@/rules/band";
 import { t } from "@/rules/text";
-import { oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
+import type { BadgeSet } from "@/series/badge-case";
+import { ladderText, oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
 import type { CardId } from "../../shared/series-rules";
 import { AREAS_BY_STRETCH } from "../../shared/trainer-stretches";
-import { FIRST_BLOCK_FIGHTS, fightTotals, GYMS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
+import { type BstWindow, fightTotals, GYMS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
 
@@ -21,29 +22,23 @@ const odds = (raw: number) => {
 
 export const OnlyCard = createContext<CardId | null>(null);
 
-function Card({ id, children, examples }: { id: CardId; children: ReactNode; examples?: ReactNode }) {
+function Card({ id, children, examples, copy }: { id: CardId; children: ReactNode; examples?: ReactNode; copy?: string }) {
   const only = useContext(OnlyCard);
   if (only !== null && only !== id) return null;
   return (
-    <section id={`rule-${id}`} aria-labelledby={`rule-${id}-title`} className="flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5">
-      <h3 id={`rule-${id}-title`} className="m-0 font-heading text-3xl font-normal text-primary">
+    <section id={`rule-${id}`} data-copy={copy} aria-labelledby={`rule-${id}-title`} className="flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5">
+      <h3 id={`rule-${id}-title`} className={cn("m-0 font-heading text-3xl font-normal", bandInk)}>
         {t.cards[id]}
       </h3>
-      {examples ? (
-        <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-4">{children}</div>
-          <div className="flex min-w-0 flex-col gap-3">{examples}</div>
-        </div>
-      ) : (
-        children
-      )}
+      {children}
+      {examples && <div className="flex flex-wrap gap-3 empty:hidden *:min-w-0 *:flex-1 *:basis-80">{examples}</div>}
     </section>
   );
 }
 
 function Points({ items }: { items: (string | false | null)[] }) {
   return (
-    <ul className="m-0 flex max-w-[75ch] list-disc flex-col gap-1.5 pl-5 text-base leading-relaxed marker:text-muted-foreground sm:text-lg">
+    <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-base leading-relaxed marker:text-muted-foreground sm:text-lg">
       {items.filter((item): item is string => Boolean(item)).map((item) => (
         <li key={item}>{item}</li>
       ))}
@@ -53,8 +48,8 @@ function Points({ items }: { items: (string | false | null)[] }) {
 
 function Example({ children, figure: drawing }: { children: ReactNode; figure?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-ink px-4 py-3.5">
-      <p className="m-0 max-w-[75ch] text-base leading-relaxed text-subtle">
+    <div className={cn("flex flex-col gap-x-8 gap-y-3 rounded-xl bg-ink px-4 py-3.5", drawing && "basis-full! lg:flex-row lg:items-center")}>
+      <p className="m-0 text-base leading-relaxed text-subtle">
         <strong className="mr-1 font-heading text-xl font-normal text-yellow">{t.example}</strong>{" "}
         {children}
       </p>
@@ -63,98 +58,118 @@ function Example({ children, figure: drawing }: { children: ReactNode; figure?: 
   );
 }
 
-function Mon({ mon, note, faded }: { mon: ExampleMon; note?: string; faded?: boolean }) {
+function Mon({ mon }: { mon: ExampleMon }) {
   return (
-    <span className="flex w-20 flex-none flex-col sm:w-24 items-center text-center">
-      <img src={spriteOfName(mon.name)} alt="" loading="lazy" className={cn("size-14 object-contain sm:size-18 [image-rendering:pixelated]", faded && "opacity-55 grayscale")} />
+    <span className="flex w-20 flex-none flex-col items-center text-center sm:w-24">
+      <img src={spriteOfName(mon.name)} alt="" loading="lazy" className="size-14 object-contain sm:size-18 [image-rendering:pixelated]" />
       <span className="text-sm leading-tight font-bold text-white">{mon.name}</span>
       <span className="font-heading text-xl leading-tight text-subtle tabular-nums">{figure(mon.total)}</span>
-      {note && <span className="text-[0.8125rem] leading-tight text-muted-foreground">{note}</span>}
     </span>
   );
 }
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col items-center rounded-xl bg-ink px-3 py-3 text-center">
       <dt className="text-sm font-bold text-muted-foreground">{label}</dt>
       <dd className="m-0 flex flex-col">
-        <span className="font-heading text-3xl leading-tight text-white tabular-nums">{value}</span>
+        <span className="font-heading text-4xl leading-tight text-white tabular-nums">{value}</span>
         {note && <span className="text-[0.8125rem] leading-tight text-muted-foreground">{note}</span>}
       </dd>
     </div>
   );
 }
 
-function RunByBadges({ settings, levelCaps }: { settings: SeriesSettings; levelCaps: (number | null)[] }) {
-  const [badges, setBadges] = useState(3);
+function BadgePicker({ badges, set, onPick }: { badges: number; set: BadgeSet | null; onPick: (badges: number) => void }) {
+  const name = useId();
+  return (
+    <fieldset className="m-0 min-w-0 border-0 p-0">
+      <legend className="sr-only">{t.run.pick}</legend>
+      <div className="grid grid-cols-7 gap-1.5 lg:grid-cols-13">
+        {BADGES.map((count) => (
+          <label
+            key={count}
+            className={cn(
+              "relative grid h-13 cursor-pointer place-items-center rounded-xl border-3 bg-ink has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:h-16",
+              count === badges ? "border-yellow" : "border-cell hover:border-cell-hi",
+            )}
+          >
+            <input type="radio" name={name} checked={count === badges} onChange={() => onPick(count)} aria-label={t.run.badges(count)} className="sr-only" />
+            {count === 0 || !set ? (
+              <span className={cn("font-heading text-3xl leading-none", count <= badges ? "text-white" : "text-faint")}>{count}</span>
+            ) : (
+              <img src={`${set.dir}/${count}.png`} alt="" draggable={false} className={cn("size-8 object-contain drop-shadow-[0_2px_0_var(--ink)] sm:size-10", count > badges && "opacity-25 grayscale")} />
+            )}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function RunByBadges({ settings, levelCaps, set }: { settings: SeriesSettings; levelCaps: (number | null)[]; set: BadgeSet | null }) {
+  const [badges, setBadges] = useState(0);
   const window = windowAt(settings.windows, badges);
-  const pool = drawn(settings, badges);
   const cap = levelCaps[badges] ?? null;
   return (
-    <Card id="run">
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" aria-label={t.run.less} disabled={badges === 0} onClick={() => setBadges(badges - 1)} className={iconButtonClass}>
-          <Minus aria-hidden="true" />
-        </button>
-        <input
-          type="range"
-          aria-label={t.run.pick}
-          min={0}
-          max={BADGES.length - 1}
-          value={badges}
-          onChange={(event) => setBadges(Number(event.target.value))}
-          className="h-11 min-w-0 flex-1 cursor-pointer accent-primary sm:max-w-100"
-        />
-        <button type="button" aria-label={t.run.more} disabled={badges === GYMS} onClick={() => setBadges(badges + 1)} className={iconButtonClass}>
-          <Plus aria-hidden="true" />
-        </button>
-        <output className="font-heading text-3xl whitespace-nowrap text-white tabular-nums">
-          {badges} <span className="text-xl text-muted-foreground">{t.run.pick.toLowerCase()}</span>
-        </output>
-      </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
-        <Fact label={t.run.window} value={`${figure(window.min)}–${figure(Math.min(window.max, settings.catchMax))}`} note={t.run.bst} />
+    <Card id="run" copy="">
+      <p className="m-0 text-base sm:text-lg">{t.run.how}</p>
+      <BadgePicker badges={badges} set={set} onPick={setBadges} />
+      <output className="font-heading text-3xl leading-none text-yellow tabular-nums">{t.run.badges(badges)}</output>
+      <dl className="m-0 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Fact label={t.run.cap} value={cap !== null ? figure(cap) : badges < GYMS ? "—" : t.run.noCap} />
-        <Fact label={t.run.shiny} value={`1/${odds(shinyRaw(settings, "wild", badges))}`} note={t.run.shinyNote} />
+        <Fact label={t.run.window} value={spanOf(window, settings.catchMax)} note={t.run.bst} />
         <Fact label={t.run.egg} value={t.run.upTo(figure(Math.min(window.max, settings.catchMax)))} note={t.run.bst} />
+        <Fact label={t.run.shiny} value={`1/${odds(shinyRaw(settings, "wild", badges))}`} note={t.run.shinyNote} />
       </dl>
-      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-        {(["can", "cannot"] as const).map((side) => (
-          <div key={side} className="flex min-w-0 flex-col gap-2">
-            <h4 className={cn("m-0 font-heading text-xl font-normal", side === "can" ? "text-green" : "text-destructive")}>{t.run[side]}</h4>
-            <div className="grid grid-cols-3 justify-items-center gap-x-1 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-2">
-              {(side === "can" ? pool.in : pool.out).map((mon) => (
-                <Mon key={mon.name} mon={mon} faded={side === "cannot"} note={side === "cannot" ? t.run.reason[outReason(settings, badges, mon)] : undefined} />
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="flex flex-col gap-2">
+        <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.run.wild}</h4>
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1.5 p-0">
+          {MONS.map((mon) => {
+            const out = outReason(settings, badges, mon);
+            return (
+              <li key={mon.name} className={cn("flex min-w-0 flex-col items-center rounded-xl border-3 px-0.5 pt-1 pb-2 text-center", out ? "border-cell bg-box" : "border-green bg-ink")}>
+                <img src={spriteOfName(mon.name)} alt="" loading="lazy" className={cn("size-14 object-contain [image-rendering:pixelated]", out && "opacity-40 grayscale")} />
+                <span className={cn("text-[0.8125rem] leading-tight font-bold", out ? "text-muted-foreground" : "text-white")}>{mon.name}</span>
+                <span className={cn("font-heading text-xl leading-tight tabular-nums", out ? "text-muted-foreground" : "text-white")}>{figure(mon.total)}</span>
+                <span className={cn("text-[0.75rem] leading-tight font-bold", out ? "text-destructive" : "text-green")}>{out ? t.run.reason[out] : t.run.can}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </Card>
   );
 }
 
+function Tiles({ tiles, className }: { tiles: { key: string | number; label: ReactNode; value: ReactNode; note?: ReactNode }[]; className: string }) {
+  return (
+    <ol className={cn("m-0 grid list-none gap-2 p-0", className)}>
+      {tiles.map(({ key, label, value, note }) => (
+        <li key={key} className="flex min-w-0 flex-col items-center justify-between gap-1 rounded-lg bg-cell px-2 py-2 text-center">
+          <span className="text-sm leading-tight text-subtle">{label}</span>
+          <span className="font-heading text-[1.75rem] leading-none text-white tabular-nums">{value}</span>
+          {note && <span className="text-[0.8125rem] leading-tight text-muted-foreground tabular-nums">{note}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function spanOf({ min, max }: BstWindow, top: number): string {
+  const most = figure(Math.min(max, top));
+  return min === 0 ? t.run.upTo(most) : `${figure(min)}–${most}`;
+}
+
 function Windows({ settings }: { settings: SeriesSettings }) {
   return (
-    <table className="w-full max-w-120 border-collapse text-base tabular-nums">
-      <thead>
-        <tr className="text-sm text-muted-foreground">
-          <th className="pb-1 text-left font-bold">{t.random.badges}</th>
-          <th className="pb-1 text-right font-bold">{t.random.range}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {settings.windows.map((w) => (
-          <tr key={w.badges} className="border-t-2 border-cell">
-            <th className="py-1.5 text-left font-normal">{t.random.from(w.badges)}</th>
-            <td className="py-1.5 text-right font-bold text-white">
-              {figure(w.min)}–{figure(Math.min(w.max, settings.catchMax))}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="flex flex-col gap-2">
+      <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.random.range}</h4>
+      <Tiles
+        className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-7"
+        tiles={settings.windows.map((w) => ({ key: w.badges, label: t.random.from(w.badges), value: spanOf(w, settings.catchMax) }))}
+      />
+    </div>
   );
 }
 
@@ -198,62 +213,30 @@ function Finale({ settings }: { settings: SeriesSettings }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.points.finale}</h4>
-      <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-        <table className="w-full self-start border-collapse">
-          <thead>
-            <tr className="text-sm text-muted-foreground">
-              <th scope="col" className="pb-1 text-left font-bold">{t.points.fight}</th>
-              <th scope="col" className="pb-1 pl-4 text-right font-bold">{t.points.fightGives}</th>
-              <th scope="col" className="pb-1 pl-4 text-right font-bold">{t.points.fightTotal}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {settings.leagueFights.map((value, index) => (
-              <tr key={index} className="border-t-2 border-cell">
-                <th scope="row" className="py-1.5 text-left font-normal">
-                  {index + 1}. {settingText.fights[index]}
-                </th>
-                <td className={cn("py-1.5 pl-4 text-right font-heading text-2xl leading-none tabular-nums", value > 0 ? "text-green" : "text-muted-foreground")}>{value > 0 ? `+${figure(value)}` : "0"}</td>
-                <td className="py-1.5 pl-4 text-right font-heading text-2xl leading-none text-white tabular-nums">{figure(totals[index]!)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
-      </div>
+      <Points items={[t.points.finaleRule, t.points.finaleRetry]} />
+      <Tiles
+        className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8"
+        tiles={settings.leagueFights.map((value, index) => ({
+          key: index,
+          label: `${index + 1}. ${settingText.fights[index]}`,
+          value: <span className={value > 0 ? "text-green" : "text-muted-foreground"}>{value > 0 ? `+${figure(value)}` : "0"}</span>,
+          note: `${t.points.fightTotal} ${figure(totals[index]!)}`,
+        }))}
+      />
     </div>
   );
 }
 
 function FightRewards({ fights, nameOf }: { fights: RewardPart[][]; nameOf: (item: string) => string }) {
-  const blocks = [
-    { title: t.rewards.leagueFirst, from: 0, fights: fights.slice(0, FIRST_BLOCK_FIGHTS) },
-    { title: t.rewards.leagueLast, from: FIRST_BLOCK_FIGHTS, fights: fights.slice(FIRST_BLOCK_FIGHTS) },
-  ];
-  const [first, last] = blocks.map((block) => block.fights.some((parts) => parts.length > 0));
-  if (!first && !last) return null;
-  const draws = (parts: RewardPart[], draw: string) => parts.some((part) => "draw" in part && part.draw === draw);
+  if (fights.every((parts) => parts.length === 0)) return null;
+  const draws = (draw: string) => fights.flat().some((part) => "draw" in part && part.draw === draw);
+  const texts = fights.map((parts) => (parts.length ? rewardText(parts, nameOf) : t.rewards.leagueNothing));
+  const same = texts.every((text) => text === texts[0]);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.rewards.league}</h4>
-      <Points items={[t.rewards.leagueRule, t.rewards.leagueRoom, draws(fights.flat(), "megaStone") && t.rewards.leagueSkip, draws(fights.flat(), "egg") && t.rewards.leagueHatch]} />
-      <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-        {blocks.map((block) => (
-          <div key={block.from} className="flex min-w-0 flex-col gap-1">
-            <h5 className="m-0 text-base font-bold text-white">{block.title}</h5>
-            <dl className="m-0">
-              {block.fights.map((parts, index) => (
-                <div key={index} className="flex items-baseline justify-between gap-4 border-t-2 border-cell py-1.5">
-                  <dt>
-                    {block.from + index + 1}. {settingText.fights[block.from + index]}
-                  </dt>
-                  <dd className={cn("m-0 text-right font-bold", parts.length ? "text-white" : "text-muted-foreground")}>{parts.length ? rewardText(parts, nameOf) : t.rewards.leagueNothing}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
+      <Points items={[same ? t.rewards.leagueSame(texts[0]!) : t.rewards.leagueRule, fights[3]!.length > 0 && t.rewards.leagueFourth, t.rewards.leagueRoom, draws("megaStone") && t.rewards.leagueSkip, draws("egg") && t.rewards.leagueHatch]} />
+      {!same && <Tiles className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8" tiles={texts.map((text, index) => ({ key: index, label: `${index + 1}. ${settingText.fights[index]}`, value: <span className="font-sans text-sm leading-tight font-bold">{text}</span> }))} />}
     </div>
   );
 }
@@ -315,7 +298,7 @@ function Areas() {
   );
 }
 
-export function Enforced({ settings, rewardItems, levelCaps }: { settings: SeriesSettings; rewardItems: Record<string, GameItem>; levelCaps: (number | null)[] }) {
+export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { settings: SeriesSettings; rewardItems: Record<string, GameItem>; levelCaps: (number | null)[]; badges?: BadgeSet | null }) {
   const max = figure(settings.catchMax);
   const family = familyOut(settings);
   const strong = strongExample(settings);
@@ -331,9 +314,9 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
 
   return (
     <div className="flex flex-col gap-4">
-      <RunByBadges settings={settings} levelCaps={levelCaps} />
+      <RunByBadges settings={settings} levelCaps={levelCaps} set={badges} />
       <Card id="nuzlocke">
-        <Points items={[t.nuzlocke.start, t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.admin, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max), t.nuzlocke.party, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.unwinnable, t.nuzlocke.prison]} />
+        <Points items={[t.nuzlocke.start, t.nuzlocke.dead, t.nuzlocke.body, t.nuzlocke.party, t.nuzlocke.dayCare, t.nuzlocke.wipe, t.nuzlocke.nickname, t.nuzlocke.set, t.nuzlocke.unwinnable, t.nuzlocke.prison, t.nuzlocke.prisonCatch, t.nuzlocke.admin, t.nuzlocke.uncounted, t.nuzlocke.gifts, t.nuzlocke.giftsFree(max)]} />
       </Card>
       <Card
         id="captures"
@@ -345,7 +328,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.dupe, t.captures.names, t.captures.pair, t.captures.refused]} />
+        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.always, t.captures.dupe, t.captures.names, t.captures.pair, t.captures.refused]} />
       </Card>
       <Card
         id="random"
@@ -355,7 +338,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.random.all, t.random.current, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.trade(max), t.random.never, t.random.changed]} />
+        <Points items={[t.random.all, t.random.current, t.random.trainerMegas, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters, t.random.trade(max), t.random.tradeOthers, t.random.prison, t.random.prisonKeep, t.random.never, t.random.changed]} />
         <Windows settings={settings} />
       </Card>
       <Card
@@ -367,7 +350,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.moves.gen, t.moves.texts, t.moves.newItems, t.moves.lists, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
+        <Points items={[t.moves.gen, t.moves.texts, t.moves.newItems, t.moves.lists, t.moves.dex, t.moves.own, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
       </Card>
       <Card id="nests" examples={<Example>{t.nests.example}</Example>}>
         <Points items={[t.nests.fight, t.nests.same, t.nests.free, t.nests.items, t.nests.bosses]} />
@@ -390,7 +373,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           <>
             <Example
               figure={
-                <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+                <div data-copy="" className="flex flex-none flex-wrap items-start gap-x-6 gap-y-3">
                   <StrongSide title={t.strong.team} mons={[...strong.held, strong.from]} />
                   <StrongSide title={t.strong.toPc} mons={[strong.to]} />
                 </div>
@@ -410,7 +393,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
         )
         }
       >
-        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.banned(max), t.strong.current, t.strong.arrives, t.strong.pc, t.strong.counts, t.strong.daycare, t.strong.prison, t.strong.both]} />
+        <Points items={[t.strong.rule(settings.strongPerTeam, figure(settings.strongFrom), max), t.strong.banned(max), t.strong.bannedSent, t.strong.both, t.strong.current, t.strong.counts, t.strong.arrives, t.strong.pc, t.strong.daycare, t.strong.prison]} />
       </Card>
       <Card
         id="levels"
@@ -420,54 +403,40 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.levels.rule, t.levels.lost, t.levels.freeCandies, t.levels.candies, t.levels.evolves, settings.levelCapRule === "official" ? t.levels.official : settings.levelCapRule === "leader" && t.levels.leader, t.levels.after(GYMS), t.levels.menu(GYMS), t.levels.trainers, settings.learnableMoves === "cap" ? t.levels.moves : t.levels.anyMoves]} />
-        <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-6">
-          {BADGES.slice(0, GYMS).map((badges) => (
-            <li key={badges} className="flex flex-col items-center rounded-lg bg-cell px-2 py-1.5">
-              <span className="text-sm text-subtle">{t.levels.gym(badges + 1)}</span>
-              <span className="font-heading text-3xl leading-none text-white tabular-nums">{levelCaps[badges] ?? "—"}</span>
-            </li>
-          ))}
-        </ol>
+        <Points items={[t.levels.rule, t.levels.lost, settings.levelCapRule === "official" ? t.levels.official : settings.levelCapRule === "leader" && t.levels.leader, t.levels.menu(GYMS), t.levels.trainers, t.levels.freeCandies, t.levels.candies, t.levels.evolves, t.levels.noEffect]} />
+        <Tiles className="grid-cols-3 sm:grid-cols-6 lg:grid-cols-12" tiles={BADGES.slice(0, GYMS).map((badges) => ({ key: badges, label: t.levels.gym(badges + 1), value: levelCaps[badges] ?? "—" }))} />
       </Card>
       <Card
         id="shinies"
-        examples={
-          wildRises && (
-            <>
-            <Ladder title={t.shinies.ladder} base={settings.wildShinyBase} rise={settings.wildShinyRise} best={settings.wildShinyMax} />
-            <Example>{t.shinies.example(wildSteps, odds(shinyRaw(settings, "wild", wildSteps)), odds(settings.wildShinyBase))}</Example>
-            </>
-          )
-        }
+        examples={wildRises && <Example>{t.shinies.example(wildSteps, odds(shinyRaw(settings, "wild", wildSteps)), odds(settings.wildShinyBase))}</Example>}
       >
         <Points
           items={[t.shinies.base(odds(settings.wildShinyBase)), wildRises && t.shinies.rise(odds(settings.wildShinyMax)), t.shinies.cap(settings.shinyCap), t.shinies.met, t.shinies.keep, t.shinies.trainers]}
         />
+        {wildRises && <Ladder title={t.shinies.ladder} base={settings.wildShinyBase} rise={settings.wildShinyRise} best={settings.wildShinyMax} />}
       </Card>
       <Card
         id="eggs"
         examples={
           <>
-            {eggRises && <Ladder title={t.eggs.ladder} base={settings.eggShinyBase} rise={settings.eggShinyRise} best={settings.eggShinyMax} />}
             {hasDraw("egg") && <Example>{t.eggs.example(4, figure(Math.min(windowAt(settings.windows, 4).max, settings.catchMax)))}</Example>}
           </>
         }
       >
-        <Points items={[t.eggs.range, t.eggs.fallen, t.eggs.free, t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain]} />
+        <Points items={[t.eggs.range, t.eggs.species, t.eggs.fallen, t.eggs.arma, t.eggs.decided, t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain, t.eggs.waits]} />
+        {eggRises && <Ladder title={t.eggs.ladder} base={settings.eggShinyBase} rise={settings.eggShinyRise} best={settings.eggShinyMax} />}
       </Card>
       <Card
         id="rewards"
         examples={
           <>
             {hasDraw("megaStone") && <Example>{t.rewards.example}</Example>}
-            {settings.leagueRewards.slice(0, 2).every((parts) => parts.length > 0) && <Example>{t.rewards.leagueExample}</Example>}
           </>
         }
       >
-        <Points items={rewards.length === 0 ? [t.rewards.none] : [t.rewards.rule, t.rewards.reopen, t.rewards.room, hasDraw("megaStone") && t.rewards.mega, hasDraw("megaStone") && t.rewards.missing, hasDraw("mint") && t.rewards.mint, hasDraw("tm") && t.rewards.tm]} />
+        <Points items={rewards.length === 0 ? [t.rewards.none] : [t.rewards.rule, t.rewards.reopen, t.rewards.room, hasDraw("megaStone") && t.rewards.mega, t.rewards.missing, hasDraw("mint") && t.rewards.mint, hasDraw("tm") && t.rewards.tm]} />
         {rewards.length > 0 && (
-          <dl className="m-0 max-w-160">
+          <dl className="m-0">
             {rewards.map(({ text, reward }, index) => (
               <div key={index} className="flex items-baseline justify-between gap-4 border-t-2 border-cell py-1.5">
                 <dt className="font-bold text-white">{text}</dt>
@@ -508,33 +477,20 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
       >
         <Banned title={t.shops.marts} options={settings.martBans} />
         <Banned title={t.shops.crafting} options={settings.craftingBans} />
-        <Points items={[
-            t.shops.found,
-            settings.martBans.includes("mints") && t.shops.herbalist,
-            t.shops.never,
-            t.shops.can,
-            t.shops.noRevive,
-            t.shops.revives,
-            settings.craftingBans.includes("shinyPotion") && t.shops.swappedPotion,
-            settings.craftingBans.includes("ivEvItems") && t.shops.swappedIvEv,
-            t.shops.masterBall,
-            t.shops.tower,
-            settings.craftingBans.includes("shinyPotion") && t.shops.tile,
-            settings.oneCompetitiveEach && t.shops.one,
-          ]} />
+        <Points items={[settings.martBans.includes("mints") && t.shops.herbalist, settings.martBans.includes("vitamins") && t.shops.martsToo, settings.oneCompetitiveEach && t.shops.one, t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, t.shops.swapped([t.shops.swapItems.revive, ...(["shinyPotion", "ivEvItems"] as const).filter((ban) => settings.craftingBans.includes(ban)).map((ban) => t.shops.swapItems[ban])]), t.shops.tower, settings.craftingBans.includes("shinyPotion") && t.shops.tile]} />
       </Card>
-      <Card id="saving" examples={<Example>{t.saving.example}</Example>}>
-        <Points items={[t.saving.save, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
+      <Card id="saving">
+        <Points items={[t.saving.save, t.saving.sent, t.saving.closed, t.saving.offline, t.saving.settings, t.saving.update, t.saving.outdated, t.saving.own, t.saving.fresh]} />
       </Card>
       <Card id="rounds" examples={<Example>{t.rounds.example}</Example>}>
-        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once]} />
+        <Points items={[t.rounds.gym, t.rounds.reward, t.rounds.once, settings.learnableMoves === "cap" ? t.rounds.moves : t.rounds.anyMoves, t.rounds.spent, t.rounds.changes, t.rounds.calc]} />
       </Card>
       <Card id="credits" examples={<Example>{t.credits.example}</Example>}>
-        <Points items={[settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet, t.credits.submit, t.credits.early, t.credits.revive, t.credits.eggs, t.credits.again, t.credits.failed]} />
+        <Points items={[t.credits.submit, t.credits.again, t.credits.early, t.credits.revive, t.credits.between, t.credits.eggs, t.credits.failed, settings.noCapturesAfterCredits && t.credits.noCaptures, t.credits.quiet]} />
       </Card>
       <Card
         id="cup"
-        examples={<Example>{settings.cupBrought < settings.cupTeam ? t.cup.example(settings.cupTeam, settings.cupBrought) : t.cup.allExample(settings.cupTeam)}</Example>}
+        examples={settings.cupBrought < settings.cupTeam && <Example>{t.cup.example(settings.cupTeam, settings.cupBrought)}</Example>}
       >
         <Points items={[t.cup.team(settings.cupTeam), settings.cupBrought < settings.cupTeam ? t.cup.brought(settings.cupBrought) : t.cup.all, t.cup.noBans]} />
       </Card>
@@ -549,7 +505,7 @@ export function Enforced({ settings, rewardItems, levelCaps }: { settings: Serie
           </>
         }
       >
-        <Points items={[t.points.winner, t.points.total, t.points.rule, t.points.expires, t.points.expiresLast, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
+        <Points items={[t.points.winner, t.points.total, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}
@@ -602,7 +558,7 @@ function StrongSide({ title, mons }: { title: string; mons: ExampleMon[] }) {
 
 function Ladder({ title, base, rise, best }: { title: string; base: number; rise: number; best: number }) {
   return (
-    <div className="flex max-w-160 flex-col gap-2">
+    <div data-copy={`${title}: ${ladderText(base, rise, best)}`} className="flex flex-col gap-2">
       <h4 className="m-0 text-sm font-bold text-muted-foreground">{title}</h4>
       <ShinyLadder base={base} rise={rise} best={best} on />
     </div>

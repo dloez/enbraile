@@ -6,8 +6,6 @@ const card = (id: CardId) => ({ en: cardAnchor(id), es: cardAnchor(id) });
 const FAIR_PLAY = { en: "fair-play", es: "juego-limpio" };
 const DURING_THE_RUN = { en: "during-the-run", es: "durante-la-partida" };
 const THE_LEAGUE = { en: "the-league", es: "la-liga" };
-const EL_ARMA_DEFINITIVA = { en: "el-arma-definitiva", es: "el-arma-definitiva" };
-const THE_CUP = { en: "the-cup", es: "la-copa" };
 const RIVALS_PCS = { en: "rivals-pcs", es: "el-pc-de-los-rivales" };
 
 export type BaseQuestion = ExamQuestionInput & { key: string };
@@ -177,7 +175,7 @@ const SERIES_2: BaseQuestion[] = [
       en: "The round is played with the PC you had on beating the gym, before choosing its reward, and it can't be changed afterwards. What you hatch, catch or evolve later counts from the next gym on.",
       es: "La jornada se juega con el PC que tenías al ganar el gimnasio, antes de elegir su recompensa, y ya no se puede cambiar. Lo que abras, captures o evoluciones después cuenta a partir del siguiente gimnasio.",
     },
-    section: THE_LEAGUE,
+    section: card("rounds"),
   },
   {
     key: "matchup",
@@ -222,7 +220,7 @@ const SERIES_2: BaseQuestion[] = [
       en: "They aren't played in the series, before or after the credits: the game doesn't let you in.",
       es: "En la serie no se juegan, ni antes ni después de los créditos: el juego no te deja entrar.",
     },
-    section: EL_ARMA_DEFINITIVA,
+    section: card("shops"),
   },
   {
     key: "final-deaths",
@@ -236,7 +234,7 @@ const SERIES_2: BaseQuestion[] = [
       en: "Those that die in the 8 battles come back for the cup. One that dies outside them, training between tries, stays dead for the cup too.",
       es: "Los que mueren en los 8 combates vuelven para la copa. El que muere fuera de ellos, entrenando entre intentos, sigue muerto también para la copa.",
     },
-    section: EL_ARMA_DEFINITIVA,
+    section: card("credits"),
   },
   {
     key: "cup-pc",
@@ -250,7 +248,7 @@ const SERIES_2: BaseQuestion[] = [
       en: "Submitting it is saying you are ready, and the cup doesn't start until all of us have. What happens after you submit doesn't count unless you submit again.",
       es: "Enviarlo es decir que estás listo, y la copa no empieza hasta que todos hayamos enviado el nuestro. Lo que pase después de enviarlo no cuenta si no lo vuelves a enviar.",
     },
-    section: THE_CUP,
+    section: card("credits"),
   },
   {
     key: "winner",

@@ -121,7 +121,7 @@ export function SeriesRulesFrame() {
   return (
     <>
       <main className={cn(readPage, "flex-none gap-5 pt-5 pb-10 sm:pt-6")}>
-        <Placeholder className="h-11 w-full max-w-160 rounded-xl" />
+        <Placeholder className="h-18 w-full rounded-2xl" />
         <Placeholder className="h-120 rounded-2xl" />
         <Placeholder className="h-120 rounded-2xl" />
       </main>

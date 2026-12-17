@@ -1,5 +1,7 @@
 # Series 2 Rules
 
+**Any rule can change during the series if it needs to, whether the game enforces it or not:** the group decides it, and one the game checks reaches each game by itself. A doubt about a rule is decided by Claude, as an impartial referee, from what the rules say. The site says both above the rules.
+
 The complete rulebook of series 2, the group's Randomlocke of Pokémon Z, in two parts. [Player Rules](#player-rules) are the ones only the players can keep, with how the league, El Arma Definitiva and the cup are played: the site shows that part as written, in Spanish from [rules.es.md](rules.es.md). Every section after it is how the game and the site work, with the points, which the site states from the series' settings with examples. All of it was settled by the group's meeting of 2026-12-10 and the owner's answers the same day, which the group accepted. Why the series is shaped this way, and each decision with its date, are in [Competition Format](../explanation/competition-format.md); its terms are in the [Dictionary](dictionary.md).
 
 **Mostly not yet seen in game.** Series 2's package is being built; so far only its new game and its data are verified in the running game: Normal difficulty, Set style, Pokémon Z's own Nuzlocke off and its randomizer on, with no menu, and every official Gen 1–7 species, form and move Pokémon Z holds playing with its official Gen 7 values, and its random abilities, moves and TMs drawn only from official Gen 1–7 ones, the abilities that work only on their own species and Wonder Guard left out of the random abilities and Shedinja keeping Wonder Guard, with no item ball giving a Poción Brillante, a vitamin or another IV or EV item, and the Alpha nests fought against a drawn Pokémon that cannot be caught, their items drawn too, and a fainted Pokémon kept dead through every heal and revive, its death counted, an admin's revive taken at the game's next connection and applied once with its notice, an admin's gifts (Rare Candies, a TM, a Mega Stone and a shiny Alolan Raichu with its nature, ability and move picked) given with theirs, no revive item to be had, the prison's faints left out, a wiped party sent to the PC for a living Pokémon after a blackout, a total wipe told to the player and the battle calls refused until a Pokémon lives again, no map used before the first Poké Ball, Poké Balls refused on a map already used, a duplicate using up the map when caught and not when fled, a shiny caught leaving the map unused, every Pokémon caught, received or hatched sent straight to the name screen, where a blank name and the species' own are refused, a third Pokémon of 570 to 600 base stat total sent to the PC, from the party when it evolves and straight from the catch, and the marts selling no healing item, battle item, vitamin, mint or Mega Stone, the rule-breaking recipes, Battle Points prizes and the Torre Oscura tile taken out, each competitive item bought once, and one Mega Stone bought at El Arma Definitiva, no Mega Evolution while the setting is off, and a gym reward chosen in a menu right after each gym, its egg taken from that menu and hatched (that it is drawn from base stat total 0 up to the window's highest, as every egg since 2026-12-15, only a check has read), the Mega Stone for a living species and the Mini Seta with a chosen mint, El Arma Definitiva's eggs given once each, right after each fight is first won, and wild, gift, starter and egg Pokémon rolled shiny at the settings' odds with each player's rise and none rolled shiny at the cap of shinies, a shiny hatch giving another egg and no shiny released, two Pokémon left at the Day Care giving no egg and taken back, a placed Mega Stone giving the stone rolled for that game, a death still there after the game is closed and opened again, the game updating itself when opened and restarting, the save and state at a gym, Cintia's fight won and El Arma Definitiva kept on the site as that milestone's snapshot, a gym's from before its reward is chosen, after the credits every Poké Ball refused and nothing sent but the PC the player submits for the cup from the menu, with those that fell in the finale's fights revived, and nothing sent once the site answers that the series is finished ([Package Design](../../../games/z/explanation/package-design.md)). Badges, the credits, a Pokémon's HP, the strong line, the species owned and the steps to a hatch were often set by hand for it, and some of it only a check of the package's has read, with its screens stood in; Package Design says which. The level cap, the cap the menu shows, the Rare Candy at the cap and the one-hit KO moves kept out have so far passed only the package's checks. Take any other rule here as not yet verified in the running game. A rule marked **(package)** is one the package and the site are to enforce; every other one after the Player Rules describes how the game, the site or Showdown works. Facts about Pokémon Z itself come from reading v2.19's files, not from play, until its reference docs are written. Every number and switch listed under [Settings](#settings) is a series setting, changeable from the site.
@@ -8,19 +10,18 @@ The complete rulebook of series 2, the group's Randomlocke of Pokémon Z, in two
 
 ### Fair play
 
-- **Less competition, more fun.** Any rule can be revised by the group.
-- **Any setting may change during the series if the series needs it:** the gym rewards, the shiny odds, the level caps or any other. The game takes the new values by itself and tells you.
+- **Less competition, more fun.**
 - **No exploits.** Don't reload or restart to change something that already happened, and don't use bugs or glitches for an advantage. When in doubt, don't.
 - **Closing the game in the middle of a battle is cheating.** Every battle you start, you finish, no excuses. We are watching you at all times.
 - **You may ask an AI questions,** but not use it to build systems that optimise teams.
 
 ### During the run
 
-- **You may use a damage calculator only while you play the locke,** for the fights of the game itself, El Arma Definitiva included. It is never allowed for the league or the cup: not in their battles, and not to choose or build your team, even if you calculate against no rival's Pokémon.
+- **You may use a damage calculator only for the game's own fights,** El Arma Definitiva included. Never for the league or the cup, not even to build your team.
 - **You may use any other aid:** guides or anything else you like.
 - **Don't change EVs or IVs by any means.** The EVs you earn by battling are normal. Mints are allowed.
-- **The prison's Pokémon is yours and you may use it, with its Mega Stone.** After gym 6, in the prison, you choose between three random Pokémon that can Mega Evolve. The story raises yours to level 60 and gives it its Mega Stone, and it goes to your PC when you get your team back. From then on it is like any other: if it faints, it dies.
-- **To start a new save, first reset your progress on the site,** with "Reset my progress" at the end of your own page of the series. Start the new game only after that, and don't play the old save again. The reset deletes your run from the site for good, everyone sees it in the feed, and it can't be done once you have submitted your PC for the cup. Without it, the site counts both saves as one run: the old one's deaths and points stay.
+- **To start a new save, first reset your progress on the site,** with "Reset my progress" at the end of your page of the series. If you don't, the old save's deaths and points stay. Don't play the old save again.
+- **The reset can't be undone,** and everyone sees it in the feed. You can't do it once you have submitted your PC for the cup.
 
 ### The league
 
@@ -28,37 +29,31 @@ Battles among ourselves while the story goes on.
 
 - **We are 6 players and there are 5 rounds:** you meet each rival once. Rounds open after gyms 4, 6, 8, 10 and 12.
 - **Pairings are announced on Fridays.** Each match is played whenever it suits you both, with no deadline. There is no gym limit either: you may be ahead in the story.
-- **It is a best of three, in doubles and with open team sheets,** on the group's Showdown.
-- **You play the round with the PC you had on beating its gym.** The game sends it by itself, just before you choose the gym's reward, and it can't be sent again or changed.
-- **From the living Pokémon in that PC you pick six,** already knowing your rival. Those six don't change during the match, and you bring four to each game.
-- **Prepare your PC before you fight the leader:** hatch your eggs and, above all, evolve your Pokémon, because they play the round exactly as they were on beating the gym. What you catch, hatch or evolve afterwards, the gym's reward included, counts from the next gym on.
-- **The Mini Setas and mints your team uses are spent in your game when you lock it,** and those Pokémon keep the new ability or nature. You can change abilities once you have entered the Academia Novarte, and natures only with mints you have.
-- **Don't calculate or practise your matchups against other players.** No damage calculator to build your team, and no practice games either.
+- **Each match is a best of three, with open team sheets:** each of you sees the other's team.
+- **You pick six living Pokémon for the match,** already knowing your rival. They don't change during the match, and in Showdown you pick which four you bring to each game.
+- **Prepare your Pokémon before you fight the leader of a gym with a round:** hatch your eggs and, above all, evolve them. They play the round exactly as they were on beating the gym.
+- **Don't calculate or practise your matchups against other players.** No practice games either.
 - **You may change the rules of your own match** if you both agree.
 - **Someone who joins with the league under way** plays from the next round, without making up the earlier ones.
 
 ### El Arma Definitiva
 
-It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final battles, in two blocks, through to the credits, and not the dungeon before them. The Elite Four that appears after gym 6 is ordinary story.
+It is the end of Pokémon Z: its 8 final battles, through to the credits. The dungeon before them and the Elite Four after gym 6 are ordinary story.
 
-- **You may try it as often as you like,** and your best try counts. If you lose in the first five battles, you go back to the first. If you lose in the last three, you repeat only those three. Between the two blocks you may leave, catch and train.
-- **Whoever dies there stays dead** for every later try. For the cup, those that died in its 8 battles come back. One that dies outside them, training between tries, costs points too and stays dead for the cup.
-- **The Battle Tower and the gym leaders' rematches are not played.** They are in the Gran Hotel Luminalia and are out of the series, before and after the credits: the game doesn't let you in.
-- **After the credits the run is over, but your PC isn't ready yet.** Hatch the eggs El Arma Definitiva gave you and prepare the Pokémon you have, above all their evolutions: the cup is played with them exactly as you submit them. Don't get new ones: the game no longer lets you catch any.
-- **When your PC is ready, submit it yourself** with the option «¡A la copa!» in the game's menu, whenever you want after the credits. The game brings back those that died in El Arma Definitiva's 8 battles, saves and sends that save. You may submit again until the cup starts, and the last one counts.
-- **If you can't beat it, you may submit your PC too,** with the same option, from the first time you enter. Submitting ends your run: no more tries and no more points.
+- **You may try it as often as you like.** If you lose in the first five battles, you go back to the first. If you lose in the last three, you repeat only those three. Between the two blocks you may leave, catch and train.
+- **Prepare your PC before you submit it for the cup.** Hatch your eggs and evolve your Pokémon: they play the cup exactly as you submit them.
+- **Don't get new Pokémon after the credits,** except from the eggs El Arma Definitiva gave you.
 
 ### The cup
 
-- **Your PC for the cup is the one you submit from the game's menu** after beating El Arma Definitiva. The cup doesn't start until all of us have submitted ours: submitting is saying you are ready. What happens after you submit doesn't count unless you submit again.
-- **You pick six Pokémon for the whole cup.** They are fixed when it starts, and you bring four to each game. There are no bans for now.
-- **The bracket comes from the points at the end of the league:** 1st against 6th, 2nd against 5th and 3rd against 4th, with the first and second on opposite sides. If players are tied on points, whoever won the league match between them goes ahead (with three or more tied, whoever won the most among them). If they are still level, whoever has fewer dead Pokémon and, as a last resort, a random draw. The losers play a round robin for the remaining place. Then semifinals and final, all best of three.
-- **The cup adds points,** it isn't a separate title. The series has one winner: whoever has the most points at the end, adding up their run, the league and the cup. If there is a tie, for now, the win is shared.
+- **Every match is a best of three.**
+- **The bracket comes from the points at the end of the league:** 1st against 6th, 2nd against 5th and 3rd against 4th. The first and second are on opposite sides.
+- **If players are tied on points,** whoever won the league match between them goes ahead. With three or more tied, whoever won the most matches among them. Then whoever has fewer dead Pokémon and, as a last resort, a random draw.
+- **The three losers play each other** for the last place in the semifinals. Then come the semifinals and the final.
 
 ### Rivals' PCs
 
 - **Every player's PC is public:** you see their Pokémon, items and TMs. Each Pokémon's IVs, EVs, nature, ability, moves and held item are seen only by its owner.
-- **You know who your rival is before building your team.**
 
 ## The Game
 
@@ -130,7 +125,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **A total wipe does not put the player out.** What happens to them is not settled: the group decides when the case comes, and an admin carries it out with the admin tools or, if it is to start a new save, the player resets their progress first ([During the run](#during-the-run)). The save is never lost. With nothing alive in the party, the PC or the Day Care, the game says "Todos tus Pokémon han caído. Un admin revisará tu caso.", starts no wild or trainer battle until a Pokémon lives again, and keeps reaching the site, which shows the wipe in the feed and flags the player to admins (package).
 - **No reloading to undo what happened (package):** deaths and captures are reported to the site as they happen, so a reload does not erase them.
 - **Alca's fight in Petrocueva is outside the locke (package).** It comes between gyms 4 and 5, a double battle against six Lv 100 Pokémon that Pokémon Z stops after two rounds, so nobody can win it. No faint there is a death, losing it is no blackout, and the party is healed after it. Alca's later fights count as any other.
-- **The prison section is outside the locke (package).** In Pokémon Z, after gym 6, the party is taken away and the player fights with the Pokémon they choose there; no faint counts until the party is given back, and no fight lost there is a blackout. That Pokémon then stays in the PC, the player's to use, its Mega Stone included.
+- **The prison section is outside the locke (package).** In Pokémon Z, after gym 6, the party is taken away and the player fights with the Pokémon they choose there; no faint counts until the party is given back, and no fight lost there is a blackout. The story raises that Pokémon to level 60, and it then stays in the PC, the player's to use, its Mega Stone included.
   - **The three to choose from are random (package):** three different species, fixed for the game, from every Gen 1–7 species that can Mega Evolve with an official Mega Stone and can be caught, whatever the base-stat-total window. The one chosen keeps its species all along, is nicknamed like any other, and gets its own Mega Stone, one the player has not got before. It uses no map. The feed shows it as a capture and its stone as a Mega Stone found.
   - The fight against Cintia in the middle of it, fought with the player's own party, is inside the section: no faint there counts either. A Pokémon already dead stays dead.
   - Wild battles in the prison do follow the one encounter per map. A Pokémon caught there is the player's like any other.
@@ -162,7 +157,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **Natures are changed only with mints found or chosen as a gym reward,** never bought; the marts sell none (package).
 - **Abilities are changed with Mini Setas,** as in series 1: one Mini Seta changes one Pokémon's ability.
 - **A league or cup team can change them too, and locking it spends for real (site, package):** the game takes each Mini Seta and mint the team uses out of the Bag and changes those Pokémon's abilities and natures for good, the next time it is open with a connection ([Locked Teams' Changes](../../../games/z/explanation/package-design.md#locked-teams-changes)).
-  - **An ability can be changed only if the game already allowed it in the team's PC:** from when the player has entered the Academia Novarte, in Ciudad Novarte, whose expert changes them.
+  - **An ability can be changed only if the game already allowed it in the team's PC:** from when the player has entered the Academia Novarte, in Ciudad Novarte, whose expert changes them, or once Dendro, who changes them too, is in Pueblo Acrílico and the player has been there.
   - **A nature can be changed only with a mint of it** in the team's PC and still in the Bag; none is bought.
   - **The site locks no team whose Mini Setas or mints are no longer in the Bag,** nor one already promised to another locked team.
   - **Moves are left out:** the ones picked on the site change nothing in the game.

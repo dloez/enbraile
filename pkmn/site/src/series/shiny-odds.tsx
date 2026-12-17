@@ -90,6 +90,11 @@ function steps(base: number, rise: number, best: number, on: boolean): number[] 
   return out;
 }
 
+export function ladderText(base: number, rise: number, best: number): string {
+  const ladder = steps(base, rise, best, true);
+  return ladder.map((at, k) => `${k === ladder.length - 1 ? `${k}+` : k} → ${rate(at)}`).join(", ");
+}
+
 export function ShinyLadder({ base, rise, best, on }: { base: number; rise: number; best: number; on: boolean }) {
   const ladder = steps(base, rise, best, on);
   if (ladder.length < 2) return null;

@@ -51,7 +51,8 @@ function partsOf(root: Element): Part[] {
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
     const parent = node.parentElement!;
-    if (parent.closest(LEFT_OUT)) continue;
+    const leftOut = parent.closest(LEFT_OUT);
+    if (leftOut && leftOut !== root && root.contains(leftOut)) continue;
     const element = parent.closest(BLOCKS) ?? parent;
     let block = blocks.get(element);
     if (!block && node.data.trim() === "") continue;

@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { bandInk } from "@/rules/band";
+import type { Entry } from "@/rules/sidebar";
 import { t } from "@/rules/text";
+import { badgeSet, type Stop } from "@/series/badge-case";
+import { RouteMap } from "@/series/route-map";
 import { zBuild } from "../../shared/games";
 import { locale } from "../../shared/i18n";
 import type { SeriesRulesPage } from "../../shared/series-rules";
@@ -14,10 +18,21 @@ function size(bytes: number): string {
   return `${Math.round(bytes / 1_000_000).toLocaleString(locale)} MB`;
 }
 
-function Box({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
+const BOXES = { base: g.base, battles: g.battles, changes: g.changes, milestones: g.milestones } as const;
+
+type BoxId = keyof typeof BOXES;
+
+function gameBoxes({ game, milestones }: SeriesRulesPage): BoxId[] {
+  const shown: Record<BoxId, boolean> = { base: game !== null, battles: true, changes: game !== null && zBuild(game.build), milestones: milestones.length > 0 };
+  return (Object.keys(BOXES) as BoxId[]).filter((id) => shown[id]);
+}
+
+export const gameEntries = (page: SeriesRulesPage): Entry[] => gameBoxes(page).map((id) => ({ id: `game-${id}`, text: BOXES[id], level: 2 }));
+
+function Box({ id, children, className }: { id: BoxId; children: ReactNode; className?: string }) {
   return (
     <section id={`game-${id}`} aria-labelledby={`game-${id}-title`} className={cn("flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-2xl border-3 bg-card px-4.5 py-4.5 sm:px-6 sm:py-5.5", className)}>
-      <h3 id={`game-${id}-title`} className="m-0 font-heading text-3xl font-normal text-primary">{title}</h3>
+      <h3 id={`game-${id}-title`} className={cn("m-0 font-heading text-3xl font-normal", bandInk)}>{BOXES[id]}</h3>
       {children}
     </section>
   );
@@ -41,10 +56,12 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
   const version = game?.build ? BUILD.exec(game.build)?.[1] : undefined;
   const yes = (on: boolean) => (on ? g.yes : g.no);
   let round = 0;
+  const stops: Stop[] = page.milestones.map((m) => ({ ...m, round: m.mark === "round" ? ++round : 0 }));
+  const boxes = gameBoxes(page);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {game && (
-        <Box id="base" title={g.base}>
+        <Box id="base">
           <Facts
             rows={[
               [g.base, version && !game.name.includes(version) ? `${game.name} ${version}` : game.name],
@@ -56,7 +73,7 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
           />
         </Box>
       )}
-      <Box id="battles" title={g.battles}>
+      <Box id="battles">
         <Facts
           rows={[
             [g.where, g.whereValue],
@@ -69,29 +86,20 @@ export function GameInfo({ page }: { page: SeriesRulesPage }) {
           ]}
         />
       </Box>
-      {game && zBuild(game.build) && (
-        <Box id="changes" title={g.changes} className="lg:col-span-2">
-          <ul className="m-0 flex max-w-[75ch] list-disc flex-col gap-1.5 pl-5 text-base leading-relaxed marker:text-muted-foreground sm:text-lg">
+      {boxes.includes("changes") && (
+        <Box id="changes" className="lg:col-span-2">
+          <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-base leading-relaxed marker:text-muted-foreground sm:text-lg">
             {g.z.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         </Box>
       )}
-      {page.milestones.length > 0 && (
-        <Box id="milestones" title={g.milestones} className="lg:col-span-2">
-          {page.milestones.some((m) => m.mark === "round") && <p className="m-0 text-muted-foreground">{g.milestonesNote}</p>}
-          <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {page.milestones.map((m) => {
-              const tag = m.mark === "round" ? g.round(++round) : m.mark === "league" && !(game && zBuild(game.build)) ? g.league : m.mark === "tournament" ? g.cup : null;
-              return (
-                <li key={m.id} className="flex min-h-14 flex-col justify-center rounded-lg bg-cell px-3 py-1.5">
-                  <span className="font-bold text-white">{m.name}</span>
-                  {tag && <span className={cn("font-heading text-lg leading-tight", m.mark === "round" ? "text-round-ink" : "text-yellow")}>{tag}</span>}
-                </li>
-              );
-            })}
-          </ol>
+      {boxes.includes("milestones") && (
+        <Box id="milestones" className="lg:col-span-2">
+          <div data-copy={stops.map((stop) => (stop.round > 0 ? `${stop.name} (${g.round(stop.round)})` : stop.name)).join(" → ")}>
+            <RouteMap stops={stops} set={badgeSet(game?.name ?? null)} travellers={[]} followed={null} me={null} milestone={null} />
+          </div>
         </Box>
       )}
     </div>

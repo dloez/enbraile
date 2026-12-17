@@ -1,15 +1,7 @@
-import { type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
+import type { ReactElement, ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { readPage } from "@/components/page";
-import { cn } from "@/lib/utils";
-import { hasId, headingIds, type Section, sectionsOf } from "../../shared/headings";
-import { messages } from "../../shared/i18n";
-
-const t = messages({
-  en: { contents: "Contents", rulesContents: "Rules contents" },
-  es: { contents: "Índice", rulesContents: "Índice de las reglas" },
-});
+import { hasId, headingIds } from "../../shared/headings";
 
 interface MdNode {
   type: string;
@@ -55,8 +47,8 @@ function RuleLink({ children, href }: { children?: ReactNode; href?: string }) {
 
 const RULES: Components = {
   h1: ({ children }) => <h3 className="m-0 mb-3 font-heading text-4xl font-normal text-white">{children}</h3>,
-  h2: ({ children, id }) => <h4 id={id} className="scroll-mt-4 m-0 mt-5 mb-1 font-heading text-[1.5625rem] font-normal text-primary first:mt-0 sm:text-3xl">{children}</h4>,
-  h3: ({ children, id }) => <h5 id={id} className="scroll-mt-4 m-0 mt-4 mb-1 font-heading text-2xl font-normal text-primary">{children}</h5>,
+  h2: ({ children, id }) => <h4 id={id} className="scroll-mt-4 m-0 mt-5 mb-1 font-heading text-[1.5625rem] font-normal text-[color:var(--band,var(--primary))] first:mt-0 sm:text-3xl">{children}</h4>,
+  h3: ({ children, id }) => <h5 id={id} className="scroll-mt-4 m-0 mt-4 mb-1 font-heading text-2xl font-normal text-[color:var(--band,var(--primary))]">{children}</h5>,
   h4: ({ children }) => <h6 className="m-0 mt-3 mb-1 font-heading text-xl font-normal text-subtle">{children}</h6>,
   p: ({ children }) => <p className="m-0 mb-3">{children}</p>,
   ul: ({ children }) => <ul className="m-0 mb-3 list-disc pl-5">{children}</ul>,
@@ -89,28 +81,6 @@ export function RuleText({ text }: { text: string }) {
   );
 }
 
-function Index({ entries, active, className }: { entries: Section[]; active: string | null; className?: string }) {
-  return (
-    <ol className={cn("m-0 flex list-none flex-col gap-0.5 p-0", className)}>
-      {entries.map((entry) => (
-        <li key={entry.id}>
-          <a
-            href={`#${entry.id}`}
-            aria-current={entry.id === active ? "location" : undefined}
-            className={cn(
-              "block rounded-lg py-1.5 pr-2 leading-snug outline-none hover:bg-cell hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50",
-              entry.depth === 2 ? "pl-2.5 font-heading text-xl" : "pl-6 text-sm font-bold",
-              entry.id === active ? "bg-cell text-white" : entry.depth === 2 ? "text-subtle" : "text-muted-foreground",
-            )}
-          >
-            {entry.text}
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 const bodies = new Map<string, ReactElement>();
 
 export function rulesBody(rules: string): ReactElement {
@@ -122,51 +92,6 @@ export function rulesBody(rules: string): ReactElement {
   return body;
 }
 
-export function Rules({ rules, title, note, id }: { rules: string; title: string; note?: string; id: string }) {
-  const entries = useMemo(() => sectionsOf(rules), [rules]);
-  const [active, setActive] = useState<string | null>(null);
-  useEffect(() => {
-    const targets = entries.map((entry) => document.getElementById(entry.id)).filter((el): el is HTMLElement => el !== null);
-    if (targets.length === 0) return;
-    const update = () => {
-      let current: string | null = null;
-      for (const el of targets) if (el.getBoundingClientRect().top <= 120) current = el.id;
-      setActive(current ?? targets[0].id);
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [entries]);
-  if (rules.trim() === "") return null;
-  return (
-    <section id={id} aria-labelledby="rules-title" className={cn(readPage, "flex-none scroll-mt-4 gap-3 pt-2 pb-10 sm:gap-3.5 sm:pb-14")}>
-      <h2 id="rules-title" className="m-0 font-heading text-[2.125rem] font-normal sm:text-4xl">
-        {title}
-      </h2>
-      {note && <p className="m-0 text-muted-foreground">{note}</p>}
-      <div className="flex items-start gap-6 xl:gap-8">
-        {entries.length > 0 && (
-          <nav
-            aria-label={t.rulesContents}
-            className="sticky top-4 hidden max-h-[calc(100svh-2rem)] w-72 flex-none overflow-y-auto rounded-2xl border-3 bg-card p-2.5 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin] lg:block"
-          >
-            <Index entries={entries} active={active} />
-          </nav>
-        )}
-        <div className="min-w-0 flex-1 rounded-2xl border-3 bg-card px-4.5 pt-4.5 pb-1 text-base leading-relaxed sm:px-8 sm:py-6.5 sm:text-lg">
-          {entries.length > 0 && (
-            <nav aria-label={t.rulesContents} className="mb-4 lg:hidden">
-              <details className="rounded-xl border-3 bg-box">
-                <summary className="min-h-11 cursor-pointer list-inside px-3.5 py-2 font-heading text-[1.375rem] text-subtle">{t.contents}</summary>
-                <Index entries={entries} active={null} className="px-1.5 pb-2" />
-              </details>
-            </nav>
-          )}
-          <div>
-            {rulesBody(rules)}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+export function Rules({ rules }: { rules: string }) {
+  return <div className="min-w-0 rounded-2xl border-3 bg-card px-4.5 pt-4.5 pb-1 text-base leading-relaxed sm:px-8 sm:py-6.5 sm:text-lg">{rulesBody(rules)}</div>;
 }

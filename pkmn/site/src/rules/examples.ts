@@ -3,7 +3,7 @@ import { fightTotals, GYMS } from "../../shared/series-settings";
 
 export type ExampleMon = { name: string; total: number; top: number };
 
-const MONS: readonly ExampleMon[] = [
+export const MONS: readonly ExampleMon[] = [
   { name: "Pidgey", total: 251, top: 479 },
   { name: "Slakoth", total: 280, top: 670 },
   { name: "Growlithe", total: 350, top: 555 },
@@ -38,18 +38,14 @@ export function windowAt(windows: readonly BstWindow[], badges: number): BstWind
   return windows.findLast((window) => window.badges <= badges) ?? windows[0]!;
 }
 
-export function drawn(settings: SeriesSettings, badges: number): { in: ExampleMon[]; out: ExampleMon[] } {
-  const window = windowAt(settings.windows, badges);
-  const fits = (mon: ExampleMon) => mon.total >= window.min && mon.total <= window.max && mon.top <= settings.catchMax;
-  return { in: MONS.filter(fits), out: MONS.filter((mon) => !fits(mon)) };
-}
-
 export type OutReason = "banned" | "family" | "low" | "high";
 
-export function outReason(settings: SeriesSettings, badges: number, mon: ExampleMon): OutReason {
+export function outReason(settings: SeriesSettings, badges: number, mon: ExampleMon): OutReason | null {
   if (mon.total > settings.catchMax) return "banned";
   if (mon.top > settings.catchMax) return "family";
-  return mon.total < windowAt(settings.windows, badges).min ? "low" : "high";
+  const window = windowAt(settings.windows, badges);
+  if (mon.total < window.min) return "low";
+  return mon.total > window.max ? "high" : null;
 }
 
 export function familyOut(settings: SeriesSettings): { small: ExampleMon; last: ExampleMon } | null {
@@ -90,7 +86,7 @@ export function stretchScore(settings: SeriesSettings): number {
   return Math.round(score * 100) / 100;
 }
 
-export const FINALE = { deaths: 6, more: 3 } as const;
+export const FINALE = { deaths: 4, more: 2 } as const;
 
 export function finaleScore(settings: SeriesSettings): { won: number; lost: number; score: number } {
   const won = fightTotals(settings.leagueFights).at(-1) ?? 0;
