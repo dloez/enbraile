@@ -18295,6 +18295,19 @@ begin
     ZStrong.after_map
     bans["lowered"] = row.call("one above a lowered catchMax", a, settings["catchMax"])
     settings.replace(settings_before)
+    settings["strongPerTeam"] = 0
+    a, b, c = s.call
+    $Trainer.party = [other, b]
+    said.clear
+    opened.clear
+    ZStrong.after_map
+    bans["none swept"] = row.call("a strong one in the party with strongPerTeam 0", b, opened.size)
+    $Trainer.party = [c]
+    said.clear
+    opened.clear
+    ZStrong.after_map
+    bans["none alone"] = [c.name, $Trainer.party.size, ZNuzlocke.wiped?, said.dup, opened.dup, ZNuzlocke.living?(b)]
+    settings.replace(settings_before)
     egg = make.call(banned, 1)
     egg.eggsteps = 10
     $Trainer.party = [other, egg]
@@ -18505,7 +18518,7 @@ def strong_text(template: str, *values: Any) -> str:
     return template
 
 
-def check_banned_party(result: CheckResult, bans: dict[str, Any], high: int) -> None:
+def check_banned_party(result: CheckResult, bans: dict[str, Any], low: int, high: int) -> None:
     def sent(name: str, box: str | None) -> str:
         return strong_text(STRONG_BANNED_SENT, name, box, high)
 
@@ -18524,6 +18537,21 @@ def check_banned_party(result: CheckResult, bans: dict[str, Any], high: int) -> 
     result.expect(
         not in_party and said == [strong_text(STRONG_BANNED_SENT, name, box, lowered)],
         f"{case} ({lowered}): {said}",
+    )
+    case, out, name, in_party, box, said, asked, _ = bans["none swept"]
+    result.expect(
+        not in_party
+        and box is not None
+        and said == [strong_text(STRONG_BANNED_SENT, name, box, low - 1)]
+        and not asked
+        and out == "0",
+        f"{case}: {name} sent to box {box!r}, PC opened {out}: {said}",
+    )
+    name, size, wiped, said, opened, counted = bans["none alone"]
+    result.expect(
+        size == 1 and wiped and not said and not opened and not counted,
+        f"strongPerTeam 0 and only {name} in the party: kept ({size}), wiped {wiped}, said {said},"
+        f" PC opened {opened}, a strong one in the PC counted to play on {counted}",
     )
     result.expect(bans["full"][1] == "[2]", "with the PC full it opens once, until it has room")
     for label in ("egg", "prison", "lent"):
@@ -18677,7 +18705,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
                 f"a third in the party on the idle map ({idle}): the message and the PC in Organise mode "
                 f"{opened}, until the party holds {size}",
             )
-    check_banned_party(result, read["bans"], high)
+    check_banned_party(result, read["bans"], low, high)
     lines = [x for x in bridge_log(session) if STRONG_SENT_LINE.search(x)][sent_before:]
     hows = [match.group(3) for x in lines if (match := STRONG_SENT_LINE.search(x))]
     want_hows = ["catch", "catch", "catch", "gift", *["evolution or hatch"] * 3, "catch"]

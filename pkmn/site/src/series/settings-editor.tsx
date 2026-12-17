@@ -36,6 +36,7 @@ import {
   type SettingKey,
   type SettingMeta,
   type SeriesSettings,
+  settingsProblem,
   settingText,
   SITE_SETTINGS,
   windowsUnderCap,
@@ -1098,7 +1099,12 @@ export function SettingsEditor({
     const applies = row.applies ? SETTING_META[row.applies].applies : "live";
     const off = row.dep !== undefined && !draft[row.dep];
     const inline = !row.block && row.parts.length <= 2 && !row.parts.some((part) => "pick" in part || "capRule" in part);
-    const problem = (keys.includes("windows") || keys.includes("catchMax")) && !windowsUnderCap(draft.windows, draft.catchMax) ? w.overCap(draft.catchMax) : null;
+    const unplayable = settingsProblem(draft);
+    const strongRow = keys.includes("strongFrom") || keys.includes("strongPerTeam");
+    const windowsRow = keys.includes("windows") || keys.includes("catchMax");
+    const problem = !windowsUnderCap(draft.windows, draft.catchMax)
+      ? windowsRow && w.overCap(draft.catchMax)
+      : unplayable && (unplayable.kind === "strongStarters" ? strongRow : windowsRow) && settingText.problem(unplayable);
     return (
       <div
         key={row.label}

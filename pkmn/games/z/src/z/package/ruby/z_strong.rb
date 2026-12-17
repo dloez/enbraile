@@ -38,6 +38,11 @@ module ZStrong
     [settings["strongFrom"], settings["catchMax"], settings["strongPerTeam"]]
   end
 
+  def self.top
+    from, max, limit = line
+    limit > 0 ? max : [max, from - 1].min
+  end
+
   def self.on?
     ZPackage.applied? && !ZNuzlocke.in_prison?
   end
@@ -53,8 +58,7 @@ module ZStrong
 
   def self.strong?(pokemon)
     return false if pokemon.nil? || pokemon.isEgg?
-    from, max, _limit = line
-    total(pokemon).between?(from, max)
+    total(pokemon).between?(line[0], top)
   end
 
   def self.limit
@@ -74,7 +78,7 @@ module ZStrong
   end
 
   def self.banned?(pokemon)
-    !pokemon.nil? && !pokemon.isEgg? && ZPackage.applied? && total(pokemon) > line[1]
+    !pokemon.nil? && !pokemon.isEgg? && ZPackage.applied? && total(pokemon) > top
   end
 
   def self.party_held?
@@ -95,12 +99,12 @@ module ZStrong
 
   def self.alone_text
     pokemon = $Trainer.party.find { |member| member.hp > 0 && unfit?(member) }
-    pokemon && _INTL(BANNED_ALONE, pokemon.name, line[1])
+    pokemon && _INTL(BANNED_ALONE, pokemon.name, top)
   end
 
   def self.sent_text(pokemon, box)
     name = $PokemonStorage[box].name
-    return _INTL(BANNED_SENT, pokemon.name, name, line[1]) if banned?(pokemon)
+    return _INTL(BANNED_SENT, pokemon.name, name, top) if banned?(pokemon)
     text(SENT, pokemon.name, name)
   end
 
@@ -118,7 +122,7 @@ module ZStrong
   def self.send_to_pc(pokemon, how)
     $Trainer.party.delete_if { |member| member.equal?(pokemon) }
     box = $PokemonStorage.pbStoreCaught(pokemon)
-    why = banned?(pokemon) ? "for a total above #{line[1]}" : "as the party's strong one over the limit"
+    why = banned?(pokemon) ? "for a total above #{top}" : "as the party's strong one over the limit"
     ZPackage.log("#{species_name(pokemon)} sent to box #{box} #{why} (#{how})")
     yield sent_text(pokemon, box)
   end
@@ -139,7 +143,7 @@ module ZStrong
       if !banned && kept < limit
         kept += 1
       elsif $PokemonStorage.full?
-        ZPackage.log("#{species_name(pokemon)} kept in the party #{banned ? "above #{line[1]}" : 'over the strong limit'}: the PC is full")
+        ZPackage.log("#{species_name(pokemon)} kept in the party #{banned ? "above #{top}" : 'over the strong limit'}: the PC is full")
       else
         send_to_pc(pokemon, "evolution or hatch") { |message| Kernel.pbMessage(message) }
       end
@@ -156,8 +160,8 @@ module ZStrong
   end
 
   def self.make_room(pokemon)
-    ZPackage.log("#{species_name(pokemon)} is above #{line[1]} and the PC is full: storage opened")
-    Kernel.pbMessage(_INTL(BANNED_FULL, pokemon.name, line[1]))
+    ZPackage.log("#{species_name(pokemon)} is above #{top} and the PC is full: storage opened")
+    Kernel.pbMessage(_INTL(BANNED_FULL, pokemon.name, top))
     open_storage
   end
 
@@ -198,8 +202,8 @@ module ZStrong
 
   def self.refusal(command, pokemon)
     if banned?(pokemon)
-      ZPackage.log("#{species_name(pokemon)} kept out of the party for a total above #{line[1]}")
-      return _INTL(BANNED_REFUSED, pokemon.name, line[1])
+      ZPackage.log("#{species_name(pokemon)} kept out of the party for a total above #{top}")
+      return _INTL(BANNED_REFUSED, pokemon.name, top)
     end
     withdrawal_refused?(command, pokemon) ? text(WITHDRAW_REFUSED) : nil
   end

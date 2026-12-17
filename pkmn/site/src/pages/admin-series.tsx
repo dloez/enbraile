@@ -20,7 +20,7 @@ import { SaveGateEntries } from "@/series/save-gate-entries";
 import { type Rulebook, rulebookOf } from "@/series/rulebook";
 import { blocksOf, type ReviewChange, type ReviewGroup, reviewText, SaveReview } from "@/series/save-review";
 import { changesGames, listChange, SettingsEditor, settingChanges, useSeriesItems } from "@/series/settings-editor";
-import { type AdminSettings, adminSettings, type SeriesSettings, seriesSettings, SITE_SETTINGS } from "../../shared/series-settings";
+import { type AdminSettings, adminSettings, type SeriesSettings, seriesSettings, settingsProblem, SITE_SETTINGS } from "../../shared/series-settings";
 import { type Game, gameList, zBuild } from "../../shared/games";
 import { locale, messages, type Lang } from "../../shared/i18n";
 import { type Player, playerList } from "../../shared/players";
@@ -392,7 +392,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
   const differs = (key: keyof Draft) => !sameDraftValue(key, before, draft);
   const settingsKept = settingsDraft !== null && !(editable && !packaged);
   const settingsList = settingsKept ? settingChanges(held.held?.settings ?? null, settingsDraft, catalogue.items) : [];
-  const settingsValid = !settingsKept || seriesSettings.safeParse(settingsDraft).success;
+  const settingsValid = !settingsKept || (seriesSettings.safeParse(settingsDraft).success && settingsProblem(settingsDraft) === null);
   const groups = reviewOf();
   const pending = groups.length > 0;
   const seriesPending = groups.some((group) => group.title !== t.settingsTitle);

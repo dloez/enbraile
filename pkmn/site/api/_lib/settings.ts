@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { type AdminSettings, capsInForce, changedKeys, type GameLevels, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput } from "../../shared/series-settings.js";
+import { type AdminSettings, capsInForce, changedKeys, type GameLevels, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput, settingsProblem, SETTING_TEXT } from "../../shared/series-settings.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
@@ -90,6 +90,8 @@ adminSettingsRoutes.put("/:id/settings", async (c) => {
   if (!row) return c.json({ error: t(c).noSeries }, 404);
   const input = await body(c.req.raw, settingsInput);
   if (!input) return c.json({ error: t(c).badSettings }, 400);
+  const problem = settingsProblem(input.settings);
+  if (problem) return c.json({ error: says(SETTING_TEXT)(c).problem(problem) }, 400);
   const reader = await readerOf(c.req.raw);
   const settings: SeriesSettings = orderedSettings(input.settings);
   write((tx) => {

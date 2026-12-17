@@ -1,7 +1,7 @@
 import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { CUP_PC_KIND, deathData, UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
-import { isBanned } from "../../shared/league.js";
+import { isKeptOut } from "../../shared/league.js";
 import { undoneBySave } from "../../shared/older-save.js";
 import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
@@ -113,7 +113,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     .where(and(eq(seriesEvent.seriesId, seriesRow.id), eq(seriesEvent.userId, playerRow.id), eq(seriesEvent.kind, UNFINISHED_KIND)))
     .orderBy(desc(seriesEvent.at));
   const flags: GameFlag[] = [
-    ...(wipe && row && row.state.pokemon.every((mon) => limit !== null && isBanned(baseTotal(mon.species), limit)) ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
+    ...(wipe && row && row.state.pokemon.every((mon) => limit !== null && isKeptOut(baseTotal(mon.species), limit)) ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
     ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
     ...saveFlags(sent, row),
     ...unfinished.flatMap(({ id, at, data }) => {

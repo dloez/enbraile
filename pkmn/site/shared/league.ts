@@ -481,6 +481,10 @@ export function isBanned(total: number | null, limit: StrongLimit): boolean {
   return total !== null && total > limit.upTo;
 }
 
+export function isKeptOut(total: number | null, limit: StrongLimit): boolean {
+  return isBanned(total, limit) || (limit.most === 0 && isStrong(total, limit));
+}
+
 export function lockNeeds(kind: "round" | "cup", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
   if (living === null || (kind === "cup" && !strong)) return size;
   const usable = living.filter((mon) => fieldable(mon.tags) && !(strong && isBanned(mon.total, strong)));

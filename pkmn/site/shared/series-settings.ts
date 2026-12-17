@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { DRAW_ROWS, type DrawRow, STARTER_ROWS } from "./draw-totals.js";
 import { GAME_ITEM, gameItem } from "./items.js";
 import { messages, type Messages } from "./i18n.js";
 
@@ -214,6 +215,31 @@ export function windowsUnderCap(windows: BstWindow[], catchMax: number): boolean
   return !windows.some((window) => window.min > catchMax);
 }
 
+export const STARTERS = 3;
+
+export const WINDOW_SPECIES = 2;
+
+export type SettingsProblem =
+  | { kind: "thinWindow"; badges: number; min: number; max: number; catchMax: number }
+  | { kind: "starters"; min: number; max: number; catchMax: number }
+  | { kind: "strongStarters"; strongFrom: number };
+
+export function settingsProblem({ windows, catchMax, strongFrom, strongPerTeam }: Pick<SeriesSettings, "windows" | "catchMax" | "strongFrom" | "strongPerTeam">): SettingsProblem | null {
+  if ([catchMax, strongFrom, strongPerTeam, ...windows.flatMap((window) => [window.badges, window.min, window.max])].some(Number.isNaN)) return null;
+  const fits =
+    ({ min, max }: BstWindow) =>
+    ([total, last]: DrawRow) =>
+      total >= min && total <= max && last <= catchMax;
+  const thin = windows.find((window) => new Set(DRAW_ROWS.filter(fits(window)).map(([, , species]) => species)).size < WINDOW_SPECIES);
+  if (thin) return { kind: "thinWindow", badges: thin.badges, min: thin.min, max: thin.max, catchMax };
+  const first = windows[0];
+  if (!first) return null;
+  const starters = STARTER_ROWS.filter(fits(first));
+  if (starters.length < STARTERS) return { kind: "starters", min: first.min, max: first.max, catchMax };
+  if (strongPerTeam === 0 && starters.some(([total]) => total >= strongFrom)) return { kind: "strongStarters", strongFrom };
+  return null;
+}
+
 const gymLevels = z.array(z.int().min(1)).length(GYMS);
 
 export const gameLevels = z.object({ official: gymLevels, leader: gymLevels });
@@ -393,6 +419,7 @@ export type SettingText = {
   fromBadges: (n: number) => string;
   inScale: (n: number) => string;
   version: (n: number) => string;
+  problem: (problem: SettingsProblem) => string;
 };
 
 export const SETTING_TEXT: Messages<SettingText> = {
@@ -481,6 +508,16 @@ export const SETTING_TEXT: Messages<SettingText> = {
     fromBadges: (n) => (n === 0 ? "From the start" : `From ${n} badges`),
     inScale: (n) => `1 in ${n === 0 ? "∞" : Math.round(SHINY_SCALE / n)}`,
     version: (n) => `Version ${n}`,
+    problem: (problem) => {
+      switch (problem.kind) {
+        case "thinWindow":
+          return `Fewer than ${WINDOW_SPECIES} Pokémon to catch fit the window from ${problem.badges} ${problem.badges === 1 ? "badge" : "badges"}, ${problem.min} to ${problem.max}, with none above ${problem.catchMax}: the game would stop at a wild Pokémon or a trainer.`;
+        case "starters":
+          return `The first window, ${problem.min} to ${problem.max} with none above ${problem.catchMax}, holds fewer than ${STARTERS} of the game's starters: no new game could begin.`;
+        case "strongStarters":
+          return `With no strong Pokémon allowed in a team, strong from ${problem.strongFrom} leaves out starters of the first window: a player could begin with nobody to fight with.`;
+      }
+    },
   },
   es: {
     groups: {
@@ -567,6 +604,16 @@ export const SETTING_TEXT: Messages<SettingText> = {
     fromBadges: (n) => (n === 0 ? "Desde el inicio" : `Desde ${n} medallas`),
     inScale: (n) => `1 entre ${n === 0 ? "∞" : Math.round(SHINY_SCALE / n)}`,
     version: (n) => `Versión ${n}`,
+    problem: (problem) => {
+      switch (problem.kind) {
+        case "thinWindow":
+          return `Caben menos de ${WINDOW_SPECIES} Pokémon capturables en la ventana desde ${problem.badges} ${problem.badges === 1 ? "medalla" : "medallas"}, de ${problem.min} a ${problem.max}, sin pasar de ${problem.catchMax}: el juego se pararía en un Pokémon salvaje o en un entrenador.`;
+        case "starters":
+          return `En la primera ventana, de ${problem.min} a ${problem.max} sin pasar de ${problem.catchMax}, caben menos de ${STARTERS} iniciales del juego: no podría empezar ninguna partida nueva.`;
+        case "strongStarters":
+          return `Sin Pokémon fuertes en el equipo, que sean fuertes desde ${problem.strongFrom} deja fuera a iniciales de la primera ventana: un jugador podría empezar sin nadie con quien combatir.`;
+      }
+    },
   },
 };
 
