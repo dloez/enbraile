@@ -179,7 +179,7 @@ It is the end of Pokémon Z. In these rules, El Arma Definitiva is its 8 final b
 - **Eggs hatch shiny at 1 in 100,** 655 in 65,536, **rising by 110 for each egg the player hatches without a shiny,** up to double, 1,310 in 65,536 (about 1 in 50), reached after six such eggs; getting a shiny, from an egg or not, puts it back at 655 (package). A setting that can be switched off, as the wild rise is. **An egg that hatches shiny gives the player another egg** ([Eggs](#eggs)), which may hatch shiny and give another in turn, with no limit to the chain; with no room in the party or the PC, that egg waits until there is (package). A shiny from an egg counts toward the cap and puts both the wild and the egg odds back at the base like any other; a player already holding 6 shinies hatches no shiny, so gets no further egg.
 - **At most 6 shinies per player,** from any source. A player holding 6 meets no further shiny: nothing rolls shiny for them, wild, gift, starter or egg (package). Fainted shinies still count, and a shiny cannot be released (package).
 - **A shiny never uses up the map's encounter.**
-- **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package).
+- **No Shiny Potion:** the "Poción Brillante" is out of every shop, item, recipe and prize, and nothing else forces a shiny (package). The one exception is one an admin gives a player or sets as a reward.
 
 ## Mega Evolution
 

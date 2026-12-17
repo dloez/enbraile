@@ -222,9 +222,25 @@ export const WINDOW_SPECIES = 2;
 export type SettingsProblem =
   | { kind: "thinWindow"; badges: number; min: number; max: number; catchMax: number }
   | { kind: "starters"; min: number; max: number; catchMax: number }
-  | { kind: "strongStarters"; strongFrom: number };
+  | { kind: "strongStarters"; strongFrom: number }
+  | { kind: "reviveReward"; key: "gymRewards" | "leagueRewards"; place: number };
 
-export function settingsProblem({ windows, catchMax, strongFrom, strongPerTeam }: Pick<SeriesSettings, "windows" | "catchMax" | "strongFrom" | "strongPerTeam">): SettingsProblem | null {
+export const REVIVE_ITEMS: readonly string[] = ["REVIVE", "MAXREVIVE", "REVIVALHERB", "SACREDASH", "Cenizas"];
+
+const revives = (parts: readonly RewardPart[]) => parts.some((part) => "item" in part && REVIVE_ITEMS.includes(part.item));
+
+function reviveReward({ gymRewards, leagueRewards }: Pick<SeriesSettings, "gymRewards" | "leagueRewards">): SettingsProblem | null {
+  const gym = gymRewards.findIndex((reward) => revives(reward.parts));
+  if (gym >= 0) return { kind: "reviveReward", key: "gymRewards", place: gym + 1 };
+  const fight = leagueRewards.findIndex(revives);
+  return fight >= 0 ? { kind: "reviveReward", key: "leagueRewards", place: fight + 1 } : null;
+}
+
+export function settingsProblem(settings: Pick<SeriesSettings, "windows" | "catchMax" | "strongFrom" | "strongPerTeam" | "gymRewards" | "leagueRewards">): SettingsProblem | null {
+  return drawProblem(settings) ?? reviveReward(settings);
+}
+
+function drawProblem({ windows, catchMax, strongFrom, strongPerTeam }: Pick<SeriesSettings, "windows" | "catchMax" | "strongFrom" | "strongPerTeam">): SettingsProblem | null {
   if ([catchMax, strongFrom, strongPerTeam, ...windows.flatMap((window) => [window.badges, window.min, window.max])].some(Number.isNaN)) return null;
   const fits =
     ({ min, max }: BstWindow) =>
@@ -516,6 +532,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
           return `The first window, ${problem.min} to ${problem.max} with none above ${problem.catchMax}, holds fewer than ${STARTERS} of the game's starters: no new game could begin.`;
         case "strongStarters":
           return `With no strong Pokémon allowed in a team, strong from ${problem.strongFrom} leaves out starters of the first window: a player could begin with nobody to fight with.`;
+        case "reviveReward":
+          return `${problem.key === "gymRewards" ? `Gym reward ${problem.place}` : `El Arma Definitiva's fight ${problem.place}`} gives an item that revives: fainted means dead in this series, so nothing gives one and the game leaves it out.`;
       }
     },
   },
@@ -612,6 +630,8 @@ export const SETTING_TEXT: Messages<SettingText> = {
           return `En la primera ventana, de ${problem.min} a ${problem.max} sin pasar de ${problem.catchMax}, caben menos de ${STARTERS} iniciales del juego: no podría empezar ninguna partida nueva.`;
         case "strongStarters":
           return `Sin Pokémon fuertes en el equipo, que sean fuertes desde ${problem.strongFrom} deja fuera a iniciales de la primera ventana: un jugador podría empezar sin nadie con quien combatir.`;
+        case "reviveReward":
+          return `${problem.key === "gymRewards" ? `La recompensa de gimnasio ${problem.place}` : `El combate ${problem.place} de El Arma Definitiva`} da un objeto que revive: en esta serie, debilitado es muerto, así que nada da uno y el juego lo deja fuera.`;
       }
     },
   },

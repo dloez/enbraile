@@ -20568,6 +20568,7 @@ def check_megas(session: Session, result: CheckResult) -> None:
     )
 
 
+REWARDS_BANNED = (("SHINYZADOR", 1), ("HPUP", 2), ("CHAPADORADA", 1))
 REWARDS_SOURCE = r"""
 r = {}
 said = []
@@ -20731,7 +20732,20 @@ begin
   ]
   candy = ZRewards.options(8)
   r["candy"] = [candy.map { |option| shown.call(option) }, candy.map { |option| ZRewards.label(option) }]
+  settings["gymRewards"] = ZNuzlocke::REVIVES.map { |name| { "parts" => [{ "item" => name, "count" => 1 }], "from" => 1, "until" => 12 } }
+  r["revives_8"] = [settings["gymRewards"].size, ZRewards.options(8).map { |option| ZRewards.label(option) }]
+  r["banned_8"] = {banned}.map do |name, count|
+    item = getConst(PBItems, name.to_sym)
+    settings["gymRewards"] = [{ "parts" => [{ "item" => name, "count" => count }], "from" => 1, "until" => 12 }]
+    record.call(7)
+    before = $PokemonBag.pbQuantity(item)
+    said_banned, _asked, _due = run.call([0], [])
+    got = $PokemonBag.pbQuantity(item) - before
+    $PokemonBag.pbDeleteItem(item, got) if got > 0
+    [name, ZShops.gift_banned?(item), said_banned[0][1], got, shown.call($PokemonGlobal.z_gym_rewards[8]), item_name.call(ZShops.received_item(item)) != name]
+  end
   settings["gymRewards"] = []
+  record.call(7)
   said_none, asked_none, due_none = run.call([], [])
   r["none_8"] = [said_none, due_none, $PokemonGlobal.z_gym_rewards[8], ZRewards.next_gym]
   settings["gymRewards"] = saved_rewards
@@ -20836,6 +20850,7 @@ def rewards_source() -> str:
         .replace("{stone_species}", REWARDS_STONE_SPECIES)
         .replace("{mint}", str(REWARDS_MINT))
         .replace("{tm_item}", REWARDS_TM[0])
+        .replace("{banned}", json.dumps(REWARDS_BANNED))
     )
 
 
@@ -20975,6 +20990,16 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
         candy == [[["item", "RARECANDY", 3]]] and candy_labels == ["Caramelo Raro ×3"],
         f"an unknown item skipped, a bundle of it alone not offered: {candy} {candy_labels}",
     )
+    count, offered = read["revives_8"]
+    result.expect(
+        count == 5 and offered == [], f"{count} revive items as rewards: {offered} offered"
+    )
+    for (name, amount), row in zip(REWARDS_BANNED, read["banned_8"], strict=True):
+        result.expect(
+            row[1] is True and row[3:] == [amount, [["item", name, amount]], True],
+            f"{name}, which a story's gift swaps ({row[1]}, {row[5]}), offered as {row[2]}: {row[3]} of it given,"
+            f" recorded {row[4]}",
+        )
     said, due, granted, after = read["none_8"]
     result.expect(
         not said and granted == ["nothing"] and after is None and due == [],

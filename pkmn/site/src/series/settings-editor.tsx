@@ -37,6 +37,7 @@ import {
   type SettingMeta,
   type SeriesSettings,
   settingsProblem,
+  type SettingsProblem,
   settingText,
   SITE_SETTINGS,
   windowsUnderCap,
@@ -1102,9 +1103,10 @@ export function SettingsEditor({
     const unplayable = settingsProblem(draft);
     const strongRow = keys.includes("strongFrom") || keys.includes("strongPerTeam");
     const windowsRow = keys.includes("windows") || keys.includes("catchMax");
+    const rowOf = (problem: SettingsProblem) => (problem.kind === "reviveReward" ? keys.includes(problem.key) : problem.kind === "strongStarters" ? strongRow : windowsRow);
     const problem = !windowsUnderCap(draft.windows, draft.catchMax)
       ? windowsRow && w.overCap(draft.catchMax)
-      : unplayable && (unplayable.kind === "strongStarters" ? strongRow : windowsRow) && settingText.problem(unplayable);
+      : unplayable && rowOf(unplayable) && settingText.problem(unplayable);
     return (
       <div
         key={row.label}

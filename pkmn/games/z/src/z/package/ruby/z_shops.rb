@@ -226,7 +226,7 @@ module ZShops
   end
 
   def self.received_item(item)
-    return item unless gift_banned?(item)
+    return item if ZRewards.receiving? || !gift_banned?(item)
     given = item_id(RandomizedChallenge.determine_random_item(item_id(item)))
     ZNests.teach_machine(given)
     ZPackage.log("received #{name(item)} given as #{name(given)}")

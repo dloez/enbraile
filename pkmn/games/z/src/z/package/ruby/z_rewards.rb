@@ -37,6 +37,7 @@ module ZRewards
   @quiet = 0
   @held = nil
   @told = nil
+  @receiving = false
 
   def self.install
     @mints = ZShops::MINTS.map { |name| ZOfficial.constant(PBItems, name) }
@@ -172,6 +173,10 @@ module ZRewards
       count = part["count"].is_a?(Integer) && part["count"] > 0 ? part["count"] : 1
       unless item.is_a?(Integer) && item > 0
         ZPackage.log("#{where}: no item #{part["item"].inspect}, part skipped")
+        return nil
+      end
+      if ZNuzlocke.revive?(item)
+        ZPackage.log("#{where}: #{part["item"]} revives, part skipped")
         return nil
       end
       [ITEM, item, count]
@@ -408,8 +413,19 @@ module ZRewards
     egg = parts.find { |part| part[0] == EGG }
     return nil if egg && !give_egg(egg, egg_text)
     granted = parts.map { |part| teach(part) }
-    items_of(granted).each { |item, count| Kernel.pbReceiveItem(item, count) }
+    receiving { items_of(granted).each { |item, count| Kernel.pbReceiveItem(item, count) } }
     granted
+  end
+
+  def self.receiving
+    @receiving = true
+    yield
+  ensure
+    @receiving = false
+  end
+
+  def self.receiving?
+    @receiving
   end
 
   def self.teach(part)
