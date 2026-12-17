@@ -27040,6 +27040,7 @@ mon = $z_check_submit["team"][1]
 mon.hp = 0
 mon.z_fight = 1
 $z_check_submit["said"] = []
+ZNuzlocke.instance_variable_set(:@told, $PokemonGlobal)
 ZAutosave.event(ZAutosave::ADMIN)
 ZSync.pending[before..-1].map { |entry| [entry["id"], entry["kind"], entry["at"], entry["data"]] }
 """
