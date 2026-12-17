@@ -116,6 +116,36 @@ module ZAutosave
     saved
   end
 
+  def self.saved_whole
+    return yield if ZSync.copy
+    path = save_file
+    part = "#{path}.tmp"
+    ZSync.copy = part
+    begin
+      saved = yield
+    ensure
+      ZSync.copy = nil
+    end
+    saved ? ZSync.replace(part, path) : drop_part(part)
+    saved
+  rescue SystemCallError => error
+    ZPackage.log_exception("save", error) unless @failing
+    drop_part(part)
+    false
+  end
+
+  def self.drop_part(part)
+    File.delete(part) if File.exist?(part)
+  rescue SystemCallError => error
+    ZPackage.log_exception("save part", error)
+  end
+
+  def self.last_played
+    yield
+  rescue SystemCallError => error
+    ZPackage.log_exception("last played", error) unless @failing
+  end
+
   def self.install_hooks
     PokeBattle_Battle.class_eval do
       alias_method :z_autosave_start_battle, :pbStartBattle
@@ -132,6 +162,18 @@ module ZAutosave
         ZAutosave.event(ZAutosave::HATCH)
       end
       private :pbHatch, :z_autosave_hatch
+
+      alias_method :z_autosave_save, :pbSave
+      def pbSave(safesave = false)
+        ZAutosave.saved_whole { z_autosave_save(safesave) }
+      end
+      private :pbSave, :z_autosave_save
+
+      alias_method :z_autosave_last_played, :pbStoredLastPlayed
+      def pbStoredLastPlayed(savenum, auto)
+        ZAutosave.last_played { z_autosave_last_played(savenum, auto) }
+      end
+      private :pbStoredLastPlayed, :z_autosave_last_played
     end
     Events.onMapUpdate += proc { |_sender, _e| ZAutosave.map_update }
   end

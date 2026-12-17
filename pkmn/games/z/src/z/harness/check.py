@@ -16284,7 +16284,7 @@ $z_check_autosave = {
   "rewards" => ($PokemonGlobal.z_gym_rewards || {}).clone,
   "fight" => lambda do |trainer, ending, shiny|
     foe = make.call(:RATTATA, 5)
-    foe.makeShiny if shiny
+    shiny ? foe.makeShiny : foe.makeNotShiny
     made = PokeBattle_Battle.new(scene, [make.call(:PIKACHU, 5)], [foe], $Trainer,
                                  trainer ? PokeBattle_Trainer.new("B", 1) : nil)
     $z_check_decision = ending
@@ -16363,6 +16363,56 @@ $Trainer.badges[index] = true
 [index, ZAutosave.due.dup]
 """
 
+AUTOSAVE_WHOLE_SOURCE = """
+path = ZAutosave.save_file
+read = lambda { File.open(path, "rb") { |io| io.read } }
+hold = lambda do |name, work|
+  handle = ZSync.api("kernel32", "CreateFileA", "PLLLLLL", "L").call(name, 0x80000000, 1, 0, 3, 0, 0)
+  begin
+    [handle != -1, work.call]
+  ensure
+    ZSync.api("kernel32", "CloseHandle", "L", "L").call(handle)
+  end
+end
+before = read.call
+dumps = 0
+marshal = class << Marshal; self; end
+marshal.send(:alias_method, :z_check_dump, :dump)
+marshal.send(:define_method, :dump) do |*args|
+  raise Errno::ENOSPC if args[1].is_a?(File) && (dumps += 1) >= %d
+  z_check_dump(*args)
+end
+begin
+  full = pbSave
+ensure
+  marshal.send(:alias_method, :dump, :z_check_dump)
+  marshal.send(:remove_method, :z_check_dump)
+end
+full = [full, dumps, read.call == before, File.exist?("#{path}.tmp")]
+held = hold.call(path, lambda { pbSave })
+held = [held, read.call == before, File.exist?("#{path}.tmp")]
+last = hold.call("LastSave.dat", lambda { pbSave })
+last = [last, read.call != before, File.exist?("#{path}.tmp")]
+kept = "#{ZSync.base}.z_check.json"
+lists = %s.map do |text|
+  File.open(kept, "wb") { |io| io.write(text) }
+  found = ZSync.kept_list(kept) { |entry| entry.is_a?(Hash) && entry["id"].is_a?(String) }
+  aside = File.exist?("#{kept}.bad")
+  [kept, "#{kept}.bad"].each { |name| File.delete(name) if File.exist?(name) }
+  [found.map { |entry| entry["id"] }, aside]
+end
+{ "full" => full, "held" => held, "last" => last, "lists" => lists }
+"""
+
+AUTOSAVE_FAILED_DUMP = 12
+AUTOSAVE_LISTS: tuple[tuple[str, str, list[Any]], ...] = (
+    ("whole", '[{"id":"1-a"}]', [["1-a"], False]),
+    ("full of zeros", "\0" * 400, [[], True]),
+    ("empty", "", [[], True]),
+    ("cut", '[{"id":"1-a"},{"id', [[], True]),
+    ("not a list", '{"id":"1-a"}', [[], True]),
+    ("with an entry with no id", '[{"kind":"death"},{"id":"1-a"}]', [["1-a"], True]),
+)
 AUTOSAVE_STEPS: tuple[tuple[str, str, list[str] | None], ...] = (
     ("a party Pokémon faints", '$z_check_autosave["victim"].hp = 0', ["death"]),
     ("a wild battle, fled", '$z_check_autosave["fight"].call(false, 3, false)', ["wild battle"]),
@@ -16435,6 +16485,31 @@ def check_autosave_saved(
     return after
 
 
+def check_autosave_whole(session: Session, result: CheckResult) -> None:
+    texts = [f'["{text.encode().hex()}"].pack("H*")' for _, text, _ in AUTOSAVE_LISTS]
+    read = eval_json(
+        session, AUTOSAVE_WHOLE_SOURCE % (AUTOSAVE_FAILED_DUMP, f"[{', '.join(texts)}]")
+    )
+    result.expect(
+        read["full"] == [False, AUTOSAVE_FAILED_DUMP, True, False],
+        f"a save whose dump {read['full'][1]} of 15 fails, as on a full disk: pbSave answers"
+        f" {read['full'][0]}, the slot untouched {read['full'][2]}, a part left"
+        f" {read['full'][3]}",
+    )
+    result.expect(
+        read["held"] == [[True, False], True, False],
+        f"a save with the slot held open by another program: held and pbSave {read['held'][0]},"
+        f" the slot untouched {read['held'][1]}, a part left {read['held'][2]}",
+    )
+    result.expect(
+        read["last"] == [[True, True], True, False],
+        f"a save with LastSave.dat held open: held and pbSave {read['last'][0]}, the slot"
+        f" written {read['last'][1]}, a part left {read['last'][2]}",
+    )
+    for (label, _, want), got in zip(AUTOSAVE_LISTS, read["lists"], strict=True):
+        result.expect(got == want, f"a kept list {label}: entries read and file set aside {got}")
+
+
 def check_autosave(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, AUTOSAVE_LINE))
     result.expect(count == 1, f"{count} '{AUTOSAVE_LINE}' log lines")
@@ -16480,6 +16555,7 @@ def check_autosave(session: Session, result: CheckResult) -> None:
         )
         eval_json(session, AUTOSAVE_UNBLOCK_SOURCE)
         check_autosave_saved(session, result, "the event ended", before, ["wild battle"], since)
+        check_autosave_whole(session, result)
     finally:
         cleaned, same_party, size, badges, deaths, rewards = eval_json(
             session, AUTOSAVE_CLEANUP_SOURCE

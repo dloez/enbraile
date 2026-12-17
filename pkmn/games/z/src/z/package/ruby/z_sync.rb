@@ -37,6 +37,9 @@ module ZSync
   WAIT_TIMEOUT = 258
   HMAC_FLAG = 8
   UTF8 = 65001
+  REPLACE_AND_WAIT = 9
+  MILESTONE_START = "{\"event\":"
+  GYM_START = "{\"file\":"
   CLIENT_SCRIPT = <<-JS
 var a = WScript.Arguments;
 try {
@@ -116,9 +119,9 @@ try {
   @holding = nil
 
   class << self
-    attr_accessor :client
+    attr_accessor :client, :copy
     attr_reader :player, :pending, :uploads, :answers, :failures, :upload, :due, :refusals, :outdated, :finished,
-                :milestone_answers, :copy
+                :milestone_answers
   end
 
   def self.install
@@ -691,9 +694,8 @@ try {
   def self.outbox
     path = outbox_file
     return @outbox if @outbox && @outbox_path == path
+    @outbox = kept_list(path) { |entry| event?(entry) }
     @outbox_path = path
-    @outbox = File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : []
-    @outbox = [] unless @outbox.is_a?(Array)
     @due = true if File.exist?(state_file)
     @outbox
   end
@@ -701,8 +703,41 @@ try {
   def self.write(path, text)
     temp = "#{path}.tmp"
     File.open(temp, "wb") { |io| io.write(text) }
-    File.delete(path) if File.exist?(path)
-    File.rename(temp, path)
+    replace(temp, path)
+  end
+
+  def self.replace(from, to)
+    File.open(from, "r+b") { |io| io.fsync }
+    raise Errno::EACCES, to if api("kernel32", "MoveFileExA", "PPL", "L").call(from, to, REPLACE_AND_WAIT) == 0
+  end
+
+  def self.event?(entry)
+    entry.is_a?(Hash) && entry["id"].is_a?(String) && entry["kind"].is_a?(String) && entry["at"].is_a?(Integer) &&
+      entry["data"].is_a?(Hash)
+  end
+
+  def self.kept_list(path, &whole)
+    return [] unless File.exist?(path)
+    text = File.open(path, "rb") { |io| io.read }
+    list = begin
+      ZPackageJSON.decode(text)
+    rescue StandardError
+      nil
+    end
+    kept = list.is_a?(Array) ? list.select(&whole) : []
+    set_aside(path, "#{text.size} bytes, #{kept.size} entries read") unless list.is_a?(Array) && kept.size == list.size
+    kept
+  end
+
+  def self.whole?(text, start)
+    text[0, start.size] == start && text[-1, 1] == "}"
+  end
+
+  def self.set_aside(path, what)
+    replace(path, "#{path}.bad")
+    ZPackage.log("sync #{path} is damaged (#{what}), set aside as #{path}.bad")
+  rescue StandardError => error
+    ZPackage.log_exception("sync set aside #{path}", error)
   end
 
   def self.write_outbox
@@ -712,9 +747,8 @@ try {
   def self.milestones
     path = milestones_file
     return @milestones if @milestones && @milestones_path == path
+    @milestones = kept_list(path) { |id| id.is_a?(String) }
     @milestones_path = path
-    @milestones = File.exist?(path) ? ZPackageJSON.decode(File.open(path, "rb") { |io| io.read }) : []
-    @milestones = [] unless @milestones.is_a?(Array)
     @milestones
   end
 
@@ -744,7 +778,11 @@ try {
   def self.held_gym(entry)
     return nil unless entry["kind"] == GYM_KIND
     path = gym_file(entry["data"]["badge"])
-    File.exist?(path) ? File.open(path, "rb") { |io| io.read }[1..-2] : nil
+    return nil unless File.exist?(path)
+    text = File.open(path, "rb") { |io| io.read }
+    return text[1..-2] if whole?(text, GYM_START)
+    set_aside(path, "#{text.size} bytes")
+    nil
   end
 
   def self.keep_milestone(entry, state_text)
@@ -856,9 +894,7 @@ try {
   end
 
   def self.keep_copy
-    save_file = ZAutosave.save_file
-    File.delete(save_file) if File.exist?(save_file)
-    File.rename(copy_file, save_file)
+    replace(copy_file, ZAutosave.save_file)
   end
 
   def self.drop_copy
@@ -997,6 +1033,10 @@ try {
       return ZPackage.log("sync milestone #{id} dropped: #{size} bytes, above the site's #{MILESTONE_MOST_BYTES}")
     end
     text = File.open(path, "rb") { |io| io.read }
+    unless whole?(text, MILESTONE_START)
+      set_aside(path, "#{text.size} bytes")
+      return drop_milestone(id)
+    end
     signature = hmac_hex(@player["key"], text)
     File.delete(answer_file) if File.exist?(answer_file)
     client, line = command(signature, url(sprintf(MILESTONE_PATH, @player["series"])), path)
