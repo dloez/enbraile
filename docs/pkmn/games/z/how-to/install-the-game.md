@@ -44,7 +44,7 @@ The site takes a package only inside the whole game's zip, built and tested here
 uv run z release
 ```
 
-It needs `game/base/es-v2.19/` and `game/archives/es-v2.19.zip` as step 2 leaves them (it fetches them the same way when missing, and checks the archive's SHA-256), and no working copy or game session. It writes `game/releases/es-v2.19-package-v35.zip` (the version is the package's), or the path given with `--out`, in about a minute: about 827 MB, 19,164 entries. `z_release.json`, beside the game's files and the last entry, names the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes, so build the zip to upload from a clean, merged checkout) and each package file, every file the package adds or replaces over the base, with its SHA-256 and size, paths below the game's folder. Its `z_settings.json` is the package's default settings; a player's download carries the series' own.
+It needs `game/base/es-v2.19/` and `game/archives/es-v2.19.zip` as step 2 leaves them (it fetches them the same way when missing, and checks the archive's SHA-256), and no working copy or game session. It writes `game/releases/es-v2.19-package-v1.zip` (the version is the package's), or the path given with `--out`, in about a minute: about 827 MB, 19,164 entries. `z_release.json`, beside the game's files and the last entry, names the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes, so build the zip to upload from a clean, merged checkout) and each package file, every file the package adds or replaces over the base, with its SHA-256 and size, paths below the game's folder. Its `z_settings.json` is the package's default settings; a player's download carries the series' own.
 
 To put it on the site, upload it as the Pokémon Z game's zip with Replace zip at `/admin/games`: the site checks every package file against `z_release.json` and refuses the zip, naming the files, when one differs ([The pkmn Site → Games](../../../site/explanation/site.md#games), "Base game and package release").
 
@@ -52,5 +52,5 @@ To put it on the site, upload it as the Pokémon Z game's zip with Replace zip a
 
 - A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 67 unchanged`.
 - `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 52.
-- The game window's title is "Pokémon Z Randomlocke v52"; with `--plain` it is "Pokemon Z".
-- `uv run z release` prints `release written: …, 827425139 bytes, build es-v2.19, package v22: 19117 base entries, 46 package files and z_release.json under Pokemon Z v2.19/` (the size changes with the package), and `unzip -l` of the zip lists 19,164 entries, `Pokemon Z v2.19/z_release.json` last.
+- The game window's title is "Pokémon Z Randomlocke v1"; with `--plain` it is "Pokemon Z".
+- `uv run z release` prints `release written: …, 827425139 bytes, build es-v2.19, package v1: 19117 base entries, 46 package files and z_release.json under Pokemon Z v2.19/` (the size changes with the package), and `unzip -l` of the zip lists 19,164 entries, `Pokemon Z v2.19/z_release.json` last.
