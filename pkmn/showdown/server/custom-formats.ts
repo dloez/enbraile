@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { megaAbilityOf } from './enbraile';
 
 type SiteFormat = { name: string, section: string, mod: string, gameType: 'singles' | 'doubles', ruleset: string[], megaBanned: boolean };
 
@@ -22,6 +23,24 @@ function megaClause(this: Battle) {
 	for (const pokemon of this.getAllPokemon()) pokemon.canMegaEvo = null;
 }
 
+function drawnAbility(battle: Battle, pokemon: Pokemon) {
+	const ability = battle.dex.abilities.get(megaAbilityOf(pokemon.set));
+	return ability.exists ? ability : null;
+}
+
+function megaWithDrawnAbility(this: Battle, species: Species, pokemon: Pokemon) {
+	const drawn = species.isMega && pokemon.canMegaEvo ? drawnAbility(this, pokemon) : null;
+	if (!drawn) return;
+	const changed = this.dex.deepClone(species);
+	changed.abilities = { 0: drawn.name };
+	return changed;
+}
+
+function showDrawnAbility(this: Battle, pokemon: Pokemon) {
+	const drawn = drawnAbility(this, pokemon);
+	if (drawn && pokemon.baseSpecies.isMega) this.add('-ability', pokemon, drawn.name);
+}
+
 const ids = new Set<string>();
 const list: FormatList = [];
 let section = '';
@@ -39,7 +58,7 @@ for (const format of held()) {
 		gameType: format.gameType,
 		searchShow: false,
 		ruleset: format.ruleset,
-		...(format.megaBanned ? { onBegin: megaClause } : {}),
+		...(format.megaBanned ? { onBegin: megaClause } : { onModifySpecies: megaWithDrawnAbility, onAfterMega: showDrawnAbility }),
 	});
 }
 

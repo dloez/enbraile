@@ -5,7 +5,7 @@ import { ComboField, type ComboOption } from "@/components/combo-field";
 import { SelectField } from "@/components/select-field";
 import { Bag } from "@/components/pc/bag";
 import { MonSprite } from "@/components/pc/mon-sprite";
-import { SummaryBody, SummaryHead } from "@/components/pc/summary";
+import { Summary } from "@/components/pc/summary";
 import { Sheet as BottomSheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -315,8 +315,7 @@ export function SummaryAside({ mon, tms, top, footer, gaps, series }: { mon: Mon
       className={cn("sticky top-4 flex max-h-[calc(100svh-2rem)] flex-none flex-col self-start overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0 lg:self-stretch", summaryWidth)}
     >
       {top}
-      <SummaryHead mon={mon} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
-      <SummaryBody key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} />
+      <Summary key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
       {footer}
     </aside>
   );
@@ -338,12 +337,15 @@ export function SummarySheet({ mon, tms, open, onClose, top, footer, gaps, serie
         {mon && (
           <>
             {top && <div className="pr-12">{top}</div>}
-            <SummaryHead
+            <Summary
+              key={mon.index}
               mon={mon}
+              tms={tms}
+              gaps={gaps}
+              series={series}
               closeRoom
               title={(text) => <SheetTitle className="truncate font-heading text-[2.25rem] leading-[0.85] font-normal">{text}</SheetTitle>}
             />
-            <SummaryBody key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} />
             {footer}
           </>
         )}

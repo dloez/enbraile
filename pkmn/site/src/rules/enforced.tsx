@@ -479,6 +479,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           items={[
             settings.megaEvolution ? t.megas.on : t.megas.off,
             settings.megaEvolution && t.megas.once,
+            settings.megaEvolution && t.megas.ability,
             settings.martBans.includes("megaStones") ? t.megas.sources : t.megas.sourcesSold,
             settings.leagueStone && t.megas.league,
             settings.rollPlacedStones && t.megas.rolled,

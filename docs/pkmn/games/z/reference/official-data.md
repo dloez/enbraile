@@ -40,7 +40,7 @@ Checked on 2026-12-11 on `es-v2.19`, in session `20261211-144806` (save `zoffici
 |------|-------|
 | Moves | 52 of the official Gen 1–7 moves outside Z-Moves and Let's Go's own: Anchor Shot, Aromatic Mist, Baby-Doll Eyes, Beak Blast, Brutal Swing, Celebrate, Clanging Scales, Copycat, Core Enforcer, Crafty Shield, Electrify, Fairy Lock, Fling, Floral Healing, Flower Shield, Gear Up, Geomancy, Happy Hour, Hold Back, Hold Hands, Hyperspace Fury, Hyperspace Hole, Instruct, Ion Deluge, Land’s Wrath, Laser Focus, Leafage, Magnetic Flux, Mat Block, Mind Blown, Moongeist Beam, Multi-Attack, Nature’s Madness, Photon Geyser, Plasma Fists, Play Nice, Powder, Precipice Blades, Prismatic Laser, Purify, Revelation Dance, Rototiller, Shell Trap, Sky Drop, Sparkling Aria, Spectral Thief, Speed Swap, Spotlight, Stomping Tantrum, Sunsteel Strike, Throat Chop, Topsy-Turvy. Z has no Z-Moves (53) and none of Let's Go's 13 partner moves |
 | Abilities | Aroma Veil, Battery, Battle Bond, Beast Boost, Comatose, Dancer, Dazzling, Delta Stream, Desolate Land, Flower Veil, Full Metal Body, Grass Pelt, Long Reach, Magician, Power Construct, Power of Alchemy, Primordial Sea, Prism Armor, RKS System, Receiver, Schooling, Shadow Shield, Shields Down, Soul-Heart, Stakeout, Sweet Veil, Symbiosis, Tangling Hair, Wimp Out |
-| Forms | 27 official Gen 7 forms match no form of Z's: Rattata (alola), Sandshrew (alola), Vulpix (alola), Diglett (alola), Meowth (alola), Geodude (alola), Graveler (alola), Grimer (alola), Mewtwo (mega-x), Mewtwo (mega-y), Mawile (mega), Banette (mega), Latias (mega), Latios (mega), Audino (mega), Darmanitan (zen), Floette (eternal), Zygarde (complete), Oricorio (pom-pom), Oricorio (pau), Oricorio (sensu), Lycanroc (dusk), Wishiwashi (school), Minior (red), Necrozma (dusk), Necrozma (dawn), Necrozma (ultra). For the eight Alolan pre-evolutions, Mewtwo, Mawile, Banette, Latias, Latios, Audino, Oricorio, Wishiwashi, Minior and Necrozma, Z's species has no further form at all, or none with a Mega Stone ([Mega Evolution](mega-evolution.md)) |
+| Forms | 27 official Gen 7 forms match no form of Z's: Rattata (alola), Sandshrew (alola), Vulpix (alola), Diglett (alola), Meowth (alola), Geodude (alola), Graveler (alola), Grimer (alola), Mewtwo (mega-x), Mewtwo (mega-y), Mawile (mega), Banette (mega), Latias (mega), Latios (mega), Audino (mega), Darmanitan (zen), Floette (eternal), Meowstic (female), Zygarde (complete), Oricorio (pom-pom), Oricorio (pau), Oricorio (sensu), Wishiwashi (school), Minior (red), Necrozma (dusk), Necrozma (dawn), Necrozma (ultra). For the eight Alolan pre-evolutions, Mewtwo, Mawile, Banette, Latias, Latios, Audino, Oricorio, Wishiwashi, Minior and Necrozma, Z's species has no further form at all, or none with a Mega Stone ([Mega Evolution](mega-evolution.md)) |
 
 Z's forms of Gen 1–7 species that match no official Gen 7 form (Z's own forms, and Galarian, Hisuian and later Megas) are not compared; [Species and Forms](species.md) lists them.
 
@@ -462,7 +462,6 @@ HP, Attack, Defense, Special Attack, Special Defense and Speed, with the total.
 | Floette (red) | 74/45/47/75/98/52 (391) | 54/45/47/75/98/52 (371) |
 | Gogoat | 123/100/72/77/81/78 (531) | 123/100/62/97/81/68 (531) |
 | Meowstic (male) | 74/48/76/103/81/104 (486) | 74/48/76/83/81/104 (466) |
-| Meowstic (female) | 74/48/76/143/101/124 (566) | 74/48/76/83/81/104 (466) |
 | Aegislash (shield) | 60/50/140/50/140/60 (500) | 60/50/150/50/150/60 (520) |
 | Aegislash (blade) | 60/140/50/140/50/60 (500) | 60/150/50/150/50/60 (520) |
 | Aromatisse | 101/72/82/99/99/29 (482) | 101/72/72/99/89/29 (462) |
@@ -492,6 +491,7 @@ HP, Attack, Defense, Special Attack, Special Defense and Speed, with the total.
 | Crabominable | 107/132/77/62/67/43 (488) | 97/132/77/62/67/43 (478) |
 | Ribombee | 60/55/60/95/75/124 (469) | 60/55/60/95/70/124 (464) |
 | Lycanroc (midnight) | 85/115/85/55/85/62 (487) | 85/115/75/55/75/82 (487) |
+| Lycanroc (dusk) | 75/50/65/120/65/112 (487) | 75/117/65/55/65/110 (487) |
 | Wishiwashi (solo) | 95/90/80/85/85/40 (475) | 45/20/20/25/25/40 (175) |
 | Lurantis | 70/110/90/75/90/45 (480) | 70/105/90/80/90/45 (480) |
 | Morelull | 55/35/55/65/75/15 (300) | 40/35/55/65/75/15 (285) |
@@ -850,7 +850,6 @@ Regular abilities, then the hidden ones after a semicolon. A name in code type i
 | Gogoat | Sap Sipper, `ACOMETIDA`; `PIELHERBACEA` | Sap Sipper; Grass Pelt |
 | Espurr | Sheer Force, Neuroforce; Prankster | Keen Eye, Infiltrator; Own Tempo |
 | Meowstic (male) | Sheer Force, Neuroforce; Prankster | Keen Eye, Infiltrator; Prankster |
-| Meowstic (female) | Trace; none | Keen Eye, Infiltrator; Competitive |
 | Spritzee | Big Pecks, Natural Cure; Regenerator | Healer; Aroma Veil |
 | Aromatisse | Big Pecks, Natural Cure; Regenerator | Healer; Aroma Veil |
 | Swirlix | Gluttony; Unburden | Sweet Veil; Unburden |
@@ -898,6 +897,7 @@ Regular abilities, then the hidden ones after a semicolon. A name in code type i
 | Ribombee | Tinted Lens; Shield Dust | Honey Gather, Shield Dust; Sweet Veil |
 | Lycanroc (midday) | Tough Claws; No Guard | Keen Eye, Sand Rush; Steadfast |
 | Lycanroc (midnight) | Intimidate; none | Keen Eye, Vital Spirit; No Guard |
+| Lycanroc (dusk) | Berserk; none | Tough Claws; none |
 | Wishiwashi (solo) | Drizzle; none | Schooling; none |
 | Mudsdale | Stamina; Inner Focus | Own Tempo, Stamina; Inner Focus |
 | Fomantis | Leaf Guard; Chlorophyll | Leaf Guard; Contrary |

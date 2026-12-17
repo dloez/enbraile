@@ -1655,13 +1655,27 @@ CLOSED_PRIZES = (
     "¡Ay, corazón, qué mala fortuna! El puesto de premios está cerrado: ya no se cambian fichas por "
     "Pokémon."
 )
+CLOSED_GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
 CLOSED_EVENTS = (
     (24, 33, CLOSED_DAY_CARE),
     (24, 34, CLOSED_DAY_CARE),
     (48, 5, CLOSED_DAY_CARE),
     (56, 17, CLOSED_DAY_CARE),
     (360, 47, CLOSED_PRIZES),
+    (331, 8, CLOSED_GUILLOTINE),
 )
+FORMS_SOLD = [
+    "DUGTRIO",
+    "EXEGGUTOR",
+    "GOLEM",
+    "MAROWAK",
+    "MUK",
+    "NINETALES",
+    "PERSIAN",
+    "RAICHU",
+    "RATICATE",
+    "SANDSLASH",
+]
 FOSSILS_LINE = "package fossils ready"
 FOSSIL_REVIVERS = {(290, 63): 10, (307, 8): 4}
 DIGS_LINE = "package digs ready"
@@ -19877,7 +19891,13 @@ begin
   other.setup(flip, 12, 360)
   played = other.instance_variable_get(:@list).equal?(flip)
   other.setup(list, 4, 48)
-  {"rows" => rows, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
+  sales = [53, 55].map do |id|
+    seller = Interpreter.new
+    seller.setup($data_common_events[id].list, 12, 122)
+    asked = seller.instance_variable_get(:@list).map { |c| c.code == 111 ? c.parameters[1].to_s[/PBSpecies::(\\w+)/, 1] : nil }
+    asked.compact.uniq.sort
+  end
+  {"sales" => sales, "rows" => rows, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
 ensure
   world.z_package_version = mark
   kernel.send(:alias_method, :pbMessage, :z_check_message)
@@ -19901,6 +19921,10 @@ def check_closed(session: Session, result: CheckResult) -> None:
             f"package did not set up, Z's own words: {own}",
         )
     result.expect(read["other"] is True, "another event of map 48 runs its own words")
+    result.expect(
+        read["sales"] == [FORMS_SOLD, FORMS_SOLD],
+        f"the two characters that sell a second form sell it to {read['sales']}",
+    )
     result.expect(read["flip"] is True, "Gira-Voltorb, map 360 event 12, still runs")
     result.expect(
         read["same"] is True, "the party, the money, the tokens and the Day Care as they were"
@@ -21619,6 +21643,19 @@ begin
   battle.pbRegisterMegaEvolution(0)
   battle.pbMegaEvolve(0)
   r["evolved"] = [battle.battlers[0].isMega?, battle.battlers[0].form]
+  r["told"] = ZSync.megas(mine, { mine.item => true }).map { |mega| mega["ability"] }
+  r["ability"] = ZSync.ability_id(battle.battlers[0].ability)
+  kept = Marshal.load(Marshal.dump($PokemonGlobal.random_abs_pokemon || {}))
+  begin
+    r["drawn"] = ZOfficialData::MEGA_STONES.map do |stone, species, form|
+      one = make.call(species, stone)
+      base = one.getAbilityList
+      one.makeMega
+      [stone, ZRandom.drawable_ability?(one.ability), !one.getAbilityList.equal?(base), one.form == form]
+    end
+  ensure
+    $PokemonGlobal.random_abs_pokemon = kept
+  end
 ensure
   if had
     settings["megaEvolution"] = saved
@@ -21677,6 +21714,15 @@ def check_megas(session: Session, result: CheckResult) -> None:
         read["evolved"][0] is True,
         f"with megaEvolution on the player's Mega Evolves: Mega {read['evolved'][0]}, "
         f"form {read['evolved'][1]}",
+    )
+    result.expect(
+        read["told"] == [read["ability"]],
+        f"it plays the ability the site is told, {read['told']}: {read['ability']}",
+    )
+    wrong = [row[0] for row in read["drawn"] if not all(row[1:])]
+    result.expect(
+        not wrong,
+        f"{len(read['drawn'])} Megas play an ability drawn for their own form, but for {wrong}",
     )
     result.expect(
         read["back"] is True and read["ring_back"] is True,

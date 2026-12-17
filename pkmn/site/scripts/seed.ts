@@ -81,6 +81,7 @@ const buildSeries = {
   name: "Series 3",
   players: ["Red", "Blue"],
   keyed: "Red",
+  megas: "Blue",
   keyId: "seed-key-red-id",
   milestones: [
     ["Gym 1", "none"],
@@ -159,6 +160,36 @@ const seedState: SyncState = {
   wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
   used: [3, 5],
   abilityChange: true,
+};
+
+const evenIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 };
+
+const noEvs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+
+const seedMegaState: SyncState = {
+  ...seedState,
+  pokemon: [
+    {
+      species: "charizard", nickname: "Brasa", gender: "M", shiny: false, level: 50, nature: "bold", ability: "magmaarmor", abilities: { base: ["hugepower", "magmaarmor"], hidden: [] }, types: ["Fire", "Flying"], ivs: evenIvs, evs: noEvs, stats: null, personalId: 301,
+      heldItem: { item: "CHARIZARDITEX", showdown: "charizarditex", pocket: 6 },
+      megas: [{ stone: "CHARIZARDITEX", showdown: "charizarditex", ability: "reckless" }],
+    },
+    {
+      species: "garchomp", nickname: "Garchomp", gender: "F", shiny: true, level: 50, nature: "jolly", ability: "hydration", abilities: { base: ["hydration"], hidden: ["slowstart"] }, types: ["Dragon", "Ground"], ivs: evenIvs, evs: noEvs, stats: null, personalId: 302,
+      megas: [{ stone: "GARCHOMPITE", showdown: "garchompite", ability: "frisk" }, { stone: "GARCHOMPITEZ", showdown: "garchompitez", ability: "motordrive" }],
+    },
+    { species: "absol", nickname: "Luna", gender: "F", shiny: false, level: 50, nature: "adamant", ability: "flowerveil", abilities: { base: ["flowerveil", "drought"], hidden: ["effectspore"] }, types: ["Dark"], ivs: evenIvs, evs: noEvs, stats: null, personalId: 303, megas: [] },
+    {
+      species: "lycanrocdusk", nickname: "Lycanroc", gender: "M", shiny: false, level: 50, nature: "jolly", ability: "sandstream", abilities: { base: ["sandstream"], hidden: [] }, types: ["Rock"], ivs: evenIvs, evs: noEvs, stats: null, personalId: 304, megas: [],
+      forms: [{ species: "lycanroc", ability: "flareboost", abilities: { base: ["flareboost"], hidden: [] } }, { species: "lycanrocmidnight", ability: "toughclaws", abilities: { base: ["toughclaws"], hidden: [] } }],
+    },
+  ],
+  items: [
+    { item: "CHARIZARDITEX", showdown: "charizarditex", pocket: 6, quantity: 1 },
+    { item: "GARCHOMPITE", showdown: "garchompite", pocket: 6, quantity: 1 },
+    { item: "GARCHOMPITEZ", showdown: "garchompitez", pocket: 6, quantity: 1 },
+  ],
+  party: 4,
 };
 
 const finishedSeries = { number: 2, name: "Series 2", players: ["Red", "Blue"], milestone: "Tournament", extraPlayTime: 7200 };
@@ -944,8 +975,9 @@ async function seedTheBuildSeries(): Promise<string | null> {
   const [first] = await db.select().from(series).where(eq(series.number, seedSeries.number));
   const players = rowsOf(buildSeries.players);
   const [keyed] = rowsOf([buildSeries.keyed]);
+  const [megas] = rowsOf([buildSeries.megas]);
   const [extra] = rowsOf([buildSeries.extra.player]);
-  if (!zGame || !first || !keyed || !extra) throw new Error(`${seedZGame.name}, ${seedSeries.name}, ${buildSeries.keyed} or ${buildSeries.extra.player} is missing`);
+  if (!zGame || !first || !keyed || !megas || !extra) throw new Error(`${seedZGame.name}, ${seedSeries.name}, ${buildSeries.keyed} or ${buildSeries.extra.player} is missing`);
   const id = crypto.randomUUID();
   const now = new Date();
   write((tx) => {
@@ -968,9 +1000,10 @@ async function seedTheBuildSeries(): Promise<string | null> {
     tx.insert(seriesSettings).values([1, 2].map((version) => ({ seriesId: id, version, settings: DEFAULT_SETTINGS, changedBy: null }))).run();
     tx.insert(playerKey).values({ id: buildSeries.keyId, seriesId: id, userId: keyed.id, secret: `seed-key-${keyed.name.toLowerCase()}` }).run();
     tx.insert(playerState).values({ seriesId: id, userId: keyed.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 1, answeredVersion: 2, oldSettingsAt: now }).run();
+    tx.insert(playerState).values({ seriesId: id, userId: megas.id, state: seedMegaState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 2, answeredVersion: 2 }).run();
   });
   await putObject(`${extrasPrefix(id, extra.id)}${buildSeries.extra.path}`, Buffer.from(buildSeries.extra.text), "text/plain");
-  return `${buildSeries.name} finished on ${seedZGame.name}, its league on Showdown's Gen 7 doubles, sent by the game, with ${buildSeries.players.join(" and ")}, milestones ${buildSeries.milestones.map(([name]) => name).join(", ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
+  return `${buildSeries.name} finished on ${seedZGame.name}, its league on Showdown's Gen 7 doubles, sent by the game, with ${buildSeries.players.join(" and ")}, milestones ${buildSeries.milestones.map(([name]) => name).join(", ")}, its settings at version 2, ${buildSeries.keyed}'s key (id ${buildSeries.keyId}) and synced state, flagged as running version 1 after an answer named 2, ${buildSeries.megas}'s synced state with one of Charizard's two Mega Stones, both of Garchomp's and none of Absol's, and a Lycanroc's other forms, and ${buildSeries.extra.player}'s extra file ${buildSeries.extra.path}`;
 }
 
 async function seedTheHiddenSeries(): Promise<string | null> {

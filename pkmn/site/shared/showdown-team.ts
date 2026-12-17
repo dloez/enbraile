@@ -3,6 +3,7 @@ import { describeItem } from "./describe.js";
 import { LEAGUE_LEVEL } from "./league.js";
 import { memberMon, type Stocks } from "./member-mon.js";
 import { currentAbility, STATS, type Mon } from "./mon.js";
+import { megaAbilityLine } from "./showdown.js";
 import { isFree, MAX_IV, MAX_LEVEL, type ShownMember, type ShownSlots } from "./team.js";
 
 const gen = Dex.forGen(9);
@@ -42,6 +43,8 @@ export function showdownMember(member: ShownMember, mon: Mon, level: number = LE
   if (abilityId) {
     lines.push(`Ability: ${english(gen.abilities.get(abilityId), abilityId)}`);
   }
+  const drawn = member.item === null ? undefined : mon.others.find((one) => one.stone === member.item)?.abilities[0]?.id;
+  if (drawn) lines.push(megaAbilityLine(english(gen.abilities.get(drawn), drawn)));
   if (isFree(member)) {
     if (member.level !== MAX_LEVEL) lines.push(`Level: ${member.level}`);
     const evs = evLine(member.evs);

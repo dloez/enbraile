@@ -598,7 +598,58 @@ try {
     sheet_item(item, pbGetPocket(item))
   end
 
-  def self.sheet_pokemon(pokemon, machines = [], rolled = {})
+  def self.stones_owned
+    owned = {}
+    $PokemonBag.pockets.each_with_index do |pocket, index|
+      next unless pocket.is_a?(Array) && index > 0
+      pocket.each { |item, quantity| owned[item] = true if stone_id(item) && quantity && quantity > 0 }
+    end
+    [party_members, all_pokemon].each do |group|
+      group.each { |pokemon| owned[pokemon.item] = true if stone_id(pokemon.item) }
+    end
+    owned
+  end
+
+  def self.megas(pokemon, stones)
+    found = []
+    ZOfficialData::MEGA_STONES.each do |name, species, form|
+      stone = ZOfficial.constant(PBItems, name)
+      next unless stones[stone] && ZOfficial.constant(PBSpecies, species) == pokemon.species
+      mega = pokemon.dup
+      mega.instance_variable_set(:@item, stone)
+      mega.instance_variable_set(:@form, form)
+      ability = ability_id(mega.ability)
+      found.push("stone" => name, "showdown" => stone_id(stone), "ability" => ability) if ability
+    end
+    found
+  end
+
+  def self.other_forms(species)
+    @forms ||= begin
+      found = {}
+      ZOfficialData::DRAWS.each do |name, form, total, _last|
+        (found[ZOfficial.constant(PBSpecies, name)] ||= []).push([form, total])
+      end
+      found
+    end
+    @forms[species] || []
+  end
+
+  def self.forms(pokemon)
+    found = []
+    other_forms(pokemon.species).each do |form, total|
+      next if form == pokemon.form || total > ZStrong.top
+      other = pokemon.dup
+      other.instance_variable_set(:@item, 0)
+      other.instance_variable_set(:@form, form)
+      next unless other.form == form
+      ability = ability_id(other.ability)
+      found.push("species" => showdown(other)[0], "ability" => ability, "abilities" => abilities(other)) if ability
+    end
+    found
+  end
+
+  def self.sheet_pokemon(pokemon, machines = [], rolled = {}, stones = {})
     id, _suffix = showdown(pokemon)
     current = move_ids(pokemon.moves.select { |move| move && move.id > 0 }.map { |move| move.id })
     relearner, levels = learnset(pokemon)
@@ -614,6 +665,8 @@ try {
       "ability" => ability_id(pokemon.ability),
       "heldItem" => held_item(pokemon),
       "abilities" => abilities(pokemon),
+      "megas" => megas(pokemon, stones),
+      "forms" => forms(pokemon),
       "types" => types,
       "ivs" => spread(pokemon.iv),
       "evs" => spread(pokemon.ev),
@@ -625,8 +678,8 @@ try {
     }
   end
 
-  def self.fallen_sheet(pokemon, machines, rolled)
-    sheet = sheet_pokemon(pokemon, machines, rolled)
+  def self.fallen_sheet(pokemon, machines, rolled, stones)
+    sheet = sheet_pokemon(pokemon, machines, rolled, stones)
     sheet["fight"] = pokemon.z_fight if pokemon.z_fight
     sheet
   end
@@ -681,21 +734,22 @@ try {
       end
     end
     rolled = {}
+    stones = stones_owned
     party_pokemon = party_members
     party_pokemon.each do |pokemon|
       next if pokemon.isEgg?
       if ZNuzlocke.dead?(pokemon)
-        fainted.push(fallen_sheet(pokemon, machines, rolled))
+        fainted.push(fallen_sheet(pokemon, machines, rolled, stones))
       else
-        living.push(sheet_pokemon(pokemon, machines, rolled))
+        living.push(sheet_pokemon(pokemon, machines, rolled, stones))
         party += 1
       end
     end
     all_pokemon[party_pokemon.reject { |pokemon| pokemon.isEgg? }.size..-1].each do |pokemon|
       if ZNuzlocke.dead?(pokemon)
-        fainted.push(fallen_sheet(pokemon, machines, rolled))
+        fainted.push(fallen_sheet(pokemon, machines, rolled, stones))
       else
-        living.push(sheet_pokemon(pokemon, machines, rolled))
+        living.push(sheet_pokemon(pokemon, machines, rolled, stones))
       end
     end
     {

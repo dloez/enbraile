@@ -4,7 +4,7 @@ import { ChevronDown, ChevronLeft, ClipboardCheck, ClipboardCopy, CopyPlus, Elli
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { toolPage } from "@/components/page";
 import { MiniSeta } from "@/components/pc/bag";
-import { SummaryBody, SummaryHead } from "@/components/pc/summary";
+import { Summary } from "@/components/pc/summary";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -540,8 +540,12 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               {t.analysis}
             </button>
           </div>
-          <SummaryHead
+          <Summary
+            key={`${panel.slot}:${ownOf(member)?.source ?? "free"}:${mon.index}`}
             mon={shown}
+            tms={own?.tms ?? []}
+            gaps={own?.gaps ?? []}
+            series={own?.series}
             title={(text) => {
               const original = isFree(member) ? null : (ownMon(member, stocks)?.nickname ?? null);
               return (
@@ -554,9 +558,9 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
                 />
               );
             }}
-          />
-          {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} forbidden={mon.forbidden} />}
-          <SummaryBody key={`${panel.slot}:${ownOf(member)?.source ?? "free"}:${mon.index}`} mon={shown} tms={own?.tms ?? []} gaps={own?.gaps ?? []} series={own?.series} />
+          >
+            {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} forbidden={mon.forbidden} />}
+          </Summary>
         </>
       );
     }

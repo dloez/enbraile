@@ -28,6 +28,10 @@ export const GIMMICK_RULES: Readonly<Record<Exclude<ShowdownGimmick, "mega">, st
 
 export const MEGA_BAN_RULE = "Mega Clause";
 
+export const megaAbilityLine = (ability: string) => `Pokeball: ${ability}`;
+
+export const megaAbilityOf = (set: { pokeball?: string }) => set.pokeball ?? "";
+
 export const SHOWDOWN_TEAM = 6;
 
 export const leastBrought = (gameType: ShowdownGameType) => (gameType === "doubles" ? 2 : 1);

@@ -1,7 +1,7 @@
 import { Dex, type Species } from "@pkmn/dex";
 import { Icons, Sprites } from "@pkmn/img";
 import { damageTaken } from "./chart.js";
-import { packPc, STATS, tmLabel, TYPES, typeName, type Ability, type BagItem, type BagTm, type Learnable, type Mon, type MoveInfo, type Named, type Nature, type PcView, type StatID } from "./mon.js";
+import { packPc, STATS, tmLabel, TYPES, typeName, type Ability, type BagItem, type BagTm, type Learnable, type Mon, type MoveInfo, type Named, type Nature, type OtherForm, type PcView, type StatID, type StatLine } from "./mon.js";
 import { BERRY_POCKET, fightItems, setasOf } from "./items.js";
 import type { SearchHolder, SearchPage } from "./search.js";
 import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./snapshot.js";
@@ -36,7 +36,7 @@ function relabelDesc<T extends Named & { desc: string }>(kind: Exclude<DexKind, 
 export function localizePc(view: PcView): PcView {
   return {
     ...view,
-    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), heldItem: m.heldItem && relabel("items", m.heldItem), abilities: m.abilities.map((a) => relabelDesc("abilities", a)) })),
+    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), abilities: m.abilities.map((a) => relabelDesc("abilities", a)), others: m.others.map((other) => ({ ...other, abilities: other.abilities.map((a) => relabelDesc("abilities", a)) })) })),
     moves: Object.fromEntries(Object.entries(view.moves).map(([id, move]) => [id, relabelDesc("moves", move)])),
     items: view.items.map((item) => relabelDesc("items", item)),
     tms: view.tms.map((tm) => ({ ...tm, label: tmLabel(tm.label), move: relabel("moves", tm.move), desc: tm.move.known ? dexDesc("moves", dexId(tm.move.id), tm.desc) : tm.desc })),
@@ -88,7 +88,7 @@ export function describeAbility(id: string, hidden = false, current: string | nu
   };
 }
 
-function abilities(p: SheetPokemon): Ability[] {
+function abilityList(p: Pick<SheetPokemon, "ability" | "abilities">): Ability[] {
   const list = [
     ...(p.abilities?.base ?? []).map((id) => describeAbility(id, false, p.ability)),
     ...(p.abilities?.hidden ?? []).map((id) => describeAbility(id, true, p.ability)),
@@ -112,9 +112,47 @@ export function defensesOf(types: readonly string[], abilities: readonly Ability
   return Object.fromEntries(TYPES.map((attack) => [attack, damageTaken(9, attack, types, current?.id ?? null)]));
 }
 
-function heldOf(p: SheetPokemon): Named | null {
-  const held = p.heldItem ?? p.details?.heldItem;
-  return held ? named("items", held.showdown ?? held.item, gen.items.get(held.showdown ?? held.item)) : null;
+function statLines(entry: Species, p: SheetPokemon, nat: Nature | null): StatLine[] {
+  return STATS.map((stat) => ({
+    stat,
+    base: entry.baseStats[stat],
+    iv: p.ivs?.[stat] ?? null,
+    ev: p.evs?.[stat] ?? null,
+    current: p.ivs && p.evs && p.level !== null ? statAt(stat, entry, p.ivs[stat], nat, p.level, p.evs[stat]) : null,
+    fight: p.ivs ? statAt(stat, entry, p.ivs[stat], nat) : null,
+    low: statAt(stat, entry, 0, nat),
+    high: statAt(stat, entry, 31, nat),
+  }));
+}
+
+function formName(entry: Species): string {
+  if (!entry.exists) return "";
+  return (entry.forme || entry.baseForme || "").replace(/-/g, " ");
+}
+
+function otherForm(entry: Species, abilities: Ability[], stone: string | null, p: SheetPokemon, nat: Nature | null): OtherForm {
+  const types = [...entry.types];
+  return { stone, form: formName(entry), species: named(null, entry.id, entry), types, abilities, defenses: defensesOf(types, abilities), stats: statLines(entry, p, nat) };
+}
+
+const UNSHOWN_FORMS: ReadonlySet<string> = new Set(["Unown", "Minior"]);
+
+function formsOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[] {
+  if (base.requiredItems) return [];
+  return (p.forms ?? []).flatMap((form) => {
+    const entry = gen.species.get(form.species);
+    if (!entry.exists || entry.id === base.id || entry.battleOnly || entry.requiredItems || UNSHOWN_FORMS.has(entry.baseSpecies)) return [];
+    if (entry.gender && p.gender !== null && entry.gender !== p.gender) return [];
+    return [otherForm(entry, abilityList(form), null, p, nat)];
+  });
+}
+
+function megasOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[] {
+  return (p.megas ?? []).flatMap(({ showdown, ability }) => {
+    const becomes = gen.items.get(showdown).megaStone;
+    const entry = gen.species.get((becomes && (becomes[base.name] ?? Object.values(becomes)[0])) ?? "");
+    return entry.exists ? [otherForm(entry, [describeAbility(ability, false, ability)], showdown, p, nat)] : [];
+  });
 }
 
 export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false): Mon {
@@ -122,7 +160,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
   const types = p.types.map(typeName);
   const showdownTypes = entry.exists ? [...entry.types] : null;
   const nat = describeNature(p.nature);
-  const list = abilities(p);
+  const list = abilityList(p);
   return {
     index,
     species: named(null, p.species, entry),
@@ -138,18 +176,7 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     abilities: list,
     defenses: defensesOf(types, list),
     ivs: p.ivs,
-    stats: entry.exists
-      ? STATS.map((stat) => ({
-          stat,
-          base: entry.baseStats[stat],
-          iv: p.ivs?.[stat] ?? null,
-          ev: p.evs?.[stat] ?? null,
-          current: p.ivs && p.evs && p.level !== null ? statAt(stat, entry, p.ivs[stat], nat, p.level, p.evs[stat]) : null,
-          fight: p.ivs ? statAt(stat, entry, p.ivs[stat], nat) : null,
-          low: statAt(stat, entry, 0, nat),
-          high: statAt(stat, entry, 31, nat),
-        }))
-      : null,
+    stats: entry.exists ? statLines(entry, p, nat) : null,
     sprite: entry.exists
       ? Sprites.getPokemon(entry.name, {
           gen: "gen5",
@@ -161,7 +188,8 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     free: false,
     fainted,
     spreadHidden,
-    heldItem: heldOf(p),
+    form: formName(entry),
+    others: [...formsOf(p, entry, nat), ...megasOf(p, entry, nat)],
     personalId: p.personalId ?? null,
     forbidden: isForbidden(entry),
     levelCap: null,
@@ -189,7 +217,7 @@ export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<
       forbidden: isForbidden(entry),
       filterTypes: entry.exists ? [...entry.types] : p.types.map(typeName),
       sprite: entry.exists ? Sprites.getPokemon(entry.name, { gen: "gen5", shiny: p.shiny, gender: p.gender === "F" ? "F" : undefined }).url : null,
-      abilities: abilities(p).map((a) => ({ id: a.id, name: a.name, hidden: a.hidden, current: a.current })),
+      abilities: abilityList(p).map((a) => ({ id: a.id, name: a.name, hidden: a.hidden, current: a.current })),
       moves: p.moves ? { current: p.moves.current.map(name), relearner: p.moves.relearner.map(name), tms: p.moves.tms.map(name), levels: p.moves.levels ?? null } : null,
     };
   });

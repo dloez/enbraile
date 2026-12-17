@@ -30,6 +30,7 @@ import {
 } from "../../shared/team.js";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightPocketsOf } from "../../shared/items.js";
+import { rolledAbilities, withForms } from "./forms.js";
 import { gymOf } from "../../shared/series.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import { gateRefusal } from "./access.js";
@@ -769,7 +770,8 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
   const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
   const members = new Map(sources.map(({ id: source }) => [source, new Set(row.slots.flatMap((member) => (member && !isFree(member) && member.source === source ? [member.index] : [])))]));
   const spent = await spentSnapshots(sources, row.lockedAt, row.id, { ownerId: row.ownerId, members }, reader);
-  for (const s of sources) s.data = spent.get(s.id) ?? s.data;
+  const rolled = await rolledAbilities(sources.map((s) => s.id));
+  for (const s of sources) s.data = withForms(spent.get(s.id) ?? s.data, rolled.get(s.id));
   const league = (await leaguesOf([row.id], reader)).get(row.id) ?? null;
   const mine = reader.id === row.ownerId;
   const locked = row.lockedAt !== null;

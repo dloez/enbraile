@@ -14,7 +14,6 @@ export function asSet(mon: Mon, member: Member, rule: MoveRule): Mon {
   const current = member.moves.flatMap((m) => (m ? [describeMove(m)] : []));
   return {
     ...mon,
-    heldItem: null,
     abilities,
     defenses: defensesOf(mon.types, abilities),
     levelCap: rule === "cap" ? mon.levelCap : null,

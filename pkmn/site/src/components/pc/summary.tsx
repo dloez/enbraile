@@ -2,9 +2,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type StatID } from "../../../shared/mon";
+import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type OtherForm, type StatID } from "../../../shared/mon";
 import { UnknownMark } from "@/components/marks";
 import { MonSprite } from "@/components/pc/mon-sprite";
+import { MonImage } from "@/feed/mon";
 import type { ExportGap } from "../../../shared/snapshot";
 import { categoryLabel, typeLabel } from "../../../shared/dex-text";
 import { messages } from "../../../shared/i18n";
@@ -14,7 +15,6 @@ type Lack = "ivs" | "evs";
 const t = messages({
   en: {
     nature: "Nature",
-    heldItem: "Held item",
     raises: "Raises ",
     lowers: "Lowers ",
     mismatch: (save: string, showdown: string) => `Save: ${save} · Showdown: ${showdown}`,
@@ -58,10 +58,12 @@ const t = messages({
     info: "Info",
     stats: "Stats",
     summary: "Summary",
+    form: "Form",
+    baseForm: "Base",
+    mega: (letter: string) => `Mega${letter && ` ${letter}`}`,
   },
   es: {
     nature: "Naturaleza",
-    heldItem: "Objeto que lleva",
     raises: "Sube ",
     lowers: "Baja ",
     mismatch: (save: string, showdown: string) => `Partida: ${save} · Showdown: ${showdown}`,
@@ -105,6 +107,9 @@ const t = messages({
     info: "Info",
     stats: "Estadísticas",
     summary: "Resumen",
+    form: "Forma",
+    baseForm: "Base",
+    mega: (letter: string) => `Mega${letter && ` ${letter}`}`,
   },
 });
 
@@ -189,12 +194,6 @@ function Info({ mon, series }: { mon: Mon; series?: number }) {
   });
   return (
     <>
-      {mon.heldItem && (
-        <p className="m-0 flex flex-none items-baseline gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
-          <span className="font-heading text-xl leading-none text-muted-foreground">{t.heldItem}</span>
-          <span className="font-heading text-[1.375rem] leading-none">{mon.heldItem.name}</span>
-        </p>
-      )}
       <section aria-labelledby="sum-nature" className="flex items-center gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 id="sum-nature" className="m-0 font-heading text-xl leading-none font-normal text-muted-foreground">
@@ -611,21 +610,22 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
   );
 }
 
-export function SummaryHead({ mon, title, closeRoom = false }: { mon: Mon; title: (text: string) => ReactNode; closeRoom?: boolean }) {
+export function SummaryHead({ mon, title, closeRoom = false, other }: { mon: Mon; title: (text: string) => ReactNode; closeRoom?: boolean; other?: OtherForm }) {
+  const types = other?.types ?? mon.types;
   return (
     <div className={cn("relative flex flex-none items-end gap-3.5 border-b-3 bg-box py-3 pl-3", closeRoom ? "pr-14" : "pr-5")}>
       <span className="relative flex h-28 w-30 flex-none items-end justify-center">
         <span
           aria-hidden="true"
           className="absolute inset-x-3 bottom-1 h-6 rounded-[50%] opacity-50 shadow-[inset_0_-5px_0_rgb(0_0_0/0.28)]"
-          style={typeStyle(mon.types[0] ?? null)}
+          style={typeStyle(types[0] ?? null)}
         />
-        <MonSprite mon={mon} className="relative size-24" />
+        {other ? <MonImage species={other.species.name} fallback={mon.species.name} shiny={mon.shiny} alt="" className="relative size-24" /> : <MonSprite mon={mon} className="relative size-24" />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-2">
         {title(displayName(mon))}
         <span className="flex items-baseline gap-2 font-heading text-[1.375rem] whitespace-nowrap text-subtle">
-          {mon.nickname && <span className="truncate">{mon.species.name} ·</span>}
+          {(other || mon.nickname) && <span className="truncate">{(other ?? mon).species.name} ·</span>}
           {!mon.nickname && mon.species.marked && <UnknownMark className="ml-0" />}
           <span>{t.level(mon.level ?? "?")}</span>
           {mon.gender === "M" && (
@@ -640,7 +640,7 @@ export function SummaryHead({ mon, title, closeRoom = false }: { mon: Mon; title
           )}
         </span>
         <span className="flex flex-wrap gap-1.5">
-          {mon.types.map((t) => (
+          {types.map((t) => (
             <TypeTag key={t} type={t} />
           ))}
           {mon.fainted && <span className="rounded-sm border-2 border-destructive bg-destructive-soft px-1.5 font-heading text-lg leading-6 text-destructive">{t.fainted}</span>}
@@ -658,7 +658,49 @@ export function SummaryHead({ mon, title, closeRoom = false }: { mon: Mon; title
   );
 }
 
-export function SummaryBody({ mon, tms, gaps = [], series }: { mon: Mon; tms: readonly BagTm[]; gaps?: readonly ExportGap[]; series?: number }) {
+function inForm(mon: Mon, other: OtherForm | undefined): Mon {
+  if (!other) return mon;
+  return { ...mon, types: other.types, showdownTypes: null, mismatch: false, abilities: other.abilities, defenses: other.defenses, stats: other.stats };
+}
+
+function formLabel(other: OtherForm): string {
+  if (other.stone === null) return other.form || t.baseForm;
+  return t.mega(/-Mega-([XYZ])$/.exec(other.species.name)?.[1] ?? "");
+}
+
+export function Summary({ mon, tms, gaps, series, title, closeRoom, children }: {
+  mon: Mon;
+  tms: readonly BagTm[];
+  gaps?: readonly ExportGap[];
+  series?: number;
+  title: (text: string) => ReactNode;
+  closeRoom?: boolean;
+  children?: ReactNode;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const other = mon.others.find((one) => one.species.id === picked);
+  const shown = other?.species.id ?? null;
+  const own = mon.others.some((one) => one.stone === null) ? mon.form || t.baseForm : t.baseForm;
+  const forms: [string | null, string][] = [[null, own], ...mon.others.map((one): [string, string] => [one.species.id, formLabel(one)])];
+  return (
+    <>
+      <SummaryHead mon={mon} title={title} closeRoom={closeRoom} other={other} />
+      {children}
+      {mon.others.length > 0 && (
+        <div role="radiogroup" aria-label={t.form} className={cn(trackClass, "mx-5 mt-3.5 flex-none flex-wrap max-sm:mx-4")}>
+          {forms.map(([id, name]) => (
+            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3")}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <SummaryBody mon={inForm(mon, other)} form={shown ?? ""} tms={tms} gaps={gaps} series={series} />
+    </>
+  );
+}
+
+function SummaryBody({ mon, form, tms, gaps = [], series }: { mon: Mon; form: string; tms: readonly BagTm[]; gaps?: readonly ExportGap[]; series?: number }) {
   const [page, setPage] = useState<Page>("info");
   const pages: [Page, string][] = [
     ["info", t.info],
@@ -680,7 +722,7 @@ export function SummaryBody({ mon, tms, gaps = [], series }: { mon: Mon; tms: re
           page === "moves" ? "overflow-hidden" : "overflow-y-auto",
         )}
       >
-        {page === "info" ? <Info mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
+        {page === "info" ? <Info key={form} mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
       </div>
     </>
   );

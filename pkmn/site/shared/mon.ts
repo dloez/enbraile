@@ -83,6 +83,18 @@ export const learnable = learnableOf(moveInfo);
 
 export type Learnable = z.infer<typeof learnable>;
 
+export const otherForm = z.object({
+  stone: z.string().nullable(),
+  form: z.string(),
+  species: named,
+  types: z.array(z.string()),
+  abilities: z.array(ability),
+  defenses: z.record(z.string(), z.number()),
+  stats: z.array(statLine),
+});
+
+export type OtherForm = z.infer<typeof otherForm>;
+
 const monFields = {
   index: z.number().int(),
   species: named,
@@ -103,7 +115,8 @@ const monFields = {
   free: z.boolean(),
   fainted: z.boolean(),
   spreadHidden: z.boolean(),
-  heldItem: named.nullable(),
+  form: z.string(),
+  others: z.array(otherForm),
   personalId: z.int().nullable(),
   forbidden: z.boolean(),
   levelCap: levelCap.nullable(),

@@ -20,6 +20,7 @@ module ZRandom
   @abilities = {}
   @ability_pool = []
   @own_species = {}
+  @mega_forms = {}
   @banned_items = {}
   @amulets = {}
   @metronome = []
@@ -54,6 +55,9 @@ module ZRandom
     ZOfficialData::OWN_SPECIES_HOLDERS.each do |name, form|
       @own_species[[ZOfficial.constant(PBSpecies, name), form]] = true
     end
+    ZOfficialData::MEGA_STONES.each do |_stone, name, form|
+      @mega_forms[[ZOfficial.constant(PBSpecies, name), form]] = true
+    end
     KEPT_OUT.each do |names|
       names.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     end
@@ -81,6 +85,10 @@ module ZRandom
 
   def self.own_species?(species, form)
     @own_species[[species, form]] == true
+  end
+
+  def self.mega_form?(species, form)
+    @mega_forms[[species, form]] == true
   end
 
   def self.draw_ability(taken)
@@ -235,10 +243,18 @@ module ZRandom
         return z_random_ability_full_random(ret) unless ZRandom.on?
         $PokemonGlobal.random_abs_pokemon ||= {}
         forms = ($PokemonGlobal.random_abs_pokemon[@species] ||= {})
-        by_form = MultipleForms.hasFunction?(self, "getAbilityList") &&
-                  RandomizedChallenge::DIFFERENT_FORMS_HAVE_DIFFERENT_ABILITIES
+        by_form = ZRandom.mega_form?(@species, form) ||
+                  (MultipleForms.hasFunction?(self, "getAbilityList") &&
+                   RandomizedChallenge::DIFFERENT_FORMS_HAVE_DIFFERENT_ABILITIES)
         index = by_form ? form : 0
         forms[index] = ZRandom.ability_list(forms[index], ret, @species, form)
+      end
+    end
+    class << MultipleForms
+      alias_method :z_random_call, :call
+      def call(func, pokemon, *args)
+        return nil if func == "ability" && ZRandom.on?
+        z_random_call(func, pokemon, *args)
       end
     end
     class << RandomizedChallenge

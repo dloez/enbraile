@@ -8,7 +8,7 @@ import { MatchFrame } from "@/components/page-frames";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Placeholder } from "@/components/placeholder";
-import { SummaryBody, SummaryHead } from "@/components/pc/summary";
+import { Summary } from "@/components/pc/summary";
 import { GameIconsProvider } from "@/lib/item-icons";
 import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -745,14 +745,14 @@ function MemberSummary({ teamId, slot, item, onClose }: { teamId: string; slot: 
       >
         {shown && page ? (
           <GameIconsProvider game={page.sources.find((source) => source.gameId !== null)?.gameId ?? null}>
-            <SummaryHead mon={shown.mon} closeRoom title={(text) => <DialogTitle className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</DialogTitle>} />
-            {item && (
+            <Summary key={slot} mon={shown.mon} tms={shown.tms} gaps={shown.gaps} series={shown.series} closeRoom title={(text) => <DialogTitle className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</DialogTitle>}>
+              {item && (
               <p className="m-0 mx-3.5 mt-3.5 flex flex-none items-baseline gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
                 <span className="font-heading text-lg text-muted-foreground">{t.heldItem}</span>
                 <span className="font-heading text-[1.375rem] text-white">{dexName("items", item.id, item.name)}</span>
               </p>
-            )}
-            <SummaryBody key={slot} mon={shown.mon} tms={shown.tms} gaps={shown.gaps} series={shown.series} />
+              )}
+            </Summary>
           </GameIconsProvider>
         ) : (
           <>

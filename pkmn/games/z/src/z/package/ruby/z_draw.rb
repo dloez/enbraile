@@ -427,7 +427,7 @@ module ZDraw
 
       alias_method :z_draw_random_form, :random_form
       def random_form
-        ZDraw.creating_pick ? 0 : z_draw_random_form
+        ZDraw.creating_pick || ZPackage.applied? ? 0 : z_draw_random_form
       end
     end
     Object.class_eval do

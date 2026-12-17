@@ -1,7 +1,7 @@
-import { Dex } from "@pkmn/dex";
+import { Dex, type Species } from "@pkmn/dex";
 import { describeNature, describePokemon, statAt } from "./describe.js";
 import type { TeamCosts } from "./games.js";
-import { STATS, type Mon } from "./mon.js";
+import { STATS, type Mon, type StatLine } from "./mon.js";
 import type { Sheet } from "./snapshot.js";
 import { isFree, spreadShown, type OwnMember, type ShownFreeMember, type ShownMember, type ShownSlots, type TeamSource } from "./team.js";
 
@@ -104,16 +104,19 @@ export function withNature(mon: Mon, id: string): Mon {
   const entry = gen.species.get(mon.species.id);
   const nat = describeNature(id);
   if (!entry.exists || !mon.stats) return { ...mon, nature: nat };
+  const restated = (species: Species, lines: readonly StatLine[]): StatLine[] =>
+    lines.map((line) => ({
+      ...line,
+      current: line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, species, line.iv, nat, mon.level, line.ev) : null,
+      fight: line.iv !== null ? statAt(line.stat, species, line.iv, nat) : null,
+      low: statAt(line.stat, species, 0, nat),
+      high: statAt(line.stat, species, 31, nat),
+    }));
   return {
     ...mon,
     nature: nat,
-    stats: mon.stats.map((line) => ({
-      ...line,
-      current: line.iv !== null && line.ev !== null && mon.level !== null ? statAt(line.stat, entry, line.iv, nat, mon.level, line.ev) : null,
-      fight: line.iv !== null ? statAt(line.stat, entry, line.iv, nat) : null,
-      low: statAt(line.stat, entry, 0, nat),
-      high: statAt(line.stat, entry, 31, nat),
-    })),
+    stats: restated(entry, mon.stats),
+    others: mon.others.map((other) => ({ ...other, stats: restated(gen.species.get(other.species.id), other.stats) })),
   };
 }
 

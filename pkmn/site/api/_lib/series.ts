@@ -23,6 +23,7 @@ import { leagueOf } from "./league.js";
 import { beforeHidden, pokemonBeforeHidden } from "./team-changes.js";
 import { snapshotOfState } from "../../shared/sync.js";
 import { fightPocketsOf } from "../../shared/items.js";
+import { rolledAbilities, withForms } from "./forms.js";
 
 const t = says({
   en: {
@@ -179,7 +180,8 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
   if (asked !== undefined && !chosen?.snapshotId) return c.json({ error: t(c).noSnapshotAt(asked) }, 404);
   const [held] = chosen?.snapshotId ? await db.select({ data: snapshot.data, takenAt: snapshot.takenAt, missing: snapshot.missing }).from(snapshot).where(eq(snapshot.id, chosen.snapshotId)) : [];
   const read = live ? { data: snapshotOfState(state.state), at: state.stateAt } : held && { data: held.data, at: held.takenAt };
-  const data = read && beforeHidden(db, row.id, playerId, read.at, read.data, await teamsSeenBy(reader));
+  const seen = read && beforeHidden(db, row.id, playerId, read.at, read.data, await teamsSeenBy(reader));
+  const data = seen && withForms(seen, held && chosen?.snapshotId ? (await rolledAbilities([chosen.snapshotId])).get(chosen.snapshotId) : undefined);
   const pockets = fightPocketsOf((await gameOf(row))?.baseBuild ?? null);
   const shown = seesSpreads(reader, playerId);
   const capOf = await capsOf([row.id]);
