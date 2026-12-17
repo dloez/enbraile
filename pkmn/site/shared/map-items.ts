@@ -6,6 +6,7 @@ export const itemSpot = z.object({
   kind: z.enum(MAP_ITEM_KINDS),
   x: z.int().min(0),
   y: z.int().min(0),
+  event: z.int().optional(),
 });
 
 export const itemMap = z.object({
@@ -20,6 +21,14 @@ export const itemMap = z.object({
 
 export const usedMaps = z.array(z.int());
 
+export const MAP_ART_TILE = 16;
+
+export const mapArt = z.object({
+  version: z.string(),
+  tile: z.int().positive(),
+  maps: z.array(z.int()),
+});
+
 export const mapTrainer = z.object({
   id: z.string(),
   name: z.string(),
@@ -33,6 +42,7 @@ export const mapItemsPage = z.object({
   game: z.string(),
   maps: z.array(itemMap),
   trainers: z.array(mapTrainer),
+  art: mapArt.nullable(),
 });
 
 export type MapItemKind = (typeof MAP_ITEM_KINDS)[number];
@@ -42,6 +52,8 @@ export type ItemSpot = z.infer<typeof itemSpot>;
 export type ItemMap = z.infer<typeof itemMap>;
 
 export type MapTrainer = z.infer<typeof mapTrainer>;
+
+export type MapArt = z.infer<typeof mapArt>;
 
 export type MapItemsPage = z.infer<typeof mapItemsPage>;
 

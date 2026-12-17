@@ -99,6 +99,8 @@ export const game = z.object({
   baseBuild: z.string().nullable(),
   itemIcons: z.int().nullable(),
   itemSpots: z.int().nullable(),
+  mapArt: z.int().nullable(),
+  drawingArt: z.boolean(),
   costs: gameCosts,
   poolGen: z.literal(POOL_GENS).nullable(),
   release: gameRelease.nullable(),

@@ -33,7 +33,7 @@ import {
 import { refreshGameDex } from "./game-dex.js";
 import { refreshGameLevels } from "./game-levels.js";
 import { refreshItemIcons } from "./item-icons.js";
-import { refreshItemMaps } from "./map-items.js";
+import { drawingArt, refreshItemMaps } from "./map-items.js";
 import { game } from "./schema.js";
 import { says } from "./i18n.js";
 import { type ZipEntry, ZipError } from "./export/zip.js";
@@ -92,6 +92,8 @@ function view(row: GameRow): Game {
     baseBuild: row.baseBuild,
     itemIcons: row.itemIcons ? Object.keys(row.itemIcons.at).length : null,
     itemSpots: row.itemMaps ? spotCount(row.itemMaps) : null,
+    mapArt: row.mapArt ? row.mapArt.maps.length : null,
+    drawingArt: drawingArt(row.id),
     costs: { abilitySetas: row.abilitySetas, mintPrice: row.mintPrice },
     poolGen: buildGen(row.baseBuild),
     release: row.releaseManifest
@@ -265,9 +267,9 @@ games.post("/:id/file", async (c) => {
     .returning();
   if (row.fileKey && row.fileKey !== done.key) await deleteObject(row.fileKey).catch(() => undefined);
   const itemIcons = await refreshItemIcons(row.id, done.key, row.itemIcons).catch(() => row.itemIcons);
-  const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
   await refreshGameDex(row.id, done.key).catch(() => undefined);
   await refreshGameLevels(row.id, done.key);
+  const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
   return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
 });
 

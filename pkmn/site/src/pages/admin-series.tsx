@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
-import { formFieldClass, formLabelClass, Segmented } from "@/components/controls";
+import { formFieldClass, formLabelClass, Segmented, smallButton } from "@/components/controls";
 import { HiddenChip } from "@/components/marks";
 import { adminPage, AdminSeriesFrame } from "@/components/page-frames";
 import { PixelIcon } from "@/components/pixel-icon";
@@ -109,6 +109,7 @@ const t = messages({
     deleteDraft: "Delete draft",
     deleteHidden: "Delete test series",
     previewLabel: "How the series page header will look",
+    openMap: "Open the map",
     preview: "Preview of the series page header",
     milestones: "Milestones",
     track: "The track as it shows on the series page",
@@ -208,6 +209,7 @@ const t = messages({
     deleteDraft: "Borrar borrador",
     deleteHidden: "Borrar serie de prueba",
     previewLabel: "Cómo se verá la cabecera de la página de la serie",
+    openMap: "Abrir el mapa",
     preview: "Vista previa de la cabecera de la serie",
     milestones: "Hitos",
     track: "El recorrido tal como se ve en la página de la serie",
@@ -543,6 +545,16 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
           </span>
           {series.name}
         </span>
+        {(games.find((g) => g.id === series.gameId)?.itemSpots ?? 0) > 0 && (
+          <Link
+            to="/series/$number/items"
+            params={{ number: String(series.number) }}
+            className={cn(smallButton, "inline-flex flex-none items-center gap-2 self-start border-cell-hi bg-transparent text-foreground no-underline hover:bg-cell sm:ml-auto sm:self-center")}
+          >
+            <PixelIcon name="ball" className="size-4" />
+            {t.openMap}
+          </Link>
+        )}
       </div>
 
       <Preview name={draft.name || series.name} scene={draft.scene} game={chosen?.name ?? null} state={series.state} hidden={draft.hidden} />

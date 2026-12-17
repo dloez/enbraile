@@ -1,182 +1,33 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { type ItemMap, type ItemSpot, type MapItemKind, type MapItemsPage, type MapTrainer, usedMaps } from "../../shared/map-items.js";
+import { type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapTrainer, usedMaps } from "../../shared/map-items.js";
 import { db, folded } from "./db.js";
-import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
-import { objectSize } from "./files.js";
+import { deleteObject, objectSize, putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
+import { type ArtSource, type ReadGraphics, renderArt, tilesetsOf } from "./map-art.js";
+import { ENCOUNTERS, MAP_FILE, MAP_INFOS, type ReadMaps, readMaps } from "./map-read.js";
 import { game, playerState, seriesPlayer, user } from "./schema.js";
 import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
-import { gameFiles, storedEntries, storedFiles } from "./stored-zip.js";
+import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
 
 const t = says({
   en: {
     signIn: "Sign in first",
     noSeries: "No such series",
     noItems: "This series' game has no item map",
+    noArt: "No such map art",
   },
   es: {
     signIn: "Inicia sesión primero",
     noSeries: "Esa serie no existe",
     noItems: "El juego de esta serie no tiene mapa de objetos",
+    noArt: "Ese dibujo de mapa no existe",
   },
 });
 
-const MAP_INFOS = "Data/MapInfos.rxdata";
-const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
-const ENCOUNTERS = "Data/encounters.dat";
-const WILD_BATTLE = /\bpb(?:Double)?WildBattle\b/;
-const SHOWN: Record<string, MapItemKind> = { objeto: "ball", objetoMT: "tm", megapiedra: "stone" };
-const ITEM_BALL = /\bpbItemBall\b/g;
-const HIDDEN_COMMANDS = new Set([0, 123, 355, 655]);
-const SCRIPT = 355;
-const SCRIPT_MORE = 655;
-const ACTION = 0;
+const TILESETS = "data/tilesets.rxdata";
 
-function objectOf(value: unknown): RubyObject | null {
-  return value instanceof RubyObject ? value : null;
-}
-
-function load(bytes: Uint8Array): unknown {
-  try {
-    return new MarshalReader(bytes).load();
-  } catch {
-    return null;
-  }
-}
-
-function commands(page: RubyObject): { code: number; text: string }[] {
-  const list = page.get("list");
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((command) => {
-    const held = objectOf(command);
-    const code = held?.get("code");
-    if (!held || !isInt(code)) return [];
-    const parameters = held.get("parameters");
-    const first = Array.isArray(parameters) ? parameters[0] : undefined;
-    return [{ code, text: typeof first === "string" ? first : "" }];
-  });
-}
-
-function spotKind(event: RubyObject): MapItemKind | null {
-  const pages = event.get("pages");
-  const page = Array.isArray(pages) ? objectOf(pages[0]) : null;
-  if (!page) return null;
-  const list = commands(page);
-  const script = list
-    .filter((command) => command.code === SCRIPT || command.code === SCRIPT_MORE)
-    .map((command) => command.text)
-    .join("\n");
-  const balls = script.match(ITEM_BALL)?.length ?? 0;
-  if (balls === 0) return null;
-  const sprite = objectOf(page.get("graphic"))?.get("character_name");
-  const name = typeof sprite === "string" ? sprite : "";
-  if (name !== "") return SHOWN[name] ?? null;
-  const hidden = balls === 1 && page.get("trigger") === ACTION && list.every((command) => HIDDEN_COMMANDS.has(command.code));
-  return hidden ? "hidden" : null;
-}
-
-function wildBattleIn(map: RubyObject): boolean {
-  const events = map.get("events");
-  if (!isHash(events)) return false;
-  for (const value of events.values()) {
-    const pages = objectOf(value)?.get("pages");
-    if (!Array.isArray(pages)) continue;
-    for (const held of pages) {
-      const page = objectOf(held);
-      if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && WILD_BATTLE.test(command.text))) return true;
-    }
-  }
-  return false;
-}
-
-function encounterMapsOf(bytes: Uint8Array | undefined): Set<number> {
-  const tables = bytes ? load(bytes) : null;
-  const out = new Set<number>();
-  if (!isHash(tables)) return out;
-  for (const [id, value] of tables) {
-    const held = objectOf(value);
-    if (held) {
-      const map = held.get("map");
-      const types = held.get("types");
-      const met =
-        isHash(types) &&
-        [...types.values()].some((entries) => Array.isArray(entries) && entries.some((entry) => Array.isArray(entry) && entry[1] instanceof RubySymbol));
-      if (isInt(map) && met) out.add(map);
-      continue;
-    }
-    const types = Array.isArray(value) ? value[1] : null;
-    const met =
-      Array.isArray(types) &&
-      types.some((entries) => Array.isArray(entries) && entries.some((entry) => Array.isArray(entry) && isInt(entry[0]) && entry[0] > 0));
-    if (isInt(id) && met) out.add(id);
-  }
-  return out;
-}
-
-function spotsOf(map: RubyObject): ItemSpot[] {
-  const events = map.get("events");
-  if (!isHash(events)) return [];
-  const spots: ItemSpot[] = [];
-  for (const value of events.values()) {
-    const event = objectOf(value);
-    const x = event?.get("x");
-    const y = event?.get("y");
-    if (!event || !isInt(x) || !isInt(y) || x < 0 || y < 0) continue;
-    const kind = spotKind(event);
-    if (kind) spots.push({ kind, x, y });
-  }
-  return spots.sort((a, b) => a.y - b.y || a.x - b.x);
-}
-
-type Info = { name: string; parent: number };
-
-function infosOf(bytes: Uint8Array): Map<number, Info> | null {
-  const infos = load(bytes);
-  if (!isHash(infos)) return null;
-  const out = new Map<number, Info>();
-  for (const [id, value] of infos) {
-    const info = objectOf(value);
-    const name = info?.get("name");
-    const parent = info?.get("parent_id");
-    if (isInt(id) && typeof name === "string") out.set(id, { name: name.trim(), parent: isInt(parent) ? parent : 0 });
-  }
-  return out;
-}
-
-function areaOf(id: number, infos: Map<number, Info>): string | null {
-  const own = infos.get(id)?.name;
-  const seen = new Set([id]);
-  for (let at = infos.get(id)?.parent ?? 0; at > 0 && !seen.has(at); at = infos.get(at)?.parent ?? 0) {
-    seen.add(at);
-    const name = infos.get(at)?.name;
-    if (name && name !== own) return name;
-  }
-  return null;
-}
-
-export function itemMapsOf(files: Map<string, Uint8Array>): ItemMap[] | null {
-  const infoBytes = files.get(MAP_INFOS);
-  const infos = infoBytes ? infosOf(infoBytes) : null;
-  if (!infos) return null;
-  const encounters = encounterMapsOf(files.get(ENCOUNTERS));
-  const maps: ItemMap[] = [];
-  for (const [path, bytes] of files) {
-    const id = Number(MAP_FILE.exec(path)?.[1]);
-    const info = infos.get(id);
-    if (!info) continue;
-    const map = objectOf(load(bytes));
-    const width = map?.get("width");
-    const height = map?.get("height");
-    if (!map || !isInt(width) || !isInt(height) || width < 1 || height < 1) continue;
-    const spots = spotsOf(map).filter((spot) => spot.x < width && spot.y < height);
-    const wild = encounters.has(id) || wildBattleIn(map);
-    if (spots.length || wild) maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
-  }
-  return maps.sort((a, b) => a.id - b.id);
-}
-
-export async function buildItemMaps(fileKey: string): Promise<ItemMap[] | null> {
+export async function buildItemMaps(fileKey: string): Promise<ReadMaps | null> {
   const size = await objectSize(fileKey);
   if (size === undefined) throw new Error("The game zip is not in the file store");
   const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || MAP_FILE.test(path));
@@ -190,13 +41,90 @@ export async function buildItemMaps(fileKey: string): Promise<ItemMap[] | null> 
     const bytes = read.get(entry);
     if (bytes) files.set(path, bytes);
   }
-  return itemMapsOf(files);
+  return readMaps(files);
+}
+
+export function artKey(gameId: string, version: string, map: number): string {
+  return `games/${gameId}/map-art-${version}/${map}.png`;
+}
+
+export function artKeys(gameId: string, art: MapArt | null): string[] {
+  return art ? art.maps.map((map) => artKey(gameId, art.version, map)) : [];
+}
+
+async function dropArt(gameId: string, art: MapArt | null) {
+  for (const key of artKeys(gameId, art)) await deleteObject(key).catch(() => undefined);
+}
+
+async function drawMapArt(gameId: string, fileKey: string, sources: ArtSource[]): Promise<void> {
+  const started = Date.now();
+  const size = await objectSize(fileKey);
+  if (size === undefined) return;
+  const byPath = new Map(gameFiles(await storedEntries(fileKey, size)).map(({ path, entry }) => [path.toLowerCase(), entry]));
+  const tilesetEntry = byPath.get(TILESETS);
+  const tilesets = tilesetEntry ? tilesetsOf(await storedEntry(fileKey, size, tilesetEntry)) : new Map();
+  const read: ReadGraphics = async (paths) => {
+    const wanted = paths.flatMap((path) => {
+      const entry = byPath.get(path);
+      return entry ? [{ path, entry }] : [];
+    });
+    const got = await storedFiles(
+      fileKey,
+      size,
+      wanted.map(({ entry }) => entry),
+    );
+    const out = new Map<string, Uint8Array>();
+    for (const { path, entry } of wanted) {
+      const bytes = got.get(entry);
+      if (bytes) out.set(path, bytes);
+    }
+    return out;
+  };
+  const version = crypto.randomUUID();
+  let bytes = 0;
+  const maps = tilesets.size
+    ? await renderArt(sources, tilesets, read, MAP_ART_TILE, async (map, png) => {
+        bytes += png.length;
+        await putObject(artKey(gameId, version, map), png, "image/png");
+      })
+    : [];
+  const art: MapArt | null = maps.length ? { version, tile: MAP_ART_TILE, maps } : null;
+  const [before] = await db.select({ mapArt: game.mapArt, fileKey: game.fileKey }).from(game).where(eq(game.id, gameId));
+  if (before?.fileKey !== fileKey) {
+    await dropArt(gameId, art);
+    return;
+  }
+  await db.update(game).set({ mapArt: art }).where(eq(game.id, gameId));
+  if (before.mapArt && before.mapArt.version !== version) await dropArt(gameId, before.mapArt);
+  console.log(`map art for game ${gameId}: ${maps.length} of ${sources.length} maps, ${bytes} bytes, in ${Math.round((Date.now() - started) / 1000)} s`);
+}
+
+const drawing = new Map<string, Promise<void>>();
+
+export function drawingArt(gameId: string): boolean {
+  return drawing.has(gameId);
+}
+
+function startMapArt(gameId: string, fileKey: string, sources: ArtSource[]) {
+  const job: Promise<void> = (drawing.get(gameId) ?? Promise.resolve())
+    .then(() => drawMapArt(gameId, fileKey, sources))
+    .catch((error: unknown) => console.error(`map art for game ${gameId} failed`, error))
+    .finally(() => {
+      if (drawing.get(gameId) === job) drawing.delete(gameId);
+    });
+  drawing.set(gameId, job);
 }
 
 export async function refreshItemMaps(gameId: string, fileKey: string, baseBuild: string | null): Promise<ItemMap[] | null> {
-  const maps = baseBuild ? await buildItemMaps(fileKey).catch(() => null) : null;
-  await db.update(game).set({ itemMaps: maps }).where(eq(game.id, gameId));
-  return maps;
+  const read = baseBuild ? await buildItemMaps(fileKey).catch(() => null) : null;
+  await db.update(game).set({ itemMaps: read?.maps ?? null }).where(eq(game.id, gameId));
+  if (read) startMapArt(gameId, fileKey, read.art);
+  else {
+    const [before] = await db.select({ mapArt: game.mapArt }).from(game).where(eq(game.id, gameId));
+    await db.update(game).set({ mapArt: null }).where(eq(game.id, gameId));
+    await dropArt(gameId, before?.mapArt ?? null);
+  }
+  return read?.maps ?? null;
 }
 
 export async function hasItemMaps(gameId: string | null): Promise<boolean> {
@@ -227,8 +155,28 @@ mapItemRoutes.get("/:number/items", async (c) => {
   if (!user) return c.json({ error: t(c).signIn }, 401);
   const row = await findShown(c.req.param("number"), user);
   if (!row) return c.json({ error: t(c).noSeries }, 404);
-  const [chosen] = row.gameId ? await db.select({ name: game.name, itemMaps: game.itemMaps }).from(game).where(eq(game.id, row.gameId)) : [];
+  const [chosen] = row.gameId ? await db.select({ name: game.name, itemMaps: game.itemMaps, mapArt: game.mapArt }).from(game).where(eq(game.id, row.gameId)) : [];
   if (!chosen?.itemMaps?.length) return c.json({ error: t(c).noItems }, 404);
   c.header("Cache-Control", "private, no-cache");
-  return c.json({ number: row.number, name: row.name, game: chosen.name, maps: chosen.itemMaps, trainers: await trainersOf(row, user) } satisfies MapItemsPage);
+  return c.json({
+    number: row.number,
+    name: row.name,
+    game: chosen.name,
+    maps: chosen.itemMaps,
+    trainers: await trainersOf(row, user),
+    art: chosen.mapArt,
+  } satisfies MapItemsPage);
+});
+
+mapItemRoutes.get("/:number/items/art/:version/:file", async (c) => {
+  const user = await viewer(c.req.raw);
+  if (!user) return c.json({ error: t(c).signIn }, 401);
+  const row = await findShown(c.req.param("number"), user);
+  if (!row?.gameId) return c.json({ error: t(c).noSeries }, 404);
+  const map = Number(/^(\d+)\.png$/.exec(c.req.param("file"))?.[1]);
+  const [chosen] = await db.select({ mapArt: game.mapArt }).from(game).where(eq(game.id, row.gameId));
+  const art = chosen?.mapArt;
+  if (!art || art.version !== c.req.param("version") || !art.maps.includes(map)) return c.json({ error: t(c).noArt }, 404);
+  const image = await readObject(artKey(row.gameId, art.version, map));
+  return c.body(new Uint8Array(image), 200, { "Content-Type": "image/png", "Cache-Control": "private, max-age=31536000, immutable" });
 });

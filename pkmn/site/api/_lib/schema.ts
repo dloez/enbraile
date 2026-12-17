@@ -8,7 +8,7 @@ import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from ".
 import type { DroppedMember, TeamSlots } from "../../shared/team.js";
 import type { GameDex } from "../../shared/game-dex.js";
 import type { GameItem, ItemIcons } from "../../shared/items.js";
-import type { ItemMap } from "../../shared/map-items.js";
+import type { ItemMap, MapArt } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
 import { INGESTION_MODES, MID_SERIES_ENTRIES, MILESTONE_MARKS, SCENES, SERIES_STATES } from "../../shared/series.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown } from "../../shared/showdown.js";
@@ -89,6 +89,7 @@ export const game = sqliteTable("game", {
   itemIcons: json<ItemIcons>("item_icons"),
   items: json<GameItem[]>("items"),
   itemMaps: json<ItemMap[]>("item_maps"),
+  mapArt: json<MapArt>("map_art"),
   dex: json<GameDex>("dex"),
   levels: json<GameLevels>("levels"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),

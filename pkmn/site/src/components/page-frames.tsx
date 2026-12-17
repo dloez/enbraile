@@ -178,12 +178,11 @@ export function PcFrame() {
 
 export function MapItemsFrame() {
   return (
-    <main className={cn(toolPage, "gap-4 pt-5 pb-10 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
-      <Placeholder className="h-23 w-full max-w-74 rounded-xl" />
-      <Placeholder className="h-11 w-full max-w-160 rounded-lg" />
-      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-6">
-        <Placeholder className="h-80 rounded-2xl lg:h-auto lg:w-80" />
-        <Placeholder className="min-h-120 flex-1 rounded-2xl" />
+    <main className={cn(toolPage, "h-[calc(100svh-var(--nav))] min-h-[30rem] flex-none py-3 sm:py-4")}>
+      <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 min-[45rem]:grid-cols-[17.5rem_minmax(0,1fr)] min-[68.75rem]:grid-cols-[18.75rem_minmax(0,1fr)_20rem]">
+        <Placeholder className="rounded-2xl" />
+        <Placeholder className="rounded-2xl max-[45rem]:hidden" />
+        <Placeholder className="rounded-2xl max-[68.75rem]:hidden" />
       </div>
     </main>
   );

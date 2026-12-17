@@ -31,6 +31,9 @@ const t = messages({
     noSeries: "No series",
     itemIcons: "Item icons",
     itemSpots: "Items on maps",
+    mapArt: "Map art",
+    drawing: "Drawing…",
+    mapsDrawn: (maps: number) => `${maps} maps`,
     noneFound: "None found",
     noZip: "No zip yet. A series can't start on this game until it has one.",
     uploading: (file: string) => `Uploading ${file}`,
@@ -74,6 +77,9 @@ const t = messages({
     noSeries: "Ninguna serie",
     itemIcons: "Iconos de objetos",
     itemSpots: "Objetos en mapas",
+    mapArt: "Dibujo de mapas",
+    drawing: "Dibujando…",
+    mapsDrawn: (maps: number) => `${maps} mapas`,
     noneFound: "Ninguno",
     noZip: "Aún sin zip. Ninguna serie puede empezar con este juego hasta que tenga uno.",
     uploading: (file: string) => `Subiendo ${file}`,
@@ -207,7 +213,7 @@ const factGridClass = "m-0 grid grid-cols-1 gap-2 @min-[24rem]:grid-cols-6";
 
 const fileFactClass = "@min-[24rem]:col-span-2";
 
-const readFactClass = "@min-[24rem]:col-span-3";
+const readFactClass = "@min-[24rem]:col-span-2";
 
 const cardButtonClass = "h-auto min-h-11 w-full min-w-0 px-2 text-center text-xl leading-none whitespace-normal sm:text-2xl";
 
@@ -296,6 +302,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           <Fact className={fileFactClass} label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
           <Fact className={readFactClass} label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
           <Fact className={readFactClass} label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
+          <Fact className={readFactClass} label={t.mapArt} value={current.drawingArt ? t.drawing : current.mapArt === null ? t.noneFound : t.mapsDrawn(current.mapArt)} />
         </dl>
       ) : (
         !uploading && (
