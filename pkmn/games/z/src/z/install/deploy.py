@@ -24,6 +24,8 @@ from z.settings import DEFAULT_GAME_SUBDIR, Settings
 STAMP_FILE = "z_stamp.json"
 MKXP_CONFIG = "mkxp.json"
 PRELOAD_KEY = "preloadScript"
+RESET_KEY = "enableReset"
+PACKAGE_LAYER = "package"
 FRAME_SYNC_KEYS = ("vsync", "syncToRefreshrate")
 LINE_COMMENT = re.compile(r"^\s*//.*$", re.MULTILINE)
 TRAILING_COMMA = re.compile(r",(\s*[}\]])")
@@ -146,7 +148,7 @@ def package_layer(base: Path) -> OverlayLayer:
         sprites = minior_core_sprites(base)
     except SpriteError as error:
         raise DeployError(f"the package's Minior sprites cannot be made: {error}") from error
-    return OverlayLayer("package", {**package_files(), **sprites}, package_preload_scripts())
+    return OverlayLayer(PACKAGE_LAYER, {**package_files(), **sprites}, package_preload_scripts())
 
 
 def bridge_layer(build: Build) -> OverlayLayer:
@@ -173,7 +175,12 @@ def overlay_files(
             raise DeployError(f"overlay layer {layer.name} overwrites shipped {', '.join(shipped)}")
         files.update(layer.files)
         preload.extend(layer.preload)
-    files[MKXP_CONFIG] = mkxp_config(base / MKXP_CONFIG, preload, frame_sync_off=frame_sync_off)
+    files[MKXP_CONFIG] = mkxp_config(
+        base / MKXP_CONFIG,
+        preload,
+        frame_sync_off=frame_sync_off,
+        reset_off=any(layer.name == PACKAGE_LAYER for layer in layers),
+    )
     return files
 
 
@@ -212,7 +219,9 @@ def remove_stale(
         report(f"overlay {name} removed")
 
 
-def mkxp_config(shipped: Path, preload: list[str], *, frame_sync_off: bool) -> bytes:
+def mkxp_config(
+    shipped: Path, preload: list[str], *, frame_sync_off: bool, reset_off: bool
+) -> bytes:
     text = TRAILING_COMMA.sub(r"\1", LINE_COMMENT.sub("", shipped.read_text(encoding="utf-8")))
     try:
         config = json.loads(text)
@@ -224,4 +233,6 @@ def mkxp_config(shipped: Path, preload: list[str], *, frame_sync_off: bool) -> b
     if frame_sync_off:
         for key in FRAME_SYNC_KEYS:
             config[key] = False
+    if reset_off:
+        config[RESET_KEY] = False
     return (json.dumps(config, ensure_ascii=False, indent=4) + "\n").encode()

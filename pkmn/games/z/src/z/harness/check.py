@@ -20,7 +20,7 @@ from typing import Any
 from z.harness.investigate import Session
 from z.harness.launch import START_SAVE_DIR
 from z.harness.lock import read_lock
-from z.install.deploy import game_dir, read_stamp
+from z.install.deploy import MKXP_CONFIG, RESET_KEY, game_dir, read_stamp
 from z.install.windows import to_unc, window_title
 from z.package.sources import (
     PLAYER_FILE,
@@ -2169,6 +2169,8 @@ def check_package(session: Session, result: CheckResult) -> None:
     result.expect(shown == WINDOW_TITLE, f"window title {shown!r}")
     installed = log_lines(session, INSTALLED_LINE)
     result.expect(len(installed) == 1, f"{len(installed)} '{INSTALLED_LINE}' log lines")
+    config = json.loads((game_dir(session.settings) / MKXP_CONFIG).read_bytes())
+    result.expect(config.get(RESET_KEY) is False, f"F12's reset on: {config.get(RESET_KEY)}")
 
 
 def check_settings(session: Session, result: CheckResult) -> None:
