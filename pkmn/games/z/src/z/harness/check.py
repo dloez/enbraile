@@ -1941,6 +1941,7 @@ GROUPS = {
         "items",
         "placed-stones",
         "bosses",
+        "battle-calls",
         "nuzlocke",
         "captures",
         "nicknames",
@@ -13852,6 +13853,215 @@ def read_abilities(
         raise CheckError("no game is loaded")
     requests = list(enumerate(abilities_requests()))
     return {index: eval_json(session, source) for index, source in requests[share::shares]}
+
+
+BATTLE_CALLS_LINE = (
+    "battle calls answered: the last of the team, the move checked and the ally switched with"
+)
+BATTLE_CALLS_SOURCE = (
+    BATTLE_SOURCE
+    + """
+$z_check_errors = []
+printed = Object.private_method_defined?(:pbPrintException)
+Object.class_eval do
+  alias_method :z_check_print_exception, :pbPrintException
+  def pbPrintException(error)
+    $z_check_errors.push("#{error.class}: #{error.message}"[0, 160])
+    nil
+  end
+end
+ability = lambda { |name| getConst(PBAbilities, name) }
+with_ability = lambda do |pokemon, name|
+  pokemon.instance_variable_set(:@z_check_ability, name ? ability.call(name) : 0)
+  def pokemon.ability
+    @z_check_ability
+  end
+  pokemon
+end
+team = lambda do |letters|
+  letters.split("").map do |letter|
+    species = { "A" => :SNORLAX, "B" => :BLISSEY, "I" => :CHANSEY, "L" => :PIKACHU, "E" => :EEVEE, "D" => :RATTATA }[letter]
+    pokemon = with_ability.call(make.call(species, 50), letter == "I" ? :ILLUSION : nil)
+    pokemon.item = 0
+    pokemon.eggsteps = 100 if letter == "E"
+    pokemon.hp = 0 if letter == "D"
+    pokemon
+  end
+end
+stage = lambda do |teams, double, partner|
+  players = PokeBattle_Trainer.new("A", 1)
+  if partner
+    teams[0][6] = with_ability.call(make.call(:SNORLAX, 50), nil)
+    players = [players, PokeBattle_Trainer.new("P", 1)]
+  end
+  made = PokeBattle_Battle.new(scene, teams[0], teams[1], players, PokeBattle_Trainer.new("B", 1))
+  made.fullparty1 = partner ? true : false
+  made.doublebattle = double
+  made.internalbattle = false
+  scene.pbStartBattle(made)
+  4.times do |index|
+    place = partner && index == 2 ? 6 : index / 2
+    blank = index > 1 && !double
+    blank ? made.battlers[index].pbInitBlank : made.battlers[index].pbInitialize(teams[index % 2][place], place, false)
+    made.choices[index] = [0, 0, nil, -1]
+  end
+  def made.pbRandom(x)
+    0
+  end
+  def made.pbSwitchInBetween(index, *rest)
+    (0...pbParty(index).length).find { |place| pbCanSwitchLax?(index, place, false) }
+  end
+  $z_check_log = []
+  $z_check_errors = []
+  made
+end
+cast = lambda do |made, user, move, target|
+  chosen = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, move)))
+  chosen.pp = -1
+  begin
+    made.battlers[user].pbUseMove([1, -1, chosen, target], false)
+  rescue StandardError => error
+    $z_check_errors.push("#{error.class}: #{error.message}"[0, 160])
+  end
+end
+results = {}
+begin
+  results["illusion"] = {illusion_cases}.map do |name, letters, move, side, kind|
+    teams = [team.call("ABL"), team.call("ABL")]
+    teams[side] = team.call(letters)
+    made = stage.call(teams, kind != "single", kind == "partner")
+    foe = 1 - side
+    move == "ROAR" ? cast.call(made, foe, :ROAR, side) : cast.call(made, side, move.to_sym, foe)
+    battler = made.battlers[side]
+    came = teams[side].index(battler.pokemon)
+    shown = battler.name
+    cast.call(made, foe, :POUND, side)
+    [name, letters[came, 1], shown, battler.name, $z_check_errors.dup]
+  end
+  results["shields"] = {shield_cases}.map do |shield, move, glove|
+    made = stage.call([team.call("A"), team.call("B")], false, false)
+    user = made.battlers[0]
+    user.item = glove ? getConst(PBItems, :PUNCHINGGLOVE) : 0
+    made.battlers[1].effects[PBEffects.const_get(shield)] = true
+    cast.call(made, 0, move.to_sym, 1)
+    hurt = user.stages[PBStats::ATTACK] < 0 || user.hp < user.totalhp || user.status == PBStatuses::POISON
+    [shield, move, glove, hurt, made.battlers[1].hp == made.battlers[1].totalhp, $z_check_errors.dup]
+  end
+  results["imposter"] = {imposter_calls_cases}.map do |opposite|
+    made = stage.call([team.call("AA"), team.call("BB")], true, false)
+    made.battlers[3].pbInitBlank if opposite == "none"
+    made.battlers[3].hp = 0 if opposite == "fainted"
+    holder = made.battlers[2]
+    holder.ability = ability.call(:IMPOSTER)
+    begin
+      holder.pbAbilitiesOnSwitchIn(true)
+    rescue StandardError => error
+      $z_check_errors.push("#{error.class}: #{error.message}"[0, 160])
+    end
+    [opposite, holder.effects[PBEffects::Transform] ? true : false, holder.defense > 0, $z_check_errors.dup]
+  end
+  results["ally_switch"] = [false, true].map do |fainted|
+    made = stage.call([team.call("AB"), team.call("BB")], true, false)
+    made.battlers[2].hp = 0 if fainted
+    splash = PokeBattle_Move.pbFromPBMove(made, PBMove.new(getConst(PBMoves, :SPLASH)))
+    made.choices[1] = [1, 0, splash, 0]
+    made.choices[3] = [1, 0, splash, 2]
+    cast.call(made, 0, :ALLYSWITCH, -1)
+    [fainted, made.choices[1][3], made.choices[3][3], $z_check_log.last, $z_check_errors.dup]
+  end
+ensure
+  Object.class_eval { alias_method :pbPrintException, :z_check_print_exception }
+  Object.send(:private, :pbPrintException) if printed
+end
+results
+"""
+)
+BATTLE_CALLS_ILLUSION = (
+    ("U-turn", "AIL", "UTURN", 0, "single", "I", "Pikachu"),
+    ("a foe's U-turn", "AIL", "UTURN", 1, "single", "I", "Pikachu"),
+    ("Baton Pass", "AIL", "BATONPASS", 0, "single", "I", "Pikachu"),
+    ("a foe's Baton Pass", "AIL", "BATONPASS", 1, "single", "I", "Pikachu"),
+    ("Roar", "AIL", "ROAR", 0, "single", "I", "Pikachu"),
+    ("Roar on a foe", "AIL", "ROAR", 1, "single", "I", "Pikachu"),
+    ("U-turn, an egg and a dead one last", "AILED", "UTURN", 0, "single", "I", "Pikachu"),
+    ("U-turn, itself the last", "ABI", "UTURN", 0, "double", "I", "Chansey"),
+    ("U-turn, itself the last living", "AIDE", "UTURN", 0, "single", "I", "Chansey"),
+    ("U-turn in a double battle", "ABIL", "UTURN", 0, "double", "I", "Pikachu"),
+    ("a foe's U-turn in a double battle", "ABIL", "UTURN", 1, "double", "I", "Pikachu"),
+    ("U-turn beside a partner", "AIL", "UTURN", 0, "partner", "I", "Pikachu"),
+    ("U-turn to one without Illusion", "ALI", "UTURN", 0, "single", "L", "Pikachu"),
+)
+BATTLE_CALLS_SHIELDS = ("KingsShield", "SpikyShield", "BanefulBunker")
+BATTLE_CALLS_HITS = (
+    ("TACKLE", True, True),
+    ("TACKLE", False, True),
+    ("MACHPUNCH", True, False),
+    ("MACHPUNCH", False, True),
+)
+BATTLE_CALLS_IMPOSTER = (("none", False), ("fainted", False), ("living", True))
+
+
+def battle_calls_source() -> str:
+    return (
+        BATTLE_CALLS_SOURCE.replace(
+            "{illusion_cases}",
+            json.dumps([case[:5] for case in BATTLE_CALLS_ILLUSION]),
+        )
+        .replace(
+            "{shield_cases}",
+            json.dumps(
+                [
+                    [shield, move, glove]
+                    for shield in BATTLE_CALLS_SHIELDS
+                    for move, glove, _ in BATTLE_CALLS_HITS
+                ]
+            ),
+        )
+        .replace(
+            "{imposter_calls_cases}",
+            json.dumps([opposite for opposite, _ in BATTLE_CALLS_IMPOSTER]),
+        )
+    )
+
+
+def check_battle_calls(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, BATTLE_CALLS_LINE))
+    result.expect(count == 1, f"{count} '{BATTLE_CALLS_LINE}' log lines")
+    if eval_json(session, "!!$PokemonGlobal") is not True:
+        raise CheckError("no game is loaded")
+    read = eval_json(session, ABILITIES_POINTS_SOURCE % battle_calls_source())
+    for case, (name, came, shown, after, errors) in zip(
+        BATTLE_CALLS_ILLUSION, read["illusion"], strict=True
+    ):
+        own = "Chansey" if case[5] == "I" else "Pikachu"
+        result.expect(
+            [came, shown, after, errors] == [case[5], case[6], own, []],
+            f"{name}: {came} comes in as {shown}, and once hit is {after}, errors {errors}",
+        )
+    hurts = [hurt for _ in BATTLE_CALLS_SHIELDS for *_, hurt in BATTLE_CALLS_HITS]
+    for want, (shield, move, glove, hurt, whole, errors) in zip(
+        hurts, read["shields"], strict=True
+    ):
+        result.expect(
+            hurt is want and whole and errors == [],
+            f"{shield} against {move}, Punching Glove {glove}: "
+            f"the attacker punished {hurt}, the target unhurt {whole}, errors {errors}",
+        )
+    for (opposite, want), (_, transformed, defended, errors) in zip(
+        BATTLE_CALLS_IMPOSTER, read["imposter"], strict=True
+    ):
+        result.expect(
+            [transformed, defended, errors] == [want, True, []],
+            f"Imposter, the Pokémon opposite {opposite}: transformed {transformed}, "
+            f"its Defense above 0 {defended}, errors {errors}",
+        )
+    for fainted, first, second, text, errors in read["ally_switch"]:
+        result.expect(
+            [first, second, errors] == ([0, 2, []] if fainted else [2, 0, []])
+            and ("falló" in text) is fainted,
+            f"Ally Switch, partner fainted {fainted}: foes aiming at 0 and 2 aim at "
+            f"{first} and {second}, '{text}', errors {errors}",
+        )
 
 
 def check_abilities(session: Session, result: CheckResult) -> None:
@@ -26001,6 +26211,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "advanced-dex": check_advanced_dex,
     "nests": check_nests,
     "bosses": check_bosses,
+    "battle-calls": check_battle_calls,
     "abilities": check_abilities,
     "items": check_items,
     "placed-stones": check_placed_stones,

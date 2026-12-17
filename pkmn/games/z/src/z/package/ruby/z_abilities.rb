@@ -576,6 +576,7 @@ module ZAbilities
     WEATHER_SETTERS.each do |name, weather|
       pairs.push([battler, name]) if battler.battle.weather == getConst(PBWeather, weather)
     end
+    pairs.push([battler, :IMPOSTER]) if battler.pbOppositeOpposing.isFainted?
     result = masked_during(pairs) { imposter_reached(battler, onactive) { yield } }
     download(battler) if onactive
     result
