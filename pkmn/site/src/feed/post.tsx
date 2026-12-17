@@ -281,14 +281,12 @@ function BoxText({ className, children }: { className?: string; children: ReactN
   return <span className={cn("font-heading text-2xl leading-[0.95] whitespace-nowrap text-white", className)}>{children}</span>;
 }
 
-const LIFTED_SIZE = 127;
-
-function Lifted({ species, shiny, paused, alt, imgClass, children }: { species: string; shiny?: boolean; paused?: boolean; alt: string; imgClass?: string; children?: ReactNode }) {
+function Lifted({ species, shiny, alt, imgClass, children }: { species: string; shiny?: boolean; alt: string; imgClass?: string; children?: ReactNode }) {
   return (
     <span className="relative size-37.5 sm:size-47.5">
       {children}
       <span aria-hidden="true" className="absolute inset-x-[14%] bottom-[6%] h-[12%] rounded-[50%] bg-edge" />
-      <MonImage species={species} shiny={shiny} fullSize={LIFTED_SIZE} paused={paused} alt={alt} className={cn("relative block size-full origin-bottom", imgClass)} />
+      <MonImage species={species} shiny={shiny} alt={alt} className={cn("relative block size-full", imgClass)} />
     </span>
   );
 }
@@ -328,7 +326,7 @@ function Banner({ post }: { post: FeedPost }) {
     );
   } else if (event.kind === "death") {
     const d = event.data;
-    visual = <Lifted species={d.species} paused alt={d.species} imgClass="opacity-55 grayscale brightness-125" />;
+    visual = <Lifted species={d.species} alt={d.species} imgClass="opacity-55 grayscale brightness-125" />;
     kicker = post.correction ? t.notCountedKick : t.inMemory;
     title = d.nickname;
     sub = `${d.species} · ${t.lv(d.level)}`;
@@ -444,7 +442,7 @@ function Banner({ post }: { post: FeedPost }) {
     visual = (
       <span className="grid grid-cols-3 gap-1">
         {d.party.map((species, i) => (
-          <MonImage key={i} species={species} paused alt={t.fainted(species)} className="block size-14 opacity-55 grayscale brightness-125 sm:size-17" />
+          <MonImage key={i} species={species} alt={t.fainted(species)} className="block size-14 opacity-55 grayscale brightness-125 sm:size-17" />
         ))}
       </span>
     );
@@ -578,7 +576,6 @@ function Banner({ post }: { post: FeedPost }) {
             <MonImage
               key={i}
               species={species}
-              paused
               alt={t.fainted(species)}
               className="block size-14 sm:size-17"
               style={{ animation: `feed-faint 6s steps(1) ${i * 0.45}s infinite` }}

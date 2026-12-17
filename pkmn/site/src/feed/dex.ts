@@ -12,19 +12,16 @@ export function itemOf(name: string) {
   return Dex.items.get(MEGA_STONES[name] ?? name);
 }
 
-export type Picture = { url: string; pixelated: boolean; scale: number };
+export type Picture = { url: string; animated: boolean };
 
-const FULL_SIZE = 100;
-
-const LEAST_SCALE = 0.45;
-
-export function picturesOf(species: string, shiny: boolean, fullSize = FULL_SIZE): Picture[] {
+export function picturesOf(species: string, shiny: boolean): Picture[] {
   const entry = speciesOf(species);
   const name = entry.exists ? entry.name : species;
-  return (["ani", "gen5"] as const).map((gen) => {
-    const { url, w, h } = Sprites.getPokemon(name, { gen, shiny });
-    return { url, pixelated: !url.endsWith(".gif"), scale: Math.min(1, Math.max(LEAST_SCALE, Math.max(w, h) / fullSize)) };
-  });
+  const { url } = Sprites.getPokemon(name, { gen: "gen5", shiny });
+  return [
+    { url, animated: false },
+    { url: url.replace("/gen5", "/ani").replace(/\.png$/, ".gif"), animated: true },
+  ];
 }
 
 export function megaOf(stone: string, species: string): string {
