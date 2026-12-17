@@ -122,7 +122,7 @@ The first gym after each trainer's area on the story's route, which series 2 use
 | 8 | Ruta 14, Fábrica de Pokéball, Isla Montesanto | 23 |
 | 9 | Ruta 15, Ruta 16, Gruta Helada, Ruta 17, Ruta 18, Ciudad Fluxus, Antigua Forja Inundada | 40 |
 | 10 | Ruta 19, Cueva Desenlace, Pueblo Mosaico, Ruta 20 | 24 |
-| 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Pesadilla del Circo, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 14 |
+| 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Bosque Errante, Pesadilla del Circo, Maraña Oscura, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 49: 14, and 35 scripted fights, Batalla de Kalos Este's ten listed by their 190 names |
 | El Arma Definitiva | Ruta 23, Ruta 24, Ruta 25, Torre Maestra, Ciudad Yantra, El Arma Definitiva, Ruta 26 | 40 |
 
 How each boundary was placed:
@@ -130,6 +130,7 @@ How each boundary was placed:
 - **Gates read in the events:** Ciudad Grisalla's north exit opens on S88 (gym 1); Hisopo sends the player to Chateau Rosillon's opera after gym 2; Ruta 8 Este's two gardeners leave on S150 (gym 3); Ruta 12 needs Surf, given in Ciudad Relieve (gym 5); the guards to Ruta 15 leave on S498, set by the scene in Anturia's cauldron hall after gym 8; the old man on the way to Ruta 19 leaves on S559 (gym 9); the Puerta Yantra needs S744, past gyms 11 and 12.
 - **By the route alone,** with no gate found: what lies past Pueblo Bodegón (gym 4), Pueblo Vánitas (gym 6) and Pantano Profano's way to Ciudad Romantis (gym 7).
 - **Badges 11 and 12** come from two arcs playable in either order (Villa Pokémon, map 356 event 30, and Costa Sanguina, map 444 event 7), so their trainers are kept together.
+- **Pokémon Z's own scripted fights** (`createTrainer` with `customTrainerBattle`, `240_Generaentrenador.rb`), read on 2026-12-18: 35 events on 14 maps, all past gym 10 and so in the stretch of gyms 11 and 12: Batalla de Kalos Este (map 314, ten soldiers, `CARABINEROEN` and `CARABINERAEN`, each fighting one of twenty names by V214, which the map's first entry draws once for all ten), Ruta 22 (358, 359: five), Bosque Errante (365, 368, 370, 371: four, on the way from Ciudad Fractal to Villa Pokémon), Pesadilla del Circo (374, 380: four, gym 11's own), Torre Prisma (385, 386: three), Maraña Oscura (387, 388: seven, gym 12's own) and Guarida Team Flare (441: two). Each counts by its type and name with party 0 ([Package Design → The Sync](../explanation/package-design.md#the-sync)).
 - **Side quests** go by when they open, the later gym when in doubt: Isla Montesanto and its Loto from the Fábrica de Pokéball (S531), Mariano and Luciano in Pueblo Acrílico from its hidden room (S495).
 - **Check:** no trainer's strongest Pokémon is above the highest level of the leader it is tied to.
 
@@ -149,8 +150,8 @@ The maps of each gym, the ways in from outside and the trainers fought inside, r
 | 8 | Anturia | 276, 277, and its scene 279 | Ciudad Romantis (233) | 4 |
 | 9 | Rúpico | 305 | Orfebrería (304) | none |
 | 10 | Cendera | 321, 322, 332 | Ciudad Fractal (310) | 11 |
-| 11 | Siempreviva | Pesadilla del Circo: 374, 380, 407, 408 | Circo Sanguino (379) | 1 |
-| 12 | Arrayan | Maraña Oscura: 384, 387, 388 | Villa Pokemon (356), Manantial Profundo (437) | none |
+| 11 | Siempreviva | Pesadilla del Circo: 374, 380, 407, 408 | Circo Sanguino (379) | 5, 4 of them scripted |
+| 12 | Arrayan | Maraña Oscura: 384, 387, 388 | Villa Pokemon (356), Manantial Profundo (437) | 7, all scripted |
 
 - **Gym 5's other building:** Ciudad Relieve's own bastión (map 149) is Clavelina's, who gives no badge; its pirates, Tetra y Elaine, are outside the gym.
 - **An assistant at the door** greets the player in gyms 1 to 6, 8 and 10 (the `metre` events 20/10, 61/5, 87/5, 115/2, 143/5, 146/2, 277/5 and 321/67, map/event); gyms 7, 9, 11 and 12 have none.

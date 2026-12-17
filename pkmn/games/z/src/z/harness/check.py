@@ -2093,6 +2093,8 @@ GROUPS = {
         "strong-party",
         "level-caps",
         "closed",
+        "gym-doors",
+        "scripted-fights",
         "fossils",
         "digs",
         "challenges",
@@ -17874,7 +17876,9 @@ def check_sync(session: Session, result: CheckResult) -> None:
             and caught[1][1] == "trainer"
             and [trainer.get("type"), trainer.get("name"), trainer.get("party")]
             == list(SYNC_TRAINER)
-            and bool(trainer.get("map")),
+            and bool(trainer.get("map"))
+            and isinstance(trainer.get("mapId"), int)
+            and "eventId" not in trainer,
             f"{SYNC_TRAINER[1]} ({SYNC_TRAINER[0]}, party {SYNC_TRAINER[2]}) loaded and beaten:"
             f" decision {decision}, autosave due {due}, held {caught[1:]}",
         )
@@ -17912,6 +17916,14 @@ def check_sync(session: Session, result: CheckResult) -> None:
         )
         check_sync_sheet(result, held)
         check_sync_rolls(session, result, held)
+        result.expect(
+            isinstance(held.get("selfSwitches"), list)
+            and bool(held.get("switches"))
+            and isinstance(held.get("variables"), dict),
+            f"online: the state's {len(held.get('selfSwitches') or [])} self switches,"
+            f" {len(held.get('switches') or [])} switches and {len(held.get('variables') or {})}"
+            " variables stored",
+        )
         sync_player_file(session, SYNC_OFFLINE_SITE)
         since = len(log_lines(session, "package sync upload "))
         before = sync_status(session)
@@ -19928,6 +19940,239 @@ def check_closed(session: Session, result: CheckResult) -> None:
     result.expect(read["flip"] is True, "Gira-Voltorb, map 360 event 12, still runs")
     result.expect(
         read["same"] is True, "the party, the money, the tokens and the Day Care as they were"
+    )
+
+
+GYM_DOORS_MAP = 146
+GYM_DOORS_THRESHOLD = 3
+GYM_DOORS = (5, 11, 12, 13, 14, 15)
+GYM_DOORS_BADGE = 5
+GYM_DOORS_RUN = ([35, 51], [66, 52])
+GYM_DOORS_SHUT = "Ya tienes la medalla de Belladona: los umbrales del bastión están cerrados."
+GYM_DOORS_LINE = "package gym 6's doors shut: badge 6 held"
+GYM_DOORS_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+badges = $Trainer.instance_variable_get(:@badges)
+data = load_data(sprintf("Data/Map%03d.rxdata", {map}))
+read = lambda do |event, held, marked|
+  own = data.events[event].pages[0].list
+  $Trainer.instance_variable_set(:@badges, badges.dup)
+  $Trainer.badges[{badge}] = held
+  world.z_package_version = marked ? mark : nil
+  interpreter = Interpreter.new
+  interpreter.setup(own, event, {map})
+  list = interpreter.instance_variable_get(:@list)
+  route = list.find { |command| command.code == 209 }
+  [list.equal?(own), list.map { |command| command.code }, list.select { |command| command.code == 101 }.map { |command| command.parameters[0] },
+   route ? [route.parameters[0], route.parameters[1].list.map { |move| move.code }] : nil]
+end
+begin
+  into = []
+  load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+    events = load_data(sprintf("Data/Map%03d.rxdata", map)).events rescue next
+    events.keys.sort.each do |id|
+      events[id].pages.each do |page|
+        page.list.each do |command|
+          next unless command.code == 201 && command.parameters[0] == 0 && command.parameters[1] == {map}
+          into.push([map, id]) if {run}.include?([command.parameters[2], command.parameters[3]])
+        end
+      end
+    end
+  end
+  {
+    "into" => into.uniq,
+    "before" => read.call({threshold}, false, true),
+    "after" => read.call({threshold}, true, true),
+    "unmarked" => read.call({threshold}, true, false),
+    "doors" => {doors}.map { |door| read.call(door, true, true)[0] }
+  }
+ensure
+  world.z_package_version = mark
+  $Trainer.instance_variable_set(:@badges, badges)
+end
+"""
+
+
+def check_gym_doors(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    since = len(log_lines(session, GYM_DOORS_LINE))
+    source = GYM_DOORS_SOURCE
+    for name, value in (
+        ("map", GYM_DOORS_MAP),
+        ("threshold", GYM_DOORS_THRESHOLD),
+        ("badge", GYM_DOORS_BADGE),
+        ("run", json.dumps(list(GYM_DOORS_RUN))),
+        ("doors", json.dumps(list(GYM_DOORS))),
+    ):
+        source = source.replace("{" + name + "}", str(value))
+    read = eval_json(session, source)
+    expected_into = sorted(
+        [[GYM_DOORS_MAP, GYM_DOORS_THRESHOLD]] + [[GYM_DOORS_MAP, door] for door in GYM_DOORS]
+    )
+    result.expect(
+        sorted(read["into"]) == expected_into,
+        f"only the threshold and the doors lead into the run: {read['into']}",
+    )
+    own, _, said, _ = read["before"]
+    result.expect(
+        own is True
+        and said[:1]
+        == ["Una vez cruzado el umbral, no podrás volver atrás hasta que llegues a la Regente."],
+        f"without badge 6 the threshold runs Z's own list: {said[:1]}",
+    )
+    own, codes, said, route = read["after"]
+    result.expect(
+        own is False
+        and codes == [101, 209, 0]
+        and said == [GYM_DOORS_SHUT]
+        and route == [-1, [1, 0]],
+        f"with badge 6 the threshold says {said}, steps the player back {route} and nothing else, {codes}",
+    )
+    result.expect(
+        read["unmarked"][0] is True,
+        f"with badge 6 on a save the package did not set up, Z's own list: {read['unmarked'][0]}",
+    )
+    result.expect(
+        read["doors"] == [True] * len(GYM_DOORS),
+        f"the doors {list(GYM_DOORS)} keep their own lists: {read['doors']}",
+    )
+    count = len(log_lines(session, GYM_DOORS_LINE)) - since
+    result.expect(count == 1, f"{count} '{GYM_DOORS_LINE}' log lines for the one shut setup")
+
+
+SCRIPTED_FIGHT = ("RECLUTAFLARE", "Simone y Philip", 18)
+SCRIPTED_LOADED = ("CRISANTO2", "Crisanto", 1)
+SCRIPTED_FIGHTS_SOURCE = """
+world = $PokemonGlobal
+before = [world.z_beaten, ZAutosave.due.dup, (world.z_draw_trainers || {}).dup]
+player = ZSync.instance_variable_get(:@player)
+raised = []
+sync = class << ZSync; self; end
+sync.send(:alias_method, :z_check_scripted_event, :event)
+sync.send(:define_method, :event) { |kind, data| raised.push([kind, data]) }
+mark = class << ZBattleMark; self; end
+mark.send(:alias_method, :z_check_scripted_started, :started)
+mark.send(:define_method, :started) { |battle| nil }
+interpreter = pbMapInterpreter
+held = [interpreter.instance_variable_get(:@list), interpreter.instance_variable_get(:@event_id)]
+paused = world.pause_random_species
+fight = lambda do |event_id, make|
+  interpreter.instance_variable_set(:@list, event_id ? [RPG::EventCommand.new(0, 0, [])] : nil)
+  interpreter.instance_variable_set(:@event_id, event_id || 0)
+  begin
+    created = make.call
+  ensure
+    interpreter.instance_variable_set(:@list, held[0])
+    interpreter.instance_variable_set(:@event_id, held[1])
+  end
+  own = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 7)
+  made = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [own], created[2], $Trainer, created[0])
+  PokeBattle_Battle.send(:alias_method, :z_check_scripted_battle, :z_autosave_start_battle)
+  PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = 1 }
+  begin
+    made.pbStartBattle(false)
+  ensure
+    PokeBattle_Battle.send(:alias_method, :z_autosave_start_battle, :z_check_scripted_battle)
+  end
+end
+r = {}
+begin
+  ZSync.instance_variable_set(:@player, player || {})
+  pause_random_species
+  begin
+    foe = PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 5)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  fight.call({fight_event}, lambda { createTrainer(getConst(PBTrainers, :{type}), "{name}", [foe]) })
+  fight.call(nil, lambda { createTrainer(getConst(PBTrainers, :{type}), "{name}", [foe]) })
+  fight.call({fight_event}, lambda { pbLoadTrainer(getConst(PBTrainers, :{loaded_type}), "{loaded_name}", {loaded_party}) })
+  r["raised"] = raised
+  r["map"] = $game_map.map_id
+  state = ZSync.state
+  selfs = $game_self_switches.instance_variable_get(:@data)
+  r["self"] = [state["selfSwitches"], selfs.keys.select { |key| selfs[key] }.map { |map, event, letter| "#{map}:#{event}:#{letter}" }]
+  r["switches"] = [state["switches"], (1...[$data_system.switches.size, $game_switches.instance_variable_get(:@data).size].max).select { |id| $game_switches[id] }]
+  numbers = {}
+  (1...[$data_system.variables.size, $game_variables.instance_variable_get(:@data).size].max).each do |id|
+    value = $game_variables[id]
+    numbers[id.to_s] = value if value.is_a?(Numeric) && value != 0
+  end
+  r["variables"] = [state["variables"], numbers]
+  r["bytes"] = [ZPackageJSON.encode(state).size, ZPackageJSON.encode(state["selfSwitches"]).size,
+                ZPackageJSON.encode(state["switches"]).size, ZPackageJSON.encode(state["variables"]).size]
+ensure
+  sync.send(:alias_method, :event, :z_check_scripted_event)
+  mark.send(:alias_method, :started, :z_check_scripted_started)
+  ZSync.instance_variable_set(:@player, player)
+  world.z_beaten = before[0]
+  ZAutosave.due.replace(before[1])
+  world.z_draw_trainers = before[2]
+end
+r
+"""
+
+
+def check_scripted_fights(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    type_, name, event = SCRIPTED_FIGHT
+    source = SCRIPTED_FIGHTS_SOURCE
+    for key, value in (
+        ("type", type_),
+        ("name", name),
+        ("fight_event", event),
+        ("loaded_type", SCRIPTED_LOADED[0]),
+        ("loaded_name", SCRIPTED_LOADED[1]),
+        ("loaded_party", SCRIPTED_LOADED[2]),
+    ):
+        source = source.replace("{" + key + "}", str(value))
+    read = eval_json(session, source)
+    raised = read["raised"]
+    map_id = read["map"]
+    kinds = [kind for kind, _ in raised]
+    data = [entry for _, entry in raised]
+    result.expect(kinds == ["trainer"] * 3, f"three trainer events raised: {kinds}")
+    if len(data) == 3:
+        created, outside, loaded = data
+        result.expect(
+            [created.get(k) for k in ("type", "name", "party", "mapId", "eventId")]
+            == [type_, name, 0, map_id, event]
+            and bool(created.get("map")),
+            f"{name}, made by createTrainer in event {event}, beaten: {created}",
+        )
+        result.expect(
+            outside.get("mapId") == map_id and "eventId" not in outside,
+            f"the same fight outside an event carries the map and no event: {outside}",
+        )
+        result.expect(
+            [loaded.get(k) for k in ("type", "name", "party", "mapId", "eventId")]
+            == [*SCRIPTED_LOADED, map_id, event],
+            f"{SCRIPTED_LOADED[1]}, loaded by pbLoadTrainer in event {event}, beaten: {loaded}",
+        )
+    sent, live = read["self"]
+    result.expect(
+        sent
+        == sorted(
+            live,
+            key=lambda key: [int(key.split(":")[0]), int(key.split(":")[1]), key.split(":")[2]],
+        )
+        and len(sent) == len(set(sent)),
+        f"the state's {len(sent)} self switches on are the save's {len(live)}, sorted: {sent[:3]}",
+    )
+    sent, live = read["switches"]
+    result.expect(sent == live, f"the state's {len(sent)} switches on are the save's {len(live)}")
+    sent, live = read["variables"]
+    result.expect(
+        sent == live,
+        f"the state's {len(sent)} variables set are the save's {len(live)} numeric ones",
+    )
+    whole, selfs, switches, variables = read["bytes"]
+    result.see(
+        f"the state is {whole} bytes: self switches {selfs}, switches {switches},"
+        f" variables {variables}"
     )
 
 
@@ -23682,6 +23927,7 @@ POINTS_LEFT_OUTSIDE_MAP = 17
 POINTS_LEFT_RIVAL = re.compile(r"(CRISANTO|MELIA)(\d|FINAL)")
 POINTS_LEFT_BEATEN = ("CRISANTO2", "Crisanto", 2)
 POINTS_LEFT_LATE = ("BURGUES", "Remi", 0)
+POINTS_LEFT_DRAWN = ({"CARABINEROEN", "CARABINERAEN"}, 10)
 POINTS_LEFT_SOURCE = """
 r = {}
 world = $PokemonGlobal
@@ -23707,6 +23953,7 @@ load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
       end
       next unless gym
       script.scan(/PBTrainers::(\\w+)\\s*,\\s*"([^"]+)"/) { |type, name| (r["maps"][gym.to_s] ||= []).push([type, name]) }
+      script.scan(/createTrainer\\((\\d+)\\s*,\\s*"([^"]+)"/) { |id, name| (r["maps"][gym.to_s] ||= []).push([getConstantName(PBTrainers, id.to_i), name]) }
     end
   end
 end
@@ -23740,6 +23987,8 @@ begin
   r["cleared"] = (1..{gyms}).map do |gym|
     world.z_beaten = {}
     ZPointsLeft.fights(ZPointsLeft.stretch_of(gym)).each { |type, name, parties| world.z_beaten[ZPointsLeft.key(type, name, parties[-1])] = true }
+    drawn = ZStretchData::TRAINERS.select { |number, type, _name, _parties| number == ZPointsLeft.stretch_of(gym) && ZPointsLeft::DRAWN_TYPES.include?(type) }
+    drawn.first(ZPointsLeft::DRAWN_FIGHTS).each { |_number, type, name, parties| world.z_beaten[ZPointsLeft.key(type, name, parties[-1])] = true }
     badges.call([gym - 1, 10].min)
     enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0]
   end
@@ -23808,11 +24057,14 @@ def points_left_expected(
 ) -> tuple[int, int, int]:
     settings = default_settings()["settings"]
     fights = []
+    drawn_types, drawn_fights = POINTS_LEFT_DRAWN
     for number, type_, name, parties in rows:
         outside = [party for party in parties if (type_, name, party) not in inside]
-        if number != stretch or not outside:
+        if number != stretch or not outside or type_ in drawn_types:
             continue
         fights += [type_] * (1 if POINTS_LEFT_RIVAL.fullmatch(type_) else len(outside))
+    if any(number == stretch and type_ in drawn_types for number, type_, _, _ in rows):
+        fights += [""] * drawn_fights
     bosses = len(set(fights) & set(settings["miniBosses"]))
     points = len(fights) * round(settings["storyTrainer"] * 100) + bosses * round(
         settings["miniBoss"] * 100
@@ -27872,6 +28124,8 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,
     "closed": check_closed,
+    "gym-doors": check_gym_doors,
+    "scripted-fights": check_scripted_fights,
     "fossils": check_fossils,
     "digs": check_digs,
     "challenges": check_challenges,

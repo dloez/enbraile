@@ -92,6 +92,9 @@ export const syncState = sheetSchema.extend({
   wild: z.array(z.object({ map: z.int(), species: z.array(z.string().min(1)) })),
   used: z.array(z.int()),
   abilityChange: z.boolean().default(false),
+  selfSwitches: z.array(z.string().regex(/^[1-9]\d*:[1-9]\d*:[A-Z]$/)).default([]),
+  switches: z.array(z.int().min(1)).default([]),
+  variables: z.record(z.string().regex(/^[1-9]\d*$/), z.number()).default({}),
 });
 
 export const syncUpload = z.object({

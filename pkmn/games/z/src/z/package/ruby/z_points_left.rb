@@ -35,8 +35,13 @@ module ZPointsLeft
     ["ELITEFRACTAL", "Hans", 0], ["ELITEFRACTAL", "Irving", 0], ["ELITEFRACTAL", "Joselito", 0],
     ["ELITEFRACTAL", "Leonardo", 0], ["ELITEFRACTAL", "Marcelo", 0], ["ELITEFRACTAL", "Milchick", 0],
     ["ELITEFRACTAL", "Vladimir", 0], ["ELITEFRACTAL", "Vostok", 0],
-    ["PAYASOMECANICO", "Impío", 0]
+    ["PAYASOMECANICO", "Impío", 0],
+    ["ARLEQUINA", "Kaley", 0], ["PAYASO", "Nicholson", 0], ["ARLEQUINA", "Sorkin", 0], ["ARLEQUINA", "Robbie", 0],
+    ["ARIADOS", "Ungoliant", 0], ["SPIDOPS", "Aragog", 0], ["ARIADOS", "Charlotte", 0], ["SPIDOPS", "Anansi", 0],
+    ["SPIDOPS", "Lolth", 0], ["SPIDOPS", "Jeff", 0], ["ARIADOS", "Barb", 0]
   ]
+  DRAWN_TYPES = %w(CARABINEROEN CARABINERAEN)
+  DRAWN_FIGHTS = 10
   STARTER_RIVAL = /\A(?:CRISANTO|MELIA)(?:\d|FINAL)\z/
   LEFT = "Fuera de este gimnasio te {1} {2} por conseguir: {3}."
   BOSSES = "{1}, {2} contra minijefes"
@@ -81,7 +86,7 @@ module ZPointsLeft
   def self.fights(stretch)
     found = []
     ZStretchData::TRAINERS.each do |number, type, name, parties|
-      next unless number == stretch
+      next unless number == stretch && !DRAWN_TYPES.include?(type)
       outside = parties.reject { |party| INSIDE.include?([type, name, party]) }
       next if outside.empty?
       if type =~ STARTER_RIVAL
@@ -112,11 +117,18 @@ module ZPointsLeft
     (ZPackage.settings[setting] * 100).round
   end
 
+  def self.drawn_left(stretch)
+    return 0 unless ZStretchData::TRAINERS.any? { |number, type, _name, _parties| number == stretch && DRAWN_TYPES.include?(type) }
+    won = beaten.keys.count { |entry| DRAWN_TYPES.include?(entry.split("|")[0]) }
+    [DRAWN_FIGHTS - won, 0].max
+  end
+
   def self.left(stretch)
     open = fights(stretch).reject { |type, name, parties| parties.any? { |party| beaten.has_key?(key(type, name, party)) } }
     beaten_types = beaten.keys.map { |entry| entry.split("|")[0] }
     bosses = (open.map { |type, _name, _parties| type }.uniq & ZPackage.settings["miniBosses"]) - beaten_types
-    [open.size * hundredths("storyTrainer") + bosses.size * hundredths("miniBoss"), open.size, bosses.size]
+    count = open.size + drawn_left(stretch)
+    [count * hundredths("storyTrainer") + bosses.size * hundredths("miniBoss"), count, bosses.size]
   end
 
   def self.figure(points)

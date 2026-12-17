@@ -96,7 +96,7 @@ export const feedEvent = z.discriminatedUnion("kind", [
 
 export type FeedEvent = z.infer<typeof feedEvent>;
 
-export const trainerData = z.object({ type: z.string().regex(/^[A-Za-z0-9_]{1,40}$/), name: text, party: z.int().min(0), map: text });
+export const trainerData = z.object({ type: z.string().regex(/^[A-Za-z0-9_]{1,40}$/), name: text, party: z.int().min(0), map: text, mapId: z.int().min(1).optional(), eventId: z.int().min(1).optional() });
 
 export const armaData = z.object({ team: z.array(text).max(6) });
 

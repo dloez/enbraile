@@ -14,6 +14,9 @@ module ZSync
   KEY_HEADER = "X-Z-Key"
   SIGNATURE_HEADER = "X-Z-Signature"
   MOST_EVENTS = 500
+  SELF_SWITCH = /\A[A-Z]\z/
+  SAFE_INTEGER = 9_007_199_254_740_991
+  CREATED_PARTY = 0
   TEXT_MOST = 60
   OUTSIDE_BATTLE = "Fuera de combate"
   EGG_REWARD = "Huevo"
@@ -458,7 +461,7 @@ try {
   def self.trainer_loaded(trainer, trainerid, name, partyid)
     return unless trainer.is_a?(Array) && trainer[0].is_a?(PokeBattle_Trainer)
     type = trainerid.is_a?(Integer) ? constant(PBTrainers, trainerid) : trainerid.to_s
-    trainer[0].z_sync_trainer = [type, name.to_s, partyid.to_i]
+    trainer[0].z_sync_trainer = [type, name.to_s, partyid.to_i, map_id, ZDraw.event_id]
   rescue Exception => error
     ZPackage.log_exception("sync trainer loaded", error)
   end
@@ -467,11 +470,14 @@ try {
     return unless on? && @player
     opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
     opponents.compact.each do |trainer|
-      type, name, party = trainer.z_sync_trainer
+      type, name, party, map, started = trainer.z_sync_trainer
       if type
-        event("trainer", "type" => type, "name" => text(name), "party" => party, "map" => map_name)
+        data = { "type" => type, "name" => text(name), "party" => party, "map" => map_name }
+        data["mapId"] = map if map.is_a?(Integer) && map > 0
+        data["eventId"] = started if started.is_a?(Integer) && started > 0
+        event("trainer", data)
       else
-        ZPackage.log("sync trainer beaten not loaded by pbLoadTrainer: #{text(trainer.fullname)}")
+        ZPackage.log("sync trainer beaten not loaded by pbLoadTrainer or createTrainer: #{text(trainer.fullname)}")
       end
     end
   rescue Exception => error
@@ -765,8 +771,37 @@ try {
                       "saves" => $game_system.save_count, "events" => $PokemonGlobal.z_sync_events || 0 },
       "wild" => wild,
       "used" => ZCaptures.used_maps,
-      "abilityChange" => ZTeamChanges.ability_change_open?
+      "abilityChange" => ZTeamChanges.ability_change_open?,
+      "selfSwitches" => self_switches_on,
+      "switches" => switches_on,
+      "variables" => variables_set
     }
+  end
+
+  def self.self_switches_on
+    data = $game_self_switches.instance_variable_get(:@data) || {}
+    on = data.keys.select do |key|
+      data[key] && key.is_a?(Array) && key.size == 3 && key[0].is_a?(Integer) && key[0] > 0 &&
+        key[1].is_a?(Integer) && key[1] > 0 && key[2].to_s =~ SELF_SWITCH
+    end
+    on.sort_by { |map, event, letter| [map, event, letter.to_s] }.map { |map, event, letter| "#{map}:#{event}:#{letter}" }
+  end
+
+  def self.switches_on
+    data = $game_switches.instance_variable_get(:@data) || []
+    on = []
+    data.each_with_index { |value, id| on.push(id) if id > 0 && value }
+    on
+  end
+
+  def self.variables_set
+    data = $game_variables.instance_variable_get(:@data) || []
+    set = {}
+    data.each_with_index do |value, id|
+      next unless id > 0 && value != 0
+      set[id.to_s] = value if (value.is_a?(Integer) && value.abs <= SAFE_INTEGER) || (value.is_a?(Float) && value.finite?)
+    end
+    set
   end
 
   def self.base
@@ -1501,6 +1536,14 @@ try {
         trainer
       end
       private :pbLoadTrainer, :z_sync_load_trainer
+
+      alias_method :z_sync_create_trainer, :createTrainer
+      def createTrainer(trainerid, trainername, party, items = [])
+        trainer = z_sync_create_trainer(trainerid, trainername, party, items)
+        ZSync.trainer_loaded(trainer, trainerid, trainername, ZSync::CREATED_PARTY)
+        trainer
+      end
+      private :createTrainer, :z_sync_create_trainer
     end
   end
 end

@@ -160,6 +160,9 @@ const seedState: SyncState = {
   wild: [{ map: 5, species: ["fletchling", "zigzagoon"] }],
   used: [3, 5],
   abilityChange: true,
+  selfSwitches: ["5:3:A"],
+  switches: [1, 60],
+  variables: { "7": 2 },
 };
 
 const evenIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 };

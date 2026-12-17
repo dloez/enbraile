@@ -81,6 +81,8 @@ How the count was made:
 | Mini-bosses | 0 | 3 | 3 | 4 | 3 | 5 | 10 | 2 | 3 | 2 | 6 | 1 | 42 |
 | Of which look optional | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 1 | 0 | 1 | 2 | 1 | 7 |
 
+The count reads only `pbTrainerBattle` calls. Pokémon Z's own scripted fights (`customTrainerBattle`, 35 events on 14 maps, all past gym 10) score as story trainers since 2026-12-18 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): about 35 more fights, 1.75 points, in the stretch of gyms 11 and 12; the model was not re-run.
+
 Stretches 11 and 12 overlap, since badges 11 and 12 are given by separate events (Olivier's in Villa Pokémon and the Costa Sanguina scene), not together ([Story and Fights](../../pkmn/games/z/reference/story.md), from the game data on 2026-12-11, one of the two seen in game); the split between them is by level only.
 
 The finale's files show these fights:

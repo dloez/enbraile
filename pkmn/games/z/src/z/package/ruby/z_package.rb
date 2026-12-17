@@ -89,6 +89,15 @@ module ZPackage
     BEATEN_SWITCH => [[25, 44], [25, 46], [160, 48], [163, 49], [258, 26], [258, 27],
                       [408, 26], [422, 7], [431, 24], [437, 22], [491, 1]]
   }
+  DOORS_MAP = 146
+  DOORS_THRESHOLD = 3
+  DOORS_BADGE = 5
+  DOORS_SHUT = "Ya tienes la medalla de Belladona: los umbrales del bastión están cerrados."
+  TEXT = 101
+  MOVE_ROUTE = 209
+  STOP = 0
+  STEP_BACK = 1
+  PLAYER = -1
 
   NORMAL_DIFFICULTY = 0
   SET_STYLE = 1
@@ -491,6 +500,25 @@ module ZPackage
     !shut.nil? && shut.include?([event.map_id, event.id]) && applied?
   end
 
+  def self.doors_shut?(map_id, event_id)
+    applied? && map_id == DOORS_MAP && event_id == DOORS_THRESHOLD && $Trainer && $Trainer.badges[DOORS_BADGE] ? true : false
+  end
+
+  def self.doors_list
+    route = RPG::MoveRoute.new
+    route.repeat = false
+    route.skippable = false
+    route.list = [RPG::MoveCommand.new(STEP_BACK), RPG::MoveCommand.new(STOP)]
+    [RPG::EventCommand.new(TEXT, 0, [_INTL(DOORS_SHUT)]), RPG::EventCommand.new(MOVE_ROUTE, 0, [PLAYER, route]),
+     RPG::EventCommand.new(STOP, 0, [])]
+  end
+
+  def self.event_list(list, event_id, map_id)
+    return list unless list.is_a?(Array) && doors_shut?(map_id || ($game_map && $game_map.map_id), event_id)
+    log("gym 6's doors shut: badge 6 held")
+    doors_list
+  end
+
   def self.transfer_busy?
     $game_temp.player_transferring || $game_temp.message_window_showing || $game_temp.transition_processing
   end
@@ -555,6 +583,11 @@ module ZPackage
       end
     end
     Interpreter.class_eval do
+      alias_method :z_package_setup, :setup
+      def setup(list, event_id, map_id = nil)
+        z_package_setup(ZPackage.event_list(list, event_id, map_id), event_id, map_id)
+      end
+
       alias_method :z_package_command_231, :command_231
       def command_231
         return z_package_command_231 unless ZPackage.intro_menus?(@event_id, @parameters)
