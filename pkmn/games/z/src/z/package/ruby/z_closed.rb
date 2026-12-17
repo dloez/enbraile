@@ -2,8 +2,10 @@ module ZClosed
   DAY_CARE = "La Guardería está cerrada: no cuidamos Pokémon ni entregamos huevos."
   PRIZES = "¡Ay, corazón, qué mala fortuna! El puesto de premios está cerrado: ya no se cambian fichas por Pokémon."
   GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
+  SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
   EVENTS = { [24, 33] => DAY_CARE, [24, 34] => DAY_CARE, [48, 5] => DAY_CARE, [56, 17] => DAY_CARE, [360, 47] => PRIZES,
-             [331, 8] => GUILLOTINE }
+             [331, 8] => GUILLOTINE, [181, 11] => SALON }
+  STATUES = [[2, 23], [257, 23], [56, 20], [56, 26], [157, 9]]
   FORM_SALES = [53, 55]
   FORM_SOLD = 1
   FIRST_SPECIES = /\$Trainer\.pokemonParty\[0\]\.species==PBSpecies::(\w+)/
@@ -16,7 +18,8 @@ module ZClosed
 
   def self.install
     install_hooks
-    ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes' and Rotom's guillotine")
+    ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes', Rotom's guillotine " \
+                 "and Furfrou's salon, and #{STATUES.size} Sawsbuck statues")
   end
 
   def self.form_sale?(list)
@@ -52,8 +55,14 @@ module ZClosed
   def self.event_list(list, event_id, map_id)
     return list unless ZPackage.applied? && list.is_a?(Array) && list.size > 1
     return official_sales(list) if form_sale?(list)
-    text = EVENTS[[map_id || ($game_map && $game_map.map_id), event_id]]
+    place = [map_id || ($game_map && $game_map.map_id), event_id]
+    return looked_at(list) if STATUES.include?(place)
+    text = EVENTS[place]
     text ? [RPG::EventCommand.new(TEXT, 0, [_INTL(text)]), RPG::EventCommand.new(STOP, 0, [])] : list
+  end
+
+  def self.looked_at(list)
+    [list.find { |command| command.code == TEXT }, RPG::EventCommand.new(STOP, 0, [])].compact
   end
 
   def self.install_hooks

@@ -1656,6 +1656,7 @@ CLOSED_PRIZES = (
     "Pokémon."
 )
 CLOSED_GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
+CLOSED_SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
 CLOSED_EVENTS = (
     (24, 33, CLOSED_DAY_CARE),
     (24, 34, CLOSED_DAY_CARE),
@@ -1663,7 +1664,10 @@ CLOSED_EVENTS = (
     (56, 17, CLOSED_DAY_CARE),
     (360, 47, CLOSED_PRIZES),
     (331, 8, CLOSED_GUILLOTINE),
+    (181, 11, CLOSED_SALON),
 )
+CLOSED_STATUES = ([2, 23], [257, 23], [56, 20], [56, 26], [157, 9])
+OPEN_STATUES = ([110, 29], [110, 30])
 FORMS_SOLD = [
     "DUGTRIO",
     "EXEGGUTOR",
@@ -19896,6 +19900,12 @@ read = lambda do |map, event|
 end
 begin
   rows = {staff}.map { |map, event| read.call(map, event) }
+  statues = ({statues} + {open_statues}).map do |map, event|
+    own = load_data(sprintf("Data/Map%03d.rxdata", map)).events[event].pages[0].list
+    row = read.call(map, event)
+    first = own.find { |command| command.code == 101 }
+    row + [first ? first.parameters[0].to_s : nil]
+  end
   other = Interpreter.new
   list = [RPG::EventCommand.new(0, 0, [])]
   other.setup(list, 4, 48)
@@ -19909,7 +19919,7 @@ begin
     asked = seller.instance_variable_get(:@list).map { |c| c.code == 111 ? c.parameters[1].to_s[/PBSpecies::(\\w+)/, 1] : nil }
     asked.compact.uniq.sort
   end
-  {"sales" => sales, "rows" => rows, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
+  {"sales" => sales, "rows" => rows, "statues" => statues, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
 ensure
   world.z_package_version = mark
   kernel.send(:alias_method, :pbMessage, :z_check_message)
@@ -19923,7 +19933,12 @@ def check_closed(session: Session, result: CheckResult) -> None:
     if eval_json(session, "ZPackage.applied?") is not True:
         raise CheckError("no game set up by the package is loaded")
     staff = [[map_id, event] for map_id, event, _ in CLOSED_EVENTS]
-    read = eval_json(session, CLOSED_SOURCE.replace("{staff}", json.dumps(staff)))
+    read = eval_json(
+        session,
+        CLOSED_SOURCE.replace("{staff}", json.dumps(staff))
+        .replace("{statues}", json.dumps(CLOSED_STATUES))
+        .replace("{open_statues}", json.dumps(OPEN_STATUES)),
+    )
     for (map_id, event, text), (_, _, codes, said, own) in zip(
         CLOSED_EVENTS, read["rows"], strict=True
     ):
@@ -19931,6 +19946,20 @@ def check_closed(session: Session, result: CheckResult) -> None:
             codes == [101, 0] and said == [text] and own,
             f"map {map_id} event {event} says {said} and nothing else, {codes}; on a save the "
             f"package did not set up, Z's own words: {own}",
+        )
+    shut = read["statues"][: len(CLOSED_STATUES)]
+    kept = read["statues"][len(CLOSED_STATUES) :]
+    for map_id, event, codes, said, own, first in shut:
+        result.expect(
+            codes == [101, 0] and said == [first] and own,
+            f"Sawsbuck's statue on map {map_id} event {event} says only {said} and changes no"
+            f" form, {codes}; on a save the package did not set up, Z's own: {own}",
+        )
+    for map_id, event, codes, _, own, _ in kept:
+        result.expect(
+            own and 111 in codes and len(codes) > 2,
+            f"Sawsbuck's statue on map {map_id} event {event}, back to the official form, still"
+            f" runs: {codes[:4]}",
         )
     result.expect(read["other"] is True, "another event of map 48 runs its own words")
     result.expect(
