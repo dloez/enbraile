@@ -281,12 +281,14 @@ function BoxText({ className, children }: { className?: string; children: ReactN
   return <span className={cn("font-heading text-2xl leading-[0.95] whitespace-nowrap text-white", className)}>{children}</span>;
 }
 
+const LIFTED_SIZE = 127;
+
 function Lifted({ species, shiny, paused, alt, imgClass, children }: { species: string; shiny?: boolean; paused?: boolean; alt: string; imgClass?: string; children?: ReactNode }) {
   return (
     <span className="relative size-37.5 sm:size-47.5">
       {children}
       <span aria-hidden="true" className="absolute inset-x-[14%] bottom-[6%] h-[12%] rounded-[50%] bg-edge" />
-      <MonImage species={species} shiny={shiny} paused={paused} alt={alt} className={cn("relative block size-full origin-bottom", imgClass)} />
+      <MonImage species={species} shiny={shiny} fullSize={LIFTED_SIZE} paused={paused} alt={alt} className={cn("relative block size-full origin-bottom", imgClass)} />
     </span>
   );
 }
