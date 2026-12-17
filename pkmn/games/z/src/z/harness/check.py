@@ -1577,6 +1577,18 @@ NICKNAMES_SPECIES = "PIKACHU"
 NICKNAMES_REQUIRED = (
     "Cada Pokémon necesita un mote: no puede quedarse en blanco ni llamarse como su especie."
 )
+NICKNAMES_ACCOUNT = "José"
+NICKNAMES_WINDOWS = "cp1252"
+NICKNAMES_BYTES = (
+    (b"Jos\xe9", "José"),
+    ("José ñ € 😀".encode(), "José ñ € 😀"),
+    (b"Jos\xc3", "JosÃ"),
+    (b"\x80Z", "\x80Z"),
+    (b"\xed\xa0\x80", "í\xa0\x80"),
+    (b"\xc0\xaf", "À¯"),
+    (b"\xf8\x88\x80\x80\x80", "ø\x88\x80\x80\x80"),
+    (b'\xe9"\\\n', 'é"\\\n'),
+)
 AUTOSAVE_LINE = "package autosave ready"
 AUTOSAVE_SAVED_LINE = re.compile(r"package autosave (\d+|failed) into (.+) after (.+)$")
 AUTOSAVE_WAIT_SECONDS = 10.0
@@ -1950,6 +1962,7 @@ SYNC_KEY = "seed-key-red"
 SYNC_PLAYER = "Red"
 SYNC_NICKNAMES = ("Sincro", "Atrasado")
 SYNC_TRAINER = ("CRISANTO2", "Crisanto", 1)
+SYNC_ANSI_NAME = "José"
 SYNC_PARTY_ROOM = 4
 SYNC_WAIT_SECONDS = 30.0
 SYNC_HMAC_VECTOR = (
@@ -15751,6 +15764,20 @@ r["party"] = [$Trainer.party.equal?(party_before) && $Trainer.party == members_b
 r
 """
 
+NICKNAMES_ACCOUNT_SOURCE = """
+account = [%s].pack("H*")
+Object.send(:alias_method, :z_check_user_name, :pbGetUserName)
+Object.send(:define_method, :pbGetUserName) { account.dup }
+begin
+  suggested = send(:pbSuggestTrainerName, 0)
+ensure
+  Object.send(:alias_method, :pbGetUserName, :z_check_user_name)
+  Object.send(:private, :pbGetUserName)
+end
+[suggested.unpack("H*")[0],
+ %s.map { |bytes| ZPackageJSON.encode([bytes].pack("H*")).unpack("H*")[0] }]
+"""
+
 
 def captures_source() -> str:
     replacements = {
@@ -16011,6 +16038,30 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     )
     same_party, size = read["party"]
     result.expect(same_party, f"the party of {size} put back ({same_party})")
+    check_account_name(session, result)
+
+
+def check_account_name(session: Session, result: CheckResult) -> None:
+    suggested, encoded = eval_json(
+        session,
+        NICKNAMES_ACCOUNT_SOURCE
+        % (
+            json.dumps(NICKNAMES_ACCOUNT.encode(NICKNAMES_WINDOWS).hex()),
+            ruby_list([given.hex() for given, _ in NICKNAMES_BYTES]),
+        ),
+    )
+    result.expect(
+        bytes.fromhex(suggested) == NICKNAMES_ACCOUNT.encode(),
+        f"a blank trainer name on the Windows account {NICKNAMES_ACCOUNT}, given in"
+        f" {NICKNAMES_WINDOWS}: {bytes.fromhex(suggested)!r}",
+    )
+    for (given, want), text in zip(NICKNAMES_BYTES, encoded, strict=True):
+        sent = bytes.fromhex(text)
+        try:
+            got = json.loads(sent.decode())
+        except ValueError as error:
+            got = error
+        result.expect(got == want, f"{given!r} in the package's JSON reads {got!r}")
 
 
 AUTOSAVE_SETUP_SOURCE = """
@@ -16262,6 +16313,7 @@ end
 scene = PokeBattle_DebugSceneNoGraphics.new
 (class << scene; self; end).send(:define_method, :pbNameEntry) { |*args| $z_check_sync["name"] }
 $z_check_sync = {
+  "trainer" => $Trainer.name,
   "name" => nil,
   "given" => given,
   "obtained" => kept,
@@ -16385,6 +16437,7 @@ end
 SYNC_CLEANUP_SOURCE = """
 state = $z_check_sync
 if state
+  $Trainer.name = state["trainer"]
   state["given"].each do |item, count|
     extra = $PokemonBag.pbQuantity(item) - count
     $PokemonBag.pbDeleteItem(item, extra) if extra > 0
@@ -16669,6 +16722,8 @@ def check_sync(session: Session, result: CheckResult) -> None:
             % (SYNC_BAG_STONE, ruby_list([*(name for name, _ in SYNC_ITEMS), SYNC_BAG_STONE])),
         )
         result.expect(random_tms is True, f"random TM compatibility on: {random_tms}")
+        ansi = SYNC_ANSI_NAME.encode("cp1252").hex()
+        eval_json(session, f'$Trainer.name = ["{ansi}"].pack("H*")\ntrue')
         started = time.time()
         since = len(log_lines(session, "package sync upload "))
         decision, due, caught = eval_json(
@@ -16717,6 +16772,11 @@ def check_sync(session: Session, result: CheckResult) -> None:
             and any(p.get("nickname") == "Sincro" for p in held.get("pokemon", [])),
             f"online: the state's party {held.get('party')} is the live {done['party']}, the"
             " capture in it",
+        )
+        trainer_name = (held.get("trainer") or {}).get("name")
+        result.expect(
+            trainer_name == SYNC_ANSI_NAME,
+            f"online: a trainer's name the save holds in Windows' encoding reads {trainer_name}",
         )
         check_sync_sheet(result, held)
         check_sync_rolls(session, result, held)

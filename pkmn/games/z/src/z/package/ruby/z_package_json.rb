@@ -7,6 +7,14 @@ module ZPackageJSON
 
   ESCAPES = { "\"" => "\\\"", "\\" => "\\\\", "\n" => "\\n", "\r" => "\\r", "\t" => "\\t", "\b" => "\\b", "\f" => "\\f" }
 
+  HIGH_BYTE = /[\x80-\xff]/n
+  CHARACTER = /[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}|[\x80-\xff]/n
+
+  def self.utf8(text)
+    return text unless text =~ HIGH_BYTE
+    text.scan(CHARACTER).map { |found| found.size == 1 ? [found[0]].pack("U") : found }.join
+  end
+
   def self.encode(value)
     case value
     when nil then "null"
@@ -23,7 +31,7 @@ module ZPackageJSON
   end
 
   def self.encode_string(text)
-    "\"" + text.gsub(/[\x00-\x1f"\\]/) { |char| ESCAPES[char] || sprintf("\\u%04x", char[0]) } + "\""
+    "\"" + utf8(text).gsub(/[\x00-\x1f"\\]/) { |char| ESCAPES[char] || sprintf("\\u%04x", char[0]) } + "\""
   end
 
   def self.decode(text)

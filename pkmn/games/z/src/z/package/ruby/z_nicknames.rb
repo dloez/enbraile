@@ -68,7 +68,13 @@ module ZNicknames
         return z_nicknames_nickname(pokemon) unless ZNicknames.forced?(pokemon)
         pokemon.name = pbEnterPokemonName(ZNicknames.help(pokemon), 0, 10, "", pokemon)
       end
-      private :pbEnterPokemonName, :z_nicknames_enter_pokemon_name, :pbNickname, :z_nicknames_nickname
+
+      alias_method :z_nicknames_suggest_trainer_name, :pbSuggestTrainerName
+      def pbSuggestTrainerName(gender)
+        ZPackageJSON.utf8(z_nicknames_suggest_trainer_name(gender))
+      end
+      private :pbEnterPokemonName, :z_nicknames_enter_pokemon_name, :pbNickname, :z_nicknames_nickname,
+              :pbSuggestTrainerName, :z_nicknames_suggest_trainer_name
     end
     PokeBattle_BattleCommon.module_eval do
       alias_method :z_nicknames_store_pokemon, :pbStorePokemon
