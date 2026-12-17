@@ -16,6 +16,10 @@ The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### pkmn/games/z: may the story's own Z Mega Stones stay in series 2?
+
+Found on 2026-12-18 by the bug hunt. Series 2's rules say both "None of Pokémon Z's own species, forms, moves or abilities" and "A stone that a character gives or that the story rewards is Pokémon Z's own choice, not rolled" ([Series 2 Rules](../pkmn/series/2/reference/rules.md)). The story gives three of Z's own Mega Stones: Delphoxita Z (map 356 event 30), Chesnaughtita Z (431/2) and Greninjita Z (444/7). On package v3, `hasMegaForm?` is true for a Delphox, Chesnaught or Greninja holding one, so a player can Mega Evolve into one of Z's own Megas. The site's `ZSync.megas` sends only the 79 official stones, so neither the site nor Showdown would know about these Megas. Recommended: treat a Z Mega as one of Z's own forms "however got", as the forms decision of 2026-12-17 does, and swap each of these three gifts for a random official stone the player lacks, drawn like the placed stones.
+
 ## Tasks
 
 ### pkmn/site: keep the header's search and flag from covering its links
