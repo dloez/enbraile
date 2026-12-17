@@ -28,6 +28,7 @@ module ZPackage
                    "Vuelve a descargar el juego de la Randomlocke."
   CAPTURES_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar la regla de una captura por mapa (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  REPLACING_ERROR = "La elección de a quién reemplazar no se puede aplicar a este juego:\n%s\nVuelve a descargar el juego."
   STRONG_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el límite de Pokémon fuertes del equipo (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
   LEVEL_CAPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los límites de nivel (%s). " \
@@ -130,6 +131,7 @@ module ZPackage
     prepare_stones
     enforce_nuzlocke
     limit_captures
+    respect_cancelled_swap
     hold_strong_party
     cap_levels
     stop_breeding
@@ -252,6 +254,13 @@ module ZPackage
   rescue Exception => error
     log_exception("captures", error)
     raise sprintf(CAPTURES_ERROR, error.message)
+  end
+
+  def self.respect_cancelled_swap
+    ZReplacing.install
+  rescue Exception => error
+    log_exception("replacing", error)
+    raise sprintf(REPLACING_ERROR, error.message)
   end
 
   def self.hold_strong_party

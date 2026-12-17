@@ -1942,6 +1942,7 @@ COMPETITIVE_ITEMS = (
 COMPETITIVE_SOLD = ("FOCUSSASH", "LEFTOVERS", "POKEBALL", "SUPERREPEL")
 COMPETITIVE_WANTED = 3
 TRADES_LINE = "package trades ready"
+REPLACING_LINE = "package replacing ready"
 TRADE_EXPERTS = 15
 TRADERS = 57
 TRADE_GIVEN = ("CATERPIE", "EEVEE", "RATICATE", "PIDGEOT", "DRAGONITE")
@@ -1974,6 +1975,7 @@ GROUPS = {
         "nuzlocke",
         "captures",
         "nicknames",
+        "replacing",
         "trades",
         "autosave",
         "strong-party",
@@ -19369,6 +19371,118 @@ end
 """
 
 
+REPLACING_SOURCE = """
+%s
+party = $Trainer.party.dup
+eggs = $PokemonGlobal.eggs
+variables = (1..3).map { |id| $game_variables[id] }
+paused = $PokemonGlobal.pause_random_species
+said = []
+answer = nil
+make = lambda do |species, name|
+  pause_random_species
+  begin
+    mon = PokeBattle_Pokemon.new(getConst(PBSpecies, species), 10, $Trainer)
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+  mon.name = name
+  mon
+end
+egg = lambda { |name| mon = make.call(:PICHU, name); mon.eggsteps = 500; mon }
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_replacing_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+PokemonScreen.class_eval do
+  alias_method :z_check_replacing_able, :pbChooseAblePokemon
+  alias_method :z_check_replacing_any, :pbChoosePokemon
+  alias_method :z_check_replacing_start, :pbStartScene
+  alias_method :z_check_replacing_end, :pbEndScene
+  define_method(:pbChooseAblePokemon) { |*args| answer }
+  define_method(:pbChoosePokemon) { |*args| answer }
+  define_method(:pbStartScene) { |*args| nil }
+  define_method(:pbEndScene) { |*args| nil }
+end
+Object.class_eval do
+  alias_method :z_check_replacing_fade, :pbFadeOutIn
+  define_method(:pbFadeOutIn) { |depth, &block| block.call }
+end
+fill = lambda { |last| $Trainer.party.replace((1..5).map { |n| make.call(:MAGIKARP, "P#{n}") } + [last]) }
+look = lambda { [$Trainer.party.map { |mon| mon.name }, own_slots.call.map { |_box, _slot, mon| mon.name }] }
+r = {}
+begin
+  put_aside.call
+  { "gift" => make.call(:MAGIKARP, "P6"), "egg_last" => egg.call("P6") }.each do |key, last|
+    [-1, 1].each do |chosen|
+      empty_pc.call
+      fill.call(last)
+      said.clear
+      answer = chosen
+      send(:pbStorePokemon, make.call(:PIKACHU, "Nuevo"))
+      r["#{key} #{chosen}"] = look.call + [said.size]
+    end
+  end
+  incubator = Incubadora.allocate
+  incubator.instance_variable_set(:@index, 2)
+  [-1, 0, 5].each do |chosen|
+    $PokemonGlobal.eggs = [nil] * 6
+    fill.call(egg.call("P6"))
+    empty_pc.call
+    said.clear
+    answer = chosen
+    asked = ZReplacing.incubating(incubator) { Kernel.pbConfirmMessage(ZReplacing::EMPTY_INCUBATOR) }
+    r["incubator #{chosen}"] = [$Trainer.party.map { |mon| mon.name }, $PokemonGlobal.eggs.map { |mon| mon && mon.name }, said.last == ZReplacing::NOT_AN_EGG, asked]
+  end
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_replacing_message)
+  PokemonScreen.class_eval do
+    alias_method :pbChooseAblePokemon, :z_check_replacing_able
+    alias_method :pbChoosePokemon, :z_check_replacing_any
+    alias_method :pbStartScene, :z_check_replacing_start
+    alias_method :pbEndScene, :z_check_replacing_end
+  end
+  Object.class_eval { alias_method :pbFadeOutIn, :z_check_replacing_fade }
+  $Trainer.party.replace(party)
+  $PokemonGlobal.eggs = eggs
+  variables.each_with_index { |value, index| $game_variables[index + 1] = value }
+  put_back.call
+end
+r["back"] = [$Trainer.party == party, own_kept.call]
+r
+"""
+REPLACING_SIX = ["P1", "P2", "P3", "P4", "P5", "P6"]
+
+
+def check_replacing(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, REPLACING_LINE))
+    result.expect(count == 1, f"{count} '{REPLACING_LINE}' log lines")
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    read = eval_json(session, REPLACING_SOURCE % OWN_ASIDE_SOURCE)
+    for key, last in (("gift", "a Pokémon"), ("egg_last", "an egg")):
+        party, stored, _ = read[f"{key} -1"]
+        result.expect(
+            party == REPLACING_SIX and stored == ["Nuevo"],
+            f"a gift with {last} last, the choice cancelled: party {party}, PC {stored}",
+        )
+        party, stored, _ = read[f"{key} 1"]
+        result.expect(
+            party == ["P1", "Nuevo", *REPLACING_SIX[2:]] and stored == ["P2"],
+            f"a gift with {last} last, the second chosen: party {party}, PC {stored}",
+        )
+    for chosen, eggs, refused, left in (
+        (-1, [None] * 6, False, REPLACING_SIX),
+        (0, [None] * 6, True, REPLACING_SIX),
+        (5, [None, None, "P6", None, None, None], False, REPLACING_SIX[:5]),
+    ):
+        party, held, told, asked = read[f"incubator {chosen}"]
+        result.expect(
+            party == left and held == eggs and told is refused and asked is False,
+            f"the Incubator, {chosen} chosen: party {party}, eggs {held}, not an egg said {told}",
+        )
+    result.expect(read["back"] == [True, True], f"party and PC put back: {read['back']}")
+
+
 def check_trades(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, TRADES_LINE))
     result.expect(count == 1, f"{count} '{TRADES_LINE}' log lines")
@@ -26693,6 +26807,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nuzlocke": check_nuzlocke,
     "captures": check_captures,
     "nicknames": check_nicknames,
+    "replacing": check_replacing,
     "trades": check_trades,
     "autosave": check_autosave,
     "strong-party": check_strong_party,
