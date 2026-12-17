@@ -41,6 +41,13 @@ const t = messages({
     wipeNote: (since: string) => `Nothing alive in the party or the PC · since ${since}`,
     oldSettings: "Uploads on old settings",
     oldSettingsNote: (running: number, current: number, since: string) => `Runs v${running}, current v${current} · since ${since}`,
+    olderSave: "The site holds events the save does not count",
+    olderSaveNote: (events: number, since: string) => `${events === 1 ? "1 event" : `${events} events`} above the save's own count · the first on ${since}`,
+    olderSaveDeaths: "Deaths among them",
+    olderSaveCause: "An older copy of the save was put back, which undoes them in the game, another save was played with no reset, or the PC's clock was set back, which undoes nothing: all three leave the same mark. Everything the site holds still counts.",
+    missingDeaths: "The game counts more deaths than the site",
+    missingDeathsNote: (game: number, site: number) => `${game} in the game, ${site} on the site`,
+    missingDeathsCause: "The site never got some of them, or the player reset their progress and went on with the old save. The run's points count only the site's.",
     unfinished: { wild: "Started a wild battle and never ended it", trainer: "Started a trainer battle and never ended it" },
     unsaved: { wild: "Ended a wild battle the game never saved", trainer: "Ended a trainer battle the game never saved" },
     endings: { won: "won", lost: "lost", fled: "ended in a getaway", caught: "ended in a capture", drawn: "drawn", aborted: "cut short" } satisfies Record<BattleEnding, string>,
@@ -101,6 +108,13 @@ const t = messages({
     wipeNote: (since: string) => `Nada vivo en el equipo ni en el PC · desde el ${since}`,
     oldSettings: "Sube con ajustes antiguos",
     oldSettingsNote: (running: number, current: number, since: string) => `Juega con la v${running}, la actual es la v${current} · desde el ${since}`,
+    olderSave: "El sitio tiene eventos que la partida no cuenta",
+    olderSaveNote: (events: number, since: string) => `${events === 1 ? "1 evento" : `${events} eventos`} por encima de la cuenta de la partida · el primero, el ${since}`,
+    olderSaveDeaths: "Muertes entre ellos",
+    olderSaveCause: "Se puso una copia anterior de la partida, que los deshace en el juego, se jugó otra partida sin reiniciar el progreso o se atrasó el reloj del PC, que no deshace nada: los tres casos dejan la misma marca. Todo lo que tiene el sitio sigue contando.",
+    missingDeaths: "El juego cuenta más muertes que el sitio",
+    missingDeathsNote: (game: number, site: number) => `${game} en el juego, ${site} en el sitio`,
+    missingDeathsCause: "Al sitio no le llegaron algunas, o el jugador reinició su progreso y siguió con la partida vieja. Los puntos solo cuentan las del sitio.",
     unfinished: { wild: "Empezó un combate salvaje y no lo terminó", trainer: "Empezó un combate contra un entrenador y no lo terminó" },
     unsaved: { wild: "Terminó un combate salvaje que el juego no guardó", trainer: "Terminó un combate contra un entrenador que el juego no guardó" },
     endings: { won: "ganado", lost: "perdido", fled: "acabó en huida", caught: "acabó en captura", drawn: "empatado", aborted: "interrumpido" },
@@ -162,12 +176,16 @@ type UnfinishedFight = Extract<GameFlag, { kind: "unfinished" }>["fight"];
 
 function flagTitle(flag: GameFlag): string {
   if (flag.kind === "wipe") return t.wipe;
+  if (flag.kind === "olderSave") return t.olderSave;
+  if (flag.kind === "missingDeaths") return t.missingDeaths;
   return flag.kind === "oldSettings" ? t.oldSettings : (flag.fight.ended ? t.unsaved : t.unfinished)[flag.fight.battle];
 }
 
 function flagNote(flag: GameFlag): string {
   if (flag.kind === "wipe") return t.wipeNote(setAt(flag.since));
   if (flag.kind === "oldSettings") return t.oldSettingsNote(flag.running, flag.current, setAt(flag.since));
+  if (flag.kind === "olderSave") return t.olderSaveNote(flag.events, setAt(flag.since));
+  if (flag.kind === "missingDeaths") return t.missingDeathsNote(flag.game, flag.site);
   const note = t.unfinishedNote(flag.fight.foes.join(" + "), flag.fight.map, setAt(flag.since));
   return flag.fight.ended ? `${note} · ${t.endings[flag.fight.ended]}` : note;
 }
@@ -185,11 +203,26 @@ function UnfinishedParty({ fight: { party, ended } }: { fight: UnfinishedFight }
   );
 }
 
+function UndoneDeaths({ deaths }: { deaths: Extract<GameFlag, { kind: "olderSave" }>["deaths"] }) {
+  return (
+    <>
+      {deaths.length > 0 && (
+        <span className="text-[0.8125rem] text-foreground">
+          {t.olderSaveDeaths}: {deaths.map((mon) => `${mon.nickname} (${mon.species}, ${t.lv(mon.level)})`).join(" · ")}
+        </span>
+      )}
+      <span className="text-[0.8125rem] text-subtle">{t.olderSaveCause}</span>
+    </>
+  );
+}
+
 function Flag({ flag }: { flag: GameFlag }) {
   return (
     <li className="flex flex-col gap-0.5 rounded-xl border-2 border-destructive bg-box px-3.5 py-2.5">
       <span className="font-heading text-2xl leading-none text-destructive">{flagTitle(flag)}</span>
       <span className="text-[0.8125rem] font-bold text-muted-foreground">{flagNote(flag)}</span>
+      {flag.kind === "olderSave" && <UndoneDeaths deaths={flag.deaths} />}
+      {flag.kind === "missingDeaths" && <span className="text-[0.8125rem] text-subtle">{t.missingDeathsCause}</span>}
       {flag.kind === "unfinished" && <UnfinishedParty fight={flag.fight} />}
     </li>
   );

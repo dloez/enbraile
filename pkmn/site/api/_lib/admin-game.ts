@@ -1,7 +1,8 @@
 import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
+import { CUP_PC_KIND, deathData, UNFINISHED_KIND, unfinishedData } from "../../shared/feed.js";
 import { isBanned } from "../../shared/league.js";
+import { undoneBySave } from "../../shared/older-save.js";
 import { type ActionGift, type AdminGame, type GameActionInput, type GameFlag, gameActionInput, type GiftCatalogue } from "../../shared/sync.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
@@ -62,6 +63,25 @@ async function found(c: Context): Promise<Found | Response> {
   return { series: seriesRow, player: playerRow };
 }
 
+type SentEvent = Pick<typeof seriesEvent.$inferSelect, "id" | "kind" | "at" | "data">;
+
+function saveFlags(events: readonly SentEvent[], held: Pick<typeof playerState.$inferSelect, "state" | "stateAt"> | undefined): GameFlag[] {
+  if (!held) return [];
+  const { counters } = held.state;
+  const undone = undoneBySave(events, { at: held.stateAt, count: counters.events ?? null });
+  const lost = undone.flatMap((event) => {
+    const death = event.kind === "death" ? deathData.safeParse(event.data) : undefined;
+    return death?.success ? [death.data] : [];
+  });
+  const over = events.some((event) => event.kind === "credits" || event.kind === CUP_PC_KIND);
+  const site = events.filter((event) => event.kind === "death").length;
+  const game = counters.deaths ?? 0;
+  return [
+    ...(undone[0] ? [{ kind: "olderSave" as const, since: undone[0].at.toISOString(), events: undone.length, deaths: lost }] : []),
+    ...(!over && game > site ? [{ kind: "missingDeaths" as const, game, site }] : []),
+  ];
+}
+
 async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<AdminGame> {
   const { baseTotal } = await import("../../shared/dex.js");
   const held = await heldOf(seriesRow.id);
@@ -81,6 +101,12 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
         .orderBy(desc(seriesEvent.at))
         .limit(1)
     : [];
+  const sent = row
+    ? await db
+        .select({ id: seriesEvent.id, kind: seriesEvent.kind, at: seriesEvent.at, data: seriesEvent.data })
+        .from(seriesEvent)
+        .where(and(eq(seriesEvent.seriesId, seriesRow.id), eq(seriesEvent.userId, playerRow.id)))
+    : [];
   const unfinished = await db
     .select({ id: seriesEvent.id, at: seriesEvent.at, data: seriesEvent.data })
     .from(seriesEvent)
@@ -89,6 +115,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
   const flags: GameFlag[] = [
     ...(wipe && row && row.state.pokemon.every((mon) => limit !== null && isBanned(baseTotal(mon.species), limit)) ? [{ kind: "wipe" as const, since: wipe.at.toISOString() }] : []),
     ...(row?.oldSettingsAt && row.settingsVersion !== null && current !== null ? [{ kind: "oldSettings" as const, since: row.oldSettingsAt.toISOString(), running: row.settingsVersion, current }] : []),
+    ...saveFlags(sent, row),
     ...unfinished.flatMap(({ id, at, data }) => {
       const fight = unfinishedData.safeParse(data);
       return fight.success ? [{ kind: UNFINISHED_KIND, since: at.toISOString(), id, fight: fight.data } as const] : [];

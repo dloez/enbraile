@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { CUP_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
+import { gameMarkOf } from "./older-save.js";
 import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
 import { trainerExpired, trainerKey } from "./trainer-stretches.js";
 
@@ -29,16 +30,11 @@ export function storyTrainer(type: string): boolean {
   return !LEADER.test(type) && !(LEAGUE_TRAINERS as readonly string[]).includes(type);
 }
 
-function sequenceOf(id: string): number | null {
-  const match = /(?:^|\.)(\d+)-[0-9a-z]+$/.exec(id);
-  return match ? Number(match[1]) : null;
-}
-
 export function runOrder(a: RunEvent, b: RunEvent): number {
   const byTime = a.at.getTime() - b.at.getTime();
   if (byTime !== 0) return byTime;
-  const sa = sequenceOf(a.id);
-  const sb = sequenceOf(b.id);
+  const sa = gameMarkOf(a.id)?.count ?? null;
+  const sb = gameMarkOf(b.id)?.count ?? null;
   if (sa !== null && sb !== null && sa !== sb) return sa - sb;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
