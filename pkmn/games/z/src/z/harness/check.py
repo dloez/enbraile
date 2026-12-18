@@ -1571,6 +1571,7 @@ NUZLOCKE_WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso.
 NUZLOCKE_TOTAL_WIPE_LINE = "party and PC wiped: battles held back"
 NUZLOCKE_HELD_LINE = "battle held back, every Pokémon fallen"
 NUZLOCKE_LIVING_LINE = "a Pokémon lives again: battles allowed"
+NUZLOCKE_BEFORE_FIGHT_LINE = "fight about to start with nothing in the party able to fight"
 NUZLOCKE_LAST_ONE = "¡Ése es tu último Pokémon!"
 NUZLOCKE_WIPED_PARTIES = (
     ("", "", False),
@@ -15836,6 +15837,19 @@ begin
       opened.clear
       ZNuzlocke.after_wipe
       out["pc"] = [ZNuzlocke.wiped_out?, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }]
+      fight = lambda do |living|
+        $Trainer.party = [dead]
+        $PokemonGlobal.z_wiped_out = false
+        ZNuzlocke.instance_variable_set(:@told, nil)
+        $z_check_living = living
+        $z_check_said = []
+        opened.clear
+        calls.clear
+        answered = send(:pbBossFight, 1, 2)
+        [answered, calls.dup, ZNuzlocke.wiped_out?, opened.dup, $z_check_said.dup, $Trainer.party.map { |mon| mon.hp > 0 }]
+      end
+      out["fight_pc"] = fight.call(1)
+      out["fight_none"] = fight.call(0)
       r["total_wipe"] = out
     ensure
       ZNuzlocke::HELD_BATTLES.each do |name, inner, refused|
@@ -16231,15 +16245,40 @@ def check_nuzlocke_total_wipe(result: CheckResult, read: dict[str, Any], logged:
         f"a living Pokémon back in the PC lifts the hold ({wiped_out}) and opens storage {opened} "
         f"until one is taken ({party}), after {said[:1]}",
     )
+    answered, called, wiped_out, opened, said, party = out["fight_pc"]
+    result.expect(
+        answered == "fought"
+        and called == ["pbBossFight"]
+        and not wiped_out
+        and opened == [2, 2]
+        and len(said) == 2
+        and party == [False, True],
+        f"a fight started mid-event with nothing in the party able to fight and a living Pokémon "
+        f"in the PC: storage opened {opened} until one was taken ({party}), after {said[:1]}, "
+        f"then answered {answered!r}, battle reached {called}, held {wiped_out}",
+    )
+    answered, called, wiped_out, opened, said, party = out["fight_none"]
+    result.expect(
+        answered is False
+        and not called
+        and wiped_out
+        and not opened
+        and said == [NUZLOCKE_WIPED_OUT]
+        and party == [False],
+        f"a fight started mid-event with nothing in the party able to fight and none living in "
+        f"the PC: held {wiped_out}, said {said}, storage opened {opened}, answered {answered!r}, "
+        f"battle reached {called}",
+    )
     counts = [
         sum(1 for line in logged if NUZLOCKE_TOTAL_WIPE_LINE in line),
         sum(1 for line in logged if NUZLOCKE_HELD_LINE in line),
         sum(1 for line in logged if NUZLOCKE_LIVING_LINE in line),
+        sum(1 for line in logged if NUZLOCKE_BEFORE_FIGHT_LINE in line),
     ]
     result.expect(
-        counts == [1, len(out["held"]), 2],
-        f"'{NUZLOCKE_TOTAL_WIPE_LINE}', '{NUZLOCKE_HELD_LINE}' and '{NUZLOCKE_LIVING_LINE}' "
-        f"log lines: {counts}",
+        counts == [2, len(out["held"]) + 1, 2, 2],
+        f"'{NUZLOCKE_TOTAL_WIPE_LINE}', '{NUZLOCKE_HELD_LINE}', '{NUZLOCKE_LIVING_LINE}' and "
+        f"'{NUZLOCKE_BEFORE_FIGHT_LINE}' log lines: {counts}",
     )
 
 

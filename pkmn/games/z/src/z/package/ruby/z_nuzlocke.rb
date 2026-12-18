@@ -504,6 +504,17 @@ module ZNuzlocke
 
   def self.after_wipe
     return unless on? && $Trainer && ZCaptures.started? && !in_prison? && map_idle?
+    restore_party
+  end
+
+  def self.before_fight
+    return unless on? && $Trainer && ZCaptures.started? && !in_prison? && !wiped_out?
+    return if $Trainer.party.empty? || $Trainer.party.any? { |member| !member.isEgg? && member.hp > 0 }
+    ZPackage.log("fight about to start with nothing in the party able to fight")
+    restore_party
+  end
+
+  def self.restore_party
     unless wiped?
       living_again if wiped_out?
       return
@@ -738,6 +749,7 @@ module ZNuzlocke
       Object.class_eval do
         alias_method inner, name
         define_method(name) do |*args|
+          ZNuzlocke.before_fight
           if ZNuzlocke.battles_held?
             ZNuzlocke.held_battle(name)
             next refused
