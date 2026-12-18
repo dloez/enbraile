@@ -16686,6 +16686,7 @@ saved = {}
 interpreter.instance_variables.each { |name| saved[name] = interpreter.instance_variable_get(name) }
 party = $Trainer.party
 held_party = $game_variables[PARTYVAR]
+outfit = $Trainer.outfit
 kept = [$PokemonGlobal.partner, $game_switches[824], $game_switches[825], $game_variables[300], $PokemonGlobal.nextBattleBGM, $PokemonGlobal.nextBattleME, $PokemonGlobal.nextBattleBack]
 touched = []
 over = [0]
@@ -16711,18 +16712,21 @@ begin
     kept_list = interpreter.instance_variable_get(:@list).equal?(list)
     targets.each { |target| value = ZNuzlocke.state_of(target); ZNuzlocke.state_set(target, target[0] == :variable ? value.to_i + 7 : !value) }
     pbPartyChanger if swaps
+    $Trainer.outfit = outfit + 1
     changed = targets.map { |target| ZNuzlocke.state_of(target) } != before && (!swaps || !$Trainer.party.equal?(lent))
     over[0] = 0
     boss = list.find { |command| ZNuzlocke.branch_fight?(command) }.parameters[1].to_s.include?("pbBossFight")
     answer = boss ? pbBossFight(1, 5) : pbTrainerBattle(0, "Z", "Z")
     back = targets.map { |target| ZNuzlocke.state_of(target) } == before && !ZBosses.leftover?
     party_back = $Trainer.party.equal?(lent) && (swaps ? $game_variables[PARTYVAR].equal?(party) : $game_variables[PARTYVAR] == 0)
-    ["#{map}/#{event_id} p#{index}", targets.map { |target| ZNuzlocke.state_name(target) }, swaps, kept_list, changed, answer, over[0], back, party_back, boss]
+    dressed = $Trainer.outfit == outfit
+    ["#{map}/#{event_id} p#{index}", targets.map { |target| ZNuzlocke.state_name(target) }, swaps, kept_list, changed, answer, over[0], back, party_back, dressed, boss]
   end
 ensure
   touched.reverse.each { |target, value| ZNuzlocke.state_set(target, value) }
   $Trainer.party = party
   $game_variables[PARTYVAR] = held_party
+  $Trainer.outfit = outfit
   $PokemonGlobal.partner, $game_switches[824], $game_switches[825], $game_variables[300], $PokemonGlobal.nextBattleBGM, $PokemonGlobal.nextBattleME, $PokemonGlobal.nextBattleBack = kept
   interpreter.instance_variables.each { |name| interpreter.instance_variable_set(name, saved[name]) }
   meta.send(:remove_method, :trigger) rescue nil
@@ -16757,14 +16761,20 @@ def check_nuzlocke_scene_put_back(session: Session, result: CheckResult) -> None
         bosses == NUZLOCKE_SCENE_BOSSES,
         f"of them the story's bosses, held through pbBossFight: {bosses}",
     )
-    for where, names, swaps, kept_list, changed, answer, over, back, party_back, _ in read:
+    for where, names, swaps, kept_list, changed, answer, over, back, party_back, dressed, _ in read:
         result.expect(
-            kept_list and changed and answer is False and over == 1 and back and party_back,
+            kept_list
+            and changed
+            and answer is False
+            and over == 1
+            and back
+            and party_back
+            and dressed,
             f"{where}, set up on the map's interpreter while held and its {', '.join(names)}"
-            f"{' and party' if swaps else ''} changed as the page does before its fight: kept "
-            f"{kept_list}, its fight answers {answer}, sends the player away {over} time(s), "
-            f"puts back what the page set, no boss fight left over, {back} and the party "
-            f"{party_back}",
+            f"{' and party' if swaps else ''} and the player's clothes changed as the page does "
+            f"before its fight: kept {kept_list}, its fight answers {answer}, sends the player "
+            f"away {over} time(s), puts back what the page set, no boss fight left over, {back}, "
+            f"the party {party_back} and the clothes {dressed}",
         )
     count = len(log_lines(session, NUZLOCKE_SCENE_PUT_BACK_LINE)) - logged
     result.expect(

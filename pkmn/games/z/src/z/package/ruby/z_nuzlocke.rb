@@ -300,12 +300,12 @@ module ZNuzlocke
     @scene = nil
     return unless on? && list.is_a?(Array) && page_trigger(list, event_id) == AUTORUN && state_set_first?(list)
     targets = state_targets(list, event_id, map_id || $game_map.map_id)
-    @scene = [list, targets.map { |target| [target, state_of(target)] }, $Trainer.party, $game_variables[PARTYVAR]]
+    @scene = [list, targets.map { |target| [target, state_of(target)] }, $Trainer.party, $game_variables[PARTYVAR], $Trainer.outfit]
   end
 
   def self.scene_put_back
     return unless @scene && @scene[0].equal?(pbMapInterpreter.instance_variable_get(:@list))
-    _list, values, party, held = @scene
+    _list, values, party, held, outfit = @scene
     @scene = nil
     put_back = []
     values.each do |target, value|
@@ -317,6 +317,10 @@ module ZNuzlocke
       $Trainer.party = party
       $game_variables[PARTYVAR] = held
       put_back.push("party")
+    end
+    unless $Trainer.outfit == outfit
+      $Trainer.outfit = outfit
+      put_back.push("outfit")
     end
     $game_map.need_refresh = true
     ZPackage.log("held scene's state put back: #{put_back.join(', ')}") unless put_back.empty?
