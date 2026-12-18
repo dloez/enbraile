@@ -14442,6 +14442,27 @@ begin
     end
     [opposite, holder.effects[PBEffects::Transform] ? true : false, holder.defense > 0, $z_check_errors.dup]
   end
+  results["escapes"] = {escape_cases}.map do |move, side, barred|
+    teams = [team.call("A"), team.call("A")]
+    made = PokeBattle_Battle.new(scene, teams[0], teams[1], PokeBattle_Trainer.new("A", 1), nil)
+    made.fullparty1 = false
+    made.doublebattle = false
+    made.internalbattle = false
+    made.cantescape = barred
+    scene.pbStartBattle(made)
+    4.times do |index|
+      index > 1 ? made.battlers[index].pbInitBlank : made.battlers[index].pbInitialize(teams[index][0], 0, false)
+      made.choices[index] = [0, 0, nil, -1]
+    end
+    def made.pbRandom(x)
+      0
+    end
+    $z_check_log = []
+    $z_check_errors = []
+    target = made.battlers[1 - side]
+    cast.call(made, side, move.to_sym, 1 - side)
+    [move, side, barred, made.decision, target.hp < target.totalhp, $z_check_log.dup, $z_check_errors.dup]
+  end
   results["ally_switch"] = [false, true].map do |fainted|
     made = stage.call([team.call("AB"), team.call("BB")], true, false)
     made.battlers[2].hp = 0 if fainted
@@ -14481,6 +14502,14 @@ BATTLE_CALLS_HITS = (
     ("MACHPUNCH", False, True),
 )
 BATTLE_CALLS_IMPOSTER = (("none", False), ("fainted", False), ("living", True))
+BATTLE_CALLS_ESCAPE_LINE = "escapes barred where the battle bars running: Teleport, Roar, Whirlwind, Circle Throw and Dragon Tail"
+BATTLE_CALLS_ESCAPES = (
+    ("TELEPORT", False),
+    ("ROAR", False),
+    ("WHIRLWIND", False),
+    ("CIRCLETHROW", True),
+    ("DRAGONTAIL", True),
+)
 
 
 def battle_calls_source() -> str:
@@ -14503,12 +14532,25 @@ def battle_calls_source() -> str:
             "{imposter_calls_cases}",
             json.dumps([opposite for opposite, _ in BATTLE_CALLS_IMPOSTER]),
         )
+        .replace(
+            "{escape_cases}",
+            json.dumps(
+                [
+                    [move, side, barred]
+                    for move, _ in BATTLE_CALLS_ESCAPES
+                    for side in (0, 1)
+                    for barred in (True, False)
+                ]
+            ),
+        )
     )
 
 
 def check_battle_calls(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, BATTLE_CALLS_LINE))
     result.expect(count == 1, f"{count} '{BATTLE_CALLS_LINE}' log lines")
+    count = len(log_lines(session, BATTLE_CALLS_ESCAPE_LINE))
+    result.expect(count == 1, f"{count} '{BATTLE_CALLS_ESCAPE_LINE}' log lines")
     if eval_json(session, "!!$PokemonGlobal") is not True:
         raise CheckError("no game is loaded")
     read = eval_json(session, ABILITIES_POINTS_SOURCE % battle_calls_source())
@@ -14536,6 +14578,18 @@ def check_battle_calls(session: Session, result: CheckResult) -> None:
             [transformed, defended, errors] == [want, True, []],
             f"Imposter, the Pokémon opposite {opposite}: transformed {transformed}, "
             f"its Defense above 0 {defended}, errors {errors}",
+        )
+    damaging = dict(BATTLE_CALLS_ESCAPES)
+    for move, side, barred, decision, hurt, log, errors in read["escapes"]:
+        failed = any("falló" in line for line in log)
+        result.expect(
+            decision == (0 if barred else 3)
+            and failed is (barred and not damaging[move])
+            and hurt is damaging[move]
+            and errors == [],
+            f"{move} by the {'foe' if side else 'player'} in a wild battle "
+            f"{'that bars' if barred else 'that allows'} running: decision {decision}, "
+            f"failed {failed}, the target hurt {hurt}, errors {errors}",
         )
     for fainted, first, second, text, errors in read["ally_switch"]:
         result.expect(

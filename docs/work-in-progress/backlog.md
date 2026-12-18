@@ -38,20 +38,6 @@ Found on 2026-12-18 while refusing everything but moving and taking its item on 
 
 ## Tasks
 
-### pkmn/games/z: make every escape move fail in fights the player cannot run from
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): in nests, nest-shaped fights and story bosses, every move or ability that would end the fight by fleeing or driving a Pokémon away fails, the foe's included (Roar, Whirlwind, Dragon Tail, Circle Throw, Teleport and the like), as Wimp Out's decision of 2026-12-12.
-
-**Do:**
-- [ ] Make them fail where the player's own escape is refused (`cantescape`), on both sides. Wimp Out and Emergency Exit already hold there (`ZAbilities.wimp_out_flag`, `z_abilities.rb`).
-- [ ] Write it into series 2's rules (nests, bosses), and into Package Design beside the decision "A wild Wimp Out holder stays where the battle bars escape".
-
-**Acceptance:**
-- Claude-run: in nest 28/8 the player's Roar and the foe's Teleport fail; outside such fights they work; a `z check` covers each move class.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_battle_calls.rb` (or the nests' and bosses' files), `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/games/z: close the stale escape point's ways back into Kalos Este and El Arma's lift maze
 
 Found on 2026-12-18 by the bug hunt, read not played. Caves 28, 46, 200, 416 and 449 are left without `pbCaveExit`, so an escape point can outlive them; Dig (no badge check) or an Escape Rope (from Pickup, `098:1070`) could then take a player out of Batalla de Kalos Este (314), and re-entering through 338/29 while V216 < 2 redraws the soldiers under new names the site pays again (`trainerKey` is type/name/party), up to 0.35 a loop. The same stale point is the only way into the dead-end state of El Arma's lift maze (476, S791 on), which no loss reaches (played on package 16).
