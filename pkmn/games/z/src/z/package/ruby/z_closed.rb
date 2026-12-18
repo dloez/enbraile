@@ -7,6 +7,7 @@ module ZClosed
              [331, 8] => GUILLOTINE, [181, 11] => SALON }
   STATUES = [[2, 23], [257, 23], [56, 20], [56, 26], [157, 9]]
   FORM_SALES = [53, 55]
+  FORM_RETURNS = [54, 56]
   FORM_SOLD = 1
   FIRST_SPECIES = /\$Trainer\.pokemonParty\[0\]\.species==PBSpecies::(\w+)/
   LISTED = /\ARaichu, /
@@ -29,8 +30,8 @@ module ZClosed
                  "and Furfrou's salon, and #{STATUES.size} Sawsbuck statues")
   end
 
-  def self.form_sale?(list)
-    FORM_SALES.any? { |id| $data_common_events && $data_common_events[id] && $data_common_events[id].list.equal?(list) }
+  def self.common?(ids, list)
+    ids.any? { |id| $data_common_events && $data_common_events[id] && $data_common_events[id].list.equal?(list) }
   end
 
   def self.species_asked(command)
@@ -107,7 +108,8 @@ module ZClosed
 
   def self.event_list(list, event_id, map_id)
     return list unless ZPackage.applied? && list.is_a?(Array) && list.size > 1
-    return official_sales(list) if form_sale?(list)
+    return official_sales(list) if common?(FORM_SALES, list)
+    return charged(Marshal.load(Marshal.dump(list))) if common?(FORM_RETURNS, list)
     place = [map_id || ($game_map && $game_map.map_id), event_id]
     return looked_at(list) if STATUES.include?(place)
     text = EVENTS[place]

@@ -1703,7 +1703,10 @@ OPEN_STATUES = ([110, 29], [110, 30])
 CLOSED_SALE_PRICES = (
     (53, 20000, "No te llega el dinero: la transformación cuesta 20.000 pokécuartos."),
     (55, 10000, "No te llega el dinero: la transformación cuesta 10.000 pokécuartos."),
+    (54, 20000, "No te llega el dinero: la transformación cuesta 20.000 pokécuartos."),
+    (56, 10000, "No te llega el dinero: la transformación cuesta 10.000 pokécuartos."),
 )
+FORM_RETURNS_ASKED = 29
 FORMS_SOLD = [
     "DUGTRIO",
     "EXEGGUTOR",
@@ -21475,7 +21478,12 @@ begin
     asked = seller.instance_variable_get(:@list).map { |c| c.code == 111 ? c.parameters[1].to_s[/PBSpecies::(\\w+)|first\\?\\(:(\\w+)\\)/] && ($1 || $2) : nil }
     asked.compact.uniq.sort
   end
-  charged = [53, 55].map do |id|
+  returns = [54, 56].map do |id|
+    seller = Interpreter.new
+    seller.setup($data_common_events[id].list, 11, 122)
+    seller.instance_variable_get(:@list).count { |c| c.code == 111 && c.parameters[0] == 12 && c.parameters[1].to_s.include?("$Trainer.pokemonParty[0]") }
+  end
+  charged = [53, 55, 54, 56].map do |id|
     seller = Interpreter.new
     seller.setup($data_common_events[id].list, 12, 122)
     offer = seller.instance_variable_get(:@list)
@@ -21498,7 +21506,7 @@ begin
     ZClosed.first?(:RAICHU)
   end
   $Trainer.party = party
-  {"sales" => sales, "charged" => charged, "firsts" => firsts, "rows" => rows, "statues" => statues, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
+  {"sales" => sales, "returns" => returns, "charged" => charged, "firsts" => firsts, "rows" => rows, "statues" => statues, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
 ensure
   world.z_package_version = mark
   kernel.send(:alias_method, :pbMessage, :z_check_message)
@@ -21545,13 +21553,17 @@ def check_closed(session: Session, result: CheckResult) -> None:
         read["sales"] == [FORMS_SOLD, FORMS_SOLD],
         f"the two characters that sell a second form sell it to {read['sales']}",
     )
+    result.expect(
+        read["returns"] == [0, 0],
+        f"common events 54 and 56 ask about the first that is not an egg nowhere: {read['returns']}",
+    )
     for (seller, price, text), row in zip(CLOSED_SALE_PRICES, read["charged"], strict=True):
         asks, money, condition, other, short, leave, paid = row
         result.expect(
-            asks == len(FORMS_SOLD)
+            asks == (len(FORMS_SOLD) if seller in (53, 55) else FORM_RETURNS_ASKED)
             and [money, condition, other, short, leave] == [111, [7, price, 0], 411, text, 115]
             and paid is True,
-            f"common event {seller} sells a Raichu's form only with {price} in hand, otherwise "
+            f"common event {seller} changes a Raichu's form only with {price} in hand, otherwise "
             f"says {short!r} and stops: {asks} species asked, {row[1:3]}, {other}, {leave}, {paid}",
         )
     result.expect(

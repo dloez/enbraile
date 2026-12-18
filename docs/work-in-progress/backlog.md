@@ -26,19 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
-
-Found on 2026-12-18 while validating the form sales: the Transformador Exótico's partner (Hotel Exótico, map 122 event 11, which only calls common event 54) takes 20,000 with no money check, and common events 54 and 56 test `$Trainer.pokemonParty[0]` but set `$Trainer.party[0].form=0`, so with an egg first the egg is "changed" and the money taken. Ginia's event (map 24 event 43) checks the money before calling common event 56. Read from the game data, not yet played. The fix for common events 53 and 55 ([Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold), `ZClosed.charged` and `ZClosed.first?`) would extend to 54 and 56.
-
-**Do:**
-- [ ] Confirm in game and extend the forms-sold handling to common events 54 and 56.
-
-**Acceptance:**
-- Claude-run: played before and after; `z check closed` covers them.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/species.md`
-
 ### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
 
 The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)) and the turns back to the plain form (common events 54 and 56, which reach `ZClosed.first?` only once the entry on them lands, since `ZClosed::FORM_SALES` holds 53 and 55 alone), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
