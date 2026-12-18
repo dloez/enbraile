@@ -17287,6 +17287,127 @@ def check_nuzlocke_fallen(session: Session, result: CheckResult) -> None:
     result.expect(count > 0, f"{count} '{NUZLOCKE_FALLEN_LINE}' log lines")
 
 
+NUZLOCKE_FIELD_MOVES_SOURCE = """
+r = {}
+make = lambda do |species, moves|
+  pokemon = ZDraw.forcing([getConst(PBSpecies, species), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, species), 30, $Trainer) }
+  pokemon.shinyflag = false
+  pokemon.name = "Pika"
+  4.times { |i| pokemon.moves[i] = PBMove.new(moves[i] ? getID(PBMoves, moves[i]) : 0) }
+  pokemon
+end
+surf = getID(PBMoves, :SURF)
+strength = getID(PBMoves, :STRENGTH)
+names = [PBMoves.getName(surf), PBMoves.getName(strength)]
+said = []
+shown = []
+chosen = []
+picked = nil
+scene = Object.new
+meta = class << scene; self; end
+meta.send(:define_method, :pbChoosePokemon) { |*args| chosen.empty? ? -1 : chosen.shift }
+meta.send(:define_method, :pbShowCommands) do |message, commands, *rest|
+  shown.push(commands.dup)
+  index = commands.index(picked)
+  index ? index : commands.length - 1
+end
+meta.send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
+[:pbStartScene, :pbEndScene, :pbSetHelpText, :pbRefresh, :pbHardRefresh, :pbRefreshSingle, :pbPreSelect,
+ :pbClearAnnotations, :pbUpdate].each { |name| meta.send(:define_method, name) { |*args| nil } }
+kernel = class << Kernel; self; end
+own = $Trainer.party
+badges = $Trainer.badges
+strength_used = $PokemonMap.strengthUsed
+dead = make.call(:PIKACHU, [:SURF, :STRENGTH, :THUNDERSHOCK])
+living = make.call(:CHARMANDER, [:SCRATCH, :GROWL])
+user = make.call(:PIKACHU, [:SURF, :STRENGTH, :THUNDERSHOCK])
+dead.instance_variable_set(:@hp, 0)
+dead.z_dead = true
+kernel.send(:alias_method, :z_check_field_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_field_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push(message.to_s); true }
+Object.send(:alias_method, :z_check_field_animation, :pbHiddenMoveAnimation)
+Object.send(:define_method, :pbHiddenMoveAnimation) { |*args| true }
+begin
+  $Trainer.party = [dead, living]
+  $Trainer.badges = Array.new([badges.length, 16].max, true)
+  $PokemonMap.strengthUsed = false
+  r["dead"] = [ZNuzlocke.dead?(dead), dead.hp]
+  r["check_move"] = [:SURF, :STRENGTH].map { |move| Kernel.pbCheckMove(move).equal?(dead) }
+  r["commands"] = [0, 1].map do |slot|
+    shown.clear
+    chosen.replace([slot])
+    picked = nil
+    PokemonScreen.new(scene, $Trainer.party).pbPokemonScreen
+    names.map { |name| shown[0].include?(name) }
+  end
+  chosen.replace([0])
+  picked = names[1]
+  said.clear
+  got = PokemonScreen.new(scene, $Trainer.party).pbPokemonScreen
+  r["menu_strength"] = [got.is_a?(Array) && got[0].equal?(dead) && got[1] == strength, said.dup]
+  r["can_use"] = [surf, strength].map do |move|
+    answers = [dead, user].map do |pokemon|
+      said.clear
+      [Kernel.pbCanUseHiddenMove?(pokemon, move), said.dup]
+    end
+    [PBMoves.getName(move), answers[0], answers[1]]
+  end
+  said.clear
+  r["use_strength"] = [Kernel.pbUseHiddenMove(dead, strength), $PokemonMap.strengthUsed, said.dup]
+  $PokemonMap.strengthUsed = false
+  said.clear
+  r["boulder"] = [Kernel.pbStrength, $PokemonMap.strengthUsed, said.dup]
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_field_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_field_confirm)
+  Object.send(:alias_method, :pbHiddenMoveAnimation, :z_check_field_animation)
+  $Trainer.party = own
+  $Trainer.badges = badges
+  $PokemonMap.strengthUsed = strength_used
+end
+r
+"""
+
+
+def check_nuzlocke_field_moves(session: Session, result: CheckResult) -> None:
+    read = eval_json(session, NUZLOCKE_FIELD_MOVES_SOURCE)
+    is_dead, hp = read["dead"]
+    result.expect(
+        is_dead and hp == 0, f"the Pikachu knowing Surf and Strength dead {is_dead}, HP {hp}"
+    )
+    result.expect(
+        read["check_move"] == [True, True],
+        f"pbCheckMove names the fallen Pikachu for Surf and Strength: {read['check_move']}",
+    )
+    (dead_surf, dead_strength), (living_surf, living_strength) = read["commands"]
+    result.expect(
+        dead_surf and dead_strength and not living_surf and not living_strength,
+        f"party menu lists Surf and Strength for the fallen Pikachu ({dead_surf}, {dead_strength}) "
+        f"and neither for the living Charmander ({living_surf}, {living_strength})",
+    )
+    offered, said = read["menu_strength"]
+    result.expect(
+        offered and not said,
+        f"party menu's Strength on the fallen Pikachu handed to the field: {offered}, said {said}",
+    )
+    for name, dead_answer, living_answer in read["can_use"]:
+        result.expect(
+            dead_answer == living_answer,
+            f"Kernel.pbCanUseHiddenMove? for {name}: fallen {dead_answer}, living {living_answer}",
+        )
+    for key, label in (
+        ("use_strength", "Kernel.pbUseHiddenMove of Strength"),
+        ("boulder", "Kernel.pbStrength"),
+    ):
+        used, set, said = read[key]
+        result.expect(
+            used is True and set is True and not any("caído" in line for line in said),
+            f"{label} by the fallen Pikachu: {used}, strengthUsed {set}, said {said}",
+        )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -17309,6 +17430,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_outlived_set_up(session, result)
     check_nuzlocke_last_in_party(session, result)
     check_nuzlocke_fallen(session, result)
+    check_nuzlocke_field_moves(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,
