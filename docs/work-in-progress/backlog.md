@@ -16,6 +16,14 @@ The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
+### pkmn/games/z: may buying a Poké Ball before Crisanto's first fight start the challenge early?
+
+Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reached from Ruta 1 before Crisanto's first fight, sells Poké Balls; buying one starts the challenge (the first ball stored), so that fight can then kill the lone starter. Since package 4 no random draw gives a ball before the start, but a purchase still does, by the player's own choice. A player who never gets a ball plays with no deaths but cannot catch. Recommended: the mart sells no Poké Ball until the challenge has started, so the first are Olivier's as the rules say.
+
+### pkmn/games/z: is Saco's fight in Hostal Batik lost on the count a blackout?
+
+Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
+
 ## Tasks
 
 ### pkmn/games/z: swap the story's three Z Mega Stones for random official ones
@@ -103,6 +111,126 @@ The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/s
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_battle_calls.rb` (or the nests' and bosses' files), `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
+
+### pkmn/games/z: close the stale escape point's ways back into Kalos Este and El Arma's lift maze
+
+Found on 2026-12-18 by the bug hunt, read not played. Caves 28, 46, 200, 416 and 449 are left without `pbCaveExit`, so an escape point can outlive them; Dig (no badge check) or an Escape Rope (from Pickup, `098:1070`) could then take a player out of Batalla de Kalos Este (314), and re-entering through 338/29 while V216 < 2 redraws the soldiers under new names the site pays again (`trainerKey` is type/name/party), up to 0.35 a loop. The same stale point is the only way into the dead-end state of El Arma's lift maze (476, S791 on), which no loss reaches (played on package 16).
+
+**Do:**
+- [ ] Clear the escape point where Pokémon Z leaves it stale, or key drawn soldiers by map and event in `pkmn/site/shared/run-points.ts`.
+- [ ] Reset S789–S791 to off when 476 is entered from 475 (475/4); safe, since that door never sees S791 on.
+
+**Acceptance:**
+- Claude-run: Dig and an Escape Rope on 314 and 476 played with a stale point find nothing to exploit; a `z check` covers both.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/site/shared/run-points.ts`, `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/games/z: keep a nest's draw when the game closes in the middle of its first fight
+
+Found on 2026-12-18 by the bug hunt, read not played. A nest's draw is saved only after its first fight, so closing the game mid-fight (which the battle mark flags), winning a badge and coming back draws it again at the new badge count.
+
+**Do:**
+- [ ] Save the draw when the fight starts, or draw it from the badge count when first met.
+
+**Acceptance:**
+- Claude-run: close mid-fight, win a badge, return: the same Pokémon; `nests` covers it.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nests.rb`, `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/games/z: play the total wipe's open edges
+
+Read, not played, in the bug hunt of 2026-12-18: a wiped player can still enter the prison (160/41 → 220), where Cintia's held scene is covered only by an in-memory check; the order of a held autorun boss's restart event and `ZBosses.clean_up` (S215 against S855) after it sends the player out; a held scripted trainer whose sight line must be crossed shows the wipe text at every crossing; unbeaten submits from maps 428, 495, 497 and 502 use a bare transfer to the guard.
+
+**Do:**
+- [ ] Play each from a wiped or late save; fix what misbehaves.
+
+**Acceptance:**
+- Claude-run: each played, with the result in package-design's total-wipe section.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/package/ruby/z_submit.rb`, `docs/pkmn/games/z/explanation/package-design.md`
+
+### pkmn/games/z: fix Pokémon Z's own small item and form bugs a series 2 player can meet
+
+Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy chosen by the second battler in a double is used up with no effect (`084:1852–1856`, played once); the Rare Candy's chooser on cancel may give 0 and call `pbDeleteItem(item, -1)` (unchecked); the form sale (common events 53 and 55) takes 20,000 with no money check and tests `pokemonParty[0]` but changes `party[0]`, so an egg first gets the form; a fossil is taken with the PC full (290/63 deletes before reviving, 307/8 sets S584 and V211 whatever `pbAddPokemon` returns; weak, the PC holds 1,080).
+
+**Do:**
+- [ ] Confirm each in game and fix those that hold through the package.
+
+**Acceptance:**
+- Claude-run: each played before and after; a `z check` where one fits.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/games/z: confirm the story's remaining loose ends
+
+Read, not played, in the bug hunt of 2026-12-18: strips 127/44 and 233/43 turn back a player with exactly one able Pokémon, which matters only if no capture place or egg is left before them; the scripted trainers that share a key in `trainers.txt` (MOSQUETERO Antonio, CARABINERO Fernand, CARABINERA Narumi, PAYASO Gaby, ARLEQUINA Harley and Kaley) were not checked against any `pbTrainerBattle` event, which could pay one trainer for another; a drop in max HP (`122_PokeBattle_Pokemon.rb:873–874`) faints a living Pokémon without a death, with no reachable path found. Also write the blackout audit of 2026-12-18 into the story reference: none of 960 battle calls locks the story after a real loss; Otro Lugar, the scripted trainers, the prison's respawns and El Arma's lift maze were played and are no lock.
+
+**Do:**
+- [ ] Check each from the map data or in game.
+- [ ] Add the audit's result to Story and Fights.
+
+**Acceptance:**
+- Claude-run: each settled in `docs/pkmn/games/z/reference/story.md`.
+- Human-run: none.
+
+**Touches:** `docs/pkmn/games/z/reference/story.md`, `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/games/z: check the map-update hooks and site paths no check breaks
+
+Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`, `ZPointsLeft.update`, `ZBosses.clean_up` and `ZSubmit.map_update` are never checked as called by the game's own map update (remove `z_fallen.rb:97`, `z_shinies.rb:191`, `z_points_left.rb:201`, `z_bosses.rb:99` or `z_submit.rb:43` and every check passes); the settings signature on the fetch path and the update's hashes (`z_update.rb:202`, `:240`) were never mutation-tested. Also: a restarted game reads `z_launch.json` if it restarts before the handshake deletes it.
+
+**Do:**
+- [ ] Add `check_map_update_reached` to each owning check.
+- [ ] Break the signature and hash checks on a local stack and make the site checks fail.
+
+**Acceptance:**
+- Claude-run: each mutation fails its check; the real code passes.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/site: guard a game zip's release further on upload
+
+Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
+
+**Do:**
+- [ ] Refuse the same version with another file list, and a build change, while a series on the game runs; warn on a lowered release and a dirty one.
+
+**Acceptance:**
+- Claude-run: each case on a local stack through `verify-site`, both languages.
+- Human-run: none.
+
+**Touches:** `pkmn/site/api/_lib/games.ts`, `pkmn/site/src/pages/admin-games.tsx`, `docs/pkmn/site/explanation/site.md`
+
+### pkmn/site: check league and tournament teams against the PC they come from
+
+Found in the bug hunt of 2026-12-18, read: the team routes check only that a member's `source` is among the team's sources (`shared/team.ts:260`, `api/_lib/teams.ts:847`, `:875`), never its index, species, moves or item against that PC, so a crafted request can store any species (the Showdown text drops it). Also: `movedOnto` drops a locked tournament team's item on a resubmit without reopening the team; the admin game page keys Pokémon by personal ID (`admin-game.tsx:325`) and `revivedSince` filters by it, so an ID collision hides a second fallen Pokémon.
+
+**Do:**
+- [ ] Refuse a member that does not match its PC; reopen a locked team whose item a resubmit moves; key the admin list by something unique.
+
+**Acceptance:**
+- Claude-run: crafted requests refused on a local stack; a resubmit that moves an item reopens the team.
+- Human-run: none.
+
+**Touches:** `pkmn/site/shared/team.ts`, `pkmn/site/api/_lib/teams.ts`, `pkmn/site/src/pages/admin-game.tsx`
+
+### pkmn/site: tidy the series map and the feed for series 2's closed fights
+
+Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison).
+
+**Do:**
+- [ ] Leave shut events out of the art, one pin per scene, no feed entry for uncounted fights.
+
+**Acceptance:**
+- Claude-run: seen on a local stack through `verify-site`.
+- Human-run: none.
+
+**Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`
 
 ### pkmn/site: keep the header's search and flag from covering its links
 
