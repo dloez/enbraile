@@ -4456,7 +4456,11 @@ class << Kernel
   end
 end
 results = []
+forget = lambda { ZNests.write_rows(ZNests.kept_rows.reject { |row| row[0] == map && row[1] == 0 }) }
+gained = nil
+appended = false
 begin
+  forget.call
   $game_switches[%d] = true
   %s.each do |forced, random_on|
     $PokemonGlobal.z_draw_nests.delete(key)
@@ -4466,6 +4470,20 @@ begin
     won = pbBossFight(:%s, %d)
     kept = $PokemonGlobal.z_draw_nests[key]
     results.push([won, $z_check_seen, kept && [getConstantName(PBSpecies, kept[0]), kept[1], kept[2]]])
+  end
+  closed = [false, true].map do |second|
+    $PokemonGlobal.z_draw_nests.delete(key)
+    if second
+      gained = (0...$Trainer.badges.length).find { |index| !$Trainer.badges[index] } || $Trainer.badges.length
+      appended = gained == $Trainer.badges.length
+      $Trainer.badges[gained] = true
+    end
+    $game_switches[409] = true
+    $z_check_seen = []
+    pbBossFight(:%s, %d)
+    kept = $PokemonGlobal.z_draw_nests[key]
+    [$Trainer.numbadges, $z_check_seen.map { |row| row[0, 2] }, kept && [getConstantName(PBSpecies, kept[0]), kept[1], kept[2]],
+     ZNests.kept_rows.select { |row| row[0] == map && row[1] == 0 }]
   end
   hooked = [$z_check_messages.dup, $z_check_learned.dup]
   pause_random_species
@@ -4479,7 +4497,9 @@ begin
   Events.onWildPokemonCreate.trigger(nil, bear)
   hooked.push(bear.isShiny? ? true : false)
   hooked.push([no_experience, $game_switches[$z_check_no_experience]])
+  hooked.push(closed)
 ensure
+  appended ? $Trainer.badges.pop : ($Trainer.badges[gained] = false if gained)
   $game_switches[409] = switch
   $game_switches[%d] = handlers
   before ? $PokemonGlobal.z_draw_nests[key] = before : $PokemonGlobal.z_draw_nests.delete(key)
@@ -4492,6 +4512,7 @@ ensure
   class << Kernel
     alias_method :pbMessage, :z_check_message
   end
+  forget.call
 end
 [map, results] + hooked
 """
@@ -4572,7 +4593,7 @@ def check_nests(session: Session, result: CheckResult) -> None:
         )
         + "]"
     )
-    map_id, results, messages, learned, control, bear_shiny, no_experience = eval_json(
+    map_id, results, messages, learned, control, bear_shiny, no_experience, closed = eval_json(
         session,
         NEST_FIGHT_SOURCE
         % (
@@ -4580,6 +4601,8 @@ def check_nests(session: Session, result: CheckResult) -> None:
             NEST_FIGHT_SWITCH,
             NEST_FIGHT_SWITCH,
             runs_source,
+            NEST_STORY_SPECIES,
+            NEST_TEST_LEVEL,
             NEST_STORY_SPECIES,
             NEST_TEST_LEVEL,
             rotom[0],
@@ -4604,6 +4627,21 @@ def check_nests(session: Session, result: CheckResult) -> None:
         and (expected[0], expected[1]) in pools[badges],
         f"a nest fight on map {map_id} starts against its draw {expected[0]} form {expected[1]} "
         f"at level {NEST_TEST_LEVEL}, catchable, kept: {seen}",
+    )
+    (
+        (before_badges, before_seen, before_kept, before_rows),
+        (after_badges, after_seen, after_kept, after_rows),
+    ) = closed
+    result.expect(
+        after_badges == before_badges + 1
+        and before_kept == expected
+        and after_kept == expected
+        and before_seen == after_seen == [expected[:2]]
+        and before_rows == after_rows == [[map_id, 0, expected[2]]],
+        f"a nest drawn at {before_badges} badges and lost from the save, as a close in its first fight loses it, "
+        f"is fought again after a badge, at {after_badges}, as the same {expected[0]} form {expected[1]}, "
+        f"from the draw kept beside the save: {before_kept} then {after_kept}, fought {before_seen} then "
+        f"{after_seen}, kept {after_rows}",
     )
     won, seen, _ = forced_run
     result.expect(

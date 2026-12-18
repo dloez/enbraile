@@ -97,19 +97,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Caves 28, 46, 200, 416 and
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/site/shared/run-points.ts`, `pkmn/games/z/src/z/harness/check.py`
 
-### pkmn/games/z: keep a nest's draw when the game closes in the middle of its first fight
-
-Found on 2026-12-18 by the bug hunt, read not played. A nest's draw is saved only after its first fight, so closing the game mid-fight (which the battle mark flags), winning a badge and coming back draws it again at the new badge count.
-
-**Do:**
-- [ ] Save the draw when the fight starts, or draw it from the badge count when first met.
-
-**Acceptance:**
-- Claude-run: close mid-fight, win a badge, return: the same Pokémon; `nests` covers it.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nests.rb`, `pkmn/games/z/src/z/harness/check.py`
-
 ### pkmn/games/z: play the total wipe's open edges
 
 Read, not played, in the bug hunt of 2026-12-18: a wiped player can still enter the prison (160/41 → 220), where Cintia's held scene is covered only by an in-memory check; the order of a held autorun boss's restart event and `ZBosses.clean_up` (S215 against S855) after it sends the player out; a held scripted trainer whose sight line must be crossed shows the wipe text at every crossing; unbeaten submits from maps 428, 495, 497 and 502 use a bare transfer to the guard.
@@ -122,6 +109,19 @@ Read, not played, in the bug hunt of 2026-12-18: a wiped player can still enter 
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/package/ruby/z_submit.rb`, `docs/pkmn/games/z/explanation/package-design.md`
+
+### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
+
+Found on 2026-12-18 while closing the nests' version of this, read not played. `ZDraw.wild_table` draws a map's table on its first wild encounter, at the badge count of that moment, and keeps it only in `$PokemonGlobal.z_draw_wild`; `z_draw_trainers` keeps a trainer's window the same way. A game closed in the first wild battle on a map, or before the autosave after it, and loaded again after a badge, draws the table again at the new count, so the encounter can change. The nests now keep their draw beside the save as the fight starts (`ZNests.keep`, `Game.z_nests_<seed>.json`, [Package Design → The Alpha Nests](../pkmn/games/z/explanation/package-design.md#the-alpha-nests)); the same may fit here.
+
+**Do:**
+- [ ] Play the case for a wild table and for a trainer; if it holds, keep what the draw needs beside the save when it is drawn, as the nests do.
+
+**Acceptance:**
+- Claude-run: close in the first wild battle on a map, win a badge, return: the same table; `draw` covers it.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_draw.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: fix Pokémon Z's own small item and form bugs a series 2 player can meet
 
