@@ -28,9 +28,16 @@ function evLine(evs: StatsTable | null): string | null {
   return some.length ? `EVs: ${some.join(" / ")}` : null;
 }
 
+export function showdownNickname(nickname: string): string {
+  return nickname
+    .replace(/[|\s[\],\u202e]+/g, " ")
+    .replace(/\s*@\s*/g, "@")
+    .trim();
+}
+
 function nameLine(member: ShownMember, mon: Mon): string {
   const species = mon.species.name;
-  const nick = mon.nickname?.trim();
+  const nick = mon.nickname ? showdownNickname(mon.nickname) : "";
   let line = nick && nick !== species ? `${nick} (${species})` : species;
   if (mon.gender === "M" || mon.gender === "F") line += ` (${mon.gender})`;
   if (member.item) line += ` @ ${english(gen.items.get(member.item), describeItem({ item: member.item, quantity: 1 }).name)}`;
