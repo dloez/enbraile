@@ -49,20 +49,7 @@ Found on 2026-12-18 while closing the nests' version of this, read not played. `
 - Claude-run: close in the first wild battle on a map, win a badge, return: the same table; `draw` covers it.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_draw.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
-### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
-
-The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
-
-**Do:**
-- [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
-
-**Acceptance:**
-- Claude-run: each played on a dead Pokémon before and after; a `z check` covers them.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_draw.rb`, `pkmn/games/z/src/z/package/ruby/z_nests.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
 
@@ -75,7 +62,21 @@ Found on 2026-12-18 while validating the form sales: the Transformador Exótico'
 - Claude-run: played before and after; `z check closed` covers them.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/species.md`
+
+### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
+
+The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)) and the turns back to the plain form (common events 54 and 56, which reach `ZClosed.first?` only once the entry on them lands, since `ZClosed::FORM_SALES` holds 53 and 55 alone), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
+
+**Do:**
+- [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
+
+**Acceptance:**
+- Claude-run: each played on a dead Pokémon before and after; a `z check` covers them.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `pkmn/site/src/rules/text.ts`
+**After:** pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
 
 ### pkmn/games/z: count a faint from a form's lower max HP as a death
 
@@ -105,6 +106,19 @@ Found in the bug hunt of 2026-12-18 and carried from "check the map-update hooks
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/bridge/ruby/z_bridge.rb`, `pkmn/games/z/src/z/harness/launch.py`, `docs/pkmn/games/z/explanation/runtime-design.md`, `docs/pkmn/games/z/reference/runtime.md`
+
+### pkmn/games/z: list every check of the `newgame` group in Package Design
+
+Found by the gardener of 2026-12-18: [Package Design → How the Checks Run](../pkmn/games/z/explanation/package-design.md#how-the-checks-run) says that `z check` with no name runs the group `newgame` and lists its checks, but the list leaves out nine that `GROUPS["newgame"]` in `pkmn/games/z/src/z/harness/check.py` runs: `found-tms`, `texts`, `held-items`, `replacing`, `trades`, `postgame`, `wild-drops`, `battle-items` and `fallen-eggs`. [How to Run the Harness](../pkmn/games/z/how-to/run-the-harness.md), step 4, lists all 48 in the code's order. The drift predates the run of 2026-12-18, whose escape-point entry added `escapes` to both.
+
+**Do:**
+- [ ] Make Package Design's list name exactly the checks of `GROUPS["newgame"]`, in its order.
+
+**Acceptance:**
+- Claude-run: the list matches the code's group name for name.
+- Human-run: none.
+
+**Touches:** `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
 
@@ -140,7 +154,7 @@ Found in the bug hunt of 2026-12-18, read: the team routes check only that a mem
 
 ### pkmn/site: tidy the series map and the feed for series 2's closed fights
 
-Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison).
+Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison, and since 2026-12-18 the wild Auretosk after El Arma Definitiva's fight 8, map 502 event 4, `ZSync::OUTSIDE_LOCKE_WILD`).
 
 **Do:**
 - [ ] Leave shut events out of the art, one pin per scene, no feed entry for uncounted fights.
@@ -149,7 +163,7 @@ Found in the bug hunt of 2026-12-18: the map art still draws the sprites of even
 - Claude-run: seen on a local stack through `verify-site`.
 - Human-run: none.
 
-**Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`
+**Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
 
 ### pkmn/site: keep the header's search and flag from covering its links
 
