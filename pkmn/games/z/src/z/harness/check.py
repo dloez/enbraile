@@ -18637,6 +18637,16 @@ AUTOSAVE_STEPS: tuple[tuple[str, str, list[str] | None], ...] = (
     ),
     ("a trainer beaten", '$z_check_autosave["fight"].call(true, 1, false)', ["trainer beaten"]),
     ("a trainer lost to", '$z_check_autosave["fight"].call(true, 2, false)', ["blackout"]),
+    (
+        "a trainer's fight drawn, both last Pokémon fainting together",
+        '$z_check_autosave["fight"].call(true, 5, false)',
+        ["blackout"],
+    ),
+    (
+        "a wild battle drawn",
+        '$z_check_autosave["fight"].call(false, 5, false)',
+        ["wild battle", "blackout"],
+    ),
     ("a badge won", AUTOSAVE_GYM_SOURCE, None),
 )
 

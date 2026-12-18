@@ -21,6 +21,7 @@ module ZAutosave
   WON = 1
   LOST = 2
   CAUGHT = 4
+  DRAWN = 5
 
   @due = []
   @saves = 0
@@ -59,7 +60,11 @@ module ZAutosave
       event(SHINY) if battle.party2.compact.any? { |pokemon| pokemon.isShiny? }
       event(CAPTURE) if decision == CAUGHT
     end
-    event(BLACKOUT) if decision == LOST
+    event(BLACKOUT) if lost?(decision)
+  end
+
+  def self.lost?(decision)
+    decision == LOST || decision == DRAWN
   end
 
   def self.badges_changed

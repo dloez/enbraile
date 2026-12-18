@@ -427,9 +427,9 @@ try {
   def self.battled(battle, decision)
     fight = on? ? league_fight(battle) : nil
     ZRewards.fight_won(fight) if fight && decision == ZAutosave::WON
-    league(fight, decision == ZAutosave::WON) if fight && (decision == ZAutosave::WON || decision == ZAutosave::LOST)
+    league(fight, decision == ZAutosave::WON) if fight && (decision == ZAutosave::WON || ZAutosave.lost?(decision))
     beaten(battle) if decision == ZAutosave::WON && battle.opponent
-    return unless decision == ZAutosave::LOST && on?
+    return unless ZAutosave.lost?(decision) && on?
     free = ZNuzlocke.uncounted(battle)
     free ? ZPackage.log("blackout #{free} not counted") : blackout(!fight.nil?)
   rescue Exception => error
