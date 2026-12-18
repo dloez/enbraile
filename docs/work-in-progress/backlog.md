@@ -237,22 +237,6 @@ Added 2026-12-15 for the owner's rule in the root `CLAUDE.md` ("Platform-agnosti
 **Needs the author:**
 - Do the dated records keep their commands as history (the cutover how-to of 2026-12-08 and `docs/work-in-progress/tom-migration/`), or are they rewritten too? Recommended: keep the records as they are, since they say what was run on a date, and clean every doc that tells someone what to do now.
 
-### pkmn/games/z: run the sync checks on a party with a living Pokémon
-
-Found by series 2's work queue (2026-12-15). `z check sync` and `z check admin-revive` kill a Pokémon the check adds. The package snapshots in the data root used for them (`wq-capture-newgame`, `wq-capture-final`, `wq-screens-carriage`) hold an empty party, so that death is a total wipe: the wipe message (`ZNuzlocke.wipe_out`) waits for input on the hidden window, no autosave runs, and the offline events never reach the outbox. Seen on 2026-12-15 with the package both before and after "Ingest nothing from a finished series"; after it, `old-settings` refuses because the map is not idle. Two passes that day worked around it by adding a living Pokémon by eval.
-
-**Do:**
-- [ ] Take a package snapshot past the carriage with one living Pokémon in the party, name it in Package Design → How the Checks Run for these checks, and say in the `sync` bullet that the party needs a living Pokémon besides the ones it adds, as `admin-revive`'s already does.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; `z check sync`, `admin-revive` and `old-settings` passing from the named snapshot.
-- Human-run: none.
-- Reuse: `z snapshot` ([How to Run the Harness](../pkmn/games/z/how-to/run-the-harness.md)).
-- Neighbors: series 2's "Play series 2's package through the whole game".
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/how-to/run-the-harness.md`
-
 ### pkmn/site: several series run at once
 
 The owner wants more than one series running at a time (2026-10-27). A partial unique index, `series_one_running_idx` in `api/_lib/schema.ts`, lets one run, and the site leans on that: `/` sends a player to the running series (`src/pages/home.tsx`), the header's PC section opens their PC in it (`src/components/site-nav.tsx`), the team builder takes the sources a player may start from and a new team's pool from it (`api/_lib/teams.ts`), the admin overview shows one running banner (`src/pages/admin.tsx`), and starting a series needs the running one finished (`startChecklist` in `shared/series.ts`, `otherRunning` in `api/_lib/series-data.ts`). A hidden test series is exempt from all of this: it runs beside the running series without counting as it ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series), "Hidden test series").

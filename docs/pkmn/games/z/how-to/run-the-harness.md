@@ -98,6 +98,12 @@ uv run z run --snapshot NAME
 
 `save` refuses a name already taken and anything other than the idle map; `restore` and `--snapshot` refuse a snapshot whose file changed.
 
+`sync` and `admin-revive` kill a Pokémon of their own and want a living one in the party besides the ones they add, or the death is a total wipe whose notice holds the map, and any check run after them in that session that needs an idle map, `old-settings` among them, finds none; the snapshot `living-carriage` holds one ([Package Design → How the Checks Run](../explanation/package-design.md#how-the-checks-run), `sync`):
+
+```sh
+uv run z run --snapshot living-carriage
+```
+
 ### 7. Check a save being played
 
 A check makes up deaths, captures, rewards and blackouts, which the game would send to the player's series, so check a copy of the save, with the player's key out of the working copy:
