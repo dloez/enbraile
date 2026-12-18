@@ -26,19 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: list every check of the `newgame` group in Package Design
-
-Found by the gardener of 2026-12-18: [Package Design → How the Checks Run](../pkmn/games/z/explanation/package-design.md#how-the-checks-run) says that `z check` with no name runs the group `newgame` and lists its checks, but the list leaves out nine that `GROUPS["newgame"]` in `pkmn/games/z/src/z/harness/check.py` runs: `found-tms`, `texts`, `held-items`, `replacing`, `trades`, `postgame`, `wild-drops`, `battle-items` and `fallen-eggs`. [How to Run the Harness](../pkmn/games/z/how-to/run-the-harness.md), step 4, lists all 48 in the code's order. The drift predates the run of 2026-12-18, whose escape-point entry added `escapes` to both.
-
-**Do:**
-- [ ] Make Package Design's list name exactly the checks of `GROUPS["newgame"]`, in its order.
-
-**Acceptance:**
-- Claude-run: the list matches the code's group name for name.
-- Human-run: none.
-
-**Touches:** `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
 
 Series 2's rulebook now says a Shedinja from a Nincada's evolution is a capture of its own that uses no map (`docs/pkmn/series/2/reference/rules.md`, Evolutions and Nuzlocke, landed with "count the Shedinja as an extra capture", 2026-12-18), but the site's rule card still lists only "gifts, trades, eggs, shinies and the story's fixed legendary encounters" as not using up the map's capture (`pkmn/site/src/rules/text.ts:73`, Spanish at `:449`). Make both name the Shedinja as the rulebook does, and drive the rules page through `verify-site`.
