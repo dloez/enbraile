@@ -54,6 +54,8 @@ For **The rules don't say**, give the two or three fair options with what each m
 
 If something was not legal, do not set a penalty the rules lack. Say the rules set none, and suggest the mildest way to undo the advantage, for the group to decide.
 
+**When the doubt brings its own options, choose one of them.** Take a stand: name the option you recommend in the ruling's first lines, as one of those given, word for word, and give one line for each of the others on why it loses. Never answer beside the options or blend one into a remedy of your own. If none can be carried out as written, still pick the closest, say what it takes in practice, and only then add your own.
+
 ## 4. Offer
 
 After the ruling and apart from it, for the user and not for the chat, offer only what would stop the doubt from coming back, and say what each would touch:
