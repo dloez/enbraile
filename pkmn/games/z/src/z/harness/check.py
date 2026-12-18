@@ -1733,20 +1733,16 @@ CHALLENGES_MAPS = (415, 418)
 CHALLENGES_OFFERED = ["Combates aleatorios", "Revancha de Regentes P1", "Revancha de Regentes P2"]
 POSTGAME_SWITCH = 800
 POSTGAME_BRIOF_SWITCH = 595
-POSTGAME_SHUT = (
-    (25, 44, "Dandelio's paid trade"),
-    (25, 46, "Briof's postgame stock"),
-    (160, 48, "Crisanto"),
-    (163, 49, "the Florgesita's item ball"),
-    (258, 26, "Melia"),
-    (258, 27, "Floette"),
-    (408, 26, "Yveltal"),
-    (422, 7, "the way back into El Arma Definitiva"),
-    (431, 24, "Zygarde"),
-    (437, 22, "Xerneas"),
-    (491, 1, "the Grimmsnarlita's item ball"),
-)
-POSTGAME_OPEN = ((504, 4), (7, 22), (10, 22), (376, 15))
+POSTGAME_CREDITS = (504, 4)
+POSTGAME_ARMA_MAPS = (*range(470, 478), 486, 488, *range(490, 503))
+POSTGAME_SETTER = (502, 4)
+POSTGAME_PORTAL = (480, 1)
+POSTGAME_PORTAL_SWITCH = 799
+POSTGAME_FLY = {
+    "Ciudad Yantra": (381, [461, 45, 30]),
+    "Pueblo Cromlech": (480, None),
+    "Pueblo Lienzo": (3, None),
+}
 SITE_CLOSED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-closed.ts"
 SITE_CLOSED_SOURCE = "[ZClosed::EVENTS.keys + ZClosed::STATUES, ZPackage::SHUT_EVENTS.to_a]"
 DROPS_LINE = "package wild drops ready"
@@ -21478,31 +21474,73 @@ mark = world.z_package_version
 data = $game_switches.instance_variable_get(:@data)
 beaten = data[{switch}]
 moved = data[{briof}]
+portal = data[{portal}]
+taken = data[{challenges}]
 traded = [25, 44, "A"]
 once = $game_self_switches[traded]
+on = lambda do |page|
+  held = page.condition
+  (held.switch1_valid && held.switch1_id == {switch}) || (held.switch2_valid && held.switch2_id == {switch})
+end
+uses = lambda do |list|
+  list.select do |command|
+    (command.code == 111 && command.parameters[0] == 0 && command.parameters[1] == {switch}) ||
+      (command.code == 121 && command.parameters[0] <= {switch} && {switch} <= command.parameters[1])
+  end.size
+end
+found = []
+emptied = []
+used = []
+held = {}
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  events = load_data(sprintf("Data/Map%03d.rxdata", map)).events
+  events.keys.sort.each do |id|
+    pages = events[id].pages
+    pages.each_with_index { |page, index| used.push([map, id, index]) if uses.call(page.list) > 0 }
+    mine = pages.select { |page| on.call(page) }
+    next if mine.empty?
+    held[map] = events
+    found.push([map, id])
+    emptied.push([map, id]) if mine.all? { |page| page.list.size <= 1 && page.graphic.character_name.to_s == "" }
+  end
+end
+held[{portal_map}] ||= load_data(sprintf("Data/Map%03d.rxdata", {portal_map})).events
+common = $data_common_events.compact.select { |event| (event.trigger > 0 && event.switch_id == {switch}) || uses.call(event.list) > 0 }.map { |event| event.id }
 read = lambda do |map, id|
-  event = load_data(sprintf("Data/Map%03d.rxdata", map)).events[id]
+  event = held[map][id]
   stand = Game_Event.allocate
   stand.instance_variable_set(:@map_id, map)
   stand.instance_variable_set(:@event, event)
   stand.instance_variable_set(:@id, event.id)
-  [nil, false, true].map do |on|
-    world.z_package_version = on.nil? ? nil : mark
-    data[{switch}] = on != false
+  [nil, false, true].map do |state|
+    world.z_package_version = state.nil? ? nil : mark
+    data[{switch}] = state != false
     stand.instance_variable_set(:@page, nil)
     stand.refresh
     page = event.pages.index(stand.instance_variable_get(:@page))
-    page && (event.pages[page].condition.switch1_valid && event.pages[page].condition.switch1_id == {switch} ? "beaten" : page)
+    page && (on.call(event.pages[page]) ? "beaten" : page)
   end
 end
 begin
   data[{briof}] = true
+  data[{portal}] = true
+  data[{challenges}] = true
   $game_self_switches[traded] = true
-  [{shut}.map { |map, id| read.call(map, id) }, {open}.map { |map, id| read.call(map, id) }]
+  pages = found.map { |map, id| [map, id, read.call(map, id)] }
+  door = read.call({portal_map}, {portal_id})
+  flown = {fly}.map do |target|
+    data[{switch}] = true
+    after = ZPackage.fly_target([target, 1, 1])
+    data[{switch}] = false
+    [after, ZPackage.fly_target([target, 1, 1])]
+  end
+  [ZPackage::SHUT_EVENTS[{switch}], found, emptied, used, common, pages, door, flown]
 ensure
   world.z_package_version = mark
   data[{switch}] = beaten
   data[{briof}] = moved
+  data[{portal}] = portal
+  data[{challenges}] = taken
   $game_self_switches[traded] = once
 end
 """
@@ -21514,20 +21552,60 @@ def check_postgame(session: Session, result: CheckResult) -> None:
     source = (
         POSTGAME_SOURCE.replace("{switch}", str(POSTGAME_SWITCH))
         .replace("{briof}", str(POSTGAME_BRIOF_SWITCH))
-        .replace("{shut}", json.dumps([[m, e] for m, e, _ in POSTGAME_SHUT]))
-        .replace("{open}", json.dumps([list(place) for place in POSTGAME_OPEN]))
+        .replace("{portal}", str(POSTGAME_PORTAL_SWITCH))
+        .replace("{challenges}", str(CHALLENGES_SWITCH))
+        .replace("{portal_map}", str(POSTGAME_PORTAL[0]))
+        .replace("{portal_id}", str(POSTGAME_PORTAL[1]))
+        .replace("{fly}", json.dumps([target for target, _ in POSTGAME_FLY.values()]))
     )
-    shut, still = eval_json(session, source)
-    for (map_id, event, what), (own, before, after) in zip(POSTGAME_SHUT, shut, strict=True):
+    listed, found, emptied, used, common, pages, door, flown = eval_json(session, source)
+    arma = [place for place in sorted_places(emptied) if place[0] in POSTGAME_ARMA_MAPS]
+    kept = [POSTGAME_CREDITS, *arma]
+    wanted = [place for place in sorted_places(found) if place not in kept]
+    shut = sorted_places(listed)
+    result.expect(
+        shut == wanted,
+        f"SHUT_EVENTS holds the {len(wanted)} events with a page on S{POSTGAME_SWITCH} in the"
+        f" map data but the credits' {POSTGAME_CREDITS} and El Arma Definitiva's {len(arma)}"
+        f" it empties: {len(shut)} listed, missing {[p for p in wanted if p not in shut]},"
+        f" extra {[p for p in shut if p not in wanted]}",
+    )
+    elsewhere = [
+        place
+        for place in used
+        if place[0] not in CHALLENGES_MAPS and tuple(place[:2]) != POSTGAME_SETTER
+    ]
+    result.expect(
+        not elsewhere and not common,
+        f"S{POSTGAME_SWITCH} read or set by a command only in maps {CHALLENGES_MAPS}, shut"
+        f" whole, and set by {POSTGAME_SETTER}: elsewhere {elsewhere}, common events {common}",
+    )
+    wrong = []
+    for map_id, event, (own, before, after) in pages:
+        if (map_id, event) in shut:
+            fine = after == before and after != "beaten"
+        else:
+            fine = after == own
+        if not fine:
+            wrong.append([map_id, event, own, before, after])
+    beaten = sum(1 for _, _, (own, _, _) in pages if own == "beaten")
+    result.expect(
+        not wrong,
+        f"past the credits the {len(shut)} shut events stand on their page of before them, or"
+        f" on none, and the {len(pages) - len(shut)} kept on their own, {beaten} of the"
+        f" {len(pages)} on a page of S{POSTGAME_SWITCH}'s without the package;"
+        f" [map, event, without the package, before, after] wrong: {wrong}",
+    )
+    result.expect(
+        door == [0, 0, None],
+        f"Pueblo Cromlech's portal {POSTGAME_PORTAL} on S{POSTGAME_PORTAL_SWITCH}: page"
+        f" {door[0]} past the credits without the package, with it page {door[1]} before them"
+        f" and {'absent' if door[2] is None else f'page {door[2]}'} after",
+    )
+    for (name, (target, taken)), (after, before) in zip(POSTGAME_FLY.items(), flown, strict=True):
         result.expect(
-            own == "beaten" and after == before and after != "beaten",
-            f"map {map_id} event {event}, {what}: page {own} past the credits without the package, "
-            f"with it {'absent' if after is None else f'page {after}'}, as before them",
-        )
-    for (map_id, event), (own, _, after) in zip(POSTGAME_OPEN, still, strict=True):
-        result.expect(
-            own == after == "beaten",
-            f"map {map_id} event {event} keeps its page past the credits: {after}",
+            after == (taken or [target, 1, 1]) and before == [target, 1, 1],
+            f"flying to {name} (map {target}) lands on {after} past the credits, {before} before",
         )
 
 

@@ -86,9 +86,21 @@ module ZPackage
   BEATEN_SWITCH = 800
   SHUT_EVENTS = {
     CHALLENGES_SWITCH => [[405, 24]],
-    BEATEN_SWITCH => [[25, 44], [25, 46], [160, 48], [163, 49], [258, 26], [258, 27],
-                      [408, 26], [422, 7], [431, 24], [437, 22], [491, 1]]
+    BEATEN_SWITCH => [[4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [4, 9], [5, 1], [5, 2],
+                      [5, 27], [5, 28], [6, 1], [6, 2], [7, 22], [10, 22], [18, 23], [25, 44], [25, 46], [25, 52],
+                      [30, 21], [60, 24], [67, 1], [82, 23], [104, 22], [114, 24], [134, 24], [142, 22], [160, 48],
+                      [160, 49], [163, 38], [163, 44], [163, 49], [164, 22], [174, 23], [175, 23], [222, 18],
+                      [239, 13], [258, 26], [258, 27], [259, 21], [273, 14], [295, 13], [307, 13], [311, 20],
+                      [357, 14], [376, 15], [381, 35], [381, 37], [381, 38], [381, 39], [381, 40], [381, 41],
+                      [381, 42], [381, 43], [381, 44], [381, 45], [381, 46], [381, 47], [381, 48], [381, 49],
+                      [381, 50], [394, 14], [396, 4], [397, 1], [399, 1], [399, 14], [408, 26], [409, 3], [409, 4],
+                      [410, 1], [416, 1], [416, 2], [420, 7], [422, 7], [431, 24], [437, 22], [452, 13], [465, 3],
+                      [471, 56], [491, 1], [492, 2]]
   }
+  PORTAL_SWITCH = 799
+  SHUT_AFTER_CREDITS = { PORTAL_SWITCH => [[480, 1]] }
+  YANTRA_MAP = 381
+  YANTRA_TAKEN = [461, 45, 30]
   DOORS_MAP = 146
   DOORS_THRESHOLD = 3
   DOORS_BADGE = 5
@@ -496,8 +508,21 @@ module ZPackage
   end
 
   def self.shut?(event, switch)
+    return false unless applied?
+    place = [event.map_id, event.id]
     shut = SHUT_EVENTS[switch]
-    !shut.nil? && shut.include?([event.map_id, event.id]) && applied?
+    return true if shut && shut.include?(place)
+    after = SHUT_AFTER_CREDITS[switch]
+    after && after.include?(place) && beaten? ? true : false
+  end
+
+  def self.beaten?
+    $game_switches && $game_switches[BEATEN_SWITCH] ? true : false
+  end
+
+  def self.fly_target(target)
+    return target unless applied? && beaten? && target.is_a?(Array)
+    target[0] == YANTRA_MAP && $game_switches[CHALLENGES_SWITCH] ? YANTRA_TAKEN.dup : target
   end
 
   def self.doors_shut?(map_id, event_id)
@@ -612,6 +637,16 @@ module ZPackage
       def switchIsOn?(id)
         return false if ZPackage.shut?(self, id)
         z_package_switch_on(id)
+      end
+    end
+    PokemonRegionMap.class_eval do
+      alias_method :z_package_fly, :pbStartFlyScreen
+      def pbStartFlyScreen
+        return z_package_fly unless ZPackage.applied? && ZPackage.beaten?
+        @scene.pbStartScene(false, 1)
+        target = @scene.pbMapScene(1)
+        @scene.pbEndScene
+        ZPackage.fly_target(target)
       end
     end
   end

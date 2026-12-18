@@ -294,7 +294,7 @@ export const t = messages({
       example: "You submit your PC and later an egg hatches. For that Pokémon to play the tournament, submit your PC again.",
       between: "A Pokémon that dies in one try is still dead for the next ones.",
       after: "After the credits, if you have beaten El Arma Definitiva.",
-      postgame: "What Pokémon Z opens after its story stays shut: the last fights against Crisanto and Melia, the level 100 legendaries and the way back into El Arma Definitiva.",
+      postgame: "Nothing Pokémon Z opens after its story is open: no new zone, event or legendary, such as the last fights against Crisanto and Melia, the level 100 legendaries or the way back into El Arma Definitiva. What was open before the credits stays open: missions and the map's objects included.",
     },
     tournament: {
       team: (n: number) => `You pick ${n} Pokémon for the whole tournament. Once it starts, they don't change.`,
@@ -670,7 +670,7 @@ export const t = messages({
       example: "Envías tu PC y después se abre un huevo. Para que ese Pokémon juegue el torneo, vuelve a enviar tu PC.",
       between: "Un Pokémon que muere en un intento sigue muerto en los siguientes.",
       after: "Después de los créditos, si has ganado El Arma Definitiva.",
-      postgame: "Lo que Pokémon Z abre después de su historia sigue cerrado: los últimos combates contra Crisanto y Melia, los legendarios de nivel 100 y la vuelta a El Arma Definitiva.",
+      postgame: "Nada de lo que Pokémon Z abre después de su historia se abre: ni zonas, ni eventos, ni legendarios nuevos, como los últimos combates contra Crisanto y Melia, los legendarios de nivel 100 o la vuelta a El Arma Definitiva. Lo que estaba abierto antes de los créditos sigue abierto, misiones y objetos del mapa incluidos.",
     },
     tournament: {
       team: (n: number) => `Eliges ${n} Pokémon para todo el torneo. Cuando empieza, ya no cambian.`,

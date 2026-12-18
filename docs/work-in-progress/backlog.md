@@ -28,6 +28,10 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)), from an offline search over the map tiles, not walked in game. Strips 127/44 and 233/43 need a second able Pokémon to pass; a player with exactly one living Pokémon in party and PC, no egg and no reachable unused map is held there until a shiny or a gift comes, and the package does nothing about it. Recommended: leave it to the group, as a total wipe is, since an admin's gift already frees them.
 
+### pkmn/games/z: should map 504's second Oran Berry ball be shut?
+
+Found on 2026-12-18 while shutting what the game-beaten switch opens. Map 504, the epilogue's copy of Pueblo Lienzo where the credits leave the player, keeps a second Oran Berry item ball (504/14) that only the credits reach; the package leaves map 504 open as the credits leave it ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Recommended: leave it, as one berry changes nothing.
+
 ## Tasks
 
 ### pkmn/games/z: refuse everything but moving and taking its item on a dead Pokémon
@@ -58,20 +62,23 @@ The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/s
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
 
-### pkmn/games/z: shut what the game-beaten switch opens and keep syncing state after the credits
+### pkmn/games/z: keep syncing state after the credits
 
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): after the credits a player may finish what was open before them, but nothing S800 opens (new zones, events, legendaries). The state keeps syncing after the credits so the series map's done marks follow, with no points scored, a total wipe after the credits is sent, and the eggs the game gives by itself are still given. Today the package shuts 11 known S800 events (`ZPackage::SHUT_EVENTS`) and sends nothing but revives, gifts and team changes after the credits (`ZSync::AFTER_CREDITS`).
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the state keeps syncing after the credits so the series map's done marks follow, with no points scored, a total wipe after the credits is sent, and the eggs the game gives by itself are still given. Today, after the credits or a submit that ended the run (`ZSync.run_over?`), the game raises no event but `ZSync::AFTER_CREDITS` (revive, gifts, team changes, unapplied) and its autosaves write no state.
 
 **Do:**
-- [ ] Audit every page, warp and common event on S800 (and anything only the postgame reaches) from the map data and shut what it opens.
-- [ ] Send the state and the `wipe` event after the credits; the site scores nothing after them.
-- [ ] Rewrite the rules' after-the-credits lines (rule 47 keeps "no new eggs" for what the player gets, with the automatic eggs allowed).
+- [ ] In `z_sync.rb`, past the credits, build and write the state at each autosave (`saving`, `saved`/`saved_after_run`) and upload it with no events (`send_due?`, `update`'s wiped-out upload), and let `wipe` through `event`. Done marks come from the state's switches and self switches, so the state alone must trigger an upload. `credits_pending?` then has no use.
+- [ ] Decide and record whether a submit that ended the run before the credits keeps today's silence. The decision names the credits only; Package Design → A Run Ended by Its Submit says that run does what the credits do.
+- [ ] Confirm that the site scores nothing after the credits. `runPointsOf` stops at the `credits` event, but check every reader of `player_state`: `gameView` in `pkmn/site/api/_lib/team-changes.ts` caps a team's items by the live bag. A state that moves on after the submit must not change what the tournament reads.
+- [ ] Rewrite the rules' after-the-credits lines. Rule 47 keeps "no new eggs" for what the player gets, with the automatic eggs allowed (rules.md and rules.es.md). Also rules.md's other after-the-credits lines, Competition Format's, Package Design's The Sync, A Run Ended by Its Submit and its decisions, site.md's, the `credits` block of `pkmn/site/src/rules/text.ts` (en and es) and `pkmn/site/api/_lib/base-exam.ts`'s credits questions.
+- [ ] Mark Competition Format's decision of 2026-12-17 "Pokémon Z's postgame stays closed; nothing else is blocked past the credits." as replaced by the owner's decision of 2026-12-18 on what stays open after the credits.
+- [ ] Update the checks that assert the old silence: `submit` ("nothing sent after the credits", "the site's PC and Epílogo as submitted"), and any in `finale` and `gifts`.
 
 **Acceptance:**
-- Claude-run: from a post-credits save, every S800 page found is shut and a pre-credits mission can still be done; a local site's map marks it done and the run's points do not change; a wipe after the credits reaches the site; a `z check` covers the shut list against the map data.
+- Claude-run: from a post-credits save, a pre-credits mission can still be done; a local site's map marks it done and the run's points do not change; a wipe after the credits reaches the site.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_package.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/site/api/_lib/sync.ts`, `pkmn/site/shared/z-closed.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `pkmn/site/api/_lib/sync.ts`, `pkmn/site/src/rules/text.ts`, `pkmn/site/api/_lib/base-exam.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
 
 ### pkmn/games/z: make every escape move fail in fights the player cannot run from
 
