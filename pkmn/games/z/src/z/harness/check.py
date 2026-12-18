@@ -28130,6 +28130,106 @@ def check_series_finished(session: Session, result: CheckResult) -> None:
         )
 
 
+CLOCK_BACK_SECONDS = 12 * 3600
+CLOCK_SAVE = "clock check"
+CLOCK_SLACK_SECONDS = 30
+CLOCK_WHERE = "Reloj"
+CLOCK_SOURCE = """
+meta = class << Time; self; end
+unless meta.method_defined?(:z_check_now)
+  meta.send(:alias_method, :z_check_now, :now)
+  meta.send(:define_method, :now) { z_check_now - $z_check_clock_back.to_i }
+end
+$z_check_clock_back = %d
+[Time.now.to_i, Time.z_check_now.to_i]
+"""
+CLOCK_PUT_BACK_SOURCE = """
+meta = class << Time; self; end
+if meta.method_defined?(:z_check_now)
+  meta.send(:alias_method, :now, :z_check_now)
+  meta.send(:remove_method, :z_check_now)
+end
+$z_check_clock_back = nil
+Time.now.to_i
+"""
+CLOCK_EVENT_SOURCE = f"""
+ZSync.event("blackout", "where" => "{CLOCK_WHERE}", "party" => [])
+ZAutosave.event("{CLOCK_SAVE}")
+ZSync.pending.map {{ |entry| [entry["id"], entry["at"]] }}
+"""
+
+
+def clock_upload(session: Session, before: dict[str, Any]) -> tuple[list[Any], dict[str, Any]]:
+    held = eval_json(session, CLOCK_EVENT_SOURCE)
+    done = wait_for_sync(
+        session,
+        lambda s: (
+            s["uploads"] > before["uploads"]
+            and not s["pending"]
+            and not s["outbox"]
+            and not s["busy"]
+            and not s["due"]
+        ),
+        SYNC_WAIT_SECONDS,
+    )
+    return held, done
+
+
+def check_sync_clock(session: Session, result: CheckResult) -> None:
+    status = check_sync_ready(session, result)
+    events: list[str] = []
+    try:
+        first, done = clock_upload(session, status)
+        events += [entry[0] for entry in first]
+        stored = site_events(events)
+        held = site_package()
+        result.expect(
+            len(first) == 1 and done["uploads"] == status["uploads"] + 1 and len(stored) == 1,
+            f"on the PC's clock: one event {first} held, uploaded and stored",
+        )
+        clock, real = eval_json(session, CLOCK_SOURCE % CLOCK_BACK_SECONDS)
+        result.see(f"the PC's clock set back {real - clock} s, to {clock}")
+        second, later = clock_upload(session, done)
+        events += [entry[0] for entry in second]
+        stored = site_events(events)
+        after = site_package()
+        state = site_state()
+        result.expect(
+            len(first) == 1
+            and len(second) == 1
+            and second[0][1] >= first[0][1]
+            and later["uploads"] == done["uploads"] + 1,
+            f"with the clock set back: the next event {second} stamped no earlier than {first}",
+        )
+        named = int(second[0][0].split("-")[1], 36) if len(second) == 1 else 0
+        result.expect(
+            abs(named - clock) <= CLOCK_SLACK_SECONDS,
+            f"its id {second[0][0] if second else None} named by the PC's clock, {clock}",
+        )
+        ordered = [stored[entry[0]]["at"] for entry in first + second if entry[0] in stored]
+        result.expect(
+            len(ordered) == 2 and ordered[1] >= ordered[0],
+            f"the site holds them in the game's order: at {ordered}",
+        )
+        result.expect(
+            state is not None
+            and after["state_at"] >= held["state_at"]
+            and after["synced_at"] > held["synced_at"]
+            and json.loads(state["state"])["counters"]["events"] == later_events(session),
+            f"the site took the newer state: state at {held['state_at']} then {after['state_at']}",
+        )
+    finally:
+        eval_json(session, CLOCK_PUT_BACK_SOURCE)
+        for row in site_events(events).values():
+            site_write("delete from series_event where id = ?", row["id"])
+        sync_player_file(session, None)
+        result.see(f"the PC's clock, the events {events} and {PLAYER_FILE} put back")
+
+
+def later_events(session: Session) -> int:
+    return eval_json(session, "$PokemonGlobal.z_sync_events || 0")
+
+
 UPDATE_STAND_IN = """
 $z_check_restarts = 0
 $z_check_title = true
@@ -30461,6 +30561,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "team-changes": check_team_changes,
     "outdated-package": check_outdated_package,
     "series-finished": check_series_finished,
+    "sync-clock": check_sync_clock,
     "package-update": check_package_update,
     "finale": check_finale,
     "milestones": check_milestones,
@@ -30484,6 +30585,7 @@ SITE_CHECKS = frozenset(
         "team-changes",
         "outdated-package",
         "series-finished",
+        "sync-clock",
         "package-update",
         "finale",
         "milestones",

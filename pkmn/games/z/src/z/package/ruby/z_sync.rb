@@ -125,6 +125,7 @@ try {
   @ability_ids = nil
   @state_text = nil
   @state_game = nil
+  @state_at = nil
   @holding = nil
 
   class << self
@@ -168,8 +169,16 @@ try {
     @apis[[dll, name]] ||= Win32API.new(dll, name, args, ret)
   end
 
-  def self.now
+  def self.clock
     Time.now.to_i
+  end
+
+  def self.now
+    time = clock
+    return time unless $PokemonGlobal
+    last = $PokemonGlobal.z_sync_clock
+    time = last if last.is_a?(Integer) && last > time
+    $PokemonGlobal.z_sync_clock = time
   end
 
   def self.map_id
@@ -237,7 +246,7 @@ try {
   def self.next_id
     count = ($PokemonGlobal.z_sync_events || 0) + 1
     $PokemonGlobal.z_sync_events = count
-    "#{count}-#{now.to_s(36)}"
+    "#{count}-#{clock.to_s(36)}"
   end
 
   def self.event(kind, data)
@@ -992,6 +1001,7 @@ try {
     return unless on? && @player && !@finished
     @state_text = ZPackageJSON.encode(state)
     @state_game = $PokemonGlobal
+    @state_at = now
     gym = ZRewards.next_gym
     return unless gym && $PokemonGlobal.z_gym_held != gym
     @holding = [$PokemonGlobal.z_gym_held]
@@ -1016,7 +1026,7 @@ try {
     @pending.each { |entry| box.push(entry) }
     @pending = []
     write_outbox
-    write(state_file, "{\"at\":#{now},\"state\":#{state_text}}")
+    write(state_file, "{\"at\":#{@state_at},\"state\":#{state_text}}")
     write_taken
     @due = true
     ZPackage.log("sync outbox #{box.size} events, state #{state_text.size} bytes into #{state_file}")
@@ -1483,7 +1493,8 @@ try {
         ZSync.copy || z_sync_save_file_name(name)
       end
     end
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent,
+                                :z_sync_clock)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.send(:attr_accessor, :z_sync_from)
     PokeBattle_Battle.class_eval do

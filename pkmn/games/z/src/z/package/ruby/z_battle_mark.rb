@@ -48,7 +48,7 @@ module ZBattleMark
   end
 
   def self.entry(battle)
-    { "id" => "battle-#{ZSync.now.to_s(36)}-#{Graphics.frame_count.to_s(36)}", "kind" => KIND, "at" => ZSync.now,
+    { "id" => "battle-#{ZSync.clock.to_s(36)}-#{Graphics.frame_count.to_s(36)}", "kind" => KIND, "at" => ZSync.now,
       "data" => { "map" => ZSync.map_name, "battle" => battle.opponent ? TRAINER : WILD, "foes" => foes(battle),
                   "party" => party } }
   end
