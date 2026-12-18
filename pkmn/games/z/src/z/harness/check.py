@@ -119,6 +119,7 @@ SHEDINJA_FROM = ("NINCADA", 20)
 SHEDINJA_LEVEL = 30
 SHEDINJA_INTO = "NINJASK"
 SHEDINJA_NAME = "Shedinja"
+SHEDINJA_GIVEN = "FORECAST"
 RANDOM_REFRESH_TYPES = ("WATER", "FAIRY", "STEEL", "ROCK", "POISON")
 RANDOM_ITEM_DRAWS = 3000
 RANDOM_HELD_DRAWS = 1000
@@ -17382,8 +17383,6 @@ begin
   rows.push(step.call("catch", caught, ["", "Atrapado"], lambda { made.pbStorePokemon(caught); party.any? { |member| member.equal?(caught) } }))
   rows.push(step.call("battle question after the catch", nil, [], lambda { made.pbDisplayConfirm("¿Otra pregunta?") }))
   r["steps"] = rows
-  nincada = make.call(:{shedinja_from}, {shedinja_level})
-  nincada.name = "Grillo"
   ball = getConst(PBItems, :POKEBALL)
   balls = [1]
   bag = Object.new
@@ -17392,37 +17391,79 @@ begin
   window = Object.new
   (class << window; self; end).send(:define_method, :visible=) { |value| value }
   (class << window; self; end).send(:define_method, :text=) { |value| value }
-  evolution = PokemonEvolutionScene.allocate
-  evolution.instance_variable_set(:@pokemon, nincada)
-  evolution.instance_variable_set(:@newspecies, getConst(PBSpecies, :{shedinja_into}))
-  evolution.instance_variable_set(:@sprites, { "msgwindow" => window })
   bag_before = $PokemonBag
+  sent = []
+  due = []
+  sync = class << ZSync; self; end
+  autosave = class << ZAutosave; self; end
+  shiny_fields = [:z_shinies, :z_shiny_badges, :z_egg_drought]
+  shinies_before = shiny_fields.map { |field| $PokemonGlobal.send(field) }
+  cap = ZPackage.settings["shinyCap"]
   Object.send(:alias_method, :z_check_learn_move, :pbLearnMove)
   Object.send(:define_method, :pbLearnMove) { |*args| true }
   Object.send(:alias_method, :z_check_cry_frames, :pbCryFrameLength)
   Object.send(:define_method, :pbCryFrameLength) { |*args| 0 }
-  said.clear
-  entered.clear
-  answers.replace(["", "{shedinja_species}", "Muda"])
-  $Trainer.party = [nincada]
+  sync.send(:alias_method, :z_check_event, :event)
+  sync.send(:define_method, :event) { |kind, data| sent.push([kind, data]); nil }
+  autosave.send(:alias_method, :z_check_autosave_event, :event)
+  autosave.send(:define_method, :event) { |kind| due.push(kind); nil }
+  evolve = lambda do |name, shiny, held, ability|
+    nincada = make.call(:{shedinja_from}, {shedinja_level})
+    nincada.name = "Grillo"
+    nincada.shinyflag = shiny
+    nincada.z_shiny_counted = true if shiny
+    ZGifts.grant_ability(nincada, getConst(PBAbilities, ability)) if ability
+    $PokemonGlobal.z_shinies = held
+    $PokemonGlobal.z_shiny_badges = 0
+    $PokemonGlobal.z_egg_drought = 3
+    balls[0] = 1
+    sent.clear
+    due.clear
+    said.clear
+    entered.clear
+    answers.replace(["", "{shedinja_species}", name])
+    evolution = PokemonEvolutionScene.allocate
+    evolution.instance_variable_set(:@pokemon, nincada)
+    evolution.instance_variable_set(:@newspecies, getConst(PBSpecies, :{shedinja_into}))
+    evolution.instance_variable_set(:@sprites, { "msgwindow" => window })
+    $Trainer.party = [nincada]
+    begin
+      $PokemonBag = bag
+      evolution.createEvolved
+    ensure
+      $PokemonBag = bag_before
+    end
+    made_one = $Trainer.party[1]
+    out = made_one.nil? ? nil : [
+      getConstantName(PBSpecies, made_one.species), made_one.name, entered.dup, said.dup, balls[0],
+      made_one.personalID != nincada.personalID, made_one.moves.equal?(nincada.moves),
+      (0...made_one.moves.size).any? { |slot| made_one.moves[slot].equal?(nincada.moves[slot]) },
+      made_one.moves.map { |move| move.id } == nincada.moves.map { |move| move.id },
+      made_one.nature == nincada.nature, made_one.isShiny? == nincada.isShiny?,
+      made_one.ability == getConst(PBAbilities, :WONDERGUARD), $Trainer.party.size,
+      made_one.isShiny? ? true : false, ZShinies.count, $PokemonGlobal.z_egg_drought,
+      made_one.z_ability.nil?, made_one.getAbilityList.map { |entry| getConstantName(PBAbilities, entry[0]) },
+      ability.nil? || (nincada.ability == getConst(PBAbilities, ability) && !nincada.z_ability.nil?),
+      sent.map { |kind, data| [kind, data["species"], data["nickname"], data["map"], data["pc"]] }, due.dup,
+      ZSync.all_pokemon.size
+    ]
+    $Trainer.party = party
+    out
+  end
   begin
-    $PokemonBag = bag
-    evolution.createEvolved
+    r["shedinja"] = evolve.call("Muda", false, 0, nil)
+    r["shedinja_given"] = evolve.call("Dada", false, 0, :{shedinja_given})
+    r["shedinja_shiny"] = evolve.call("Brillo", true, cap - 1, nil)
+    r["shedinja_capped"] = evolve.call("Tope", true, cap, nil)
+    r["shiny_cap"] = cap
   ensure
-    $PokemonBag = bag_before
+    $Trainer.party = party
     Object.send(:alias_method, :pbLearnMove, :z_check_learn_move)
     Object.send(:alias_method, :pbCryFrameLength, :z_check_cry_frames)
+    sync.send(:alias_method, :event, :z_check_event)
+    autosave.send(:alias_method, :event, :z_check_autosave_event)
+    shiny_fields.each_with_index { |field, index| $PokemonGlobal.send("#{field}=", shinies_before[index]) }
   end
-  made_one = $Trainer.party[1]
-  r["shedinja"] = made_one.nil? ? nil : [
-    getConstantName(PBSpecies, made_one.species), made_one.name, entered.dup, said.dup, balls[0],
-    made_one.personalID != nincada.personalID, made_one.moves.equal?(nincada.moves),
-    (0...made_one.moves.size).any? { |slot| made_one.moves[slot].equal?(nincada.moves[slot]) },
-    made_one.moves.map { |move| move.id } == nincada.moves.map { |move| move.id },
-    made_one.nature == nincada.nature, made_one.isShiny? == nincada.isShiny?,
-    made_one.ability == getConst(PBAbilities, :WONDERGUARD), $Trainer.party.size
-  ]
-  $Trainer.party = party
   hatched = make.call({species}, 1)
   question = _INTL(ZNicknames::HATCH_QUESTION, hatched.name)
   yes_no = [_INTL("Sí"), _INTL("No")]
@@ -17690,6 +17731,7 @@ def nicknames_source() -> str:
         .replace("{shedinja_level}", str(SHEDINJA_FROM[1]))
         .replace("{shedinja_into}", SHEDINJA_INTO)
         .replace("{shedinja_species}", SHEDINJA_NAME)
+        .replace("{shedinja_given}", SHEDINJA_GIVEN)
     )
 
 
@@ -17731,7 +17773,7 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(
         asked == ["¿Otra pregunta?"], f"the battle's next question is asked as before: {asked}"
     )
-    check_shedinja(result, read["shedinja"])
+    check_shedinja(result, read)
     first, second, shown, outside, shown_outside = read["hatch"]
     result.expect(
         first == 0 and second == 1 and shown == ["otro mensaje", "Sí/No"],
@@ -17751,12 +17793,67 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     check_account_name(session, result)
 
 
-def check_shedinja(result: CheckResult, read: list[Any] | None) -> None:
-    if read is None:
+def check_shedinja(result: CheckResult, read: dict[str, Any]) -> None:
+    cap = read["shiny_cap"]
+    plain = shedinja_case(result, read["shedinja"], "Muda", f"a {SHEDINJA_FROM[0]}")
+    if plain:
         result.expect(
-            False, f"{SHEDINJA_FROM[0]} into {SHEDINJA_INTO}: no Pokémon joined the party"
+            plain["shiny"] is False
+            and plain["count"] == 0
+            and plain["drought"] == 3
+            and [event[0] for event in plain["sent"]] == ["capture"]
+            and plain["due"] == ["capture"],
+            f"{plain['species']} of {plain['label']}: plain from a plain source, no shiny counted"
+            f" ({plain['count']}, egg drought {plain['drought']})",
         )
-        return
+    given = shedinja_case(
+        result, read["shedinja_given"], "Dada", f"a {SHEDINJA_FROM[0]} given {SHEDINJA_GIVEN}"
+    )
+    if given:
+        result.expect(
+            given["source_given"]
+            and given["no_given"]
+            and SHEDINJA_GIVEN not in given["abilities"],
+            f"{given['species']} of {given['label']}: the source held the given {SHEDINJA_GIVEN} ({given['source_given']}),"
+            f" none carried over ({given['no_given']}), its list {given['abilities']}",
+        )
+    shiny = shedinja_case(
+        result,
+        read["shedinja_shiny"],
+        "Brillo",
+        f"a shiny {SHEDINJA_FROM[0]} at {cap - 1} shinies",
+    )
+    if shiny:
+        result.expect(
+            shiny["shiny"] is True
+            and shiny["count"] == cap
+            and shiny["drought"] == 0
+            and [event[0] for event in shiny["sent"]] == ["capture", "shiny"]
+            and shiny["due"] == ["capture", "shiny"],
+            f"{shiny['species']} of {shiny['label']}: shiny, counted as shiny {shiny['count']} of {cap}, egg drought"
+            f" {shiny['drought']}, events {shiny['sent']}, autosave due {shiny['due']}",
+        )
+    capped = shedinja_case(
+        result, read["shedinja_capped"], "Tope", f"a shiny {SHEDINJA_FROM[0]} at {cap} shinies"
+    )
+    if capped:
+        result.expect(
+            capped["shiny"] is False
+            and capped["count"] == cap
+            and capped["drought"] == 3
+            and [event[0] for event in capped["sent"]] == ["capture"]
+            and capped["due"] == ["capture"],
+            f"{capped['species']} of {capped['label']}: plain at the cap, {capped['count']} shinies still held, egg drought"
+            f" {capped['drought']}",
+        )
+
+
+def shedinja_case(
+    result: CheckResult, read: list[Any] | None, nickname: str, label: str
+) -> dict[str, Any] | None:
+    if read is None:
+        result.expect(False, f"{label} into {SHEDINJA_INTO}: no Pokémon joined the party")
+        return None
     (
         species,
         name,
@@ -17768,27 +17865,57 @@ def check_shedinja(result: CheckResult, read: list[Any] | None) -> None:
         same_move,
         moves,
         nature,
-        shiny,
+        _,
         guard,
         size,
+        shiny,
+        count,
+        drought,
+        no_given,
+        abilities,
+        source_given,
+        sent,
+        due,
+        held,
     ) = read
     result.expect(
         species == SHEDINJA_NAME.upper() and size == 2 and balls == 0,
-        f"{SHEDINJA_FROM[0]} into {SHEDINJA_INTO}: {species} joined, a party of {size}, {balls} Poké Balls left",
+        f"{label} into {SHEDINJA_INTO}: {species} joined, a party of {size},"
+        f" {balls} Poké Balls left",
     )
     result.expect(
-        name == "Muda" and len(entered) == 3 and said == [NICKNAMES_REQUIRED] * 2,
-        f"{species}: to the name screen, a blank name and the species' refused, named '{name}'",
+        name == nickname and len(entered) == 3 and said == [NICKNAMES_REQUIRED] * 2,
+        f"{species} of {label}: to the name screen, a blank name and the species' refused, named '{name}'",
     )
     result.expect(
-        own_id and not same_list and not same_move and moves,
-        f"{species}: a personal ID of its own ({own_id}), its own moves (list shared {same_list}, "
-        f"a move shared {same_move}), the same move ids ({moves})",
+        own_id and not same_list and not same_move and moves and nature,
+        f"{species} of {label}: a personal ID of its own ({own_id}), its own moves (list shared"
+        f" {same_list}, a move shared {same_move}), the same move ids ({moves}) and nature ({nature})",
     )
     result.expect(
-        nature and shiny and guard,
-        f"{species}: its source's nature ({nature}) and shininess ({shiny}) kept, Wonder Guard ({guard})",
+        guard and "WONDERGUARD" in abilities,
+        f"{species} of {label}: Wonder Guard ({guard}), its list {abilities}",
     )
+    capture = sent[0] if sent else []
+    result.expect(
+        capture[:3] == ["capture", SHEDINJA_NAME, nickname]
+        and bool(capture[3])
+        and capture[4] == held
+        and due[:1] == ["capture"],
+        f"{species} of {label}: a capture event raised after its name, {sent}, autosave due {due}",
+    )
+    return {
+        "species": species,
+        "label": label,
+        "shiny": shiny,
+        "count": count,
+        "drought": drought,
+        "no_given": no_given,
+        "abilities": abilities,
+        "source_given": source_given,
+        "sent": sent,
+        "due": due,
+    }
 
 
 def check_account_name(session: Session, result: CheckResult) -> None:

@@ -1,5 +1,6 @@
 module ZEvolution
   EVIOLITES = { :EVIOLITE => 1, :SUPEREVIOLITE => 2 }
+  WONDER_GUARD = :WONDERGUARD
 
   def self.install
     install_hooks
@@ -48,8 +49,28 @@ module ZEvolution
     pokemon.personalID = unused_personal_id
     pokemon.moves = pokemon.moves.map { |move| move ? move.clone : move }
     pokemon.firstmoves = (pokemon.firstmoves || []).map { |move| move }
+    own_ability(pokemon)
+    own_shiny(pokemon)
     ZPackage.log("#{ZSync.species_name(pokemon)} made from #{from} as its own Pokémon #{pokemon.personalID}")
     ZNicknames.name(pokemon)
+    ZSync.captured(pokemon)
+    ZAutosave.event(ZAutosave::CAPTURE)
+    ZShinies.got(pokemon)
+  end
+
+  def self.own_ability(pokemon)
+    pokemon.z_ability = nil
+    slot = pokemon.getAbilityList.find { |entry| entry[0] == getConst(PBAbilities, WONDER_GUARD) }
+    return unless slot
+    pokemon.abilityflag = slot[1]
+    ZPackage.log("#{ZSync.species_name(pokemon)} given #{WONDER_GUARD} in slot #{slot[1]}")
+  end
+
+  def self.own_shiny(pokemon)
+    pokemon.z_shiny_counted = nil
+    return unless pokemon.isShiny? && ZShinies.on? && ZShinies.capped?
+    pokemon.shinyflag = false
+    ZPackage.log("#{ZSync.species_name(pokemon)} made plain: #{ZShinies.count} shinies held, the cap")
   end
 
   def self.created(before)

@@ -26,21 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: count the Shedinja as an extra capture, its shiny and its Wonder Guard
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the Shedinja a Nincada's evolution adds stays, shows in the feed as an extra capture (no map used), a shiny one counts like any shiny got (cap and odds; plain at the cap), and it always has Wonder Guard.
-
-**Do:**
-- [ ] Send the capture event the site shows as an extra capture, without using the map.
-- [ ] Count its shiny, or make it plain at the cap; set Wonder Guard whatever the Nincada had.
-- [ ] Write it into series 2's rules.
-
-**Acceptance:**
-- Claude-run: a Nincada evolved in game gives a Shedinja whose event reaches a local site's feed as an extra capture; a shiny one at 5 shinies counts as the 6th, at 6 comes out plain; its ability is Wonder Guard after an admin-gifted Nincada with another; a `z check` covers it.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_evolution.rb`, `pkmn/games/z/src/z/package/ruby/z_shinies.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/site/` (if the feed needs an extra-capture kind), `docs/pkmn/series/2/reference/rules.md`
-
 ### pkmn/games/z: refuse everything but moving and taking its item on a dead Pokémon
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): a dead Pokémon can only be moved between the party and the PC and have its held item taken. Refused: Rare Candies, evolution stones, mints, vitamins and other IV or EV items, PP items, berries, form items, TMs, HMs, tutors, the move relearner and deleter, giving it an item, renaming it, any evolution, and releasing it. The rule that a released dead Pokémon leaves the lost families goes.
@@ -178,6 +163,12 @@ Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
+
+Series 2's rulebook now says a Shedinja from a Nincada's evolution is a capture of its own that uses no map (`docs/pkmn/series/2/reference/rules.md`, Evolutions and Nuzlocke, landed with "count the Shedinja as an extra capture", 2026-12-18), but the site's rule card still lists only "gifts, trades, eggs, shinies and the story's fixed legendary encounters" as not using up the map's capture (`pkmn/site/src/rules/text.ts:73`, Spanish at `:449`). Make both name the Shedinja as the rulebook does, and drive the rules page through `verify-site`.
+
+**Touches:** `pkmn/site/src/rules/text.ts`
 
 ### pkmn/site: guard a game zip's release further on upload
 
