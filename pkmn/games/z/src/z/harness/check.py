@@ -16290,6 +16290,7 @@ def check_bosses(session: Session, result: CheckResult) -> None:
         f"and the TMs teach the save's moves: {left}",
     )
     result.expect(other[2] is True, "S215 on without S855 or S747 is left alone")
+    check_map_update_reached(session, result, "ZBosses.clean_up")
 
 
 LONE_FIGHTER_SOURCE = """
@@ -19015,12 +19016,19 @@ body = text[match[0].size...-1]
 signature = match[1]
 forged = body.sub(/"deathThreshold":\\d+/, '"deathThreshold":{SITE_SETTINGS_FORGED}')
 refused = ZSettings.refused.size
+signed = lambda {{ |hex| "HTTP/1.1 200 OK\\r\\nX-Z-Signature: " + hex + "\\r\\n" }}
+fetched = lambda do |given, headers|
+  before = ZSettings.refused.size
+  [ZSettings.fetched(given, headers), ZSettings.refused.size - before]
+end
 r = {{}}
 r["good"] = !ZSettings.accept("check", body, signature).nil?
 r["forged"] = ZSettings.accept("check", forged, signature).nil?
 r["wrong"] = ZSettings.accept("check", body, "0" * 64).nil?
 r["unsigned"] = ZSettings.fetched(body, "HTTP/1.1 200 OK\\r\\n") == false
 r["refused"] = ZSettings.refused.size - refused
+r["fetched"] = [fetched.call(body, signed.call(signature)), fetched.call(forged, signed.call(signature)),
+                fetched.call(body, signed.call("0" * 64))]
 held = ZPackage.settings_version
 begin
   ZSync.write(path, text.sub(body, forged))
@@ -19120,6 +19128,11 @@ def check_site_settings_refusals(session: Session, result: CheckResult) -> None:
         and r["refused"] == 3,
         f"the stored copy's own bytes and signature accepted; the same signature over a death threshold"
         f" of {SITE_SETTINGS_FORGED}, a wrong signature and an answer with none refused: {r}",
+    )
+    result.expect(
+        r["fetched"] == [[False, 0], [False, 1], [False, 1]],
+        f"fetched with its own signature header, not newer, taken; the same header over a death"
+        f" threshold of {SITE_SETTINGS_FORGED} and a header of zeros refused: {r['fetched']}",
     )
     result.expect(
         r["stored_forged"][0] != r["held"]
@@ -24667,6 +24680,7 @@ def check_shinies(session: Session, result: CheckResult) -> None:
         f"settings, counts, party, due and the map's wild table put back: {read['restored']}",
     )
     check_shiny_autosave(session, result)
+    check_map_update_reached(session, result, "ZShinies.map_update")
 
 
 FALLEN_SOURCE = """
@@ -24946,6 +24960,7 @@ def check_fallen_eggs(session: Session, result: CheckResult) -> None:
     check_fallen_draws(result, read)
     check_fallen_hatches(result, read)
     result.expect(read["restored"] == [True] * 7, f"everything put back: {read['restored']}")
+    check_map_update_reached(session, result, "ZFallen.map_update")
 
 
 OPTIONS_LINE = "package options section ready"
@@ -25619,6 +25634,7 @@ def check_points_left(session: Session, result: CheckResult) -> None:
         f"a save with no record counts everything: {read['old_save']}",
     )
     result.expect(read["restored"] == [True] * 7, f"everything put back: {read['restored']}")
+    check_map_update_reached(session, result, "ZPointsLeft.update")
 
 
 PRISON_LINE = "package prison ready"
@@ -27426,6 +27442,16 @@ UPDATE_STATUS_SOURCE = """
   "restarts" => $z_check_restarts, "version" => ZPackage::VERSION }
 """
 
+UPDATE_INSTALLED_SOURCE = """
+manifest = ZPackageJSON.decode(%s)
+entry = ZUpdate.release_entry(manifest)
+other = lambda do |key, value|
+  manifest.merge("files" => manifest["files"].map { |held| held.equal?(entry) ? held.merge(key => value) : held })
+end
+[ZUpdate.installed?(manifest), ZUpdate.installed?(other.call("sha256", "0" * 64)),
+ ZUpdate.installed?(other.call("size", entry["size"] + 1))]
+"""
+
 UPDATE_REFUSALS_SOURCE = """
 good = [%s]
 base = { "build" => "b", "packageVersion" => 9, "commit" => "c",
@@ -27710,6 +27736,12 @@ def check_package_update(session: Session, result: CheckResult) -> None:
             status["outcome"] == "installed" and status["restarts"] == 0,
             f"started again with v{manifest['packageVersion']} written:"
             f" {status['outcome']} ({status['reason']}), no body fetched, no restart",
+        )
+        installed = eval_json(session, UPDATE_INSTALLED_SOURCE % json.dumps(text.decode()))
+        result.expect(
+            installed == [True, False, False],
+            f"{UPDATE_RELEASE_FILE} written taken as installed, and not against a manifest naming"
+            f" another SHA-256 or size for it: {installed}",
         )
         put_files_back(target, held)
         status, lines = run_update(session, title=False)
@@ -28639,6 +28671,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
             f"the team, the credits, the site's snapshots at {dropped} with their saves, its"
             f" events, actions and {PLAYER_FILE} put back and saved again"
         )
+    check_map_update_reached(session, result, "ZSubmit.map_update")
 
 
 UNBEATEN_GUARD = (486, 24, 8)

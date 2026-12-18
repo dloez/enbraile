@@ -138,20 +138,6 @@ Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
-### pkmn/games/z: check the map-update hooks and site paths no check breaks
-
-Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`, `ZPointsLeft.update`, `ZBosses.clean_up` and `ZSubmit.map_update` are never checked as called by the game's own map update (remove `z_fallen.rb:97`, `z_shinies.rb:191`, `z_points_left.rb:236`, `z_bosses.rb:99` or `z_submit.rb:43` and every check passes); the settings signature on the fetch path and the update's hashes (`z_update.rb:202`, `:240`) were never mutation-tested. Also: a restarted game reads `z_launch.json` if it restarts before the handshake deletes it.
-
-**Do:**
-- [ ] Add `check_map_update_reached` to each owning check, and name it in that check's bullet of Package Design → How the Checks Run.
-- [ ] Break the signature and hash checks on a local stack and make the site checks fail.
-
-**Acceptance:**
-- Claude-run: each mutation fails its check; the real code passes.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/games/z: count a faint from a form's lower max HP as a death
 
 Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`, where `ZNuzlocke.fainted` counts a death: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. Count it in the package's `calcStats` hook when HP goes from above 0 to 0 on a Pokémon not already dead, and extend the `nuzlocke` check with a Lycanroc's form change.
@@ -167,6 +153,19 @@ Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights �
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`
 **Needs the author:**
 - Is a living Pokémon fainted by a form change's lower max HP a death (recommended, as "Fainted means dead" reads), or should the change leave it at 1 HP instead?
+
+### pkmn/games/z: keep a restarted game from reading a stale z_launch.json
+
+Found in the bug hunt of 2026-12-18 and carried from "check the map-update hooks and site paths no check breaks": `z run` writes `z_launch.json` into the working copy (`launch.py:191`) and deletes it only once the bridge answers (`launch.py:218`), while `ZBridge.start` reads it at every start (`z_bridge.rb:62`). A game that restarts before that handshake, such as the package update's own restart, reads the launch file again, with its session, port, save folder, seed and boot snapshot. Decide from the code whether the bridge should delete or mark the file on its first read, and check it with a restart before the handshake.
+
+**Do:**
+- [ ] Make a second start of the same launch file read no stale session.
+
+**Acceptance:**
+- Claude-run: a game restarted before the handshake does not take the earlier session's launch; a normal `z run` is unchanged.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/bridge/ruby/z_bridge.rb`, `pkmn/games/z/src/z/harness/launch.py`, `docs/pkmn/games/z/explanation/runtime-design.md`, `docs/pkmn/games/z/reference/runtime.md`
 
 ### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
 
