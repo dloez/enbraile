@@ -1743,6 +1743,8 @@ POSTGAME_ARMA_MAPS = (*range(470, 478), 486, 488, *range(490, 503))
 POSTGAME_SETTER = (502, 4)
 POSTGAME_PORTAL = (480, 1)
 POSTGAME_PORTAL_SWITCH = 799
+POSTGAME_ORAN = (504, 14)
+POSTGAME_ORAN_GIVEN = (3, 14)
 POSTGAME_FLY = {
     "Ciudad Yantra": (381, [461, 45, 30]),
     "Pueblo Cromlech": (480, None),
@@ -22206,6 +22208,11 @@ portal = data[{portal}]
 taken = data[{challenges}]
 traded = [25, 44, "A"]
 once = $game_self_switches[traded]
+selves = $game_self_switches.instance_variable_get(:@data)
+oran = [{oran_map}, {oran_id}, "A"]
+given = [{given_map}, {given_id}, "A"]
+oran_had = selves[oran]
+given_had = selves[given]
 on = lambda do |page|
   held = page.condition
   (held.switch1_valid && held.switch1_id == {switch}) || (held.switch2_valid && held.switch2_id == {switch})
@@ -22233,6 +22240,7 @@ load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
   end
 end
 held[{portal_map}] ||= load_data(sprintf("Data/Map%03d.rxdata", {portal_map})).events
+held[{oran_map}] ||= load_data(sprintf("Data/Map%03d.rxdata", {oran_map})).events
 common = $data_common_events.compact.select { |event| (event.trigger > 0 && event.switch_id == {switch}) || uses.call(event.list) > 0 }.map { |event| event.id }
 read = lambda do |map, id|
   event = held[map][id]
@@ -22256,13 +22264,27 @@ begin
   $game_self_switches[traded] = true
   pages = found.map { |map, id| [map, id, read.call(map, id)] }
   door = read.call({portal_map}, {portal_id})
+  selves[oran] = false
+  berry = held[{oran_map}][{oran_id}].pages.map do |page|
+    page.list.any? { |command| command.code == 355 && command.parameters[0].to_s.include?("ORANBERRY") }
+  end
+  villager = [[nil, true], [mark, true], [mark, false]].map do |version, gift|
+    world.z_package_version = version
+    selves[given] = gift
+    stand = Game_Event.allocate
+    stand.instance_variable_set(:@map_id, {oran_map})
+    stand.instance_variable_set(:@event, held[{oran_map}][{oran_id}])
+    stand.instance_variable_set(:@id, {oran_id})
+    stand.refresh
+    held[{oran_map}][{oran_id}].pages.index(stand.instance_variable_get(:@page))
+  end
   flown = {fly}.map do |target|
     data[{switch}] = true
     after = ZPackage.fly_target([target, 1, 1])
     data[{switch}] = false
     [after, ZPackage.fly_target([target, 1, 1])]
   end
-  [ZPackage::SHUT_EVENTS[{switch}], found, emptied, used, common, pages, door, flown]
+  [ZPackage::SHUT_EVENTS[{switch}], found, emptied, used, common, pages, door, flown, berry, villager]
 ensure
   world.z_package_version = mark
   data[{switch}] = beaten
@@ -22270,6 +22292,8 @@ ensure
   data[{portal}] = portal
   data[{challenges}] = taken
   $game_self_switches[traded] = once
+  selves[oran] = oran_had
+  selves[given] = given_had
 end
 """
 
@@ -22285,8 +22309,14 @@ def check_postgame(session: Session, result: CheckResult) -> None:
         .replace("{portal_map}", str(POSTGAME_PORTAL[0]))
         .replace("{portal_id}", str(POSTGAME_PORTAL[1]))
         .replace("{fly}", json.dumps([target for target, _ in POSTGAME_FLY.values()]))
+        .replace("{oran_map}", str(POSTGAME_ORAN[0]))
+        .replace("{oran_id}", str(POSTGAME_ORAN[1]))
+        .replace("{given_map}", str(POSTGAME_ORAN_GIVEN[0]))
+        .replace("{given_id}", str(POSTGAME_ORAN_GIVEN[1]))
     )
-    listed, found, emptied, used, common, pages, door, flown = eval_json(session, source)
+    listed, found, emptied, used, common, pages, door, flown, berry, villager = eval_json(
+        session, source
+    )
     arma = [place for place in sorted_places(emptied) if place[0] in POSTGAME_ARMA_MAPS]
     kept = [POSTGAME_CREDITS, *arma]
     wanted = [place for place in sorted_places(found) if place not in kept]
@@ -22335,6 +22365,12 @@ def check_postgame(session: Session, result: CheckResult) -> None:
             after == (taken or [target, 1, 1]) and before == [target, 1, 1],
             f"flying to {name} (map {target}) lands on {after} past the credits, {before} before",
         )
+    result.expect(
+        berry == [True, False, False] and villager == [0, 1, 0],
+        f"the Oran Berry villager {POSTGAME_ORAN} gives on page 0 alone ({berry}); with"
+        f" {POSTGAME_ORAN_GIVEN}'s self switch A on it stands on page {villager[0]} without the"
+        f" package and on page {villager[1]} with it, with it off on page {villager[2]}",
+    )
 
 
 MACHINES_SOURCE = """

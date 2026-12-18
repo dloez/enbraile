@@ -26,20 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: let map 504's Oran Berry villager count map 3's gift
-
-The owner settled on 2026-12-18 that the credits' copy of Pueblo Lienzo gives no second Oran Berry ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Map 3 event 14 and map 504 event 14 are the same villager at (46, 26): page 0 gives the berry (`Kernel.pbItemBall(PBItems::ORANBERRY)`) and sets self switch A, page 1 (self switch A) only talks, page 2 (S759) is empty. Each map keeps its own self switch, so the copy gives again after the credits. Noted by the gardener, 2026-12-18: Package Design → The Postgame, item 7, already says the copy "has given once map 3's has", written with the decision in a commit that changed docs alone, while the package's postgame lists in `z_package.rb` (`SHUT_EVENTS`, `SHUT_AFTER_CREDITS`) hold no map 504 event and no self switch, so item 7 describes the game wrongly until this lands.
-
-**Do:**
-- [ ] On a save the package set up, answer 504/14's self switch A as on when 3/14's is, so the copy shows page 1.
-- [ ] Say it in Package Design → The Postgame, item 7, and extend `z check postgame` with both cases.
-
-**Acceptance:**
-- Claude-run: with 3/14's self switch A on, talking to 504/14 gives nothing; with it off, the berry once.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_package.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
 
 Found on 2026-12-18 while closing the nests' version of this, read not played. `ZDraw.wild_table` draws a map's table on its first wild encounter, at the badge count of that moment, and keeps it only in `$PokemonGlobal.z_draw_wild`; `z_draw_trainers` keeps a trainer's window the same way. A game closed in the first wild battle on a map, or before the autosave after it, and loaded again after a badge, draws the table again at the new count, so the encounter can change. The nests now keep their draw beside the save as the fight starts (`ZNests.keep`, `Game.z_nests_<seed>.json`, [Package Design → The Alpha Nests](../pkmn/games/z/explanation/package-design.md#the-alpha-nests)); the same may fit here.

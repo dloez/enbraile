@@ -99,6 +99,8 @@ module ZPackage
   }
   PORTAL_SWITCH = 799
   SHUT_AFTER_CREDITS = { PORTAL_SWITCH => [[480, 1]] }
+  ORAN_COPY = [504, 14, "A"]
+  ORAN_GIVEN = [3, 14, "A"]
   YANTRA_MAP = 381
   YANTRA_TAKEN = [461, 45, 30]
   DOORS_MAP = 146
@@ -519,6 +521,11 @@ module ZPackage
     after && after.include?(place) && beaten? ? true : false
   end
 
+  def self.self_switch(key, own)
+    return own if own || key != ORAN_COPY || !applied?
+    $game_self_switches[ORAN_GIVEN] ? true : false
+  end
+
   def self.beaten?
     $game_switches && $game_switches[BEATEN_SWITCH] ? true : false
   end
@@ -663,6 +670,12 @@ module ZPackage
       def switchIsOn?(id)
         return false if ZPackage.shut?(self, id)
         z_package_switch_on(id)
+      end
+    end
+    Game_SelfSwitches.class_eval do
+      alias_method :z_package_self_switch, :[]
+      def [](key)
+        ZPackage.self_switch(key, z_package_self_switch(key))
       end
     end
     PokemonRegionMap.class_eval do
