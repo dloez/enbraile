@@ -31,6 +31,8 @@ module ZDraw
   @gift_owner = nil
   @nest = nil
   @nest_pokemon = nil
+  @adding = false
+  @added = nil
 
   def self.draws
     @draws
@@ -265,6 +267,26 @@ module ZDraw
     pokemon.formNoCall = form unless pokemon.form == form
   end
 
+  def self.adding
+    held = [@adding, @added]
+    @adding = true
+    @added = nil
+    yield
+  ensure
+    @adding, @added = held
+  end
+
+  def self.added(pokemon)
+    @added = pokemon if @adding
+  end
+
+  def self.kept_form(pokemon, value)
+    return value unless @added.equal?(pokemon) && ZPackage.applied?
+    return value unless isConst?(pokemon.species, PBSpecies, :MINIOR)
+    form = pokemon.form
+    form >= 1 && form <= ZAbilities::CORE_FORMS ? form : 1 + pokemon.personalID % ZAbilities::CORE_FORMS
+  end
+
   def self.encounter_species
     found = []
     tables = $PokemonEncounters && $PokemonEncounters.instance_variable_get(:@enctypes)
@@ -425,6 +447,11 @@ module ZDraw
         ZDraw.set_form(self, pick[1]) if self.species == pick[0]
       end
 
+      alias_method :z_draw_set_form, :form=
+      def form=(value)
+        z_draw_set_form(ZDraw.kept_form(self, value))
+      end
+
       alias_method :z_draw_random_form, :random_form
       def random_form
         ZDraw.creating_pick || ZPackage.applied? ? 0 : z_draw_random_form
@@ -469,6 +496,17 @@ module ZDraw
         end
       end
 
+      alias_method :z_draw_add_pokemon, :pbAddPokemon
+      def pbAddPokemon(pokemon, level = nil, seeform = true)
+        ZDraw.adding { z_draw_add_pokemon(pokemon, level, seeform) }
+      end
+
+      alias_method :z_draw_nickname_and_store, :pbNicknameAndStore
+      def pbNicknameAndStore(pokemon)
+        ZDraw.added(pokemon)
+        z_draw_nickname_and_store(pokemon)
+      end
+
       alias_method :z_draw_generate_wild, :pbGenerateWildPokemon
       def pbGenerateWildPokemon(species, level, isroamer = false)
         ZDraw.generate_wild(species) { z_draw_generate_wild(species, level, isroamer) }
@@ -477,7 +515,8 @@ module ZDraw
       private :random_species, :z_draw_random_species, :max_bst_cap, :z_draw_max_bst_cap,
               :min_bst_cap, :z_draw_min_bst_cap, :generate_random_starters,
               :z_draw_generate_random_starters, :pbLoadTrainer, :z_draw_load_trainer,
-              :pbGenerateWildPokemon, :z_draw_generate_wild
+              :pbGenerateWildPokemon, :z_draw_generate_wild, :pbAddPokemon, :z_draw_add_pokemon,
+              :pbNicknameAndStore, :z_draw_nickname_and_store
     end
   end
 end

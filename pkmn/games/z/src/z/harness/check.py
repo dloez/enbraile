@@ -20862,6 +20862,25 @@ begin
   ensure
     Object.send(:alias_method, :pbBoxesFull?, :z_check_full)
   end
+  minior = getConst(PBSpecies, :MINIOR)
+  forced = nil
+  picker = class << ZFossils; self; end
+  picker.send(:alias_method, :z_check_pick, :pick)
+  picker.send(:define_method, :pick) { forced }
+  begin
+    r["cores"] = ([0] + ZDraw.draws.select { |row| row[0] == minior }.map { |row| row[1] }).map do |form|
+      forced = [minior, form]
+      $Trainer.party = []
+      ZFossils.revive(:KABUTO, 50)
+      revived = $Trainer.party.last
+      $Trainer.party = []
+      ZDraw.forcing(forced) { send(:pbAddPokemon, minior, 30) }
+      gift = $Trainer.party.last
+      [form, revived.form, 1 + revived.personalID % 7, gift.form, 1 + gift.personalID % 7]
+    end
+  ensure
+    picker.send(:alias_method, :pick, :z_check_pick)
+  end
 ensure
   world.z_package_version = mark
   world.z_fossils, $Trainer.party = keep[0], keep[1]
@@ -20913,6 +20932,15 @@ def check_fossils(session: Session, result: CheckResult) -> None:
     )
     result.expect(
         read["full"] == [False, 4], f"with the PC full, nothing given nor counted: {read['full']}"
+    )
+    cores = read["cores"]
+    result.expect(
+        [row[0] for row in cores] == list(range(8))
+        and all(row[1] == row[3] == row[0] for row in cores[1:])
+        and cores[0][1] == cores[0][2]
+        and cores[0][3] == cores[0][4],
+        "a Minior drawn in each Core keeps it, revived and given through pbAddPokemon, "
+        f"one with none takes its personal ID's: {cores}",
     )
 
 
