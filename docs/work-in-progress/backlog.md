@@ -28,7 +28,7 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
 
-The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)) and the turns back to the plain form (common events 54 and 56, which reach `ZClosed.first?` only once the entry on them lands, since `ZClosed::FORM_SALES` holds 53 and 55 alone), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
+The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)) and the turns back to the plain form (common events 54 and 56, which reach `ZClosed.first?` through `ZClosed::FORM_RETURNS` since 2026-12-18), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
 
 **Do:**
 - [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
@@ -38,7 +38,6 @@ The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/serie
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `pkmn/site/src/rules/text.ts`
-**After:** pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
 
 ### pkmn/games/z: keep a form change from fainting a Pokémon through its lower max HP
 
