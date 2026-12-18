@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
   buildGen,
@@ -34,7 +34,7 @@ import { refreshGameDex } from "./game-dex.js";
 import { refreshGameLevels } from "./game-levels.js";
 import { refreshItemIcons } from "./item-icons.js";
 import { drawingArt, refreshItemMaps } from "./map-items.js";
-import { game } from "./schema.js";
+import { game, series } from "./schema.js";
 import { says } from "./i18n.js";
 import { type ZipEntry, ZipError } from "./export/zip.js";
 import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
@@ -58,6 +58,8 @@ const t = says({
     wrongFiles: (files: string) => `The zip's files do not match the sizes and hashes its z_release.json gives: ${files}`,
     unknownBuild: (build: string) => `The zip's z_release.json names build ${build}, which the site does not know`,
     noMaps: "No maps could be read from the game's zip",
+    belowMinimum: (numbers: number[], minimum: number, release: number | null) =>
+      `${numbers.length === 1 ? `Series ${numbers[0]} takes` : `Series ${numbers.join(", ")} take`} no game below package v${minimum}, and this zip ${release === null ? "carries no package release" : `carries v${release}`}: no update would reach the minimum, so every older game would be refused for good. Upload a release of v${minimum} or above, or lower the minimum on the series' page first.`,
   },
   es: {
     gameName: "Un juego necesita un nombre",
@@ -77,6 +79,8 @@ const t = says({
     wrongFiles: (files: string) => `Los archivos del zip no coinciden con los tamaños y hashes de su z_release.json: ${files}`,
     unknownBuild: (build: string) => `El z_release.json del zip nombra la versión ${build}, que el sitio no conoce`,
     noMaps: "No se pudo leer ningún mapa del zip del juego",
+    belowMinimum: (numbers: number[], minimum: number, release: number | null) =>
+      `${numbers.length === 1 ? `La serie ${numbers[0]} no acepta` : `Las series ${numbers.join(", ")} no aceptan`} ninguna partida por debajo del paquete v${minimum}, y este zip ${release === null ? "no lleva release del paquete" : `lleva la v${release}`}: ninguna actualización llegaría al mínimo, así que toda partida más antigua quedaría rechazada para siempre. Sube una release de la v${minimum} o superior, o baja antes el mínimo en la página de la serie.`,
   },
 });
 
@@ -155,6 +159,17 @@ async function releaseOf(key: string, size: number): Promise<ReleaseManifest | n
   if (wrong.length) return (c) => t(c).wrongFiles(wrong.slice(0, 5).join(", "));
   if (!knownBuild(manifest.data.build)) return (c) => t(c).unknownBuild(manifest.data.build);
   return manifest.data;
+}
+
+async function minimumsAbove(gameId: string, release: number | null): Promise<{ numbers: number[]; minimum: number } | null> {
+  const rows = await db
+    .select({ number: series.number, minimum: series.minPackageVersion })
+    .from(series)
+    .where(and(eq(series.gameId, gameId), eq(series.ingestion, "automatic"), ne(series.state, "finished"), isNotNull(series.minPackageVersion)))
+    .orderBy(asc(series.number));
+  const above = rows.flatMap((row) => (row.minimum !== null && (release === null || row.minimum > release) ? [{ number: row.number, minimum: row.minimum }] : []));
+  if (!above.length) return null;
+  return { numbers: above.map((row) => row.number), minimum: Math.max(...above.map((row) => row.minimum)) };
 }
 
 async function findGame(id: string): Promise<GameRow | undefined> {
@@ -258,6 +273,12 @@ games.post("/:id/file", async (c) => {
   if (typeof manifest === "function") {
     await deleteObject(done.key).catch(() => undefined);
     return c.json({ error: manifest(c) }, 400);
+  }
+  const release = manifest?.packageVersion ?? null;
+  const shut = await minimumsAbove(row.id, release);
+  if (shut) {
+    await deleteObject(done.key).catch(() => undefined);
+    return c.json({ error: t(c).belowMinimum(shut.numbers, shut.minimum, release) }, 409);
   }
   const baseBuild = manifest?.build ?? null;
   const [updated] = await db

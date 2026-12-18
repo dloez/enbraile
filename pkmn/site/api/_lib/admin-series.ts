@@ -137,6 +137,7 @@ adminSeries.put("/:id", async (c) => {
           number: input.number,
           name: input.name,
           gameId: input.gameId,
+          minPackageVersion: input.gameId === row.gameId ? row.minPackageVersion : null,
           scene: input.scene,
           showdown: input.showdown,
           battleLevel: input.battleLevel,
