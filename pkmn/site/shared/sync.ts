@@ -216,7 +216,7 @@ export const adminGame = z.object({
       outcome: z.enum(GAME_ACTION_OUTCOMES).nullable(),
       closedAt: z.string().nullable(),
       reason: z.string().nullable(),
-      notInState: z.boolean(),
+      notInPc: z.boolean(),
     }),
   ),
 });

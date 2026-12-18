@@ -13,7 +13,6 @@ module ZNuzlocke
   PRISON_SENT = "{1} fue enviado al Rancho, a la caja \"{2}\"."
   PC_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
-  WIPED_OUT_ENDED = "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso."
   FALLEN = "{1} ha caído: solo puedes moverlo o quitarle su objeto."
   ITEM_MOVE = "¿A qué Pokémon quieres darle {1}?"
   HELD_BATTLES = [
@@ -427,7 +426,7 @@ module ZNuzlocke
   end
 
   def self.wiped_out_text
-    _INTL(ZSync.run_over? ? WIPED_OUT_ENDED : WIPED_OUT)
+    _INTL(WIPED_OUT)
   end
 
   def self.fights_unasked?(list)

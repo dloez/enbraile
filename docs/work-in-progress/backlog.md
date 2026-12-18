@@ -38,26 +38,6 @@ Found on 2026-12-18 while refusing everything but moving and taking its item on 
 
 ## Tasks
 
-### pkmn/games/z: keep syncing state after the credits
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the state keeps syncing after the credits so the series map's done marks follow, with no points scored, a total wipe after the credits is sent, and the eggs the game gives by itself are still given. Today, after the credits or a submit that ended the run (`ZSync.run_over?`), the game raises no event but `ZSync::AFTER_CREDITS` (revive, gifts, team changes, unapplied) and its autosaves write no state.
-
-**Do:**
-- [ ] In `z_sync.rb`, past the credits, build and write the state at each autosave (`saving`, `saved`/`saved_after_run`) and upload it with no events (`send_due?`, `update`'s wiped-out upload), and let `wipe` through `event`. Done marks come from the state's switches and self switches, so the state alone must trigger an upload. `credits_pending?` then has no use.
-- [ ] Decide and record whether a submit that ended the run before the credits keeps today's silence. The decision names the credits only; Package Design → A Run Ended by Its Submit says that run does what the credits do, and the rulebook's tournament rule says that once the site has the PC "it behaves as after the credits" (`rules.md:261`). If that leaves one workable option, record it as forced by evidence; if not, mark the entry for the author.
-- [ ] The wipe's message past the credits, `WIPED_OUT_ENDED` ("Avisa a un admin…", `z_nuzlocke.rb:16`, chosen at `:385`), is there because no `wipe` event is sent; once one is, give it `WIPED_OUT`'s wording where it is sent, and rewrite Package Design → The Nuzlocke item 6's "when no `wipe` event is sent".
-- [ ] Rewrite the Pokémon Z row of `docs/pkmn/index.md` ("after the credits … sends nothing by itself").
-- [ ] Confirm that the site scores nothing after the credits. `runPointsOf` stops at the `credits` event, but check every reader of `player_state`: `gameView` in `pkmn/site/api/_lib/team-changes.ts` caps a team's items by the live bag. A state that moves on after the submit must not change what the tournament reads.
-- [ ] Rewrite the rules' after-the-credits lines. Rule 47 keeps "no new eggs" for what the player gets, with the automatic eggs allowed (rules.md and rules.es.md). Also rules.md's other after-the-credits lines, Competition Format's, Package Design's The Sync, A Run Ended by Its Submit and its decisions, site.md's, the `credits` block of `pkmn/site/src/rules/text.ts` (en and es) and `pkmn/site/api/_lib/base-exam.ts`'s credits questions.
-- [ ] Mark Competition Format's decision of 2026-12-17 "Pokémon Z's postgame stays closed; nothing else is blocked past the credits." as replaced by the owner's decision of 2026-12-18 on what stays open after the credits (`competition-format.md:120`, still standing after the shut of everything S800 opens landed; Package Design's own decision was already rewritten then).
-- [ ] Update the checks that assert the old silence: `submit` ("nothing sent after the credits", "the site's PC and Epílogo as submitted"), and any in `finale` and `gifts`.
-
-**Acceptance:**
-- Claude-run: from a post-credits save, a pre-credits mission can still be done; a local site's map marks it done and the run's points do not change; a wipe after the credits reaches the site.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `pkmn/site/api/_lib/sync.ts`, `docs/pkmn/index.md`, `pkmn/site/src/rules/text.ts`, `pkmn/site/api/_lib/base-exam.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
-
 ### pkmn/games/z: make every escape move fail in fights the player cannot run from
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): in nests, nest-shaped fights and story bosses, every move or ability that would end the fight by fleeing or driving a Pokémon away fails, the foe's included (Roar, Whirlwind, Dragon Tail, Circle Throw, Teleport and the like), as Wimp Out's decision of 2026-12-12.

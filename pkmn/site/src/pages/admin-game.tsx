@@ -356,7 +356,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
                 {t.outcome[action.outcome ?? "waiting"]}
                 {action.reason ? ` · ${action.reason}` : ""}
               </span>
-              {loaded.tournamentPc && action.notInState && <span className="text-[0.8125rem] font-bold text-warning">{t.notInTournament}</span>}
+              {loaded.tournamentPc && action.notInPc && <span className="text-[0.8125rem] font-bold text-warning">{t.notInTournament}</span>}
               <span className="text-xs font-bold text-muted-foreground">
                 {t.queued} {t.actionNote(action.by, setAt(action.at))}
                 {action.closedAt ? ` · ${t.closed(setAt(action.closedAt))}` : ""}

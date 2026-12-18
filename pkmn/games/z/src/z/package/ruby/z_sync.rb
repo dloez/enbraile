@@ -6,7 +6,7 @@ module ZSync
   GYM_KIND = "gym"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
   CREDITS = "credits"
-  AFTER_CREDITS = %w(revive giftItem giftPokemon teamChange unapplied)
+  AFTER_CREDITS = %w(revive giftItem giftPokemon teamChange unapplied wipe)
   LISTEN_SECONDS = 300
   CHECKPOINT_TRAINER = "CINTIA"
   PARTY_VARIABLE = 172
@@ -323,10 +323,6 @@ try {
 
   def self.held_by_site?
     !@submitted.nil? && @submitted.equal?($PokemonGlobal)
-  end
-
-  def self.credits_pending?
-    @pending_game.equal?($PokemonGlobal) && @pending.any? { |entry| entry["kind"] == CREDITS }
   end
 
   def self.captured(pokemon)
@@ -994,7 +990,6 @@ try {
     @state_text = nil
     @holding = nil
     return unless on? && @player && !@finished
-    return if run_over? && !credits_pending? && !@sealing
     @state_text = ZPackageJSON.encode(state)
     @state_game = $PokemonGlobal
     gym = ZRewards.next_gym
@@ -1009,7 +1004,6 @@ try {
   def self.saved
     return unless on? && @player
     return drop_pending if @finished
-    return saved_after_run if run_over? && !credits_pending?
     state_text = @state_game.equal?($PokemonGlobal) ? @state_text : nil
     @state_text = nil
     raise ArgumentError, "no state built before the save" unless state_text
@@ -1033,18 +1027,6 @@ try {
   def self.save_failed
     $PokemonGlobal.z_gym_held = @holding[0] if @holding
     @holding = nil
-  end
-
-  def self.saved_after_run
-    @sealed = @state_text if @sealing && @state_game.equal?($PokemonGlobal)
-    @state_text = nil
-    drop_pending unless @pending_game.equal?($PokemonGlobal)
-    return if @pending.empty?
-    @pending.each { |entry| outbox.push(entry) }
-    @pending = []
-    write_outbox
-    write_taken
-    ZPackage.log("sync outbox #{outbox.size} events after the run, no state written")
   end
 
   def self.seal
@@ -1330,7 +1312,6 @@ try {
   end
 
   def self.send_due?
-    return !outbox.empty? if run_over?
     @due || !outbox.empty?
   end
 
@@ -1486,7 +1467,7 @@ try {
       start
     elsif Graphics.frame_count >= [@retry_frame, @milestone_retry_frame].max && (id = milestone_due)
       start_milestone(id)
-    elsif ZNuzlocke.wiped_out? && !run_over? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
+    elsif ZNuzlocke.wiped_out? && Graphics.frame_count >= [@wiped_out_frame, @retry_frame].max && File.exist?(state_file)
       @wiped_out_frame = Graphics.frame_count + WIPED_OUT_SECONDS * Graphics.frame_rate
       ZPackage.log("sync upload while every Pokémon has fallen, again in #{WIPED_OUT_SECONDS} s")
       start

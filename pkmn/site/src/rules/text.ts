@@ -284,7 +284,7 @@ export const t = messages({
     },
     credits: {
       noCaptures: "From then on you can't catch any more Pokémon, not even a shiny.",
-      quiet: "In both cases you can go on playing your game, but you no longer win or lose points. If you submitted it before the credits, you can't go back to those fights either.",
+      quiet: "In both cases you can go on playing your game, and the series' Items page still marks what you do, but you no longer win or lose points. If you submitted it before the credits, you can't go back to those fights either.",
       submit: "You don't have to beat El Arma Definitiva to play the tournament. From your first entry, the game's menu has the option «¡Al torneo!», which submits your PC for the tournament. You can use it in two ways:",
       early: "Before, if you think you can't beat it or don't want to keep trying. You give up the fights you have left, but keep the points you already have. The game warns you and asks twice, because there is no way back.",
       revive: "When you submit your PC, the Pokémon that died in the 8 final fights come back to life. Those that died outside them, between tries too, stay dead. All those deaths still cost points.",
@@ -660,7 +660,7 @@ export const t = messages({
     },
     credits: {
       noCaptures: "Desde entonces tampoco puedes capturar más Pokémon, ni siquiera un shiny.",
-      quiet: "En los dos casos puedes seguir jugando tu partida, pero ya no puedes sumar ni perder puntos. Si lo enviaste antes de los créditos, tampoco puedes volver a esos combates.",
+      quiet: "En los dos casos puedes seguir jugando tu partida, y la página de Objetos de la serie sigue marcando lo que hagas, pero ya no puedes sumar ni perder puntos. Si lo enviaste antes de los créditos, tampoco puedes volver a esos combates.",
       submit: "No hace falta ganar El Arma Definitiva para jugar el torneo. Desde que entras por primera vez, el menú del juego tiene la opción «¡Al torneo!», que envía tu PC para el torneo. Puedes usarla de dos formas:",
       early: "Antes, si crees que no puedes ganarla o no quieres seguir intentándolo. Renuncias a los combates que te falten, pero conservas los puntos que ya tengas. El juego te avisa y te lo pregunta dos veces, porque no hay vuelta atrás.",
       revive: "Al enviar tu PC, reviven los Pokémon que murieron en los 8 combates finales. Los que murieron fuera de ellos, también entre intentos, siguen muertos. Todas esas muertes restan puntos igualmente.",

@@ -140,6 +140,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
         },
       }
     : null;
+  const submitted = await submittedPcs(seriesRow.id);
   const actionRows = await db
     .select(getTableColumns(gameAction))
     .from(gameAction)
@@ -169,9 +170,8 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     outcome: action.outcome,
     closedAt: action.closedAt?.toISOString() ?? null,
     reason: action.reason,
-    notInState: notInState(action, row?.stateAt),
+    notInPc: notInState(action, submitted?.get(playerRow.id) ?? row?.stateAt),
   }));
-  const submitted = await submittedPcs(seriesRow.id);
   const tournamentPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
   return { series: seriesRow, player: playerRow, current, minimum, game: synced, flags, tournamentPc, reset: lastReset(db, seriesRow.id, playerRow.id)?.toISOString() ?? null, fainted, actions };
 }

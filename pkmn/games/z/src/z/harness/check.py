@@ -16433,10 +16433,6 @@ ensure
   holder.send(:alias_method, :page_trigger, :z_check_page_trigger)
 end
 """
-NUZLOCKE_WIPED_OUT_TEXTS = (
-    NUZLOCKE_WIPED_OUT,
-    "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso.",
-)
 NUZLOCKE_SOLDIERS_MAP = 314
 NUZLOCKE_SOLDIERS = (16, 17, 18, 19, 20, 21, 24, 25, 26, 27)
 NUZLOCKE_PLAYER_TOUCH = 1
@@ -16459,7 +16455,7 @@ NUZLOCKE_SET_FIRST_SCENES = {
 
 def nuzlocke_held_form(trigger: int, on: list[Any]) -> bool:
     size, codes, text, route = on
-    if text not in NUZLOCKE_WIPED_OUT_TEXTS:
+    if text != NUZLOCKE_WIPED_OUT:
         return False
     if trigger == NUZLOCKE_PLAYER_TOUCH:
         return size == 4 and codes == [101, 209, 210, 0] and route == NUZLOCKE_STEP_BACK
@@ -16672,7 +16668,7 @@ def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
             answers == [False, False]
             and over == (2 if scene else 0)
             and len(said) == (2 if scene else 0)
-            and all(text in NUZLOCKE_WIPED_OUT_TEXTS for text in said),
+            and all(text == NUZLOCKE_WIPED_OUT for text in said),
             f"held fights from a page of trigger {trigger} answer {answers}, "
             f"send the player to the respawn point {over} times, saying {said}",
         )
@@ -26960,8 +26956,11 @@ def check_gift_credits(session: Session, result: CheckResult, actions: list[str]
         )
     after = site_state()
     result.expect(
-        before is not None and after is not None and before["state"] == after["state"],
-        "the state the site holds is the one from before the credits",
+        before is not None
+        and after is not None
+        and after["state_at"] > before["state_at"]
+        and before["state"] != after["state"],
+        "the state the site holds moves on past the credits, with the gifts in it",
     )
     eval_json(session, "$PokemonGlobal.z_credits = $z_check_gifts['credits']")
 
@@ -28624,6 +28623,15 @@ ZAutosave.event(ZAutosave::HATCH)
 $z_check_submit["team"][0].hp = 0
 ZAutosave.due.dup
 """
+SUBMIT_MISSION = [1, 999, "D"]
+SUBMIT_MISSION_SOURCE = f"""
+$game_self_switches[{SUBMIT_MISSION!r}] = true
+before = ZSync.pending.size
+ZSync.wiped
+ZAutosave.event(ZAutosave::WIPE)
+ZSync.pending[before..-1].map {{ |entry| [entry["id"], entry["kind"]] }}
+"""
+SUBMIT_MISSION_KEY = ":".join(str(part) for part in SUBMIT_MISSION)
 SUBMIT_CLEANUP_SOURCE = """
 state = $z_check_submit
 if state
@@ -28638,6 +28646,7 @@ end
     meta.send(:remove_method, kept)
   end
 end
+$game_self_switches[[1, 999, "D"]] = false
 $z_check_submit = nil
 ZActions.forget
 ZAutosave.due.clear
@@ -28745,25 +28754,58 @@ def check_submit(session: Session, result: CheckResult) -> None:
         )
         wait_for_submit(session, lambda s: not s["busy"])
         state = site_state()
+        stored = len(site_rows("select id from series_event"))
         quiet = submit_status(session)
         due = eval_json(session, SUBMIT_LATE_SOURCE)
-        wait_for_submit(session, lambda s: s["saves"] > quiet["saves"])
-        time.sleep(SUBMIT_QUIET_SECONDS)
-        late = submit_status(session)
+        late = wait_for_submit(
+            session,
+            lambda s: (
+                s["saves"] > quiet["saves"] and s["uploads"] > quiet["uploads"] and not s["busy"]
+            ),
+        )
         now = site_state()
+        held = json.loads(now["state"]) if now else {}
         result.expect(
             "death" in due
             and late["saves"] > quiet["saves"]
-            and late["uploads"] == quiet["uploads"]
+            and late["uploads"] > quiet["uploads"]
             and not late["pending"]
             and not late["outbox"]
             and late["team"][0][2:4] == [True, None]
             and state is not None
             and now is not None
-            and now["synced_at"] == state["synced_at"]
-            and now["last_event"] == state["last_event"],
-            f"an egg hatched and a death after the credits: autosave {due} saved, nothing held"
-            f" {late['pending']} nor sent ({quiet['uploads']} → {late['uploads']} uploads)",
+            and now["synced_at"] > state["synced_at"]
+            and now["last_event"] == state["last_event"]
+            and len(site_rows("select id from series_event")) == stored
+            and "Nacido" in nicknames_of(held.get("pokemon", []))
+            and "Firme" in nicknames_of(held.get("fainted", [])),
+            f"an egg hatched and a death after the credits: autosave {due} saved, its state sent"
+            f" ({quiet['uploads']} → {late['uploads']} uploads) with no event held"
+            f" {late['pending']} nor stored, so no point moves",
+        )
+        quiet = late
+        state = now
+        raised = eval_json(session, SUBMIT_MISSION_SOURCE)
+        events += raised
+        late = wait_for_submit(
+            session,
+            lambda s: s["uploads"] > quiet["uploads"] and not s["busy"] and not s["outbox"],
+        )
+        now = site_state()
+        held = json.loads(now["state"]) if now else {}
+        stored_wipe = site_events([event[0] for event in raised])
+        result.expect(
+            [event[1] for event in raised] == ["wipe"]
+            and raised[0][0] in stored_wipe
+            and state is not None
+            and now is not None
+            and now["synced_at"] > state["synced_at"]
+            and SUBMIT_MISSION_KEY in held.get("selfSwitches", [])
+            and len(site_rows("select id from series_event")) == stored + 1,
+            f"a mission's self switch {SUBMIT_MISSION_KEY} and a total wipe after the credits:"
+            f" the wipe raised {raised} and stored {sorted(stored_wipe)}, the switch in the site's"
+            f" state {held.get('selfSwitches', [])[-3:]} for its map's done mark, events"
+            f" {stored} → {len(site_rows('select id from series_event'))}",
         )
         sync_player_file(session, SYNC_OFFLINE_SITE)
         offline = submit_pc(session)
@@ -28782,9 +28824,8 @@ def check_submit(session: Session, result: CheckResult) -> None:
         sync_player_file(session, SYNC_SITE)
         time.sleep(SUBMIT_QUIET_SECONDS)
         result.expect(
-            MILESTONE_EPILOGUE not in site_snapshots()
-            and submit_status(session)["uploads"] == after["uploads"],
-            "back online, nothing goes by itself",
+            MILESTONE_EPILOGUE not in site_snapshots() and len(tournament_posts()) == len(posts),
+            "back online, no PC goes by itself",
         )
         first = submit_pc(session)
         result.see(f"said: {first['said']}")
@@ -28846,20 +28887,22 @@ def check_submit(session: Session, result: CheckResult) -> None:
             lambda s: action in s["applied"] and not s["busy"] and not s["outbox"],
             REVIVE_WAIT_SECONDS,
         )
+        wait_for_submit(session, lambda s: not s["busy"] and not s["outbox"])
         held = site_action(action)
         now = site_state()
         unchanged = site_snapshots().get(MILESTONE_EPILOGUE)
+        living = nicknames_of(json.loads(now["state"])["pokemon"]) if now else []
         result.expect(
             held.get("outcome") == "applied"
             and state is not None
             and now is not None
-            and now["state"] == state["state"]
-            and now["state_at"] == state["state_at"]
+            and now["synced_at"] > state["synced_at"]
+            and "Entreacto" in living
             and unchanged is not None
             and again is not None
             and unchanged["file_key"] == again["file_key"],
             f"an admin's revive after the credits: {held.get('outcome')} by"
-            f" {held.get('event_id')}, the site's PC and Epílogo as submitted",
+            f" {held.get('event_id')}, the live PC moves on with it {living}, Epílogo as submitted",
         )
         tournament = f"check-tournament-{int(time.time())}"
         site_write(
@@ -28873,25 +28916,26 @@ def check_submit(session: Session, result: CheckResult) -> None:
         finally:
             site_write("delete from league_tournament where id = ?", tournament)
         shut = site_snapshots().get(MILESTONE_EPILOGUE)
-        now = site_state()
         result.expect(
             closed["result"] == "closed"
             and "ya ha empezado" in closed["said"][-1]
             and shut is not None
             and again is not None
-            and shut["file_key"] == again["file_key"]
-            and state is not None
-            and now is not None
-            and now["state_at"] == state["state_at"],
-            f"once the tournament starts: {closed['result']}, said {closed['said'][-1]!r}, Epílogo and"
-            " the live PC unchanged",
+            and shut["file_key"] == again["file_key"],
+            f"once the tournament starts: {closed['result']}, said {closed['said'][-1]!r}, Epílogo"
+            " unchanged",
         )
         minimum = site_package()["min_package_version"]
+        refusals = submit_status(session)["refusals"]
+        eval_json(session, OUTDATED_HUSH_SOURCE % "true")
         set_site_minimum(VERSION + 1)
         try:
             outdated = submit_pc(session)
+            wait_for_submit(session, lambda s: not s["busy"] and s["refusals"] > refusals)
         finally:
             set_site_minimum(minimum)
+            eval_json(session, "ZSync.retry_now\ntrue")
+            eval_json(session, OUTDATED_HUSH_SOURCE % "false")
         result.expect(
             outdated["result"] == "outdated" and f"v{VERSION + 1}" in outdated["said"][-1],
             f"below the minimum: {outdated['result']}, said {outdated['said'][-1]!r}",
@@ -29195,20 +29239,25 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             "switches[800] = false\n$game_switches[800] = true\nswitches[800] = held\n"
             "ZSync.pending[before..-1].map { |entry| [entry['id'], entry['kind']] }",
         )
-        wait_for_submit(session, lambda s: s["saves"] > quiet["saves"])
+        wait_for_submit(
+            session,
+            lambda s: (
+                s["saves"] > quiet["saves"] and s["uploads"] > quiet["uploads"] and not s["busy"]
+            ),
+        )
         time.sleep(SUBMIT_QUIET_SECONDS)
         after = submit_status(session)
         credits, won = eval_json(session, "[ZSync.past_credits?, ZRewards.league_won.keys.sort]")
         result.expect(
             not raised
             and not after["outbox"]
-            and after["uploads"] == quiet["uploads"]
+            and after["uploads"] > quiet["uploads"]
             and len(site_rows("select id from series_event")) == stored
             and not credits
             and won == fights,
             "a death, an entry, a fight won and the credits' switch afterwards: raised"
-            f" {raised}, sent {after['uploads'] - quiet['uploads']}, credits {credits}, fights"
-            f" won {fights} → {won}, so no egg of theirs",
+            f" {raised}, the state sent in {after['uploads'] - quiet['uploads']} uploads with no"
+            f" event stored, credits {credits}, fights won {fights} → {won}, so no egg of theirs",
         )
         eval_json(session, f"$PokemonGlobal.pokecenterMapId = {UNBEATEN_HEART}\ntrue")
         found = move_to(session, UNBEATEN_GUARD, UNBEATEN_GUARD[0])
