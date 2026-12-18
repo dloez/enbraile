@@ -29,6 +29,7 @@ module ZNuzlocke
   SCRIPT = 355
   MORE_SCRIPT = 655
   STOP = 0
+  AUTORUN = 3
 
   @revives = {}
   @told = nil
@@ -234,6 +235,21 @@ module ZNuzlocke
 
   def self.held_battle(name)
     ZPackage.log("battle held back, every Pokémon fallen: #{name}")
+    leave_scene if scene_fight?
+  end
+
+  def self.scene_fight?
+    return false unless $game_map && pbMapInterpreterRunning?
+    event = pbMapInterpreter.get_character(0)
+    event.is_a?(Game_Event) && event.trigger == AUTORUN
+  end
+
+  def self.leave_scene
+    ZPackage.log("autorun event #{$game_map.map_id}/#{pbMapInterpreter.get_character(0).id} held back: sent to the respawn point")
+    Kernel.pbMessage(wiped_out_text)
+    $game_system.bgm_unpause
+    $game_system.bgs_unpause
+    Kernel.pbStartOver
   end
 
   def self.wipe_out

@@ -16276,6 +16276,101 @@ def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
     )
 
 
+NUZLOCKE_HELD_SCENE_LINE = "held back: sent to the respawn point"
+NUZLOCKE_HELD_SCENE_PAGES = 18
+NUZLOCKE_HELD_SCENES_SOURCE = """
+scenes = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each_with_index do |page, index|
+      next unless [3, 4].include?(page.trigger)
+      list = page.list
+      codes = []
+      losses = []
+      list.each_with_index do |command, at|
+        params = command.parameters
+        text = [355, 655].include?(command.code) ? params[0] : (command.code == 111 && params[0] == 12 ? params[1] : nil)
+        next unless text.to_s =~ ZNuzlocke::HELD_CALL
+        codes.push(command.code)
+        next unless command.code == 111
+        ends = (at + 1...list.size).find { |i| list[i].indent == command.indent && [411, 412].include?(list[i].code) }
+        branch = []
+        if ends && list[ends].code == 411
+          (ends + 1...list.size).each do |i|
+            break if list[i].indent == command.indent && list[i].code == 412
+            branch.push(list[i].code)
+          end
+        end
+        losses.push(branch)
+      end
+      scenes.push([map, event, index, page.trigger, codes.uniq, losses.uniq]) unless codes.empty?
+    end
+  end
+end
+interpreter = pbMapInterpreter
+event = $game_map.events.values.find { |one| one.is_a?(Game_Event) }
+holder = class << ZNuzlocke; self; end
+kernel = class << Kernel; self; end
+meta = class << event; self; end
+list = interpreter.instance_variable_get(:@list)
+id = interpreter.instance_variable_get(:@event_id)
+said = []
+over = [0]
+holder.send(:alias_method, :z_check_battles_held?, :battles_held?)
+kernel.send(:alias_method, :z_check_start_over, :pbStartOver)
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+begin
+  holder.send(:define_method, :battles_held?) { true }
+  kernel.send(:define_method, :pbStartOver) { |*args| over[0] += 1 }
+  kernel.send(:define_method, :pbMessage) { |*args| said.push(args[0].to_s); 0 }
+  fought = [3, 0].map do |trigger|
+    meta.send(:define_method, :trigger) { trigger }
+    interpreter.instance_variable_set(:@list, [RPG::EventCommand.new(0, 0, [])])
+    interpreter.instance_variable_set(:@event_id, event.id)
+    said.clear
+    over[0] = 0
+    answers = [pbTrainerBattle(0, "Z", "Z"), pbBossFight(1, 5)]
+    [trigger, answers, over[0], said.dup]
+  end
+  [scenes, fought]
+ensure
+  meta.send(:remove_method, :trigger) rescue nil
+  interpreter.instance_variable_set(:@list, list)
+  interpreter.instance_variable_set(:@event_id, id)
+  holder.send(:alias_method, :battles_held?, :z_check_battles_held?)
+  kernel.send(:alias_method, :pbStartOver, :z_check_start_over)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+end
+"""
+
+
+def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
+    logged = len(log_lines(session, NUZLOCKE_HELD_SCENE_LINE))
+    scenes, fought = eval_json(session, NUZLOCKE_HELD_SCENES_SOURCE)
+    maps = sorted({m for m, _, _, _, _, _ in scenes})
+    scripted = [f"{m}/{e} p{i}" for m, e, i, _, codes, _ in scenes if codes != [111]]
+    going_on = [f"{m}/{e} p{i}" for m, e, i, _, _, losses in scenes if losses != [[115, 0]]]
+    result.expect(
+        len(scenes) == NUZLOCKE_HELD_SCENE_PAGES and not scripted and not going_on,
+        f"{len(scenes)} autorun or parallel pages on maps {maps} fight, every one inside a "
+        f"conditional branch whose loss only ends the page: from a script {scripted[:5]}, "
+        f"going on after a loss {going_on[:5]}",
+    )
+    for trigger, answers, over, said in fought:
+        scene = trigger == 3
+        result.expect(
+            answers == [False, False]
+            and over == (2 if scene else 0)
+            and len(said) == (2 if scene else 0)
+            and all(text in NUZLOCKE_WIPED_OUT_TEXTS for text in said),
+            f"held fights from a page of trigger {trigger} answer {answers}, "
+            f"send the player to the respawn point {over} times, saying {said}",
+        )
+    count = len(log_lines(session, NUZLOCKE_HELD_SCENE_LINE)) - logged
+    result.expect(count == 2, f"'{NUZLOCKE_HELD_SCENE_LINE}' log lines: {count} for 2 held fights")
+
+
 LAST_IN_PARTY_SOURCE = """
 make = lambda do |state|
   pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
@@ -16362,6 +16457,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     check_nuzlocke_lone_fighter(session, result)
     check_nuzlocke_held_events(session, result)
+    check_nuzlocke_held_scenes(session, result)
     check_nuzlocke_last_in_party(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(

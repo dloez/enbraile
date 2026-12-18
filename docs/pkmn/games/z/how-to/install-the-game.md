@@ -51,6 +51,6 @@ To put it on the site, upload it as the Pokémon Z game's zip with Replace zip a
 ## Verification
 
 - A second `uv run z install --harness` copies no base and prints `overlay: 0 written, 74 unchanged`.
-- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 6.
-- The game window's title is "Pokémon Z Randomlocke v6"; with `--plain` it is "Pokemon Z".
-- `uv run z release` prints `release written: …, 827460118 bytes, build es-v2.19, package v6: 19117 base entries, 63 package files and z_release.json under Pokemon Z v2.19/` (the size changes with the package), and `unzip -l` of the zip lists 19,181 entries, `Pokemon Z v2.19/z_release.json` last.
+- `z_stamp.json` in the working copy names build `es-v2.19`, the bridge hash and `package_version` 7.
+- The game window's title is "Pokémon Z Randomlocke v7"; with `--plain` it is "Pokemon Z".
+- `uv run z release` prints `release written: …, 827460118 bytes, build es-v2.19, package v7: 19117 base entries, 63 package files and z_release.json under Pokemon Z v2.19/` (the size changes with the package), and `unzip -l` of the zip lists 19,181 entries, `Pokemon Z v2.19/z_release.json` last.
