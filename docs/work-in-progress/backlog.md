@@ -78,21 +78,20 @@ The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/serie
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `pkmn/site/src/rules/text.ts`
 **After:** pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
 
-### pkmn/games/z: count a faint from a form's lower max HP as a death
+### pkmn/games/z: keep a form change from fainting a Pokémon through its lower max HP
 
-Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`, where `ZNuzlocke.fainted` counts a death: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. Count it in the package's `calcStats` hook when HP goes from above 0 to 0 on a Pokémon not already dead, and extend the `nuzlocke` check with a Lycanroc's form change.
+Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. The owner settled on 2026-12-18 that such a change leaves the Pokémon at 1 HP at least ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)).
 
 **Do:**
-- [ ] Count the faint as a death in `z_nuzlocke.rb`'s `calcStats` hook.
-- [ ] Extend `z check nuzlocke` with a form change that faints and one that does not.
+- [ ] In `z_nuzlocke.rb`'s `calcStats` hook, when a living Pokémon's HP would go from above 0 to 0, set it to 1, on a save the package set up.
+- [ ] Say it in the rulebook's Nuzlocke rules and Package Design → The Nuzlocke, and rewrite Story and Fights' "A drop in max HP" row.
+- [ ] Extend `z check nuzlocke` with a form change that would faint and one that does not.
 
 **Acceptance:**
-- Claude-run: the check passes; a Lycanroc at low HP changed from Nocturna to Diurna is dead and counted once.
+- Claude-run: the check passes; a Lycanroc at 5/145 changed from Nocturna to Diurna is at 1/135, alive and not counted.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`
-**Needs the author:**
-- Is a living Pokémon fainted by a form change's lower max HP a death (recommended, as "Fainted means dead" reads), or should the change leave it at 1 HP instead?
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`, `docs/pkmn/series/2/reference/rules.md`
 
 ### pkmn/games/z: keep a restarted game from reading a stale z_launch.json
 
