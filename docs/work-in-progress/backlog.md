@@ -38,21 +38,6 @@ Found on 2026-12-18 while refusing everything but moving and taking its item on 
 
 ## Tasks
 
-### pkmn/games/z: close the stale escape point's ways back into Kalos Este and El Arma's lift maze
-
-Found on 2026-12-18 by the bug hunt, read not played. Caves 28, 46, 200, 416 and 449 are left without `pbCaveExit`, so an escape point can outlive them; Dig (no badge check) or an Escape Rope (from Pickup, `098:1070`) could then take a player out of Batalla de Kalos Este (314), and re-entering through 338/29 while V216 < 2 redraws the soldiers under new names the site pays again (`trainerKey` is type/name/party), up to 0.35 a loop. The same stale point is the only way into the dead-end state of El Arma's lift maze (476, S791 on), which no loss reaches (played on package 16).
-
-**Do:**
-- [ ] Clear the escape point where Pokémon Z leaves it stale, or key drawn soldiers by map and event in `pkmn/site/shared/run-points.ts`.
-- [ ] Reset S789–S791 to off when 476 is entered from 475 (475/4); safe, since that door never sees S791 on.
-- [ ] Describe it in Package Design (or The pkmn Site → Games if the site's keys change), and rewrite the lift maze's "only a stale escape point could" in Story and Fights → Locks and Loose Ends (row "A lost battle", landed 2026-12-18).
-
-**Acceptance:**
-- Claude-run: Dig and an Escape Rope on 314 and 476 played with a stale point find nothing to exploit; a `z check` covers both.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/site/shared/run-points.ts`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`, `docs/pkmn/site/explanation/site.md` if the site's keys change
-
 ### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
 
 Found on 2026-12-18 while closing the nests' version of this, read not played. `ZDraw.wild_table` draws a map's table on its first wild encounter, at the badge count of that moment, and keeps it only in `$PokemonGlobal.z_draw_wild`; `z_draw_trainers` keeps a trainer's window the same way. A game closed in the first wild battle on a map, or before the autosave after it, and loaded again after a badge, draws the table again at the new count, so the encounter can change. The nests now keep their draw beside the save as the fight starts (`ZNests.keep`, `Game.z_nests_<seed>.json`, [Package Design → The Alpha Nests](../pkmn/games/z/explanation/package-design.md#the-alpha-nests)); the same may fit here.

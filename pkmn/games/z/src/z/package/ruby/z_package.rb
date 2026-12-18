@@ -105,6 +105,9 @@ module ZPackage
   DOORS_THRESHOLD = 3
   DOORS_BADGE = 5
   DOORS_SHUT = "Ya tienes la medalla de Belladona: los umbrales del bastión están cerrados."
+  LIFT_MAZE_MAP = 476
+  LIFT_MAZE_DOOR_MAP = 475
+  LIFT_MAZE_SWITCHES = [789, 790, 791]
   TEXT = 101
   MOVE_ROUTE = 209
   STOP = 0
@@ -544,6 +547,28 @@ module ZPackage
     doors_list
   end
 
+  def self.map_changing(from, to)
+    return unless applied? && from != to
+    clear_escape(from, to)
+    reset_lift_maze if from == LIFT_MAZE_DOOR_MAP && to == LIFT_MAZE_MAP
+  rescue Exception => error
+    log_exception("map change", error)
+  end
+
+  def self.clear_escape(from, to)
+    escape = $PokemonGlobal.escapePoint
+    return unless escape.is_a?(Array) && !escape.empty? && escape[0] != from && pbGetMetadata(to, MetadataOutdoor)
+    $PokemonGlobal.escapePoint = []
+    log("escape point to map #{escape[0]} cleared: map #{from} left for outdoor map #{to}")
+  end
+
+  def self.reset_lift_maze
+    on = LIFT_MAZE_SWITCHES.select { |id| $game_switches[id] }
+    return if on.empty?
+    LIFT_MAZE_SWITCHES.each { |id| $game_switches[id] = false }
+    log("lift maze reset from its door: switches #{on.join(', ')} off")
+  end
+
   def self.transfer_busy?
     $game_temp.player_transferring || $game_temp.message_window_showing || $game_temp.transition_processing
   end
@@ -598,6 +623,7 @@ module ZPackage
 
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_package_version)
+    Events.onMapChanging += proc { |_sender, e| ZPackage.map_changing($game_map ? $game_map.map_id : 0, e[0]) }
     PokemonSystem.class_eval do
       def battlestyle
         ZPackage::SET_STYLE

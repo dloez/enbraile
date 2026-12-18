@@ -2126,6 +2126,7 @@ GROUPS = {
         "level-caps",
         "closed",
         "gym-doors",
+        "escapes",
         "scripted-fights",
         "fossils",
         "digs",
@@ -21423,6 +21424,166 @@ def check_gym_doors(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{GYM_DOORS_LINE}' log lines for the one shut setup")
 
 
+ESCAPES_CAVE = (27, 28)
+ESCAPES_KEPT = (28, 433)
+ESCAPES_SHUT = (314, 476)
+ESCAPES_LIFT = (789, 790, 791)
+ESCAPES_LIFT_DOOR = (475, 476)
+ESCAPES_LIFT_OTHER = (474, 476)
+ESCAPES_CLEARED_LINE = "package escape point to map 27 cleared: map 28 left for outdoor map 27"
+ESCAPES_LIFT_LINE = "package lift maze reset from its door: switches 789, 790, 791 off"
+ESCAPES_REFUSED = ("Eso no se puede usar aquí.", "No se puede usar aquí.")
+ESCAPES_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+escape = world.escapePoint
+lift = {lift}
+switches = lift.map { |id| $game_switches[id] }
+said = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_escapes_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+package = class << ZPackage; self; end
+package.send(:alias_method, :z_check_escapes_log, :log)
+package.send(:define_method, :log) { |*args| nil }
+begin
+  carried = {}
+  starts = []
+  load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+    data = load_data(sprintf("Data/Map%03d.rxdata", map)) rescue next
+    carried[map] = []
+    data.events.each_value do |event|
+      event.pages.each do |page|
+        script = page.list.select { |command| command.code == 355 || command.code == 655 }.map { |command| command.parameters[0].to_s }.join("\\n")
+        page.list.each do |command|
+          next unless command.code == 201 && command.parameters[0] == 0
+          if script.include?("pbCaveExit")
+            next
+          elsif script.include?("pbCaveEntrance")
+            starts.push([map, command.parameters[1]])
+          else
+            carried[map].push(command.parameters[1])
+          end
+        end
+      end
+    end
+  end
+  reach = lambda do |marked|
+    world.z_package_version = marked ? mark : nil
+    seen = {}
+    stack = starts.uniq.map { |from, into| [from, into, from] }
+    while (state = stack.pop)
+      point, map, from = state
+      next if seen[[point, map]]
+      world.escapePoint = [point, 0, 0, 2]
+      ZPackage.map_changing(from, map)
+      next if world.escapePoint.empty?
+      seen[[point, map]] = true
+      (carried[map] || []).uniq.each { |to| stack.push([point, to, map]) }
+    end
+    seen.keys.map { |pair| pair[1] }.uniq.sort
+  end
+  stale = reach.call(false)
+  kept = reach.call(true)
+  package.send(:alias_method, :log, :z_check_escapes_log)
+  world.z_package_version = mark
+  world.escapePoint = [{outside}, 30, 40, 2]
+  ZPackage.map_changing({outside}, {cave})
+  entered = world.escapePoint.dup
+  ZPackage.map_changing({cave}, {outside})
+  left = world.escapePoint.dup
+  said.clear
+  rope = ItemHandlers.triggerUseFromBag(getID(PBItems, :ESCAPEROPE))
+  dig = HiddenMoveHandlers.triggerCanUseMove(getID(PBMoves, :DIG), nil)
+  refused = said.dup
+  world.z_package_version = nil
+  world.escapePoint = [{outside}, 30, 40, 2]
+  ZPackage.map_changing({cave}, {outside})
+  unmarked = world.escapePoint.dup
+  world.z_package_version = mark
+  lift.each { |id| $game_switches[id] = true }
+  ZPackage.map_changing({other_from}, {other_to})
+  other = lift.map { |id| $game_switches[id] }
+  world.z_package_version = nil
+  ZPackage.map_changing({door_from}, {door_to})
+  lift_unmarked = lift.map { |id| $game_switches[id] }
+  world.z_package_version = mark
+  ZPackage.map_changing({door_from}, {door_to})
+  door = lift.map { |id| $game_switches[id] }
+  {
+    "stale" => stale, "kept" => kept, "entered" => entered, "left" => left, "rope" => rope, "dig" => dig,
+    "refused" => refused, "unmarked" => unmarked, "other" => other, "lift_unmarked" => lift_unmarked, "door" => door
+  }
+ensure
+  package.send(:alias_method, :log, :z_check_escapes_log)
+  kernel.send(:alias_method, :pbMessage, :z_check_escapes_message)
+  world.z_package_version = mark
+  world.escapePoint = escape
+  lift.each_with_index { |id, index| $game_switches[id] = switches[index] }
+end
+"""
+
+
+def check_escapes(session: Session, result: CheckResult) -> None:
+    if eval_json(session, "ZPackage.applied?") is not True:
+        raise CheckError("no game set up by the package is loaded")
+    cleared_since = len(log_lines(session, ESCAPES_CLEARED_LINE))
+    lift_since = len(log_lines(session, ESCAPES_LIFT_LINE))
+    source = ESCAPES_SOURCE
+    for name, value in (
+        ("lift", json.dumps(list(ESCAPES_LIFT))),
+        ("outside", ESCAPES_CAVE[0]),
+        ("cave", ESCAPES_CAVE[1]),
+        ("other_from", ESCAPES_LIFT_OTHER[0]),
+        ("other_to", ESCAPES_LIFT_OTHER[1]),
+        ("door_from", ESCAPES_LIFT_DOOR[0]),
+        ("door_to", ESCAPES_LIFT_DOOR[1]),
+    ):
+        source = source.replace("{" + name + "}", str(value))
+    read = eval_json(session, source)
+    stale, kept = read["stale"], read["kept"]
+    result.expect(
+        all(map_id in stale for map_id in ESCAPES_SHUT),
+        f"without the package an escape point left by a cave reaches {len(stale)} maps,"
+        f" {list(ESCAPES_SHUT)} among them: {[m for m in ESCAPES_SHUT if m in stale]}",
+    )
+    result.expect(
+        not any(map_id in kept for map_id in ESCAPES_SHUT)
+        and all(map_id in kept for map_id in ESCAPES_KEPT),
+        f"with it a cave's escape point lives on {len(kept)} maps, {list(ESCAPES_KEPT)} among them"
+        f" and none of {list(ESCAPES_SHUT)}: {kept}",
+    )
+    outside, cave = ESCAPES_CAVE
+    result.expect(
+        read["entered"][:1] == [outside] and read["left"] == [],
+        f"entering map {cave} from {outside} keeps the point {read['entered']},"
+        f" walking out of it clears it: {read['left']}",
+    )
+    result.expect(
+        read["rope"] == 0 and read["dig"] is False and read["refused"] == list(ESCAPES_REFUSED),
+        f"with it cleared the Escape Rope ({read['rope']}) and Dig ({read['dig']}) refuse:"
+        f" {read['refused']}",
+    )
+    result.expect(
+        read["unmarked"][:1] == [outside],
+        f"on a save the package did not set up the point is kept: {read['unmarked']}",
+    )
+    on = [True] * len(ESCAPES_LIFT)
+    result.expect(
+        read["other"] == on
+        and read["lift_unmarked"] == on
+        and read["door"] == [False] * len(ESCAPES_LIFT),
+        f"S{'-'.join(str(s) for s in ESCAPES_LIFT)} on: from map {ESCAPES_LIFT_OTHER[0]} {read['other']},"
+        f" through the door unmarked {read['lift_unmarked']}, through the door {read['door']}",
+    )
+    cleared = len(log_lines(session, ESCAPES_CLEARED_LINE)) - cleared_since
+    lift = len(log_lines(session, ESCAPES_LIFT_LINE)) - lift_since
+    result.expect(
+        cleared == 1 and lift == 1,
+        f"{cleared} '{ESCAPES_CLEARED_LINE}' and {lift} '{ESCAPES_LIFT_LINE}' log lines",
+    )
+
+
 SCRIPTED_FIGHT = ("RECLUTAFLARE", "Simone y Philip", 18)
 SCRIPTED_LOADED = ("CRISANTO2", "Crisanto", 1)
 SCRIPTED_FIGHTS_SOURCE = """
@@ -29965,6 +30126,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "level-caps": check_level_caps,
     "closed": check_closed,
     "gym-doors": check_gym_doors,
+    "escapes": check_escapes,
     "scripted-fights": check_scripted_fights,
     "fossils": check_fossils,
     "digs": check_digs,
