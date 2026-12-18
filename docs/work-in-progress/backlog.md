@@ -24,10 +24,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reac
 
 Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
 
-### pkmn/games/z: should anything free a player held at a Petrocueva or Romantis strip with one living Pokémon?
-
-Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)), from an offline search over the map tiles, not walked in game. Strips 127/44 and 233/43 need a second able Pokémon to pass; a player with exactly one living Pokémon in party and PC, no egg and no reachable unused map is held there until a shiny or a gift comes, and the package does nothing about it. Recommended: leave it to the group, as a total wipe is, since an admin's gift already frees them.
-
 ### pkmn/games/z: should map 504's second Oran Berry ball be shut?
 
 Found on 2026-12-18 while shutting what the game-beaten switch opens. Map 504, the epilogue's copy of Pueblo Lienzo where the credits leave the player, keeps a second Oran Berry item ball (504/14) that only the credits reach; the package leaves map 504 open as the credits leave it ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Recommended: leave it, as one berry changes nothing.
