@@ -16298,7 +16298,7 @@ def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
 
 
 NUZLOCKE_HELD_SCENE_LINE = "held back: sent to the respawn point"
-NUZLOCKE_HELD_SET_UP_LINE = "held fight's set-up put back: partner Z, S824, S825, V300"
+NUZLOCKE_HELD_SET_UP_LINE = "held fight's set-up put back: partner Z, V300, S824, S825"
 NUZLOCKE_HELD_SCENE_PAGES = 18
 NUZLOCKE_HELD_SCENES_SOURCE = """
 scenes = []
@@ -16433,6 +16433,114 @@ def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
     )
 
 
+NUZLOCKE_OUTLIVED_LINE = "fight set-up left on a quiet map put back: partner Z, V300"
+NUZLOCKE_OUTLIVED_PAGES_SOURCE = """
+set_up = /pbRegisterPartner|\\$game_variables\\[300\\]\\s*=[^=]/
+pages = []
+scan = lambda do |where, list, trigger|
+  texts = list.map do |command|
+    params = command.parameters
+    [355, 655].include?(command.code) ? params[0].to_s : (command.code == 111 && params[0] == 12 ? params[1].to_s : "")
+  end
+  texts.each_with_index do |text, at|
+    next unless text =~ set_up
+    undone = text.include?("pbRegisterPartner") ? /pbDeregisterPartner/ : ZNuzlocke::HELD_CALL
+    later = texts[at + 1..-1].any? { |other| other =~ undone }
+    pages.push([where, trigger, text.include?("pbRegisterPartner") ? "partner" : "V300", later])
+  end
+end
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each_with_index { |page, index| scan.call("#{map}/#{event} p#{index}", page.list, page.trigger) }
+  end
+end
+load_data("Data/CommonEvents.rxdata").each { |common| scan.call("CE #{common.id}", common.list, common.trigger + 10) if common }
+pages
+"""
+NUZLOCKE_OUTLIVED_SET_SOURCE = """
+$z_check_outlived = [$PokemonGlobal.partner, $game_variables[300]]
+$PokemonGlobal.partner = [0, "Z", 0, []]
+$game_variables[300] = [:SPEED, 3]
+%s
+[ZNuzlocke.map_quiet?, $game_system.map_interpreter.running?]
+"""
+NUZLOCKE_OUTLIVED_RUNNING = (
+    "$game_system.map_interpreter.setup([RPG::EventCommand.new(106, 0, [600]),"
+    " RPG::EventCommand.new(0, 0, [])], 0)"
+)
+NUZLOCKE_OUTLIVED_END = """
+interpreter = $game_system.map_interpreter
+list = interpreter.instance_variable_get(:@list)
+if list.is_a?(Array) && list.size == 2 && list[0].code == 106 && list[0].parameters == [600]
+  interpreter.clear
+  interpreter.instance_variable_set(:@list, nil)
+end
+interpreter.running?
+"""
+NUZLOCKE_OUTLIVED_READ = (
+    "[$PokemonGlobal.partner.nil?, $game_variables[300].is_a?(Array),"
+    " $game_system.map_interpreter.running?]"
+)
+NUZLOCKE_OUTLIVED_PUT_BACK = """
+$PokemonGlobal.partner, $game_variables[300] = $z_check_outlived if $z_check_outlived
+$z_check_outlived = nil
+true
+"""
+
+
+def outlived_wait(session: Session) -> list[bool]:
+    deadline = time.monotonic() + MAP_UPDATE_WAIT_SECONDS
+    read = eval_json(session, NUZLOCKE_OUTLIVED_READ)
+    while time.monotonic() < deadline and not read[0]:
+        time.sleep(AUTOSAVE_POLL_SECONDS)
+        read = eval_json(session, NUZLOCKE_OUTLIVED_READ)
+    return read
+
+
+def check_nuzlocke_outlived_set_up(session: Session, result: CheckResult) -> None:
+    pages = eval_json(session, NUZLOCKE_OUTLIVED_PAGES_SOURCE)
+    partners = [where for where, _, kind, _ in pages if kind == "partner"]
+    stats = [where for where, _, kind, _ in pages if kind == "V300"]
+    loose = [where for where, trigger, _, later in pages if not later or trigger > 3]
+    result.expect(
+        len(partners) >= 10 and len(stats) >= 30 and not loose,
+        f"{len(partners)} registrations of a partner and {len(stats)} settings of V300 in map "
+        f"pages run by the map's interpreter, each dropped or fought later in the same page, none "
+        f"in a common event or a parallel page: loose {loose[:5]}",
+    )
+    logged = len(log_lines(session, NUZLOCKE_OUTLIVED_LINE))
+    try:
+        quiet = eval_json(session, NUZLOCKE_OUTLIVED_SET_SOURCE % "")
+        read = outlived_wait(session)
+        result.expect(
+            quiet == [True, False] and read[:2] == [True, False],
+            f"a partner and V300 left on a quiet map (quiet {quiet[0]}) are put back by the "
+            f"game's own map update within {MAP_UPDATE_WAIT_SECONDS:.0f} s: partner gone "
+            f"{read[0]}, V300 left {read[1]}",
+        )
+        eval_json(session, NUZLOCKE_OUTLIVED_PUT_BACK)
+        running = eval_json(session, NUZLOCKE_OUTLIVED_SET_SOURCE % NUZLOCKE_OUTLIVED_RUNNING)
+        time.sleep(1.0)
+        held = eval_json(session, NUZLOCKE_OUTLIVED_READ)
+        ended = eval_json(session, NUZLOCKE_OUTLIVED_END)
+        after = outlived_wait(session)
+        result.expect(
+            running == [False, True]
+            and held == [False, True, True]
+            and ended is False
+            and after[:2] == [True, False],
+            f"set while a page runs on the map's interpreter, both stay while it runs (partner "
+            f"gone {held[0]}, V300 left {held[1]}, running {held[2]}) and go once it is ended "
+            f"(partner gone {after[0]}, V300 left {after[1]})",
+        )
+    finally:
+        eval_json(session, NUZLOCKE_OUTLIVED_END)
+        eval_json(session, NUZLOCKE_OUTLIVED_PUT_BACK)
+    count = len(log_lines(session, NUZLOCKE_OUTLIVED_LINE)) - logged
+    result.expect(count == 2, f"'{NUZLOCKE_OUTLIVED_LINE}' log lines: {count} for 2 put back")
+
+
 LAST_IN_PARTY_SOURCE = """
 make = lambda do |state|
   pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
@@ -16520,6 +16628,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_lone_fighter(session, result)
     check_nuzlocke_held_events(session, result)
     check_nuzlocke_held_scenes(session, result)
+    check_nuzlocke_outlived_set_up(session, result)
     check_nuzlocke_last_in_party(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
@@ -16531,7 +16640,12 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     named = [m.group(2) for line in lines if (m := NUZLOCKE_DEATH_LINE.search(line))]
     result.expect(named == ["PIKACHU", "CHARMANDER"], f"'package death' log lines name {named}")
     check_challenge_start(session, result)
-    for hook in ("ZNuzlocke.give_back_party", "ZNuzlocke.after_wipe", "ZCaptures.tell_start"):
+    for hook in (
+        "ZNuzlocke.set_up_outlived",
+        "ZNuzlocke.give_back_party",
+        "ZNuzlocke.after_wipe",
+        "ZCaptures.tell_start",
+    ):
         check_map_update_reached(session, result, hook)
 
 

@@ -240,18 +240,29 @@ module ZNuzlocke
     leave_scene if scene_fight?
   end
 
-  def self.fight_set_up_undone
+  def self.partner_and_stats_dropped
     left = []
     if $PokemonGlobal.partner
       left.push("partner #{$PokemonGlobal.partner[1]}")
       pbDeregisterPartner
     end
+    left.push("V#{BOSS_STATS}") if $game_variables[BOSS_STATS].is_a?(Array)
+    $game_variables[BOSS_STATS] = nil
+    left
+  end
+
+  def self.set_up_outlived
+    return unless on? && $PokemonGlobal && map_quiet?
+    return unless $PokemonGlobal.partner || $game_variables[BOSS_STATS].is_a?(Array)
+    ZPackage.log("fight set-up left on a quiet map put back: #{partner_and_stats_dropped.join(', ')}")
+  end
+
+  def self.fight_set_up_undone
+    left = partner_and_stats_dropped
     [CRIT_OVERRIDE_SWITCH, FIXED_DMG_OVERRIDE_SWITCH].each do |id|
       left.push("S#{id}") if $game_switches[id]
       $game_switches[id] = false
     end
-    left.push("V#{BOSS_STATS}") if $game_variables[BOSS_STATS].is_a?(Array)
-    $game_variables[BOSS_STATS] = nil
     $PokemonGlobal.nextBattleBGM = nil
     $PokemonGlobal.nextBattleME = nil
     $PokemonGlobal.nextBattleBack = nil
@@ -472,6 +483,7 @@ module ZNuzlocke
       end
     end
     Events.onMapUpdate += proc do |_sender, _e|
+      ZNuzlocke.set_up_outlived
       ZNuzlocke.give_back_party
       ZNuzlocke.after_wipe
     end
