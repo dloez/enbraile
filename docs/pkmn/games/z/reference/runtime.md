@@ -8,7 +8,7 @@ Verified with `z install --harness` (`src/z/install/game_files.py`, `deploy.py`)
 
 | Item | Value | How verified |
 |------|-------|--------------|
-| Source | `POKEMON Z V2.19.zip`, the download behind the author's page `https://lostiefangames.blogspot.com/p/pokemon-z.html` (a MEGA link) | The archive downloaded for [series 2's findings](../../../work-in-progress/series-2/pokemon-z-findings.md), placed in `game/archives/` by hand |
+| Source | `POKEMON Z V2.19.zip`, the download behind the author's page `https://lostiefangames.blogspot.com/p/pokemon-z.html` (a MEGA link) | The archive [How to Install the Game → Prerequisites](../how-to/install-the-game.md#prerequisites) names, placed in `game/archives/` by hand |
 | Archive | 826,876,564 bytes, SHA-256 `c0724f52dfd04eeef6e0d72220ecf911bc314ca29f22b88d14143cbe15b3b514`; one top-level folder `Pokemon Z v2.19/` | `sha256sum`; fetch strips the folder |
 | Base | 19,070 files, 915 MB in `game/base/es-v2.19/` | `find -type f`, `du` |
 | `Data/Scripts.rxdata` | 1,017,953 bytes, SHA-256 `0d2fb0bc24bb5a69d6df8d8d7fc787a6dc804ceaff94209171394e5e0cc6abec`; 255 sections, as v2.18 had; every section Wonder's v2.18 docs name has the same number and name | `extracted 255 sections`; `_index.txt` against those docs |
