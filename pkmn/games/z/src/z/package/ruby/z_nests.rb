@@ -34,29 +34,10 @@ module ZNests
     won
   end
 
-  def self.file
-    "#{ZSync.base}.z_nests_#{ZDraw.seed}.json"
-  end
-
-  def self.kept_rows
-    path = file
-    return [] unless File.exist?(path)
-    rows = ZPackageJSON.decode(File.open(path, "rb") { |io| io.read })
-    return [] unless rows.is_a?(Array)
-    rows.select { |row| row.is_a?(Array) && row.size == 3 && row.all? { |value| value.is_a?(Integer) } }
-  rescue StandardError => error
-    ZPackage.log_exception("nest draws read", error)
-    []
-  end
-
-  def self.write_rows(rows)
-    ZSync.write(file, ZPackageJSON.encode(rows))
-  end
-
   def self.recall(map, event)
     nests = ($PokemonGlobal.z_draw_nests ||= {})
     return true if nests[[map, event]]
-    row = kept_rows.find { |kept| kept[0] == map && kept[1] == event }
+    row = ZDraw.kept_rows("nests").find { |kept| kept[0] == map && kept[1] == event }
     return false unless row
     nests[[map, event]] = ZDraw.nest_entry(map, event, row[2])
     ZPackage.log("nest on map #{map} event #{event} drawn at #{row[2]} badges in a fight never saved: kept")
@@ -64,7 +45,7 @@ module ZNests
   end
 
   def self.keep(map, event, count)
-    write_rows(kept_rows.reject { |kept| kept[0] == map && kept[1] == event }.push([map, event, count]))
+    ZDraw.write_rows("nests", ZDraw.kept_rows("nests").reject { |kept| kept[0] == map && kept[1] == event }.push([map, event, count]))
   rescue StandardError => error
     ZPackage.log_exception("nest draw keep", error)
   end

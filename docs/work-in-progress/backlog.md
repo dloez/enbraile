@@ -26,19 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
-
-Found on 2026-12-18 while closing the nests' version of this, read not played. `ZDraw.wild_table` draws a map's table on its first wild encounter, at the badge count of that moment, and keeps it only in `$PokemonGlobal.z_draw_wild`; `z_draw_trainers` keeps a trainer's window the same way. A game closed in the first wild battle on a map, or before the autosave after it, and loaded again after a badge, draws the table again at the new count, so the encounter can change. The nests now keep their draw beside the save as the fight starts (`ZNests.keep`, `Game.z_nests_<seed>.json`, [Package Design → The Alpha Nests](../pkmn/games/z/explanation/package-design.md#the-alpha-nests)); the same may fit here.
-
-**Do:**
-- [ ] Play the case for a wild table and for a trainer; if it holds, keep what the draw needs beside the save when it is drawn, as the nests do.
-
-**Acceptance:**
-- Claude-run: close in the first wild battle on a map, win a badge, return: the same table; `draw` covers it.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_draw.rb`, `pkmn/games/z/src/z/package/ruby/z_nests.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
 
 Found on 2026-12-18 while validating the form sales: the Transformador Exótico's partner (Hotel Exótico, map 122 event 11, which only calls common event 54) takes 20,000 with no money check, and common events 54 and 56 test `$Trainer.pokemonParty[0]` but set `$Trainer.party[0].form=0`, so with an egg first the egg is "changed" and the money taken. Ginia's event (map 24 event 43) checks the money before calling common event 56. Read from the game data, not yet played. The fix for common events 53 and 55 ([Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold), `ZClosed.charged` and `ZClosed.first?`) would extend to 54 and 56.

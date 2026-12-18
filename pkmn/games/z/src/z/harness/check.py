@@ -86,6 +86,7 @@ DRAW_TRAINER_STEP = 50
 DRAW_MEGA_TRAINERS = 10
 DRAW_OTHER_BADGES = 6
 DRAW_OTHER_MAP_SPECIES = 5
+DRAW_LATE_SPECIES = "MEW"
 
 SCREEN_SPECIES_BATCH = 120
 SCREEN_MOVES_BATCH = 80
@@ -2718,13 +2719,31 @@ egg_gifts = (0...{DRAW_GIFTS}).map {{ ZDraw.egg_gift {{ PokeBattle_Pokemon.new(o
 data = load_data("Data/encounters.dat")
 other = data.keys.sort.find {{ |id| id != map && !$PokemonGlobal.z_draw_wild[id] && data[id][1].compact.flatten.size >= {DRAW_OTHER_MAP_SPECIES} * 3 }}
 other_table = nil
+closed = nil
+wild_rows = ZDraw.kept_rows("wild")
+held_badges = $Trainer.badges
+rows_of = lambda {{ |drawn_table| drawn_table.keys.sort.map {{ |key| [getConstantName(PBSpecies, key), getConstantName(PBSpecies, drawn_table[key][0]), drawn_table[key][1], drawn_table[key][2]] }} }}
 begin
+  ZDraw.write_rows("wild", wild_rows.reject {{ |row| row[0] == other }})
   $PokemonEncounters.setup(other)
   drawn = ZDraw.wild_table(other)
-  other_table = [other, ZDraw.encounter_species.size,
-                 drawn.keys.sort.map {{ |key| [getConstantName(PBSpecies, key), getConstantName(PBSpecies, drawn[key][0]), drawn[key][1], drawn[key][2]] }}]
-ensure
+  other_table = [other, ZDraw.encounter_species.size, rows_of.call(drawn)]
+  late = getConst(PBSpecies, :{DRAW_LATE_SPECIES})
+  late_entry = ZDraw.wild_entries(other, [late])[late]
+  before = [$Trainer.numbadges, ZDraw.kept_rows("wild").select {{ |row| row[0] == other }}.sort]
   $PokemonGlobal.z_draw_wild.delete(other)
+  gained = (0...$Trainer.badges.length).find {{ |index| !$Trainer.badges[index] }} || $Trainer.badges.length
+  $Trainer.badges = held_badges.dup
+  $Trainer.badges[gained] = true
+  again = ZDraw.wild_table(other)
+  late_again = ZDraw.wild_entries(other, [late])[late]
+  fresh = drawn.keys.select {{ |key| ZDraw.wild_entry(other, key)[0, 2] != drawn[key][0, 2] }}.size
+  closed = [before[0], $Trainer.numbadges, rows_of.call(again), late_entry == late_again && late_entry[2] == before[0],
+            fresh, before[1] == ZDraw.kept_rows("wild").select {{ |row| row[0] == other }}.sort, before[1].size]
+ensure
+  $Trainer.badges = held_badges
+  $PokemonGlobal.z_draw_wild.delete(other)
+  ZDraw.write_rows("wild", wild_rows)
   $PokemonEncounters.setup(map)
 end
 [map, getConstantName(PBSpecies, original), originals.map {{ |species| getConstantName(PBSpecies, species) }},
@@ -2733,7 +2752,8 @@ end
  gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
  ZDraw.wild_entry(map + 1, original) == ZDraw.wild_entry(map + 1, original),
  other_table,
- egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true && !ZFallen.species[poke.species]] }}]
+ egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true && !ZFallen.species[poke.species]] }},
+ closed]
 """
 
 
@@ -2850,7 +2870,7 @@ def check_draw(session: Session, result: CheckResult) -> None:
         changed_badges > len(teams) // 2,
         f"{changed_badges} teams change at {DRAW_OTHER_BADGES} badges",
     )
-    map_id, original, originals, table, made, gifts, pure, other, egg_gifts = eval_json(
+    map_id, original, originals, table, made, gifts, pure, other, egg_gifts, closed = eval_json(
         session, DRAW_WILD_SOURCE
     )
     entries = {row[0]: row for row in table}
@@ -2874,6 +2894,20 @@ def check_draw(session: Session, result: CheckResult) -> None:
         and all((row[1], row[2]) in pools[(row[3], True)] for row in other_rows),
         f"map {other_map}'s whole table drawn and dropped again: {other_count} species, "
         f"{len({row[1] for row in other_rows})} drawn, all catchable",
+    )
+    before_badges, after_badges, again_rows, late_kept, fresh, rows_kept, row_count = closed
+    result.expect(
+        after_badges == before_badges + 1
+        and again_rows == other_rows
+        and late_kept is True
+        and rows_kept is True
+        and row_count == other_count + 1
+        and fresh > 0,
+        f"map {other_map}'s table and a late {DRAW_LATE_SPECIES}, drawn at {before_badges} badges and lost "
+        f"from the save, as a close in the map's first wild battle loses them, drawn again after a badge, "
+        f"at {after_badges}, from the {row_count} rows kept beside the save: table the same "
+        f"{again_rows == other_rows}, late entry the same {late_kept}, rows unchanged {rows_kept}; "
+        f"{fresh} of {other_count} entries differ when drawn fresh at {after_badges}",
     )
     result.expect(
         all((name, form) in pools[(badges, True)] for name, form in gifts),
@@ -4460,7 +4494,7 @@ class << Kernel
   end
 end
 results = []
-forget = lambda { ZNests.write_rows(ZNests.kept_rows.reject { |row| row[0] == map && row[1] == 0 }) }
+forget = lambda { ZDraw.write_rows("nests", ZDraw.kept_rows("nests").reject { |row| row[0] == map && row[1] == 0 }) }
 gained = nil
 appended = false
 begin
@@ -4487,7 +4521,7 @@ begin
     pbBossFight(:%s, %d)
     kept = $PokemonGlobal.z_draw_nests[key]
     [$Trainer.numbadges, $z_check_seen.map { |row| row[0, 2] }, kept && [getConstantName(PBSpecies, kept[0]), kept[1], kept[2]],
-     ZNests.kept_rows.select { |row| row[0] == map && row[1] == 0 }]
+     ZDraw.kept_rows("nests").select { |row| row[0] == map && row[1] == 0 }]
   end
   hooked = [$z_check_messages.dup, $z_check_learned.dup]
   pause_random_species
@@ -17511,6 +17545,7 @@ $PokemonGlobal.z_encounters ||= {}
 used_before = $PokemonGlobal.z_encounters.clone
 wild_before = ($PokemonGlobal.z_draw_wild || {})[map]
 wild_before = wild_before.clone if wild_before
+wild_rows_before = ZDraw.kept_rows("wild")
 owned_before = $Trainer.owned.clone
 seen_before = $Trainer.seen.clone
 balls_switch = $game_switches[215]
@@ -17825,6 +17860,7 @@ ensure
   $PokemonGlobal.z_encounters = used_before
   $PokemonGlobal.z_draw_wild[map] = wild_before if $PokemonGlobal.z_draw_wild
   $PokemonGlobal.z_draw_wild.delete(map) if $PokemonGlobal.z_draw_wild && wild_before.nil?
+  ZDraw.write_rows("wild", wild_rows_before)
   $Trainer.owned = owned_before
   $Trainer.seen = seen_before
   $game_switches[215] = balls_switch
@@ -22560,6 +22596,7 @@ begin
   every = ZDraw.draws.map { |species, form, _total, _last| stand.call(species, form).wildHoldItems }
   r["every"] = [every.size, every.flatten.map { |id| name.call(id) }.compact.uniq.sort]
   here = $game_map.map_id
+  wild_rows = ZDraw.kept_rows("wild")
   table = $PokemonGlobal.z_draw_wild && $PokemonGlobal.z_draw_wild[here]
   $PokemonGlobal.z_draw_wild[here] = table.dup if table
   wild = Array.new({wild}) { |index| send(:pbGenerateWildPokemon, index + 1, 10).item }
@@ -22573,6 +22610,7 @@ ensure
   if $PokemonGlobal.z_draw_wild
     table ? $PokemonGlobal.z_draw_wild[here] = table : $PokemonGlobal.z_draw_wild.delete(here)
   end
+  ZDraw.write_rows("wild", wild_rows) if wild_rows
   $Trainer.seen.replace(seen)
 end
 r["berries"] = (1..PBItems.maxValue).select { |id| $ItemData[id] && pbIsBerry?(id) && ZDrops.berry?(id) }.map { |id| name.call(id) }
@@ -24997,6 +25035,7 @@ due_before = ZAutosave.due.clone
 map = $game_map.map_id
 wild_before = ($PokemonGlobal.z_draw_wild || {})[map]
 wild_before = wild_before.clone if wild_before
+wild_rows_before = ZDraw.kept_rows("wild")
 paused = $PokemonGlobal.pause_random_species
 make = lambda do |species, level|
   pause_random_species
@@ -25210,6 +25249,7 @@ ensure
   $Trainer.seen.replace(seen_before)
   $PokemonGlobal.z_draw_wild[map] = wild_before if $PokemonGlobal.z_draw_wild
   $PokemonGlobal.z_draw_wild.delete(map) if $PokemonGlobal.z_draw_wild && wild_before.nil?
+  ZDraw.write_rows("wild", wild_rows_before)
   ZAutosave.due.replace(due_before)
 end
 r["restored"] = [keys.all? { |key| settings[key] == saved[key] },

@@ -301,20 +301,67 @@ module ZDraw
     found.sort
   end
 
-  def self.wild_entry(map, original)
-    count = badges
+  def self.wild_entry(map, original, count = badges)
     species, form = pick([WILD, map, count, original], count, true)
     [species, form, count]
+  end
+
+  def self.rows_file(kind)
+    "#{ZSync.base}.z_#{kind}_#{seed}.json"
+  end
+
+  def self.kept_rows(kind)
+    path = rows_file(kind)
+    return [] unless File.exist?(path)
+    rows = ZPackageJSON.decode(File.open(path, "rb") { |io| io.read })
+    return [] unless rows.is_a?(Array)
+    rows.select { |row| row.is_a?(Array) && row.size == 3 && row.all? { |value| value.is_a?(Integer) } }
+  rescue StandardError => error
+    ZPackage.log_exception("#{kind} draws read", error)
+    []
+  end
+
+  def self.write_rows(kind, rows)
+    ZSync.write(rows_file(kind), ZPackageJSON.encode(rows))
+  end
+
+  def self.keep_wild(map, entries)
+    return if entries.empty?
+    originals = entries.map { |original, _count| original }
+    rows = kept_rows("wild").reject { |row| row[0] == map && originals.include?(row[1]) }
+    entries.each { |original, count| rows.push([map, original, count]) }
+    write_rows("wild", rows)
+  rescue StandardError => error
+    ZPackage.log_exception("wild draw keep", error)
+  end
+
+  def self.wild_entries(map, originals)
+    kept = {}
+    kept_rows("wild").each { |row| kept[row[1]] = row[2] if row[0] == map }
+    table = {}
+    drawn = []
+    originals.each do |original|
+      if kept[original]
+        table[original] = wild_entry(map, original, kept[original])
+      else
+        table[original] = wild_entry(map, original)
+        drawn.push([original, table[original][2]])
+      end
+    end
+    keep_wild(map, drawn)
+    recalled = originals.size - drawn.size
+    ZPackage.log("wild draw on map #{map}: #{recalled} species drawn in a battle never saved: kept") if recalled > 0
+    table
   end
 
   def self.wild_table(map)
     $PokemonGlobal.z_draw_wild ||= {}
     table = $PokemonGlobal.z_draw_wild[map]
     return table if table
-    table = {}
-    encounter_species.each { |original| table[original] = wild_entry(map, original) }
+    table = wild_entries(map, encounter_species)
     $PokemonGlobal.z_draw_wild[map] = table
-    ZPackage.log("wild table drawn for map #{map}: #{table.size} species at #{badges} badges")
+    counts = table.values.map { |entry| entry[2] }.uniq.sort
+    ZPackage.log("wild table drawn for map #{map}: #{table.size} species at #{counts.empty? ? badges : counts.join(', ')} badges")
     table
   end
 
@@ -322,7 +369,7 @@ module ZDraw
     map = $game_map ? $game_map.map_id : 0
     original = species_id(species)
     table = wild_table(map)
-    table[original] ||= wild_entry(map, original)
+    table[original] ||= wild_entries(map, [original])[original]
     [table[original][0], table[original][1]]
   end
 
