@@ -496,7 +496,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         }
       >
         <Banned title={t.shops.marts} options={settings.martBans} />
-        <Points items={[settings.martBans.includes("mints") && t.shops.herbalist, settings.martBans.includes("vitamins") && t.shops.martsToo, settings.oneCompetitiveEach && t.shops.one, settings.oneCompetitiveEach && t.shops.tms, t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, t.shops.swapped([t.shops.swapItems.revive, ...(["shinyPotion", "ivEvItems"] as const).filter((ban) => settings.craftingBans.includes(ban)).map((ban) => t.shops.swapItems[ban])]), t.shops.tower, t.shops.tokens, settings.craftingBans.includes("shinyPotion") && t.shops.tile]} />
+        <Points items={[settings.martBans.includes("mints") && t.shops.herbalist, settings.martBans.includes("vitamins") && t.shops.martsToo, settings.oneCompetitiveEach && t.shops.one, settings.oneCompetitiveEach && t.shops.tms, t.shops.found, t.shops.never, t.shops.can, t.shops.noRevive, t.shops.swapped([t.shops.swapItems.revive, ...(["shinyPotion", "ivEvItems"] as const).filter((ban) => settings.craftingBans.includes(ban)).map((ban) => t.shops.swapItems[ban])]), t.shops.tower, t.shops.gymDoors, t.shops.tokens, settings.craftingBans.includes("shinyPotion") && t.shops.tile]} />
       </Card>
       <Card id="crafting" examples={<Example>{t.crafting.example}</Example>}>
         <Points items={[t.crafting.open, t.crafting.recipes, t.crafting.parts, t.crafting.drops, t.crafting.farm, t.crafting.kept]} />
