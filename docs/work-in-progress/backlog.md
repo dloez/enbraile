@@ -24,6 +24,10 @@ Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reac
 
 Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
 
+### pkmn/games/z: should anything free a player held at a Petrocueva or Romantis strip with one living Pokémon?
+
+Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)), from an offline search over the map tiles, not walked in game. Strips 127/44 and 233/43 need a second able Pokémon to pass; a player with exactly one living Pokémon in party and PC, no egg and no reachable unused map is held there until a shiny or a gift comes, and the package does nothing about it. Recommended: leave it to the group, as a total wipe is, since an admin's gift already frees them.
+
 ## Tasks
 
 ### pkmn/games/z: refuse everything but moving and taking its item on a dead Pokémon
@@ -123,20 +127,6 @@ Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`
 
-### pkmn/games/z: confirm the story's remaining loose ends
-
-Read, not played, in the bug hunt of 2026-12-18: strips 127/44 and 233/43 turn back a player with exactly one able Pokémon, which matters only if no capture place or egg is left before them; the scripted trainers that share a key in `trainers.txt` (MOSQUETERO Antonio, CARABINERO Fernand, CARABINERA Narumi, PAYASO Gaby, ARLEQUINA Harley and Kaley) were not checked against any `pbTrainerBattle` event, which could pay one trainer for another; a drop in max HP (`122_PokeBattle_Pokemon.rb:873–874`) faints a living Pokémon without a death, with no reachable path found. Also write the blackout audit of 2026-12-18 into the story reference: none of 960 battle calls locks the story after a real loss; Otro Lugar, the scripted trainers, the prison's respawns and El Arma's lift maze were played and are no lock.
-
-**Do:**
-- [ ] Check each from the map data or in game.
-- [ ] Add the audit's result to Story and Fights.
-
-**Acceptance:**
-- Claude-run: each settled in `docs/pkmn/games/z/reference/story.md`.
-- Human-run: none.
-
-**Touches:** `docs/pkmn/games/z/reference/story.md`, `pkmn/games/z/src/z/harness/check.py`
-
 ### pkmn/games/z: check the map-update hooks and site paths no check breaks
 
 Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`, `ZPointsLeft.update`, `ZBosses.clean_up` and `ZSubmit.map_update` are never checked as called by the game's own map update (remove `z_fallen.rb:97`, `z_shinies.rb:191`, `z_points_left.rb:201`, `z_bosses.rb:99` or `z_submit.rb:43` and every check passes); the settings signature on the fetch path and the update's hashes (`z_update.rb:202`, `:240`) were never mutation-tested. Also: a restarted game reads `z_launch.json` if it restarts before the handshake deletes it.
@@ -150,6 +140,22 @@ Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`
+
+### pkmn/games/z: count a faint from a form's lower max HP as a death
+
+Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`, where `ZNuzlocke.fainted` counts a death: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. Count it in the package's `calcStats` hook when HP goes from above 0 to 0 on a Pokémon not already dead, and extend the `nuzlocke` check with a Lycanroc's form change.
+
+**Do:**
+- [ ] Count the faint as a death in `z_nuzlocke.rb`'s `calcStats` hook.
+- [ ] Extend `z check nuzlocke` with a form change that faints and one that does not.
+
+**Acceptance:**
+- Claude-run: the check passes; a Lycanroc at low HP changed from Nocturna to Diurna is dead and counted once.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`
+**Needs the author:**
+- Is a living Pokémon fainted by a form change's lower max HP a death (recommended, as "Fainted means dead" reads), or should the change leave it at 1 HP instead?
 
 ### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
 
