@@ -60,6 +60,10 @@ module ZNicknames
     Object.class_eval do
       alias_method :z_nicknames_enter_pokemon_name, :pbEnterPokemonName
       def pbEnterPokemonName(helptext, minlength, maxlength, initialText = "", pokemon = nil, nofadeout = false)
+        if pokemon.is_a?(PokeBattle_Pokemon) && ZNuzlocke.dead?(pokemon)
+          Kernel.pbMessage(ZNuzlocke.fallen(pokemon, "a rename"))
+          return pokemon.name
+        end
         loop do
           name = z_nicknames_enter_pokemon_name(helptext, minlength, maxlength, initialText, pokemon, nofadeout)
           return name unless ZNicknames.forced?(pokemon)

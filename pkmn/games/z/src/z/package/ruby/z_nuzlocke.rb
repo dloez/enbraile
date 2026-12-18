@@ -14,6 +14,8 @@ module ZNuzlocke
   PC_FULL = "{1} no cabe en el Rancho, que está lleno. Libera un hueco en una caja para continuar."
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
   WIPED_OUT_ENDED = "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso."
+  FALLEN = "{1} ha caído: solo puedes moverlo o quitarle su objeto."
+  ITEM_MOVE = "¿A qué Pokémon quieres darle {1}?"
   HELD_BATTLES = [
     [:pbWildBattle, :z_nuzlocke_wild_battle, false],
     [:pbDoubleWildBattle, :z_nuzlocke_double_wild_battle, false],
@@ -47,6 +49,7 @@ module ZNuzlocke
   @revives = {}
   @told = nil
   @scene = nil
+  @choosing_living = false
 
   def self.revives
     @revives
@@ -126,6 +129,48 @@ module ZNuzlocke
 
   def self.refused?(item, pokemon)
     revive?(item) && dead?(pokemon)
+  end
+
+  def self.fallen(pokemon, what)
+    ZPackage.log("#{what} refused on a fallen Pokémon: #{species_name(pokemon)}")
+    _INTL(FALLEN, pokemon.name)
+  end
+
+  def self.item_name(item)
+    getConstantName(PBItems, item_id(item))
+  rescue Exception
+    item.to_s
+  end
+
+  def self.item_refused?(item, pokemon, handled)
+    dead?(pokemon) && !revive?(item) && handled
+  end
+
+  def self.living_only
+    @choosing_living = on?
+    yield
+  ensure
+    @choosing_living = false
+  end
+
+  def self.choosing_living?
+    @choosing_living
+  end
+
+  def self.choice_refusal(party, help, from, to, switching)
+    chosen = to >= 0 ? party[to] : nil
+    return fallen(chosen, "a Pokémon chosen") if choosing_living? && chosen && dead?(chosen)
+    switching ? item_move_refusal(party, help, from, to) : nil
+  end
+
+  def self.item_move_refusal(party, help, from, to)
+    return nil unless on? && from && to >= 0 && to != from
+    giver = party[from]
+    taker = party[to]
+    return nil if giver.nil? || taker.nil? || giver.item == 0 || help != _INTL(ITEM_MOVE, PBItems.getName(giver.item))
+    return fallen(taker, "an item given") if dead?(taker)
+    return fallen(giver, "an item swapped") if dead?(giver) && taker.item != 0
+    nil
   end
 
   def self.lone_fighter?(battle)
@@ -515,6 +560,26 @@ module ZNuzlocke
       end
     end
     PokemonStorageScreen.class_eval do
+      alias_method :z_nuzlocke_item, :pbItem
+      def pbItem(selected, heldpoke)
+        pokemon = heldpoke || @storage[selected[0], selected[1]]
+        if pokemon && ZNuzlocke.dead?(pokemon) && pokemon.item == 0
+          pbDisplay(ZNuzlocke.fallen(pokemon, "an item given"))
+          return
+        end
+        z_nuzlocke_item(selected, heldpoke)
+      end
+
+      alias_method :z_nuzlocke_release_fallen, :pbRelease
+      def pbRelease(selected, heldpoke)
+        pokemon = heldpoke || @storage[selected[0], selected[1]]
+        if pokemon && ZNuzlocke.dead?(pokemon)
+          pbDisplay(ZNuzlocke.fallen(pokemon, "a release"))
+          return false
+        end
+        z_nuzlocke_release_fallen(selected, heldpoke)
+      end
+
       [:pbStore, :pbRelease, :pbHold, :pbSwap].each do |name|
         inner = "z_nuzlocke_#{name}"
         alias_method inner, name
@@ -534,6 +599,10 @@ module ZNuzlocke
           scene.pbDisplay(_INTL(ZNuzlocke::NO_EFFECT))
           return false
         end
+        if ZNuzlocke.item_refused?(item, pokemon, hasUseOnPokemon(item))
+          scene.pbDisplay(ZNuzlocke.fallen(pokemon, "#{ZNuzlocke.item_name(item)} used"))
+          return false
+        end
         z_nuzlocke_use_on_pokemon(item, pokemon, scene)
       end
 
@@ -541,6 +610,10 @@ module ZNuzlocke
       def triggerBattleUseOnPokemon(item, pokemon, battler, scene)
         if ZNuzlocke.refused?(item, pokemon)
           scene.pbDisplay(_INTL(ZNuzlocke::NO_EFFECT))
+          return false
+        end
+        if ZNuzlocke.item_refused?(item, pokemon, hasBattleUseOnPokemon(item))
+          scene.pbDisplay(ZNuzlocke.fallen(pokemon, "#{ZNuzlocke.item_name(item)} used in battle"))
           return false
         end
         z_nuzlocke_battle_use_on_pokemon(item, pokemon, battler, scene)
@@ -579,7 +652,88 @@ module ZNuzlocke
         ZNuzlocke.party_changed
         z_nuzlocke_party_changer
       end
-      private :pbPokemonMart, :z_nuzlocke_pokemon_mart, :pbPartyChanger, :z_nuzlocke_party_changer
+
+      alias_method :z_nuzlocke_use_item_on_pokemon, :pbUseItemOnPokemon
+      def pbUseItemOnPokemon(item, pokemon, scene)
+        if ZNuzlocke.dead?(pokemon) && pbIsMachine?(item)
+          scene.pbDisplay(ZNuzlocke.fallen(pokemon, "a machine"))
+          return false
+        end
+        z_nuzlocke_use_item_on_pokemon(item, pokemon, scene)
+      end
+
+      alias_method :z_nuzlocke_learn_move, :pbLearnMove
+      def pbLearnMove(pokemon, move, ignoreifknown = false, bymachine = false, &block)
+        if pokemon && ZNuzlocke.dead?(pokemon)
+          Kernel.pbMessage(ZNuzlocke.fallen(pokemon, "a move taught"), &block)
+          return false
+        end
+        z_nuzlocke_learn_move(pokemon, move, ignoreifknown, bymachine, &block)
+      end
+
+      alias_method :z_nuzlocke_relearn_move_screen, :pbRelearnMoveScreen
+      def pbRelearnMoveScreen(pokemon, starting_index = 0)
+        if pokemon && ZNuzlocke.dead?(pokemon)
+          Kernel.pbMessage(ZNuzlocke.fallen(pokemon, "the move relearner"))
+          return false
+        end
+        z_nuzlocke_relearn_move_screen(pokemon, starting_index)
+      end
+
+      alias_method :z_nuzlocke_change_ability, :pbChangeAbility
+      def pbChangeAbility
+        ZNuzlocke.living_only { z_nuzlocke_change_ability }
+      end
+      private :pbPokemonMart, :z_nuzlocke_pokemon_mart, :pbPartyChanger, :z_nuzlocke_party_changer,
+              :pbUseItemOnPokemon, :z_nuzlocke_use_item_on_pokemon, :pbLearnMove, :z_nuzlocke_learn_move,
+              :pbRelearnMoveScreen, :z_nuzlocke_relearn_move_screen, :pbChangeAbility, :z_nuzlocke_change_ability
+    end
+    PokemonScreen.class_eval do
+      alias_method :z_nuzlocke_give_mail, :pbGiveMail
+      def pbGiveMail(item, pkmn, pkmnid = 0)
+        if ZNuzlocke.dead?(pkmn)
+          pbDisplay(ZNuzlocke.fallen(pkmn, "an item given"))
+          return false
+        end
+        z_nuzlocke_give_mail(item, pkmn, pkmnid)
+      end
+
+      alias_method :z_nuzlocke_choose_able, :pbChooseAblePokemon
+      def pbChooseAblePokemon(able, allowIneligible = false)
+        return z_nuzlocke_choose_able(able, allowIneligible) unless ZNuzlocke.choosing_living?
+        z_nuzlocke_choose_able(proc { |pokemon| able.call(pokemon) && !ZNuzlocke.dead?(pokemon) }, allowIneligible)
+      end
+
+      alias_method :z_nuzlocke_give_mail_screen, :pbPokemonGiveMailScreen
+      def pbPokemonGiveMailScreen(mailIndex)
+        ZNuzlocke.living_only { z_nuzlocke_give_mail_screen(mailIndex) }
+      end
+    end
+    PokemonScreen_Scene.class_eval do
+      alias_method :z_nuzlocke_set_help_text, :pbSetHelpText
+      def pbSetHelpText(helptext)
+        @z_help = helptext
+        z_nuzlocke_set_help_text(helptext)
+      end
+
+      alias_method :z_nuzlocke_pre_select, :pbPreSelect
+      def pbPreSelect(pkmn)
+        @z_preselected = pkmn
+        z_nuzlocke_pre_select(pkmn)
+      end
+
+      alias_method :z_nuzlocke_choose_pokemon, :pbChoosePokemon
+      def pbChoosePokemon(switching = false, initialsel = -1)
+        loop do
+          chosen = z_nuzlocke_choose_pokemon(switching, initialsel)
+          refusal = ZNuzlocke.choice_refusal(@party, @z_help, @z_preselected, chosen, switching)
+          return chosen unless refusal
+          pbDisplay(refusal)
+          z_nuzlocke_set_help_text(@z_help)
+          z_nuzlocke_pre_select(@z_preselected)
+          initialsel = chosen
+        end
+      end
     end
     HELD_BATTLES.each do |name, inner, refused|
       Object.class_eval do

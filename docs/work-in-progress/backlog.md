@@ -32,22 +32,11 @@ Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights �
 
 Found on 2026-12-18 while shutting what the game-beaten switch opens. Map 504, the epilogue's copy of Pueblo Lienzo where the credits leave the player, keeps a second Oran Berry item ball (504/14) that only the credits reach; the package leaves map 504 open as the credits leave it ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Recommended: leave it, as one berry changes nothing.
 
+### pkmn/games/z: may a dead Pokémon use a field move it knows?
+
+Found on 2026-12-18 while refusing everything but moving and taking its item on a dead Pokémon ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The party menu still offers a dead Pokémon's field moves (Corte, Surf, Vuelo and the rest of `HiddenMoveHandlers`), and the overworld's prompts pick any party member that knows the move, dead or not. The rule of 2026-12-18 names items, moves taught, renaming, evolution and release, not using a move it already knows. Recommended: refuse it too, from the party menu and the overworld, since the rule leaves a dead Pokémon only being moved and having its item taken.
+
 ## Tasks
-
-### pkmn/games/z: refuse everything but moving and taking its item on a dead Pokémon
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): a dead Pokémon can only be moved between the party and the PC and have its held item taken. Refused: Rare Candies, evolution stones, mints, vitamins and other IV or EV items, PP items, berries, form items, TMs, HMs, tutors, the move relearner and deleter, giving it an item, renaming it, any evolution, and releasing it. The rule that a released dead Pokémon leaves the lost families goes.
-
-**Do:**
-- [ ] Refuse each in the bag, party, PC and move screens with a message.
-- [ ] Rewrite series 2's rules (Nuzlocke, and Eggs' "nor does a dead Pokémon that was released", `rules.md:215`), and the site's rule card where it says what a dead Pokémon may do (`pkmn/site/src/rules/text.ts`, Nuzlocke `body`, en and es).
-- [ ] Describe the refusals in Package Design → The Nuzlocke, and drop Evolutions step 4's "The dead mark and the finale's mark it still copies as Z has it, until a dead Pokémon is refused every evolution", which links this backlog (landed with the Shedinja's capture, 2026-12-18).
-
-**Acceptance:**
-- Claude-run: each refused on a dead Pokémon in the real screens; moving and taking its item still work; a `z check` covers every item handler and screen.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md` if a Player Rule changes, `pkmn/site/src/rules/text.ts`
 
 ### pkmn/games/z: put the wild battle after El Arma's fight 8 outside the locke
 
@@ -137,6 +126,19 @@ Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
+### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
+
+The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, which test `$Trainer.pokemonParty[0]` and change `party[0]`), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
+
+**Do:**
+- [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
+
+**Acceptance:**
+- Claude-run: each played on a dead Pokémon before and after; a `z check` covers them.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: count a faint from a form's lower max HP as a death
 

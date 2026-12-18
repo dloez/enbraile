@@ -16957,6 +16957,203 @@ def check_nuzlocke_last_in_party(session: Session, result: CheckResult) -> None:
         )
 
 
+NUZLOCKE_FALLEN = "Pika ha caído: solo puedes moverlo o quitarle su objeto."
+NUZLOCKE_FALLEN_LINE = "refused on a fallen Pokémon: PIKACHU"
+NUZLOCKE_FALLEN_SOURCE = """
+r = {}
+make = lambda do |species, level|
+  pokemon = ZDraw.forcing([getConst(PBSpecies, species), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, species), level, $Trainer) }
+  pokemon.shinyflag = false
+  pokemon.name = "Pika"
+  pokemon
+end
+state = lambda do |pokemon|
+  [pokemon.species, pokemon.form, pokemon.level, pokemon.exp, pokemon.hp, pokemon.ev.dup, pokemon.iv.dup, pokemon.nature,
+   pokemon.abilityIndex, pokemon.moves.map { |move| [move.id, move.pp, move.ppup] }, pokemon.item, pokemon.happiness,
+   pokemon.name, pokemon.z_dead]
+end
+said = []
+scene = Object.new
+meta = class << scene; self; end
+meta.send(:define_method, :pbDisplay) { |message| said.push(message.to_s) }
+meta.send(:define_method, :pbConfirm) { |message| said.push(message.to_s); true }
+meta.send(:define_method, :pbShowCommands) { |message, commands, *rest| said.push(message.to_s); 0 }
+[:pbRefresh, :pbHardRefresh, :pbClearAnnotations, :pbRefreshSingle, :pbStartScene, :pbEndScene, :pbSetHelpText,
+ :pbUpdate, :pbRelease, :pbHold].each { |name| meta.send(:define_method, name) { |*args| nil } }
+kernel = class << Kernel; self; end
+own = $Trainer.party
+bag = Marshal.load(Marshal.dump($PokemonBag))
+storage = $PokemonStorage
+dead = make.call(:PIKACHU, 30)
+living = make.call(:CHARMANDER, 30)
+dead.instance_variable_set(:@hp, 0)
+dead.z_dead = true
+kernel.send(:alias_method, :z_check_fallen_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+begin
+  $Trainer.party = [dead, living]
+  before = state.call(dead)
+  item_ids = lambda do |hash|
+    hash.instance_variable_get(:@hash).keys.map { |key| key.is_a?(Integer) ? key : getConst(PBItems, key) }.compact.uniq.sort
+  end
+  r["field"] = item_ids.call(ItemHandlers::UseOnPokemon).map do |item|
+    said.clear
+    used = ItemHandlers.triggerUseOnPokemon(item, dead, scene)
+    [getConstantName(PBItems, item), used, said.dup, state.call(dead) == before]
+  end
+  r["battle"] = item_ids.call(ItemHandlers::BattleUseOnPokemon).map do |item|
+    said.clear
+    used = ItemHandlers.triggerBattleUseOnPokemon(item, dead, nil, scene)
+    [getConstantName(PBItems, item), used, said.dup, state.call(dead) == before]
+  end
+  machine = (1...PBItems.maxValue).find { |item| pbIsTechnicalMachine?(item) rescue false }
+  move = $ItemData[machine][ITEMMACHINE]
+  said.clear
+  r["machine"] = [getConstantName(PBItems, machine), send(:pbUseItemOnPokemon, machine, dead, scene), said.dup, state.call(dead) == before]
+  said.clear
+  r["learn"] = [send(:pbLearnMove, dead, move, false, true), said.dup, state.call(dead) == before]
+  said.clear
+  r["relearn"] = [send(:pbRelearnMoveScreen, dead), said.dup, state.call(dead) == before]
+  said.clear
+  r["rename"] = [send(:pbEnterPokemonName, "Apodo de Pikachu", 0, 10, "", dead), said.dup, state.call(dead) == before]
+  r["evolve"] = [Kernel.pbCheckEvolution(dead, getConst(PBItems, :THUNDERSTONE)),
+                 Kernel.pbCheckEvolution(make.call(:PIKACHU, 30), getConst(PBItems, :THUNDERSTONE)) > 0]
+  bulky = make.call(:CHARMANDER, 50)
+  bulky.instance_variable_set(:@hp, 0)
+  bulky.z_dead = true
+  r["level_evolve"] = [Kernel.pbCheckEvolution(bulky), Kernel.pbCheckEvolution(make.call(:CHARMANDER, 50)) > 0]
+  party_screen = PokemonScreen.new(scene, $Trainer.party)
+  potion = getConst(PBItems, :POTION)
+  $PokemonBag.pbStoreItem(potion)
+  count = $PokemonBag.pbQuantity(potion)
+  said.clear
+  r["give"] = [party_screen.pbGiveMail(potion, dead, 0), said.dup, state.call(dead) == before, $PokemonBag.pbQuantity(potion) == count]
+  living.setItem(0)
+  r["item_moves"] = [
+    ["living to fallen", 1, 0, 0],
+    ["fallen to living, none held", 0, 1, 0],
+    ["fallen to living, both held", 0, 1, potion],
+    ["living to fallen holding one", 1, 0, potion]
+  ].map do |label, from, to, to_item|
+    $Trainer.party[from].setItem(potion)
+    $Trainer.party[to].setItem(to_item)
+    help = _INTL(ZNuzlocke::ITEM_MOVE, PBItems.getName(potion))
+    refusal = ZNuzlocke.item_move_refusal($Trainer.party, help, from, to)
+    other = ZNuzlocke.item_move_refusal($Trainer.party, _INTL("¿A qué posición mover?"), from, to)
+    dead.setItem(0)
+    living.setItem(0)
+    [label, refusal, other]
+  end
+  annotated = []
+  chooser = Object.new
+  cmeta = class << chooser; self; end
+  cmeta.send(:define_method, :pbStartScene) { |party, help, annotations| annotated.push(annotations) }
+  cmeta.send(:define_method, :pbChoosePokemon) { |*args| -1 }
+  [:pbEndScene, :pbSetHelpText].each { |name| cmeta.send(:define_method, name) { |*args| nil } }
+  able = PokemonScreen.new(chooser, $Trainer.party)
+  living_only = ZNuzlocke.living_only do
+    able.pbChooseAblePokemon(proc { |pokemon| !pokemon.isEgg? }, false)
+    [ZNuzlocke.choice_refusal($Trainer.party, nil, nil, 0, false), ZNuzlocke.choice_refusal($Trainer.party, nil, nil, 1, false)]
+  end
+  able.pbChooseAblePokemon(proc { |pokemon| !pokemon.isEgg? }, false)
+  plain = ZNuzlocke.choice_refusal($Trainer.party, nil, nil, 0, false)
+  r["ability"] = [living_only, plain, annotated]
+  $PokemonStorage = PokemonStorage.new
+  pc = PokemonStorageScreen.new(scene, $PokemonStorage)
+  said.clear
+  pc.pbItem([-1, 0], nil)
+  r["pc_give"] = [said.dup, state.call(dead) == before]
+  dead.setItem(potion)
+  count = $PokemonBag.pbQuantity(potion)
+  said.clear
+  pc.pbItem([-1, 0], nil)
+  r["pc_take"] = [dead.item, $PokemonBag.pbQuantity(potion) - count, said.dup]
+  said.clear
+  pc.pbRelease([-1, 0], nil)
+  r["release"] = [$Trainer.party.any? { |member| member.equal?(dead) }, said.dup]
+  pc.pbHold([-1, 0])
+  held = pc.pbHeldPokemon
+  r["moved"] = [held.equal?(dead), $Trainer.party.size]
+ensure
+  kernel.send(:alias_method, :pbMessage, :z_check_fallen_message)
+  $Trainer.party = own
+  $PokemonBag = bag
+  $PokemonStorage = storage
+end
+r
+"""
+
+
+def check_nuzlocke_fallen(session: Session, result: CheckResult) -> None:
+    logged = len(log_lines(session, NUZLOCKE_FALLEN_LINE))
+    read = eval_json(session, NUZLOCKE_FALLEN_SOURCE)
+    for kind in ("field", "battle"):
+        wrong = [
+            (name, used, said)
+            for name, used, said, same in read[kind]
+            if used is not False
+            or not same
+            or said != ([NUZLOCKE_NO_EFFECT] if name in NUZLOCKE_REVIVES else [NUZLOCKE_FALLEN])
+        ]
+        result.expect(
+            not wrong,
+            f"{len(read[kind])} {kind} items used on a fallen Pokémon: each refused with its message, "
+            f"the Pokémon unchanged; wrong: {wrong}",
+        )
+    for label in ("machine", "learn", "relearn"):
+        got, said, same = read[label][-3:]
+        result.expect(
+            got is False and said == [NUZLOCKE_FALLEN] and same,
+            f"{label} on a fallen Pokémon: {got}, said {said}, unchanged {same}",
+        )
+    name, said, same = read["rename"]
+    result.expect(
+        name == "Pika" and said == [NUZLOCKE_FALLEN] and same,
+        f"rename of a fallen Pokémon: kept {name}, said {said}",
+    )
+    for label in ("evolve", "level_evolve"):
+        dead, alive = read[label]
+        result.expect(
+            dead <= 0 and alive, f"{label}: fallen gives {dead}, the same one alive evolves {alive}"
+        )
+    given, said, same, kept = read["give"]
+    result.expect(
+        given is False and said == [NUZLOCKE_FALLEN] and same and kept,
+        f"party give to a fallen Pokémon: {given}, said {said}, bag kept {kept}",
+    )
+    expected_moves = [NUZLOCKE_FALLEN, None, NUZLOCKE_FALLEN, NUZLOCKE_FALLEN]
+    for (label, refusal, other), want in zip(read["item_moves"], expected_moves, strict=True):
+        result.expect(
+            refusal == want and other is None,
+            f"party item move {label}: refused with {refusal}, and never when moving places",
+        )
+    (dead_refusal, living_refusal), plain, annotated = read["ability"]
+    result.expect(
+        dead_refusal == NUZLOCKE_FALLEN
+        and living_refusal is None
+        and plain is None
+        and annotated == [["NO PUEDE", "PUEDE"], ["PUEDE", "PUEDE"]],
+        f"ability changer's and mailbox's chooser: the fallen one refused ({dead_refusal}), the "
+        f"living one not ({living_refusal}), and outside them neither ({plain}); "
+        f"annotations {annotated}",
+    )
+    said, same = read["pc_give"]
+    result.expect(said == [NUZLOCKE_FALLEN] and same, f"PC give to a fallen Pokémon: said {said}")
+    item, gained, said = read["pc_take"]
+    result.expect(
+        item == 0 and gained == 1, f"PC take from a fallen Pokémon: item {item}, bag +{gained}"
+    )
+    kept, said = read["release"]
+    result.expect(
+        kept and said == [NUZLOCKE_FALLEN],
+        f"PC release of a fallen Pokémon: kept {kept}, said {said}",
+    )
+    held, size = read["moved"]
+    result.expect(held and size == 1, f"PC move of a fallen Pokémon: held {held}, party {size}")
+    count = len(log_lines(session, NUZLOCKE_FALLEN_LINE)) - logged
+    result.expect(count > 0, f"{count} '{NUZLOCKE_FALLEN_LINE}' log lines")
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -16978,6 +17175,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_scene_put_back(session, result)
     check_nuzlocke_outlived_set_up(session, result)
     check_nuzlocke_last_in_party(session, result)
+    check_nuzlocke_fallen(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,

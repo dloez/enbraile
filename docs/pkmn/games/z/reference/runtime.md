@@ -55,6 +55,7 @@ Classified by `z state` from the stack (`src/z/harness/context.py`).
 | Intro choices | `choice`, `238:Zoom:225` `z_bridge_show_commands`, with `options`, `cancel`, `default` and the live `cursor` (DOWN moved it from 0 to 1) |
 | Intro cutscenes | `event` on maps 1, 168, 170, 171 and 65 |
 | Carriage, player free | `overworld`, `056:Scene_Map:66` `main` |
+| Party screen choosing a Pokémon, with the package | `menu (party)`, `133:PScreen_Party:654` `z_nuzlocke_choose_pokemon`, the package's name for Z's `pbChoosePokemon` (seen on 2026-12-18) |
 
 ## Input
 

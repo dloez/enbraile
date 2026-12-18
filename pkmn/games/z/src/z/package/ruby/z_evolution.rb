@@ -15,7 +15,7 @@ module ZEvolution
 
   def self.allowed?(pokemon, species)
     return true unless ZPackage.applied?
-    official?(species, pokemon.form)
+    !ZNuzlocke.dead?(pokemon) && official?(species, pokemon.form)
   end
 
   def self.evolves?(species, form, stages)
