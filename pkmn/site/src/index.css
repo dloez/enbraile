@@ -155,6 +155,13 @@
     --color-spot-tm: var(--spot-tm);
     --color-spot-stone: var(--spot-stone);
     --color-spot-hidden: var(--spot-hidden);
+    --color-spot-trainer: var(--spot-trainer);
+    --color-spot-trade: var(--spot-trade);
+    --color-spot-mission: var(--spot-mission);
+    --color-spot-gift: var(--spot-gift);
+    --color-spot-recipe: var(--spot-recipe);
+    --color-spot-nest: var(--spot-nest);
+    --color-spot-shop: var(--spot-shop);
     --color-compare-1: var(--compare-1);
     --color-compare-2: var(--compare-2);
     --color-compare-3: var(--compare-3);
@@ -236,6 +243,13 @@
     --spot-tm: var(--cyan);
     --spot-stone: var(--player-5);
     --spot-hidden: var(--orange);
+    --spot-trainer: var(--player-7);
+    --spot-trade: var(--yellow);
+    --spot-mission: var(--green);
+    --spot-gift: var(--player-9);
+    --spot-recipe: var(--player-12);
+    --spot-nest: var(--player-10);
+    --spot-shop: var(--subtle);
     --compare-1: var(--cyan);
     --compare-2: var(--orange);
     --compare-3: var(--player-5);

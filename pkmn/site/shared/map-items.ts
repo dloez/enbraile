@@ -2,11 +2,44 @@ import { z } from "zod";
 
 export const MAP_ITEM_KINDS = ["ball", "tm", "stone", "hidden"] as const;
 
-export const itemSpot = z.object({
-  kind: z.enum(MAP_ITEM_KINDS),
+export const MAP_OBJECT_KINDS = ["trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "nest", "mart", "service"] as const;
+
+export const MAP_SPOT_KINDS = [...MAP_ITEM_KINDS, ...MAP_OBJECT_KINDS] as const;
+
+export const MAP_SERVICES = ["relearner", "abilities", "dayCare"] as const;
+
+export const SELF_SWITCH = /^[1-9]\d*:[1-9]\d*:[A-Z]$/;
+
+export const doneRule = z.union([
+  z.object({ self: z.string().regex(SELF_SWITCH) }),
+  z.object({ switch: z.int().min(1) }),
+  z.object({ variable: z.int().min(1), value: z.number() }),
+]);
+
+export const askedSpecies = z.object({ id: z.string(), name: z.string() });
+
+export const spotAsks = z.object({
+  any: z.boolean().optional(),
+  species: z.array(askedSpecies).optional(),
+  types: z.array(z.string()).optional(),
+});
+
+export const spotBattle = z.object({ type: z.string(), name: z.string(), party: z.int().min(0) });
+
+const spotFields = {
+  kind: z.enum(MAP_SPOT_KINDS),
   x: z.int().min(0),
   y: z.int().min(0),
   event: z.int().optional(),
+  label: z.string().optional(),
+  asks: spotAsks.optional(),
+  service: z.enum(MAP_SERVICES).optional(),
+};
+
+export const itemSpot = z.object({
+  ...spotFields,
+  done: doneRule.nullable().optional(),
+  battles: z.array(spotBattle).optional(),
 });
 
 export const itemMap = z.object({
@@ -18,6 +51,10 @@ export const itemMap = z.object({
   wild: z.boolean(),
   spots: z.array(itemSpot),
 });
+
+export const pageSpot = z.object({ ...spotFields, once: z.boolean().optional() });
+
+export const pageMap = itemMap.extend({ spots: z.array(pageSpot) });
 
 export const usedMaps = z.array(z.int());
 
@@ -34,22 +71,37 @@ export const mapTrainer = z.object({
   name: z.string(),
   you: z.boolean(),
   used: usedMaps,
+  done: z.array(z.string()).optional(),
 });
 
 export const mapItemsPage = z.object({
   number: z.int(),
   name: z.string(),
   game: z.string(),
-  maps: z.array(itemMap),
+  maps: z.array(pageMap),
   trainers: z.array(mapTrainer),
   art: mapArt.nullable(),
 });
 
 export type MapItemKind = (typeof MAP_ITEM_KINDS)[number];
 
+export type MapSpotKind = (typeof MAP_SPOT_KINDS)[number];
+
+export type MapService = (typeof MAP_SERVICES)[number];
+
+export type DoneRule = z.infer<typeof doneRule>;
+
+export type SpotAsks = z.infer<typeof spotAsks>;
+
+export type SpotBattle = z.infer<typeof spotBattle>;
+
 export type ItemSpot = z.infer<typeof itemSpot>;
 
 export type ItemMap = z.infer<typeof itemMap>;
+
+export type PageSpot = z.infer<typeof pageSpot>;
+
+export type PageMap = z.infer<typeof pageMap>;
 
 export type MapTrainer = z.infer<typeof mapTrainer>;
 
@@ -57,6 +109,14 @@ export type MapArt = z.infer<typeof mapArt>;
 
 export type MapItemsPage = z.infer<typeof mapItemsPage>;
 
-export function spotCount(maps: readonly ItemMap[]): number {
-  return maps.reduce((sum, map) => sum + map.spots.length, 0);
+export function isItemKind(kind: MapSpotKind): kind is MapItemKind {
+  return (MAP_ITEM_KINDS as readonly string[]).includes(kind);
+}
+
+export function spotKey(map: number, event: number): string {
+  return `${map}:${event}`;
+}
+
+export function spotCount(maps: readonly { spots: readonly { kind: MapSpotKind }[] }[]): number {
+  return maps.reduce((sum, map) => sum + map.spots.filter((spot) => isItemKind(spot.kind)).length, 0);
 }

@@ -461,9 +461,9 @@ async function seedTheZGame(): Promise<string | null> {
     baseBuild: seedZGame.build,
     releaseManifest: manifest,
   });
+  await refreshGameDex(id, key);
   await refreshItemMaps(id, key, seedZGame.build);
   await refreshItemIcons(id, key, null);
-  await refreshGameDex(id, key);
   return `the game ${seedZGame.name} with a stand-in zip of build ${seedZGame.build} carrying a stand-in package release`;
 }
 

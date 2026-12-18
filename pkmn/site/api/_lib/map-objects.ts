@@ -1,0 +1,267 @@
+import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
+import { isInt, RubyObject } from "./export/marshal.js";
+
+export type Command = { code: number; indent: number; params: unknown[] };
+
+type Script = { at: number; text: string };
+
+type Page = { commands: Command[]; scripts: Script[]; sprite: string; condition: Condition };
+
+type Condition = { self: string | null; switches: number[]; variable: { id: number; value: number } | null };
+
+type Change = { at: number; self?: string; selfOff?: string; switchOn?: number; switchOff?: number; variable?: number; set?: number; add?: boolean };
+
+export type RuleSource = "page" | "self" | "switch" | "variable" | "none";
+
+export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource };
+
+const SCRIPT = 355;
+const SCRIPT_MORE = 655;
+const CONDITION = 111;
+const SCRIPT_CONDITION = 12;
+const TEXT = 101;
+const SWITCHES = 121;
+const VARIABLES = 122;
+const SELF_SWITCH = 123;
+const CHANGE_ITEMS = 126;
+const SHOP = 302;
+const RECIPES = 926;
+const NEST_SPRITE = "nidoIncursion";
+const NOT_PEOPLE = /^(?:objeto|objetoMT|megapiedra|golperoca|guijarros|cajaMateriales\d*|arbolito|nidoIncursion|flecha|libro|lenteVerdad|baya.*|\d+)$/;
+
+const TRAINER_BATTLE = /\bpbTrainerBattle\(\s*PBTrainers::(\w+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*_I\("(?:[^"\\]|\\.)*"\)\s*(?:,\s*(?:true|false)\s*,\s*(\d+))?/g;
+const CREATED_TRAINER = /\bcreateTrainer\(\s*[\w:]+\s*,\s*"((?:[^"\\]|\\.)*)"/g;
+const CUSTOM_BATTLE = /\bcustomTrainerBattle\(/;
+const TRADE_EXPERT = /\btradeExpert\(/;
+const REMOVE_LEAD = /\bpbRemovePokemonAt\(/;
+const ADD_POKEMON = /\bpb(?:AddPokemon|AddToParty)(?:Silent)?\(/;
+const PARTY_SPECIES = /\$Trainer\.(?:pokemonParty|party)\[\d\]\.species\s*==\s*PBSpecies::(\w+)/g;
+const HAS_TYPE = /\bpbHasType\?\(\s*(?:PBTypes::|:)(\w+)\s*\)/g;
+const FORM_CHANGE = /\.form\s*=/;
+const BOSS_FIGHT = /\bpbBossFight\(/;
+const GIVES_ITEM = /\b(?:pbItemBall|pbReceiveItem)\(/;
+const MART = /\bpbPokemonMart\(/;
+const SERVICES: readonly [MapService, RegExp][] = [
+  ["relearner", /\bpbRelearnMoveScreen\(/],
+  ["abilities", /\bpbChangeAbility\b/],
+  ["dayCare", /\bpbDayCare(?:Deposit|Withdraw|GenerateEgg)\b/],
+];
+const SET_SELF = /\bpbSetSelfSwitch\(\s*(@event_id|\d+)\s*,\s*"([A-Z])"\s*,\s*true\s*\)/g;
+const SET_SWITCH = /\$game_switches\[(\d+)\]\s*=\s*true\b/g;
+const SPEAKER = /^(?:\\c\[\d+\])?<b>([^<:]{1,30}):<\/b>/;
+
+function objectOf(value: unknown): RubyObject | null {
+  return value instanceof RubyObject ? value : null;
+}
+
+function commandsOf(page: RubyObject): Command[] {
+  const list = page.get("list");
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((value) => {
+    const held = objectOf(value);
+    const code = held?.get("code");
+    const indent = held?.get("indent");
+    const params = held?.get("parameters");
+    if (!held || !isInt(code)) return [];
+    return [{ code, indent: isInt(indent) ? indent : 0, params: Array.isArray(params) ? params : [] }];
+  });
+}
+
+function scriptsOf(commands: Command[]): Script[] {
+  const out: Script[] = [];
+  let open: Script | null = null;
+  commands.forEach((command, at) => {
+    const first = command.params[0];
+    if (command.code === SCRIPT_MORE && open && typeof first === "string") {
+      open.text += `\n${first}`;
+      return;
+    }
+    open = null;
+    if (command.code === SCRIPT && typeof first === "string") {
+      open = { at, text: first };
+      out.push(open);
+    } else if (command.code === CONDITION && first === SCRIPT_CONDITION && typeof command.params[1] === "string") {
+      out.push({ at, text: command.params[1] });
+    }
+  });
+  return out;
+}
+
+function conditionOf(page: RubyObject, map: number, event: number): Condition {
+  const held = objectOf(page.get("condition"));
+  const on = (name: string) => held?.get(name) === true;
+  const self = held?.get("self_switch_ch");
+  const switches = [on("switch1_valid") ? held?.get("switch1_id") : null, on("switch2_valid") ? held?.get("switch2_id") : null].filter(isInt);
+  const id = held?.get("variable_id");
+  const value = held?.get("variable_value");
+  return {
+    self: on("self_switch_valid") && typeof self === "string" ? `${map}:${event}:${self}` : null,
+    switches,
+    variable: on("variable_valid") && isInt(id) && isInt(value) ? { id, value } : null,
+  };
+}
+
+export function pagesOf(event: RubyObject, map: number, id: number): Page[] {
+  const pages = event.get("pages");
+  if (!Array.isArray(pages)) return [];
+  return pages.flatMap((value) => {
+    const page = objectOf(value);
+    if (!page) return [];
+    const commands = commandsOf(page);
+    const sprite = objectOf(page.get("graphic"))?.get("character_name");
+    return [{ commands, scripts: scriptsOf(commands), sprite: typeof sprite === "string" ? sprite : "", condition: conditionOf(page, map, id) }];
+  });
+}
+
+function changesIn(commands: Command[], map: number, event: number): Change[] {
+  const out: Change[] = [];
+  for (let at = 0; at < commands.length; at += 1) {
+    const { code, params } = commands[at]!;
+    const [a, b, c, d, e] = params;
+    if (code === SELF_SWITCH && typeof a === "string") out.push(b === 0 ? { at, self: `${map}:${event}:${a}` } : { at, selfOff: `${map}:${event}:${a}` });
+    else if (code === SWITCHES && isInt(a) && isInt(b)) for (let id = a; id <= b; id += 1) out.push(c === 0 ? { at, switchOn: id } : { at, switchOff: id });
+    else if (code === VARIABLES && isInt(a) && isInt(b)) {
+      for (let id = a; id <= b; id += 1) out.push(c === 0 && d === 0 && isInt(e) ? { at, variable: id, set: e } : { at, variable: id, add: true });
+    } else if ((code === SCRIPT || code === SCRIPT_MORE) && typeof a === "string") {
+      for (const found of a.matchAll(SET_SELF)) out.push({ at, self: `${map}:${found[1] === "@event_id" ? event : Number(found[1])}:${found[2]}` });
+      for (const found of a.matchAll(SET_SWITCH)) out.push({ at, switchOn: Number(found[1]) });
+    }
+  }
+  return out;
+}
+
+function ruleOf(pages: Page[], pageAt: number, at: number, map: number, event: number): { done: DoneRule | null; source: RuleSource } {
+  const commands = pages[pageAt]!.commands;
+  const all = changesIn(commands, map, event);
+  const reset = new Set(all.flatMap((change) => (change.selfOff ? [change.selfOff] : change.switchOff !== undefined ? [`s${change.switchOff}`] : change.set === 0 ? [`v${change.variable}`] : [])));
+  const changes = all.filter((change) => !(change.self && reset.has(change.self)) && !(change.switchOn !== undefined && reset.has(`s${change.switchOn}`)) && !(change.variable !== undefined && reset.has(`v${change.variable}`)));
+  const selves = new Set(changes.flatMap((change) => (change.self ? [change.self] : [])));
+  const switches = new Set(changes.flatMap((change) => (change.switchOn !== undefined ? [change.switchOn] : [])));
+  const variables = new Set(changes.flatMap((change) => (change.variable !== undefined ? [change.variable] : [])));
+  for (const later of pages.slice(pageAt + 1)) {
+    const { condition } = later;
+    if (condition.self && selves.has(condition.self)) return { done: { self: condition.self }, source: "page" };
+    const id = condition.switches.find((held) => switches.has(held));
+    if (id !== undefined) return { done: { switch: id }, source: "page" };
+    if (condition.variable && variables.has(condition.variable.id)) return { done: { variable: condition.variable.id, value: condition.variable.value }, source: "page" };
+  }
+  const after = changes.filter((change) => change.at >= at);
+  const self = after.find((change) => change.self)?.self ?? changes.filter((change) => change.self && change.at < at).at(-1)?.self;
+  if (self) return { done: { self }, source: "self" };
+  const on = after.find((change) => change.switchOn !== undefined)?.switchOn;
+  if (on !== undefined) return { done: { switch: on }, source: "switch" };
+  const set = after.find((change) => change.set !== undefined && change.set > 0);
+  if (set?.variable !== undefined && set.set !== undefined) return { done: { variable: set.variable, value: set.set }, source: "variable" };
+  return { done: null, source: "none" };
+}
+
+function unquote(text: string): string {
+  return text.replace(/\\(.)/g, "$1").trim();
+}
+
+function speakerOf(page: Page): string | undefined {
+  for (const command of page.commands) {
+    const first = command.params[0];
+    if (command.code !== TEXT || typeof first !== "string") continue;
+    const found = SPEAKER.exec(first);
+    if (found) return found[1]!.trim();
+  }
+  return undefined;
+}
+
+function distinct<T>(values: T[], key: (value: T) => string): T[] {
+  return [...new Map(values.map((value) => [key(value), value])).values()];
+}
+
+type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; battles?: SpotBattle[] };
+
+function firstScript(pages: Page[], pattern: RegExp): { pageAt: number; at: number } | null {
+  for (const [pageAt, page] of pages.entries()) {
+    const script = page.scripts.find((held) => pattern.test(held.text));
+    if (script) return { pageAt, at: script.at };
+  }
+  return null;
+}
+
+function firstCommand(pages: Page[], test: (command: Command) => boolean): { pageAt: number; at: number } | null {
+  for (const [pageAt, page] of pages.entries()) {
+    const at = page.commands.findIndex(test);
+    if (at >= 0) return { pageAt, at };
+  }
+  return null;
+}
+
+function speciesAsked(text: string): { id: string; name: string }[] {
+  return distinct(
+    [...text.matchAll(PARTY_SPECIES)].map((found) => ({ id: found[1]!, name: found[1]! })),
+    (held) => held.id,
+  );
+}
+
+function found(pages: Page[]): Found | null {
+  const all = pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n");
+  const trainer = firstScript(pages, /\bpbTrainerBattle\(|\bcustomTrainerBattle\(/);
+  if (trainer) {
+    const battles = distinct(
+      [...all.matchAll(TRAINER_BATTLE)].map((held) => ({ type: held[1]!, name: unquote(held[2]!), party: Number(held[3] ?? 0) })),
+      (held) => `${held.type}|${held.name}|${held.party}`,
+    );
+    const created = CUSTOM_BATTLE.test(all) ? [...all.matchAll(CREATED_TRAINER)].map((held) => unquote(held[1]!)) : [];
+    const names = distinct([...battles.map((held) => held.name), ...created], (name) => name);
+    return { kind: "trainer", ...trainer, label: names.slice(0, 3).join(" / ") || undefined, ...(battles.length ? { battles } : {}) };
+  }
+  const prodigy = firstScript(pages, TRADE_EXPERT);
+  if (prodigy) return { kind: "prodigy", ...prodigy, asks: { any: true } };
+  if (REMOVE_LEAD.test(all) && ADD_POKEMON.test(all)) {
+    const trade = firstScript(pages, REMOVE_LEAD)!;
+    const species = speciesAsked(all);
+    return { kind: "trade", ...trade, asks: species.length ? { species } : { any: true } };
+  }
+  const types = distinct([...all.matchAll(HAS_TYPE)].map((held) => held[1]!), (type) => type);
+  const shown = speciesAsked(all);
+  if ((types.length || shown.length) && !FORM_CHANGE.test(all)) {
+    const mission = firstScript(pages, /\bpbHasType\?|\.species\s*==\s*PBSpecies::/)!;
+    return { kind: "mission", ...mission, asks: { ...(types.length ? { types } : {}), ...(shown.length ? { species: shown } : {}) } };
+  }
+  const gift = firstScript(pages, ADD_POKEMON);
+  if (gift) return { kind: "giftPokemon", ...gift };
+  const recipe = firstCommand(pages, (command) => command.code === VARIABLES && command.params[0] === RECIPES && command.params[2] === 1);
+  if (recipe) return { kind: "recipe", ...recipe };
+  if (pages.some((page) => page.sprite === NEST_SPRITE)) {
+    const nest = firstScript(pages, BOSS_FIGHT) ?? firstScript(pages, GIVES_ITEM);
+    if (nest) return { kind: "nest", ...nest };
+  }
+  const person = pages.some((page) => page.sprite !== "" && !NOT_PEOPLE.test(page.sprite));
+  if (person) {
+    const item = firstScript(pages, GIVES_ITEM) ?? firstCommand(pages, (command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
+    if (item) return { kind: "giftItem", ...item };
+  }
+  const mart = firstScript(pages, MART) ?? firstCommand(pages, (command) => command.code === SHOP);
+  if (mart) return { kind: "mart", ...mart, repeatable: true };
+  for (const [service, pattern] of SERVICES) {
+    const held = firstScript(pages, pattern);
+    if (held) return { kind: "service", ...held, service, repeatable: true };
+  }
+  return null;
+}
+
+export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
+  const held = found(pages);
+  if (!held) return null;
+  const rule = held.repeatable ? { done: null, source: "none" as const } : ruleOf(pages, held.pageAt, held.at, map, event);
+  const label = held.label ?? (held.kind === "trainer" ? undefined : speakerOf(pages[held.pageAt]!));
+  return {
+    kind: held.kind,
+    ...(label ? { label } : {}),
+    ...(held.asks ? { asks: held.asks } : {}),
+    ...(held.service ? { service: held.service } : {}),
+    ...(held.battles ? { battles: held.battles } : {}),
+    done: rule.done,
+    source: rule.source,
+  };
+}
+
+export function itemRuleOf(pages: Page[], map: number, event: number): { done: DoneRule | null; source: RuleSource } {
+  const ball = firstScript(pages.slice(0, 1), /\bpbItemBall\b/);
+  return ball ? ruleOf(pages, ball.pageAt, ball.at, map, event) : { done: null, source: "none" };
+}

@@ -1,12 +1,15 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapTrainer, usedMaps } from "../../shared/map-items.js";
+import { TRAINER_KIND, trainerData } from "../../shared/feed.js";
+import { zBuild } from "../../shared/games.js";
+import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapTrainer, type PageMap, spotKey, usedMaps } from "../../shared/map-items.js";
+import { syncState } from "../../shared/sync.js";
 import { db, folded } from "./db.js";
 import { deleteObject, objectSize, putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { type ArtSource, type ReadGraphics, renderArt, tilesetsOf } from "./map-art.js";
 import { ENCOUNTERS, MAP_FILE, MAP_INFOS, type ReadMaps, readMaps } from "./map-read.js";
-import { game, playerState, seriesPlayer, user } from "./schema.js";
+import { game, playerState, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
 
@@ -27,7 +30,7 @@ const t = says({
 
 const TILESETS = "data/tilesets.rxdata";
 
-export async function buildItemMaps(fileKey: string): Promise<ReadMaps | null> {
+export async function buildItemMaps(fileKey: string, objects: boolean): Promise<ReadMaps | null> {
   const size = await objectSize(fileKey);
   if (size === undefined) throw new Error("The game zip is not in the file store");
   const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || MAP_FILE.test(path));
@@ -41,7 +44,7 @@ export async function buildItemMaps(fileKey: string): Promise<ReadMaps | null> {
     const bytes = read.get(entry);
     if (bytes) files.set(path, bytes);
   }
-  return readMaps(files);
+  return readMaps(files, objects);
 }
 
 export function artKey(gameId: string, version: string, map: number): string {
@@ -115,8 +118,20 @@ function startMapArt(gameId: string, fileKey: string, sources: ArtSource[]) {
   drawing.set(gameId, job);
 }
 
+async function nameSpecies(gameId: string, maps: ItemMap[]): Promise<ItemMap[]> {
+  const [row] = await db.select({ dex: game.dex }).from(game).where(eq(game.id, gameId));
+  const names = new Map((row?.dex?.species ?? []).map((species) => [species.id, species.name]));
+  return maps.map((map) => ({
+    ...map,
+    spots: map.spots.map((spot) =>
+      spot.asks?.species ? { ...spot, asks: { ...spot.asks, species: spot.asks.species.map((held) => ({ id: held.id, name: names.get(held.id) ?? held.name })) } } : spot,
+    ),
+  }));
+}
+
 export async function refreshItemMaps(gameId: string, fileKey: string, baseBuild: string | null): Promise<ItemMap[] | null> {
-  const read = baseBuild ? await buildItemMaps(fileKey).catch(() => null) : null;
+  const read = baseBuild ? await buildItemMaps(fileKey, zBuild(baseBuild)).catch(() => null) : null;
+  if (read) read.maps = await nameSpecies(gameId, read.maps);
   await db.update(game).set({ itemMaps: read?.maps ?? null }).where(eq(game.id, gameId));
   if (read) startMapArt(gameId, fileKey, read.art);
   else {
@@ -133,19 +148,119 @@ export async function hasItemMaps(gameId: string | null): Promise<boolean> {
   return !!row?.held;
 }
 
-async function trainersOf(row: SeriesRow, reader: Viewer): Promise<MapTrainer[]> {
+const progressState = syncState.pick({ selfSwitches: true, switches: true, variables: true });
+
+type Progress = { selfSwitches: Set<string>; switches: Set<number>; variables: Record<string, number> };
+
+function meets(rule: DoneRule, held: Progress): boolean {
+  if ("self" in rule) return held.selfSwitches.has(rule.self);
+  if ("switch" in rule) return held.switches.has(rule.switch);
+  return (held.variables[String(rule.variable)] ?? 0) >= rule.value;
+}
+
+type Fought = { ids: Set<string>; battles: { key: string; map: string }[] };
+
+function battleKey(type: string, name: string, party: number): string {
+  return `${type}|${name}|${party}`;
+}
+
+async function foughtBy(seriesId: string): Promise<Map<string, Fought>> {
+  const rows = await db
+    .select({ userId: seriesEvent.userId, data: seriesEvent.data })
+    .from(seriesEvent)
+    .where(and(eq(seriesEvent.seriesId, seriesId), eq(seriesEvent.kind, TRAINER_KIND), isNotNull(seriesEvent.data)));
+  const out = new Map<string, Fought>();
+  for (const row of rows) {
+    const read = trainerData.safeParse(row.data);
+    if (!read.success) continue;
+    const fought = out.get(row.userId) ?? { ids: new Set<string>(), battles: [] };
+    out.set(row.userId, fought);
+    const { type, name, party, map, mapId, eventId } = read.data;
+    if (mapId !== undefined && eventId !== undefined) fought.ids.add(spotKey(mapId, eventId));
+    else fought.battles.push({ key: battleKey(type, name, party), map });
+  }
+  return out;
+}
+
+function beatenBattles(maps: ItemMap[], fought: Fought | undefined): { onMap: Set<string>; anywhere: Set<string> } {
+  const hosts = new Map<string, Set<string>>();
+  for (const map of maps) {
+    for (const spot of map.spots) {
+      for (const battle of spot.battles ?? []) {
+        const key = battleKey(battle.type, battle.name, battle.party);
+        hosts.set(key, (hosts.get(key) ?? new Set()).add(map.name));
+      }
+    }
+  }
+  const onMap = new Set<string>();
+  const anywhere = new Set<string>();
+  for (const { key, map } of fought?.battles ?? []) {
+    if (hosts.get(key)?.has(map)) onMap.add(`${key}|${map}`);
+    else anywhere.add(key);
+  }
+  return { onMap, anywhere };
+}
+
+function doneKeys(maps: ItemMap[], held: Progress, fought: Fought | undefined): string[] {
+  const beaten = beatenBattles(maps, fought);
+  const out: string[] = [];
+  for (const map of maps) {
+    for (const spot of map.spots) {
+      if (!spot.done || spot.event === undefined) continue;
+      const key = spotKey(map.id, spot.event);
+      const fight =
+        spot.kind === "trainer" &&
+        (!!fought?.ids.has(key) ||
+          (spot.battles ?? []).some((battle) => {
+            const id = battleKey(battle.type, battle.name, battle.party);
+            return beaten.onMap.has(`${id}|${map.name}`) || beaten.anywhere.has(id);
+          }));
+      if (fight || meets(spot.done, held)) out.push(key);
+    }
+  }
+  return out;
+}
+
+function tracks(maps: ItemMap[]): boolean {
+  return maps.some((map) => map.spots.some((spot) => !!spot.done));
+}
+
+async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Promise<MapTrainer[]> {
   if (row.ingestion !== "automatic") return [];
+  const tracked = tracks(maps);
   const players = await db
-    .select({ id: user.id, name: user.name, used: sql<string | null>`${playerState.state} -> '$.used'` })
+    .select({
+      id: user.id,
+      name: user.name,
+      used: sql<string | null>`${playerState.state} -> '$.used'`,
+      selfSwitches: sql<string | null>`${playerState.state} -> '$.selfSwitches'`,
+      switches: sql<string | null>`${playerState.state} -> '$.switches'`,
+      variables: sql<string | null>`${playerState.state} -> '$.variables'`,
+    })
     .from(seriesPlayer)
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
     .innerJoin(playerState, and(eq(playerState.seriesId, seriesPlayer.seriesId), eq(playerState.userId, seriesPlayer.userId)))
     .where(eq(seriesPlayer.seriesId, row.id))
     .orderBy(asc(folded(user.name)));
+  const fought = tracked ? await foughtBy(row.id) : new Map<string, Fought>();
+  const parse = (text: string | null): unknown => (text === null ? undefined : JSON.parse(text));
   return players.flatMap((player) => {
-    const used = usedMaps.safeParse(player.used === null ? null : JSON.parse(player.used));
-    return used.success ? [{ id: player.id, name: player.name, you: player.id === reader.id, used: used.data }] : [];
+    const used = usedMaps.safeParse(parse(player.used) ?? null);
+    if (!used.success) return [];
+    const out: MapTrainer = { id: player.id, name: player.name, you: player.id === reader.id, used: used.data };
+    if (!tracked) return [out];
+    const state = progressState.safeParse({ selfSwitches: parse(player.selfSwitches), switches: parse(player.switches), variables: parse(player.variables) });
+    if (!state.success) return [out];
+    const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables };
+    return [{ ...out, done: doneKeys(maps, held, fought.get(player.id)) }];
   });
+}
+
+function pageMaps(maps: ItemMap[]): PageMap[] {
+  return maps.map((map) => ({
+    ...map,
+    spots: map.spots.map(({ done, battles: _battles, ...spot }) => (done ? { ...spot, once: true } : spot)),
+  }));
 }
 
 export const mapItemRoutes = new Hono();
@@ -162,8 +277,8 @@ mapItemRoutes.get("/:number/items", async (c) => {
     number: row.number,
     name: row.name,
     game: chosen.name,
-    maps: chosen.itemMaps,
-    trainers: await trainersOf(row, user),
+    maps: pageMaps(chosen.itemMaps),
+    trainers: await trainersOf(row, user, chosen.itemMaps),
     art: chosen.mapArt,
   } satisfies MapItemsPage);
 });

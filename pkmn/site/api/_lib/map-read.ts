@@ -1,6 +1,7 @@
 import type { ItemMap, ItemSpot, MapItemKind } from "../../shared/map-items.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
+import { itemRuleOf, objectOfEvent, pagesOf } from "./map-objects.js";
 
 export const MAP_INFOS = "Data/MapInfos.rxdata";
 export const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
@@ -94,7 +95,7 @@ function encounterMapsOf(bytes: Uint8Array | undefined): Set<number> {
   return out;
 }
 
-function spotsOf(map: RubyObject): ItemSpot[] {
+function spotsOf(map: RubyObject, id: number, objects: boolean): ItemSpot[] {
   const events = map.get("events");
   if (!isHash(events)) return [];
   const spots: ItemSpot[] = [];
@@ -104,9 +105,22 @@ function spotsOf(map: RubyObject): ItemSpot[] {
     const y = event?.get("y");
     if (!event || !isInt(x) || !isInt(y) || x < 0 || y < 0) continue;
     const kind = spotKind(event);
-    const id = event.get("id");
-    const own = isInt(id) ? id : isInt(key) ? key : null;
-    if (kind) spots.push({ kind, x, y, ...(own === null ? {} : { event: own }) });
+    const held = event.get("id");
+    const own = isInt(held) ? held : isInt(key) ? key : null;
+    const at = { x, y, ...(own === null ? {} : { event: own }) };
+    if (kind) {
+      if (!objects || own === null) spots.push({ kind, ...at });
+      else {
+        spots.push({ kind, ...at, done: itemRuleOf(pagesOf(event, id, own), id, own).done });
+      }
+      continue;
+    }
+    if (!objects || own === null) continue;
+    const object = objectOfEvent(pagesOf(event, id, own), id, own);
+    if (object) {
+      const { source: _source, ...spot } = object;
+      spots.push({ ...spot, ...at });
+    }
   }
   return spots.sort((a, b) => a.y - b.y || a.x - b.x);
 }
@@ -139,7 +153,7 @@ function areaOf(id: number, infos: Map<number, Info>): string | null {
 
 export type ReadMaps = { maps: ItemMap[]; art: ArtSource[] };
 
-export function readMaps(files: Map<string, Uint8Array>): ReadMaps | null {
+export function readMaps(files: Map<string, Uint8Array>, objects: boolean): ReadMaps | null {
   const infoBytes = files.get(MAP_INFOS);
   const infos = infoBytes ? infosOf(infoBytes) : null;
   if (!infos) return null;
@@ -154,7 +168,7 @@ export function readMaps(files: Map<string, Uint8Array>): ReadMaps | null {
     const width = map?.get("width");
     const height = map?.get("height");
     if (!map || !isInt(width) || !isInt(height) || width < 1 || height < 1) continue;
-    const spots = spotsOf(map).filter((spot) => spot.x < width && spot.y < height);
+    const spots = spotsOf(map, id, objects).filter((spot) => spot.x < width && spot.y < height);
     const wild = encounters.has(id) || wildBattleIn(map);
     if (!spots.length && !wild) continue;
     maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
