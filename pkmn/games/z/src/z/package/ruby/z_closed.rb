@@ -9,6 +9,12 @@ module ZClosed
   FORM_SALES = [53, 55]
   FORM_RETURNS = [54, 56]
   FORM_SOLD = 1
+  CHANGERS = [[133, 66], [410, 15], [110, 29], [110, 30], [290, 45], [290, 46], [290, 47], [290, 48], [290, 49]]
+  BLESSING = [24, 51]
+  BLESSED = /makeFemale|happiness/
+  HAS_SPECIES = /pbHasSpecies\?\(PBSpecies::(\w+)\)/
+  SCRIPT = 355
+  SCRIPT_MORE = 655
   FIRST_SPECIES = /\$Trainer\.pokemonParty\[0\]\.species==PBSpecies::(\w+)/
   LISTED = /\ARaichu, /
   TEXT = 101
@@ -91,6 +97,7 @@ module ZClosed
       index = stop
       cost = price(body)
       out.push(RPG::EventCommand.new(CONDITION, indent, [SCRIPT_CONDITION, "ZClosed.first?(:#{getConstantName(PBSpecies, species)})"]))
+      out.concat(refusal(0, indent + 1, "a form change of a common event"))
       out.push(RPG::EventCommand.new(CONDITION, indent + 1, [MONEY_CONDITION, cost, AT_LEAST]))
       body.each do |inner|
         inner.indent += 1
@@ -106,12 +113,74 @@ module ZClosed
     out
   end
 
+  def self.fallen(which)
+    return nil unless $Trainer
+    pokemon = if which == :party
+                $Trainer.party.find { |member| ZNuzlocke.dead?(member) }
+              elsif which.is_a?(Integer)
+                $Trainer.party[which]
+              else
+                $Trainer.party.find { |member| !member.isEgg? && member.species == getConst(PBSpecies, which) }
+              end
+    pokemon && ZNuzlocke.dead?(pokemon) ? pokemon : nil
+  end
+
+  def self.fallen?(which)
+    !fallen(which).nil?
+  end
+
+  def self.refuse(which, what)
+    pokemon = fallen(which)
+    Kernel.pbMessage(ZNuzlocke.fallen(pokemon, what)) if pokemon
+  end
+
+  def self.refusal(which, indent, what)
+    asked = which.is_a?(Symbol) ? ":#{which}" : which.to_s
+    [RPG::EventCommand.new(CONDITION, indent, [SCRIPT_CONDITION, "ZClosed.fallen?(#{asked})"]),
+     RPG::EventCommand.new(SCRIPT, indent + 1, ["ZClosed.refuse(#{asked}, \"#{what}\")"]),
+     RPG::EventCommand.new(EXIT, indent + 1, []),
+     RPG::EventCommand.new(STOP, indent + 1, []),
+     RPG::EventCommand.new(BRANCH_END, indent, [])]
+  end
+
+  def self.changer(list, place)
+    out = []
+    Marshal.load(Marshal.dump(list)).each do |command|
+      out.push(command)
+      name = command.code == CONDITION && command.parameters[0] == SCRIPT_CONDITION && command.parameters[1].to_s[HAS_SPECIES, 1]
+      out.concat(refusal(name.to_sym, command.indent + 1, "a form change by event #{place.join('/')}")) if name
+    end
+    out
+  end
+
+  def self.script_at(list, index)
+    lines = [list[index].parameters[0].to_s]
+    later = index + 1
+    while later < list.size && list[later].code == SCRIPT_MORE
+      lines.push(list[later].parameters[0].to_s)
+      later += 1
+    end
+    lines.join("\n")
+  end
+
+  def self.blessing(list)
+    out = []
+    copy = Marshal.load(Marshal.dump(list))
+    copy.each_with_index do |command, index|
+      out.concat(refusal(:party, command.indent, "a blessing of Mimi")) if command.code == SCRIPT && script_at(copy, index) =~ BLESSED
+      out.push(command)
+    end
+    out
+  end
+
   def self.event_list(list, event_id, map_id)
     return list unless ZPackage.applied? && list.is_a?(Array) && list.size > 1
     return official_sales(list) if common?(FORM_SALES, list)
     return charged(Marshal.load(Marshal.dump(list))) if common?(FORM_RETURNS, list)
     place = [map_id || ($game_map && $game_map.map_id), event_id]
     return looked_at(list) if STATUES.include?(place)
+    return changer(list, place) if CHANGERS.include?(place)
+    return blessing(list) if place == BLESSING
     text = EVENTS[place]
     text ? [RPG::EventCommand.new(TEXT, 0, [_INTL(text)]), RPG::EventCommand.new(STOP, 0, [])] : list
   end

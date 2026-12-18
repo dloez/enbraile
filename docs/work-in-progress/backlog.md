@@ -26,19 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
-
-The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)) and the turns back to the plain form (common events 54 and 56, which reach `ZClosed.first?` through `ZClosed::FORM_RETURNS` since 2026-12-18), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
-
-**Do:**
-- [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
-
-**Acceptance:**
-- Claude-run: each played on a dead Pokémon before and after; a `z check` covers them.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `pkmn/site/src/rules/text.ts`
-
 ### pkmn/games/z: keep a form change from fainting a Pokémon through its lower max HP
 
 Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. The owner settled on 2026-12-18 that such a change leaves the Pokémon at 1 HP at least ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)).

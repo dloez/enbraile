@@ -17474,6 +17474,192 @@ def check_nuzlocke_field_moves(session: Session, result: CheckResult) -> None:
     result.expect(count >= 5, f"{count} '{NUZLOCKE_FALLEN_LINE}' log lines for the field moves")
 
 
+NUZLOCKE_CHANGERS = (
+    (133, 66, "LYCANROC", 1, 0),
+    (410, 15, "URSHIFU", 0, 1),
+    (110, 29, "SAWSBUCK", 2, 0),
+    (110, 30, "SAWSBUCK", 2, 0),
+    (290, 45, "ROTOM", 0, 4),
+    (290, 46, "ROTOM", 0, 5),
+    (290, 47, "ROTOM", 0, 3),
+    (290, 48, "ROTOM", 0, 1),
+    (290, 49, "ROTOM", 0, 2),
+)
+NUZLOCKE_FORM_SELLERS = ((53, 0, 1, 20000), (55, 0, 1, 10000), (54, 1, 0, 20000), (56, 1, 0, 10000))
+NUZLOCKE_BLESSINGS = (("water", 1), ("earth", 2))
+NUZLOCKE_BLESSING_PRICE = 500
+NUZLOCKE_EVENT_REFUSED_LINE = "refused on a fallen Pokémon: "
+NUZLOCKE_EVENT_CHANGES_SOURCE = """
+r = {}
+world = $PokemonGlobal
+mark = world.z_package_version
+said = []
+make = lambda do |species, form, name, dead|
+  id = getConst(PBSpecies, species.to_sym)
+  pokemon = ZDraw.forcing([id, form]) { PokeBattle_Pokemon.new(id, 30, $Trainer) }
+  pokemon.formNoCall = form
+  pokemon.shinyflag = false
+  pokemon.name = name
+  pokemon.happiness = 70
+  pokemon.makeMale
+  1.upto(3) { |i| pokemon.moves[i] = PBMove.new(0) }
+  pokemon.calcStats
+  if dead
+    pokemon.instance_variable_set(:@hp, 0)
+    pokemon.z_dead = true
+  end
+  pokemon
+end
+run = lambda do |list, event, map, answers|
+  said.clear
+  interpreter = Interpreter.new
+  meta = class << interpreter; self; end
+  meta.send(:define_method, :command_101) { said.push(@list[@index].parameters[0].to_s); true }
+  meta.send(:define_method, :command_102) { @branch[@list[@index].indent] = answers.shift; true }
+  [:command_106, :command_224, :command_225, :command_250].each { |name| meta.send(:define_method, name) { true } }
+  interpreter.setup(list, event, map)
+  steps = 0
+  while interpreter.running? && steps < 2000
+    break if interpreter.execute_command == false
+    interpreter.instance_variable_set(:@index, interpreter.instance_variable_get(:@index) + 1)
+    steps += 1
+  end
+  [said.dup, interpreter.running?]
+end
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_change_message, :pbMessage)
+kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_s); 0 }
+kernel.send(:alias_method, :z_check_change_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| said.push(message.to_s); false }
+own = $Trainer.party
+money = $Trainer.money
+variable = $game_variables[1]
+played = lambda do |package, party, list, event, map, answers|
+  world.z_package_version = package ? mark : nil
+  $Trainer.party = party
+  $Trainer.money = 30000
+  words, stuck = run.call(list, event, map, answers.dup)
+  world.z_package_version = mark
+  [words, stuck, $Trainer.money, party.map { |member| [member.form, member.gender, member.happiness] }]
+end
+begin
+  r["changers"] = {changers}.map do |map, event, species, start, target|
+    list = load_data(sprintf("Data/Map%03d.rxdata", map)).events[event].pages[0].list
+    [false, true].map do |package|
+      dead = make.call(species, start, "Pika", true)
+      [played.call(package, [dead], list, event, map, [0]), [ZNuzlocke.dead?(dead), dead.hp]]
+    end + [played.call(true, [make.call(species, start, "Vivo", false)], list, event, map, [0])]
+  end
+  r["sellers"] = {sellers}.map do |id, start, target, price|
+    list = $data_common_events[id].list
+    [false, true].map do |package|
+      played.call(package, [make.call(:RAICHU, start, "Pika", true)], list, 12, 122, [0])
+    end + [played.call(true, [make.call(:RAICHU, start, "Vivo", false)], list, 12, 122, [0])]
+  end
+  mimi = load_data("Data/Map024.rxdata").events[51].pages[0].list
+  r["blessings"] = {blessings}.map do |name, card|
+    [false, true].map do |package|
+      played.call(package, [make.call(:PIKACHU, 0, "Vivo", false), make.call(:PIKACHU, 0, "Pika", true)], mimi, 51, 24, [0, card])
+    end + [played.call(true, [make.call(:PIKACHU, 0, "Vivo", false)], mimi, 51, 24, [0, card])]
+  end
+ensure
+  world.z_package_version = mark
+  kernel.send(:alias_method, :pbMessage, :z_check_change_message)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_change_confirm)
+  $Trainer.party = own
+  $Trainer.money = money
+  $game_variables[1] = variable
+end
+r
+"""
+
+
+def check_nuzlocke_event_changes(session: Session, result: CheckResult) -> None:
+    logged = len(log_lines(session, NUZLOCKE_EVENT_REFUSED_LINE))
+    changers = json.dumps([list(row) for row in NUZLOCKE_CHANGERS])
+    sellers = json.dumps([list(row) for row in NUZLOCKE_FORM_SELLERS])
+    blessings = json.dumps([[name, card] for name, card in NUZLOCKE_BLESSINGS])
+    read = eval_json(
+        session,
+        NUZLOCKE_EVENT_CHANGES_SOURCE.replace("{changers}", changers)
+        .replace("{sellers}", sellers)
+        .replace("{blessings}", blessings),
+    )
+    for (map_id, event, species, start, target), row in zip(
+        NUZLOCKE_CHANGERS, read["changers"], strict=True
+    ):
+        (z_own, _), (refused, still_dead), living = row
+        result.expect(
+            z_own[3][0][0] == target and not z_own[1],
+            f"map {map_id} event {event} on a fallen {species} without the package: form "
+            f"{start} → {z_own[3][0][0]}, Z's own change",
+        )
+        result.expect(
+            refused[0][-1:] == [NUZLOCKE_FALLEN]
+            and refused[3][0][0] == start
+            and not refused[1]
+            and still_dead == [True, 0],
+            f"map {map_id} event {event} on a fallen {species}: said {refused[0][-1:]}, form "
+            f"{start} → {refused[3][0][0]}, still dead {still_dead}",
+        )
+        result.expect(
+            living[3][0][0] == target and NUZLOCKE_FALLEN not in living[0] and not living[1],
+            f"map {map_id} event {event} on a living {species}: form {start} → {living[3][0][0]}",
+        )
+    for (seller, start, target, price), (z_own, refused, living) in zip(
+        NUZLOCKE_FORM_SELLERS, read["sellers"], strict=True
+    ):
+        result.expect(
+            z_own[3][0][0] == target and z_own[2] == 30000 - price,
+            f"common event {seller} on a fallen Raichu without the package: form {start} → "
+            f"{z_own[3][0][0]}, money 30000 → {z_own[2]}",
+        )
+        result.expect(
+            refused[0][-1:] == [NUZLOCKE_FALLEN]
+            and refused[3][0][0] == start
+            and refused[2] == 30000
+            and not refused[1],
+            f"common event {seller} on a fallen Raichu: said {refused[0][-1:]}, form {start} → "
+            f"{refused[3][0][0]}, money 30000 → {refused[2]}",
+        )
+        result.expect(
+            living[3][0][0] == target and living[2] == 30000 - price,
+            f"common event {seller} on a living Raichu: form {start} → {living[3][0][0]}, money "
+            f"30000 → {living[2]}",
+        )
+    for (name, _), (z_own, refused, living) in zip(
+        NUZLOCKE_BLESSINGS, read["blessings"], strict=True
+    ):
+        start = [[0, 0, 70], [0, 0, 70]]
+        result.expect(
+            z_own[3] != start
+            and z_own[3][0] == z_own[3][1]
+            and z_own[2] == 30000 - NUZLOCKE_BLESSING_PRICE,
+            f"Mimi's {name} blessing without the package, a living and a fallen Pikachu: "
+            f"{start} → {z_own[3]}, money 30000 → {z_own[2]}",
+        )
+        result.expect(
+            refused[0][-1:] == [NUZLOCKE_FALLEN]
+            and refused[3] == start
+            and refused[2] == 30000
+            and not refused[1],
+            f"Mimi's {name} blessing with a fallen Pikachu in the party: said "
+            f"{refused[0][-1:]}, {start} → {refused[3]}, money 30000 → {refused[2]}",
+        )
+        result.expect(
+            living[3] != start[:1] and living[2] == 30000 - NUZLOCKE_BLESSING_PRICE,
+            f"Mimi's {name} blessing on a living Pikachu: {start[:1]} → {living[3]}, money "
+            f"30000 → {living[2]}",
+        )
+    count = len(log_lines(session, NUZLOCKE_EVENT_REFUSED_LINE)) - logged
+    expected = len(NUZLOCKE_CHANGERS) + len(NUZLOCKE_FORM_SELLERS) + len(NUZLOCKE_BLESSINGS)
+    result.expect(
+        count == expected,
+        f"{count} '{NUZLOCKE_EVENT_REFUSED_LINE}' log lines for the changes by event, "
+        f"{expected} wanted",
+    )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -17497,6 +17683,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_last_in_party(session, result)
     check_nuzlocke_fallen(session, result)
     check_nuzlocke_field_moves(session, result)
+    check_nuzlocke_event_changes(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,
@@ -21489,10 +21676,12 @@ begin
     offer = seller.instance_variable_get(:@list)
     asks = offer.select { |c| c.code == 111 && c.parameters[0] == 12 && c.parameters[1].to_s.include?("ZClosed.first?") }
     at = offer.index { |c| c.code == 111 && c.parameters[1].to_s == "ZClosed.first?(:RAICHU)" }
+    fallen = offer[at + 1].code == 111 && offer[at + 1].parameters[1].to_s == "ZClosed.fallen?(0)"
+    at = (at + 1...offer.size).find { |later| offer[later].code == 412 && offer[later].indent == offer[at + 1].indent } if fallen
     money = offer[at + 1]
     close = (at + 2...offer.size).find { |later| offer[later].indent <= money.indent }
     paid = offer[at + 2...close].any? { |c| c.code == 125 && c.parameters[2] == money.parameters[1] && c.indent == money.indent + 1 }
-    [asks.size, money.code, money.parameters, offer[close].code, offer[close + 1].parameters[0].to_s, offer[close + 2].code, paid]
+    [asks.size, money.code, money.parameters, offer[close].code, offer[close + 1].parameters[0].to_s, offer[close + 2].code, paid, fallen]
   end
   raichu = getConst(PBSpecies, :RAICHU)
   make = lambda do |egg|
@@ -21558,13 +21747,15 @@ def check_closed(session: Session, result: CheckResult) -> None:
         f"common events 54 and 56 ask about the first that is not an egg nowhere: {read['returns']}",
     )
     for (seller, price, text), row in zip(CLOSED_SALE_PRICES, read["charged"], strict=True):
-        asks, money, condition, other, short, leave, paid = row
+        asks, money, condition, other, short, leave, paid, fallen = row
         result.expect(
             asks == (len(FORMS_SOLD) if seller in (53, 55) else FORM_RETURNS_ASKED)
             and [money, condition, other, short, leave] == [111, [7, price, 0], 411, text, 115]
-            and paid is True,
-            f"common event {seller} changes a Raichu's form only with {price} in hand, otherwise "
-            f"says {short!r} and stops: {asks} species asked, {row[1:3]}, {other}, {leave}, {paid}",
+            and paid is True
+            and fallen is True,
+            f"common event {seller} refuses a fallen first Pokémon ({fallen}), then changes a "
+            f"Raichu's form only with {price} in hand, otherwise says {short!r} and stops: {asks} "
+            f"species asked, {row[1:3]}, {other}, {leave}, {paid}",
         )
     result.expect(
         read["firsts"] == [False, True, False],
