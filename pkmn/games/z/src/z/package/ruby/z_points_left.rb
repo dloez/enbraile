@@ -41,7 +41,11 @@ module ZPointsLeft
     ["SPIDOPS", "Lolth", 0], ["SPIDOPS", "Jeff", 0], ["ARIADOS", "Barb", 0]
   ]
   DRAWN_TYPES = %w(CARABINEROEN CARABINERAEN)
-  DRAWN_FIGHTS = 10
+  SOLDIERS_MAP = 314
+  SOLDIERS = { 629 => 3, 630 => 1, 631 => 1, 632 => 1, 633 => 2, 634 => 1, 635 => 2, 636 => 2, 637 => 1, 638 => 3 }
+  ADVANTAGE = 215
+  ADVANTAGE_TO_LEAVE = 8
+  SOLDIERS_DONE = 607
   STARTER_RIVAL = /\A(?:CRISANTO|MELIA)(?:\d|FINAL)\z/
   LEFT = "Fuera de este gimnasio te {1} {2} por conseguir: {3}."
   BOSSES = "{1}, {2} contra minijefes"
@@ -119,8 +123,17 @@ module ZPointsLeft
 
   def self.drawn_left(stretch)
     return 0 unless ZStretchData::TRAINERS.any? { |number, type, _name, _parties| number == stretch && DRAWN_TYPES.include?(type) }
-    won = beaten.keys.count { |entry| DRAWN_TYPES.include?(entry.split("|")[0]) }
-    [DRAWN_FIGHTS - won, 0].max
+    return 0 if $game_switches[SOLDIERS_DONE]
+    there = $game_map && $game_map.map_id == SOLDIERS_MAP
+    advantage = there ? $game_variables[ADVANTAGE].to_i : 0
+    open = SOLDIERS.reject { |switch, _gain| there && $game_switches[switch] }.map { |_switch, gain| gain }.sort
+    fights = 0
+    open.each do |gain|
+      break if advantage >= ADVANTAGE_TO_LEAVE
+      advantage += gain
+      fights += 1
+    end
+    fights
   end
 
   def self.left(stretch)

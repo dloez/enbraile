@@ -23980,7 +23980,9 @@ POINTS_LEFT_OUTSIDE_MAP = 17
 POINTS_LEFT_RIVAL = re.compile(r"(CRISANTO|MELIA)(\d|FINAL)")
 POINTS_LEFT_BEATEN = ("CRISANTO2", "Crisanto", 2)
 POINTS_LEFT_LATE = ("BURGUES", "Remi", 0)
-POINTS_LEFT_DRAWN = ({"CARABINEROEN", "CARABINERAEN"}, 10)
+POINTS_LEFT_DRAWN = {"CARABINEROEN", "CARABINERAEN"}
+POINTS_LEFT_SOLDIERS_BEATEN = (629, 638)
+POINTS_LEFT_SOLDIERS_ADVANTAGE = 6
 POINTS_LEFT_SOURCE = """
 r = {}
 world = $PokemonGlobal
@@ -24030,9 +24032,11 @@ enter = lambda do |from, to|
   ZPointsLeft.update
   [first, said.size == first.size]
 end
+soldiers_before = [$game_switches[ZPointsLeft::SOLDIERS_DONE], $game_variables[ZPointsLeft::ADVANTAGE], ZPointsLeft::SOLDIERS.keys.map { |switch| $game_switches[switch] }]
 begin
   outside = {outside}
   r["full"] = (1..{gyms}).map do |gym|
+    $game_switches[ZPointsLeft::SOLDIERS_DONE] = false
     world.z_beaten = {}
     badges.call([gym - 1, 10].min)
     enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])
@@ -24040,10 +24044,50 @@ begin
   r["cleared"] = (1..{gyms}).map do |gym|
     world.z_beaten = {}
     ZPointsLeft.fights(ZPointsLeft.stretch_of(gym)).each { |type, name, parties| world.z_beaten[ZPointsLeft.key(type, name, parties[-1])] = true }
-    drawn = ZStretchData::TRAINERS.select { |number, type, _name, _parties| number == ZPointsLeft.stretch_of(gym) && ZPointsLeft::DRAWN_TYPES.include?(type) }
-    drawn.first(ZPointsLeft::DRAWN_FIGHTS).each { |_number, type, name, parties| world.z_beaten[ZPointsLeft.key(type, name, parties[-1])] = true }
+    $game_switches[ZPointsLeft::SOLDIERS_DONE] = true
     badges.call([gym - 1, 10].min)
-    enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0]
+    texts = enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0]
+    $game_switches[ZPointsLeft::SOLDIERS_DONE] = soldiers_before[0]
+    texts
+  end
+  soldiers = load_data(sprintf("Data/Map%03d.rxdata", ZPointsLeft::SOLDIERS_MAP))
+  gains = {}
+  leave = nil
+  soldiers.events.keys.sort.each do |id|
+    pages = soldiers.events[id].pages
+    fights = pages[0].list.any? { |command| [355, 655].include?(command.code) && command.parameters[0].to_s =~ /customTrainerBattle/ }
+    if fights && pages[1] && pages[1].condition.switch1_valid
+      added = pages[0].list.find { |command| command.code == 122 && command.parameters[0] == ZPointsLeft::ADVANTAGE && command.parameters[2] == 1 }
+      gains[pages[1].condition.switch1_id] = added ? added.parameters[4] : nil
+    end
+    pages.each do |page|
+      next unless page.trigger == 3 && page.condition.variable_valid && page.condition.variable_id == ZPointsLeft::ADVANTAGE
+      leave = page.condition.variable_value if page.list.any? { |command| command.code == 201 && command.parameters[1] != ZPointsLeft::SOLDIERS_MAP }
+    end
+  end
+  r["soldiers_map"] = [gains.keys.sort.map { |switch| [switch, gains[switch]] }, leave]
+  r["soldiers_package"] = [ZPointsLeft::SOLDIERS.keys.sort.map { |switch| [switch, ZPointsLeft::SOLDIERS[switch]] }, ZPointsLeft::ADVANTAGE_TO_LEAVE]
+  soldiers_case = lambda do |where, beaten, advantage, done|
+    place = where
+    ZPointsLeft::SOLDIERS.keys.each { |switch| $game_switches[switch] = beaten.include?(switch) }
+    $game_variables[ZPointsLeft::ADVANTAGE] = advantage
+    $game_switches[ZPointsLeft::SOLDIERS_DONE] = done
+    ZPointsLeft.drawn_left(ZPointsLeft::LAST_GYM)
+  end
+  begin
+    r["soldiers"] = [
+      soldiers_case.call(ZPointsLeft::SOLDIERS_MAP, [], 0, false),
+      soldiers_case.call(ZPointsLeft::SOLDIERS_MAP, {soldiers_beaten}, {soldiers_advantage}, false),
+      soldiers_case.call(outside, {soldiers_beaten}, {soldiers_advantage}, false),
+      soldiers_case.call(ZPointsLeft::SOLDIERS_MAP, {soldiers_beaten}, {soldiers_advantage}, true),
+      soldiers_case.call(outside, [], 0, true),
+      ZPointsLeft.drawn_left(2)
+    ]
+  ensure
+    place = nil
+    ZPointsLeft::SOLDIERS.keys.each_with_index { |switch, index| $game_switches[switch] = soldiers_before[2][index] }
+    $game_variables[ZPointsLeft::ADVANTAGE] = soldiers_before[1]
+    $game_switches[ZPointsLeft::SOLDIERS_DONE] = soldiers_before[0]
   end
   world.z_beaten = {}
   r["won"] = (1..{gyms}).map { |gym| badges.call(gym > 10 ? 12 : gym); enter.call(outside, ZPointsLeft::GYM_MAPS[gym][0])[0] }
@@ -24098,25 +24142,38 @@ ensure
   ZAutosave.due.replace(before[2])
   world.z_draw_trainers = before[3]
   ZPointsLeft.instance_variable_set(:@at, at_before)
+  ZPointsLeft::SOLDIERS.keys.each_with_index { |switch, index| $game_switches[switch] = soldiers_before[2][index] }
+  $game_variables[ZPointsLeft::ADVANTAGE] = soldiers_before[1]
+  $game_switches[ZPointsLeft::SOLDIERS_DONE] = soldiers_before[0]
 end
 r["restored"] = [world.z_beaten.equal?(before[0]), $Trainer.instance_variable_get(:@badges).equal?(before[1]),
-                 ZPackage.settings == Marshal.load(settings_before), ZAutosave.due == before[2], $game_map.map_id > 0]
+                 ZPackage.settings == Marshal.load(settings_before), ZAutosave.due == before[2], $game_map.map_id > 0,
+                 [$game_switches[ZPointsLeft::SOLDIERS_DONE], $game_variables[ZPointsLeft::ADVANTAGE], ZPointsLeft::SOLDIERS.keys.map { |switch| $game_switches[switch] }] == soldiers_before]
 r
 """
 
 
+def soldiers_reachable(gains: dict[int, int], leave: int, beaten: set[int], advantage: int) -> int:
+    fights = 0
+    for gain in sorted(gain for switch, gain in gains.items() if switch not in beaten):
+        if advantage >= leave:
+            break
+        advantage += gain
+        fights += 1
+    return fights
+
+
 def points_left_expected(
-    rows: list[list[Any]], inside: set[tuple[str, str, int]], stretch: int
+    rows: list[list[Any]], inside: set[tuple[str, str, int]], stretch: int, drawn_fights: int
 ) -> tuple[int, int, int]:
     settings = default_settings()["settings"]
     fights = []
-    drawn_types, drawn_fights = POINTS_LEFT_DRAWN
     for number, type_, name, parties in rows:
         outside = [party for party in parties if (type_, name, party) not in inside]
-        if number != stretch or not outside or type_ in drawn_types:
+        if number != stretch or not outside or type_ in POINTS_LEFT_DRAWN:
             continue
         fights += [type_] * (1 if POINTS_LEFT_RIVAL.fullmatch(type_) else len(outside))
-    if any(number == stretch and type_ in drawn_types for number, type_, _, _ in rows):
+    if any(number == stretch and type_ in POINTS_LEFT_DRAWN for number, type_, _, _ in rows):
         fights += [""] * drawn_fights
     bosses = len(set(fights) & set(settings["miniBosses"]))
     points = len(fights) * round(settings["storyTrainer"] * 100) + bosses * round(
@@ -24157,12 +24214,35 @@ def check_points_left(session: Session, result: CheckResult) -> None:
         ("late_type", POINTS_LEFT_LATE[0]),
         ("late_name", POINTS_LEFT_LATE[1]),
         ("late_party", POINTS_LEFT_LATE[2]),
+        ("soldiers_beaten", list(POINTS_LEFT_SOLDIERS_BEATEN)),
+        ("soldiers_advantage", POINTS_LEFT_SOLDIERS_ADVANTAGE),
     ):
         source = source.replace("{" + name + "}", str(value))
     read = eval_json(session, LOAD_TRAINER_SOURCE + source)
     see_load_messages(session, result)
     rows = trainer_stretches()
     result.expect(read["table"] == rows, f"{len(read['table'])} trainers, the site's table")
+    pairs, leave = read["soldiers_map"]
+    gains = {switch: gain for switch, gain in pairs}
+    result.expect(
+        len(gains) == 10 and None not in gains.values() and leave is not None,
+        f"Batalla de Kalos Este's ten soldiers read from its map: {pairs}, left at {leave}",
+    )
+    result.expect(
+        read["soldiers_package"] == [pairs, leave],
+        f"the package's soldiers and advantage to leave are the map's: {read['soldiers_package']}",
+    )
+    fresh = soldiers_reachable(gains, leave or 0, set(), 0)
+    partway = soldiers_reachable(
+        gains, leave or 0, set(POINTS_LEFT_SOLDIERS_BEATEN), POINTS_LEFT_SOLDIERS_ADVANTAGE
+    )
+    result.expect(
+        read["soldiers"] == [fresh, partway, fresh, 0, 0, 0] and fresh < len(gains),
+        f"soldiers left to fight before the map sends the player on: {fresh} of {len(gains)} at the"
+        f" start, {partway} with {list(POINTS_LEFT_SOLDIERS_BEATEN)} beaten at advantage"
+        f" {POINTS_LEFT_SOLDIERS_ADVANTAGE}, a fresh start away from the map, none once done or"
+        f" outside its stretch: {read['soldiers']}",
+    )
     inside = {(type_, name, party) for type_, name, party in read["inside"]}
     named = {(type_, name) for _, type_, name, _ in rows}
     for gym in range(1, POINTS_LEFT_GYMS + 1):
@@ -24178,7 +24258,7 @@ def check_points_left(session: Session, result: CheckResult) -> None:
         result.expect(others == listed, f"gym {gym}: {len(listed)} trainers of its own left out")
         ways = read["ways"].get(str(gym), [])
         result.expect(len(ways) > 0, f"gym {gym}'s ways in, from and to: {ways}")
-        points, fights, bosses = points_left_expected(rows, inside, stretch)
+        points, fights, bosses = points_left_expected(rows, inside, stretch, fresh)
         texts, once = read["full"][gym - 1]
         result.expect(
             texts == points_left_texts(stretch, points, fights, bosses) and once,
@@ -24202,7 +24282,7 @@ def check_points_left(session: Session, result: CheckResult) -> None:
         f"{[read[key] for key in ('room', 'out', 'loaded', 'unmarked')]}",
     )
     key = "|".join(str(part) for part in POINTS_LEFT_BEATEN)
-    points, fights, bosses = points_left_expected(rows, inside, 2)
+    points, fights, bosses = points_left_expected(rows, inside, 2, fresh)
     result.expect(read["left"] == [points, fights, bosses], f"stretch 2 whole: {read['left']}")
     result.expect(
         read["drawn"] == [[], [points, fights, bosses]], f"a battle not won: {read['drawn']}"
@@ -24223,7 +24303,7 @@ def check_points_left(session: Session, result: CheckResult) -> None:
         read["old_save"] == [fights * 10 + 200, fights, 1],
         f"a save with no record counts everything: {read['old_save']}",
     )
-    result.expect(read["restored"] == [True] * 5, f"everything put back: {read['restored']}")
+    result.expect(read["restored"] == [True] * 6, f"everything put back: {read['restored']}")
 
 
 PRISON_LINE = "package prison ready"
