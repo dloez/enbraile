@@ -297,6 +297,7 @@ NEST_TEST_FORM = ("ROTOM", 1)
 NEST_STORY_SPECIES = "FURFROU"
 NEST_HANDLER_SPECIES = ("URSARING", "FURFROU")
 NEST_FIGHT_SWITCH = 482
+NEST_NO_EXPERIENCE = 661
 NEST_PRIZE_DRAWS = 20
 NEST_ITEM = re.compile(r"PBItems::(\w+)|:(\w+)")
 STONES_LINE = "package placed stones ready"
@@ -4397,6 +4398,8 @@ end
 
 
 NEST_FIGHT_SOURCE = """
+$z_check_no_experience = %d
+no_experience = $game_switches[$z_check_no_experience]
 map = $game_map.map_id
 key = [map, 0]
 before = ($PokemonGlobal.z_draw_nests ||= {})[key]
@@ -4408,7 +4411,7 @@ $z_check_learned = []
 PokeBattle_Battle.class_eval do
   alias_method :z_check_start_battle, :pbStartBattle
   def pbStartBattle(*args)
-    @party2.each { |poke| $z_check_seen.push([getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.isShiny? ? true : false, poke.status, poke.iv]) }
+    @party2.each { |poke| $z_check_seen.push([getConstantName(PBSpecies, poke.species), poke.form, poke.level, poke.isShiny? ? true : false, poke.status, poke.iv, $game_switches[$z_check_no_experience]]) }
     1
   end
 end
@@ -4457,6 +4460,7 @@ begin
   resume_random_species
   Events.onWildPokemonCreate.trigger(nil, bear)
   hooked.push(bear.isShiny? ? true : false)
+  hooked.push([no_experience, $game_switches[$z_check_no_experience]])
 ensure
   $game_switches[409] = switch
   $game_switches[%d] = handlers
@@ -4550,10 +4554,11 @@ def check_nests(session: Session, result: CheckResult) -> None:
         )
         + "]"
     )
-    map_id, results, messages, learned, control, bear_shiny = eval_json(
+    map_id, results, messages, learned, control, bear_shiny, no_experience = eval_json(
         session,
         NEST_FIGHT_SOURCE
         % (
+            NEST_NO_EXPERIENCE,
             NEST_FIGHT_SWITCH,
             NEST_FIGHT_SWITCH,
             runs_source,
@@ -4611,6 +4616,15 @@ def check_nests(session: Session, result: CheckResult) -> None:
     result.expect(
         bear_shiny is True,
         f"Z's own handlers with S{NEST_FIGHT_SWITCH} on make an {NEST_HANDLER_SPECIES[0]} shiny",
+    )
+    nest_seen = [row for run in (drawn_run, forced_run, *handler_runs) for row in run[1]]
+    result.expect(
+        bool(nest_seen)
+        and all(row[6] is True for row in nest_seen)
+        and no_experience[0] == no_experience[1],
+        f"every nest fought with S{NEST_NO_EXPERIENCE} on, no experience, as the five nest-shaped events "
+        f"that do not turn it on (141/33, 292/32, 316/23, 335/12, 350/3) need, and S{NEST_NO_EXPERIENCE} "
+        f"put back after: {[row[6] for row in nest_seen]}, before and after {no_experience}",
     )
     won, seen, kept_entry = story_run
     result.expect(

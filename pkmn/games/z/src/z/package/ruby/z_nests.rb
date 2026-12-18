@@ -1,4 +1,6 @@
 module ZNests
+  NO_EXPERIENCE = 661
+
   @prize = nil
 
   def self.install
@@ -24,10 +26,20 @@ module ZNests
     species, form, count = ZDraw.nest_pick(map, event)
     ZPackage.log("nest fight on map #{map} event #{event}: #{getConstantName(PBSpecies, species)} form #{form} " \
                  "at level #{level}, drawn at #{count} badges")
-    won = ZDraw.nesting([species, form]) { yield species, form }
+    won = without_experience { ZDraw.nesting([species, form]) { yield species, form } }
     @prize = [map, event, running_list] if won
     ZPackage.log("nest fight on map #{map} event #{event} #{won ? 'won' : 'lost'}")
     won
+  end
+
+  def self.without_experience
+    held = $game_switches[NO_EXPERIENCE]
+    $game_switches[NO_EXPERIENCE] = true
+    begin
+      yield
+    ensure
+      $game_switches[NO_EXPERIENCE] = held
+    end
   end
 
   def self.prize?
