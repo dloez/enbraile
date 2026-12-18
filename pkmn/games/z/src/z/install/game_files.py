@@ -1,4 +1,6 @@
+import fcntl
 import hashlib
+import os
 import re
 import shutil
 import stat
@@ -63,6 +65,16 @@ def extraction_is_complete(extracted: Path) -> bool:
 
 
 def fetch(build: Build, *, no_cache: bool, report: Reporter) -> GamePaths:
+    GAME_ROOT.mkdir(parents=True, exist_ok=True)
+    folder = os.open(GAME_ROOT, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        return fetch_held(build, no_cache=no_cache, report=report)
+    finally:
+        os.close(folder)
+
+
+def fetch_held(build: Build, *, no_cache: bool, report: Reporter) -> GamePaths:
     paths = GamePaths.for_build(build)
     if not no_cache and base_is_pristine(build, paths.base):
         report(f"base {paths.base} matches its hashes")

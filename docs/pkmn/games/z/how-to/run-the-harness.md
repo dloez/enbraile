@@ -8,6 +8,19 @@ Launch Pokémon Z under the bridge, read its state, drive it, check a new game a
 - A Windows desktop session: the game window opens on Windows.
 - No other `z` game running from the same data root: each game has a working copy, a data root and a port of its own (`Z_GAME_DIR`, `Z_DATA`, `Z_BRIDGE_PORT`). To check several games at once, use `z rounds` ([step 8](#8-check-several-starts-at-once)), which sets the three for each. Añil's games may run alongside.
 
+Several games may run at once, each from its own working copy, data root and port. To run a second game by hand beside the default one, give it all three, install the harness into its working copy, and copy in the saves and snapshots the work needs from the default data root:
+
+```sh
+export Z_GAME_DIR='C:\Users\<you>\Documents\Pokemon\Pokemon Z-enbraile-2'
+export Z_DATA=~/.local/share/enbraile/z-2
+export Z_BRIDGE_PORT=24742
+uv run z install --harness
+mkdir -p "$Z_DATA"
+cp -r ~/.local/share/enbraile/z/saves ~/.local/share/enbraile/z/snapshots "$Z_DATA"/
+```
+
+Every command below then works on that game in that shell. Pick a port no other game uses: the default game's is 24741 and `z rounds`' copies take 24761 to 24768; `z run` refuses one inside the ephemeral range.
+
 Every command below runs from `pkmn/games/z/`.
 
 ## Steps
@@ -124,15 +137,15 @@ brings each start up by itself on a working copy of its own, runs the group `new
 
 A save or snapshot of an older package version fails `modes` and `save-mark`, which want the running version's mark. The options:
 
-- `--copies N` sets how many games run at once, up to 8, the default. With at least twice as many copies as starts, each start's round is split between them, `abilities` by its requests. A round is split over at most four copies. On 2026-12-16 four starts took about 4 minutes on eight copies, and one start 2 minutes on four; the same round on one game takes about 6.
+- `--copies N` sets how many games run at once, up to 8, the default, taken from the copies no other `z rounds` holds and no game runs on. When fewer are free the command says so (`2 of 4 copies free: …`) and runs on those; when none is, it refuses (`no copy is free: …`), naming why each is taken. With at least twice as many copies as starts, each start's round is split between them, `abilities` by its requests. A round is split over at most four copies. On 2026-12-16 four starts took about 4 minutes on eight copies, and one start 2 minutes on four; the same round on one game takes about 6.
 - `--seed N` fixes the RNG seed of every start; without it a random one is used, and printed.
 - Named checks run only those, e.g. `uv run z rounds captures shops --start new`.
 
-The copies are `Pokemon Z-enbraile-check-1` and up, beside the other working copies, 0.9 GB each, with data roots in `~/.local/share/enbraile/z/copies/` and ports from 24761. Each is made the first time it is used, which takes about 6 minutes for four at once, and is only brought up to date after that (6 s). `Z_GAME_DIR` and `Z_BRIDGE_PORT` are not read; the starts' saves and snapshots are, from the data root, and are never written.
+The copies are `Pokemon Z-enbraile-check-1` and up, beside the other working copies, 0.9 GB each, with data roots in `~/.local/share/enbraile/z/copies/` and ports from 24761. Each is made the first time it is used, which takes about 6 minutes for four at once, and is only brought up to date after that (6 s). Several `z rounds` share them, each on copies of its own. `Z_GAME_DIR` and `Z_BRIDGE_PORT` are not read; the starts' saves and snapshots are, from the data root, and are never written.
 
 The checks that use the local site run one at a time, whatever the number of copies. The checks in steps of their own (`league-rewards-save`, `league-rewards-reload`, `battle-mark-leave`, `battle-mark-lost` and `battle-mark-reload`) are refused: run them by hand as in [step 4](#4-check-a-game).
 
-Every line the checks read is in `~/.local/share/enbraile/z/rounds/<time>/`, one file per start. Ctrl-C stops the games the command started and nothing else. A game's own logs are in its copy's data root, under `sessions/`, and its process's log is `worker.log` there.
+Every line the checks read is in `~/.local/share/enbraile/z/rounds/<time>/`, one file per start (`<time>-2` and up when another run ended in the same second). Ctrl-C stops the games the command started and nothing else. A game's own logs are in its copy's data root, under `sessions/`, and its process's log is `worker.log` there.
 
 ### 9. Stop
 

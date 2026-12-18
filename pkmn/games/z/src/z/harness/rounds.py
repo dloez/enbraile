@@ -197,17 +197,17 @@ def run_rounds(
     if len(set(labels)) != len(labels):
         raise RoundsError("the same start is given twice")
     seed = secrets.randbelow(SEED_LIMIT) if seed is None else seed
-    shares = min(MOST_SHARES, max(1, copies // len(starts)))
-    jobs = [job for start in starts for job in deal(start, checks_for(start, names), shares, seed)]
-    used = [
-        Copy(number, copy_settings(number), COPIES_ROOT / str(number) / WORKER_LOG)
-        for number in range(1, min(copies, len(jobs)) + 1)
-    ]
+    checks = [checks_for(start, names) for start in starts]
+    wanted = min(copies, len(deal_all(starts, checks, copies, seed)))
     source = Settings()
     started = time.monotonic()
-    with interruptible(), copies_held():
-        for copy in used:
-            refuse_running(copy)
+    with interruptible(), copies_held(wanted, report) as held:
+        jobs = deal_all(starts, checks, len(held), seed)
+        let_go(held, len(jobs))
+        used = [
+            Copy(number, copy_settings(number), COPIES_ROOT / str(number) / WORKER_LOG)
+            for number in sorted(held)
+        ]
         fetch(BUILDS[DEFAULT_BUILD], no_cache=False, report=log.info)
         outcomes = run_jobs(jobs, used, source, report)
     results = [
@@ -217,13 +217,36 @@ def run_rounds(
         )
         for start in starts
     ]
-    folder = source.rounds / datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-    folder.mkdir(parents=True)
+    folder = new_folder(source.rounds)
     for result in results:
         (folder / f"{result.label.replace(':', '-')}.txt").write_text(
             "\n".join(result_lines(result)) + "\n", encoding="utf-8"
         )
     return Rounds(results, folder, seed, len(used), time.monotonic() - started)
+
+
+def deal_all(starts: Sequence[Start], checks: list[list[str]], copies: int, seed: int) -> list[Job]:
+    shares = min(MOST_SHARES, max(1, copies // len(starts)))
+    return [
+        job
+        for start, wanted in zip(starts, checks, strict=True)
+        for job in deal(start, wanted, shares, seed)
+    ]
+
+
+def new_folder(root: Path) -> Path:
+    stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
+    root.mkdir(parents=True, exist_ok=True)
+    folder = root / stamp
+    attempt = 1
+    while True:
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            attempt += 1
+            folder = root / f"{stamp}-{attempt}"
+            continue
+        return folder
 
 
 @contextmanager
@@ -240,26 +263,50 @@ def interruptible() -> Generator[None]:
 
 
 @contextmanager
-def copies_held() -> Generator[None]:
-    COPIES_ROOT.mkdir(parents=True, exist_ok=True)
-    folder = os.open(COPIES_ROOT, os.O_RDONLY)
+def copies_held(wanted: int, report: Callable[[str], None]) -> Generator[dict[int, int]]:
+    held: dict[int, int] = {}
+    busy: list[str] = []
     try:
-        try:
-            fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise RoundsError("another `z rounds` is using the copies") from error
-        yield
+        for number in range(1, MOST_COPIES + 1):
+            if len(held) == wanted:
+                break
+            handle = take_copy(number, busy)
+            if handle is not None:
+                held[number] = handle
+        if not held:
+            raise RoundsError("no copy is free: " + "; ".join(busy))
+        if len(held) < wanted:
+            report(f"{len(held)} of {wanted} copies free: " + "; ".join(busy))
+        yield held
     finally:
-        os.close(folder)
+        for handle in held.values():
+            os.close(handle)
 
 
-def refuse_running(copy: Copy) -> None:
-    held = live_lock(copy.settings.lock_file)
-    if held is not None:
-        raise RoundsError(
-            f"copy {copy.number} already runs a game (session {held.session}); stop it with"
-            f" `Z_DATA={copy.settings.data} uv run z stop`"
-        )
+def take_copy(number: int, busy: list[str]) -> int | None:
+    folder = COPIES_ROOT / str(number)
+    folder.mkdir(parents=True, exist_ok=True)
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(handle)
+        busy.append(f"copy {number} is another `z rounds`'s")
+        return None
+    running = live_lock(Settings(data=folder).lock_file)
+    if running is None:
+        return handle
+    os.close(handle)
+    busy.append(
+        f"copy {number} runs a game (session {running.session}); stop it with"
+        f" `Z_DATA={folder} uv run z stop`"
+    )
+    return None
+
+
+def let_go(held: dict[int, int], keep: int) -> None:
+    for number in sorted(held)[keep:]:
+        os.close(held.pop(number))
 
 
 def run_jobs(
