@@ -86,13 +86,13 @@ module ZNuzlocke
   def self.uncounted(battle = ZSync.battle)
     return "before the first Poké Ball" unless ZCaptures.started?
     return "in the prison" if in_prison?
-    ZSync.unwinnable?(battle) ? "in a fight nobody can win" : nil
+    ZSync.outside_locke?(battle) ? "in a fight outside the locke" : nil
   end
 
   def self.heal_uncounted(battle)
-    return unless on? && ZSync.unwinnable?(battle)
+    return unless on? && ZSync.outside_locke?(battle)
     $Trainer.party.each { |member| member.heal unless member.isEgg? }
-    ZPackage.log("party healed after a fight nobody can win")
+    ZPackage.log("party healed after a fight outside the locke")
   end
 
   def self.own?(pokemon)

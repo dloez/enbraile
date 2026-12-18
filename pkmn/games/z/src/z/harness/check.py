@@ -15951,23 +15951,50 @@ begin
   world.z_credits = false
   world.z_submitted = false
   world.z_wiped_out = false
-  rows = [[false, "CRISANTO1"], [true, "CRISANTO1"], [true, "ALCA1"], [true, "CINTIA"]].map do |started, type|
+  rows = [[false, "CRISANTO1"], [true, "CRISANTO1"], [true, "ALCA1"], [true, "CINTIA"], [true, [502, 4]], [true, [502, 7]]].map do |started, type|
     world.z_prison = type == "CINTIA"
     world.z_captures_started = started
     world.z_deaths = 0
     fallen = make.call
     $Trainer.party = [fallen]
-    trainer = PokeBattle_Trainer.new("A", 1)
-    trainer.z_sync_trainer = [type, "A", 0]
+    trainer = nil
+    if type.is_a?(String)
+      trainer = PokeBattle_Trainer.new("A", 1)
+      trainer.z_sync_trainer = [type, "A", 0]
+    end
     battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [fallen], [make.call], $Trainer, trainer)
+    battle.z_sync_from = type unless trainer
     sent.clear
     ZSync.battling(battle) { fallen.hp = 0 }
     ZSync.battled(battle, ZAutosave::LOST)
     kinds = sent.dup
     ZNuzlocke.after_wipe unless started
     quiet = said.empty? && !ZNuzlocke.wiped_out?
-    type == "ALCA1" ? ZNuzlocke.heal_uncounted(battle) : fallen.heal
+    ZNuzlocke.heal_uncounted(battle)
+    fallen.heal unless ZSync.outside_locke?(battle)
     [type, started, world.z_deaths, fallen.hp > 0, kinds, quiet]
+  end
+  map = $game_map
+  draw = class << ZDraw; self; end
+  draw.send(:alias_method, :z_check_challenge_event_id, :event_id)
+  draw.send(:define_method, :event_id) { 4 }
+  stand = Object.new
+  def stand.map_id
+    502
+  end
+  $game_map = stand
+  PokeBattle_Battle.send(:alias_method, :z_check_challenge_from, :z_sync_start_battle)
+  PokeBattle_Battle.send(:define_method, :z_sync_start_battle) { |canlose| 3 }
+  begin
+    wild = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [make.call], [make.call], $Trainer, nil)
+    wild.z_battle_mark_start_battle(false)
+    recorded = [wild.z_sync_from, ZSync.outside_locke?(wild)]
+  ensure
+    $game_map = map
+    PokeBattle_Battle.send(:alias_method, :z_sync_start_battle, :z_check_challenge_from)
+    PokeBattle_Battle.send(:remove_method, :z_check_challenge_from)
+    draw.send(:alias_method, :event_id, :z_check_challenge_event_id)
+    draw.send(:remove_method, :z_check_challenge_event_id)
   end
   picker = make.call
   picker.instance_variable_set(:@z_check_ability, getConst(PBAbilities, :PICKUP))
@@ -16000,7 +16027,7 @@ begin
   3.times { ZCaptures.tell_start }
   ZCaptures.stored(getConst(PBItems, :GREATBALL))
   ZCaptures.tell_start
-  [rows, before, said, draws]
+  [rows, before, said, draws, recorded]
 ensure
   sync.send(:alias_method, :event, :z_check_challenge_event)
   sync.send(:remove_method, :z_check_challenge_event)
@@ -16019,8 +16046,8 @@ CHALLENGE_STARTED = (
 
 
 def check_challenge_start(session: Session, result: CheckResult) -> None:
-    rows, before, said, (early, late) = eval_json(session, CHALLENGE_START_SOURCE)
-    first, counted, unwinnable, jailed = rows
+    rows, before, said, (early, late), recorded = eval_json(session, CHALLENGE_START_SOURCE)
+    first, counted, unwinnable, jailed, auretosk, wild = rows
     result.expect(
         first == ["CRISANTO1", False, 0, True, [], True],
         f"a fight lost before the first Poké Ball: no death, no blackout, healed, no wipe {first}",
@@ -16036,6 +16063,18 @@ def check_challenge_start(session: Session, result: CheckResult) -> None:
     result.expect(
         jailed[:5] == ["CINTIA", True, 0, True, []],
         f"a fight lost in the prison: no death, no blackout, healed {jailed}",
+    )
+    result.expect(
+        auretosk[:5] == [[502, 4], True, 0, True, []],
+        f"the wild Auretosk after El Arma Definitiva's fight 8 lost: no death, no blackout, healed {auretosk}",
+    )
+    result.expect(
+        wild[:5] == [[502, 7], True, 1, False, ["death", "blackout"]],
+        f"a wild fight lost from another event of the same map: a death and a blackout {wild}",
+    )
+    result.expect(
+        recorded == [[502, 4], True],
+        f"a wild battle started from map 502 event 4 records where it began and is outside the locke {recorded}",
     )
     result.expect(
         before == 0 and said == [CHALLENGE_STARTED],

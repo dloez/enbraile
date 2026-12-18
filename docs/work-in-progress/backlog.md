@@ -38,20 +38,6 @@ Found on 2026-12-18 while refusing everything but moving and taking its item on 
 
 ## Tasks
 
-### pkmn/games/z: put the wild battle after El Arma's fight 8 outside the locke
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the wild Lv 100 "Auretosk" battle on map 502 (event 4) counts no death and no blackout, as Alca's fight in Petrocueva.
-
-**Do:**
-- [ ] Mark the battle as Petrocueva's is, deaths and blackout uncounted, the party healed after if Petrocueva's is. Petrocueva's is found by its trainer (`ZSync::UNWINNABLE`, `ZSync.unwinnable?`, read by `ZNuzlocke.uncounted` and `heal_uncounted`), which a wild battle lacks, so this one needs its own test, by map 502 event 4.
-- [ ] Write it into series 2's rules (El Arma Definitiva, and the lines naming Alca's fight as uncounted: Nuzlocke's "Every death counts" and Points' blackout line), into Package Design → The Nuzlocke item 9 ("Where no faint counts"), and into the site's rule card beside Alca's (`unwinnable` in `pkmn/site/src/rules/text.ts`, en and es).
-
-**Acceptance:**
-- Claude-run: the battle lost and won after fight 8, nothing counted on a local site, the credits roll; a `z check` covers it.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/src/rules/text.ts`
-
 ### pkmn/games/z: keep syncing state after the credits
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the state keeps syncing after the credits so the series map's done marks follow, with no points scored, a total wipe after the credits is sent, and the eggs the game gives by itself are still given. Today, after the credits or a submit that ended the run (`ZSync.run_over?`), the game raises no event but `ZSync::AFTER_CREDITS` (revive, gifts, team changes, unapplied) and its autosaves write no state.

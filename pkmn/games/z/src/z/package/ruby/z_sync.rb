@@ -31,7 +31,8 @@ module ZSync
   OUTDATED_SECONDS = 300
   OUTDATED_NOTICE = "El sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
                     "Reinicia el juego para actualizarlo: lo que juegues hasta entonces se enviará después."
-  UNWINNABLE = ["ALCA1"]
+  OUTSIDE_LOCKE = ["ALCA1"]
+  OUTSIDE_LOCKE_WILD = [[502, 4]]
   LEAGUE_FIGHTS = %w(ALTOMANDOF1 ALTOMANDOF2 ALTOMANDOF3 ALTOMANDOF4 MALVOFINAL ALCAFINAL1 ALCAFINAL2 ALCAFINAL3)
   FIRST_BLOCK = 5
   GUARD_MAP = 486
@@ -401,11 +402,12 @@ try {
     @battle
   end
 
-  def self.unwinnable?(battle)
-    return false unless battle && battle.opponent
+  def self.outside_locke?(battle)
+    return false unless battle
+    return OUTSIDE_LOCKE_WILD.include?(battle.z_sync_from) unless battle.opponent
     opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
     opponents.compact.any? do |trainer|
-      trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer && UNWINNABLE.include?(trainer.z_sync_trainer[0])
+      trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer && OUTSIDE_LOCKE.include?(trainer.z_sync_trainer[0])
     end
   end
 
@@ -1502,9 +1504,11 @@ try {
     end
     PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
+    PokeBattle_Battle.send(:attr_accessor, :z_sync_from)
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)
+        self.z_sync_from = [ZSync.map_id, ZDraw.event_id]
         decision = ZSync.battling(self) { z_sync_start_battle(canlose) }
         ZSync.battled(self, decision)
         decision
