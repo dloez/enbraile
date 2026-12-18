@@ -207,7 +207,8 @@ AMULETS = (
     "AMULETOACERO",
     "AMULETOAGUA",
 )
-BANNED_ITEMS = (*VITAMIN_KIND, *AMULETS)
+FLEE_ITEMS = ("FLUFFYTAIL",)
+BANNED_ITEMS = (*VITAMIN_KIND, *AMULETS, *FLEE_ITEMS)
 MINTS = (
     "HASTYMINT",
     "MILDMINT",
@@ -4107,19 +4108,22 @@ drawn = Array.new({RANDOM_ITEM_DRAWS}) {{ RandomizedChallenge.random_item }}
 held = Array.new({RANDOM_HELD_DRAWS}) {{ RandomizedChallenge.held_item }}
 balls = Array.new({RANDOM_BALL_DRAWS}) {{ RandomizedChallenge.determine_random_item(getConst(PBItems, :POTION)) }}
 banned.each {{ |item| balls.push(RandomizedChallenge.determine_random_item(item)) if item }}
+doll = ItemHandlers::UseInBattle[getConst(PBItems, :POKEDOLL)]
+flee = (1..PBItems.maxValue).select {{ |item| doll && ItemHandlers::UseInBattle[item].equal?(doll) }}
 [banned, mints,
  banned.map {{ |item| item && RandomizedChallenge.z_random_unrandomizable_item?(item) }},
  banned.map {{ |item| item && RandomizedChallenge.excluded_item?(item) }},
  banned.map {{ |item| item && RandomizedChallenge.z_random_excluded_item?(item) }},
  mints.map {{ |item| item && RandomizedChallenge.excluded_item?(item) }},
- drawn, held, balls]
+ drawn, held, balls,
+ flee.map {{ |item| [getConstantName(PBItems, item), RandomizedChallenge.excluded_item?(item)] }}]
 """
 
 
 def check_random_items(session: Session, result: CheckResult) -> None:
     if eval_json(session, "ZPackage.applied? && random_items_enabled?") is not True:
         raise CheckError("no game set up by the package with random items on is loaded")
-    banned, mints, game_kept, excluded, game_excluded, mints_excluded, drawn, held, balls = (
+    banned, mints, game_kept, excluded, game_excluded, mints_excluded, drawn, held, balls, flee = (
         eval_json(session, random_items_source())
     )
     missing = [name for name, item in zip(BANNED_ITEMS, banned, strict=True) if item is None]
@@ -4129,7 +4133,7 @@ def check_random_items(session: Session, result: CheckResult) -> None:
     game_let_in = [name for name, out in zip(BANNED_ITEMS, game_excluded, strict=True) if not out]
     result.expect(
         not let_in,
-        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins, IV and EV items and Amuletos kept out of the random "
+        f"{len(BANNED_ITEMS)} Poción Brillante, vitamins, IV and EV items, Amuletos and Cola Skitty kept out of the random "
         f"item pool, {len(game_let_in)} of them let in by Z's own list"
         + (f"; let in: {', '.join(let_in)}" if let_in else ""),
     )
@@ -4139,6 +4143,13 @@ def check_random_items(session: Session, result: CheckResult) -> None:
     )
     kept_out = [name for name, out in zip(MINTS, mints_excluded, strict=True) if out]
     result.expect(not kept_out, f"{len(MINTS)} mints left in the random item pool")
+    fleeing = [name for name, out in flee if out is not True]
+    result.expect(
+        len(flee) >= 3 and not fleeing,
+        f"{len(flee)} items that end a wild battle as the Poké Doll does ({', '.join(name for name, _ in flee)}) "
+        f"kept out of the random item pool"
+        + (f"; let in: {', '.join(fleeing)}" if fleeing else ""),
+    )
     banned_ids = {item for item in banned if item is not None}
     for label, values in (
         ("random items", drawn),

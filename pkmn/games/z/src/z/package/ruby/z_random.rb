@@ -13,6 +13,7 @@ module ZRandom
   AMULETS = ["AMULETOBICHO", "AMULETOSINIESTRO", "AMULETODRAGON", "AMULETOELECTRICO", "AMULETOHADA", "AMULETOLUCHA",
              "AMULETOFUEGO", "AMULETOVOLADOR", "AMULETOFANTASMA", "AMULETOPLANTA", "AMULETOTIERRA", "AMULETOHIELO",
              "AMULETONORMAL", "AMULETOVENENO", "AMULETOPSIQUICO", "AMULETOROCA", "AMULETOACERO", "AMULETOAGUA"]
+  FLEE_ITEMS = ["FLUFFYTAIL"]
   REGULAR_SLOTS = 2
   ONE_HIT_KO_MOVES = ["FISSURE", "SHEERCOLD", "GUILLOTINE", "HORNDRILL"]
   ONE_HIT_KO_FORM = ["ROTOM", 6]
@@ -63,6 +64,7 @@ module ZRandom
     end
     AMULETS.each { |name| @amulets[ZOfficial.constant(PBItems, name)] = true }
     @banned_items.update(@amulets)
+    FLEE_ITEMS.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     ONE_HIT_KO_MOVES.each { |name| @one_hit_ko[ZOfficial.constant(PBMoves, name)] = true }
     @one_hit_ko_form = [ZOfficial.constant(PBSpecies, ONE_HIT_KO_FORM[0]), ONE_HIT_KO_FORM[1]]
     ZOfficialData::METRONOME_MOVES.each do |name|
