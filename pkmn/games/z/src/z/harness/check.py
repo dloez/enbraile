@@ -22663,6 +22663,7 @@ own_party = $Trainer.party
 own_money = $Trainer.money
 own_owned = $Trainer.owned.clone
 own_started = $PokemonGlobal.z_captures_started
+own_due = $PokemonGlobal.z_challenge_due
 own_variables = [$game_variables[1], $game_variables[2], $game_variables[3]]
 kernel = class << Kernel; self; end
 item = lambda { |name| name ? getConst(PBItems, name) : 0 }
@@ -22785,8 +22786,10 @@ ensure
   $Trainer.money = own_money
   $Trainer.owned = own_owned
   $PokemonGlobal.z_captures_started = own_started
+  $PokemonGlobal.z_challenge_due = own_due
   own_variables.each_with_index { |value, index| $game_variables[index + 1] = value }
 end
+r["challenge"] = [$PokemonGlobal.z_captures_started, $PokemonGlobal.z_challenge_due] == [own_started, own_due]
 r
 """
 
@@ -22841,6 +22844,11 @@ def check_battle_items(session: Session, result: CheckResult) -> None:
             f"a catch with the party full, {'one replaced' if replace else 'sent to the PC'}, "
             f"after {moves or 'nothing'}: the player's {mine}, the caught one's {caught}",
         )
+    result.expect(
+        read["challenge"] is True,
+        f"the challenge's start and its message owed put back after the Poké Ball stored: "
+        f"{read['challenge']}",
+    )
 
 
 HELD_ITEMS_SOURCE = """
