@@ -16,31 +16,93 @@ The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on
 
 When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
 
-### pkmn/games/z: may the story's own Z Mega Stones stay in series 2?
-
-Found on 2026-12-18 by the bug hunt. Series 2's rules say both "None of Pokémon Z's own species, forms, moves or abilities" and "A stone that a character gives or that the story rewards is Pokémon Z's own choice, not rolled" ([Series 2 Rules](../pkmn/series/2/reference/rules.md)). The story gives three of Z's own Mega Stones: Delphoxita Z (map 356 event 30), Chesnaughtita Z (431/2) and Greninjita Z (444/7). On package v3, `hasMegaForm?` is true for a Delphox, Chesnaught or Greninja holding one, so a player can Mega Evolve into one of Z's own Megas. The site's `ZSync.megas` sends only the 79 official stones, so neither the site nor Showdown would know about these Megas. Recommended: treat a Z Mega as one of Z's own forms "however got", as the forms decision of 2026-12-17 does, and swap each of these three gifts for a random official stone the player lacks, drawn like the placed stones.
-
-### pkmn/games/z: what is the Shedinja a Nincada's evolution adds, under series 2's rules?
-
-Found on 2026-12-18 by the bug hunt. When a Nincada evolves with a Poké Ball in the Bag and room in the party, Pokémon Z adds a Shedinja as a copy of it, spending one Poké Ball; since package 11 it has a personal ID and moves of its own and goes to the name screen ([Package Design → Evolutions](../pkmn/games/z/explanation/package-design.md#evolutions)). The rules do not say the rest, so it is left as Z makes it: (1) it is no capture and no gift: no map is used and the feed shows nothing; (2) a Shiny Nincada's Shedinja is shiny but not counted, so it neither puts the odds back nor counts toward the cap of 6, and a player at the cap holds a seventh; (3) read in the code, not played: a dead Nincada, which a Rare Candy still evolves, gives a dead Shedinja that no death event names; (4) read, not played: a Nincada an admin gave with a chosen ability passes that ability to it instead of Wonder Guard. Recommended: Shedinja counts as a gift, using no map and shown in the feed as one; a shiny one counts like any shiny got, and at the cap comes out plain; a dead Nincada gives none; and it always has Wonder Guard. Read on 2026-12-18, not played: a Nincada that fell in one of El Arma Definitiva's fights and is evolved by a Rare Candy gives a Shedinja carrying the same finale mark (`createEvolved` copies it), so the submit would revive it as an extra Pokémon for the tournament; a dead Nincada giving none settles that too.
-
-### pkmn/games/z: is the wild "Auretosk" battle after El Arma's fight 8 part of the finale?
-
-Found on 2026-12-18 by the bug hunt, played on package 11 with HP set by eval. After fight 8, map 502 event 4 starts a scripted wild Lv 100 "Auretosk" (randomized; a Yanmega in that game), then turns on S800 and rolls the credits whatever the battle's result. Today, deaths in that battle count as league deaths in the points, but they carry no finale mark, so the submit never revives them: the owner's decision of 2026-12-15 brings back only those fallen in the 8 fights, and the rules never mention this battle. A loss there killed the whole party and the credits still ran; after them the game shows "un admin revisará tu caso", but the `wipe` event is refused after the credits, so no admin is told. The map is also unused, so a Lv 100 capture is possible there. Recommended: treat the battle as part of El Arma Definitiva, so its deaths are revived at the submit like the 8 fights'. Not checked: whether fleeing works, and whether anything heals the party before it.
-
-### pkmn/games/z: may the game still give eggs after the credits?
-
-Found on 2026-12-18 by the bug hunt, read in the code. After the credits, a shiny hatch's bonus egg and a lost family's egg are still given automatically, against the Player Rule "no new eggs" after the credits. Separately, a total wipe after the credits shows "un admin revisará tu caso", but its `wipe` event is refused (`AFTER_CREDITS` does not list it), so no admin is told. Recommended: give neither egg after the credits, and either send the `wipe` event after the credits or show no admin message then.
-
-### pkmn/games/z: does a nest or story boss ended by an escape count as beaten?
-
-Found on 2026-12-18 by the bug hunt, played on package 13 and 14 with a Lv 100 party, the moves and the item set by eval. Z's boss fight (`pbBossFight`, `218_Boss.rb`) refuses the player's Huir ("¡No conseguiste escapar!") but answers a win for every end that is not a loss (`decision != 2 && decision != 5`), so an escape gives what a win gives. On Bosque Ladera's nest (map 28 event 8) the player's Roar, and the drawn Swampert's own Teleport, each ended the fight with the nest's items given and the nest marked done (self switch A, V70 + 1). On the story's Blastoise (316/44), the Cola Skitty ended the fight and the story went on as after a win (V216 from 2 to 6). Roar, Whirlwind, Dragon Tail and Circle Throw ignore the bar on escape and need only the user's level to be at least the boss's (`083_PokeBattle_MoveEffects.rb`, classes `0EB` and `0EC`); the foe's own Teleport, and its Roar or Dragon Tail against a Pokémon of its level or lower, get through because `pbCanRun?` bars only the player's side (`084_PokeBattle_Battle.rb:1942`). Against the level caps, the player's Roar works on the Furfrou before gym 1 (Lv 11, cap 17), the Blastoise (Lv 84, cap 94), and El Arma's three Lv 100 guardians on map 474 once a Pokémon is Lv 100; the Poké Doll and Poké Toy are kept out of random items by Z, and since package 14 the Cola Skitty too ([Package Design → The Random Pools](../pkmn/games/z/explanation/package-design.md#the-random-pools)). The package already keeps a wild Wimp Out holder in such fights so as not to hand the fight over (decision of 2026-12-12). Recommended: no; in a fight that bars escape, every move or ability that would end it by fleeing or by driving a Pokémon away fails ("¡Pero falló!"), as Wimp Out already does, so the fight ends only by a knockout on either side.
-
-### pkmn/games/z: what may a player still do to a dead Pokémon?
-
-Found on 2026-12-18 by the bug hunt, played on package 14 from a save with two fallen Pokémon, their levels, a living Pokémon and five Rare Candies set by eval. The rules say a fainted Pokémon is dead, that nothing revives it and that it stays where it was ([Series 2 Rules → Nuzlocke](../pkmn/series/2/reference/rules.md#nuzlocke)). They do not say whether it can still be changed in other ways. Through the bag, a Rare Candy raised a dead Kabuto from Lv 39 to 40, and it evolved into Kabutops on the evolution scene. Another raised a dead Gabite from Lv 47 to 48, and it evolved into Garchomp. Z's Rare Candy has no HP test (`116_PItem_ItemEffects.rb:1494`). Both stayed dead at 0 HP, also after a save and a reload. The synced state still listed them among the fallen, under their new species and their own personal IDs. The death count stayed at 2, and the families held as lost were the same before and after the evolution. Played again with two living Pokémon of 570 to 600 in the party: the dead Gabite evolved, as the third, into Garchomp. It went to the PC with the strong limit's message, still dead and still listed among the fallen, and the PC did not open. Read in the code, not played: the evolution stones (`116_PItem_ItemEffects.rb:755`) and the mints (`:490`) have no HP test either, and the mints' `calcStats` keeps the dead at 0 HP. Battle experience, Exp. Share and Z's "Repartir Exp" skip a dead Pokémon (`202_RepExp.rb`, `hp<=0`). The DNA Splicers, Gracidea, Reveal Glass and Prison Bottle refuse it. Not checked: a TM, a tutor, the move relearner, a rename, a held item, a Mega Stone and a Mini Seta. The PC may release it; trades refuse it. None of this brings it back or makes it count again. The only Pokémon to come back are those fallen in El Arma Definitiva's fights, revived in the tournament's PC with whatever was done to them while dead, and an admin's revive. A dead Nincada's Shedinja is the Shedinja question above. Recommended: allow it all, and write it into the Player Rules as "A dead Pokémon can still be levelled, evolved, taught, renamed and given items. None of it brings it back."
-
 ## Tasks
+
+### pkmn/games/z: swap the story's three Z Mega Stones for random official ones
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): Delphoxita Z (map 356 event 30), Chesnaughtita Z (431/2) and Greninjita Z (444/7) each become a random official Mega Stone the player lacks, drawn as the placed stones are, fixed per save.
+
+**Do:**
+- [ ] Swap each gift at the event, drawn from the save's seed, never one the player holds or a Pokémon Z own stone.
+- [ ] Write it into series 2's rules (Mega Evolution) and Mega Evolution's reference.
+
+**Acceptance:**
+- Claude-run: each of the three events played gives an official stone, the same after a reload; `hasMegaForm?` is false for every Z Mega; a `z check` covers the three.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/reference/mega-evolution.md`
+
+### pkmn/games/z: count the Shedinja as an extra capture, its shiny and its Wonder Guard
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the Shedinja a Nincada's evolution adds stays, shows in the feed as an extra capture (no map used), a shiny one counts like any shiny got (cap and odds; plain at the cap), and it always has Wonder Guard.
+
+**Do:**
+- [ ] Send the capture event the site shows as an extra capture, without using the map.
+- [ ] Count its shiny, or make it plain at the cap; set Wonder Guard whatever the Nincada had.
+- [ ] Write it into series 2's rules.
+
+**Acceptance:**
+- Claude-run: a Nincada evolved in game gives a Shedinja whose event reaches a local site's feed as an extra capture; a shiny one at 5 shinies counts as the 6th, at 6 comes out plain; its ability is Wonder Guard after an admin-gifted Nincada with another; a `z check` covers it.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_evolution.rb`, `pkmn/games/z/src/z/package/ruby/z_shinies.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/site/` (if the feed needs an extra-capture kind), `docs/pkmn/series/2/reference/rules.md`
+
+### pkmn/games/z: refuse everything but moving and taking its item on a dead Pokémon
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): a dead Pokémon can only be moved between the party and the PC and have its held item taken. Refused: Rare Candies, evolution stones, mints, vitamins and other IV or EV items, PP items, berries, form items, TMs, HMs, tutors, the move relearner and deleter, giving it an item, renaming it, any evolution, and releasing it. The rule that a released dead Pokémon leaves the lost families goes.
+
+**Do:**
+- [ ] Refuse each in the bag, party, PC and move screens with a message.
+- [ ] Rewrite series 2's rules (Nuzlocke, lost families).
+
+**Acceptance:**
+- Claude-run: each refused on a dead Pokémon in the real screens; moving and taking its item still work; a `z check` covers every item handler and screen.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md` if a Player Rule changes
+
+### pkmn/games/z: put the wild battle after El Arma's fight 8 outside the locke
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the wild Lv 100 "Auretosk" battle on map 502 (event 4) counts no death and no blackout, as Alca's fight in Petrocueva.
+
+**Do:**
+- [ ] Mark the battle as Petrocueva's is, deaths and blackout uncounted, the party healed after if Petrocueva's is.
+- [ ] Write it into series 2's rules (El Arma Definitiva).
+
+**Acceptance:**
+- Claude-run: the battle lost and won after fight 8, nothing counted on a local site, the credits roll; a `z check` covers it.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
+
+### pkmn/games/z: shut what the game-beaten switch opens and keep syncing state after the credits
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): after the credits a player may finish what was open before them, but nothing S800 opens (new zones, events, legendaries). The state keeps syncing after the credits so the series map's done marks follow, with no points scored, a total wipe after the credits is sent, and the eggs the game gives by itself are still given. Today the package shuts 11 known S800 events (`ZPackage::SHUT_EVENTS`) and sends nothing but revives, gifts and team changes after the credits (`ZSync::AFTER_CREDITS`).
+
+**Do:**
+- [ ] Audit every page, warp and common event on S800 (and anything only the postgame reaches) from the map data and shut what it opens.
+- [ ] Send the state and the `wipe` event after the credits; the site scores nothing after them.
+- [ ] Rewrite the rules' after-the-credits lines (rule 47 keeps "no new eggs" for what the player gets, with the automatic eggs allowed).
+
+**Acceptance:**
+- Claude-run: from a post-credits save, every S800 page found is shut and a pre-credits mission can still be done; a local site's map marks it done and the run's points do not change; a wipe after the credits reaches the site; a `z check` covers the shut list against the map data.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_package.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/site/api/_lib/sync.ts`, `pkmn/site/shared/z-closed.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`
+
+### pkmn/games/z: make every escape move fail in fights the player cannot run from
+
+The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): in nests, nest-shaped fights and story bosses, every move or ability that would end the fight by fleeing or driving a Pokémon away fails, the foe's included (Roar, Whirlwind, Dragon Tail, Circle Throw, Teleport and the like), as Wimp Out's decision of 2026-12-12.
+
+**Do:**
+- [ ] Make them fail where the player's own escape is refused (`cantescape`), on both sides.
+- [ ] Write it into series 2's rules (nests, bosses).
+
+**Acceptance:**
+- Claude-run: in nest 28/8 the player's Roar and the foe's Teleport fail; outside such fights they work; a `z check` covers each move class.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_battle_calls.rb` (or the nests' and bosses' files), `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
 
 ### pkmn/games/z: keep a fight held at a total wipe from using up a touch event that sets its state first
 
