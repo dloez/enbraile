@@ -15,6 +15,8 @@ module ZNuzlocke
   WIPED_OUT = "Todos tus Pokémon han caído. Un admin revisará tu caso."
   FALLEN = "{1} ha caído: solo puedes moverlo o quitarle su objeto."
   ITEM_MOVE = "¿A qué Pokémon quieres darle {1}?"
+  PARTY_COMMANDS = "¿Qué hacer con {1}?"
+  PARTY_MOVES = [:MILKDRINK, :SOFTBOILED]
   HELD_BATTLES = [
     [:pbWildBattle, :z_nuzlocke_wild_battle, false],
     [:pbDoubleWildBattle, :z_nuzlocke_double_wild_battle, false],
@@ -143,6 +145,25 @@ module ZNuzlocke
 
   def self.item_refused?(item, pokemon, handled)
     dead?(pokemon) && !revive?(item) && handled
+  end
+
+  def self.field_move?(move)
+    return false if move.nil? || move <= 0
+    PARTY_MOVES.any? { |name| isConst?(move, PBMoves, name) } || HiddenMoveHandlers.hasHandler(move)
+  end
+
+  def self.field_move_refusal(pokemon, help, commands, choice)
+    return nil unless pokemon && dead?(pokemon) && choice >= 0 && help == _INTL(PARTY_COMMANDS, pokemon.name)
+    move = pokemon.moves.find { |known| field_move?(known.id) && PBMoves.getName(known.id) == commands[choice] }
+    move ? fallen(pokemon, "#{getConstantName(PBMoves, move.id)} from the party menu") : nil
+  end
+
+  def self.living_knower(move, found)
+    return found unless found && dead?(found)
+    id = getID(PBMoves, move)
+    living = $Trainer.party.find { |pokemon| !pokemon.isEgg? && !dead?(pokemon) && pokemon.moves.any? { |known| known.id == id } }
+    Kernel.pbMessage(fallen(found, "#{getConstantName(PBMoves, id)} from the field")) unless living
+    living
   end
 
   def self.living_only
@@ -743,6 +764,24 @@ module ZNuzlocke
           z_nuzlocke_pre_select(@z_preselected)
           initialsel = chosen
         end
+      end
+
+      alias_method :z_nuzlocke_show_commands, :pbShowCommands
+      def pbShowCommands(helptext, commands, index = 0)
+        loop do
+          choice = z_nuzlocke_show_commands(helptext, commands, index)
+          pokemon = @party && @activecmd ? @party[@activecmd] : nil
+          refusal = ZNuzlocke.field_move_refusal(pokemon, helptext, commands, choice)
+          return choice unless refusal
+          pbDisplay(refusal)
+          index = choice
+        end
+      end
+    end
+    Object.class_eval do
+      alias_method :z_nuzlocke_check_move, :pbCheckMove
+      def pbCheckMove(move)
+        ZNuzlocke.living_knower(move, z_nuzlocke_check_move(move))
       end
     end
     HELD_BATTLES.each do |name, inner, refused|
