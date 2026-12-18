@@ -16277,6 +16277,7 @@ def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
 
 
 NUZLOCKE_HELD_SCENE_LINE = "held back: sent to the respawn point"
+NUZLOCKE_HELD_SET_UP_LINE = "held fight's set-up put back: partner Z, S824, S825, V300"
 NUZLOCKE_HELD_SCENE_PAGES = 18
 NUZLOCKE_HELD_SCENES_SOURCE = """
 scenes = []
@@ -16317,6 +16318,11 @@ list = interpreter.instance_variable_get(:@list)
 id = interpreter.instance_variable_get(:@event_id)
 said = []
 over = [0]
+partner = $PokemonGlobal.partner
+crits = $game_switches[824]
+fixed = $game_switches[825]
+stats = $game_variables[300]
+music = $PokemonGlobal.nextBattleBGM
 holder.send(:alias_method, :z_check_battles_held?, :battles_held?)
 kernel.send(:alias_method, :z_check_start_over, :pbStartOver)
 kernel.send(:alias_method, :z_check_message, :pbMessage)
@@ -16330,11 +16336,30 @@ begin
     interpreter.instance_variable_set(:@event_id, event.id)
     said.clear
     over[0] = 0
-    answers = [pbTrainerBattle(0, "Z", "Z"), pbBossFight(1, 5)]
-    [trigger, answers, over[0], said.dup]
+    fights = [lambda { pbTrainerBattle(0, "Z", "Z") }, lambda { pbBossFight(1, 5) }]
+    answers = []
+    left = fights.map do |fight|
+      $PokemonGlobal.partner = [0, "Z", 0, []]
+      $game_switches[824] = true
+      $game_switches[825] = true
+      $game_variables[300] = [:SPEED, 3]
+      $PokemonGlobal.nextBattleBGM = "CombateNido"
+      answers.push(fight.call)
+      [$PokemonGlobal.partner, $game_switches[824], $game_switches[825], $game_variables[300], $PokemonGlobal.nextBattleBGM]
+    end
+    [trigger, answers, over[0], said.dup, left]
   end
-  [scenes, fought]
+  interpreter.instance_variable_set(:@list, nil)
+  $PokemonGlobal.partner = [0, "Z", 0, []]
+  $game_switches[824] = true
+  idle = [pbWildBattle(1, 5), !$PokemonGlobal.partner.nil?, $game_switches[824]]
+  [scenes, fought, idle]
 ensure
+  $PokemonGlobal.partner = partner
+  $game_switches[824] = crits
+  $game_switches[825] = fixed
+  $game_variables[300] = stats
+  $PokemonGlobal.nextBattleBGM = music
   meta.send(:remove_method, :trigger) rescue nil
   interpreter.instance_variable_set(:@list, list)
   interpreter.instance_variable_set(:@event_id, id)
@@ -16347,7 +16372,8 @@ end
 
 def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
     logged = len(log_lines(session, NUZLOCKE_HELD_SCENE_LINE))
-    scenes, fought = eval_json(session, NUZLOCKE_HELD_SCENES_SOURCE)
+    set_up_logged = len(log_lines(session, NUZLOCKE_HELD_SET_UP_LINE))
+    scenes, fought, idle = eval_json(session, NUZLOCKE_HELD_SCENES_SOURCE)
     maps = sorted({m for m, _, _, _, _, _ in scenes})
     scripted = [f"{m}/{e} p{i}" for m, e, i, _, codes, _ in scenes if codes != [111]]
     going_on = [f"{m}/{e} p{i}" for m, e, i, _, _, losses in scenes if losses != [[115, 0]]]
@@ -16357,7 +16383,7 @@ def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
         f"conditional branch whose loss only ends the page: from a script {scripted[:5]}, "
         f"going on after a loss {going_on[:5]}",
     )
-    for trigger, answers, over, said in fought:
+    for trigger, answers, over, said, left in fought:
         scene = trigger == 3
         result.expect(
             answers == [False, False]
@@ -16367,8 +16393,23 @@ def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
             f"held fights from a page of trigger {trigger} answer {answers}, "
             f"send the player to the respawn point {over} times, saying {said}",
         )
+        result.expect(
+            left == [[None, False, False, 0, None]] * 2,
+            f"held fights from a page of trigger {trigger} with a partner, S824, S825, V300 and "
+            f"the next battle's music set for them leave [partner, S824, S825, V300, music] "
+            f"{left}",
+        )
+    result.expect(
+        idle == [False, True, True],
+        f"a wild fight held with no event running answers {idle[0]} and leaves a partner set "
+        f"{idle[1]} and S824 on {idle[2]}",
+    )
     count = len(log_lines(session, NUZLOCKE_HELD_SCENE_LINE)) - logged
     result.expect(count == 2, f"'{NUZLOCKE_HELD_SCENE_LINE}' log lines: {count} for 2 held fights")
+    count = len(log_lines(session, NUZLOCKE_HELD_SET_UP_LINE)) - set_up_logged
+    result.expect(
+        count == 4, f"'{NUZLOCKE_HELD_SET_UP_LINE}' log lines: {count} for 4 held fights set up"
+    )
 
 
 LAST_IN_PARTY_SOURCE = """
