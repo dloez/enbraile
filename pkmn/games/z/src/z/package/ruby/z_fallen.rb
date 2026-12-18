@@ -41,9 +41,20 @@ module ZFallen
     lost
   end
 
+  def self.unhatched
+    found = []
+    each_own do |pokemon|
+      next unless pokemon.isEgg?
+      found.push(pokemon.species)
+      (pokemon.z_next_eggs || []).each { |species, _form| found.push(species) }
+    end
+    owed.each { |eggs| eggs.each { |species, _form| found.push(species) } }
+    found.uniq
+  end
+
   def self.draw(badges, parts, left_out = [])
     lost = species
-    drawn = left_out.dup
+    drawn = left_out.dup.concat(unhatched)
     eggs = []
     loop do
       forms = ZDraw.egg_forms(badges, lost).reject { |member, _forms| drawn.include?(member) }

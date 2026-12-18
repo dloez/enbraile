@@ -25317,6 +25317,25 @@ begin
   r["egg_owed"] = shown.call(ZRewards.egg_pick(2))
   $PokemonGlobal.z_fallen_eggs = []
   empty_pc.call
+  own_all.call(["{free}"])
+  free_egg = ZRewards.make_egg(getConst(PBSpecies, "{free}"), 0)
+  free_egg.eggsteps = 100
+  $Trainer.party = [living]
+  r["free_open"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living, free_egg]
+  r["free_held"] = [shown.call(ZRewards.egg_pick(2)), ZShinies.egg_pick(0)]
+  $Trainer.party = [living]
+  $PokemonGlobal.eggs[0] = free_egg
+  r["free_incubator"] = shown.call(ZRewards.egg_pick(2))
+  $PokemonGlobal.eggs[0] = nil
+  leading = ZRewards.make_egg(getConst(PBSpecies, :SNORLAX), 0, [[getConst(PBSpecies, "{free}"), 0]])
+  leading.eggsteps = 100
+  $Trainer.party = [living, leading]
+  r["free_following"] = shown.call(ZRewards.egg_pick(2))
+  $Trainer.party = [living]
+  $PokemonGlobal.z_fallen_eggs = [[[getConst(PBSpecies, "{free}"), 0]]]
+  r["free_owed"] = shown.call(ZRewards.egg_pick(2))
+  $PokemonGlobal.z_fallen_eggs = []
   own_all.call([first])
   $Trainer.party = [living, dead.call("{relative}")]
   r["younger"] = (1..12).map { |gym| shown.call(ZRewards.egg_pick(2, ZRewards.gym_key(gym))) }
@@ -25436,8 +25455,20 @@ def check_fallen_draws(result: CheckResult, read: dict[str, Any]) -> None:
         ("egg_held", "its species in an unhatched egg"),
         ("incubator", "its species in an egg in the incubator"),
         ("egg_owed", "its species in an egg owed"),
+        ("free_incubator", f"{FALLEN_FREE} never owned and in an egg in the incubator"),
+        ("free_following", f"{FALLEN_FREE} never owned and among the eggs that follow one"),
+        ("free_owed", f"{FALLEN_FREE} never owned and in an egg owed"),
     ):
         result.expect(read[label] is None, f"{case}: not drawn ({read[label]})")
+    result.expect(
+        read["free_open"] == [FALLEN_FREE, 0, []],
+        f"{FALLEN_FREE} the only species never owned: drawn {read['free_open']}",
+    )
+    result.expect(
+        read["free_held"] == [None, None],
+        f"{FALLEN_FREE} never owned and in an unhatched egg: a gym's and a shiny hatch's draw "
+        f"{read['free_held']}",
+    )
     young, old = family
     for chain in map(fallen_chain, read["younger"]):
         names = [name for name, _ in chain]
