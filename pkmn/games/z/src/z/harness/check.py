@@ -19619,6 +19619,17 @@ begin
   settings["levelCapRule"] = "custom"; settings["levelCaps"][0] = raised
   candies.push(use.call("at Z's own cap with the setting above it", make.call(:{species}, gym_levels[0]), {candies}))
   settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
+  gym_switches = ZLevelCaps::GYM_SWITCHES.map { |name| Object.const_get(name) }
+  switches_before = gym_switches.map { |id| $game_switches[id] }
+  own_last = r["official"].last
+  begin
+    gym_switches.each { |id| $game_switches[id] = id != gym_switches.last }
+    badges.call(caps_before.size)
+    candies.push(use.call("after gym 12, before Z's own last switch", make.call(:{species}, own_last + 1), {room}) + [own_last])
+  ensure
+    gym_switches.each_with_index { |id, index| $game_switches[id] = switches_before[index] }
+    badges.call(0)
+  end
   r["candies"] = candies
   evolving = true
   held = {candies}
@@ -19710,6 +19721,8 @@ begin
     settings["levelCaps"] = caps_before.dup; settings["levelCapRule"] = rule_before
     $PokemonGlobal.instance_variable_set(:@z_package_version, nil)
     r["own_menu"] = menu.call("no package mark")
+    reached = (1...gym_levels.size).select { |gym| $game_switches[Object.const_get("SWITCHGYM#{gym}")] }
+    r["own_menu_cap"] = gym_levels[reached.last || 0]
   ensure
     $PokemonGlobal.instance_variable_set(:@z_package_version, mark_before)
     DP_PauseMenu.send(:alias_method, :z_level_caps_main, :z_check_menu_main)
@@ -19845,7 +19858,7 @@ def check_menu_cap(read: dict[str, Any], caps: int, result: CheckResult) -> None
             f"medals and money there {others}",
         )
     _, _, lines, own, others = read["own_menu"]
-    z_own = read["gym_levels"][0]
+    z_own = read["own_menu_cap"]
     result.expect(
         lines == [LEVEL_CAPS_MENU.format(z_own)] and own and others,
         f"pause menu of a game the package did not set up: {lines}, Z's own {z_own}",
@@ -19924,6 +19937,19 @@ def check_level_caps(session: Session, result: CheckResult) -> None:
     result.expect(
         out is True and after == raised and chosen == [LEVEL_CAPS_ROOM],
         f"Rare Candy at Z's own cap {before} with the setting at {raised}: Lv {after}, offered {chosen}",
+    )
+    out, before, after, left, chosen, said, own_last = candies[
+        "after gym 12, before Z's own last switch"
+    ]
+    result.expect(
+        out is True
+        and after == before + LEVEL_CAPS_ROOM
+        and before > own_last
+        and chosen == [LEVEL_CAPS_ROOM]
+        and left == 0
+        and not any("bajado" in line for line in said),
+        f"Rare Candy after gym 12 with Z's own switch of gyms 11 and 12 off (Z's cap {own_last}): "
+        f"Lv {before} → {after}, offered {chosen}, {left} left, said {said}",
     )
     check_candy_at_cap(read, picks, result)
     check_menu_cap(read, len(caps), result)

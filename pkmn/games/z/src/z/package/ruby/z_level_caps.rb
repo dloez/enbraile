@@ -120,10 +120,10 @@ module ZLevelCaps
   end
 
   def self.candy(original, item, pokemon, scene)
+    return original.call(item, pokemon, scene) unless on?
     level = cap
-    return original.call(item, pokemon, scene) if level.nil?
-    return candy_at_cap(pokemon, level, scene) if pokemon.level >= level
-    @candy = [item, level - pokemon.level]
+    return candy_at_cap(pokemon, level, scene) if level && pokemon.level >= level
+    @candy = [item, level - pokemon.level] if level
     begin
       lifted { original.call(item, pokemon, scene) }
     ensure
