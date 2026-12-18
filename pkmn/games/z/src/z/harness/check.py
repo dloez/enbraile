@@ -15807,6 +15807,25 @@ begin
     type == "ALCA1" ? ZNuzlocke.heal_uncounted(battle) : fallen.heal
     [type, started, world.z_deaths, fallen.hp > 0, kinds, quiet]
   end
+  picker = make.call
+  picker.instance_variable_set(:@z_check_ability, getConst(PBAbilities, :PICKUP))
+  def picker.ability
+    @z_check_ability
+  end
+  picker.level = 5
+  repel = getConst(PBItems, :REPEL)
+  draws = [false, true].map do |started|
+    world.z_captures_started = started
+    $Trainer.party = [picker]
+    found = [
+      (1..3000).map { RandomizedChallenge.random_item },
+      (1..3000).map { RandomizedChallenge.held_item },
+      (1..3000).map { RandomizedChallenge.determine_random_item(repel) },
+      (1..3000).map { picker.setItem(0); Kernel.pbPickup(picker); picker.item }
+    ]
+    picker.setItem(0)
+    found.map { |items| items.select { |id| id > 0 && pbIsPokeBall?(id) }.size }
+  end
   $Trainer.party = own
   world.z_prison = false
   said.clear
@@ -15819,7 +15838,7 @@ begin
   3.times { ZCaptures.tell_start }
   ZCaptures.stored(getConst(PBItems, :GREATBALL))
   ZCaptures.tell_start
-  [rows, before, said]
+  [rows, before, said, draws]
 ensure
   sync.send(:alias_method, :event, :z_check_challenge_event)
   sync.send(:remove_method, :z_check_challenge_event)
@@ -15838,7 +15857,7 @@ CHALLENGE_STARTED = (
 
 
 def check_challenge_start(session: Session, result: CheckResult) -> None:
-    rows, before, said = eval_json(session, CHALLENGE_START_SOURCE)
+    rows, before, said, (early, late) = eval_json(session, CHALLENGE_START_SOURCE)
     first, counted, unwinnable, jailed = rows
     result.expect(
         first == ["CRISANTO1", False, 0, True, [], True],
@@ -15859,6 +15878,11 @@ def check_challenge_start(session: Session, result: CheckResult) -> None:
     result.expect(
         before == 0 and said == [CHALLENGE_STARTED],
         f"the start told once, on the idle map after the first Poké Ball: {before}, {said}",
+    )
+    result.expect(
+        early == [0, 0, 0, 0] and all(count > 0 for count in late[:3]),
+        "Poké Balls in 3,000 random items, held items, item balls and level-5 Pickups each, before the"
+        f" first Poké Ball {early}, after it {late}",
     )
 
 

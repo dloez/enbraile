@@ -372,7 +372,7 @@ module ZNuzlocke
       alias_method :z_nuzlocke_pickup, :pbPickup
       def pbPickup(pokemon)
         z_nuzlocke_pickup(pokemon)
-        pokemon.setItem(0) if ZNuzlocke.on? && ZNuzlocke.revive?(pokemon.item)
+        pokemon.setItem(0) if ZNuzlocke.on? && (ZNuzlocke.revive?(pokemon.item) || ZCaptures.early_ball?(pokemon.item))
       end
     end
     Object.class_eval do

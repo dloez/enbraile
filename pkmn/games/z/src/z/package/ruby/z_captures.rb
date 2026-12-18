@@ -41,6 +41,10 @@ module ZCaptures
     $PokemonGlobal.z_captures_started == true
   end
 
+  def self.early_ball?(item)
+    on? && !started? && pbIsPokeBall?(ZNuzlocke.item_id(item))
+  end
+
   def self.stored(item)
     item = ZNuzlocke.item_id(item)
     return unless on? && !started? && pbIsPokeBall?(item)

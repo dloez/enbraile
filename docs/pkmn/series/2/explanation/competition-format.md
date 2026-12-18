@@ -26,6 +26,7 @@ Five rounds, each opponent once, spread so the first round comes when starters c
 
 ## Decisions
 
+- **No random item is a Poké Ball before the challenge starts** ([Rules → Shops, Crafting and Items](../reference/rules.md#shops-crafting-and-items)), so the first Poké Balls are Olivier's, after Crisanto's first fight, and that fight costs nothing, as the rules already say. **Why:** two random item balls of Pueblo Lienzo and the starter's held item come before that fight, and a ball from them started the challenge, which made losing it a death and a total wipe. _(Claude, 2026-12-18, applying the owner's rule of 2026-12-17)_
 - **Gym 6's door run is shut by the package once badge 6 is held, and Pokémon Z's own scripted fights (`customTrainerBattle`: 35 events on 14 maps) count as story trainers at 0.05 each** ([Rules → The Run's Points](../reference/rules.md#the-runs-points)). **Why:** the doors could be restarted with no limit, before and after the badge, and the scripted fights sent nothing, so they scored nothing. _(owner, 2026-12-18)_ All 35 belong to the stretch of gyms 11 and 12; Batalla de Kalos Este's ten soldiers, each one of twenty names drawn once per game, are listed by their 190 names and count as ten fights in the points left ([Package Design → Decisions](../../../games/z/explanation/package-design.md#decisions)). _(Claude, 2026-12-18)_
 All settled at the group's meeting of 2026-12-10 or by the owner's answers the same day, which the group accepted; "Claude" marks a choice the owner left to Claude.
 
