@@ -28,12 +28,25 @@ module ZNuzlocke
   TEXT = 101
   SCRIPT = 355
   MORE_SCRIPT = 655
+  BRANCH = 111
+  BRANCH_SCRIPT = 12
+  SET_SWITCH = 121
+  SET_VARIABLE = 122
+  SET_SELF_SWITCH = 123
+  STATE_SETS = [SET_SWITCH, SET_VARIABLE, SET_SELF_SWITCH]
   STOP = 0
+  MOVE_ROUTE = 209
+  MOVE_WAIT = 210
+  PLAYER = -1
+  STEP_BACK = 13
+  PLAYER_STARTED = [0, 1, 2]
+  PLAYER_TOUCH = 1
   AUTORUN = 3
   BOSS_STATS = 300
 
   @revives = {}
   @told = nil
+  @scene = nil
 
   def self.revives
     @revives
@@ -236,8 +249,77 @@ module ZNuzlocke
 
   def self.held_battle(name)
     ZPackage.log("battle held back, every Pokémon fallen: #{name}")
+    scene = scene_fight?
+    scene_put_back if scene
     fight_set_up_undone if pbMapInterpreterRunning?
-    leave_scene if scene_fight?
+    leave_scene if scene
+  end
+
+  def self.state_targets(list, event_id, map_id)
+    targets = []
+    list.each do |command|
+      break if branch_fight?(command)
+      params = command.parameters
+      case command.code
+      when SET_SWITCH then (params[0]..params[1]).each { |id| targets.push([:switch, id]) }
+      when SET_VARIABLE then (params[0]..params[1]).each { |id| targets.push([:variable, id]) }
+      when SET_SELF_SWITCH then targets.push([:self_switch, [map_id, event_id, params[0]]])
+      end
+    end
+    targets.uniq
+  end
+
+  def self.state_of(target)
+    kind, id = target
+    case kind
+    when :switch then $game_switches[id]
+    when :variable then $game_variables[id]
+    else $game_self_switches[id]
+    end
+  end
+
+  def self.state_set(target, value)
+    kind, id = target
+    case kind
+    when :switch then $game_switches[id] = value
+    when :variable then $game_variables[id] = value
+    else $game_self_switches[id] = value
+    end
+  end
+
+  def self.state_name(target)
+    kind, id = target
+    case kind
+    when :switch then "S#{id}"
+    when :variable then "V#{id}"
+    else "self switch #{id.join('/')}"
+    end
+  end
+
+  def self.scene_started(list, event_id, map_id)
+    @scene = nil
+    return unless on? && list.is_a?(Array) && page_trigger(list, event_id) == AUTORUN && state_set_first?(list)
+    targets = state_targets(list, event_id, map_id || $game_map.map_id)
+    @scene = [list, targets.map { |target| [target, state_of(target)] }, $Trainer.party, $game_variables[PARTYVAR]]
+  end
+
+  def self.scene_put_back
+    return unless @scene && @scene[0].equal?(pbMapInterpreter.instance_variable_get(:@list))
+    _list, values, party, held = @scene
+    @scene = nil
+    put_back = []
+    values.each do |target, value|
+      next if state_of(target) == value
+      state_set(target, value)
+      put_back.push(state_name(target))
+    end
+    unless $Trainer.party.equal?(party)
+      $Trainer.party = party
+      $game_variables[PARTYVAR] = held
+      put_back.push("party")
+    end
+    $game_map.need_refresh = true
+    ZPackage.log("held scene's state put back: #{put_back.join(', ')}") unless put_back.empty?
   end
 
   def self.partner_and_stats_dropped
@@ -306,10 +388,48 @@ module ZNuzlocke
     end
   end
 
+  def self.branch_fight?(command)
+    command.code == BRANCH && command.parameters[0] == BRANCH_SCRIPT && command.parameters[1].is_a?(String) &&
+      command.parameters[1] =~ HELD_CALL
+  end
+
+  def self.state_set_first?(list)
+    set = false
+    list.each do |command|
+      return set if branch_fight?(command)
+      set ||= STATE_SETS.include?(command.code)
+    end
+    false
+  end
+
+  def self.page_trigger(list, event_id)
+    event = $game_map && $game_map.events[event_id]
+    event && event.list.equal?(list) ? event.trigger : nil
+  end
+
+  def self.held_reason(list, trigger)
+    return "it fights whatever the result" if fights_unasked?(list)
+    return nil unless state_set_first?(list) && PLAYER_STARTED.include?(trigger)
+    "it sets the story's state before its fight"
+  end
+
+  def self.step_back
+    route = RPG::MoveRoute.new
+    route.repeat = false
+    route.skippable = true
+    route.list = [RPG::MoveCommand.new(STEP_BACK), RPG::MoveCommand.new]
+    [RPG::EventCommand.new(MOVE_ROUTE, 0, [PLAYER, route]), RPG::EventCommand.new(MOVE_WAIT, 0, [])]
+  end
+
   def self.event_list(list, event_id, map_id)
-    return list unless list.is_a?(Array) && battles_held? && fights_unasked?(list)
-    ZPackage.log("event #{map_id || ($game_map && $game_map.map_id)}/#{event_id} held back, every Pokémon fallen: it fights whatever the result")
-    [RPG::EventCommand.new(TEXT, 0, [wiped_out_text]), RPG::EventCommand.new(STOP, 0, [])]
+    return list unless list.is_a?(Array) && battles_held?
+    trigger = page_trigger(list, event_id)
+    reason = held_reason(list, trigger)
+    return list unless reason
+    ZPackage.log("event #{map_id || ($game_map && $game_map.map_id)}/#{event_id} held back, every Pokémon fallen: #{reason}")
+    held = [RPG::EventCommand.new(TEXT, 0, [wiped_out_text])]
+    held.concat(step_back) if trigger == PLAYER_TOUCH
+    held.push(RPG::EventCommand.new(STOP, 0, []))
   end
 
   def self.living_again
@@ -474,6 +594,7 @@ module ZNuzlocke
       alias_method :z_nuzlocke_setup, :setup
       def setup(list, event_id, map_id = nil)
         z_nuzlocke_setup(ZNuzlocke.event_list(list, event_id, map_id), event_id, map_id)
+        ZNuzlocke.scene_started(list, event_id, map_id) if equal?($game_system.map_interpreter)
       end
     end
     ItemCraft_Screen.class_eval do

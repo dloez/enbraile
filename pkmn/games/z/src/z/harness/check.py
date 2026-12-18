@@ -16223,42 +16223,60 @@ def check_nuzlocke_lone_fighter(session: Session, result: CheckResult) -> None:
 
 
 NUZLOCKE_HELD_EVENT_LINE = "held back, every Pokémon fallen: it fights whatever the result"
+NUZLOCKE_HELD_SET_FIRST_LINE = (
+    "held back, every Pokémon fallen: it sets the story's state before its fight"
+)
 NUZLOCKE_HELD_EVENTS_SOURCE = """
 pages = []
 load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
   data = load_data(sprintf("Data/Map%03d.rxdata", map))
   data.events.keys.sort.each do |event|
     data.events[event].pages.each_with_index do |page, index|
-      kinds = page.list.map do |command|
+      first_set = nil
+      first_branch = nil
+      kinds = page.list.each_with_index.map do |command, at|
         params = command.parameters
+        first_set ||= at if [121, 122, 123].include?(command.code)
         script = [355, 655].include?(command.code) ? params[0] : nil
         gated = command.code == 111 && params[0] == 12 ? params[1] : nil
         name = (script || gated).to_s[/\\b(customTrainerBattle|pbTrainerBattle|pbDoubleTrainerBattle|pbBossFight|pbWildBattle|pbDoubleWildBattle)\\(/, 1]
+        first_branch ||= at if name && !script
         name ? [name, script ? "script" : "branch"] : nil
       end.compact
-      pages.push([map, event, index, page.trigger, page.list, kinds.uniq]) unless kinds.empty?
+      set_first = !first_branch.nil? && !first_set.nil? && first_set < first_branch
+      pages.push([map, event, index, page.trigger, page.list, kinds.uniq, set_first]) unless kinds.empty?
     end
   end
 end
+real = $game_map.events.values.select { |one| one.list.is_a?(Array) }.map do |one|
+  [ZNuzlocke.page_trigger(one.list, one.id) == one.trigger, ZNuzlocke.page_trigger(one.list.dup, one.id).nil?]
+end
 holder = class << ZNuzlocke; self; end
 holder.send(:alias_method, :z_check_battles_held?, :battles_held?)
+holder.send(:alias_method, :z_check_page_trigger, :page_trigger)
+current = [nil]
+holder.send(:define_method, :page_trigger) { |*args| current[0] }
 seen = lambda do |held|
   holder.send(:define_method, :battles_held?) { held }
-  pages.map do |map, event, index, trigger, list, kinds|
+  pages.map do |map, event, index, trigger, list, kinds, set_first|
+    current[0] = trigger
     interpreter = Interpreter.new(0, false)
     interpreter.setup(list, event, map)
     got = interpreter.instance_variable_get(:@list)
-    [got.size, got.map { |command| command.code }, got[0].parameters[0].to_s]
+    moved = got.find { |command| command.code == 209 }
+    route = moved ? [moved.parameters[0], moved.parameters[1].list.map { |step| step.code }, moved.parameters[1].skippable, moved.parameters[1].repeat] : nil
+    [got.size, got.map { |command| command.code }, got[0].parameters[0].to_s, route]
   end
 end
 begin
   off = seen.call(false)
   on = seen.call(true)
-  pages.each_with_index.map do |(map, event, index, trigger, list, kinds), i|
-    [map, event, index, trigger, kinds, list.size, off[i], on[i]]
-  end
+  [pages.each_with_index.map do |(map, event, index, trigger, list, kinds, set_first), i|
+    [map, event, index, trigger, kinds, list.size, off[i], on[i], set_first]
+  end, real]
 ensure
   holder.send(:alias_method, :battles_held?, :z_check_battles_held?)
+  holder.send(:alias_method, :page_trigger, :z_check_page_trigger)
 end
 """
 NUZLOCKE_WIPED_OUT_TEXTS = (
@@ -16267,16 +16285,45 @@ NUZLOCKE_WIPED_OUT_TEXTS = (
 )
 NUZLOCKE_SOLDIERS_MAP = 314
 NUZLOCKE_SOLDIERS = (16, 17, 18, 19, 20, 21, 24, 25, 26, 27)
+NUZLOCKE_PLAYER_TOUCH = 1
+NUZLOCKE_STEP_BACK = [-1, [13, 0], True, False]
+NUZLOCKE_SET_FIRST_NAMED = {(166, 4), (3, 28), (14, 26), (192, 11), (192, 13), (261, 19)}
+NUZLOCKE_SET_FIRST_SCENES = {
+    (74, 20),
+    (116, 36),
+    (216, 4),
+    (226, 38),
+    (248, 2),
+    (251, 1),
+    (290, 56),
+    (328, 17),
+    (383, 1),
+    (424, 5),
+    (495, 1),
+}
+
+
+def nuzlocke_held_form(trigger: int, on: list[Any]) -> bool:
+    size, codes, text, route = on
+    if text not in NUZLOCKE_WIPED_OUT_TEXTS:
+        return False
+    if trigger == NUZLOCKE_PLAYER_TOUCH:
+        return size == 4 and codes == [101, 209, 210, 0] and route == NUZLOCKE_STEP_BACK
+    return size == 2 and codes == [101, 0] and route is None
 
 
 def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
     logged = len(log_lines(session, NUZLOCKE_HELD_EVENT_LINE))
-    pages = eval_json(session, NUZLOCKE_HELD_EVENTS_SOURCE)
+    set_first_logged = len(log_lines(session, NUZLOCKE_HELD_SET_FIRST_LINE))
+    pages, real = eval_json(session, NUZLOCKE_HELD_EVENTS_SOURCE)
     unasked = [page for page in pages if any(how == "script" for _, how in page[4])]
     asked = [page for page in pages if all(how == "branch" for _, how in page[4])]
+    set_first = [page for page in asked if page[8] and page[3] in (0, 1, 2)]
+    scenes = [page for page in asked if page[8] and page[3] not in (0, 1, 2)]
+    plain = [page for page in asked if not page[8]]
     trainers = {
         (m, e)
-        for m, e, _, _, kinds, _, _, _ in unasked
+        for m, e, _, _, kinds, _, _, _, _ in unasked
         if ["customTrainerBattle", "script"] in kinds
     }
     soldiers = {(NUZLOCKE_SOLDIERS_MAP, event) for event in NUZLOCKE_SOLDIERS}
@@ -16287,40 +16334,74 @@ def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
         f"soldiers among them {soldiers <= trainers}",
     )
     stopped = [
-        f"{m}/{e} p{i}"
-        for m, e, i, _, _, _, _, on in unasked
-        if on[:2] != [2, [101, 0]] or on[2] not in NUZLOCKE_WIPED_OUT_TEXTS
+        f"{m}/{e} p{i}" for m, e, i, t, _, _, _, on, _ in unasked if not nuzlocke_held_form(t, on)
     ]
     result.expect(
         not stopped,
         f"while every Pokémon has fallen, {len(unasked) - len(stopped)} of {len(unasked)} pages "
-        f"that fight from a script say the total wipe's text and stop instead; not: {stopped[:5]}",
+        f"that fight from a script say the total wipe's text and stop instead, a player's touch "
+        f"stepping the player back: not {stopped[:5]}",
     )
     running = [
-        f"{m}/{e} p{i} trigger {t}" for m, e, i, t, _, _, _, _ in unasked if t not in (0, 1, 2)
+        f"{m}/{e} p{i} trigger {t}" for m, e, i, t, _, _, _, _, _ in unasked if t not in (0, 1, 2)
     ]
     result.expect(
         not running, f"no page that stops so runs by itself (autorun or parallel): {running[:5]}"
     )
-    touched = [f"{m}/{e} p{i}" for m, e, i, _, _, _, off, on in asked if on != off]
+    named = {(m, e) for m, e, _, _, _, _, _, _, _ in set_first}
+    kept = [
+        f"{m}/{e} p{i}" for m, e, i, t, _, _, _, on, _ in set_first if not nuzlocke_held_form(t, on)
+    ]
+    touched = sum(1 for page in set_first if page[3] == NUZLOCKE_PLAYER_TOUCH)
     result.expect(
-        not touched,
-        f"{len(asked)} pages that fight inside a conditional branch are left as they are "
-        f"while held: changed {touched[:5]}",
+        NUZLOCKE_SET_FIRST_NAMED <= named and not kept,
+        f"while every Pokémon has fallen, {len(set_first) - len(kept)} of {len(set_first)} pages "
+        f"started by the player that set a switch, variable or self switch before a fight inside "
+        f"a conditional branch say the total wipe's text and stop instead, the {touched} of a "
+        f"player's touch stepping the player back: Wolfram's, Crisanto's and Melia's first, "
+        f"Marcel y Marcela's and Saco's among them "
+        f"{sorted(NUZLOCKE_SET_FIRST_NAMED - named)} missing; not {kept[:5]}",
+    )
+    scene_pages = {(m, e) for m, e, _, _, _, _, _, _, _ in scenes}
+    scenes_changed = [f"{m}/{e} p{i}" for m, e, i, _, _, _, off, on, _ in scenes if on != off]
+    parallel = [f"{m}/{e} p{i}" for m, e, i, t, _, _, _, _, _ in scenes if t != 3]
+    result.expect(
+        scene_pages == NUZLOCKE_SET_FIRST_SCENES and not scenes_changed and not parallel,
+        f"{len(scenes)} autorun pages set the story's state before a fight inside a conditional "
+        f"branch and run as written, their held fight sending the player away: "
+        f"{sorted(scene_pages ^ NUZLOCKE_SET_FIRST_SCENES)} differ, changed {scenes_changed[:5]}, "
+        f"parallel {parallel[:5]}",
+    )
+    touched_plain = [f"{m}/{e} p{i}" for m, e, i, _, _, _, off, on, _ in plain if on != off]
+    result.expect(
+        not touched_plain,
+        f"{len(plain)} pages that fight inside a conditional branch with nothing set before it "
+        f"are left as they are while held: changed {touched_plain[:5]}",
     )
     free = [
         f"{m}/{e} p{i}"
-        for m, e, i, _, _, _, off, _ in unasked
+        for m, e, i, _, _, _, off, _, _ in unasked + set_first
         if off[1][:2] == [101, 0] and off[0] == 2
     ]
     result.expect(
-        not free and len(unasked) > 0,
-        f"with a living Pokémon the {len(unasked)} pages run as written: stopped {free[:5]}",
+        not free and len(unasked) > 0 and len(set_first) > 0,
+        f"with a living Pokémon the {len(unasked) + len(set_first)} pages run as written: "
+        f"stopped {free[:5]}",
+    )
+    result.expect(
+        len(real) > 0 and all(same and foreign for same, foreign in real),
+        f"the trigger of a page starting on this map is read from its event, {len(real)} events, "
+        f"and none for a list the event does not show: {real[:5]}",
     )
     count = len(log_lines(session, NUZLOCKE_HELD_EVENT_LINE)) - logged
     result.expect(
         count == len(unasked),
         f"'{NUZLOCKE_HELD_EVENT_LINE}' log lines: {count} for {len(unasked)} pages",
+    )
+    count = len(log_lines(session, NUZLOCKE_HELD_SET_FIRST_LINE)) - set_first_logged
+    result.expect(
+        count == len(set_first),
+        f"'{NUZLOCKE_HELD_SET_FIRST_LINE}' log lines: {count} for {len(set_first)} pages",
     )
 
 
@@ -16457,6 +16538,120 @@ def check_nuzlocke_held_scenes(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_HELD_SET_UP_LINE)) - set_up_logged
     result.expect(
         count == 4, f"'{NUZLOCKE_HELD_SET_UP_LINE}' log lines: {count} for 4 held fights set up"
+    )
+
+
+NUZLOCKE_SCENE_PUT_BACK_LINE = "held scene's state put back: "
+NUZLOCKE_SCENE_PUT_BACK_SOURCE = """
+pages = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each_with_index do |page, index|
+      next unless page.trigger == 3
+      first_set = nil
+      first_branch = nil
+      page.list.each_with_index do |command, at|
+        first_set ||= at if [121, 122, 123].include?(command.code)
+        first_branch ||= at if command.code == 111 && command.parameters[0] == 12 && command.parameters[1].to_s =~ ZNuzlocke::HELD_CALL
+      end
+      pages.push([map, event, index, page.list]) if first_branch && first_set && first_set < first_branch
+    end
+  end
+end
+interpreter = pbMapInterpreter
+event = $game_map.events.values.find { |one| one.is_a?(Game_Event) }
+holder = class << ZNuzlocke; self; end
+kernel = class << Kernel; self; end
+meta = class << event; self; end
+saved = {}
+interpreter.instance_variables.each { |name| saved[name] = interpreter.instance_variable_get(name) }
+party = $Trainer.party
+held_party = $game_variables[PARTYVAR]
+kept = [$PokemonGlobal.partner, $game_switches[824], $game_switches[825], $game_variables[300], $PokemonGlobal.nextBattleBGM, $PokemonGlobal.nextBattleME, $PokemonGlobal.nextBattleBack]
+touched = []
+over = [0]
+holder.send(:alias_method, :z_check_battles_held?, :battles_held?)
+holder.send(:alias_method, :z_check_page_trigger, :page_trigger)
+kernel.send(:alias_method, :z_check_start_over, :pbStartOver)
+kernel.send(:alias_method, :z_check_message, :pbMessage)
+begin
+  holder.send(:define_method, :battles_held?) { true }
+  holder.send(:define_method, :page_trigger) { |*args| 3 }
+  kernel.send(:define_method, :pbStartOver) { |*args| over[0] += 1 }
+  kernel.send(:define_method, :pbMessage) { |*args| 0 }
+  meta.send(:define_method, :trigger) { 3 }
+  pages.map do |map, event_id, index, list|
+    swaps = list.take_while { |command| !ZNuzlocke.branch_fight?(command) }.any? { |command| [355, 655].include?(command.code) && command.parameters[0].to_s.include?("pbPartyChanger") }
+    lent = party.dup
+    $Trainer.party = lent
+    $game_variables[PARTYVAR] = swaps ? party : 0
+    targets = ZNuzlocke.state_targets(list, event.id, $game_map.map_id)
+    before = targets.map { |target| ZNuzlocke.state_of(target) }
+    targets.each_with_index { |target, i| touched.push([target, before[i]]) }
+    interpreter.setup(list, event.id)
+    kept_list = interpreter.instance_variable_get(:@list).equal?(list)
+    targets.each { |target| value = ZNuzlocke.state_of(target); ZNuzlocke.state_set(target, target[0] == :variable ? value.to_i + 7 : !value) }
+    pbPartyChanger if swaps
+    changed = targets.map { |target| ZNuzlocke.state_of(target) } != before && (!swaps || !$Trainer.party.equal?(lent))
+    over[0] = 0
+    boss = list.find { |command| ZNuzlocke.branch_fight?(command) }.parameters[1].to_s.include?("pbBossFight")
+    answer = boss ? pbBossFight(1, 5) : pbTrainerBattle(0, "Z", "Z")
+    back = targets.map { |target| ZNuzlocke.state_of(target) } == before && !ZBosses.leftover?
+    party_back = $Trainer.party.equal?(lent) && (swaps ? $game_variables[PARTYVAR].equal?(party) : $game_variables[PARTYVAR] == 0)
+    ["#{map}/#{event_id} p#{index}", targets.map { |target| ZNuzlocke.state_name(target) }, swaps, kept_list, changed, answer, over[0], back, party_back, boss]
+  end
+ensure
+  touched.reverse.each { |target, value| ZNuzlocke.state_set(target, value) }
+  $Trainer.party = party
+  $game_variables[PARTYVAR] = held_party
+  $PokemonGlobal.partner, $game_switches[824], $game_switches[825], $game_variables[300], $PokemonGlobal.nextBattleBGM, $PokemonGlobal.nextBattleME, $PokemonGlobal.nextBattleBack = kept
+  interpreter.instance_variables.each { |name| interpreter.instance_variable_set(name, saved[name]) }
+  meta.send(:remove_method, :trigger) rescue nil
+  holder.send(:alias_method, :battles_held?, :z_check_battles_held?)
+  holder.send(:alias_method, :page_trigger, :z_check_page_trigger)
+  kernel.send(:alias_method, :pbStartOver, :z_check_start_over)
+  kernel.send(:alias_method, :pbMessage, :z_check_message)
+  $game_map.need_refresh = true
+end
+"""
+NUZLOCKE_SCENE_PARTY = "248/2 p0"
+NUZLOCKE_SCENE_BOSSES = ["328/17 p0", "383/1 p0"]
+
+
+def check_nuzlocke_scene_put_back(session: Session, result: CheckResult) -> None:
+    logged = len(log_lines(session, NUZLOCKE_SCENE_PUT_BACK_LINE))
+    read = eval_json(session, NUZLOCKE_SCENE_PUT_BACK_SOURCE)
+    pages = {tuple(int(part) for part in where.split(" ")[0].split("/")) for where, *_ in read}
+    result.expect(
+        pages == NUZLOCKE_SET_FIRST_SCENES,
+        f"{len(read)} autorun pages set the story's state before a fight inside a conditional "
+        f"branch: {sorted(pages ^ NUZLOCKE_SET_FIRST_SCENES)} differ",
+    )
+    swapping = [where for where, _, swaps, *_ in read if swaps]
+    result.expect(
+        swapping == [NUZLOCKE_SCENE_PARTY],
+        f"of them only Cintia's ({NUZLOCKE_SCENE_PARTY}) changes the party before its fight: "
+        f"{swapping}",
+    )
+    bosses = sorted(where for where, *_, boss in read if boss)
+    result.expect(
+        bosses == NUZLOCKE_SCENE_BOSSES,
+        f"of them the story's bosses, held through pbBossFight: {bosses}",
+    )
+    for where, names, swaps, kept_list, changed, answer, over, back, party_back, _ in read:
+        result.expect(
+            kept_list and changed and answer is False and over == 1 and back and party_back,
+            f"{where}, set up on the map's interpreter while held and its {', '.join(names)}"
+            f"{' and party' if swaps else ''} changed as the page does before its fight: kept "
+            f"{kept_list}, its fight answers {answer}, sends the player away {over} time(s), "
+            f"puts back what the page set, no boss fight left over, {back} and the party "
+            f"{party_back}",
+        )
+    count = len(log_lines(session, NUZLOCKE_SCENE_PUT_BACK_LINE)) - logged
+    result.expect(
+        count == len(read),
+        f"'{NUZLOCKE_SCENE_PUT_BACK_LINE}…' log lines: {count} for {len(read)} scenes",
     )
 
 
@@ -16655,6 +16850,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_lone_fighter(session, result)
     check_nuzlocke_held_events(session, result)
     check_nuzlocke_held_scenes(session, result)
+    check_nuzlocke_scene_put_back(session, result)
     check_nuzlocke_outlived_set_up(session, result)
     check_nuzlocke_last_in_party(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
