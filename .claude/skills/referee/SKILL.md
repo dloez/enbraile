@@ -7,7 +7,7 @@ description: Answer a doubt the group brings about a series' rules ("is this leg
 
 `/referee <series> <doubt>`. Rule on what the rules say, for whoever it favours. The group decides the rules; the referee reads them.
 
-Without a series, take the one the doubt plainly belongs to (its game, its players), else the running one, and say which; ask only if two fit.
+Without a series, take the one open on the site (`site_get` `admin/series`, the one not finished), and say which; ask only if two are open and the doubt fits both.
 
 ## Being Impartial
 
@@ -23,8 +23,12 @@ Without a series, take the one the doubt plainly belongs to (its game, its playe
 
 Read everything that touches the doubt before forming a view, and look for the rule that goes against your first reading.
 
-1. **The rulebook,** `docs/pkmn/series/<n>/reference/rules.md`, all of it: exceptions sit in other sections. Players read it in Spanish: series 2's Player Rules in `rules.es.md`, and what the game enforces in the rules page's `pkmn/site/src/rules/text.ts`. Compare the rule in both languages.
-2. **What players were shown:** the series' rules as the site holds them, which can lag the repository (`site_get` `series/<n>/rules`). A 404 means the series is not on the site: there is nothing live to check, and an event rests on what the players say. If the MCP does not answer, try again, then rule without it and say so.
+1. **The rules as players read them: the series' rules page on the site** (`/series/<n>/rules`), in Spanish, all of it, since exceptions sit in other sections. The page has two parts, and a rule can be in either one:
+   - **The Player Rules,** what players must do, stored on the site (`site_get` `series/<n>/rules`: `rulesEs`, `rules` in English). They can lag the repository's `rules.es.md`.
+   - **What the game and the site enforce,** everything else on the page: the Spanish of `pkmn/site/src/rules/text.ts` (its `es` block), filled with the live settings from the same read. `grep` it for the doubt's subject in Spanish (e.g. `intercamb`, `muert`) before saying the rules are silent.
+
+   A 404 means the series is not on the site: there is no page, and an event rests on what the players say. If the MCP does not answer, try again, then rule from the repository and say so.
+2. **The rulebook,** `docs/pkmn/series/<n>/reference/rules.md`, the English source both parts come from. Compare it with the page: where they differ, the page is what players were shown.
 3. **The live settings** of a series that has them, from that same read, never the defaults in the code. A series not yet on the site has only its defaults; say so.
 4. **The decisions and their whys,** searched for the doubt's subject in `docs/pkmn/series/<n>/explanation/competition-format.md`, and any open question in `docs/work-in-progress/`.
 5. **What the game does,** when the doubt depends on it: the game's docs in `docs/pkmn/games/<game>/`, then the code. The rulebook marks what is verified in game and what is not; carry that into the ruling.
