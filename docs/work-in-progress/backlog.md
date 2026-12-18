@@ -24,6 +24,14 @@ Found on 2026-12-18 by the bug hunt. Series 2's rules say both "None of Pokémon
 
 Found on 2026-12-18 by the bug hunt. When a Nincada evolves with a Poké Ball in the Bag and room in the party, Pokémon Z adds a Shedinja as a copy of it, spending one Poké Ball; since package 11 it has a personal ID and moves of its own and goes to the name screen ([Package Design → Evolutions](../pkmn/games/z/explanation/package-design.md#evolutions)). The rules do not say the rest, so it is left as Z makes it: (1) it is no capture and no gift: no map is used and the feed shows nothing; (2) a Shiny Nincada's Shedinja is shiny but not counted, so it neither puts the odds back nor counts toward the cap of 6, and a player at the cap holds a seventh; (3) read in the code, not played: a dead Nincada, which a Rare Candy still evolves, gives a dead Shedinja that no death event names; (4) read, not played: a Nincada an admin gave with a chosen ability passes that ability to it instead of Wonder Guard. Recommended: Shedinja counts as a gift, using no map and shown in the feed as one; a shiny one counts like any shiny got, and at the cap comes out plain; a dead Nincada gives none; and it always has Wonder Guard.
 
+### pkmn/games/z: is the wild "Auretosk" battle after El Arma's fight 8 part of the finale?
+
+Found on 2026-12-18 by the bug hunt, played on package 11 with HP set by eval. After fight 8, map 502 event 4 starts a scripted wild Lv 100 "Auretosk" (randomized; a Yanmega in that game), then turns on S800 and rolls the credits whatever the battle's result. Today, deaths in that battle count as league deaths in the points, but they carry no finale mark, so the submit never revives them: the owner's decision of 2026-12-15 brings back only those fallen in the 8 fights, and the rules never mention this battle. A loss there killed the whole party and the credits still ran; after them the game shows "un admin revisará tu caso", but the `wipe` event is refused after the credits, so no admin is told. The map is also unused, so a Lv 100 capture is possible there. Recommended: treat the battle as part of El Arma Definitiva, so its deaths are revived at the submit like the 8 fights'. Not checked: whether fleeing works, and whether anything heals the party before it.
+
+### pkmn/games/z: may the game still give eggs after the credits?
+
+Found on 2026-12-18 by the bug hunt, read in the code. After the credits, a shiny hatch's bonus egg and a lost family's egg are still given automatically, against the Player Rule "no new eggs" after the credits. Separately, a total wipe after the credits shows "un admin revisará tu caso", but its `wipe` event is refused (`AFTER_CREDITS` does not list it), so no admin is told. Recommended: give neither egg after the credits, and either send the `wipe` event after the credits or show no admin message then.
+
 ## Tasks
 
 ### pkmn/site: keep the header's search and flag from covering its links
