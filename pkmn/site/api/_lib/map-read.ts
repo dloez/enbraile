@@ -1,7 +1,7 @@
 import type { ItemMap, ItemSpot, MapItemKind } from "../../shared/map-items.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
-import { itemRuleOf, objectOfEvent, pagesOf } from "./map-objects.js";
+import { itemRuleOf, objectOfEvent, pagesOf, zShut } from "./map-objects.js";
 
 export const MAP_INFOS = "Data/MapInfos.rxdata";
 export const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
@@ -57,14 +57,18 @@ function spotKind(event: RubyObject): MapItemKind | null {
   return hidden ? "hidden" : null;
 }
 
-function wildBattleIn(map: RubyObject): boolean {
+function wildBattleIn(map: RubyObject, id: number, objects: boolean): boolean {
   const events = map.get("events");
   if (!isHash(events)) return false;
-  for (const value of events.values()) {
-    const pages = objectOf(value)?.get("pages");
-    if (!Array.isArray(pages)) continue;
-    for (const held of pages) {
-      const page = objectOf(held);
+  for (const [key, value] of events) {
+    const event = objectOf(value);
+    const pages = event?.get("pages");
+    if (!event || !Array.isArray(pages)) continue;
+    const held = event.get("id");
+    const own = isInt(held) ? held : isInt(key) ? key : null;
+    if (objects && own !== null && zShut(pagesOf(event, id, own), id, own)) continue;
+    for (const entry of pages) {
+      const page = objectOf(entry);
       if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && WILD_BATTLE.test(command.text))) return true;
     }
   }
@@ -108,15 +112,17 @@ function spotsOf(map: RubyObject, id: number, objects: boolean): ItemSpot[] {
     const held = event.get("id");
     const own = isInt(held) ? held : isInt(key) ? key : null;
     const at = { x, y, ...(own === null ? {} : { event: own }) };
+    const pages = objects && own !== null ? pagesOf(event, id, own) : null;
+    if (pages && own !== null && zShut(pages, id, own)) continue;
     if (kind) {
-      if (!objects || own === null) spots.push({ kind, ...at });
+      if (!pages || own === null) spots.push({ kind, ...at });
       else {
-        spots.push({ kind, ...at, done: itemRuleOf(pagesOf(event, id, own), id, own).done });
+        spots.push({ kind, ...at, done: itemRuleOf(pages, id, own).done });
       }
       continue;
     }
-    if (!objects || own === null) continue;
-    const object = objectOfEvent(pagesOf(event, id, own), id, own);
+    if (!pages || own === null) continue;
+    const object = objectOfEvent(pages, id, own);
     if (object) {
       const { source: _source, ...spot } = object;
       spots.push({ ...spot, ...at });
@@ -169,7 +175,7 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
     const height = map?.get("height");
     if (!map || !isInt(width) || !isInt(height) || width < 1 || height < 1) continue;
     const spots = spotsOf(map, id, objects).filter((spot) => spot.x < width && spot.y < height);
-    const wild = encounters.has(id) || wildBattleIn(map);
+    const wild = encounters.has(id) || wildBattleIn(map, id, objects);
     if (!spots.length && !wild) continue;
     maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
     const source = artSourceOf(id, map);

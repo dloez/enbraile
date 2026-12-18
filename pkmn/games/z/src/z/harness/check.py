@@ -1717,6 +1717,8 @@ POSTGAME_SHUT = (
     (491, 1, "the Grimmsnarlita's item ball"),
 )
 POSTGAME_OPEN = ((504, 4), (7, 22), (10, 22), (376, 15))
+SITE_CLOSED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-closed.ts"
+SITE_CLOSED_SOURCE = "[ZClosed::EVENTS.keys + ZClosed::STATUES, ZPackage::SHUT_EVENTS.to_a]"
 DROPS_LINE = "package wild drops ready"
 DROPS_INGREDIENTS = 22
 DROPS_WILD = 300
@@ -20233,6 +20235,43 @@ def check_closed(session: Session, result: CheckResult) -> None:
     result.expect(read["flip"] is True, "Gira-Voltorb, map 360 event 12, still runs")
     result.expect(
         read["same"] is True, "the party, the money, the tokens and the Day Care as they were"
+    )
+    check_site_closed(session, result)
+
+
+def site_closed_lists() -> dict[str, Any]:
+    text = SITE_CLOSED.read_text(encoding="utf-8")
+    out: dict[str, Any] = {}
+    for name, value in re.findall(r"export const (\w+)\b[^=]*=\s*(.*?);\n", text, re.DOTALL):
+        value = re.sub(r"(\d+):", r'"\1":', value)
+        out[name] = json.loads(re.sub(r",(\s*[\]}])", r"\1", value))
+    return out
+
+
+def sorted_places(rows: Iterable[Iterable[int]]) -> list[tuple[int, ...]]:
+    return sorted(tuple(row) for row in rows)
+
+
+def check_site_closed(session: Session, result: CheckResult) -> None:
+    site = site_closed_lists()
+    closed, shut = eval_json(session, SITE_CLOSED_SOURCE)
+    result.expect(
+        sorted_places(site.get("Z_CLOSED", [])) == sorted_places(closed),
+        f"the site's series map leaves out the {len(closed)} events the package closes:"
+        f" {SITE_CLOSED.name} Z_CLOSED {site.get('Z_CLOSED')}",
+    )
+    site_shut = {
+        int(switch): sorted_places(rows) for switch, rows in site.get("Z_SHUT", {}).items()
+    }
+    result.expect(
+        site_shut == {switch: sorted_places(rows) for switch, rows in shut},
+        f"the site's Z_SHUT is the package's SHUT_EVENTS: {site_shut}",
+    )
+    result.expect(
+        site.get("Z_SHUT_MAPS") == list(CHALLENGES_MAPS)
+        and tuple(CHALLENGES_PLACE) in site_shut.get(CHALLENGES_SWITCH, []),
+        f"the site's Z_SHUT_MAPS are the maps reached only through {CHALLENGES_PLACE}:"
+        f" {site.get('Z_SHUT_MAPS')}",
     )
 
 
