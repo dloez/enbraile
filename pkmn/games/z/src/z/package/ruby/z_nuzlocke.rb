@@ -574,8 +574,13 @@ module ZNuzlocke
 
       alias_method :z_nuzlocke_calc_stats, :calcStats
       def calcStats
+        before = @hp
         z_nuzlocke_calc_stats
-        @hp = 0 if ZNuzlocke.dead?(self)
+        if ZNuzlocke.dead?(self)
+          @hp = 0
+        elsif ZNuzlocke.on? && before && before > 0 && @hp == 0
+          @hp = 1
+        end
       end
     end
     PokeBattle_Battle.class_eval do

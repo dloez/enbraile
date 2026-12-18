@@ -17660,6 +17660,59 @@ def check_nuzlocke_event_changes(session: Session, result: CheckResult) -> None:
     )
 
 
+NUZLOCKE_FORM_DROP_SOURCE = """
+world = $PokemonGlobal
+mark = world.z_package_version
+own = $Trainer.party
+deaths = world.z_deaths
+make = lambda do |hp|
+  id = getConst(PBSpecies, :LYCANROC)
+  pokemon = ZDraw.forcing([id, 1]) { PokeBattle_Pokemon.new(id, 50, $Trainer) }
+  pokemon.formNoCall = 1
+  pokemon.iv[PBStats::HP] = 0
+  pokemon.ev[PBStats::HP] = 0
+  pokemon.calcStats
+  pokemon.hp = hp if hp
+  pokemon
+end
+changed = lambda do |package, hp|
+  pokemon = make.call(hp)
+  $Trainer.party = [pokemon]
+  world.z_package_version = package ? mark : nil
+  before = [pokemon.hp, pokemon.totalhp]
+  pokemon.form = 0
+  world.z_package_version = mark
+  [before, [pokemon.form, pokemon.hp, pokemon.totalhp], ZNuzlocke.dead?(pokemon), (world.z_deaths || 0) - (deaths || 0)]
+end
+begin
+  [changed.call(false, 5), changed.call(true, 5), changed.call(true, nil)]
+ensure
+  world.z_package_version = mark
+  world.z_deaths = deaths
+  $Trainer.party = own
+end
+"""
+
+
+def check_nuzlocke_form_drop(session: Session, result: CheckResult) -> None:
+    z_own, low, full = eval_json(session, NUZLOCKE_FORM_DROP_SOURCE)
+    result.expect(
+        z_own[0] == [5, 145] and z_own[1] == [0, 0, 135] and not z_own[2] and z_own[3] == 0,
+        f"Lv 50 Lycanroc at {z_own[0][0]}/{z_own[0][1]} from Nocturna to Diurna without the "
+        f"package: form {z_own[1][0]}, HP {z_own[1][1]}/{z_own[1][2]}, Z's own faint",
+    )
+    result.expect(
+        low[0] == [5, 145] and low[1] == [0, 1, 135] and not low[2] and low[3] == 0,
+        f"the same Lycanroc at {low[0][0]}/{low[0][1]}: form {low[1][0]}, HP "
+        f"{low[1][1]}/{low[1][2]}, dead {low[2]}, deaths +{low[3]}",
+    )
+    result.expect(
+        full[0] == [145, 145] and full[1] == [0, 135, 135] and not full[2] and full[3] == 0,
+        f"a Lycanroc at full HP {full[0][0]}/{full[0][1]}: form {full[1][0]}, HP "
+        f"{full[1][1]}/{full[1][2]}, dead {full[2]}, deaths +{full[3]}",
+    )
+
+
 def check_nuzlocke(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, NUZLOCKE_LINE))
     result.expect(count == 1, f"{count} '{NUZLOCKE_LINE}' log lines")
@@ -17684,6 +17737,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_fallen(session, result)
     check_nuzlocke_field_moves(session, result)
     check_nuzlocke_event_changes(session, result)
+    check_nuzlocke_form_drop(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
         read["party_same"] and deaths_after == deaths_before,

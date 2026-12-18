@@ -26,21 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: keep a form change from fainting a Pokémon through its lower max HP
-
-Found on 2026-12-18 while confirming the story's loose ends ([Story and Fights → Locks and Loose Ends](../pkmn/games/z/reference/story.md#locks-and-loose-ends)): `calcStats` writes `@hp` itself (`122_PokeBattle_Pokemon.rb:873–874`), so a form with less base HP leaves a Pokémon at or under the drop at 0 HP without `hp=`: fainted, not dead, healed back by the next heal. Series 2 leaves two such changers open: Lycanroc's in Ciudad Relieve (map 133 event 66, Nocturna 85 to Diurna or Crepuscular 75) and the common form of an Alolan Raticate (common events 54 and 56, 75 to 55). Seen by eval in session `20261218-160544`. The owner settled on 2026-12-18 that such a change leaves the Pokémon at 1 HP at least ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)).
-
-**Do:**
-- [ ] In `z_nuzlocke.rb`'s `calcStats` hook, when a living Pokémon's HP would go from above 0 to 0, set it to 1, on a save the package set up.
-- [ ] Say it in the rulebook's Nuzlocke rules and Package Design → The Nuzlocke, and rewrite Story and Fights' "A drop in max HP" row.
-- [ ] Extend `z check nuzlocke` with a form change that would faint and one that does not.
-
-**Acceptance:**
-- Claude-run: the check passes; a Lycanroc at 5/145 changed from Nocturna to Diurna is at 1/135, alive and not counted.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`, `docs/pkmn/series/2/reference/rules.md`
-
 ### pkmn/games/z: keep a restarted game from reading a stale z_launch.json
 
 Found in the bug hunt of 2026-12-18 and carried from "check the map-update hooks and site paths no check breaks": `z run` writes `z_launch.json` into the working copy (`launch.py:191`) and deletes it only once the bridge answers (`launch.py:218`), while `ZBridge.start` reads it at every start (`z_bridge.rb:62`). A game that restarts before that handshake, such as the package update's own restart, reads the launch file again, with its session, port, save folder, seed and boot snapshot. Decide from the code whether the bridge should delete or mark the file on its first read, and check it with a restart before the handshake.
