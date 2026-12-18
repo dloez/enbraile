@@ -40,6 +40,7 @@ The owner's reminder of 2026-12-16: the version counts up while the package is b
 **Do:**
 - [x] (2026-12-17, at the owner's word, from 52; kept at 1 through the rename of the cup to the tournament the same day, at the owner's word, since nobody plays series 2 yet; a package change once someone does raises it again) When the owner says series 2 is about to start, and after the last package change, set `VERSION` to 1 in `pkmn/games/z/src/z/package/sources.py`, and the version the docs name ([How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md)).
 - [ ] Build that release, and check in the code and on the site that no minimum version above 1 is set for series 2 and that the players start from a fresh download, not a test game.
+- [ ] Before the v1 zip is uploaded, see that no other unfinished series on the Pokémon Z game that takes uploads holds a package minimum above 1, the Sync test series (99) included. Replace zip refuses a zip below any such minimum (`minimumsAbove` in `pkmn/site/api/_lib/games.ts`; [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions); [How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md), step 3). Where one does, the owner lowers that minimum or finishes that series first, as the refusal's own message says.
 
 **Acceptance:**
 - Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the window's title reads "Pokémon Z Randomlocke v1".
