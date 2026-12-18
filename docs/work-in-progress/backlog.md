@@ -42,6 +42,20 @@ Found on 2026-12-18 by the bug hunt, played on package 14 from a save with two f
 
 ## Tasks
 
+### pkmn/games/z: keep a fight held at a total wipe from using up a touch event that sets its state first
+
+Found on 2026-12-18 by the bug hunt and played on package 15. Start from a save with five badges and the challenge started, set every Pokémon's HP to 0, and walk onto Wolfram's event (map 166, event 4). The log says "battle held back", S364 turns on, the scene runs on, and WOLFRAM2's mini-boss fight (1.05 points) is gone without ever being fought. The page turns on its state before the fight and fights inside a conditional branch on a touch trigger. The total-wipe hold covers only fights called from a script (`ZNuzlocke.event_list`, package 6) and autorun scenes (`leave_scene`, package 7), so this shape falls through. Read in the map data, not played: Crisanto's first fight (3/28), Melia's first (14/26) and Marcel y Marcela (192/11–13) have the same shape. Cintia (248/2) and Ferrofaz (251/1) are autoruns and were not checked.
+
+**Do:**
+- [ ] While battles are held, keep such a page from starting, or undo what it set before its fight, so the fight is still there after a revive.
+- [ ] Extend the `nuzlocke` check's held-events case to this shape, read from the map data.
+
+**Acceptance:**
+- Claude-run: the same walk on a wiped save leaves S364 off and Wolfram still there; after a revive, the real fight starts.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
 ### pkmn/site: keep the header's search and flag from covering its links
 
 Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.
