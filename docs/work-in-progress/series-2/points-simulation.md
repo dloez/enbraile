@@ -5,6 +5,8 @@ First run on 2026-12-10 for the task that set series 2's points formula, now in 
 - **Beating story trainers earns run points.** Each trainer counts once, and a mini-boss on a configurable list earns a larger bonus. The weight was left to Claude: sizable, but below what deaths cost, so a death-free run still beats a full clear with many deaths, and the split stays about 50/50.
 - **Each blackout in the story costs run points** on top of the deaths it counts. Lost tries in the Pokémon League (Z's finale) pay only their deaths.
 
+Run again on 2026-12-18 on the rules as they stand, every weight and setting unchanged: 13 stretches, the story trainers the site scores, Pokémon Z's 35 scripted fights, and El Arma Definitiva's 8 fights in two blocks ([Since 2026-12-18](#since-2026-12-18), [Re-run of 2026-12-18](#re-run-of-2026-12-18)). The figures below are the 2026-12-11 ones unless a line says otherwise.
+
 This doc proposes series 2's points formula from a simulation of many series. The owner accepts it or takes it to the group; nothing here is decided until then. The settled requirements it works from are in [Discovery → Points](discovery.md#points), [Fainted Pokémon](discovery.md#fainted-pokémon), [Battles Among the Players](discovery.md#battles-among-the-players) and [Configuration](discovery.md#configuration).
 
 ## The Proposal in Short
@@ -36,6 +38,7 @@ What the proposal gives:
 - **Death-free against a full clear:** a death-free run that skips every optional fight beats a full clear from 12 deaths on (+0.7 points), and by +8.7 at 20 deaths and +56.7 at 30.
 - **A bad stretch:** 8 extra deaths in one stretch cost 4.5–6.7 points when they stay under the limit, and about 40 when they reach it.
 - **`limit_penalty` 35 or 55:** with the trainer and blackout terms, 55 is no longer needed for the tie. It overshoots it (gap 108.5–113.8 for the simulated players) and tips the run's share to 0.56–0.72. **35 is recommended** ([35 or 55](#35-or-55)).
+- **On the rules as they stand (2026-12-18):** the split is 0.52, 0.62 and 0.47; the scripted tie test gives the run side +11.1 and the simulated one the PvP side by 4.0–9.2; a death-free run still beats a full clear from 12 deaths on (+0.3), by +8.3 at 20 and +56.3 at 30 ([Re-run of 2026-12-18](#re-run-of-2026-12-18)).
 
 ## Series 1's Figures
 
@@ -81,7 +84,7 @@ How the count was made:
 | Mini-bosses | 0 | 3 | 3 | 4 | 3 | 5 | 10 | 2 | 3 | 2 | 6 | 1 | 42 |
 | Of which look optional | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 1 | 0 | 1 | 2 | 1 | 7 |
 
-The count reads only `pbTrainerBattle` calls. Pokémon Z's own scripted fights (`customTrainerBattle`, 35 events on 14 maps, all past gym 10) score as story trainers since 2026-12-18 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): about 35 more fights, 1.75 points, in the stretch of gyms 11 and 12; the model was not re-run.
+The count reads only `pbTrainerBattle` calls. Pokémon Z's own scripted fights (`customTrainerBattle`, 35 events on 14 maps, all past gym 10) score as story trainers since 2026-12-18 ([Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)): about 35 more fights, 1.75 points, in the stretch of gyms 11 and 12. The re-run of 2026-12-18 holds them, five of Batalla de Kalos Este's soldiers taken as fought, and leaves the split at 0.52, 0.62 and 0.47; three or seven soldiers leave the mixed population's at 0.62 ([Re-run of 2026-12-18](#re-run-of-2026-12-18)).
 
 Stretches 11 and 12 overlap, since badges 11 and 12 are given by separate events (Olivier's in Villa Pokémon and the Costa Sanguina scene), not together ([Story and Fights](../../pkmn/games/z/reference/story.md), from the game data on 2026-12-11, one of the two seen in game); the split between them is by level only.
 
@@ -91,7 +94,7 @@ The finale's files show these fights:
 - **At Corazón del Arma: Alca and "el Arma Definitiva"** (a double battle).
 - **At Pueblo Cromlech: one more Alca fight,** with 1 Pokémon.
 
-So the finale may hold 5–7 combats, not the 5 the first run assumed; the model keeps 5 and the sensitivity run tries 4 and 7. Checked in game on 2026-12-11, it holds 8 in two blocks, all of them the Pokémon League ([Story and Fights → The Finale](../../pkmn/games/z/reference/story.md#the-finale)); not re-run, since 7 already changed nothing.
+So the finale may hold 5–7 combats, not the 5 the first run assumed; the model keeps 5 and the sensitivity run tries 4 and 7. Checked in game on 2026-12-11, it holds 8 in two blocks, all of them the Pokémon League ([Story and Fights → The Finale](../../pkmn/games/z/reference/story.md#the-finale)). The re-run of 2026-12-18 models the 8 fights, their two blocks and their points, and leaves the mixed population's share at 0.62 ([Re-run of 2026-12-18](#re-run-of-2026-12-18)).
 
 ### The Mini-Boss List
 
@@ -161,7 +164,7 @@ Each simulated series has 6 players. Each player has three traits, drawn at rand
 - **PvP skill** `s`, drawn from a standard normal and independent of `c`.
 - **Take-up** `o`, the share of optional fights taken on, from 30% to 100%.
 
-Each number below is marked as series 1 data (**S1**), from Pokémon Z's files (**Z**, read from files and not seen in game), or an assumption (**A**).
+Each number below is marked as series 1 data (**S1**), from Pokémon Z's files (**Z**, read from files and not seen in game), or an assumption (**A**). The sections below are the model of 2026-12-11; what the re-run of 2026-12-18 changed is in [Since 2026-12-18](#since-2026-12-18).
 
 ### The Run
 
@@ -219,6 +222,31 @@ Each candidate × population is run over 20,000 series.
   - **At the limit:** 30 deaths (24 + 6), 1 blackout, average clear, finale 3/5.
   - **Chaos:** 78 deaths (6 a stretch + 6), 4 blackouts, mandatory fights only, finale 0/5.
 - **Simulated tie test:** the same flawless locke against the mean of the simulated players with 41–45 deaths.
+
+### Since 2026-12-18
+
+The re-run brings the model to [Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points) with every weight and setting at its current value. Each change is marked as above, with **R** for the rulebook or the site's code, and each assumption is tried in the re-run's sensitivity table ([Re-run of 2026-12-18](#re-run-of-2026-12-18)).
+
+- **13 stretches (R):** the 12 gyms, then El Arma Definitiva's first entry, each scored like a gym. The deaths over the whole run are still `4 + 46 × (1 − c)`, now spread over 13 stretches with the same 8% rise a stretch. League rounds still follow gyms 4, 6, 8, 10 and 12.
+- **The story trainers are those the site scores, by stretch (R):** `TRAINERS_BY_STRETCH` in `pkmn/site/shared/trainer-stretches.ts`, the list [Story and Fights → The Gym Each Trainer Belongs To](../../pkmn/games/z/reference/story.md#the-gym-each-trainer-belongs-to) describes, with the mini-boss list of `pkmn/site/shared/series-settings.ts`. This replaces the 2026-12-11 count by levels, which read an extracted `events.tsv` that no longer exists. `stretches.py` (below) counts them:
+  - A rival's three starter parties and each of gym 1's musketeers' two parties are one fight (Z). Every other trainer with several parties is fought once a party (A): Casa de Entrenamiento's Evaristo and Lucrecia, Pueblo Acrílico's Mariano and Luciano, Saco and Volus; the sensitivity run counts each of them once.
+  - The six optional mini-bosses are those the rulebook names: Rey de los Acertijos, Espino, Plumanegra, Loto, Ginia and Urano (R).
+  - Five of Batalla de Kalos Este's soldiers are fought, of the three to seven the battle lets through (A; the sensitivity run tries 3 and 7). The other 25 scripted fights are regular trainers like the rest.
+  - The site keeps the trainers of gyms 11 and 12 together, since either badge can come first. The model splits them about evenly: 19 regular trainers and 4 mini-bosses (Urano, the optional one, among them) before gym 11, and 18 and 3 before gym 12 (A; the sensitivity run puts them all before gym 11).
+
+  | Stretch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | Total |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Regular trainers | 16 | 17 | 32 | 20 | 24 | 34 | 44 | 19 | 36 | 22 | 19 | 18 | 34 | 335 |
+  | Mini-bosses | 0 | 3 | 3 | 4 | 3 | 3 | 11 | 2 | 2 | 2 | 4 | 3 | 2 | 42 |
+  | Of which optional | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 0 | 0 | 6 |
+
+- **El Arma Definitiva is 8 fights in two blocks (R),** scored 2, 4, 6, 8, 11, 13, 15 and 20 after each fight won (the setting `leagueFights`, 2, 2, 2, 2, 3, 2, 2 and 5 a fight), from the best try of fights 1–5 and, once those are beaten, the best try of fights 6–8. A loss in fights 1–5 goes back to fight 1, and a loss in fights 6–8 to fight 6. Its deaths are counted from the first entry, at most 8, and cost no blackout.
+  - Each fight is won with the 2026-12-11 probability, `sigmoid(1.2 + 0.8c + 0.3s − 0.15k)`, `k` now running 0–7 (A; the sensitivity run tries a step of 0 and 0.3).
+  - The party is filled again after fight 5 (A; the sensitivity run tries without). A lost fight wipes the party of 6, except fight 8, played with one Pokémon, whose loss costs that one (A; the sensitivity run tries 6).
+  - The tries are shared by both blocks: up to `1 + round(3 × (1 − c))` in all, and a careful player still starts none that could cross the threshold (A; the sensitivity run gives everyone at least 3).
+  - No death between tries (A; the sensitivity run tries 1 on average for each try after the first). The rulebook counts them, but nothing in the model makes one.
+- **The tournament is seeded on the run through gym 12 and the league (A), as on 2026-12-11.** The rulebook seeds it on the points at the end of the league, and the site writes the seeds when an admin opens it, which in a series with settings needs every round played but no PC submitted yet (`openTournament`, `pkmn/site/api/_lib/tournament.ts`; [The pkmn Site](../../pkmn/site/explanation/site.md), "The tournament"), so how much of the 13th stretch and El Arma Definitiva counts depends on how far each player is by then. The sensitivity run seeds it on the whole run, El Arma Definitiva included.
+- **The scripted tie test's poor lockes win 5 of the 8 fights (A),** the checkpoint, 11 points, against 12 for the old 3 of 5. It moves no share, only the tie test. Their deaths are spread over 13 stretches. Chaos is 84 deaths: 6 a stretch and 6 in the finale. The re-run also prints series 1's worst with 3 of the 8 fights won (6 points).
 
 ## The Candidates
 
@@ -435,6 +463,79 @@ What moves the split:
 - **If the group plays carefully and deaths are few, PvP decides more series:** 69% of winners are the PvP-best in the incentivised population.
 - **Raising `death_cost` and `over_cost` together restores the balance;** the script re-runs that in seconds.
 
+### Re-run of 2026-12-18
+
+The proposed formula, every weight and setting as [Series 2 Rules → Points](../../pkmn/series/2/reference/rules.md#points) and `pkmn/site/shared/series-settings.ts` hold them, on the model of [Since 2026-12-18](#since-2026-12-18), over 20,000 series a population from the same seed. The 2026-12-11 figures are beside it.
+
+| Population | Run share 2026-12-18 | Run share 2026-12-11 | Winner = PvP-best | Winner = PvE-best | Replay Spearman | Replay same winner | Mean deaths | Reaching 30 |
+|---|---|---|---|---|---|---|---|---|
+| series1-like | **0.52** | 0.54 | 0.51 | 0.59 | 0.46 | 0.41 | 50.2 | 83% |
+| mixed | **0.62** | 0.62 | 0.48 | 0.58 | 0.60 | 0.49 | 40.6 | 60% |
+| incentivised | **0.47** | 0.45 | 0.67 | 0.43 | 0.44 | 0.41 | 23.7 | 22% |
+
+Unrounded, the shares are 0.5172, 0.6243 and 0.4680. The run's spread within a series is 22.6–31.8 points (SD), the battles' 24.0–24.3. The mean deaths were 46, 37 and 22 in 2026-12-11's model. The deaths before El Arma Definitiva have the same expected total as before, so the rise is its own: the players with 41–45 deaths in all lose 15.1 there in the series1-like and mixed populations, against 11.7–11.8 when it was 5 fights.
+
+The tie tests, against the PvP range of 100:
+
+| Poor locke | Gap 2026-12-18 | Gap 2026-12-11 | Side |
+|---|---|---|---|
+| Series 1's worst (scripted: 43 deaths, 2 blackouts, average clear, finale 5 of 8) | 111.1 | 110 (3 of 5) | run, by 11.1 |
+| The same, finale 3 of 8 | 116.1 | – | run, by 16.1 |
+| At the limit (scripted: 30 deaths, 1 blackout, finale 5 of 8) | 82.1 | 81 | PvP, by 17.9 |
+| Chaos (scripted: 84 deaths, 4 blackouts, mandatory fights only, finale 0 of 8) | 177.7 | 169.2 | run, by 77.7 |
+| Simulated players with 41–45 deaths: series1-like, mixed, incentivised | 90.8, 90.9, 96.0 | 88.5, 88.5, 93.8 | PvP, by 9.2, 9.1 and 4.0 |
+
+The flawless locke scores 210.8. Each tie test stays on the side it was on: the scripted one on the run side, the simulated one on the PvP side. First place is tied in 0.0–0.1% of series.
+
+Death-free, skipping every optional fight (196.2), against a full clear with:
+
+| Deaths and blackouts of the full clear | 2026-12-18 | 2026-12-11 |
+|---|---|---|
+| 10, 1 blackout | −1.7 | −1.3 |
+| 12, 1 blackout | +0.3 | +0.7 |
+| 15, 1 blackout | +3.3 | +3.7 |
+| 20, 1 blackout | +8.3 | +8.7 |
+| 30, 2 blackouts | +56.3 | +56.7 |
+| 43, 2 blackouts | +82.3 | +82.7 |
+
+A full clear is worth 60.9 points of trainers and mini-bosses (335 regular trainers and 42 mini-bosses). Eight extra deaths in one stretch cost 5.0–7.3 points under the threshold and 40.2–40.8 when they reach it. `limit_penalty` 55 gives a run share of 0.61, 0.72 and 0.59.
+
+Sensitivity of the proposed formula, mixed population:
+
+| Change | PvE share | Winner = PvP-best | Winner = PvE-best | Replay Spearman |
+|---|---|---|---|---|
+| Defaults | 0.62 | 0.48 | 0.58 | 0.60 |
+| τ = −0.3 | 0.61 | 0.52 | 0.60 | 0.62 |
+| τ = 0 | 0.62 | 0.50 | 0.59 | 0.61 |
+| τ = 0.6 | 0.63 | 0.45 | 0.57 | 0.59 |
+| ρ = 0 | 0.63 | 0.44 | 0.57 | 0.59 |
+| More PvP luck (matchup SD 2.0) | 0.64 | 0.47 | 0.59 | 0.58 |
+| Less PvP luck (matchup SD 1.0) | 0.60 | 0.49 | 0.57 | 0.62 |
+| Deaths ×1.5 | 0.66 | 0.42 | 0.65 | 0.60 |
+| Deaths ×0.6 | 0.54 | 0.56 | 0.49 | 0.56 |
+| El Arma Definitiva's fights equally hard (step 0) | 0.63 | 0.48 | 0.57 | 0.59 |
+| El Arma Definitiva's fights harder in turn (step 0.3) | 0.62 | 0.47 | 0.57 | 0.61 |
+| At least 3 tries of El Arma Definitiva for everyone | 0.63 | 0.47 | 0.59 | 0.60 |
+| 1 death between tries on average | 0.62 | 0.48 | 0.58 | 0.59 |
+| Fight 8 lost costs a party of 6, not 1 | 0.62 | 0.48 | 0.58 | 0.60 |
+| The party not filled again after fight 5 | 0.63 | 0.48 | 0.58 | 0.60 |
+| The tournament seeded on the whole run, El Arma Definitiva included | 0.62 | 0.48 | 0.58 | 0.60 |
+| Each trainer with several parties fought once | 0.62 | 0.48 | 0.58 | 0.59 |
+| 3 of Batalla de Kalos Este's soldiers fought | 0.62 | 0.48 | 0.58 | 0.59 |
+| 7 of Batalla de Kalos Este's soldiers fought | 0.62 | 0.47 | 0.58 | 0.60 |
+| The trainers of gyms 11 and 12 all before gym 11 | 0.60 | 0.50 | 0.55 | 0.59 |
+| The 2026-12-11 counts by level, with the 13th stretch and the 35 scripted fights | 0.63 | 0.48 | 0.57 | 0.59 |
+| Mandatory share of regular trainers 0.3 | 0.62 | 0.48 | 0.57 | 0.60 |
+| Mandatory share of regular trainers 0.8 | 0.63 | 0.48 | 0.58 | 0.59 |
+| Careful players skip no optional mini-boss | 0.63 | 0.48 | 0.57 | 0.60 |
+| Blackouts ×2 | 0.65 | 0.47 | 0.58 | 0.59 |
+
+What the re-run shows:
+
+- **The settled weights still give what the owner asked for.** Every population's share stays in the 45–62% band of 2026-12-11, at the two decimals the band was given, and both tie tests stay on their side. The mixed population sits on the band's top edge, 0.6243 unrounded: four of the new sensitivity rows (El Arma Definitiva's fights equally hard, at least 3 tries for everyone, the party not filled again, the 2026-12-11 counts) print 0.63, as the hand trial with 13 stretches did on 2026-12-11, after which [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions) records the formula standing at 0.46–0.63.
+- **The new assumptions move the split by at most 0.02,** the even split of gyms 11 and 12 the most. How deadly Z is and how often players black out still move it most.
+- **El Arma Definitiva's new scoring changes little:** the whole is still 20 points, and its deaths are still capped at 8.
+
 ## The Proposed Formula and Its Settings
 
 Each is a series setting ([Discovery → Configuration](discovery.md#configuration)); the defaults are the simulated ones.
@@ -451,7 +552,7 @@ Each is a series setting ([Discovery → Configuration](discovery.md#configurati
 | `boss_bonus` | 1 | Extra points per mini-boss beaten, on top of `trainer_points` |
 | `boss_list` | 42 trainers | The mini-bosses ([The Mini-Boss List](#the-mini-boss-list)) |
 | `blackout_cost` | 3 | Points lost per blackout in the story, on top of its deaths; none in the finale |
-| `finale_points` | 20 | Points for the finale's best try, split evenly over its combats (4 each with 5 combats) |
+| `finale_points` | 20 | Points for the finale's best try: 2, 4, 6, 8, 11, 13, 15 and 20 after each of El Arma Definitiva's 8 fights since 2026-12-15 ([Since 2026-12-18](#since-2026-12-18)); split evenly over 5 combats, 4 each, as simulated on 2026-12-11 |
 | `finale_death_cap` | 8 | Finale deaths counted, over all tries |
 | `league_match_win` | 10 | Points per league match won |
 | `league_game_win` | 2 | Points per league game won (losing 1–2 still gives 2) |
@@ -482,8 +583,8 @@ The game facts below (the mini-boss marks, Ferrofaz and Pinot, the Lv 95 fights,
   - the Elite Four on it;
   - Ferrofaz and Pinot near the prison section;
   - the seven "looks optional" marks, read from map names only.
-- **The Lv 95 fights before the finale** (the Élite Azoth grunts, Malvo in Ciudad Yantra) were left out as the finale's approach. Both are story (checked 2026-12-11): Malvo is on the mini-boss list, and the ten grunts add at most 0.5 points at 0.05 each. On 2026-12-11 the run gained a 13th stretch after gym 12, closed by the El Arma Definitiva milestone and scored like a gym ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). The script above re-run with `gyms=13` and a 13th entry of 10 regular trainers, 1 mini-boss (Malvo) and 0 optional mini-bosses gave, for the chosen formula, a run share of 0.55, 0.63 and 0.46 (series 1-like, mixed, incentivised; 0.54, 0.62 and 0.45 with 12), a flawless locke of 209.4 points (197.9), and the same tie test (+10.1 against series 1's worst). The settings above still read 12.
-- **The finale's length:** the files show 5 fights at El Arma Definitiva and 2–3 more with Alca and the Weapon. The model uses 5, and 7 changes nothing in the split.
+- **The Lv 95 fights before the finale** (the Élite Azoth grunts, Malvo in Ciudad Yantra) were left out as the finale's approach. Both are story (checked 2026-12-11): Malvo is on the mini-boss list, and the ten grunts add at most 0.5 points at 0.05 each. On 2026-12-11 the run gained a 13th stretch after gym 12, closed by the El Arma Definitiva milestone and scored like a gym ([Series 2 Rules → The Run's Points](../../pkmn/series/2/reference/rules.md#the-runs-points)). The 2026-12-11 script re-run with `gyms=13` and a 13th entry of 10 regular trainers, 1 mini-boss (Malvo) and 0 optional mini-bosses gave, for the chosen formula, a run share of 0.55, 0.63 and 0.46 (series 1-like, mixed, incentivised; 0.54, 0.62 and 0.45 with 12), a flawless locke of 209.4 points (197.9), and the same tie test (+10.1 against series 1's worst). The re-run of 2026-12-18 models the 13 stretches, with the grunts and Malvo among the 34 regular trainers and 2 mini-bosses the site scores in the 13th ([Re-run of 2026-12-18](#re-run-of-2026-12-18)).
+- **The finale's length:** the files show 5 fights at El Arma Definitiva and 2–3 more with Alca and the Weapon. The 2026-12-11 model used 5, and 7 changed nothing in the split; the re-run of 2026-12-18 models the 8 fights the game holds and gives the same split in the mixed population, 0.62.
 - **The tie test's "poor locke"** and **ties in the final points:** ties are now rare (0.1%), and series 1's league tie-breaks (head-to-head, wins among the tied, then a draw) are one option ([Series 1 Rules → The League](../../pkmn/series/1/reference/rules.md#the-league)).
 - **"Last in PvP" read as 0 PvP points** (0–5 with no game won, out of the tournament). A player who loses every match 1–2 still has 10 points.
 - **How heavy the limit is.** Reaching 30 costs 36 points, more than winning the tournament and about three league match wins.
@@ -497,35 +598,35 @@ The game facts below (the mini-boss marks, Ferrofaz and Pinot, the Lv 95 fights,
   - blackouts at series 1's rate per death;
   - the finale's 6-death lost try;
   - PvP luck calibrated on series 1's singles.
-- **12 gyms, the trainer counts and the finale's combats,** read from Z's files, not seen in game. All are settings.
+- **12 gyms, the trainer counts and the finale's combats,** read from Z's files, not seen in game. All are settings. The re-run of 2026-12-18 models 13 stretches, the trainers the site scores and the 8 fights the game holds ([Since 2026-12-18](#since-2026-12-18)).
 
 ## How to Re-run
 
-The scripts were run from the session's scratchpad, which a reboot may clear: `/tmp/claude-1000/s/815504982281/scratchpad/points-sim/sim.py` and `trainers.py` beside it. If they are gone, copy them from below into a folder and run them from there:
+The scripts live in this doc ([The Scripts](#the-scripts)); no copy is kept anywhere else. The re-run of 2026-12-18 ran them from that session's scratchpad (`/tmp/claude-1000/s/923839647325/scratchpad/points-sim/`), which a reboot may clear. Copy `sim.py` and `stretches.py` from below into a folder and run them from there, with numpy 2.5.5:
 
 ```
-uv run --with numpy python3 sim.py                                  # calibration, candidates, proposal, alternatives, checks, sensitivity (about 15 s)
-uv run --with numpy python3 sim.py --search --story-search          # also both searches (about a minute)
-python3 -I trainers.py                                              # trainer counts per stretch (needs Z's files)
-python3 -I trainers.py bosses                                       # the mini-boss table
+uv run --with numpy==2.5.5 python3 sim.py                           # calibration, candidates, proposal, alternatives, checks, sensitivity (about 35 s)
+uv run --with numpy==2.5.5 python3 sim.py --search --story-search   # also both searches (not timed in the re-run)
+python3 -I stretches.py <repository root>                           # trainers and mini-bosses per stretch, from the site's code
 ```
 
-`sim.py` uses a fixed seed (20261210), so it prints the tables above. Its last line is the acceptance check: the proposed formula's share for each half in the mixed population (`run share 0.62, battles share 0.38`).
+`sim.py` uses a fixed seed (20261210), so it prints the tables of [Re-run of 2026-12-18](#re-run-of-2026-12-18). Its last line is the acceptance check: the proposed formula's share for each half in the mixed population (`run share 0.62, battles share 0.38`). The two searches and the candidates A–D also run on the new model, but only the 2026-12-11 figures are recorded for them ([The Candidates](#the-candidates)). The tables of 2026-12-11 came from the previous version of `sim.py`, in this doc's git history.
 
 To try other settings, edit these at the top of `sim.py`:
 
 - **`STORY`:** `trainer_points`, `boss_bonus` and `blackout_cost`.
 - **`CHOSEN` and `ALTERNATIVE`:** the death costs.
-- **`MODEL`:** the counts per stretch and the assumptions.
-- **`PVP`, `GYM_POINTS` and `FINALE_POINTS`.**
+- **`MODEL`:** the counts per stretch, from `stretches.py`, and the assumptions.
+- **`PVP`, `GYM_POINTS` and `FINALE_FIGHT_POINTS`.**
 
-The settings table maps onto the script:
+The settings map onto the script:
 
-- `death_cost`, `over_cost`, `limit_penalty`, `trainer_points`, `boss_bonus` and `blackout_cost` map one to one.
-- `gym_cap` is `gym_death_cap`, and `finale_cap` is `finale_death_cap`.
-- The boss list lives in `trainers.py` (`BOSSES`).
+- `death_cost`, `over_cost`, `limit_penalty`, `trainer_points`, `boss_bonus` and `blackout_cost` map one to one; in the site's settings they are `stretchDeath`, `deathAfterThreshold`, `deathThresholdPenalty`, `storyTrainer`, `miniBoss` and `blackout`.
+- `gym_cap` is `gym_death_cap` (`stretchDeathsMax`), and `finale_cap` is `finale_death_cap` (`leagueDeathsMax`).
+- `GYM_POINTS` is `stretchPoints`, `FINALE_FIGHT_POINTS` is `leagueFights`, and `PVP` is `matchWin`, `gameWin` and the tournament's three.
+- `MODEL`'s `death_limit` is `deathThreshold`, and the mini-boss list is the site's `miniBosses`, which `stretches.py` reads.
 
-`trainers.py` reads Z's files from `/tmp/claude-1000/s/815504982281/scratchpad/pkmnz/`; if those are gone, download the game again ([Pokémon Z Findings](pokemon-z-findings.md)). Run with numpy 2.5.5.
+`trainers.py`, which made the 2026-12-11 count, no longer runs: it reads an `events.tsv` extracted to a scratchpad that is gone. It is kept below for that count.
 
 ## The Scripts
 
@@ -542,22 +643,25 @@ N_SEARCH = 4000
 
 MODEL = dict(
     players=6,
-    gyms=12,
+    gyms=13,
     death_limit=30,
     round_gyms=(4, 6, 8, 10, 12),
     gym_weight_step=0.08,
     deaths_reckless=50.0,
     deaths_careful=4.0,
     deaths_dispersion=1.5,
-    regular_trainers=(23, 19, 38, 23, 17, 31, 37, 30, 19, 15, 7, 17),
-    bosses=(0, 3, 3, 4, 3, 5, 10, 2, 3, 2, 6, 1),
-    optional_bosses=(0, 0, 0, 0, 2, 0, 0, 1, 0, 1, 2, 1),
+    regular_trainers=(16, 17, 32, 20, 24, 34, 44, 19, 36, 22, 19, 18, 34),
+    bosses=(0, 3, 3, 4, 3, 3, 11, 2, 2, 2, 4, 3, 2),
+    optional_bosses=(0, 0, 0, 0, 2, 0, 1, 1, 0, 1, 1, 0, 0),
     mandatory_regular_share=0.5,
     boss_risk=4.0,
     boss_skip_careful=0.5,
     blackouts_per_death=0.056,
-    finale_combats=5,
+    finale_fights=8,
+    finale_block=5,
     finale_party=6,
+    finale_last_party=1,
+    finale_refill=True,
     finale_a=1.2,
     finale_b=0.8,
     finale_s=0.3,
@@ -565,6 +669,9 @@ MODEL = dict(
     finale_win_deaths_reckless=1.2,
     finale_win_deaths_careful=0.2,
     finale_max_tries_extra=3,
+    finale_min_tries=1,
+    finale_between_deaths=0.0,
+    seed_through=12,
     pvp_kappa=1.0,
     pvp_matchup_sd=1.5,
     pvp_phase_sd=0.6,
@@ -588,7 +695,12 @@ PVP = dict(
 )
 
 GYM_POINTS = 10.0
-FINALE_POINTS = 20.0
+FINALE_FIGHT_POINTS = (2.0, 2.0, 2.0, 2.0, 3.0, 2.0, 2.0, 5.0)
+
+
+def finale_points(won):
+    table = np.concatenate([[0.0], np.cumsum(FINALE_FIGHT_POINTS)])
+    return table[np.asarray(won, int)]
 
 STORY = dict(trainer_points=0.05, boss_bonus=1.0, blackout_cost=3.0)
 
@@ -606,9 +718,10 @@ ALTERNATIVE = dict(CHOSEN, limit_penalty=55.0)
 NO_STORY = dict(CHOSEN, trainer_points=0.0, boss_bonus=0.0, blackout_cost=0.0)
 
 POOR_LOCKES = {
-    "series 1's worst: 43 deaths (37 in gyms, 6 in a lost finale try), 2 blackouts, average clear, finale 3/5": (37, 3, 6, "average", 2),
-    "at the limit: 30 deaths (24 + 6), 1 blackout, average clear, finale 3/5": (24, 3, 6, "average", 1),
-    "chaos: 78 deaths (6 a gym + 6), 4 blackouts, mandatory fights only, finale 0/5": (72, 0, 6, "none", 4),
+    "series 1's worst: 43 deaths (37 in the stretches, 6 in a lost finale try), 2 blackouts, average clear, finale 5/8": (37, 5, 6, "average", 2),
+    "at the limit: 30 deaths (24 + 6), 1 blackout, average clear, finale 5/8": (24, 5, 6, "average", 1),
+    "chaos: 84 deaths (6 a stretch + 6), 4 blackouts, mandatory fights only, finale 0/8": (78, 0, 6, "none", 4),
+    "series 1's worst with finale 3/8": (37, 3, 6, "average", 2),
 }
 
 
@@ -652,41 +765,58 @@ def run_locke(rng, c, s, o):
     r = MODEL["deaths_dispersion"]
     gd = rng.negative_binomial(r, r / (r + mu))
     bl = rng.poisson(MODEL["blackouts_per_death"] * gd)
-    fs, fd = run_finale(rng, c, s, gd.sum(-1))
-    return dict(gd=gd, reg=reg, boss=boss, bl=bl, fs=fs, fd=fd)
+    fw, fd = run_finale(rng, c, s, gd.sum(-1))
+    return dict(gd=gd, reg=reg, boss=boss, bl=bl, fw=fw, fs=fw / MODEL["finale_fights"], fd=fd)
 
 
 def run_finale(rng, c, s, d0):
-    k = MODEL["finale_combats"]
+    k = MODEL["finale_fights"]
+    b = MODEL["finale_block"]
     party = MODEL["finale_party"]
     lim = MODEL["death_limit"]
-    tries = 1 + np.rint(MODEL["finale_max_tries_extra"] * (1.0 - c)).astype(int)
+    tries = np.maximum(1 + np.rint(MODEL["finale_max_tries_extra"] * (1.0 - c)).astype(int), MODEL["finale_min_tries"])
     lam = MODEL["finale_win_deaths_careful"] + (MODEL["finale_win_deaths_reckless"] - MODEL["finale_win_deaths_careful"]) * (1.0 - c)
-    best = np.zeros(c.shape, int)
+    best1 = np.zeros(c.shape, int)
+    best2 = np.zeros(c.shape, int)
     fd = np.zeros(c.shape, int)
     active = np.ones(c.shape, bool)
-    for t in range(1 + MODEL["finale_max_tries_extra"]):
+    for t in range(int(tries.max())):
         active &= t < tries
-        active &= best < k
+        active &= best2 < k - b
         dnow = d0 + fd
         cautious = (c >= 0.5) & (dnow + party > lim) & (dnow < lim) & (t > 0)
         active &= ~cautious
         if not active.any():
             break
-        won = np.zeros(c.shape, int)
-        dead = np.zeros(c.shape, int)
+        if t > 0:
+            fd += np.where(active, rng.poisson(MODEL["finale_between_deaths"], c.shape), 0)
+        cleared = best1 >= b
+        w1 = np.zeros(c.shape, int)
+        w2 = np.zeros(c.shape, int)
+        pd = np.zeros(c.shape, int)
         alive = active.copy()
         for j in range(k):
+            if j == b and MODEL["finale_refill"]:
+                pd = np.zeros(c.shape, int)
+            last = j == k - 1
+            size = MODEL["finale_last_party"] if last else party
+            cur = np.zeros(c.shape, int) if last else pd
+            fighting = alive & ((j >= b) | ~cleared)
             pw = sigmoid(MODEL["finale_a"] + MODEL["finale_b"] * c + MODEL["finale_s"] * s - MODEL["finale_step"] * j)
             win = rng.random(c.shape) < pw
-            wd = np.minimum(rng.poisson(lam), party - 1 - dead)
-            dead = np.where(alive & win, dead + wd, dead)
-            dead = np.where(alive & ~win, party, dead)
-            won = np.where(alive & win, won + 1, won)
-            alive &= win
-        fd += np.where(active, dead, 0)
-        best = np.maximum(best, np.where(active, won, 0))
-    return best / k, fd
+            wd = np.minimum(rng.poisson(lam), np.maximum(size - 1 - cur, 0))
+            add = np.where(fighting & win, wd, np.where(fighting & ~win, size - cur, 0))
+            fd += add
+            if not last:
+                pd = pd + add
+            if j < b:
+                w1 += fighting & win
+            else:
+                w2 += fighting & win
+            alive &= win | ~fighting
+        best1 = np.maximum(best1, w1)
+        best2 = np.maximum(best2, w2)
+    return np.where(best1 >= b, b + best2, best1), fd
 
 
 def bo3(rng, sa, sb):
@@ -774,16 +904,17 @@ def run_tournament(rng, c, s, gd, seeding_points):
     return tournament, seed_of
 
 
-def pve_points(f, run, scale=1.0, through_gym=None):
+def pve_points(f, run, scale=1.0, through=None):
     lim = MODEL["death_limit"]
-    gd, fs, fd = run["gd"], run["fs"], run["fd"]
+    gd, fs, fd, fw = run["gd"], run["fs"], run["fd"], run["fw"]
     reg, boss, bl = run["reg"], run["boss"], run["bl"]
-    if through_gym is not None:
-        gd, reg, boss, bl = gd[..., :through_gym], reg[..., :through_gym], boss[..., :through_gym], bl[..., :through_gym]
+    if through is not None:
+        gd, reg, boss, bl = gd[..., :through], reg[..., :through], boss[..., :through], bl[..., :through]
         fs = np.zeros_like(fs, dtype=float)
         fd = np.zeros_like(fd)
+        fw = np.zeros_like(fw)
     ngym = gd.shape[-1]
-    base = GYM_POINTS * ngym + FINALE_POINTS * fs
+    base = GYM_POINTS * ngym + finale_points(fw)
     base = base + (f["trainer_points"] * (reg + boss) + f["boss_bonus"] * boss - f["blackout_cost"] * bl).sum(-1)
     if f["kind"] == "ranks":
         return base + rank_points(f, gd, fs, fd) * scale
@@ -820,7 +951,7 @@ def rank_points(f, gd, fs, fd):
     return total
 
 
-def scripted_run(deaths, combats, finale_deaths, clear="full", blackouts=0):
+def scripted_run(deaths, won, finale_deaths, clear="full", blackouts=0):
     g = MODEL["gyms"]
     gd = np.full((1, 1, g), deaths // g)
     gd[0, 0, : deaths % g] += 1
@@ -830,22 +961,22 @@ def scripted_run(deaths, combats, finale_deaths, clear="full", blackouts=0):
         reg, boss = fights(0.0, 1.0)
     bl = np.zeros((1, 1, g))
     bl[0, 0, :blackouts] = 1
-    return dict(gd=gd, reg=reg[None, None, :], boss=boss[None, None, :], bl=bl, fs=np.array([[combats / MODEL["finale_combats"]]]), fd=np.array([[finale_deaths]]))
+    return dict(gd=gd, reg=reg[None, None, :], boss=boss[None, None, :], bl=bl, fw=np.array([[won]]), fs=np.array([[won / MODEL["finale_fights"]]]), fd=np.array([[finale_deaths]]))
 
 
-def scripted_pve(f, deaths, combats, finale_deaths, scale, clear="full", blackouts=0):
-    run = scripted_run(deaths, combats, finale_deaths, clear, blackouts)
+def scripted_pve(f, deaths, won, finale_deaths, scale, clear="full", blackouts=0):
+    run = scripted_run(deaths, won, finale_deaths, clear, blackouts)
     if f["kind"] == "ranks":
         g = MODEL["gyms"]
         top = (MODEL["players"] - 1) * (f["gym_rank_points"] * g + f["finale_rank_points"])
         story = (f["trainer_points"] * (run["reg"] + run["boss"]) + f["boss_bonus"] * run["boss"] - f["blackout_cost"] * run["bl"]).sum()
-        return GYM_POINTS * g + FINALE_POINTS * run["fs"][0, 0] + story + (top * scale if deaths == 0 else 0.0)
+        return GYM_POINTS * g + float(finale_points(won)) + story + (top * scale if deaths == 0 else 0.0)
     return float(pve_points(f, run, scale)[0, 0])
 
 
 def poor_pve(f, poor, scale):
-    deaths, combats, finale_deaths, clear, blackouts = poor
-    return scripted_pve(f, deaths, combats, finale_deaths, scale, clear, blackouts)
+    deaths, won, finale_deaths, clear, blackouts = poor
+    return scripted_pve(f, deaths, won, finale_deaths, scale, clear, blackouts)
 
 
 def pvp_range():
@@ -858,7 +989,7 @@ def solve_scale(f):
     lo, hi = 0.01, 20.0
     for _ in range(80):
         mid = 0.5 * (lo + hi)
-        gap = scripted_pve(f, 0, MODEL["finale_combats"], 0, mid) - poor_pve(f, poor, mid)
+        gap = scripted_pve(f, 0, MODEL["finale_fights"], 0, mid) - poor_pve(f, poor, mid)
         if gap < target:
             lo = mid
         else:
@@ -884,7 +1015,7 @@ def series(rng_seed, f, scale, pop, n, profiles_in=None):
     c, s, o = profiles(rng, n, pop) if profiles_in is None else profiles_in
     run = run_locke(rng, c, s, o)
     league, wins, games, stats = run_league(rng, c, s, run["gd"])
-    seeding = pve_points(f, run, scale, through_gym=MODEL["gyms"]) + league
+    seeding = pve_points(f, run, scale, through=MODEL["seed_through"]) + league
     tournament, _ = run_tournament(rng, c, s, run["gd"], seeding)
     pve = pve_points(f, run, scale)
     pvp = league + tournament
@@ -926,8 +1057,8 @@ def evaluate(name, f, pop, scale):
     out["bad_gym_places"] = (rk2[:, 0] - rk1[:, 0]).mean()
     out["cross_limit_points"] = None
     if f["kind"] != "ranks":
-        a = scripted_pve(f, 29, 5, 0, scale)
-        b = scripted_pve(f, 30, 5, 0, scale)
+        a = scripted_pve(f, 29, MODEL["finale_fights"], 0, scale)
+        b = scripted_pve(f, 30, MODEL["finale_fights"], 0, scale)
         out["cross_limit_points"] = a - b
     rp = np.random.default_rng(SEED + 11)
     prof = profiles(rp, N_REPLAY, pop)
@@ -946,7 +1077,7 @@ def evaluate(name, f, pop, scale):
 
 
 def tie_table(f, scale):
-    flawless = scripted_pve(f, 0, MODEL["finale_combats"], 0, scale)
+    flawless = scripted_pve(f, 0, MODEL["finale_fights"], 0, scale)
     rows = []
     for label, poor in POOR_LOCKES.items():
         gap = flawless - poor_pve(f, poor, scale)
@@ -1008,8 +1139,18 @@ def sensitivity():
         ("less PvP luck (matchup SD 1.0)", {"pvp_matchup_sd": 1.0}),
         ("deaths x1.5 (Z harder than assumed)", {"deaths_reckless": 75.0, "deaths_careful": 6.0}),
         ("deaths x0.6", {"deaths_reckless": 30.0, "deaths_careful": 2.4}),
-        ("finale of 4 combats", {"finale_combats": 4}),
-        ("finale of 7 combats", {"finale_combats": 7}),
+        ("El Arma Definitiva's fights equally hard (step 0)", {"finale_step": 0.0}),
+        ("El Arma Definitiva's fights harder in turn (step 0.3)", {"finale_step": 0.3}),
+        ("at least 3 tries of El Arma Definitiva for everyone", {"finale_min_tries": 3}),
+        ("1 death between tries of El Arma Definitiva on average", {"finale_between_deaths": 1.0}),
+        ("fight 8 lost costs a party of 6, not 1", {"finale_last_party": 6}),
+        ("the party not filled again after fight 5", {"finale_refill": False}),
+        ("the tournament seeded on the whole run, El Arma Definitiva included", {"seed_through": None}),
+        ("each trainer with several parties fought once", {"regular_trainers": (16, 17, 32, 20, 24, 30, 43, 19, 32, 22, 19, 18, 33)}),
+        ("3 of Batalla de Kalos Este's soldiers fought, not 5", {"regular_trainers": (16, 17, 32, 20, 24, 34, 44, 19, 36, 22, 18, 17, 34)}),
+        ("7 of Batalla de Kalos Este's soldiers fought, not 5", {"regular_trainers": (16, 17, 32, 20, 24, 34, 44, 19, 36, 22, 20, 19, 34)}),
+        ("the pool of gyms 11 and 12 all in stretch 11", {"regular_trainers": (16, 17, 32, 20, 24, 34, 44, 19, 36, 22, 37, 0, 34), "bosses": (0, 3, 3, 4, 3, 3, 11, 2, 2, 2, 7, 0, 2), "optional_bosses": (0, 0, 0, 0, 2, 0, 1, 1, 0, 1, 1, 0, 0)}),
+        ("the 2026-12-11 counts by level, with the 13th stretch and the 35 scripted fights", {"regular_trainers": (23, 19, 38, 23, 17, 31, 37, 30, 19, 15, 25, 34, 10), "bosses": (0, 3, 3, 4, 3, 4, 10, 2, 3, 2, 6, 1, 1), "optional_bosses": (0, 0, 0, 0, 2, 0, 1, 1, 0, 1, 1, 0, 0)}),
         ("mandatory share of regular trainers 0.3", {"mandatory_regular_share": 0.3}),
         ("mandatory share of regular trainers 0.8", {"mandatory_regular_share": 0.8}),
         ("careful players skip no optional mini-boss", {"boss_skip_careful": 0.0}),
@@ -1026,27 +1167,27 @@ def sensitivity():
 
 def incentives(f):
     print("\n# Incentives under the chosen formula")
-    per_combat = FINALE_POINTS / MODEL["finale_combats"]
-    print(f"one more finale combat won in the best try = {per_combat:.1f} points")
+    K = MODEL["finale_fights"]
+    print(f"finale points after each fight won in the best try = {[float(x) for x in finale_points(np.arange(1, K + 1))]}")
     for d0 in (0, 10, 24, 30, 40):
-        a = scripted_pve(f, d0, 3, 0, 1.0)
-        b = scripted_pve(f, d0, 3, 6, 1.0)
+        a = scripted_pve(f, d0, 5, 0, 1.0)
+        b = scripted_pve(f, d0, 5, 6, 1.0)
         print(f"  a lost finale try (6 deaths) after {d0} run deaths costs {a - b:.1f} points")
     for d0 in (0, 20, 29, 35, 50):
-        a = scripted_pve(f, d0, 5, 0, 1.0)
-        b = scripted_pve(f, d0 + 1, 5, 0, 1.0)
-        print(f"  one more death after {d0} (spread over the gyms) costs {a - b:.1f} points")
+        a = scripted_pve(f, d0, K, 0, 1.0)
+        b = scripted_pve(f, d0 + 1, K, 0, 1.0)
+        print(f"  one more death after {d0} (spread over the stretches) costs {a - b:.1f} points")
     for d0 in (10, 40):
-        run = scripted_run(d0, 5, 0)
+        run = scripted_run(d0, K, 0)
         base = pve_points(f, run)[0, 0]
         for extra in (2, 4, 8):
             g2 = run["gd"].copy()
             g2[0, 0, -1] += extra
-            print(f"  {extra} more deaths in the last gym after {d0} cost {base - pve_points(f, dict(run, gd=g2))[0, 0]:.1f} points")
+            print(f"  {extra} more deaths in the last stretch after {d0} cost {base - pve_points(f, dict(run, gd=g2))[0, 0]:.1f} points")
     print(f"  a blackout in the story costs {f['blackout_cost']:.1f} points on top of its deaths; a lost finale try pays only its deaths")
-    flawless_none = scripted_pve(f, 0, 5, 0, 1.0, "none")
+    flawless_none = scripted_pve(f, 0, K, 0, 1.0, "none")
     for d0 in (10, 12, 15, 20, 30, 43):
-        full = scripted_pve(f, d0, 5, 0, 1.0, "full", round(MODEL["blackouts_per_death"] * d0))
+        full = scripted_pve(f, d0, K, 0, 1.0, "full", round(MODEL["blackouts_per_death"] * d0))
         print(f"  flawless skipping every optional fight ({flawless_none:.1f}) minus a full clear with {d0} deaths ({full:.1f}) = {flawless_none - full:+.1f}")
 
 
@@ -1076,7 +1217,7 @@ def realistic_checks(label, f):
     print(f"\n# The {label} formula on simulated players")
     print("| population | flawless PvE minus mean PvE of players with 41-45 deaths | their finale share | their finale deaths | first place tied | +8 deaths in gym 6, not reaching the limit (pts) | the same, reaching it (pts) | share reaching it |")
     print("|---|---|---|---|---|---|---|---|")
-    flawless = scripted_pve(f, 0, MODEL["finale_combats"], 0, 1.0)
+    flawless = scripted_pve(f, 0, MODEL["finale_fights"], 0, 1.0)
     for pop in POPULATIONS:
         r = series(SEED, f, 1.0, pop, N)
         D = r["gd"].sum(-1) + r["fd"]
@@ -1121,7 +1262,7 @@ def story_search():
                         r = series(SEED, f, 1.0, pop, N_SEARCH)
                         shares.append(within_share(r["pve"], r["pvp"])[0])
                     gap = tie_table(f, 1.0)[1][0][1]
-                    margin = scripted_pve(f, 0, 5, 0, 1.0, "none") - scripted_pve(f, 20, 5, 0, 1.0, "full", 1)
+                    margin = scripted_pve(f, 0, MODEL["finale_fights"], 0, 1.0, "none") - scripted_pve(f, 20, MODEL["finale_fights"], 0, 1.0, "full", 1)
                     worst = max(abs(x - 0.5) for x in shares)
                     print(f"| {tp} | {bb} | {bc} | {lp:.0f} | {shares[0]:.2f} | {shares[1]:.2f} | {shares[2]:.2f} | {worst:.2f} | {gap:.0f} | {margin:+.1f} |")
 
@@ -1145,7 +1286,64 @@ def main():
     battles_breakeven(CHOSEN)
     sensitivity()
     m = res["mixed"]
-    print(f"\nCHOSEN (mixed population): run share {m['share_pve']:.2f}, battles share {1 - m['share_pve']:.2f}")
+    print("\nCHOSEN, unrounded run share: " + ", ".join(f"{pop} {o['share_pve']:.4f}" for pop, o in res.items()))
+    print(f"CHOSEN (mixed population): run share {m['share_pve']:.2f}, battles share {1 - m['share_pve']:.2f}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+### stretches.py
+
+```python
+import re
+import sys
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+STRETCHES = ROOT + "/pkmn/site/shared/trainer-stretches.ts"
+SETTINGS = ROOT + "/pkmn/site/shared/series-settings.ts"
+
+OPTIONAL = {"REYACERTIJOS", "ESPINO", "PLUMANEGRA", "LOTOFINAL", "GINIA", "URANO"}
+SOLDIERS = {"CARABINEROEN", "CARABINERAEN"}
+
+
+def fights(stretch, ttype, parties):
+    if re.fullmatch(r"(CRISANTO|MELIA)(\d|FINAL)", ttype):
+        return 1
+    if stretch == 1 and ttype.startswith("MOSQUETER"):
+        return 1
+    return max(1, len(parties))
+
+
+def main():
+    src = open(STRETCHES, encoding="utf-8").read().split("AREAS_BY_STRETCH")[0]
+    settings = open(SETTINGS, encoding="utf-8").read()
+    bosses = set(re.findall(r'"(\w+)"', re.search(r"\n  miniBosses: \[(.*?)\]", settings, re.S).group(1)))
+    stretch = None
+    rows = {}
+    for line in src.splitlines():
+        m = re.match(r"\s+(\d+): \[", line)
+        if m:
+            stretch = int(m.group(1))
+            rows[stretch] = [0, 0, 0, 0]
+            continue
+        m = re.match(r'\s+\["(\w+)", "[^"]*"((?:, \d+)*)\]', line)
+        if not m:
+            continue
+        ttype, parties = m.group(1), re.findall(r"\d+", m.group(2))
+        r = rows[stretch]
+        if ttype in SOLDIERS:
+            r[3] += 1
+        elif ttype in bosses:
+            r[1] += 1
+            r[2] += ttype in OPTIONAL
+        else:
+            r[0] += fights(stretch, ttype, parties)
+    print("stretch: regular, mini-bosses, of which optional, soldier names")
+    for s, r in sorted(rows.items()):
+        print(s, r)
+    print("mini-bosses on the list", len(bosses), "placed", sum(r[1] for r in rows.values()))
 
 
 if __name__ == "__main__":
