@@ -24,15 +24,25 @@ Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reac
 
 Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
 
-### pkmn/games/z: should map 504's second Oran Berry ball be shut?
-
-Found on 2026-12-18 while shutting what the game-beaten switch opens. Map 504, the epilogue's copy of Pueblo Lienzo where the credits leave the player, keeps a second Oran Berry item ball (504/14) that only the credits reach; the package leaves map 504 open as the credits leave it ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Recommended: leave it, as one berry changes nothing.
-
 ### pkmn/games/z: may a dead Pokémon use a field move it knows?
 
 Found on 2026-12-18 while refusing everything but moving and taking its item on a dead Pokémon ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The party menu still offers a dead Pokémon's field moves (Corte, Surf, Vuelo and the rest of `HiddenMoveHandlers`), and the overworld's prompts pick any party member that knows the move, dead or not. The rule of 2026-12-18 names items, moves taught, renaming, evolution and release, not using a move it already knows. Recommended: refuse it too, from the party menu and the overworld, since the rule leaves a dead Pokémon only being moved and having its item taken.
 
 ## Tasks
+
+### pkmn/games/z: let map 504's Oran Berry villager count map 3's gift
+
+The owner settled on 2026-12-18 that the credits' copy of Pueblo Lienzo gives no second Oran Berry ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Map 3 event 14 and map 504 event 14 are the same villager at (46, 26): page 0 gives the berry (`Kernel.pbItemBall(PBItems::ORANBERRY)`) and sets self switch A, page 1 (self switch A) only talks, page 2 (S759) is empty. Each map keeps its own self switch, so the copy gives again after the credits.
+
+**Do:**
+- [ ] On a save the package set up, answer 504/14's self switch A as on when 3/14's is, so the copy shows page 1.
+- [ ] Say it in Package Design → The Postgame, item 7, and extend `z check postgame` with both cases.
+
+**Acceptance:**
+- Claude-run: with 3/14's self switch A on, talking to 504/14 gives nothing; with it off, the berry once.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_package.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
 
