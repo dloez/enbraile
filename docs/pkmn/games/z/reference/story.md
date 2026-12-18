@@ -38,7 +38,7 @@ The party is held in V172 by `pbPartyChanger` (`191_Borrar_Equipo.rb`). Each cal
 | Urano (`URANO`, Balneario Oculto, map 468) | Optional | The end of the spa's riddles. Its win (S778) leads only to the hot-springs scenes of the side mission S657 `MSBalneario`, which end at S784 "Balneario cumplido" and are read nowhere else | Game data: map 468 event 28; readers of S778–S784 and S657 |
 | Cornelio (`GRANMONJE`, Torre Maestra, map 424) | Story | An autorun on arrival: the monks Marco and Renia, then Cornelio with no heal between. His win sets V243 to 3 and then 5, the only way V243 reaches 5. V243 ≥ 5 starts the Ciudad Yantra scene that leads to Malvo and the finale | Observed: map 381 event 36 had no active page at V243 = 3 and started at V243 = 5. Game data: map 424 event 5 page 0 cmds 178–249; map 381 event 36 |
 | Plumanegra (`PLUMANEGRA`, Criptas de Luminalia, map 187) | Optional (it was marked story) | A side mission (S394 `MSPlumanegra`) that needs an item; the win adds one to V111 and sets S380 "Plumanegra Acrilico", read only in Pueblo and Hospicio Acrílico | Game data: map 187 event 15; readers of S380 |
-| Wolfram (`WOLFRAM2`, Hospicio Caduco, map 166) | Listed as story, not checked here; can-lose | S364 is set before the fight and the next page runs on S364, so a loss does not block | Game data: map 166 event 4 page 0 cmds 23–24, page 1 condition |
+| Wolfram (`WOLFRAM2`, Hospicio Caduco, map 166) | Listed as story, not checked here; can-lose | S364 is set before the fight and the next page runs on S364, so a loss does not block, and he is never offered again | Observed on 2026-12-18: his fight lost by play, the scene carried the player on to map 147 with S364 on. Game data: map 166 event 4 page 0 cmds 23–24, page 1 condition; S364 has no other setter |
 
 ## The Lv 95 Fights Before the Finale
 
@@ -166,7 +166,7 @@ The maps of each gym, the ways in from outside and the trainers fought inside, r
 - **The wild Auretosk:** what a loss or a run from it does.
 - **Saving:** the pause menu offered "Guardar" in maps 488 and 428, but no save was made there.
 - **Pinot's or Cintia's loss path,** and where a loss in the prison sends the player.
-- **Wolfram (`WOLFRAM2`):** whether his fight is needed by the story; only its can-lose page was read.
+- **Wolfram (`WOLFRAM2`):** whether his fight is needed by the story.
 - **The routes into Ciudad Yantra** from the Puerta Yantra scene were not traced; that it leads there is from its dialogue.
 - **The late badges' second setter** (Olivier's, map 356 event 30) was not staged; only the Costa Sanguina scene's badge was observed.
 - **The optional verdicts** rest on the absence of readers in the game data, which cannot be observed.

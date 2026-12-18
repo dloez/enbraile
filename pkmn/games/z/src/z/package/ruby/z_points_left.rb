@@ -46,6 +46,29 @@ module ZPointsLeft
   ADVANTAGE = 215
   ADVANTAGE_TO_LEAVE = 8
   SOLDIERS_DONE = 607
+  GONE = {
+    ["CRISANTO1", "Crisanto"] => [:switch, 70],
+    ["MELIA1", "Melia"] => [:switch, 73],
+    ["WOLFRAM2", "Wolfram"] => [:switch, 364],
+    ["DUOREVOLUCIONARIO", "Marcel y Marcela"] => [:switch, 401],
+    ["HOMBREDELSACO", "Saco"] => [:switch, 454],
+    ["CINTIA", "Cintia"] => [:variable, 173, 16],
+    ["FERROFAZ", "Ferrofaz"] => [:variable, 177, 20],
+    ["PAYASO", "Gaby"] => [:self_switch, 358, 11],
+    ["ARLEQUINA", "Harley"] => [:self_switch, 358, 13],
+    ["ARLEQUINA", "Quinn"] => [:self_switch, 359, 12],
+    ["ARLEQUINA", "Markiona"] => [:self_switch, 359, 13],
+    ["PAYASO", "Miliki"] => [:self_switch, 359, 14],
+    ["ESPECTRO", "Dornefa"] => [:self_switch, 365, 5],
+    ["ESPECTRO", "Becuille"] => [:self_switch, 368, 8],
+    ["ESPECTRO", "Mergin"] => [:self_switch, 370, 4],
+    ["ESPECTRO", "Nonna"] => [:self_switch, 371, 6],
+    ["MOSQUETERO", "Antonio"] => [:self_switch, 385, 47],
+    ["CARABINERO", "Fernand"] => [:self_switch, 385, 50],
+    ["CARABINERA", "Narumi"] => [:self_switch, 386, 32],
+    ["RECLUTAFLARE", "Simone y Philip"] => [:self_switch, 441, 18],
+    ["RECLUTAFLARE", "Gustave y Sophia"] => [:self_switch, 441, 20]
+  }
   STARTER_RIVAL = /\A(?:CRISANTO|MELIA)(?:\d|FINAL)\z/
   LEFT = "Fuera de este gimnasio te {1} {2} por conseguir: {3}."
   BOSSES = "{1}, {2} contra minijefes"
@@ -136,8 +159,20 @@ module ZPointsLeft
     fights
   end
 
+  def self.gone?(type, name)
+    kind, id, value = GONE[[type, name]]
+    case kind
+    when :switch then $game_switches[id] == true
+    when :variable then $game_variables[id].to_i >= value
+    when :self_switch then $game_self_switches[[id, value, "A"]] == true
+    else false
+    end
+  end
+
   def self.left(stretch)
-    open = fights(stretch).reject { |type, name, parties| parties.any? { |party| beaten.has_key?(key(type, name, party)) } }
+    open = fights(stretch).reject do |type, name, parties|
+      gone?(type, name) || parties.any? { |party| beaten.has_key?(key(type, name, party)) }
+    end
     beaten_types = beaten.keys.map { |entry| entry.split("|")[0] }
     bosses = (open.map { |type, _name, _parties| type }.uniq & ZPackage.settings["miniBosses"]) - beaten_types
     count = open.size + drawn_left(stretch)
