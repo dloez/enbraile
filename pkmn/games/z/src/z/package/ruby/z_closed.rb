@@ -14,7 +14,14 @@ module ZClosed
   MORE_TEXT = 401
   CONDITION = 111
   SCRIPT_CONDITION = 12
+  MONEY_CONDITION = 7
+  AT_LEAST = 0
+  ELSE = 411
+  BRANCH_END = 412
+  EXIT = 115
+  CHANGE_MONEY = 125
   STOP = 0
+  SHORT = "No te llega el dinero: la transformación cuesta {1} pokécuartos."
 
   def self.install
     install_hooks
@@ -49,7 +56,53 @@ module ZClosed
       command.parameters[1] = "false" if species && !sold.include?(species)
       kept.push(command)
     end
-    kept
+    charged(kept)
+  end
+
+  def self.first?(name)
+    pokemon = $Trainer.party[0]
+    !pokemon.nil? && !pokemon.isEgg? && pokemon.species == getConst(PBSpecies, name)
+  end
+
+  def self.price(body)
+    change = body.find { |command| command.code == CHANGE_MONEY }
+    change ? change.parameters[2] : 0
+  end
+
+  def self.money_text(price)
+    _INTL(SHORT, price.to_s.reverse.scan(/\d{1,3}/).join(".").reverse)
+  end
+
+  def self.charged(list)
+    out = []
+    index = 0
+    while index < list.size
+      command = list[index]
+      species = species_asked(command)
+      index += 1
+      unless species
+        out.push(command)
+        next
+      end
+      indent = command.indent
+      stop = (index...list.size).find { |at| list[at].indent <= indent } || list.size
+      body = list[index...stop]
+      index = stop
+      cost = price(body)
+      out.push(RPG::EventCommand.new(CONDITION, indent, [SCRIPT_CONDITION, "ZClosed.first?(:#{getConstantName(PBSpecies, species)})"]))
+      out.push(RPG::EventCommand.new(CONDITION, indent + 1, [MONEY_CONDITION, cost, AT_LEAST]))
+      body.each do |inner|
+        inner.indent += 1
+        out.push(inner)
+      end
+      out.push(RPG::EventCommand.new(ELSE, indent + 1, []))
+      out.push(RPG::EventCommand.new(TEXT, indent + 2, [money_text(cost)]))
+      out.push(RPG::EventCommand.new(EXIT, indent + 2, []))
+      out.push(RPG::EventCommand.new(STOP, indent + 2, []))
+      out.push(RPG::EventCommand.new(BRANCH_END, indent + 1, []))
+      out.push(RPG::EventCommand.new(STOP, indent + 1, []))
+    end
+    out
   end
 
   def self.event_list(list, event_id, map_id)

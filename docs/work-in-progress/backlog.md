@@ -51,22 +51,9 @@ Found on 2026-12-18 while closing the nests' version of this, read not played. `
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_draw.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
-### pkmn/games/z: fix Pokémon Z's own small item and form bugs a series 2 player can meet
-
-Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy chosen by the second battler in a double is used up with no effect (`084:1852–1856`, played once); the Rare Candy's chooser on cancel may give 0 and call `pbDeleteItem(item, -1)` (unchecked); the form sale (common events 53 and 55) takes 20,000 with no money check and tests `pokemonParty[0]` but changes `party[0]`, so an egg first gets the form; a fossil is taken with the PC full (290/63 deletes before reviving, 307/8 sets S584 and V211 whatever `pbAddPokemon` returns; weak, the PC holds 1,080).
-
-**Do:**
-- [ ] Confirm each in game and fix those that hold through the package, each fix described in its Package Design section (The Forms Sold, Fossils and Digs, or a new one for the dolls and the Rare Candy).
-
-**Acceptance:**
-- Claude-run: each played before and after; a `z check` where one fits.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ### pkmn/games/z: refuse a form or gender change by event on a dead Pokémon
 
-The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, which test `$Trainer.pokemonParty[0]` and change `party[0]`), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
+The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)) leaves a dead Pokémon only moved and its item taken, and the package refuses every item, move, rename, evolution and release on it ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The characters who change a Pokémon by event script still change a dead one: the form sales (common events 53 and 55, whose test is now `ZClosed.first?`, the place for a dead check, [Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold)), Lycanroc's teacher (map 133 event 66), Urshifu's (410/15) and the summer Sawsbuck statues (110/29 and 110/30), which change the first of the species in the party; and, as a read of 2026-12-18 reported but no one has confirmed, Mimi's salon on map 24, which turns every party Pokémon to the other gender and sets its happiness to 255.
 
 **Do:**
 - [ ] Confirm each in game, refuse each that holds on a dead Pokémon with item 11's text, nothing changed or paid, and drop item 11's sentence naming them.
@@ -76,6 +63,19 @@ The owner's rule of 2026-12-18 ([Competition Format → Decisions](../pkmn/serie
 - Human-run: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
+
+### pkmn/games/z: check the money and the first Pokémon when Z turns a form back to its plain one
+
+Found on 2026-12-18 while validating the form sales: the Transformador Exótico's partner (Hotel Exótico, map 122 event 11, which only calls common event 54) takes 20,000 with no money check, and common events 54 and 56 test `$Trainer.pokemonParty[0]` but set `$Trainer.party[0].form=0`, so with an egg first the egg is "changed" and the money taken. Ginia's event (map 24 event 43) checks the money before calling common event 56. Read from the game data, not yet played. The fix for common events 53 and 55 ([Package Design → The Forms Sold](../pkmn/games/z/explanation/package-design.md#the-forms-sold), `ZClosed.charged` and `ZClosed.first?`) would extend to 54 and 56.
+
+**Do:**
+- [ ] Confirm in game and extend the forms-sold handling to common events 54 and 56.
+
+**Acceptance:**
+- Claude-run: played before and after; `z check closed` covers them.
+- Human-run: none.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_closed.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: count a faint from a form's lower max HP as a death
 

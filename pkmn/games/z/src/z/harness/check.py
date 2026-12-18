@@ -1698,6 +1698,10 @@ CLOSED_EVENTS = (
 )
 CLOSED_STATUES = ([2, 23], [257, 23], [56, 20], [56, 26], [157, 9])
 OPEN_STATUES = ([110, 29], [110, 30])
+CLOSED_SALE_PRICES = (
+    (53, 20000, "No te llega el dinero: la transformación cuesta 20.000 pokécuartos."),
+    (55, 10000, "No te llega el dinero: la transformación cuesta 10.000 pokécuartos."),
+)
 FORMS_SOLD = [
     "DUGTRIO",
     "EXEGGUTOR",
@@ -21232,10 +21236,33 @@ begin
   sales = [53, 55].map do |id|
     seller = Interpreter.new
     seller.setup($data_common_events[id].list, 12, 122)
-    asked = seller.instance_variable_get(:@list).map { |c| c.code == 111 ? c.parameters[1].to_s[/PBSpecies::(\\w+)/, 1] : nil }
+    asked = seller.instance_variable_get(:@list).map { |c| c.code == 111 ? c.parameters[1].to_s[/PBSpecies::(\\w+)|first\\?\\(:(\\w+)\\)/] && ($1 || $2) : nil }
     asked.compact.uniq.sort
   end
-  {"sales" => sales, "rows" => rows, "statues" => statues, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
+  charged = [53, 55].map do |id|
+    seller = Interpreter.new
+    seller.setup($data_common_events[id].list, 12, 122)
+    offer = seller.instance_variable_get(:@list)
+    asks = offer.select { |c| c.code == 111 && c.parameters[0] == 12 && c.parameters[1].to_s.include?("ZClosed.first?") }
+    at = offer.index { |c| c.code == 111 && c.parameters[1].to_s == "ZClosed.first?(:RAICHU)" }
+    money = offer[at + 1]
+    close = (at + 2...offer.size).find { |later| offer[later].indent <= money.indent }
+    paid = offer[at + 2...close].any? { |c| c.code == 125 && c.parameters[2] == money.parameters[1] && c.indent == money.indent + 1 }
+    [asks.size, money.code, money.parameters, offer[close].code, offer[close + 1].parameters[0].to_s, offer[close + 2].code, paid]
+  end
+  raichu = getConst(PBSpecies, :RAICHU)
+  make = lambda do |egg|
+    pokemon = ZDraw.forcing([raichu, 0]) { PokeBattle_Pokemon.new(raichu, 30, $Trainer) }
+    pokemon.eggsteps = 100 if egg
+    pokemon
+  end
+  party = $Trainer.party
+  firsts = [[true, false], [false], []].map do |eggs|
+    $Trainer.party = eggs.map { |egg| make.call(egg) }
+    ZClosed.first?(:RAICHU)
+  end
+  $Trainer.party = party
+  {"sales" => sales, "charged" => charged, "firsts" => firsts, "rows" => rows, "statues" => statues, "flip" => played, "other" => other.instance_variable_get(:@list).equal?(list), "same" => state.call == before}
 ensure
   world.z_package_version = mark
   kernel.send(:alias_method, :pbMessage, :z_check_message)
@@ -21281,6 +21308,20 @@ def check_closed(session: Session, result: CheckResult) -> None:
     result.expect(
         read["sales"] == [FORMS_SOLD, FORMS_SOLD],
         f"the two characters that sell a second form sell it to {read['sales']}",
+    )
+    for (seller, price, text), row in zip(CLOSED_SALE_PRICES, read["charged"], strict=True):
+        asks, money, condition, other, short, leave, paid = row
+        result.expect(
+            asks == len(FORMS_SOLD)
+            and [money, condition, other, short, leave] == [111, [7, price, 0], 411, text, 115]
+            and paid is True,
+            f"common event {seller} sells a Raichu's form only with {price} in hand, otherwise "
+            f"says {short!r} and stops: {asks} species asked, {row[1:3]}, {other}, {leave}, {paid}",
+        )
+    result.expect(
+        read["firsts"] == [False, True, False],
+        f"a form is sold to the first of the party, not to an egg there nor to the Pokémon after"
+        f" it: an egg first, a Raichu first, no party: {read['firsts']}",
     )
     result.expect(read["flip"] is True, "Gira-Voltorb, map 360 event 12, still runs")
     result.expect(
@@ -21752,8 +21793,21 @@ interpreted = lambda do |map, event|
   [own, interpreter.instance_variable_get(:@list)]
 end
 names = (1..PBSpecies.maxValue).map { |id| PBSpecies.getName(id).to_s }.select { |name| name.size > 3 }
+revival = lambda { |entry| entry.code == 111 && entry.parameters[0] == 12 && entry.parameters[1].to_s.include?("ZFossils.revive") }
+takes = lambda { |entry| entry.code == 355 && entry.parameters[0].to_s =~ /pbDeleteItem/ }
+marks = lambda { |entry| [121, 122].include?(entry.code) }
+inside = lambda do |list|
+  held = []
+  list.each_with_index do |entry, at|
+    next unless revival.call(entry)
+    close = (at + 1...list.size).find { |later| list[later].indent <= entry.indent }
+    held.concat(list[at + 1...close])
+  end
+  [held.select { |entry| takes.call(entry) }.size, list.select { |entry| takes.call(entry) }.size,
+   held.select { |entry| marks.call(entry) }.size, list.select { |entry| marks.call(entry) }.size]
+end
 revive = lambda do |map, event, number|
-  line = interpreted.call(map, event)[1].select { |entry| entry.code == 355 && entry.parameters[0].include?("ZFossils.revive") }[number].parameters[0]
+  line = interpreted.call(map, event)[1].select { |entry| revival.call(entry) }[number].parameters[1]
   given = eval(line)
   got = $Trainer.party.last
   [given, got.species, got.form, got.level, ZStrong.total(got)]
@@ -21766,8 +21820,9 @@ begin
     world.z_package_version = nil
     plain = interpreted.call(map, event)
     world.z_package_version = mark
-    [map, event, scripts.select { |line| line.include?("ZFossils.revive") }.size, scripts.select { |line| line =~ /\\ApbAddPokemon/ }.size,
-     names.select { |name| words.any? { |line| line.include?(name) } }, plain[1].map { |entry| entry.parameters } == plain[0].map { |entry| entry.parameters }]
+    [map, event, list.select { |entry| revival.call(entry) }.size, scripts.select { |line| line =~ /\\ApbAddPokemon/ }.size,
+     names.select { |name| words.any? { |line| line.include?(name) } }, plain[1].map { |entry| entry.parameters } == plain[0].map { |entry| entry.parameters },
+     inside.call(list)]
   end
   maps = ZCaptures.used_maps.inspect
   r["runs"] = [0, 12].map do |badges|
@@ -21831,11 +21886,17 @@ def check_fossils(session: Session, result: CheckResult) -> None:
     read = eval_json(
         session, with_own_aside(FOSSILS_SOURCE.replace("{revivers}", json.dumps(places)))
     )
-    for map_id, event, drawn, direct, named, own in read["lists"]:
+    for map_id, event, drawn, direct, named, own, held in read["lists"]:
         result.expect(
             drawn == FOSSIL_REVIVERS[map_id, event] and direct == 0 and not named and own,
             f"map {map_id} event {event}: {drawn} revivals drawn by the package, {direct} by "
             f"species, species named {named}; Z's own on a save of no package: {own}",
+        )
+        taken, takes, marked, marks = held
+        result.expect(
+            taken == takes == drawn and marked == marks,
+            f"map {map_id} event {event}: {taken} of {takes} fossils taken and {marked} of {marks} "
+            "switches and variables set only once a revival gives its Pokémon",
         )
     for runs, (low, top) in zip(read["runs"], read["window"], strict=True):
         first = [row[1:3] for row in runs[0]]
@@ -22345,6 +22406,12 @@ BATTLE_ITEMS_ENDS = (
     ("a wild battle beside a partner won", 1, False, 2, True),
     ("a trainer battle beside a partner lost", 2, True, 2, True),
 )
+BATTLE_ITEMS_BAG = (
+    ("a Poké Doll chosen by the second of a wild double", "POKEDOLL", False, 2, False, 1),
+    ("a Poké Ball chosen by the second of a wild double", "POKEBALL", False, 2, False, 1),
+    ("a Poké Doll chosen by the first of a trainer double", "POKEDOLL", True, 0, False, 1),
+    ("a Poké Doll chosen by the first of a wild double", "POKEDOLL", False, 0, True, 0),
+)
 BATTLE_ITEMS_WILD = {
     "nothing done": ("LEFTOVERS", "ORANBERRY", [], "LEFTOVERS", "ORANBERRY", "ORANBERRY"),
     "Bestow on one with none": ("LEFTOVERS", None, ["BESTOW"], "LEFTOVERS", None, None),
@@ -22505,6 +22572,16 @@ begin
     finish.call(made, 4)
     [replace, moves, name.call(own.item), name.call(foe.item)]
   end
+  r["bag"] = {bag}.map do |label, held, trainer, index|
+    used = item.call(held)
+    made = battle.call([make.call(:PIKACHU, nil), make.call(:PIKACHU, nil)], [make.call(:RATTATA, nil), make.call(:RATTATA, nil)], trainer, nil)
+    $PokemonBag.pbStoreItem(used, 1)
+    pbConsumeItemInBattle($PokemonBag, used)
+    registered = made.pbRegisterItem(index, used, index)
+    left = $PokemonBag.pbQuantity(used)
+    $PokemonBag.pbDeleteItem(used, left) if left > 0
+    [label, registered, left]
+  end
 ensure
   $Trainer.party = own_party
   $Trainer.money = own_money
@@ -22526,6 +22603,9 @@ def check_battle_items(session: Session, result: CheckResult) -> None:
         BATTLE_ITEMS_SOURCE.replace("{ends}", json.dumps([list(end) for end in BATTLE_ITEMS_ENDS]))
         .replace("{held}", ruby_list(list(BATTLE_ITEMS_HELD)))
         .replace("{wild}", json.dumps(cases).replace("null", "nil"))
+        .replace(
+            "{bag}", json.dumps([list(case[:4]) for case in BATTLE_ITEMS_BAG], ensure_ascii=False)
+        )
     )
     read = eval_json(session, with_own_aside(source))
     held = list(BATTLE_ITEMS_HELD)
@@ -22549,6 +22629,13 @@ def check_battle_items(session: Session, result: CheckResult) -> None:
         result.expect(
             during is None and after == "LEFTOVERS",
             f"a trainer's {move} takes it for the battle alone: {during}, then {after}",
+        )
+    for (_, _, _, _, registered, left), (label, got, kept) in zip(
+        BATTLE_ITEMS_BAG, read["bag"], strict=True
+    ):
+        result.expect(
+            got is registered and kept == left,
+            f"{label}: {'used' if got else 'not used'}, {kept} left in the bag",
         )
     for replace, moves, mine, caught in read["full"]:
         result.expect(

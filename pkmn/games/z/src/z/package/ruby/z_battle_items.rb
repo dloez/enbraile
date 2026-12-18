@@ -1,5 +1,6 @@
 module ZBattleItems
   NOTHING = 0
+  KEPT_IN_BAG = [0, 3, 4]
 
   def self.install
     install_hooks
@@ -93,6 +94,21 @@ module ZBattleItems
     caught.each { |foe, item| foe.itemInitial = item }
   end
 
+  def self.spent_from_bag?(item)
+    item > NOTHING && !KEPT_IN_BAG.include?($ItemData[item][ITEMBATTLEUSE])
+  end
+
+  def self.registering(battle, index, item)
+    before = $PokemonBag.pbQuantity(item)
+    registered = yield
+    return registered if registered || !ZPackage.applied? || !battle.pbOwnedByPlayer?(index)
+    return registered unless ItemHandlers.hasUseInBattle(item) && spent_from_bag?(item)
+    return registered unless $PokemonBag.pbQuantity(item) == before && $PokemonBag.pbCanStore?(item)
+    $PokemonBag.pbStoreItem(item)
+    ZPackage.log("bag item back: #{item_name(item)} chosen for battler #{index} and not used")
+    registered
+  end
+
   def self.install_hooks
     PokeBattle_Pokemon.send(:attr_accessor, :z_start_item, :z_left_own)
     PokeBattle_Battle.send(:attr_accessor, :z_own_party)
@@ -101,6 +117,11 @@ module ZBattleItems
       def initialize(*args)
         z_battle_items_initialize(*args)
         ZBattleItems.begun(self)
+      end
+
+      alias_method :z_battle_items_register_item, :pbRegisterItem
+      def pbRegisterItem(index, item, target = nil)
+        ZBattleItems.registering(self, index, item) { z_battle_items_register_item(index, item, target) }
       end
 
       alias_method :z_battle_items_end, :pbEndOfBattle
