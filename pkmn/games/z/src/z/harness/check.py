@@ -27750,6 +27750,42 @@ def check_changes_refused(
     )
 
 
+def check_changes_withdrawn(
+    session: Session, result: CheckResult, actions: list[str], made: list[Any]
+) -> None:
+    (first, _second), _picked, _evolved = made
+    mints = json.dumps(["BOLDMINT", "MODESTMINT"])
+    eval_json(session, GIFT_BAG_SOURCE % mints)
+    eval_json(
+        session,
+        "$PokemonBag.pbStoreItem(getConst(PBItems, :BOLDMINT), 1)\n$PokemonGlobal.z_prison = true",
+    )
+    withdrawn = queue_change(first, {"kind": "changeNature", "nature": "bold"}, "withdrawn")
+    actions.append(withdrawn)
+    eval_json(session, "ZSync.instance_variable_set(:@listened, nil)\ntrue")
+    wait_for_gift(session, lambda s: withdrawn in s["pending"], REVIVE_WAIT_SECONDS)
+    site_write("delete from game_action where id = ?", withdrawn)
+    action = queue_change(first, {"kind": "changeNature", "nature": "modest"}, "refixed")
+    actions.append(action)
+    eval_json(session, "ZSync.instance_variable_set(:@listened, nil)\ntrue")
+    held = wait_for_gift(session, lambda s: action in s["pending"], REVIVE_WAIT_SECONDS)
+    result.expect(
+        action in held["pending"] and withdrawn not in held["pending"],
+        f"a change the site took back while it waited in the prison is dropped at the next fetch: {held['pending']}",
+    )
+    eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
+    status = ask_at_load(session, action)
+    mon = eval_json(session, CHANGE_STATUS_SOURCE)[0]
+    bag = eval_json(session, GIFT_BAG_SOURCE % mints)
+    result.expect(
+        withdrawn not in status["done"]
+        and mon[2] == "MODEST"
+        and bag["BOLDMINT"] == 1
+        and change_outcome(action) == ("applied", None),
+        f"then never applied: nature {mon[2]}, {bag}, the site's new change {change_outcome(action)}",
+    )
+
+
 def check_team_changes(session: Session, result: CheckResult) -> None:
     check_sync_ready(session, result)
     actions: list[str] = []
@@ -27782,6 +27818,7 @@ def check_team_changes(session: Session, result: CheckResult) -> None:
         )
         check_changes_spend(session, result, actions, made)
         check_changes_refused(session, result, actions, made)
+        check_changes_withdrawn(session, result, actions, made)
         raised = site_event_ids() - events
         result.expect(not raised, f"nothing in the feed: {raised}")
     finally:

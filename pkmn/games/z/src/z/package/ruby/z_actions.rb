@@ -81,12 +81,22 @@ module ZActions
     ZTeamChanges.kind?(action) ? ZTeamChanges.change?(action) : ZGifts.gift?(action)
   end
 
+  def self.withdraw(actions)
+    drop_pending unless @pending_game.equal?($PokemonGlobal)
+    ids = actions.map { |action| action.is_a?(Hash) ? action["id"] : nil }
+    gone = @pending.reject { |action| ids.include?(action["id"]) }
+    return if gone.empty?
+    @pending = @pending.select { |action| ids.include?(action["id"]) }
+    ZPackage.log("admin actions withdrawn by the site: #{gone.map { |action| action['id'] }.join(', ')}")
+  end
+
   def self.fetched(text, headers)
     match = ZSettings::SIGNATURE.match(headers.to_s)
     return refuse("no signature") unless match
     return refuse("signature does not match") unless ZSync.hmac_hex(ZSync.player["key"], text) == match[1].downcase
     file = ZPackageJSON.decode(text)
     return refuse("not { actions }") unless file.is_a?(Hash) && file["actions"].is_a?(Array)
+    withdraw(file["actions"])
     taken = []
     file["actions"].each do |action|
       unless takes?(action)
