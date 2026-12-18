@@ -30,7 +30,45 @@ module ZEvolution
     evolves?(battler.species, battler.form, stages)
   end
 
+  def self.unused_personal_id
+    taken = {}
+    ZSync.all_pokemon.each { |pokemon| taken[pokemon.personalID] = true }
+    loop do
+      id = rand(256) | (rand(256) << 8) | (rand(256) << 16) | (rand(256) << 24)
+      return id unless taken[id]
+    end
+  end
+
+  def self.made_own(pokemon)
+    from = pokemon.personalID
+    pokemon.natureflag = pokemon.nature
+    pokemon.genderflag = pokemon.gender
+    pokemon.abilityflag = pokemon.abilityIndex
+    pokemon.shinyflag = pokemon.isShiny? ? true : false
+    pokemon.personalID = unused_personal_id
+    pokemon.moves = pokemon.moves.map { |move| move ? move.clone : move }
+    pokemon.firstmoves = (pokemon.firstmoves || []).map { |move| move }
+    ZPackage.log("#{ZSync.species_name(pokemon)} made from #{from} as its own Pokémon #{pokemon.personalID}")
+    ZNicknames.name(pokemon)
+  end
+
+  def self.created(before)
+    return unless ZPackage.applied?
+    $Trainer.party.each do |pokemon|
+      next if pokemon.nil? || before.any? { |held| held.equal?(pokemon) }
+      made_own(pokemon)
+    end
+  end
+
   def self.install_hooks
+    PokemonEvolutionScene.class_eval do
+      alias_method :z_evolution_create_evolved, :createEvolved
+      def createEvolved
+        before = $Trainer.party.compact
+        z_evolution_create_evolved
+        ZEvolution.created(before)
+      end
+    end
     Object.class_eval do
       alias_method :z_evolution_check_evolution_ex, :pbCheckEvolutionEx
       def pbCheckEvolutionEx(pokemon, &block)

@@ -117,6 +117,8 @@ Z_OWN_ABILITY = "FORMAILUSORIA"
 PLANTED_SPECIES = "PIDGEY"
 SHEDINJA_FROM = ("NINCADA", 20)
 SHEDINJA_LEVEL = 30
+SHEDINJA_INTO = "NINJASK"
+SHEDINJA_NAME = "Shedinja"
 RANDOM_REFRESH_TYPES = ("WATER", "FAIRY", "STEEL", "ROCK", "POISON")
 RANDOM_ITEM_DRAWS = 3000
 RANDOM_HELD_DRAWS = 1000
@@ -17080,6 +17082,47 @@ begin
   rows.push(step.call("catch", caught, ["", "Atrapado"], lambda { made.pbStorePokemon(caught); party.any? { |member| member.equal?(caught) } }))
   rows.push(step.call("battle question after the catch", nil, [], lambda { made.pbDisplayConfirm("¿Otra pregunta?") }))
   r["steps"] = rows
+  nincada = make.call(:{shedinja_from}, {shedinja_level})
+  nincada.name = "Grillo"
+  ball = getConst(PBItems, :POKEBALL)
+  balls = [1]
+  bag = Object.new
+  (class << bag; self; end).send(:define_method, :pbQuantity) { |item| item == ball ? balls[0] : 0 }
+  (class << bag; self; end).send(:define_method, :pbDeleteItem) { |item, *count| balls[0] -= (count[0] || 1) if item == ball; true }
+  window = Object.new
+  (class << window; self; end).send(:define_method, :visible=) { |value| value }
+  (class << window; self; end).send(:define_method, :text=) { |value| value }
+  evolution = PokemonEvolutionScene.allocate
+  evolution.instance_variable_set(:@pokemon, nincada)
+  evolution.instance_variable_set(:@newspecies, getConst(PBSpecies, :{shedinja_into}))
+  evolution.instance_variable_set(:@sprites, { "msgwindow" => window })
+  bag_before = $PokemonBag
+  Object.send(:alias_method, :z_check_learn_move, :pbLearnMove)
+  Object.send(:define_method, :pbLearnMove) { |*args| true }
+  Object.send(:alias_method, :z_check_cry_frames, :pbCryFrameLength)
+  Object.send(:define_method, :pbCryFrameLength) { |*args| 0 }
+  said.clear
+  entered.clear
+  answers.replace(["", "{shedinja_species}", "Muda"])
+  $Trainer.party = [nincada]
+  begin
+    $PokemonBag = bag
+    evolution.createEvolved
+  ensure
+    $PokemonBag = bag_before
+    Object.send(:alias_method, :pbLearnMove, :z_check_learn_move)
+    Object.send(:alias_method, :pbCryFrameLength, :z_check_cry_frames)
+  end
+  made_one = $Trainer.party[1]
+  r["shedinja"] = made_one.nil? ? nil : [
+    getConstantName(PBSpecies, made_one.species), made_one.name, entered.dup, said.dup, balls[0],
+    made_one.personalID != nincada.personalID, made_one.moves.equal?(nincada.moves),
+    (0...made_one.moves.size).any? { |slot| made_one.moves[slot].equal?(nincada.moves[slot]) },
+    made_one.moves.map { |move| move.id } == nincada.moves.map { |move| move.id },
+    made_one.nature == nincada.nature, made_one.isShiny? == nincada.isShiny?,
+    made_one.ability == getConst(PBAbilities, :WONDERGUARD), $Trainer.party.size
+  ]
+  $Trainer.party = party
   hatched = make.call({species}, 1)
   question = _INTL(ZNicknames::HATCH_QUESTION, hatched.name)
   yes_no = [_INTL("Sí"), _INTL("No")]
@@ -17341,7 +17384,13 @@ def check_captures(session: Session, result: CheckResult) -> None:
 
 
 def nicknames_source() -> str:
-    return NICKNAMES_SOURCE.replace("{species}", f":{NICKNAMES_SPECIES}")
+    return (
+        NICKNAMES_SOURCE.replace("{species}", f":{NICKNAMES_SPECIES}")
+        .replace("{shedinja_from}", SHEDINJA_FROM[0])
+        .replace("{shedinja_level}", str(SHEDINJA_FROM[1]))
+        .replace("{shedinja_into}", SHEDINJA_INTO)
+        .replace("{shedinja_species}", SHEDINJA_NAME)
+    )
 
 
 def check_nicknames(session: Session, result: CheckResult) -> None:
@@ -17382,6 +17431,7 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(
         asked == ["¿Otra pregunta?"], f"the battle's next question is asked as before: {asked}"
     )
+    check_shedinja(result, read["shedinja"])
     first, second, shown, outside, shown_outside = read["hatch"]
     result.expect(
         first == 0 and second == 1 and shown == ["otro mensaje", "Sí/No"],
@@ -17399,6 +17449,46 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     same_party, size = read["party"]
     result.expect(same_party, f"the party of {size} put back ({same_party})")
     check_account_name(session, result)
+
+
+def check_shedinja(result: CheckResult, read: list[Any] | None) -> None:
+    if read is None:
+        result.expect(
+            False, f"{SHEDINJA_FROM[0]} into {SHEDINJA_INTO}: no Pokémon joined the party"
+        )
+        return
+    (
+        species,
+        name,
+        entered,
+        said,
+        balls,
+        own_id,
+        same_list,
+        same_move,
+        moves,
+        nature,
+        shiny,
+        guard,
+        size,
+    ) = read
+    result.expect(
+        species == SHEDINJA_NAME.upper() and size == 2 and balls == 0,
+        f"{SHEDINJA_FROM[0]} into {SHEDINJA_INTO}: {species} joined, a party of {size}, {balls} Poké Balls left",
+    )
+    result.expect(
+        name == "Muda" and len(entered) == 3 and said == [NICKNAMES_REQUIRED] * 2,
+        f"{species}: to the name screen, a blank name and the species' refused, named '{name}'",
+    )
+    result.expect(
+        own_id and not same_list and not same_move and moves,
+        f"{species}: a personal ID of its own ({own_id}), its own moves (list shared {same_list}, "
+        f"a move shared {same_move}), the same move ids ({moves})",
+    )
+    result.expect(
+        nature and shiny and guard,
+        f"{species}: its source's nature ({nature}) and shininess ({shiny}) kept, Wonder Guard ({guard})",
+    )
 
 
 def check_account_name(session: Session, result: CheckResult) -> None:

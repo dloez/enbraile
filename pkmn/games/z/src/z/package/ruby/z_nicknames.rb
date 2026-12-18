@@ -34,6 +34,11 @@ module ZNicknames
     name
   end
 
+  def self.name(pokemon)
+    return unless forced?(pokemon)
+    pokemon.name = pbEnterPokemonName(help(pokemon), 0, 10, "", pokemon)
+  end
+
   def self.hatching(pokemon)
     @hatching = ZPackage.applied? && pokemon.is_a?(PokeBattle_Pokemon) ? pokemon : nil
     yield
