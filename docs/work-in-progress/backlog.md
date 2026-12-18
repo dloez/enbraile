@@ -28,7 +28,7 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ### pkmn/games/z: let map 504's Oran Berry villager count map 3's gift
 
-The owner settled on 2026-12-18 that the credits' copy of Pueblo Lienzo gives no second Oran Berry ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Map 3 event 14 and map 504 event 14 are the same villager at (46, 26): page 0 gives the berry (`Kernel.pbItemBall(PBItems::ORANBERRY)`) and sets self switch A, page 1 (self switch A) only talks, page 2 (S759) is empty. Each map keeps its own self switch, so the copy gives again after the credits.
+The owner settled on 2026-12-18 that the credits' copy of Pueblo Lienzo gives no second Oran Berry ([Package Design → Decisions](../pkmn/games/z/explanation/package-design.md#decisions)). Map 3 event 14 and map 504 event 14 are the same villager at (46, 26): page 0 gives the berry (`Kernel.pbItemBall(PBItems::ORANBERRY)`) and sets self switch A, page 1 (self switch A) only talks, page 2 (S759) is empty. Each map keeps its own self switch, so the copy gives again after the credits. Noted by the gardener, 2026-12-18: Package Design → The Postgame, item 7, already says the copy "has given once map 3's has", written with the decision in a commit that changed docs alone, while the package's postgame lists in `z_package.rb` (`SHUT_EVENTS`, `SHUT_AFTER_CREDITS`) hold no map 504 event and no self switch, so item 7 describes the game wrongly until this lands.
 
 **Do:**
 - [ ] On a save the package set up, answer 504/14's self switch A as on when 3/14's is, so the copy shows page 1.
