@@ -18558,7 +18558,9 @@ def check_autosave(session: Session, result: CheckResult) -> None:
         )
 
 
-SYNC_SETUP_SOURCE = """
+SYNC_SETUP_SOURCE = (
+    LOAD_TRAINER_SOURCE
+    + """
 paused = $PokemonGlobal.pause_random_species
 obtained = ($PokemonGlobal.z_stones_obtained ||= [])
 kept = obtained.dup
@@ -18587,7 +18589,7 @@ $z_check_sync = {
     ensure
       paused ? pause_random_species : resume_random_species
     end
-    loaded = pbLoadTrainer(getConst(PBTrainers, type), name, party)
+    loaded = load_trainer.call(getConst(PBTrainers, type), name, party)
     made = PokeBattle_Battle.new(scene, [own], loaded[2], $Trainer, loaded[0])
     PokeBattle_Battle.send(:alias_method, :z_check_sync_battle, :z_autosave_start_battle)
     PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = 1 }
@@ -18614,6 +18616,7 @@ $z_check_sync = {
 }
 [ZSync.uploads, ZSync.failures, random_enabled? && random_tm_compat_on?]
 """
+)
 
 SYNC_ROLLS_SOURCE = """
 objects = []
@@ -19186,6 +19189,7 @@ def check_sync(session: Session, result: CheckResult) -> None:
             f"Pokémon, deaths, the stone, the obtained stones and {PLAYER_FILE} put back and saved"
             f" again (party {party}), the package's settings back in use"
         )
+    see_load_messages(session, result)
 
 
 SITE_SETTINGS_STATUS_SOURCE = """
@@ -19242,7 +19246,9 @@ r["held"] = held
 r
 """
 
-SITE_SETTINGS_TRAINERS_SOURCE = """
+SITE_SETTINGS_TRAINERS_SOURCE = (
+    LOAD_TRAINER_SOURCE
+    + """
 $z_check_trainers ||= ($PokemonGlobal.z_draw_trainers || {}).dup
 totals = {}
 ZDraw.draws.each { |species, form, total, _last| totals[[species, form]] = total }
@@ -19250,11 +19256,12 @@ data = load_data("Data/trainers.dat").select { |t| t[3].none? { |poke| ZDraw.meg
 trainer = data[%d]
 key = [ZDraw::TRAINER, trainer[0], trainer[1].to_s, trainer[4], ZDraw.badges]
 ($PokemonGlobal.z_draw_trainers ||= {}).delete(key) if %s
-loaded = pbLoadTrainer(trainer[0], trainer[1], trainer[4])
+loaded = load_trainer.call(trainer[0], trainer[1], trainer[4])
 [[getConstantName(PBTrainers, trainer[0]), trainer[1], trainer[4]],
  loaded[2].map { |poke| [getConstantName(PBSpecies, poke.species), poke.form, totals[[poke.species, poke.form]]] },
  $PokemonGlobal.z_draw_trainers[key]]
 """
+)
 
 SITE_SETTINGS_TRAINERS_PUT_BACK = """
 $PokemonGlobal.z_draw_trainers = $z_check_trainers if $z_check_trainers
@@ -19456,6 +19463,7 @@ def check_site_settings(session: Session, result: CheckResult) -> None:
             f"the site's version {added} deleted, the met trainers, {PLAYER_FILE} and the"
             " package's settings put back"
         )
+    see_load_messages(session, result)
 
 
 OLD_SETTINGS_UPLOAD = "ZSync.instance_variable_set(:@due, true)\nZSync.uploads"
@@ -24342,6 +24350,7 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
     check_league_held(result, read)
     check_league_changed(result, read)
     result.expect(read["restored"] == [True] * 6, f"everything put back: {read['restored']}")
+    see_load_messages(session, result)
 
 
 def check_league_rewards_save(session: Session, result: CheckResult) -> None:
@@ -24366,6 +24375,7 @@ def check_league_rewards_save(session: Session, result: CheckResult) -> None:
     path = session.settings.data / LEAGUE_RECORD
     path.write_text(json.dumps(read, ensure_ascii=False), encoding="utf-8")
     result.see(f"recorded in {path}; now stop, run the same save, Continuar and read the messages")
+    see_load_messages(session, result)
 
 
 def check_league_rewards_reload(session: Session, result: CheckResult) -> None:
@@ -27973,7 +27983,9 @@ FINALE_GUARD = (486, 6)
 FINALE_DOOR = (486, 10)
 FINALE_BEATEN = 800
 
-FINALE_SETUP_SOURCE = """
+FINALE_SETUP_SOURCE = (
+    LOAD_TRAINER_SOURCE
+    + """
 paused = $PokemonGlobal.pause_random_species
 scene = PokeBattle_DebugSceneNoGraphics.new
 switches = $game_switches.instance_variable_get(:@data)
@@ -27988,7 +28000,7 @@ $z_check_finale = {
     ensure
       paused ? pause_random_species : resume_random_species
     end
-    loaded = pbLoadTrainer(getConst(PBTrainers, type), name, party)
+    loaded = load_trainer.call(getConst(PBTrainers, type), name, party)
     made = PokeBattle_Battle.new(scene, [own], loaded[2], $Trainer, loaded[0])
     PokeBattle_Battle.send(:alias_method, :z_check_finale_battle, :z_autosave_start_battle)
     PokeBattle_Battle.send(:define_method, :z_autosave_start_battle) { |*args| @decision = outcome }
@@ -28023,6 +28035,7 @@ $z_check_finale = {
 }
 [$game_map.map_id, $z_check_finale["beaten"]]
 """
+)
 
 FINALE_CLEANUP_SOURCE = """
 state = $z_check_finale
@@ -28157,6 +28170,7 @@ def check_finale(session: Session, result: CheckResult) -> None:
             f" {len(sent)} events, its snapshots at {dropped} with their saves and"
             f" {PLAYER_FILE} put back and saved again (party {party})"
         )
+    see_load_messages(session, result)
 
 
 MILESTONE_STATUS_SOURCE = """
@@ -28476,6 +28490,7 @@ def check_milestones(session: Session, result: CheckResult) -> None:
             f"the capture, the items, the site's snapshots at {dropped} with their saves, its"
             f" {len(events)} events and {PLAYER_FILE} put back and saved again"
         )
+    see_load_messages(session, result)
 
 
 SUBMIT_OPTION = "¡Al torneo!"
@@ -28504,7 +28519,8 @@ unless $z_check_submit_hook
 end
 """
 SUBMIT_SETUP_SOURCE = (
-    """
+    LOAD_TRAINER_SOURCE
+    + """
 paused = $PokemonGlobal.pause_random_species
 make = lambda do |name|
   pause_random_species
@@ -28528,7 +28544,7 @@ $z_check_submit = {
     + SUBMIT_STAND_INS
     + """
 before = ZSubmit.option
-trainer = pbLoadTrainer(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
+trainer = load_trainer.call(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
 battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [team[1]], trainer[2], $Trainer, trainer[0])
 ZSync.battling(battle) { team[1].hp = 0 }
 team[2].hp = 0
@@ -28869,6 +28885,7 @@ def check_submit(session: Session, result: CheckResult) -> None:
             f"the team, the credits, the site's snapshots at {dropped} with their saves, its"
             f" events, actions and {PLAYER_FILE} put back and saved again"
         )
+    see_load_messages(session, result)
     check_map_update_reached(session, result, "ZSubmit.map_update")
 
 
@@ -28877,7 +28894,8 @@ UNBEATEN_FIGHTS = (488, 9, 18)
 UNBEATEN_HEART = 492
 UNBEATEN_MOVE_SECONDS = 30.0
 UNBEATEN_SETUP_SOURCE = (
-    """
+    LOAD_TRAINER_SOURCE
+    + """
 paused = $PokemonGlobal.pause_random_species
 make = lambda do |name|
   pause_random_species
@@ -28909,7 +28927,7 @@ global.z_league_won = {}
 before = ZSubmit.option
 pending = ZSync.pending.size
 ZSync.entered_league
-trainer = pbLoadTrainer(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
+trainer = load_trainer.call(getConst(PBTrainers, :ALTOMANDOF1), "Tornasola", 0)
 battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [team[1]], trainer[2], $Trainer, trainer[0])
 ZSync.battling(battle) { team[1].hp = 0 }
 team[2].hp = 0
@@ -29226,6 +29244,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             f"the team, the place, the respawn, the site's snapshots at {dropped} with their"
             f" saves, its posts, events and {PLAYER_FILE} put back and saved again"
         )
+    see_load_messages(session, result)
 
 
 GYM_HELD_BADGE = 2

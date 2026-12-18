@@ -26,6 +26,7 @@ module ZRandom
   @amulets = {}
   @metronome = []
   @one_hit_ko = {}
+  @loading_trainer = false
 
   def self.abilities
     @abilities
@@ -142,6 +143,20 @@ module ZRandom
     pokemon.moves = held.concat(empty)
   end
 
+  def self.loading_trainer
+    was = @loading_trainer
+    @loading_trainer = true
+    begin
+      yield
+    ensure
+      @loading_trainer = was
+    end
+  end
+
+  def self.loading_trainer?
+    on? && @loading_trainer
+  end
+
   def self.trainer_loaded(trainer)
     return unless on? && trainer.is_a?(Array) && trainer[2].is_a?(Array)
     trainer[2].each { |pokemon| replace_one_hit_ko(pokemon) }
@@ -219,7 +234,7 @@ module ZRandom
 
       alias_method :z_random_load_trainer, :pbLoadTrainer
       def pbLoadTrainer(trainerid, trainername, partyid = 0)
-        trainer = z_random_load_trainer(trainerid, trainername, partyid)
+        trainer = ZRandom.loading_trainer { z_random_load_trainer(trainerid, trainername, partyid) }
         ZRandom.trainer_loaded(trainer)
         trainer
       end
@@ -228,8 +243,11 @@ module ZRandom
     PokeBattle_Pokemon.class_eval do
       alias_method :z_random_set_form, :form=
       def form=(value)
-        return z_random_set_form(value) unless ZRandom.one_hit_ko_form?(self, value)
-        MultipleForms.call("onSetForm", self, 0)
+        if ZRandom.one_hit_ko_form?(self, value)
+          MultipleForms.call("onSetForm", self, 0)
+        elsif !ZRandom.loading_trainer?
+          return z_random_set_form(value)
+        end
         self.formNoCall = value
         pbSeenForm(self)
       end
