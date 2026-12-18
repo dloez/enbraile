@@ -24,10 +24,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reac
 
 Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
 
-### pkmn/games/z: may a dead Pokémon use a field move it knows?
-
-Found on 2026-12-18 while refusing everything but moving and taking its item on a dead Pokémon ([Package Design → The Nuzlocke](../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 11). The party menu still offers a dead Pokémon's field moves (Corte, Surf, Vuelo and the rest of `HiddenMoveHandlers`), and the overworld's prompts pick any party member that knows the move, dead or not. The rule of 2026-12-18 names items, moves taught, renaming, evolution and release, not using a move it already knows. Recommended: refuse it too, from the party menu and the overworld, since the rule leaves a dead Pokémon only being moved and having its item taken.
-
 ## Tasks
 
 ### pkmn/games/z: let map 504's Oran Berry villager count map 3's gift

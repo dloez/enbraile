@@ -56,7 +56,7 @@ export const t = messages({
     nuzlocke: {
       dead: "A Pokémon that faints is dead. No item, Pokémon Center or event revives it.",
       party: "If your whole team dies but you have someone alive in the PC, the game opens the PC and you can't go on until you take one out.",
-      body: "A dead Pokémon takes up its place in the team until you leave it in the PC. If it is the last one in your team, you can only swap it for another. You can only move it between your team and the PC and take its item: the game refuses items, TMs, moves, evolving, renaming, giving it an item and releasing it.",
+      body: "A dead Pokémon takes up its place in the team until you leave it in the PC. If it is the last one in your team, you can only swap it for another. You can only move it between your team and the PC and take its item: the game refuses items, TMs, moves, evolving, renaming, giving it an item and releasing it. It can still use a field move it knows, such as Surf or Strength.",
       admin: "Only an admin can revive a Pokémon, to settle a case. The game does it when it connects, and tells you.",
       gifts: (max: string) => `An admin may give you any item or Pokémon, even one that breaks the usual limits. It arrives when the game connects, and the game tells you. If a Pokémon doesn't fit in your team, or is above ${max}, it goes to the PC.`,
       nickname: "Every Pokémon needs a nickname. It can't be blank or the name of its species, not even when you rename it.",
@@ -432,7 +432,7 @@ export const t = messages({
     nuzlocke: {
       dead: "Un Pokémon debilitado está muerto. Ningún objeto, Centro Pokémon o evento lo revive.",
       party: "Si muere todo tu equipo pero te queda alguno vivo en el PC, el juego abre el PC y no puedes seguir hasta que saques uno.",
-      body: "Un Pokémon muerto ocupa su sitio en el equipo hasta que lo dejas en el PC. Si es el último de tu equipo, solo puedes cambiarlo por otro. Solo puedes moverlo entre tu equipo y el PC y quitarle su objeto: el juego no deja usarle objetos ni MT, enseñarle movimientos, hacerlo evolucionar, cambiarle el mote, darle un objeto ni soltarlo.",
+      body: "Un Pokémon muerto ocupa su sitio en el equipo hasta que lo dejas en el PC. Si es el último de tu equipo, solo puedes cambiarlo por otro. Solo puedes moverlo entre tu equipo y el PC y quitarle su objeto: el juego no deja usarle objetos ni MT, enseñarle movimientos, hacerlo evolucionar, cambiarle el mote, darle un objeto ni soltarlo. Sí puede usar un movimiento de campo que sepa, como Surf o Fuerza.",
       admin: "Solo un admin puede revivir a un Pokémon, para resolver un caso. El juego lo hace cuando se conecta, y te avisa.",
       gifts: (max: string) => `Un admin puede darte cualquier objeto o Pokémon, aunque se salte los límites. Llega cuando el juego se conecta, y te avisa. Si un Pokémon no cabe en tu equipo o pasa de ${max}, va al PC.`,
       nickname: "Todo Pokémon necesita un mote. No puede quedarse en blanco ni ser el nombre de su especie, tampoco cuando se lo cambias.",
