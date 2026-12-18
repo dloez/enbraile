@@ -1649,6 +1649,25 @@ AUTOSAVE_SAVED_LINE = re.compile(r"package autosave (\d+|failed) into (.+) after
 AUTOSAVE_WAIT_SECONDS = 10.0
 AUTOSAVE_QUIET_SECONDS = 2.0
 AUTOSAVE_POLL_SECONDS = 0.25
+MAP_UPDATE_WAIT_SECONDS = 10.0
+MAP_UPDATE_HOLD_SOURCE = """
+meta = class << %s; self; end
+unless meta.method_defined?(:z_check_reached)
+  meta.send(:alias_method, :z_check_reached, :%s)
+  meta.send(:define_method, :%s) { |*args| $z_check_reached += 1; nil }
+end
+$z_check_reached = 0
+"""
+MAP_UPDATE_PUT_BACK_SOURCE = """
+meta = class << %s; self; end
+if meta.method_defined?(:z_check_reached)
+  meta.send(:alias_method, :%s, :z_check_reached)
+  meta.send(:remove_method, :z_check_reached)
+end
+calls = $z_check_reached
+$z_check_reached = nil
+calls
+"""
 CLOSED_LINE = "package closed for the whole game"
 CLOSED_DAY_CARE = "La Guardería está cerrada: no cuidamos Pokémon ni entregamos huevos."
 CLOSED_PRIZES = (
@@ -16512,6 +16531,8 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     named = [m.group(2) for line in lines if (m := NUZLOCKE_DEATH_LINE.search(line))]
     result.expect(named == ["PIKACHU", "CHARMANDER"], f"'package death' log lines name {named}")
     check_challenge_start(session, result)
+    for hook in ("ZNuzlocke.give_back_party", "ZNuzlocke.after_wipe", "ZCaptures.tell_start"):
+        check_map_update_reached(session, result, hook)
 
 
 CAPTURES_CALLS_SOURCE = """
@@ -16618,10 +16639,12 @@ begin
   generate = lambda do |species, in_event|
     running = in_event
     begin
-      send(:pbGenerateWildPokemon, getConst(PBSpecies, species), 30)
+      mon = send(:pbGenerateWildPokemon, getConst(PBSpecies, species), 30)
     ensure
       running = false
     end
+    mon.makeNotShiny
+    mon
   end
   rows = []
   $PokemonGlobal.z_captures_started = false
@@ -17473,6 +17496,22 @@ def wait_for_autosave(session: Session, before: int, seconds: float) -> int:
         if count != before or time.monotonic() >= deadline:
             return count
         time.sleep(AUTOSAVE_POLL_SECONDS)
+
+
+def check_map_update_reached(session: Session, result: CheckResult, hook: str) -> None:
+    owner, method = hook.split(".")
+    eval_json(session, MAP_UPDATE_HOLD_SOURCE % (owner, method, method))
+    deadline = time.monotonic() + MAP_UPDATE_WAIT_SECONDS
+    try:
+        while eval_json(session, "$z_check_reached") == 0 and time.monotonic() < deadline:
+            time.sleep(AUTOSAVE_POLL_SECONDS)
+    finally:
+        calls = eval_json(session, MAP_UPDATE_PUT_BACK_SOURCE % (owner, method))
+    result.expect(
+        calls > 0,
+        f"the game's own map update calls {hook}, stood in for up to "
+        f"{MAP_UPDATE_WAIT_SECONDS:.0f} s: {calls} times",
+    )
 
 
 def autosave_lines(session: Session, since: int) -> list[tuple[str, str, str]]:
@@ -19322,6 +19361,7 @@ def check_strong_party(session: Session, result: CheckResult) -> None:
         before_party == after_party and read["credits"] and read["left"] == 0,
         f"party {before_party} → {after_party} put back, the check's Pokémon gone from party and PC",
     )
+    check_map_update_reached(session, result, "ZStrong.after_map")
 
 
 LEVEL_CAPS_SOURCE = """
@@ -22426,7 +22466,7 @@ begin
     ZAutosave.due.clear
     made.eggsteps = 0
     send(:pbHatch, made)
-    r["hatch_2"] = [made.isEgg?, species_name.call(made.species), made.form, ZAutosave.due.dup]
+    r["hatch_2"] = [made.isEgg?, species_name.call(made.species), made.form, ZAutosave.due.dup, made.isShiny?]
   end
   $Trainer.owned.replace(owned_before.clone)
   $Trainer.seen.replace(seen_before.clone)
@@ -22647,9 +22687,11 @@ def check_rewards_gym_2(result: CheckResult, read: dict[str, Any]) -> None:
         hatched is not None and not hatched[0] and hatched[1:3] == options[0][0][1:3],
         f"the egg hatches {hatched[1:3] if hatched else None}, as drawn at the choice",
     )
+    shiny = hatched is not None and hatched[4] is True
     result.expect(
-        hatched is not None and hatched[3] == ["hatch"],
-        f"after the hatch the autosave is due {hatched[3] if hatched else None}",
+        hatched is not None and hatched[3] == ["hatch", *(["shiny"] if shiny else [])],
+        f"after the hatch{' of a shiny' if shiny else ''} the autosave is due "
+        f"{hatched[3] if hatched else None}",
     )
 
 
@@ -22845,6 +22887,7 @@ def check_gym_rewards(session: Session, result: CheckResult) -> None:
         f"settings, badges ({restored[1]}), party, record, bag, due, TM moves and shiny counts put back: "
         f"{restored}",
     )
+    check_map_update_reached(session, result, "ZRewards.map_update")
 
 
 LEAGUE_PAID_SOURCE = """
