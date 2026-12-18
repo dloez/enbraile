@@ -339,22 +339,6 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 
 **Touches:** `pkmn/site/api/_lib/db.ts`, `pkmn/site/CLAUDE.md`, `home/site/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/general/explanation/hosting.md`
 
-### pkmn/games/z: make How to Install the Game name the package version the code has
-
-Found by series 2's gardener pass, 2026-12-18. `VERSION` is 16 (`pkmn/games/z/src/z/package/sources.py:6`), and [How to Install the Game](../pkmn/games/z/how-to/install-the-game.md) says v16 in its verification lines 55 and 56, but still says `es-v2.19-package-v10.zip` at line 47 and `package_version` 10 at line 54. 101371a9 set all four to 10; the bumps since (50a4907b, 06bee503, 7d073066, 6fba3bef and others) moved only lines 55 and 56. The figure is written four times in one doc, so each version bump that misses one leaves the doc contradicting the code.
-
-**Do:**
-- [ ] Make lines 47 and 54 agree with `VERSION`. Or name the version once and have the other lines point at it, so a bump edits one line.
-
-**Acceptance:**
-- Claude-run: `grep -n -E "package-v[0-9]+|package_version|Randomlocke v[0-9]+|package v[0-9]+" docs/pkmn/games/z/how-to/install-the-game.md` shows no package version other than the one in `sources.py`.
-- Human-run: none.
-- Reuse: none.
-- Neighbors: series 2's "Set the package version back to 1 before the real series 2 starts", which edits the same doc's version.
-- Forbidden: a change to `VERSION`.
-
-**Touches:** `docs/pkmn/games/z/how-to/install-the-game.md`
-
 ### pkmn/site: say on the admin form that a finished series' settings still change
 
 The admin series form tells an admin of a finished series "Only the rules can still change." (`pkmn/site/src/pages/admin-series.tsx:73`, Spanish "Solo las reglas pueden cambiar aún." at `:135`). But the Settings section's Save settings works in any state: `SettingsEditor` is not gated on the state, and `PUT /api/admin/series/<id>/settings` (`api/_lib/settings.ts`) has no state check. That is what The pkmn Site → Series describes. Make both strings name the settings with the rules, and drive it through `verify-site`.
