@@ -24,6 +24,11 @@ module ZNuzlocke
     [:start_battle_with_trainer, :z_nuzlocke_tower_battle, false],
     [:pbOrganizedBattleEx, :z_nuzlocke_organized_battle, false]
   ]
+  HELD_CALL = /\b(?:#{HELD_BATTLES.map { |name, _inner, _refused| name }.join("|")})\(/
+  TEXT = 101
+  SCRIPT = 355
+  MORE_SCRIPT = 655
+  STOP = 0
 
   @revives = {}
   @told = nil
@@ -240,7 +245,24 @@ module ZNuzlocke
     end
     return if @told.equal?($PokemonGlobal)
     @told = $PokemonGlobal
-    Kernel.pbMessage(_INTL(ZSync.run_over? ? WIPED_OUT_ENDED : WIPED_OUT))
+    Kernel.pbMessage(wiped_out_text)
+  end
+
+  def self.wiped_out_text
+    _INTL(ZSync.run_over? ? WIPED_OUT_ENDED : WIPED_OUT)
+  end
+
+  def self.fights_unasked?(list)
+    list.any? do |command|
+      (command.code == SCRIPT || command.code == MORE_SCRIPT) && command.parameters[0].is_a?(String) &&
+        command.parameters[0] =~ HELD_CALL
+    end
+  end
+
+  def self.event_list(list, event_id, map_id)
+    return list unless list.is_a?(Array) && battles_held? && fights_unasked?(list)
+    ZPackage.log("event #{map_id || ($game_map && $game_map.map_id)}/#{event_id} held back, every Pokémon fallen: it fights whatever the result")
+    [RPG::EventCommand.new(TEXT, 0, [wiped_out_text]), RPG::EventCommand.new(STOP, 0, [])]
   end
 
   def self.living_again
@@ -399,6 +421,12 @@ module ZNuzlocke
           send(inner, *args)
         end
         private name, inner
+      end
+    end
+    Interpreter.class_eval do
+      alias_method :z_nuzlocke_setup, :setup
+      def setup(list, event_id, map_id = nil)
+        z_nuzlocke_setup(ZNuzlocke.event_list(list, event_id, map_id), event_id, map_id)
       end
     end
     ItemCraft_Screen.class_eval do

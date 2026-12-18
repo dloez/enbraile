@@ -16174,6 +16174,108 @@ def check_nuzlocke_lone_fighter(session: Session, result: CheckResult) -> None:
         )
 
 
+NUZLOCKE_HELD_EVENT_LINE = "held back, every Pokémon fallen: it fights whatever the result"
+NUZLOCKE_HELD_EVENTS_SOURCE = """
+pages = []
+load_data("Data/MapInfos.rxdata").keys.sort.each do |map|
+  data = load_data(sprintf("Data/Map%03d.rxdata", map))
+  data.events.keys.sort.each do |event|
+    data.events[event].pages.each_with_index do |page, index|
+      kinds = page.list.map do |command|
+        params = command.parameters
+        script = [355, 655].include?(command.code) ? params[0] : nil
+        gated = command.code == 111 && params[0] == 12 ? params[1] : nil
+        name = (script || gated).to_s[/\\b(customTrainerBattle|pbTrainerBattle|pbDoubleTrainerBattle|pbBossFight|pbWildBattle|pbDoubleWildBattle)\\(/, 1]
+        name ? [name, script ? "script" : "branch"] : nil
+      end.compact
+      pages.push([map, event, index, page.trigger, page.list, kinds.uniq]) unless kinds.empty?
+    end
+  end
+end
+holder = class << ZNuzlocke; self; end
+holder.send(:alias_method, :z_check_battles_held?, :battles_held?)
+seen = lambda do |held|
+  holder.send(:define_method, :battles_held?) { held }
+  pages.map do |map, event, index, trigger, list, kinds|
+    interpreter = Interpreter.new(0, false)
+    interpreter.setup(list, event, map)
+    got = interpreter.instance_variable_get(:@list)
+    [got.size, got.map { |command| command.code }, got[0].parameters[0].to_s]
+  end
+end
+begin
+  off = seen.call(false)
+  on = seen.call(true)
+  pages.each_with_index.map do |(map, event, index, trigger, list, kinds), i|
+    [map, event, index, trigger, kinds, list.size, off[i], on[i]]
+  end
+ensure
+  holder.send(:alias_method, :battles_held?, :z_check_battles_held?)
+end
+"""
+NUZLOCKE_WIPED_OUT_TEXTS = (
+    NUZLOCKE_WIPED_OUT,
+    "Todos tus Pokémon han caído. Avisa a un admin para que revise tu caso.",
+)
+NUZLOCKE_SOLDIERS_MAP = 314
+NUZLOCKE_SOLDIERS = (16, 17, 18, 19, 20, 21, 24, 25, 26, 27)
+
+
+def check_nuzlocke_held_events(session: Session, result: CheckResult) -> None:
+    logged = len(log_lines(session, NUZLOCKE_HELD_EVENT_LINE))
+    pages = eval_json(session, NUZLOCKE_HELD_EVENTS_SOURCE)
+    unasked = [page for page in pages if any(how == "script" for _, how in page[4])]
+    asked = [page for page in pages if all(how == "branch" for _, how in page[4])]
+    trainers = {
+        (m, e)
+        for m, e, _, _, kinds, _, _, _ in unasked
+        if ["customTrainerBattle", "script"] in kinds
+    }
+    soldiers = {(NUZLOCKE_SOLDIERS_MAP, event) for event in NUZLOCKE_SOLDIERS}
+    result.expect(
+        len(trainers) == 35 and soldiers <= trainers,
+        f"{len(trainers)} events fight a scripted trainer and use it up whatever the result "
+        f"(25 Trainer(5) and Flare, and the 10 soldiers of map {NUZLOCKE_SOLDIERS_MAP}): "
+        f"soldiers among them {soldiers <= trainers}",
+    )
+    stopped = [
+        f"{m}/{e} p{i}"
+        for m, e, i, _, _, _, _, on in unasked
+        if on[:2] != [2, [101, 0]] or on[2] not in NUZLOCKE_WIPED_OUT_TEXTS
+    ]
+    result.expect(
+        not stopped,
+        f"while every Pokémon has fallen, {len(unasked) - len(stopped)} of {len(unasked)} pages "
+        f"that fight from a script say the total wipe's text and stop instead; not: {stopped[:5]}",
+    )
+    running = [
+        f"{m}/{e} p{i} trigger {t}" for m, e, i, t, _, _, _, _ in unasked if t not in (0, 1, 2)
+    ]
+    result.expect(
+        not running, f"no page that stops so runs by itself (autorun or parallel): {running[:5]}"
+    )
+    touched = [f"{m}/{e} p{i}" for m, e, i, _, _, _, off, on in asked if on != off]
+    result.expect(
+        not touched,
+        f"{len(asked)} pages that fight inside a conditional branch are left as they are "
+        f"while held: changed {touched[:5]}",
+    )
+    free = [
+        f"{m}/{e} p{i}"
+        for m, e, i, _, _, _, off, _ in unasked
+        if off[1][:2] == [101, 0] and off[0] == 2
+    ]
+    result.expect(
+        not free and len(unasked) > 0,
+        f"with a living Pokémon the {len(unasked)} pages run as written: stopped {free[:5]}",
+    )
+    count = len(log_lines(session, NUZLOCKE_HELD_EVENT_LINE)) - logged
+    result.expect(
+        count == len(unasked),
+        f"'{NUZLOCKE_HELD_EVENT_LINE}' log lines: {count} for {len(unasked)} pages",
+    )
+
+
 LAST_IN_PARTY_SOURCE = """
 make = lambda do |state|
   pokemon = ZDraw.forcing([getConst(PBSpecies, :PIKACHU), 0]) { PokeBattle_Pokemon.new(getConst(PBSpecies, :PIKACHU), 20, $Trainer) }
@@ -16259,6 +16361,7 @@ def check_nuzlocke(session: Session, result: CheckResult) -> None:
     check_nuzlocke_wipe(result, read)
     check_nuzlocke_total_wipe(result, read, log_lines(session, "package ")[wipe_logged:])
     check_nuzlocke_lone_fighter(session, result)
+    check_nuzlocke_held_events(session, result)
     check_nuzlocke_last_in_party(session, result)
     deaths_after = eval_json(session, "$PokemonGlobal.z_deaths")
     result.expect(
