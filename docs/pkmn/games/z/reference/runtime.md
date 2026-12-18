@@ -29,7 +29,8 @@ Verified with `z run`, `z stop` and the bridge log (`src/z/harness/launch.py`, `
 | Handshake | 7.3 s after `CreateProcess` (23:41:00.3 to 23:41:07.6), at tick 1, with the PID `CreateProcess` returned (15312 both) and the stamp's bridge hash | `harness.log` |
 | Boot hold | The first poll is `Main`'s own `Graphics.update` (`254:Main:75` in `mainFunctionDebug`), with `$scene` nil and a black screen. The game stayed at tick 1 while `z eval`, `z stack`, `z rng`, `z state` and `z shot` answered | Tick 1 in each reply |
 | Window | Started hidden, then placed on `\\.\DISPLAY1` at (3576, 508)–(4104, 931) and shown; the foreground was not taken | `z run` output and `harness.log` |
-| Launch file | `z_launch.json` is gone from the working copy once `z run` returns | `ls` of the working copy |
+| Launch file | `z_launch.json` is gone from the working copy about 4 s after `z run` writes it (written by 23:23:18.6, gone by 23:23:22, handshake at 23:23:26.6): the bridge logs `z_launch.json deleted on read` at tick 0, before it listens | Polling `ls` of the working copy during `z run`, and `bridge.log` |
+| Second start before the handshake | A `Game.exe` started by hand from the same working copy once the bridge had logged `deleted on read`, whose bridge started at 23:24:55, before the handshake at 23:24:56.3, logged `no save folder in z_launch.json: saves refused` to the fallback `z_bridge.log` and opened no port, as a restart by the package update would, since it passes the same `ZBridge.start`; `z run` shook hands with its own game (the PID `CreateProcess` returned), and the session's `bridge.log` holds one start | `harness.log`, the session's `bridge.log` and the fallback `z_bridge.log`, deleted afterwards |
 | Stop | `z stop` kills the game; `tasklist.exe` lists no `Game.exe` afterwards | `z stop`, `tasklist.exe` |
 
 ## Investigation Commands

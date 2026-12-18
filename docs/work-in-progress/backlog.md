@@ -26,19 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: keep a restarted game from reading a stale z_launch.json
-
-Found in the bug hunt of 2026-12-18 and carried from "check the map-update hooks and site paths no check breaks": `z run` writes `z_launch.json` into the working copy (`launch.py:191`) and deletes it only once the bridge answers (`launch.py:218`), while `ZBridge.start` reads it at every start (`z_bridge.rb:62`). A game that restarts before that handshake, such as the package update's own restart, reads the launch file again, with its session, port, save folder, seed and boot snapshot. Decide from the code whether the bridge should delete or mark the file on its first read, and check it with a restart before the handshake.
-
-**Do:**
-- [ ] Make a second start of the same launch file read no stale session.
-
-**Acceptance:**
-- Claude-run: a game restarted before the handshake does not take the earlier session's launch; a normal `z run` is unchanged.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/bridge/ruby/z_bridge.rb`, `pkmn/games/z/src/z/harness/launch.py`, `docs/pkmn/games/z/explanation/runtime-design.md`, `docs/pkmn/games/z/reference/runtime.md`
-
 ### pkmn/games/z: list every check of the `newgame` group in Package Design
 
 Found by the gardener of 2026-12-18: [Package Design → How the Checks Run](../pkmn/games/z/explanation/package-design.md#how-the-checks-run) says that `z check` with no name runs the group `newgame` and lists its checks, but the list leaves out nine that `GROUPS["newgame"]` in `pkmn/games/z/src/z/harness/check.py` runs: `found-tms`, `texts`, `held-items`, `replacing`, `trades`, `postgame`, `wild-drops`, `battle-items` and `fallen-eggs`. [How to Run the Harness](../pkmn/games/z/how-to/run-the-harness.md), step 4, lists all 48 in the code's order. The drift predates the run of 2026-12-18, whose escape-point entry added `escapes` to both.

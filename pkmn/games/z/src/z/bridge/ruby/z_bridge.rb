@@ -59,8 +59,9 @@ module ZBridge
   end
 
   def self.start
-    @launch = ZJSON.decode(File.open(LAUNCH_FILE, "rb") { |file| file.read })
+    @launch = ZJSON.decode(take_launch_file)
     log("start ruby=#{RUBY_VERSION} protocol=#{PROTOCOL} build=#{ZVersion::BUILD} bridge_hash=#{ZVersion::BRIDGE_HASH} session=#{@launch['session']} pid=#{pid}")
+    log(@launch_deleted == true ? "#{LAUNCH_FILE} deleted on read" : "#{LAUNCH_FILE} could not be deleted: #{@launch_deleted.class}: #{@launch_deleted.message}")
     log("save=#{@launch['save_dir']} clock=#{@launch['clock'].inspect} seed=#{@launch['seed']} music=#{@launch['music'].inspect} sound=#{@launch['sound'].inspect}")
     seed_rng(@launch["seed"]) if @launch["seed"]
     if @launch["snapshot"]
@@ -73,6 +74,17 @@ module ZBridge
     log_exception("start", error)
   ensure
     refuse_saves unless save_dir
+  end
+
+  def self.take_launch_file
+    text = File.open(LAUNCH_FILE, "rb") { |file| file.read }
+    begin
+      File.delete(LAUNCH_FILE)
+      @launch_deleted = true
+    rescue Exception => error
+      @launch_deleted = error
+    end
+    text
   end
 
   def self.seed_rng(seed)
