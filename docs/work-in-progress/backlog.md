@@ -40,27 +40,28 @@ The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/s
 
 **Do:**
 - [ ] Refuse each in the bag, party, PC and move screens with a message.
-- [ ] Rewrite series 2's rules (Nuzlocke, lost families).
+- [ ] Rewrite series 2's rules (Nuzlocke, and Eggs' "nor does a dead Pokémon that was released", `rules.md:215`), and the site's rule card where it says what a dead Pokémon may do (`pkmn/site/src/rules/text.ts`, Nuzlocke `body`, en and es).
+- [ ] Describe the refusals in Package Design → The Nuzlocke, and drop Evolutions step 4's "The dead mark and the finale's mark it still copies as Z has it, until a dead Pokémon is refused every evolution", which links this backlog (landed with the Shedinja's capture, 2026-12-18).
 
 **Acceptance:**
 - Claude-run: each refused on a dead Pokémon in the real screens; moving and taking its item still work; a `z check` covers every item handler and screen.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md` if a Player Rule changes
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md` if a Player Rule changes, `pkmn/site/src/rules/text.ts`
 
 ### pkmn/games/z: put the wild battle after El Arma's fight 8 outside the locke
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the wild Lv 100 "Auretosk" battle on map 502 (event 4) counts no death and no blackout, as Alca's fight in Petrocueva.
 
 **Do:**
-- [ ] Mark the battle as Petrocueva's is, deaths and blackout uncounted, the party healed after if Petrocueva's is.
-- [ ] Write it into series 2's rules (El Arma Definitiva).
+- [ ] Mark the battle as Petrocueva's is, deaths and blackout uncounted, the party healed after if Petrocueva's is. Petrocueva's is found by its trainer (`ZSync::UNWINNABLE`, `ZSync.unwinnable?`, read by `ZNuzlocke.uncounted` and `heal_uncounted`), which a wild battle lacks, so this one needs its own test, by map 502 event 4.
+- [ ] Write it into series 2's rules (El Arma Definitiva, and the lines naming Alca's fight as uncounted: Nuzlocke's "Every death counts" and Points' blackout line), into Package Design → The Nuzlocke item 9 ("Where no faint counts"), and into the site's rule card beside Alca's (`unwinnable` in `pkmn/site/src/rules/text.ts`, en and es).
 
 **Acceptance:**
 - Claude-run: the battle lost and won after fight 8, nothing counted on a local site, the credits roll; a `z check` covers it.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/explanation/package-design.md`, `pkmn/site/src/rules/text.ts`
 
 ### pkmn/games/z: keep syncing state after the credits
 
@@ -68,31 +69,33 @@ The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/s
 
 **Do:**
 - [ ] In `z_sync.rb`, past the credits, build and write the state at each autosave (`saving`, `saved`/`saved_after_run`) and upload it with no events (`send_due?`, `update`'s wiped-out upload), and let `wipe` through `event`. Done marks come from the state's switches and self switches, so the state alone must trigger an upload. `credits_pending?` then has no use.
-- [ ] Decide and record whether a submit that ended the run before the credits keeps today's silence. The decision names the credits only; Package Design → A Run Ended by Its Submit says that run does what the credits do.
+- [ ] Decide and record whether a submit that ended the run before the credits keeps today's silence. The decision names the credits only; Package Design → A Run Ended by Its Submit says that run does what the credits do, and the rulebook's tournament rule says that once the site has the PC "it behaves as after the credits" (`rules.md:261`). If that leaves one workable option, record it as forced by evidence; if not, mark the entry for the author.
+- [ ] The wipe's message past the credits, `WIPED_OUT_ENDED` ("Avisa a un admin…", `z_nuzlocke.rb:16`, chosen at `:385`), is there because no `wipe` event is sent; once one is, give it `WIPED_OUT`'s wording where it is sent, and rewrite Package Design → The Nuzlocke item 6's "when no `wipe` event is sent".
+- [ ] Rewrite the Pokémon Z row of `docs/pkmn/index.md` ("after the credits … sends nothing by itself").
 - [ ] Confirm that the site scores nothing after the credits. `runPointsOf` stops at the `credits` event, but check every reader of `player_state`: `gameView` in `pkmn/site/api/_lib/team-changes.ts` caps a team's items by the live bag. A state that moves on after the submit must not change what the tournament reads.
 - [ ] Rewrite the rules' after-the-credits lines. Rule 47 keeps "no new eggs" for what the player gets, with the automatic eggs allowed (rules.md and rules.es.md). Also rules.md's other after-the-credits lines, Competition Format's, Package Design's The Sync, A Run Ended by Its Submit and its decisions, site.md's, the `credits` block of `pkmn/site/src/rules/text.ts` (en and es) and `pkmn/site/api/_lib/base-exam.ts`'s credits questions.
-- [ ] Mark Competition Format's decision of 2026-12-17 "Pokémon Z's postgame stays closed; nothing else is blocked past the credits." as replaced by the owner's decision of 2026-12-18 on what stays open after the credits.
+- [ ] Mark Competition Format's decision of 2026-12-17 "Pokémon Z's postgame stays closed; nothing else is blocked past the credits." as replaced by the owner's decision of 2026-12-18 on what stays open after the credits (`competition-format.md:120`, still standing after the shut of everything S800 opens landed; Package Design's own decision was already rewritten then).
 - [ ] Update the checks that assert the old silence: `submit` ("nothing sent after the credits", "the site's PC and Epílogo as submitted"), and any in `finale` and `gifts`.
 
 **Acceptance:**
 - Claude-run: from a post-credits save, a pre-credits mission can still be done; a local site's map marks it done and the run's points do not change; a wipe after the credits reaches the site.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/harness/check.py`, `pkmn/site/api/_lib/sync.ts`, `pkmn/site/src/rules/text.ts`, `pkmn/site/api/_lib/base-exam.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_sync.rb`, `pkmn/games/z/src/z/package/ruby/z_nuzlocke.rb`, `pkmn/games/z/src/z/harness/check.py`, `pkmn/site/api/_lib/sync.ts`, `docs/pkmn/index.md`, `pkmn/site/src/rules/text.ts`, `pkmn/site/api/_lib/base-exam.ts`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/series/2/reference/rules.es.md`, `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
 
 ### pkmn/games/z: make every escape move fail in fights the player cannot run from
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): in nests, nest-shaped fights and story bosses, every move or ability that would end the fight by fleeing or driving a Pokémon away fails, the foe's included (Roar, Whirlwind, Dragon Tail, Circle Throw, Teleport and the like), as Wimp Out's decision of 2026-12-12.
 
 **Do:**
-- [ ] Make them fail where the player's own escape is refused (`cantescape`), on both sides.
-- [ ] Write it into series 2's rules (nests, bosses).
+- [ ] Make them fail where the player's own escape is refused (`cantescape`), on both sides. Wimp Out and Emergency Exit already hold there (`ZAbilities.wimp_out_flag`, `z_abilities.rb`).
+- [ ] Write it into series 2's rules (nests, bosses), and into Package Design beside the decision "A wild Wimp Out holder stays where the battle bars escape".
 
 **Acceptance:**
 - Claude-run: in nest 28/8 the player's Roar and the foe's Teleport fail; outside such fights they work; a `z check` covers each move class.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/z_battle_calls.rb` (or the nests' and bosses' files), `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_battle_calls.rb` (or the nests' and bosses' files), `pkmn/games/z/src/z/package/ruby/z_abilities.rb`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: close the stale escape point's ways back into Kalos Este and El Arma's lift maze
 
@@ -101,12 +104,13 @@ Found on 2026-12-18 by the bug hunt, read not played. Caves 28, 46, 200, 416 and
 **Do:**
 - [ ] Clear the escape point where Pokémon Z leaves it stale, or key drawn soldiers by map and event in `pkmn/site/shared/run-points.ts`.
 - [ ] Reset S789–S791 to off when 476 is entered from 475 (475/4); safe, since that door never sees S791 on.
+- [ ] Describe it in Package Design (or The pkmn Site → Games if the site's keys change), and rewrite the lift maze's "only a stale escape point could" in Story and Fights → Locks and Loose Ends (row "A lost battle", landed 2026-12-18).
 
 **Acceptance:**
 - Claude-run: Dig and an Escape Rope on 314 and 476 played with a stale point find nothing to exploit; a `z check` covers both.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/site/shared/run-points.ts`, `pkmn/games/z/src/z/harness/check.py`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/site/shared/run-points.ts`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/games/z/reference/story.md`, `docs/pkmn/site/explanation/site.md` if the site's keys change
 
 ### pkmn/games/z: keep a map's wild table and a trainer's draw when the game closes before the save that holds them
 
@@ -126,27 +130,27 @@ Found on 2026-12-18 while closing the nests' version of this, read not played. `
 Found in the bug hunt of 2026-12-18, Pokémon Z's own: a Poké Doll or Poké Toy chosen by the second battler in a double is used up with no effect (`084:1852–1856`, played once); the Rare Candy's chooser on cancel may give 0 and call `pbDeleteItem(item, -1)` (unchecked); the form sale (common events 53 and 55) takes 20,000 with no money check and tests `pokemonParty[0]` but changes `party[0]`, so an egg first gets the form; a fossil is taken with the PC full (290/63 deletes before reviving, 307/8 sets S584 and V211 whatever `pbAddPokemon` returns; weak, the PC holds 1,080).
 
 **Do:**
-- [ ] Confirm each in game and fix those that hold through the package.
+- [ ] Confirm each in game and fix those that hold through the package, each fix described in its Package Design section (The Forms Sold, Fossils and Digs, or a new one for the dolls and the Rare Candy).
 
 **Acceptance:**
 - Claude-run: each played before and after; a `z check` where one fits.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: check the map-update hooks and site paths no check breaks
 
-Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`, `ZPointsLeft.update`, `ZBosses.clean_up` and `ZSubmit.map_update` are never checked as called by the game's own map update (remove `z_fallen.rb:97`, `z_shinies.rb:191`, `z_points_left.rb:201`, `z_bosses.rb:99` or `z_submit.rb:43` and every check passes); the settings signature on the fetch path and the update's hashes (`z_update.rb:202`, `:240`) were never mutation-tested. Also: a restarted game reads `z_launch.json` if it restarts before the handshake deletes it.
+Found in the bug hunt of 2026-12-18: `ZFallen.map_update`, `ZShinies.map_update`, `ZPointsLeft.update`, `ZBosses.clean_up` and `ZSubmit.map_update` are never checked as called by the game's own map update (remove `z_fallen.rb:97`, `z_shinies.rb:191`, `z_points_left.rb:236`, `z_bosses.rb:99` or `z_submit.rb:43` and every check passes); the settings signature on the fetch path and the update's hashes (`z_update.rb:202`, `:240`) were never mutation-tested. Also: a restarted game reads `z_launch.json` if it restarts before the handshake deletes it.
 
 **Do:**
-- [ ] Add `check_map_update_reached` to each owning check.
+- [ ] Add `check_map_update_reached` to each owning check, and name it in that check's bullet of Package Design → How the Checks Run.
 - [ ] Break the signature and hash checks on a local stack and make the site checks fail.
 
 **Acceptance:**
 - Claude-run: each mutation fails its check; the real code passes.
 - Human-run: none.
 
-**Touches:** `pkmn/games/z/src/z/harness/check.py`
+**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ### pkmn/games/z: count a faint from a form's lower max HP as a death
 
