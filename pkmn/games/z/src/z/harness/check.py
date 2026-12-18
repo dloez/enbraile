@@ -370,6 +370,12 @@ GIFT_STONE_BALLS = (
     (487, 7, "VOLCARONITA"),
 )
 STONE_UNPLACED = ("GALLADITA", "POTION")
+STORY_STONES = (
+    ("DELPHOXITAZ", "DELPHOX"),
+    ("CHESNAUGHTITAZ", "CHESNAUGHT"),
+    ("GRENINJITAZ", "GRENINJA"),
+)
+STORY_STONE_LINE = re.compile(r"package story stone (\w+) swapped for (\w+)")
 ABILITIES_LINE = "package abilities added"
 ABILITY_FLINCH_USES = 500
 ABILITY_FLINCH_BATCH = 100
@@ -11280,6 +11286,70 @@ end
 given.map { |item| item.is_a?(Integer) ? getConstantName(PBItems, item) : item.to_s }
 """
 
+STONES_STORY_SOURCE = """
+name = lambda { |item| item.is_a?(Integer) ? getConstantName(PBItems, item) : item.to_s }
+given = []
+kernel = class << Kernel; self; end
+kernel.send(:alias_method, :z_check_stones_item_ball, :z_stones_item_ball)
+kernel.send(:define_method, :z_stones_item_ball) { |item, *rest| given.push(item); true }
+obtained_before = $PokemonGlobal.z_stones_obtained
+species = %s
+begin
+  ZStones.gifts.map do |gift|
+    $PokemonGlobal.z_stones_obtained = obtained_before ? obtained_before.dup : []
+    lacking = ZStones.lacking
+    given.clear
+    Kernel.pbItemBall(gift)
+    Kernel.pbItemBall(gift)
+    first, again = given
+    $PokemonGlobal.z_stones_obtained.push(first)
+    given.clear
+    Kernel.pbItemBall(gift)
+    held = given[0]
+    megas = species.map do |one|
+      pause_random_species
+      poke = PokeBattle_Pokemon.new(getConst(PBSpecies, one.to_sym), 50)
+      resume_random_species
+      poke.setItem(first)
+      [one, poke.hasMegaForm?, MultipleForms.call("getMegaForm", poke)]
+    end
+    [name.call(gift), name.call(first), name.call(again), name.call(held), lacking.include?(first),
+     lacking.include?(held), megas]
+  end
+ensure
+  $PokemonGlobal.z_stones_obtained = obtained_before
+  kernel.send(:alias_method, :z_stones_item_ball, :z_check_stones_item_ball)
+end
+"""
+
+
+def check_story_stones(result: CheckResult, rows: list[list[Any]], pool: set[str]) -> None:
+    official = {(e["stone"], e["species"]): e["form"] for e in official_data()["mega_stones"]}
+    gifts = [gift for gift, _ in STORY_STONES]
+    result.expect(
+        [row[0] for row in rows] == gifts and not set(gifts) & pool,
+        f"the package swaps the story's {', '.join(gifts)}, none of them in the pool",
+    )
+    for gift, first, again, held, lacked, held_lacked, megas in rows:
+        result.expect(
+            first in pool and lacked and first == again,
+            f"{gift} given as {first}: in the pool, one the player lacks, the same twice ({again})",
+        )
+        result.expect(
+            held != first and held in pool and held_lacked,
+            f"{gift} with {first} already got is given as {held}, another the player lacks",
+        )
+        z_megas = [
+            f"{species} form {form}"
+            for species, mega, form in megas
+            if mega and official.get((first, species)) != form
+        ]
+        result.expect(
+            not z_megas,
+            f"{first} on {', '.join(s for _, s in STORY_STONES)} gives no Mega but an official "
+            f"one: {z_megas}",
+        )
+
 
 def expected_stone_pool() -> set[str]:
     data = official_data()
@@ -11391,6 +11461,15 @@ def check_placed_stones(session: Session, result: CheckResult) -> None:
         if (m := STONE_ROLLED_LINE.search(line)) and first.get(m.group(1)) != m.group(2)
     ]
     result.expect(not mismatched, f"every 'rolled as' log line names the seed's roll: {mismatched}")
+    species = [one for _, one in STORY_STONES]
+    story = eval_json(session, STONES_STORY_SOURCE % ruby_list(species))
+    check_story_stones(result, story, set(pool))
+    stray = [
+        line
+        for line in log_lines(session, "package story stone ")
+        if (m := STORY_STONE_LINE.search(line)) and m.group(2) not in pool
+    ]
+    result.expect(not stray, f"every 'swapped for' log line names a pool stone: {stray}")
 
 
 def official_symbol(identifier: str) -> str:

@@ -7,14 +7,20 @@ module ZStones
             "PINSIRITA", "SHARPEDITA", "CORVIKNIGHTITA", "COPPERAJITA", "SCIZORITA", "ORBEETLEITA",
             "LUCARITA", "LUCARIONITEZ", "ZYGARDITA", "MAGEARNITE", "GRENINJITAASH", "GRIMMSNARLITA",
             "CHESNAUGHTITA", "DELPHOXITA", "GRENINJITA"]
+  GIFTS = ["DELPHOXITAZ", "CHESNAUGHTITAZ", "GRENINJITAZ"]
 
   MEGA_EVOLUTION = "megaEvolution"
 
   @stones = []
   @placed = []
+  @gifts = []
 
   def self.placed
     @placed
+  end
+
+  def self.gifts
+    @gifts
   end
 
   def self.stones
@@ -27,8 +33,9 @@ module ZStones
     end
     @stones.sort!
     PLACED.each { |name| @placed.push(ZOfficial.constant(PBItems, name)) }
+    GIFTS.each { |name| @gifts.push(ZOfficial.constant(PBItems, name)) }
     install_hooks
-    ZPackage.log("placed stones ready: #{@placed.size} placed, #{pool.size} stones in the pool")
+    ZPackage.log("placed stones ready: #{@placed.size} placed, #{@gifts.size} story stones, #{pool.size} stones in the pool")
   end
 
   def self.on?
@@ -69,9 +76,35 @@ module ZStones
     item.is_a?(String) || item.is_a?(Symbol) ? getID(PBItems, item) : item
   end
 
+  def self.gift_on?
+    ZPackage.applied? && ZDraw.seeded?
+  end
+
+  def self.lacking
+    held = {}
+    ($PokemonGlobal.z_stones_obtained || []).each { |stone| held[stone] = true }
+    ZRewards.each_own { |pokemon| held[pokemon.item] = true if pokemon.item.is_a?(Integer) && pokemon.item > 0 }
+    pool.reject { |stone| held[stone] || $PokemonBag.pbQuantity(stone) > 0 }
+  end
+
+  def self.gift_stone(original, with_seed = ZDraw.seed)
+    index = @gifts.index(original)
+    return nil unless index
+    left = lacking
+    return nil if left.empty?
+    left[ZDraw.number([ZDraw::GIFT_STONE, index], left.size, with_seed)]
+  end
+
+  def self.gift_item(original)
+    given = gift_stone(original) || RandomizedChallenge.random_item(false, true)
+    ZPackage.log("story stone #{getConstantName(PBItems, original)} swapped for #{getConstantName(PBItems, given)}")
+    given
+  end
+
   def self.placed_item(item)
-    return item unless on?
     original = item_id(item)
+    return gift_item(original) if @gifts.include?(original) && gift_on?
+    return item unless on?
     table = $PokemonGlobal.z_placed_stones
     return item unless table.key?(original)
     rolled = table[original] || RandomizedChallenge.random_item(false, true)

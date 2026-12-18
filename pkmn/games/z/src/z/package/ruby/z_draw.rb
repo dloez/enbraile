@@ -16,6 +16,7 @@ module ZDraw
   PRISON = 13
   TRADE = 14
   FOSSIL = 15
+  GIFT_STONE = 16
   STARTERS = 3
   FIGHT_HANDLERS = 482
 

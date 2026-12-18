@@ -26,20 +26,6 @@ Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (ma
 
 ## Tasks
 
-### pkmn/games/z: swap the story's three Z Mega Stones for random official ones
-
-The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): Delphoxita Z (map 356 event 30), Chesnaughtita Z (431/2) and Greninjita Z (444/7) each become a random official Mega Stone the player lacks, drawn as the placed stones are, fixed per save.
-
-**Do:**
-- [ ] Swap each gift at the event, drawn from the save's seed, never one the player holds or a Pokémon Z own stone.
-- [ ] Write it into series 2's rules (Mega Evolution) and Mega Evolution's reference.
-
-**Acceptance:**
-- Claude-run: each of the three events played gives an official stone, the same after a reload; `hasMegaForm?` is false for every Z Mega; a `z check` covers the three.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/series/2/reference/rules.md`, `docs/pkmn/games/z/reference/mega-evolution.md`
-
 ### pkmn/games/z: count the Shedinja as an extra capture, its shiny and its Wonder Guard
 
 The owner's decision of 2026-12-18 ([Competition Format → Decisions](../pkmn/series/2/explanation/competition-format.md#decisions)): the Shedinja a Nincada's evolution adds stays, shows in the feed as an extra capture (no map used), a shiny one counts like any shiny got (cap and odds; plain at the cap), and it always has Wonder Guard.
