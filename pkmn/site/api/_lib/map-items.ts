@@ -242,17 +242,21 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     .innerJoin(playerState, and(eq(playerState.seriesId, seriesPlayer.seriesId), eq(playerState.userId, seriesPlayer.userId)))
     .where(eq(seriesPlayer.seriesId, row.id))
     .orderBy(asc(folded(user.name)));
-  const fought = tracked ? await foughtBy(row.id) : new Map<string, Fought>();
   const parse = (text: string | null): unknown => (text === null ? undefined : JSON.parse(text));
-  return players.flatMap((player) => {
-    const used = usedMaps.safeParse(parse(player.used) ?? null);
+  const read = players.map((player) => ({
+    player,
+    used: usedMaps.safeParse(parse(player.used) ?? null),
+    state: tracked ? progressState.safeParse({ selfSwitches: parse(player.selfSwitches), switches: parse(player.switches), variables: parse(player.variables) }) : null,
+  }));
+  const switchless = read.some(({ state }) => state?.success && !state.data.selfSwitches.length && !state.data.switches.length);
+  const fought = switchless ? await foughtBy(row.id) : new Map<string, Fought>();
+  return read.flatMap(({ player, used, state }) => {
     if (!used.success) return [];
     const out: MapTrainer = { id: player.id, name: player.name, you: player.id === reader.id, used: used.data };
-    if (!tracked) return [out];
-    const state = progressState.safeParse({ selfSwitches: parse(player.selfSwitches), switches: parse(player.switches), variables: parse(player.variables) });
-    if (!state.success) return [out];
+    if (!state?.success) return [out];
     const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables };
-    return [{ ...out, done: doneKeys(maps, held, fought.get(player.id)) }];
+    const byFeed = !held.selfSwitches.size && !held.switches.size ? fought.get(player.id) : undefined;
+    return [{ ...out, done: doneKeys(maps, held, byFeed) }];
   });
 }
 
