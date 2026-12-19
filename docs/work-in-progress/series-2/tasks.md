@@ -19,21 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Bring How to Run and Deploy the Site in line with the feed as the home page
-
-Found while bringing How to Verify the Site in line, 2026-12-19. Since "Make the feed the home page, with every series for every player" (27499b14), `/` is always the feed (`pkmn/site/src/pages/home.tsx`), and every allowed player reads a hidden series' posts (`seriesInFeed` in `pkmn/site/api/_lib/series-data.ts`). [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md) still says otherwise in three places. Step 4 says "A signed-in player lands on the running series at `/series/<n>`". Verification's draft line says "its players then land on it". Step 3's seed paragraph says series 4's capture is there "so Red sees it and Blue does not", but Blue now sees it in the feed, though not on its pages. Rewrite each to what the site does: the player lands on the feed; the hidden series' pages are Red's alone while its posts reach everyone.
-
-**Do:**
-- [ ] Rewrite step 4's landing sentence, Verification's "its players then land on it", and the seed paragraph's "so Red sees it and Blue does not".
-
-**Acceptance:**
-- Claude-run: on a reset, seeded stack, signed in as `blue`, `GET /api/feed` holds series 4's capture and `GET /api/series/4` answers 404; signed in as `red`, `/` is the feed.
-- Human-run: none.
-- Neighbors: [The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series"; [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md), already rewritten.
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/site/how-to/run-and-deploy-the-site.md`
-
 ## Guard a game zip's release further on upload
 
 Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
