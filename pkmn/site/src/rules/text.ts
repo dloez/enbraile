@@ -259,7 +259,7 @@ export const t = messages({
       own: "Your download is yours alone: it is how the site knows the game is yours.",
       fresh: "Start a new game with the copy you download here. If you go on with a save you already had of Pokémon Z, the series' rules don't apply in it and it doesn't count for the series.",
       sent: "The game sends the site what happens in your run, and the most important things are posted in the Feed, on the home page, where everyone sees them and can react.",
-      closed: "In the feed: captures, deaths, shinies, badges, new Mega Stones, defeats, finishing El Arma Definitiva, submitting your PC for the tournament and resetting your progress. Also closing the game in the middle of a battle or before it saves the result, and whatever an admin changes in your run.",
+      closed: "In the feed: captures, deaths, shinies, badges, new Mega Stones, defeats, finishing El Arma Definitiva, submitting your PC for the tournament and resetting your progress. Also closing the game in the middle of a battle or before it saves the result, and whatever an admin changes in your run. Closing it in a battle where nothing counts, before the challenge starts, in the prison, against Alca, in Saco's nightmare or in the wild battle with Aure after El Arma Definitiva's last fight, isn't in the feed.",
       notPosted: "Not in the feed: gifts and hatched eggs, unless they are shiny, the trainers you beat, or the results of the league and the tournament.",
     },
     rounds: {
@@ -635,7 +635,7 @@ export const t = messages({
       own: "Tu descarga es solo tuya: así sabe la web que la partida es tuya.",
       fresh: "Empieza una partida nueva con el juego que te descargas aquí. Si continúas una partida que ya tenías de Pokémon Z, las reglas de la serie no se aplican en ella y no vale para la serie.",
       sent: "El juego envía a la web lo que pasa en tu partida, y lo más importante se publica en Novedades, el feed de la portada, donde todos lo ven y pueden reaccionar.",
-      closed: "Sale en el feed: capturas, muertes, shinies, medallas, megapiedras nuevas, derrotas, terminar El Arma Definitiva, enviar tu PC para el torneo y reiniciar tu progreso. También cerrar el juego en pleno combate o antes de que guarde el resultado, y lo que cambie un admin en tu partida.",
+      closed: "Sale en el feed: capturas, muertes, shinies, medallas, megapiedras nuevas, derrotas, terminar El Arma Definitiva, enviar tu PC para el torneo y reiniciar tu progreso. También cerrar el juego en pleno combate o antes de que guarde el resultado, y lo que cambie un admin en tu partida. Cerrarlo en un combate en el que nada cuenta, antes de que empiece el desafío, en la prisión, contra Alca, en la pesadilla de Saco o en el combate salvaje con Aure tras el último combate de El Arma Definitiva, no sale en el feed.",
       notPosted: "No sale en el feed: los regalos y los huevos abiertos, salvo si son shiny, los entrenadores que ganas ni los resultados de la liga y el torneo.",
     },
     rounds: {

@@ -18,21 +18,6 @@ The owner partly reversed the feed decision on 2026-12-19 ([The pkmn Site → De
 
 **Touches:** `pkmn/site/api/_lib/series-data.ts`, `pkmn/site/api/_lib/feed.ts`, `docs/pkmn/site/explanation/site.md`, `docs/pkmn/site/how-to/verify-the-site.md`, `docs/pkmn/site/how-to/run-and-deploy-the-site.md`
 
-## Say on the rule card that a battle that counts nothing is not in the feed
-
-The owner settled on 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions)) that a battle that counts nothing (before the challenge starts, in the prison, Alca's fight, Saco's nightmare fight, the wild Auretosk after fight 8) is not recorded at all, as 5db0b6ef built it: no feed post and no admin flag. The rule card still tells players "Also closing the game in the middle of a battle or before it saves the result" shows in the feed, with no exception (`pkmn/site/src/rules/text.ts:262`, Spanish `:638`).
-
-**Do:**
-- [ ] Make the rule card's `closed` line in both languages name that exception, and drive the rules page through `verify-site`.
-
-**Acceptance:**
-- Claude-run: `npm run gate` in `pkmn/site/`; the rules page shows the new line in both languages.
-- Human-run: none.
-- Neighbors: the players' rule "Closing the game in the middle of a battle is cheating" (`docs/pkmn/series/2/reference/rules.md:15`, `rules.es.md:5`), which stays as written.
-- Forbidden: weakening the players' rule; a package change.
-
-**Touches:** `pkmn/site/src/rules/text.ts`
-
 ## Set the package version back to 1 before the real series 2 starts
 
 The owner's reminder of 2026-12-16: the version counts up while the package is built and tested, and the real series 2 starts at v1. A game updates only to a package newer than its own, and the site refuses uploads below the minimum an admin sets, so a test game left on a higher version would not take v1 by itself.
