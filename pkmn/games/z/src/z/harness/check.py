@@ -1755,9 +1755,9 @@ POSTGAME_PORTAL_SWITCH = 799
 POSTGAME_ORAN = (504, 14)
 POSTGAME_ORAN_GIVEN = (3, 14)
 POSTGAME_FLY = {
-    "Ciudad Yantra": (381, [461, 45, 30]),
-    "Pueblo Cromlech": (480, None),
-    "Pueblo Lienzo": (3, None),
+    "Ciudad Yantra": (381, [461, 45, 30], [461, 45, 30], [381, 1, 1]),
+    "Pueblo Cromlech": (480, [480, 1, 1], [480, 1, 1], [422, 19, 67]),
+    "Pueblo Lienzo": (3, [3, 1, 1], [3, 1, 1], [504, 34, 14]),
 }
 SITE_CLOSED = Path(__file__).resolve().parents[5] / "site" / "shared" / "z-closed.ts"
 SITE_CLOSED_SOURCE = "[ZClosed::EVENTS.keys + ZClosed::STATUES, ZPackage::SHUT_EVENTS.to_a]"
@@ -22775,12 +22775,20 @@ begin
     stand.refresh
     held[{oran_map}][{oran_id}].pages.index(stand.instance_variable_get(:@page))
   end
-  flown = {fly}.map do |target|
-    data[{switch}] = true
-    after = ZPackage.fly_target([target, 1, 1])
-    data[{switch}] = false
-    [after, ZPackage.fly_target([target, 1, 1])]
+  scene = Object.new
+  def scene.pbStartScene(*args); end
+  def scene.pbMapScene(*args); [@target, 1, 1]; end
+  def scene.pbEndScene; end
+  fly = lambda do |target, version, past|
+    world.z_package_version = version
+    data[{switch}] = past
+    scene.instance_variable_set(:@target, target)
+    PokemonRegionMap.new(scene).pbStartFlyScreen
   end
+  flown = {fly}.map do |target|
+    [fly.call(target, mark, true), fly.call(target, mark, false), fly.call(target, nil, true)]
+  end
+  world.z_package_version = mark
   [ZPackage::SHUT_EVENTS[{switch}], found, emptied, used, common, pages, door, flown, berry, villager]
 ensure
   world.z_package_version = mark
@@ -22805,7 +22813,7 @@ def check_postgame(session: Session, result: CheckResult) -> None:
         .replace("{challenges}", str(CHALLENGES_SWITCH))
         .replace("{portal_map}", str(POSTGAME_PORTAL[0]))
         .replace("{portal_id}", str(POSTGAME_PORTAL[1]))
-        .replace("{fly}", json.dumps([target for target, _ in POSTGAME_FLY.values()]))
+        .replace("{fly}", json.dumps([row[0] for row in POSTGAME_FLY.values()]))
         .replace("{oran_map}", str(POSTGAME_ORAN[0]))
         .replace("{oran_id}", str(POSTGAME_ORAN[1]))
         .replace("{given_map}", str(POSTGAME_ORAN_GIVEN[0]))
@@ -22857,10 +22865,13 @@ def check_postgame(session: Session, result: CheckResult) -> None:
         f" {door[0]} past the credits without the package, with it page {door[1]} before them"
         f" and {'absent' if door[2] is None else f'page {door[2]}'} after",
     )
-    for (name, (target, taken)), (after, before) in zip(POSTGAME_FLY.items(), flown, strict=True):
+    for (name, (target, *wanted_fly)), got in zip(POSTGAME_FLY.items(), flown, strict=True):
+        past, before, unmarked = got
         result.expect(
-            after == (taken or [target, 1, 1]) and before == [target, 1, 1],
-            f"flying to {name} (map {target}) lands on {after} past the credits, {before} before",
+            got == wanted_fly,
+            f"through the fly screen (PokemonRegionMap#pbStartFlyScreen), flying to {name} (map"
+            f" {target}) lands on {past} past the credits, {before} before them, and {unmarked}"
+            f" past them on a save of no package",
         )
     result.expect(
         berry == [True, False, False] and villager == [0, 1, 0],
