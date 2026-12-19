@@ -27364,7 +27364,7 @@ step_path = ZCheckup.file(ZCheckup::STEP_FILE)
 ZCheckup.install
 pending = ZCheckup.notice
 idle = begin
-  ZPackage.applied? && ZNuzlocke.map_idle? && !$game_temp.in_battle
+  ZPackage.applied? && ZAutosave.due.empty? && ZNuzlocke.map_idle? && !$game_temp.in_battle
 rescue StandardError
   false
 end
@@ -27587,6 +27587,12 @@ def check_checkup(session: Session, result: CheckResult) -> None:
         check_checkup_breadcrumb(session, result)
     finally:
         eval_json(session, CHECKUP_BACK_SOURCE)
+    if eval_json(session, "ZPackage.applied? && $scene.is_a?(Scene_Map)"):
+        check_map_update_reached(session, result, "ZCheckup.update")
+    else:
+        result.see(
+            "at the title: no map update runs, so none is waited for to call ZCheckup.update"
+        )
 
 
 REVIVE_SETUP_SOURCE = """
@@ -27888,15 +27894,15 @@ def check_admin_revive(session: Session, result: CheckResult) -> None:
 
 GIFT_NAME = "Regalo"
 GIFT_HOLD_SECONDS = 2.0
+GIFT_NO_LISTEN = (
+    "ZSync.instance_variable_set(:@listened, [$PokemonGlobal, Graphics.frame_count])\ntrue"
+)
 GIFT_ITEMS = (("SHINYZADOR", "Poción Brillante", 2), ("REVIVE", "Revivir", 1))
 GIFT_STRONG = "METAGROSS"
 GIFT_PICKED = {
     "species": "RAICHU",
     "form": 1,
     "level": 33,
-GIFT_NO_LISTEN = (
-    "ZSync.instance_variable_set(:@listened, [$PokemonGlobal, Graphics.frame_count])\ntrue"
-)
     "nature": "TIMID",
     "ability": "WONDERGUARD",
     "moves": ["THUNDERBOLT", "SPLASH"],
@@ -28291,12 +28297,6 @@ def check_gift_prison(session: Session, result: CheckResult, actions: list[str])
         item["reported"] and held["pending"] == [waiting] and waiting not in held["done"],
         f"with the party lent the Pokémon waits ({held['pending']}) and an item goes through",
     )
-    eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
-    freed = wait_for_gift(
-        session,
-        lambda s: waiting in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
-        REVIVE_WAIT_SECONDS,
-    )
     taken_back = queue_gift(pokemon_gift("PICHU"), "prison-taken-back")
     actions.append(taken_back)
     eval_json(session, OLD_SETTINGS_UPLOAD)
@@ -28313,6 +28313,12 @@ def check_gift_prison(session: Session, result: CheckResult, actions: list[str])
         taken_back in caught["pending"] and dropped["pending"] == [waiting],
         f"a waiting Pokémon the site takes back is dropped after the next upload's answer"
         f" leaves it out: held {caught['pending']}, then {dropped['pending']}",
+    )
+    eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
+    freed = wait_for_gift(
+        session,
+        lambda s: waiting in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
+        REVIVE_WAIT_SECONDS,
     )
     result.expect(
         freed["applied"].count(waiting) == 1
@@ -28375,13 +28381,13 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
     finally:
         for action in actions:
             site_write("delete from game_action where id = ?", action)
+        party = eval_json(session, GIFT_CLEANUP_SOURCE)
         for event in site_event_ids() - events:
             site_write("delete from series_event where id = ?", event)
         sync_player_file(session, None)
         result.see(
             f"the gifts, the Bag, the party, the PC, the site's {len(actions)} actions and their"
             f" events and {PLAYER_FILE} put back and saved again (party {party})"
-        party = eval_json(session, GIFT_CLEANUP_SOURCE)
         )
 
 
