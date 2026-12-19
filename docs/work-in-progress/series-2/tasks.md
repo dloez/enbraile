@@ -8,20 +8,6 @@ Series 2's rulebook now puts Saco's nightmare fight in Hostal Batik outside the 
 
 **Touches:** `pkmn/site/src/rules/text.ts`
 
-## Say what Añil's challenge start really was where series 2's start is compared with it
-
-Found by the gardener, 2026-12-19. "Start the challenge at Olivier's Poké Balls, and let early balls be" (da3ec7d2) says series 2's start at Olivier's event is "as Añil's challenge started at its own story event whatever balls were bought before it" (`docs/pkmn/series/2/explanation/competition-format.md:136`) and "as Añil's challenge started at its own story event" (`docs/pkmn/games/z/explanation/package-design.md:583`). Añil's checked reference says the opposite: its challenge starts at the first Poké Ball added to the bag, "A Poké Ball bought at a mart starts it the same way, so the challenge starts at whichever comes first" (`docs/pkmn/games/anil/reference/nuzlocke.md:9`), as `competition-format.md:89` and `randomlocke-design.md:138` also say. Correct both sentences to the fact, or drop the comparison; the decision and its date stay as they are.
-
-**Do:**
-- [ ] Fix the comparison in both docs; `grep -rn "own story event" docs/` finds nothing else that says it.
-
-**Acceptance:**
-- Claude-run: the two sentences read against `docs/pkmn/games/anil/reference/nuzlocke.md:9`.
-- Human-run: none.
-- Forbidden: changing what the decision settled or its date.
-
-**Touches:** `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Keep a hidden series' feed post from linking to a page its reader cannot open
 
 Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a hidden test series' posts in the feed ([The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series"), but each post's player name links to `/players/<player>/series/<n>` (`pkmn/site/src/feed/post.tsx:802`), which for a reader who is neither an admin nor one of that series' players answers 404 and reads "No such series", since a hidden series' other pages stay hidden (`site.md:181`). The feed's reply no longer says which series is hidden (`hidden` dropped from `FeedSeries`, `pkmn/site/api/_lib/feed.ts:25`), so the page cannot tell.
