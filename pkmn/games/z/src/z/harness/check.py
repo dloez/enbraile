@@ -30692,6 +30692,43 @@ begin
   $PokemonGlobal.z_submitted = true
   r["submitted"] = fight.call("after the tournament's PC", false, 1)
   $PokemonGlobal.z_submitted = false
+  free = lambda do |foe, ending|
+    $z_check_ending = ending
+    $z_check_mark = nil
+    made = PokeBattle_Battle.new(scene, $Trainer.party, [make.call(:RATTATA, 5)], $Trainer, foe)
+    answered = made.pbStartBattle(false)
+    [answered, $z_check_mark && $z_check_mark[0] ? told.call($z_check_mark[0]) : nil, told.call(read.call)]
+  end
+  fight.call("a wild battle lost", false, 2)
+  outside = PokeBattle_Trainer.new("Alca", 1)
+  outside.z_sync_trainer = ["ALCA1", "Alca", 0]
+  r["uncounted"] = [["a trainer outside the locke", free.call(outside, 1)]]
+  prison = $PokemonGlobal.z_prison
+  $PokemonGlobal.z_prison = true
+  begin
+    r["uncounted"].push(["a battle in the prison", free.call(nil, 2)])
+  ensure
+    $PokemonGlobal.z_prison = prison
+  end
+  map = $game_map
+  draw = class << ZDraw; self; end
+  draw.send(:alias_method, :z_check_mark_event_id, :event_id)
+  draw.send(:define_method, :event_id) { 4 }
+  stand = Object.new
+  def stand.map_id
+    502
+  end
+  $game_map = stand
+  begin
+    wild = PokeBattle_Battle.new(scene, $Trainer.party, [make.call(:RATTATA, 5)], $Trainer, nil)
+    r["uncounted"].push(["the wild battle of map 502 event 4", [ZBattleMark.started(wild), told.call(read.call), told.call(read.call)]])
+  ensure
+    $game_map = map
+    draw.send(:alias_method, :event_id, :z_check_mark_event_id)
+    draw.send(:remove_method, :z_check_mark_event_id)
+  end
+  ZAutosave.due.replace([])
+  ZBattleMark.update
   r["closed"] = fight.call("the game closed", true, "closed")
   ZBattleMark.update
   r["carried_on"] = read.call
@@ -30839,6 +30876,12 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
             read["submitted"][2][0] is None and read["submitted"][3] is None,
             "nor does one after the tournament's PC submitted before the credits",
         )
+        for label, (answered, during, after) in read["uncounted"]:
+            result.expect(
+                answered is not True and during == ["lost"] and after == ["lost"],
+                f"{label}, which counts nothing: no event of its own in the mark during it or after,"
+                f" the wild battle lost before it kept as {after} ({answered})",
+            )
         _, answered, during, after, _ = read["closed"]
         result.expect(
             answered == "closed" and after is not None and after == during[0],

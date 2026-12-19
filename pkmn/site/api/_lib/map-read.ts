@@ -1,4 +1,4 @@
-import type { ItemMap, ItemSpot, MapItemKind } from "../../shared/map-items.js";
+import { type ItemMap, type ItemSpot, isItemKind, type MapItemKind } from "../../shared/map-items.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
 import { itemRuleOf, objectOfEvent, pagesOf, zShut } from "./map-objects.js";
@@ -99,7 +99,30 @@ function encounterMapsOf(bytes: Uint8Array | undefined): Set<number> {
   return out;
 }
 
-function spotsOf(map: RubyObject, id: number, objects: boolean): ItemSpot[] {
+function sceneOf(spot: ItemSpot): string | null {
+  if (isItemKind(spot.kind) || !spot.done || "self" in spot.done) return null;
+  return JSON.stringify([spot.kind, spot.label ?? "", spot.done]);
+}
+
+function onePerScene(spots: ItemSpot[]): ItemSpot[] {
+  const scenes = new Map<string, ItemSpot>();
+  return spots.flatMap((spot) => {
+    const scene = sceneOf(spot);
+    if (scene === null) return [spot];
+    const first = scenes.get(scene);
+    if (!first) {
+      scenes.set(scene, spot);
+      return [spot];
+    }
+    if (spot.battles) {
+      const battles = [...(first.battles ?? []), ...spot.battles];
+      first.battles = [...new Map(battles.map((battle) => [`${battle.type}|${battle.name}|${battle.party}`, battle])).values()];
+    }
+    return [];
+  });
+}
+
+function spotsOf(map: RubyObject, id: number, objects: boolean, shut: Set<number>): ItemSpot[] {
   const events = map.get("events");
   if (!isHash(events)) return [];
   const spots: ItemSpot[] = [];
@@ -113,7 +136,10 @@ function spotsOf(map: RubyObject, id: number, objects: boolean): ItemSpot[] {
     const own = isInt(held) ? held : isInt(key) ? key : null;
     const at = { x, y, ...(own === null ? {} : { event: own }) };
     const pages = objects && own !== null ? pagesOf(event, id, own) : null;
-    if (pages && own !== null && zShut(pages, id, own)) continue;
+    if (pages && own !== null && zShut(pages, id, own)) {
+      shut.add(own);
+      continue;
+    }
     if (kind) {
       if (!pages || own === null) spots.push({ kind, ...at });
       else {
@@ -128,7 +154,8 @@ function spotsOf(map: RubyObject, id: number, objects: boolean): ItemSpot[] {
       spots.push({ ...spot, ...at });
     }
   }
-  return spots.sort((a, b) => a.y - b.y || a.x - b.x);
+  const sorted = spots.sort((a, b) => a.y - b.y || a.x - b.x);
+  return objects ? onePerScene(sorted) : sorted;
 }
 
 type Info = { name: string; parent: number };
@@ -174,11 +201,12 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
     const width = map?.get("width");
     const height = map?.get("height");
     if (!map || !isInt(width) || !isInt(height) || width < 1 || height < 1) continue;
-    const spots = spotsOf(map, id, objects).filter((spot) => spot.x < width && spot.y < height);
+    const shut = new Set<number>();
+    const spots = spotsOf(map, id, objects, shut).filter((spot) => spot.x < width && spot.y < height);
     const wild = encounters.has(id) || wildBattleIn(map, id, objects);
     if (!spots.length && !wild) continue;
     maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
-    const source = artSourceOf(id, map);
+    const source = artSourceOf(id, map, shut);
     if (source) art.push(source);
   }
   return { maps: maps.sort((a, b) => a.id - b.id), art };

@@ -19,18 +19,18 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Tidy the series map and the feed for series 2's closed fights
+## Bring the battle-mark check in line with a drawn battle being a blackout
 
-Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison, and since 2026-12-18 the wild Auretosk after El Arma Definitiva's fight 8, map 502 event 4, `ZSync::OUTSIDE_LOCKE_WILD`).
+Found while working "Tidy the series map and the feed for series 2's closed fights" on 2026-12-19: `z rounds battle-mark --start snapshot:living-carriage` fails four lines on the build before that entry as on the build after it. They are "a trainer battle drawn with no save due: marked during it, no mark left", the second battle's ['drawn', 'lost', None], the load's outbox and "the site holds it". Since `e6fd7166` (a drawn battle counted as the blackout the game makes it), a drawn trainer battle makes a save due, so the check's `nothing_due` case keeps a mark, and the later lines read that leftover mark. Also, `--start new` fails at the check's last battle, fought with the save's own party, which a new game at the carriage does not have ("El equipo 1 no tiene Pokémon").
 
 **Do:**
-- [ ] Leave shut events out of the art, one pin per scene, no feed entry for uncounted fights.
+- [ ] Give `nothing_due` a battle that really leaves nothing due, or drop it if none is left, and update the check's description in Package Design → How the Checks Run. Make the last battle run with a party of the check's own, or say in the description that the check needs a save with a Pokémon.
 
 **Acceptance:**
-- Claude-run: seen on a local stack through `verify-site`.
+- Claude-run: `z rounds battle-mark --start snapshot:living-carriage` against a local site passes every line.
 - Human-run: none.
 
-**Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
+**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
 ## Hold a league round team's moves to its series' move rule on the server
 

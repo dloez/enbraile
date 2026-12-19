@@ -407,6 +407,10 @@ try {
     @battle
   end
 
+  def self.place(battle)
+    battle.z_sync_from = [map_id, ZDraw.event_id]
+  end
+
   def self.outside_locke?(battle)
     return false unless battle
     return OUTSIDE_LOCKE_WILD.include?(battle.z_sync_from) unless battle.opponent
@@ -1501,7 +1505,7 @@ try {
     PokeBattle_Battle.class_eval do
       alias_method :z_sync_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)
-        self.z_sync_from = [ZSync.map_id, ZDraw.event_id]
+        ZSync.place(self)
         decision = ZSync.battling(self) { z_sync_start_battle(canlose) }
         ZSync.battled(self, decision)
         decision

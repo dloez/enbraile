@@ -74,7 +74,7 @@ function spriteOf(event: RubyObject): Sprite | null {
   };
 }
 
-export function artSourceOf(id: number, map: RubyObject): ArtSource | null {
+export function artSourceOf(id: number, map: RubyObject, left: ReadonlySet<number> = new Set()): ArtSource | null {
   const width = map.get("width");
   const height = map.get("height");
   const table = tableOf(map.get("data"));
@@ -84,8 +84,10 @@ export function artSourceOf(id: number, map: RubyObject): ArtSource | null {
   const events = map.get("events");
   const sprites: Sprite[] = [];
   if (isHash(events)) {
-    for (const value of events.values()) {
+    for (const [key, value] of events) {
       const event = objectOf(value);
+      const held = event?.get("id");
+      if (left.has(isInt(held) ? held : Number(key))) continue;
       const sprite = event && spriteOf(event);
       if (sprite && sprite.x >= 0 && sprite.y >= 0 && sprite.x < width && sprite.y < height) sprites.push(sprite);
     }

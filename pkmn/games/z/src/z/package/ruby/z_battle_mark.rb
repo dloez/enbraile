@@ -63,15 +63,23 @@ module ZBattleMark
   end
 
   def self.started(battle)
-    return unless on? && !ZSync.run_over?
+    return false unless on? && !ZSync.run_over?
     settle
+    ZSync.place(battle)
+    free = ZNuzlocke.uncounted(battle)
+    if free
+      ZPackage.log("battle mark not written #{free}")
+      return false
+    end
     began = Time.now
     made = entry(battle)
     @events = ended.push(made)
     keep(file)
     ZPackage.log("battle mark #{made['id']} written in #{((Time.now - began) * 1000).round} ms: #{ZPackageJSON.encode(made['data'])}")
+    true
   rescue StandardError => error
     ZPackage.log_exception("battle mark start", error)
+    false
   end
 
   def self.returned(decision)
@@ -96,14 +104,14 @@ module ZBattleMark
 
   def self.fought(battle)
     return yield if @fighting
-    started(battle)
+    marked = started(battle)
     @fighting = true
     begin
       decision = yield
     ensure
       @fighting = false
     end
-    returned(decision)
+    returned(decision) if marked
     decision
   end
 
