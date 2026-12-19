@@ -5,7 +5,7 @@ import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { feedReaction, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
-import { seriesInFeed, type Viewer, viewer } from "./series-data.js";
+import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -29,7 +29,7 @@ async function reportingSeries(reader: Viewer): Promise<FeedSeries[]> {
     .selectDistinct({ id: series.id, number: series.number, name: series.name })
     .from(series)
     .leftJoin(seriesEvent, eq(seriesEvent.seriesId, series.id))
-    .where(and(seriesInFeed(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
+    .where(and(seriesShown(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
     .orderBy(desc(series.number));
   return rows;
 }
