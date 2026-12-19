@@ -64,7 +64,7 @@ const t = says({
     ownerChanges: "Only the team's owner changes it",
     needSource: "A team needs a source",
     ownerDeletes: "Only the team's owner deletes it",
-    uploadFirst: "Upload a snapshot to the running series first",
+    uploadFirst: "Upload a snapshot first",
     team: "Team",
     locked: "This team is locked",
     notLocked: "This team is not locked",
@@ -97,7 +97,7 @@ const t = says({
     ownerChanges: "Solo el dueño del equipo puede cambiarlo",
     needSource: "Un equipo necesita una fuente",
     ownerDeletes: "Solo el dueño del equipo puede borrarlo",
-    uploadFirst: "Sube antes una captura a la serie en curso",
+    uploadFirst: "Sube antes una captura",
     team: "Equipo",
     locked: "Este equipo está bloqueado",
     notLocked: "Este equipo no está bloqueado",
@@ -565,20 +565,20 @@ async function stored(id: string): Promise<{ slots: TeamSlots; anyPokemon: boole
   return row ?? { slots: [], anyPokemon: false };
 }
 
-async function latestSnapshot(userId: string): Promise<string | undefined> {
+async function latestSnapshot(userId: string, reader: Viewer): Promise<{ id: string; seriesId: string; number: number } | undefined> {
   const [row] = await db
-    .select({ id: snapshot.id })
+    .select({ id: snapshot.id, seriesId: series.id, number: series.number })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
-    .where(and(eq(save.userId, userId), mainRunning()))
-    .orderBy(desc(milestone.position))
+    .where(and(eq(save.userId, userId), seriesShown(reader)))
+    .orderBy(desc(snapshot.takenAt), desc(milestone.position))
     .limit(1);
-  return row?.id;
+  return row;
 }
 
-async function newTeamPool(sources: readonly string[]): Promise<TeamPool> {
+async function newTeamPool(sources: readonly string[], latest: string | undefined): Promise<TeamPool> {
   const [first] = sources;
   const [row] = first
     ? await db
@@ -587,8 +587,10 @@ async function newTeamPool(sources: readonly string[]): Promise<TeamPool> {
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .innerJoin(series, eq(series.id, save.seriesId))
         .where(eq(snapshot.id, first))
-    : await db.select({ id: series.id }).from(series).where(mainRunning());
-  return row ? seriesPool(db, row.id) : DEFAULT_POOL;
+    : [];
+  const [running] = row || latest ? [] : await db.select({ id: series.id }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
+  const seriesId = row?.id ?? latest ?? running?.id;
+  return seriesId ? seriesPool(db, seriesId) : DEFAULT_POOL;
 }
 
 async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<boolean> {
@@ -856,8 +858,9 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .leftJoin(game, eq(game.id, series.gameId))
     .where(eq(teamSource.teamId, row.id))
     .orderBy(asc(teamSource.position));
-  const [running] = sources.length ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
-  const homeSeries = sources[0]?.seriesNumber ?? running?.number ?? null;
+  const latest = sources.length ? undefined : await latestSnapshot(row.ownerId, reader);
+  const [running] = sources.length || latest ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
+  const homeSeries = sources[0]?.seriesNumber ?? latest?.number ?? running?.number ?? null;
   const members = new Map(sources.map(({ id: source }) => [source, new Set(row.slots.flatMap((member) => (member && !isFree(member) && member.source === source ? [member.index] : [])))]));
   const spent = await spentSnapshots(sources, row.lockedAt, row.id, { ownerId: row.ownerId, members }, reader);
   const rolled = await rolledAbilities(sources.map((s) => s.id));
@@ -929,15 +932,15 @@ teams.post("/", async (c) => {
   const input = await body(c.req.raw, newTeamInput);
   if (!input) return c.json({ error: t(c).notTeam }, 400);
   const anyPokemon = input.anyPokemon ?? false;
-  const latest = input.sources || anyPokemon ? undefined : await latestSnapshot(reader.id);
-  const sources = input.sources ?? (latest ? [latest] : []);
+  const latest = input.sources ? undefined : await latestSnapshot(reader.id, reader);
+  const sources = input.sources ?? (latest && !anyPokemon ? [latest.id] : []);
   if (sources.length === 0 && !anyPokemon) return c.json({ error: input.sources ? t(c).needSource : t(c).uploadFirst }, 400);
   if (!(await shownSnapshots(reader, sources))) return c.json({ error: t(c).noSnapshot }, 400);
   const slots = input.slots ?? emptySlots();
   if (!backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
   if (offPc(slots, await pcsOf(sources))) return c.json({ error: t(c).offPc }, 400);
   const names = await db.select({ name: team.name }).from(team).where(eq(team.ownerId, reader.id));
-  const pool = input.pool ?? (await newTeamPool(sources));
+  const pool = input.pool ?? (await newTeamPool(sources, latest?.seriesId));
   const id = crypto.randomUUID();
   write((tx) => insertTeam(tx, { id, ownerId: reader.id, name: input.name ?? nextTeamName(names.map((n) => n.name), t(c).team), anyPokemon, slots, pool, freePool: input.freePool, sources }));
   return c.json({ id });

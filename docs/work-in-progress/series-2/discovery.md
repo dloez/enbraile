@@ -355,7 +355,7 @@ Work series 2 calls for, and the pkmn/site ideas kept here unscoped:
 
 - [pkmn/site: read saves of games other than Añil](../backlog.md#pkmnsite-read-saves-of-games-other-than-añil): **needed**, since series 2 is played on Pokémon Z (Essentials v16 saves, [Save Format](../../pkmn/games/z/reference/saves.md), checked in game); snapshots, sheets and the team builder all read saves, while series 1 keeps reading Añil's.
 - **Idea, enforce a series' rules in team building** (moved from the backlog, 2026-12-19): A series' rules are Markdown the site only shows ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series)). Later, team building could hold teams to them (e.g. one legendary per team). For series 2: the limit of 2 strong Pokémon and the ban above 600, held by the team builder as the game holds them.
-- [pkmn/site: several series run at once](tasks.md#several-series-run-at-once): if series 2 starts before series 1 is finished on the site.
+- [pkmn/site: several series run at once](../../pkmn/site/explanation/site.md#decisions), built 2026-12-19: if series 2 starts before series 1 is finished on the site.
 - **Idea, show only what a series' rules allow of others' PCs** (moved from the backlog, 2026-12-19): A series' rules may limit what a player sees of others' boxes (the league's box sheet), and the site could show only that. Left out of site v2. _(owner, 2026-10-22)_ On 2026-12-16 the owner decided the opposite for now: every PC is visible at any time across the whole site ([The pkmn Site → Snapshots](../../pkmn/site/explanation/site.md#snapshots)), so this idea stands only if the owner reopens it. For series 2: **not needed** for series 2, whose PCs are wholly public.
 
 ## References

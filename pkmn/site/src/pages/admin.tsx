@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { gameList, type Game } from "../../shared/games";
 import { messages } from "../../shared/i18n";
 import { player, playerList, type Player } from "../../shared/players";
-import { type AdminSeries, adminSeriesList, mainRunning } from "../../shared/series";
+import { type AdminSeries, adminSeriesList } from "../../shared/series";
 import { type SweepResult, sweepResult } from "../../shared/sweep";
 
 const t = messages({
@@ -124,8 +124,9 @@ export function AdminPage() {
   if (!data) return <AdminHomeFrame />;
 
   const waiting = data.players.filter((p) => !p.allowed);
-  const running = mainRunning(data.series);
-  const hiddenRunning = data.series.filter((s) => s.state === "running" && s.hidden);
+  const newest = [...data.series].filter((s) => s.state === "running").sort((a, b) => b.number - a.number);
+  const running = newest.filter((s) => !s.hidden);
+  const hiddenRunning = newest.filter((s) => s.hidden);
   const gameName = (id: string | null) => data.games.find((g) => g.id === id)?.name ?? null;
 
   return (
@@ -133,7 +134,9 @@ export function AdminPage() {
       <h1 className="sr-only">{t.title}</h1>
       <AdminNav waiting={waiting.length} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
-        {running ? <RunningBanner series={running} game={gameName(running.gameId)} /> : <NoneRunning />}
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+          {running.length > 0 ? running.map((s) => <RunningBanner key={s.id} series={s} game={gameName(s.gameId)} />) : <NoneRunning />}
+        </div>
         <SeriesCard series={data.series} />
         {hiddenRunning.map((s) => (
           <RunningBanner key={s.id} series={s} game={gameName(s.gameId)} hidden />

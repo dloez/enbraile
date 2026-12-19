@@ -381,19 +381,10 @@ export async function gameOf(row: SeriesRow) {
   return found;
 }
 
-async function otherRunning(row: SeriesRow): Promise<string | null> {
-  const [running] = await db
-    .select({ name: series.name })
-    .from(series)
-    .where(and(mainRunning(), ne(series.id, row.id)));
-  return running?.name ?? null;
-}
-
 export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT)["en"] = CHECKLIST_TEXT.en): Promise<AdminSeries> {
   const players = await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, row.id));
   const milestones = listedMilestones(db, row.id);
   const chosen = await gameOf(row);
-  const running = await otherRunning(row);
   const [exam] = await db.select({ questions: count() }).from(examQuestion).where(eq(examQuestion.seriesId, row.id));
   const examQuestions = exam?.questions ?? 0;
   const [taken] = await db.select({ snapshots: count() }).from(snapshot).innerJoin(save, eq(save.id, snapshot.saveId)).where(eq(save.seriesId, row.id));
@@ -419,9 +410,8 @@ export async function adminView(row: FullSeriesRow, text: (typeof CHECKLIST_TEXT
     snapshots: taken?.snapshots ?? 0,
     checklist:
       row.state === "draft"
-        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, hidden: row.hidden, examGate: row.examGate, examQuestions, otherRunning: running }, text)
+        ? startChecklist({ rules: row.rules, rulesEs: row.rulesEs, gameHasFile: chosen?.fileKey != null, milestones: milestones.length, examGate: row.examGate, examQuestions }, text)
         : [],
-    otherRunning: running,
     startedAt: row.startedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
   };

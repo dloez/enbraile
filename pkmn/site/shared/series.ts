@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { messages, type Messages } from "./i18n.js";
 
-type ChecklistText = { exam: string; rules: string; game: string; milestone: string; finished: (series: string) => string };
+type ChecklistText = { exam: string; rules: string; game: string; milestone: string };
 import { exportReport } from "./snapshot.js";
 import { heldSettings } from "./series-settings.js";
 import { gameItem } from "./items.js";
@@ -25,8 +25,8 @@ export const MID_SERIES_ENTRIES = ["save", "fresh"] as const;
 export type MidSeriesEntry = (typeof MID_SERIES_ENTRIES)[number];
 
 export const CHECKLIST_TEXT: Messages<ChecklistText> = {
-  en: { exam: "At least one exam question", rules: "Rules written", game: "A game with its file", milestone: "At least one milestone", finished: (series: string) => `${series} finished` },
-  es: { exam: "Al menos una pregunta del examen", rules: "Reglas escritas", game: "Un juego con su archivo", milestone: "Al menos un hito", finished: (series: string) => `${series} terminada` },
+  en: { exam: "At least one exam question", rules: "Rules written", game: "A game with its file", milestone: "At least one milestone" },
+  es: { exam: "Al menos una pregunta del examen", rules: "Reglas escritas", game: "Un juego con su archivo", milestone: "Al menos un hito" },
 };
 
 const checklistText = messages(CHECKLIST_TEXT);
@@ -119,7 +119,6 @@ export const adminSeries = z.object({
   milestones: z.array(milestone),
   snapshots: z.number().int(),
   checklist: z.array(checklistItem),
-  otherRunning: z.string().nullable(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
 });
@@ -139,7 +138,9 @@ export function mainRunning<S extends { state: SeriesState; hidden: boolean }>(l
   return list.find((s) => s.state === "running" && !s.hidden);
 }
 
-export const seriesBannerList = z.array(seriesBanner);
+export const seriesListItem = seriesBanner.extend({ plays: z.boolean() });
+
+export const seriesBannerList = z.array(seriesListItem);
 
 export const setByHand = z.object({ by: z.string(), at: z.string() });
 
@@ -204,10 +205,8 @@ export function startChecklist(
     rulesEs: string;
     gameHasFile: boolean;
     milestones: number;
-    hidden: boolean;
     examGate: boolean;
     examQuestions: number;
-    otherRunning: string | null;
   },
   text: ChecklistText = checklistText,
 ): z.infer<typeof checklistItem>[] {
@@ -217,7 +216,6 @@ export function startChecklist(
     { label: text.milestone, done: draft.milestones >= 1 },
   ];
   if (draft.examGate) items.push({ label: text.exam, done: draft.examQuestions >= 1 });
-  if (draft.otherRunning && !draft.hidden) items.push({ label: text.finished(draft.otherRunning), done: false });
   return items;
 }
 
@@ -232,6 +230,8 @@ export type SeriesInput = z.infer<typeof seriesInput>;
 export type AdminSeries = z.infer<typeof adminSeries>;
 
 export type SeriesBanner = z.infer<typeof seriesBanner>;
+
+export type SeriesListItem = z.infer<typeof seriesListItem>;
 
 export type SeriesPage = z.infer<typeof seriesPage>;
 

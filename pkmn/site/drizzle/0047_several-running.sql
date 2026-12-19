@@ -1,0 +1,1 @@
+DROP INDEX `series_one_running_idx`;

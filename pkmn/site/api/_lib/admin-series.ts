@@ -40,7 +40,6 @@ const t = says({
     oneMilestone: "A series keeps at least one named milestone",
     milestoneNotSeries: "A milestone is not this series'",
     draftStarts: "Only a draft starts",
-    anotherRunning: "Another series is running",
     runningFinishes: "Only a running series finishes",
     draftDeleted: "Only a draft or a hidden test series is deleted",
   },
@@ -65,7 +64,6 @@ const t = says({
     oneMilestone: "Una serie conserva al menos un hito con nombre",
     milestoneNotSeries: "Un hito no es de esta serie",
     draftStarts: "Solo un borrador puede empezar",
-    anotherRunning: "Ya hay otra serie en curso",
     runningFinishes: "Solo una serie en curso puede terminar",
     draftDeleted: "Solo se borra un borrador o una serie de prueba oculta",
   },
@@ -259,23 +257,18 @@ adminSeries.post("/:id/start", async (c) => {
   const view = await adminView(row, says(CHECKLIST_TEXT)(c));
   const missing = view.checklist.filter((item) => !item.done);
   if (missing.length > 0) return c.json({ error: t(c).missing(missing.map((item) => item.label.toLowerCase())) }, 409);
-  try {
-    const started = write((tx) => {
-      const done = tx
-        .update(series)
-        .set({ state: "running", startedAt: new Date() })
-        .where(and(eq(series.id, row.id), eq(series.state, "draft")))
-        .returning()
-        .get();
-      if (done) drawRounds(tx, done.id);
-      return done;
-    });
-    if (!started) return c.json({ error: t(c).draftStarts }, 409);
-    return c.json(await adminView(started));
-  } catch (error) {
-    if (violates(error, "unique", "series.state")) return c.json({ error: t(c).anotherRunning }, 409);
-    throw error;
-  }
+  const started = write((tx) => {
+    const done = tx
+      .update(series)
+      .set({ state: "running", startedAt: new Date() })
+      .where(and(eq(series.id, row.id), eq(series.state, "draft")))
+      .returning()
+      .get();
+    if (done) drawRounds(tx, done.id);
+    return done;
+  });
+  if (!started) return c.json({ error: t(c).draftStarts }, 409);
+  return c.json(await adminView(started));
 });
 
 adminSeries.post("/:id/finish", async (c) => {

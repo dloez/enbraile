@@ -122,7 +122,6 @@ export const series = sqliteTable(
     createdAt: stamp("created_at").notNull().default(now),
   },
   (table) => [
-    uniqueIndex("series_one_running_idx").on(table.state).where(sql`${table.state} = 'running' and ${table.hidden} = 0`),
     oneOf("series_scene", table.scene, SCENES),
     oneOf("series_ingestion", table.ingestion, INGESTION_MODES),
     oneOf("series_state", table.state, SERIES_STATES),

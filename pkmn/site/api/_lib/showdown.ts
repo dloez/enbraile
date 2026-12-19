@@ -1,6 +1,6 @@
 import { createPrivateKey, type KeyObject, sign, timingSafeEqual } from "node:crypto";
 import { Team } from "@pkmn/sets";
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import * as z from "zod";
 import { FAINTED_PER_GAME } from "../../shared/league.js";
@@ -154,7 +154,7 @@ const ownedTeams = (who: Reader) => db.select({ id: team.id, name: team.name, pr
 const closedFormatId = (row: { number: number; showdown: SeriesRow["showdown"] }) => toID(showdownFormatName(row.number, row.showdown, "closed"));
 
 async function freeTeamFormat(): Promise<string> {
-  const [running] = await db.select({ number: series.number, showdown: series.showdown }).from(series).where(mainRunning());
+  const [running] = await db.select({ number: series.number, showdown: series.showdown }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   return running ? closedFormatId(running) : FREE_TEAM_FORMAT;
 }
 

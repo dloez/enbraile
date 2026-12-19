@@ -12,7 +12,7 @@ import { authClient } from "@/lib/auth-client";
 import { useTeamsToBuild } from "@/lib/teams-to-build";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
-import { mainRunning, seriesBannerList } from "../../shared/series";
+import { seriesBannerList } from "../../shared/series";
 
 const t = messages({
   en: { home: "Home", series: "Series", teams: "Teams", admin: "Admin", pc: "PC", sections: "Sections", signOut: "Sign out", profile: "Your profile", account: "Account", loading: "Loading the page", toBuild: (n: number) => (n === 1 ? "1 team to build" : `${n} teams to build`) },
@@ -21,7 +21,9 @@ const t = messages({
 
 type Target = { to: "/series" | "/teams" | "/admin" } | { to: "/players/$player/series/$number/pc"; player: string; number: string };
 
-type Section = { label: string; target: Target; open: (pathname: string) => boolean };
+type Section = { label: string; target: Target; open: (pathname: string) => boolean; menu?: readonly Played[] };
+
+type Played = { number: number; name: string };
 
 const under = (path: string) => (pathname: string) => pathname === path || pathname.startsWith(`${path}/`);
 
@@ -33,22 +35,24 @@ const TEAMS: Section = { label: t.teams, target: { to: "/teams" }, open: under("
 
 const ADMIN: Section = { label: t.admin, target: { to: "/admin" }, open: under("/admin") };
 
-function pcSection(user: User, running: number | null): Section {
-  const target: Target =
-    running === null ? { to: "/series" } : { to: "/players/$player/series/$number/pc", player: user.id, number: String(running) };
-  return { label: t.pc, target, open: onPc };
+const pcOf = (user: User, number: number): Target => ({ to: "/players/$player/series/$number/pc", player: user.id, number: String(number) });
+
+function pcSection(user: User, running: readonly Played[]): Section {
+  const [only] = running;
+  if (running.length > 1) return { label: t.pc, target: pcOf(user, only.number), open: onPc, menu: running };
+  return { label: t.pc, target: only ? pcOf(user, only.number) : { to: "/series" }, open: onPc };
 }
 
 type User = { id: string; name: string; admin?: boolean | null };
 
-function useRunningSeries(player: User | undefined): number | null {
-  const [running, setRunning] = useState<number | null>(null);
+function useRunningSeries(player: User | undefined): readonly Played[] {
+  const [running, setRunning] = useState<readonly Played[]>([]);
   const id = player && !player.admin ? player.id : null;
   useEffect(() => {
     if (id === null) return;
     let live = true;
     api("/series", seriesBannerList).then(
-      (list) => live && setRunning(mainRunning(list)?.number ?? null),
+      (list) => live && setRunning(list.filter((s) => s.state === "running" && s.plays).map(({ number, name }) => ({ number, name }))),
       () => undefined,
     );
     return () => {
@@ -59,6 +63,31 @@ function useRunningSeries(player: User | undefined): number | null {
 }
 
 const focus = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function PcMenu({ section, user, className, children }: { section: Section; user: User; className: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => setOpen(false), [pathname]);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={cn(className, "cursor-pointer")}>{children}</PopoverTrigger>
+      <PopoverContent side="bottom" align="start" sideOffset={8} className="w-64 gap-1">
+        {section.menu?.map((played) => (
+          <Link
+            key={played.number}
+            to="/players/$player/series/$number/pc"
+            params={{ player: user.id, number: String(played.number) }}
+            search={{}}
+            activeOptions={{ includeSearch: false }}
+            className={`flex min-h-12 items-center rounded-lg px-2.5 font-heading text-2xl text-white hover:bg-cell aria-[current=page]:bg-cell ${focus}`}
+          >
+            <span className="truncate">{played.name}</span>
+          </Link>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function SectionLink({ section, className, children }: { section: Section; className: string; children: ReactNode }) {
   const target = section.target;
@@ -92,23 +121,29 @@ export function SiteNav() {
             <PixelIcon name="ball" className="size-8" />
           </Link>
           <nav aria-label={t.sections} className="flex min-w-0 items-center gap-0.5 sm:gap-1">
-            {sections.map((section) => (
-              <SectionLink
-                key={section.label}
-                section={section}
-                className={cn(
-                  `flex h-11 items-center gap-2 rounded-full px-3 pb-0.5 font-heading text-[1.375rem] whitespace-nowrap sm:px-4 sm:text-2xl ${focus}`,
-                  section === current ? "bg-cell text-white" : "text-muted-foreground hover:bg-card hover:text-white",
-                )}
-              >
-                {section.label}
-                {section === TEAMS && toBuild > 0 && (
-                  <span title={t.toBuild(toBuild)} className="h-5.5 min-w-5.5 rounded-full bg-yellow px-1.5 text-center text-lg/5.5 text-ink">
-                    {toBuild}
-                  </span>
-                )}
-              </SectionLink>
-            ))}
+            {sections.map((section) => {
+              const className = cn(
+                `flex h-11 items-center gap-2 rounded-full px-3 pb-0.5 font-heading text-[1.375rem] whitespace-nowrap sm:px-4 sm:text-2xl ${focus}`,
+                section === current ? "bg-cell text-white" : "text-muted-foreground hover:bg-card hover:text-white",
+              );
+              if (section.menu && user) {
+                return (
+                  <PcMenu key={section.label} section={section} user={user} className={className}>
+                    {section.label}
+                  </PcMenu>
+                );
+              }
+              return (
+                <SectionLink key={section.label} section={section} className={className}>
+                  {section.label}
+                  {section === TEAMS && toBuild > 0 && (
+                    <span title={t.toBuild(toBuild)} className="h-5.5 min-w-5.5 rounded-full bg-yellow px-1.5 text-center text-lg/5.5 text-ink">
+                      {toBuild}
+                    </span>
+                  )}
+                </SectionLink>
+              );
+            })}
           </nav>
         </div>
         <SiteSearch className="row-start-2 lg:col-start-2 lg:row-start-1" />

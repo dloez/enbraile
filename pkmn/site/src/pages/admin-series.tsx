@@ -66,7 +66,7 @@ const t = messages({
     seenByOptions: { everyone: "Everyone", hidden: "Hidden test series" },
     seenByNotes: {
       everyone: "Every player sees it once it starts.",
-      hidden: "Only admins and its players see it, beside the running series; fixed once started, deletable in any state.",
+      hidden: "Only admins and its players see it; fixed once started, deletable in any state.",
     },
     exam: "Rules exam",
     examOptions: { off: "Off", on: "On" },
@@ -100,8 +100,8 @@ const t = messages({
     finishedNote: "Only the rules and the settings can still change.",
     finishForGood: (name: string) => `Finish ${name} for good`,
     finishSeries: "Finish series",
-    startNote: "Starting saves first, then opens the series to its players. Only one series runs at a time.",
-    startHiddenNote: "Starting saves first, then opens the series to its players alone. It runs beside the running series.",
+    startNote: "Starting saves first, then opens the series to its players.",
+    startHiddenNote: "Starting saves first, then opens the series to its players alone.",
     save: "Save",
     saved: "Saved",
     start: "Start",
@@ -166,7 +166,7 @@ const t = messages({
     seenByOptions: { everyone: "Todos", hidden: "Serie de prueba oculta" },
     seenByNotes: {
       everyone: "Todos los jugadores la ven en cuanto empieza.",
-      hidden: "Solo la ven los admins y sus jugadores, junto a la serie en curso; fija una vez empezada, se borra en cualquier estado.",
+      hidden: "Solo la ven los admins y sus jugadores; fija una vez empezada, se borra en cualquier estado.",
     },
     exam: "Examen de reglas",
     examOptions: { off: "No", on: "Sí" },
@@ -200,8 +200,8 @@ const t = messages({
     finishedNote: "Solo las reglas y los ajustes pueden cambiar aún.",
     finishForGood: (name: string) => `Terminar ${name} para siempre`,
     finishSeries: "Terminar serie",
-    startNote: "Empezar primero guarda y luego abre la serie a sus jugadores. Solo puede haber una serie en curso a la vez.",
-    startHiddenNote: "Empezar primero guarda y luego abre la serie solo a sus jugadores. Corre junto a la serie en curso.",
+    startNote: "Empezar primero guarda y luego abre la serie a sus jugadores.",
+    startHiddenNote: "Empezar primero guarda y luego abre la serie solo a sus jugadores.",
     save: "Guardar",
     saved: "Guardado",
     start: "Empezar",
@@ -383,7 +383,7 @@ function SeriesForm({ series: first, games, players, others, settings }: Loaded)
     setSettingsDraftState(action);
   };
   const chosen = games.find((g) => g.id === draft.gameId);
-  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, hidden: draft.hidden, examGate: draft.examGate, examQuestions: series.examQuestions, otherRunning: series.otherRunning });
+  const checklist = startChecklist({ rules: draft.rules, rulesEs: draft.rulesEs, gameHasFile: !!chosen?.fileName, milestones: draft.milestones.length, examGate: draft.examGate, examQuestions: series.examQuestions });
   const packaged = chosen !== undefined && zBuild(chosen.baseBuild);
   const synced = series.ingestion === "automatic";
   const liveGames = running && synced;

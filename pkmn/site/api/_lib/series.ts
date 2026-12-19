@@ -5,13 +5,13 @@ import { fallenAcross, type JourneyPage } from "../../shared/journey.js";
 import type { PcPage } from "../../shared/pc.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { POINTS_PER_COMBAT, POINTS_PER_WIN } from "../../shared/league.js";
-import type { SeriesBanner, SeriesPage } from "../../shared/series.js";
+import type { SeriesListItem, SeriesPage } from "../../shared/series.js";
 import type { SeriesRulesPage } from "../../shared/series-rules.js";
 import { buildGen } from "../../shared/games.js";
 import { db, folded } from "./db.js";
 import { downloadUrl } from "./files.js";
 import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
-import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, plays, teamsSeenBy, trainersOf, viewer } from "./series-data.js";
+import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, plays, teamsSeenBy, trainersOf, type Viewer, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
@@ -46,16 +46,21 @@ const t = says({
 
 export const seriesRoutes = new Hono();
 
+const playsIn = (reader: Viewer | undefined) =>
+  reader && !reader.admin
+    ? sql<boolean>`exists (select 1 from ${seriesPlayer} where ${seriesPlayer.seriesId} = ${series.id} and ${seriesPlayer.userId} = ${reader.id})`.mapWith(Boolean)
+    : sql<boolean>`0`.mapWith(Boolean);
+
 seriesRoutes.get("/", async (c) => {
   c.header("cache-control", "private, no-store");
   const reader = await viewer(c.req.raw);
   const rows = await db
-    .select({ number: series.number, name: series.name, scene: series.scene, state: series.state, hidden: series.hidden, game: game.name })
+    .select({ number: series.number, name: series.name, scene: series.scene, state: series.state, hidden: series.hidden, game: game.name, plays: playsIn(reader) })
     .from(series)
     .leftJoin(game, eq(game.id, series.gameId))
     .where(seriesListed(reader))
     .orderBy(desc(series.number));
-  return c.json(rows satisfies SeriesBanner[]);
+  return c.json(rows satisfies SeriesListItem[]);
 });
 
 seriesRoutes.get("/:number", async (c) => {
