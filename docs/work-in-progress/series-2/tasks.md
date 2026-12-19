@@ -26,6 +26,68 @@ Series 2's rulebook now starts the challenge, deaths and captures alike, when Ol
 
 **Touches:** `pkmn/site/src/rules/text.ts`
 
+## Start the base exam's first-encounter question from the challenge, not from having Poké Balls
+
+Found by the gardener, 2026-12-19. The base exam's `first-encounter` question opens "You already have Poké Balls." / "Ya tienes Poké Balls." (`pkmn/site/api/_lib/base-exam.ts:45`, `:46`) and makes "The map is used up" the right answer. Since "Start the challenge at Olivier's Poké Balls, and let early balls be" landed, a ball bought at Pueblo Vinilo's mart or found before Olivier's scene starts nothing, and before the start nothing uses a map (`docs/pkmn/series/2/reference/rules.md:108`, `:122`), so a player holding early balls who flees uses no map and the question's right answer is wrong for them. Make the premise say the challenge has started, in both languages, keeping the question's key and section so the base set's "already there" test still finds it ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "The base set").
+
+**Do:**
+- [ ] Reword the question's premise in `base-exam.ts`, both languages; nothing else changes.
+
+**Acceptance:**
+- Claude-run: `npm run gate` from `pkmn/site/`; through `verify-site`, on a draft of series 2 with the rulebook loaded, Add them lists the question with the new premise in both languages.
+- Human-run: none.
+- Reuse: the question as it stands.
+- Neighbors: a series that added the base set before the change keeps its stored copy; an admin edits it there by hand.
+- Forbidden: a new key for the question.
+
+**Touches:** `pkmn/site/api/_lib/base-exam.ts`
+
+## Say what Añil's challenge start really was where series 2's start is compared with it
+
+Found by the gardener, 2026-12-19. "Start the challenge at Olivier's Poké Balls, and let early balls be" (da3ec7d2) says series 2's start at Olivier's event is "as Añil's challenge started at its own story event whatever balls were bought before it" (`docs/pkmn/series/2/explanation/competition-format.md:136`) and "as Añil's challenge started at its own story event" (`docs/pkmn/games/z/explanation/package-design.md:583`). Añil's checked reference says the opposite: its challenge starts at the first Poké Ball added to the bag, "A Poké Ball bought at a mart starts it the same way, so the challenge starts at whichever comes first" (`docs/pkmn/games/anil/reference/nuzlocke.md:9`), as `competition-format.md:89` and `randomlocke-design.md:138` also say. Correct both sentences to the fact, or drop the comparison; the decision and its date stay as they are.
+
+**Do:**
+- [ ] Fix the comparison in both docs; `grep -rn "own story event" docs/` finds nothing else that says it.
+
+**Acceptance:**
+- Claude-run: the two sentences read against `docs/pkmn/games/anil/reference/nuzlocke.md:9`.
+- Human-run: none.
+- Forbidden: changing what the decision settled or its date.
+
+**Touches:** `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`
+
+## Bring How to Verify the Site in line with the feed as the home page
+
+Found by the gardener, 2026-12-19. "Make the feed the home page, with every series for every player" (27499b14) made `/` always the feed (`pkmn/site/src/pages/home.tsx`) and let every allowed player read a hidden series' posts and react to them (`seriesInFeed` in `pkmn/site/api/_lib/series-data.ts:64`, used for the reaction route too, `pkmn/site/api/_lib/feed.ts:193`). [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md) still expects the old behaviour: line 96, after Leaf is let in, "a reload shows Series 1 without its Download"; line 97, "`/` goes straight to Series 1 with the header"; and line 99, which that commit edited to say Blue's feed "shows its capture too", still says in the same step that, as `blue`, series 4 is absent from "the feed and its series switch (`?series=4` included)" and that "a reaction to its capture answers 'No such post'". Rewrite those expectations to what the site now does, running each step as rewritten.
+
+**Do:**
+- [ ] Rewrite lines 96, 97 and 99's stale expectations; check line 98's "`/` goes straight to the site" against the feed while at it.
+
+**Acceptance:**
+- Claude-run: each rewritten step run through `verify-site` on a reset stack, reading what it says.
+- Human-run: none.
+- Neighbors: [The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series", which already says what the steps should.
+- Forbidden: none.
+
+**Touches:** `docs/pkmn/site/how-to/verify-the-site.md`
+
+## Keep a hidden series' feed post from linking to a page its reader cannot open
+
+Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a hidden test series' posts in the feed ([The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series"), but each post's player name links to `/players/<player>/series/<n>` (`pkmn/site/src/feed/post.tsx:802`), which for a reader who is neither an admin nor one of that series' players answers 404 and reads "No such series", since a hidden series' other pages stay hidden (`site.md:181`). The feed's reply no longer says which series is hidden (`hidden` dropped from `FeedSeries`, `pkmn/site/api/_lib/feed.ts:25`), so the page cannot tell.
+
+**Do:**
+- [ ] Send with each post's series whether the reader may open it, and draw the name as the author decides for one they cannot; say so in Feed.
+
+**Acceptance:**
+- Claude-run: `npm run gate`; through `verify-site`, from a reset, as `blue` a post of the seeded Hidden test (series 4) leads to no "No such series", while as `red` and `admin` it opens the journey as before.
+- Human-run: none.
+- Reuse: `seesSeries` in `api/_lib/series-data.ts`.
+- Forbidden: hiding the post itself, which the owner's decision of 2026-12-19 shows.
+
+**Touches:** `pkmn/site/api/_lib/feed.ts`, `pkmn/site/shared/feed.ts`, `pkmn/site/src/feed/post.tsx`, `docs/pkmn/site/explanation/site.md`
+**Needs the author:**
+- For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
+
 ## Guard a game zip's release further on upload
 
 Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
@@ -168,6 +230,7 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 - [ ] Meet in play what that day's later entries saw only through a check, a pass's own eval or a stood-in screen, or not at all (Package Design → The Random Pools, The Level Caps, The Battle Mark, Admin Actions): a Rare Candy evolving a Pokémon at the cap on the evolution scene, once let through and once stopped; the pause menu's "Nivel Máx." before and after a gym; the trainers Donato, Ginia and the Heraldo del Oro fought with none of the four one-hit KO moves, and Rotom's guillotine on map 331 found closed; the game closed in the middle of a trainer's battle, and the admin's flag for it; and a revive and a gift queued on the admin page during the run and past the credits.
 - [ ] Meet in play what the entries of 2026-12-18 saw only from a snapshot with marks, switches or parties set by eval, or through a check (Package Design → The Placed Mega Stones, The Nuzlocke, Escapes the Battle Bars, The Escape Point, The Postgame, The Sync, The Forms Sold, Fossils and Digs, Bag Items the Battle Does Not Use): one of the story's three Z stones giving an official stone; a Nincada evolving into a Shedinja that reaches the site as a capture; a Pokémon that died in play refused a Rare Candy, a TM, a new name and release in the real menus while it is moved and its item taken; a nest fight where the foe's or the player's Roar or Teleport fails; an Escape Rope after walking out of a cave by its own exit; El Arma Definitiva's lift maze entered from its door; the wild Auretosk fought after fight 8 with no death or blackout counted; after the credits, a mission finished moving the series map's marks with no points, and the postgame shut; a form sale refused for want of money; and a game closed in a nest's first fight and reopened after a badge, fighting the same draw.
 - [ ] Meet in play what the owner settled on the evening of 2026-12-18 (noted by the gardener, 2026-12-18; [Competition Format → Decisions](../../pkmn/series/2/explanation/competition-format.md#decisions), [Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions)): a dead Pokémon's Surf or Strength refused in the party menu, and the water and the boulders still passed without it ([Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke)); and, once their backlog entries have landed ("keep a form change from fainting a Pokémon through its lower max HP", "let map 504's Oran Berry villager count map 3's gift", both [Work in Progress → Backlog](../backlog.md), taken by a `/work-queue backlog` run, not this queue's), a Lycanroc changed from Nocturna at low HP left at 1 HP and alive, and after the credits map 504's Oran Berry villager giving nothing once map 3's has given.
+- [ ] Meet in play what the entry of 2026-12-19 saw only from a snapshot with the place and V55 set by eval (noted by the gardener, 2026-12-19; [Package Design → One Capture per Map](../../pkmn/games/z/explanation/package-design.md#one-capture-per-map), item 2): Poké Balls bought at Pueblo Vinilo's mart before Crisanto's first fight starting nothing, one thrown at a wild Pokémon refused with the early message and the ball kept, and Olivier's scene after the fight starting the challenge with "¡Tu desafío ha comenzado!".
 - [ ] Open the "En Braile" section of the settings before and after a gym and after a shiny, and see its window, cap and odds move.
 - [ ] Read the game's and the bridge's logs of the whole run for any error or message box; fix what the package caused, with a `z check` for each fix, and queue what it did not.
 - [ ] List in Package Design what the run could not reach, by the behaviour it belongs to, as its "Not seen" notes do (it has no Not Yet Checked section), and say so in the rulebook's "Mostly not yet seen in game" paragraph.
