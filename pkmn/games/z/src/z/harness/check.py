@@ -19168,6 +19168,44 @@ def check_file_held(session: Session, result: CheckResult) -> None:
     )
 
 
+STATE_ROLLS_SOURCE = """
+global = $PokemonGlobal
+kept = global.tm_compatibility_random
+machine = getConst(PBItems, :TM01)
+given = $PokemonBag.pbStoreItem(machine, 1)
+asked = [0]
+PokeBattle_Pokemon.send(:alias_method, :z_check_rolls_compatible, :isCompatibleWithMove?)
+PokeBattle_Pokemon.send(:define_method, :isCompatibleWithMove?) do |move|
+  asked[0] += 1
+  z_check_rolls_compatible(move)
+end
+begin
+  global.tm_compatibility_random = Marshal.load(Marshal.dump(kept || {}))
+  started = Time.now
+  first = ZPackageJSON.encode(ZSync.state)
+  first_ms = ((Time.now - started) * 1000).to_i
+  once = asked[0]
+  started = Time.now
+  second = ZPackageJSON.encode(ZSync.state)
+  second_ms = ((Time.now - started) * 1000).to_i
+  [ZSync.all_pokemon.size, once, asked[0] - once, first == second, first_ms, second_ms]
+ensure
+  PokeBattle_Pokemon.send(:alias_method, :isCompatibleWithMove?, :z_check_rolls_compatible)
+  $PokemonBag.pbDeleteItem(machine, 1) if given
+  global.tm_compatibility_random = kept
+end
+"""
+
+
+def check_state_rolls(session: Session, result: CheckResult) -> None:
+    pokemon, once, again, same, first, second = eval_json(session, STATE_ROLLS_SOURCE)
+    result.expect(
+        pokemon > 0 and once > 0 and again == 0 and same,
+        f"the state of {pokemon} Pokémon asks the bag's machines {once} times in its first build"
+        f" ({first} ms) and {again} in the next ({second} ms), the same state both times {same}",
+    )
+
+
 def check_autosave(session: Session, result: CheckResult) -> None:
     check_file_held(session, result)
     count = len(log_lines(session, AUTOSAVE_LINE))
@@ -19185,6 +19223,7 @@ def check_autosave(session: Session, result: CheckResult) -> None:
     try:
         before, due, held, left = eval_json(session, AUTOSAVE_SETUP_SOURCE)
         result.expect(due == [], f"nothing due after adding a Pokémon to the party: {due}")
+        check_state_rolls(session, result)
         result.see(f"{held} badges held, {left} for the check, which wins one more")
         quiet = wait_for_autosave(session, before, AUTOSAVE_QUIET_SECONDS)
         result.expect(

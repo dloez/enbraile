@@ -127,6 +127,8 @@ try {
   @state_game = nil
   @state_at = nil
   @holding = nil
+  @compatible = {}
+  @compatible_source = []
 
   class << self
     attr_accessor :client, :copy
@@ -593,6 +595,15 @@ try {
     [move_ids(moves), levels]
   end
 
+  def self.compatibility
+    source = [$PokemonGlobal, $PokemonGlobal.tm_compatibility_random, random_enabled?, random_tm_compat_on?,
+              semi_random_mode?]
+    same = source.size == @compatible_source.size && source.zip(@compatible_source).all? { |now, was| now.equal?(was) }
+    @compatible = {} unless same
+    @compatible_source = source
+    @compatible
+  end
+
   def self.machine_moves(pokemon, machines, relearner, current, rolled)
     key = [pokemon.species, pokemon.form]
     compatible = (rolled[key] ||= {})
@@ -751,7 +762,7 @@ try {
         machines.push(move) if move && !machines.include?(move)
       end
     end
-    rolled = {}
+    rolled = compatibility
     stones = stones_owned
     party_pokemon = party_members
     party_pokemon.each do |pokemon|
