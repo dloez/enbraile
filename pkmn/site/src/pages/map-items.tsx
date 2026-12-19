@@ -1,18 +1,18 @@
 import { Dex } from "@pkmn/dex";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fieldClass, Toggle } from "@/components/controls";
+import { fieldClass } from "@/components/controls";
 import { toolPage } from "@/components/page";
 import { MapItemsFrame } from "@/components/page-frames";
 import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../shared/dex-text";
 import { lang, locale, messages } from "../../shared/i18n";
 import {
-  isItemKind,
   MAP_ART_TILE,
   MAP_SPOT_KINDS,
   mapItemsPage,
@@ -22,7 +22,6 @@ import {
   type MapTrainer,
   type PageMap as ItemMap,
   type PageSpot,
-  spotCount,
   spotKey,
 } from "../../shared/map-items";
 import { typeName } from "../../shared/mon";
@@ -33,20 +32,20 @@ const t = messages({
     breadcrumb: "Breadcrumb",
     series: (n: number) => `Series ${n}`,
     title: "Items",
-    totals: (items: number, maps: number) => `${items} items on ${maps} maps`,
-    objectTotals: (objects: number, maps: number) => `${objects} trainers, trades and more on ${maps} maps`,
-    wildTotal: (maps: number) => `${maps} maps with wild Pokémon`,
     kinds: "Kinds",
+    allKinds: "All kinds",
+    someKinds: (shown: number, all: number) => `${shown} of ${all} kinds`,
+    showAll: "Show all",
+    withLeft: (kinds: string, left: string) => `${kinds}, ${left}`,
+    notDone: "not done",
+    unusedLeft: "unused",
     wild: "Wild Pokémon",
     trainer: "Trainer",
     nobody: "No trainer",
     you: (name: string) => `${name} (you)`,
     unusedOnly: "Unused only",
     notDoneOnly: "Not done only",
-    usedCount: (name: string, used: number, maps: number) => `${name} used ${used} of ${maps}`,
-    doneCount: (name: string, done: number, all: number) => `${name} done ${done} of ${all}`,
     done: "Done",
-    notDone: "Not done",
     left: (count: number) => `${count} left`,
     allDone: "All done",
     anyMon: "Any Pokémon",
@@ -56,22 +55,17 @@ const t = messages({
     givesRandom: "Gives a random Pokémon",
     used: "Used",
     unused: "Unused",
-    usedBy: (name: string) => `Used by ${name}`,
-    unusedBy: (name: string) => `Unused by ${name}`,
     search: "Search maps and objects",
     maps: "Maps",
     noMatch: "No map matches",
-    size: (width: number, height: number) => `${width} × ${height}`,
-    sizeLabel: (width: number, height: number) => `${width} by ${height} tiles`,
     at: (x: number, y: number) => `${x}, ${y}`,
     board: (name: string) => `The map of ${name}`,
     back: "Maps",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     fit: "Fit",
-    drag: "Drag to move the map",
-    objects: "Objects on this map",
-    noObjects: "Nothing of a shown kind on this map",
+    objects: "Objects",
+    noObjects: "Nothing shown",
     noMap: "Pick a map from the list",
     kind: {
       ball: "Item ball",
@@ -96,20 +90,20 @@ const t = messages({
     breadcrumb: "Ruta de navegación",
     series: (n: number) => `Serie ${n}`,
     title: "Objetos",
-    totals: (items: number, maps: number) => `${items} objetos en ${maps} mapas`,
-    objectTotals: (objects: number, maps: number) => `${objects} entrenadores, intercambios y más en ${maps} mapas`,
-    wildTotal: (maps: number) => `${maps} mapas con Pokémon salvajes`,
     kinds: "Tipos",
+    allKinds: "Todos los tipos",
+    someKinds: (shown: number, all: number) => `${shown} de ${all} tipos`,
+    showAll: "Mostrar todos",
+    withLeft: (kinds: string, left: string) => `${kinds}, ${left}`,
+    notDone: "sin hacer",
+    unusedLeft: "sin usar",
     wild: "Pokémon salvajes",
     trainer: "Entrenador",
     nobody: "Ningún entrenador",
     you: (name: string) => `${name} (tú)`,
     unusedOnly: "Solo sin usar",
     notDoneOnly: "Solo sin hacer",
-    usedCount: (name: string, used: number, maps: number) => `${name} ha usado ${used} de ${maps}`,
-    doneCount: (name: string, done: number, all: number) => `${name} ha hecho ${done} de ${all}`,
     done: "Hecho",
-    notDone: "Sin hacer",
     left: (count: number) => `quedan ${count}`,
     allDone: "Todo hecho",
     anyMon: "Cualquier Pokémon",
@@ -119,22 +113,17 @@ const t = messages({
     givesRandom: "Da un Pokémon aleatorio",
     used: "Usado",
     unused: "Sin usar",
-    usedBy: (name: string) => `Usado por ${name}`,
-    unusedBy: (name: string) => `Sin usar por ${name}`,
     search: "Busca mapas y objetos",
     maps: "Mapas",
     noMatch: "Ningún mapa coincide",
-    size: (width: number, height: number) => `${width} × ${height}`,
-    sizeLabel: (width: number, height: number) => `${width} por ${height} casillas`,
     at: (x: number, y: number) => `${x}, ${y}`,
     board: (name: string) => `El mapa de ${name}`,
     back: "Mapas",
     zoomIn: "Acercar",
     zoomOut: "Alejar",
     fit: "Ajustar",
-    drag: "Arrastra para mover el mapa",
-    objects: "Objetos en este mapa",
-    noObjects: "Nada de un tipo mostrado en este mapa",
+    objects: "Objetos",
+    noObjects: "Nada que mostrar",
     noMap: "Elige un mapa de la lista",
     kind: {
       ball: "Objeto",
@@ -275,6 +264,83 @@ function MapName({ map }: { map: ItemMap }) {
 
 function UseMark({ used, children }: { used: boolean; children: ReactNode }) {
   return <span className={cn("text-sm", used ? "text-muted-foreground" : "font-bold text-primary")}>{children}</span>;
+}
+
+function fraction(held: { done: number; all: number } | undefined, count: number) {
+  return held ? `${held.done}/${held.all}` : count;
+}
+
+const menuRow = "flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm outline-none hover:bg-cell focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function KindFilter({
+  kinds,
+  counts,
+  shown,
+  onToggle,
+  progress,
+  wildUsed,
+  wild,
+  wildShown,
+  onWild,
+  onAll,
+  left,
+}: {
+  kinds: readonly MapSpotKind[];
+  counts: ReadonlyMap<MapSpotKind, number>;
+  shown: ReadonlySet<MapSpotKind>;
+  onToggle: (kind: MapSpotKind) => void;
+  progress: ReadonlyMap<MapSpotKind, { done: number; all: number }>;
+  wildUsed: number | null;
+  wild: number;
+  wildShown: boolean;
+  onWild: (shown: boolean) => void;
+  onAll: () => void;
+  left: { on: boolean; set: (on: boolean) => void; maps: number; tracked: boolean } | null;
+}) {
+  const all = kinds.length + (wild > 0 ? 1 : 0);
+  const on = kinds.filter((kind) => shown.has(kind)).length + (wild > 0 && wildShown ? 1 : 0);
+  return (
+    <Popover>
+      <PopoverTrigger className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border-3 border-border bg-ink px-2.5 text-sm font-bold outline-none hover:border-cell-hi focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-primary">
+        <span className={cn("truncate", (on < all || left?.on) && "text-primary")}>
+          {left?.on ? t.withLeft(on === all ? t.allKinds : t.someKinds(on, all), left.tracked ? t.notDone : t.unusedLeft) : on === all ? t.allKinds : t.someKinds(on, all)}
+        </span>
+        <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) gap-0.5 overflow-y-auto p-1.5">
+        {left && (
+          <button type="button" aria-pressed={left.on} onClick={() => left.set(!left.on)} className={cn(menuRow, "mb-1 border-b pb-1 font-bold")}>
+            <span className="flex-1">{left.tracked ? t.notDoneOnly : t.unusedOnly}</span>
+            <span className="text-muted-foreground tabular-nums">{left.maps}</span>
+            <Check aria-hidden="true" className={cn("size-4 text-primary", !left.on && "invisible")} />
+          </button>
+        )}
+        <div role="group" aria-label={t.kinds} className="flex flex-col gap-0.5">
+          {kinds.map((kind) => (
+            <button key={kind} type="button" aria-pressed={shown.has(kind)} onClick={() => onToggle(kind)} className={menuRow}>
+              <KindDot kind={kind} className={cn("shadow-[0_0_0_2px_var(--ink)]", !shown.has(kind) && "opacity-35")} />
+              <span className={cn("flex-1", !shown.has(kind) && "text-muted-foreground")}>{t.kind[kind]}</span>
+              <span className="text-muted-foreground tabular-nums">{fraction(progress.get(kind), counts.get(kind) ?? 0)}</span>
+              <Check aria-hidden="true" className={cn("size-4 text-primary", !shown.has(kind) && "invisible")} />
+            </button>
+          ))}
+          {wild > 0 && (
+            <button type="button" aria-pressed={wildShown} onClick={() => onWild(!wildShown)} className={menuRow}>
+              <span aria-hidden="true" className="size-4 flex-none" />
+              <span className={cn("flex-1", !wildShown && "text-muted-foreground")}>{t.wild}</span>
+              <span className="text-muted-foreground tabular-nums">{wildUsed === null ? wild : `${wildUsed}/${wild}`}</span>
+              <Check aria-hidden="true" className={cn("size-4 text-primary", !wildShown && "invisible")} />
+            </button>
+          )}
+        </div>
+        {(on < all || left?.on) && (
+          <button type="button" onClick={onAll} className={cn(menuRow, "mt-1 border-t pt-1 font-bold text-primary")}>
+            {t.showAll}
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function useFillHeight() {
@@ -430,9 +496,6 @@ function MapView({
             {map.name}
           </h2>
         </div>
-        <span aria-label={t.sizeLabel(map.width, map.height)} className="flex-none text-sm whitespace-nowrap text-muted-foreground tabular-nums max-[45rem]:hidden">
-          {t.size(map.width, map.height)}
-        </span>
         <div className="ml-auto flex flex-none gap-1.5">
           <button type="button" aria-label={t.zoomOut} onClick={() => zoomAt(1 / ZOOM_STEP, centre().x, centre().y)} className={zoomButton}>
             −
@@ -486,9 +549,9 @@ function MapView({
             <KindDot kind={pin.spot.kind} className={cn("size-4 shadow-[0_0_0_2px_var(--ink)]", isDone(pin) && "opacity-35")} />
           </button>
         ))}
-        <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-ink/85 px-2 py-0.5 text-sm text-subtle tabular-nums">
-          {inside ? t.at(hover.x, hover.y) : t.drag}
-        </span>
+        {inside && (
+          <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-ink/85 px-2 py-0.5 text-sm text-subtle tabular-nums">{t.at(hover.x, hover.y)}</span>
+        )}
       </div>
     </>
   );
@@ -582,12 +645,16 @@ export function MapItemsPage() {
   }
   if (!page) return <MapItemsFrame />;
 
-  const itemMaps = page.maps.filter((held) => held.spots.some((spot) => isItemKind(spot.kind))).length;
-  const objectCount = page.maps.reduce((sum, held) => sum + held.spots.filter((spot) => !isItemKind(spot.kind)).length, 0);
-  const objectMaps = page.maps.filter((held) => held.spots.some((spot) => !isItemKind(spot.kind))).length;
   const wildMaps = page.maps.filter((held) => held.wild);
-  const onceAll = page.maps.flatMap((held) => pinsOf(held).filter((pin) => pin.done !== null && shown.has(pin.spot.kind)));
-  const onceDone = onceAll.filter((pin) => isDone(pin)).length;
+  const progress = new Map<MapSpotKind, { done: number; all: number }>();
+  if (tracked)
+    for (const held of page.maps)
+      for (const pin of pinsOf(held)) {
+        if (pin.done === null) continue;
+        const now = progress.get(pin.spot.kind) ?? { done: 0, all: 0 };
+        progress.set(pin.spot.kind, { done: now.done + (isDone(pin) ? 1 : 0), all: now.all + 1 });
+      }
+  const wildUsed = trainer ? wildMaps.filter((held) => used.has(held.id)).length : null;
   const leftMaps = page.maps.filter(
     (held) =>
       (wildShown && held.wild && !used.has(held.id)) || pinsOf(held).some((pin) => pin.done !== null && shown.has(pin.spot.kind) && tracked && !isDone(pin)),
@@ -645,12 +712,7 @@ export function MapItemsPage() {
                 {t.series(page.number)}
               </Link>
             </nav>
-            <div className="flex flex-col gap-1">
-              <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal">{t.title}</h1>
-              <span className="text-sm text-muted-foreground tabular-nums">{t.totals(spotCount(page.maps), itemMaps)}</span>
-              {objectCount > 0 && <span className="text-sm text-muted-foreground tabular-nums">{t.objectTotals(objectCount, objectMaps)}</span>}
-              {wildMaps.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{t.wildTotal(wildMaps.length)}</span>}
-            </div>
+            <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal">{t.title}</h1>
             <label className={fieldClass}>
               <span className="sr-only">{t.search}</span>
               <input
@@ -661,21 +723,23 @@ export function MapItemsPage() {
                 className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
               />
             </label>
-            <div role="group" aria-label={t.kinds} className="flex flex-wrap gap-1.5">
-              {kinds.map((kind) => (
-                <Toggle key={kind} pressed={shown.has(kind)} onChange={() => toggle(kind)} title={isItemKind(kind) ? undefined : t.kind[kind]}>
-                  <KindDot kind={kind} className="shadow-[0_0_0_2px_var(--ink)]" />
-                  <span className={isItemKind(kind) ? undefined : "sr-only"}>{t.kind[kind]}</span>
-                  <span className="tabular-nums">{counts.get(kind) ?? 0}</span>
-                </Toggle>
-              ))}
-              {wildMaps.length > 0 && (
-                <Toggle pressed={wildShown} onChange={setWildShown}>
-                  {t.wild}
-                  <span className="tabular-nums">{wildMaps.length}</span>
-                </Toggle>
-              )}
-            </div>
+            <KindFilter
+              kinds={kinds}
+              counts={counts}
+              shown={shown}
+              onToggle={toggle}
+              progress={progress}
+              wildUsed={wildUsed}
+              wild={wildMaps.length}
+              left={trainer ? { on: leftOnly, set: setLeftOnly, maps: leftMaps, tracked } : null}
+              wildShown={wildShown}
+              onWild={setWildShown}
+              onAll={() => {
+                setShown(new Set(MAP_SPOT_KINDS));
+                setWildShown(true);
+                setLeftOnly(false);
+              }}
+            />
             {page.trainers.length > 0 && (wildMaps.length > 0 || page.maps.some((held) => held.spots.some((spot) => spot.once))) && (
               <div className="flex flex-col gap-2">
                 <SelectField
@@ -687,18 +751,6 @@ export function MapItemsPage() {
                   options={page.trainers.map((held) => ({ value: held.id, label: held.you ? t.you(held.name) : held.name }))}
                   className="w-full justify-between"
                 />
-                {trainer && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <Toggle pressed={leftOnly} onChange={setLeftOnly}>
-                      {tracked ? t.notDoneOnly : t.unusedOnly}
-                      <span className="tabular-nums">{leftMaps}</span>
-                    </Toggle>
-                    <span className="flex flex-col text-sm text-muted-foreground tabular-nums">
-                      {wildMaps.length > 0 && <span>{t.usedCount(trainer.name, wildMaps.filter((held) => used.has(held.id)).length, wildMaps.length)}</span>}
-                      {tracked && onceAll.length > 0 && <span>{t.doneCount(trainer.name, onceDone, onceAll.length)}</span>}
-                    </span>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -718,11 +770,22 @@ export function MapItemsPage() {
                   <span className="min-w-0 flex-1">
                     <MapName map={held} />
                   </span>
-                  <span className="flex flex-none flex-col items-end leading-tight">
-                    {trainer && held.wild && wildShown && <UseMark used={used.has(held.id)}>{used.has(held.id) ? t.used : t.unused}</UseMark>}
-                    {left !== null && once > 0 && <UseMark used={left === 0}>{left === 0 ? t.allDone : t.left(left)}</UseMark>}
-                  </span>
-                  {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
+                  {trainer && held.wild && wildShown && !used.has(held.id) && (
+                    <span title={t.unused} className="relative size-2 flex-none rounded-full bg-primary">
+                      <span className="sr-only">{t.unused}</span>
+                    </span>
+                  )}
+                  {left !== null && once > 0 ? (
+                    left === 0 ? (
+                      <Check aria-label={t.allDone} className="size-4 flex-none text-muted-foreground" />
+                    ) : (
+                      <span title={t.left(left)} className="text-sm font-bold text-primary tabular-nums">
+                        {left}
+                      </span>
+                    )
+                  ) : (
+                    count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -757,7 +820,7 @@ export function MapItemsPage() {
           {map?.wild && wildShown && (
             <div className="flex flex-none items-center justify-between gap-2 border-b px-3 py-2">
               <span className="font-bold">{t.wild}</span>
-              {trainer && <UseMark used={used.has(map.id)}>{used.has(map.id) ? t.usedBy(trainer.name) : t.unusedBy(trainer.name)}</UseMark>}
+              {trainer && <UseMark used={used.has(map.id)}>{used.has(map.id) ? t.used : t.unused}</UseMark>}
             </div>
           )}
           {pins.length === 0 && <p className="m-0 px-3 py-3 text-muted-foreground">{t.noObjects}</p>}
@@ -779,7 +842,7 @@ export function MapItemsPage() {
                     <span className="grid size-7 flex-none place-items-center rounded-md bg-box">
                       <KindDot kind={pin.spot.kind} className={cn(done && "opacity-35")} />
                     </span>
-                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", done && "opacity-50")}>
                       <span className="truncate font-bold">{kindName(pin.spot)}</span>
                       {pin.spot.label && <span className="truncate text-sm">{pin.spot.label}</span>}
                       {asks.map((line) => (
@@ -788,10 +851,7 @@ export function MapItemsPage() {
                         </span>
                       ))}
                     </span>
-                    <span className="flex flex-none flex-col items-end leading-tight">
-                      <span className="text-sm text-muted-foreground tabular-nums">{t.at(pin.x, pin.y)}</span>
-                      {tracked && pin.done !== null && <UseMark used={done}>{done ? t.done : t.notDone}</UseMark>}
-                    </span>
+                    {done && <Check aria-label={t.done} className="size-4 flex-none text-muted-foreground" />}
                   </button>
                 </li>
               );
