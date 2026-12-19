@@ -22,21 +22,6 @@ Found by the gardener, 2026-12-19. "Start the challenge at Olivier's Poké Balls
 
 **Touches:** `docs/pkmn/series/2/explanation/competition-format.md`, `docs/pkmn/games/z/explanation/package-design.md`
 
-## Bring How to Verify the Site in line with the feed as the home page
-
-Found by the gardener, 2026-12-19. "Make the feed the home page, with every series for every player" (27499b14) made `/` always the feed (`pkmn/site/src/pages/home.tsx`) and let every allowed player read a hidden series' posts and react to them (`seriesInFeed` in `pkmn/site/api/_lib/series-data.ts:64`, used for the reaction route too, `pkmn/site/api/_lib/feed.ts:193`). [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md) still expects the old behaviour: line 96, after Leaf is let in, "a reload shows Series 1 without its Download"; line 97, "`/` goes straight to Series 1 with the header"; and line 99, which that commit edited to say Blue's feed "shows its capture too", still says in the same step that, as `blue`, series 4 is absent from "the feed and its series switch (`?series=4` included)" and that "a reaction to its capture answers 'No such post'". Rewrite those expectations to what the site now does, running each step as rewritten.
-
-**Do:**
-- [ ] Rewrite lines 96, 97 and 99's stale expectations; check line 98's "`/` goes straight to the site" against the feed while at it.
-
-**Acceptance:**
-- Claude-run: each rewritten step run through `verify-site` on a reset stack, reading what it says.
-- Human-run: none.
-- Neighbors: [The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series", which already says what the steps should.
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/site/how-to/verify-the-site.md`
-
 ## Keep a hidden series' feed post from linking to a page its reader cannot open
 
 Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a hidden test series' posts in the feed ([The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series"), but each post's player name links to `/players/<player>/series/<n>` (`pkmn/site/src/feed/post.tsx:802`), which for a reader who is neither an admin nor one of that series' players answers 404 and reads "No such series", since a hidden series' other pages stay hidden (`site.md:181`). The feed's reply no longer says which series is hidden (`hidden` dropped from `FeedSeries`, `pkmn/site/api/_lib/feed.ts:25`), so the page cannot tell.
@@ -53,6 +38,21 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Touches:** `pkmn/site/api/_lib/feed.ts`, `pkmn/site/shared/feed.ts`, `pkmn/site/src/feed/post.tsx`, `docs/pkmn/site/explanation/site.md`
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
+
+## Bring How to Run and Deploy the Site in line with the feed as the home page
+
+Found while bringing How to Verify the Site in line, 2026-12-19. Since "Make the feed the home page, with every series for every player" (27499b14), `/` is always the feed (`pkmn/site/src/pages/home.tsx`), and every allowed player reads a hidden series' posts (`seriesInFeed` in `pkmn/site/api/_lib/series-data.ts`). [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md) still says otherwise in three places. Step 4 says "A signed-in player lands on the running series at `/series/<n>`". Verification's draft line says "its players then land on it". Step 3's seed paragraph says series 4's capture is there "so Red sees it and Blue does not", but Blue now sees it in the feed, though not on its pages. Rewrite each to what the site does: the player lands on the feed; the hidden series' pages are Red's alone while its posts reach everyone.
+
+**Do:**
+- [ ] Rewrite step 4's landing sentence, Verification's "its players then land on it", and the seed paragraph's "so Red sees it and Blue does not".
+
+**Acceptance:**
+- Claude-run: on a reset, seeded stack, signed in as `blue`, `GET /api/feed` holds series 4's capture and `GET /api/series/4` answers 404; signed in as `red`, `/` is the feed.
+- Human-run: none.
+- Neighbors: [The pkmn Site → Feed](../../pkmn/site/explanation/site.md#feed), "Which series"; [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md), already rewritten.
+- Forbidden: none.
+
+**Touches:** `docs/pkmn/site/how-to/run-and-deploy-the-site.md`
 
 ## Guard a game zip's release further on upload
 
