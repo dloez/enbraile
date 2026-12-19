@@ -70,7 +70,7 @@ export const t = messages({
     },
     captures: {
       first: "From your first Poké Ball on, only the first wild encounter on each map counts. Caught, fled, won or lost, it uses up the map's capture.",
-      free: "These don't use up the map's capture: gifts, trades, eggs, shinies and the story's fixed legendary encounters.",
+      free: "These don't use up the map's capture: gifts, trades, eggs, shinies, the Shedinja a Nincada's evolution adds and the story's fixed legendary encounters.",
       dupe: "A Pokémon of a family you have already had, even if yours died, only uses up the map's capture if you catch it. If you don't, the next encounter counts.",
       kinds: "Any wild battle counts: in the grass, in the water, fishing or started by the story.",
       names: "Maps that share a name count as one. The name is on the sign you see when you enter. Ruta 25, for example, is eight maps with one capture among them all, though each has its own Pokémon.",
@@ -446,7 +446,7 @@ export const t = messages({
     },
     captures: {
       first: "Desde tu primera Poké Ball, solo cuenta el primer encuentro salvaje de cada mapa. Lo captures, huyas, ganes o pierdas, gasta la captura del mapa.",
-      free: "No gastan la captura del mapa los regalos, los intercambios, los huevos, los shinies ni los encuentros legendarios fijos de la historia.",
+      free: "No gastan la captura del mapa los regalos, los intercambios, los huevos, los shinies, el Shedinja que añade la evolución de un Nincada ni los encuentros legendarios fijos de la historia.",
       dupe: "Un Pokémon de una familia que ya has tenido, aunque el tuyo haya muerto, solo gasta la captura del mapa si lo capturas. Si no, cuenta el siguiente encuentro.",
       kinds: "Cuenta cualquier combate salvaje: en la hierba, en el agua, pescando o porque lo pide la historia.",
       names: "Los mapas que se llaman igual cuentan como uno. El nombre sale en el cartel al entrar. La Ruta 25, por ejemplo, son ocho mapas con una sola captura entre todos, aunque cada uno tiene sus propios Pokémon.",

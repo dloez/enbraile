@@ -39,12 +39,6 @@ Decided 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/serie
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/`
 
 
-## Name the Shedinja among the captures that leave a map unused on the rule card
-
-Series 2's rulebook now says a Shedinja from a Nincada's evolution is a capture of its own that uses no map (`docs/pkmn/series/2/reference/rules.md`, Evolutions and Nuzlocke, landed with "count the Shedinja as an extra capture", 2026-12-18), but the site's rule card still lists only "gifts, trades, eggs, shinies and the story's fixed legendary encounters" as not using up the map's capture (`pkmn/site/src/rules/text.ts:73`, Spanish at `:449`). Make both name the Shedinja as the rulebook does, and drive the rules page through `verify-site`.
-
-**Touches:** `pkmn/site/src/rules/text.ts`
-
 ## Guard a game zip's release further on upload
 
 Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
