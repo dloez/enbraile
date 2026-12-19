@@ -30066,28 +30066,88 @@ def check_milestones(session: Session, result: CheckResult) -> None:
 SUBMIT_OPTION = "¡Al torneo!"
 SUBMIT_QUIET_SECONDS = 6.0
 SUBMIT_PARTY_ROOM = 2
-SUBMIT_STAND_INS = """
+SUBMIT_MENU_BACK = """
+input = class << Input; self; end
+[[:z_check_update, :update], [:z_check_trigger, :trigger?], [:z_check_repeat, :repeat?], [:z_check_press, :press?]].each do |kept, name|
+  next unless input.method_defined?(kept)
+  input.send(:alias_method, name, kept)
+  input.send(:remove_method, kept)
+end
+"""
+SUBMIT_STAND_INS = (
+    """
 meta = class << ZSubmit; self; end
 unless meta.method_defined?(:z_check_say)
   meta.send(:alias_method, :z_check_say, :say)
   meta.send(:alias_method, :z_check_confirm, :confirm?)
 end
+meta.send(:alias_method, :z_check_run, :run) unless meta.method_defined?(:z_check_run)
 meta.send(:define_method, :say) { |text| $z_check_submit["said"].push(text) }
 meta.send(:define_method, :confirm?) { |text| $z_check_submit["said"].push(text); true }
+meta.send(:define_method, :run) do
+  state = $z_check_submit
+  state["running"] = true
+  begin
+    answer = z_check_run
+  ensure
+    state["running"] = false
+  end
+  state["result"] = answer.to_s
+  answer
+end
 actions = class << ZActions; self; end
 actions.send(:alias_method, :z_check_announce, :announce) unless actions.method_defined?(:z_check_announce)
 actions.send(:define_method, :announce) { |text| nil }
-unless $z_check_submit_hook
-  $z_check_submit_hook = true
+$z_check_submit_back = lambda do
+  state = $z_check_submit
+  if state && state["menu"]
+    $PokemonGlobal.last_menu_index = state["menu"][0]
+    state["menu"] = nil
+  end
+"""
+    + SUBMIT_MENU_BACK
+    + """
+end
+unless $z_check_submit_menu_hook
+  $z_check_submit_menu_hook = true
   Events.onMapUpdate += proc do |_sender, _e|
     state = $z_check_submit
     if state && state["run"]
       state["run"] = false
-      state["result"] = ZSubmit.run.to_s
+      state["menu"] = [$PokemonGlobal.last_menu_index, Graphics.frame_count]
+      state["opened"] = false
+      state["pressed"] = nil
+      state["keys"] = [Input::UP, Input::C]
+      $PokemonGlobal.last_menu_index = 0
+      input = class << Input; self; end
+      unless input.method_defined?(:z_check_update)
+        input.send(:alias_method, :z_check_update, :update)
+        input.send(:alias_method, :z_check_trigger, :trigger?)
+        input.send(:alias_method, :z_check_repeat, :repeat?)
+        input.send(:alias_method, :z_check_press, :press?)
+      end
+      input.send(:define_method, :update) do
+        z_check_update
+        held = $z_check_submit
+        if held && $game_temp.in_menu
+          held["opened"] = true
+          held["pressed"] = held["running"] ? nil : (held["keys"].shift || Input::B)
+        elsif held
+          held["pressed"] = nil
+        end
+      end
+      [:trigger?, :repeat?, :press?].each do |name|
+        input.send(:define_method, name) { |key| held = $z_check_submit; held ? key == held["pressed"] : false }
+      end
+      $game_temp.menu_calling = true
+    elsif state && state["menu"] && !$game_temp.in_menu &&
+          (state["opened"] || Graphics.frame_count - state["menu"][1] > 10 * Graphics.frame_rate)
+      $z_check_submit_back.call
     end
   end
 end
 """
+)
 SUBMIT_SETUP_SOURCE = (
     LOAD_TRAINER_SOURCE
     + """
@@ -30171,7 +30231,9 @@ if state
   $PokemonGlobal.z_deaths = state["deaths"]
   $PokemonGlobal.z_actions_done = state["done"]
 end
-[[ZSubmit, :say, :z_check_say], [ZSubmit, :confirm?, :z_check_confirm], [ZActions, :announce, :z_check_announce]].each do |mod, name, kept|
+$z_check_submit_back.call if $z_check_submit_back
+$z_check_submit_back = nil
+[[ZSubmit, :say, :z_check_say], [ZSubmit, :confirm?, :z_check_confirm], [ZSubmit, :run, :z_check_run], [ZActions, :announce, :z_check_announce]].each do |mod, name, kept|
   meta = class << mod; self; end
   if meta.method_defined?(kept)
     meta.send(:alias_method, name, kept)
@@ -30222,7 +30284,13 @@ def wait_for_submit(
 
 def submit_pc(session: Session) -> dict[str, Any]:
     eval_json(session, f"{SUBMIT_RUN_SOURCE}\ntrue")
-    return wait_for_submit(session, lambda s: s["result"] is not None)
+    done = wait_for_submit(session, lambda s: s["result"] is not None)
+    if done["result"] is None:
+        raise CheckError(
+            f"the pause menu opened from the map never ran its {SUBMIT_OPTION} option"
+            f" (option {done['option']!r}, said {done['said']})"
+        )
+    return done
 
 
 def nicknames_of(pokemon: list[Any]) -> list[str]:
@@ -30663,8 +30731,7 @@ def check_submit_unbeaten(session: Session, result: CheckResult) -> None:
             lambda s: not s["busy"] and not s["outbox"] and not s["pending"] and s["saves"] > 0,
         )
         eval_json(session, UNBEATEN_REFUSE_SOURCE)
-        eval_json(session, f"{SUBMIT_RUN_SOURCE}\ntrue")
-        no = wait_for_submit(session, lambda s: s["result"] is not None)
+        no = submit_pc(session)
         eval_json(session, UNBEATEN_ACCEPT_SOURCE)
         read = eval_json(session, UNBEATEN_READ_SOURCE)
         result.see(f"said: {no['said']}")
