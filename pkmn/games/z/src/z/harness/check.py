@@ -19452,31 +19452,24 @@ SYNC_HELD_SERIES: list[sqlite3.Row] = []
 def run_sync_series() -> None:
     if SYNC_HELD_SERIES or not SYNC_DB.is_file():
         return
-    rows = site_rows(
-        "select number, state, finished_at from series where state = 'running' or number = ?",
-        SYNC_SERIES,
-    )
-    if any(row["number"] == SYNC_SERIES and row["state"] == "running" for row in rows):
+    rows = site_rows("select number, state, finished_at from series where number = ?", SYNC_SERIES)
+    if not rows or rows[0]["state"] == "running":
         return
     SYNC_HELD_SERIES.extend(rows)
-    for row in rows:
-        if row["number"] != SYNC_SERIES:
-            site_write("update series set state = 'finished' where number = ?", row["number"])
     site_write(
         "update series set state = 'running', finished_at = null where number = ?", SYNC_SERIES
     )
 
 
 def put_back_sync_series() -> None:
-    held = sorted(SYNC_HELD_SERIES, key=lambda row: row["state"] == "running")
-    SYNC_HELD_SERIES.clear()
-    for row in held:
+    for row in SYNC_HELD_SERIES:
         site_write(
             "update series set state = ?, finished_at = ? where number = ?",
             row["state"],
             row["finished_at"],
             row["number"],
         )
+    SYNC_HELD_SERIES.clear()
 
 
 def sync_player_file(session: Session, site: str | None) -> None:
@@ -28634,7 +28627,7 @@ def check_series_finished(session: Session, result: CheckResult) -> None:
         sync_player_file(session, None)
         result.see(
             f"Series {SYNC_SERIES} running again, the events {events}, {PLAYER_FILE} and the"
-            " seed's series states put back"
+            f" seed's Series {SYNC_SERIES} state put back"
         )
 
 

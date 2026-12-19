@@ -19,25 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Drop what still assumes one running series
-
-Found by the gardener, 2026-12-19, after f4114827 let several series run at once (`drizzle/0047_several-running.sql` drops `series_one_running_idx`; `startChecklist` in `pkmn/site/shared/series.ts` lost its "that series finished" item). What still says or does otherwise:
-- `run_sync_series` in `pkmn/games/z/src/z/harness/check.py` still marks every other running series finished while it makes Series 3 the running one, and `put_back_sync_series` restores them, and the decision behind it says "only one series runs at a time" (`docs/pkmn/games/z/explanation/package-design.md:1478`).
-- The site's own docs: Admins still lists, among the start checklist's items, "while another series that is not hidden runs, that series finished, an item a hidden draft never has" (`docs/pkmn/site/explanation/site.md:142`); How to Verify the Site makes Series 3 the running series by finishing Series 1 first (`docs/pkmn/site/how-to/verify-the-site.md:79`, which lines 87 to 155 point back to) and starts a new draft "after Series 1 is finished" (`:98`); and the decision on the feed as the home page still says "Queued in the Series 2 tasks" (`site.md:865`), though it has landed.
-
-**Do:**
-- [ ] Make Series 3 running in `run_sync_series` without finishing any other series, and put back only what it changed; reword the decision at `package-design.md:1478`.
-- [ ] Bring `site.md:142` in line with `startChecklist`, drop the finishing of Series 1 from `verify-the-site.md:79` and `:98` where nothing in the step needs it, and drop "Queued in the Series 2 tasks" from `site.md:865`.
-
-**Acceptance:**
-- Claude-run: `uv run ruff check .`, `uv run ruff format --check .` and `uv run ty check` from `pkmn/games/z/`; the `sync` and `series-finished` checks run with `z rounds` against the local site from a reset, as [Package Design → How the Checks Run](../../pkmn/games/z/explanation/package-design.md#how-the-checks-run) gives them, passing, with Series 1 still `running` in `pkmn/site/data/pkmn.db` during and after; `grep -rn "only one series runs\|that series finished" docs/pkmn/` finds nothing.
-- Human-run: none.
-- Reuse: `site_rows`, `site_write` in `check.py`.
-- Neighbors: `set_site_series_state` (`series-finished`), which finishes Series 3 alone and stays.
-- Forbidden: a test file or test runner.
-
-**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`, `docs/pkmn/site/how-to/verify-the-site.md`
-
 ## Start the local stack with commands that exit 0
 
 Found by the gardener, 2026-12-19, and checked on Docker Compose v2.34.0 with a project of its own (`COMPOSE_PROJECT_NAME=gardenerprobe`, other ports, removed after): `docker compose up -d --wait minio bucket`, step 2 of How to Run and Deploy the Site (`docs/pkmn/site/how-to/run-and-deploy-the-site.md:29`) and How to Verify the Site (`docs/pkmn/site/how-to/verify-the-site.md:64`), makes both buckets and then exits 1, since `--wait` counts the one-shot `bucket` container's exit (0) as a failure; a script or agent that checks the exit reads a broken stack. `docker compose up -d --wait minio && docker compose up bucket` exited 0 and 0, MinIO left running and the bucket made.
