@@ -19,19 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Check league and tournament teams against the PC they come from
-
-Found in the bug hunt of 2026-12-18, read: the team routes check only that a member's `source` is among the team's sources (`shared/team.ts:260`, `api/_lib/teams.ts:847`, `:875`), never its index, species, moves or item against that PC, so a crafted request can store any species (the Showdown text drops it). Also: `movedOnto` drops a locked tournament team's item on a resubmit without reopening the team; the admin game page keys Pokémon by personal ID (`admin-game.tsx:325`) and `revivedSince` filters by it, so an ID collision hides a second fallen Pokémon.
-
-**Do:**
-- [ ] Refuse a member that does not match its PC; reopen a locked team whose item a resubmit moves; key the admin list by something unique.
-
-**Acceptance:**
-- Claude-run: crafted requests refused on a local stack; a resubmit that moves an item reopens the team.
-- Human-run: none.
-
-**Touches:** `pkmn/site/shared/team.ts`, `pkmn/site/api/_lib/teams.ts`, `pkmn/site/src/pages/admin-game.tsx`
-
 ## Tidy the series map and the feed for series 2's closed fights
 
 Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison, and since 2026-12-18 the wild Auretosk after El Arma Definitiva's fight 8, map 502 event 4, `ZSync::OUTSIDE_LOCKE_WILD`).
@@ -44,6 +31,19 @@ Found in the bug hunt of 2026-12-18: the map art still draws the sprites of even
 - Human-run: none.
 
 **Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
+
+## Hold a league round team's moves to its series' move rule on the server
+
+Found while checking teams against their PCs (2026-12-19): `offPc` in `api/_lib/teams.ts` holds each member's moves to the lists its PC gives the Pokémon, but not to the team's move rule (`pool.moves`, `allowedMoves` in `shared/mon.ts`). So a crafted request can give a league round team of a series with settings a level-up move above its gym's cap, which the builder never offers ([Team Builder → Decisions](../../pkmn/site/explanation/team-builder.md#decisions), "The team routes hold every member to the PC it comes from").
+
+**Do:**
+- [ ] Refuse, on `POST`, `PUT` and an admin's fix, a member move that the team's move rule leaves out, with the level cap the team page gives its source (`capsOf`, the round's gym; none for a tournament team).
+
+**Acceptance:**
+- Claude-run: on a local stack, a crafted move above a round's cap is refused and one within it is taken.
+- Human-run: none.
+
+**Touches:** `pkmn/site/api/_lib/teams.ts`, `docs/pkmn/site/explanation/team-builder.md`
 
 ## Keep the header's search and flag from covering its links
 

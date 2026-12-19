@@ -47,7 +47,20 @@ type Applied = Pick<typeof gameAction.$inferSelect, "kind" | "personalId" | "out
 
 const notInState = (action: Applied, stateAt: Date | undefined) => action.outcome === "applied" && action.closedAt !== null && stateAt !== undefined && action.closedAt > stateAt;
 
-const revivedSince = (actions: readonly Applied[], stateAt: Date | undefined) => new Set(actions.flatMap((action) => (action.kind === "revive" && notInState(action, stateAt) ? [action.personalId] : [])));
+function revivedSince(actions: readonly Applied[], stateAt: Date | undefined): Map<number, number> {
+  const revived = new Map<number, number>();
+  for (const action of actions) if (action.kind === "revive" && notInState(action, stateAt) && action.personalId !== null) revived.set(action.personalId, (revived.get(action.personalId) ?? 0) + 1);
+  return revived;
+}
+
+function stillFallen<M extends { personalId: number | null }>(fainted: readonly M[], revived: ReadonlyMap<number, number>): M[] {
+  const left = new Map(revived);
+  return fainted.filter((mon) => {
+    const owed = mon.personalId === null ? 0 : (left.get(mon.personalId) ?? 0);
+    if (owed > 0) left.set(mon.personalId!, owed - 1);
+    return owed === 0;
+  });
+}
 
 type Found = { series: AdminGame["series"]; player: AdminGame["player"] };
 
@@ -152,7 +165,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
   const names = new Map(admins.map((admin) => [admin.id, admin.name]));
   const waiting = new Set(actionRows.flatMap((action) => (action.kind === "revive" && action.outcome === null ? [action.personalId] : [])));
   const revived = revivedSince(actionRows, row?.stateAt);
-  const fainted = (row?.state.fainted ?? []).filter((mon) => mon.personalId === null || !revived.has(mon.personalId)).map((mon) => ({
+  const fainted = stillFallen(row?.state.fainted ?? [], revived).map((mon) => ({
     species: mon.species,
     nickname: mon.nickname,
     level: mon.level,
@@ -216,13 +229,13 @@ function reviveOf(tx: Reader, where: Found, personalId: number): Wanted | Refusa
     .from(playerState)
     .where(and(eq(playerState.seriesId, where.series.id), eq(playerState.userId, where.player.id)))
     .get();
-  const mon = held?.state.fainted.find((one) => one.personalId === personalId);
   const asked = tx
     .select({ kind: gameAction.kind, personalId: gameAction.personalId, outcome: gameAction.outcome, closedAt: gameAction.closedAt })
     .from(gameAction)
     .where(and(eq(gameAction.seriesId, where.series.id), eq(gameAction.userId, where.player.id), eq(gameAction.personalId, personalId), eq(gameAction.kind, "revive")))
     .all();
-  if (!mon || revivedSince(asked, held?.stateAt).has(personalId)) return "notFainted";
+  const mon = stillFallen(held?.state.fainted ?? [], revivedSince(asked, held?.stateAt)).find((one) => one.personalId === personalId);
+  if (!mon) return "notFainted";
   return asked.some((action) => action.outcome === null) ? "waiting" : { personalId, pokemon: { species: mon.species, nickname: mon.nickname, level: mon.level } };
 }
 

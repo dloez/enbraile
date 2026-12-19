@@ -322,7 +322,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
           {loaded.fainted.map((mon, index) => {
             const name = mon.nickname ?? mon.species ?? "?";
             return (
-              <li key={mon.personalId ?? `i${index}`} className="flex flex-col gap-2.5 rounded-xl border-2 border-feed-death-rim bg-box p-3 sm:min-h-16.5 sm:flex-row sm:items-center sm:gap-3.5 sm:py-2 sm:pr-3 sm:pl-3.5">
+              <li key={`${mon.personalId ?? "none"}-${index}`} className="flex flex-col gap-2.5 rounded-xl border-2 border-feed-death-rim bg-box p-3 sm:min-h-16.5 sm:flex-row sm:items-center sm:gap-3.5 sm:py-2 sm:pr-3 sm:pl-3.5">
                 <MonSprite mon={{ sprite: knownSpriteOfName(mon.species ?? "") }} className="size-12 flex-none opacity-55 grayscale" />
                 <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
                   <span className="truncate font-heading text-[1.5625rem] leading-none sm:text-[1.75rem]">{name}</span>

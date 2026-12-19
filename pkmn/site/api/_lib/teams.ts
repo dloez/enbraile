@@ -29,7 +29,7 @@ import {
   type TeamWait,
 } from "../../shared/team.js";
 import { DEFAULT_COSTS } from "../../shared/games.js";
-import { fightPocketsOf } from "../../shared/items.js";
+import { fightItems, fightPocketsOf } from "../../shared/items.js";
 import { rolledAbilities, withForms } from "./forms.js";
 import { gymOf } from "../../shared/series.js";
 import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
@@ -57,6 +57,7 @@ const t = says({
     notTeam: "Not a team",
     noSnapshot: "No such snapshot",
     outsideSources: "A member comes from outside the team's sources",
+    offPc: "A member's Pokémon, ability, moves or item are not what its PC holds",
     ownerChanges: "Only the team's owner changes it",
     needSource: "A team needs a source",
     ownerDeletes: "Only the team's owner deletes it",
@@ -88,6 +89,7 @@ const t = says({
     notTeam: "No es un equipo",
     noSnapshot: "Esa captura no existe",
     outsideSources: "Un miembro viene de fuera de las fuentes del equipo",
+    offPc: "El Pokémon, la habilidad, los movimientos o el objeto de un miembro no son los que guarda su PC",
     ownerChanges: "Solo el dueño del equipo puede cambiarlo",
     needSource: "Un equipo necesita una fuente",
     ownerDeletes: "Solo el dueño del equipo puede borrarlo",
@@ -368,38 +370,82 @@ const movesOf = (mon: SnapshotMon) => [...(mon.moves?.current ?? []), ...(mon.mo
 
 const abilitiesOf = (mon: SnapshotMon) => [...(mon.abilities?.base ?? []), ...(mon.abilities?.hidden ?? []), ...(mon.ability ? [mon.ability] : [])];
 
-const itemsOf = (from: Sheeted) => from.data.items.flatMap((entry) => (entry.showdown ? [entry.showdown] : []));
+function stockOf(from: Sheeted): Map<string, number> {
+  const stock = new Map<string, number>();
+  for (const entry of from.data.items) if (entry.showdown) stock.set(entry.showdown, (stock.get(entry.showdown) ?? 0) + entry.quantity);
+  return stock;
+}
 
 const gone = (id: string, was: readonly string[], now: readonly string[]) => was.includes(id) && !now.includes(id);
 
-export function movedOnto(slots: TeamSlots, from: Sheeted, to: Sheeted): { slots: TeamSlots; dropped: DroppedMember[] } {
+type Pc = { pokemon: readonly SnapshotMon[]; items: Snapshot["items"]; pockets: readonly number[] };
+
+async function pcsOf(ids: readonly string[]): Promise<Map<string, Pc>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: snapshot.id, data: snapshot.data, baseBuild: game.baseBuild })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .innerJoin(series, eq(series.id, save.seriesId))
+    .leftJoin(game, eq(game.id, series.gameId))
+    .where(inArray(snapshot.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild) }]));
+}
+
+function offPc(slots: TeamSlots, pcs: ReadonlyMap<string, Pc>): boolean {
+  const fielded = new Set<string>();
+  const held = new Map<string, Map<string, number>>();
+  for (const member of slots) {
+    if (member === null || isFree(member)) continue;
+    const pc = pcs.get(member.source);
+    const mon = pc?.pokemon[member.index];
+    const place = `${member.source} ${member.index}`;
+    if (!mon || mon.species !== member.species || fielded.has(place)) return true;
+    fielded.add(place);
+    if (member.ability !== null && !abilitiesOf(mon).includes(member.ability)) return true;
+    if (mon.moves && member.moves.some((move) => move !== null && !movesOf(mon).includes(move))) return true;
+    if (member.item === null) continue;
+    const items = held.get(member.source) ?? new Map<string, number>();
+    items.set(member.item, (items.get(member.item) ?? 0) + 1);
+    held.set(member.source, items);
+  }
+  for (const [source, items] of held) {
+    const pc = pcs.get(source)!;
+    const stock = fightItems(pc.items, pc.pockets);
+    for (const [item, count] of items) if (count > (stock.find((entry) => entry.item === item)?.quantity ?? 0)) return true;
+  }
+  return false;
+}
+
+export function movedOnto(slots: TeamSlots, from: Sheeted, to: Sheeted): { slots: TeamSlots; dropped: DroppedMember[]; cleared: boolean } {
   const dropped: DroppedMember[] = [];
+  let cleared = false;
+  const left = stockOf(to);
+  const taken = new Set<number>();
   const moved = slots.map((member) => {
     if (member === null || isFree(member) || member.source !== from.id) return member;
     const was = from.data.pokemon[member.index];
     const index = was?.personalId ? to.data.pokemon.findIndex((mon) => mon.personalId === was.personalId) : -1;
     const now = to.data.pokemon[index];
-    if (!was || !now) {
+    if (!was || !now || taken.has(index)) {
       dropped.push({ species: member.species, nickname: member.nickname ?? was?.nickname ?? null });
       return null;
     }
-    return {
-      ...member,
-      source: to.id,
-      index,
-      species: now.species,
-      item: member.item && gone(member.item, itemsOf(from), itemsOf(to)) ? null : member.item,
-      ability: member.ability && gone(member.ability, abilitiesOf(was), abilitiesOf(now)) ? null : member.ability,
-      moves: member.moves.map((move) => (move && gone(move, movesOf(was), movesOf(now)) ? null : move)),
-    };
+    taken.add(index);
+    const item = member.item && (left.get(member.item) ?? 0) > 0 ? member.item : null;
+    if (item) left.set(item, left.get(item)! - 1);
+    const ability = member.ability && gone(member.ability, abilitiesOf(was), abilitiesOf(now)) ? null : member.ability;
+    const moves = member.moves.map((move) => (move && gone(move, movesOf(was), movesOf(now)) ? null : move));
+    if (item !== member.item || ability !== member.ability || moves.some((move, at) => move !== member.moves[at])) cleared = true;
+    return { ...member, source: to.id, index, species: now.species, item, ability, moves };
   });
-  return { slots: moved, dropped };
+  return { slots: moved, dropped, cleared };
 }
 
 export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted, to: Sheeted): void {
   for (const one of resting) {
-    const { slots, dropped } = movedOnto(one.slots, from, to);
-    const reopened = one.tournamentId !== null && one.lockedAt !== null && dropped.length > 0;
+    const { slots, dropped, cleared } = movedOnto(one.slots, from, to);
+    const reopened = one.tournamentId !== null && one.lockedAt !== null && (dropped.length > 0 || cleared);
     tx.update(team)
       .set({ slots, dropped: [...one.dropped, ...dropped], ...(reopened ? { lockedAt: null, lockedBy: null } : {}) })
       .where(eq(team.id, one.id))
@@ -845,6 +891,7 @@ teams.post("/", async (c) => {
   if (!(await shownSnapshots(reader, sources))) return c.json({ error: t(c).noSnapshot }, 400);
   const slots = input.slots ?? emptySlots();
   if (!backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
+  if (offPc(slots, await pcsOf(sources))) return c.json({ error: t(c).offPc }, 400);
   const names = await db.select({ name: team.name }).from(team).where(eq(team.ownerId, reader.id));
   const pool = input.pool ?? (await newTeamPool(sources));
   const id = crypto.randomUUID();
@@ -873,6 +920,7 @@ teams.put("/:id", async (c) => {
   if ((input.sources || input.slots) && !(await shownSnapshots(reader, sources))) return c.json({ error: t(c).noSnapshot }, 400);
   const slots = input.slots ?? (resourcing ? now?.slots : undefined);
   if (slots && !backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
+  if (input.slots && offPc(input.slots, await pcsOf(sources))) return c.json({ error: t(c).offPc }, 400);
   const written = write((tx) => {
     const changed = tx
       .update(team)
@@ -918,6 +966,7 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
   if (!slots || Object.values(rest).some((value) => value !== undefined)) return c.json({ error: t(c).adminFixes }, 400);
   const checked = sourceIds(id);
   const shown = await shownSnapshots(reader, checked);
+  const pcs = await pcsOf(checked);
   const refused = write((tx) => {
     const home = homeMatches(tx, id);
     if (!home) return "noTeam" as const;
@@ -929,6 +978,7 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
     const sources = sourceIds(id, tx);
     if (!shown || sources.join() !== checked.join()) return "noSnapshot" as const;
     if (!backedBy(slots, sources, held.anyPokemon)) return "outsideSources" as const;
+    if (offPc(slots, pcs)) return "offPc" as const;
     if (draftingAny(tx, home.matches)) return "drafting" as const;
     const members = slots.filter((member) => member !== null);
     if (tries.some((one) => one.members.length !== members.length)) return "tryCount" as const;
