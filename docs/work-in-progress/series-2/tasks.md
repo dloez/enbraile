@@ -45,12 +45,6 @@ The owner wants more than one series running at a time (2026-10-27). A partial u
 
 **Touches:** `pkmn/site/api/`, `pkmn/site/shared/series.ts`, `pkmn/site/src/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`
 
-## Say on the admin form that a finished series' settings still change
-
-The admin series form tells an admin of a finished series "Only the rules can still change." (`pkmn/site/src/pages/admin-series.tsx:73`, Spanish "Solo las reglas pueden cambiar aún." at `:135`). But the Settings section's Save settings works in any state: `SettingsEditor` is not gated on the state, and `PUT /api/admin/series/<id>/settings` (`api/_lib/settings.ts`) has no state check. That is what The pkmn Site → Series describes. Make both strings name the settings with the rules, and drive it through `verify-site`.
-
-**Touches:** `pkmn/site/src/pages/admin-series.tsx`
-
 ## Drop `followSeries` from the stored default of a series' Showdown format
 
 Found by series 2's work queue (2026-12-16). `series.showdown`'s SQL default, set by `drizzle/0026_series-showdown.sql`, still holds `followSeries: true`, which `DEFAULT_SHOWDOWN` (`pkmn/site/shared/showdown.ts`) no longer has and `0027_showdown-mega-own.sql` removed from the rows alone. So every `npm run db:generate` proposes rebuilding the whole `series` table, and when a column is added to `series` in the same change the generated copy reads that column from the old table, where it does not exist (trimmed by hand from `0033_rules-exam.sql`).
