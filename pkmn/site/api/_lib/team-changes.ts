@@ -14,9 +14,10 @@ export const standing = (): SQL => or(notInArray(gameAction.kind, [...TEAM_CHANG
 type Held = { spend: Spend; closedAt: Date | null };
 
 const spendOf = ({ change, personalId, outcome }: Pick<typeof gameAction.$inferSelect, "change" | "personalId" | "outcome">): Spend => {
+  if (outcome === "unapplied") return { position: 0, setas: 0, mints: new Map(), money: 0, bought: new Map() };
   const ability = change?.kind === "changeAbility" ? change : null;
   const nature = change?.kind === "changeNature" ? change.nature : null;
-  const bought = outcome === "unapplied" || personalId === null ? [] : [[personalId, ability ? { ability: ability.ability } : { nature: nature ?? undefined }] as const];
+  const bought = personalId === null ? [] : [[personalId, ability ? { ability: ability.ability } : { nature: nature ?? undefined }] as const];
   return { position: 0, setas: ability?.setas ?? 0, mints: new Map(nature ? [[nature, 1]] : []), money: 0, bought: new Map(bought) };
 };
 
