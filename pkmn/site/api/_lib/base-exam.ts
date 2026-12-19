@@ -42,8 +42,8 @@ const SERIES_2: BaseQuestion[] = [
   {
     key: "first-encounter",
     question: {
-      en: "You already have Poké Balls. The first wild Pokémon you meet on a map isn't shiny, and you have never had one of its family. You run away. What happens?",
-      es: "Ya tienes Poké Balls. El primer Pokémon salvaje que te sale en un mapa no es shiny, y nunca has tenido a ninguno de su familia. Huyes. ¿Qué pasa?",
+      en: "The challenge has started. The first wild Pokémon you meet on a map isn't shiny, and you have never had one of its family. You run away. What happens?",
+      es: "Tu desafío ya ha comenzado. El primer Pokémon salvaje que te sale en un mapa no es shiny, y nunca has tenido a ninguno de su familia. Huyes. ¿Qué pasa?",
     },
     answers: [
       { text: { en: "Nothing: you can catch the next one you meet there", es: "Nada: puedes capturar al siguiente que te salga allí" }, right: false },
