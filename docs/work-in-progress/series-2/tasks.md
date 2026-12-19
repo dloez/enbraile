@@ -9,19 +9,17 @@ Decided 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/serie
 **Do:**
 - [ ] Find Olivier's ball-giving event in the map data and set `z_captures_started` (and say "¡Tu desafío ha comenzado!") there, not at the first ball stored; a save that already has it started keeps it.
 - [ ] Revert the ban on random Poké Balls before the start ([Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), "Before the challenge starts, no random draw gives a Poké Ball") and leave the mart's balls as Z has them.
-- [ ] Before the start a wild battle with a ball in the bag is not the map's encounter.
+- [ ] Before the start a Poké Ball cannot be thrown, as the package already refuses one on a used map, and a wild battle is not the map's encounter (owner, 2026-12-19).
 - [ ] Rewrite the rulebook's start (`rules.md` and `rules.es.md`), Package Design's entries on the start, and the checks that set `z_captures_started`.
 
 **Acceptance:**
-- Claude-run: `z check`; in game from a new game, a ball bought at Pueblo Vinilo's mart before Crisanto's first fight starts nothing, that fight lost costs nothing, and Olivier's event starts the challenge with its message.
+- Claude-run: `z check`; in game from a new game, a ball bought at Pueblo Vinilo's mart before Crisanto's first fight starts nothing and cannot be thrown in a wild battle, that fight lost costs nothing, and Olivier's event starts the challenge with its message.
 - Human-run: none.
 - Reuse: Añil's challenge start in the Randomlocke mod.
 - Neighbors: [Package Design → The Nuzlocke](../../pkmn/games/z/explanation/package-design.md#the-nuzlocke), item 9.
 - Forbidden: a capture rule that starts from the bag.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/`
-**Needs the author:**
-- May a player throw an early ball before the challenge starts, catching freely, or are throws refused until Olivier's event? Recommended: refused, as Z does with no ball, so the first capture is the challenge's.
 
 ## Count nothing in Saco's nightmare fight
 
@@ -39,6 +37,7 @@ Decided 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/serie
 - Forbidden: none.
 
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/`
+
 
 ## Make the feed the home page, with every series for every player
 
