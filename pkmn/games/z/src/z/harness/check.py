@@ -82,6 +82,7 @@ DRAW_LINE = "package draw ready"
 DRAW_BADGES = range(13)
 DRAW_RECORD = "draw-record.json"
 DRAW_GIFTS = 40
+DRAW_EGG_SPECIES_LEFT = 3
 DRAW_TRAINER_STEP = 50
 DRAW_MEGA_TRAINERS = 10
 DRAW_OTHER_BADGES = 6
@@ -2722,7 +2723,31 @@ original = originals.first || getConst(PBSpecies, :PIDGEY)
 made = (0...2).map {{ pbGenerateWildPokemon(original, 5) }}
 table = ZDraw.wild_table(map)
 gifts = (0...{DRAW_GIFTS}).map {{ PokeBattle_Pokemon.new(original, 5) }}
-egg_gifts = (0...{DRAW_GIFTS}).map {{ ZDraw.egg_gift {{ PokeBattle_Pokemon.new(original, 1) }} }}
+owned_before = $Trainer.owned
+lost = ZFallen.species
+unhatched = ZFallen.unhatched
+egg_low, egg_high = ZDraw.egg_range(ZDraw.badges)
+few = ZDraw.forms_in(egg_low, egg_high, ZDraw.catch_max).keys.sort.select {{ |species| owned_before[species] != true && !lost[species] && !unhatched.include?(species) }}[0, {DRAW_EGG_SPECIES_LEFT}]
+stored = []
+given = nil
+egg_gifts = nil
+kernel = class << Kernel; self; end
+store_private = Object.private_method_defined?(:pbStorePokemon)
+Object.send(:alias_method, :z_check_draw_store, :pbStorePokemon)
+Object.send(:define_method, :pbStorePokemon) {{ |pokemon| stored.push(pokemon) }}
+kernel.send(:alias_method, :z_check_draw_confirm, :pbConfirmMessage)
+kernel.send(:define_method, :pbConfirmMessage) {{ |*args| false }}
+begin
+  $Trainer.owned = owned_before.dup
+  ZDraw.draws.each {{ |species, _form, _total, _last| $Trainer.owned[species] = true unless few.include?(species) }}
+  given = (0...{DRAW_GIFTS}).map {{ send(:pbGenerateEgg, original) }}
+  egg_gifts = stored.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, poke.isEgg?, $Trainer.owned[poke.species] == true && !lost[poke.species]] }}
+ensure
+  Object.send(:alias_method, :pbStorePokemon, :z_check_draw_store)
+  Object.send(store_private ? :private : :public, :pbStorePokemon)
+  kernel.send(:alias_method, :pbConfirmMessage, :z_check_draw_confirm)
+  $Trainer.owned = owned_before
+end
 data = load_data("Data/encounters.dat")
 other = data.keys.sort.find {{ |id| id != map && !$PokemonGlobal.z_draw_wild[id] && data[id][1].compact.flatten.size >= {DRAW_OTHER_MAP_SPECIES} * 3 }}
 other_table = nil
@@ -2759,7 +2784,7 @@ end
  gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form] }},
  ZDraw.wild_entry(map + 1, original) == ZDraw.wild_entry(map + 1, original),
  other_table,
- egg_gifts.map {{ |poke| [getConstantName(PBSpecies, poke.species), poke.form, $Trainer.owned[poke.species] == true && !ZFallen.species[poke.species]] }},
+ [given, egg_gifts, few.map {{ |species| getConstantName(PBSpecies, species) }}, lost.keys.map {{ |species| getConstantName(PBSpecies, species) }}],
  closed]
 """
 
@@ -2920,12 +2945,22 @@ def check_draw(session: Session, result: CheckResult) -> None:
         all((name, form) in pools[(badges, True)] for name, form in gifts),
         f"{len(gifts)} gifts in the catchable pool, {len(set(map(tuple, gifts)))} distinct",
     )
+    given, eggs, few, lost = egg_gifts
     egg_low, egg_high = expected_egg_range(badges)
     egg_pool = expected_forms(egg_low, egg_high, True)
+    allowed = {*few, *lost}
     result.expect(
-        all((name, form) in egg_pool and not owned for name, form, owned in egg_gifts),
-        f"{len(egg_gifts)} gift eggs in the {len(egg_pool)} catchable species-forms of "
-        f"{egg_low}–{egg_high}, none owned but fallen, {len({row[0] for row in egg_gifts})} species",
+        len(few) == DRAW_EGG_SPECIES_LEFT
+        and given == [True] * DRAW_GIFTS
+        and len(eggs) == DRAW_GIFTS
+        and all(
+            (name, form) in egg_pool and name in allowed and egg and not owned
+            for name, form, egg, owned in eggs
+        ),
+        f"{len(eggs)} of {DRAW_GIFTS} gift eggs through pbGenerateEgg with every species owned but "
+        f"{few} and the {len(lost)} lost: each an egg, in the {len(egg_pool)} catchable "
+        f"species-forms of {egg_low}–{egg_high} and one of those, "
+        f"{sorted({row[0] for row in eggs})} drawn",
     )
     saved = eval_json(session, "pbSave")
     result.expect(saved is True, f"pbSave answered {saved}")
