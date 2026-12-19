@@ -16067,7 +16067,10 @@ begin
   world.z_credits = false
   world.z_submitted = false
   world.z_wiped_out = false
-  rows = [[false, "CRISANTO1"], [true, "CRISANTO1"], [true, "ALCA1"], [true, "CINTIA"], [true, [502, 4]], [true, [502, 7]]].map do |started, type|
+  lost = ZAutosave::LOST
+  rows = [[false, "CRISANTO1", 0, lost], [true, "CRISANTO1", 0, lost], [true, "ALCA1", 0, lost], [true, "CINTIA", 0, lost],
+          [true, [502, 4], 0, lost], [true, [502, 7], 0, lost], [true, "HOMBREDELSACO", 1, lost], [true, "HOMBREDELSACO", 1, 0],
+          [true, "HOMBREDELSACO", 2, lost]].map do |started, type, party, decision|
     world.z_prison = type == "CINTIA"
     world.z_captures_started = started
     world.z_deaths = 0
@@ -16076,13 +16079,13 @@ begin
     trainer = nil
     if type.is_a?(String)
       trainer = PokeBattle_Trainer.new("A", 1)
-      trainer.z_sync_trainer = [type, "A", 0]
+      trainer.z_sync_trainer = [type, "A", party]
     end
     battle = PokeBattle_Battle.new(PokeBattle_DebugSceneNoGraphics.new, [fallen], [make.call], $Trainer, trainer)
     battle.z_sync_from = type unless trainer
     sent.clear
     ZSync.battling(battle) { fallen.hp = 0 }
-    ZSync.battled(battle, ZAutosave::LOST)
+    ZSync.battled(battle, decision)
     kinds = sent.dup
     ZNuzlocke.after_wipe unless started
     quiet = said.empty? && !ZNuzlocke.wiped_out?
@@ -16186,7 +16189,7 @@ CHALLENGE_STARTED = (
 
 def check_challenge_start(session: Session, result: CheckResult) -> None:
     rows, before, said, (early, late), recorded, starts = eval_json(session, CHALLENGE_START_SOURCE)
-    first, counted, unwinnable, jailed, auretosk, wild = rows
+    first, counted, unwinnable, jailed, auretosk, wild, saco_lost, saco_ended, saco_sack = rows
     result.expect(
         first == ["CRISANTO1", False, 0, True, [], True],
         f"a fight lost before the challenge starts: no death, no blackout, healed, no wipe {first}",
@@ -16210,6 +16213,16 @@ def check_challenge_start(session: Session, result: CheckResult) -> None:
     result.expect(
         wild[:5] == [[502, 7], True, 1, False, ["death", "blackout"]],
         f"a wild fight lost from another event of the same map: a death and a blackout {wild}",
+    )
+    result.expect(
+        saco_lost[:5] == ["HOMBREDELSACO", True, 0, True, []]
+        and saco_ended[:5] == ["HOMBREDELSACO", True, 0, True, []],
+        f"Saco's nightmare fight (party 1) lost, and ended by its 3 rounds: no death, no blackout, healed "
+        f"{saco_lost}, {saco_ended}",
+    )
+    result.expect(
+        saco_sack[:5] == ["HOMBREDELSACO", True, 1, False, ["death", "blackout"]],
+        f"Saco's fight inside the sack (party 2) lost: a death and a blackout {saco_sack}",
     )
     result.expect(
         recorded == [[502, 4], True],

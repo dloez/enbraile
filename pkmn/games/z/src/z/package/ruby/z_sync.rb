@@ -31,7 +31,7 @@ module ZSync
   OUTDATED_SECONDS = 300
   OUTDATED_NOTICE = "El sitio ya no acepta esta versión del juego (v%d; la mínima es la v%d). " \
                     "Reinicia el juego para actualizarlo: lo que juegues hasta entonces se enviará después."
-  OUTSIDE_LOCKE = ["ALCA1"]
+  OUTSIDE_LOCKE = [["ALCA1", 0], ["HOMBREDELSACO", 1]]
   OUTSIDE_LOCKE_WILD = [[502, 4]]
   LEAGUE_FIGHTS = %w(ALTOMANDOF1 ALTOMANDOF2 ALTOMANDOF3 ALTOMANDOF4 MALVOFINAL ALCAFINAL1 ALCAFINAL2 ALCAFINAL3)
   FIRST_BLOCK = 5
@@ -412,7 +412,8 @@ try {
     return OUTSIDE_LOCKE_WILD.include?(battle.z_sync_from) unless battle.opponent
     opponents = battle.opponent.is_a?(Array) ? battle.opponent : [battle.opponent]
     opponents.compact.any? do |trainer|
-      trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer && OUTSIDE_LOCKE.include?(trainer.z_sync_trainer[0])
+      trainer.respond_to?(:z_sync_trainer) && trainer.z_sync_trainer &&
+        OUTSIDE_LOCKE.include?([trainer.z_sync_trainer[0], trainer.z_sync_trainer[2]])
     end
   end
 
