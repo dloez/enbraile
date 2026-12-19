@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { formatSize, joinedOn } from "@/lib/admin-format";
 import { sendFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
-import { downloadLink, game, gameCosts, gameList, gameName, type Game, type GameRelease } from "../../shared/games";
+import { downloadLink, game, gameCosts, gameList, gameName, type Game, type GameRelease, uploadedGame } from "../../shared/games";
 import { messages } from "../../shared/i18n";
 import { type PoolGen } from "../../shared/pool";
 import { type AdminSeries, adminSeriesList } from "../../shared/series";
@@ -258,6 +258,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const [progress, setProgress] = useState<number | null>(null);
   const [sending, setSending] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<number | null>(null);
 
@@ -269,10 +270,13 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
 
   async function upload(file: File) {
     setError(null);
+    setWarnings([]);
     setSending(file.name);
     setProgress(0);
     try {
-      onChange(await sendFile(`/games/${current.id}`, file, game, setProgress));
+      const { warnings: said, ...updated } = await sendFile(`/games/${current.id}`, file, uploadedGame, setProgress);
+      onChange(updated);
+      setWarnings(said);
     } catch (caught) {
       setError(message(caught));
     }
@@ -348,6 +352,16 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
         <p role="alert" className="m-0 text-sm text-destructive">
           {error}
         </p>
+      )}
+      {warnings.length > 0 && (
+        <div role="status" className="flex flex-col gap-1.5 rounded-xl border-3 border-warning px-4 py-3 text-[0.8125rem] sm:text-sm">
+          {warnings.map((warning) => (
+            <p key={warning} className="m-0 flex items-start gap-2.5">
+              <PixelIcon name="alert" className="mt-0.5 size-4 flex-none text-warning" />
+              {warning}
+            </p>
+          ))}
+        </div>
       )}
       <p role="status" className="sr-only">
         {read !== null && t.mapsRead(read)}

@@ -60,6 +60,14 @@ const t = says({
     noMaps: "No maps could be read from the game's zip",
     belowMinimum: (numbers: number[], minimum: number, release: number | null) =>
       `${numbers.length === 1 ? `Series ${numbers[0]} takes` : `Series ${numbers.join(", ")} take`} no game below package v${minimum}, and this zip ${release === null ? "carries no package release" : `carries v${release}`}: no update would reach the minimum, so every older game would be refused for good. Upload a release of v${minimum} or above, or lower the minimum on the series' page first.`,
+    buildChange: (numbers: number[], held: string, build: string | null) =>
+      `${numbers.length === 1 ? `Series ${numbers[0]} is running` : `Series ${numbers.join(", ")} are running`} on this game, whose zip is of build ${held}, and this zip ${build === null ? "carries no package release" : `is of build ${build}`}: its players' saves and settings are of the held build. Upload a zip of build ${held}, or finish the series first.`,
+    sameVersion: (numbers: number[], version: number) =>
+      `${numbers.length === 1 ? `Series ${numbers[0]} is running` : `Series ${numbers.join(", ")} are running`} on this game, and this zip carries package v${version}, the held zip's version, with other files: no running game would take it, since a game updates only to a higher version, while new downloads would. Raise the package version and build the release again.`,
+    lowered: (version: number, held: number) =>
+      `This zip carries package v${version}, below the v${held} it replaced: games already on v${held} keep it, while new downloads get v${version}. Set the series' package minimum, or upload a higher release, if every player is to be on one version.`,
+    dirty: (commit: string) =>
+      `This zip was built from a tree with uncommitted changes (commit ${commit.slice(0, 12)}…+dirty): no commit holds what it carries.`,
   },
   es: {
     gameName: "Un juego necesita un nombre",
@@ -81,6 +89,14 @@ const t = says({
     noMaps: "No se pudo leer ningún mapa del zip del juego",
     belowMinimum: (numbers: number[], minimum: number, release: number | null) =>
       `${numbers.length === 1 ? `La serie ${numbers[0]} no acepta` : `Las series ${numbers.join(", ")} no aceptan`} ninguna partida por debajo del paquete v${minimum}, y este zip ${release === null ? "no lleva release del paquete" : `lleva la v${release}`}: ninguna actualización llegaría al mínimo, así que toda partida más antigua quedaría rechazada para siempre. Sube una release de la v${minimum} o superior, o baja antes el mínimo en la página de la serie.`,
+    buildChange: (numbers: number[], held: string, build: string | null) =>
+      `${numbers.length === 1 ? `La serie ${numbers[0]} está en curso` : `Las series ${numbers.join(", ")} están en curso`} con este juego, cuyo zip es de la versión ${held}, y este zip ${build === null ? "no lleva release del paquete" : `es de la versión ${build}`}: las partidas y los ajustes de sus jugadores son de la versión actual. Sube un zip de la versión ${held}, o termina antes la serie.`,
+    sameVersion: (numbers: number[], version: number) =>
+      `${numbers.length === 1 ? `La serie ${numbers[0]} está en curso` : `Las series ${numbers.join(", ")} están en curso`} con este juego, y este zip lleva el paquete v${version}, la misma versión que la del zip actual, con otros archivos: ninguna partida en curso lo tomaría, porque una partida solo se actualiza a una versión mayor, y las nuevas descargas sí. Sube la versión del paquete y vuelve a construir la release.`,
+    lowered: (version: number, held: number) =>
+      `Este zip lleva el paquete v${version}, por debajo de la v${held} a la que sustituye: las partidas que ya tienen la v${held} se quedan con ella, y las nuevas descargas reciben la v${version}. Pon el mínimo de paquete de la serie, o sube una release mayor, si todos los jugadores han de estar en una sola versión.`,
+    dirty: (commit: string) =>
+      `Este zip se construyó desde un árbol con cambios sin commit (commit ${commit.slice(0, 12)}…+dirty): ningún commit guarda lo que lleva.`,
   },
 });
 
@@ -170,6 +186,24 @@ async function minimumsAbove(gameId: string, release: number | null): Promise<{ 
   const above = rows.flatMap((row) => (row.minimum !== null && (release === null || row.minimum > release) ? [{ number: row.number, minimum: row.minimum }] : []));
   if (!above.length) return null;
   return { numbers: above.map((row) => row.number), minimum: Math.max(...above.map((row) => row.minimum)) };
+}
+
+async function runningOn(gameId: string): Promise<number[]> {
+  const rows = await db
+    .select({ number: series.number })
+    .from(series)
+    .where(and(eq(series.gameId, gameId), eq(series.state, "running")))
+    .orderBy(asc(series.number));
+  return rows.map((row) => row.number);
+}
+
+function sameFiles(held: ReleaseManifest, next: ReleaseManifest): boolean {
+  if (held.files.length !== next.files.length) return false;
+  const byPath = new Map(held.files.map((file) => [file.path, file]));
+  return next.files.every((file) => {
+    const twin = byPath.get(file.path);
+    return twin !== undefined && twin.sha256 === file.sha256 && twin.size === file.size;
+  });
 }
 
 async function findGame(id: string): Promise<GameRow | undefined> {
@@ -281,6 +315,20 @@ games.post("/:id/file", async (c) => {
     return c.json({ error: t(c).belowMinimum(shut.numbers, shut.minimum, release) }, 409);
   }
   const baseBuild = manifest?.build ?? null;
+  const held = row.releaseManifest;
+  const runs = await runningOn(row.id);
+  if (runs.length && row.baseBuild !== null && baseBuild !== row.baseBuild) {
+    await deleteObject(done.key).catch(() => undefined);
+    return c.json({ error: t(c).buildChange(runs, row.baseBuild, baseBuild) }, 409);
+  }
+  if (runs.length && held && manifest && manifest.packageVersion === held.packageVersion && !sameFiles(held, manifest)) {
+    await deleteObject(done.key).catch(() => undefined);
+    return c.json({ error: t(c).sameVersion(runs, manifest.packageVersion) }, 409);
+  }
+  const warnings = [
+    ...(held && manifest && manifest.packageVersion < held.packageVersion ? [t(c).lowered(manifest.packageVersion, held.packageVersion)] : []),
+    ...(manifest?.commit.endsWith("+dirty") ? [t(c).dirty(manifest.commit)] : []),
+  ];
   const [updated] = await db
     .update(game)
     .set({ fileKey: done.key, fileName: done.fileName, fileSize: done.size, uploadedAt: new Date(), baseBuild, releaseManifest: manifest })
@@ -291,7 +339,7 @@ games.post("/:id/file", async (c) => {
   await refreshGameDex(row.id, done.key).catch(() => undefined);
   await refreshGameLevels(row.id, done.key);
   const itemMaps = await refreshItemMaps(row.id, done.key, baseBuild).catch(() => null);
-  return c.json(view({ ...(updated ?? row), itemIcons, itemMaps }));
+  return c.json({ ...view({ ...(updated ?? row), itemIcons, itemMaps }), warnings });
 });
 
 games.post("/:id/item-maps", async (c) => {

@@ -108,6 +108,8 @@ export const game = z.object({
 
 export const gameList = z.array(game);
 
+export const uploadedGame = game.extend({ warnings: z.array(z.string()) });
+
 export const downloadLink = z.object({ url: z.string() });
 
 export type Game = z.infer<typeof game>;

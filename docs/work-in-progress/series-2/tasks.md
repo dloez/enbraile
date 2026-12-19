@@ -19,19 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Guard a game zip's release further on upload
-
-Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
-
-**Do:**
-- [ ] Refuse the same version with another file list, and a build change, while a series on the game runs; warn on a lowered release and a dirty one.
-
-**Acceptance:**
-- Claude-run: each case on a local stack through `verify-site`, both languages.
-- Human-run: none.
-
-**Touches:** `pkmn/site/api/_lib/games.ts`, `pkmn/site/src/pages/admin-games.tsx`, `docs/pkmn/site/explanation/site.md`
-
 ## Check league and tournament teams against the PC they come from
 
 Found in the bug hunt of 2026-12-18, read: the team routes check only that a member's `source` is among the team's sources (`shared/team.ts:260`, `api/_lib/teams.ts:847`, `:875`), never its index, species, moves or item against that PC, so a crafted request can store any species (the Showdown text drops it). Also: `movedOnto` drops a locked tournament team's item on a resubmit without reopening the team; the admin game page keys Pokémon by personal ID (`admin-game.tsx:325`) and `revivedSince` filters by it, so an ID collision hides a second fallen Pokémon.
