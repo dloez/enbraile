@@ -39,12 +39,6 @@ Decided 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/serie
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/`
 
 
-## Keep the items-on-maps result from moving the game card
-
-Asked by the owner on 2026-12-19: on `/admin/games`, pressing Re-read items shows its result ("Read again: N items on maps", `mapsRead` in `src/pages/admin-games.tsx`), and that text pushes the card's content down. Show it without moving anything, in both languages, through `verify-site`.
-
-**Touches:** `pkmn/site/src/pages/admin-games.tsx`
-
 ## Name the Shedinja among the captures that leave a map unused on the rule card
 
 Series 2's rulebook now says a Shedinja from a Nincada's evolution is a capture of its own that uses no map (`docs/pkmn/series/2/reference/rules.md`, Evolutions and Nuzlocke, landed with "count the Shedinja as an extra capture", 2026-12-18), but the site's rule card still lists only "gifts, trades, eggs, shinies and the story's fixed legendary encounters" as not using up the map's capture (`pkmn/site/src/rules/text.ts:73`, Spanish at `:449`). Make both name the Shedinja as the rulebook does, and drive the rules page through `verify-site`.

@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin-nav";
 import { buttonClass, formFieldClass, formLabelClass, iconButtonClass } from "@/components/controls";
 import { adminPage, AdminGamesFrame } from "@/components/page-frames";
@@ -45,6 +45,7 @@ const t = messages({
     readMaps: "Re-read items",
     readingMaps: "Reading maps",
     mapsNeedBuild: "Only a zip carrying a package release of a known build has items on maps",
+    mapsDone: "Read again",
     mapsRead: (items: number) => `Read again: ${items === 1 ? "1 item" : `${items} items`} on maps`,
     costsOf: (name: string) => `Team builder costs of ${name}`,
     costs: "Team builder costs",
@@ -91,6 +92,7 @@ const t = messages({
     readMaps: "Releer objetos",
     readingMaps: "Leyendo mapas",
     mapsNeedBuild: "Solo un zip con una release del paquete de una versión conocida tiene objetos en mapas",
+    mapsDone: "Leídos de nuevo",
     mapsRead: (items: number) => `Leídos de nuevo: ${items === 1 ? "1 objeto" : `${items} objetos`} en mapas`,
     costsOf: (name: string) => `Costes del constructor de equipos de ${name}`,
     costs: "Costes del constructor de equipos",
@@ -217,6 +219,18 @@ const readFactClass = "@min-[24rem]:col-span-2";
 
 const cardButtonClass = "h-auto min-h-11 w-full min-w-0 px-2 text-center text-xl leading-none whitespace-normal sm:text-2xl";
 
+function SteadyLabel({ labels, shown }: { labels: ReactNode[]; shown: number }) {
+  return (
+    <span className="grid">
+      {labels.map((label, index) => (
+        <span key={index} className={cn("col-start-1 row-start-1 self-center", index !== shown && "invisible")}>
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Fact({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div
@@ -246,6 +260,12 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (read === null) return;
+    const timer = setTimeout(() => setRead(null), 4000);
+    return () => clearTimeout(timer);
+  }, [read]);
 
   async function upload(file: File) {
     setError(null);
@@ -301,7 +321,7 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           <Fact className={fileFactClass} label={t.uploaded} value={joinedOn(current.uploadedAt)} />
           <Fact className={fileFactClass} label={t.usedBy} value={usedBy.length ? t.series(usedBy) : t.noSeries} />
           <Fact className={readFactClass} label={t.itemIcons} value={current.itemIcons === null ? t.noneFound : String(current.itemIcons)} />
-          <Fact className={readFactClass} label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
+          <Fact className={cn(readFactClass, read !== null && "border-green")} label={t.itemSpots} value={current.itemSpots === null ? t.noneFound : String(current.itemSpots)} />
           <Fact className={readFactClass} label={t.mapArt} value={current.drawingArt ? t.drawing : current.mapArt === null ? t.noneFound : t.mapsDrawn(current.mapArt)} />
         </dl>
       ) : (
@@ -329,11 +349,9 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
           {error}
         </p>
       )}
-      {read !== null && (
-        <p role="status" className="m-0 text-sm text-green">
-          {t.mapsRead(read)}
-        </p>
-      )}
+      <p role="status" className="sr-only">
+        {read !== null && t.mapsRead(read)}
+      </p>
       {current.release && <ReleaseBox release={current.release} poolGen={current.poolGen} />}
       <CostsForm game={current} onChange={onChange} />
       <div className={cn("mt-auto grid gap-2", hasFile ? "grid-cols-3" : "grid-cols-1")}>
@@ -372,7 +390,17 @@ function GameCard({ game: current, usedBy, onChange }: { game: Game; usedBy: num
             title={current.baseBuild ? undefined : t.mapsNeedBuild}
             className={cn(buttonClass, cardButtonClass)}
           >
-            {reading ? t.readingMaps : t.readMaps}
+            <SteadyLabel
+              shown={reading ? 0 : read !== null ? 1 : 2}
+              labels={[
+                t.readingMaps,
+                <span className="flex items-center justify-center gap-2 text-green">
+                  <PixelIcon name="check" className="hidden size-3.5 flex-none @min-[30rem]:block" />
+                  {t.mapsDone}
+                </span>,
+                t.readMaps,
+              ]}
+            />
           </button>
         )}
       </div>
