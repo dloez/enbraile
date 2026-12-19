@@ -18403,6 +18403,25 @@ begin
   hatch.push(Kernel.pbShowCommands(nil, yes_no, 1, 0))
   hatch.push(shown.dup)
   r["hatch"] = hatch
+  graphics = class << Graphics; self; end
+  quiet = [:pbBGMStop, :pbBGMPlay, :pbMEPlay, :pbSEPlay, :pbPlayCry, :pbWait]
+  quiet.each { |name| Object.send(:alias_method, "z_check_#{name}", name); Object.send(:define_method, name) { |*args| nil } }
+  graphics.send(:alias_method, :z_check_update, :update)
+  graphics.send(:define_method, :update) { |*args| nil }
+  begin
+    born = make.call({species}, 1)
+    born.eggsteps = 0
+    born.name = PBSpecies.getName(born.species)
+    said.clear
+    shown.clear
+    entered.clear
+    answers.replace(["", born.name, "Nacido"])
+    PokemonEggHatchScreen.new(PokemonEggHatchScene.new).pbStartScreen(born)
+    r["hatch_screen"] = [born.name, entered.dup, said.dup, shown.dup, answers.dup]
+  ensure
+    quiet.each { |name| Object.send(:alias_method, name, "z_check_#{name}") }
+    graphics.send(:alias_method, :update, :z_check_update)
+  end
   r["hatch_scene"] = [PokemonEggHatchScene.method_defined?(:z_nicknames_main), PokemonEggHatchScene.ancestors.map { |a| a.to_s }.include?("EBS_EggHatching")]
 ensure
   Object.send(:alias_method, :z_nicknames_enter_pokemon_name, :z_check_enter_name)
@@ -18723,6 +18742,17 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     hooked, ebs = read["hatch_scene"]
     result.expect(
         hooked and ebs, f"the hatch scene's pbMain wrapped ({hooked}), the EBS one ({ebs})"
+    )
+    name, entered, said, shown, left = read["hatch_screen"]
+    result.expect(
+        name == "Nacido"
+        and len(entered) == 3
+        and said == [NICKNAMES_REQUIRED] * 2
+        and not any("mote al recién nacido" in line or line == "Sí/No" for line in shown)
+        and not left,
+        f"the egg hatch screen's own pbMain, its graphics and sounds stood in: no nickname"
+        f" question nor Sí/No shown ({shown}), a blank name and the species' refused"
+        f" ({len(said)} times), then named '{name}'",
     )
     same_party, size = read["party"]
     result.expect(same_party, f"the party of {size} put back ({same_party})")
