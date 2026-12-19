@@ -4,134 +4,25 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 ## Questions
 
-### pkmn/site: should a hidden test series' player see its feed on `/`?
-
-As built on 2026-12-15, a hidden series never makes `/` show the feed, so while no visible series reports events its own player is sent to the running series and sees the test series' events only on its own page. The alternative shows the feed on `/` to a hidden series' players.
-
-### pkmn/site: confirm "Ninguno" on the game card
-
-The layout fix of 2026-12-15 shortened "No se encontró ninguno" to "Ninguno" on `/admin/games`, for a game with no item icons or items on maps. Keep, or reword? (The same question's labels were answered on 2026-12-15: "Versión del juego" and "Versión del paquete" in the Package release box.)
-
-### dj/bot: should disconnecting the bot by hand end the session?
-
-When someone disconnects the bot from the call in Discord, the bot joins the same channel again within about 5 s and resumes, as it does after a network drop, since the two look alike from the voice connection ([The DJ Bot → How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A member who kicks it probably wants it gone. Telling the cases apart needs the bot's own voice state update with no channel, which a kick sends and a network drop does not. Open: stop the session on a kick, or keep rejoining. Raised by the connection-handling loop, 2026-11-08.
-
-### pkmn/games/z: may buying a Poké Ball before Crisanto's first fight start the challenge early?
-
-Found on 2026-12-18 by the bug hunt, read not played. Pueblo Vinilo's mart, reached from Ruta 1 before Crisanto's first fight, sells Poké Balls; buying one starts the challenge (the first ball stored), so that fight can then kill the lone starter. Since package 4 no random draw gives a ball before the start, but a purchase still does, by the player's own choice. A player who never gets a ball plays with no deaths but cannot catch. Recommended: the mart sells no Poké Ball until the challenge has started, so the first are Olivier's as the rules say.
-
-### pkmn/games/z: is Saco's fight in Hostal Batik lost on the count a blackout?
-
-Found on 2026-12-18 by the bug hunt, read not played. Saco's nightmare fight (map 261 event 19) is not can-lose and ends after 3 rounds (S453, `pbDecisionOnTime`); losing on the count is a real whiteout, with deaths and a blackout counted, for an optional side quest. Recommended: keep it as Pokémon Z has it, as any lost fight, and say so in the rules.
+None.
 
 ## Tasks
 
-### pkmn/site: name the Shedinja among the captures that leave a map unused on the rule card
+### dj/bot: end the session when the bot is disconnected by hand
 
-Series 2's rulebook now says a Shedinja from a Nincada's evolution is a capture of its own that uses no map (`docs/pkmn/series/2/reference/rules.md`, Evolutions and Nuzlocke, landed with "count the Shedinja as an extra capture", 2026-12-18), but the site's rule card still lists only "gifts, trades, eggs, shinies and the story's fixed legendary encounters" as not using up the map's capture (`pkmn/site/src/rules/text.ts:73`, Spanish at `:449`). Make both name the Shedinja as the rulebook does, and drive the rules page through `verify-site`.
-
-**Touches:** `pkmn/site/src/rules/text.ts`
-
-### pkmn/site: guard a game zip's release further on upload
-
-Found in the bug hunt of 2026-12-18, read: a zip rebuilt at the same package version with other files never reaches current players (`z_update.rb:222` needs a higher version) while new downloads get it; nothing compares a new zip's base build with the held one (`knownBuild` takes `es-v4.14` on the Z card); a release lowered with no minimum set leaves players on mixed versions with no warning; a `+dirty` zip is taken with no warning.
+Decided 2026-12-19 ([The DJ Bot → Decisions](../dj/bot/explanation/bot.md#decisions)): a kick ends the session; a network drop still rejoins and resumes ([How It Runs](../dj/bot/explanation/bot.md#how-it-runs)). A kick sends the bot's own voice state update with no channel; a drop does not. The rejoin lives in the [host's voice hub](../home/bot/explanation/bot.md#voice).
 
 **Do:**
-- [ ] Refuse the same version with another file list, and a build change, while a series on the game runs; warn on a lowered release and a dirty one.
+- [ ] On the bot's own voice state update with no channel, stop the hub's rejoin and end the DJ session as leaving does.
 
 **Acceptance:**
-- Claude-run: each case on a local stack through `verify-site`, both languages.
-- Human-run: none.
+- Claude-run: the bot's checks; in a test server, a kick ends the session and the bot stays out.
+- Human-run: the owner kicks it in the group's server once.
+- Reuse: the session's `end()`.
+- Neighbors: the hub's rejoin for other modules.
+- Forbidden: a drop that ends the session.
 
-**Touches:** `pkmn/site/api/_lib/games.ts`, `pkmn/site/src/pages/admin-games.tsx`, `docs/pkmn/site/explanation/site.md`
-
-### pkmn/site: check league and tournament teams against the PC they come from
-
-Found in the bug hunt of 2026-12-18, read: the team routes check only that a member's `source` is among the team's sources (`shared/team.ts:260`, `api/_lib/teams.ts:847`, `:875`), never its index, species, moves or item against that PC, so a crafted request can store any species (the Showdown text drops it). Also: `movedOnto` drops a locked tournament team's item on a resubmit without reopening the team; the admin game page keys Pokémon by personal ID (`admin-game.tsx:325`) and `revivedSince` filters by it, so an ID collision hides a second fallen Pokémon.
-
-**Do:**
-- [ ] Refuse a member that does not match its PC; reopen a locked team whose item a resubmit moves; key the admin list by something unique.
-
-**Acceptance:**
-- Claude-run: crafted requests refused on a local stack; a resubmit that moves an item reopens the team.
-- Human-run: none.
-
-**Touches:** `pkmn/site/shared/team.ts`, `pkmn/site/api/_lib/teams.ts`, `pkmn/site/src/pages/admin-game.tsx`
-
-### pkmn/site: tidy the series map and the feed for series 2's closed fights
-
-Found in the bug hunt of 2026-12-18: the map art still draws the sprites of events the package shuts (Melia on 258); seven story scenes show five or more pins for one scene (the five Siempreviva events on 408 share S735); the battle mark posts a public "Game closed" feed entry for fights that count nothing (Crisanto's first, ALCA1, the prison, and since 2026-12-18 the wild Auretosk after El Arma Definitiva's fight 8, map 502 event 4, `ZSync::OUTSIDE_LOCKE_WILD`).
-
-**Do:**
-- [ ] Leave shut events out of the art, one pin per scene, no feed entry for uncounted fights.
-
-**Acceptance:**
-- Claude-run: seen on a local stack through `verify-site`.
-- Human-run: none.
-
-**Touches:** `pkmn/site/api/_lib/map-art.ts`, `pkmn/site/api/_lib/map-objects.ts`, `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/site/explanation/site.md`
-
-### pkmn/site: keep the header's search and flag from covering its links
-
-Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.
-
-**Touches:** `pkmn/site/src/components/site-nav.tsx`, `docs/pkmn/site/reference/design-system.md`
-
-### general: take Kubernetes commands out of the docs
-
-Added 2026-12-15 for the owner's rule in the root `CLAUDE.md` ("Platform-agnostic"): no `kubectl` or `flux` commands in this repository; cluster-side steps live in `dloez`, and anything an operator does to a running app is an admin action of that app. `grep -rn -E "kubectl|flux " docs/` finds them in the how-tos to run home's, pkmn's and dj's APIs on `tom` (`docs/home/site/how-to/run-the-api-on-tom.md`, `docs/home/site/how-to/deploy-the-site.md`, `docs/pkmn/site/how-to/run-the-api-on-tom.md`, `docs/dj/panel/how-to/run-on-tom.md`), the bot's (`docs/home/bot/how-to/run-and-deploy-the-bot.md`), Showdown's deploy (`docs/pkmn/showdown/how-to/deploy-showdown.md`), the site's logs line (`docs/pkmn/site/explanation/site.md`, "Observability"), the cutover record (`docs/general/how-to/cut-home-and-pkmn-over-to-tom.md`) and the tom-migration idea. The pkmn site's item-maps re-read and manual sweep are already becoming admin actions.
-
-**Do:**
-- [ ] Replace each command: a step done on the cluster becomes a pointer to the `dloez` doc that owns it; a step that acts on a running app becomes that app's admin action, queued as its own entry where it does not exist yet; a read (logs, rollout status) is named without its command.
-
-**Acceptance:**
-- Claude-run: `grep -rn -E "kubectl|flux (get|reconcile)" docs/ CLAUDE.md` prints nothing outside what the question below keeps.
-- Human-run: none.
-- Reuse: the admin actions each app already has.
-- Neighbors: the pkmn site's item-maps and sweep admin actions.
-- Forbidden: a cluster command moved into another file of this repository.
-
-**Touches:** `docs/`
-**Needs the author:**
-- Do the dated records keep their commands as history (the cutover how-to of 2026-12-08 and `docs/work-in-progress/tom-migration/`), or are they rewritten too? Recommended: keep the records as they are, since they say what was run on a date, and clean every doc that tells someone what to do now.
-
-### pkmn/site: several series run at once
-
-The owner wants more than one series running at a time (2026-10-27). A partial unique index, `series_one_running_idx` in `api/_lib/schema.ts`, lets one run, and the site leans on that: `/` sends a player to the running series (`src/pages/home.tsx`), the header's PC section opens their PC in it (`src/components/site-nav.tsx`), the team builder takes the sources a player may start from and a new team's pool from it (`api/_lib/teams.ts`), the admin overview shows one running banner (`src/pages/admin.tsx`), and starting a series needs the running one finished (`startChecklist` in `shared/series.ts`, `otherRunning` in `api/_lib/series-data.ts`). A hidden test series is exempt from all of this: it runs beside the running series without counting as it ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series), "Hidden test series").
-
-**Do:**
-- [ ] Per the author's answers: drop the index with its migration, and make each place above handle several running series.
-
-**Acceptance:**
-- Claude-run: `npm run gate`; through `verify-site`, start a second series beside the seeded Series 1, add Leaf to both mid-way, and see Leaf land straight on the site; read `/`, the PC tab, New team and the admin overview with both running.
-- Human-run: none.
-- Reuse: the series list's banners (`src/pages/series-list.tsx`).
-- Neighbors: the league ([The pkmn Site → League](../pkmn/site/explanation/site.md#league)), which draws its rounds per series.
-- Forbidden: none yet.
-
-**Touches:** `pkmn/site/api/`, `pkmn/site/shared/series.ts`, `pkmn/site/src/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`
-**Needs the author:**
-- Where `/` sends a player in several running series: the series list, the newest, or the one they last opened?
-- Which series the header's PC tab opens.
-- Which running series' snapshots and pool the team builder starts a new team from.
-- How the admin overview shows several running series.
-- Whether starting a series still asks for anything about the ones running.
-
-### pkmn/site: pass the Showdown key variable to the verify reset's compose down
-
-Found by series 2's work queue (2026-12-14). [How to Verify the Site](../pkmn/site/how-to/verify-the-site.md)'s Reset step runs `docker compose down -v` (line 63) without `SHOWDOWN_LOGIN_PUBLIC_KEY`, while the next line's `up` sets `SHOWDOWN_LOGIN_PUBLIC_KEY=x`. `compose.yaml:37` reads it as `${SHOWDOWN_LOGIN_PUBLIC_KEY:?…}`, which Compose refuses to leave unset for any command, so the reset fails before it removes the volumes.
-
-**Do:**
-- [ ] Give the Reset step's `down -v` the same `SHOWDOWN_LOGIN_PUBLIC_KEY=x` its `up` has, and the same in any other doc that runs `docker compose down` in `pkmn/site/`.
-
-**Acceptance:**
-- Claude-run: the Reset step as written runs on a fresh stack.
-- Human-run: none.
-- Reuse: the `up` line's prefix.
-- Neighbors: [How to Run and Deploy the Site](../pkmn/site/how-to/run-and-deploy-the-site.md)'s local stack.
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/site/how-to/`
+**Touches:** `home/bot/`, `dj/bot/`, `docs/dj/bot/explanation/bot.md`, `docs/home/bot/explanation/bot.md`
 
 ### general: roll the APIs on tom over without a gap
 
@@ -162,48 +53,7 @@ The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Rec
 
 **Touches:** `pkmn/site/api/_lib/db.ts`, `pkmn/site/CLAUDE.md`, `home/site/`, `docs/pkmn/site/`, `docs/home/site/`, `docs/general/explanation/hosting.md`
 
-### pkmn/site: say on the admin form that a finished series' settings still change
-
-The admin series form tells an admin of a finished series "Only the rules can still change." (`pkmn/site/src/pages/admin-series.tsx:73`, Spanish "Solo las reglas pueden cambiar aún." at `:135`). But the Settings section's Save settings works in any state: `SettingsEditor` is not gated on the state, and `PUT /api/admin/series/<id>/settings` (`api/_lib/settings.ts`) has no state check. That is what The pkmn Site → Series describes. Make both strings name the settings with the rules, and drive it through `verify-site`.
-
-**Touches:** `pkmn/site/src/pages/admin-series.tsx`
-
-### pkmn/site: hold series 1's rules as settings
-
-Series 2's rules are settings the site holds as data, edited by admins and drawn on the series page ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series), "Settings"); series 1 has none, so its page shows only the written rulebook and its league reads constants in `shared/league.ts`. Convert series 1's rulebook ([Series 1 Rules](../pkmn/series/1/reference/rules.md)) into the same settings (owner, 2026-12-11), to be taken up once the series 2 idea is done.
-
-**Do:**
-- [ ] Give series 1 a settings version holding its rulebook's numbers and switches, extending the settings structure where series 1 has a rule series 2 lacks, and show it on series 1's page.
-- [ ] Make series 1's league and tournament read their constants from its settings, with no change to any result already recorded.
-- [ ] Drive it through `verify-site`.
-
-**Touches:** `pkmn/site/`, `docs/pkmn/site/`, `docs/pkmn/series/1/`
-
-### pkmn/site: drop `followSeries` from the stored default of a series' Showdown format
-
-Found by series 2's work queue (2026-12-16). `series.showdown`'s SQL default, set by `drizzle/0026_series-showdown.sql`, still holds `followSeries: true`, which `DEFAULT_SHOWDOWN` (`pkmn/site/shared/showdown.ts`) no longer has and `0027_showdown-mega-own.sql` removed from the rows alone. So every `npm run db:generate` proposes rebuilding the whole `series` table, and when a column is added to `series` in the same change the generated copy reads that column from the old table, where it does not exist (trimmed by hand from `0033_rules-exam.sql`).
-
-**Do:**
-- [ ] Write the migration that gives the column its current default, read for what rebuilding `series` does to its child rows, its checks and its one-running index, and take the key off any row made since 0027.
-
-**Acceptance:**
-- Claude-run: `npm run gate` from `pkmn/site/`; the migration applied to a copy of a seeded file keeps every series, player, milestone, save and snapshot row; `npm run db:generate` then finds nothing to change.
-- Human-run: none.
-- Reuse: none.
-- Neighbors: every table that points at `series`.
-- Forbidden: a row lost to a cascade while the table is rebuilt.
-
-**Touches:** `pkmn/site/drizzle/`
-
 ## Ideas
-
-### pkmn/site: enforce a series' rules in team building
-
-A series' rules are Markdown the site only shows ([The pkmn Site → Series](../pkmn/site/explanation/site.md#series)). Later, team building could hold teams to them (e.g. one legendary per team).
-
-### pkmn/site: show only what a series' rules allow of others' PCs
-
-A series' rules may limit what a player sees of others' boxes (the league's box sheet), and the site could show only that. Left out of site v2. _(owner, 2026-10-22)_ On 2026-12-16 the owner decided the opposite for now: every PC is visible at any time across the whole site ([The pkmn Site → Snapshots](../pkmn/site/explanation/site.md#snapshots)), so this idea stands only if the owner reopens it.
 
 ### dj: count skips against a song in autoplay
 
