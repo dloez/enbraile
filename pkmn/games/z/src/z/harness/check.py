@@ -22106,6 +22106,17 @@ kernel.send(:define_method, :pbMessage) { |message, *rest| said.push(message.to_
 package = class << ZPackage; self; end
 package.send(:alias_method, :z_check_escapes_log, :log)
 package.send(:define_method, :log) { |*args| nil }
+Game_Screen.send(:alias_method, :z_check_escapes_weather, :weather)
+Game_Screen.send(:define_method, :weather) { |*args| nil }
+standing = $game_map.instance_variable_get(:@map_id)
+change = lambda do |from, to|
+  $game_map.instance_variable_set(:@map_id, from)
+  begin
+    $MapFactory.setMapChanging(to, nil)
+  ensure
+    $game_map.instance_variable_set(:@map_id, standing)
+  end
+end
 begin
   carried = {}
   starts = []
@@ -22148,9 +22159,9 @@ begin
   package.send(:alias_method, :log, :z_check_escapes_log)
   world.z_package_version = mark
   world.escapePoint = [{outside}, 30, 40, 2]
-  ZPackage.map_changing({outside}, {cave})
+  change.call({outside}, {cave})
   entered = world.escapePoint.dup
-  ZPackage.map_changing({cave}, {outside})
+  change.call({cave}, {outside})
   left = world.escapePoint.dup
   said.clear
   rope = ItemHandlers.triggerUseFromBag(getID(PBItems, :ESCAPEROPE))
@@ -22158,23 +22169,25 @@ begin
   refused = said.dup
   world.z_package_version = nil
   world.escapePoint = [{outside}, 30, 40, 2]
-  ZPackage.map_changing({cave}, {outside})
+  change.call({cave}, {outside})
   unmarked = world.escapePoint.dup
   world.z_package_version = mark
   lift.each { |id| $game_switches[id] = true }
-  ZPackage.map_changing({other_from}, {other_to})
+  change.call({other_from}, {other_to})
   other = lift.map { |id| $game_switches[id] }
   world.z_package_version = nil
-  ZPackage.map_changing({door_from}, {door_to})
+  change.call({door_from}, {door_to})
   lift_unmarked = lift.map { |id| $game_switches[id] }
   world.z_package_version = mark
-  ZPackage.map_changing({door_from}, {door_to})
+  change.call({door_from}, {door_to})
   door = lift.map { |id| $game_switches[id] }
   {
     "stale" => stale, "kept" => kept, "entered" => entered, "left" => left, "rope" => rope, "dig" => dig,
     "refused" => refused, "unmarked" => unmarked, "other" => other, "lift_unmarked" => lift_unmarked, "door" => door
   }
 ensure
+  $game_map.instance_variable_set(:@map_id, standing)
+  Game_Screen.send(:alias_method, :weather, :z_check_escapes_weather)
   package.send(:alias_method, :log, :z_check_escapes_log)
   kernel.send(:alias_method, :pbMessage, :z_check_escapes_message)
   world.z_package_version = mark
@@ -22216,8 +22229,8 @@ def check_escapes(session: Session, result: CheckResult) -> None:
     outside, cave = ESCAPES_CAVE
     result.expect(
         read["entered"][:1] == [outside] and read["left"] == [],
-        f"entering map {cave} from {outside} keeps the point {read['entered']},"
-        f" walking out of it clears it: {read['left']}",
+        f"through the game's map change (Events.onMapChanging), entering map {cave} from"
+        f" {outside} keeps the point {read['entered']}, walking out of it clears it: {read['left']}",
     )
     result.expect(
         read["rope"] == 0 and read["dig"] is False and read["refused"] == list(ESCAPES_REFUSED),
