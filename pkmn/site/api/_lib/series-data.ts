@@ -61,6 +61,10 @@ export function seriesShown(reader: Viewer | undefined): SQL {
   return reader && !reader.admin ? and(seriesListed(reader), not(examOwed(reader)), not(saveOwed(reader)))! : seriesListed(reader);
 }
 
+export function seriesInFeed(reader: Viewer): SQL {
+  return reader.admin ? ne(series.state, "draft") : and(ne(series.state, "draft"), not(examOwed(reader)), not(saveOwed(reader)))!;
+}
+
 export type OwedGate = { id: string; number: number; gate: SeriesGate };
 
 export async function gatesOwed(reader: Viewer): Promise<OwedGate[]> {

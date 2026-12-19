@@ -5,7 +5,7 @@ import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
 import { feedReaction, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
-import { seriesShown, type Viewer, viewer } from "./series-data.js";
+import { seriesInFeed, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
   en: {
@@ -22,14 +22,14 @@ const t = says({
 
 export const feed = new Hono();
 
-type FeedSeries = { id: string; number: number; name: string; hidden: boolean };
+type FeedSeries = { id: string; number: number; name: string };
 
 async function reportingSeries(reader: Viewer): Promise<FeedSeries[]> {
   const rows = await db
-    .selectDistinct({ id: series.id, number: series.number, name: series.name, hidden: series.hidden })
+    .selectDistinct({ id: series.id, number: series.number, name: series.name })
     .from(series)
     .leftJoin(seriesEvent, eq(seriesEvent.seriesId, series.id))
-    .where(and(seriesShown(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
+    .where(and(seriesInFeed(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
     .orderBy(desc(series.number));
   return rows;
 }
@@ -155,7 +155,6 @@ feed.get("/", async (c) => {
   const received = ownPosts.reduce((sum, post) => sum + reactionsOf(post, byEvent).length, 0);
   const deaths = deathCounts(events);
   const answer: FeedReply = {
-    shown: reporting.some((row) => !row.hidden),
     series: reporting.map((row) => ({ number: row.number, name: row.name })),
     players: [...names.entries()]
       .filter(([id]) => memberRows.some((row) => row.id === id) || authorIds.includes(id))

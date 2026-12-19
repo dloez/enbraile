@@ -147,7 +147,6 @@ export const feedPost = z.object({
 export type FeedPost = z.infer<typeof feedPost>;
 
 export const feedReply = z.object({
-  shown: z.boolean(),
   series: z.array(feedSeries),
   players: z.array(feedPlayer.extend({ last: z.string().nullable() })),
   posts: z.array(feedPost),
