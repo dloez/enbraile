@@ -26,10 +26,10 @@ npm install
 From `pkmn/site/`:
 
 ```sh
-SHOWDOWN_LOGIN_PUBLIC_KEY=x docker compose up -d --wait minio bucket
+SHOWDOWN_LOGIN_PUBLIC_KEY=x docker compose run --rm bucket
 ```
 
-`compose.yaml` runs MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket, and the private Showdown's public `showdown-assets` sprite mirror ([The Private Showdown → Sprites and Sounds](../../showdown/explanation/showdown.md#sprites-and-sounds)), and exits. `--wait` returns once MinIO is healthy. Compose reads the whole file, the Showdown services' variables included, so a plain run without `--env-file .env.local` needs `SHOWDOWN_LOGIN_PUBLIC_KEY` set to anything. The database is not a service: it is the SQLite file at `SQLITE_PATH` (step 3), which the API makes and migrates when it starts. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command, and give home's API ports of its own (step 3).
+`compose.yaml` runs MinIO (user and password `minioadmin`) on 9000, with its console on 9001; a one-shot `bucket` service makes the `pkmn-site` bucket, and the private Showdown's public `showdown-assets` sprite mirror ([The Private Showdown → Sprites and Sounds](../../showdown/explanation/showdown.md#sprites-and-sounds)), and exits. `run` starts MinIO in the background, waits for it to be healthy, runs `bucket` once, removes its container and exits with its code, so it returns 0 with MinIO left running and both buckets made. Compose reads the whole file, the Showdown services' variables included, so a plain run without `--env-file .env.local` needs `SHOWDOWN_LOGIN_PUBLIC_KEY` set to anything. The database is not a service: it is the SQLite file at `SQLITE_PATH` (step 3), which the API makes and migrates when it starts. To run a second checkout beside it, set `COMPOSE_PROJECT_NAME`, `MINIO_PORT` and `MINIO_CONSOLE_PORT` in the shell for every `docker compose` command, and give home's API ports of its own (step 3).
 
 `docker compose down -v` stops it and deletes the bucket's files; deleting the SQLite file (step 3) clears the database.
 

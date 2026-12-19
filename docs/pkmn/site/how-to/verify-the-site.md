@@ -61,7 +61,7 @@ Stop `npm run dev` first: an API left running keeps serving the deleted file. Th
 ```sh
 rm -f data/pkmn.db data/pkmn.db-wal data/pkmn.db-shm ../../home/site/data/home.db ../../home/site/data/home.db-wal ../../home/site/data/home.db-shm
 docker compose down -v
-SHOWDOWN_LOGIN_PUBLIC_KEY=x docker compose up -d --wait minio bucket
+SHOWDOWN_LOGIN_PUBLIC_KEY=x docker compose run --rm bucket
 ```
 
 Then start `npm run dev` again, which starts home's API too, and run `npm run seed` once it prints `API on` (the seed makes its users through home). This wipes both databases and the bucket and brings back the seeded state. Wiping only one of the two files would leave the site's rows and home's identities with different IDs.

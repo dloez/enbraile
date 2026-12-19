@@ -19,21 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Start the local stack with commands that exit 0
-
-Found by the gardener, 2026-12-19, and checked on Docker Compose v2.34.0 with a project of its own (`COMPOSE_PROJECT_NAME=gardenerprobe`, other ports, removed after): `docker compose up -d --wait minio bucket`, step 2 of How to Run and Deploy the Site (`docs/pkmn/site/how-to/run-and-deploy-the-site.md:29`) and How to Verify the Site (`docs/pkmn/site/how-to/verify-the-site.md:64`), makes both buckets and then exits 1, since `--wait` counts the one-shot `bucket` container's exit (0) as a failure; a script or agent that checks the exit reads a broken stack. `docker compose up -d --wait minio && docker compose up bucket` exited 0 and 0, MinIO left running and the bucket made.
-
-**Do:**
-- [ ] Replace the command in both how-tos with one that exits 0 once MinIO is healthy and the buckets exist, and reword step 2's "`--wait` returns once MinIO is healthy" to match.
-
-**Acceptance:**
-- Claude-run: the new command, run from `pkmn/site/` as the doc gives it, prints exit 0 and leaves `minio` running and `pkmn-site` and `showdown-assets` present (`docker compose exec minio mc ls` or the console); `docker compose down -v` after, on a project of its own if the owner's stack is up.
-- Human-run: none.
-- Reuse: `compose.yaml` as it is.
-- Forbidden: changing `compose.yaml`'s services for it.
-
-**Touches:** `docs/pkmn/site/how-to/run-and-deploy-the-site.md`, `docs/pkmn/site/how-to/verify-the-site.md`
-
 ## Say in series 2's decisions and rule card which battles the battle mark leaves out
 
 Found by the gardener, 2026-12-19. Since 5db0b6ef the package writes no battle mark for a battle that counts nothing (`ZNuzlocke.uncounted`: before the challenge starts, in the prison, Alca's fight in Petrocueva, Saco's nightmare fight and the wild Auretosk of map 502 event 4; `ZBattleMark.started` in `pkmn/games/z/src/z/package/ruby/z_battle_mark.rb`; [Package Design → The Battle Mark](../../pkmn/games/z/explanation/package-design.md#the-battle-mark), item 5), as the entry the owner moved here on 2026-12-19 asked ("no feed entry for uncounted fights"). With no mark there is no event, so neither the feed's post nor the admin's flag on the player's game page (`site.md`, "A player's game") comes for such a battle. The decisions still say "record each battle as it starts and tell the admins of one that never ended" (`docs/pkmn/series/2/explanation/competition-format.md:115`) and "a game closed in the middle of a battle … shows in the feed" (`:161`), and the rule card tells players "Also closing the game in the middle of a battle or before it saves the result" is in the feed (`pkmn/site/src/rules/text.ts:262`, Spanish `:638`).
