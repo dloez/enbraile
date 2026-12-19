@@ -46,10 +46,13 @@ module ZActions
   def self.offer(ids)
     return unless ids.is_a?(Array) && on?
     @offered = ids
+    drop_pending unless @pending_game.equal?($PokemonGlobal)
     fresh = ids.select { |id| id.is_a?(String) && !known?(id) }
-    return if fresh.empty?
+    gone = @pending.map { |action| action["id"] }.reject { |id| ids.include?(id) }
+    return if fresh.empty? && gone.empty?
     @fetch_due = true
-    ZPackage.log("admin actions offered: #{fresh.join(', ')}")
+    ZPackage.log("admin actions offered: #{fresh.join(', ')}") unless fresh.empty?
+    ZPackage.log("admin actions held but no longer offered: #{gone.join(', ')}") unless gone.empty?
   end
 
   def self.ask

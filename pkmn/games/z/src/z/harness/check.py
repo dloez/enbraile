@@ -27894,6 +27894,9 @@ GIFT_PICKED = {
     "species": "RAICHU",
     "form": 1,
     "level": 33,
+GIFT_NO_LISTEN = (
+    "ZSync.instance_variable_set(:@listened, [$PokemonGlobal, Graphics.frame_count])\ntrue"
+)
     "nature": "TIMID",
     "ability": "WONDERGUARD",
     "moves": ["THUNDERBOLT", "SPLASH"],
@@ -28294,9 +28297,29 @@ def check_gift_prison(session: Session, result: CheckResult, actions: list[str])
         lambda s: waiting in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
         REVIVE_WAIT_SECONDS,
     )
+    taken_back = queue_gift(pokemon_gift("PICHU"), "prison-taken-back")
+    actions.append(taken_back)
+    eval_json(session, OLD_SETTINGS_UPLOAD)
+    caught = wait_for_gift(session, lambda s: taken_back in s["pending"], REVIVE_WAIT_SECONDS)
+    site_write("delete from game_action where id = ?", taken_back)
+    eval_json(session, GIFT_NO_LISTEN)
+    eval_json(session, OLD_SETTINGS_UPLOAD)
+    dropped = wait_for_gift(
+        session,
+        lambda s: taken_back not in s["pending"] and not s["busy"],
+        SYNC_WAIT_SECONDS,
+    )
     result.expect(
-        freed["applied"].count(waiting) == 1 and site_action(waiting).get("outcome") == "applied",
-        f"once it is back, the Pokémon is given: {site_action(waiting).get('outcome')}",
+        taken_back in caught["pending"] and dropped["pending"] == [waiting],
+        f"a waiting Pokémon the site takes back is dropped after the next upload's answer"
+        f" leaves it out: held {caught['pending']}, then {dropped['pending']}",
+    )
+    result.expect(
+        freed["applied"].count(waiting) == 1
+        and site_action(waiting).get("outcome") == "applied"
+        and taken_back not in freed["done"],
+        f"once it is back, the Pokémon is given: {site_action(waiting).get('outcome')}, and the"
+        f" one taken back is not: {taken_back in freed['done']}",
     )
 
 
@@ -28350,7 +28373,6 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
         check_gift_prison(session, result, actions)
         check_gift_credits(session, result, actions)
     finally:
-        party = eval_json(session, GIFT_CLEANUP_SOURCE)
         for action in actions:
             site_write("delete from game_action where id = ?", action)
         for event in site_event_ids() - events:
@@ -28359,6 +28381,7 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
         result.see(
             f"the gifts, the Bag, the party, the PC, the site's {len(actions)} actions and their"
             f" events and {PLAYER_FILE} put back and saved again (party {party})"
+        party = eval_json(session, GIFT_CLEANUP_SOURCE)
         )
 
 
