@@ -27207,7 +27207,7 @@ true
 
 CHECKUP_BACK_SOURCE = """
 meta = class << ZCheckup; self; end
-[[:z_check_announce, :announce], [:z_check_process_line, :process_line]].each do |held, name|
+[[:z_check_announce, :announce], [:z_check_process_line, :process_line], [:z_check_file, :file]].each do |held, name|
   next unless meta.method_defined?(held)
   meta.send(:alias_method, name, held)
   meta.send(:remove_method, held)
@@ -27265,6 +27265,20 @@ if meta.method_defined?(:z_check_process_line)
 end
 """
 CHECKUP_LEAVE = 'File.open(step_path, "wb") { |io| io.write("%s") }'
+CHECKUP_NOWHERE = "C:\\\\z-check-nowhere"
+CHECKUP_SAVE = "no puede guardar la partida con seguridad"
+CHECKUP_UNWRITABLE = """
+meta = class << ZCheckup; self; end
+meta.send(:alias_method, :z_check_file, :file) unless meta.method_defined?(:z_check_file)
+meta.send(:define_method, :file) { |name| "%s\\\\" + name }
+"""
+CHECKUP_WRITABLE = """
+meta = class << ZCheckup; self; end
+if meta.method_defined?(:z_check_file)
+  meta.send(:alias_method, :file, :z_check_file)
+  meta.send(:remove_method, :z_check_file)
+end
+"""
 
 
 def checkup_run(session: Session, prepare: str) -> tuple[dict[str, Any], list[str]]:
@@ -27376,6 +27390,29 @@ def check_checkup_forced(session: Session, result: CheckResult) -> None:
         result.see("forced: no idle map, so the notice stays pending")
 
 
+def check_checkup_unwritable(session: Session, result: CheckResult) -> None:
+    try:
+        read, lines = checkup_run(session, CHECKUP_UNWRITABLE % CHECKUP_NOWHERE)
+    finally:
+        eval_json(session, CHECKUP_WRITABLE)
+    see_checkup_lines(result, "unwritable", lines)
+    names = [step["name"] for step in read["steps"]]
+    result.expect(
+        names == list(CHECKUP_STEPS),
+        f"unwritable: every step runs with the save folder unwritable: {names}",
+    )
+    save = checkup_steps(read).get("save-folder", [{}])[0]
+    result.expect(
+        save.get("ok") is False, f"unwritable: the save-folder step fails: {save.get('detail')}"
+    )
+    expect_checkup_rest_ok(result, "unwritable", read, ("save-folder",))
+    notice = read["pending"] or ""
+    result.expect(
+        CHECKUP_SAVE in notice and CHECKUP_UNSTABLE not in notice,
+        f"unwritable: the notice names saving only: {notice!r}",
+    )
+
+
 def check_checkup_breadcrumb(session: Session, result: CheckResult) -> None:
     for case, left, closed in (
         ("breadcrumb", "digest-loop", ("digest-loop",)),
@@ -27418,6 +27455,7 @@ def check_checkup(session: Session, result: CheckResult) -> None:
         check_checkup_skipped(session, result)
         check_checkup_fallback(session, result)
         check_checkup_forced(session, result)
+        check_checkup_unwritable(session, result)
         check_checkup_breadcrumb(session, result)
     finally:
         eval_json(session, CHECKUP_BACK_SOURCE)

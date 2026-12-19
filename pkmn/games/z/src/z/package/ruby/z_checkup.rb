@@ -109,6 +109,12 @@ module ZCheckup
     File.delete(path) if File.exist?(path)
   end
 
+  def self.safely(what)
+    yield
+  rescue StandardError => error
+    ZPackage.log_exception("checkup #{what}", error)
+  end
+
   def self.elapsed(started)
     ((Time.now - started) * 1000).round
   end
@@ -123,10 +129,10 @@ module ZCheckup
       closed.push(left) unless closed.include?(left)
     end
     @steps = closed.map { |name| { "name" => name, "ok" => false, "ms" => 0, "detail" => CLOSED } }
-    keep unless closed.empty?
+    safely("record") { keep } unless closed.empty?
     STEPS.each { |name| @steps.push(probe(name)) unless closed.include?(name) }
-    clear_breadcrumb
-    keep
+    safely("breadcrumb") { clear_breadcrumb }
+    safely("record") { keep }
     passed = @steps.select { |step| step["ok"] }.size
     ZPackage.log("checkup v#{ZPackage::VERSION}: #{passed} of #{@steps.size} steps ok in #{elapsed(started)} ms")
     failed = @steps.reject { |step| step["ok"] }
@@ -138,7 +144,7 @@ module ZCheckup
   end
 
   def self.probe(name)
-    breadcrumb(name)
+    safely("breadcrumb") { breadcrumb(name) }
     started = Time.now
     begin
       ok, detail = send(PROBES[name])
