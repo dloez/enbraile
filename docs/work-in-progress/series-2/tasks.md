@@ -45,22 +45,6 @@ The owner wants more than one series running at a time (2026-10-27). A partial u
 
 **Touches:** `pkmn/site/api/`, `pkmn/site/shared/series.ts`, `pkmn/site/src/`, `pkmn/site/drizzle/`, `pkmn/site/scripts/seed.ts`, `docs/pkmn/site/`
 
-## Pass the Showdown key variable to the verify reset's compose down
-
-Found by series 2's work queue (2026-12-14). [How to Verify the Site](../../pkmn/site/how-to/verify-the-site.md)'s Reset step runs `docker compose down -v` (line 63) without `SHOWDOWN_LOGIN_PUBLIC_KEY`, while the next line's `up` sets `SHOWDOWN_LOGIN_PUBLIC_KEY=x`. `compose.yaml:37` reads it as `${SHOWDOWN_LOGIN_PUBLIC_KEY:?…}`, which Compose refuses to leave unset for any command, so the reset fails before it removes the volumes.
-
-**Do:**
-- [ ] Give the Reset step's `down -v` the same `SHOWDOWN_LOGIN_PUBLIC_KEY=x` its `up` has, and the same in any other doc that runs `docker compose down` in `pkmn/site/`.
-
-**Acceptance:**
-- Claude-run: the Reset step as written runs on a fresh stack.
-- Human-run: none.
-- Reuse: the `up` line's prefix.
-- Neighbors: [How to Run and Deploy the Site](../../pkmn/site/how-to/run-and-deploy-the-site.md)'s local stack.
-- Forbidden: none.
-
-**Touches:** `docs/pkmn/site/how-to/`
-
 ## Say on the admin form that a finished series' settings still change
 
 The admin series form tells an admin of a finished series "Only the rules can still change." (`pkmn/site/src/pages/admin-series.tsx:73`, Spanish "Solo las reglas pueden cambiar aún." at `:135`). But the Settings section's Save settings works in any state: `SettingsEditor` is not gated on the state, and `PUT /api/admin/series/<id>/settings` (`api/_lib/settings.ts`) has no state check. That is what The pkmn Site → Series describes. Make both strings name the settings with the rules, and drive it through `verify-site`.
