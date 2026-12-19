@@ -30672,7 +30672,7 @@ begin
     ["a trainer beaten", true, 1],
     ["a trainer lost to", true, 2]
   ].map { |label, trainer, ending| settled.call(fight.call(label, trainer, ending)) }
-  r["nothing_due"] = fight.call("a trainer battle drawn", true, 5)
+  r["nothing_due"] = fight.call("a trainer battle cut short", true, 0)
   fight.call("a wild battle lost", false, 2)
   Graphics.frame_count += 1
   $z_check_ending = "closed"
@@ -30752,8 +30752,8 @@ begin
     ZBattleMark.update
   end
   r["loaded"] = [read.call, ZSync.outbox.dup, mark["events"]]
-  $Trainer.party = party
   fight.call("a wild battle lost", false, 2)
+  $Trainer.party = party
   ZSync.forget_unsent(ZSync.pending.reject { |entry| pending.include?(entry) })
   ZSync.pending.replace([])
   before = told.call(read.call)
@@ -30850,7 +30850,7 @@ def check_battle_mark(session: Session, result: CheckResult) -> None:
         _, answered, during, after, _ = read["nothing_due"]
         result.expect(
             during[0] is not None and after is None,
-            f"a trainer battle drawn with no save due: marked during it, no mark left: {after}",
+            f"a trainer battle cut short, with no save due: marked during it, no mark left: {after}",
         )
         result.expect(
             read["two_battles"] == [["lost", None], ["lost"]],

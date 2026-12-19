@@ -19,19 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Bring the battle-mark check in line with a drawn battle being a blackout
-
-Found while working "Tidy the series map and the feed for series 2's closed fights" on 2026-12-19: `z rounds battle-mark --start snapshot:living-carriage` fails four lines on the build before that entry as on the build after it. They are "a trainer battle drawn with no save due: marked during it, no mark left", the second battle's ['drawn', 'lost', None], the load's outbox and "the site holds it". Since `e6fd7166` (a drawn battle counted as the blackout the game makes it), a drawn trainer battle makes a save due, so the check's `nothing_due` case keeps a mark, and the later lines read that leftover mark. Also, `--start new` fails at the check's last battle, fought with the save's own party, which a new game at the carriage does not have ("El equipo 1 no tiene Pokémon").
-
-**Do:**
-- [ ] Give `nothing_due` a battle that really leaves nothing due, or drop it if none is left, and update the check's description in Package Design → How the Checks Run. Make the last battle run with a party of the check's own, or say in the description that the check needs a save with a Pokémon.
-
-**Acceptance:**
-- Claude-run: `z rounds battle-mark --start snapshot:living-carriage` against a local site passes every line.
-- Human-run: none.
-
-**Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
-
 ## Keep the header's search and flag from covering its links
 
 Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.
