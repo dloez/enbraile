@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, not, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, not, notInArray, or, type SQL } from "drizzle-orm";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { capped, carried, changesOf, type HiddenChange, type LedgerPokemon, type Spend, spentAt, spentItems, type TeamCharge, undone, withItemsBack, withoutHidden } from "../../shared/spends.js";
@@ -122,26 +122,53 @@ const sameChange = (a: TeamCharge["change"], b: TeamCharge["change"] | null) =>
 
 const sendable = ({ change }: TeamCharge) => change.kind === "changeAbility" || GAME_NATURES.some((nature) => nature.toLowerCase() === change.nature);
 
-export function chargeTeam(tx: Tx, teamId: string): void {
+const sameCharge = (a: TeamCharge["change"], b: TeamCharge["change"] | null) =>
+  sameChange(a, b) && (a.kind !== "changeAbility" || (b?.kind === "changeAbility" && a.setas === b.setas));
+
+function charge(tx: Tx, teamId: string): void {
   const held = tx.select({ ownerId: team.ownerId, slots: team.slots, lockedAt: team.lockedAt }).from(team).where(eq(team.id, teamId)).get();
   if (!held?.lockedAt) return;
   const { lockedAt } = held;
-  tx.delete(gameAction).where(and(eq(gameAction.teamId, teamId), isChange, isNull(gameAction.outcome))).run();
-  const made = tx
-    .select({ personalId: gameAction.personalId, change: gameAction.change, queuedAt: gameAction.queuedAt })
+  tx.delete(gameAction).where(and(eq(gameAction.teamId, teamId), isChange, isNull(gameAction.outcome), lt(gameAction.queuedAt, lockedAt))).run();
+  const own = tx
+    .select({ id: gameAction.id, seriesId: gameAction.seriesId, personalId: gameAction.personalId, change: gameAction.change, outcome: gameAction.outcome })
     .from(gameAction)
-    .where(and(eq(gameAction.teamId, teamId), isChange, eq(gameAction.outcome, "applied")))
-    .all()
-    .filter((one) => one.queuedAt >= lockedAt);
-  const now = new Date();
-  const queuedAt = now > lockedAt ? now : lockedAt;
+    .where(and(eq(gameAction.teamId, teamId), isChange, or(isNull(gameAction.outcome), eq(gameAction.outcome, "applied")), gte(gameAction.queuedAt, lockedAt)))
+    .all();
+  const kept = new Set<string>();
   for (const source of gameSources(tx, teamId, held.ownerId)) {
     const { charges } = changesOf(held.slots, source.id, gameView(tx, source, lockedAt), source.abilitySetas ?? DEFAULT_COSTS.abilitySetas);
-    for (const charge of charges) {
-      if (!sendable(charge) || made.some((one) => one.personalId === charge.personalId && sameChange(charge.change, one.change))) continue;
+    for (const one of charges) {
+      if (!sendable(one)) continue;
+      const mine = (row: (typeof own)[number]) => row.seriesId === source.seriesId && row.personalId === one.personalId;
+      if (own.some((row) => row.outcome === "applied" && mine(row) && sameChange(one.change, row.change))) continue;
+      const waiting = own.find((row) => row.outcome === null && !kept.has(row.id) && mine(row) && sameCharge(one.change, row.change));
+      if (waiting) {
+        kept.add(waiting.id);
+        continue;
+      }
       tx.insert(gameAction)
-        .values({ id: crypto.randomUUID(), seriesId: source.seriesId, userId: held.ownerId, teamId, kind: charge.change.kind, personalId: charge.personalId, pokemon: charge.pokemon, change: charge.change, queuedAt })
+        .values({ id: crypto.randomUUID(), seriesId: source.seriesId, userId: held.ownerId, teamId, kind: one.change.kind, personalId: one.personalId, pokemon: one.pokemon, change: one.change, queuedAt: lockedAt })
         .run();
     }
   }
+  const dropped = own.filter((row) => row.outcome === null && !kept.has(row.id)).map((row) => row.id);
+  if (dropped.length) tx.delete(gameAction).where(inArray(gameAction.id, dropped)).run();
+}
+
+export function chargeLater(tx: Tx, ownerId: string, since: Date): void {
+  const later = tx
+    .select({ id: team.id })
+    .from(team)
+    .where(and(eq(team.ownerId, ownerId), gt(team.lockedAt, since)))
+    .orderBy(asc(team.lockedAt))
+    .all();
+  for (const { id } of later) charge(tx, id);
+}
+
+export function chargeTeam(tx: Tx, teamId: string): void {
+  const held = tx.select({ ownerId: team.ownerId, lockedAt: team.lockedAt }).from(team).where(eq(team.id, teamId)).get();
+  if (!held?.lockedAt) return;
+  charge(tx, teamId);
+  chargeLater(tx, held.ownerId, held.lockedAt);
 }

@@ -47,7 +47,7 @@ import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { type CapAt, capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
-import { chargeTeam, shortfallOf } from "./team-changes.js";
+import { chargeLater, chargeTeam, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
@@ -195,11 +195,11 @@ export function tournamentMatchesOf(tx: Reader, tournamentId: string, owner: str
   return rows.map((one) => one.id);
 }
 
-function homeMatches(tx: Tx, id: string): { league: boolean; matches: string[] } | null {
+function homeMatches(tx: Tx, id: string): { league: boolean; matches: string[]; ownerId: string } | null {
   const home = tx.select({ matchId: team.matchId, tournamentId: team.tournamentId, ownerId: team.ownerId }).from(team).where(eq(team.id, id)).get();
   if (!home) return null;
   const ids = home.matchId ? [home.matchId] : home.tournamentId ? tournamentMatchesOf(tx, home.tournamentId, home.ownerId) : [];
-  return { league: home.matchId !== null || home.tournamentId !== null, matches: ids };
+  return { league: home.matchId !== null || home.tournamentId !== null, matches: ids, ownerId: home.ownerId };
 }
 
 function draftingAny(tx: Tx, matchIds: readonly string[]): boolean {
@@ -1129,6 +1129,7 @@ teams.post("/:id/unlock", requireAdmin, async (c) => {
     if (!held.lockedAt) return "notLocked" as const;
     if (draftingAny(tx, home.matches)) return "drafting" as const;
     tx.update(team).set({ lockedAt: null, lockedBy: null }).where(eq(team.id, id)).run();
+    chargeLater(tx, home.ownerId, held.lockedAt);
     return null;
   });
   if (refused === "noTeam") return c.json({ error: t(c).noTeam }, 404);
