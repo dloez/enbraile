@@ -20,12 +20,6 @@ Decided 2026-12-19 ([Series 2 Competition Format → Decisions](../../pkmn/serie
 **Touches:** `pkmn/games/z/src/z/package/ruby/`, `docs/pkmn/games/z/explanation/package-design.md`, `docs/pkmn/series/2/reference/`
 
 
-## Say on the rule card that the challenge starts at Olivier's Poké Balls
-
-Series 2's rulebook now starts the challenge, deaths and captures alike, when Olivier gives the first Poké Balls after Crisanto's first fight, with a ball got earlier allowed but not throwable (`docs/pkmn/series/2/reference/rules.md`, Nuzlocke, landed with "Start the challenge at Olivier's Poké Balls, and let early balls be", 2026-12-19). The site's rule card still says the challenge starts with the first Poké Ball and counts encounters from it (`pkmn/site/src/rules/text.ts:65`, `:72`, Spanish at `:441`, `:448`). Make both languages say what the rulebook says, and drive the rules page through `verify-site`.
-
-**Touches:** `pkmn/site/src/rules/text.ts`
-
 ## Start the base exam's first-encounter question from the challenge, not from having Poké Balls
 
 Found by the gardener, 2026-12-19. The base exam's `first-encounter` question opens "You already have Poké Balls." / "Ya tienes Poké Balls." (`pkmn/site/api/_lib/base-exam.ts:45`, `:46`) and makes "The map is used up" the right answer. Since "Start the challenge at Olivier's Poké Balls, and let early balls be" landed, a ball bought at Pueblo Vinilo's mart or found before Olivier's scene starts nothing, and before the start nothing uses a map (`docs/pkmn/series/2/reference/rules.md:108`, `:122`), so a player holding early balls who flees uses no map and the question's right answer is wrong for them. Make the premise say the challenge has started, in both languages, keeping the question's key and section so the base set's "already there" test still finds it ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "The base set").
