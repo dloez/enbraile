@@ -32,19 +32,6 @@ Found while working "Tidy the series map and the feed for series 2's closed figh
 
 **Touches:** `pkmn/games/z/src/z/harness/check.py`, `docs/pkmn/games/z/explanation/package-design.md`
 
-## Hold a league round team's moves to its series' move rule on the server
-
-Found while checking teams against their PCs (2026-12-19): `offPc` in `api/_lib/teams.ts` holds each member's moves to the lists its PC gives the Pokémon, but not to the team's move rule (`pool.moves`, `allowedMoves` in `shared/mon.ts`). So a crafted request can give a league round team of a series with settings a level-up move above its gym's cap, which the builder never offers ([Team Builder → Decisions](../../pkmn/site/explanation/team-builder.md#decisions), "The team routes hold every member to the PC it comes from").
-
-**Do:**
-- [ ] Refuse, on `POST`, `PUT` and an admin's fix, a member move that the team's move rule leaves out, with the level cap the team page gives its source (`capsOf`, the round's gym; none for a tournament team).
-
-**Acceptance:**
-- Claude-run: on a local stack, a crafted move above a round's cap is refused and one within it is taken.
-- Human-run: none.
-
-**Touches:** `pkmn/site/api/_lib/teams.ts`, `docs/pkmn/site/explanation/team-builder.md`
-
 ## Keep the header's search and flag from covering its links
 
 Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.

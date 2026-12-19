@@ -32,7 +32,9 @@ import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightItems, fightPocketsOf } from "../../shared/items.js";
 import { rolledAbilities, withForms } from "./forms.js";
 import { gymOf } from "../../shared/series.js";
-import { DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
+import { DEFAULT_POOL, type FreePool, type MoveRule, type TeamPool } from "../../shared/pool.js";
+import { canLearn } from "../../shared/mon.js";
+import type { LevelCap } from "../../shared/series-settings.js";
 import { gateRefusal } from "./access.js";
 import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
@@ -43,7 +45,7 @@ import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesSho
 import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
 import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
-import { capsOf, heldOf } from "./settings.js";
+import { type CapAt, capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { chargeTeam, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
@@ -58,6 +60,7 @@ const t = says({
     noSnapshot: "No such snapshot",
     outsideSources: "A member comes from outside the team's sources",
     offPc: "A member's Pokémon, ability, moves or item are not what its PC holds",
+    ruledOut: "A member's move is outside the move rule its series sets for this team",
     ownerChanges: "Only the team's owner changes it",
     needSource: "A team needs a source",
     ownerDeletes: "Only the team's owner deletes it",
@@ -90,6 +93,7 @@ const t = says({
     noSnapshot: "Esa captura no existe",
     outsideSources: "Un miembro viene de fuera de las fuentes del equipo",
     offPc: "El Pokémon, la habilidad, los movimientos o el objeto de un miembro no son los que guarda su PC",
+    ruledOut: "Un movimiento de un miembro queda fuera de la regla de movimientos que su serie fija para este equipo",
     ownerChanges: "Solo el dueño del equipo puede cambiarlo",
     needSource: "Un equipo necesita una fuente",
     ownerDeletes: "Solo el dueño del equipo puede borrarlo",
@@ -378,7 +382,7 @@ function stockOf(from: Sheeted): Map<string, number> {
 
 const gone = (id: string, was: readonly string[], now: readonly string[]) => was.includes(id) && !now.includes(id);
 
-type Pc = { pokemon: readonly SnapshotMon[]; items: Snapshot["items"]; pockets: readonly number[] };
+type Pc = { pokemon: readonly SnapshotMon[]; items: Snapshot["items"]; pockets: readonly number[]; badges: readonly boolean[] };
 
 async function pcsOf(ids: readonly string[]): Promise<Map<string, Pc>> {
   if (ids.length === 0) return new Map();
@@ -389,7 +393,47 @@ async function pcsOf(ids: readonly string[]): Promise<Map<string, Pc>> {
     .innerJoin(series, eq(series.id, save.seriesId))
     .leftJoin(game, eq(game.id, series.gameId))
     .where(inArray(snapshot.id, [...ids]));
-  return new Map(rows.map((row) => [row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild) }]));
+  return new Map(rows.map((row) => [row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild), badges: row.data.trainer.badges }]));
+}
+
+function capAt(roundGym: number | null, badges: readonly boolean[]): CapAt {
+  return roundGym === null ? { badges } : { gym: roundGym };
+}
+
+type MoveRuling = { rule: MoveRule; capOf: (badges: readonly boolean[]) => LevelCap | null };
+
+async function seriesMoveRule(id: string): Promise<MoveRuling | null> {
+  const [row] = await db
+    .select({ pool: team.pool, matchId: team.matchId, tournamentId: team.tournamentId, seriesId: leagueRound.seriesId, milestone: milestone.name })
+    .from(team)
+    .leftJoin(leagueMatch, eq(leagueMatch.id, team.matchId))
+    .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
+    .leftJoin(milestone, eq(milestone.id, leagueRound.milestoneId))
+    .where(eq(team.id, id));
+  if (!row || (row.matchId === null && row.tournamentId === null) || !(await teamSettings(row))) return null;
+  const { seriesId, milestone: name } = row;
+  if (row.tournamentId !== null || seriesId === null || name === null) return { rule: row.pool.moves, capOf: () => null };
+  const capOf = await capsOf([seriesId]);
+  const roundGym = gymOf(name);
+  return { rule: row.pool.moves, capOf: (badges) => capOf(seriesId, capAt(roundGym, badges)) };
+}
+
+const learnList = (ids: readonly string[]) => ids.map((id) => ({ id }));
+
+function ruledOut(slots: TeamSlots, pcs: ReadonlyMap<string, Pc>, ruling: MoveRuling): boolean {
+  for (const member of slots) {
+    if (member === null || isFree(member)) continue;
+    const pc = pcs.get(member.source);
+    const mon = pc?.pokemon[member.index];
+    if (!pc || !mon?.moves) continue;
+    const learner = {
+      level: mon.level,
+      levelCap: ruling.capOf(pc.badges),
+      learnable: { current: learnList(mon.moves.current), relearner: learnList(mon.moves.relearner), tms: learnList(mon.moves.tms), levels: mon.moves.levels ?? null },
+    };
+    if (member.moves.some((move) => move !== null && canLearn(learner, move, ruling.rule) === "no")) return true;
+  }
+  return false;
 }
 
 function offPc(slots: TeamSlots, pcs: ReadonlyMap<string, Pc>): boolean {
@@ -856,7 +900,7 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         },
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
-        levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, roundGym === null ? { badges: s.data.trainer.badges } : { gym: roundGym }),
+        levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, capAt(roundGym, s.data.trainer.badges)),
       };
     }),
     homeSeries,
@@ -920,7 +964,12 @@ teams.put("/:id", async (c) => {
   if ((input.sources || input.slots) && !(await shownSnapshots(reader, sources))) return c.json({ error: t(c).noSnapshot }, 400);
   const slots = input.slots ?? (resourcing ? now?.slots : undefined);
   if (slots && !backedBy(slots, sources, anyPokemon)) return c.json({ error: t(c).outsideSources }, 400);
-  if (input.slots && offPc(input.slots, await pcsOf(sources))) return c.json({ error: t(c).offPc }, 400);
+  if (input.slots) {
+    const pcs = await pcsOf(sources);
+    if (offPc(input.slots, pcs)) return c.json({ error: t(c).offPc }, 400);
+    const ruling = held.league ? await seriesMoveRule(id) : null;
+    if (ruling && ruledOut(input.slots, pcs, ruling)) return c.json({ error: t(c).ruledOut }, 400);
+  }
   const written = write((tx) => {
     const changed = tx
       .update(team)
@@ -967,6 +1016,7 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
   const checked = sourceIds(id);
   const shown = await shownSnapshots(reader, checked);
   const pcs = await pcsOf(checked);
+  const ruling = await seriesMoveRule(id);
   const refused = write((tx) => {
     const home = homeMatches(tx, id);
     if (!home) return "noTeam" as const;
@@ -979,6 +1029,7 @@ async function fixTeam(c: Context, reader: Viewer, id: string) {
     if (!shown || sources.join() !== checked.join()) return "noSnapshot" as const;
     if (!backedBy(slots, sources, held.anyPokemon)) return "outsideSources" as const;
     if (offPc(slots, pcs)) return "offPc" as const;
+    if (ruling && ruledOut(slots, pcs, ruling)) return "ruledOut" as const;
     if (draftingAny(tx, home.matches)) return "drafting" as const;
     const members = slots.filter((member) => member !== null);
     if (tries.some((one) => one.members.length !== members.length)) return "tryCount" as const;
