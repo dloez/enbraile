@@ -27867,12 +27867,36 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
 
 CHANGE_TEAM = "check-team-changes"
 CHANGE_FALLBACK_SECONDS = 2.0
+CHANGE_EVOLUTIONS = (
+    ("CHARMANDER", "CHARMELEON"),
+    ("BULBASAUR", "IVYSAUR"),
+    ("SQUIRTLE", "WARTORTLE"),
+    ("CHIKORITA", "BAYLEEF"),
+    ("CYNDAQUIL", "QUILAVA"),
+    ("TOTODILE", "CROCONAW"),
+)
 
 CHANGE_SETUP_SOURCE = """
+abilities = lambda do |name|
+  ZRandom.stand_in(getConst(PBSpecies, name)).getAbilityList.map { |ability, at| [ZSync.ability_id(ability), at] }
+end
+pair = nil
+evolved = nil
+{evolutions}.each do |from, into|
+  later = abilities.call(into)
+  evolved = abilities.call(from).reverse.find do |ability, at|
+    at != 0 && later.all? { |one, _at| one != ability } && later.any? { |_one, slot| slot == at }
+  end
+  if evolved
+    pair = [from, into]
+    break
+  end
+end
+raise "no evolution of {evolutions} whose first species has an ability its evolution lacks" unless pair
 paused = $PokemonGlobal.pause_random_species
 pause_random_species
 begin
-  made = [:PIKACHU, :CHARMANDER].map { |name| PokeBattle_Pokemon.new(getConst(PBSpecies, name), 9, $Trainer) }
+  made = [:PIKACHU, pair[0]].map { |name| PokeBattle_Pokemon.new(getConst(PBSpecies, name), 9, $Trainer) }
 ensure
   paused ? pause_random_species : resume_random_species
 end
@@ -27889,16 +27913,15 @@ slot = proc do |mon|
   entry && [ZSync.ability_id(entry[0]), entry[1]]
 end
 first = slot.call(made[0])
-second = slot.call(made[1])
-made[1].species = getConst(PBSpecies, :CHARMELEON)
+made[1].species = getConst(PBSpecies, pair[1])
 made[1].calcStats
 $z_check_changes = made
 $z_check_visited = [$PokemonGlobal.visitedMaps[90], $PokemonGlobal.visitedMaps[25], $game_switches[257]]
 $PokemonBag.pbStoreItem(getConst(PBItems, :TINYMUSHROOM), 2)
 $PokemonBag.pbStoreItem(getConst(PBItems, :MODESTMINT), 1)
 ZAutosave.event(ZAutosave::ADMIN)
-[made.map { |mon| mon.personalID }, first, second]
-"""
+[made.map { |mon| mon.personalID }, first, evolved, pair.map { |name| name.to_s }]
+""".replace("{evolutions}", "[" + ", ".join(f"[:{a}, :{b}]" for a, b in CHANGE_EVOLUTIONS) + "]")
 
 CHANGE_STATUS_SOURCE = """
 $z_check_changes.map do |mon|
@@ -27976,7 +27999,7 @@ def change_outcome(action: str) -> tuple[Any, Any]:
 def check_changes_spend(
     session: Session, result: CheckResult, actions: list[str], made: list[Any]
 ) -> None:
-    (first, second), picked, evolved = made
+    (first, second), picked, evolved, _pair = made
     uploads = gift_status(session)["uploads"]
     ability = {"kind": "changeAbility", "ability": picked[0], "setas": 1}
     cancelled = queue_change(first, ability, "cancelled")
@@ -28048,7 +28071,7 @@ def check_changes_spend(
 def check_changes_refused(
     session: Session, result: CheckResult, actions: list[str], made: list[Any]
 ) -> None:
-    (first, second), _picked, _evolved = made
+    (first, second), _picked, _evolved, _pair = made
     for label, personal_id, change, reason in (
         (
             "no-mint",
@@ -28104,7 +28127,7 @@ def check_changes_refused(
 def check_changes_withdrawn(
     session: Session, result: CheckResult, actions: list[str], made: list[Any]
 ) -> None:
-    (first, _second), _picked, _evolved = made
+    (first, _second), _picked, _evolved, _pair = made
     mints = json.dumps(["BOLDMINT", "MODESTMINT"])
     eval_json(session, GIFT_BAG_SOURCE % mints)
     eval_json(
@@ -28154,7 +28177,10 @@ def check_team_changes(session: Session, result: CheckResult) -> None:
         eval_json(session, GIFT_SETUP_SOURCE % GIFT_NAME)
         eval_json(session, GIFT_BAG_SOURCE % json.dumps(["TINYMUSHROOM", "MODESTMINT"]))
         made = eval_json(session, CHANGE_SETUP_SOURCE)
-        result.see(f"Pikachu's and Charmander's other abilities: {made[1]}, {made[2]}")
+        result.see(
+            f"Pikachu's other ability {made[1]}; {made[3][0]}'s {made[2]}, which its evolution"
+            f" {made[3][1]} lacks"
+        )
         wait_for_gift(
             session,
             lambda s: (
