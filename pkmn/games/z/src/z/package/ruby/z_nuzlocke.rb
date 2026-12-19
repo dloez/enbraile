@@ -85,7 +85,7 @@ module ZNuzlocke
   end
 
   def self.uncounted(battle = ZSync.battle)
-    return "before the first Poké Ball" unless ZCaptures.started?
+    return "before the challenge starts" unless ZCaptures.started?
     return "in the prison" if in_prison?
     ZSync.outside_locke?(battle) ? "in a fight outside the locke" : nil
   end
@@ -674,7 +674,7 @@ module ZNuzlocke
       alias_method :z_nuzlocke_pickup, :pbPickup
       def pbPickup(pokemon)
         z_nuzlocke_pickup(pokemon)
-        pokemon.setItem(0) if ZNuzlocke.on? && (ZNuzlocke.revive?(pokemon.item) || ZCaptures.early_ball?(pokemon.item))
+        pokemon.setItem(0) if ZNuzlocke.on? && ZNuzlocke.revive?(pokemon.item)
       end
     end
     Object.class_eval do

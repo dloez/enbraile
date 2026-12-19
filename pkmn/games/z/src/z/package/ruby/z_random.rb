@@ -282,7 +282,7 @@ module ZRandom
       def excluded_item?(item, is_held_item = false)
         return true if z_random_excluded_item?(item, is_held_item)
         item_id = item.is_a?(String) || item.is_a?(Symbol) ? getID(PBItems, item) : item
-        ZRandom.banned_item?(item_id) || ZCaptures.early_ball?(item_id)
+        ZRandom.banned_item?(item_id)
       end
 
       alias_method :z_random_unrandomizable_item?, :unrandomizable_item?

@@ -1637,6 +1637,10 @@ CAPTURES_REFUSED = (
     "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya "
     "tuviste un encuentro!"
 )
+CAPTURES_EARLY = (
+    "¡Tu desafío aún no ha comenzado! No puedes atrapar Pokémon hasta que Olivier te dé tus "
+    "primeras Poké Balls."
+)
 CAPTURES_ITEM_CHOICE = 3
 CAPTURES_QUICK_BALL = 4
 WILD_CALL = re.compile(r"(?:PBSpecies::|(?<=[(,])\s*:)([A-Z][A-Z0-9_]*)")
@@ -16134,12 +16138,35 @@ begin
   world.z_challenge_due = false
   ZCaptures.tell_start
   before = said.size
-  ZCaptures.stored(getConst(PBItems, :POTION))
+  starts = []
   ZCaptures.stored(getConst(PBItems, :POKEBALL))
+  starts.push(["a Poké Ball off any event", world.z_captures_started == true, world.z_challenge_due == true])
+  event = 0
+  draw.send(:alias_method, :z_check_challenge_event_id, :event_id)
+  draw.send(:define_method, :event_id) { event }
+  olivier = Object.new
+  def olivier.map_id
+    3
+  end
+  $game_map = olivier
+  begin
+    event = 27
+    ZCaptures.stored(getConst(PBItems, :POKEBALL))
+    starts.push(["a Poké Ball from map 3 event 27", world.z_captures_started == true, world.z_challenge_due == true])
+    event = 28
+    ZCaptures.stored(getConst(PBItems, :POTION))
+    starts.push(["a Potion from map 3 event 28", world.z_captures_started == true, world.z_challenge_due == true])
+    ZCaptures.stored(getConst(PBItems, :POKEBALL))
+    starts.push(["a Poké Ball from map 3 event 28", world.z_captures_started == true, world.z_challenge_due == true])
+  ensure
+    $game_map = map
+    draw.send(:alias_method, :event_id, :z_check_challenge_event_id)
+    draw.send(:remove_method, :z_check_challenge_event_id)
+  end
   3.times { ZCaptures.tell_start }
   ZCaptures.stored(getConst(PBItems, :GREATBALL))
   ZCaptures.tell_start
-  [rows, before, said, draws, recorded]
+  [rows, before, said, draws, recorded, starts]
 ensure
   sync.send(:alias_method, :event, :z_check_challenge_event)
   sync.send(:remove_method, :z_check_challenge_event)
@@ -16158,11 +16185,11 @@ CHALLENGE_STARTED = (
 
 
 def check_challenge_start(session: Session, result: CheckResult) -> None:
-    rows, before, said, (early, late), recorded = eval_json(session, CHALLENGE_START_SOURCE)
+    rows, before, said, (early, late), recorded, starts = eval_json(session, CHALLENGE_START_SOURCE)
     first, counted, unwinnable, jailed, auretosk, wild = rows
     result.expect(
         first == ["CRISANTO1", False, 0, True, [], True],
-        f"a fight lost before the first Poké Ball: no death, no blackout, healed, no wipe {first}",
+        f"a fight lost before the challenge starts: no death, no blackout, healed, no wipe {first}",
     )
     result.expect(
         counted[:5] == ["CRISANTO1", True, 1, False, ["death", "blackout"]],
@@ -16188,14 +16215,20 @@ def check_challenge_start(session: Session, result: CheckResult) -> None:
         recorded == [[502, 4], True],
         f"a wild battle started from map 502 event 4 records where it began and is outside the locke {recorded}",
     )
+    for label, started, due in starts:
+        want = label == "a Poké Ball from map 3 event 28"
+        result.expect(
+            started is want and due is want,
+            f"{label}: challenge {'started' if started else 'not started'}",
+        )
     result.expect(
         before == 0 and said == [CHALLENGE_STARTED],
-        f"the start told once, on the idle map after the first Poké Ball: {before}, {said}",
+        f"the start told once, on the idle map after Olivier's Poké Balls: {before}, {said}",
     )
     result.expect(
-        early == [0, 0, 0, 0] and all(count > 0 for count in late[:3]),
+        all(count > 0 for count in early[:3]) and all(count > 0 for count in late[:3]),
         "Poké Balls in 3,000 random items, held items, item balls and level-5 Pickups each, before the"
-        f" first Poké Ball {early}, after it {late}",
+        f" challenge starts {early}, after it {late}",
     )
 
 
@@ -17871,10 +17904,11 @@ begin
   end
   rows = []
   $PokemonGlobal.z_captures_started = false
-  rows.push(fight.call("plain before the first Poké Ball, fled", make.call({plain}, 5), false, 3))
+  rows.push(fight.call("plain before the challenge, fled", make.call({plain}, 5), false, 3))
   $PokemonBag.pbStoreItem(:POKEBALL, 1)
   r["start"] = $PokemonGlobal.z_captures_started == true
   $PokemonBag.pbDeleteItem(getConst(PBItems, :POKEBALL), 1)
+  $PokemonGlobal.z_captures_started = true
   shiny = make.call({plain}, 5)
   shiny.makeShiny
   rows.push(fight.call("shiny, fled", shiny, false, 3))
@@ -17943,6 +17977,39 @@ begin
   throws.push(throw.call("fight whose Poké Balls deflect (S215), used map", make.call({plain}, 5), false, true))
   $game_switches[215] = false
   r["throws"] = throws
+  early = []
+  begin
+    $PokemonGlobal.z_captures_started = false
+    early.push(throw.call("plain on an unused map", make.call({plain}, 5), false, false))
+    shiny = make.call({plain}, 5)
+    shiny.makeShiny
+    early.push(throw.call("shiny on an unused map", shiny, false, false))
+    early.push(throw.call("fixed legendary on an unused map", generate.call({legendary}, true), false, false))
+    ZCaptures.instance_variable_get(:@fixed).clear
+    $game_switches[215] = true
+    early.push(throw.call("fight whose Poké Balls deflect (S215)", make.call({plain}, 5), false, false))
+    $game_switches[215] = false
+    $PokemonGlobal.z_encounters.delete(place)
+    made = battle_for.call(make.call({plain}, 5), false)
+    made.battlers[0].pbInitialize(mine, 0, false)
+    made.battlers[1].pbInitialize(made.party2[0], 0, false)
+    menu = PokeBattle_Scene.allocate
+    menu.instance_variable_set(:@battle, made)
+    menu.instance_variable_set(:@lastcmd, [ZCaptures::QUICK_BALL, 0, 0, 0])
+    PokeBattle_Scene.send(:alias_method, :z_check_early_menu, :z_captures_command_menu)
+    asked = [ZCaptures::QUICK_BALL, 0]
+    PokeBattle_Scene.send(:define_method, :z_captures_command_menu) { |index| asked.shift }
+    begin
+      said.clear
+      r["early_quick"] = [menu.pbCommandMenu(0), said.dup, asked.size]
+    ensure
+      PokeBattle_Scene.send(:alias_method, :z_captures_command_menu, :z_check_early_menu)
+    end
+  ensure
+    $game_switches[215] = false
+    $PokemonGlobal.z_captures_started = true
+  end
+  r["early"] = early
   partner_before = $PokemonGlobal.partner
   beside = []
   leaving = false
@@ -18382,10 +18449,11 @@ def check_captures(session: Session, result: CheckResult) -> None:
     )
     check_capture_calls(session, result, legendaries)
     result.expect(
-        read["start"] is True, f"a Poké Ball stored in the bag starts the rule: {read['start']}"
+        read["start"] is False,
+        f"a Poké Ball stored off Olivier's event starts nothing: started {read['start']}",
     )
     expected_fights = {
-        "plain before the first Poké Ball, fled": ("counts", False),
+        "plain before the challenge, fled": ("counts", False),
         "shiny, fled": ("shiny", False),
         "duplicate, fled": ("duplicate", False),
         "duplicate, knocked out": ("duplicate", False),
@@ -18438,6 +18506,19 @@ def check_captures(session: Session, result: CheckResult) -> None:
             f"Poké Ball, {label}: {'thrown' if allowed else 'refused'}"
             + (f", said {said}" if said else ""),
         )
+    for label, _, allowed, said in read["early"]:
+        want = label.startswith("fight whose")
+        result.expect(
+            allowed is want and said == ([] if want else [CAPTURES_EARLY]),
+            f"before the challenge, Poké Ball, {label}: {'thrown' if allowed else 'refused'}"
+            + (f", said {said}" if said else ""),
+        )
+    chosen, said, left = read["early_quick"]
+    result.expect(
+        chosen == 0 and said == [CAPTURES_EARLY] and left == 0,
+        f"before the challenge, the quick Poké Ball (Y) on an unused map: command {chosen},"
+        f" said {said}",
+    )
     for label, allowed, said, used in read["beside"]:
         alone = label.startswith("alone")
         result.expect(
@@ -23625,8 +23706,8 @@ def check_shop_marts(result: CheckResult, read: dict[str, Any]) -> None:
         f"the Pokémon Center mart {SHOPS_CENTER} sells {center}",
     )
     result.see(
-        f"before the first Poké Ball: {not read['captures_started']}; the filter does not wait "
-        "for it, so the visit that starts the challenge is filtered too"
+        f"before the challenge starts: {not read['captures_started']}; the filter does not wait "
+        "for it, so a visit before it is filtered too"
     )
     sample = list(SHOPS_SAMPLE)
     bans = [kind.removeprefix("mart ") for kind in mart_kinds]

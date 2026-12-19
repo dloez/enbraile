@@ -2,10 +2,13 @@ module ZCaptures
   NO_BALLS = 215
   QUICK_BALL = 4
   FAMILY_DEPTH = 10
+  START_MAP = 3
+  START_EVENT = 28
   STARTED = "¡Tu desafío ha comenzado! Desde ahora, un Pokémon debilitado está muerto para siempre y en cada lugar solo cuenta el primer encuentro que tengas sin otro Entrenador a tu lado. ¡Buena suerte!"
   REFUSED = "¡La regla de una captura por mapa te impide atrapar un Pokémon en un lugar en el que ya tuviste un encuentro!"
   ENDED = "Ya has pasado los créditos y no puedes atrapar más Pokémon: en el torneo lucharán los que ya tienes. Aún puedes abrir huevos y evolucionar."
   ENDED_SUBMITTED = "Ya has enviado tu PC para el torneo y no puedes atrapar más Pokémon: en él lucharán los que ya tienes. Aún puedes abrir huevos y evolucionar."
+  EARLY = "¡Tu desafío aún no ha comenzado! No puedes atrapar Pokémon hasta que Olivier te dé tus primeras Poké Balls."
   ACCOMPANIED = "¡No puedes atrapar Pokémon con otro Entrenador a tu lado! Este encuentro no gasta la captura del lugar."
   COUNTS = "counts"
   SHINY = "shiny"
@@ -41,16 +44,20 @@ module ZCaptures
     $PokemonGlobal.z_captures_started == true
   end
 
-  def self.early_ball?(item)
-    on? && !started? && pbIsPokeBall?(ZNuzlocke.item_id(item))
+  def self.start_event?
+    map_id == START_MAP && ZDraw.event_id == START_EVENT
   end
 
   def self.stored(item)
     item = ZNuzlocke.item_id(item)
     return unless on? && !started? && pbIsPokeBall?(item)
+    unless start_event?
+      ZPackage.log("#{getConstantName(PBItems, item)} stored before the challenge, on map #{map_id} event #{ZDraw.event_id}: nothing starts")
+      return
+    end
     $PokemonGlobal.z_captures_started = true
     $PokemonGlobal.z_challenge_due = true
-    ZPackage.log("challenge started: deaths and captures count from the first Poké Ball, #{getConstantName(PBItems, item)}")
+    ZPackage.log("challenge started: deaths and captures count from Olivier's Poké Balls, #{getConstantName(PBItems, item)} on map #{START_MAP} event #{START_EVENT}")
   end
 
   def self.tell_start
@@ -131,6 +138,10 @@ module ZCaptures
     on? && started? && !battle.opponent && !$game_switches[NO_BALLS]
   end
 
+  def self.early?(battle)
+    on? && !started? && !battle.opponent && !$game_switches[NO_BALLS]
+  end
+
   def self.accompanied?(battle)
     on? && battle.z_captures_accompanied == true && !battle.opponent && !$game_switches[NO_BALLS]
   end
@@ -168,6 +179,10 @@ module ZCaptures
   def self.refusal(battler)
     battle = battler.battle
     ended = ended?(battle)
+    if !ended && early?(battle)
+      ZPackage.log("ball refused before the challenge on map #{map_id}")
+      return EARLY
+    end
     if !ended && accompanied?(battle)
       ZPackage.log("ball refused beside a partner on map #{map_id}")
       return ACCOMPANIED
@@ -195,7 +210,7 @@ module ZCaptures
       alias_method :z_captures_store_item, :pbStoreItem
       def pbStoreItem(item, qty = 1)
         stored = z_captures_store_item(item, qty)
-        ZCaptures.stored(item) if stored
+        ZCaptures.stored(item)
         stored
       end
     end
