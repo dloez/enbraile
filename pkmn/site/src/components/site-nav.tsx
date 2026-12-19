@@ -86,8 +86,8 @@ export function SiteNav() {
   const current = sections.find((section) => section.open(pathname));
   return (
     <header className="relative z-30 flex-none border-b-3 border-cell bg-ink">
-      <div className="mx-auto grid w-full max-w-550 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-2.5 sm:px-8 lg:h-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] lg:gap-x-6 lg:py-0 2xl:px-12">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+      <div className="mx-auto grid w-full max-w-550 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-2.5 sm:px-8 lg:h-18 lg:grid-cols-[minmax(max-content,1fr)_minmax(0,40rem)_minmax(max-content,1fr)] lg:gap-x-6 lg:py-0 2xl:px-12">
+        <div className="col-span-2 flex min-w-0 items-center gap-1.5 sm:gap-3 lg:col-span-1">
           <Link to="/" aria-label={t.home} className={`grid size-11 flex-none place-items-center rounded-full ${focus}`}>
             <PixelIcon name="ball" className="size-8" />
           </Link>
@@ -111,8 +111,8 @@ export function SiteNav() {
             ))}
           </nav>
         </div>
-        <SiteSearch className="col-span-2 row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1" />
-        <div className="flex items-center justify-end gap-1 sm:gap-2.5 lg:col-start-3 lg:row-start-1">
+        <SiteSearch className="row-start-2 lg:col-start-2 lg:row-start-1" />
+        <div className="row-start-2 flex items-center justify-end gap-1 sm:gap-2.5 lg:col-start-3 lg:row-start-1">
           <LanguageSwitch className="flex-none rounded-full" />
           {user && <Account user={user} />}
         </div>

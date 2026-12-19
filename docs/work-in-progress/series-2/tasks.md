@@ -19,12 +19,6 @@ Found by the gardener, 2026-12-19. Since 27499b14 every allowed player reads a h
 **Needs the author:**
 - For a reader who may not open the hidden series, should the player's name link to their profile (`/players/<player>`, open to every allowed player) or be plain text? (Recommended: the profile, which every reader opens and which leaves the series out.)
 
-## Keep the header's search and flag from covering its links
-
-Seen on 2026-12-15 while fixing `/admin/games`: around 1024 px wide the header's search overlaps the "Equipos" link, and at 360–390 px the language flag overlaps "Admin" (`src/components/site-nav.tsx`). Fix both at every width in both languages, through `verify-site`, with the design system's tokens.
-
-**Touches:** `pkmn/site/src/components/site-nav.tsx`, `docs/pkmn/site/reference/design-system.md`
-
 ## Several series run at once
 
 The owner wants more than one series running at a time (2026-10-27). A partial unique index, `series_one_running_idx` in `api/_lib/schema.ts`, lets one run, and the site leans on that: the header's PC section opens their PC in it (`src/components/site-nav.tsx`), the team builder takes the sources a player may start from and a new team's pool from it (`api/_lib/teams.ts`), the admin overview shows one running banner (`src/pages/admin.tsx`), and starting a series needs the running one finished (`startChecklist` in `shared/series.ts`, `otherRunning` in `api/_lib/series-data.ts`). How each place behaves is decided ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions), "With several series running at once", 2026-12-19).
