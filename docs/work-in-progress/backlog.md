@@ -4,7 +4,11 @@ Laid out as the `/scope` skill's work-in-progress layout says. An entry's headin
 
 ## Questions
 
-None.
+### pkmn/games/z: where does a series' game keep its saves when its player plays two series of Pokémon Z?
+
+Found by the series-2 bug hunt on 2026-12-19 (iteration 17), from source, not reproduced: the harness pins the save folder, and the player's real folder is never written. Every Pokémon Z install saves in the same folder: `RTP.getSaveFolder` is `Saved Games\` plus `Game.ini`'s `Title=Pokemon Z` (`050_SpriteWindow.rb:582`, `:598`), and nothing in the package or the player's build changes it (`z_autosave.rb:85`, `ZSync.base` at `z_sync.rb:820`, `ZSettings.stored_file`, `ZCheckup`, `ZUpdate`). Since 7fc82b3c several series can run at once, and a player in two of them on one PC (the hidden Sync test series beside series 2 is the likely case) has two zips with two `z_player.json`s. Both games then load and write the same `Game.rxdata`, the same `Game.z_outbox.json`, `.z_state.json` and milestone files. Nothing in the save says which series it belongs to (the sync's `game` is the draw seed and save count, `z_sync.rb:291`), so the site cannot catch it either. What follows: the second game's Continuar opens the other series' run and uploads it as its own. Its outbox sends the other series' unsent deaths and captures to the wrong series, and they never reach the right one. A new game in the second zip overwrites the first series' run. Each game also overwrites `z_site_settings.json` for the other. A refused signature keeps this safe, but each start goes back to the zip's settings until the next fetch. A vanilla Pokémon Z save in that folder opens in the package's game too.
+
+Open: (a) each zip saves in a folder of its own series, `Saved Games\Pokemon Z\<site host> serie <n>` from `z_player.json` (`Pokemon Z\Randomlocke` without it), set by wrapping `RTP.getSaveFolder` before the title screen, and left alone when the bridge has pinned it; or (b) the folder stays shared, a new game stamps its series in the save, and the sync and its sidecars refuse a save stamped for another series. **Recommended: (a).** Only (a) stops a new game in one zip from overwriting the other series' run. Series 2 has not opened, and the version goes back to 1 before it does, so no player's save has to move. The checkup notice and the install guide would name the new folder.
 
 ## Tasks
 
