@@ -162,6 +162,7 @@ module ZPackage
     return if @installed || !scripts_loaded?
     @installed = true
     update_package
+    check_pc
     read_settings
     add_abilities
     apply_official_data
@@ -463,6 +464,12 @@ module ZPackage
     ZUpdate.install
   rescue Exception => error
     log_exception("package update", error)
+  end
+
+  def self.check_pc
+    ZCheckup.install
+  rescue Exception => error
+    log_exception("checkup", error)
   end
 
   def self.take_admin_actions

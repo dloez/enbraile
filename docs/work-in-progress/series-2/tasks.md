@@ -7,7 +7,7 @@ Series 2's work after its questions were settled and the group accepted them on 
 The owner's reminder of 2026-12-16: the version counts up while the package is built and tested, and the real series 2 starts at v1. A game updates only to a package newer than its own, and the site refuses uploads below the minimum an admin sets, so a test game left on a higher version would not take v1 by itself.
 
 **Do:**
-- [x] (2026-12-17, at the owner's word, from 52; kept at 1 through the rename of the cup to the tournament the same day, at the owner's word, since nobody plays series 2 yet; a package change once someone does raises it again; noted by the gardener, 2026-12-18: the package changes of 2026-12-18 raised it again, to 34 at this writing, so it is set to 1 once more when the owner says so; 40 on 2026-12-19, noted by the gardener) When the owner says series 2 is about to start, and after the last package change, set `VERSION` to 1 in `pkmn/games/z/src/z/package/sources.py`, and the version the docs name ([How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md)).
+- [x] (2026-12-17, at the owner's word, from 52; kept at 1 through the rename of the cup to the tournament the same day, at the owner's word, since nobody plays series 2 yet; a package change once someone does raises it again; noted by the gardener, 2026-12-18: the package changes of 2026-12-18 raised it again, to 34 at this writing, so it is set to 1 once more when the owner says so; 40 on 2026-12-19, noted by the gardener; 41 the same day, with the PC check) When the owner says series 2 is about to start, and after the last package change, set `VERSION` to 1 in `pkmn/games/z/src/z/package/sources.py`, and the version the docs name ([How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md)).
 - [ ] Build that release, and check in the code and on the site that no minimum version above 1 is set for series 2 and that the players start from a fresh download, not a test game.
 - [ ] Before the v1 zip is uploaded, see that no other unfinished series on the Pokémon Z game that takes uploads holds a package minimum above 1, the Sync test series (99) included. Replace zip refuses a zip below any such minimum (`minimumsAbove` in `pkmn/site/api/_lib/games.ts`; [The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions); [How to Install the Game](../../pkmn/games/z/how-to/install-the-game.md), step 3). Where one does, the owner lowers that minimum or finishes that series first, as the refusal's own message says.
 - [ ] (noted by the gardener, 2026-12-19: since bb7f42a4 Replace zip also checks the zip against the one it replaces while any series runs on the game, the hidden Sync test series included, `runningOn` in `pkmn/site/api/_lib/games.ts`: the v1 zip over a held higher version is taken with the warning "This zip carries package v1, below the v<N> it replaced", which is expected here, and a zip of another base build is refused.) After the upload, read that warning and no other: a "built from a tree with uncommitted changes" warning means the zip was not built from a clean checkout; build it again.
@@ -58,3 +58,26 @@ What that set-up meets in the code (noted by the gardener, 2026-12-16):
 **Touches:** `pkmn/games/z/`, `docs/pkmn/games/z/`, `docs/pkmn/series/2/reference/rules.md`
 **Needs the author:**
 - The run plays on the hidden Sync test series on production, so it waits for the owner to deploy the site, upload the game zip `z release` builds from that commit, and set that series up as series 2 will be. Is it ready? (Not yet, owner, 2026-12-19.)
+
+## Learn what crashed a player's PC on Añil, so the PC check covers it
+
+The PC check (2026-12-19, [Package Design → The PC Check](../../pkmn/games/z/explanation/package-design.md#the-pc-check)) runs the package's own native calls and a sustained digest and compute load at the first start of each version, and names a step the game closed during. It cannot show that a CPU is stable: one player's PC crashed on Añil until its CPU frequency was lowered, and the repository records nothing about that crash. Añil is another engine (Ruby 3.1, Essentials v21), so it may not apply to Z at all.
+
+**Do:**
+- [ ] Record the answers below in [Package Design → Decisions](../../pkmn/games/z/explanation/package-design.md#decisions), and add a probe only if they point at something the check does not reach yet (a longer load, the GPU, audio).
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_checkup.rb`, `docs/pkmn/games/z/explanation/package-design.md`
+**Needs the author:**
+- What was the game doing when it crashed (a battle, a map change, saving, the title), was it an error message or the window or PC closing, and which CPU was it?
+
+## Audit the package for multiplications that wrap at 32 bits
+
+Found on 2026-12-19 while building the PC check ([Runtime Reference](../../pkmn/games/z/reference/runtime.md)): in this game's Ruby a Fixnum times a Fixnum wraps at 32 bits instead of growing into a Bignum (`65536 * 65536` is `0`). The draw's hashes mask to 32 bits and are checked against Python by `draw`, so they hold; any other product of two Fixnums that can pass 2^31 is silently wrong.
+
+**Do:**
+- [ ] Grep `pkmn/games/z/src/z/package/ruby/` and `pkmn/games/z/src/z/bridge/ruby/` for `*` between two values that are not both small, and fix each that can pass 2^31, with a run of the check that covers it.
+
+**Acceptance:**
+- Claude-run: the gate from `pkmn/games/z/`, and the `z check` of each module changed.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/`, `pkmn/games/z/src/z/bridge/ruby/`

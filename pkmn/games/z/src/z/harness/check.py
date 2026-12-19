@@ -27179,6 +27179,250 @@ def check_sprites(session: Session, result: CheckResult) -> None:
         )
 
 
+CHECKUP_STEPS = (
+    "win32api",
+    "sha256",
+    "hmac",
+    "digest-loop",
+    "compute",
+    "save-folder",
+    "game-folder",
+    "process",
+    "graphics",
+)
+CHECKUP_CLOSED = "the game closed during this step"
+CHECKUP_MISSING = "C:\\\\z-check-nowhere\\\\curl.exe"
+CHECKUP_SIGN = "no puede firmar ni enviar tu partida al sitio"
+CHECKUP_UNSTABLE = "quitando el overclock"
+
+CHECKUP_HOLD_SOURCE = """
+paths = [ZCheckup.file(ZCheckup::FILE), ZCheckup.file(ZCheckup::STEP_FILE)]
+$z_check_checkup = { "files" => paths.map { |path| [path, File.exist?(path) ? File.open(path, "rb") { |io| io.read } : nil] },
+                     "notice" => ZCheckup.notice, "client" => ZSync.client }
+meta = class << ZCheckup; self; end
+meta.send(:alias_method, :z_check_announce, :announce) unless meta.method_defined?(:z_check_announce)
+meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
+true
+"""
+
+CHECKUP_BACK_SOURCE = """
+meta = class << ZCheckup; self; end
+[[:z_check_announce, :announce], [:z_check_process_line, :process_line]].each do |held, name|
+  next unless meta.method_defined?(held)
+  meta.send(:alias_method, name, held)
+  meta.send(:remove_method, held)
+end
+held = $z_check_checkup
+if held
+  held["files"].each do |path, text|
+    if text
+      File.open(path, "wb") { |io| io.write(text) }
+    elsif File.exist?(path)
+      File.delete(path)
+    end
+  end
+  ZCheckup.instance_variable_set(:@notice, held["notice"])
+  ZSync.client = held["client"]
+end
+$z_check_checkup = nil
+true
+"""
+
+CHECKUP_RUN_SOURCE = """
+$z_check_notices = []
+record_path = ZCheckup.file(ZCheckup::FILE)
+step_path = ZCheckup.file(ZCheckup::STEP_FILE)
+%s
+ZCheckup.install
+pending = ZCheckup.notice
+idle = begin
+  ZPackage.applied? && ZNuzlocke.map_idle? && !$game_temp.in_battle
+rescue StandardError
+  false
+end
+ZCheckup.update if idle
+record = File.exist?(record_path) ? ZPackageJSON.decode(File.open(record_path, "rb") { |io| io.read }) : nil
+{ "steps" => ZCheckup.steps, "pending" => pending, "idle" => idle, "shown" => $z_check_notices.dup,
+  "breadcrumb" => File.exist?(step_path), "record" => record }
+"""
+
+CHECKUP_FRESH = """
+File.delete(record_path) if File.exist?(record_path)
+File.delete(step_path) if File.exist?(step_path)
+"""
+CHECKUP_FALLBACK = "ZSync.client = :winhttp"
+CHECKUP_NO_FALLBACK = "ZSync.client = nil"
+CHECKUP_FORCED = """
+meta = class << ZCheckup; self; end
+meta.send(:alias_method, :z_check_process_line, :process_line) unless meta.method_defined?(:z_check_process_line)
+meta.send(:define_method, :process_line) { [:curl, ZSync.quote("%s") + " --version"] }
+"""
+CHECKUP_UNFORCED = """
+meta = class << ZCheckup; self; end
+if meta.method_defined?(:z_check_process_line)
+  meta.send(:alias_method, :process_line, :z_check_process_line)
+  meta.send(:remove_method, :z_check_process_line)
+end
+"""
+CHECKUP_LEAVE = 'File.open(step_path, "wb") { |io| io.write("%s") }'
+
+
+def checkup_run(session: Session, prepare: str) -> tuple[dict[str, Any], list[str]]:
+    since = len(bridge_log(session))
+    read = eval_json(session, CHECKUP_RUN_SOURCE % prepare)
+    lines = [line for line in bridge_log(session)[since:] if "package checkup " in line]
+    return read, lines
+
+
+def checkup_steps(read: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    steps: dict[str, list[dict[str, Any]]] = {}
+    for step in read["steps"]:
+        steps.setdefault(step["name"], []).append(step)
+    return steps
+
+
+def see_checkup_lines(result: CheckResult, case: str, lines: list[str]) -> None:
+    for line in lines:
+        result.see(f"{case}: {line.split(' package ', 1)[-1]}")
+
+
+def expect_checkup_summary(
+    result: CheckResult, case: str, lines: list[str], passed: int, total: int
+) -> None:
+    summary = f"checkup v{PACKAGE_VERSION}: {passed} of {total} steps ok in "
+    result.expect(
+        any(summary in line for line in lines),
+        f"{case}: the summary line '{summary}T ms' logged",
+    )
+
+
+def expect_checkup_rest_ok(
+    result: CheckResult, case: str, read: dict[str, Any], apart: tuple[str, ...]
+) -> None:
+    steps = checkup_steps(read)
+    rest = [name for name in CHECKUP_STEPS if name not in apart]
+    bad = [name for name in rest if [s["ok"] for s in steps.get(name, [])] != [True]]
+    result.expect(not bad, f"{case}: every other step ran once and passed: {bad or 'all ok'}")
+
+
+def check_checkup_clean(session: Session, result: CheckResult) -> None:
+    read, lines = checkup_run(session, CHECKUP_FRESH)
+    see_checkup_lines(result, "clean", lines)
+    names = [step["name"] for step in read["steps"]]
+    result.expect(names == list(CHECKUP_STEPS), f"clean: the steps in order: {names}")
+    expect_checkup_rest_ok(result, "clean", read, ())
+    expect_checkup_summary(result, "clean", lines, len(CHECKUP_STEPS), len(CHECKUP_STEPS))
+    record = read["record"] or {}
+    result.expect(
+        record.get("package") == PACKAGE_VERSION and record.get("steps") == read["steps"],
+        f"clean: z_checkup.json names v{record.get('package')} and holds the steps",
+    )
+    result.expect(not read["breadcrumb"], "clean: z_checkup_step.txt deleted at the end")
+    result.expect(
+        read["pending"] is None and not read["shown"],
+        f"clean: no notice: {read['pending']!r} {read['shown']}",
+    )
+
+
+def check_checkup_skipped(session: Session, result: CheckResult) -> None:
+    _read, lines = checkup_run(session, "")
+    see_checkup_lines(result, "skipped", lines)
+    skip = f"checkup done for v{PACKAGE_VERSION}, skipped"
+    result.expect(
+        len(lines) == 1 and skip in lines[0],
+        f"skipped: only '{skip}' logged, {len(lines)} lines",
+    )
+
+
+def check_checkup_fallback(session: Session, result: CheckResult) -> None:
+    try:
+        read, lines = checkup_run(session, CHECKUP_FRESH + CHECKUP_FALLBACK)
+    finally:
+        eval_json(session, CHECKUP_NO_FALLBACK)
+    see_checkup_lines(result, "cscript", lines)
+    process = checkup_steps(read).get("process", [{}])[0]
+    result.expect(
+        process.get("ok") is True and str(process.get("detail", "")).startswith("winhttp:"),
+        f"cscript: the process step through cscript.exe: {process.get('detail')}",
+    )
+    expect_checkup_rest_ok(result, "cscript", read, ())
+
+
+def check_checkup_forced(session: Session, result: CheckResult) -> None:
+    try:
+        read, lines = checkup_run(session, CHECKUP_FRESH + CHECKUP_FORCED % CHECKUP_MISSING)
+    finally:
+        eval_json(session, CHECKUP_UNFORCED)
+    see_checkup_lines(result, "forced", lines)
+    process = checkup_steps(read).get("process", [{}])[0]
+    result.expect(
+        process.get("ok") is False and "CreateProcessW failed" in str(process.get("detail")),
+        f"forced: the process step fails on a missing program: {process.get('detail')}",
+    )
+    result.expect(
+        any("checkup process FAILED in " in line for line in lines),
+        "forced: 'checkup process FAILED in T ms: ...' logged",
+    )
+    expect_checkup_rest_ok(result, "forced", read, ("process",))
+    expect_checkup_summary(result, "forced", lines, len(CHECKUP_STEPS) - 1, len(CHECKUP_STEPS))
+    notice = read["pending"] or ""
+    result.expect(
+        CHECKUP_SIGN in notice and CHECKUP_UNSTABLE not in notice,
+        f"forced: the notice raised names signing and sending only: {notice!r}",
+    )
+    if read["idle"]:
+        result.expect(read["shown"] == [notice], f"forced: the notice shown once: {read['shown']}")
+    else:
+        result.see("forced: no idle map, so the notice stays pending")
+
+
+def check_checkup_breadcrumb(session: Session, result: CheckResult) -> None:
+    for case, left, closed in (
+        ("breadcrumb", "digest-loop", ("digest-loop",)),
+        ("second breadcrumb", "compute", ("digest-loop", "compute")),
+    ):
+        read, lines = checkup_run(session, CHECKUP_LEAVE % left)
+        see_checkup_lines(result, case, lines)
+        result.expect(
+            any(f"checkup step {left} never finished last start" in line for line in lines),
+            f"{case}: 'checkup step {left} never finished last start' logged",
+        )
+        steps = checkup_steps(read)
+        found = {name: steps.get(name, []) for name in closed}
+        result.expect(
+            all(
+                [(s["ok"], s["detail"]) for s in held] == [(False, CHECKUP_CLOSED)]
+                for held in found.values()
+            ),
+            f"{case}: {', '.join(closed)} recorded failed, '{CHECKUP_CLOSED}', and not run again",
+        )
+        expect_checkup_rest_ok(result, case, read, closed)
+        expect_checkup_summary(
+            result, case, lines, len(CHECKUP_STEPS) - len(closed), len(CHECKUP_STEPS)
+        )
+        notice = read["pending"] or ""
+        result.expect(
+            CHECKUP_UNSTABLE in notice, f"{case}: the notice tells of an unstable CPU: {notice!r}"
+        )
+        result.expect(not read["breadcrumb"], f"{case}: z_checkup_step.txt deleted at the end")
+    _read, lines = checkup_run(session, "")
+    see_checkup_lines(result, "after", lines)
+    skip = f"checkup done for v{PACKAGE_VERSION}, skipped"
+    result.expect(len(lines) == 1 and skip in lines[0], f"after: the next start only logs '{skip}'")
+
+
+def check_checkup(session: Session, result: CheckResult) -> None:
+    eval_json(session, CHECKUP_HOLD_SOURCE)
+    try:
+        check_checkup_clean(session, result)
+        check_checkup_skipped(session, result)
+        check_checkup_fallback(session, result)
+        check_checkup_forced(session, result)
+        check_checkup_breadcrumb(session, result)
+    finally:
+        eval_json(session, CHECKUP_BACK_SOURCE)
+
+
 REVIVE_SETUP_SOURCE = """
 $z_check_notices ||= []
 meta = class << ZActions; self; end
@@ -31097,6 +31341,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "options": check_options,
     "points-left": check_points_left,
     "sprites": check_sprites,
+    "checkup": check_checkup,
     "sync": check_sync,
     "site-settings": check_site_settings,
     "old-settings": check_old_settings,
