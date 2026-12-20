@@ -24586,6 +24586,17 @@ kernel.send(:define_method, :pbConfirmMessage) do |message, *rest|
   asked.push(message.to_s)
   confirms.empty? ? true : confirms.shift
 end
+handing_before = $PokemonGlobal.z_rewards_handing
+saves = []
+saver = class << ZAutosave; self; end
+saver.send(:alias_method, :z_check_save, :save)
+saver.send(:define_method, :save) do |*ends|
+  held = $PokemonGlobal.z_gym_rewards[8]
+  saves.push([said.size, held ? shown.call(held) : nil,
+              ($PokemonGlobal.z_rewards_handing || []).map { |parts, text| [shown.call(parts), text] },
+              tracked.map { |item| $PokemonBag.pbQuantity(item) }])
+  true
+end
 Object.send(:alias_method, :z_check_hatch_animation, :pbHatchAnimation)
 Object.send(:define_method, :pbHatchAnimation) { |*args| true }
 run = lambda do |answer_list, confirm_list|
@@ -24697,7 +24708,10 @@ begin
   stone_at = heads.index("megaStone")
   mint_back = ZRewards.mints.size
   before = tracked.map { |item| $PokemonBag.pbQuantity(item) }
+  saves.clear
   said_back, asked_back, due_back = run.call([seta_at, seta_at, mint_back, stone_at || seta_at, {mint}], [false, true, true])
+  r["offer_8_saves"] = [saves.map { |at, held, handing, bag| [at, held, handing, bag == before] },
+                        ($PokemonGlobal.z_rewards_handing || []).size]
   after = tracked.map { |item| $PokemonBag.pbQuantity(item) }
   gained = []
   tracked.each_with_index { |item, index| gained.push([item_name.call(item), after[index] - before[index]]) if after[index] != before[index] }
@@ -24756,6 +24770,8 @@ ensure
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
   Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
   Object.send(:private, :pbHatchAnimation)
+  saver.send(:alias_method, :save, :z_check_save)
+  $PokemonGlobal.z_rewards_handing = handing_before
   settings["gymRewards"] = saved_rewards
   $Trainer.party = party_before
   $Trainer.instance_variable_set(:@badges, badges_before)
@@ -24878,6 +24894,25 @@ def check_reward_stone_hidden(
     )
 
 
+def check_reward_saved_first(result: CheckResult, read: dict[str, Any], said: list[Any]) -> None:
+    names = read.get("stone_names_8", [])
+    named = [index for index, entry in enumerate(said) if names and names[0] in entry[0]]
+    saves, handing_after = read["offer_8_saves"]
+    recorded = saves[0][1] if saves else None
+    result.expect(
+        len(saves) == 1
+        and bool(named)
+        and saves[0][0] <= named[0]
+        and recorded is not None
+        and recorded[0][0] == "megaStone"
+        and saves[0][2] == [[recorded, "Recompensa del gimnasio 8."]]
+        and saves[0][3] is True
+        and handing_after == 0,
+        f"the game saved before the stone was named, with the reward recorded and still to hand over, the bag "
+        f"untouched: saves {saves}, stone named at {named[:1]}, {handing_after} left to hand over after",
+    )
+
+
 def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
     window = expected_egg_range(8)
     options = read["options_8"]
@@ -24954,6 +24989,7 @@ def check_rewards_gym_8(result: CheckResult, read: dict[str, Any]) -> None:
         f"bag {gained}, due {due}; asked {asked}",
     )
     check_reward_stone_hidden(result, read, said, asked)
+    check_reward_saved_first(result, read, said)
     said, asked, due, granted, gained, mint = read["seta_8"]
     result.expect(
         granted == [["item", "TINYMUSHROOM", 1], ["mint", mint]]
@@ -25115,10 +25151,18 @@ rewards = class << ZRewards; self; end
 rewards.send(:alias_method, :z_check_room, :room_for_egg?)
 room = nil
 rewards.send(:define_method, :room_for_egg?) { room.nil? ? z_check_room : ZRewards.league_given.size < room }
+league_saves = []
+league_saver = class << ZAutosave; self; end
+league_saver.send(:alias_method, :z_check_save, :save)
+league_saver.send(:define_method, :save) do |*ends|
+  league_saves.push([said.size, ($PokemonGlobal.z_rewards_handing || []).size])
+  true
+end
 $z_check_unstub = lambda do
   kernel.send(:alias_method, :pbMessage, :z_check_message)
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
   rewards.send(:alias_method, :room_for_egg?, :z_check_room)
+  league_saver.send(:alias_method, :save, :z_check_save)
 end
 all_gyms = {}
 (1..12).each { |gym| all_gyms[gym] = ["check"] }
@@ -25129,7 +25173,7 @@ LEAGUE_SOURCE = """
 r = {}
 %s
 settings = ZPackage.settings
-fields = [:z_league_won, :z_league_rewards, :z_gym_rewards, :z_draw_trainers, :tm_moves, :given_tm_moves]
+fields = [:z_league_won, :z_league_rewards, :z_gym_rewards, :z_draw_trainers, :tm_moves, :given_tm_moves, :z_rewards_handing]
 fields_before = fields.map { |name| $PokemonGlobal.send(name) }
 copies = fields_before.map { |value| value.is_a?(Integer) || value.nil? ? value : value.dup }
 rewards_before = settings["leagueRewards"]
@@ -25253,6 +25297,7 @@ begin
   r["gained"] = [after[0] - before[0], after[1] - before[1], item_name.call(mint)]
   fights[5, 3].each { |type, name| fight.call(type, name, 1) }
   r["changed_last"] = pay.call
+  r["saves"] = [league_saves.dup, ($PokemonGlobal.z_rewards_handing || []).size]
 ensure
   $z_check_unstub.call
   bag.send(:remove_method, :pbCanStore?) if bag.instance_methods(false).map { |name| name.to_s }.include?("pbCanStore?")
@@ -25482,6 +25527,12 @@ def check_league_rewards(session: Session, result: CheckResult) -> None:
     )
     check_league_held(result, read)
     check_league_changed(result, read)
+    saves, handing_after = read["saves"]
+    result.expect(
+        bool(saves) and all(handing == 1 for _, handing in saves) and handing_after == 0,
+        f"each fight paid saved with its reward recorded and still to hand over: {len(saves)} saves,"
+        f" each holding {sorted({handing for _, handing in saves})}, {handing_after} left after",
+    )
     result.expect(read["restored"] == [True] * 6, f"everything put back: {read['restored']}")
     see_load_messages(session, result)
 

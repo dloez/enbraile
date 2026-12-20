@@ -205,7 +205,7 @@ Each gym beaten gives one reward, which the player chooses in the game right aft
 
 How the menu works (package, [Gym Rewards](../../../games/z/explanation/package-design.md#gym-rewards)):
 
-- **It opens once the gym's own scene has ended** and cannot be cancelled. The game asks to confirm the choice. If the game is closed with the menu open, it opens again when the save is loaded.
+- **It opens once the gym's own scene has ended** and cannot be cancelled. The game asks to confirm the choice. If the game is closed with the menu open, it opens again when the save is loaded. Once a reward is confirmed, the game saves it before saying what it holds: closed after that, it gives the same reward again when loaded, never the menu.
 - **A reward with items that do not fit in the bag** is not given: the game says so and goes back to the menu.
 - **The mint is chosen from all 21.**
 - **A gym's reward counts from the next milestone on (package):** the PC the site keeps for a gym is the one from before its reward is chosen, so no part of the reward is in it, and it plays no round of that gym.

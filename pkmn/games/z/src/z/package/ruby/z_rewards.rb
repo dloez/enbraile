@@ -255,6 +255,7 @@ module ZRewards
 
   def self.map_update
     return unless on? && !ZNuzlocke.in_prison? && !$game_temp.in_battle && ZNuzlocke.map_idle?
+    return hand_owed unless handing.empty?
     gym = next_gym
     return ZAutosave.due.empty? ? offer(gym) : nil if gym
     pay_league
@@ -317,9 +318,8 @@ module ZRewards
     @mints.select { |mint| $PokemonBag.pbCanStore?(mint, 1) }
   end
 
-  def self.grant_league(fight, bundle)
-    granted = bundle.map { |part| part[0] == MINT ? [MINT, choose_mint(storable_mints, false)] : part }
-    hand_over(granted, _INTL(LEAGUE_EGG_TEXT, fight))
+  def self.grant_league(bundle)
+    bundle.map { |part| teach(part[0] == MINT ? [MINT, choose_mint(storable_mints, false)] : part) }
   end
 
   def self.pay_league
@@ -331,11 +331,11 @@ module ZRewards
       bundle = league_bundle(fight)
       next unless bundle
       Kernel.pbMessage(_INTL(FIGHT_TEXT, fight)) unless bundle.empty?
-      granted = bundle.empty? ? [NOTHING] : grant_league(fight, bundle)
-      next unless granted
+      granted = bundle.empty? ? [NOTHING] : grant_league(bundle)
       league_given[fight] = granted
       paid = true
       ZPackage.log("league reward #{fight}: #{describe(granted)}")
+      hand(granted, _INTL(LEAGUE_EGG_TEXT, fight)) unless bundle.empty?
     end
     ZAutosave.event(ZAutosave::REWARD) if paid
     hold_league
@@ -365,17 +365,17 @@ module ZRewards
       chosen = Kernel.pbMessage(_INTL(WHICH, gym), commands, 0)
       option = options[chosen]
       next unless option && Kernel.pbConfirmMessage(_INTL(CONFIRM, commands[chosen]))
-      granted = grant(gym, option)
+      granted = grant(option)
       next unless granted
       given[gym] = granted
       ZPackage.log("gym reward #{gym}: #{describe(granted)}")
       ZSync.gym(gym, granted)
-      ZAutosave.event(ZAutosave::REWARD)
+      hand(granted, _INTL(EGG_TEXT, gym))
       return granted
     end
   end
 
-  def self.grant(gym, option)
+  def self.grant(option)
     granted = []
     option.each do |part|
       if part[0] == MINT
@@ -390,7 +390,27 @@ module ZRewards
       Kernel.pbMessage(_INTL(NO_ROOM))
       return nil
     end
-    hand_over(granted, _INTL(EGG_TEXT, gym))
+    granted.map { |part| teach(part) }
+  end
+
+  def self.handing
+    $PokemonGlobal.z_rewards_handing ||= []
+  end
+
+  def self.hand(granted, egg_text)
+    handing.push([granted, egg_text])
+    ZAutosave.event(ZAutosave::REWARD)
+    ZAutosave.save
+    hand_owed
+  end
+
+  def self.hand_owed
+    until handing.empty?
+      granted, egg_text = handing[0]
+      ZPackage.log("reward handed over: #{describe(granted)}") if hand_over(granted, egg_text)
+      handing.shift
+    end
+    ZAutosave.event(ZAutosave::REWARD)
   end
 
   def self.items_of(parts)
@@ -411,9 +431,8 @@ module ZRewards
   def self.hand_over(parts, egg_text)
     egg = parts.find { |part| part[0] == EGG }
     return nil if egg && !give_egg(egg, egg_text)
-    granted = parts.map { |part| teach(part) }
-    receiving { items_of(granted).each { |item, count| Kernel.pbReceiveItem(item, count) } }
-    granted
+    receiving { items_of(parts).each { |item, count| Kernel.pbReceiveItem(item, count) } }
+    parts
   end
 
   def self.receiving
@@ -470,7 +489,7 @@ module ZRewards
   end
 
   def self.install_hooks
-    PokemonGlobalMetadata.send(:attr_accessor, :z_gym_rewards, :z_league_won, :z_league_rewards)
+    PokemonGlobalMetadata.send(:attr_accessor, :z_gym_rewards, :z_league_won, :z_league_rewards, :z_rewards_handing)
     Scene_Map.class_eval do
       alias_method :z_rewards_create_spritesets, :createSpritesets
       def createSpritesets
