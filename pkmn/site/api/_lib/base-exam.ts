@@ -6,7 +6,7 @@ const card = (id: CardId) => ({ en: cardAnchor(id), es: cardAnchor(id) });
 const FAIR_PLAY = { en: "fair-play", es: "juego-limpio" };
 const DURING_THE_RUN = { en: "during-the-run", es: "durante-la-partida" };
 const THE_LEAGUE = { en: "the-league", es: "la-liga" };
-const RIVALS_PCS = { en: "rivals-pcs", es: "el-pc-de-los-rivales" };
+const EL_ARMA = { en: "el-arma-definitiva", es: "el-arma-definitiva" };
 
 export type BaseQuestion = ExamQuestionInput & { key: string };
 
@@ -24,6 +24,20 @@ const SERIES_2: BaseQuestion[] = [
       es: "Las reglas de la serie solo valen en una partida nueva empezada con tu descarga. Una que traigas de otro Pokémon Z se juega sin ellas.",
     },
     section: card("saving"),
+  },
+  {
+    key: "reset",
+    question: { en: "You want to start over with a new save. What do you do first?", es: "Quieres empezar de cero con una partida nueva. ¿Qué haces primero?" },
+    answers: [
+      { text: { en: "Reset my progress on the site, and never play the old save again", es: "Reiniciar mi progreso en la web, y no volver a jugar la partida vieja" }, right: true },
+      { text: { en: "Nothing: a new game with the download starts from zero by itself", es: "Nada: una partida nueva con la descarga empieza de cero sola" }, right: false },
+      { text: { en: "Ask an admin to mark my deaths as not counting", es: "Pedir a un admin que marque mis muertes como que no cuentan" }, right: false },
+    ],
+    why: {
+      en: "Without the reset, the old save's deaths and points stay. It is «Reset my progress», at the end of your page of the series. It can't be undone, everyone sees it in the feed, and you can't do it once you have submitted your PC for the tournament.",
+      es: "Sin el reinicio, se quedan las muertes y los puntos de la partida vieja. Es «Reiniciar mi progreso», al final de tu página de la serie. No se puede deshacer, todos lo ven en el feed y no puedes hacerlo si ya has enviado tu PC para el torneo.",
+    },
+    section: DURING_THE_RUN,
   },
   {
     key: "fainted",
@@ -70,6 +84,23 @@ const SERIES_2: BaseQuestion[] = [
     why: {
       en: "A family you have already had, even if yours has died, is a duplicate. You may skip it and wait for the next one, or catch it and use up the map.",
       es: "Una familia que ya has tenido, aunque el tuyo haya muerto, es un duplicado. Puedes dejarlo pasar y esperar al siguiente, o capturarlo y gastar el mapa.",
+    },
+    section: card("captures"),
+  },
+  {
+    key: "same-name-maps",
+    question: {
+      en: "You have used up the capture on one of Ruta 25's maps. On another map whose sign also says Ruta 25, the first wild Pokémon isn't shiny. Can you catch it?",
+      es: "Has gastado la captura en uno de los mapas de la Ruta 25. En otro mapa cuyo cartel también dice Ruta 25, el primer Pokémon salvaje no es shiny. ¿Puedes capturarlo?",
+    },
+    answers: [
+      { text: { en: "Yes: each map has its own capture", es: "Sí: cada mapa tiene su propia captura" }, right: false },
+      { text: { en: "Yes, if it is a different species", es: "Sí, si es de otra especie" }, right: false },
+      { text: { en: "No: maps with the same name share one capture", es: "No: los mapas que se llaman igual comparten una captura" }, right: true },
+    ],
+    why: {
+      en: "A place is what the sign names when you enter. Ruta 25 is eight maps with one capture among them all, though each has its own Pokémon.",
+      es: "Un lugar es lo que dice el cartel al entrar. La Ruta 25 son ocho mapas con una sola captura entre todos, aunque cada uno tiene sus propios Pokémon.",
     },
     section: card("captures"),
   },
@@ -127,8 +158,22 @@ const SERIES_2: BaseQuestion[] = [
       { text: { en: "No, it is cheating", es: "No, es hacer trampa" }, right: true },
     ],
     why: {
-      en: "Every battle you start, you finish, no excuses. Reloading or restarting to change something that already happened isn't allowed either.",
-      es: "Todo combate que empieza se termina, sin excusas. Tampoco vale recargar ni reiniciar para cambiar algo que ya ha pasado.",
+      en: "Every battle you start, you finish, no excuses. Reloading or restarting to change something that already happened isn't allowed either, and a game closed in the middle of a battle shows in the feed.",
+      es: "Todo combate que empieza se termina, sin excusas. Tampoco vale recargar ni reiniciar para cambiar algo que ya ha pasado, y una partida cerrada en pleno combate sale en el feed.",
+    },
+    section: FAIR_PLAY,
+  },
+  {
+    key: "ai",
+    question: { en: "How may you use an AI during the series?", es: "¿Cómo puedes usar una IA durante la serie?" },
+    answers: [
+      { text: { en: "Not at all", es: "De ninguna forma" }, right: false },
+      { text: { en: "To ask it questions, but not to build systems that optimise teams", es: "Para hacerle preguntas, pero no para montar sistemas que optimicen equipos" }, right: true },
+      { text: { en: "For anything, since any aid is allowed", es: "Para lo que quieras, porque vale cualquier ayuda" }, right: false },
+    ],
+    why: {
+      en: "You may ask an AI questions, and guides or any other aid are allowed in the run, but an AI may not be used to build systems that optimise teams.",
+      es: "Puedes hacerle preguntas a la IA, y en la partida vale cualquier otra ayuda, como las guías, pero no puedes usarla para montar sistemas que optimicen equipos.",
     },
     section: FAIR_PLAY,
   },
@@ -178,6 +223,23 @@ const SERIES_2: BaseQuestion[] = [
     section: card("rounds"),
   },
   {
+    key: "lock-spends",
+    question: {
+      en: "In your league team you give a Pokémon a new nature with a mint you have, and you lock the team. What happens in your game?",
+      es: "En tu equipo de liga le cambias la naturaleza a un Pokémon con una menta que tienes y bloqueas el equipo. ¿Qué pasa en tu juego?",
+    },
+    answers: [
+      { text: { en: "Nothing: the change is only for the match", es: "Nada: el cambio es solo para el enfrentamiento" }, right: false },
+      { text: { en: "The mint is spent and that Pokémon keeps the new nature", es: "La menta se gasta y ese Pokémon se queda con la nueva naturaleza" }, right: true },
+      { text: { en: "The mint is spent only if you win the match", es: "La menta solo se gasta si ganas el enfrentamiento" }, right: false },
+    ],
+    why: {
+      en: "Locking a team spends for real: the game takes each mint and Mini Seta the team uses out of your bag and changes those Pokémon for good. The site locks no team whose mints or Mini Setas are no longer in your bag.",
+      es: "Bloquear un equipo gasta de verdad: el juego saca de tu mochila cada menta y Mini Seta que use el equipo y cambia a esos Pokémon para siempre. La web no bloquea un equipo cuyas mentas o Mini Setas ya no estén en tu mochila.",
+    },
+    section: card("rounds"),
+  },
+  {
     key: "matchup",
     question: { en: "You have known all your league rivals since the series started. How may you prepare for the next one?", es: "Conoces a todos tus rivales de la liga desde que empezó la serie. ¿Cómo puedes prepararte para el próximo?" },
     answers: [
@@ -190,37 +252,6 @@ const SERIES_2: BaseQuestion[] = [
       es: "Todos los PC son públicos y eliges a tus seis sabiendo ya quién es tu rival, pero los enfrentamientos contra otros jugadores no se calculan ni se practican.",
     },
     section: THE_LEAGUE,
-  },
-  {
-    key: "rivals-pcs",
-    question: { en: "What do the other players see of your PC?", es: "¿Qué ven los demás jugadores de tu PC?" },
-    answers: [
-      { text: { en: "Nothing until the tournament", es: "Nada hasta el torneo" }, right: false },
-      { text: { en: "Your Pokémon with their ability, nature and moves, and your bag, but not their IVs or EVs", es: "Tus Pokémon con su habilidad, su naturaleza y sus movimientos, y tu mochila, pero no sus IV ni sus EV" }, right: true },
-      { text: { en: "Everything, each Pokémon's IVs and EVs included", es: "Todo, incluidos los IV y los EV de cada Pokémon" }, right: false },
-    ],
-    why: {
-      en: "Every player's PC is public: each Pokémon's ability, nature and moves, and the bag, where what they hold shows. Only its owner and the admins see its IVs and EVs. A league team stays hidden until both players have locked theirs.",
-      es: "El PC de cada jugador es público: la habilidad, la naturaleza y los movimientos de cada Pokémon, y la mochila, donde aparece lo que llevan. Sus IV y sus EV solo los ven su dueño y los admins. Un equipo de liga no se ve hasta que los dos jugadores han bloqueado el suyo.",
-    },
-    section: RIVALS_PCS,
-  },
-  {
-    key: "battle-tower",
-    question: {
-      en: "The Battle Tower and the gym leaders' rematches are in the Gran Hotel Luminalia. When may you play them?",
-      es: "La Torre Batalla y las revanchas de los líderes están en el Gran Hotel Luminalia. ¿Cuándo puedes jugarlas?",
-    },
-    answers: [
-      { text: { en: "Never: they are out of the series", es: "Nunca: quedan fuera de la serie" }, right: true },
-      { text: { en: "Only after the credits", es: "Solo después de los créditos" }, right: false },
-      { text: { en: "Only to train before El Arma Definitiva", es: "Solo para entrenar antes de El Arma Definitiva" }, right: false },
-    ],
-    why: {
-      en: "They aren't played in the series, before or after the credits: the game doesn't let you in.",
-      es: "En la serie no se juegan, ni antes ni después de los créditos: el juego no te deja entrar.",
-    },
-    section: card("shops"),
   },
   {
     key: "final-deaths",
@@ -237,18 +268,66 @@ const SERIES_2: BaseQuestion[] = [
     section: card("credits"),
   },
   {
+    key: "after-credits",
+    question: { en: "You have beaten El Arma Definitiva and haven't submitted your PC yet. Which of these may you still do?", es: "Has ganado El Arma Definitiva y aún no has enviado tu PC. ¿Qué de esto puedes seguir haciendo?" },
+    answers: [
+      { text: { en: "Accept a Pokémon a character gives you", es: "Aceptar un Pokémon que te regala un personaje" }, right: false },
+      { text: { en: "Trade with a character for a new Pokémon", es: "Intercambiar con un personaje por un Pokémon nuevo" }, right: false },
+      { text: { en: "Hatch the eggs you already have", es: "Abrir los huevos que ya tienes" }, right: true },
+    ],
+    why: {
+      en: "After the credits you get no new Pokémon: no gifts, no trades and no new eggs you get yourself, even where the game lets you. The eggs you already have, El Arma Definitiva's included, and those the game gives by itself, a shiny hatch's or a lost family's, are yours.",
+      es: "Tras los créditos no consigues Pokémon nuevos: ni regalos, ni intercambios, ni huevos nuevos que consigas tú, aunque el juego te deje. Los huevos que ya tienes, incluidos los de El Arma Definitiva, y los que el juego te da solo, el de un shiny que nace o el de una familia perdida, son tuyos.",
+    },
+    section: EL_ARMA,
+  },
+  {
+    key: "early-submit",
+    question: {
+      en: "You have entered El Arma Definitiva's fights and don't think you can beat them. Can you still play the tournament?",
+      es: "Has entrado en los combates de El Arma Definitiva y crees que no puedes ganarlos. ¿Puedes jugar el torneo igualmente?",
+    },
+    answers: [
+      { text: { en: "No: only those who beat El Arma Definitiva play it", es: "No: solo lo juega quien gana El Arma Definitiva" }, right: false },
+      { text: { en: "Yes: you submit your PC with «¡Al torneo!», keep your points and can't go back to the fights", es: "Sí: envías tu PC con «¡Al torneo!», conservas tus puntos y ya no puedes volver a los combates" }, right: true },
+      { text: { en: "Yes, and you may keep trying the fights after submitting it", es: "Sí, y puedes seguir intentando los combates después de enviarlo" }, right: false },
+    ],
+    why: {
+      en: "From your first entry, «¡Al torneo!» in the game's menu submits your PC for the tournament. Used before the credits, it ends your run: you give up the fights you have left and keep the points you have. The game warns you and asks twice, because there is no way back.",
+      es: "Desde que entras por primera vez, «¡Al torneo!», en el menú del juego, envía tu PC para el torneo. Si lo usas antes de los créditos, termina tu partida: renuncias a los combates que te falten y conservas los puntos que ya tengas. El juego te avisa y te lo pregunta dos veces, porque no hay vuelta atrás.",
+    },
+    section: card("credits"),
+  },
+  {
     key: "tournament-pc",
-    question: { en: "You have beaten El Arma Definitiva. Which PC do you play the tournament with?", es: "Has superado El Arma Definitiva. ¿Con qué PC juegas el torneo?" },
+    question: { en: "Which PC do you play the tournament with?", es: "¿Con qué PC juegas el torneo?" },
     answers: [
       { text: { en: "The one the game sends by itself at the credits", es: "Con el que el juego envía solo en los créditos" }, right: false },
-      { text: { en: "The last one you submit yourself from the game's menu", es: "Con el último que envías tú desde el menú del juego" }, right: true },
+      { text: { en: "The last one you submit yourself with «¡Al torneo!» in the game's menu", es: "Con el último que envías tú con «¡Al torneo!», en el menú del juego" }, right: true },
       { text: { en: "The one you have on the day of each match", es: "Con el que tengas el día de cada enfrentamiento" }, right: false },
     ],
     why: {
-      en: "Submitting it is saying you are ready, and the tournament doesn't start until all of us have. What happens after you submit doesn't count unless you submit again.",
-      es: "Enviarlo es decir que estás listo, y el torneo no empieza hasta que todos hayamos enviado el nuestro. Lo que pase después de enviarlo no cuenta si no lo vuelves a enviar.",
+      en: "Submitting it is saying you are ready, and the tournament doesn't start until all of us have. Hatch your eggs and evolve your Pokémon first: unhatched eggs aren't submitted, and what happens after you submit doesn't count unless you submit again.",
+      es: "Enviarlo es decir que estás listo, y el torneo no empieza hasta que todos hayamos enviado el nuestro. Abre antes tus huevos y evoluciona a tus Pokémon: los huevos sin abrir no se envían, y lo que pase después de enviarlo no cuenta si no lo vuelves a enviar.",
     },
     section: card("credits"),
+  },
+  {
+    key: "trainer-expiry",
+    question: {
+      en: "You skip a trainer on Ruta 5 and win gym 2. Then you go back and beat them. How many points do they give you?",
+      es: "Te saltas a un entrenador de la Ruta 5 y ganas el gimnasio 2. Después vuelves y lo vences. ¿Cuántos puntos te da?",
+    },
+    answers: [
+      { text: { en: "None: a trainer gives points only until you win the next gym after their area", es: "Ninguno: un entrenador solo da puntos hasta que ganas el siguiente gimnasio después de su zona" }, right: true },
+      { text: { en: "Their usual points, in the stretch you are playing now", es: "Los de siempre, en el tramo que estás jugando" }, right: false },
+      { text: { en: "Half their usual points", es: "La mitad de los de siempre" }, right: false },
+    ],
+    why: {
+      en: "Each trainer and mini-boss belongs to the next gym after its area, and beating it once that badge is won gives nothing. When you enter a gym, the game tells you the points still left outside it.",
+      es: "Cada entrenador y minijefe pertenece al siguiente gimnasio después de su zona, y vencerlo cuando ya tienes esa medalla no da nada. Al entrar en un gimnasio, el juego te dice los puntos que aún te quedan fuera.",
+    },
+    section: card("points"),
   },
   {
     key: "winner",
