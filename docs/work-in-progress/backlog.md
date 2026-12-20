@@ -28,6 +28,20 @@ Decided 2026-12-19 ([The DJ Bot → Decisions](../dj/bot/explanation/bot.md#deci
 
 **Touches:** `home/bot/`, `dj/bot/`, `docs/dj/bot/explanation/bot.md`, `docs/home/bot/explanation/bot.md`
 
+### pkmn/games/z: keep an incubator's hatchling when the party and the PC are full
+
+Found by the series-2 bug hunt on 2026-12-20 (iteration 34), in game on package v45: with six in the party, all 1,080 PC slots filled by eval and an egg one step from hatching in Z's incubator, a step hatched it, the name screen named it, "¿Quieres añadir al Pokémon al equipo?" answered Sí said "¡No hay espacio para el Pokémon!", and Z's `takeEgg` (`201_Incubadora.rb:198`) emptied the incubator's slot anyway: the hatchling was gone, after an autosave due for the hatch. Answered No, Z keeps it in the incubator. Left unfixed: no series 2 player fills 36 boxes of 30 in a Nuzlocke with one capture per map.
+
+**Do:**
+- [ ] When `takeEgg`'s store found no room, leave the hatchling in its incubator slot, as the No answer does.
+
+**Acceptance:**
+- Claude-run: the repro above keeps the hatchling in the incubator; `z check replacing`.
+- Reuse: `ZReplacing`'s incubator hooks.
+- Forbidden: the base game's own files.
+
+**Touches:** `pkmn/games/z/src/z/package/ruby/z_replacing.rb`, `docs/pkmn/games/z/explanation/package-design.md`
+
 ### general: roll the APIs on tom over without a gap
 
 The owner asked for it on 2026-12-08. `pkmn-api` and `home-api` deploy with `Recreate` (`homelab/apps/tom/pkmn.yaml` and `home.yaml` in `dloez`), so on every new image the old pod stops before the new one opens the SQLite file, and the API is down while the new pod starts. `pkmn-web` already rolls with no gap. Measured on 2026-12-08 at the deploy of `eb4b25f`: `pkmn.enbraile.vip/api/health` failed for about 50 s, about 20 s of `502` while the pods were replaced, then `503` ("no available server") until Pangolin's next health check, 30 s after it had marked the target unhealthy. A rollover with no failed check never marks it unhealthy, so it saves both parts. The volume does not force `Recreate`: `ReadWriteOnce` binds a volume to a node, not a pod, `tom` has one worker, and SQLite in WAL mode with `busy_timeout = 5000` (`api/_lib/db.ts` in both sites) lets two processes on one host share the file. What does force it is that the code and its decisions assume exactly one process ([Hosting](../general/explanation/hosting.md), [The pkmn Site → Decisions](../pkmn/site/explanation/site.md#decisions)).
