@@ -212,6 +212,21 @@ module ZNuzlocke
       store_prison_party if ZRewards.party_lent?
       $PokemonGlobal.z_prison = false
       ZPackage.log("prison left: faints counted again")
+    elsif !in_prison? && ZRewards.party_lent?
+      keep_joined($game_variables[ZSync::PARTY_VARIABLE])
+    end
+  end
+
+  def self.keep_joined(held)
+    $Trainer.party.compact.each do |pokemon|
+      next if held.any? { |member| member.equal?(pokemon) }
+      if held.compact.size < ZRewards::PARTY_SIZE
+        held.push(pokemon)
+        ZPackage.log("#{species_name(pokemon)} kept in the party given back after the last fight")
+        next
+      end
+      make_room(pokemon) while $PokemonStorage.full?
+      send_to_pc(pokemon, "the party given back after the last fight being full")
     end
   end
 
@@ -250,9 +265,9 @@ module ZNuzlocke
     end
   end
 
-  def self.send_to_pc(pokemon)
+  def self.send_to_pc(pokemon, reason = "kept out of the prison's party")
     box = $PokemonStorage.pbStoreCaught(pokemon)
-    ZPackage.log("#{species_name(pokemon)} sent to box #{box}, kept out of the prison's party")
+    ZPackage.log("#{species_name(pokemon)} sent to box #{box}, #{reason}")
     Kernel.pbMessage(_INTL(PRISON_SENT, pokemon.name, $PokemonStorage[box].name))
   end
 

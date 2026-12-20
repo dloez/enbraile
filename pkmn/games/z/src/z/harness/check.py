@@ -15831,6 +15831,32 @@ begin
     end
   end
   $PokemonGlobal.z_prison = false
+  kernel.send(:alias_method, :z_check_joined_message, :pbMessage)
+  kernel.send(:define_method, :pbMessage) { |message, *rest| $z_check_said.push(message.to_s); 0 }
+  begin
+    r["joined"] = [1, 5].map do |others|
+      joiner = make.call(:SHEDINJA, 30)
+      group = [dead] + Array.new(others) { make.call(:SQUIRTLE, 20) }
+      $Trainer.party = [dead, joiner]
+      $game_variables[172] = group
+      $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] = true
+      $z_check_said = []
+      ZNuzlocke.give_back_party
+      stored = nil
+      $PokemonStorage.maxBoxes.times do |b|
+        $PokemonStorage.maxPokemon(b).times do |s|
+          next unless $PokemonStorage[b, s].equal?(joiner)
+          stored = [b, s]
+          $PokemonStorage[b, s] = nil
+        end
+      end
+      [others, $Trainer.party.size, $Trainer.party.any? { |mon| mon.equal?(joiner) }, !stored.nil?, $z_check_said.dup,
+       $game_variables[172] == 0]
+    end
+  ensure
+    kernel.send(:alias_method, :pbMessage, :z_check_joined_message)
+    kernel.send(:remove_method, :z_check_joined_message)
+  end
   $game_variables[172] = v172
   $game_switches[ZNuzlocke::LAST_FIGHT_SWITCH] = last_fight_before
   $Trainer.party = own
@@ -16310,6 +16336,24 @@ def check_nuzlocke_given_back(result: CheckResult, read: dict[str, Any]) -> None
         lost == [[True, False, False]] * 2,
         "a party held in V172 with the last fight's switch on comes back once, the switch off, "
         f"and is not taken again: {lost}",
+    )
+    (_, room_size, room_in, room_stored, room_said, room_back), full = read["joined"]
+    _, full_size, full_in, full_stored, full_said, full_back = full
+    result.expect(
+        room_size == 3 and room_in and not room_stored and not room_said and room_back,
+        "a Pokémon that joined the last fight's party of one, as the Shedinja of a Nincada's evolution, "
+        f"comes back in the held party of two: party of {room_size}, in it {room_in}, stored {room_stored}, "
+        f"said {room_said}",
+    )
+    result.expect(
+        full_size == 6
+        and not full_in
+        and full_stored
+        and len(full_said) == 1
+        and "fue enviado al Rancho" in full_said[0]
+        and full_back,
+        f"one that joined it with six held goes to the PC: party of {full_size}, in it {full_in}, "
+        f"stored {full_stored}, said {full_said}",
     )
 
 
