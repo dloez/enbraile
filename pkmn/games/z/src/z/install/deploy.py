@@ -12,13 +12,14 @@ from pydantic import BaseModel
 
 from z.bridge.sources import bridge_hash, preload_scripts, ruby_sources, version_source
 from z.harness.lock import live_lock
+from z.install.anil_sprites import AnilSpritesError, anil_sprites
 from z.install.builds import Build
 from z.install.game_files import PROJECT_ROOT, GamePaths, Reporter, remove_tree
 from z.install.windows import to_linux, user_profile
 from z.package.sources import VERSION as PACKAGE_VERSION
 from z.package.sources import package_files
 from z.package.sources import preload_scripts as package_preload_scripts
-from z.package.sprites import SpriteError, minior_core_sprites
+from z.package.sprites import SpriteError, minior_core_sprites, official_looks_sprites
 from z.settings import DEFAULT_GAME_SUBDIR, Settings
 
 STAMP_FILE = "z_stamp.json"
@@ -143,12 +144,18 @@ def copy_base(
     report(f"base copied in {time.monotonic() - started:.0f} s")
 
 
-def package_layer(base: Path) -> OverlayLayer:
+def package_layer(base: Path, report: Reporter) -> OverlayLayer:
     try:
         sprites = minior_core_sprites(base)
     except SpriteError as error:
         raise DeployError(f"the package's Minior sprites cannot be made: {error}") from error
-    return OverlayLayer(PACKAGE_LAYER, {**package_files(), **sprites}, package_preload_scripts())
+    try:
+        looks = official_looks_sprites(anil_sprites(report))
+    except (AnilSpritesError, SpriteError) as error:
+        raise DeployError(f"the package's official looks cannot be made: {error}") from error
+    return OverlayLayer(
+        PACKAGE_LAYER, {**package_files(), **sprites, **looks}, package_preload_scripts()
+    )
 
 
 def bridge_layer(build: Build) -> OverlayLayer:
@@ -157,6 +164,19 @@ def bridge_layer(build: Build) -> OverlayLayer:
     version = version_source(build.name, sources)
     bridge_files[version.name] = version.content
     return OverlayLayer("bridge", bridge_files, preload_scripts())
+
+
+def shipped_names(base: Path, names: dict[str, bytes]) -> list[str]:
+    held: dict[Path, set[str]] = {}
+    for name in names:
+        folder = (base / name).parent
+        if folder not in held:
+            held[folder] = (
+                {entry.name.lower() for entry in folder.iterdir()} if folder.is_dir() else set()
+            )
+    return sorted(
+        name for name in names if (base / name).name.lower() in held[(base / name).parent]
+    )
 
 
 def overlay_files(
@@ -170,7 +190,7 @@ def overlay_files(
         clashes = sorted(set(layer.files) & (set(files) | {MKXP_CONFIG}))
         if clashes:
             raise DeployError(f"overlay layer {layer.name} rewrites {', '.join(clashes)}")
-        shipped = sorted(name for name in layer.files if (base / name).exists())
+        shipped = shipped_names(base, layer.files)
         if shipped:
             raise DeployError(f"overlay layer {layer.name} overwrites shipped {', '.join(shipped)}")
         files.update(layer.files)
@@ -187,7 +207,7 @@ def overlay_files(
 def write_overlay(
     build: Build, base: Path, target: Path, *, harness: bool, plain: bool, report: Reporter
 ) -> dict[str, str]:
-    layers = [] if plain else [package_layer(base)]
+    layers = [] if plain else [package_layer(base, report)]
     if harness:
         layers.append(bridge_layer(build))
     files = overlay_files(base, layers, frame_sync_off=harness)

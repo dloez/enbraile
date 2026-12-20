@@ -68,7 +68,7 @@ def copy_base(source: zipfile.ZipFile, out: zipfile.ZipFile, replaced: set[str])
 def build_release(build: Build, paths: GamePaths, out: Path, report: Reporter) -> Path:
     if not archive_is_valid(build, paths.archive, report):
         copy_archive(build, paths.archive, report)
-    files = overlay_files(paths.base, [package_layer(paths.base)], frame_sync_off=False)
+    files = overlay_files(paths.base, [package_layer(paths.base, report)], frame_sync_off=False)
     manifest = manifest_bytes(build, files)
     out.parent.mkdir(parents=True, exist_ok=True)
     partial = out.with_name(f".{out.name}.partial")

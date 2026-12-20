@@ -203,6 +203,7 @@ module ZPackage
     draw_prison
     show_settings
     tell_points_left
+    show_official_looks
     install_hooks
     System.set_window_title(TITLE)
     log("v#{VERSION} installed, settings version #{@settings_version}")
@@ -503,6 +504,12 @@ module ZPackage
     ZPointsLeft.install
   rescue Exception => error
     log_exception("points left install", error)
+  end
+
+  def self.show_official_looks
+    ZSprites.install
+  rescue Exception => error
+    log_exception("official looks install", error)
   end
 
   def self.applied?

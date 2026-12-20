@@ -62,6 +62,22 @@ A form here is one the form handlers (`123_Pokemon_MultipleForms.rb`, `124_Pokem
 | Places | Sawsbuck's season by floor events (maps 2, 56, 110, 157, 257); Rotom's forms in Pueblo Mosaico (map 290 events 45–49, map 331 event 8); Lycanroc's in Ciudad Relieve (map 133 event 66); Urshifu's in Biblioteca Yantra (map 410 event 15); Furfrou's in Salón Furfrou (map 181 event 11) | Game data |
 | Randomizer | `ENABLE_RANDOM_FORM` (`247_RandomMain.rb:211`) lets the game's own randomizer pick form 1 for species in its `POKEMON_WITH_FORMS` list; the randomizer is covered elsewhere | Game data |
 
+## Sprites Z Redraws
+
+Z draws 35 of the Gen 1–7 species, in their plain form, as other than the official Pokémon: 32 redrawn and 3 in another official form. Series 2's package draws them with Añil's sprites ([Package Design → Official Looks](../explanation/package-design.md#official-looks)). Checked on 2026-12-20 on `es-v2.19` against Añil `es-v4.14`.
+
+| Item | Value |
+|------|-------|
+| How it was read | Each species' plain front sprite (`Graphics/Battlers/NNN.png`) against Añil's (`Graphics/Pokemon/Front/NAME.png`, named by Z's `InternalName`), decoded to pixels: 568 of the 809 are the same image. The other 241 were looked at side by side, first frames, by eye |
+| The shared pack | Both games ship the same animated sprite pack: Z's `025_1.png` (Pikachu Modo Amarillo) is byte for byte Añil's `PIKACHU.png`, and Z's `586_1.png` Añil's `SAWSBUCK.png` |
+| Same design, other drawing | 206 of the 241: the official Pokémon drawn, posed or animated otherwise (Venusaur, Blastoise, Gyarados, Tyranitar, Rayquaza, most of Gen 6–7 such as Incineroar, Drampa, Noivern and Keldeo). Malamar and Binacle are recoloured a little, the design kept |
+| Redrawn to Z's typing | Pikachu, Raichu, Paras, Parasect, Cubone, Marowak, Porygon, Porygon2, Porygon-Z, Wailmer, Wailord, Vibrava, Flygon, Bidoof, Bibarel, Kricketot, Kricketune, Gothitelle, Solosis, Duosion, Reuniclus, Chesnaught, Delphox, Frogadier, Greninja |
+| A later regional look as the plain form | Farfetch'd, Zigzagoon, Linoone and Yamask (Galarian), Cofagrigus (a Runerigus-like slab), Lilligant and Avalugg (Hisuian) |
+| Another official form as the plain one | Shaymin (Sky Forme, not Land), Landorus (Therian, not Incarnate), Sawsbuck (Summer, not Spring) |
+| The rest of each species' files | For all 35, Z's back, shiny front and party icon (`Graphics/Icons/iconNNN.png`) differ from Añil's too, and so does the overworld sheet (`Graphics/Characters/NNN.png`, 4×4 frames, Añil's `Characters/Followers/NAME.png` the same size) where they were looked at (Pikachu, Raichu, Reuniclus, Bibarel). Farfetch'd has no plain shiny in Z (`083s_1` only) |
+| Female sprites in Añil | Pikachu, Raichu, Bidoof, Bibarel, Kricketot and Kricketune have `_female` battlers; Pikachu and Raichu also female icons, and Pikachu a female overworld sheet |
+| Not compared | The 568 identical species against an official source: a sprite both games changed alike would not show. Z's alternate forms, and Añil's own species and fan forms, which are files of their own |
+
 ## Not Checked
 
 - **Which species and forms are official and which are the game's own.** The game labels only the three species of `SDWN_PKMN` and the forms of its export tables; whether the other species past 809 (Cefireon, Royaleon, Gourmaus, Halcombate to Sudrasil, Auretosk and the rest) are official, and how many official Gen 9 species the game lacks need an outside reference. How the Gen 1–7 species and forms differ from the official ones is in [Changes to Official Data](official-data.md). The findings' split (Gen 9 95, 18 fakemon, 25 missing) rests on one.

@@ -6,6 +6,51 @@ from pathlib import Path
 from PIL import Image
 
 BATTLERS = "Graphics/Battlers"
+ICONS = "Graphics/Icons"
+CHARACTERS = "Graphics/Characters"
+OFFICIAL_CHARACTER = "official_"
+ANIL_POKEMON = "Graphics/Pokemon"
+ANIL_FOLLOWERS = "Graphics/Characters/Followers"
+ANIL_FEMALE = "_female"
+OFFICIAL_LOOKS: dict[int, str] = {
+    25: "PIKACHU",
+    26: "RAICHU",
+    46: "PARAS",
+    47: "PARASECT",
+    83: "FARFETCHD",
+    104: "CUBONE",
+    105: "MAROWAK",
+    137: "PORYGON",
+    233: "PORYGON2",
+    263: "ZIGZAGOON",
+    264: "LINOONE",
+    320: "WAILMER",
+    321: "WAILORD",
+    329: "VIBRAVA",
+    330: "FLYGON",
+    399: "BIDOOF",
+    400: "BIBAREL",
+    401: "KRICKETOT",
+    402: "KRICKETUNE",
+    474: "PORYGONZ",
+    492: "SHAYMIN",
+    549: "LILLIGANT",
+    562: "YAMASK",
+    563: "COFAGRIGUS",
+    576: "GOTHITELLE",
+    577: "SOLOSIS",
+    578: "DUOSION",
+    579: "REUNICLUS",
+    586: "SAWSBUCK",
+    645: "LANDORUS",
+    652: "CHESNAUGHT",
+    655: "DELPHOX",
+    657: "FROGADIER",
+    658: "GRENINJA",
+    713: "AVALUGG",
+}
+OFFICIAL_FEMALES = frozenset({"PIKACHU", "RAICHU", "BIDOOF", "BIBAREL", "KRICKETOT", "KRICKETUNE"})
+OFFICIAL_FEMALE_ICONS = frozenset({"PIKACHU", "RAICHU"})
 MINIOR = 774
 CORE_FORMS = range(1, 8)
 BRIGHT_FRONTS = {2: 8, 3: 9, 4: 10, 5: 11, 6: 12, 7: 13}
@@ -124,3 +169,52 @@ def minior_core_sprites(base: Path) -> dict[str, bytes]:
     for form in CORE_FORMS:
         sprites[back_name(form)] = png(back_from(dark, fronts[form]))
     return dict(sorted(sprites.items()))
+
+
+def official_character(species: int, shiny: bool) -> str:
+    return f"{CHARACTERS}/{OFFICIAL_CHARACTER}{species:03d}{'s' if shiny else ''}.png"
+
+
+def anil_sprite(folder: str, name: str, *, shiny: bool = False, female: bool = False) -> str:
+    return f"{folder}{' shiny' if shiny else ''}/{name}{ANIL_FEMALE if female else ''}.png"
+
+
+def official_look_sources(species: int, name: str) -> dict[str, str]:
+    sources: dict[str, str] = {}
+    genders = [False, True] if name in OFFICIAL_FEMALES else [False]
+    for female in genders:
+        gender = "f" if female else ""
+        for shiny in (False, True):
+            tone = "s" if shiny else ""
+            for side, folder in (("", "Front"), ("b", "Back")):
+                sources[battler(f"{name}{gender}{tone}{side}")] = anil_sprite(
+                    f"{ANIL_POKEMON}/{folder}", name, shiny=shiny, female=female
+                )
+            if not female or name in OFFICIAL_FEMALE_ICONS:
+                sources[f"{ICONS}/icon{name}{gender}{tone}.png"] = anil_sprite(
+                    f"{ANIL_POKEMON}/Icons", name, shiny=shiny, female=female
+                )
+    for shiny in (False, True):
+        sources[official_character(species, shiny)] = anil_sprite(ANIL_FOLLOWERS, name, shiny=shiny)
+    return sources
+
+
+def official_looks_sources() -> dict[str, str]:
+    sources: dict[str, str] = {}
+    for species, name in OFFICIAL_LOOKS.items():
+        sources.update(official_look_sources(species, name))
+    return dict(sorted(sources.items()))
+
+
+def anil_members() -> list[str]:
+    return sorted(set(official_looks_sources().values()))
+
+
+def official_looks_sprites(anil: Path) -> dict[str, bytes]:
+    sprites: dict[str, bytes] = {}
+    for target, source in official_looks_sources().items():
+        path = anil / source
+        if not path.is_file():
+            raise SpriteError(f"{path} is missing")
+        sprites[target] = path.read_bytes()
+    return sprites

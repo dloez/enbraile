@@ -34,10 +34,13 @@ from z.package.sources import (
 )
 from z.package.sprites import (
     BATTLERS,
+    CHARACTERS,
     CORE_FORMS,
     MINIOR,
+    OFFICIAL_LOOKS,
     back_name,
     front_name,
+    official_looks_sources,
     shipped_back,
     shipped_front,
 )
@@ -27352,6 +27355,32 @@ end
 """
 
 
+OFFICIAL_LOOKS_SOURCE = f"""
+{sorted(OFFICIAL_LOOKS)!r}.map do |species|
+  battlers = {{}}
+  icons = {{}}
+  [false, true].each do |female|
+    [false, true].each do |shiny|
+      [false, true].each do |back|
+        key = [female ? "f" : "", shiny ? "s" : "", back ? "b" : ""].join
+        battlers[key] = pbCheckPokemonBitmapFiles([species, back, female, shiny, 0, false])
+      end
+      icons[[female ? "f" : "", shiny ? "s" : ""].join] = pbCheckPokemonIconFiles([species, female, shiny, 0, false])
+    end
+  end
+  characters = ["", "s", "_0", "s_0"].map do |suffix|
+    ZSprites.character(sprintf("{CHARACTERS}/%03d%s", species, suffix))
+  end
+  [species, battlers, icons, characters]
+end
+"""
+OFFICIAL_FORMS_SOURCE = """
+[[PBSpecies::GRENINJA, 1], [PBSpecies::PIKACHU, 1], [PBSpecies::DELPHOX, 2]].map do |species, form|
+  pbCheckPokemonBitmapFiles([species, false, false, false, form, false])
+end
+"""
+
+
 def sprite_file(resolved: Any) -> str | None:
     if not isinstance(resolved, str):
         return None
@@ -27371,7 +27400,43 @@ rows.each { |name, form, text| (held[text] ||= []).push([name, form]) }
 """
 
 
+def check_official_looks(session: Session, result: CheckResult) -> None:
+    written = set(official_looks_sources())
+    for species, battlers, icons, characters in eval_json(session, OFFICIAL_LOOKS_SOURCE):
+        name = OFFICIAL_LOOKS[species]
+        wrong = []
+        for key, resolved in battlers.items():
+            female = key.startswith("f")
+            wanted = f"{BATTLERS}/{name}{key}.png"
+            if not female or wanted in written:
+                ok = sprite_file(resolved) == wanted
+            else:
+                ok = sprite_file(resolved) == f"{BATTLERS}/{name}{key[1:]}.png"
+            if not ok:
+                wrong.append(f"battler {key or 'plain'} {sprite_file(resolved)}")
+        for key, resolved in icons.items():
+            wanted = f"Graphics/Icons/icon{name}{key}.png"
+            if wanted not in written:
+                wanted = f"Graphics/Icons/icon{name}{key[1:]}.png"
+            if sprite_file(resolved) != wanted:
+                wrong.append(f"icon {key or 'plain'} {sprite_file(resolved)}")
+        for suffix, resolved in zip(("", "s", "", "s"), characters, strict=True):
+            if f"{resolved}.png" != f"{CHARACTERS}/official_{species:03d}{suffix}.png":
+                wrong.append(f"overworld {resolved}")
+        result.expect(not wrong, f"{name} draws the official look: {wrong or 'every file'}")
+    forms = [sprite_file(resolved) for resolved in eval_json(session, OFFICIAL_FORMS_SOURCE)]
+    result.expect(
+        forms == [battler_path("658_1"), battler_path("025_1"), battler_path("655_2")],
+        f"Z's own forms keep their sprites: {forms}",
+    )
+
+
+def battler_path(name: str) -> str:
+    return f"{BATTLERS}/{name}.png"
+
+
 def check_sprites(session: Session, result: CheckResult) -> None:
+    check_official_looks(session, result)
     names = eval_json(session, FEED_NAMES_SOURCE)
     result.expect(
         not names["shared"] and names["nidoran"] == ["Nidoran♀", "Nidoran♂"],
