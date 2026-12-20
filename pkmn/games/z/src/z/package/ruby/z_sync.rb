@@ -188,9 +188,8 @@ try {
   end
 
   def self.text(value)
-    value = value.to_s.strip
-    value = "?" if value.empty?
-    value.length > TEXT_MOST ? value.unpack("U*")[0, TEXT_MOST].pack("U*") : value
+    codes = ZPackageJSON.trimmed(value)
+    codes.empty? ? "?" : codes[0, TEXT_MOST].pack("U*")
   end
 
   def self.map_name(map = map_id)

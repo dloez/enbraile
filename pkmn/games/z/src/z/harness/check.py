@@ -2176,7 +2176,7 @@ SYNC_SERIES = 3
 SYNC_KEY_ID = "seed-key-red-id"
 SYNC_KEY = "seed-key-red"
 SYNC_PLAYER = "Red"
-SYNC_NICKNAMES = ("Sincro", "Atrasado")
+SYNC_NICKNAMES = ("Sincro", "\\xc2\\xa0\\xe3\\x80\\x80")
 SYNC_TRAINER = ("CRISANTO2", "Crisanto", 1)
 SYNC_ANSI_NAME = "José"
 SYNC_PARTY_ROOM = 4
@@ -18327,7 +18327,7 @@ begin
   rows = []
   mon = make.call({species}, 10)
   own = PBSpecies.getName(mon.species)
-  rows.push(step.call("name screen", mon, ["", "   ", own.downcase, " " + own.upcase + " ", "Chispa"], lambda { send(:pbEnterPokemonName, "Apodo", 0, 10, "", mon) }))
+  rows.push(step.call("name screen", mon, ["", "   ", [0xA0, 0x3000, 0xFEFF].pack("U*"), own.downcase, " " + own.upcase + " ", "Chispa"], lambda { send(:pbEnterPokemonName, "Apodo", 0, 10, "", mon) }))
   rows.push(step.call("name screen with no Pokémon", nil, [""], lambda { send(:pbEnterPokemonName, "Nombre", 0, 10, "", nil) }))
   egg = make.call({species}, 1)
   egg.eggsteps = 100
@@ -18743,8 +18743,8 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     steps = {row[0]: row[1:] for row in read["steps"]}
     out, name, entered, said, asked, left = steps["name screen"]
     result.expect(
-        out == "Chispa" and len(entered) == 5 and said == [NICKNAMES_REQUIRED] * 4 and not left,
-        f"name screen: blank, spaces and the species name in two cases refused "
+        out == "Chispa" and len(entered) == 6 and said == [NICKNAMES_REQUIRED] * 5 and not left,
+        f"name screen: blank, spaces, Unicode spaces and the species name in two cases refused "
         f"({len(said)} times '{said[0] if said else ''}'), then '{out}' kept",
     )
     for label in ("name screen with no Pokémon", "name screen for an egg"):
@@ -19933,6 +19933,10 @@ def check_sync(session: Session, result: CheckResult) -> None:
             SYNC_WAIT_SECONDS,
         )
         late = eval_json(session, f'$z_check_sync["catch"].call("{SYNC_NICKNAMES[1]}")')
+        result.expect(
+            len(late) == 1 and late[0][3]["nickname"] == "?",
+            f"a capture named only by Unicode spaces sends its nickname as '?': {late}",
+        )
         wait_for_sync(session, lambda s: s["saves"] >= before["saves"] + 2, AUTOSAVE_WAIT_SECONDS)
         picked, placed, given, due, stone = eval_json(session, SYNC_STONE_SOURCE)
         result.expect(

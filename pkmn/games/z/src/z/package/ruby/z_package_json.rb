@@ -10,9 +10,19 @@ module ZPackageJSON
   HIGH_BYTE = /[\x80-\xff]/n
   CHARACTER = /[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}|[\x80-\xff]/n
 
+  BLANKS = [0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+            0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]
+
   def self.utf8(text)
     return text unless text =~ HIGH_BYTE
     text.scan(CHARACTER).map { |found| found.size == 1 ? [found[0]].pack("U") : found }.join
+  end
+
+  def self.trimmed(text)
+    codes = utf8(text.to_s).unpack("U*")
+    codes.shift while !codes.empty? && BLANKS.include?(codes.first)
+    codes.pop while !codes.empty? && BLANKS.include?(codes.last)
+    codes
   end
 
   def self.encode(value)

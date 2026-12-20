@@ -21,8 +21,8 @@ module ZNicknames
   end
 
   def self.valid?(name, pokemon)
-    text = name.to_s.strip
-    !text.empty? && text.downcase != species_name(pokemon).downcase
+    codes = ZPackageJSON.trimmed(name)
+    !codes.empty? && codes.pack("U*").downcase != species_name(pokemon).downcase
   end
 
   def self.help(pokemon)
