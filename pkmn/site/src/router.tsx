@@ -108,7 +108,7 @@ const playerSeriesRoute = createRoute({
   component: playerSeriesPage.Page,
 });
 
-export type PcSearch = { snapshot?: string; mon?: number; show?: Exclude<BoxShow, "alive"> };
+export type PcSearch = { snapshot?: string; mon?: number; pid?: number; show?: Exclude<BoxShow, "alive"> };
 
 const pcRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -116,6 +116,7 @@ const pcRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): PcSearch => ({
     ...(typeof search.snapshot === "string" && search.snapshot !== "" ? { snapshot: search.snapshot } : {}),
     ...(typeof search.mon === "number" && Number.isInteger(search.mon) && search.mon >= 0 ? { mon: search.mon } : {}),
+    ...(typeof search.pid === "number" && Number.isInteger(search.pid) && search.pid >= 0 ? { pid: search.pid } : {}),
     ...(search.show === "fainted" || search.show === "all" ? { show: search.show } : {}),
   }),
   loaderDeps: ({ search }) => ({ snapshot: search.snapshot }),

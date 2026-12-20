@@ -61,7 +61,7 @@ function message(error: unknown): string {
 
 export function PcPage() {
   const { player, number } = useParams({ from: FROM });
-  const { snapshot, mon, show = "alive" } = useSearch({ from: FROM });
+  const { snapshot, mon, pid, show: asked } = useSearch({ from: FROM });
   const navigate = useNavigate();
   const { data } = authClient.useSession();
   const [page, setPage] = useState<Pc | null>(null);
@@ -102,6 +102,8 @@ export function PcPage() {
     );
   }
   if (!page) return <PcFrame />;
+  const target = pid === undefined ? undefined : mons?.find((one) => one.personalId === pid);
+  const show: BoxShow = asked ?? (target?.fainted ? "fainted" : "alive");
   const builds = mine ? page.snapshotId : null;
   const shownAt = page.milestone ?? (page.live?.shown ? LIVE : "");
   const box = page.snapshotId ?? page.milestone ?? (page.live?.shown ? `live:${page.player.id}` : "pc");
@@ -127,7 +129,7 @@ export function PcPage() {
             key={shownAt}
             mons={mons}
             series={page.series.number}
-            initial={mon}
+            initial={target?.index ?? mon}
             show={show}
             onShow={choose}
             items={page.pc.items}

@@ -36,27 +36,31 @@ export const FEED_POLL_MS = 30_000;
 
 const text = z.string().trim().min(1).max(60);
 
-export const captureData = z.object({ species: text, nickname: text, level: z.int().min(1).max(100), map: text, pc: z.int().min(1).nullable() });
+const personalId = z.int().min(0).max(0xffffffff).optional();
 
-export const deathData = z.object({ species: text, nickname: text, level: z.int().min(1).max(100), foe: text, map: text });
+const personalIds = z.array(z.int().min(0).max(0xffffffff)).max(6).optional();
 
-export const shinyData = z.object({ species: text, map: text, hatched: z.literal(true).optional(), another: z.literal(true).optional() });
+export const captureData = z.object({ species: text, nickname: text, level: z.int().min(1).max(100), map: text, pc: z.int().min(1).nullable(), personalId });
 
-export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6) });
+export const deathData = z.object({ species: text, nickname: text, level: z.int().min(1).max(100), foe: text, map: text, personalId });
+
+export const shinyData = z.object({ species: text, map: text, hatched: z.literal(true).optional(), another: z.literal(true).optional(), personalId });
+
+export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6), teamIds: personalIds });
 
 export const megaData = z.object({ stone: text, species: text, owned: z.boolean(), map: text });
 
-export const blackoutData = z.object({ where: text, party: z.array(text).max(6), league: z.literal(true).optional() });
+export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional() });
 
-export const wipeData = z.object({ map: text, party: z.array(text).max(6) });
+export const wipeData = z.object({ map: text, party: z.array(text).max(6), partyIds: personalIds });
 
 const action = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-export const reviveData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100) });
+export const reviveData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100), personalId });
 
 export const giftItemData = z.object({ action, item: text, name: text, count: z.int().min(1).max(99) });
 
-export const giftPokemonData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100), shiny: z.boolean(), pc: z.boolean() });
+export const giftPokemonData = z.object({ action, species: text, nickname: text, level: z.int().min(1).max(100), shiny: z.boolean(), pc: z.boolean(), personalId });
 
 export const tournamentPcData = z.object({ living: z.int().min(0) });
 
@@ -87,7 +91,7 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("giftPokemon"), data: giftPokemonData }),
 ]);
 
-export const creditsData = z.object({ team: z.array(text).max(6) });
+export const creditsData = z.object({ team: z.array(text).max(6), teamIds: personalIds });
 
 export const feedEvent = z.discriminatedUnion("kind", [
   ...gameFeedEvent.options,
@@ -130,6 +134,10 @@ const feedSeries = z.object({ number: z.int(), name: z.string(), game: z.string(
 
 const feedPlayer = z.object({ id: z.string(), name: z.string() });
 
+export const pcLink = z.object({ milestone: z.string().nullable(), pid: z.int().nullable() });
+
+export type PcLink = z.infer<typeof pcLink>;
+
 export const feedPost = z.object({
   key: z.string(),
   session: z.string(),
@@ -137,7 +145,9 @@ export const feedPost = z.object({
   player: feedPlayer,
   at: z.string(),
   event: feedEvent,
-  also: z.array(captureData),
+  also: z.array(captureData.extend({ link: pcLink })),
+  link: pcLink.nullable(),
+  team: z.array(pcLink),
   mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
   nth: z.int().nullable(),
   reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int(), names: z.array(z.string().nullable()) })),
@@ -171,7 +181,7 @@ export const feedReply = z.object({
     .nullable(),
   board: z.object({
     fallen: z.int(),
-    deaths: z.array(z.object({ key: z.string(), player: feedPlayer, species: z.string(), nickname: z.string(), level: z.int(), map: z.string(), at: z.string() })),
+    deaths: z.array(z.object({ key: z.string(), player: feedPlayer, series: z.int(), species: z.string(), nickname: z.string(), level: z.int(), map: z.string(), at: z.string(), link: pcLink })),
     played: z.array(z.object({ player: feedPlayer, start: z.string(), end: z.string() })),
   }),
 });

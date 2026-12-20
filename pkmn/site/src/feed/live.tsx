@@ -6,7 +6,7 @@ import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badg
 import { cn } from "@/lib/utils";
 import { badgeSet } from "@/series/badge-sets";
 import { dexName } from "../../shared/dex-text";
-import { type BattleEnding, type FeedKind, type FeedPost, type FeedReply, REACTIONS, type Reaction } from "../../shared/feed";
+import { type BattleEnding, type FeedKind, type FeedPost, type FeedReply, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
@@ -136,6 +136,7 @@ const t = messages({
     minutesShort: (n: number) => `${n} min`,
     hoursShort: (h: number, m: number) => (m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`),
     graveyard: "Graveyard",
+    openPc: (name: string) => `${name}, open in the PC`,
     shinies: "Shinies",
     week: "This week",
     caughtShort: "caught",
@@ -256,6 +257,7 @@ const t = messages({
     minutesShort: (n: number) => `${n} min`,
     hoursShort: (h: number, m: number) => (m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`),
     graveyard: "Cementerio",
+    openPc: (name: string) => `${name}, abrir en el PC`,
     shinies: "Shinies",
     week: "Esta semana",
     caughtShort: "capturas",
@@ -329,14 +331,38 @@ type Figure = {
   grey?: boolean;
   nickname?: string;
   stranger?: boolean;
+  pc?: PcTarget;
 };
+
+type PcTarget = { player: string; number: string; link: PcLink };
+
+function pcTarget(post: FeedPost, link: PcLink | null): PcTarget | undefined {
+  return link ? { player: post.player.id, number: String(post.series.number), link } : undefined;
+}
+
+function PcLinkTo({ target, className, style, label, children, ...hover }: { target: PcTarget; className?: string; style?: CSSProperties; label?: string; children: ReactNode; onPointerEnter?: () => void; onPointerLeave?: () => void; onFocus?: () => void; onBlur?: () => void }) {
+  return (
+    <Link
+      to="/players/$player/series/$number/pc"
+      params={{ player: target.player, number: target.number }}
+      search={{ ...(target.link.milestone === null ? {} : { snapshot: target.link.milestone }), ...(target.link.pid === null ? {} : { pid: target.link.pid }) }}
+      aria-label={label}
+      className={className}
+      style={style}
+      {...hover}
+    >
+      {children}
+    </Link>
+  );
+}
 
 function figuresOf(post: FeedPost): Figure[] {
   const { event } = post;
   if (event.kind === "capture")
-    return [event.data, ...post.also].map((mon) => ({
+    return [{ ...event.data, link: post.link }, ...post.also].map((mon) => ({
       species: mon.species,
       nickname: mon.nickname,
+      pc: pcTarget(post, mon.link),
     }));
   if (event.kind === "death")
     return [
@@ -344,10 +370,11 @@ function figuresOf(post: FeedPost): Figure[] {
         species: event.data.species,
         nickname: event.data.nickname,
         grey: true,
+        pc: pcTarget(post, post.link),
       },
     ];
-  if (event.kind === "shiny") return [{ species: event.data.species, nickname: post.mon?.nickname, shiny: true }];
-  if (event.kind === "gym" || event.kind === "credits") return event.data.team.map((species) => ({ species }));
+  if (event.kind === "shiny") return [{ species: event.data.species, nickname: post.mon?.nickname, shiny: true, pc: pcTarget(post, post.link) }];
+  if (event.kind === "gym" || event.kind === "credits") return event.data.team.map((species, i) => ({ species, pc: pcTarget(post, post.team[i] ?? null) }));
   if (event.kind === "mega")
     return [
       {
@@ -357,14 +384,15 @@ function figuresOf(post: FeedPost): Figure[] {
         stranger: !event.data.owned,
       },
     ];
-  if (event.kind === "blackout" || event.kind === "wipe") return event.data.party.map((species) => ({ species, grey: true }));
-  if (event.kind === "revive") return [{ species: event.data.species, nickname: event.data.nickname }];
+  if (event.kind === "blackout" || event.kind === "wipe") return event.data.party.map((species, i) => ({ species, grey: true, pc: pcTarget(post, post.team[i] ?? null) }));
+  if (event.kind === "revive") return [{ species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) }];
   if (event.kind === "giftPokemon")
     return [
       {
         species: event.data.species,
         nickname: event.data.nickname,
         shiny: event.data.shiny,
+        pc: pcTarget(post, post.link),
       },
     ];
   return [];
@@ -379,16 +407,15 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
   const lift = floats(figure.species) ? 8 : 0;
   const [hover, setHover] = useState(false);
   const named = !figure.stranger;
-  return (
-    <span
-      tabIndex={named ? 0 : undefined}
-      onPointerEnter={() => named && setHover(true)}
-      onPointerLeave={() => setHover(false)}
-      onFocus={() => named && setHover(true)}
-      onBlur={() => setHover(false)}
-      className={cn("relative block flex-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50", size)}
-      style={box}
-    >
+  const hovers = {
+    onPointerEnter: () => named && setHover(true),
+    onPointerLeave: () => setHover(false),
+    onFocus: () => named && setHover(true),
+    onBlur: () => setHover(false),
+  };
+  const look = cn("relative block flex-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50", size);
+  const inside = (
+    <>
       <span aria-hidden="true" className="absolute bottom-0 h-[9%] w-1/2 -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-ink/60" style={{ left: `${(cx / 96) * 100}%` }} />
       <MonImage
         species={figure.species}
@@ -406,6 +433,17 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
           {nameOf(figure)}
         </span>
       )}
+    </>
+  );
+  if (figure.pc)
+    return (
+      <PcLinkTo target={figure.pc} label={t.openPc(nameOf(figure))} className={cn(look, "cursor-pointer")} style={box} {...hovers}>
+        {inside}
+      </PcLinkTo>
+    );
+  return (
+    <span tabIndex={named ? 0 : undefined} className={look} style={box} {...hovers}>
+      {inside}
     </span>
   );
 }
@@ -959,15 +997,20 @@ export function Notes({ reply }: { reply: FeedReply }) {
         <Note title={t.graveyard} aside={t.fallenCount(fallen)} asideInk="text-stat-up">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {deaths.map((death) => (
-              <li key={death.key} className="flex items-center gap-2.5">
-                <MonImage species={death.species} alt={death.species} className="block size-12 flex-none opacity-60 grayscale" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-heading text-xl leading-none text-white">{death.nickname}</span>
-                  <span className="truncate text-xs font-semibold text-muted-foreground">
-                    {death.species} · {t.lv(death.level)} · {death.map}
+              <li key={death.key}>
+                <PcLinkTo
+                  target={{ player: death.player.id, number: String(death.series), link: death.link }}
+                  className="group -mx-1.5 flex items-center gap-2.5 rounded-lg px-1.5 no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <MonImage species={death.species} alt={death.species} className="block size-12 flex-none opacity-60 grayscale" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-heading text-xl leading-none text-white group-hover:text-primary">{death.nickname}</span>
+                    <span className="truncate text-xs font-semibold text-muted-foreground">
+                      {death.species} · {t.lv(death.level)} · {death.map}
+                    </span>
                   </span>
-                </span>
-                <span title={death.player.name} aria-label={death.player.name} className={cn("size-2.5 flex-none rounded-[3px]", PLAYER_FILL[playerColour(death.player.name)])} />
+                  <span title={death.player.name} aria-label={death.player.name} className={cn("size-2.5 flex-none rounded-[3px]", PLAYER_FILL[playerColour(death.player.name)])} />
+                </PcLinkTo>
               </li>
             ))}
           </ul>

@@ -1,11 +1,11 @@
 import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type GroupedPost, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
+import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
-import { feedReaction, game, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, seriesPlayer, snapshot, user } from "./schema.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
@@ -72,6 +72,39 @@ async function eventsOf(seriesIds: string[]): Promise<StoredEvent[]> {
   return rows.map(parsed).filter((event) => event !== null);
 }
 
+type Taken = { milestone: string; at: Date };
+
+async function takenOf(seriesIds: string[]): Promise<Map<string, Taken[]>> {
+  if (seriesIds.length === 0) return new Map();
+  const rows = await db
+    .select({ seriesId: save.seriesId, userId: save.userId, milestone: milestone.name, at: snapshot.takenAt })
+    .from(snapshot)
+    .innerJoin(save, eq(save.id, snapshot.saveId))
+    .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
+    .where(inArray(save.seriesId, seriesIds));
+  const taken = new Map<string, Taken[]>();
+  for (const row of rows) {
+    const key = `${row.seriesId}.${row.userId}`;
+    taken.set(key, [...(taken.get(key) ?? []), { milestone: row.milestone, at: row.at }]);
+  }
+  for (const list of taken.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+  return taken;
+}
+
+function teamOf(event: StoredEvent): (number | null)[] {
+  const { kind, data } = event.event;
+  if (kind === "gym" || kind === "credits") return data.team.map((_, i) => data.teamIds?.[i] ?? null);
+  if (kind === "blackout" || kind === "wipe") return data.party.map((_, i) => data.partyIds?.[i] ?? null);
+  return [];
+}
+
+const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon"]);
+
+function personalIdOf(event: StoredEvent): number | null {
+  const { kind, data } = event.event;
+  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" ? (data.personalId ?? null) : null;
+}
+
 type HeldReaction = { eventId: string; userId: string; glyph: Reaction; reactedAt: Date };
 
 function reactionsOf(post: GroupedPost, byEvent: Map<string, HeldReaction[]>): HeldReaction[] {
@@ -97,6 +130,11 @@ feed.get("/", async (c) => {
   const picked = reporting.filter((row) => !Number.isInteger(wanted) || wanted <= 0 || row.number === wanted);
   const seriesById = new Map(reporting.map((row) => [row.id, row]));
   const events = await eventsOf(picked.map((row) => row.id));
+  const taken = await takenOf(picked.map((row) => row.id));
+  const pcOf = (event: StoredEvent, pid = personalIdOf(event)): PcLink => ({
+    milestone: taken.get(`${event.seriesId}.${event.userId}`)?.find((one) => one.at >= event.at)?.milestone ?? null,
+    pid,
+  });
   const memberRows = picked.length
     ? await db
         .selectDistinct({ id: user.id, name: user.name })
@@ -157,10 +195,10 @@ feed.get("/", async (c) => {
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);
   const nameOf = (id: string) => names.get(id) ?? "?";
   const monOf = (shiny: StoredEvent): FeedPost["mon"] => {
-    const taken = paired.get(shiny.id);
-    if (!taken) return null;
-    if (taken.event.kind === "capture") return { nickname: taken.event.data.nickname, level: taken.event.data.level, pc: taken.event.data.pc };
-    if (taken.event.kind === "giftPokemon") return { nickname: taken.event.data.nickname, level: taken.event.data.level, pc: null };
+    const held = paired.get(shiny.id);
+    if (!held) return null;
+    if (held.event.kind === "capture") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: held.event.data.pc };
+    if (held.event.kind === "giftPokemon") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: null };
     return null;
   };
 
@@ -170,8 +208,8 @@ feed.get("/", async (c) => {
     const counts = new Map<Reaction, number>();
     for (const one of held) counts.set(one.glyph, (counts.get(one.glyph) ?? 0) + 1);
     const home = seriesById.get(post.seriesId);
-    const taken = paired.get(first.id);
-    const action = actionOf(first.event) ?? (taken ? actionOf(taken.event) : null);
+    const kept = paired.get(first.id);
+    const action = actionOf(first.event) ?? (kept ? actionOf(kept.event) : null);
     return {
       key: post.key,
       session: sessionOf.get(post.key) ?? post.key,
@@ -179,7 +217,9 @@ feed.get("/", async (c) => {
       player: { id: post.userId, name: nameOf(post.userId) },
       at: post.at.toISOString(),
       event: first.event,
-      also: rest.flatMap((event) => (event.event.kind === "capture" ? [event.event.data] : [])),
+      also: rest.flatMap((event) => (event.event.kind === "capture" ? [{ ...event.event.data, link: pcOf(event) }] : [])),
+      team: teamOf(first).map((pid) => pcOf(first, pid)),
+      link: MON_KINDS.has(first.event.kind) ? pcOf(first, personalIdOf(first) ?? (kept ? personalIdOf(kept) : null)) : null,
       mon: monOf(first),
       nth: post.nth,
       reactions: REACTIONS.filter((glyph) => counts.has(glyph))
@@ -266,7 +306,7 @@ feed.get("/", async (c) => {
         .filter((event) => countedDeath(event) && (!player || event.userId === player))
         .sort((x, y) => y.at.getTime() - x.at.getTime())
         .slice(0, 6)
-        .flatMap((event) => (event.event.kind === "death" ? [{ key: event.id, player: { id: event.userId, name: nameOf(event.userId) }, species: event.event.data.species, nickname: event.event.data.nickname, level: event.event.data.level, map: event.event.data.map, at: event.at.toISOString() }] : [])),
+        .flatMap((event) => (event.event.kind === "death" ? [{ key: event.id, player: { id: event.userId, name: nameOf(event.userId) }, series: seriesById.get(event.seriesId)?.number ?? 0, species: event.event.data.species, nickname: event.event.data.nickname, level: event.event.data.level, map: event.event.data.map, at: event.at.toISOString(), link: pcOf(event) }] : [])),
     },
     race: raceSeries ? { series: { number: raceSeries.number, name: raceSeries.name, game: raceSeries.game, gameId: raceSeries.gameId }, lanes } : null,
   };

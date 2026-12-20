@@ -337,7 +337,7 @@ try {
 
   def self.captured(pokemon)
     event("capture", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
-                     "map" => map_name, "pc" => all_pokemon.size)
+                     "map" => map_name, "pc" => all_pokemon.size, "personalId" => pokemon.personalID)
   end
 
   def self.foe
@@ -353,11 +353,11 @@ try {
 
   def self.died(pokemon)
     event("death", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
-                   "foe" => foe, "map" => map_name)
+                   "foe" => foe, "map" => map_name, "personalId" => pokemon.personalID)
   end
 
   def self.shiny(pokemon, hatched = false, another = false)
-    data = { "species" => species_name(pokemon), "map" => map_name }
+    data = { "species" => species_name(pokemon), "map" => map_name, "personalId" => pokemon.personalID }
     data["hatched"] = true if hatched
     data["another"] = true if another
     event("shiny", data)
@@ -377,8 +377,17 @@ try {
   end
 
   def self.gym(badge, granted)
+    team = living_team
     event(GYM_KIND, "badge" => badge, "rewards" => reward_names(granted),
-                 "team" => living_team.map { |pokemon| species_name(pokemon) })
+                 "team" => team.map { |pokemon| species_name(pokemon) }, "teamIds" => personal_ids(team))
+  end
+
+  def self.personal_ids(pokemon_list)
+    pokemon_list.map { |pokemon| pokemon.personalID }
+  end
+
+  def self.living_party
+    $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }
   end
 
   def self.mega_stone(item)
@@ -391,7 +400,8 @@ try {
   end
 
   def self.blackout(league = false)
-    data = { "where" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) } }
+    party = living_party
+    data = { "where" => map_name, "party" => party.map { |pokemon| species_name(pokemon) }, "partyIds" => personal_ids(party) }
     data["league"] = true if league
     event("blackout", data)
   end
@@ -467,7 +477,8 @@ try {
   def self.game_beaten
     return if submitted?
     ZAutosave.event(ZAutosave::CREDITS)
-    event(CREDITS, "team" => living_team.map { |pokemon| species_name(pokemon) })
+    team = living_team
+    event(CREDITS, "team" => team.map { |pokemon| species_name(pokemon) }, "teamIds" => personal_ids(team))
   rescue Exception => error
     ZPackage.log_exception("sync credits", error)
   ensure
@@ -501,12 +512,13 @@ try {
   end
 
   def self.wiped
-    event("wipe", "map" => map_name, "party" => $Trainer.party.compact.reject { |pokemon| pokemon.isEgg? }.map { |pokemon| species_name(pokemon) })
+    party = living_party
+    event("wipe", "map" => map_name, "party" => party.map { |pokemon| species_name(pokemon) }, "partyIds" => personal_ids(party))
   end
 
   def self.revived(action, pokemon)
     event("revive", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
-                    "level" => pokemon.level)
+                    "level" => pokemon.level, "personalId" => pokemon.personalID)
   end
 
   def self.gifted_item(action, item, count)
@@ -516,7 +528,8 @@ try {
 
   def self.gifted_pokemon(action, pokemon, sent)
     event("giftPokemon", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
-                         "level" => pokemon.level, "shiny" => pokemon.isShiny? ? true : false, "pc" => sent)
+                         "level" => pokemon.level, "shiny" => pokemon.isShiny? ? true : false, "pc" => sent,
+                         "personalId" => pokemon.personalID)
   end
 
   def self.battling(battle)
