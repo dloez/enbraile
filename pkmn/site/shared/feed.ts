@@ -26,8 +26,11 @@ export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as cons
 export type Reaction = (typeof REACTIONS)[number];
 
 export const CAPTURE_GROUP_MS = 45 * 60 * 1000;
+export const SHINY_MATCH_MS = 10 * 60 * 1000;
 
-export const FEED_POSTS = 200;
+export const FEED_PAGE = 12;
+
+export const SESSION_GAP_MS = 2 * 60 * 60 * 1000;
 
 export const FEED_POLL_MS = 30_000;
 
@@ -37,7 +40,7 @@ export const captureData = z.object({ species: text, nickname: text, level: z.in
 
 export const deathData = z.object({ species: text, nickname: text, level: z.int().min(1).max(100), foe: text, map: text });
 
-export const shinyData = z.object({ species: text, map: text });
+export const shinyData = z.object({ species: text, map: text, hatched: z.literal(true).optional(), another: z.literal(true).optional() });
 
 export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6) });
 
@@ -123,39 +126,78 @@ export type ResetData = z.infer<typeof resetData>;
 
 export type CaptureData = z.infer<typeof captureData>;
 
-const feedSeries = z.object({ number: z.int(), name: z.string() });
+const feedSeries = z.object({ number: z.int(), name: z.string(), game: z.string().nullable(), gameId: z.string().nullable() });
 
 const feedPlayer = z.object({ id: z.string(), name: z.string() });
 
 export const feedPost = z.object({
   key: z.string(),
+  session: z.string(),
   series: feedSeries,
   player: feedPlayer,
   at: z.string(),
   event: feedEvent,
   also: z.array(captureData),
+  mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
   nth: z.int().nullable(),
-  reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int() })),
+  reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int(), names: z.array(z.string().nullable()) })),
   mine: z.enum(REACTIONS).nullable(),
-  by: z.array(z.string()),
   uncounted: z.boolean(),
   correction: z.object({ by: z.string() }).nullable(),
   admin: z.string().nullable(),
+  reason: z.string().nullable(),
   item: gameItem.nullable(),
 });
 
 export type FeedPost = z.infer<typeof feedPost>;
 
 export const feedReply = z.object({
-  series: z.array(feedSeries),
+  series: z.array(feedSeries.extend({ events: z.int() })),
   players: z.array(feedPlayer.extend({ last: z.string().nullable() })),
   posts: z.array(feedPost),
-  you: z.object({ series: z.string(), badge: z.int().nullable(), caught: z.int(), deaths: z.int(), reactions: z.int() }).nullable(),
-  graves: z.array(feedPlayer.extend({ deaths: z.int() })),
-  shinies: z.array(z.object({ player: feedPlayer, species: z.string() })),
+  more: z.boolean(),
+  race: z
+    .object({
+      series: feedSeries,
+      lanes: z.array(
+        z.object({
+          player: feedPlayer,
+          badge: z.int().nullable(),
+          deaths: z.int(),
+          caught: z.int(),
+        }),
+      ),
+    })
+    .nullable(),
+  board: z.object({
+    fallen: z.int(),
+    deaths: z.array(z.object({ key: z.string(), player: feedPlayer, species: z.string(), nickname: z.string(), level: z.int(), map: z.string(), at: z.string() })),
+    played: z.array(z.object({ player: feedPlayer, start: z.string(), end: z.string() })),
+  }),
 });
 
 export type FeedReply = z.infer<typeof feedReply>;
+
+export type FeedCursor = { at: number; key: string };
+
+const CURSOR = /^(\d{1,15})~(.{1,200})$/;
+
+export const feedCursor = z
+  .string()
+  .regex(CURSOR)
+  .transform((text): FeedCursor => {
+    const [, at, key] = CURSOR.exec(text)!;
+    return { at: Number(at), key: key! };
+  });
+
+export function cursorOf(post: { at: string | Date; key: string }): string {
+  return `${new Date(post.at).getTime()}~${post.key}`;
+}
+
+export function olderThan(post: { at: Date; key: string }, cursor: FeedCursor): boolean {
+  const at = post.at.getTime();
+  return at < cursor.at || (at === cursor.at && post.key < cursor.key);
+}
 
 export const reactionInput = z.object({ glyph: z.enum(REACTIONS).nullable() });
 
@@ -226,3 +268,25 @@ export const adminDeaths = z.object({
 });
 
 export type AdminDeaths = z.infer<typeof adminDeaths>;
+
+export type FeedSession = { key: string; posts: GroupedPost[] };
+
+export function sessionsOf(posts: readonly GroupedPost[]): FeedSession[] {
+  const open = new Map<string, FeedSession>();
+  const sessions: FeedSession[] = [];
+  for (const post of posts.toReversed()) {
+    const admin = post.correction !== null || post.events.some((event) => actionOf(event.event) !== null);
+    const run = `${post.seriesId} ${post.userId}`;
+    const held = admin ? undefined : open.get(run);
+    const last = held?.posts.at(-1);
+    if (held && last && post.at.getTime() - last.at.getTime() <= SESSION_GAP_MS) {
+      held.posts.push(post);
+      continue;
+    }
+    const session: FeedSession = { key: post.key, posts: [post] };
+    sessions.push(session);
+    if (!admin) open.set(run, session);
+  }
+  for (const session of sessions) session.posts.reverse();
+  return sessions.sort((a, b) => b.posts[0]!.at.getTime() - a.posts[0]!.at.getTime() || (a.posts[0]!.key < b.posts[0]!.key ? 1 : -1));
+}

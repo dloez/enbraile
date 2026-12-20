@@ -75,7 +75,7 @@ export function Mint({ className }: { className?: string }) {
 
 const GAME_ICON_SIZE = 48;
 
-function GameSprite({ icons, at, scale }: { icons: GameIcons; at: [number, number, number, number]; scale: number }) {
+export function GameSprite({ icons, at, scale }: { icons: GameIcons; at: [number, number, number, number]; scale: number }) {
   const k = (scale * 24) / GAME_ICON_SIZE;
   const [x, y, w, h] = at;
   return (

@@ -356,8 +356,11 @@ try {
                    "foe" => foe, "map" => map_name)
   end
 
-  def self.shiny(pokemon)
-    event("shiny", "species" => species_name(pokemon), "map" => map_name)
+  def self.shiny(pokemon, hatched = false, another = false)
+    data = { "species" => species_name(pokemon), "map" => map_name }
+    data["hatched"] = true if hatched
+    data["another"] = true if another
+    event("shiny", data)
   end
 
   def self.reward_names(granted)

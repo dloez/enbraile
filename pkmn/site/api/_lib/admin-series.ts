@@ -280,7 +280,7 @@ adminSeries.post("/:id/finish", async (c) => {
       .where(and(eq(series.id, c.req.param("id")), eq(series.state, "running")))
       .returning()
       .get();
-    if (done) tx.update(gameAction).set({ outcome: "unapplied", closedAt: now, reason: FINISHED_REASON }).where(and(eq(gameAction.seriesId, done.id), isNull(gameAction.outcome))).run();
+    if (done) tx.update(gameAction).set({ outcome: "unapplied", closedAt: now, failure: FINISHED_REASON }).where(and(eq(gameAction.seriesId, done.id), isNull(gameAction.outcome))).run();
     return done;
   });
   if (!finished) return c.json({ error: t(c).runningFinishes }, 409);

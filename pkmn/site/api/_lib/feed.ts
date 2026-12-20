@@ -1,10 +1,11 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { actionOf, countedDeath, deathCounts, FEED_KINDS, FEED_POSTS, feedEvent, type FeedEvent, type FeedPost, type FeedReply, type GroupedPost, postsOf, REACTIONS, type Reaction, reactionInput, type StoredEvent } from "../../shared/feed.js";
+import * as z from "zod";
+import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type GroupedPost, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { says } from "./i18n.js";
-import { feedReaction, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
+import { feedReaction, game, gameAction, series, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
@@ -12,22 +13,31 @@ const t = says({
     signIn: "Sign in first",
     notReaction: "Not a reaction",
     noPost: "No such post",
+    badQuery: "Not a valid date or position in the feed",
   },
   es: {
     signIn: "Inicia sesión primero",
     notReaction: "No es una reacción",
     noPost: "Esa publicación no existe",
+    badQuery: "No es una fecha ni una posición válida del feed",
   },
 });
 
 export const feed = new Hono();
 
-type FeedSeries = { id: string; number: number; name: string };
+type FeedSeries = { id: string; number: number; name: string; game: string | null; gameId: string | null };
+
+const instant = z.iso.datetime().transform((text) => new Date(text));
+
+const feedQuery = z
+  .object({ from: instant.optional(), to: instant.optional(), before: feedCursor.optional(), through: feedCursor.optional() })
+  .refine((query) => !(query.before && query.through));
 
 async function reportingSeries(reader: Viewer): Promise<FeedSeries[]> {
   const rows = await db
-    .selectDistinct({ id: series.id, number: series.number, name: series.name })
+    .selectDistinct({ id: series.id, number: series.number, name: series.name, game: game.name, gameId: series.gameId })
     .from(series)
+    .leftJoin(game, eq(game.id, series.gameId))
     .leftJoin(seriesEvent, eq(seriesEvent.seriesId, series.id))
     .where(and(seriesShown(reader), or(eq(series.ingestion, "automatic"), eq(seriesEvent.seriesId, series.id))))
     .orderBy(desc(series.number));
@@ -78,6 +88,9 @@ feed.get("/", async (c) => {
   c.header("cache-control", "private, no-store");
   const reader = await viewer(c.req.raw);
   if (!reader) return c.json({ error: t(c).signIn }, 401);
+  const query = feedQuery.safeParse({ from: c.req.query("from"), to: c.req.query("to"), before: c.req.query("before"), through: c.req.query("through") });
+  if (!query.success) return c.json({ error: t(c).badQuery }, 400);
+  const { from, to, before, through } = query.data;
   const reporting = await reportingSeries(reader);
   const wanted = Number(c.req.query("series"));
   const player = c.req.query("player") ?? null;
@@ -99,13 +112,33 @@ feed.get("/", async (c) => {
   const authorIds = [...new Set(events.map((event) => event.userId))].filter((id) => !memberRows.some((row) => row.id === id));
   const authorRows = authorIds.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, authorIds)) : [];
   const names = new Map([...memberRows, ...authorRows].map((row) => [row.id, row.name]));
-  const all = postsOf(events);
+  const paired = new Map<string, StoredEvent>();
+  for (const shiny of events) {
+    if (shiny.event.kind !== "shiny" || shiny.event.data.hatched) continue;
+    const species = shiny.event.data.species;
+    let best: { gap: number; event: StoredEvent } | null = null;
+    for (const event of events) {
+      if (event.userId !== shiny.userId || event.seriesId !== shiny.seriesId) continue;
+      const kept = (event.event.kind === "capture" && event.event.data.species === species) || (event.event.kind === "giftPokemon" && event.event.data.shiny && event.event.data.species === species);
+      const gap = Math.abs(event.at.getTime() - shiny.at.getTime());
+      if (kept && gap <= SHINY_MATCH_MS && (!best || gap < best.gap) && ![...paired.values()].includes(event)) best = { gap, event };
+    }
+    if (best) paired.set(shiny.id, best.event);
+  }
+  const absorbed = new Set([...paired.values()].map((event) => event.id));
+  const all = postsOf(events.filter((event) => !absorbed.has(event.id)));
   const last = new Map<string, Date>();
   for (const post of all) if (!post.correction && !last.has(post.userId)) last.set(post.userId, post.at);
-  const posts = all.filter((post) => !player || post.userId === player).slice(0, FEED_POSTS);
+  const kept = all.filter((post) => (!player || post.userId === player) && (!from || post.at >= from) && (!to || post.at < to));
+  const sessions = sessionsOf(kept);
+  const start = before ? sessions.findIndex((session) => olderThan(session.posts[0]!, before)) : 0;
+  const end = through ? sessions.findIndex((session) => olderThan(session.posts[0]!, through)) : start === -1 ? -1 : start + FEED_PAGE;
+  const page = start === -1 ? [] : sessions.slice(start, end === -1 ? sessions.length : end);
+  const more = start !== -1 && end !== -1 && end < sessions.length;
+  const sessionOf = new Map(page.flatMap((session) => session.posts.map((post) => [post.key, session.key] as const)));
+  const posts = page.flatMap((session) => session.posts);
   const shownEvents = posts.flatMap((post) => post.events.map((event) => event.id));
-  const ownEvents = events.filter((event) => event.userId === reader.id).map((event) => event.id);
-  const reacted = [...new Set([...shownEvents, ...ownEvents])];
+  const reacted = [...new Set(shownEvents)];
   const reactionRows = reacted.length
     ? await db
         .select({ eventId: feedReaction.eventId, userId: feedReaction.userId, glyph: feedReaction.glyph, reactedAt: feedReaction.reactedAt })
@@ -115,70 +148,127 @@ feed.get("/", async (c) => {
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
-  const taken = posts.flatMap((post) => post.events.flatMap((event) => actionOf(event.event) ?? []));
-  const actorRows = taken.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy, gift: gameAction.gift }).from(gameAction).where(inArray(gameAction.id, taken)) : [];
+  const actionIds = posts.flatMap((post) => post.events.flatMap((event) => [event, paired.get(event.id)].flatMap((one) => (one ? (actionOf(one.event) ?? []) : []))));
+  const actorRows = actionIds.length ? await db.select({ id: gameAction.id, by: gameAction.queuedBy, gift: gameAction.gift, reason: gameAction.reason }).from(gameAction).where(inArray(gameAction.id, actionIds)) : [];
   const actors = new Map(actorRows.flatMap((row) => (row.by ? [[row.id, row.by] as const] : [])));
+  const reasons = new Map(actorRows.flatMap((row) => (row.reason ? [[row.id, row.reason] as const] : [])));
   const items = new Map(actorRows.flatMap((row) => (row.gift?.kind === "giftItem" ? [[row.id, row.gift.item] as const] : [])));
   const reactorIds = [...new Set([...reactionRows.map((row) => row.userId), ...correctors, ...actors.values()])].filter((id) => !names.has(id));
   if (reactorIds.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, reactorIds))) names.set(row.id, row.name);
   const nameOf = (id: string) => names.get(id) ?? "?";
+  const monOf = (shiny: StoredEvent): FeedPost["mon"] => {
+    const taken = paired.get(shiny.id);
+    if (!taken) return null;
+    if (taken.event.kind === "capture") return { nickname: taken.event.data.nickname, level: taken.event.data.level, pc: taken.event.data.pc };
+    if (taken.event.kind === "giftPokemon") return { nickname: taken.event.data.nickname, level: taken.event.data.level, pc: null };
+    return null;
+  };
+
   const reply: FeedPost[] = posts.map((post) => {
     const [first, ...rest] = post.events.toReversed();
     const held = post.correction ? [] : reactionsOf(post, byEvent);
     const counts = new Map<Reaction, number>();
     for (const one of held) counts.set(one.glyph, (counts.get(one.glyph) ?? 0) + 1);
     const home = seriesById.get(post.seriesId);
-    const action = actionOf(first.event);
+    const taken = paired.get(first.id);
+    const action = actionOf(first.event) ?? (taken ? actionOf(taken.event) : null);
     return {
       key: post.key,
-      series: { number: home?.number ?? 0, name: home?.name ?? "" },
+      session: sessionOf.get(post.key) ?? post.key,
+      series: { number: home?.number ?? 0, name: home?.name ?? "", game: home?.game ?? null, gameId: home?.gameId ?? null },
       player: { id: post.userId, name: nameOf(post.userId) },
       at: post.at.toISOString(),
       event: first.event,
       also: rest.flatMap((event) => (event.event.kind === "capture" ? [event.event.data] : [])),
+      mon: monOf(first),
       nth: post.nth,
       reactions: REACTIONS.filter((glyph) => counts.has(glyph))
-        .map((glyph) => ({ glyph, count: counts.get(glyph) ?? 0 }))
+        .map((glyph) => ({ glyph, count: counts.get(glyph) ?? 0, names: held.filter((one) => one.glyph === glyph).map((one) => (one.userId === reader.id ? null : nameOf(one.userId))) }))
         .sort((a, b) => b.count - a.count),
       mine: held.find((one) => one.userId === reader.id)?.glyph ?? null,
-      by: held.filter((one) => one.userId !== reader.id).map((one) => nameOf(one.userId)),
       uncounted: first.event.kind === "death" && first.uncounted !== null,
       correction: post.correction ? { by: post.correction.by ? nameOf(post.correction.by) : "?" } : null,
       admin: action === null ? null : nameOf(actors.get(action) ?? ""),
+      reason: (action !== null && reasons.get(action)) || null,
       item: (action !== null && items.get(action)) || null,
     };
   });
-  const own = events.filter((event) => event.userId === reader.id);
-  const newest = own.toSorted((a, b) => b.at.getTime() - a.at.getTime())[0];
-  const badges = own.flatMap((event) => (event.event.kind === "gym" && event.seriesId === newest?.seriesId ? [event.event.data.badge] : []));
-  const ownPosts = all.filter((post) => post.userId === reader.id && !post.correction);
-  const received = ownPosts.reduce((sum, post) => sum + reactionsOf(post, byEvent).length, 0);
-  const deaths = deathCounts(events);
+  const newestEvent = events.reduce<StoredEvent | null>((held, event) => (!held || event.at > held.at ? event : held), null);
+  const raceSeries = (newestEvent && picked.find((row) => row.id === newestEvent.seriesId)) || picked[0] || null;
+  const raceIds = raceSeries
+    ? (await db.select({ id: seriesPlayer.userId }).from(seriesPlayer).where(eq(seriesPlayer.seriesId, raceSeries.id))).map((row) => row.id)
+    : [];
+  const raceEvents = events.filter((event) => event.seriesId === raceSeries?.id);
+  const laneIds = [...new Set([...raceIds, ...raceEvents.map((event) => event.userId)])];
+  const missing = laneIds.filter((id) => !names.has(id));
+  if (missing.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, missing))) names.set(row.id, row.name);
+  const lanes = laneIds.map((id) => {
+    const mine = raceEvents.filter((event) => event.userId === id);
+    const badges = mine.flatMap((event) => (event.event.kind === "gym" ? [event.event.data.badge] : []));
+    return {
+      player: { id, name: nameOf(id) },
+      badge: badges.length ? Math.max(...badges) : null,
+      deaths: mine.filter(countedDeath).length,
+      caught: mine.filter((event) => event.event.kind === "capture").length,
+    };
+  });
+  const tallies = reporting.length
+    ? await db
+        .select({ seriesId: seriesEvent.seriesId, events: count() })
+        .from(seriesEvent)
+        .where(
+          and(
+            inArray(
+              seriesEvent.seriesId,
+              reporting.map((row) => row.id),
+            ),
+            inArray(seriesEvent.kind, FEED_KINDS),
+          ),
+        )
+        .groupBy(seriesEvent.seriesId)
+    : [];
+  const beats = picked.length
+    ? await db
+        .select({ userId: seriesEvent.userId, at: seriesEvent.at })
+        .from(seriesEvent)
+        .where(
+          and(
+            inArray(
+              seriesEvent.seriesId,
+              picked.map((row) => row.id),
+            ),
+            gte(seriesEvent.at, new Date(Date.now() - 7 * 86_400_000)),
+          ),
+        )
+        .orderBy(seriesEvent.userId, seriesEvent.at)
+    : [];
+  const played: { userId: string; start: Date; end: Date }[] = [];
+  for (const beat of beats) {
+    const open = played.at(-1);
+    if (open && open.userId === beat.userId && beat.at.getTime() - open.end.getTime() <= SESSION_GAP_MS) open.end = beat.at;
+    else played.push({ userId: beat.userId, start: beat.at, end: beat.at });
+  }
+  const unnamed = [...new Set([...events, ...beats].map((event) => event.userId))].filter((id) => !names.has(id));
+  if (unnamed.length) for (const row of await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, unnamed))) names.set(row.id, row.name);
+  lanes.sort((a, b) => (b.badge ?? 0) - (a.badge ?? 0) || a.deaths - b.deaths || a.player.name.localeCompare(b.player.name));
   const answer: FeedReply = {
-    series: reporting.map((row) => ({ number: row.number, name: row.name })),
+    series: reporting.map((row) => ({ number: row.number, name: row.name, game: row.game, gameId: row.gameId, events: tallies.find((tally) => tally.seriesId === row.id)?.events ?? 0 })),
     players: [...names.entries()]
       .filter(([id]) => memberRows.some((row) => row.id === id) || authorIds.includes(id))
       .map(([id, name]) => ({ id, name, last: last.get(id)?.toISOString() ?? null }))
       .sort((a, b) => (b.last ?? "").localeCompare(a.last ?? "") || a.name.localeCompare(b.name)),
     posts: reply,
-    you: newest
-      ? {
-          series: seriesById.get(newest.seriesId)?.name ?? "",
-          badge: badges.length ? Math.max(...badges) : null,
-          caught: own.filter((event) => event.event.kind === "capture").length,
-          deaths: own.filter(countedDeath).length,
-          reactions: received,
-        }
-      : null,
-    graves: [...deaths.entries()]
-      .map(([id, count]) => ({ id, name: nameOf(id), deaths: count }))
-      .sort((a, b) => b.deaths - a.deaths || a.name.localeCompare(b.name))
-      .slice(0, 3),
-    shinies: events
-      .filter((event): event is StoredEvent & { event: Extract<FeedEvent, { kind: "shiny" }> } => event.event.kind === "shiny")
-      .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, 3)
-      .map((event) => ({ player: { id: event.userId, name: nameOf(event.userId) }, species: event.event.data.species })),
+    more,
+    board: {
+      fallen: events.filter((event) => countedDeath(event) && (!player || event.userId === player)).length,
+      played: played.map((session) => ({ player: { id: session.userId, name: nameOf(session.userId) }, start: session.start.toISOString(), end: session.end.toISOString() })),
+      deaths: events
+        .filter((event) => countedDeath(event) && (!player || event.userId === player))
+        .sort((x, y) => y.at.getTime() - x.at.getTime())
+        .slice(0, 6)
+        .flatMap((event) => (event.event.kind === "death" ? [{ key: event.id, player: { id: event.userId, name: nameOf(event.userId) }, species: event.event.data.species, nickname: event.event.data.nickname, level: event.event.data.level, map: event.event.data.map, at: event.at.toISOString() }] : [])),
+    },
+    race: raceSeries ? { series: { number: raceSeries.number, name: raceSeries.name, game: raceSeries.game, gameId: raceSeries.gameId }, lanes } : null,
   };
   return c.json(answer);
 });

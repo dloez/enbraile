@@ -106,7 +106,7 @@ function resetProgress(seriesId: string, userId: string, suffix: string): Reset 
       .where(and(eq(playerState.seriesId, seriesId), eq(playerState.userId, userId)))
       .run();
     tx.update(gameAction)
-      .set({ outcome: "unapplied", closedAt: at, reason: CLOSED_REASON })
+      .set({ outcome: "unapplied", closedAt: at, failure: CLOSED_REASON })
       .where(and(eq(gameAction.seriesId, seriesId), eq(gameAction.userId, userId), isNull(gameAction.outcome)))
       .run();
     tx.insert(seriesEvent)

@@ -6,6 +6,7 @@ import { adminPage, AdminGameFrame } from "@/components/page-frames";
 import { GiftForms, giftLabel } from "@/components/gift-forms";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { PlayerBadge, playerColour } from "@/components/player-badge";
+import { fieldClass } from "@/components/controls";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { setAt } from "@/lib/admin-format";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import type { BattleEnding } from "../../shared/feed";
 import { describeAbility, describeNature } from "../../shared/describe";
 import { messages } from "../../shared/i18n";
-import { type AdminGame, adminGame, type GameActionInput, type GameFlag, type TeamChange } from "../../shared/sync";
+import { ACTION_REASON_MAX, type AdminGame, adminGame, type GameActionInput, type GameFlag, type TeamChange } from "../../shared/sync";
 
 const t = messages({
   en: {
@@ -74,6 +75,7 @@ const t = messages({
     actionsNote: "A revive or a gift reaches the game when it next starts, or within five minutes of play if it is open, and waits here until then. Once the player's run is over it counts for the tournament only when they submit their PC again. It applies on an idle map, outside battle, with a notice in game. A Pokémon goes to the party, or to the PC when the party is full or already holds its strong ones. One above the series' highest base stat total always goes to the PC and can't join a team.",
     noFainted: "No fainted Pokémon to revive",
     revive: "Revive",
+    reason: "Reason",
     gift: "Gift",
     lockedTeam: "Locked team",
     waiting: "Waiting",
@@ -141,6 +143,7 @@ const t = messages({
     actionsNote: "Una reanimación o un regalo llega al juego la próxima vez que se abra, o en cinco minutos si ya está abierto, y hasta entonces espera aquí. Si la partida del jugador ya ha terminado, solo cuenta para el torneo cuando vuelva a enviar su PC. Se aplica en el mapa, fuera de combate, con un aviso en el juego. Un Pokémon va al equipo, o al PC si el equipo está lleno o ya lleva sus Pokémon fuertes. Uno que pase del total de estadísticas base máximo de la serie va siempre al PC y no puede entrar en ningún equipo.",
     noFainted: "No hay Pokémon caídos que reanimar",
     revive: "Reanimar",
+    reason: "Motivo",
     gift: "Regalo",
     lockedTeam: "Equipo bloqueado",
     waiting: "En espera",
@@ -311,10 +314,21 @@ function changeLabel(change: TeamChange): string {
   return change.kind === "changeAbility" ? describeAbility(change.ability).name : (describeNature(change.nature)?.name ?? change.nature);
 }
 
-function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: AdminGame; path: string; busy: boolean; onRevive: (personalId: number) => void; onGive: (gift: GameActionInput) => Promise<boolean> }) {
+function ActionsSection({ loaded, path, busy, onAct }: { loaded: AdminGame; path: string; busy: boolean; onAct: (action: GameActionInput) => Promise<boolean> }) {
+  const [reason, setReason] = useState("");
+  const said = reason.trim();
+  const act = async (action: GameActionInput) => {
+    const done = await onAct(action);
+    if (done) setReason("");
+    return done;
+  };
   return (
     <>
       <p className="m-0 text-[0.8125rem] text-subtle sm:text-sm">{t.actionsNote}</p>
+      <label className="flex flex-col gap-1.5 text-sm font-bold text-muted-foreground">
+        {t.reason}
+        <input value={reason} maxLength={ACTION_REASON_MAX} onChange={(event) => setReason(event.target.value)} className={`${fieldClass} w-full`} />
+      </label>
       {loaded.fainted.length === 0 ? (
         <div className="flex min-h-15 items-center justify-center rounded-xl border-3 border-dashed font-heading text-2xl text-muted-foreground sm:min-h-18 sm:text-[1.625rem]">{t.noFainted}</div>
       ) : (
@@ -333,8 +347,8 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
                 <button
                   type="button"
                   aria-label={t.revived(name)}
-                  disabled={busy || mon.waiting || mon.personalId === null}
-                  onClick={() => mon.personalId !== null && onRevive(mon.personalId)}
+                  disabled={busy || !said || mon.waiting || mon.personalId === null}
+                  onClick={() => mon.personalId !== null && void act({ kind: "revive", personalId: mon.personalId, reason: said })}
                   className={buttonVariants({ variant: "go", className: "min-w-36 px-4 text-[1.3125rem]" })}
                 >
                   {mon.waiting ? t.waiting : t.revive}
@@ -344,7 +358,7 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
           })}
         </ul>
       )}
-      <GiftForms path={path} busy={busy} onGive={onGive} />
+      <GiftForms path={path} busy={busy || !said} onGive={(gift) => act({ ...gift, reason: said })} />
       {loaded.actions.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {loaded.actions.map((action) => (
@@ -354,8 +368,9 @@ function ActionsSection({ loaded, path, busy, onRevive, onGive }: { loaded: Admi
               </span>
               <span className={cn("text-[0.8125rem] font-bold", action.outcome === "applied" ? "text-green" : action.outcome === "unapplied" ? "text-destructive" : "text-warning")}>
                 {t.outcome[action.outcome ?? "waiting"]}
-                {action.reason ? ` · ${action.reason}` : ""}
+                {action.failure ? ` · ${action.failure}` : ""}
               </span>
+              {action.reason && <span className="text-[0.8125rem] text-subtle">“{action.reason}”</span>}
               {loaded.tournamentPc && action.notInPc && <span className="text-[0.8125rem] font-bold text-warning">{t.notInTournament}</span>}
               <span className="text-xs font-bold text-muted-foreground">
                 {t.queued} {t.actionNote(action.by, setAt(action.at))}
@@ -466,7 +481,7 @@ export function AdminGamePage() {
             {error}
           </p>
         )}
-        <ActionsSection loaded={loaded} path={path} busy={busy} onRevive={(personalId) => void queue({ kind: "revive", personalId })} onGive={queue} />
+        <ActionsSection loaded={loaded} path={path} busy={busy} onAct={queue} />
       </section>
       {loaded.game && (
         <section aria-labelledby="state-title" className={sectionClass}>

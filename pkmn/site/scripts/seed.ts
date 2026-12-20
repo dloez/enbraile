@@ -108,6 +108,7 @@ const hiddenSeries = {
     ["Epílogo", "none"],
   ] satisfies [string, MilestoneMark][],
   event: { kind: "capture", data: { species: "Pikachu", nickname: "Prueba", level: 5, map: "Ruta 1", pc: null } } satisfies SeriesEventOf,
+  gyms: [1, 2, 3, 4],
 };
 
 const examSeries = {
@@ -1039,9 +1040,12 @@ async function seedTheHiddenSeries(): Promise<string | null> {
       tx.insert(playerKey).values({ id: hiddenSeries.keyId, seriesId: id, userId: player.id, secret: hiddenSeries.secret }).run();
       tx.insert(playerState).values({ seriesId: id, userId: player.id, state: seedState, stateAt: now, lastEvent: null, syncedAt: now, packageVersion: 1, settingsVersion: 1, answeredVersion: 1 }).run();
       tx.insert(seriesEvent).values({ id: crypto.randomUUID(), seriesId: id, userId: player.id, kind: hiddenSeries.event.kind, at: new Date(now.getTime() - 5 * 60_000), data: hiddenSeries.event.data }).run();
+      tx.insert(seriesEvent)
+        .values(hiddenSeries.gyms.map((badge) => ({ id: crypto.randomUUID(), seriesId: id, userId: player.id, kind: "gym" as const, at: new Date(now.getTime() - (5 - badge) * 86_400_000), data: { badge, rewards: [], team: ["Pikachu"] } })))
+        .run();
     }
   });
-  return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state and one capture`;
+  return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state, one capture and Pokémon Z's gyms 1 to 4 over the last four days`;
 }
 
 const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | FeedEvent }[] = [
@@ -1105,7 +1109,45 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Blue", minutesAgo: 1600, event: { kind: "death", data: { species: "Sandslash", nickname: "Púas", level: 20, foe: "Wild Onix", map: "Cueva Roca" } } },
   { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Nidoran♀", map: "Ruta 4" } } },
   { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Huevo", "ABOMASNOWITA"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
+  ...olderFeedDays(),
 ];
+
+function olderFeedDays(): typeof seedEvents {
+  const caught = ["Bidoof", "Starly", "Shinx", "Budew", "Geodude", "Zubat", "Machop", "Psyduck", "Ponyta", "Abra", "Gastly", "Hoothoot", "Wingull", "Swablu", "Natu", "Magnemite", "Spheal", "Skorupi", "Bronzor", "Sableye", "Murkrow", "Gligar"];
+  const maps = ["Ruta 2", "Ruta 3", "Ruta 4", "Ruta 5", "Ruta 6", "Bosque Verde", "Cueva Roca", "Ruta 7"];
+  const days: typeof seedEvents = [];
+  let n = 0;
+  const capture = (player: string, minutesAgo: number, level: number) => {
+    const species = caught[n % caught.length]!;
+    const map = maps[n % maps.length]!;
+    n++;
+    days.push({ player, minutesAgo, event: { kind: "capture", data: { species, nickname: species.slice(0, 5), level, map, pc: player === "Red" ? 2 + n : null } } });
+  };
+  for (let day = 2; day <= 11; day++) {
+    const base = day * 1440;
+    const level = 24 - day;
+    capture("Red", base + 600, level);
+    capture("Red", base + 580, level);
+    capture("Blue", base + 590, level);
+    if (day % 2 === 1) days.push({ player: "Blue", minutesAgo: base + 500, event: { kind: "death", data: { species: caught[(day * 3) % caught.length]!, nickname: `Caído ${day}`, level, foe: "Wild Geodude", map: maps[day % maps.length]! } } });
+    capture("Red", base + 400, level);
+    capture("Blue", base + 380, level);
+    if (day % 3 === 1) days.push({ player: "Red", minutesAgo: base + 200, event: { kind: "death", data: { species: caught[(day * 5) % caught.length]!, nickname: `Perdido ${day}`, level, foe: "A trainer", map: maps[(day + 3) % maps.length]! } } });
+    capture("Blue", base + 150, level);
+  }
+  const gym = (player: string, day: number, badge: number, team: string[]) =>
+    days.push({ player, minutesAgo: day * 1440 + 300, event: { kind: "gym", data: { badge, rewards: badge % 2 ? ["TINYMUSHROOM"] : ["RARECANDY", "MODESTMINT"], team } } });
+  gym("Red", 11, 1, ["Bidoof", "Starly"]);
+  gym("Red", 9, 2, ["Bidoof", "Starly", "Shinx"]);
+  gym("Red", 6, 3, ["Bidoof", "Starly", "Shinx", "Machop"]);
+  gym("Red", 3, 4, ["Bidoof", "Starly", "Shinx", "Machop", "Gastly"]);
+  gym("Blue", 10, 1, ["Budew", "Geodude"]);
+  gym("Blue", 7, 2, ["Budew", "Geodude", "Psyduck"]);
+  gym("Blue", 4, 3, ["Budew", "Geodude", "Psyduck", "Wingull"]);
+  days.push({ player: "Blue", minutesAgo: 6 * 1440 + 250, event: { kind: "shiny", data: { species: "Swablu", map: "Ruta 6" } } });
+  days.push({ player: "Red", minutesAgo: 8 * 1440 + 250, event: { kind: "mega", data: { stone: "ABSOLITA", species: "Absol", owned: false, map: "Ruta 7" } } });
+  return days;
+}
 
 const seedReactions: { player: string; minutesAgo: number; by: string; glyph: Reaction }[] = [
   { player: "Red", minutesAgo: 300, by: "Blue", glyph: "🔥" },
@@ -1181,7 +1223,7 @@ async function seedTheFeed(): Promise<string | null> {
         .run();
     }
   });
-  return `${events.length} events of every kind, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the tournament, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind over the last eleven days, gyms 1 to 4 among them, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the tournament, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

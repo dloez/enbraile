@@ -183,6 +183,7 @@ async function gameOf({ series: seriesRow, player: playerRow }: Found): Promise<
     outcome: action.outcome,
     closedAt: action.closedAt?.toISOString() ?? null,
     reason: action.reason,
+    failure: action.failure,
     notInPc: notInState(action, submitted?.get(playerRow.id) ?? row?.stateAt),
   }));
   const tournamentPc = submitted && { at: submitted.get(playerRow.id)?.toISOString() ?? null };
@@ -213,14 +214,14 @@ type Wanted = Pick<typeof gameAction.$inferInsert, "personalId" | "pokemon" | "g
 function giftOf(input: Exclude<GameActionInput, { kind: "revive" }>, { items, dex }: GiftCatalogue): ActionGift | null {
   if (input.kind === "giftItem") {
     const item = items.find((entry) => entry.item === input.item);
-    return item ? { ...input, item } : null;
+    return item ? { kind: input.kind, item, count: input.count } : null;
   }
   const species = dex?.species.find((entry) => entry.id === input.species);
   const form = species?.forms.find((entry) => entry.form === input.form);
   const ability = dex?.abilities.find((entry) => entry.id === input.ability) ?? null;
   const moves = input.moves.flatMap((id) => dex?.moves.find((entry) => entry.id === id) ?? []);
   if (!species || !form || (input.ability !== null && !ability) || moves.length < input.moves.length) return null;
-  return { ...input, species: { id: species.id, name: species.name }, form, ability, moves };
+  return { kind: input.kind, species: { id: species.id, name: species.name }, form, level: input.level, nature: input.nature, ability, moves, shiny: input.shiny };
 }
 
 function reviveOf(tx: Reader, where: Found, personalId: number): Wanted | Refusal {
@@ -254,7 +255,7 @@ adminGame.post("/:id/players/:player/game/actions", async (c) => {
     const wanted = input.kind === "revive" ? reviveOf(tx, where, input.personalId) : gift ? { gift } : "notHeld";
     if (typeof wanted === "string") return wanted;
     tx.insert(gameAction)
-      .values({ id: crypto.randomUUID(), seriesId: where.series.id, userId: where.player.id, kind: input.kind, queuedBy: reader.id, ...wanted })
+      .values({ id: crypto.randomUUID(), seriesId: where.series.id, userId: where.player.id, kind: input.kind, queuedBy: reader.id, reason: input.reason, ...wanted })
       .run();
     return null;
   });

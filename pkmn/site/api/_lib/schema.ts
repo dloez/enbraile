@@ -232,6 +232,7 @@ export const gameAction = sqliteTable(
     closedAt: stamp("closed_at"),
     eventId: text("event_id"),
     reason: text("reason"),
+    failure: text("failure"),
   },
   (table) => [
     foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [seriesPlayer.seriesId, seriesPlayer.userId] }).onDelete("cascade"),

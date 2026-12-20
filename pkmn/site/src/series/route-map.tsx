@@ -2,7 +2,8 @@ import { PlayerBadge, playerColour } from "@/components/player-badge";
 import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import type { Trainer } from "../../shared/series";
-import { type BadgeSet, Emblem, lateStop, type Place, type Stop } from "./badge-case";
+import { Emblem, lateStop, type Place, type Stop } from "./badge-case";
+import type { BadgeSet } from "./badge-sets";
 
 const t = messages({
   en: {

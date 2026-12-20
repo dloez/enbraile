@@ -71,7 +71,7 @@ const t = messages({
   },
 });
 
-type Gift = Exclude<GameActionInput, { kind: "revive" }>;
+type Gift = Exclude<GameActionInput, { kind: "revive" }> extends infer G ? (G extends unknown ? Omit<G, "reason"> : never) : never;
 
 type Nature = (typeof GAME_NATURES)[number];
 

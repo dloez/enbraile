@@ -33,6 +33,10 @@ export const teamChangeData = z.object({ action: z.string().regex(/^[A-Za-z0-9_-
 
 export const GIFT_COUNT_MAX = REWARD_COUNT_MAX;
 
+export const ACTION_REASON_MAX = 200;
+
+const actionReason = z.string().trim().min(1).max(ACTION_REASON_MAX);
+
 export const LEVEL_MAX = 100;
 
 export const MOVES_MAX = 4;
@@ -149,7 +153,7 @@ export const teamChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("changeNature"), nature: natureId }),
 ]);
 
-export const gameActionInput = z.discriminatedUnion("kind", [z.object(reviveWanted), z.object(itemWanted), z.object(pokemonWanted)]);
+export const gameActionInput = z.discriminatedUnion("kind", [z.object({ ...reviveWanted, reason: actionReason }), z.object({ ...itemWanted, reason: actionReason }), z.object({ ...pokemonWanted, reason: actionReason })]);
 
 export const syncAction = z.discriminatedUnion("kind", [
   z.object({ id: syncEventId, ...reviveWanted }),
@@ -216,6 +220,7 @@ export const adminGame = z.object({
       outcome: z.enum(GAME_ACTION_OUTCOMES).nullable(),
       closedAt: z.string().nullable(),
       reason: z.string().nullable(),
+      failure: z.string().nullable(),
       notInPc: z.boolean(),
     }),
   ),

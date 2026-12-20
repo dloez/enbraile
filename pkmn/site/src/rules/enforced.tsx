@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { BADGES, type ExampleMon, familyOut, FINALE, finaleScore, finaleTries, MONS, outReason, shinyRaw, STRETCH, stretchScore, strongExample, windowAt } from "@/rules/examples";
 import { bandInk } from "@/rules/band";
 import { t } from "@/rules/text";
-import type { BadgeSet } from "@/series/badge-case";
+import type { BadgeSet } from "@/series/badge-sets";
 import { ladderText, oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";

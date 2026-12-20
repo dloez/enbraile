@@ -9,7 +9,7 @@ import { Enforced, OnlyCard } from "@/rules/enforced";
 import { gameEntries, GameInfo } from "@/rules/game-info";
 import { type Entry, RulesSidebar } from "@/rules/sidebar";
 import { t } from "@/rules/text";
-import { badgeSet } from "@/series/badge-case";
+import { badgeSet } from "@/series/badge-sets";
 import { useSeries } from "@/series/series-context";
 import { sectionsOf } from "../../shared/headings";
 import { lang, messages } from "../../shared/i18n";

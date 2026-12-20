@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { messages } from "../../shared/i18n";
 import { LATE_GYMS } from "../../shared/late-gyms";
 import { isGym, type Trainer } from "../../shared/series";
+import type { BadgeSet } from "./badge-sets";
 
 const t = messages({
   en: {
@@ -108,17 +109,6 @@ const COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5
 const ADMIN_COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
 
 const columnsOf = (admin: boolean) => (admin ? ADMIN_COLUMNS : COLUMNS);
-
-export type BadgeSet = { dir: string; gyms: number; lateGyms: boolean; tournament: string | null; icons: Record<string, string> };
-
-const BADGE_SETS: Record<string, BadgeSet> = {
-  "Pokémon Añil": { dir: "/badges/anil", gyms: 8, lateGyms: false, tournament: null, icons: { "Victory Road": "victory-road.png", "Hall of Fame": "hall-of-fame.png" } },
-  "Pokémon Z": { dir: "/badges/z", gyms: 12, lateGyms: true, tournament: "Epílogo", icons: { "Cámaras de Reflexión": "camaras-de-reflexion.png", "El Arma Definitiva": "arma-definitiva.png" } },
-};
-
-export function badgeSet(game: string | null): BadgeSet | null {
-  return BADGE_SETS[(game ?? "").split(" + ")[0]!.trim()] ?? null;
-}
 
 function gymOf(stop: Stop, gyms: number): number | null {
   const match = /(\d+)$/.exec(stop.name);

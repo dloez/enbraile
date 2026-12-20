@@ -14,7 +14,10 @@ export function itemOf(name: string) {
 
 export type Picture = { url: string; animated: boolean };
 
+export const EGG_SPECIES = "Egg";
+
 export function picturesOf(species: string, shiny: boolean): Picture[] {
+  if (species === EGG_SPECIES) return [{ url: Sprites.getPokemon("Pikachu", { gen: "gen5" }).url.replace(/[^/]+$/, "egg.png"), animated: false }];
   const entry = speciesOf(species);
   const name = entry.exists ? entry.name : species;
   const { url } = Sprites.getPokemon(name, { gen: "gen5", shiny });

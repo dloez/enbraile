@@ -115,27 +115,7 @@ Scales of one hue are built with opacity on the token (`bg-chart-2/10`, `/15`, `
 
 ### Feed
 
-The feed's colours (`src/feed/`, [The pkmn Site → Feed](../explanation/site.md#feed)), from `feed.dc.html`. Each post's banner is drawn on its kind's scene: `feed-<scene>-1` to `-4` its sky bands, top down (three for `black`), `-ground` the ground strip, `-edge` its top line and `-shadow` the title's drop, used as `var(--feed-…)` by `Backdrop` in `src/feed/art.tsx`.
-
-| Scene | Kind | Bands | `ground`, `edge`, `shadow` |
-|-------|------|-------|----------------------------|
-| `day` | Capture | `#0e2a22`, `#123528`, `#17402f`, `#1c4c37` | `#1f5a3a`, `var(--scene-route-tree-hi)`, `#061a12` |
-| `grave` | Death | `#120f1c`, `#1a1626`, `#231a2e`, `#2c2038` | `#1d2a22`, `#2f5a34`, `#05040a` |
-| `dusk` | Shiny | `#2a2140`, `#3a2c52`, `#4a3a5c`, `#5a4466` | `#241c36`, `var(--trophy-rim)`, `#10081e` |
-| `gym` | Gym | `#0e2648`, `#12305a`, `#18407a`, `#1f5296` | `#0a1a36`, `var(--cyan)`, `#06122a` |
-| `mega` | Mega Stone | `#22153c`, `#2a1a4a`, `#3a2466`, `#4b2f80` | `#1a0f30`, `var(--try)`, `#0e0820` |
-| `black` | Blackout | `var(--mult-0)`, `var(--ink)`, `#141a26` | `var(--background)`, `var(--cell)`, `#05070b` |
-
-| Token | Value | Role |
-|-------|-------|------|
-| `feed-death-rim`, `feed-gym-rim`, `feed-mega-rim` | `#6b3a3a`, `#2f6f86`, `#5d4a8a` | A death's, gym's and Mega Stone's post border; a capture's, a blackout's and a closed game's are `border`, a shiny's `trophy-rim`. `feed-death-rim` also borders a death's count box |
-| `feed-panel` | `rgba(10,16,38,0.86)` | The boxes over a banner (Level, Met at…) and the blackout's ball row |
-| `feed-panel-edge`, `feed-panel-sub` | `var(--scene-night-panel-edge)`, `var(--scene-night-panel-sub)` | A banner box's border and label |
-| `feed-mega-glow` | `#6a46a8` | The owned Mega Stone's aura, inside `feed-mega-3` and `feed-mega-4` |
-| `feed-mega-edge` | `#e6dcff` | The outline around an owned Mega Evolution's sprite |
-| `feed-stone` | `#2c2440` | The gravestones on a death's banner, crossed in `feed-grave-2` |
-
-Each kind's label and kicker take a signal colour: capture `green`, death `stat-up` (kicker `destructive`), shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`, wipe `stat-up` (kicker `destructive`, on the blackout's scene), a new start `primary` (on the capture's scene), revive `green` (on the capture's scene, labelled "Admin change" as a correction is), an admin's gift `yellow` (on the capture's scene, with the same label), a PC submitted for the tournament `yellow` (on the shiny's scene), a game closed in a battle or before it was saved `subtle` (on the blackout's scene, with a power sign that stands still). The feed's motion (`feed-live`, `feed-hop`, `feed-hopx`, `feed-bob`, `feed-glow`, `feed-spark`, `feed-pop`, `feed-faint`, `feed-ballfaint` in `src/index.css`) is stepped like the scenes': a trainer's face in the strip (`.feed-story` around `.feed-face`) hops on hover, and a reaction (`.feed-chip`) shrinks when pressed and hops its emoji when picked, those two only when motion is allowed; everything inside `.feed` stands still under `prefers-reduced-motion`.
+The feed (`src/feed/`, [The pkmn Site → Feed](../explanation/site.md#feed)) draws its cards from the existing tokens, with no scene colours of its own. A card is `card`, borderless and rounded `2xl`; its scene is flat, the kind's colour at 9% over `box` (`color-mix`, `TINT` in `src/feed/live.tsx`), `box` alone for a blackout. The kind's chip and the time ride on the scene as `ink` pills at 65%, the chip's text in the kind's colour (`INK`): capture `green`, death `stat-up`, shiny `yellow`, gym `cyan`, Mega Stone `try`, blackout `subtle`, wipe `stat-up`, revive `green`, an admin's gift `yellow`, the credits `yellow`, a tournament PC `yellow`, a new start `primary`, a game closed `warning`. A Pokémon stands on an `ink` shadow at 60%; a fallen one is grey at 60% opacity; the name shown on hover is an `ink` pill at 90% with a `cell-hi` ring and the pixel face. The facts are `muted-foreground` labels beside white `font-heading` values, a gap of 1.125rem between facts and no separator, a shiny's number in `yellow`. A game closed mid-battle is a `warning-soft` scene with the foe at 45% and two strips of caution tape, `warning` and `ink` stripes (`TAPE`); a tournament PC a `yellow` ticket with `ink` text, its notches cut in the scene's colour; a new start a `foreground` menu box with an `ink` border and text and a `cell-hi` ring. Reactions are borderless `h-8` pills in `cell` at 60%, the reader's own `primary` at 15% with a 1px `primary` ring, the add button a ghost icon and the picker a row of the six on `ink` with a `cell-hi` ring, opening to the right; the names of who reacted show on hover in an `ink` pill with a `cell-hi` ring. The side panels are `card`, rounded `2xl`; a picked row is filled `cell` and a hovered one `row-hi`, with no border. `feed-death-rim` `#6b3a3a` is left from the old feed for the admin deaths page's and a player's game page's death borders. The feed's one motion is `feed-live` (`animate-feed-live`, stepped), the Live square's blink and the start menu's cursor; everything inside `.feed` stands still under `prefers-reduced-motion`.
 
 ### Pixel art
 

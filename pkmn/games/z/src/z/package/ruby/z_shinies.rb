@@ -68,7 +68,7 @@ module ZShinies
     pokemon.species.to_s
   end
 
-  def self.got(pokemon)
+  def self.got(pokemon, hatched = false, another = false)
     return unless on? && pokemon.is_a?(PokeBattle_Pokemon) && !pokemon.isEgg?
     return if pokemon.z_shiny_counted || !pokemon.isShiny?
     pokemon.z_shiny_counted = true
@@ -77,7 +77,7 @@ module ZShinies
     $PokemonGlobal.z_egg_drought = 0
     ZPackage.log("shiny #{count}: #{species_name(pokemon)} on map #{$game_map ? $game_map.map_id : 0}, " \
                  "odds back to wild #{threshold(WILD)} and egg #{threshold(EGG)}")
-    ZSync.shiny(pokemon)
+    ZSync.shiny(pokemon, hatched, another)
     ZAutosave.event(ZAutosave::SHINY)
   end
 
@@ -99,7 +99,7 @@ module ZShinies
       $PokemonGlobal.z_egg_drought = drought(EGG) + 1
       return
     end
-    got(pokemon)
+    got(pokemon, true, ZPackage.settings[CHAIN] == true)
     if ZPackage.settings[CHAIN] != true
       ZPackage.log("no egg for the shiny hatch: the chain is off")
     else

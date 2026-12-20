@@ -237,7 +237,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
         .run();
     for (const one of unapplied)
       tx.update(gameAction)
-        .set({ outcome: "unapplied", closedAt: one.at, reason: one.reason })
+        .set({ outcome: "unapplied", closedAt: one.at, failure: one.reason })
         .where(and(ofPlayer(one.action), isNull(gameAction.outcome)))
         .run();
     const current =
