@@ -1,4 +1,5 @@
 import { type DoneRule, type ItemMap, type ItemSpot, isItemKind, type MapItemKind, spotKey } from "../../shared/map-items.js";
+import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
 import { buildReach, type ReachGraph } from "./map-reach.js";
@@ -8,7 +9,8 @@ import { goneOf, itemRuleOf, objectOfEvent, openedBy, type Opens, opensOf, pages
 export const MAP_INFOS = "Data/MapInfos.rxdata";
 export const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
 export const ENCOUNTERS = "Data/encounters.dat";
-const WILD_BATTLE = /\bpb(?:Double)?WildBattle\b/;
+const WILD_BATTLE = /\bpb(?:Double)?WildBattle\b([^\n]*)/g;
+const NAMED_SPECIES = /(?:\bPBSpecies::|(?<!:):)([A-Z][A-Z0-9_]*)/g;
 const SHOWN: Record<string, MapItemKind> = { objeto: "ball", objetoMT: "tm", megapiedra: "stone" };
 const BUSH = /^baya\d+$/;
 const ITEM_BALL = /\bpbItemBall\b/g;
@@ -60,6 +62,13 @@ function spotKind(event: RubyObject): MapItemKind | null {
   return hidden ? "hidden" : null;
 }
 
+function usesMap(text: string, objects: boolean): boolean {
+  return [...text.matchAll(WILD_BATTLE)].some((battle) => {
+    const named = [...battle[1]!.matchAll(NAMED_SPECIES)].map((found) => found[1]!);
+    return !objects || !named.length || named.some((species) => !Z_LEGENDARIES.has(species));
+  });
+}
+
 function wildBattleIn(map: RubyObject, id: number, objects: boolean): boolean {
   const events = map.get("events");
   if (!isHash(events)) return false;
@@ -72,7 +81,7 @@ function wildBattleIn(map: RubyObject, id: number, objects: boolean): boolean {
     if (objects && own !== null && zShut(pagesOf(event, id, own), id, own)) continue;
     for (const entry of pages) {
       const page = objectOf(entry);
-      if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && WILD_BATTLE.test(command.text))) return true;
+      if (page && commands(page).some((command) => (command.code === SCRIPT || command.code === SCRIPT_MORE) && usesMap(command.text, objects))) return true;
     }
   }
   return false;

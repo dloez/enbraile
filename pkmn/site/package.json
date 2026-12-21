@@ -20,6 +20,7 @@
     "trainer-stretches": "tsx scripts/trainer-stretches.ts",
     "draw-totals": "tsx scripts/draw-totals.ts",
     "mega-stones": "tsx scripts/mega-stones.ts",
+    "legendaries": "tsx scripts/legendaries.ts",
     "sprite-feet": "tsx scripts/sprite-feet.ts"
   },
   "dependencies": {
