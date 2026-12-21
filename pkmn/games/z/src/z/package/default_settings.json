@@ -26,6 +26,7 @@
     "rollPlacedStones": "newGame",
     "gymRewards": "live",
     "leagueRewards": "live",
+    "eggSteps": "live",
     "martBans": "live",
     "craftingBans": "live",
     "oneCompetitiveEach": "live",
@@ -197,6 +198,7 @@
         }
       ]
     ],
+    "eggSteps": 100,
     "martBans": [
       "healing",
       "battleItems",

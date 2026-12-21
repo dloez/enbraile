@@ -28,6 +28,8 @@ const VARIABLES = 122;
 const SELF_SWITCH = 123;
 const CHANGE_ITEMS = 126;
 const SHOP = 302;
+const CALL_COMMON = 117;
+const MISSIONS_BOARD = 51;
 const RECIPES = 926;
 const NEST_SPRITE = "nidoIncursion";
 const MATERIALS = /^(?:cajaMateriales\d*|guijarros)$/;
@@ -271,6 +273,8 @@ function found(pages: Page[]): Found | null {
     const held = firstScript(pages, pattern);
     if (held) return { kind: "service", ...held, service, repeatable: true };
   }
+  const board = firstCommand(pages, (command) => command.code === CALL_COMMON && command.params[0] === MISSIONS_BOARD);
+  if (board) return { kind: "service", ...board, service: "missions", repeatable: true };
   return null;
 }
 

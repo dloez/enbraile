@@ -6,7 +6,7 @@ export const MAP_OBJECT_KINDS = ["trainer", "prodigy", "trade", "mission", "gift
 
 export const MAP_SPOT_KINDS = [...MAP_ITEM_KINDS, ...MAP_OBJECT_KINDS] as const;
 
-export const MAP_SERVICES = ["relearner", "abilities", "dayCare"] as const;
+export const MAP_SERVICES = ["relearner", "abilities", "dayCare", "missions"] as const;
 
 export const SELF_SWITCH = /^[1-9]\d*:[1-9]\d*:[A-Z]$/;
 

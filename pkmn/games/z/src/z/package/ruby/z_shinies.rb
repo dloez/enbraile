@@ -136,7 +136,7 @@ module ZShinies
     end
     egg = ZRewards.make_egg(*pick)
     Kernel.pbMessage(_INTL(EGG_GOT, $Trainer.name))
-    send(:pbGenerateEgg, egg, _INTL(EGG_TEXT))
+    ZRewards.generate_egg(egg, _INTL(EGG_TEXT))
     $PokemonGlobal.z_shiny_eggs_given = index + 1
     ZPackage.log("egg #{index + 1} for a shiny hatch given: #{species_name(egg)} form #{egg.form}")
     ZAutosave.event(ZAutosave::EGG)

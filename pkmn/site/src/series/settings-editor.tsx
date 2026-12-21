@@ -109,6 +109,7 @@ const t = messages({
       leagueStone: "One Mega Stone is sold in the end game",
       rollStones: "Mega Stones on the map are random",
       pickOne: "After each gym the player picks one of",
+      eggSteps: "Steps for an egg the game gives to hatch (0 keeps the species' own)",
       noRewards: "No rewards: gyms give nothing.",
       noParts: "Nothing yet",
       fightRewards: "What each fight won gives",
@@ -222,6 +223,7 @@ const t = messages({
       leagueStone: "Se vende una megapiedra en el final del juego",
       rollStones: "Las megapiedras del mapa son aleatorias",
       pickOne: "Tras cada gimnasio el jugador elige uno de",
+      eggSteps: "Pasos para que abra un huevo que da el juego (0 deja los de su especie)",
       noRewards: "Sin premios: los gimnasios no dan nada.",
       noParts: "Nada aún",
       fightRewards: "Qué da cada combate ganado",
@@ -395,6 +397,7 @@ const GROUPS: { id: GroupId; sections: Section[] }[] = [
         title: t.sections.rewards,
         rows: [
           { label: w.pickOne, block: true, parts: [{ rewards: "gymRewards" }] },
+          { label: w.eggSteps, parts: [{ num: "eggSteps" }] },
         ],
       },
       {

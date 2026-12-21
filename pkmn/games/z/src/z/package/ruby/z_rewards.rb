@@ -7,6 +7,7 @@ module ZRewards
   NOTHING = "nothing"
   REWARDS = "gymRewards"
   LEAGUE_REWARDS = "leagueRewards"
+  EGG_STEPS = "eggSteps"
   EGG_PART = 0
   STONE_PART = 1
   TM_PART = 2
@@ -484,8 +485,15 @@ module ZRewards
     egg = make_egg(option[1], option[2], option[3])
     return nil unless egg.species == option[1] && egg.form == option[2]
     Kernel.pbMessage(_INTL(EGG_GOT, $Trainer.name))
-    send(:pbGenerateEgg, egg, text)
+    generate_egg(egg, text)
     option
+  end
+
+  def self.generate_egg(egg, text)
+    send(:pbGenerateEgg, egg, text)
+    steps = ZPackage.settings[EGG_STEPS]
+    egg.eggsteps = steps if steps.is_a?(Integer) && steps > 0
+    ZPackage.log("egg given to hatch in #{egg.eggsteps} steps")
   end
 
   def self.install_hooks

@@ -69,6 +69,7 @@ export const t = messages({
       uncounted: "Reviving a Pokémon doesn't take its death off your count. If a death shouldn't count, an admin can take it off on the site.",
     },
     captures: {
+      monotype: "There is no monotype challenge: its activator in Pueblo Lienzo only says it isn't available.",
       first: "From the challenge's start on, only the first wild encounter on each map counts. Caught, fled, won or lost, it uses up the map's capture.",
       free: "These don't use up the map's capture: gifts, trades, eggs, shinies, the Shedinja a Nincada's evolution adds and the story's fixed legendary encounters.",
       dupe: "A Pokémon of a family you have already had, even if yours died, only uses up the map's capture if you catch it. If you don't, the next encounter counts.",
@@ -181,6 +182,7 @@ export const t = messages({
       arma: "Pokémon that die in El Arma Definitiva's 8 fights don't make a family lost, because they come back for the tournament.",
       decided: "What comes out is decided when you get the egg, except whether it is shiny, which is decided when it hatches.",
       waits: "If you have no room for an extra egg, the game keeps it until you do.",
+      steps: (steps: number) => `Every egg the game gives you hatches after ${steps} steps.`,
       exampleWaits: "Your egg hatches into a Rattata, of a family you had lost, so the game owes you another egg. Your team and your PC are full: as soon as you make room, the game gives it to you.",
     },
     rewards: {
@@ -445,6 +447,7 @@ export const t = messages({
       uncounted: "Revivir a un Pokémon no quita su muerte de tu cuenta. Si una muerte no debería contar, un admin puede quitarla en la web.",
     },
     captures: {
+      monotype: "No hay Reto Monotype: su activador de Pueblo Lienzo solo dice que no está disponible.",
       first: "Desde que empieza el desafío, solo cuenta el primer encuentro salvaje de cada mapa. Lo captures, huyas, ganes o pierdas, gasta la captura del mapa.",
       free: "No gastan la captura del mapa los regalos, los intercambios, los huevos, los shinies, el Shedinja que añade la evolución de un Nincada ni los encuentros legendarios fijos de la historia.",
       dupe: "Un Pokémon de una familia que ya has tenido, aunque el tuyo haya muerto, solo gasta la captura del mapa si lo capturas. Si no, cuenta el siguiente encuentro.",
@@ -557,6 +560,7 @@ export const t = messages({
       arma: "Los que mueren en los 8 combates de El Arma Definitiva no hacen que pierdas su familia, porque vuelven para el torneo.",
       decided: "Lo que sale se decide al recibir el huevo, salvo si es shiny, que se decide cuando se abre.",
       waits: "Si no tienes sitio para un huevo extra, el juego te lo guarda hasta que lo tengas.",
+      steps: (steps: number) => `Cada huevo que te da el juego se abre tras ${steps} pasos.`,
       exampleWaits: "De tu huevo sale un Rattata, de una familia que habías perdido, así que el juego te debe otro huevo. Tienes llenos el equipo y el PC: en cuanto dejas sitio, te lo da.",
     },
     rewards: {

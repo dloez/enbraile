@@ -1,4 +1,5 @@
 import { Dex } from "@pkmn/dex";
+import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeftRight, Ban, Check, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -37,6 +38,7 @@ const t = messages({
     series: (n: number) => `Series ${n}`,
     title: "Items",
     kinds: "Kinds",
+    places: "Places",
     allKinds: "All kinds",
     someKinds: (shown: number, all: number) => `${shown} of ${all} kinds`,
     showAll: "Show all",
@@ -105,7 +107,7 @@ const t = messages({
       mart: "Mart",
       service: "Service",
     } satisfies Record<MapSpotKind, string>,
-    service: { relearner: "Move Relearner", abilities: "Ability changer", dayCare: "Day Care" } satisfies Record<MapService, string>,
+    service: { relearner: "Move Relearner", abilities: "Ability changer", dayCare: "Day Care", missions: "Missions board" } satisfies Record<MapService, string>,
   },
   es: {
     failed: "Algo ha fallado",
@@ -113,6 +115,7 @@ const t = messages({
     series: (n: number) => `Serie ${n}`,
     title: "Objetos",
     kinds: "Tipos",
+    places: "Lugares",
     allKinds: "Todos los tipos",
     someKinds: (shown: number, all: number) => `${shown} de ${all} tipos`,
     showAll: "Mostrar todos",
@@ -181,11 +184,49 @@ const t = messages({
       mart: "Tienda",
       service: "Servicio",
     } satisfies Record<MapSpotKind, string>,
-    service: { relearner: "Recordador de movimientos", abilities: "Cambio de habilidad", dayCare: "Guardería" } satisfies Record<MapService, string>,
+    service: { relearner: "Recordador de movimientos", abilities: "Cambio de habilidad", dayCare: "Guardería", missions: "Tablón de misiones" } satisfies Record<MapService, string>,
   },
 });
 
 const FROM = "/series/$number/items";
+
+const PLACE_KINDS: readonly MapSpotKind[] = ["mart", "service"];
+
+const savedView = z.object({
+  view: z.enum(["now", "plan", "all"]).nullable(),
+  kinds: z.array(z.enum(MAP_SPOT_KINDS)),
+  wild: z.boolean(),
+  hideDone: z.boolean(),
+  trainer: z.string().nullable(),
+  stage: z.int().nullable(),
+});
+
+type SavedView = z.infer<typeof savedView>;
+
+function viewKey(series: string): string {
+  return `items-view:${series}`;
+}
+
+function readView(series: string): SavedView | null {
+  try {
+    const read = savedView.safeParse(JSON.parse(localStorage.getItem(viewKey(series)) ?? "null"));
+    return read.success ? read.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeView(series: string, view: SavedView) {
+  try {
+    localStorage.setItem(viewKey(series), JSON.stringify(view));
+  } catch {
+    return;
+  }
+}
+
+function isPlace(kind: MapSpotKind): boolean {
+  return PLACE_KINDS.includes(kind);
+}
 
 function stateText(state: PinState): string | null {
   return state === "done" ? t.done : state === "gone" ? t.gone : state === "waiting" ? t.waiting : null;
@@ -259,7 +300,7 @@ function wildIn(map: ItemMap, stage: number | null): boolean {
   return map.wild && inStage(map.gym, stage);
 }
 
-type Row = { map: ItemMap; count: number; once: number; left: number | null; done: number; wild: boolean };
+type Row = { map: ItemMap; count: number; once: number; left: number | null; done: number; wild: boolean; places: number };
 
 type Group = { place: string; rows: (Row & { nth: number | null })[] };
 
@@ -407,8 +448,18 @@ function KindFilter({
   onAll: () => void;
   left: { on: boolean; set: (on: boolean) => void; maps: number; tracked: boolean } | null;
 }) {
-  const all = kinds.length + (wild > 0 ? 1 : 0);
-  const on = kinds.filter((kind) => shown.has(kind)).length + (wild > 0 && wildShown ? 1 : 0);
+  const todo = kinds.filter((kind) => !isPlace(kind));
+  const places = kinds.filter(isPlace);
+  const all = todo.length + (wild > 0 ? 1 : 0);
+  const on = todo.filter((kind) => shown.has(kind)).length + (wild > 0 && wildShown ? 1 : 0);
+  const row = (kind: MapSpotKind) => (
+    <button key={kind} type="button" aria-pressed={shown.has(kind)} onClick={() => onToggle(kind)} className={menuRow}>
+      <KindDot kind={kind} className={cn("shadow-[0_0_0_2px_var(--ink)]", !shown.has(kind) && "opacity-35")} />
+      <span className={cn("flex-1", !shown.has(kind) && "text-muted-foreground")}>{t.kind[kind]}</span>
+      <span className="text-muted-foreground tabular-nums">{fraction(progress.get(kind), counts.get(kind) ?? 0)}</span>
+      <Check aria-hidden="true" className={cn("size-4 text-primary", !shown.has(kind) && "invisible")} />
+    </button>
+  );
   return (
     <Popover>
       <PopoverTrigger
@@ -431,14 +482,7 @@ function KindFilter({
           </button>
         )}
         <div role="group" aria-label={t.kinds} className="flex flex-col gap-0.5">
-          {kinds.map((kind) => (
-            <button key={kind} type="button" aria-pressed={shown.has(kind)} onClick={() => onToggle(kind)} className={menuRow}>
-              <KindDot kind={kind} className={cn("shadow-[0_0_0_2px_var(--ink)]", !shown.has(kind) && "opacity-35")} />
-              <span className={cn("flex-1", !shown.has(kind) && "text-muted-foreground")}>{t.kind[kind]}</span>
-              <span className="text-muted-foreground tabular-nums">{fraction(progress.get(kind), counts.get(kind) ?? 0)}</span>
-              <Check aria-hidden="true" className={cn("size-4 text-primary", !shown.has(kind) && "invisible")} />
-            </button>
-          ))}
+          {todo.map(row)}
           {wild > 0 && (
             <button type="button" aria-pressed={wildShown} onClick={() => onWild(!wildShown)} className={menuRow}>
               <span aria-hidden="true" className="size-4 flex-none" />
@@ -448,6 +492,12 @@ function KindFilter({
             </button>
           )}
         </div>
+        {places.length > 0 && (
+          <div role="group" aria-label={t.places} className="mt-1 flex flex-col gap-0.5 border-t pt-1">
+            <p className="m-0 px-2 pt-1 text-sm font-bold tracking-wide text-muted-foreground uppercase">{t.places}</p>
+            {places.map(row)}
+          </div>
+        )}
         {(on < all || left?.on) && (
           <button type="button" onClick={onAll} className={cn(menuRow, "mt-1 border-t pt-1 font-bold text-primary")}>
             {t.showAll}
@@ -680,12 +730,17 @@ export function MapItemsPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [shown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(MAP_SPOT_KINDS));
-  const [wildShown, setWildShown] = useState(true);
-  const [chosenTrainer, setChosenTrainer] = useState<string | null>(null);
-  const [leftOnly, setLeftOnly] = useState(false);
-  const [view, setView] = useState<Mode | null>(null);
-  const [planStage, setPlanStage] = useState<number | null>(null);
+  const [saved] = useState(() => readView(number));
+  const [shown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(saved?.kinds ?? MAP_SPOT_KINDS.filter((kind) => !isPlace(kind))));
+  const [wildShown, setWildShown] = useState(saved?.wild ?? true);
+  const [chosenTrainer, setChosenTrainer] = useState<string | null>(saved?.trainer ?? null);
+  const [leftOnly, setLeftOnly] = useState(saved?.hideDone ?? false);
+  const [view, setView] = useState<Mode | null>(saved?.view ?? null);
+  const [planStage, setPlanStage] = useState<number | null>(saved?.stage ?? null);
+
+  useEffect(() => {
+    writeView(number, { view, kinds: [...shown], wild: wildShown, hideDone: leftOnly, trainer: chosenTrainer, stage: planStage });
+  }, [number, view, shown, wildShown, leftOnly, chosenTrainer, planStage]);
   const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<{ map: number; key: string } | null>(null);
   const [focus, setFocus] = useState<{ key: string; at: number } | null>(null);
@@ -760,7 +815,7 @@ export function MapItemsPage() {
   const keep = useCallback(
     (pin: Pin) => {
       const state = stateOf(pin);
-      if (mode === "now") return state === "open";
+      if (mode === "now") return state === "open" && !isPlace(pin.spot.kind);
       return !hideSettled || !settled(state);
     },
     [stateOf, mode, hideSettled],
@@ -781,13 +836,15 @@ export function MapItemsPage() {
     const words = fold(query.trim());
     return (page?.maps ?? [])
       .map((map) => {
-        const pins = pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin));
+        const shownPins = pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin));
+        const pins = shownPins.filter((pin) => !isPlace(pin.spot.kind));
+        const places = shownPins.length - pins.length;
         const once = pins.filter((pin) => pin.done !== null);
         const left = tracked ? once.filter((pin) => !settled(stateOf(pin))).length : null;
         const done = tracked ? once.filter((pin) => stateOf(pin) === "done").length : 0;
-        return { map, count: pins.length, once: once.length, left, done, wild: wildKept(map) };
+        return { map, count: pins.length, once: once.length, left, done, wild: wildKept(map), places };
       })
-      .filter(({ count, wild }) => count > 0 || wild)
+      .filter(({ count, wild, places }) => count > 0 || wild || places > 0)
       .filter(({ map }) => !words || fold(searchText(map)).includes(words));
   }, [page, query, shown, tracked, stateOf, keep, wildKept, stage]);
   const groups = useMemo(() => groupsOf(listed), [listed]);
@@ -861,30 +918,40 @@ export function MapItemsPage() {
     setViewing(true);
     void navigate({ to: FROM, params: { number }, search: { map: id }, replace: true });
   };
-  const everything = kinds.every((kind) => shown.has(kind)) && (wildMaps.length === 0 || wildShown);
+  const todoKinds = kinds.filter((kind) => !isPlace(kind));
+  const everything = todoKinds.every((kind) => shown.has(kind)) && (wildMaps.length === 0 || wildShown);
   const showAll = () => {
-    setShown(new Set(MAP_SPOT_KINDS));
+    setShown((now) => new Set([...MAP_SPOT_KINDS.filter((kind) => !isPlace(kind)), ...[...now].filter(isPlace)]));
     setWildShown(true);
   };
   const toggle = (kind: MapSpotKind) => {
+    if (isPlace(kind)) {
+      setShown((now) => {
+        const next = new Set(now);
+        if (next.has(kind)) next.delete(kind);
+        else next.add(kind);
+        return next;
+      });
+      return;
+    }
     if (everything) {
-      setShown(new Set([kind]));
+      setShown(new Set([kind, ...[...shown].filter(isPlace)]));
       setWildShown(false);
       return;
     }
     const next = new Set(shown);
     if (next.has(kind)) next.delete(kind);
     else next.add(kind);
-    if (!kinds.some((held) => next.has(held)) && !wildShown) showAll();
+    if (!todoKinds.some((held) => next.has(held)) && !wildShown) showAll();
     else setShown(next);
   };
   const toggleWild = (on: boolean) => {
     if (everything) {
-      setShown(new Set());
+      setShown(new Set([...shown].filter(isPlace)));
       setWildShown(true);
       return;
     }
-    if (!on && !kinds.some((held) => shown.has(held))) showAll();
+    if (!on && !todoKinds.some((held) => shown.has(held))) showAll();
     else setWildShown(on);
   };
 

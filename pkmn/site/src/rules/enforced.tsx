@@ -349,7 +349,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.bosses, t.captures.always, t.captures.dupe, t.captures.names, t.captures.partner, t.captures.refused]} />
+        <Points items={[t.captures.first, t.captures.kinds, t.captures.free, t.captures.bosses, t.captures.always, t.captures.dupe, t.captures.names, t.captures.partner, t.captures.refused, t.captures.monotype]} />
         <h4 className="m-0 font-heading text-xl font-normal text-subtle">{t.captures.legends}</h4>
         <Points items={[t.captures.legendsAnil, t.captures.legendsOnce, t.captures.legendsRandom, t.captures.legendsBoss]} />
       </Card>
@@ -442,7 +442,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.eggs.range, t.eggs.species, t.eggs.fallen, t.eggs.arma, t.eggs.decided, t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain, t.eggs.waits]} />
+        <Points items={[t.eggs.range, t.eggs.species, t.eggs.fallen, t.eggs.arma, t.eggs.decided, settings.eggSteps > 0 && t.eggs.steps(settings.eggSteps), t.eggs.daycare, t.eggs.base(odds(settings.eggShinyBase)), eggRises && t.eggs.rise(odds(settings.eggShinyMax)), settings.shinyEggChain && t.eggs.chain, t.eggs.waits]} />
         {eggRises && <Ladder title={t.eggs.ladder} base={settings.eggShinyBase} rise={settings.eggShinyRise} best={settings.eggShinyMax} />}
       </Card>
       <Card

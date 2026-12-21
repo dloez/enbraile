@@ -89,7 +89,7 @@ module ZFallen
     species, form = eggs[0]
     egg = ZRewards.make_egg(species, form, eggs[1..-1])
     Kernel.pbMessage(_INTL(EGG_GOT, $Trainer.name))
-    send(:pbGenerateEgg, egg, _INTL(EGG_TEXT))
+    ZRewards.generate_egg(egg, _INTL(EGG_TEXT))
     ZPackage.log("egg for a fallen species given: #{ZShinies.species_name(egg)} form #{egg.form}")
     ZAutosave.event(ZAutosave::EGG)
   end
