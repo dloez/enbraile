@@ -152,6 +152,7 @@
     --color-spot-mission: var(--spot-mission);
     --color-spot-gift: var(--spot-gift);
     --color-spot-recipe: var(--spot-recipe);
+    --color-spot-materials: var(--spot-materials);
     --color-spot-nest: var(--spot-nest);
     --color-spot-shop: var(--spot-shop);
     --color-compare-1: var(--compare-1);
@@ -240,6 +241,7 @@
     --spot-mission: var(--green);
     --spot-gift: var(--player-9);
     --spot-recipe: var(--player-12);
+    --spot-materials: var(--player-11);
     --spot-nest: var(--player-10);
     --spot-shop: var(--subtle);
     --compare-1: var(--cyan);

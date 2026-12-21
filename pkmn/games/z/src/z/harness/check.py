@@ -1697,6 +1697,7 @@ CLOSED_PRIZES = (
 )
 CLOSED_GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
 CLOSED_SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
+CLOSED_MONOTYPE = "El Reto Monotype no está disponible en esta serie."
 CLOSED_EVENTS = (
     (24, 33, CLOSED_DAY_CARE),
     (24, 34, CLOSED_DAY_CARE),
@@ -1705,6 +1706,9 @@ CLOSED_EVENTS = (
     (360, 47, CLOSED_PRIZES),
     (331, 8, CLOSED_GUILLOTINE),
     (181, 11, CLOSED_SALON),
+    (3, 33, CLOSED_MONOTYPE),
+    (504, 33, CLOSED_MONOTYPE),
+    (503, 4, CLOSED_MONOTYPE),
 )
 CLOSED_STATUES = ([2, 23], [257, 23], [56, 20], [56, 26], [157, 9])
 OPEN_STATUES = ([110, 29], [110, 30])

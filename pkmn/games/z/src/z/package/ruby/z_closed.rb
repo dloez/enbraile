@@ -3,8 +3,9 @@ module ZClosed
   PRIZES = "¡Ay, corazón, qué mala fortuna! El puesto de premios está cerrado: ya no se cambian fichas por Pokémon."
   GUILLOTINE = "La guillotina está estropeada: Rotom no puede meterse dentro."
   SALON = "El Salón Furfrou está cerrado: ya no aplicamos estilos a ningún Furfrou."
+  MONOTYPE = "El Reto Monotype no está disponible en esta serie."
   EVENTS = { [24, 33] => DAY_CARE, [24, 34] => DAY_CARE, [48, 5] => DAY_CARE, [56, 17] => DAY_CARE, [360, 47] => PRIZES,
-             [331, 8] => GUILLOTINE, [181, 11] => SALON }
+             [331, 8] => GUILLOTINE, [181, 11] => SALON, [3, 33] => MONOTYPE, [504, 33] => MONOTYPE, [503, 4] => MONOTYPE }
   STATUES = [[2, 23], [257, 23], [56, 20], [56, 26], [157, 9]]
   FORM_SALES = [53, 55]
   FORM_RETURNS = [54, 56]
@@ -32,8 +33,8 @@ module ZClosed
 
   def self.install
     install_hooks
-    ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes', Rotom's guillotine " \
-                 "and Furfrou's salon, and #{STATUES.size} Sawsbuck statues")
+    ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes', Rotom's guillotine, " \
+                 "Furfrou's salon and the monotype challenge's, and #{STATUES.size} Sawsbuck statues")
   end
 
   def self.common?(ids, list)

@@ -37,7 +37,7 @@ Checked on 2026-12-11 on `es-v2.19`, in sessions `20261211-134819` (a new game f
 
 | Item | Value | How verified |
 |------|-------|--------------|
-| How it is chosen | Optional: the "Activador del Reto Monotype" in Pueblo Lienzo (map 3, and map 504, event 33; map 503 event 4) asks twice, then for a type. Unless the first party Pokémon already fits, it removes it and offers three Lv 5 starters of that type (`229_Monotype.rb`) | Game data |
+| How it is chosen | Optional: the "Activador del Reto Monotype" in Pueblo Lienzo (map 3, and map 504, event 33; map 503 event 4) asks twice, then for a type; series 2's package closes all three ([Package Design → The Monotype Challenge](../explanation/package-design.md#the-monotype-challenge)). Unless the first party Pokémon already fits, it removes it and offers three Lv 5 starters of that type (`229_Monotype.rb`) | Game data |
 | Types | 13: Bicho, Normal, Veneno, Volador, Agua, Planta, Fuego, Eléctrico, Psíquico, Tierra, Lucha, Siniestro, Hada; no Hielo, Roca, Fantasma, Acero or Dragón | Observed by eval: `get_type_options` |
 | What it enforces | Only catching: a ball thrown at a wild Pokémon that has not the type, and whose evolutions have not it, is deflected (`084_PokeBattle_Battle.rb:76`). Gifts, trades, eggs and evolution are not checked (`BLOQUEAR_EVOLUCIONES_A_OTROS_TIPOS` is false) | Observed by eval: with Fuego set, none of a Garchomp, Metagross, Gyarados, Alakazam, Scizor and Tyranitar passed. Game data: the ball code |
 | Ending it | It is stored in `$PokemonGlobal.monotype_type`, and nothing ever clears it, though the NPC says it ends when the adventure is beaten | Game data |

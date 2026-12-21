@@ -1,6 +1,6 @@
 import { Dex } from "@pkmn/dex";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -56,8 +56,6 @@ const t = messages({
     modeNow: "Now",
     modePlan: "By gym",
     modeAll: "Everything",
-    nowFor: (name: string, stage: string) => `What ${name} can do now, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
-    nowYou: (stage: string) => `What you can do now, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
     searchShort: "Search",
     toDo: (count: number, maps: number) => `${count} to do on ${maps} ${maps === 1 ? "map" : "maps"}`,
     tally: (done: number, left: number) => `${done} done · ${left} left`,
@@ -102,6 +100,7 @@ const t = messages({
       giftPokemon: "Gift Pokémon",
       giftItem: "Gift item",
       recipe: "Recipe page",
+      materials: "Materials",
       nest: "Alpha nest",
       mart: "Mart",
       service: "Service",
@@ -133,8 +132,6 @@ const t = messages({
     modeNow: "Ahora",
     modePlan: "Por gimnasio",
     modeAll: "Todo",
-    nowFor: (name: string, stage: string) => `Lo que ${name} puede hacer ahora, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
-    nowYou: (stage: string) => `Lo que puedes hacer ahora, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
     searchShort: "Buscar",
     toDo: (count: number, maps: number) => `${count} por hacer en ${maps} ${maps === 1 ? "mapa" : "mapas"}`,
     tally: (done: number, left: number) => `${done} hechos · ${left} por hacer`,
@@ -179,6 +176,7 @@ const t = messages({
       giftPokemon: "Pokémon regalado",
       giftItem: "Regalo",
       recipe: "Página de Alquimia",
+      materials: "Materiales",
       nest: "Nido Alfa",
       mart: "Tienda",
       service: "Servicio",
@@ -213,6 +211,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   giftPokemon: "bg-spot-gift",
   giftItem: "bg-spot-gift",
   recipe: "bg-spot-recipe",
+  materials: "bg-spot-materials",
   nest: "bg-spot-nest",
   mart: "bg-spot-shop",
   service: "bg-spot-shop",
@@ -226,6 +225,7 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   giftPokemon: PawPrint,
   giftItem: Gift,
   recipe: ScrollText,
+  materials: Sparkle,
   nest: Crown,
   mart: ShoppingBag,
   service: Wrench,
@@ -958,9 +958,6 @@ export function MapItemsPage() {
                 options={stageOptions}
                 className="w-full justify-between"
               />
-            )}
-            {mode === "now" && trainer && stage !== null && (
-              <p className="m-0 text-sm text-muted-foreground">{trainer.you ? t.nowYou(stageName(stage)) : t.nowFor(trainer.name, stageName(stage))}</p>
             )}
             <div className="flex gap-2">
               <label className={cn(fieldClass, "min-w-0 flex-1")}>

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAP_ITEM_KINDS = ["ball", "tm", "stone", "hidden"] as const;
 
-export const MAP_OBJECT_KINDS = ["trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "nest", "mart", "service"] as const;
+export const MAP_OBJECT_KINDS = ["trainer", "prodigy", "trade", "mission", "giftPokemon", "giftItem", "recipe", "materials", "nest", "mart", "service"] as const;
 
 export const MAP_SPOT_KINDS = [...MAP_ITEM_KINDS, ...MAP_OBJECT_KINDS] as const;
 

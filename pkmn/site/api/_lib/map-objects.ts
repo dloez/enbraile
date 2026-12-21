@@ -30,6 +30,7 @@ const CHANGE_ITEMS = 126;
 const SHOP = 302;
 const RECIPES = 926;
 const NEST_SPRITE = "nidoIncursion";
+const MATERIALS = /^(?:cajaMateriales\d*|guijarros)$/;
 const NOT_PEOPLE = /^(?:objeto|objetoMT|megapiedra|golperoca|guijarros|cajaMateriales\d*|arbolito|nidoIncursion|flecha|libro|lenteVerdad|baya.*|\d+)$/;
 
 const TRAINER_BATTLE = /\bpbTrainerBattle\(\s*PBTrainers::(\w+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*_I\("(?:[^"\\]|\\.)*"\)\s*(?:,\s*(?:true|false)\s*,\s*(\d+))?/g;
@@ -243,6 +244,10 @@ function found(pages: Page[]): Found | null {
   }
   const gift = firstScript(pages, ADD_POKEMON);
   if (gift) return { kind: "giftPokemon", ...gift };
+  if (MATERIALS.test(pages[0]?.sprite ?? "")) {
+    const materials = firstScript(pages.slice(0, 1), GIVES_ITEM);
+    if (materials) return { kind: "materials", ...materials };
+  }
   const recipe = firstCommand(pages, (command) => command.code === VARIABLES && command.params[0] === RECIPES && command.params[2] === 1);
   if (recipe) return { kind: "recipe", ...recipe };
   if (pages.some((page) => page.sprite === NEST_SPRITE)) {
