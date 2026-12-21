@@ -46,7 +46,7 @@ export const itemSpot = z.object({
   done: doneRule.nullable().optional(),
   battles: z.array(spotBattle).optional(),
   opensAt: z.int().min(1).optional(),
-  opens: spotCondition.optional(),
+  openedBy: z.array(spotCondition).optional(),
   gone: z.array(spotCondition).optional(),
 });
 

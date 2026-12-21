@@ -10,6 +10,7 @@ import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, apiUrl } from "@/lib/api";
+import { FEED_STREAM } from "../../shared/feed";
 import { syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../shared/dex-text";
@@ -280,7 +281,6 @@ type Mode = "now" | "plan" | "all";
 
 type PinState = "open" | "waiting" | "done" | "gone";
 
-const PROGRESS_POLL = 10_000;
 
 const FRESH = 10 * 60_000;
 
@@ -775,15 +775,17 @@ export function MapItemsPage() {
         },
         () => undefined,
       );
-    const timer = window.setInterval(() => void refresh(), PROGRESS_POLL);
-    const back = () => {
-      if (document.visibilityState === "visible") void refresh();
+    const source = new EventSource(apiUrl(FEED_STREAM), { withCredentials: true });
+    let mark: string | null = null;
+    const changed = (event: MessageEvent<string>) => {
+      if (mark !== null && event.data !== mark) void refresh();
+      mark = event.data;
     };
-    document.addEventListener("visibilitychange", back);
+    source.addEventListener("progress", changed);
     return () => {
       on = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
+      source.removeEventListener("progress", changed);
+      source.close();
     };
   }, [live, number]);
 

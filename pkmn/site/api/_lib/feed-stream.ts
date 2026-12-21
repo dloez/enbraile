@@ -1,34 +1,38 @@
 import { createHash } from "node:crypto";
 import { count, max } from "drizzle-orm";
 import { db } from "./db.js";
-import { feedReaction, seriesEvent } from "./schema.js";
+import { feedReaction, playerState, seriesEvent } from "./schema.js";
 
-const TICK_MS = 2_000;
+const TICK_MS = 1_000;
 
-type Listener = (mark: string) => void;
+export type Marks = { feed: string; progress: string };
+
+type Listener = (marks: Marks) => void;
 
 const listeners = new Set<Listener>();
-let held = "";
+let held: Marks | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let reading = false;
 
-async function markOf(): Promise<string> {
+function hashOf(value: unknown): string {
+  return createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 16);
+}
+
+async function marksOf(): Promise<Marks> {
   const [events] = await db
     .select({ rows: count(), made: max(seriesEvent.createdAt), struck: count(seriesEvent.uncountedAt), lastStruck: max(seriesEvent.uncountedAt) })
     .from(seriesEvent);
   const [reactions] = await db.select({ rows: count(), last: max(feedReaction.reactedAt) }).from(feedReaction);
-  return createHash("sha256")
-    .update(JSON.stringify([events, reactions]))
-    .digest("base64url")
-    .slice(0, 16);
+  const [states] = await db.select({ rows: count(), last: max(playerState.syncedAt) }).from(playerState);
+  return { feed: hashOf([events, reactions]), progress: hashOf(states) };
 }
 
 async function tick() {
   if (reading) return;
   reading = true;
   try {
-    const next = await markOf();
-    if (next === held) return;
+    const next = await marksOf();
+    if (held && next.feed === held.feed && next.progress === held.progress) return;
     held = next;
     for (const listener of listeners) listener(next);
   } catch (caught) {
@@ -38,13 +42,13 @@ async function tick() {
   }
 }
 
-export async function feedMark(): Promise<string> {
+export async function liveMarks(): Promise<Marks> {
   if (ticker && held) return held;
-  held = await markOf();
+  held = await marksOf();
   return held;
 }
 
-export function onFeedChange(listener: Listener): () => void {
+export function onLiveChange(listener: Listener): () => void {
   listeners.add(listener);
   ticker ??= setInterval(() => void tick(), TICK_MS);
   return () => {

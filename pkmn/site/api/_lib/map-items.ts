@@ -218,9 +218,9 @@ function holds(condition: { switches: number[]; variable: { id: number; value: n
 function waitingKeys(maps: ItemMap[], held: Progress, settled: ReadonlySet<string>): string[] {
   return maps.flatMap((map) =>
     map.spots.flatMap((spot) => {
-      if (spot.event === undefined || !spot.opens) return [];
+      if (spot.event === undefined || !spot.openedBy) return [];
       const key = spotKey(map.id, spot.event);
-      return !settled.has(key) && !holds(spot.opens, held) ? [key] : [];
+      return !settled.has(key) && !spot.openedBy.some((condition) => holds(condition, held)) ? [key] : [];
     }),
   );
 }
@@ -321,7 +321,7 @@ function pageMaps(maps: ItemMap[], staged: boolean): PageMap[] {
     return {
       ...map,
       ...(gym === undefined ? {} : { gym }),
-      spots: map.spots.map(({ done, battles, opensAt, opens: _opens, gone: _gone, ...spot }) => {
+      spots: map.spots.map(({ done, battles, opensAt, openedBy: _openedBy, gone: _gone, ...spot }) => {
         const fight = gym === undefined ? undefined : fightStretch(battles);
         const own = gym === undefined ? undefined : Math.max(fight ?? gym, opensAt ?? 0);
         return { ...spot, ...(done ? { once: true } : {}), ...(own !== undefined && own !== gym ? { gym: own } : {}) };

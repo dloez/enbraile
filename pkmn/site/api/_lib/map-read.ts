@@ -2,7 +2,7 @@ import { type DoneRule, type ItemMap, type ItemSpot, isItemKind, type MapItemKin
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
 import { Gates } from "./map-gates.js";
-import { goneOf, itemRuleOf, objectOfEvent, type Opens, opensOf, pagesOf, zShut } from "./map-objects.js";
+import { goneOf, itemRuleOf, objectOfEvent, openedBy, type Opens, opensOf, pagesOf, zShut } from "./map-objects.js";
 
 export const MAP_INFOS = "Data/MapInfos.rxdata";
 export const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
@@ -123,7 +123,7 @@ function onePerScene(spots: ItemSpot[]): ItemSpot[] {
   });
 }
 
-type Read = { shut: Set<number>; gates: Gates; opens: Map<ItemSpot, Opens> };
+type Read = { shut: Set<number>; gates: Gates; opens: Map<ItemSpot, Opens[]> };
 
 function spotsOf(map: RubyObject, id: number, objects: boolean, read: Read): ItemSpot[] {
   const events = map.get("events");
@@ -148,8 +148,9 @@ function spotsOf(map: RubyObject, id: number, objects: boolean, read: Read): Ite
       if (!pages || own === null) spots.push({ kind, ...at });
       else {
         const gone = goneOf(pages, 0);
-        const spot: ItemSpot = { kind, ...at, done: itemRuleOf(pages, id, own).done, ...(gone.length ? { gone } : {}) };
-        read.opens.set(spot, opensOf(pages[0]!));
+        const done = itemRuleOf(pages, id, own).done;
+        const spot: ItemSpot = { kind, ...at, done, ...(gone.length ? { gone } : {}) };
+        read.opens.set(spot, openedBy(pages, 0, done ?? null, id, own));
         spots.push(spot);
       }
       continue;
@@ -157,7 +158,7 @@ function spotsOf(map: RubyObject, id: number, objects: boolean, read: Read): Ite
     if (!pages || own === null) continue;
     const object = objectOfEvent(pages, id, own);
     if (object) {
-      const { source: _source, opens, gone, ...rest } = object;
+      const { source: _source, openedBy: opens, gone, ...rest } = object;
       const spot: ItemSpot = { ...rest, ...at, ...(gone.length ? { gone } : {}) };
       read.opens.set(spot, opens);
       spots.push(spot);
@@ -260,7 +261,7 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
   const maps: ItemMap[] = [];
   const art: ArtSource[] = [];
   const gates = new Gates();
-  const opens = new Map<ItemSpot, Opens>();
+  const opens = new Map<ItemSpot, Opens[]>();
   for (const [path, bytes] of files) {
     const id = Number(MAP_FILE.exec(path)?.[1]);
     const info = infos.get(id);
@@ -289,10 +290,10 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
         else delete spot.gone;
       }
       const held = opens.get(spot);
-      if (!held || (!held.switches.length && !held.variable)) continue;
-      spot.opens = held;
-      const at = gates.stretchOf(held, where);
-      if (at) spot.opensAt = at;
+      if (!held || held.some((condition) => !condition.switches.length && !condition.variable)) continue;
+      spot.openedBy = held;
+      const stretches = held.flatMap((condition) => gates.stretchOf(condition, where) ?? []);
+      if (stretches.length) spot.opensAt = Math.min(...stretches);
     }
   }
   return { maps: maps.sort((a, b) => a.id - b.id), art };

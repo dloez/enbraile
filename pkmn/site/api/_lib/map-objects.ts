@@ -14,7 +14,7 @@ export type Change = { at: number; self?: string; selfOff?: string; switchOn?: n
 
 export type RuleSource = "page" | "self" | "switch" | "variable" | "none";
 
-export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource; opens: Opens; gone: Opens[] };
+export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource; openedBy: Opens[]; gone: Opens[] };
 
 export type Opens = { switches: number[]; variable: { id: number; value: number } | null };
 
@@ -291,13 +291,25 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,
-    opens: opensOf(pages[held.pageAt]!),
+    openedBy: openedBy(pages, held.pageAt, rule.done, map, event),
     gone: held.repeatable ? [] : goneOf(pages, held.pageAt),
   };
 }
 
 export function opensOf(page: Page): Opens {
   return { switches: page.condition.switches, variable: page.condition.variable };
+}
+
+function makesDone(page: Page, done: DoneRule, map: number, event: number): boolean {
+  const changes = changesIn(page.commands, map, event);
+  if ("self" in done) return changes.some((change) => change.self === done.self);
+  if ("switch" in done) return changes.some((change) => change.switchOn === done.switch);
+  return changes.some((change) => change.variable === done.variable);
+}
+
+export function openedBy(pages: Page[], pageAt: number, done: DoneRule | null, map: number, event: number): Opens[] {
+  const alike = done ? pages.flatMap((page, at) => (at !== pageAt && !page.condition.self && makesDone(page, done, map, event) ? [opensOf(page)] : [])) : [];
+  return [opensOf(pages[pageAt]!), ...alike];
 }
 
 export function goneOf(pages: Page[], pageAt: number): Opens[] {
