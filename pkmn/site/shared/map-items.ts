@@ -25,6 +25,7 @@ export const spotAsks = z.object({
   species: z.array(askedSpecies).optional(),
   types: z.array(z.string()).optional(),
   items: z.array(askedItem).optional(),
+  caught: z.int().min(1).optional(),
 });
 
 export const spotCondition = z.object({ switches: z.array(z.int().min(1)), variable: z.object({ id: z.int().min(1), value: z.number() }).nullable() });

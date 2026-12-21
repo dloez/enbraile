@@ -48,6 +48,8 @@ const BOSS_FIGHT = /\bpbBossFight\(/;
 const GIVES_ITEM = /\b(?:pbItemBall|pbReceiveItem)\(/;
 const ITEM_COUNT = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*(>=?)\s*(\d+)/g;
 const TAKES_ITEM = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)(\w+)/g;
+const CAUGHT = /\$Trainer\.pokedexOwned(?:\(\))?\s*>=\s*(\d+)/;
+const STORES_ITEM = /\$PokemonBag\.pbStoreItem\(/;
 const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
 const MART = /\bpbPokemonMart\(/;
 const SERVICES: readonly [MapService, RegExp][] = [
@@ -281,6 +283,10 @@ function found(pages: Page[]): Found | null {
   }
   const person = pages.some((page) => page.sprite !== "" && !NOT_PEOPLE.test(page.sprite));
   const service = SERVICES.some(([, pattern]) => pattern.test(all));
+  const caught = person ? firstScript(pages, CAUGHT) : null;
+  if (caught && (GIVES_ITEM.test(all) || STORES_ITEM.test(all))) {
+    return { kind: "mission", ...caught, asks: { caught: Number(CAUGHT.exec(all)![1]) } };
+  }
   const items = person && !service && GIVES_ITEM.test(all) ? itemsAsked(all) : [];
   if (items.length) {
     const mission = firstScript(pages, TAKES)!;

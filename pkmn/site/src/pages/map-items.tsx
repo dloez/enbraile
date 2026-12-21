@@ -71,6 +71,7 @@ const t = messages({
     showSpecies: (species: string) => `Show ${species}`,
     givesRandom: "Gives a random Pokémon",
     bring: (items: string) => `Bring ${items}`,
+    catchCount: (count: number) => `Catch ${count} different Pokémon`,
     stage: "Up to",
     wholeGame: "Whole game",
     upToGym: (n: number) => `Up to gym ${n}`,
@@ -149,6 +150,7 @@ const t = messages({
     showSpecies: (species: string) => `Enseña ${species}`,
     givesRandom: "Da un Pokémon aleatorio",
     bring: (items: string) => `Trae ${items}`,
+    catchCount: (count: number) => `Captura ${count} Pokémon distintos`,
     stage: "Hasta",
     wholeGame: "Todo el juego",
     upToGym: (n: number) => `Hasta el gimnasio ${n}`,
@@ -366,6 +368,7 @@ function asksOf(spot: PageSpot): string[] {
   const species = (asks.species ?? []).map(speciesName);
   if (spot.kind === "mission") {
     if (asks.items?.length) out.push(t.bring(listOf(asks.items.map((held) => (held.count > 1 ? `${itemName(held)} ×${held.count}` : itemName(held))))));
+    if (asks.caught) out.push(t.catchCount(asks.caught));
     if (asks.types?.length) out.push(t.showType(listOf(asks.types.map((type) => typeLabel(typeName(type))))));
     if (species.length) out.push(t.showSpecies(listOf(species)));
   } else {
