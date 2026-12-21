@@ -28,12 +28,12 @@ function gameAsks({ req: { method, path } }: Context): boolean {
 
 export const gateRefusal = (c: Context, gate: SeriesGate) => c.json({ error: t(c)[gate], gate }, 403);
 
-const EXAM_PATH = /^\/api\/series\/[^/]+\/exam$/;
+const OPEN_PATH = /^\/api\/series\/[^/]+\/(exam|rules)$/;
 
 const SAVE_PATHS = [/^\/api\/series\/[^/]+\/save-gate$/, /^\/api\/series\/[^/]+\/trainers\/[^/]+\/(upload|upload\/part|file|snapshots)$/];
 
 export const holdGates = createMiddleware<object, "/series/:number/*">(async (c, next) => {
-  if (gameAsks(c) || EXAM_PATH.test(c.req.path)) return next();
+  if (gameAsks(c) || OPEN_PATH.test(c.req.path)) return next();
   const reader = await readerOf(c.req.raw);
   const number = Number(c.req.param("number"));
   const owed = reader && (await gatesOwed(reader)).find((one) => one.number === number);

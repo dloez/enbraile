@@ -25,6 +25,7 @@ const t = messages({
     again: "Try again",
     passed: "You passed!",
     enter: "Enter the series",
+    rules: "Read the rules",
   },
   es: {
     failed: "Algo ha fallado",
@@ -37,6 +38,7 @@ const t = messages({
     again: "Intentarlo otra vez",
     passed: "¡Has aprobado!",
     enter: "Entrar en la serie",
+    rules: "Leer las reglas",
   },
 });
 
@@ -138,6 +140,14 @@ export function ExamPage() {
             <div className="flex flex-col gap-1.5">
               <h2 className={titleClass}>{t.title}</h2>
               <p className="m-0 max-w-[75ch] text-subtle">{t.lead}</p>
+              <a
+                href={`/series/${encodeURIComponent(number ?? "")}/rules`}
+                target="_blank"
+                rel="noopener"
+                className="-mx-1 flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-1 font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {t.rules}
+              </a>
             </div>
             {error && alert}
             {exam.questions.map((question, index) => (

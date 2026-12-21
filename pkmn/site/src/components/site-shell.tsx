@@ -21,6 +21,8 @@ const GATE_PAGES: Record<SeriesGate, typeof examPage> = { exam: examPage, save: 
 
 const SERIES_PATH = /^(?:\/players\/[^/]+)?\/series\/([^/]+)/;
 
+const RULES_PATH = /^\/series\/[^/]+\/rules\/?$/;
+
 function RootRedirect() {
   useEffect(() => {
     location.replace(`${ROOT_URL}/?return=${encodeURIComponent(location.href)}`);
@@ -32,6 +34,7 @@ export function SiteShell() {
   const { data, isPending } = authClient.useSession();
   const number = useRouterState({ select: (state) => Number(SERIES_PATH.exec(state.location.pathname)?.[1] ?? Number.NaN) });
   const onAdmin = useRouterState({ select: (state) => state.location.pathname.startsWith("/admin") });
+  const onRules = useRouterState({ select: (state) => RULES_PATH.test(state.location.pathname) });
 
   if (isPending) return <LoadingBar label={t.loading} className="fixed top-0" />;
   if (onAdmin) {
@@ -41,7 +44,7 @@ export function SiteShell() {
     if (!data.user.admin && !data.user.allowed) return <WaitingPage player={data.user} />;
   }
 
-  const owed = data?.user.gates.find((one) => one.number === number);
+  const owed = !onRules && data?.user.gates.find((one) => one.number === number);
   const Gate = owed && GATE_PAGES[owed.gate].Page;
   return (
     <div className="flex min-h-svh flex-col">

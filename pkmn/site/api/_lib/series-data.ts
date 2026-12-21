@@ -241,7 +241,7 @@ export async function findRules(param: string, reader: Viewer): Promise<FullSeri
   const [row] = await db
     .select()
     .from(series)
-    .where(and(eq(series.number, number), reader.admin ? undefined : or(seriesShown(reader), openDraft)));
+    .where(and(eq(series.number, number), reader.admin ? undefined : or(seriesListed(reader), openDraft)));
   return row;
 }
 

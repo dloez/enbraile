@@ -5,7 +5,6 @@ const card = (id: CardId) => ({ en: cardAnchor(id), es: cardAnchor(id) });
 
 const FAIR_PLAY = { en: "fair-play", es: "juego-limpio" };
 const DURING_THE_RUN = { en: "during-the-run", es: "durante-la-partida" };
-const THE_LEAGUE = { en: "the-league", es: "la-liga" };
 const EL_ARMA = { en: "el-arma-definitiva", es: "el-arma-definitiva" };
 
 export type BaseQuestion = ExamQuestionInput & { key: string };
