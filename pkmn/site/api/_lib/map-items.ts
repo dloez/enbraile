@@ -2,7 +2,7 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { TRAINER_KIND, trainerData } from "../../shared/feed.js";
 import { zBuild } from "../../shared/games.js";
-import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapTrainer, type PageMap, spotKey, usedMaps } from "../../shared/map-items.js";
+import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapProgress, type MapTrainer, type PageMap, spotKey, usedMaps } from "../../shared/map-items.js";
 import { syncState } from "../../shared/sync.js";
 import { mapStretch, trainerStretch } from "../../shared/trainer-stretches.js";
 import { db, folded } from "./db.js";
@@ -211,6 +211,30 @@ function beatenBattles(maps: ItemMap[], fought: Fought | undefined): { onMap: Se
   return { onMap, anywhere };
 }
 
+function holds(condition: { switches: number[]; variable: { id: number; value: number } | null }, held: Progress): boolean {
+  return condition.switches.every((id) => held.switches.has(id)) && (!condition.variable || (held.variables[String(condition.variable.id)] ?? 0) >= condition.variable.value);
+}
+
+function waitingKeys(maps: ItemMap[], held: Progress, settled: ReadonlySet<string>): string[] {
+  return maps.flatMap((map) =>
+    map.spots.flatMap((spot) => {
+      if (spot.event === undefined || !spot.opens) return [];
+      const key = spotKey(map.id, spot.event);
+      return !settled.has(key) && !holds(spot.opens, held) ? [key] : [];
+    }),
+  );
+}
+
+function goneKeys(maps: ItemMap[], held: Progress, done: ReadonlySet<string>): string[] {
+  return maps.flatMap((map) =>
+    map.spots.flatMap((spot) => {
+      if (spot.event === undefined || !spot.gone?.length) return [];
+      const key = spotKey(map.id, spot.event);
+      return !done.has(key) && spot.gone.some((condition) => holds(condition, held)) ? [key] : [];
+    }),
+  );
+}
+
 function doneKeys(maps: ItemMap[], held: Progress, fought: Fought | undefined): string[] {
   const beaten = beatenBattles(maps, fought);
   const out: string[] = [];
@@ -242,6 +266,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     .select({
       id: user.id,
       name: user.name,
+      stateAt: playerState.stateAt,
       used: sql<string | null>`${playerState.state} -> '$.used'`,
       badges: sql<string | null>`${playerState.state} -> '$.trainer.badges'`,
       selfSwitches: sql<string | null>`${playerState.state} -> '$.selfSwitches'`,
@@ -268,13 +293,17 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
       id: player.id,
       name: player.name,
       you: player.id === reader.id,
+      stateAt: player.stateAt.toISOString(),
       ...(badges.success ? { badges: badges.data.filter(Boolean).length } : {}),
       used: used.data,
     };
     if (!state?.success) return [out];
     const held = { selfSwitches: new Set(state.data.selfSwitches), switches: new Set(state.data.switches), variables: state.data.variables };
     const byFeed = !held.selfSwitches.size && !held.switches.size ? fought.get(player.id) : undefined;
-    return [{ ...out, done: doneKeys(maps, held, byFeed) }];
+    const done = doneKeys(maps, held, byFeed);
+    const gone = goneKeys(maps, held, new Set(done));
+    const waiting = held.switches.size ? waitingKeys(maps, held, new Set([...done, ...gone])) : [];
+    return [{ ...out, done, ...(gone.length ? { gone } : {}), ...(waiting.length ? { waiting } : {}) }];
   });
 }
 
@@ -292,8 +321,9 @@ function pageMaps(maps: ItemMap[], staged: boolean): PageMap[] {
     return {
       ...map,
       ...(gym === undefined ? {} : { gym }),
-      spots: map.spots.map(({ done, battles, ...spot }) => {
-        const own = gym === undefined ? undefined : fightStretch(battles);
+      spots: map.spots.map(({ done, battles, opensAt, opens: _opens, gone: _gone, ...spot }) => {
+        const fight = gym === undefined ? undefined : fightStretch(battles);
+        const own = gym === undefined ? undefined : Math.max(fight ?? gym, opensAt ?? 0);
         return { ...spot, ...(done ? { once: true } : {}), ...(own !== undefined && own !== gym ? { gym: own } : {}) };
       }),
     };
@@ -320,6 +350,17 @@ mapItemRoutes.get("/:number/items", async (c) => {
     trainers: await trainersOf(row, user, chosen.itemMaps),
     art: chosen.mapArt,
   } satisfies MapItemsPage);
+});
+
+mapItemRoutes.get("/:number/items/progress", async (c) => {
+  const user = await viewer(c.req.raw);
+  if (!user) return c.json({ error: t(c).signIn }, 401);
+  const row = await findShown(c.req.param("number"), user);
+  if (!row) return c.json({ error: t(c).noSeries }, 404);
+  const [chosen] = row.gameId ? await db.select({ itemMaps: game.itemMaps }).from(game).where(eq(game.id, row.gameId)) : [];
+  if (!chosen?.itemMaps?.length) return c.json({ error: t(c).noItems }, 404);
+  c.header("Cache-Control", "private, no-cache");
+  return c.json({ trainers: await trainersOf(row, user, chosen.itemMaps) } satisfies MapProgress);
 });
 
 mapItemRoutes.get("/:number/items/art/:version/:file", async (c) => {

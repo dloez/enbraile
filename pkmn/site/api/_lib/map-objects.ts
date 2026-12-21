@@ -10,11 +10,13 @@ type Page = { commands: Command[]; scripts: Script[]; sprite: string; condition:
 
 type Condition = { self: string | null; switches: number[]; variable: { id: number; value: number } | null };
 
-type Change = { at: number; self?: string; selfOff?: string; switchOn?: number; switchOff?: number; variable?: number; set?: number; add?: boolean };
+export type Change = { at: number; self?: string; selfOff?: string; switchOn?: number; switchOff?: number; variable?: number; set?: number; add?: boolean };
 
 export type RuleSource = "page" | "self" | "switch" | "variable" | "none";
 
-export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource };
+export type ObjectSpot = Omit<ItemSpot, "x" | "y" | "event"> & { source: RuleSource; opens: Opens; gone: Opens[] };
+
+export type Opens = { switches: number[]; variable: { id: number; value: number } | null };
 
 const SCRIPT = 355;
 const SCRIPT_MORE = 655;
@@ -117,7 +119,7 @@ export function pagesOf(event: RubyObject, map: number, id: number): Page[] {
   });
 }
 
-function changesIn(commands: Command[], map: number, event: number): Change[] {
+export function changesIn(commands: Command[], map: number, event: number): Change[] {
   const out: Change[] = [];
   for (let at = 0; at < commands.length; at += 1) {
     const { code, params } = commands[at]!;
@@ -280,7 +282,21 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,
+    opens: opensOf(pages[held.pageAt]!),
+    gone: held.repeatable ? [] : goneOf(pages, held.pageAt),
   };
+}
+
+export function opensOf(page: Page): Opens {
+  return { switches: page.condition.switches, variable: page.condition.variable };
+}
+
+export function goneOf(pages: Page[], pageAt: number): Opens[] {
+  return pages.slice(pageAt + 1).flatMap((page) => {
+    const empty = page.sprite === "" && page.commands.every((command) => command.code === 0);
+    const { switches, variable } = page.condition;
+    return empty && !page.condition.self && (switches.length || variable) ? [{ switches, variable }] : [];
+  });
 }
 
 function placed(places: readonly ZPlace[], map: number, event: number): boolean {

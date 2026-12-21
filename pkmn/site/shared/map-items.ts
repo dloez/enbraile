@@ -27,6 +27,8 @@ export const spotAsks = z.object({
   items: z.array(askedItem).optional(),
 });
 
+export const spotCondition = z.object({ switches: z.array(z.int().min(1)), variable: z.object({ id: z.int().min(1), value: z.number() }).nullable() });
+
 export const spotBattle = z.object({ type: z.string(), name: z.string(), party: z.int().min(0) });
 
 const spotFields = {
@@ -43,6 +45,9 @@ export const itemSpot = z.object({
   ...spotFields,
   done: doneRule.nullable().optional(),
   battles: z.array(spotBattle).optional(),
+  opensAt: z.int().min(1).optional(),
+  opens: spotCondition.optional(),
+  gone: z.array(spotCondition).optional(),
 });
 
 export const itemMap = z.object({
@@ -78,7 +83,12 @@ export const mapTrainer = z.object({
   badges: z.int().min(0).optional(),
   used: usedMaps,
   done: z.array(z.string()).optional(),
+  gone: z.array(z.string()).optional(),
+  waiting: z.array(z.string()).optional(),
+  stateAt: z.string().optional(),
 });
+
+export const mapProgress = z.object({ trainers: z.array(mapTrainer) });
 
 export const mapItemsPage = z.object({
   number: z.int(),
@@ -113,9 +123,13 @@ export type PageMap = z.infer<typeof pageMap>;
 
 export type MapTrainer = z.infer<typeof mapTrainer>;
 
+export type SpotCondition = z.infer<typeof spotCondition>;
+
 export type MapArt = z.infer<typeof mapArt>;
 
 export type MapItemsPage = z.infer<typeof mapItemsPage>;
+
+export type MapProgress = z.infer<typeof mapProgress>;
 
 export function isItemKind(kind: MapSpotKind): kind is MapItemKind {
   return (MAP_ITEM_KINDS as readonly string[]).includes(kind);

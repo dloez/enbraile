@@ -1,14 +1,15 @@
 import { Dex } from "@pkmn/dex";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Check, ChevronDown, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fieldClass } from "@/components/controls";
+import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
 import { MapItemsFrame } from "@/components/page-frames";
 import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, apiUrl } from "@/lib/api";
+import { syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../shared/dex-text";
 import { lang, locale, messages } from "../../shared/i18n";
@@ -17,6 +18,7 @@ import {
   MAP_ART_TILE,
   MAP_SPOT_KINDS,
   mapItemsPage,
+  mapProgress,
   type MapService,
   type MapSpotKind,
   type MapItemsPage as Page,
@@ -46,8 +48,20 @@ const t = messages({
     nobody: "No trainer",
     you: (name: string) => `${name} (you)`,
     unusedOnly: "Unused only",
-    notDoneOnly: "Not done only",
+    notDoneOnly: "Hide done",
     done: "Done",
+    gone: "No longer available",
+    waiting: "Not yet available",
+    view: "View",
+    modeNow: "Now",
+    modePlan: "By gym",
+    modeAll: "Everything",
+    nowFor: (name: string, stage: string) => `What ${name} can do now, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
+    nowYou: (stage: string) => `What you can do now, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
+    searchShort: "Search",
+    toDo: (count: number, maps: number) => `${count} to do on ${maps} ${maps === 1 ? "map" : "maps"}`,
+    tally: (done: number, left: number) => `${done} done · ${left} left`,
+    objectsOn: (count: number, maps: number) => `${count} objects on ${maps} ${maps === 1 ? "map" : "maps"}`,
     left: (count: number) => `${count} left`,
     allDone: "All done",
     anyMon: "Any Pokémon",
@@ -111,8 +125,20 @@ const t = messages({
     nobody: "Ningún entrenador",
     you: (name: string) => `${name} (tú)`,
     unusedOnly: "Solo sin usar",
-    notDoneOnly: "Solo sin hacer",
+    notDoneOnly: "Ocultar lo hecho",
     done: "Hecho",
+    gone: "Ya no está disponible",
+    waiting: "Aún no disponible",
+    view: "Vista",
+    modeNow: "Ahora",
+    modePlan: "Por gimnasio",
+    modeAll: "Todo",
+    nowFor: (name: string, stage: string) => `Lo que ${name} puede hacer ahora, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
+    nowYou: (stage: string) => `Lo que puedes hacer ahora, ${stage.charAt(0).toLowerCase()}${stage.slice(1)}`,
+    searchShort: "Buscar",
+    toDo: (count: number, maps: number) => `${count} por hacer en ${maps} ${maps === 1 ? "mapa" : "mapas"}`,
+    tally: (done: number, left: number) => `${done} hechos · ${left} por hacer`,
+    objectsOn: (count: number, maps: number) => `${count} objetos en ${maps} ${maps === 1 ? "mapa" : "mapas"}`,
     left: (count: number) => `quedan ${count}`,
     allDone: "Todo hecho",
     anyMon: "Cualquier Pokémon",
@@ -163,6 +189,14 @@ const t = messages({
 
 const FROM = "/series/$number/items";
 
+function stateText(state: PinState): string | null {
+  return state === "done" ? t.done : state === "gone" ? t.gone : state === "waiting" ? t.waiting : null;
+}
+
+function settled(state: PinState): boolean {
+  return state === "done" || state === "gone";
+}
+
 const ZOOM_STEP = 1.25;
 
 const MOST_ZOOM = 8;
@@ -197,13 +231,22 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   service: Wrench,
 };
 
-type Pin = { key: string; done: string | null; spot: PageSpot; x: number; y: number };
+type Pin = { key: string; id: string | null; done: string | null; spot: PageSpot; x: number; y: number };
 
 type View = { x: number; y: number; scale: number };
+
+type Mode = "now" | "plan" | "all";
+
+type PinState = "open" | "waiting" | "done" | "gone";
+
+const PROGRESS_POLL = 30_000;
+
+const FRESH = 10 * 60_000;
 
 function pinsOf(map: ItemMap, stage: number | null = null): Pin[] {
   const all = map.spots.map((spot, index) => ({
     key: spot.event === undefined ? `spot-${index}` : `event-${spot.event}`,
+    id: spot.event === undefined ? null : spotKey(map.id, spot.event),
     done: spot.once && spot.event !== undefined ? spotKey(map.id, spot.event) : null,
     spot,
     x: spot.x,
@@ -216,7 +259,7 @@ function wildIn(map: ItemMap, stage: number | null): boolean {
   return map.wild && inStage(map.gym, stage);
 }
 
-type Row = { map: ItemMap; count: number; once: number; left: number | null };
+type Row = { map: ItemMap; count: number; once: number; left: number | null; done: number; wild: boolean };
 
 type Group = { place: string; rows: (Row & { nth: number | null })[] };
 
@@ -368,13 +411,18 @@ function KindFilter({
   const on = kinds.filter((kind) => shown.has(kind)).length + (wild > 0 && wildShown ? 1 : 0);
   return (
     <Popover>
-      <PopoverTrigger className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border-3 border-border bg-ink px-2.5 text-sm font-bold outline-none hover:border-cell-hi focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-primary">
-        <span className={cn("truncate", (on < all || left?.on) && "text-primary")}>
-          {left?.on ? t.withLeft(on === all ? t.allKinds : t.someKinds(on, all), left.tracked ? t.notDone : t.unusedLeft) : on === all ? t.allKinds : t.someKinds(on, all)}
-        </span>
+      <PopoverTrigger
+        aria-label={left?.on ? t.withLeft(on === all ? t.allKinds : t.someKinds(on, all), left.tracked ? t.notDone : t.unusedLeft) : on === all ? t.allKinds : t.someKinds(on, all)}
+        className={cn(
+          "flex h-10 flex-none cursor-pointer items-center gap-1.5 rounded-[10px] border-3 border-border bg-ink px-2.5 text-sm font-bold outline-none hover:border-cell-hi focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-primary",
+          (on < all || left?.on) && "text-primary",
+        )}
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-4" />
+        <span className="tabular-nums">{on < all ? `${on}/${all}` : t.kinds}</span>
         <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) gap-0.5 overflow-y-auto p-1.5">
+      <PopoverContent align="end" sideOffset={6} collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-72 gap-0.5 overflow-y-auto p-1.5">
         {left && (
           <button type="button" aria-pressed={left.on} onClick={() => left.set(!left.on)} className={cn(menuRow, "mb-1 border-b pb-1 font-bold")}>
             <span className="flex-1">{left.tracked ? t.notDoneOnly : t.unusedOnly}</span>
@@ -431,7 +479,7 @@ function MapView({
   pins,
   picked,
   focus,
-  isDone,
+  stateOf,
   onPick,
   onBack,
 }: {
@@ -440,7 +488,7 @@ function MapView({
   pins: Pin[];
   picked: string | null;
   focus: { key: string; at: number } | null;
-  isDone: (pin: Pin) => boolean;
+  stateOf: (pin: Pin) => PinState;
   onPick: (key: string) => void;
   onBack: () => void;
 }) {
@@ -604,7 +652,7 @@ function MapView({
             key={pin.key}
             type="button"
             data-pin=""
-            aria-label={[kindName(pin.spot), pin.spot.label, t.at(pin.x, pin.y), isDone(pin) ? t.done : null].filter(Boolean).join(" · ")}
+            aria-label={[kindName(pin.spot), pin.spot.label, t.at(pin.x, pin.y), stateText(stateOf(pin))].filter(Boolean).join(" · ")}
             aria-pressed={picked === pin.key}
             onClick={() => onPick(pin.key)}
             className={cn(
@@ -613,7 +661,7 @@ function MapView({
             )}
             style={{ left: view.x + (pin.x + 0.5) * MAP_ART_TILE * view.scale, top: view.y + (pin.y + 0.5) * MAP_ART_TILE * view.scale }}
           >
-            <KindDot kind={pin.spot.kind} className={cn("size-4 shadow-[0_0_0_2px_var(--ink)]", isDone(pin) && "opacity-35")} />
+            <KindDot kind={pin.spot.kind} className={cn("size-4 shadow-[0_0_0_2px_var(--ink)]", stateOf(pin) !== "open" && "opacity-35")} />
           </button>
         ))}
         {inside && (
@@ -636,7 +684,9 @@ export function MapItemsPage() {
   const [wildShown, setWildShown] = useState(true);
   const [chosenTrainer, setChosenTrainer] = useState<string | null>(null);
   const [leftOnly, setLeftOnly] = useState(false);
-  const [stage, setStage] = useState<number | null>(null);
+  const [view, setView] = useState<Mode | null>(null);
+  const [planStage, setPlanStage] = useState<number | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<{ map: number; key: string } | null>(null);
   const [focus, setFocus] = useState<{ key: string; at: number } | null>(null);
   const [viewing, setViewing] = useState(chosen !== undefined);
@@ -657,12 +707,30 @@ export function MapItemsPage() {
     };
   }, [number]);
 
-  const counts = useMemo(() => {
-    const out = new Map<MapSpotKind, number>();
-    for (const map of page?.maps ?? []) for (const pin of pinsOf(map, stage)) out.set(pin.spot.kind, (out.get(pin.spot.kind) ?? 0) + 1);
-    return out;
-  }, [page, stage]);
-  const kinds = MAP_SPOT_KINDS.filter((kind) => (counts.get(kind) ?? 0) > 0);
+  const live = (page?.trainers.length ?? 0) > 0;
+  useEffect(() => {
+    if (!live) return;
+    let on = true;
+    const refresh = () =>
+      api(`/series/${encodeURIComponent(number)}/items/progress`, mapProgress).then(
+        (next) => {
+          if (!on) return;
+          setPage((held) => (held ? { ...held, trainers: next.trainers } : held));
+          setNow(new Date());
+        },
+        () => undefined,
+      );
+    const timer = window.setInterval(() => void refresh(), PROGRESS_POLL);
+    const back = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      on = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [live, number]);
 
   const trainer: MapTrainer | null = useMemo(() => {
     const trainers = page?.trainers ?? [];
@@ -671,30 +739,63 @@ export function MapItemsPage() {
   }, [page, chosenTrainer]);
   const used = useMemo(() => new Set(trainer?.used ?? []), [trainer]);
   const doneSet = useMemo(() => (trainer?.done ? new Set(trainer.done) : null), [trainer]);
-  const isDone = useCallback((pin: Pin) => !!doneSet && pin.done !== null && doneSet.has(pin.done), [doneSet]);
+  const goneSet = useMemo(() => new Set(trainer?.gone ?? []), [trainer]);
+  const waitingSet = useMemo(() => new Set(trainer?.waiting ?? []), [trainer]);
   const tracked = doneSet !== null;
-  const filterLeft = trainer !== null && leftOnly;
+  const stateOf = useCallback(
+    (pin: Pin): PinState => {
+      if (doneSet && pin.done !== null && doneSet.has(pin.done)) return "done";
+      if (pin.id !== null && goneSet.has(pin.id)) return "gone";
+      if (pin.id !== null && waitingSet.has(pin.id)) return "waiting";
+      return "open";
+    },
+    [doneSet, goneSet, waitingSet],
+  );
+  const stages = useMemo(() => STRETCHES.filter((held) => (page?.maps ?? []).some((map) => map.gym === held)), [page]);
+  const nextStage = trainer?.badges === undefined || !stages.length ? null : stretchOfBadges(trainer.badges);
+  const wanted: Mode = view ?? (trainer?.you ? "now" : "all");
+  const mode: Mode = (wanted === "now" && !trainer) || (wanted === "plan" && !stages.length) ? "all" : wanted;
+  const stage = mode === "now" ? nextStage : mode === "plan" ? (planStage ?? nextStage ?? stages[0] ?? null) : null;
+  const hideSettled = mode === "now" || (trainer !== null && leftOnly);
+  const keep = useCallback(
+    (pin: Pin) => {
+      const state = stateOf(pin);
+      if (mode === "now") return state === "open";
+      return !hideSettled || !settled(state);
+    },
+    [stateOf, mode, hideSettled],
+  );
+  const wildKept = useCallback(
+    (map: ItemMap) => wildShown && wildIn(map, stage) && (!hideSettled || trainer === null || !used.has(map.id)),
+    [wildShown, stage, hideSettled, trainer, used],
+  );
+
+  const counts = useMemo(() => {
+    const out = new Map<MapSpotKind, number>();
+    for (const map of page?.maps ?? []) for (const pin of pinsOf(map, stage)) if (keep(pin)) out.set(pin.spot.kind, (out.get(pin.spot.kind) ?? 0) + 1);
+    return out;
+  }, [page, stage, keep]);
+  const kinds = MAP_SPOT_KINDS.filter((kind) => (counts.get(kind) ?? 0) > 0);
 
   const listed = useMemo(() => {
     const words = fold(query.trim());
     return (page?.maps ?? [])
       .map((map) => {
-        const pins = pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind));
+        const pins = pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin));
         const once = pins.filter((pin) => pin.done !== null);
-        const left = tracked ? once.filter((pin) => !isDone(pin)).length : null;
-        const wild = wildShown && wildIn(map, stage);
-        const wildLeft = wild && trainer !== null && !used.has(map.id);
-        return { map, count: pins.length, once: once.length, left, wild, wildLeft };
+        const left = tracked ? once.filter((pin) => !settled(stateOf(pin))).length : null;
+        const done = tracked ? once.filter((pin) => stateOf(pin) === "done").length : 0;
+        return { map, count: pins.length, once: once.length, left, done, wild: wildKept(map) };
       })
-      .filter(({ count, left, wild, wildLeft }) => (filterLeft ? wildLeft || (left ?? 0) > 0 : count > 0 || wild))
+      .filter(({ count, wild }) => count > 0 || wild)
       .filter(({ map }) => !words || fold(searchText(map)).includes(words));
-  }, [page, query, shown, wildShown, filterLeft, used, trainer, tracked, isDone, stage]);
+  }, [page, query, shown, tracked, stateOf, keep, wildKept, stage]);
   const groups = useMemo(() => groupsOf(listed), [listed]);
 
   const map = listed.find((held) => held.map.id === chosen)?.map ?? listed[0]?.map ?? null;
   const pins = useMemo(
-    () => (map ? pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && (!filterLeft || !tracked || (pin.done !== null && !isDone(pin)))) : []),
-    [map, shown, filterLeft, tracked, isDone, stage],
+    () => (map ? pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin)) : []),
+    [map, shown, keep, stage],
   );
   const art = page?.art ?? null;
   const mapId = map?.id;
@@ -715,23 +816,36 @@ export function MapItemsPage() {
   }
   if (!page) return <MapItemsFrame />;
 
-  const wildMaps = page.maps.filter((held) => wildIn(held, stage));
-  const stages = STRETCHES.filter((held) => page.maps.some((map) => map.gym === held));
-  const nextStage = trainer?.badges === undefined || !stages.length ? null : stretchOfBadges(trainer.badges);
+  const wildMaps = page.maps.filter((held) => wildIn(held, stage) && (!hideSettled || trainer === null || !used.has(held.id)));
   const progress = new Map<MapSpotKind, { done: number; all: number }>();
-  if (tracked)
+  if (tracked && mode !== "now")
     for (const held of page.maps)
       for (const pin of pinsOf(held, stage)) {
-        if (pin.done === null) continue;
-        const now = progress.get(pin.spot.kind) ?? { done: 0, all: 0 };
-        progress.set(pin.spot.kind, { done: now.done + (isDone(pin) ? 1 : 0), all: now.all + 1 });
+        if (pin.done === null || stateOf(pin) === "gone") continue;
+        const was = progress.get(pin.spot.kind) ?? { done: 0, all: 0 };
+        progress.set(pin.spot.kind, { done: was.done + (stateOf(pin) === "done" ? 1 : 0), all: was.all + 1 });
       }
-  const wildUsed = trainer ? wildMaps.filter((held) => used.has(held.id)).length : null;
+  const wildUsed = trainer && mode !== "now" ? page.maps.filter((held) => wildIn(held, stage) && used.has(held.id)).length : null;
   const leftMaps = page.maps.filter(
     (held) =>
       (wildShown && wildIn(held, stage) && !used.has(held.id)) ||
-      pinsOf(held, stage).some((pin) => pin.done !== null && shown.has(pin.spot.kind) && tracked && !isDone(pin)),
+      pinsOf(held, stage).some((pin) => pin.done !== null && shown.has(pin.spot.kind) && tracked && !settled(stateOf(pin))),
   ).length;
+  const shownCount = listed.reduce((sum, row) => sum + row.count, 0);
+  const summary =
+    mode === "now"
+      ? t.toDo(shownCount, listed.length)
+      : tracked
+        ? t.tally(
+            listed.reduce((sum, row) => sum + row.done, 0),
+            listed.reduce((sum, row) => sum + (row.left ?? 0), 0),
+          )
+        : t.objectsOn(shownCount, listed.length);
+  const fresh = trainer?.stateAt !== undefined && now.getTime() - new Date(trainer.stateAt).getTime() < FRESH;
+  const stageOptions = stages.map((held) => ({
+    value: String(held),
+    label: held === nextStage && trainer ? t.nextOf(stageName(held), trainer.you ? t.you(trainer.name) : trainer.name) : stageName(held),
+  }));
   const here = map && picked?.map === map.id ? picked.key : null;
   const pickPin = (key: string) => {
     if (!map) return;
@@ -805,48 +919,8 @@ export function MapItemsPage() {
               </Link>
             </nav>
             <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal">{t.title}</h1>
-            <label className={fieldClass}>
-              <span className="sr-only">{t.search}</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t.search}
-                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
-              />
-            </label>
-            <KindFilter
-              kinds={kinds}
-              counts={counts}
-              shown={shown}
-              onToggle={toggle}
-              progress={progress}
-              wildUsed={wildUsed}
-              wild={wildMaps.length}
-              left={trainer ? { on: leftOnly, set: setLeftOnly, maps: leftMaps, tracked } : null}
-              wildShown={wildShown}
-              onWild={toggleWild}
-              onAll={() => {
-                showAll();
-                setLeftOnly(false);
-              }}
-            />
-            {stages.length > 0 && (
-              <SelectField
-                label={t.stage}
-                value={stage === null ? "" : String(stage)}
-                all={t.wholeGame}
-                size="sm"
-                onChange={(next) => setStage(next === "" ? null : Number(next))}
-                options={stages.map((held) => ({
-                  value: String(held),
-                  label: held === nextStage && trainer ? t.nextOf(stageName(held), trainer.you ? t.you(trainer.name) : trainer.name) : stageName(held),
-                }))}
-                className={cn("w-full justify-between", stage !== null && "text-primary")}
-              />
-            )}
-            {page.trainers.length > 0 && (wildMaps.length > 0 || page.maps.some((held) => held.spots.some((spot) => spot.once))) && (
-              <div className="flex flex-col gap-2">
+            {page.trainers.length > 0 && (
+              <div className="flex flex-col gap-1">
                 <SelectField
                   label={t.trainer}
                   value={trainer?.id ?? ""}
@@ -856,8 +930,69 @@ export function MapItemsPage() {
                   options={page.trainers.map((held) => ({ value: held.id, label: held.you ? t.you(held.name) : held.name }))}
                   className="w-full justify-between"
                 />
+                {trainer?.stateAt && (
+                  <span className="flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
+                    <span aria-hidden="true" className={cn("size-2 flex-none rounded-full", fresh ? "animate-pulse bg-chart-2" : "bg-faint")} />
+                    {syncedAgo(trainer.stateAt, now)}
+                  </span>
+                )}
               </div>
             )}
+            <Segmented
+              label={t.view}
+              value={mode}
+              onChange={setView}
+              options={[
+                { value: "now" as const, label: t.modeNow, disabled: !trainer },
+                { value: "plan" as const, label: t.modePlan, disabled: !stages.length },
+                { value: "all" as const, label: t.modeAll },
+              ]}
+              className="w-full"
+            />
+            {mode === "plan" && stage !== null && (
+              <SelectField
+                label={t.stage}
+                value={String(stage)}
+                size="sm"
+                onChange={(next) => setPlanStage(Number(next))}
+                options={stageOptions}
+                className="w-full justify-between"
+              />
+            )}
+            {mode === "now" && trainer && stage !== null && (
+              <p className="m-0 text-sm text-muted-foreground">{trainer.you ? t.nowYou(stageName(stage)) : t.nowFor(trainer.name, stageName(stage))}</p>
+            )}
+            <div className="flex gap-2">
+              <label className={cn(fieldClass, "min-w-0 flex-1")}>
+                <span className="sr-only">{t.search}</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t.searchShort}
+                  className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
+                />
+              </label>
+              <KindFilter
+                kinds={kinds}
+                counts={counts}
+                shown={shown}
+                onToggle={toggle}
+                progress={progress}
+                wildUsed={wildUsed}
+                wild={wildMaps.length}
+                left={trainer && mode !== "now" ? { on: leftOnly, set: setLeftOnly, maps: leftMaps, tracked } : null}
+                wildShown={wildShown}
+                onWild={toggleWild}
+                onAll={() => {
+                  showAll();
+                  setLeftOnly(false);
+                }}
+              />
+            </div>
+            <p aria-live="polite" className="m-0 text-sm font-bold text-muted-foreground tabular-nums">
+              {summary}
+            </p>
           </div>
           <ul className="m-0 flex min-h-48 flex-1 list-none flex-col overflow-y-auto border-t-3 p-1.5">
             {listed.length === 0 && <li className="px-2 py-3 text-muted-foreground">{t.noMatch}</li>}
@@ -867,7 +1002,7 @@ export function MapItemsPage() {
                 <li key={group.place}>
                   {!lone && <p className="m-0 px-2 pt-2.5 pb-0.5 text-sm font-bold tracking-wide text-muted-foreground uppercase">{group.place}</p>}
                   <ul className={cn("m-0 list-none p-0", !lone && "ml-2 border-l-2 border-cell pl-1")}>
-                    {group.rows.map(({ map: held, count, once, left, nth }) => (
+                    {group.rows.map(({ map: held, count, once, left, nth, wild }) => (
                       <li key={held.id}>
                         <button
                           type="button"
@@ -881,12 +1016,14 @@ export function MapItemsPage() {
                           <span className="min-w-0 flex-1">
                             <MapName map={held} nth={nth} />
                           </span>
-                          {trainer && wildShown && wildIn(held, stage) && !used.has(held.id) && (
+                          {trainer && wild && !used.has(held.id) && (
                             <span title={t.unused} className="relative size-2 flex-none rounded-full bg-primary">
                               <span className="sr-only">{t.unused}</span>
                             </span>
                           )}
-                          {left !== null && once > 0 ? (
+                          {mode === "now" ? (
+                            count > 0 && <span className="text-sm font-bold text-primary tabular-nums">{count}</span>
+                          ) : left !== null && once > 0 ? (
                             left === 0 ? (
                               <Check aria-label={t.allDone} className="size-4 flex-none text-muted-foreground" />
                             ) : (
@@ -914,7 +1051,7 @@ export function MapItemsPage() {
           )}
         >
           {map ? (
-            <MapView map={map} src={src} pins={pins} picked={here} focus={focus} isDone={isDone} onPick={pickPin} onBack={() => setViewing(false)} />
+            <MapView map={map} src={src} pins={pins} picked={here} focus={focus} stateOf={stateOf} onPick={pickPin} onBack={() => setViewing(false)} />
           ) : (
             <p className="m-auto p-4 text-muted-foreground">{t.noMap}</p>
           )}
@@ -932,7 +1069,7 @@ export function MapItemsPage() {
             </h2>
             <span className="text-sm text-muted-foreground tabular-nums">{pins.length}</span>
           </div>
-          {map && wildIn(map, stage) && wildShown && (
+          {map && wildKept(map) && (
             <div className="flex flex-none items-center justify-between gap-2 border-b px-3 py-2">
               <span className="font-bold">{t.wild}</span>
               {trainer && <UseMark used={used.has(map.id)}>{used.has(map.id) ? t.used : t.unused}</UseMark>}
@@ -942,7 +1079,10 @@ export function MapItemsPage() {
           <ul className="m-0 flex list-none flex-col gap-1 p-1.5">
             {pins.map((pin) => {
               const asks = asksOf(pin.spot);
-              const done = isDone(pin);
+              const state = stateOf(pin);
+              const done = state === "done";
+              const gone = state === "gone";
+              const waiting = state === "waiting";
               return (
                 <li key={pin.key} id={`pin-row-${pin.key}`}>
                   <button
@@ -955,9 +1095,9 @@ export function MapItemsPage() {
                     )}
                   >
                     <span className="grid size-7 flex-none place-items-center rounded-md bg-box">
-                      <KindDot kind={pin.spot.kind} className={cn(done && "opacity-35")} />
+                      <KindDot kind={pin.spot.kind} className={cn(state !== "open" && "opacity-35")} />
                     </span>
-                    <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", done && "opacity-50")}>
+                    <span className={cn("flex min-w-0 flex-1 flex-col leading-tight", state !== "open" && "opacity-50")}>
                       <span className="truncate font-bold">{kindName(pin.spot)}</span>
                       {pin.spot.label && <span className="truncate text-sm">{pin.spot.label}</span>}
                       {asks.map((line) => (
@@ -967,6 +1107,8 @@ export function MapItemsPage() {
                       ))}
                     </span>
                     {done && <Check aria-label={t.done} className="size-4 flex-none text-muted-foreground" />}
+                    {gone && <Ban aria-label={t.gone} className="size-4 flex-none text-muted-foreground" />}
+                    {waiting && <Lock aria-label={t.waiting} className="size-4 flex-none text-muted-foreground" />}
                   </button>
                 </li>
               );
