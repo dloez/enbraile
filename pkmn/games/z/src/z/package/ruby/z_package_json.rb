@@ -7,6 +7,7 @@ module ZPackageJSON
 
   ESCAPES = { "\"" => "\\\"", "\\" => "\\\\", "\n" => "\\n", "\r" => "\\r", "\t" => "\\t", "\b" => "\\b", "\f" => "\\f" }
 
+  SPECIAL = /[\x00-\x1f"\\]/
   HIGH_BYTE = /[\x80-\xff]/n
   CHARACTER = /[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}|[\x80-\xff]/n
 
@@ -26,22 +27,59 @@ module ZPackageJSON
   end
 
   def self.encode(value)
+    out = ""
+    put(out, value)
+    out
+  end
+
+  def self.put(out, value)
     case value
-    when nil then "null"
-    when true then "true"
-    when false then "false"
-    when Integer then value.to_s
-    when Float then value.finite? ? value.to_s : "null"
-    when String then encode_string(value)
-    when Symbol then encode_string(value.to_s)
-    when Array then "[" + value.map { |item| encode(item) }.join(",") + "]"
-    when Hash then "{" + value.map { |key, item| encode_string(key.to_s) + ":" + encode(item) }.join(",") + "}"
+    when nil then out << "null"
+    when true then out << "true"
+    when false then out << "false"
+    when Integer then out << value.to_s
+    when Float then out << (value.finite? ? value.to_s : "null")
+    when String then put_string(out, value)
+    when Symbol then put_string(out, value.to_s)
+    when Array then put_array(out, value)
+    when Hash then put_hash(out, value)
     else raise ArgumentError, "cannot encode #{value.class}"
     end
   end
 
+  def self.put_array(out, list)
+    out << "["
+    first = true
+    list.each do |item|
+      out << "," unless first
+      first = false
+      put(out, item)
+    end
+    out << "]"
+  end
+
+  def self.put_hash(out, hash)
+    out << "{"
+    first = true
+    hash.each do |key, item|
+      out << "," unless first
+      first = false
+      put_string(out, key.to_s)
+      out << ":"
+      put(out, item)
+    end
+    out << "}"
+  end
+
   def self.encode_string(text)
-    "\"" + utf8(text).gsub(/[\x00-\x1f"\\]/) { |char| ESCAPES[char] || sprintf("\\u%04x", char[0]) } + "\""
+    put_string("", text)
+  end
+
+  def self.put_string(out, text)
+    text = utf8(text)
+    out << "\""
+    out << (text =~ SPECIAL ? text.gsub(SPECIAL) { |char| ESCAPES[char] || sprintf("\\u%04x", char[0]) } : text)
+    out << "\""
   end
 
   def self.decode(text)

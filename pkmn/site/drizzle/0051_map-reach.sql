@@ -1,0 +1,1 @@
+ALTER TABLE `game` ADD `map_reach` text;

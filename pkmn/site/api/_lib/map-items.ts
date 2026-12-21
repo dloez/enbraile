@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import { TRAINER_KIND, trainerData } from "../../shared/feed.js";
 import { zBuild } from "../../shared/games.js";
 import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapProgress, type MapTrainer, type PageMap, spotKey, usedMaps } from "../../shared/map-items.js";
@@ -10,6 +11,7 @@ import { deleteObject, objectSize, putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { type ArtSource, type ReadGraphics, renderArt, tilesetsOf } from "./map-art.js";
 import { ENCOUNTERS, MAP_FILE, MAP_INFOS, type ReadMaps, readMaps } from "./map-read.js";
+import { reach, type ReachGraph, TILESETS as READ_TILESETS } from "./map-reach.js";
 import { game, playerState, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
@@ -34,7 +36,7 @@ const TILESETS = "data/tilesets.rxdata";
 export async function buildItemMaps(fileKey: string, objects: boolean): Promise<ReadMaps | null> {
   const size = await objectSize(fileKey);
   if (size === undefined) throw new Error("The game zip is not in the file store");
-  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || MAP_FILE.test(path));
+  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || path.toLowerCase() === TILESETS || MAP_FILE.test(path));
   const read = await storedFiles(
     fileKey,
     size,
@@ -43,7 +45,7 @@ export async function buildItemMaps(fileKey: string, objects: boolean): Promise<
   const files = new Map<string, Uint8Array>();
   for (const { path, entry } of wanted) {
     const bytes = read.get(entry);
-    if (bytes) files.set(path, bytes);
+    if (bytes) files.set(path.toLowerCase() === TILESETS ? READ_TILESETS : path, bytes);
   }
   return readMaps(files, objects);
 }
@@ -140,7 +142,7 @@ async function nameAsks(gameId: string, maps: ItemMap[]): Promise<ItemMap[]> {
 export async function refreshItemMaps(gameId: string, fileKey: string, baseBuild: string | null): Promise<ItemMap[] | null> {
   const read = baseBuild ? await buildItemMaps(fileKey, zBuild(baseBuild)).catch(() => null) : null;
   if (read) read.maps = await nameAsks(gameId, read.maps);
-  await db.update(game).set({ itemMaps: read?.maps ?? null }).where(eq(game.id, gameId));
+  await db.update(game).set({ itemMaps: read?.maps ?? null, mapReach: read?.reach ?? null }).where(eq(game.id, gameId));
   if (read) startMapArt(gameId, fileKey, read.art);
   else {
     const [before] = await db.select({ mapArt: game.mapArt }).from(game).where(eq(game.id, gameId));
@@ -259,6 +261,25 @@ function tracks(maps: ItemMap[]): boolean {
   return maps.some((map) => map.spots.some((spot) => !!spot.done));
 }
 
+const graphs = new Map<string, { stamp: string; graph: ReachGraph }>();
+
+async function reachGraphOf(gameId: string | null): Promise<ReachGraph | null> {
+  if (!gameId) return null;
+  const [row] = await db.select({ fileKey: game.fileKey, size: sql<number | null>`length(${game.mapReach})` }).from(game).where(eq(game.id, gameId));
+  if (!row?.size) return null;
+  const stamp = `${row.fileKey}:${row.size}`;
+  const held = graphs.get(gameId);
+  if (held?.stamp === stamp) return held.graph;
+  const [read] = await db.select({ mapReach: game.mapReach }).from(game).where(eq(game.id, gameId));
+  if (!read?.mapReach) return null;
+  graphs.set(gameId, { stamp, graph: read.mapReach });
+  return read.mapReach;
+}
+
+const reachState = syncState.pick({ at: true, visited: true });
+
+const bagNames = z.array(z.object({ item: z.string() }).loose()).catch([]);
+
 async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Promise<MapTrainer[]> {
   if (row.ingestion !== "automatic") return [];
   const tracked = tracks(maps);
@@ -272,6 +293,9 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
       selfSwitches: sql<string | null>`${playerState.state} -> '$.selfSwitches'`,
       switches: sql<string | null>`${playerState.state} -> '$.switches'`,
       variables: sql<string | null>`${playerState.state} -> '$.variables'`,
+      at: sql<string | null>`${playerState.state} -> '$.at'`,
+      visited: sql<string | null>`${playerState.state} -> '$.visited'`,
+      items: sql<string | null>`${playerState.state} -> '$.items'`,
     })
     .from(seriesPlayer)
     .innerJoin(user, eq(user.id, seriesPlayer.userId))
@@ -284,10 +308,13 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     used: usedMaps.safeParse(parse(player.used) ?? null),
     badges: badgeList.safeParse(parse(player.badges) ?? null),
     state: tracked ? progressState.safeParse({ selfSwitches: parse(player.selfSwitches), switches: parse(player.switches), variables: parse(player.variables) }) : null,
+    place: reachState.safeParse({ at: parse(player.at) ?? null, visited: parse(player.visited) ?? [] }),
+    bag: bagNames.parse(parse(player.items) ?? []).map((entry) => entry.item),
   }));
+  const graph = tracked ? await reachGraphOf(row.gameId) : null;
   const switchless = read.some(({ state }) => state?.success && !state.data.selfSwitches.length && !state.data.switches.length);
   const fought = switchless ? await foughtBy(row.id) : new Map<string, Fought>();
-  return read.flatMap(({ player, used, badges, state }) => {
+  return read.flatMap(({ player, used, badges, state, place, bag }) => {
     if (!used.success) return [];
     const out: MapTrainer = {
       id: player.id,
@@ -303,7 +330,19 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     const done = doneKeys(maps, held, byFeed);
     const gone = goneKeys(maps, held, new Set(done));
     const waiting = held.switches.size ? waitingKeys(maps, held, new Set([...done, ...gone])) : [];
-    return [{ ...out, done, ...(gone.length ? { gone } : {}), ...(waiting.length ? { waiting } : {}) }];
+    const reached =
+      graph && place.success
+        ? reach(graph, {
+            at: place.data.at,
+            visited: place.data.visited,
+            switches: state.data.switches,
+            variables: state.data.variables,
+            selfSwitches: state.data.selfSwitches,
+            badges: out.badges ?? 0,
+            items: bag,
+          })
+        : null;
+    return [{ ...out, done, ...(gone.length ? { gone } : {}), ...(waiting.length ? { waiting } : {}), ...(reached ? { reach: reached } : {}) }];
   });
 }
 

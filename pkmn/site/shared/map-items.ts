@@ -85,6 +85,7 @@ export const mapTrainer = z.object({
   done: z.array(z.string()).optional(),
   gone: z.array(z.string()).optional(),
   waiting: z.array(z.string()).optional(),
+  reach: z.object({ maps: z.array(z.int()), cut: z.array(z.string()) }).optional(),
   stateAt: z.string().optional(),
 });
 

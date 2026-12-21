@@ -25,13 +25,13 @@ type Tileset = { image: string; autotiles: string[]; priorities: Uint16Array };
 
 export type ReadGraphics = (paths: string[]) => Promise<Map<string, Uint8Array>>;
 
-type Table = { xs: number; ys: number; zs: number; cells: Uint16Array };
+export type Table = { xs: number; ys: number; zs: number; cells: Uint16Array };
 
 function objectOf(value: unknown): RubyObject | null {
   return value instanceof RubyObject ? value : null;
 }
 
-function tableOf(value: unknown): Table | null {
+export function tableOf(value: unknown): Table | null {
   const raw = objectOf(value)?.ivars.get("_dump");
   if (!(raw instanceof Uint8Array) || raw.length < 20) return null;
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);

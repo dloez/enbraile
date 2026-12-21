@@ -831,29 +831,34 @@ export function MapItemsPage() {
   const mode: Mode = (wanted === "now" && !trainer) || (wanted === "plan" && !stages.length) ? "all" : wanted;
   const stage = mode === "now" ? nextStage : mode === "plan" ? (planStage ?? nextStage ?? stages[0] ?? null) : null;
   const hideSettled = mode === "now" || (trainer !== null && leftOnly);
+  const reach = mode === "now" ? (trainer?.reach ?? null) : null;
+  const reachMaps = useMemo(() => (reach ? new Set(reach.maps) : null), [reach]);
+  const cutSet = useMemo(() => new Set(reach?.cut ?? []), [reach]);
+  const reachable = useCallback((map: ItemMap) => !reachMaps || reachMaps.has(map.id), [reachMaps]);
   const keep = useCallback(
     (pin: Pin) => {
       const state = stateOf(pin);
-      if (mode === "now") return state === "open" && !isPlace(pin.spot.kind);
+      if (mode === "now") return state === "open" && !isPlace(pin.spot.kind) && (pin.id === null || !cutSet.has(pin.id));
       return !hideSettled || !settled(state);
     },
-    [stateOf, mode, hideSettled],
+    [stateOf, mode, hideSettled, cutSet],
   );
   const wildKept = useCallback(
-    (map: ItemMap) => wildShown && wildIn(map, stage) && (!hideSettled || trainer === null || !used.has(map.id)),
-    [wildShown, stage, hideSettled, trainer, used],
+    (map: ItemMap) => wildShown && wildIn(map, stage) && reachable(map) && (!hideSettled || trainer === null || !used.has(map.id)),
+    [wildShown, stage, hideSettled, trainer, used, reachable],
   );
 
   const counts = useMemo(() => {
     const out = new Map<MapSpotKind, number>();
-    for (const map of page?.maps ?? []) for (const pin of pinsOf(map, stage)) if (keep(pin)) out.set(pin.spot.kind, (out.get(pin.spot.kind) ?? 0) + 1);
+    for (const map of page?.maps ?? []) if (reachable(map)) for (const pin of pinsOf(map, stage)) if (keep(pin)) out.set(pin.spot.kind, (out.get(pin.spot.kind) ?? 0) + 1);
     return out;
-  }, [page, stage, keep]);
+  }, [page, stage, keep, reachable]);
   const kinds = MAP_SPOT_KINDS.filter((kind) => (counts.get(kind) ?? 0) > 0);
 
   const listed = useMemo(() => {
     const words = fold(query.trim());
     return (page?.maps ?? [])
+      .filter(reachable)
       .map((map) => {
         const shownPins = pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin));
         const pins = shownPins.filter((pin) => !isPlace(pin.spot.kind));
@@ -865,16 +870,30 @@ export function MapItemsPage() {
       })
       .filter(({ count, wild, places }) => count > 0 || wild || places > 0)
       .filter(({ map }) => !words || fold(searchText(map)).includes(words));
-  }, [page, query, shown, tracked, stateOf, keep, wildKept, stage]);
+  }, [page, query, shown, tracked, stateOf, keep, wildKept, stage, reachable]);
   const groups = useMemo(() => groupsOf(listed), [listed]);
 
-  const map = listed.find((held) => held.map.id === chosen)?.map ?? listed[0]?.map ?? null;
+  const map = useMemo(() => {
+    const found = listed.find((held) => held.map.id === chosen);
+    if (found) return found.map;
+    const gone = (page?.maps ?? []).find((held) => held.id === chosen);
+    if (!gone) return listed[0]?.map ?? null;
+    const ghost: Row = { map: gone, count: 0, once: 0, left: null, done: 0, wild: false, places: 0 };
+    const order = groupsOf([...listed, ghost]).flatMap((group) => group.rows.map((row) => row.map));
+    const at = order.findIndex((held) => held.id === gone.id);
+    return order[at + 1] ?? order[at - 1] ?? null;
+  }, [listed, chosen, page]);
   const pins = useMemo(
     () => (map ? pinsOf(map, stage).filter((pin) => shown.has(pin.spot.kind) && keep(pin)) : []),
     [map, shown, keep, stage],
   );
   const art = page?.art ?? null;
   const mapId = map?.id;
+
+  useEffect(() => {
+    if (chosen === undefined || mapId === undefined || mapId === chosen) return;
+    void navigate({ to: FROM, params: { number }, search: { map: mapId }, replace: true });
+  }, [chosen, mapId, navigate, number]);
 
   useEffect(() => {
     if (mapId !== undefined) document.querySelector('aside [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
@@ -892,7 +911,7 @@ export function MapItemsPage() {
   }
   if (!page) return <MapItemsFrame />;
 
-  const wildMaps = page.maps.filter((held) => wildIn(held, stage) && (!hideSettled || trainer === null || !used.has(held.id)));
+  const wildMaps = page.maps.filter((held) => wildIn(held, stage) && reachable(held) && (!hideSettled || trainer === null || !used.has(held.id)));
   const progress = new Map<MapSpotKind, { done: number; all: number }>();
   if (tracked && mode !== "now")
     for (const held of page.maps)

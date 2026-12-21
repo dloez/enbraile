@@ -679,11 +679,22 @@ try {
     owned
   end
 
+  def self.mega_rows(species)
+    @mega_rows ||= begin
+      rows = {}
+      ZOfficialData::MEGA_STONES.each do |name, held, form|
+        stone = ZOfficial.constant(PBItems, name)
+        (rows[ZOfficial.constant(PBSpecies, held)] ||= []).push([name, stone, form])
+      end
+      rows
+    end
+    @mega_rows[species] || []
+  end
+
   def self.megas(pokemon, stones)
     found = []
-    ZOfficialData::MEGA_STONES.each do |name, species, form|
-      stone = ZOfficial.constant(PBItems, name)
-      next unless stones[stone] && ZOfficial.constant(PBSpecies, species) == pokemon.species
+    mega_rows(pokemon.species).each do |name, stone, form|
+      next unless stones[stone]
       mega = pokemon.dup
       mega.instance_variable_set(:@item, stone)
       mega.instance_variable_set(:@form, form)
@@ -837,8 +848,21 @@ try {
       "abilityChange" => ZTeamChanges.ability_change_open?,
       "selfSwitches" => self_switches_on,
       "switches" => switches_on,
-      "variables" => variables_set
+      "variables" => variables_set,
+      "at" => standing,
+      "visited" => visited_maps
     }
+  end
+
+  def self.standing
+    return nil unless $game_map && $game_player && $game_map.map_id > 0
+    [$game_map.map_id, $game_player.x, $game_player.y]
+  end
+
+  def self.visited_maps
+    found = []
+    ($PokemonGlobal.visitedMaps || []).each_with_index { |seen, map| found.push(map) if seen && map > 0 }
+    found
   end
 
   def self.self_switches_on

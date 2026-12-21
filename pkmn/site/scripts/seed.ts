@@ -164,6 +164,8 @@ const seedState: SyncState = {
   selfSwitches: ["5:3:A"],
   switches: [1, 60],
   variables: { "7": 2 },
+  at: [3, 40, 30],
+  visited: [3],
 };
 
 const evenIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 };

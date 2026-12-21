@@ -161,6 +161,7 @@ module ZPackage
   def self.install
     return if @installed || !scripts_loaded?
     @installed = true
+    ZConstants.install
     update_package
     check_pc
     read_settings

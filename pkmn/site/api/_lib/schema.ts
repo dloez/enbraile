@@ -7,6 +7,7 @@ import { TOURNAMENT_STATES, TOURNAMENT_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN
 import { DEFAULT_FREE_POOL, DEFAULT_POOL, type FreePool, type TeamPool } from "../../shared/pool.js";
 import type { DroppedMember, TeamSlots } from "../../shared/team.js";
 import type { GameDex } from "../../shared/game-dex.js";
+import type { ReachGraph } from "./map-reach.js";
 import type { GameItem, ItemIcons } from "../../shared/items.js";
 import type { ItemMap, MapArt } from "../../shared/map-items.js";
 import type { TmRolls, World } from "./export/export.js";
@@ -90,6 +91,7 @@ export const game = sqliteTable("game", {
   items: json<GameItem[]>("items"),
   itemMaps: json<ItemMap[]>("item_maps"),
   mapArt: json<MapArt>("map_art"),
+  mapReach: json<ReachGraph>("map_reach"),
   dex: json<GameDex>("dex"),
   levels: json<GameLevels>("levels"),
   abilitySetas: integer("ability_setas").notNull().default(DEFAULT_ABILITY_SETAS),

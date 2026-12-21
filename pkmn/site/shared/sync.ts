@@ -99,6 +99,8 @@ export const syncState = sheetSchema.extend({
   selfSwitches: z.array(z.string().regex(/^[1-9]\d*:[1-9]\d*:[A-Z]$/)).default([]),
   switches: z.array(z.int().min(1)).default([]),
   variables: z.record(z.string().regex(/^[1-9]\d*$/), z.number()).default({}),
+  at: z.tuple([z.int().positive(), z.int().min(0), z.int().min(0)]).nullable().default(null),
+  visited: z.array(z.int().positive()).default([]),
 });
 
 export const syncUpload = z.object({

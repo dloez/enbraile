@@ -1,0 +1,485 @@
+import { isHash, isInt, MarshalReader, RubyObject } from "./export/marshal.js";
+import { type Table, tableOf } from "./map-art.js";
+
+export type ReachCondition = { switches?: number[]; variable?: [number, number]; self?: string };
+
+export type ReachPage = { when: ReachCondition; blocks?: true };
+
+export type ReachGate = "surf" | "waterfall" | { open: string[] } | { via: string; pages: number[] };
+
+export type ReachEdge = [number, number] | [number, number, ReachGate];
+
+export type ReachAuto = { map: number; to: number; via: string; pages: number[] };
+
+export type ReachGraph = {
+  nodes: number[];
+  grids: Record<string, { width: number; runs: number[] }>;
+  events: Record<string, ReachPage[]>;
+  edges: ReachEdge[];
+  autos: ReachAuto[];
+  spots: Record<string, number[]>;
+};
+
+export type ReachState = {
+  at?: [number, number, number] | null;
+  visited?: number[];
+  switches: number[];
+  variables: Record<string, number>;
+  selfSwitches: string[];
+  badges: number;
+  items: string[];
+};
+
+export type Reached = { maps: number[]; cut: string[] };
+
+export const TILESETS = "Data/Tilesets.rxdata";
+
+const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
+const LAYERS = [2, 1, 0];
+const DIRECTIONS = [2, 4, 6, 8] as const;
+const STEP: Record<number, [number, number]> = { 2: [0, 1], 4: [-1, 0], 6: [1, 0], 8: [0, -1] };
+const LEDGE = 1;
+const WATERFALL = 8;
+const BRIDGE = 15;
+const NEUTRAL = 13;
+const PASSABLE_WATER = new Set([5, 6, 7, 9, 17]);
+const SURF_BADGES = 5;
+const SURF_ITEM = "SURFMONTURA";
+const WATERFALL_BADGES = 8;
+const TRANSFER = 201;
+const MOVE_ROUTE = 209;
+const PLAYER = -1;
+const CHANGES = new Set([121, 122, 123, 201]);
+const AUTORUN = 3;
+const TOUCHED = new Set([0, 1, 2]);
+const PUSHED = new Set([1, 2]);
+const CLEARED = new Set(["arbolito", "golperoca"]);
+
+type Tileset = { passages: Uint16Array; priorities: Uint16Array; tags: Uint16Array };
+
+type RawPage = { when: ReachCondition; blocks: boolean; trigger: number; transfers: [number, number, number][] };
+
+type RawEvent = { key: string; x: number; y: number; pages: RawPage[] };
+
+type Pending = { from: number[]; map: number; x: number; y: number; gate?: ReachGate };
+
+function objectOf(value: unknown): RubyObject | null {
+  return value instanceof RubyObject ? value : null;
+}
+
+function load(bytes: Uint8Array | undefined): unknown {
+  if (!bytes) return null;
+  try {
+    return new MarshalReader(bytes).load();
+  } catch {
+    return null;
+  }
+}
+
+function cellsOf(value: unknown): Uint16Array {
+  return tableOf(value)?.cells ?? new Uint16Array(0);
+}
+
+function tilesetsOf(bytes: Uint8Array | undefined): Map<number, Tileset> {
+  const out = new Map<number, Tileset>();
+  const list = load(bytes);
+  if (!Array.isArray(list)) return out;
+  list.forEach((value, id) => {
+    const held = objectOf(value);
+    if (held) out.set(id, { passages: cellsOf(held.get("passages")), priorities: cellsOf(held.get("priorities")), tags: cellsOf(held.get("terrain_tags")) });
+  });
+  return out;
+}
+
+function conditionOf(page: RubyObject, map: number, event: number): ReachCondition {
+  const held = objectOf(page.get("condition"));
+  const on = (name: string) => held?.get(name) === true;
+  const switches = [on("switch1_valid") ? held?.get("switch1_id") : null, on("switch2_valid") ? held?.get("switch2_id") : null].filter(isInt);
+  const id = held?.get("variable_id");
+  const value = held?.get("variable_value");
+  const self = held?.get("self_switch_ch");
+  return {
+    ...(switches.length ? { switches } : {}),
+    ...(on("variable_valid") && isInt(id) && isInt(value) ? { variable: [id, value] as [number, number] } : {}),
+    ...(on("self_switch_valid") && typeof self === "string" ? { self: `${map}:${event}:${self}` } : {}),
+  };
+}
+
+function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: number) => boolean): RawPage | null {
+  const page = objectOf(value);
+  if (!page) return null;
+  const list = page.get("list");
+  const commands = (Array.isArray(list) ? list : []).flatMap((entry) => {
+    const held = objectOf(entry);
+    const code = held?.get("code");
+    const params = held?.get("parameters");
+    return held && isInt(code) ? [{ code, params: Array.isArray(params) ? params : [] }] : [];
+  });
+  const graphic = objectOf(page.get("graphic"));
+  const name = graphic?.get("character_name");
+  const sprite = typeof name === "string" ? name : "";
+  const tile = graphic?.get("tile_id");
+  const trigger = page.get("trigger");
+  const fixed = page.get("move_type") === 0;
+  const through = page.get("through") === true;
+  const shown = (sprite !== "" && !CLEARED.has(sprite)) || (isInt(tile) && tile > 0 && tileBlocks(tile));
+  const pushes =
+    isInt(trigger) &&
+    PUSHED.has(trigger) &&
+    commands.some((command) => command.code === MOVE_ROUTE && command.params[0] === PLAYER) &&
+    !commands.some((command) => CHANGES.has(command.code));
+  const transfers = commands.flatMap((command) => {
+    const [mode, map, x, y] = command.params;
+    return command.code === TRANSFER && mode === 0 && isInt(map) && isInt(x) && isInt(y) ? [[map, x, y] as [number, number, number]] : [];
+  });
+  return { when: conditionOf(page, map, event), blocks: (!through && fixed && shown) || pushes, trigger: isInt(trigger) ? trigger : 0, transfers };
+}
+
+class Builder {
+  readonly nodes: number[] = [];
+  readonly grids: Record<string, { width: number; runs: number[] }> = {};
+  readonly events: Record<string, ReachPage[]> = {};
+  readonly edges: ReachEdge[] = [];
+  readonly autos: ReachAuto[] = [];
+  readonly spots: Record<string, number[]> = {};
+  private readonly seen = new Set<string>();
+  private readonly pending: Pending[] = [];
+  private readonly autoPending: { map: number; x: number; y: number; via: string; pages: number[]; from: number }[] = [];
+  private readonly lookup = new Map<number, { width: number; height: number; ids: Int32Array }>();
+
+  edge(from: number, to: number, gate?: ReachGate) {
+    if (from === to && gate === undefined) return;
+    const key = `${from}>${to}>${JSON.stringify(gate ?? null)}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.edges.push(gate === undefined ? [from, to] : [from, to, gate]);
+  }
+
+  map(id: number, map: RubyObject, tileset: Tileset, wanted: ReadonlySet<string>) {
+    const data: Table | null = tableOf(map.get("data"));
+    const width = map.get("width");
+    const height = map.get("height");
+    if (!data || !isInt(width) || !isInt(height) || width < 1 || height < 1) return;
+    const { passages, priorities, tags } = tileset;
+    const size = width * height;
+    const at = (x: number, y: number, z: number) => data.cells[x + y * data.xs + z * data.xs * data.ys] ?? 0;
+    const valid = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
+    const passes = (x: number, y: number, d: number, bridges: boolean) => {
+      const bit = (1 << (d / 2 - 1)) & 0x0f;
+      for (const z of LAYERS) {
+        const tile = at(x, y, z);
+        if (!bridges && tags[tile] === BRIDGE) continue;
+        const pass = passages[tile] ?? 0;
+        if ((pass & bit) !== 0 || (pass & 0x0f) === 0x0f) return false;
+        if ((priorities[tile] ?? 0) === 0) return true;
+      }
+      return true;
+    };
+    const passable = (x: number, y: number, d: number) => passes(x, y, d, false) || passes(x, y, d, true);
+    const tag = (x: number, y: number) => {
+      for (const z of LAYERS) {
+        const value = tags[at(x, y, z)] ?? 0;
+        if (value === BRIDGE) continue;
+        if (value > 0 && value !== NEUTRAL) return value;
+      }
+      return 0;
+    };
+    const tileBlocks = (tile: number) => ((passages[tile] ?? 0) & 0x0f) !== 0 || (priorities[tile] ?? 0) !== 0;
+
+    const raw: RawEvent[] = [];
+    const list = map.get("events");
+    if (isHash(list)) {
+      for (const [key, value] of list) {
+        const event = objectOf(value);
+        const own = event?.get("id");
+        const eventId = isInt(own) ? own : isInt(key) ? key : null;
+        const x = event?.get("x");
+        const y = event?.get("y");
+        const pages = event?.get("pages");
+        if (!event || eventId === null || !isInt(x) || !isInt(y) || !valid(x, y) || !Array.isArray(pages)) continue;
+        const read = pages.flatMap((page) => pageOf(page, id, eventId, tileBlocks) ?? []);
+        raw.push({ key: `${id}:${eventId}`, x, y, pages: read });
+      }
+    }
+
+    const gated = new Map<number, string[]>();
+    for (const event of raw) {
+      if (!event.pages.some((page) => page.blocks)) continue;
+      const cell = event.x + event.y * width;
+      gated.set(cell, [...(gated.get(cell) ?? []), event.key]);
+    }
+    const water = new Uint8Array(size);
+    const falls = new Uint8Array(size);
+    const real = new Uint8Array(size);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const cell = x + y * width;
+        const value = tag(x, y);
+        water[cell] = PASSABLE_WATER.has(value) ? 1 : 0;
+        falls[cell] = value === WATERFALL ? 1 : 0;
+        real[cell] = water[cell] || falls[cell] || gated.has(cell) || DIRECTIONS.some((d) => passable(x, y, d)) ? 1 : 0;
+      }
+    }
+
+    const parent = new Int32Array(size);
+    for (let cell = 0; cell < size; cell += 1) parent[cell] = cell;
+    const find = (cell: number): number => {
+      let root = cell;
+      while (parent[root] !== root) root = parent[root]!;
+      while (parent[cell] !== root) {
+        const next = parent[cell]!;
+        parent[cell] = root;
+        cell = next;
+      }
+      return root;
+    };
+    const walks = (x: number, y: number, d: number, nx: number, ny: number) => passable(x, y, d) && passable(nx, ny, 10 - d);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const cell = x + y * width;
+        if (!real[cell] || gated.has(cell)) continue;
+        for (const d of [2, 6]) {
+          const [dx, dy] = STEP[d]!;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!valid(nx, ny)) continue;
+          const next = nx + ny * width;
+          if (!real[next] || gated.has(next)) continue;
+          const joined =
+            (water[cell] && water[next]) || (falls[cell] && falls[next]) || (!water[cell] && !water[next] && !falls[cell] && !falls[next] && walks(x, y, d, nx, ny));
+          if (joined) parent[find(cell)] = find(next);
+        }
+      }
+    }
+
+    const ids = new Int32Array(size).fill(-1);
+    const roots = new Map<number, number>();
+    for (let cell = 0; cell < size; cell += 1) {
+      if (!real[cell]) continue;
+      const root = find(cell);
+      let node = roots.get(root);
+      if (node === undefined) {
+        node = this.nodes.length;
+        this.nodes.push(id);
+        roots.set(root, node);
+      }
+      ids[cell] = node;
+    }
+    const runs: number[] = [];
+    for (let cell = 0; cell < size; cell += 1) {
+      const value = ids[cell]!;
+      if (runs.length && runs[runs.length - 2] === value) runs[runs.length - 1] += 1;
+      else runs.push(value, 1);
+    }
+    this.grids[String(id)] = { width, runs };
+    this.lookup.set(id, { width, height, ids });
+
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const cell = x + y * width;
+        const from = ids[cell]!;
+        if (from < 0) continue;
+        for (const d of DIRECTIONS) {
+          const [dx, dy] = STEP[d]!;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!valid(nx, ny)) continue;
+          const next = nx + ny * width;
+          const to = ids[next]!;
+          if (to >= 0 && to !== from) {
+            const blockers = [...(gated.get(cell) ?? []), ...(gated.get(next) ?? [])];
+            const land = !water[cell] && !water[next] && !falls[cell] && !falls[next];
+            if (falls[cell] !== falls[next]) this.edge(from, to, "waterfall");
+            else if (water[cell] !== water[next]) {
+              if (!blockers.length) this.edge(from, to, "surf");
+            } else if ((land && walks(x, y, d, nx, ny)) || water[cell] || falls[cell]) {
+              this.edge(from, to, blockers.length ? { open: blockers } : undefined);
+            }
+          }
+          if (tag(nx, ny) === LEDGE && !water[cell]) {
+            const lx = x + dx * 2;
+            const ly = y + dy * 2;
+            if (!valid(lx, ly)) continue;
+            const landing = ids[lx + ly * width]!;
+            if (landing >= 0 && !water[lx + ly * width]) {
+              const blockers = gated.get(lx + ly * width) ?? [];
+              this.edge(from, landing, blockers.length ? { open: blockers } : undefined);
+            }
+          }
+        }
+      }
+    }
+
+    const around = (x: number, y: number) => {
+      const found = new Set<number>();
+      const own = ids[x + y * width]!;
+      if (own >= 0) found.add(own);
+      for (const d of DIRECTIONS) {
+        const [dx, dy] = STEP[d]!;
+        if (!valid(x + dx, y + dy)) continue;
+        const near = ids[x + dx + (y + dy) * width]!;
+        if (near >= 0) found.add(near);
+      }
+      return [...found];
+    };
+    for (const event of raw) {
+      if (event.pages.some((page) => page.blocks || page.transfers.length)) {
+        this.events[event.key] = event.pages.map((page) => ({ when: page.when, ...(page.blocks ? { blocks: true as const } : {}) }));
+      }
+      if (wanted.has(event.key)) this.spots[event.key] = around(event.x, event.y);
+      const targets = new Map<string, number[]>();
+      event.pages.forEach((page, index) => {
+        if (!TOUCHED.has(page.trigger) && page.trigger !== AUTORUN) return;
+        for (const target of page.transfers) {
+          const key = `${page.trigger === AUTORUN ? "a" : "t"}:${target.join(",")}`;
+          targets.set(key, [...(targets.get(key) ?? []), index]);
+        }
+      });
+      for (const [key, pages] of targets) {
+        const [kind, place] = key.split(":") as [string, string];
+        const [map, x, y] = place.split(",").map(Number) as [number, number, number];
+        if (kind === "a") this.autoPending.push({ map, x, y, via: event.key, pages, from: id });
+        else this.pending.push({ from: around(event.x, event.y), map, x, y, gate: { via: event.key, pages } });
+      }
+    }
+  }
+
+  private target(map: number, x: number, y: number): number[] {
+    const grid = this.lookup.get(map);
+    if (!grid || x < 0 || y < 0 || x >= grid.width || y >= grid.height) return [];
+    const own = grid.ids[x + y * grid.width]!;
+    if (own >= 0) return [own];
+    const found = new Set<number>();
+    for (const d of DIRECTIONS) {
+      const [dx, dy] = STEP[d]!;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= grid.width || ny >= grid.height) continue;
+      const near = grid.ids[nx + ny * grid.width]!;
+      if (near >= 0) found.add(near);
+    }
+    return [...found];
+  }
+
+  finish(): ReachGraph {
+    for (const link of this.pending) for (const to of this.target(link.map, link.x, link.y)) for (const from of link.from) this.edge(from, to, link.gate);
+    for (const auto of this.autoPending) for (const to of this.target(auto.map, auto.x, auto.y)) this.autos.push({ map: auto.from, to, via: auto.via, pages: auto.pages });
+    return { nodes: this.nodes, grids: this.grids, events: this.events, edges: this.edges, autos: this.autos, spots: this.spots };
+  }
+}
+
+export function buildReach(files: Map<string, Uint8Array>, wanted: ReadonlySet<string>): ReachGraph | null {
+  const tilesets = tilesetsOf(files.get(TILESETS));
+  if (!tilesets.size) return null;
+  const builder = new Builder();
+  const paths = [...files.keys()].filter((path) => MAP_FILE.test(path)).sort();
+  for (const path of paths) {
+    const id = Number(MAP_FILE.exec(path)?.[1]);
+    const map = objectOf(load(files.get(path)));
+    const tileset = map?.get("tileset_id");
+    const held = isInt(tileset) ? tilesets.get(tileset) : undefined;
+    if (map && held) builder.map(id, map, held, wanted);
+  }
+  return builder.finish();
+}
+
+type Index = { out: Map<number, ReachEdge[]>; autos: Map<number, ReachAuto[]> };
+
+const indexes = new WeakMap<ReachGraph, Index>();
+
+function indexOf(graph: ReachGraph): Index {
+  const held = indexes.get(graph);
+  if (held) return held;
+  const out = new Map<number, ReachEdge[]>();
+  for (const edge of graph.edges) out.set(edge[0], [...(out.get(edge[0]) ?? []), edge]);
+  const autos = new Map<number, ReachAuto[]>();
+  for (const auto of graph.autos) autos.set(auto.map, [...(autos.get(auto.map) ?? []), auto]);
+  const index = { out, autos };
+  indexes.set(graph, index);
+  return index;
+}
+
+function nodeAt(graph: ReachGraph, map: number, x: number, y: number): number[] {
+  const grid = graph.grids[String(map)];
+  if (!grid) return [];
+  const read = (cx: number, cy: number) => {
+    if (cx < 0 || cy < 0 || cx >= grid.width) return -1;
+    let cell = cx + cy * grid.width;
+    for (let at = 0; at < grid.runs.length; at += 2) {
+      const count = grid.runs[at + 1]!;
+      if (cell < count) return grid.runs[at]!;
+      cell -= count;
+    }
+    return -1;
+  };
+  const own = read(x, y);
+  if (own >= 0) return [own];
+  return [read(x, y + 1), read(x - 1, y), read(x + 1, y), read(x, y - 1)].filter((node) => node >= 0);
+}
+
+export function reach(graph: ReachGraph, state: ReachState): Reached | null {
+  if (!state.at) return null;
+  const [map, x, y] = state.at;
+  const start = nodeAt(graph, map, x, y);
+  if (!start.length) return null;
+  const switches = new Set(state.switches);
+  const selves = new Set(state.selfSwitches);
+  const meets = (when: ReachCondition) =>
+    (when.switches ?? []).every((id) => switches.has(id)) &&
+    (!when.variable || (state.variables[String(when.variable[0])] ?? 0) >= when.variable[1]) &&
+    (!when.self || selves.has(when.self));
+  const active = new Map<string, number>();
+  const pageOfEvent = (key: string) => {
+    const known = active.get(key);
+    if (known !== undefined) return known;
+    const pages = graph.events[key] ?? [];
+    let found = -1;
+    for (let at = pages.length - 1; at >= 0; at -= 1) {
+      if (meets(pages[at]!.when)) {
+        found = at;
+        break;
+      }
+    }
+    active.set(key, found);
+    return found;
+  };
+  const blocking = (key: string) => {
+    const page = pageOfEvent(key);
+    return page >= 0 && graph.events[key]![page]!.blocks === true;
+  };
+  const surf = state.badges >= SURF_BADGES && state.items.includes(SURF_ITEM);
+  const fall = state.badges >= WATERFALL_BADGES;
+  const opens = (gate: ReachGate | undefined) => {
+    if (gate === undefined) return true;
+    if (gate === "surf") return surf;
+    if (gate === "waterfall") return fall;
+    if ("open" in gate) return gate.open.every((key) => !blocking(key));
+    return gate.pages.includes(pageOfEvent(gate.via));
+  };
+  const { out, autos } = indexOf(graph);
+  const reached = new Set<number>();
+  const maps = new Set<number>(state.visited ?? []);
+  const queue = [...start];
+  for (const node of start) reached.add(node);
+  const enteredMaps = new Set<number>();
+  while (queue.length) {
+    const node = queue.pop()!;
+    const here = graph.nodes[node]!;
+    maps.add(here);
+    const next: number[] = [];
+    for (const edge of out.get(node) ?? []) if (opens(edge[2])) next.push(edge[1]);
+    if (!enteredMaps.has(here)) {
+      enteredMaps.add(here);
+      for (const auto of autos.get(here) ?? []) if (auto.pages.includes(pageOfEvent(auto.via))) next.push(auto.to);
+    }
+    for (const to of next) {
+      if (reached.has(to)) continue;
+      reached.add(to);
+      queue.push(to);
+    }
+  }
+  const cut = Object.entries(graph.spots)
+    .filter(([key, nodes]) => maps.has(Number(key.split(":")[0])) && !nodes.some((node) => reached.has(node)))
+    .map(([key]) => key);
+  return { maps: [...maps].sort((a, b) => a - b), cut };
+}

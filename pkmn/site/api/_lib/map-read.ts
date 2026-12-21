@@ -1,6 +1,7 @@
-import { type DoneRule, type ItemMap, type ItemSpot, isItemKind, type MapItemKind } from "../../shared/map-items.js";
+import { type DoneRule, type ItemMap, type ItemSpot, isItemKind, type MapItemKind, spotKey } from "../../shared/map-items.js";
 import { isHash, isInt, MarshalReader, RubyObject, RubySymbol } from "./export/marshal.js";
 import { type ArtSource, artSourceOf } from "./map-art.js";
+import { buildReach, type ReachGraph } from "./map-reach.js";
 import { Gates } from "./map-gates.js";
 import { goneOf, itemRuleOf, objectOfEvent, openedBy, type Opens, opensOf, pagesOf, zShut } from "./map-objects.js";
 
@@ -250,7 +251,7 @@ function sameAs(condition: Opens, done: DoneRule | null): boolean {
   return false;
 }
 
-export type ReadMaps = { maps: ItemMap[]; art: ArtSource[] };
+export type ReadMaps = { maps: ItemMap[]; art: ArtSource[]; reach: ReachGraph | null };
 
 export function readMaps(files: Map<string, Uint8Array>, objects: boolean): ReadMaps | null {
   const infoBytes = files.get(MAP_INFOS);
@@ -297,5 +298,6 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
       if (stretches.length) spot.opensAt = Math.min(...stretches);
     }
   }
-  return { maps: maps.sort((a, b) => a.id - b.id), art };
+  const spots = new Set(maps.flatMap((map) => map.spots.flatMap((spot) => (spot.event === undefined ? [] : [spotKey(map.id, spot.event)]))));
+  return { maps: maps.sort((a, b) => a.id - b.id), art, reach: objects ? buildReach(files, spots) : null };
 }
