@@ -18,6 +18,10 @@ module ZAutosave
   UNSENT = "unsent events"
   REVIVAL = "fossil revived"
   DIG = "dig"
+  STARTER = "starter"
+  EVOLUTION = "evolution"
+  PROGRESS = "progress"
+  PROGRESS_COMMANDS = [121, 122, 123]
   WON = 1
   LOST = 2
   CAUGHT = 4
@@ -50,6 +54,11 @@ module ZAutosave
     return unless on?
     @due.push(kind) unless @due.include?(kind)
     ZPackage.log("autosave due: #{kind}")
+  end
+
+  def self.progressed
+    return unless on? && !@due.include?(PROGRESS) && $game_system && $game_system.map_interpreter.running?
+    event(PROGRESS)
   end
 
   def self.battle_events(battle, decision)
@@ -162,6 +171,16 @@ module ZAutosave
         decision = z_autosave_start_battle(canlose)
         ZAutosave.battle_events(self, decision)
         decision
+      end
+    end
+    Interpreter.class_eval do
+      ZAutosave::PROGRESS_COMMANDS.each do |code|
+        alias_method :"z_autosave_command_#{code}", :"command_#{code}"
+        define_method(:"command_#{code}") do
+          done = send(:"z_autosave_command_#{code}")
+          ZAutosave.progressed
+          done
+        end
       end
     end
     Object.class_eval do

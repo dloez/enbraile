@@ -4,6 +4,10 @@ module ZSync
   MILESTONE_PATH = "/api/series/%d/sync/milestone"
   SUBMIT_PATH = "/api/series/%d/sync/submit"
   GYM_KIND = "gym"
+  EVOLUTION_KIND = "evolution"
+  CHOICE_KIND = "choice"
+  STARTER = "starter"
+  PRISON = "prison"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
   CREDITS = "credits"
   AFTER_CREDITS = %w(revive giftItem giftPokemon teamChange unapplied wipe)
@@ -361,6 +365,27 @@ try {
     data["hatched"] = true if hatched
     data["another"] = true if another
     event("shiny", data)
+  end
+
+  def self.evolved(pokemon, from)
+    event(EVOLUTION_KIND, "species" => species_name(pokemon), "from" => from, "nickname" => text(pokemon.name),
+                          "level" => pokemon.level, "map" => map_name, "personalId" => pokemon.personalID)
+  end
+
+  def self.chose(place, options, chosen, pokemon)
+    event(CHOICE_KIND, "place" => place, "options" => options.map { |species| text(PBSpecies.getName(species)) },
+                       "chosen" => chosen, "nickname" => text(pokemon.name), "level" => pokemon.level,
+                       "map" => map_name, "personalId" => pokemon.personalID)
+  end
+
+  def self.starter(pokemon)
+    return if $PokemonGlobal.z_sync_starter || all_pokemon.size != 1
+    options = RandomizedChallenge::STATERS_VARIABLES.map { |id| $game_variables[id] }
+    chosen = options.index(pokemon.species)
+    return unless chosen
+    $PokemonGlobal.z_sync_starter = true
+    chose(STARTER, options, chosen, pokemon)
+    ZAutosave.event(ZAutosave::STARTER)
   end
 
   def self.reward_names(granted)
@@ -1524,7 +1549,7 @@ try {
         ZSync.copy || z_sync_save_file_name(name)
       end
     end
-    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent,
+    PokemonGlobalMetadata.send(:attr_accessor, :z_sync_events, :z_sync_starter, :z_credits, :z_arma, :z_gym_held, :z_submitted, :z_sync_unsent,
                                 :z_sync_clock)
     PokeBattle_Trainer.send(:attr_accessor, :z_sync_trainer)
     PokeBattle_Battle.send(:attr_accessor, :z_sync_from)

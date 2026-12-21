@@ -9,7 +9,11 @@ export const RESET_KIND = "reset";
 
 export const CREDITS_KIND = "credits";
 
-const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", "blackout", "wipe", "revive", "giftItem", "giftPokemon", TOURNAMENT_PC_KIND, RESET_KIND] as const;
+export const EVOLUTION_KIND = "evolution";
+
+export const CHOICE_KIND = "choice";
+
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", EVOLUTION_KIND, CHOICE_KIND, "blackout", "wipe", "revive", "giftItem", "giftPokemon", TOURNAMENT_PC_KIND, RESET_KIND] as const;
 
 export const FEED_KINDS = [...SAVED_KINDS, CREDITS_KIND, UNFINISHED_KIND] as const;
 
@@ -32,7 +36,7 @@ export const FEED_PAGE = 12;
 
 export const SESSION_GAP_MS = 2 * 60 * 60 * 1000;
 
-export const FEED_POLL_MS = 30_000;
+export const FEED_POLL_MS = 10_000;
 
 const text = z.string().trim().min(1).max(60);
 
@@ -49,6 +53,22 @@ export const shinyData = z.object({ species: text, map: text, hatched: z.literal
 export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6), teamIds: personalIds });
 
 export const megaData = z.object({ stone: text, species: text, owned: z.boolean(), map: text });
+
+export const evolutionData = z.object({ species: text, from: text, nickname: text, level: z.int().min(1).max(100), map: text, personalId });
+
+export const CHOICE_PLACES = ["starter", "prison"] as const;
+
+export type ChoicePlace = (typeof CHOICE_PLACES)[number];
+
+export const choiceData = z.object({
+  place: z.enum(CHOICE_PLACES),
+  options: z.array(text).min(2).max(3),
+  chosen: z.int().min(0).max(2),
+  nickname: text,
+  level: z.int().min(1).max(100),
+  map: text,
+  personalId,
+});
 
 export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional() });
 
@@ -84,6 +104,8 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("shiny"), data: shinyData }),
   z.object({ kind: z.literal("gym"), data: gymData }),
   z.object({ kind: z.literal("mega"), data: megaData }),
+  z.object({ kind: z.literal(EVOLUTION_KIND), data: evolutionData }),
+  z.object({ kind: z.literal(CHOICE_KIND), data: choiceData }),
   z.object({ kind: z.literal("blackout"), data: blackoutData }),
   z.object({ kind: z.literal("wipe"), data: wipeData }),
   z.object({ kind: z.literal("revive"), data: reviveData }),
@@ -242,9 +264,11 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
   const posts: GroupedPost[] = [];
   for (const run of runs.values()) {
     const counts: Partial<Record<FeedKind, number>> = {};
+    const chosen = new Set(run.flatMap((event) => (event.event.kind === CHOICE_KIND && event.event.data.personalId !== undefined ? [event.event.data.personalId] : [])));
     let open: GroupedPost | null = null;
     for (const event of run.toSorted(inOrder)) {
       const kind = event.event.kind;
+      if (kind === "capture" && event.event.data.personalId !== undefined && chosen.has(event.event.data.personalId)) continue;
       const last = open?.events.at(-1);
       if (kind === "capture" && open && last && event.at.getTime() - last.at.getTime() <= CAPTURE_GROUP_MS) {
         open.events.push(event);

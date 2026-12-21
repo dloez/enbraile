@@ -81,8 +81,22 @@ module ZEvolution
     end
   end
 
+  def self.evolved(pokemon, from)
+    return unless ZPackage.applied?
+    ZSync.evolved(pokemon, from)
+    ZAutosave.event(ZAutosave::EVOLUTION)
+  end
+
   def self.install_hooks
     PokemonEvolutionScene.class_eval do
+      alias_method :z_evolution_evolution, :pbEvolution
+      def pbEvolution(cancancel = true)
+        from = ZSync.species_name(@pokemon)
+        species = @pokemon.species
+        z_evolution_evolution(cancancel)
+        ZEvolution.evolved(@pokemon, from) if @pokemon.species != species
+      end
+
       alias_method :z_evolution_create_evolved, :createEvolved
       def createEvolved
         before = $Trainer.party.compact

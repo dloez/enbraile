@@ -98,11 +98,11 @@ function teamOf(event: StoredEvent): (number | null)[] {
   return [];
 }
 
-const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon"]);
+const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon", "evolution", "choice"]);
 
 function personalIdOf(event: StoredEvent): number | null {
   const { kind, data } = event.event;
-  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" ? (data.personalId ?? null) : null;
+  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" || kind === "evolution" || kind === "choice" ? (data.personalId ?? null) : null;
 }
 
 type HeldReaction = { eventId: string; userId: string; glyph: Reaction; reactedAt: Date };

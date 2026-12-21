@@ -1,4 +1,5 @@
-import { type CSSProperties, useState, type ReactNode } from "react";
+import { type CSSProperties, Fragment, useState, type ReactNode } from "react";
+import { ChevronsRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Dex } from "@pkmn/dex";
 import { Icons } from "@pkmn/img";
@@ -6,7 +7,7 @@ import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badg
 import { cn } from "@/lib/utils";
 import { badgeSet } from "@/series/badge-sets";
 import { dexName } from "../../shared/dex-text";
-import { type BattleEnding, type FeedKind, type FeedPost, type FeedReply, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
+import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
@@ -39,6 +40,8 @@ const t = messages({
       tournamentPc: "Tournament",
       reset: "Restart",
       unfinished: "Game closed",
+      evolution: "Evolution",
+      choice: "Pick",
     } satisfies Record<FeedKind, string>,
     lv: (n: number) => `Lv ${n}`,
     caught: "caught",
@@ -119,6 +122,11 @@ const t = messages({
     newGame: "New game",
     ticketPokemon: "Pokémon",
     resetTitle: "Started over",
+    evolvedTitle: (nick: string) => `${nick} evolved`,
+    evolvedSub: (from: string, to: string) => `${from} into ${to}`,
+    choseTitle: (species: string) => `Chose ${species}`,
+    choseSub: { starter: (others: string) => `Their starter, over ${others}`, prison: (others: string) => `From the prison, over ${others}` } satisfies Record<ChoicePlace, (others: string) => string>,
+    or: (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`),
     closedMidTitle: "Game closed mid-battle",
     closedSaveTitle: "Game closed before saving",
     againstFoes: (foes: string) => `Against ${foes}`,
@@ -160,6 +168,8 @@ const t = messages({
       tournamentPc: "Torneo",
       reset: "De cero",
       unfinished: "Juego cerrado",
+      evolution: "Evolución",
+      choice: "Elección",
     },
     lv: (n: number) => `Nv ${n}`,
     caught: "capturó a",
@@ -240,6 +250,11 @@ const t = messages({
     newGame: "Nueva partida",
     ticketPokemon: "Pokémon",
     resetTitle: "Empezó de cero",
+    evolvedTitle: (nick: string) => `${nick} evolucionó`,
+    evolvedSub: (from: string, to: string) => `De ${from} a ${to}`,
+    choseTitle: (species: string) => `Eligió a ${species}`,
+    choseSub: { starter: (others: string) => `Su inicial, antes que ${others}`, prison: (others: string) => `En la prisión, antes que ${others}` },
+    or: (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} o ${names.at(-1)}`),
     closedMidTitle: "Juego cerrado en pleno combate",
     closedSaveTitle: "Juego cerrado antes de guardar",
     againstFoes: (foes: string) => `Contra ${foes}`,
@@ -282,6 +297,8 @@ const TINT: Record<FeedKind, string> = {
   tournamentPc: "--yellow",
   reset: "--primary",
   unfinished: "--subtle",
+  evolution: "--orange",
+  choice: "--coral",
 };
 
 const INK: Record<FeedKind, string> = {
@@ -299,6 +316,8 @@ const INK: Record<FeedKind, string> = {
   tournamentPc: "text-yellow",
   reset: "text-primary",
   unfinished: "text-warning",
+  evolution: "text-orange",
+  choice: "text-coral",
 };
 
 const FEET: Readonly<Record<string, readonly number[]>> = spriteFeet;
@@ -386,6 +405,15 @@ function figuresOf(post: FeedPost): Figure[] {
     ];
   if (event.kind === "blackout" || event.kind === "wipe") return event.data.party.map((species, i) => ({ species, grey: true, pc: pcTarget(post, post.team[i] ?? null) }));
   if (event.kind === "revive") return [{ species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) }];
+  if (event.kind === "evolution")
+    return [
+      { species: event.data.from, grey: true, stranger: true },
+      { species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) },
+    ];
+  if (event.kind === "choice")
+    return event.data.options.map((species, i) =>
+      i === event.data.chosen ? { species, nickname: event.data.nickname, pc: pcTarget(post, post.link) } : { species, grey: true, stranger: true },
+    );
   if (event.kind === "giftPokemon")
     return [
       {
@@ -562,7 +590,10 @@ function Scene({ post }: { post: FeedPost }) {
     return (
       <span className="absolute inset-x-3 bottom-3 flex items-end justify-center gap-2">
         {figures.map((figure, i) => (
-          <Standing key={i} figure={figure} size={size} box={box} />
+          <Fragment key={i}>
+            {event.kind === "evolution" && i === 1 && <ChevronsRight aria-hidden="true" className="size-8 flex-none self-center text-orange" />}
+            <Standing figure={figure} size={size} box={box} />
+          </Fragment>
         ))}
         {event.kind === "shiny" && event.data.hatched && (
           <span className="relative flex-none" style={box}>
@@ -706,6 +737,25 @@ function contentOf(post: FeedPost): Content {
       title: itemName(event.data.stone),
       sub: event.data.owned ? t.inPc(species) : t.noMon(species),
       where: event.data.map,
+    };
+  }
+  if (event.kind === "evolution")
+    return {
+      ...none,
+      title: t.evolvedTitle(event.data.nickname),
+      sub: t.evolvedSub(event.data.from, event.data.species),
+      where: event.data.map,
+      facts: [{ label: t.level, value: String(event.data.level) }],
+    };
+  if (event.kind === "choice") {
+    const others = event.data.options.filter((_, i) => i !== event.data.chosen);
+    const chosen = event.data.options[event.data.chosen] ?? "";
+    return {
+      ...none,
+      title: event.data.nickname !== chosen ? `${event.data.nickname} · ${chosen}` : t.choseTitle(chosen),
+      sub: t.choseSub[event.data.place](t.or(others)),
+      where: event.data.map,
+      facts: [{ label: t.level, value: String(event.data.level) }],
     };
   }
   if (event.kind === "blackout")

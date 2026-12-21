@@ -280,7 +280,7 @@ type Mode = "now" | "plan" | "all";
 
 type PinState = "open" | "waiting" | "done" | "gone";
 
-const PROGRESS_POLL = 30_000;
+const PROGRESS_POLL = 10_000;
 
 const FRESH = 10 * 60_000;
 

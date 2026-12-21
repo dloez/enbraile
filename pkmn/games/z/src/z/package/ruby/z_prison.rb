@@ -160,6 +160,7 @@ module ZPrison
     return added unless pokemon
     ZPackage.log("prison's #{name(PBSpecies, pokemon.species)} given")
     ZSync.captured(pokemon)
+    ZSync.chose(ZSync::PRISON, picks.map { |pick| pick[0] }, index, pokemon)
     ZAutosave.event(ZAutosave::CAPTURE)
     added
   end

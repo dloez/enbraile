@@ -60,6 +60,11 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
     { d: "M2 1h1v10H2z", fill: "var(--white)" },
     { d: "M3 1h6v5H3zM9 2h1v3H9z", fill: "var(--yellow)" },
   ],
+  evolution: [{ d: "M5 1h2v1H5zM4 2h4v1H4zM3 3h6v1H3zM2 4h8v1H2zM4 5h4v6H4z", fill: "var(--orange)" }],
+  choice: [
+    { d: "M1 4h3v4H1zM8 4h3v4H8z", fill: "var(--muted-foreground)" },
+    { d: "M4 2h4v8H4z", fill: "var(--coral)" },
+  ],
   tournamentPc: [{ d: "M3 1h6v5H3zM1 2h2v1H1zM9 2h2v1H9zM1 3h1v2H1zM10 3h1v2H10zM2 5h1v1H2zM9 5h1v1H9zM4 6h4v1H4zM5 7h2v2H5zM3 9h6v2H3z", fill: "var(--yellow)" }],
 };
 
