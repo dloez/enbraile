@@ -122,20 +122,6 @@ const SERIES_2: BaseQuestion[] = [
     section: card("strong"),
   },
   {
-    key: "level-cap",
-    question: { en: "A Pokémon reaches the level cap of your next gym. What happens to the experience it would go on gaining?", es: "Un Pokémon llega al nivel máximo de tu próximo gimnasio. ¿Qué pasa con la experiencia que seguiría ganando?" },
-    answers: [
-      { text: { en: "It is kept and given when you win the badge", es: "Se guarda y la recibe al ganar la medalla" }, right: false },
-      { text: { en: "It goes to the rest of the team", es: "Se reparte entre el resto del equipo" }, right: false },
-      { text: { en: "It is lost", es: "Se pierde" }, right: true },
-    ],
-    why: {
-      en: "At the cap a Pokémon gains no more experience and can't go up a level, even with a Rare Candy, until you win the badge.",
-      es: "En el nivel máximo un Pokémon no gana más experiencia ni sube de nivel, ni siquiera con un Caramelo Raro, hasta que consigas la medalla.",
-    },
-    section: card("levels"),
-  },
-  {
     key: "gen-7",
     question: { en: "You look up what an official move or ability does. Which generation's games does the series follow?", es: "Buscas qué hace un movimiento o una habilidad oficial. ¿Los juegos de qué generación sigue la serie?" },
     answers: [
@@ -148,20 +134,6 @@ const SERIES_2: BaseQuestion[] = [
       es: "Todos los combates siguen la séptima generación, venga de la que venga un Pokémon, un movimiento o una habilidad. Los textos del propio juego dicen lo que hace la séptima.",
     },
     section: card("moves"),
-  },
-  {
-    key: "closing",
-    question: { en: "A battle is going badly and you are about to lose a Pokémon. May you close the game?", es: "Un combate va mal y estás a punto de perder a un Pokémon. ¿Puedes cerrar el juego?" },
-    answers: [
-      { text: { en: "Yes, if no Pokémon has died yet", es: "Sí, si aún no ha muerto ningún Pokémon" }, right: false },
-      { text: { en: "Yes, if you then repeat the same battle", es: "Sí, si después repites el mismo combate" }, right: false },
-      { text: { en: "No, it is cheating", es: "No, es hacer trampa" }, right: true },
-    ],
-    why: {
-      en: "Every battle you start, you finish, no excuses. Reloading or restarting to change something that already happened isn't allowed either, and a game closed in the middle of a battle shows in the feed.",
-      es: "Todo combate que empieza se termina, sin excusas. Tampoco vale recargar ni reiniciar para cambiar algo que ya ha pasado, y una partida cerrada en pleno combate sale en el feed.",
-    },
-    section: FAIR_PLAY,
   },
   {
     key: "ai",
@@ -240,20 +212,6 @@ const SERIES_2: BaseQuestion[] = [
     section: card("rounds"),
   },
   {
-    key: "matchup",
-    question: { en: "You have known all your league rivals since the series started. How may you prepare for the next one?", es: "Conoces a todos tus rivales de la liga desde que empezó la serie. ¿Cómo puedes prepararte para el próximo?" },
-    answers: [
-      { text: { en: "Playing practice games with both teams", es: "Jugando partidas de prueba con los dos equipos" }, right: false },
-      { text: { en: "Calculating how much damage your moves do to theirs", es: "Calculando cuánto daño hacen tus movimientos a los suyos" }, right: false },
-      { text: { en: "Looking at their PC on the site before picking your six", es: "Mirando su PC en la web antes de elegir a tus seis" }, right: true },
-    ],
-    why: {
-      en: "Every PC is public and you pick your six already knowing your rival, but matchups against other players are neither calculated nor practised.",
-      es: "Todos los PC son públicos y eliges a tus seis sabiendo ya quién es tu rival, pero los enfrentamientos contra otros jugadores no se calculan ni se practican.",
-    },
-    section: THE_LEAGUE,
-  },
-  {
     key: "final-deaths",
     question: { en: "A Pokémon dies in one of El Arma Definitiva's 8 battles. What happens to it?", es: "Un Pokémon muere en uno de los 8 combates de El Arma Definitiva. ¿Qué pasa con él?" },
     answers: [
@@ -269,15 +227,15 @@ const SERIES_2: BaseQuestion[] = [
   },
   {
     key: "after-credits",
-    question: { en: "You have beaten El Arma Definitiva and haven't submitted your PC yet. Which of these may you still do?", es: "Has ganado El Arma Definitiva y aún no has enviado tu PC. ¿Qué de esto puedes seguir haciendo?" },
+    question: { en: "You have beaten El Arma Definitiva and haven't submitted your PC yet. What may you still do?", es: "Has ganado El Arma Definitiva y aún no has enviado tu PC. ¿Qué puedes seguir haciendo?" },
     answers: [
-      { text: { en: "Accept a Pokémon a character gives you", es: "Aceptar un Pokémon que te regala un personaje" }, right: false },
-      { text: { en: "Trade with a character for a new Pokémon", es: "Intercambiar con un personaje por un Pokémon nuevo" }, right: false },
-      { text: { en: "Hatch the eggs you already have", es: "Abrir los huevos que ya tienes" }, right: true },
+      { text: { en: "Only hatch your eggs and evolve your Pokémon", es: "Solo abrir tus huevos y evolucionar a tus Pokémon" }, right: false },
+      { text: { en: "Fight the level 100 Xerneas, Yveltal and Zygarde", es: "Luchar contra Xerneas, Yveltal y Zygarde de nivel 100" }, right: false },
+      { text: { en: "Anything still open, gifts, trades and eggs included", es: "Todo lo que siga abierto, incluidos regalos, intercambios y huevos" }, right: true },
     ],
     why: {
-      en: "After the credits you get no new Pokémon: no gifts, no trades and no new eggs you get yourself, even where the game lets you. The eggs you already have, El Arma Definitiva's included, and those the game gives by itself, a shiny hatch's or a lost family's, are yours.",
-      es: "Tras los créditos no consigues Pokémon nuevos: ni regalos, ni intercambios, ni huevos nuevos que consigas tú, aunque el juego te deje. Los huevos que ya tienes, incluidos los de El Arma Definitiva, y los que el juego te da solo, el de un shiny que nace o el de una familia perdida, son tuyos.",
+      en: "After the credits you may go on playing as you like. Only what Pokémon Z opens at the credits stays shut: no new zone, event or legendary.",
+      es: "Tras los créditos puedes seguir jugando como quieras. Solo sigue cerrado lo que Pokémon Z abre con los créditos: ni zonas, ni eventos, ni legendarios nuevos.",
     },
     section: EL_ARMA,
   },

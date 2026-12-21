@@ -34,7 +34,7 @@ Es el final de Pokémon Z: sus 8 combates finales, hasta los créditos. La mazmo
 
 - **Puedes intentarla las veces que quieras.** Si pierdes en los cinco primeros combates, vuelves al primero. Si pierdes en los tres últimos, repites solo esos tres. Entre los dos bloques puedes salir, capturar y entrenar.
 - **Prepara tu PC antes de enviarlo para el torneo.** Abre tus huevos y evoluciona a tus Pokémon: juegan el torneo tal y como los envíes.
-- **No consigas Pokémon nuevos tras los créditos, ni después de enviar tu PC si lo haces antes:** ni regalos, ni intercambios, ni huevos nuevos que consigas tú. Los huevos que ya tengas sí puedes abrirlos, incluidos los de El Arma Definitiva, y los que el juego te da solo (el de un shiny que nace o el de una familia perdida) también son tuyos.
+- **Tras los créditos, o después de enviar tu PC si lo haces antes, sigue jugando como quieras:** también regalos, intercambios y huevos. Solo sigue cerrado lo que Pokémon Z abre con los créditos: ni zonas, ni eventos, ni legendarios nuevos.
 
 ## El torneo
 
