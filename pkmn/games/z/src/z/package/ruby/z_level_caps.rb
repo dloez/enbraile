@@ -4,6 +4,7 @@ module ZLevelCaps
   GYM_SWITCHES = (1..12).map { |gym| "SWITCHGYM#{gym}" }
   RULES = ["official", "leader", "custom"]
   NO_EFFECT = "No tendrá ningún efecto."
+  CANDIES_CANCELLED = :z_level_caps_candies_cancelled
 
   @leaders = nil
   @official = nil
@@ -123,9 +124,10 @@ module ZLevelCaps
     return original.call(item, pokemon, scene) unless on?
     level = cap
     return candy_at_cap(pokemon, level, scene) if level && pokemon.level >= level
-    @candy = [item, level - pokemon.level] if level
+    @candy = [item, [(level || PBExperience::MAXLEVEL) - pokemon.level, 1].max]
     begin
-      lifted { original.call(item, pokemon, scene) }
+      catch(CANDIES_CANCELLED) { return lifted { original.call(item, pokemon, scene) } }
+      false
     ensure
       @candy = nil
     end
@@ -157,6 +159,52 @@ module ZLevelCaps
     [count, @candy[1]].min
   end
 
+  def self.choosing_candies?
+    !@candy.nil?
+  end
+
+  def self.choose_candies(params)
+    maximum = params.maxNumber
+    number = 1
+    window = Window_UnformattedTextPokemon.new(_ISPRINTF("x{1:03d}", number))
+    window.z = 99999
+    window.letterbyletter = false
+    window.resizeToFit(window.text, Graphics.width)
+    pbBottomRight(window)
+    begin
+      loop do
+        Graphics.update
+        Input.update
+        window.update
+        yield if block_given?
+        if Input.trigger?(Input::B)
+          pbPlayCancelSE
+          throw CANDIES_CANCELLED
+        elsif Input.trigger?(Input::C)
+          pbPlayDecisionSE
+          return number
+        end
+        chosen = number
+        if Input.repeat?(Input::UP)
+          chosen = number + 1 > maximum ? 1 : number + 1
+        elsif Input.repeat?(Input::DOWN)
+          chosen = number - 1 < 1 ? maximum : number - 1
+        elsif Input.repeat?(Input::LEFT)
+          chosen = [number - 10, 1].max
+        elsif Input.repeat?(Input::RIGHT)
+          chosen = [number + 10, maximum].min
+        end
+        next if chosen == number
+        pbPlayCursorSE
+        number = chosen
+        window.text = _ISPRINTF("x{1:03d}", number)
+      end
+    ensure
+      window.dispose
+      Input.update
+    end
+  end
+
   def self.install_hooks
     PokeBattle_Battle.class_eval do
       alias_method :z_level_caps_gain_exp_one, :pbGainExpOne
@@ -180,6 +228,15 @@ module ZLevelCaps
       def pbQuantity(item)
         ZLevelCaps.quantity(item, z_level_caps_quantity(item))
       end
+    end
+    Object.class_eval do
+      chooser_public = public_method_defined?(:pbChooseNumber)
+      alias_method :z_level_caps_choose_number, :pbChooseNumber
+      def pbChooseNumber(msgwindow, params, &block)
+        return ZLevelCaps.choose_candies(params, &block) if ZLevelCaps.choosing_candies?
+        z_level_caps_choose_number(msgwindow, params, &block)
+      end
+      private :pbChooseNumber unless chooser_public
     end
     DP_PauseMenu.class_eval do
       alias_method :z_level_caps_initialize, :initialize

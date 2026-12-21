@@ -155,7 +155,7 @@ It is the end of Pokémon Z: its 8 final battles, through to the credits. The du
 
 - **A hard level cap per gym (package),** as in series 1: at the cap a Pokémon gains no experience and no Rare Candy raises its level. Each gym's cap is by default Pokémon Z's own, and holds until that gym's badge: 17, 27, 36, 42, 50, 56, 70, 75, 80, 85, 94 and 94 for gyms 1 to 12, none after gym 12. Trainers above the cap keep their levels.
   - Experience past the cap is lost, not kept for after the badge: a Pokémon stops at the first point of the cap's level. It holds for battles and catches.
-  - Below the cap, the game never lets the player use more Rare Candies than the levels left to the cap.
+  - Below the cap, the game never lets the player use more Rare Candies than the levels left to the cap. Its chooser works as Añil's: up and down add and take one, left and right take and add ten, right stopping at the most allowed, and cancelling it uses none.
   - A Pokémon already above the cap keeps its level and gains nothing until the cap passes it ([The Level Caps](../../../games/z/explanation/package-design.md#the-level-caps)).
 - **Rare Candies are free and unlimited,** as Pokémon Z has them: the cup in a Pokémon Center gives 10 each time it is examined, with no message ([Items and Shops → Rare Candies](../../../games/z/reference/items.md#rare-candies)). _Read from the game's files, not yet seen in game._
 - **The game's menu shows the cap in force (package),** as "Nivel Máx.: N"; after gym 12, with no cap, it reads 100 ([The Level Caps](../../../games/z/explanation/package-design.md#the-level-caps), step 6).
