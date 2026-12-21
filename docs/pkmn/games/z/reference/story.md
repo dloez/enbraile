@@ -125,6 +125,23 @@ The first gym after each trainer's area on the story's route, which series 2 use
 | 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Bosque Errante, Pesadilla del Circo, Maraña Oscura, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 49: 14, and 35 scripted fights, Batalla de Kalos Este's ten listed by their 190 names |
 | El Arma Definitiva | Ruta 23, Ruta 24, Ruta 25, Torre Maestra, Ciudad Yantra, El Arma Definitiva, Ruta 26 | 40 |
 
+The items page's stage ([The pkmn Site → Series](../../../site/explanation/site.md#series), "The stage") also needs the places with no trainer of their own, kept as `PLACES_BY_STRETCH` beside the table above, each read on 2026-12-21 from the gym in it and the maps whose transfers lead into it: a gym's town in its gym's stretch, and otherwise the stretch of the places that lead in, the later one when in doubt.
+
+| Stretch | Places with no trainer |
+|---------|------------------------|
+| 1 | Ruta 1, Pueblo Vinilo (from Pueblo Lienzo), Ciudad Grisalla (gym 1), Pueblo Acrílico (from Ruta 3), and map 2, the opening's Pirineos de Kalos with the three starters |
+| 2 | Ciudad Óleo (gym 2) |
+| 3 | Ruta 7 (from Pueblo Profano and Cueva Refulgente), Ciudad Novarte (gym 3) |
+| 4 | Santuario Prosperidad (from Pueblo Bodegón) |
+| 5 | Pueblo Petroglifo (from Rutas 9 to 11), Ciudad Relieve (gym 5) |
+| 6 | Pueblo Vánitas (gym 6) |
+| 7 | Ciudad Luminalia, Ciudad Batik (gym 7's Torre Oscura) |
+| 8 | Ciudad Romantis (gym 8) |
+| 9 | Pueblo Fresco (from Rutas 15 to 17) |
+| 10 | Ciudad Fractal (gym 10) |
+| 11 and 12 | Villa Pokemon (gym 12), Pueblo Sanguino (gym 11's circus), Campamento de Crisanto (from Batalla de Kalos Este), and, by doubt, Ruta 21 and Expansiones de Luminalia, whose transfers from Ruta 16's gatehouse (240/6) and from Luminalia Norte and two gatehouses (163/7, 363, 364/1) need no switch, so whatever holds them back is not in the transfer |
+| El Arma Definitiva | Pueblo Cromlech, Bahía Azul (from Ruta 24), Columna Lanza, Corazón del Arma |
+
 How each boundary was placed:
 
 - **Gates read in the events:** Ciudad Grisalla's north exit opens on S88 (gym 1); Hisopo sends the player to Chateau Rosillon's opera after gym 2; Ruta 8 Este's two gardeners leave on S150 (gym 3); Ruta 12 needs Surf, given in Ciudad Relieve (gym 5); the guards to Ruta 15 leave on S498, set by the scene in Anturia's cauldron hall after gym 8; the old man on the way to Ruta 19 leaves on S559 (gym 9); the Puerta Yantra needs S744, past gyms 11 and 12.

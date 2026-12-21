@@ -158,7 +158,15 @@ function spotsOf(map: RubyObject, id: number, objects: boolean, shut: Set<number
   return objects ? onePerScene(sorted) : sorted;
 }
 
-type Info = { name: string; parent: number };
+type Info = { name: string; parent: number; order: number };
+
+const SIDE = /\s*(?:-\s*)?(?:Norte|Sur|Este|Oeste|P\d+)$/u;
+
+const ROUTE = /^Ruta\s/u;
+
+function family(name: string): string {
+  return name.replace(SIDE, "") || name;
+}
 
 function infosOf(bytes: Uint8Array): Map<number, Info> | null {
   const infos = load(bytes);
@@ -168,7 +176,8 @@ function infosOf(bytes: Uint8Array): Map<number, Info> | null {
     const info = objectOf(value);
     const name = info?.get("name");
     const parent = info?.get("parent_id");
-    if (isInt(id) && typeof name === "string") out.set(id, { name: name.trim(), parent: isInt(parent) ? parent : 0 });
+    const order = info?.get("order");
+    if (isInt(id) && typeof name === "string") out.set(id, { name: name.trim(), parent: isInt(parent) ? parent : 0, order: isInt(order) ? order : id });
   }
   return out;
 }
@@ -184,6 +193,45 @@ function areaOf(id: number, infos: Map<number, Info>): string | null {
   return null;
 }
 
+function rootOf(id: number, infos: Map<number, Info>): number {
+  const seen = new Set([id]);
+  let at = id;
+  for (let up = infos.get(at)?.parent ?? 0; up > 0 && infos.has(up) && !seen.has(up); up = infos.get(up)?.parent ?? 0) {
+    seen.add(up);
+    at = up;
+  }
+  return at;
+}
+
+function treeOrder(infos: Map<number, Info>): Map<number, number> {
+  const children = new Map<number, number[]>();
+  for (const [id, info] of infos) {
+    const parent = info.parent > 0 && infos.has(info.parent) ? info.parent : 0;
+    children.set(parent, [...(children.get(parent) ?? []), id]);
+  }
+  const out = new Map<number, number>();
+  const visit = (parent: number) => {
+    const held = (children.get(parent) ?? []).sort((a, b) => infos.get(a)!.order - infos.get(b)!.order || a - b);
+    for (const id of held) {
+      if (out.has(id)) continue;
+      out.set(id, out.size);
+      visit(id);
+    }
+  };
+  visit(0);
+  for (const id of infos.keys()) if (!out.has(id)) out.set(id, out.size);
+  return out;
+}
+
+function placesOf(infos: Map<number, Info>): (id: number) => string {
+  const roots = new Set([...infos].filter(([id]) => rootOf(id, infos) === id).map(([, info]) => family(info.name)));
+  return (id) => {
+    const own = family(infos.get(id)!.name);
+    if (roots.has(own) || ROUTE.test(own)) return own;
+    return family(infos.get(rootOf(id, infos))!.name);
+  };
+}
+
 export type ReadMaps = { maps: ItemMap[]; art: ArtSource[] };
 
 export function readMaps(files: Map<string, Uint8Array>, objects: boolean): ReadMaps | null {
@@ -191,6 +239,8 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
   const infos = infoBytes ? infosOf(infoBytes) : null;
   if (!infos) return null;
   const encounters = encounterMapsOf(files.get(ENCOUNTERS));
+  const order = treeOrder(infos);
+  const placeOf = placesOf(infos);
   const maps: ItemMap[] = [];
   const art: ArtSource[] = [];
   for (const [path, bytes] of files) {
@@ -205,7 +255,7 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
     const spots = spotsOf(map, id, objects, shut).filter((spot) => spot.x < width && spot.y < height);
     const wild = encounters.has(id) || wildBattleIn(map, id, objects);
     if (!spots.length && !wild) continue;
-    maps.push({ id, name: info.name, area: areaOf(id, infos), width, height, wild, spots });
+    maps.push({ id, name: info.name, area: areaOf(id, infos), place: placeOf(id), order: order.get(id)!, width, height, wild, spots });
     const source = artSourceOf(id, map, shut);
     if (source) art.push(source);
   }

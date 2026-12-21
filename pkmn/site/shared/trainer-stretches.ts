@@ -606,3 +606,52 @@ export function trainerExpired(type: string, name: string, party: number, closed
   const stretch = STRETCH_OF.get(trainerKey(type, name, party));
   return stretch !== undefined && closed >= stretch;
 }
+
+export const PLACES_BY_STRETCH: Readonly<Record<number, readonly string[]>> = {
+  1: ["Ruta 1", "Pueblo Vinilo", "Ciudad Grisalla", "Pueblo Acrílico"],
+  2: ["Ciudad Óleo"],
+  3: ["Ruta 7", "Ciudad Novarte"],
+  4: ["Santuario Prosperidad"],
+  5: ["Pueblo Petroglifo", "Ciudad Relieve"],
+  6: ["Pueblo Vánitas"],
+  7: ["Ciudad Luminalia", "Ciudad Batik"],
+  8: ["Ciudad Romantis"],
+  9: ["Pueblo Fresco"],
+  10: ["Ciudad Fractal"],
+  12: ["Ruta 21", "Campamento de Crisanto", "Villa Pokemon", "Pueblo Sanguino", "Expansiones de Luminalia"],
+  13: ["Pueblo Cromlech", "Bahía Azul", "Columna Lanza", "Corazón del Arma"],
+};
+
+export const MAPS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
+  1: [2],
+};
+
+export const STRETCHES = [...new Set(Object.keys(AREAS_BY_STRETCH).map(Number))].sort((a, b) => a - b);
+
+function byName(table: Readonly<Record<number, readonly string[]>>): Map<string, number> {
+  return new Map(Object.entries(table).flatMap(([stretch, names]) => names.map((name) => [name, Number(stretch)] as const)));
+}
+
+const AREA_STRETCH = byName(AREAS_BY_STRETCH);
+
+const PLACE_STRETCH = byName(PLACES_BY_STRETCH);
+
+const MAP_STRETCH = new Map(Object.entries(MAPS_BY_STRETCH).flatMap(([stretch, ids]) => ids.map((id) => [id, Number(stretch)] as const)));
+
+export function trainerStretch(type: string, name: string, party: number): number | undefined {
+  return STRETCH_OF.get(trainerKey(type, name, party));
+}
+
+export function mapStretch(map: { id: number; name: string; area: string | null; place: string }): number | undefined {
+  return (
+    MAP_STRETCH.get(map.id) ??
+    AREA_STRETCH.get(map.name) ??
+    (map.area === null ? undefined : AREA_STRETCH.get(map.area)) ??
+    AREA_STRETCH.get(map.place) ??
+    PLACE_STRETCH.get(map.place)
+  );
+}
+
+export function stretchOfBadges(badges: number): number {
+  return STRETCHES.find((stretch) => stretch > badges) ?? STRETCHES.at(-1)!;
+}

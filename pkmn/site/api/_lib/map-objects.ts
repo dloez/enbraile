@@ -41,6 +41,9 @@ const HAS_TYPE = /\bpbHasType\?\(\s*(?:PBTypes::|:)(\w+)\s*\)/g;
 const FORM_CHANGE = /\.form\s*=/;
 const BOSS_FIGHT = /\bpbBossFight\(/;
 const GIVES_ITEM = /\b(?:pbItemBall|pbReceiveItem)\(/;
+const ITEM_COUNT = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*(>=?)\s*(\d+)/g;
+const TAKES_ITEM = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)(\w+)/g;
+const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
 const MART = /\bpbPokemonMart\(/;
 const SERVICES: readonly [MapService, RegExp][] = [
   ["relearner", /\bpbRelearnMoveScreen\(/],
@@ -199,6 +202,18 @@ function speciesAsked(text: string): { id: string; name: string }[] {
   );
 }
 
+function itemsAsked(text: string): { id: string; name: string; count: number }[] {
+  const taken = new Set([...text.matchAll(TAKES_ITEM)].map((held) => held[1]!));
+  return distinct(
+    [...text.matchAll(ITEM_COUNT)].flatMap((held) => {
+      const id = held[1]!;
+      const count = Number(held[3]) + (held[2] === ">" ? 1 : 0);
+      return taken.has(id) && count > 0 ? [{ id, name: id, count }] : [];
+    }),
+    (held) => held.id,
+  );
+}
+
 function found(pages: Page[]): Found | null {
   const all = pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n");
   const trainer = firstScript(pages, /\bpbTrainerBattle\(|\bcustomTrainerBattle\(/);
@@ -233,6 +248,12 @@ function found(pages: Page[]): Found | null {
     if (nest) return { kind: "nest", ...nest };
   }
   const person = pages.some((page) => page.sprite !== "" && !NOT_PEOPLE.test(page.sprite));
+  const service = SERVICES.some(([, pattern]) => pattern.test(all));
+  const items = person && !service && GIVES_ITEM.test(all) ? itemsAsked(all) : [];
+  if (items.length) {
+    const mission = firstScript(pages, TAKES)!;
+    return { kind: "mission", ...mission, asks: { items } };
+  }
   if (person) {
     const item = firstScript(pages, GIVES_ITEM) ?? firstCommand(pages, (command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
     if (item) return { kind: "giftItem", ...item };

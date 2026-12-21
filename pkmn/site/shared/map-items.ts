@@ -18,10 +18,13 @@ export const doneRule = z.union([
 
 export const askedSpecies = z.object({ id: z.string(), name: z.string() });
 
+export const askedItem = z.object({ id: z.string(), name: z.string(), nameEn: z.string().optional(), count: z.int().min(1) });
+
 export const spotAsks = z.object({
   any: z.boolean().optional(),
   species: z.array(askedSpecies).optional(),
   types: z.array(z.string()).optional(),
+  items: z.array(askedItem).optional(),
 });
 
 export const spotBattle = z.object({ type: z.string(), name: z.string(), party: z.int().min(0) });
@@ -46,15 +49,17 @@ export const itemMap = z.object({
   id: z.int().positive(),
   name: z.string(),
   area: z.string().nullable(),
+  place: z.string(),
+  order: z.int().min(0),
   width: z.int().positive(),
   height: z.int().positive(),
   wild: z.boolean(),
   spots: z.array(itemSpot),
 });
 
-export const pageSpot = z.object({ ...spotFields, once: z.boolean().optional() });
+export const pageSpot = z.object({ ...spotFields, once: z.boolean().optional(), gym: z.int().min(1).optional() });
 
-export const pageMap = itemMap.extend({ spots: z.array(pageSpot) });
+export const pageMap = itemMap.extend({ spots: z.array(pageSpot), gym: z.int().min(1).optional() });
 
 export const usedMaps = z.array(z.int());
 
@@ -70,6 +75,7 @@ export const mapTrainer = z.object({
   id: z.string(),
   name: z.string(),
   you: z.boolean(),
+  badges: z.int().min(0).optional(),
   used: usedMaps,
   done: z.array(z.string()).optional(),
 });
@@ -90,6 +96,8 @@ export type MapSpotKind = (typeof MAP_SPOT_KINDS)[number];
 export type MapService = (typeof MAP_SERVICES)[number];
 
 export type DoneRule = z.infer<typeof doneRule>;
+
+export type AskedItem = z.infer<typeof askedItem>;
 
 export type SpotAsks = z.infer<typeof spotAsks>;
 
