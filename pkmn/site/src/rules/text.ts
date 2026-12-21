@@ -115,7 +115,7 @@ export const t = messages({
       gen: "Battles follow generation 7. What the game says about each move, ability and item is correct. If you want more detail, look for the seventh generation on a site such as WikiDex.",
       newItems: "Items from later generations, such as the Loaded Dice (Dado Trucado), and Pokémon Z's own can come up too.",
       example: "In your game, Pidgey learns a Fire move by level. Every Pidgey you get learns it, and someone else's Pidgey almost certainly doesn't.",
-      dex: "You can see your game's abilities, level-up moves and evolutions in the Pokédex, on each Pokémon's fourth page, or by choosing «Pokedex» in the menu of a Pokémon in your team. Only species you have had are shown.",
+      dex: "You can see your game's abilities and evolutions in the Pokédex, on each Pokémon's fourth page, or by choosing «Pokedex» in the menu of a Pokémon in your team. Only species you have had are shown. It shows no moves: a species' moves are seen in the summary and at the move relearner of a Pokémon of yours.",
       own: "Abilities that only work on one species, such as Disguise or Stance Change, never come up at random. Only Shedinja has Wonder Guard.",
     },
     nests: {
@@ -493,7 +493,7 @@ export const t = messages({
       gen: "Los combates siguen la generación 7. Lo que pone en el juego sobre cada movimiento, habilidad y objeto es correcto. Si quieres más detalle, busca la séptima generación en una web como WikiDex.",
       newItems: "También pueden salir objetos de generaciones posteriores, como el Dado Trucado, y propios de Pokémon Z.",
       example: "En tu partida, Pidgey aprende por nivel un movimiento de tipo Fuego. Lo aprenden todos los Pidgey que consigas, y los de otro jugador casi seguro que no.",
-      dex: "Puedes ver las habilidades, los movimientos por nivel y las evoluciones de tu partida en la Pokédex, en la cuarta página de cada Pokémon, o eligiendo «Pokedex» en el menú de un Pokémon de tu equipo. Solo salen los de las especies que ya has tenido.",
+      dex: "Puedes ver las habilidades y las evoluciones de tu partida en la Pokédex, en la cuarta página de cada Pokémon, o eligiendo «Pokedex» en el menú de un Pokémon de tu equipo. Solo salen los de las especies que ya has tenido. No muestra movimientos: los de una especie se ven en el resumen y en el Recordador de movimientos de un Pokémon tuyo.",
       own: "Las habilidades que solo funcionan en una especie, como Disfraz o Cambio Táctico, nunca salen al azar. Solo Shedinja tiene Superguarda.",
     },
     nests: {

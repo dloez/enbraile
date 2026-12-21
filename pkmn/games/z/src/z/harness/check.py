@@ -4271,7 +4271,9 @@ read = lambda do |id, form|
     $Trainer.formlastseen[id] = [0, form]
     scene.pbStartScene(id)
     info = scene.instance_variable_get(:@infoArray)
-    shown = [info[2][3], info[2][4], info[2][5], scene.instance_variable_get(:@levelMovesArray)]
+    pages = [scene.instance_variable_get(:@levelMovesArray), scene.instance_variable_get(:@eggMovesArray),
+             scene.instance_variable_get(:@totalPages) - scene.instance_variable_get(:@infoPages)]
+    shown = [info[2][3], info[2][4], info[2][5], pages]
     scene.pbEndScene
   ensure
     $Trainer.owned[id] = owned
@@ -4436,12 +4438,11 @@ def check_advanced_dex(session: Session, result: CheckResult) -> None:
             f"HABILIDAD OCULTA: {', '.join(hidden)}" if hidden else None,
             None,
         ]
-        wanted_level = [f"{at:02d} {name}" for at, name in moves]
         listed = [name for line in shown if line for name in line.split(": ", 1)[1].split(", ")]
         result.expect(
-            shown == wanted and level == wanted_level,
+            shown == wanted and level == [[], [], 0],
             f"{species} form {form}: Advanced Pokédex {' / '.join(line for line in shown if line)}, "
-            f"{len(level)} level-up moves, as the save's random lists",
+            f"as the save's random lists, and no move page (level-up, egg, pages past the info: {level})",
         )
         if ability is not None:
             result.expect(

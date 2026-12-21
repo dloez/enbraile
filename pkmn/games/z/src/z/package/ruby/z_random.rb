@@ -201,12 +201,6 @@ module ZRandom
     [regular, hidden]
   end
 
-  def self.dex_level_moves(species)
-    stand_in(species).getMoveList.map do |level, move|
-      _ISPRINTF("{1:02d} {2:s}", level, PBMoves.getName(move))
-    end
-  end
-
   def self.ability_names(abilities)
     abilities.map { |ability| PBAbilities.getName(ability) }.join(", ")
   end
@@ -314,7 +308,12 @@ module ZRandom
 
       alias_method :z_random_get_level_moves, :getLevelMoves
       def getLevelMoves
-        ZRandom.on? ? ZRandom.dex_level_moves(@species) : z_random_get_level_moves
+        ZRandom.on? ? [] : z_random_get_level_moves
+      end
+
+      alias_method :z_random_get_egg_moves, :getEggMoves
+      def getEggMoves
+        ZRandom.on? ? [] : z_random_get_egg_moves
       end
     end
   end
