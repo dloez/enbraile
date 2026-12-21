@@ -182,7 +182,7 @@ function distinct<T>(values: T[], key: (value: T) => string): T[] {
   return [...new Map(values.map((value) => [key(value), value])).values()];
 }
 
-type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; battles?: SpotBattle[] };
+type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; battles?: SpotBattle[]; rewardAt?: number };
 
 function firstScript(pages: Page[], pattern: RegExp): { pageAt: number; at: number } | null {
   for (const [pageAt, page] of pages.entries()) {
@@ -219,6 +219,27 @@ function itemsAsked(text: string): { id: string; name: string; count: number }[]
   );
 }
 
+function switchesSet(page: Page): Set<number> {
+  return new Set(changesIn(page.commands, 0, 0).flatMap((change) => (change.switchOn !== undefined ? [change.switchOn] : [])));
+}
+
+function rewards(page: Page): boolean {
+  return page.scripts.some((script) => GIVES_ITEM.test(script.text) || ADD_POKEMON.test(script.text)) || page.commands.some((command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
+}
+
+function jobOf(pages: Page[]): Found | null {
+  const first = pages[0];
+  if (!first || first.sprite === "" || NOT_PEOPLE.test(first.sprite)) return null;
+  if (first.condition.switches.length || first.condition.variable || first.condition.self || rewards(first)) return null;
+  const accepted = switchesSet(first);
+  if (!accepted.size) return null;
+  const own = new Set(pages.flatMap((page) => [...switchesSet(page)]));
+  const rewardAt = pages.findIndex((page, at) => at > 0 && rewards(page) && page.condition.switches.some((id) => !own.has(id)));
+  if (rewardAt < 0) return null;
+  const at = first.commands.findIndex((command) => command.code === SWITCHES && accepted.has(command.params[0] as number));
+  return { kind: "mission", pageAt: 0, at: Math.max(at, 0), rewardAt };
+}
+
 function found(pages: Page[]): Found | null {
   const all = pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n");
   const trainer = firstScript(pages, /\bpbTrainerBattle\(|\bcustomTrainerBattle\(/);
@@ -244,6 +265,8 @@ function found(pages: Page[]): Found | null {
     const mission = firstScript(pages, /\bpbHasType\?|\.species\s*==\s*PBSpecies::/)!;
     return { kind: "mission", ...mission, asks: { ...(types.length ? { types } : {}), ...(shown.length ? { species: shown } : {}) } };
   }
+  const job = jobOf(pages);
+  if (job) return job;
   const gift = firstScript(pages, ADD_POKEMON);
   if (gift) return { kind: "giftPokemon", ...gift };
   if (MATERIALS.test(pages[0]?.sprite ?? "")) {
@@ -281,7 +304,11 @@ function found(pages: Page[]): Found | null {
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
   const held = found(pages);
   if (!held) return null;
-  const rule = held.repeatable ? { done: null, source: "none" as const } : ruleOf(pages, held.pageAt, held.at, map, event);
+  const rule = held.repeatable
+    ? { done: null, source: "none" as const }
+    : held.rewardAt !== undefined
+      ? ruleOf(pages, held.rewardAt, 0, map, event)
+      : ruleOf(pages, held.pageAt, held.at, map, event);
   const label = held.label ?? (held.kind === "trainer" ? undefined : speakerOf(pages[held.pageAt]!));
   return {
     kind: held.kind,
