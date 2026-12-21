@@ -25,6 +25,8 @@ module ZShops
   CRAFTING_BANS = "craftingBans"
   LEAGUE_STONE = "leagueStone"
   GIFT_KINDS = ["shinyPotion", "ivEvItems"]
+  GIFTS_KEPT_ON = [11, 14]
+  GIFTS_ASKED_FOR = ["FRESHWATER", "LEMONADE"]
 
   PRIZE_MAPS = [405, 429]
   ITEM_CALL = /pbItemBall\(\s*(?:PBItems::|:)(\w+)/
@@ -68,6 +70,7 @@ module ZShops
   @iv_ev = {}
   @named = {}
   @crafted = {}
+  @asked_for = {}
   @competitive = {}
   @buying = false
 
@@ -91,6 +94,7 @@ module ZShops
                "outsideRules" => ids(OUTSIDE_RULES) }
     @competitive = ids(COMPETITIVE)
     @crafted = ids(CRAFTED_ON_THE_SPOT)
+    @asked_for = ids(GIFTS_ASKED_FOR)
     install_hooks
     ZPackage.log("shops ready: #{MINTS.size} mints, #{@iv_ev.size} IV and EV items, " \
                  "#{@named['outsideRules'].size} items outside the rules, #{@competitive.size} competitive items named")
@@ -226,10 +230,15 @@ module ZShops
   end
 
   def self.received_item(item)
-    return item if ZRewards.receiving? || !gift_banned?(item)
+    return item if ZRewards.receiving? || !(gift_banned?(item) || story_gift?(item))
     given = item_id(RandomizedChallenge.determine_random_item(item_id(item)))
-    ZPackage.log("received #{name(item)} given as #{name(given)}")
+    ZPackage.log("received #{name(item)} given as #{name(given)}") if given != item_id(item)
     given
+  end
+
+  def self.story_gift?(item)
+    on? && random_items_enabled? && pbMapInterpreterRunning? && !ZNests.prize? &&
+      !GIFTS_KEPT_ON.include?(map_id) && !@asked_for[item_id(item)] && !crafting_kinds["megaStones"][item_id(item)]
   end
 
   def self.map_id
