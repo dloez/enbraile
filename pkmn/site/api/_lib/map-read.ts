@@ -9,6 +9,7 @@ export const MAP_FILE = /^Data\/Map(\d{3,})\.rxdata$/i;
 export const ENCOUNTERS = "Data/encounters.dat";
 const WILD_BATTLE = /\bpb(?:Double)?WildBattle\b/;
 const SHOWN: Record<string, MapItemKind> = { objeto: "ball", objetoMT: "tm", megapiedra: "stone" };
+const BUSH = /^baya\d+$/;
 const ITEM_BALL = /\bpbItemBall\b/g;
 const HIDDEN_COMMANDS = new Set([0, 123, 355, 655]);
 const SCRIPT = 355;
@@ -53,7 +54,7 @@ function spotKind(event: RubyObject): MapItemKind | null {
   if (balls === 0) return null;
   const sprite = objectOf(page.get("graphic"))?.get("character_name");
   const name = typeof sprite === "string" ? sprite : "";
-  if (name !== "") return SHOWN[name] ?? null;
+  if (name !== "") return SHOWN[name] ?? (BUSH.test(name) ? "berries" : null);
   const hidden = balls === 1 && page.get("trigger") === ACTION && list.every((command) => HIDDEN_COMMANDS.has(command.code));
   return hidden ? "hidden" : null;
 }

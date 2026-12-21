@@ -147,6 +147,7 @@
     --color-spot-tm: var(--spot-tm);
     --color-spot-stone: var(--spot-stone);
     --color-spot-hidden: var(--spot-hidden);
+    --color-spot-berries: var(--spot-berries);
     --color-spot-trainer: var(--spot-trainer);
     --color-spot-trade: var(--spot-trade);
     --color-spot-mission: var(--spot-mission);
@@ -236,6 +237,7 @@
     --spot-tm: var(--cyan);
     --spot-stone: var(--player-5);
     --spot-hidden: var(--orange);
+    --spot-berries: var(--player-8);
     --spot-trainer: var(--player-7);
     --spot-trade: var(--yellow);
     --spot-mission: var(--green);

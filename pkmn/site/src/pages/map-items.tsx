@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -96,6 +96,7 @@ const t = messages({
       tm: "TM",
       stone: "Mega Stone",
       hidden: "Hidden item",
+      berries: "Berry bush",
       trainer: "Trainer",
       prodigy: "Don Prodigio trade",
       trade: "Trade",
@@ -173,6 +174,7 @@ const t = messages({
       tm: "MT",
       stone: "Megapiedra",
       hidden: "Objeto oculto",
+      berries: "Arbusto de bayas",
       trainer: "Entrenador",
       prodigy: "Intercambio Prodigioso",
       trade: "Intercambio",
@@ -246,6 +248,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   tm: "bg-spot-tm",
   stone: "bg-spot-stone",
   hidden: "border-2 border-dashed border-spot-hidden bg-spot-hidden/25",
+  berries: "bg-spot-berries",
   trainer: "bg-spot-trainer",
   prodigy: "bg-spot-trade",
   trade: "bg-spot-trade",
@@ -260,6 +263,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
 };
 
 const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
+  berries: Cherry,
   trainer: Swords,
   prodigy: Sparkles,
   trade: ArrowLeftRight,
@@ -546,6 +550,7 @@ function MapView({
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const fitted = useRef(true);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const width = map.width * MAP_ART_TILE;
@@ -646,6 +651,7 @@ function MapView({
     pointers.current.delete(event.pointerId);
   };
 
+  const drawn = src !== null && loaded === src;
   const centre = () => ({ x: box.w / 2, y: box.h / 2 });
   const inside = hover && hover.x >= 0 && hover.y >= 0 && hover.x < map.width && hover.y < map.height;
 
@@ -690,12 +696,23 @@ function MapView({
             width,
             height,
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
-            backgroundColor: src ? undefined : "var(--box)",
-            backgroundImage: src ? undefined : "linear-gradient(var(--cell) 1px, transparent 1px), linear-gradient(90deg, var(--cell) 1px, transparent 1px)",
-            backgroundSize: src ? undefined : `${MAP_ART_TILE}px ${MAP_ART_TILE}px`,
+            backgroundColor: drawn ? undefined : "var(--box)",
+            backgroundImage: drawn ? undefined : "linear-gradient(var(--cell) 1px, transparent 1px), linear-gradient(90deg, var(--cell) 1px, transparent 1px)",
+            backgroundSize: drawn ? undefined : `${MAP_ART_TILE}px ${MAP_ART_TILE}px`,
           }}
         >
-          {src && <img key={src} src={src} alt="" draggable={false} width={width} height={height} className="block size-full max-w-none [image-rendering:pixelated]" />}
+          {src && (
+            <img
+              key={src}
+              src={src}
+              alt=""
+              draggable={false}
+              width={width}
+              height={height}
+              onLoad={() => setLoaded(src)}
+              className="block size-full max-w-none [image-rendering:pixelated]"
+            />
+          )}
         </div>
         {pins.map((pin) => (
           <button

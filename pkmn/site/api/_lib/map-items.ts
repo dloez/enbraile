@@ -371,7 +371,11 @@ mapItemRoutes.get("/:number/items/art/:version/:file", async (c) => {
   const map = Number(/^(\d+)\.png$/.exec(c.req.param("file"))?.[1]);
   const [chosen] = await db.select({ mapArt: game.mapArt }).from(game).where(eq(game.id, row.gameId));
   const art = chosen?.mapArt;
-  if (!art || art.version !== c.req.param("version") || !art.maps.includes(map)) return c.json({ error: t(c).noArt }, 404);
+  if (!art || !art.maps.includes(map)) return c.json({ error: t(c).noArt }, 404);
+  if (art.version !== c.req.param("version")) {
+    c.header("Cache-Control", "no-store");
+    return c.redirect(`/api/series/${row.number}/items/art/${art.version}/${map}.png`, 302);
+  }
   const image = await readObject(artKey(row.gameId, art.version, map));
   return c.body(new Uint8Array(image), 200, { "Content-Type": "image/png", "Cache-Control": "private, max-age=31536000, immutable" });
 });
