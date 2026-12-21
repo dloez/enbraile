@@ -36,7 +36,7 @@ export const FEED_PAGE = 12;
 
 export const SESSION_GAP_MS = 2 * 60 * 60 * 1000;
 
-export const FEED_POLL_MS = 10_000;
+export const FEED_STREAM = "/feed/stream";
 
 const text = z.string().trim().min(1).max(60);
 

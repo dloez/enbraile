@@ -69,6 +69,7 @@ Then start `npm run dev` again, which starts home's API too, and run `npm run se
 ## Verification
 
 - From a reset, signed in as `red`, the feed of Series 1, after Load more, shows Red's "Candil evolved" ("Litwick into Lampent", Litwick grey, a chevron, Lampent), Red's "Chose Litten" ("Their starter, over Snivy and Froakie", the two grey) and Blue's "Sombra · Absol" ("From the prison, over Houndour and Sharpedo"), and no capture post of Blue's Absol; `GET /api/feed?series=1` gives each a `link` with its `pid`.
+- From a reset, signed in as `red` on `/`, with `document.visibilityState` stood in as `hidden` by `browser_evaluate`, a `capture` row written into `series_event` by hand shows on the page within about 4 seconds with one `GET /api/feed` and the title reads "(1) Enbraile Pokémon"; a `feed_reaction` row added by hand shows its 🔥 on that post the same way, the title still "(1)"; `visible` again puts the title back.
 - From a reset, after signing in as `admin` and as `blue`, step 3's query of home's file lists one session for each, `admin` with `admin` true, and the site's `user` holds a row for each with the same ID.
 - Signed in as `red`, `POST /api/auth/sign-out` empties Red's sessions in home's file, and the old cookie, sent again, answers 401 at once.
 - Signed in as `admin`, deleting a player at `/admin/players` removes their row here and their `user` and `account` rows in home's file.

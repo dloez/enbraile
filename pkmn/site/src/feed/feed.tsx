@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, apiFetch } from "@/lib/api";
+import { api, apiFetch, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { cursorOf, FEED_POLL_MS, feedReply, type FeedPost, type FeedReply, type Reaction } from "../../shared/feed";
+import { cursorOf, FEED_STREAM, feedReply, type FeedPost, type FeedReply, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { ANY_TIME, DateFilter, type DatePick, rangeOf } from "./date-filter";
 import { LayoutGrid } from "lucide-react";
@@ -196,6 +196,7 @@ export function Feed({ initial }: { initial: FeedReply }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [growing, setGrowing] = useState(false);
+  const [missed, setMissed] = useState(0);
   const asked = useRef(filters);
   const loaded = useRef(initial.posts);
   const generation = useRef(0);
@@ -214,7 +215,13 @@ export function Feed({ initial }: { initial: FeedReply }) {
     const at = generation.current;
     const oldest = oldestCursor(loaded.current);
     return api(pathOf(wanted, oldest ? { through: oldest } : {}), feedReply).then((next) => {
-      if (asked.current === wanted && generation.current === at) place(next);
+      if (asked.current !== wanted || generation.current !== at) return;
+      if (document.visibilityState === "hidden") {
+        const had = new Set(loaded.current.map((p) => p.key));
+        setMissed((count) => count + next.posts.filter((p) => !had.has(p.key)).length);
+        setSeen((held) => new Set([...held, ...next.posts.map((p) => p.session)]));
+      }
+      place(next);
     }, failed);
   }, [place, failed]);
 
@@ -252,11 +259,35 @@ export function Feed({ initial }: { initial: FeedReply }) {
   };
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, FEED_POLL_MS);
-    return () => clearInterval(timer);
+    const source = new EventSource(apiUrl(FEED_STREAM), { withCredentials: true });
+    let mark: string | null = null;
+    const changed = (event: MessageEvent<string>) => {
+      if (mark !== null && event.data !== mark) void refresh();
+      mark = event.data;
+    };
+    source.addEventListener("mark", changed);
+    return () => {
+      source.removeEventListener("mark", changed);
+      source.close();
+    };
   }, [refresh]);
+
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible") setMissed(0);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+
+  useEffect(() => {
+    if (missed === 0) return;
+    const title = document.title;
+    document.title = `(${missed}) ${title}`;
+    return () => {
+      document.title = title;
+    };
+  }, [missed]);
 
   const react = (post: FeedPost, glyph: Reaction | null) => {
     setReply((held) => {

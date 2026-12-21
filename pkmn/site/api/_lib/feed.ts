@@ -2,8 +2,10 @@ import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
+import { streamSSE } from "hono/streaming";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
+import { feedMark, onFeedChange } from "./feed-stream.js";
 import { says } from "./i18n.js";
 import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, seriesPlayer, snapshot, user } from "./schema.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
@@ -116,6 +118,45 @@ function reactionsOf(post: GroupedPost, byEvent: Map<string, HeldReaction[]>): H
     }
   return [...latest.values()].sort((a, b) => b.reactedAt.getTime() - a.reactedAt.getTime());
 }
+
+const PING_MS = 25_000;
+
+feed.get("/stream", async (c) => {
+  const reader = await viewer(c.req.raw);
+  if (!reader) return c.json({ error: t(c).signIn }, 401);
+  c.header("cache-control", "private, no-store, no-transform");
+  c.header("x-accel-buffering", "no");
+  return streamSSE(c, async (stream) => {
+    let pending: string | null = await feedMark();
+    let wake: (() => void) | null = null;
+    const stop = onFeedChange((mark) => {
+      pending = mark;
+      wake?.();
+    });
+    stream.onAbort(() => wake?.());
+    try {
+      while (!stream.aborted) {
+        if (pending !== null) {
+          const mark: string = pending;
+          pending = null;
+          await stream.writeSSE({ event: "mark", data: mark });
+          continue;
+        }
+        await stream.write(": ping\n\n");
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, PING_MS);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        wake = null;
+      }
+    } finally {
+      stop();
+    }
+  });
+});
 
 feed.get("/", async (c) => {
   c.header("cache-control", "private, no-store");
