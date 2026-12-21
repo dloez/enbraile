@@ -7,6 +7,7 @@ module ZClosed
   EVENTS = { [24, 33] => DAY_CARE, [24, 34] => DAY_CARE, [48, 5] => DAY_CARE, [56, 17] => DAY_CARE, [360, 47] => PRIZES,
              [331, 8] => GUILLOTINE, [181, 11] => SALON, [3, 33] => MONOTYPE, [504, 33] => MONOTYPE, [503, 4] => MONOTYPE }
   STATUES = [[2, 23], [257, 23], [56, 20], [56, 26], [157, 9]]
+  HIDDEN = [[3, 45], [504, 45]]
   FORM_SALES = [53, 55]
   FORM_RETURNS = [54, 56]
   FORM_SOLD = 1
@@ -34,7 +35,7 @@ module ZClosed
   def self.install
     install_hooks
     ZPackage.log("closed for the whole game: #{EVENTS.size} events, the Day Care's, the token prizes', Rotom's guillotine, " \
-                 "Furfrou's salon and the monotype challenge's, and #{STATUES.size} Sawsbuck statues")
+                 "Furfrou's salon and the monotype challenge's, #{STATUES.size} Sawsbuck statues and #{HIDDEN.size} markers hidden")
   end
 
   def self.common?(ids, list)
@@ -186,6 +187,16 @@ module ZClosed
     text ? [RPG::EventCommand.new(TEXT, 0, [_INTL(text)]), RPG::EventCommand.new(STOP, 0, [])] : list
   end
 
+  def self.shown(map_id, event)
+    return event unless ZPackage.applied? && HIDDEN.include?([map_id, event.id])
+    event = Marshal.load(Marshal.dump(event))
+    event.pages.each do |page|
+      page.graphic.character_name = ""
+      page.graphic.tile_id = 0
+    end
+    event
+  end
+
   def self.looked_at(list)
     [list.find { |command| command.code == TEXT }, RPG::EventCommand.new(STOP, 0, [])].compact
   end
@@ -195,6 +206,12 @@ module ZClosed
       alias_method :z_closed_setup, :setup
       def setup(list, event_id, map_id = nil)
         z_closed_setup(ZClosed.event_list(list, event_id, map_id), event_id, map_id)
+      end
+    end
+    Game_Event.class_eval do
+      alias_method :z_closed_initialize, :initialize
+      def initialize(map_id, event, map = nil)
+        z_closed_initialize(map_id, ZClosed.shown(map_id, event), map)
       end
     end
   end

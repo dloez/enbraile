@@ -1,5 +1,5 @@
 import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
-import { Z_CLOSED, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
+import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { isInt, RubyObject } from "./export/marshal.js";
 
 export type Command = { code: number; indent: number; params: unknown[] };
@@ -325,7 +325,7 @@ function placed(places: readonly ZPlace[], map: number, event: number): boolean 
 }
 
 export function zShut(pages: Page[], map: number, event: number): boolean {
-  if (Z_SHUT_MAPS.includes(map) || placed(Z_CLOSED, map, event)) return true;
+  if (Z_SHUT_MAPS.includes(map) || placed(Z_CLOSED, map, event) || placed(Z_HIDDEN, map, event)) return true;
   const live = pages.filter((page) => page.commands.length > 1);
   return Object.entries(Z_SHUT).some(([id, places]) => placed(places, map, event) && live.every((page) => page.condition.switches.includes(Number(id))));
 }

@@ -18,6 +18,11 @@ export const Z_CLOSED: readonly ZPlace[] = [
   [157, 9],
 ];
 
+export const Z_HIDDEN: readonly ZPlace[] = [
+  [3, 45],
+  [504, 45],
+];
+
 export const Z_SHUT: Readonly<Record<number, readonly ZPlace[]>> = {
   758: [[405, 24]],
   800: [
