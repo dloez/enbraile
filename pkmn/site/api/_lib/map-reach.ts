@@ -3,9 +3,9 @@ import { type Table, tableOf } from "./map-art.js";
 
 export type ReachCondition = { switches?: number[]; variable?: [number, number]; self?: string };
 
-export type ReachPage = { when: ReachCondition; blocks?: true };
+export type ReachPage = { when: ReachCondition; blocks?: true; soon?: true };
 
-export type ReachGate = "surf" | "waterfall" | { open: string[] } | { via: string; pages: number[] };
+export type ReachGate = "surf" | "waterfall" | { open: string[] } | { via: string; pages: number[]; items?: string[] };
 
 export type ReachEdge = [number, number] | [number, number, ReachGate];
 
@@ -47,19 +47,42 @@ const SURF_BADGES = 5;
 const SURF_ITEM = "SURFMONTURA";
 const WATERFALL_BADGES = 8;
 const TRANSFER = 201;
+const SWITCHES = 121;
+const VARIABLES = 122;
+const SET = 0;
+const ADD = 1;
 const MOVE_ROUTE = 209;
 const PLAYER = -1;
 const CHANGES = new Set([121, 122, 123, 201]);
 const AUTORUN = 3;
+const PARALLEL = 4;
+const COUNTER = 0x80;
 const TOUCHED = new Set([0, 1, 2]);
 const PUSHED = new Set([1, 2]);
+const ACTION = 0;
 const CLEARED = new Set(["arbolito", "golperoca"]);
+const CONDITION = 111;
+const SCRIPT_CONDITION = 12;
+const ITEM_HELD = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*>\s*0/;
+const THROUGH_ON = 37;
+const ROUTE_STEPS: Record<number, [number, number]> = { 1: [0, 1], 2: [-1, 0], 3: [1, 0], 4: [0, -1], 5: [-1, 1], 6: [1, 1], 7: [-1, -1], 8: [1, -1] };
+const JUMP = 14;
+const SIZED = /size\((\d+),(\d+)\)/i;
 
 type Tileset = { passages: Uint16Array; priorities: Uint16Array; tags: Uint16Array };
 
-type RawPage = { when: ReachCondition; blocks: boolean; trigger: number; transfers: [number, number, number][] };
+type RawPage = {
+  when: ReachCondition;
+  blocks: boolean;
+  trigger: number;
+  transfers: [number, number, number][];
+  moves: [number, number][];
+  items: string[];
+  switches: number[];
+  variables: number[];
+};
 
-type RawEvent = { key: string; x: number; y: number; pages: RawPage[] };
+type RawEvent = { key: string; x: number; y: number; tiles: [number, number][]; pages: RawPage[] };
 
 type Pending = { from: number[]; map: number; x: number; y: number; gate?: ReachGate };
 
@@ -123,16 +146,59 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
   const fixed = page.get("move_type") === 0;
   const through = page.get("through") === true;
   const shown = (sprite !== "" && !CLEARED.has(sprite)) || (isInt(tile) && tile > 0 && tileBlocks(tile));
-  const pushes =
-    isInt(trigger) &&
-    PUSHED.has(trigger) &&
-    commands.some((command) => command.code === MOVE_ROUTE && command.params[0] === PLAYER) &&
-    !commands.some((command) => CHANGES.has(command.code));
+  const routes = commands.flatMap((command) => {
+    const route = command.code === MOVE_ROUTE && command.params[0] === PLAYER ? objectOf(command.params[1]) : null;
+    const list = route?.get("list");
+    return Array.isArray(list) ? [list.flatMap((entry) => objectOf(entry) ?? [])] : [];
+  });
+  const moves = routes.flatMap((route) => {
+    if (!route.some((step) => step.get("code") === THROUGH_ON)) return [];
+    let dx = 0;
+    let dy = 0;
+    for (const step of route) {
+      const code = step.get("code");
+      const params = step.get("parameters");
+      const known = isInt(code) ? ROUTE_STEPS[code] : undefined;
+      if (known) {
+        dx += known[0];
+        dy += known[1];
+      } else if (code === JUMP && Array.isArray(params) && isInt(params[0]) && isInt(params[1])) {
+        dx += params[0];
+        dy += params[1];
+      }
+    }
+    return dx || dy ? [[dx, dy] as [number, number]] : [];
+  });
+  const items = commands.flatMap((command) => {
+    const found = command.code === CONDITION && command.params[0] === SCRIPT_CONDITION ? ITEM_HELD.exec(String(command.params[1] ?? "")) : null;
+    return found ? [found[1]!] : [];
+  });
+  const pushes = isInt(trigger) && PUSHED.has(trigger) && routes.length > 0 && !moves.length && !commands.some((command) => CHANGES.has(command.code));
   const transfers = commands.flatMap((command) => {
     const [mode, map, x, y] = command.params;
     return command.code === TRANSFER && mode === 0 && isInt(map) && isInt(x) && isInt(y) ? [[map, x, y] as [number, number, number]] : [];
   });
-  return { when: conditionOf(page, map, event), blocks: (!through && fixed && shown) || pushes, trigger: isInt(trigger) ? trigger : 0, transfers };
+  const switches = commands.flatMap((command) => {
+    const [from, to, value] = command.params;
+    if (command.code !== SWITCHES || value !== 0 || !isInt(from) || !isInt(to)) return [];
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => from + at);
+  });
+  const variables = commands.flatMap((command) => {
+    const [from, to, operation, kind, value] = command.params;
+    if (command.code !== VARIABLES || !isInt(from) || !isInt(to)) return [];
+    const raises = operation === ADD || (operation === SET && !(kind === 0 && value === 0));
+    return raises ? Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => from + at) : [];
+  });
+  return {
+    when: conditionOf(page, map, event),
+    blocks: (!through && fixed && shown) || pushes,
+    trigger: isInt(trigger) ? trigger : 0,
+    transfers,
+    moves,
+    items,
+    switches,
+    variables,
+  };
 }
 
 class Builder {
@@ -198,15 +264,22 @@ class Builder {
         const pages = event?.get("pages");
         if (!event || eventId === null || !isInt(x) || !isInt(y) || !valid(x, y) || !Array.isArray(pages)) continue;
         const read = pages.flatMap((page) => pageOf(page, id, eventId, tileBlocks) ?? []);
-        raw.push({ key: `${id}:${eventId}`, x, y, pages: read });
+        const sized = SIZED.exec(String(event.get("name") ?? ""));
+        const wide = sized ? Math.max(1, Number(sized[1])) : 1;
+        const high = sized ? Math.max(1, Number(sized[2])) : 1;
+        const tiles: [number, number][] = [];
+        for (let dy = 0; dy < high; dy += 1) for (let dx = 0; dx < wide; dx += 1) if (valid(x + dx, y - dy)) tiles.push([x + dx, y - dy]);
+        raw.push({ key: `${id}:${eventId}`, x, y, tiles, pages: read });
       }
     }
 
     const gated = new Map<number, string[]>();
     for (const event of raw) {
       if (!event.pages.some((page) => page.blocks)) continue;
-      const cell = event.x + event.y * width;
-      gated.set(cell, [...(gated.get(cell) ?? []), event.key]);
+      for (const [tx, ty] of event.tiles) {
+        const cell = tx + ty * width;
+        gated.set(cell, [...(gated.get(cell) ?? []), event.key]);
+      }
     }
     const water = new Uint8Array(size);
     const falls = new Uint8Array(size);
@@ -310,36 +383,89 @@ class Builder {
       }
     }
 
-    const around = (x: number, y: number) => {
+    const around = (tiles: [number, number][]) => {
       const found = new Set<number>();
-      const own = ids[x + y * width]!;
-      if (own >= 0) found.add(own);
-      for (const d of DIRECTIONS) {
-        const [dx, dy] = STEP[d]!;
-        if (!valid(x + dx, y + dy)) continue;
-        const near = ids[x + dx + (y + dy) * width]!;
-        if (near >= 0) found.add(near);
+      for (const [x, y] of tiles) {
+        const own = ids[x + y * width]!;
+        if (own >= 0) found.add(own);
+        for (const d of DIRECTIONS) {
+          const [dx, dy] = STEP[d]!;
+          if (!valid(x + dx, y + dy)) continue;
+          const near = ids[x + dx + (y + dy) * width]!;
+          if (near >= 0) found.add(near);
+        }
       }
       return [...found];
     };
+    const setSwitches = new Set(raw.flatMap((event) => event.pages.flatMap((page) => page.switches)));
+    const setVariables = new Set(raw.flatMap((event) => event.pages.flatMap((page) => page.variables)));
+    const soon = (page: RawPage) =>
+      page.blocks && ((page.when.switches ?? []).some((id) => setSwitches.has(id)) || (!!page.when.variable && setVariables.has(page.when.variable[0])));
+    const counter = (x: number, y: number) => LAYERS.some((z) => ((passages[at(x, y, z)] ?? 0) & COUNTER) !== 0);
+    const acrossCounter = (tiles: [number, number][]) => {
+      const found: number[] = [];
+      for (const [x, y] of tiles) {
+        for (const d of DIRECTIONS) {
+          const [dx, dy] = STEP[d]!;
+          if (!valid(x + dx * 2, y + dy * 2) || !counter(x + dx, y + dy)) continue;
+          const beyond = ids[x + dx * 2 + (y + dy * 2) * width]!;
+          if (beyond >= 0) found.push(beyond);
+        }
+      }
+      return found;
+    };
     for (const event of raw) {
       if (event.pages.some((page) => page.blocks || page.transfers.length)) {
-        this.events[event.key] = event.pages.map((page) => ({ when: page.when, ...(page.blocks ? { blocks: true as const } : {}) }));
+        this.events[event.key] = event.pages.map((page) => ({
+          when: page.when,
+          ...(page.blocks ? { blocks: true as const } : {}),
+          ...(soon(page) ? { soon: true as const } : {}),
+        }));
       }
-      if (wanted.has(event.key)) this.spots[event.key] = around(event.x, event.y);
+      if (wanted.has(event.key)) this.spots[event.key] = [...new Set([...around(event.tiles), ...acrossCounter(event.tiles)])];
       const targets = new Map<string, number[]>();
       event.pages.forEach((page, index) => {
-        if (!TOUCHED.has(page.trigger) && page.trigger !== AUTORUN) return;
+        const auto = page.trigger === AUTORUN || page.trigger === PARALLEL;
+        if (!TOUCHED.has(page.trigger) && !auto) return;
         for (const target of page.transfers) {
-          const key = `${page.trigger === AUTORUN ? "a" : "t"}:${target.join(",")}`;
+          const key = `${auto ? "a" : "t"}:${target.join(",")}`;
           targets.set(key, [...(targets.get(key) ?? []), index]);
+        }
+      });
+      event.pages.forEach((page, index) => {
+        if (!TOUCHED.has(page.trigger) || !page.moves.length) return;
+        if (!this.events[event.key]) this.events[event.key] = event.pages.map((held) => ({ when: held.when, ...(held.blocks ? { blocks: true as const } : {}) }));
+        const gate: ReachGate = { via: event.key, pages: [index], ...(page.items.length ? { items: page.items } : {}) };
+        const starts: [number, number][] = [];
+        for (const [tx, ty] of event.tiles) {
+          if (PUSHED.has(page.trigger)) starts.push([tx, ty]);
+          if (page.trigger === ACTION || page.blocks) {
+            for (const d of DIRECTIONS) {
+              const [sx, sy] = STEP[d]!;
+              starts.push([tx + sx, ty + sy]);
+            }
+          }
+        }
+        {
+          for (const [nx, ny] of starts) {
+            if (!valid(nx, ny)) continue;
+            const from = ids[nx + ny * width]!;
+            if (from < 0) continue;
+            for (const [mx, my] of page.moves) {
+              const lx = nx + mx;
+              const ly = ny + my;
+              if (!valid(lx, ly)) continue;
+              const to = ids[lx + ly * width]!;
+              if (to >= 0 && to !== from) this.edge(from, to, gate);
+            }
+          }
         }
       });
       for (const [key, pages] of targets) {
         const [kind, place] = key.split(":") as [string, string];
         const [map, x, y] = place.split(",").map(Number) as [number, number, number];
         if (kind === "a") this.autoPending.push({ map, x, y, via: event.key, pages, from: id });
-        else this.pending.push({ from: around(event.x, event.y), map, x, y, gate: { via: event.key, pages } });
+        else this.pending.push({ from: around(event.tiles), map, x, y, gate: { via: event.key, pages } });
       }
     }
   }
@@ -444,8 +570,10 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     return found;
   };
   const blocking = (key: string) => {
+    const pages = graph.events[key] ?? [];
     const page = pageOfEvent(key);
-    return page >= 0 && graph.events[key]![page]!.blocks === true;
+    if (page >= 0) return pages[page]!.blocks === true;
+    return pages.some((held, at) => held.soon === true && pages.slice(at + 1).some((later) => later.blocks !== true));
   };
   const surf = state.badges >= SURF_BADGES && state.items.includes(SURF_ITEM);
   const fall = state.badges >= WATERFALL_BADGES;
@@ -454,7 +582,7 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     if (gate === "surf") return surf;
     if (gate === "waterfall") return fall;
     if ("open" in gate) return gate.open.every((key) => !blocking(key));
-    return gate.pages.includes(pageOfEvent(gate.via));
+    return gate.pages.includes(pageOfEvent(gate.via)) && (gate.items ?? []).every((item) => state.items.includes(item));
   };
   const { out, autos } = indexOf(graph);
   const reached = new Set<number>();
