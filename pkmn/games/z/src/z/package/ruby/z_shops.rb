@@ -25,7 +25,7 @@ module ZShops
   CRAFTING_BANS = "craftingBans"
   LEAGUE_STONE = "leagueStone"
   GIFT_KINDS = ["shinyPotion", "ivEvItems"]
-  GIFTS_KEPT_ON = [11, 14]
+  GIFTS_KEPT_ON = [11, 14, 17, 20, 22]
   GIFTS_ASKED_FOR = ["FRESHWATER", "LEMONADE"]
 
   PRIZE_MAPS = [405, 429]
