@@ -288,7 +288,7 @@ class Builder {
       for (let x = 0; x < width; x += 1) {
         const cell = x + y * width;
         const value = tag(x, y);
-        water[cell] = PASSABLE_WATER.has(value) ? 1 : 0;
+        water[cell] = PASSABLE_WATER.has(value) && !DIRECTIONS.some((d) => passable(x, y, d)) ? 1 : 0;
         falls[cell] = value === WATERFALL ? 1 : 0;
         real[cell] = water[cell] || falls[cell] || gated.has(cell) || DIRECTIONS.some((d) => passable(x, y, d)) ? 1 : 0;
       }
