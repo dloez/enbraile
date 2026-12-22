@@ -177,7 +177,7 @@ Scoped with the owner on 2026-12-14.
 - **Q: What of a game that uploads on older settings than its last answer named (pushing without pulling)? A: the upload is accepted and the player is flagged to admins,** with the version they run and the current one. _(owner, 2026-12-14)_ **Why:** refusing would stall an honest player whose fetch failed.
 - **Q: Where do admins read all this? A: an admin page for a player's game:** their state from the sync, last sync, settings version, and the wipe and old-settings flags, beside the actions. _(owner, 2026-12-14)_
 - **Q: What do the other players see? A: every admin change to a player in the feed** (a revive, a gift, a death marked as not counting), for transparency. _(owner, 2026-12-14)_
-- **Q: What happens on the site when a player starts over with a new save? A: nothing is overwritten by itself; the player resets their own progress on the site first, with a button that makes them confirm they understand, and the new save then sends its data from zero.** _(owner, 2026-12-16)_ It replaces an admin doing the reset, settled earlier the same day. Built: [The pkmn Site → Games](../../pkmn/site/explanation/site.md#games), "Starting over".
+- **Q: What happens on the site when a player starts over with a new save? A: nothing is overwritten by itself; the player resets their own progress on the site first, with a button that makes them confirm they understand, and the new save then sends its data from zero.** _(owner, 2026-12-16)_ It replaces an admin doing the reset, settled earlier the same day. Built: [Site Games](../../pkmn/site/explanation/games.md#starting-over), "Starting over".
 
 ### Points
 
@@ -306,7 +306,7 @@ The owner's ideas for series 2, noted as they come; none is decided or scoped.
 
 ### The Next-Series Polls
 
-Series 1's live quiz ended with 15 polls on the next series ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series), "Wrapped and the live quiz"). The counts below were read on 2026-12-07 from series 1's live quiz session (`series/1/quiz` through the site's MCP; stored in `quiz_vote`); 6 players voted on each. The wording is the site's English (`pkmn/site/src/pages/quiz.tsx`). Counts only: who voted what is not recorded here.
+Series 1's live quiz ended with 15 polls on the next series ([Site Series](../../pkmn/site/explanation/series.md#wrapped-and-the-live-quiz), "Wrapped and the live quiz"). The counts below were read on 2026-12-07 from series 1's live quiz session (`series/1/quiz` through the site's MCP; stored in `quiz_vote`); 6 players voted on each. The wording is the site's English (`pkmn/site/src/pages/quiz.tsx`). Counts only: who voted what is not recorded here.
 
 | Poll | Question | Options and votes | Meeting |
 |------|----------|-------------------|---------|
@@ -353,9 +353,9 @@ The owner's notes from discussing series 1 with the group, 2026-12-07, verbatim.
 
 Work series 2 calls for, and the pkmn/site ideas kept here unscoped:
 
-- [pkmn/site: read saves of games other than Añil](../backlog.md#pkmnsite-read-saves-of-games-other-than-añil): **needed**, since series 2 is played on Pokémon Z (Essentials v16 saves, [Save Format](../../pkmn/games/z/reference/saves.md), checked in game); snapshots, sheets and the team builder all read saves, while series 1 keeps reading Añil's.
-- **Idea, enforce a series' rules in team building** (moved from the backlog, 2026-12-19): A series' rules are Markdown the site only shows ([The pkmn Site → Series](../../pkmn/site/explanation/site.md#series)). Later, team building could hold teams to them (e.g. one legendary per team). For series 2: the limit of 2 strong Pokémon and the ban above 600, held by the team builder as the game holds them.
-- [pkmn/site: several series run at once](../../pkmn/site/explanation/site.md#decisions), built 2026-12-19: if series 2 starts before series 1 is finished on the site.
+- pkmn/site: read saves of games other than Añil: **needed**, since series 2 is played on Pokémon Z (Essentials v16 saves, [Save Format](../../pkmn/games/z/reference/saves.md), checked in game); snapshots, sheets and the team builder all read saves, while series 1 keeps reading Añil's.
+- **Idea, enforce a series' rules in team building** (moved from the backlog, 2026-12-19): A series' rules are Markdown the site only shows ([Site Series](../../pkmn/site/explanation/series.md)). Later, team building could hold teams to them (e.g. one legendary per team). For series 2: the limit of 2 strong Pokémon and the ban above 600, held by the team builder as the game holds them.
+- [pkmn/site: several series run at once](../../pkmn/site/explanation/feed.md#decisions), built 2026-12-19: if series 2 starts before series 1 is finished on the site.
 - **Idea, show only what a series' rules allow of others' PCs** (moved from the backlog, 2026-12-19): A series' rules may limit what a player sees of others' boxes (the league's box sheet), and the site could show only that. Left out of site v2. _(owner, 2026-10-22)_ On 2026-12-16 the owner decided the opposite for now: every PC is visible at any time across the whole site ([The pkmn Site → Snapshots](../../pkmn/site/explanation/site.md#snapshots)), so this idea stands only if the owner reopens it. For series 2: **not needed** for series 2, whose PCs are wholly public.
 
 ## References

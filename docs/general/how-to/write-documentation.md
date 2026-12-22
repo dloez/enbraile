@@ -40,7 +40,6 @@ This project uses the [Diataxis](https://diataxis.fr/) framework with three docu
 | I want to document... | It goes in... |
 |----------------------|---------------|
 | Something every category shares (conventions, tooling, setup) | `docs/general/` |
-| Something every project in a category shares (domain rules, facts) | `docs/<category>/domains/<domain>/` |
 | How a project is designed or works | `docs/<category>/<project>/` |
 | A rule every agent session needs | `CLAUDE.md` (brief; rationale in `docs/`) |
 | A rule only work in one category or project needs | That folder's `CLAUDE.md` (brief; rationale in `docs/`) |
@@ -48,6 +47,19 @@ This project uses the [Diataxis](https://diataxis.fr/) framework with three docu
 | An idea being scoped, a task, or an open question | `docs/work-in-progress/`, laid out as the `/scope` skill says |
 
 Docs never live inside a code folder. A fact belongs to the lowest level every reader of it shares ([Repository Layout](../explanation/repository-layout.md)).
+
+## What to Write Down
+
+A doc is read by someone about to change something, so it holds what the code cannot tell them, and no more.
+
+- **A decision is a choice someone could plausibly reverse** without knowing why it was made: the owner's calls, and technical choices with a real alternative. How a thing was built, a bug fixed or a detail visible in the code is not one; the commit holds it.
+- **A decision takes one to three sentences:** what holds, why, the date. Not how the request came up, what was measured on the way or what it replaced, unless that is the reason.
+- **A decision says only what the doc's body does not.** Behaviour goes in the body, once; the decision holds the reason.
+- **Describe behaviour and intent, not the code's steps.** Name the file or function that owns something; don't retell it.
+- **Checks are not logged.** A how-to's verification keeps only what a later change could break, and replaces the item it supersedes.
+- **Keep paragraphs and bullets under about 600 characters,** so that a search result stays readable. A longer one is several points.
+- **Give a section over about 5 KB subheadings, and split a doc over about 100 KB by topic,** each part keeping its own `## Decisions`. Older docs are over these limits: hold what you add to them, and trim the entries you touch.
+- **An index entry is one sentence and its links.**
 
 ## Recording Decisions
 
@@ -62,44 +74,16 @@ Docs never live inside a code folder. A fact belongs to the lowest level every r
 
 Each fact has one owning doc; everything else links to it. When you notice the same fact or rule written in two places, keep it in the owner and replace the copy with a link. `CLAUDE.md` holds only the rules an agent needs on every task, stated briefly; the rationale lives in `docs/`.
 
-## Standards Per Domain Folder
-
-Each domain folder (`docs/<category>/domains/<domain>/`):
-
-- **MUST** have `index.md` — overview, key facts, links to sub-docs
-- **MUST** have `reference/dictionary.md` — domain terminology
-- **MAY** have `explanation/` and `how-to/` docs
-
 ## Templates
-
-### Domain index.md
-
-```markdown
-# {Domain Name}
-
-{One-paragraph overview.}
-
-## Key Facts
-
-{The most important things to know.}
-
-## Reference
-
-- [Dictionary](reference/dictionary.md)
-
-## Explanation
-
-- [Topic](explanation/topic.md)
-```
 
 ### reference/dictionary.md
 
 ```markdown
-# {Domain} Dictionary
+# {Topic} Dictionary
 
 | Term | Definition | Also Known As |
 |------|-----------|---------------|
-| Term 1 | What it means in this domain | Alternative name |
+| Term 1 | What it means here | Alternative name |
 ```
 
 ### explanation/*.md

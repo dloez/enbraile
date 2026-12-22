@@ -43,7 +43,7 @@ The entry's other questions, logs and alerts and an outside uptime check, left t
 ### Write Concurrency
 
 - **One API process per app** on `tom`, per the plan.
-- **About six players.** On a league night, a handful of match pages ask the league clock every 5 to 20 s ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)). In the quiz, each player's page asks `quiz/clock` every second.
+- **About six players.** On a league night, a handful of match pages ask the league clock every 5 to 20 s ([Site League → Decisions](../../pkmn/site/explanation/league.md#decisions)). In the quiz, each player's page asks `quiz/clock` every second.
 - **Reads dominate.** The writes are a ban, a pick, a result, a quiz answer, a snapshot upload or a team edit: one at a time per player, in transactions of a few statements.
 - **One write per run per reply in zombies.** A coach reply holds a lease row for up to 60 s, but outside any transaction (`acquire`/`release` in `zombies/site/api/_lib/coach.ts`). No transaction anywhere awaits a call to Claude, S3 or another service: the S3 read in `ingest` happens before its transaction (`pkmn/site/api/_lib/ingest.ts`).
 - **Peak writes are a few per second, each lasting milliseconds.** Both engines handle that with room to spare. SQLite's own guidance puts sites under 100K hits a day well inside its range ([whentouse.html](https://www.sqlite.org/whentouse.html)).

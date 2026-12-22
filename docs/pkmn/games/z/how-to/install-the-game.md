@@ -6,7 +6,7 @@ Install Pokémon Z v2.19 into a Windows working copy, with series 2's package, w
 
 - WSL2 with Windows interop, and [`uv`](https://docs.astral.sh/uv/) installed.
 - The game's archive at `%USERPROFILE%\Downloads\POKEMON Z V2.19.zip`, or already in `pkmn/games/z/game/archives/es-v2.19.zip`. It is the download linked from the author's page, `https://lostiefangames.blogspot.com/p/pokemon-z.html`. Install checks its SHA-256 against the build table and refuses any other file.
-- Añil v4.14's archive, for the package's [Official Looks](../explanation/package-design.md#official-looks): in `pkmn/games/anil/game/archives/es-v4.14.zip`, as [Añil's install](../../anil/how-to/install-the-game.md) leaves it, or at `%USERPROFILE%\Downloads\POKEMON ANIL v4.14.zip`. Install checks its SHA-256 and reads 308 sprites from it once, into `game/anil/es-v4.14/`. Not needed with `--plain`.
+- Añil v4.14's archive, for the package's [Official Looks](../explanation/official-gen7-data.md#official-looks): in `pkmn/games/anil/game/archives/es-v4.14.zip`, as [Añil's install](../../anil/how-to/install-the-game.md) leaves it, or at `%USERPROFILE%\Downloads\POKEMON ANIL v4.14.zip`. Install checks its SHA-256 and reads 308 sprites from it once, into `game/anil/es-v4.14/`. Not needed with `--plain`.
 - About 2.7 GB free in WSL for `game/` (1.8 GB without a release zip) and about 920 MB on the Windows drive for the working copy.
 
 ## Steps
@@ -30,7 +30,7 @@ uv sync
 uv run z install --harness
 ```
 
-The first run copies the archive into `game/archives/` if it is not there, unpacks it into `game/base/es-v2.19/`, extracts its scripts into `game/extracted/es-v2.19/scripts/`, copies the base to the working copy (about 6½ minutes) and writes the package, Minior's Core sprites and the official looks among it ([Package Design → Minior's Core Sprites](../explanation/package-design.md#miniors-core-sprites), [Official Looks](../explanation/package-design.md#official-looks)), and the bridge over it. Later runs write only what changed, and remove the files an earlier install wrote that this one leaves out. Options:
+The first run copies the archive into `game/archives/` if it is not there, unpacks it into `game/base/es-v2.19/`, extracts its scripts into `game/extracted/es-v2.19/scripts/`, copies the base to the working copy (about 6½ minutes) and writes the package, Minior's Core sprites and the official looks among it ([Official Gen 7 Data → Minior's Core Sprites](../explanation/official-gen7-data.md#miniors-core-sprites), [Official Looks](../explanation/official-gen7-data.md#official-looks)), and the bridge over it. Later runs write only what changed, and remove the files an earlier install wrote that this one leaves out. Options:
 
 - `--harness` adds the bridge, so `z run` can launch the game ([How to Run the Harness](run-the-harness.md)). Without it the working copy is the game with the package, as players get it.
 - `--plain` leaves the package out. With `--harness`, it is how the game as shipped is checked; alone, it is the game as shipped.
@@ -47,7 +47,7 @@ uv run z release
 
 It needs `game/base/es-v2.19/` and `game/archives/es-v2.19.zip` as step 2 leaves them (it fetches them the same way when missing, and checks the archive's SHA-256), and no working copy or game session. It writes `game/releases/es-v2.19-package-v<N>.zip`, or the path given with `--out`, in about a minute: about 827 MB, 19,181 entries. `<N>`, here and under Verification, is the package version, `VERSION` in `pkmn/games/z/src/z/package/sources.py` (2 at this writing). `z_release.json`, beside the game's files and the last entry, names the base build, the package version, the commit it was built from (`+dirty` when `pkmn/games/z/` had changes, so build the zip to upload from a clean, merged checkout) and each package file, every file the package adds or replaces over the base, with its SHA-256 and size, paths below the game's folder. Its `z_settings.json` is the package's default settings; a player's download carries the series' own.
 
-To put it on the site, upload it as the Pokémon Z game's zip with Replace zip at `/admin/games`: the site checks every package file against `z_release.json` and refuses the zip, naming the files, when one differs. It also refuses a zip whose package version is below a minimum held by a series on the game that is not finished (the Package section of `/admin/series/<id>`), since every game below that minimum would be refused and no update could lift it; upload a newer release, or lower the minimum first, to put an older one back ([The pkmn Site → Games](../../../site/explanation/site.md#games), "Base game and package release").
+To put it on the site, upload it as the Pokémon Z game's zip with Replace zip at `/admin/games`: the site checks every package file against `z_release.json` and refuses the zip, naming the files, when one differs. It also refuses a zip whose package version is below a minimum held by a series on the game that is not finished (the Package section of `/admin/series/<id>`), since every game below that minimum would be refused and no update could lift it; upload a newer release, or lower the minimum first, to put an older one back ([Site Games](../../../site/explanation/games.md#base-game-and-package-release), "Base game and package release").
 
 ## Verification
 

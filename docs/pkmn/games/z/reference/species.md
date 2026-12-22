@@ -64,7 +64,7 @@ A form here is one the form handlers (`123_Pokemon_MultipleForms.rb`, `124_Pokem
 
 ## Sprites Z Redraws
 
-Z draws 35 of the Gen 1–7 species, in their plain form, as other than the official Pokémon: 32 redrawn and 3 in another official form. Series 2's package draws them with Añil's sprites ([Package Design → Official Looks](../explanation/package-design.md#official-looks)). Checked on 2026-12-20 on `es-v2.19` against Añil `es-v4.14`.
+Z draws 35 of the Gen 1–7 species, in their plain form, as other than the official Pokémon: 32 redrawn and 3 in another official form. Series 2's package draws them with Añil's sprites ([Official Gen 7 Data → Official Looks](../explanation/official-gen7-data.md#official-looks)). Checked on 2026-12-20 on `es-v2.19` against Añil `es-v4.14`.
 
 | Item | Value |
 |------|-------|

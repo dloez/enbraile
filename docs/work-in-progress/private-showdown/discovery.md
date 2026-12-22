@@ -62,7 +62,7 @@ The owner confirmed this shape on 2026-11-30. Every fact behind it was read from
 - **Reuse:**
   - `recordGame` and the tournament's moves (`pkmn/site/api/_lib/match.ts`).
   - The team page's Showdown text, `showdownTeam` (`pkmn/site/shared/showdown-team.ts`, moved from `src/teams/showdown.ts`, whose `readShowdownTeam` reads a paste), read for a six by `sixText` in `pkmn/site/api/_lib/showdown.ts`.
-  - The import's `|win|`/`|faint|` reading of a log (`pkmn/site/scripts/`; see the import paragraph of [The pkmn Site → League](../../pkmn/site/explanation/site.md#league)).
+  - The import's `|win|`/`|faint|` reading of a log (`pkmn/site/scripts/`; see the import paragraph of [Site League](../../pkmn/site/explanation/league.md)).
   - `SHOWDOWN_FORMAT`/`SHOWDOWN_CLAUSES`/`SHOWDOWN_PRESET` and `showdownBattleRoom` (`pkmn/site/shared/showdown.ts`), `pairsHidden` with the match page's read (`matchOf`, exported from `api/_lib/league.ts`), and `readyGame` (`api/_lib/match.ts`).
   - The site's file store (`pkmn/site/api/_lib/files.ts`), on `tom` since 2026-12-09.
   - The bot's deploy pattern (`.github/workflows/home-bot.yml`).

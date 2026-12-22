@@ -255,7 +255,7 @@ Neon's projects are deleted: pkmn's and home's store `pkmn-site`, on 2026-12-08 
 
 **Do:**
 - [x] Remove what only the conversion used. Done 2026-12-09: `home/site/scripts/from-postgres.ts`, `pkmn/site/scripts/from-postgres.ts` and `pkmn/site/scripts/drop-neon-options.ts`, both sites' `from-postgres` npm scripts and `SOURCE_DATABASE_URL` lines, and `pg` and `@types/pg` from both sites, lockfiles updated by npm. Nothing else imported them.
-- [x] Fold in the outcome. Done 2026-12-09: the league clock decision says that Neon's transfer limit and the Vercel Functions' limits no longer apply ([The pkmn Site → Decisions](../../pkmn/site/explanation/site.md#decisions)), the conversion steps and "Read Neon from the shell" left the how-tos, and every statement `grep -rn -i 'neon\|postgres\|vercel function' docs` finds is history or true.
+- [x] Fold in the outcome. Done 2026-12-09: the league clock decision says that Neon's transfer limit and the Vercel Functions' limits no longer apply ([Site League → Decisions](../../pkmn/site/explanation/league.md#decisions)), the conversion steps and "Read Neon from the shell" left the how-tos, and every statement `grep -rn -i 'neon\|postgres\|vercel function' docs` finds is history or true.
 - [ ] The owner checks Neon's billing page.
 
 **Acceptance:**

@@ -5,7 +5,7 @@ description: Check a change to the pkmn site (`pkmn/site/`) end to end on the lo
 
 # Verify the site
 
-Follow [How to Verify the Site](../../../docs/pkmn/site/how-to/verify-the-site.md): it holds the sign-ins, the database and bucket reads, the reset and the troubleshooting. Starting the stack is [How to Run and Deploy the Site](../../../docs/pkmn/site/how-to/run-and-deploy-the-site.md), steps 2 to 4.
+Follow [How to Verify the Site](../../../docs/pkmn/site/how-to/verify-the-site.md): it holds the sign-ins, the database and bucket reads, the reset and the troubleshooting, and links what to expect in each area: read only the area the change touches. Starting the stack is [How to Run and Deploy the Site](../../../docs/pkmn/site/how-to/run-and-deploy-the-site.md), steps 2 to 4.
 
 - **Browser or routes:** a change to pages or components is driven in the browser; a change to the API, the schema or shared logic alone is checked on the same stack without the browser, calling its routes with `curl` as the test players (the test sign-in's cookie) and an admin, then reading the database and the bucket back (owner, 2026-10-29).
 - **Start from a known state:** reset as the how-to's step 5 says before a check whose outcome depends on what is stored, wiping pkmn's and home's files together.

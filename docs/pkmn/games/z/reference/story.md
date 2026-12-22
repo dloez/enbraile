@@ -125,7 +125,7 @@ The first gym after each trainer's area on the story's route, which series 2 use
 | 11 and 12 | Estación de Servicio, Batalla de Kalos Este, Ruta 22, Bosque Errante, Pesadilla del Circo, Maraña Oscura, Carpa, Torre Prisma, Guarida Team Flare, Balneario Oculto | 49: 14, and 35 scripted fights, Batalla de Kalos Este's ten listed by their 190 names |
 | El Arma Definitiva | Ruta 23, Ruta 24, Ruta 25, Torre Maestra, Ciudad Yantra, El Arma Definitiva, Ruta 26 | 40 |
 
-The items page's stage ([The pkmn Site → Series](../../../site/explanation/site.md#series), "The stage") also needs the places with no trainer of their own, kept as `PLACES_BY_STRETCH` beside the table above, each read on 2026-12-21 from the gym in it and the maps whose transfers lead into it: a gym's town in its gym's stretch, and otherwise the stretch of the places that lead in, the later one when in doubt.
+The items page's stage ([Site Series](../../../site/explanation/series.md#the-stage), "The stage") also needs the places with no trainer of their own, kept as `PLACES_BY_STRETCH` beside the table above, each read on 2026-12-21 from the gym in it and the maps whose transfers lead into it: a gym's town in its gym's stretch, and otherwise the stretch of the places that lead in, the later one when in doubt.
 
 | Stretch | Places with no trainer |
 |---------|------------------------|

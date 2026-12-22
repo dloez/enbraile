@@ -17,8 +17,7 @@ A category's or project's `CLAUDE.md` only adds to the root one; it never repeat
 | Path | Owns |
 |------|------|
 | `docs/general/` | Conventions for every category: docs system, layout, tooling |
-| `docs/<category>/index.md` | The category's index: its domains and projects |
-| `docs/<category>/domains/<domain>/` | What the category's projects share: rules, facts |
+| `docs/<category>/index.md` | The category's index: its projects and their docs |
 | `docs/pkmn/games/<game>/` | One game's facts and tooling, with the same three folders |
 | `docs/pkmn/series/<n>/` | One series' rulebook: its rules, dictionary and format, with the same three folders |
 | `docs/<category>/<project>/` | One project's design, with the usual `explanation/`, `how-to/` and `reference/` folders |

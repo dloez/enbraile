@@ -4,7 +4,7 @@
 
 ## Working Here
 
-- **Docs before code.** For non-trivial work, read the owning docs from the index above before exploring code; they hold decisions and rationale the code doesn't show.
+- **Docs before code.** For non-trivial work, start from the owning docs in the index above; they hold decisions and rationale the code doesn't show. Many are too long to read whole: list the headings (`grep -n '^## '`), search for the subject (`grep -noP '.{0,80}<subject>.{0,80}'`, since one line can be thousands of characters), then read only the sections that matter.
 - **Categories and projects.** Code lives in `<category>/<project>/` (e.g. `pkmn/wonder/`); every doc lives in the one tree under `docs/` (`docs/<category>/`, `docs/<category>/<project>/`), never in a code folder. A category's or project's `CLAUDE.md` only adds rules to this one ([Repository Layout](docs/general/explanation/repository-layout.md)).
 - **Open questions** are never resolved silently in code: ask, then record the answer as described in [Recording Decisions](docs/general/how-to/write-documentation.md#recording-decisions).
 - **Don't ask what the evidence already answers.** If the code or a measurement leaves one workable option, record it as a dated decision, name it in the report, and carry on.
@@ -21,7 +21,7 @@
 
 ## Keeping Docs Current
 
-After a change, update every doc that mentions what changed (`grep -rn <module> docs/`), and keep `docs/index.md` and the category's index in sync. Durable knowledge goes in the repo, never in local agent memory: project-wide rules → the nearest `CLAUDE.md`; path-specific rules → `.claude/rules/`; how a system works → its owning doc under `docs/`; how a workflow runs → `.claude/skills/`. How to write docs: `docs/general/how-to/write-documentation.md`.
+After a change, update every doc that mentions what changed (`grep -rln <module> docs/`). An index changes only when a doc is added, moved or deleted, never to describe a new feature. Write little: what earns a place, and how long it may be, is in [What to Write Down](docs/general/how-to/write-documentation.md#what-to-write-down). Durable knowledge goes in the repo, never in local agent memory: project-wide rules → the nearest `CLAUDE.md`; path-specific rules → `.claude/rules/`; how a system works → its owning doc under `docs/`; how a workflow runs → `.claude/skills/`.
 
 `docs/personal/` is the owner's gitignored, non-authoritative workspace; check it when the user mentions "my notes/tasks/plans". Never stage, commit, or move anything in it unless asked.
 
