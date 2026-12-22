@@ -1,4 +1,4 @@
-import { fightReplay } from "../../shared/fight-replay.js";
+import { fightReplay, sharedReplay } from "../../shared/fight-replay.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
@@ -35,7 +35,7 @@ import {
   withItemIds,
 } from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
-import { keepFight } from "./battle-replays.js";
+import { keepFight, shareFight } from "./battle-replays.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
@@ -178,6 +178,24 @@ type HeldKey = NonNullable<Awaited<ReturnType<typeof heldKey>>>;
 const dropped = (key: HeldKey, what: string, at: Date, reset: Date) =>
   console.warn(`sync: dropped ${what} of player ${key.userId} in series ${key.number}, dated ${at.toISOString()}, before their reset of ${reset.toISOString()}`);
 
+function sharedOf(key: HeldKey, data: unknown): string | null {
+  const id = sharedReplay(data);
+  return id === null ? null : storedEventId(key.seriesId, key.userId, id);
+}
+
+async function fightsOf(rows: { row: { id: string }; replay: string | null; replayOf: string | null }[]): Promise<Map<string, typeof showdownBattle.$inferInsert>> {
+  const wanted = [...new Set(rows.flatMap(({ row, replay, replayOf }) => (replay !== null ? [row.id] : replayOf !== null ? [replayOf] : [])))];
+  if (!wanted.length) return new Map();
+  const fights = new Map<string, typeof showdownBattle.$inferInsert>();
+  for (const held of await db.select().from(showdownBattle).where(inArray(showdownBattle.eventId, wanted))) if (held.eventId !== null) fights.set(held.eventId, held);
+  for (const { row, replay } of rows) if (replay !== null && !fights.has(row.id)) fights.set(row.id, await keepFight(row.id, replay));
+  for (const { row, replay, replayOf } of rows) {
+    const shared = replay === null && replayOf !== null ? fights.get(replayOf) : undefined;
+    if (shared) fights.set(row.id, shareFight(row.id, shared));
+  }
+  return fights;
+}
+
 async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
   const now = Date.now();
   const refused: string[] = [];
@@ -207,15 +225,11 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
         row: { id: storedEventId(key.seriesId, key.userId, event.id), seriesId: key.seriesId, userId: key.userId, kind: read.data.kind, at: heldAt(event.at, now), data: read.data.data },
         action: actionOf(read.data),
         replay: fightReplay(event.data),
+        replayOf: sharedOf(key, event.data),
       },
     ];
   });
-  const sentFights = rows.flatMap(({ row, replay }) => (replay === null ? [] : [{ id: row.id, replay }]));
-  const keptFights = sentFights.length
-    ? new Set((await db.select({ id: showdownBattle.eventId }).from(showdownBattle).where(inArray(showdownBattle.eventId, sentFights.map((fight) => fight.id)))).map((fight) => fight.id))
-    : new Set();
-  const fights = new Map<string, typeof showdownBattle.$inferInsert>();
-  for (const { id, replay } of sentFights) if (!keptFights.has(id)) fights.set(id, await keepFight(id, replay));
+  const fights = await fightsOf(rows);
   const state = await stateWithItemIds(upload.state);
   const stateAt = heldAt(upload.at, now);
   const sentLast = upload.events.at(-1)?.id ?? null;

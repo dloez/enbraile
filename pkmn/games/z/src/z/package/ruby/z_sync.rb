@@ -19,6 +19,7 @@ module ZSync
   KEY_HEADER = "X-Z-Key"
   SIGNATURE_HEADER = "X-Z-Signature"
   MOST_EVENTS = 500
+  MOST_REPLAY_BYTES = 1_000_000
   SELF_SWITCH = /\A[A-Z]\z/
   SAFE_INTEGER = 9_007_199_254_740_991
   CREATED_PARTY = 0
@@ -265,8 +266,10 @@ try {
     @pending.push(entry)
     unsent.push(entry)
     ZPackage.log("sync event #{entry['id']} #{kind}: #{ZPackageJSON.encode(data)}")
+    entry
   rescue Exception => error
     ZPackage.log_exception("sync event #{kind}", error)
+    nil
   end
 
   def self.unsent
@@ -357,8 +360,9 @@ try {
   end
 
   def self.died(pokemon)
-    event("death", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
-                   "foe" => foe, "map" => map_name, "personalId" => pokemon.personalID)
+    entry = event("death", "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
+                           "foe" => foe, "map" => map_name, "personalId" => pokemon.personalID)
+    ZFights.died(battle, entry)
   end
 
   def self.shiny(pokemon, hatched = false, another = false)
@@ -1176,11 +1180,20 @@ try {
     @pending = []
   end
 
+  def self.batch(events)
+    bytes = 0
+    events[0, MOST_EVENTS].each_with_index do |entry, index|
+      bytes += entry["data"]["replay"].to_s.size
+      return events[0, index] if index > 0 && bytes > MOST_REPLAY_BYTES
+    end
+    events[0, MOST_EVENTS]
+  end
+
   def self.body
     state_text = File.open(state_file, "rb") { |io| io.read }
     match = /\A\{"at":(\d+),"state":/.match(state_text)
     raise ArgumentError, "#{state_file} is not one sync wrote" unless match
-    sent = outbox[0, MOST_EVENTS]
+    sent = batch(outbox)
     ["{\"at\":#{match[1]},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version},\"events\":#{ZPackageJSON.encode(sent)},\"state\":#{state_text[match[0].size..-1]}", sent]
   end
 
@@ -1364,7 +1377,7 @@ try {
   end
 
   def self.start_submit
-    sent = outbox[0, MOST_EVENTS]
+    sent = batch(outbox)
     text = "{\"at\":#{@submit['at']},\"package\":#{ZPackage::VERSION},\"settings\":#{ZPackage.settings_version}," \
            "\"events\":#{ZPackageJSON.encode(sent)},#{@submit['game']}}"
     return submit_failed("#{text.size} bytes, above the site's #{MILESTONE_MOST_BYTES}") if text.size > MILESTONE_MOST_BYTES

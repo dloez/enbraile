@@ -82,19 +82,40 @@ module ZFights
 
   def self.ended(battle, decision)
     return unless battle.z_fight_tally
-    told = stats(battle, decision)
     gym = leader(battle)
-    waiting[gym] = told if gym && decision == ZAutosave::WON
-    record(battle, gym, decision, told)
+    waiting[gym] = shared(battle, decision) if gym && decision == ZAutosave::WON
+    record(battle, gym, decision, stats(battle, decision))
   rescue StandardError => error
     ZPackage.log_exception("fight end", error)
   end
 
   def self.stats(battle, decision)
-    told = { "fight" => battle.z_fight_tally.data }
-    replay = ZReplays.text(battle, decision)
-    told["replay"] = replay if replay
-    told
+    battle.z_fight_stats ||= begin
+      told = { "fight" => battle.z_fight_tally.data }
+      replay = ZReplays.text(battle, decision)
+      told["replay"] = replay if replay
+      show_deaths(battle, replay) if replay
+      told
+    end
+  end
+
+  def self.died(battle, entry)
+    return unless battle && battle.z_fight_tally && entry.is_a?(Hash)
+    (battle.z_fight_deaths ||= []).push(entry)
+  end
+
+  def self.show_deaths(battle, replay)
+    first, *others = battle.z_fight_deaths
+    return unless first
+    first["data"]["replay"] = replay
+    others.each { |entry| entry["data"]["replayOf"] = first["id"] }
+    ZPackage.log("fight's replay given to death #{first['id']}, shared by #{others.size} more")
+  end
+
+  def self.shared(battle, decision)
+    told = stats(battle, decision)
+    return told.dup unless told["replay"] && battle.z_fight_deaths
+    { "fight" => told["fight"], "replayOf" => battle.z_fight_deaths[0]["id"] }
   end
 
   def self.record(battle, gym, decision, told)
@@ -114,7 +135,7 @@ module ZFights
 
   def self.lost(battle, decision)
     return {} unless battle.z_fight_tally
-    told = stats(battle, decision)
+    told = shared(battle, decision)
     gym = leader(battle)
     told["gym"] = badge_of(gym) if gym
     told
@@ -141,7 +162,7 @@ module ZFights
   def self.install_hooks
     PokemonGlobalMetadata.send(:attr_accessor, :z_gym_fights)
     PokeBattle_Battle.class_eval do
-      attr_accessor :z_fight_tally
+      attr_accessor :z_fight_tally, :z_fight_deaths, :z_fight_stats
 
       alias_method :z_fights_start_battle, :pbStartBattle
       def pbStartBattle(canlose = false)

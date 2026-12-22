@@ -73,6 +73,11 @@ export function fightReplay(data: unknown): string | null {
   return lines.length ? lines.join("\n") : null;
 }
 
+export function sharedReplay(data: unknown): string | null {
+  const of = typeof data === "object" && data !== null && "replayOf" in data ? data.replayOf : null;
+  return typeof of === "string" ? of : null;
+}
+
 export function replaySides(log: string): string[] {
   return ["p1", "p2"].map((side) => new RegExp(`^\\|player\\|${side}\\|([^|\\n]*)`, "m").exec(log)?.[1] ?? "");
 }

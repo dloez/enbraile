@@ -15,7 +15,15 @@ export async function keepBattleLog(id: string, log: string): Promise<string> {
   return key;
 }
 
-export async function keepFight(eventId: string, log: string): Promise<typeof showdownBattle.$inferInsert> {
-  const id = `${FIGHT_REPLAY_PREFIX}${eventId}`;
+type KeptFight = typeof showdownBattle.$inferInsert;
+
+const fightId = (eventId: string) => `${FIGHT_REPLAY_PREFIX}${eventId}`;
+
+export function shareFight(eventId: string, { logKey, players, format }: KeptFight): KeptFight {
+  return { id: fightId(eventId), eventId, logKey, players, format };
+}
+
+export async function keepFight(eventId: string, log: string): Promise<KeptFight> {
+  const id = fightId(eventId);
   return { id, eventId, logKey: await keepBattleLog(id, log), players: replaySides(log), format: FIGHT_FORMAT };
 }

@@ -314,6 +314,11 @@ module ZReplays
         ZReplays.muted(self) { z_replays_command_phase }
       end
 
+      alias_method :z_replays_switch_player, :pbSwitchPlayer
+      def pbSwitchPlayer(index, lax, cancancel)
+        ZReplays.muted(self) { z_replays_switch_player(index, lax, cancancel) }
+      end
+
       alias_method :z_replays_gain_exp, :pbGainEXP
       def pbGainEXP
         ZReplays.muted(self) { z_replays_gain_exp }

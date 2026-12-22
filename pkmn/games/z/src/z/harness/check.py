@@ -31883,7 +31883,7 @@ fight = lambda do |type, double, own, foes, switch_on, *more|
   def battle.pbWait(*args)
   end
   ZFights.fought(battle) do
-    decision = battle.pbStartBattleCore(true)
+    decision = ZSync.battling(battle) { battle.pbStartBattleCore(true) }
     ZSync.blackout(battle, decision) if ZAutosave.lost?(decision)
     decision
   end
@@ -31902,7 +31902,10 @@ def PBDebug.logonerr
 end
 sync = class << ZSync; self; end
 sync.send(:alias_method, :z_check_fight_event, :event)
-sync.send(:define_method, :event) { |kind, data| sent.push([kind, data]) }
+sync.send(:define_method, :event) do |kind, data|
+  sent.push([kind, data])
+  { "id" => "check-#{sent.size}", "kind" => kind, "at" => 0, "data" => data }
+end
 written = "#{ZFights.file}.check"
 record = class << ZFights; self; end
 record.send(:alias_method, :z_check_fight_file, :file)
@@ -31952,6 +31955,34 @@ begin
     [first, ZFights.take(12)]
   end
   r["lines"] = File.open(written, "rb") { |io| io.read }.split("\\n").map { |line| ZPackageJSON.decode(line) }
+  party = $Trainer.party
+  started = $PokemonGlobal.z_captures_started
+  due = ZAutosave.due.dup
+  begin
+    $PokemonGlobal.z_captures_started = true
+    $PokemonGlobal.z_gym_fights = {}
+    r["deaths"] = [
+      ["LIDER4", [make.call(:MAGIKARP, 5, :SPLASH, 1, true), make.call(:PIDGEOT, 100, :SWIFT, nil, false)],
+       [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)]],
+      [nil, [make.call(:MAGIKARP, 5, :SPLASH, 1, true), make.call(:MAGIKARP, 6, :SPLASH, 1, true)],
+       [make.call(:RATTATA, 5, :SPLASH, nil, false)]]
+    ].map do |type, own, foes|
+      sent.clear
+      $Trainer.party = own
+      fight.call(type, false, own, foes, -1)
+      waits = ZFights.waiting[4]
+      told = sent.map { |kind, data| [kind, data["replay"].to_s.split("\\n").last, data["replayOf"]] }
+      [told, waits && [waits["replay"], waits["replayOf"]]]
+    end
+  ensure
+    $Trainer.party = party
+    $PokemonGlobal.z_captures_started = started
+    $PokemonGlobal.z_deaths = held[2]
+    ZAutosave.due.replace(due)
+  end
+  r["batches"] = [[10, 10, 10], [600_000, 300_000, 200_000], [1_200_000, 10], [0] * 501].map do |sizes|
+    ZSync.batch(sizes.map { |size| { "data" => { "replay" => "x" * size } } }).size
+  end
   trainer = $Trainer
   begin
     r["late_lost"] = [10, 11].map do |badges|
@@ -32017,6 +32048,24 @@ def check_fights(session: Session, result: CheckResult) -> None:
             ["blackout", None, [1, ["Magikarp", 1, 0, True]]],
         ],
         f"a blackout tells its fight, and the gym if a leader won it: {read['blackouts']}",
+    )
+    (won_deaths, waits), (lost_deaths, _) = read["deaths"]
+    result.expect(
+        [[row[0], row[2]] for row in won_deaths] == [["death", None]]
+        and str(won_deaths[0][1]).startswith("|win|")
+        and waits == [None, "check-1"],
+        f"a death carries its fight's whole replay, the gym's points to it: {won_deaths}, {waits}",
+    )
+    result.expect(
+        [[row[0], row[2]] for row in lost_deaths]
+        == [["death", None], ["death", "check-1"], ["blackout", "check-1"]]
+        and str(lost_deaths[0][1]).startswith("|win|")
+        and [row[1] for row in lost_deaths[1:]] == [None, None],
+        f"a fight's other deaths and its blackout point to the first's replay: {lost_deaths}",
+    )
+    result.expect(
+        read["batches"] == [3, 2, 1, 500],
+        f"an upload holds what fits, one event at least: {read['batches']}",
     )
     lines = read["lines"]
     result.expect(
@@ -32088,7 +32137,20 @@ begin
   double = fight.call("LIDER5", true, [make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:MAGIKARP, 5, :SPLASH, nil, false)],
                       [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
   lost = fight.call(nil, false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
-  { "won" => [won, ZFights.waiting[4]["replay"]], "double" => [double, ZFights.waiting[5]["replay"]],
+  chooser = PokeBattle_DebugSceneNoGraphics
+  chooser.send(:alias_method, :z_check_switch, :pbSwitch)
+  chooser.send(:define_method, :pbSwitch) do |index, lax, cancancel|
+    @battle.pbDisplay("ELEGIR")
+    z_check_switch(index, lax, cancancel)
+  end
+  begin
+    replaced = fight.call("LIDER3", false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true), make.call(:PIDGEOT, 100, :SWIFT, nil, false)],
+                          [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
+  ensure
+    chooser.send(:alias_method, :pbSwitch, :z_check_switch)
+    chooser.send(:remove_method, :z_check_switch)
+  end
+  { "replaced" => [replaced, ZFights.waiting[3]["replay"]], "won" => [won, ZFights.waiting[4]["replay"]], "double" => [double, ZFights.waiting[5]["replay"]],
     "lost" => [lost, sent[0][1]["replay"]] }
 ensure
   srand
@@ -32143,6 +32205,12 @@ REPLAY_DOUBLE = [
     "|faint|p2b: Rattata|[silent]",
     "|win|",
 ]
+REPLAY_REPLACED = [
+    "|faint|p1a: Magikarp|[silent]",
+    "|switch|p1a: Pidgeot|",
+    "|faint|p2a: Rattata|[silent]",
+    "|win|Zeta",
+]
 REPLAY_LOST = [
     "|player|p2|Salvaje||",
     "|switch|p2a: Rattata|",
@@ -32156,7 +32224,16 @@ REPLAY_LOST = [
 
 def check_replays(session: Session, result: CheckResult) -> None:
     read = eval_json(session, REPLAYS_SOURCE)
-    expected = {"won": (1, REPLAY_WON), "double": (1, REPLAY_DOUBLE), "lost": (2, REPLAY_LOST)}
+    expected = {
+        "won": (1, REPLAY_WON),
+        "double": (1, REPLAY_DOUBLE),
+        "replaced": (1, REPLAY_REPLACED),
+        "lost": (2, REPLAY_LOST),
+    }
+    result.expect(
+        "ELEGIR" not in read["replaced"][1],
+        "what the switch screen says stays out of the log",
+    )
     for name, (decision, starts) in expected.items():
         ended, replay = read[name]
         lines = iter((replay or "").split("\n"))

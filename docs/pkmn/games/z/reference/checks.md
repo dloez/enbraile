@@ -56,7 +56,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `megas` | Mega Evolution follows its setting |
 | `gym-rewards`, `league-rewards` | Each reward's offers, draws and payment |
 | `replays` | The Showdown logs of a leader's fight with a Mega Evolution, weather and a Substitute, a double battle and a wild loss |
-| `fights` | The turns, KOs and faints of fights played against leaders and a wild Pokémon, the line each writes beside the save, and the gym or blackout each is told with |
+| `fights` | The turns, KOs and faints of fights played against leaders and a wild Pokémon, the line each writes beside the save, the gym or blackout each is told with, the replay its deaths share, and how many events an upload takes |
 | `shinies` | Odds, drought, the cap and the hatch's egg |
 | `fallen-eggs` | No family repeated but a lost one, the eggs that follow it, and the `hatch` event |
 | `prison` | The prison's three Pokémon and their stones |
