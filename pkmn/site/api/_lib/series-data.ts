@@ -315,13 +315,6 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     .where(eq(save.seriesId, seriesId))
     .orderBy(asc(milestone.position));
   const submitted = live ? await submittedPcs(seriesId) : null;
-  const teamCounts = players.length
-    ? await db
-        .select({ ownerId: team.ownerId, teams: count() })
-        .from(team)
-        .where(and(inArray(team.ownerId, players.map((p) => p.id)), await teamsSeenBy(reader)))
-        .groupBy(team.ownerId)
-    : [];
   const names = reader.admin
     ? await namesOf([...saves.map((s) => s.progressSetBy), ...taken.flatMap((t) => [t.faintedSetBy, t.livesSetBy, t.movedBy])])
     : new Map<string, string>();
@@ -347,7 +340,6 @@ export async function trainersOf(seriesId: string, reader: Viewer, live: ((userI
     return {
       ...player,
       progress: handProgress ?? snapshots.at(-1)?.milestone ?? null,
-      teams: teamCounts.find((t) => t.ownerId === player.id)?.teams ?? 0,
       snapshots,
       live: played && handProgress !== null ? { ...played, lateGym: null } : played,
       tournamentPc: submitted?.get(player.id)?.toISOString() ?? null,

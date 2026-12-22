@@ -30,12 +30,10 @@ const t = messages({
     race: (name: string, at: string, snapshots: string) => `${name} at ${at}; snapshots: ${snapshots}`,
     none: "none",
     pc: "Pokémon",
-    teams: "Teams",
     fainted: "Fainted",
     journey: "Time",
     openPc: (name: string, milestone: string) => `Open ${name}'s PC at ${milestone}`,
     openLivePc: (name: string) => `Open ${name}'s live PC`,
-    openTeams: (name: string) => `Open ${name}'s teams`,
     fallenOf: (name: string) => `${name}'s fallen`,
     journeyOf: (name: string) => `${name}'s journey`,
     shownAt: (milestone: string) => `Snapshot: ${milestone}`,
@@ -57,12 +55,10 @@ const t = messages({
     race: (name: string, at: string, snapshots: string) => `${name} en ${at}; capturas: ${snapshots}`,
     none: "ninguna",
     pc: "Pokémon",
-    teams: "Equipos",
     fainted: "Debilitados",
     journey: "Tiempo",
     openPc: (name: string, milestone: string) => `Abrir el PC de ${name} en ${milestone}`,
     openLivePc: (name: string) => `Abrir el PC en directo de ${name}`,
-    openTeams: (name: string) => `Abrir los equipos de ${name}`,
     fallenOf: (name: string) => `Caídos de ${name}`,
     journeyOf: (name: string) => `Viaje de ${name}`,
     shownAt: (milestone: string) => `Captura: ${milestone}`,
@@ -104,9 +100,9 @@ export function placeOf(trainer: Trainer, stops: Stop[], set: BadgeSet | null): 
   return { here: at, reached, next, label: late !== -1 && at === late + 1 ? t.bothLate : trainer.progress };
 }
 
-const COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_4rem]";
+const COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem]";
 
-const ADMIN_COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_4rem_2.75rem]";
+const ADMIN_COLUMNS = "sm:grid-cols-[minmax(12rem,1.4fr)_minmax(11rem,1fr)_minmax(11.5rem,1.3fr)_4rem_4.5rem_5rem_2.75rem]";
 
 const columnsOf = (admin: boolean) => (admin ? ADMIN_COLUMNS : COLUMNS);
 
@@ -192,7 +188,7 @@ export function BadgeHead({ admin }: { admin: boolean }) {
           {label}
         </span>
       ))}
-      {[t.pc, t.fainted, t.journey, t.teams].map((label) => (
+      {[t.pc, t.fainted, t.journey].map((label) => (
         <span key={label} className={cn(head, "text-right")}>
           {label}
         </span>
@@ -255,7 +251,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you,
           <Next stops={stops} set={set} place={place} />
         </span>
 
-        <span className={"col-span-2 grid grid-cols-4 gap-2 sm:contents"}>
+        <span className={"col-span-2 grid grid-cols-3 gap-2 sm:contents"}>
           {live ? (
             <>
               <Stat label={t.pc} value={live.pokemon ?? undefined} to={{ player: trainer.id, number, label: t.openLivePc(trainer.name) }} />
@@ -269,7 +265,6 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you,
               <Stat label={t.journey} value={shown ? playTime(shown.playTime) : undefined} to={{ player: trainer.id, number, hash: "journey", label: t.journeyOf(trainer.name) }} />
             </>
           )}
-          <Stat label={t.teams} value={milestone && !shown ? undefined : trainer.teams} to={{ teams: trainer.id, label: t.openTeams(trainer.name) }} />
         </span>
 
         <span className={cn("col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1", !admin && "sm:hidden")}>
@@ -311,7 +306,7 @@ export function BadgeRow({ seriesNumber, admin, set, trainer, place, stops, you,
 const quiet =
   "grid size-9 flex-none cursor-pointer place-items-center rounded-lg text-faint outline-none hover:bg-cell hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50";
 
-type StatLink = { label: string } & ({ teams: string } | { player: string; number: string; hash: "journey" } | { player: string; number: string; snapshot?: string; fainted?: true });
+type StatLink = { label: string } & ({ player: string; number: string; hash: "journey" } | { player: string; number: string; snapshot?: string; fainted?: true });
 
 function Lives({ lives, className }: { lives: { left: number; start: number | null }; className?: string }) {
   return <span className={cn("font-heading", lives.left === 0 ? "text-destructive" : "text-muted-foreground", className)}>{t.lives(lives.left, lives.start)}</span>;
@@ -346,12 +341,6 @@ function Stat({ label, value, alarm, to }: { label: string; value?: number | str
   const tile = "flex min-w-0 flex-col gap-1 rounded-md px-1 py-1 sm:items-end";
   if (!to || value === undefined) return <div className={tile}>{body}</div>;
   const link = cn(tile, "group outline-none focus-visible:ring-3 focus-visible:ring-ring/50");
-  if ("teams" in to)
-    return (
-      <Link to="/teams" search={{ player: to.teams }} aria-label={to.label} className={link}>
-        {body}
-      </Link>
-    );
   if ("hash" in to)
     return (
       <Link to="/players/$player/series/$number" params={{ player: to.player, number: to.number }} hash={to.hash} aria-label={to.label} className={link}>
