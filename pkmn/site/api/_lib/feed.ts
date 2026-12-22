@@ -273,6 +273,7 @@ feed.get("/", async (c) => {
       at: post.at.toISOString(),
       event: first.event,
       also: rest.flatMap((event) => (event.event.kind === "capture" ? [{ ...event.event.data, link: pcOf(event) }] : [])),
+      evolutions: post.events.flatMap((event) => (event.event.kind === "evolution" ? [{ ...event.event.data, link: pcOf(event, personalIdOf(event)) }] : [])),
       team: teamOf(first).map((pid) => pcOf(first, pid)),
       link: MON_KINDS.has(first.event.kind) ? pcOf(first, personalIdOf(first) ?? (kept ? personalIdOf(kept) : null)) : null,
       mon: monOf(first),

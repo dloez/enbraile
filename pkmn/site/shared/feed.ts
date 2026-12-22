@@ -31,7 +31,7 @@ export const REACTIONS = ["🔥", "👏", "😂", "😭", "💀", "✨"] as cons
 
 export type Reaction = (typeof REACTIONS)[number];
 
-export const CAPTURE_GROUP_MS = 45 * 60 * 1000;
+export const GROUP_MS = 45 * 60 * 1000;
 export const SHINY_MATCH_MS = 10 * 60 * 1000;
 
 export const FEED_PAGE = 12;
@@ -190,6 +190,7 @@ export const feedPost = z.object({
   at: z.string(),
   event: feedEvent,
   also: z.array(captureData.extend({ link: pcLink })),
+  evolutions: z.array(evolutionData.extend({ link: pcLink })),
   link: pcLink.nullable(),
   team: z.array(pcLink),
   mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
@@ -289,12 +290,12 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
   for (const run of runs.values()) {
     const counts: Partial<Record<FeedKind, number>> = {};
     const chosen = new Set(run.flatMap((event) => (event.event.kind === CHOICE_KIND && event.event.data.personalId !== undefined ? [event.event.data.personalId] : [])));
-    let open: GroupedPost | null = null;
+    let open: GroupedPost | undefined;
     for (const event of run.toSorted(inOrder)) {
       const kind = event.event.kind;
       if (kind === "capture" && event.event.data.personalId !== undefined && chosen.has(event.event.data.personalId)) continue;
-      const last = open?.events.at(-1);
-      if (kind === "capture" && open && last && event.at.getTime() - last.at.getTime() <= CAPTURE_GROUP_MS) {
+      const last: StoredEvent | undefined = open?.events.at(-1);
+      if (open && last && last.event.kind === kind && event.at.getTime() - last.at.getTime() <= GROUP_MS) {
         open.events.push(event);
         open.at = event.at;
         continue;
@@ -305,7 +306,7 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
       posts.push(post);
       if (kind === "death" && event.uncounted)
         posts.push({ key: `${event.id}${CORRECTION_SUFFIX}`, seriesId: event.seriesId, userId: event.userId, at: event.uncounted.at, events: [event], nth: null, correction: { by: event.uncounted.by } });
-      open = kind === "capture" ? post : null;
+      open = kind === "capture" || kind === EVOLUTION_KIND ? post : undefined;
     }
   }
   return posts.sort((a, b) => b.at.getTime() - a.at.getTime() || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));

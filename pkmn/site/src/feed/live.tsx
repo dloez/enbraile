@@ -133,6 +133,8 @@ const t = messages({
     ticketPokemon: "Pokémon",
     resetTitle: "Started over",
     evolvedTitle: (nick: string) => `${nick} evolved`,
+    evolvedMany: (n: number) => `${n} Pokémon evolved`,
+    evolutions: (n: number) => `${n} evolutions`,
     evolvedSub: (from: string, to: string) => `${from} into ${to}`,
     choseTitle: (species: string) => `Chose ${species}`,
     choseSub: { starter: (others: string) => `Their starter, over ${others}`, prison: (others: string) => `From the prison, over ${others}` } satisfies Record<ChoicePlace, (others: string) => string>,
@@ -271,6 +273,8 @@ const t = messages({
     ticketPokemon: "Pokémon",
     resetTitle: "Empezó de cero",
     evolvedTitle: (nick: string) => `${nick} evolucionó`,
+    evolvedMany: (n: number) => `Evolucionaron ${n} Pokémon`,
+    evolutions: (n: number) => `${n} evoluciones`,
     evolvedSub: (from: string, to: string) => `De ${from} a ${to}`,
     choseTitle: (species: string) => `Eligió a ${species}`,
     choseSub: { starter: (others: string) => `Su inicial, antes que ${others}`, prison: (others: string) => `En la prisión, antes que ${others}` },
@@ -376,6 +380,7 @@ type Figure = {
   level?: number;
   flip?: boolean;
   stranger?: boolean;
+  ghost?: boolean;
   pc?: PcTarget;
 };
 
@@ -403,6 +408,18 @@ function PcLinkTo({ target, className, style, label, children, ...hover }: { tar
 
 function fightOf({ event }: FeedPost): Fight | null {
   return event.kind === "gym" || event.kind === "blackout" ? (event.data.fight ?? null) : null;
+}
+
+type Evolved = Omit<FeedPost["evolutions"][number], "from"> & { forms: string[] };
+
+function evolvedOf(post: FeedPost): Evolved[] {
+  const mons: Evolved[] = [];
+  for (const { from, ...mon } of post.evolutions) {
+    const at = mons.findIndex((held) => held.species === from && held.nickname === mon.nickname && held.personalId === mon.personalId);
+    if (at === -1) mons.push({ ...mon, forms: [from] });
+    else mons[at] = { ...mon, forms: [...mons[at]!.forms, from] };
+  }
+  return mons;
 }
 
 function figuresOf(post: FeedPost): Figure[] {
@@ -438,10 +455,10 @@ function figuresOf(post: FeedPost): Figure[] {
   if (event.kind === "blackout" || event.kind === "wipe") return event.data.party.map((species, i) => ({ species, grey: true, pc: pcTarget(post, post.team[i] ?? null) }));
   if (event.kind === "revive" || event.kind === "hatch") return [{ species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) }];
   if (event.kind === "evolution")
-    return [
-      { species: event.data.from, grey: true, stranger: true },
-      { species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) },
-    ];
+    return evolvedOf(post).flatMap((mon) => [
+      ...mon.forms.map((species) => ({ species, grey: true, stranger: true })),
+      { species: mon.species, nickname: mon.nickname, pc: pcTarget(post, mon.link) },
+    ]);
   if (event.kind === "choice")
     return event.data.options.map((species, i) =>
       i === event.data.chosen ? { species, nickname: event.data.nickname, pc: pcTarget(post, post.link) } : { species, grey: true, stranger: true },
@@ -492,13 +509,13 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
   const look = cn("relative block flex-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50", size);
   const inside = (
     <>
-      <span aria-hidden="true" className="absolute bottom-0 h-[9%] w-1/2 -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-ink/60" style={{ left: `${((figure.flip ? 96 - cx : cx) / 96) * 100}%` }} />
+      {!figure.ghost && <span aria-hidden="true" className="absolute bottom-0 h-[9%] w-1/2 -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-ink/60" style={{ left: `${((figure.flip ? 96 - cx : cx) / 96) * 100}%` }} />}
       <MonImage
         species={figure.species}
         shiny={figure.shiny}
         fallback={figure.fallback}
         alt={named ? nameOf(figure) : ""}
-        className={cn("absolute inset-0 block size-full", figure.grey && "opacity-60 grayscale")}
+        className={cn("absolute inset-0 block size-full", figure.grey && "opacity-60 grayscale", figure.ghost && "brightness-0 invert")}
         style={{ transform: `translateY(${(gap / 96) * 100 - lift}%)${figure.flip ? " scaleX(-1)" : ""}` }}
       />
       {hover && (
@@ -737,6 +754,35 @@ function Versus({ post, fight }: { post: FeedPost; fight: Fight }) {
   );
 }
 
+const EVOLVING = "radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--orange) 45%, var(--box)), var(--box) 75%)";
+
+function Evolutions({ post, mons }: { post: FeedPost; mons: Evolved[] }) {
+  const n = mons.length;
+  const columns = { "--narrow": `${100 / (n === 2 || n === 4 ? 2 : 3)}%`, "--wide": `${100 / (n <= 5 ? n : Math.min(5, Math.ceil(n / 2)))}%` } as CSSProperties;
+  return (
+    <span className="flex flex-wrap justify-center gap-y-4 px-2 pt-12 pb-3.5" style={{ ...columns, background: EVOLVING }}>
+      {mons.map((mon, i) => (
+        <span key={i} className="flex w-(--narrow) flex-col items-center sm:w-(--wide)">
+          <span className={cn("relative block aspect-square w-full max-w-27", n <= 3 && "sm:max-w-38")}>
+            {mon.forms.map((species, form) => {
+              const back = mon.forms.length - 1 - form;
+              return (
+                <span key={species} className="absolute" style={{ inset: `${2 - back * 14}% ${28 + back * 2}% ${28 + back * 14}% ${-2 - back * 2}%`, opacity: 0.65 - back * 0.25 }}>
+                  <Standing figure={{ species, stranger: true, ghost: true }} size="size-full" />
+                </span>
+              );
+            })}
+            <span className="absolute right-[3%] bottom-0 size-[82%]">
+              <Standing figure={{ species: mon.species, nickname: mon.nickname, pc: pcTarget(post, mon.link) }} size="size-full" />
+            </span>
+          </span>
+          <span className="mt-2.5 max-w-full truncate px-0.5 font-heading text-base leading-none text-white sm:text-xl">{mon.nickname}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Scene({ post }: { post: FeedPost }) {
   const figures = figuresOf(post);
   const { event } = post;
@@ -745,15 +791,18 @@ function Scene({ post }: { post: FeedPost }) {
   if (event.kind === "reset") return <StartMenu />;
   const fight = fightOf(post);
   if (fight && fight.team.length > 0) return <Versus post={post} fight={fight} />;
+  const evolved = evolvedOf(post);
+  if (evolved.length > 1) return <Evolutions post={post} mons={evolved} />;
   const many = figures.length > 1;
   const size = many ? "aspect-square" : "size-36 sm:size-40";
-  const box = many ? { width: `min(${figures.length <= 4 ? 8 : 6.5}rem, calc((100% - ${(figures.length - 1) * 0.5}rem) / ${figures.length}))` } : undefined;
+  const between = event.kind === "evolution" ? 3 : 0.5;
+  const box = many ? { width: `min(${figures.length <= 4 ? 8 : 6.5}rem, calc((100% - ${(figures.length - 1) * between}rem) / ${figures.length}))` } : undefined;
   if (figures.length > 0)
     return (
       <span className="absolute inset-x-3 bottom-3 flex items-end justify-center gap-2">
         {figures.map((figure, i) => (
           <Fragment key={i}>
-            {event.kind === "evolution" && i === 1 && <ChevronsRight aria-hidden="true" className="size-8 flex-none self-center text-orange" />}
+            {event.kind === "evolution" && i > 0 && <ChevronsRight aria-hidden="true" className="size-8 flex-none self-center text-orange" />}
             <Standing figure={figure} size={size} box={box} />
           </Fragment>
         ))}
@@ -897,14 +946,18 @@ function contentOf(post: FeedPost): Content {
       where: event.data.map,
     };
   }
-  if (event.kind === "evolution")
+  if (event.kind === "evolution") {
+    const mons = evolvedOf(post);
+    const levels = range(mons.map((mon) => mon.level));
+    const [only] = mons;
     return {
       ...none,
-      title: t.evolvedTitle(event.data.nickname),
-      sub: t.evolvedSub(event.data.from, event.data.species),
-      where: event.data.map,
-      facts: [{ label: t.level, value: String(event.data.level) }],
+      title: mons.length > 1 ? t.evolvedMany(mons.length) : t.evolvedTitle(event.data.nickname),
+      sub: mons.length > 1 ? t.list(mons.map((mon) => mon.species)) : t.evolvedSub(only!.forms[0]!, only!.species),
+      where: [...new Set(post.evolutions.map((mon) => mon.map))].join(" · "),
+      facts: [{ label: levels.includes("–") ? t.levels : t.level, value: levels }],
     };
+  }
   if (event.kind === "hatch")
     return {
       ...none,
@@ -1065,13 +1118,14 @@ function ReactionChip({ reaction, mine, onReact }: { reaction: FeedPost["reactio
 export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time: string; series: boolean; onReact: (glyph: Reaction | null) => void }) {
   const { title, sub, facts, where, badge } = contentOf(post);
   const kind = post.event.kind;
+  const evolved = evolvedOf(post).length;
   const many = kind === "capture" && post.also.length > 0;
   const place = [where, series ? post.series.name : ""].filter(Boolean).join(" · ");
   return (
     <li className="flex">
       <article className="flex w-full flex-col overflow-hidden rounded-2xl bg-card">
         <div
-          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : fightOf(post)?.team.length ? "" : "h-40 sm:h-48")}
+          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : fightOf(post)?.team.length || evolved > 1 ? "" : "h-40 sm:h-48")}
           style={{
             background: kind === "blackout" || kind === "unfinished" ? "var(--box)" : kind === "tournamentPc" ? TICKET_BG : `color-mix(in srgb, var(${TINT[kind]}) 9%, var(--box))`,
           }}
@@ -1079,7 +1133,7 @@ export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time
           <Scene post={post} />
           <span className={cn("absolute top-3 left-3 flex h-6 items-center gap-1.5 rounded-full bg-ink/65 px-2.5 text-[0.6875rem] font-extrabold tracking-[0.12em] uppercase", INK[kind])}>
             <span aria-hidden="true" className="size-1.75 rounded-[2px] bg-current" />
-            {many ? t.catches(post.also.length + 1) : t.kinds[kind]}
+            {many ? t.catches(post.also.length + 1) : evolved > 1 ? t.evolutions(evolved) : t.kinds[kind]}
           </span>
           <time dateTime={post.at} className="absolute top-3 right-3 flex h-6 items-center rounded-full bg-ink/65 px-2.5 text-xs font-bold text-foreground tabular-nums">
             {time}
