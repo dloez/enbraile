@@ -1,5 +1,5 @@
 import { type CSSProperties, Fragment, useState, type ReactNode } from "react";
-import { ChevronsRight } from "lucide-react";
+import { ChevronsRight, Play } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Dex } from "@pkmn/dex";
 import { Icons } from "@pkmn/img";
@@ -108,6 +108,7 @@ const t = messages({
     badgeOf: (n: number, of: number) => `Badge ${n} of ${of}`,
     rewards: "Rewards",
     fightTurns: "Fight",
+    watch: "Watch the fight",
     turnCount: (n: number) => (n === 1 ? "1 turn" : `${n} turns`),
     turns: "Turns",
     kos: "KOs",
@@ -247,6 +248,7 @@ const t = messages({
     badgeOf: (n: number, of: number) => `Medalla ${n} de ${of}`,
     rewards: "Premios",
     fightTurns: "Combate",
+    watch: "Ver el combate",
     turnCount: (n: number) => (n === 1 ? "1 turno" : `${n} turnos`),
     turns: "Turnos",
     kos: "KO",
@@ -1066,6 +1068,17 @@ export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time
           {!post.correction && (
             <div className="flex items-center gap-2 border-t border-cell pt-2">
               <Reactions post={post} onReact={onReact} />
+              {post.replay && (
+                <a
+                  href={post.replay}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto inline-flex h-8 flex-none items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-bold text-white no-underline hover:bg-cell-hi"
+                >
+                  <Play aria-hidden="true" className="size-3.5 fill-current" />
+                  {t.watch}
+                </a>
+              )}
             </div>
           )}
         </div>

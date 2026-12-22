@@ -588,6 +588,7 @@ export const showdownBattle = sqliteTable(
   {
     id: text("id").primaryKey(),
     matchId: text("match_id").references(() => leagueMatch.id, { onDelete: "cascade" }),
+    eventId: text("event_id").references(() => seriesEvent.id, { onDelete: "cascade" }),
     number: integer("number"),
     winnerId: text("winner_id").references(() => user.id, { onDelete: "set null" }),
     leftA: integer("left_a"),
@@ -600,6 +601,7 @@ export const showdownBattle = sqliteTable(
   },
   (table) => [
     index("showdown_battle_match_id_idx").on(table.matchId),
+    uniqueIndex("showdown_battle_event_id_idx").on(table.eventId),
     check("showdown_battle_number", sql`${table.number} BETWEEN 1 AND ${n(MATCH_GAMES)}`),
     check("showdown_battle_left", sql`${table.leftA} >= 0 AND ${table.leftB} >= 0`),
     oneOf("showdown_battle_outcome", table.outcome, SHOWDOWN_OUTCOMES),

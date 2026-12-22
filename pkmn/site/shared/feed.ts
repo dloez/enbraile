@@ -189,6 +189,7 @@ export const feedPost = z.object({
   link: pcLink.nullable(),
   team: z.array(pcLink),
   mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
+  replay: z.string().nullable(),
   nth: z.int().nullable(),
   reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int(), names: z.array(z.string().nullable()) })),
   mine: z.enum(REACTIONS).nullable(),

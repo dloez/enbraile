@@ -73,29 +73,36 @@ module ZFights
   end
 
   def self.started(battle)
-    battle.z_fight_tally = Tally.new(battle) if ZSync.on?
+    return unless ZSync.on?
+    battle.z_fight_tally = Tally.new(battle)
+    ZReplays.started(battle)
   rescue StandardError => error
     ZPackage.log_exception("fight start", error)
   end
 
   def self.ended(battle, decision)
     return unless battle.z_fight_tally
-    fight = battle.z_fight_tally.data
+    told = stats(battle, decision)
     gym = leader(battle)
-    waiting[gym] = fight if gym && decision == ZAutosave::WON
-    record(battle, gym, decision, fight)
+    waiting[gym] = told if gym && decision == ZAutosave::WON
+    record(battle, gym, decision, told)
   rescue StandardError => error
     ZPackage.log_exception("fight end", error)
   end
 
-  def self.record(battle, gym, decision, fight)
+  def self.stats(battle, decision)
+    told = { "fight" => battle.z_fight_tally.data }
+    replay = ZReplays.text(battle, decision)
+    told["replay"] = replay if replay
+    told
+  end
+
+  def self.record(battle, gym, decision, told)
     line = { "at" => ZSync.now, "map" => ZSync.map_name, "battle" => battle.opponent ? ZBattleMark::TRAINER : ZBattleMark::WILD,
              "foes" => ZBattleMark.foes(battle), "ended" => ZBattleMark::ENDINGS[decision] || ZBattleMark::ABORTED }
     line["leader"] = gym if gym
-    line["fight"] = fight
-    text = ZPackageJSON.encode(line)
-    File.open(file, "ab") { |io| io.write("#{text}\n") }
-    ZPackage.log("fight recorded: #{text}")
+    File.open(file, "ab") { |io| io.write("#{ZPackageJSON.encode(line.merge(told))}\n") }
+    ZPackage.log("fight recorded, its replay #{told['replay'].to_s.size} bytes: #{ZPackageJSON.encode(line.merge('fight' => told['fight']))}")
   end
 
   def self.told(battle, what)
@@ -105,9 +112,9 @@ module ZFights
     ZPackage.log_exception("fight #{what}", error)
   end
 
-  def self.lost(battle)
+  def self.lost(battle, decision)
     return {} unless battle.z_fight_tally
-    told = { "fight" => battle.z_fight_tally.data }
+    told = stats(battle, decision)
     gym = leader(battle)
     told["gym"] = badge_of(gym) if gym
     told
@@ -128,7 +135,7 @@ module ZFights
   end
 
   def self.take(badge)
-    waiting.delete(leader_of(badge))
+    waiting.delete(leader_of(badge)) || {}
   end
 
   def self.install_hooks

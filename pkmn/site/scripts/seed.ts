@@ -16,7 +16,9 @@ import { refreshItemMaps } from "../api/_lib/map-items.js";
 import { openTournament, startTournament } from "../api/_lib/tournament.js";
 import { banIn, pickSix, recordGame } from "../api/_lib/match.js";
 import { tournament, examQuestion, feedReaction, game, gameAction, playerKey, playerState, gameSide, quizAnswer, quizPlayer, quizSession, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerTag, pokemonSet, pokemonTag, save, series, seriesEvent, seriesPlayer, seriesSettings, showdownBattle, snapshot, team, teamSource, user } from "../api/_lib/schema.js";
-import { battleId, battleLogKey, replayUrl } from "../api/_lib/showdown.js";
+import { fightReplay } from "../shared/fight-replay.js";
+import { battleLogKey, keepFight, replayUrl } from "../api/_lib/battle-replays.js";
+import { battleId } from "../api/_lib/showdown.js";
 import { TOURNAMENT_BROUGHT, TOURNAMENT_TEAM_SIZE, standings } from "../shared/league.js";
 import { seriesPool } from "../api/_lib/series-pool.js";
 import { DEFAULT_SHOWDOWN, type SeriesShowdown, showdownBattleRoom, showdownFormatName } from "../shared/showdown.js";
@@ -1062,6 +1064,89 @@ const GYM_5_FIGHT = {
   ],
 };
 
+const FIGHT_REPLAY = `|gametype|singles
+|player|p1|Red||
+|player|p2|Líder Brais||
+|teamsize|p1|2
+|teamsize|p2|2
+|gen|7
+|clearpoke
+|poke|p1|charizard, L60, M|
+|poke|p1|pidgeot, L100, M|
+|poke|p2|chansey, L20, F|
+|poke|p2|forretress, L30, M|
+|start
+|-message|¡Líder Brais te desafía!
+|-message|¡Líder Brais envió a Chansey!
+|switch|p2a: Chansey|chansey, L20, F|130/130|[from] teleport|[silent]
+|-message|¡Adelante Llama!
+|switch|p1a: Llama|charizard, L60, M|179/179|[from] teleport|[silent]
+|turn|1
+|-message|¡Llama megaevoluciona gracias al vínculo con Red!
+|detailschange|p1a: Llama|charizardmegax, L60, M|[silent]
+|-message|¡Llama ha Mega Evolucionado en Mega Charizard X!
+|-message|¡Llama ha usado Día Soleado!
+|move|p1a: Llama|sunnyday||[silent]
+|-weather|SunnyDay|[silent]
+|-message|¡El sol está brillando!
+|-message|¡Chansey rival ha usado Tóxico!
+|move|p2a: Chansey|toxic|p1a: Llama|[silent]
+|-status|p1a: Llama|tox|[silent]
+|-message|¡Llama ha sido gravemente envenenado!
+|-damage|p1a: Llama|168/179 tox|[silent]
+|-message|¡Llama sufre daño por el veneno!
+|turn|2
+|-message|¡Llama ha usado Sustituto!
+|-damage|p1a: Llama|124/179 tox|[silent]
+|move|p1a: Llama|substitute||[silent]
+|-start|p1a: Llama|Substitute|[silent]
+|-message|¡Llama creó un sustituto!
+|-message|¡Chansey rival ha usado Tóxico!
+|-message|Llama ya está envenenado.
+|-damage|p1a: Llama|102/179 tox|[silent]
+|-message|¡Llama sufre daño por el veneno!
+|turn|3
+|-message|¡Líder Brais saca a Chansey!
+|-message|¡Líder Brais envió a Forretress!
+|switch|p2a: Forretress|forretress, L30, M|86/86|[from] teleport|[silent]
+|-message|¡Llama ha usado Danza Espada!
+|move|p1a: Llama|swordsdance||[silent]
+|-boost|p1a: Llama|atk|2|[silent]
+|-message|¡Ataque de Llama subió mucho!
+|-damage|p1a: Llama|69/179 tox|[silent]
+|-message|¡Llama sufre daño por el veneno!
+|turn|4
+|-message|¡Llama ha usado Lanzallamas!
+|move|p1a: Llama|flamethrower|p2a: Forretress|[silent]
+|-damage|p2a: Forretress|0 fnt|[silent]
+|-message|¡Es super efectivo!
+|faint|p2a: Forretress|[silent]
+|-message|¡El Forretress rival se ha debilitado!
+|-damage|p1a: Llama|25/179 tox|[silent]
+|-message|¡Llama sufre daño por el veneno!
+|-message|¡Líder Brais envió a Chansey!
+|switch|p2a: Chansey|chansey, L20, F|130/130|[from] teleport|[silent]
+|turn|5
+|-message|¡Llama, cambio! ¡Vuelve aquí!
+|-message|¡Adelante! ¡Pidgeot!
+|switch|p1a: Pidgeot|pidgeot, L100, M|304/304|[from] teleport|[silent]
+|-message|¡Chansey rival ha usado Tóxico!
+|move|p2a: Chansey|toxic|p1a: Pidgeot|[silent]
+|-status|p1a: Pidgeot|tox|[silent]
+|-message|¡Pidgeot ha sido gravemente envenenado!
+|-message|Se ha ido el sol.
+|-damage|p1a: Pidgeot|285/304 tox|[silent]
+|-weather|none|[silent]
+|-message|¡Pidgeot sufre daño por el veneno!
+|turn|6
+|-message|¡Pidgeot ha usado Meteoros!
+|move|p1a: Pidgeot|swift|p2a: Chansey|[silent]
+|-damage|p2a: Chansey|0 fnt|[silent]
+|faint|p2a: Chansey|[silent]
+|-message|¡El Chansey rival se ha debilitado!
+|-message|¡Red ha derrotado a Líder Brais!
+|win|Red`;
+
 const GYM_4_LOSS = {
   turns: 9,
   team: [
@@ -1216,8 +1301,11 @@ async function seedTheFeed(): Promise<string | null> {
   const eggEvent = ids.get("Blue 15");
   const giver = idOf(admin.name);
   const blue = idOf("Blue");
+  const log = fightReplay({ replay: FIGHT_REPLAY });
+  const fights = log === null ? [] : await Promise.all(events.filter((event) => "fight" in event.data).map((event) => keepFight(event.id, log)));
   write((tx) => {
     tx.insert(seriesEvent).values(events).run();
+    if (fights.length) tx.insert(showdownBattle).values(fights).run();
     if (reactions.length) tx.insert(feedReaction).values(reactions).run();
     if (reviveEvent && itemEvent && pokemonEvent && eggEvent && giver && blue) {
       const applied = (minutesAgo: number, eventId: string) => ({

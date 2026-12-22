@@ -1,3 +1,4 @@
+import { fightReplay } from "../../shared/fight-replay.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
@@ -34,11 +35,12 @@ import {
   withItemIds,
 } from "../../shared/sync.js";
 import { settingsFileOf } from "../../shared/series-settings.js";
+import { keepFight } from "./battle-replays.js";
 import { db, type Reader, write } from "./db.js";
 import { says } from "./i18n.js";
 import { updateFor } from "./player-keys.js";
 import { type GameSave, keepGameMilestone, submitTournamentPc } from "./ingest.js";
-import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot, team } from "./schema.js";
+import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot, team, showdownBattle } from "./schema.js";
 import { standing } from "./team-changes.js";
 import { lastReset } from "./restart.js";
 import { milestonesOf } from "./series-data.js";
@@ -204,9 +206,16 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
         sent: event.id,
         row: { id: storedEventId(key.seriesId, key.userId, event.id), seriesId: key.seriesId, userId: key.userId, kind: read.data.kind, at: heldAt(event.at, now), data: read.data.data },
         action: actionOf(read.data),
+        replay: fightReplay(event.data),
       },
     ];
   });
+  const sentFights = rows.flatMap(({ row, replay }) => (replay === null ? [] : [{ id: row.id, replay }]));
+  const keptFights = sentFights.length
+    ? new Set((await db.select({ id: showdownBattle.eventId }).from(showdownBattle).where(inArray(showdownBattle.eventId, sentFights.map((fight) => fight.id)))).map((fight) => fight.id))
+    : new Set();
+  const fights = new Map<string, typeof showdownBattle.$inferInsert>();
+  for (const { id, replay } of sentFights) if (!keptFights.has(id)) fights.set(id, await keepFight(id, replay));
   const state = await stateWithItemIds(upload.state);
   const stateAt = heldAt(upload.at, now);
   const sentLast = upload.events.at(-1)?.id ?? null;
@@ -230,6 +239,8 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
         if (held.outcome === null) tx.update(gameAction).set({ outcome: "applied", closedAt: row.at, eventId: row.id }).where(ofPlayer(action)).run();
       }
       tx.insert(seriesEvent).values(row).onConflictDoNothing({ target: seriesEvent.id }).run();
+      const fight = fights.get(row.id);
+      if (fight) tx.insert(showdownBattle).values(fight).onConflictDoNothing().run();
     }
     for (const one of changed)
       tx.update(gameAction)

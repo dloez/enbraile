@@ -165,6 +165,7 @@ module ZPackage
     update_package
     check_pc
     read_settings
+    write_replays
     add_abilities
     apply_official_data
     prepare_draw
@@ -456,6 +457,12 @@ module ZPackage
     ZBattleMark.install
   rescue Exception => error
     log_exception("battle mark", error)
+  end
+
+  def self.write_replays
+    ZReplays.install
+  rescue Exception => error
+    log_exception("replays", error)
   end
 
   def self.record_fights

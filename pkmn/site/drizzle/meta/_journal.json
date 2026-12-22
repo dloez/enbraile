@@ -379,6 +379,13 @@
       "when": 1797946577507,
       "tag": "0053_gift-eggs",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1797959729544,
+      "tag": "0054_fight-replays",
+      "breakpoints": true
     }
   ]
 }

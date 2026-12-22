@@ -2162,6 +2162,7 @@ GROUPS = {
         "megas",
         "gym-rewards",
         "fights",
+        "replays",
         "league-rewards",
         "shinies",
         "fallen-eggs",
@@ -27187,7 +27188,7 @@ begin
     pokemon.setItem(0)
     ZPrison.give_stone(pokemon, index)
     got.push(name.call(PBItems, pokemon.item), pokemon.hasMegaForm?)
-    [got, raised.map { |kind, data| [kind, data["species"], data["nickname"] || data["stone"], data["owned"]] }, said.last,
+    [got, raised.map { |kind, data| [kind, data["species"] || data["options"][data["chosen"]], data["nickname"] || data["stone"], data["owned"]] }, said.last,
      ZAutosave.due.include?(ZAutosave::CAPTURE) && ZAutosave.due.include?(ZAutosave::MEGA)]
   end
   storage_before = $PokemonStorage
@@ -27350,10 +27351,11 @@ def check_prison(session: Session, result: CheckResult) -> None:
             raised
             == [
                 ["capture", raised[0][1], "Preso", None],
-                ["mega", raised[1][1], raised[1][2], True],
+                ["choice", raised[0][1], "Preso", None],
+                ["mega", raised[0][1], raised[2][2], True],
             ]
             and due,
-            f"a capture and a Mega Stone for the feed, with an autosave: {raised}; '{said}'",
+            f"a capture, its choice and a Mega Stone for the feed, with an autosave: {raised}; '{said}'",
         )
     result.expect(
         read["hatched"] == [[[True], True, True], [[False], False, False]],
@@ -31834,13 +31836,15 @@ def check_battle_mark_reload(session: Session, result: CheckResult) -> None:
         sync_player_file(session, None)
 
 
-FIGHTS_SOURCE = """
+FIGHT_STAGE = """
 paused = $PokemonGlobal.pause_random_species
 make = lambda do |species, level, move, hp, poisoned|
   pause_random_species
   begin
     made = PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
-    made.setAbility(0)
+    def made.ability
+      getConst(PBAbilities, :RUNAWAY)
+    end
     made.item = 0
     made.moves = [PBMove.new(getConst(PBMoves, move)), PBMove.new(0), PBMove.new(0), PBMove.new(0)]
     made.hp = hp if hp
@@ -31850,15 +31854,18 @@ make = lambda do |species, level, move, hp, poisoned|
     paused ? pause_random_species : resume_random_species
   end
 end
-fight = lambda do |type, double, own, foes, switch_on|
+fight = lambda do |type, double, own, foes, switch_on, *more|
   scene = PokeBattle_DebugSceneNoGraphics.new
+  scene.instance_variable_set(:@z_moves, more[0])
+  scene.instance_variable_set(:@z_mega, more[1])
   scene.instance_variable_set(:@z_switch_on, switch_on)
   def scene.pbCommandMenu(index)
     raise "the fight never ends" if @battle.turncount > 9
     @battle.turncount == @z_switch_on ? 2 : 0
   end
   def scene.pbFightMenu(index)
-    0
+    @battle.pbRegisterMegaEvolution(index) if @z_mega && @battle.pbCanMegaEvolve?(index)
+    @z_moves ? @z_moves.fetch(@battle.turncount, 0) : 0
   end
   def scene.pbHPChanged(*args)
   end
@@ -31877,10 +31884,14 @@ fight = lambda do |type, double, own, foes, switch_on|
   end
   ZFights.fought(battle) do
     decision = battle.pbStartBattleCore(true)
-    ZSync.blackout(battle) if ZAutosave.lost?(decision)
+    ZSync.blackout(battle, decision) if ZAutosave.lost?(decision)
     decision
   end
 end
+"""
+FIGHTS_SOURCE = (
+    FIGHT_STAGE
+    + """
 held = [$PokemonGlobal.z_gym_fights, $game_switches[732], $PokemonGlobal.z_deaths, $Trainer.money, ZSync.pending.size]
 $PokemonGlobal.z_gym_fights = {}
 sent = []
@@ -31905,17 +31916,17 @@ begin
     fight.call("LIDER1", false,
                [karp, make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:ABRA, 5, :SPLASH, 0, false), make.call(:ABRA, 6, :SPLASH, nil, false)],
                [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], 1),
-    ZFights.waiting[1], karp.personalID
+    ZFights.waiting[1]["fight"], karp.personalID
   ]
   r["poison"] = [
     fight.call("LIDER2", false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true), make.call(:PIDGEOT, 100, :SWIFT, nil, false)],
                [make.call(:RATTATA, 5, :SPLASH, 1, true), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
-    ZFights.waiting[2]
+    ZFights.waiting[2]["fight"]
   ]
   r["double"] = [
     fight.call("LIDER5", true, [make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:MAGIKARP, 5, :SPLASH, nil, false)],
                [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
-    ZFights.waiting[5]
+    ZFights.waiting[5]["fight"]
   ]
   r["lost"] = [
     fight.call("LIDER3", false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
@@ -31964,6 +31975,7 @@ end
 r["left"] = [[$PokemonGlobal.z_deaths, $Trainer.money, ZSync.pending.size], held[2..4]]
 r
 """
+)
 
 
 def check_fights(session: Session, result: CheckResult) -> None:
@@ -32040,6 +32052,126 @@ def check_fights(session: Session, result: CheckResult) -> None:
     result.expect(read["left"][0] == read["left"][1], f"nothing left behind: {read['left']}")
 
 
+REPLAYS_SOURCE = (
+    FIGHT_STAGE
+    + """
+known = lambda do |pokemon, moves|
+  pokemon.moves = (0...4).map { |slot| PBMove.new(moves[slot] ? getConst(PBMoves, moves[slot]) : 0) }
+  pokemon
+end
+debug = class << PBDebug; self; end
+debug.send(:alias_method, :z_check_replay_logonerr, :logonerr)
+def PBDebug.logonerr
+  yield
+end
+sent = []
+sync = class << ZSync; self; end
+sync.send(:alias_method, :z_check_replay_event, :event)
+sync.send(:define_method, :event) { |kind, data| sent.push([kind, data]) }
+written = "#{ZFights.file}.check"
+record = class << ZFights; self; end
+record.send(:alias_method, :z_check_replay_file, :file)
+record.send(:define_method, :file) { written }
+ring = getConst(PBItems, PokeBattle_Battle::MEGARINGS.find { |name| hasConst?(PBItems, name) })
+held = [$PokemonGlobal.z_gym_fights, $PokemonBag.pbQuantity(ring)]
+$PokemonGlobal.z_gym_fights = {}
+$PokemonBag.pbStoreItem(ring, 1) if held[1] == 0
+begin
+  srand(11)
+  lead = known.call(make.call(:CHARIZARD, 60, :SPLASH, nil, false), [:SUNNYDAY, :SUBSTITUTE, :SWORDSDANCE, :FLAMETHROWER])
+  lead.item = getConst(PBItems, :CHARIZARDITEX)
+  lead.name = "Llama|<b>[x]"
+  back = known.call(make.call(:PIDGEOT, 100, :SWIFT, nil, false), [:SWIFT])
+  first = known.call(make.call(:CHANSEY, 20, :SPLASH, nil, false), [:TOXIC])
+  second = known.call(make.call(:FORRETRESS, 30, :SPLASH, nil, false), [:STEALTHROCK])
+  won = fight.call("LIDER4", false, [lead, back], [first, second], 4, [0, 1, 2, 3, 0, 0], true)
+  double = fight.call("LIDER5", true, [make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:MAGIKARP, 5, :SPLASH, nil, false)],
+                      [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
+  lost = fight.call(nil, false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
+  { "won" => [won, ZFights.waiting[4]["replay"]], "double" => [double, ZFights.waiting[5]["replay"]],
+    "lost" => [lost, sent[0][1]["replay"]] }
+ensure
+  srand
+  debug.send(:alias_method, :logonerr, :z_check_replay_logonerr)
+  debug.send(:remove_method, :z_check_replay_logonerr)
+  sync.send(:alias_method, :event, :z_check_replay_event)
+  sync.send(:remove_method, :z_check_replay_event)
+  record.send(:alias_method, :file, :z_check_replay_file)
+  record.send(:remove_method, :z_check_replay_file)
+  File.delete(written) if File.exist?(written)
+  $PokemonGlobal.z_gym_fights = held[0]
+  $PokemonBag.pbDeleteItem(ring, 1) if held[1] == 0
+end
+"""
+)
+
+
+REPLAY_WON = [
+    "|gametype|singles",
+    "|poke|p1|charizard, L60,",
+    "|switch|p2a: Chansey|chansey, L20,",
+    "|switch|p1a: Llama [x]|charizard, L60,",
+    "|turn|1",
+    "|detailschange|p1a: Llama [x]|charizardmegax, L60,",
+    "|-message|¡Llama [x] ha usado Día Soleado!",
+    "|move|p1a: Llama [x]|sunnyday||[silent]",
+    "|-weather|SunnyDay|[silent]",
+    "|move|p2a: Chansey|toxic|p1a: Llama [x]|[silent]",
+    "|-status|p1a: Llama [x]|tox|[silent]",
+    "|-damage|p1a: Llama [x]|",
+    "|turn|2",
+    "|-start|p1a: Llama [x]|Substitute|[silent]",
+    "|switch|p2a: Forretress|forretress, L30,",
+    "|-boost|p1a: Llama [x]|atk|2|[silent]",
+    "|move|p1a: Llama [x]|flamethrower|p2a: Forretress|[silent]",
+    "|-damage|p2a: Forretress|0 fnt|[silent]",
+    "|faint|p2a: Forretress|[silent]",
+    "|switch|p1a: Pidgeot|pidgeot, L100,",
+    "|-weather|none|[silent]",
+    "|faint|p2a: Chansey|[silent]",
+    "|win|",
+]
+REPLAY_DOUBLE = [
+    "|gametype|doubles",
+    "|switch|p2a: Rattata|",
+    "|switch|p2b: Rattata|",
+    "|switch|p1a: Pidgeot|",
+    "|switch|p1b: Magikarp|",
+    "|turn|1",
+    "|move|p1a: Pidgeot|swift|p2a: Rattata|[silent]",
+    "|faint|p2a: Rattata|[silent]",
+    "|faint|p2b: Rattata|[silent]",
+    "|win|",
+]
+REPLAY_LOST = [
+    "|player|p2|Salvaje||",
+    "|switch|p2a: Rattata|",
+    "|switch|p1a: Magikarp|magikarp, L5,",
+    "|turn|1",
+    "|-damage|p1a: Magikarp|0 fnt|[silent]",
+    "|faint|p1a: Magikarp|[silent]",
+    "|win|Salvaje",
+]
+
+
+def check_replays(session: Session, result: CheckResult) -> None:
+    read = eval_json(session, REPLAYS_SOURCE)
+    expected = {"won": (1, REPLAY_WON), "double": (1, REPLAY_DOUBLE), "lost": (2, REPLAY_LOST)}
+    for name, (decision, starts) in expected.items():
+        ended, replay = read[name]
+        lines = iter((replay or "").split("\n"))
+        missing = [start for start in starts if not any(line.startswith(start) for line in lines)]
+        result.expect(
+            ended == decision and not missing,
+            f"the {name} fight's log has its {len(starts)} lines in order: ended {ended},"
+            f" missing from {missing[:1]}, log {replay if missing else len(replay)}",
+        )
+        blank = [
+            line for line in (replay or "").split("\n") if line in ("|-message|", "|-message|?")
+        ]
+        result.expect(not blank, f"the {name} fight's log has no blank message: {blank}")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -32085,6 +32217,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "megas": check_megas,
     "gym-rewards": check_gym_rewards,
     "fights": check_fights,
+    "replays": check_replays,
     "league-rewards": check_league_rewards,
     "league-rewards-save": check_league_rewards_save,
     "league-rewards-reload": check_league_rewards_reload,

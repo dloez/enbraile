@@ -40,6 +40,7 @@ PRELOAD_ORDER = (
     "z_fallen.rb",
     "z_sync.rb",
     "z_battle_mark.rb",
+    "z_replays.rb",
     "z_fights.rb",
     "z_settings.rb",
     "z_gifts.rb",

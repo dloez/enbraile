@@ -3,7 +3,7 @@ import { abortUploadsUnder, deleteObject, objectsUnder } from "./files.js";
 import { db, write } from "./db.js";
 import { dropIfUnused, savePrefix } from "./ingest.js";
 import { extrasPrefix } from "./player-keys.js";
-import { tournament, leagueMatch, leagueRound, leagueTry, pokemonTag, save, series, showdownBattle, snapshot, team, teamSource } from "./schema.js";
+import { tournament, leagueMatch, leagueRound, leagueTry, pokemonTag, save, series, seriesEvent, showdownBattle, snapshot, team, teamSource } from "./schema.js";
 import { freed } from "./teams.js";
 
 async function filesOf(seriesId: string) {
@@ -19,7 +19,8 @@ async function filesOf(seriesId: string) {
     .leftJoin(leagueRound, eq(leagueRound.id, leagueMatch.roundId))
     .leftJoin(tournament, eq(tournament.id, leagueMatch.tournamentId))
     .where(or(eq(leagueRound.seriesId, seriesId), eq(tournament.seriesId, seriesId)));
-  return { kept: snapshots.flatMap((row) => [row.fileKey, row.rolledKey]), logs: battles.map((row) => row.logKey) };
+  const fights = await db.select({ logKey: showdownBattle.logKey }).from(showdownBattle).innerJoin(seriesEvent, eq(seriesEvent.id, showdownBattle.eventId)).where(eq(seriesEvent.seriesId, seriesId));
+  return { kept: snapshots.flatMap((row) => [row.fileKey, row.rolledKey]), logs: [...battles, ...fights].map((row) => row.logKey) };
 }
 
 export async function deleteHiddenSeries(seriesId: string): Promise<boolean> {

@@ -7,7 +7,8 @@ import { body } from "./body.js";
 import { db, write } from "./db.js";
 import { liveMarks, type Marks, onLiveChange } from "./feed-stream.js";
 import { says } from "./i18n.js";
-import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, seriesPlayer, snapshot, user } from "./schema.js";
+import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, seriesPlayer, showdownBattle, snapshot, user } from "./schema.js";
+import { replayUrl } from "./battle-replays.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
@@ -228,6 +229,8 @@ feed.get("/", async (c) => {
         .from(feedReaction)
         .where(inArray(feedReaction.eventId, reacted))
     : [];
+  const fights = posts.flatMap((post) => (post.correction ? [] : post.events.map((event) => event.id)));
+  const replays = new Map(fights.length ? (await db.select({ eventId: showdownBattle.eventId, id: showdownBattle.id }).from(showdownBattle).where(inArray(showdownBattle.eventId, fights))).map((row) => [row.eventId, row.id]) : []);
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
@@ -266,6 +269,7 @@ feed.get("/", async (c) => {
       team: teamOf(first).map((pid) => pcOf(first, pid)),
       link: MON_KINDS.has(first.event.kind) ? pcOf(first, personalIdOf(first) ?? (kept ? personalIdOf(kept) : null)) : null,
       mon: monOf(first),
+      replay: replayUrl(replays.get(first.id) ?? null),
       nth: post.nth,
       reactions: REACTIONS.filter((glyph) => counts.has(glyph))
         .map((glyph) => ({ glyph, count: counts.get(glyph) ?? 0, names: held.filter((one) => one.glyph === glyph).map((one) => (one.userId === reader.id ? null : nameOf(one.userId))) }))

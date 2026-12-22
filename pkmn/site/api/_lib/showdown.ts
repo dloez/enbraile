@@ -8,11 +8,12 @@ import { broughtOf, SHOWDOWN_KEY_ALGORITHM, SHOWDOWN_KEY_ID, SHOWDOWN_GAME_KINDS
 import { TEAM_SIZE } from "../../shared/team.js";
 import { readerOf } from "./reader.js";
 import { db } from "./db.js";
-import { putObject, readObject } from "./files.js";
+import { readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { matchOf } from "./league.js";
+import { keepBattleLog, replayUrl } from "./battle-replays.js";
 import { readyFormatName, readyGame, type ReadyGame, readyRoom, type ReadySix, recordGame } from "./match.js";
-import { tournament, leagueMatch, leagueRound, series, showdownBattle, team, user } from "./schema.js";
+import { tournament, leagueMatch, leagueRound, series, seriesEvent, showdownBattle, team, user } from "./schema.js";
 import { mainRunning, seesSeries, type SeriesRow, seriesColumns, type Viewer, viewer } from "./series-data.js";
 import { showdownFormats } from "./showdown-formats.js";
 import { teamPageOf } from "./teams.js";
@@ -220,8 +221,7 @@ async function addReplay(c: Context, asked: unknown, trusted: boolean, ip: strin
   if (await gameOfRoom(`${BATTLE_PREFIX}${id}`)) return { replayid: id };
   const names = players.split(",");
   if (FREE_REPLAY.exec(id)?.[1] !== toID(format) || names.length < 2 || names.some((name) => !name || name.length > 18)) return { actionerror: t(c).badReplay };
-  const logKey = battleLogKey(id);
-  await putObject(logKey, Buffer.from(log), "text/plain; charset=utf-8");
+  const logKey = await keepBattleLog(id, log);
   await db
     .insert(showdownBattle)
     .values({ id, logKey, players: names, format })
@@ -366,13 +366,6 @@ const BATTLE_PREFIX = "battle-";
 
 export const battleId = (room: string) => room.slice(BATTLE_PREFIX.length);
 
-export const battleLogKey = (id: string) => `showdown/battles/${id}.log`;
-
-export function replayUrl(id: string): string | null {
-  const client = process.env.SHOWDOWN_CLIENT_URL?.replace(/\/+$/, "");
-  return client ? `${client}/replays/${id}` : null;
-}
-
 export async function gameOfRoom(room: string) {
   const found = SITE_ROOM.exec(room);
   if (!found) return null;
@@ -406,8 +399,7 @@ showdown.post("/battles", async (c) => {
   if (atA < 0 || atB < 0 || atA === atB) return c.json({ error: t(c).notPlayers }, 409);
   const winnerId = body.winner === "" ? null : siteOf(body.winner);
   if (winnerId !== null && winnerId !== match.playerA && winnerId !== match.playerB) return c.json({ error: t(c).notPlayers }, 409);
-  const logKey = battleLogKey(id);
-  await putObject(logKey, Buffer.from(body.log), "text/plain; charset=utf-8");
+  const logKey = await keepBattleLog(id, body.log);
   const [claimed] = await db
     .insert(showdownBattle)
     .values({ id, matchId: match.id, number, winnerId, leftA: body.score[atA], leftB: body.score[atB], logKey, outcome: "pending" })
@@ -465,19 +457,30 @@ async function leagueSides(matchId: string, reader: { id: string; admin?: boolea
   return page ? [page.a.name, page.b.name] : null;
 }
 
+async function fightSides(eventId: string, players: string[] | null, reader: Viewer): Promise<string[] | null> {
+  const [event] = await db.select({ seriesId: seriesEvent.seriesId }).from(seriesEvent).where(eq(seriesEvent.id, eventId));
+  return event && (await seesSeries(reader, { id: event.seriesId })) ? players : null;
+}
+
+async function sidesOf(battle: typeof showdownBattle.$inferSelect, reader: Viewer): Promise<string[] | null> {
+  if (battle.matchId !== null) return leagueSides(battle.matchId, reader);
+  return battle.eventId === null ? battle.players : fightSides(battle.eventId, battle.players, reader);
+}
+
 showdown.get("/replays/:id", async (c) => {
   const reader = await viewer(c.req.raw);
   const missing = () => c.text(t(c).noReplay, 404);
   if (!reader) return missing();
-  const [battle] = await db.select().from(showdownBattle).where(eq(showdownBattle.id, c.req.param("id")));
+  const id = c.req.param("id");
+  const [battle] = await db.select().from(showdownBattle).where(eq(showdownBattle.id, id));
   if (!battle) return missing();
-  const sides = battle.matchId === null ? battle.players : await leagueSides(battle.matchId, reader);
+  const sides = await sidesOf(battle, reader);
   if (!sides) return missing();
   const log = Buffer.from(await readObject(battle.logKey)).toString("utf8");
   const title = escapeHtml(t(c).replayOf(sides[0] ?? "", sides[1] ?? ""));
   return c.html(`<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
-<body><input type="hidden" name="replayid" value="${escapeHtml(battle.id)}">
+<body><input type="hidden" name="replayid" value="${escapeHtml(id)}">
 <script type="text/plain" class="battle-log-data">${log.replace(/\//g, "\\/")}</script>
 <script src="/js/replay-embed.js"></script></body></html>
 `);

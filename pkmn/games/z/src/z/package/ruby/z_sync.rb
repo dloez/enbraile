@@ -414,9 +414,7 @@ try {
     team = living_team
     data = { "badge" => badge, "rewards" => reward_names(granted),
              "team" => team.map { |pokemon| species_name(pokemon) }, "teamIds" => personal_ids(team) }
-    fight = ZFights.take(badge)
-    data["fight"] = fight if fight
-    event(GYM_KIND, data)
+    event(GYM_KIND, data.merge(ZFights.take(badge)))
   end
 
   def self.personal_ids(pokemon_list)
@@ -436,11 +434,11 @@ try {
                   "owned" => owned, "map" => map_name)
   end
 
-  def self.blackout(battle, league = false)
+  def self.blackout(battle, decision, league = false)
     party = living_party
     data = { "where" => map_name, "party" => party.map { |pokemon| species_name(pokemon) }, "partyIds" => personal_ids(party) }
     data["league"] = true if league
-    event("blackout", data.merge(ZFights.lost(battle)))
+    event("blackout", data.merge(ZFights.lost(battle, decision)))
   end
 
   def self.league_fight(battle)
@@ -487,7 +485,7 @@ try {
     beaten(battle) if decision == ZAutosave::WON && battle.opponent
     return unless ZAutosave.lost?(decision) && on?
     free = ZNuzlocke.uncounted(battle)
-    free ? ZPackage.log("blackout #{free} not counted") : blackout(battle, !fight.nil?)
+    free ? ZPackage.log("blackout #{free} not counted") : blackout(battle, decision, !fight.nil?)
   rescue Exception => error
     ZPackage.log_exception("sync battle end", error)
   end

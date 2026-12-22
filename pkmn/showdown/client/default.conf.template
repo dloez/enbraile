@@ -10,7 +10,7 @@ server {
         proxy_pass ${SITE_API_URL};
     }
 
-    location ~ ^/replays/([a-z0-9-]+)$ {
+    location ~ ^/replays/([^/]+)$ {
         rewrite ^/replays/(.*)$ /api/showdown/replays/$1 break;
         proxy_pass ${SITE_API_URL};
     }

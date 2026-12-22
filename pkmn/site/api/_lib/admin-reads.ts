@@ -6,7 +6,7 @@ import { documentPart } from "./snapshot-parts.js";
 import { readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { tournament, tournamentEntrant, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, showdownBattle, snapshot, team, user } from "./schema.js";
-import { replayUrl } from "./showdown.js";
+import { replayUrl } from "./battle-replays.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { identitiesBy } from "./home.js";
 

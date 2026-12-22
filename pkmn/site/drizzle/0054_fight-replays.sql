@@ -1,0 +1,2 @@
+ALTER TABLE `showdown_battle` ADD `event_id` text REFERENCES series_event(id) ON DELETE cascade;--> statement-breakpoint
+CREATE UNIQUE INDEX `showdown_battle_event_id_idx` ON `showdown_battle` (`event_id`);
