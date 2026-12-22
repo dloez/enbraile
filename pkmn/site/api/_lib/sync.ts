@@ -105,6 +105,7 @@ const natureOf = (id: string) => GAME_NATURES.find((nature) => nature.toLowerCas
 
 function sentAction({ id, personalId, gift, change }: ReturnType<typeof waitingActions>[number]): SyncAction[] {
   if (gift?.kind === "giftItem") return [{ id, kind: gift.kind, item: gift.item.item, count: gift.count }];
+  if (gift?.kind === "giftEgg") return [{ id, kind: gift.kind }];
   if (gift) return [{ ...gift, id, species: gift.species.id, form: gift.form.form, ability: gift.ability?.id ?? null, moves: gift.moves.map((move) => move.id) }];
   if (personalId === null) return [];
   if (change?.kind === "changeAbility") return [{ id, kind: change.kind, personalId, ability: change.ability, setas: change.setas }];

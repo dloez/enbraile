@@ -54,6 +54,7 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
   revive: [{ d: "M4 1h4v3h3v4H8v3H4V8H1V4h3z", fill: "var(--green)" }],
   giftItem: GIFT,
   giftPokemon: GIFT,
+  giftEgg: GIFT,
   unfinished: [{ d: "M5 0h2v6H5zM3 2h1v1H3zM8 2h1v1H8zM2 3h1v1H2zM9 3h1v1H9zM1 4h1v4H1zM10 4h1v4H10zM2 8h1v1H2zM9 8h1v1H9zM3 9h1v1H3zM8 9h1v1H8zM4 10h4v1H4z", fill: "var(--subtle)" }],
   reset: [{ d: "M4 1h4v1H4zM2 2h3v1H2zM7 2h3v1H7zM1 3h2v2H1zM9 3h2v1H9zM1 5h1v2H1zM1 7h2v2H1zM9 8h2v1H9zM2 9h3v1H2zM7 9h3v1H7zM4 10h4v1H4zM8 4h4v1H8zM11 1h1v3H11z", fill: "var(--primary)" }],
   credits: [

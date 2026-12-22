@@ -25,7 +25,7 @@ export const syncEventId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const TEAM_CHANGE_KINDS = ["changeAbility", "changeNature"] as const;
 
-export const GAME_ACTION_KINDS = ["revive", "giftItem", "giftPokemon", ...TEAM_CHANGE_KINDS] as const;
+export const GAME_ACTION_KINDS = ["revive", "giftItem", "giftPokemon", "giftEgg", ...TEAM_CHANGE_KINDS] as const;
 
 export const TEAM_CHANGE_EVENT = "teamChange";
 
@@ -146,6 +146,8 @@ const pokemonWanted = {
   shiny: z.boolean().nullable(),
 };
 
+const eggWanted = { kind: z.literal("giftEgg") };
+
 const reviveWanted = { kind: z.literal("revive"), personalId: z.int() };
 
 const natureId = z.string().regex(/^[a-z]+$/);
@@ -155,12 +157,13 @@ export const teamChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("changeNature"), nature: natureId }),
 ]);
 
-export const gameActionInput = z.discriminatedUnion("kind", [z.object({ ...reviveWanted, reason: actionReason }), z.object({ ...itemWanted, reason: actionReason }), z.object({ ...pokemonWanted, reason: actionReason })]);
+export const gameActionInput = z.discriminatedUnion("kind", [z.object({ ...reviveWanted, reason: actionReason }), z.object({ ...itemWanted, reason: actionReason }), z.object({ ...pokemonWanted, reason: actionReason }), z.object({ ...eggWanted, reason: actionReason })]);
 
 export const syncAction = z.discriminatedUnion("kind", [
   z.object({ id: syncEventId, ...reviveWanted }),
   z.object({ id: syncEventId, ...itemWanted }),
   z.object({ id: syncEventId, ...pokemonWanted }),
+  z.object({ id: syncEventId, ...eggWanted }),
   z.object({ id: syncEventId, kind: z.literal("changeAbility"), personalId: z.int(), ability: z.string(), setas: z.int().min(0) }),
   z.object({ id: syncEventId, kind: z.literal("changeNature"), personalId: z.int(), nature: z.enum(GAME_NATURES) }),
 ]);
@@ -172,6 +175,7 @@ export const actionPokemon = z.object({ species: z.string().nullable(), nickname
 export const actionGift = z.discriminatedUnion("kind", [
   z.object({ ...itemWanted, item: gameItem }),
   z.object({ ...pokemonWanted, species: gameEntry, form: gameForm, ability: gameEntry.nullable(), moves: z.array(gameEntry).max(MOVES_MAX) }),
+  z.object(eggWanted),
 ]);
 
 export const gameFlag = z.discriminatedUnion("kind", [

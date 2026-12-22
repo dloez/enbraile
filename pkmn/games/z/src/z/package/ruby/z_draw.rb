@@ -17,6 +17,7 @@ module ZDraw
   TRADE = 14
   FOSSIL = 15
   GIFT_STONE = 16
+  ADMIN_EGG = 17
   STARTERS = 3
   FIGHT_HANDLERS = 482
 

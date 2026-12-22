@@ -18,6 +18,9 @@ const t = messages({
   en: {
     item: "Give an item",
     pokemon: "Give a Pokémon",
+    egg: "Give an egg",
+    anEgg: "Egg",
+    eggNote: "Drawn by the game as a gym's egg is, in the range of the player's badges and never of a family they have had, unless they lost it. Nobody sees what is inside until it hatches.",
     give: "Give",
     itemField: "Item",
     pickItem: "Pick an item",
@@ -45,6 +48,9 @@ const t = messages({
   es: {
     item: "Dar un objeto",
     pokemon: "Dar un Pokémon",
+    egg: "Dar un huevo",
+    anEgg: "Huevo",
+    eggNote: "Lo sortea el juego como el huevo de un gimnasio, en el rango de las medallas del jugador y nunca de una familia que ya haya tenido, salvo si la perdió. Nadie ve qué lleva dentro hasta que eclosiona.",
     give: "Dar",
     itemField: "Objeto",
     pickItem: "Elige un objeto",
@@ -94,6 +100,7 @@ function formLabel(form: Pick<GameForm, "form" | "name">): string {
 }
 
 export function giftLabel(gift: ActionGift): string {
+  if (gift.kind === "giftEgg") return t.anEgg;
   if (gift.kind === "giftItem") return gift.count > 1 ? `${gameItemLabel(gift.item)} ×${gift.count}` : gameItemLabel(gift.item);
   return [
     gift.form.form === 0 ? gift.species.name : `${gift.species.name} (${formLabel(gift.form)})`,
@@ -152,6 +159,19 @@ function GiveItem({ catalogue, busy, onGive }: { catalogue: GiftCatalogue; busy:
         </span>
         <NumberInput label={t.count} value={count} max={GIFT_COUNT_MAX} onChange={setCount} />
         <button type="button" disabled={busy || !item || wanted === null} onClick={() => void give()} aria-label={t.item} className={buttonVariants({ variant: "go", className: "min-w-36 px-4 text-[1.3125rem]" })}>
+          {t.give}
+        </button>
+      </div>
+    </GiftBox>
+  );
+}
+
+function GiveEgg({ busy, onGive }: { busy: boolean; onGive: Give }) {
+  return (
+    <GiftBox title={t.egg} empty={null}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <p className="m-0 flex-1 text-[0.8125rem] text-subtle">{t.eggNote}</p>
+        <button type="button" disabled={busy} onClick={() => void onGive({ kind: "giftEgg" })} aria-label={t.egg} className={buttonVariants({ variant: "go", className: "min-w-36 px-4 text-[1.3125rem]" })}>
           {t.give}
         </button>
       </div>
@@ -257,6 +277,7 @@ export function GiftForms({ path, busy, onGive }: { path: string; busy: boolean;
   return (
     <GameIconsProvider game={catalogue.game}>
       <GiveItem catalogue={catalogue} busy={busy} onGive={onGive} />
+      <GiveEgg busy={busy} onGive={onGive} />
       <GivePokemon dex={catalogue.dex} busy={busy} onGive={onGive} />
     </GameIconsProvider>
   );

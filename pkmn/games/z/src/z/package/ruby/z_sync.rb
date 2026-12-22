@@ -11,7 +11,7 @@ module ZSync
   PRISON = "prison"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
   CREDITS = "credits"
-  AFTER_CREDITS = %w(revive giftItem giftPokemon teamChange unapplied wipe)
+  AFTER_CREDITS = %w(revive giftItem giftPokemon giftEgg teamChange unapplied wipe)
   LISTEN_SECONDS = 300
   CHECKPOINT_TRAINER = "CINTIA"
   PARTY_VARIABLE = 172
@@ -564,6 +564,10 @@ try {
     event("giftPokemon", "action" => action, "species" => species_name(pokemon), "nickname" => text(pokemon.name),
                          "level" => pokemon.level, "shiny" => pokemon.isShiny? ? true : false, "pc" => sent,
                          "personalId" => pokemon.personalID)
+  end
+
+  def self.gifted_egg(action)
+    event("giftEgg", "action" => action)
   end
 
   def self.battling(battle)

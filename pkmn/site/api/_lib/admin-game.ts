@@ -216,6 +216,7 @@ function giftOf(input: Exclude<GameActionInput, { kind: "revive" }>, { items, de
     const item = items.find((entry) => entry.item === input.item);
     return item ? { kind: input.kind, item, count: input.count } : null;
   }
+  if (input.kind === "giftEgg") return { kind: input.kind };
   const species = dex?.species.find((entry) => entry.id === input.species);
   const form = species?.forms.find((entry) => entry.form === input.form);
   const ability = dex?.abilities.find((entry) => entry.id === input.ability) ?? null;

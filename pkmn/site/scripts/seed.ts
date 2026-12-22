@@ -1105,6 +1105,7 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   },
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
+  { player: "Blue", minutesAgo: 15, event: { kind: "giftEgg", data: { action: "seed-gift-egg-blue" } } },
   { player: "Red", minutesAgo: 1440, event: { kind: "evolution", data: { species: "Lampent", from: "Litwick", nickname: "Candil", level: 41, map: "Ruta 13", personalId: 3001 } } },
   { player: "Red", minutesAgo: 1445, event: { kind: "hatch", data: { species: "Loudred", nickname: "Trueno", level: 1, map: "Ruta 13", personalId: 3004 } } },
   { player: "Blue", minutesAgo: 1447, event: { kind: "hatch", data: { species: "Pichu", nickname: "Chispa", level: 1, map: "Ruta 11", another: true, personalId: 3005 } } },
@@ -1188,12 +1189,13 @@ async function seedTheFeed(): Promise<string | null> {
   const reviveEvent = ids.get("Blue 30");
   const itemEvent = ids.get("Blue 25");
   const pokemonEvent = ids.get("Blue 20");
+  const eggEvent = ids.get("Blue 15");
   const giver = idOf(admin.name);
   const blue = idOf("Blue");
   write((tx) => {
     tx.insert(seriesEvent).values(events).run();
     if (reactions.length) tx.insert(feedReaction).values(reactions).run();
-    if (reviveEvent && itemEvent && pokemonEvent && giver && blue) {
+    if (reviveEvent && itemEvent && pokemonEvent && eggEvent && giver && blue) {
       const applied = (minutesAgo: number, eventId: string) => ({
         seriesId: row.id,
         userId: blue,
@@ -1227,11 +1229,12 @@ async function seedTheFeed(): Promise<string | null> {
               shiny: true,
             },
           },
+          { ...applied(15, eggEvent), id: "seed-gift-egg-blue", kind: "giftEgg", gift: { kind: "giftEgg" }, reason: "The gym's egg repeated a family" },
         ])
         .run();
     }
   });
-  return `${events.length} events of every kind over the last eleven days, gyms 1 to 4 among them, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the tournament, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item and Pokémon applied, queued by ${admin.name}`;
+  return `${events.length} events of every kind over the last eleven days, gyms 1 to 4 among them, a trainer beaten, El Arma Definitiva entered, a Pokémon League fight won and one lost, the credits, a PC submitted for the tournament, a battle of Blue's that never ended and one the game never saved among them, for ${seedSeries.players.join(" and ")} in ${seedSeries.name}, with ${reactions.length} reactions and Blue's revive, item, Pokémon and egg applied, queued by ${admin.name}`;
 }
 
 async function seedTheExamSeries(): Promise<string | null> {

@@ -36,6 +36,7 @@ const t = messages({
       revive: "Admin",
       giftItem: "Admin",
       giftPokemon: "Admin",
+      giftEgg: "Admin",
       credits: "Finish",
       tournamentPc: "Tournament",
       reset: "Restart",
@@ -115,6 +116,7 @@ const t = messages({
     revived: (species: string, who: string) => `${species}, revived by ${who}`,
     given: (who: string) => `Given by ${who}`,
     givenMon: (species: string, who: string) => `${species}, given by ${who}`,
+    egg: "An egg",
     anAdmin: "an admin",
     reasonLabel: "Reason",
     creditsSub: "The credits rolled",
@@ -166,6 +168,7 @@ const t = messages({
       revive: "Admin",
       giftItem: "Admin",
       giftPokemon: "Admin",
+      giftEgg: "Admin",
       credits: "Final",
       tournamentPc: "Torneo",
       reset: "De cero",
@@ -245,6 +248,7 @@ const t = messages({
     revived: (species: string, who: string) => `${species}, revivido por ${who}`,
     given: (who: string) => `Regalo de ${who}`,
     givenMon: (species: string, who: string) => `${species}, regalo de ${who}`,
+    egg: "Un huevo",
     anAdmin: "un admin",
     reasonLabel: "Motivo",
     creditsSub: "Salieron los créditos",
@@ -297,6 +301,7 @@ const TINT: Record<FeedKind, string> = {
   revive: "--green",
   giftItem: "--yellow",
   giftPokemon: "--yellow",
+  giftEgg: "--yellow",
   credits: "--yellow",
   tournamentPc: "--yellow",
   reset: "--primary",
@@ -317,6 +322,7 @@ const INK: Record<FeedKind, string> = {
   revive: "text-green",
   giftItem: "text-yellow",
   giftPokemon: "text-yellow",
+  giftEgg: "text-yellow",
   credits: "text-yellow",
   tournamentPc: "text-yellow",
   reset: "text-primary",
@@ -420,6 +426,7 @@ function figuresOf(post: FeedPost): Figure[] {
     return event.data.options.map((species, i) =>
       i === event.data.chosen ? { species, nickname: event.data.nickname, pc: pcTarget(post, post.link) } : { species, grey: true, stranger: true },
     );
+  if (event.kind === "giftEgg") return [{ species: EGG_SPECIES, stranger: true }];
   if (event.kind === "giftPokemon")
     return [
       {
@@ -805,6 +812,7 @@ function contentOf(post: FeedPost): Content {
       facts: why,
     };
   }
+  if (event.kind === "giftEgg") return { ...none, title: t.egg, sub: t.given(who), facts: why };
   if (event.kind === "giftPokemon")
     return {
       ...none,

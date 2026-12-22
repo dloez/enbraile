@@ -1,8 +1,11 @@
 module ZGifts
   ITEM = "giftItem"
   POKEMON = "giftPokemon"
+  EGG = "giftEgg"
   ITEM_NOTICE = "Un admin te ha dado: %s."
   POKEMON_NOTICE = "Un admin te ha dado un %s."
+  EGG_NOTICE = "Un admin te ha dado un huevo."
+  EGG_TEXT = "Huevo de un admin."
   STORED = "%s te espera en el Rancho, en la caja \"%s\"."
   NO_ITEM = "the game has no such item"
   NO_POKEMON = "the game has no such Pokémon"
@@ -13,6 +16,7 @@ module ZGifts
   NO_BAG_ROOM = "no room in the Bag"
   NO_ROOM = "no room in the party or the PC"
   NO_PC_ROOM = "no room in the PC, where one above the line goes"
+  NO_EGG = "no species left for an egg"
   GIVEN_SLOT = 9
   MOST_MOVES = 4
 
@@ -29,12 +33,13 @@ module ZGifts
       action["species"].is_a?(String) && action["form"].is_a?(Integer) && action["level"].is_a?(Integer) &&
         action["level"].between?(1, PBExperience::MAXLEVEL) && action["moves"].is_a?(Array) &&
         action["moves"].size <= MOST_MOVES
+    when EGG then true
     else false
     end
   end
 
   def self.held?(action)
-    action["kind"] == POKEMON && (ZNuzlocke.in_prison? || ZRewards.party_lent?)
+    [POKEMON, EGG].include?(action["kind"]) && (ZNuzlocke.in_prison? || ZRewards.party_lent?)
   end
 
   def self.constant(mod, name)
@@ -43,7 +48,11 @@ module ZGifts
   end
 
   def self.give(action)
-    action["kind"] == ITEM ? give_item(action) : give_pokemon(action)
+    case action["kind"]
+    when ITEM then give_item(action)
+    when EGG then give_egg(action)
+    else give_pokemon(action)
+    end
   end
 
   def self.give_item(action)
@@ -151,6 +160,25 @@ module ZGifts
     nil
   end
 
+  def self.eggs_given
+    $PokemonGlobal.z_admin_eggs_given || 0
+  end
+
+  def self.give_egg(action)
+    return NO_ROOM unless ZRewards.room_for_egg?
+    pick = ZFallen.draw(ZDraw.badges, [ZDraw::ADMIN_EGG, eggs_given])
+    return NO_EGG unless pick
+    egg = ZRewards.make_egg(*pick)
+    ZActions.announce(EGG_NOTICE)
+    ZActions.taken(action) do
+      ZRewards.generate_egg(egg, EGG_TEXT)
+      $PokemonGlobal.z_admin_eggs_given = eggs_given + 1
+      ZSync.gifted_egg(action["id"])
+    end
+    ZPackage.log("admin action #{action['id']}: egg #{eggs_given} given, #{ZShinies.species_name(egg)} form #{egg.form}")
+    nil
+  end
+
   def self.store(pokemon)
     notice = nil
     if ZStrong.kept_out?(pokemon) && !$PokemonStorage.full?
@@ -165,6 +193,7 @@ module ZGifts
   end
 
   def self.install_hooks
+    PokemonGlobalMetadata.send(:attr_accessor, :z_admin_eggs_given)
     PokeBattle_Pokemon.class_eval do
       attr_accessor :z_ability
 

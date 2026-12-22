@@ -28068,7 +28068,7 @@ def check_admin_revive(session: Session, result: CheckResult) -> None:
             alive in dropped["done"]
             and alive not in dropped["applied"]
             and row.get("outcome") == "unapplied"
-            and row.get("reason") == "not fallen",
+            and row.get("failure") == "not fallen",
             f"a revive of a living Pokémon is not applied and leaves the queue: {row.get('outcome')},"
             f" {row.get('reason')}",
         )
@@ -28111,11 +28111,13 @@ meta.send(:define_method, :announce) { |text| $z_check_notices.push(text) }
 Object.send(:alias_method, :z_check_enter_name, :z_nicknames_enter_pokemon_name)
 Object.send(:define_method, :z_nicknames_enter_pokemon_name) { |*args| "%s" }
 global = $PokemonGlobal
+stored = []
+ZFallen.each_own { |mon| stored.push(mon.personalID) }
 $z_check_gifts = {
   "party" => $Trainer.party.dup, "done" => (global.z_actions_done || []).dup,
   "owned" => $Trainer.owned.dup, "seen" => $Trainer.seen.dup, "credits" => global.z_credits,
-  "prison" => global.z_prison, "shinies" => [global.z_shinies, global.z_shiny_badges, global.z_egg_drought],
-  "stored" => ZSync.all_pokemon.map { |mon| mon.personalID }, "bag" => {}
+  "prison" => global.z_prison, "eggs" => global.z_admin_eggs_given, "shinies" => [global.z_shinies, global.z_shiny_badges, global.z_egg_drought],
+  "stored" => stored, "bag" => {}
 }
 ZAutosave.event(ZAutosave::ADMIN)
 $Trainer.party.size
@@ -28188,6 +28190,51 @@ $Trainer.party.delete_if { |mon| !state["party"].any? { |kept| kept.equal?(mon) 
 $Trainer.party.size
 """
 
+GIFT_EGG_HAD_SOURCE = """
+had = ZFallen.families(ZFallen.owned.concat(ZFallen.unhatched))
+lost = ZFallen.species
+low, high = ZDraw.egg_range(ZDraw.badges)
+{
+  "had" => had.keys.reject { |species| lost[species] }.map { |species| getConstantName(PBSpecies, species) },
+  "range" => [low, high], "given" => ZGifts.eggs_given, "steps" => ZPackage.settings["eggSteps"],
+  "party" => $Trainer.party.size
+}
+"""
+
+GIFT_EGG_MADE_SOURCE = """
+known = $z_check_gifts["stored"]
+eggs = []
+ZFallen.each_own { |mon| eggs.push(mon) if mon.isEgg? && !known.include?(mon.personalID) }
+eggs.map do |mon|
+  {
+    "species" => getConstantName(PBSpecies, mon.species), "steps" => mon.eggsteps, "level" => mon.level,
+    "total" => ZStrong.total(mon), "party" => $Trainer.party.any? { |member| member.equal?(mon) },
+    "text" => mon.obtainText, "id" => mon.personalID
+  }
+end
+"""
+
+GIFT_EGG_REFUSE_SOURCE = """
+$z_check_asked = []
+meta = class << Kernel; self; end
+meta.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
+meta.send(:define_method, :pbConfirmMessage) { |*args| $z_check_asked.push(args[0]); false }
+meta.send(:alias_method, :z_check_message, :pbMessage)
+meta.send(:define_method, :pbMessage) { |*args| $z_check_asked.push(args[0]); 0 }
+true
+"""
+
+GIFT_EGG_ANSWER_SOURCE = """
+meta = class << Kernel; self; end
+if meta.method_defined?(:z_check_confirm)
+  meta.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
+  meta.send(:remove_method, :z_check_confirm)
+  meta.send(:alias_method, :pbMessage, :z_check_message)
+  meta.send(:remove_method, :z_check_message)
+end
+$z_check_asked
+"""
+
 GIFT_ABILITY_SOURCE = """
 known = $z_check_gifts["stored"]
 mon = ZSync.all_pokemon.find { |one| !known.include?(one.personalID) && one.z_ability }
@@ -28223,6 +28270,7 @@ if state
   global.z_actions_done = state["done"]
   global.z_credits = state["credits"]
   global.z_prison = state["prison"]
+  global.z_admin_eggs_given = state["eggs"]
   global.z_shinies, global.z_shiny_badges, global.z_egg_drought = state["shinies"]
 end
 if Object.private_method_defined?(:z_check_enter_name) || Object.method_defined?(:z_check_enter_name)
@@ -28446,6 +28494,39 @@ def check_gift_room(session: Session, result: CheckResult, actions: list[str]) -
     eval_json(session, GIFT_EMPTY_SOURCE)
 
 
+def check_gift_eggs(session: Session, result: CheckResult, actions: list[str]) -> None:
+    size = eval_json(session, GIFT_EMPTY_SOURCE)
+    eval_json(session, GIFT_FILL_SOURCE % json.dumps(["CATERPIE"] * (5 - size)))
+    seen: set[int] = set()
+    for label, in_party in (("egg", True), ("egg-full", False)):
+        before = eval_json(session, GIFT_EGG_HAD_SOURCE)
+        eval_json(session, GIFT_EGG_REFUSE_SOURCE)
+        try:
+            given = give(session, {"kind": "giftEgg"}, label, actions)
+        finally:
+            asked = eval_json(session, GIFT_EGG_ANSWER_SOURCE)
+        after = eval_json(session, GIFT_EGG_HAD_SOURCE)
+        eggs = [egg for egg in eval_json(session, GIFT_EGG_MADE_SOURCE) if egg["id"] not in seen]
+        egg = eggs[0] if len(eggs) == 1 else {}
+        seen.update(one["id"] for one in eggs)
+        low, high = before["range"]
+        result.expect(
+            given["reported"]
+            and egg.get("party") is in_party
+            and len([line for line in asked if line.startswith("¿")]) == (0 if in_party else 1)
+            and egg["species"] not in before["had"]
+            and low <= egg["total"] <= high
+            and egg["steps"] == before["steps"]
+            and after["given"] == before["given"] + 1
+            and given["data"] == {"action": given["action"]}
+            and given["status"]["notices"][-1] == "Un admin te ha dado un huevo.",
+            f"an egg with a party of {before['party']}, of none of the {len(before['had'])} species"
+            f" of the families had, within {before['range']}: {egg},"
+            f" {given['status']['notices'][-1:]}, asked {asked}, the site's event {given['data']}",
+        )
+    eval_json(session, GIFT_EMPTY_SOURCE)
+
+
 def check_gift_forms(session: Session, result: CheckResult, actions: list[str]) -> None:
     for species, item, move in (
         ("HOOPA", 0, None),
@@ -28474,9 +28555,9 @@ def check_gift_refused(session: Session, result: CheckResult, actions: list[str]
         row = refused["row"]
         result.expect(
             row.get("outcome") == "unapplied"
-            and row.get("reason") == reason
+            and row.get("failure") == reason
             and refused["action"] not in refused["status"]["applied"],
-            f"{label}: {row.get('outcome')}, {row.get('reason')}",
+            f"{label}: {row.get('outcome')}, {row.get('failure')}",
         )
 
 
@@ -28484,12 +28565,16 @@ def check_gift_prison(session: Session, result: CheckResult, actions: list[str])
     eval_json(session, "$PokemonGlobal.z_prison = true")
     waiting = queue_gift(pokemon_gift("EEVEE"), "prison")
     actions.append(waiting)
+    egg = queue_gift({"kind": "giftEgg"}, "prison-egg")
+    actions.append(egg)
     item = give(session, item_gift("POTION", "Poción", 1), "prison-item", actions)
     time.sleep(GIFT_HOLD_SECONDS)
     held = gift_status(session)
     result.expect(
-        item["reported"] and held["pending"] == [waiting] and waiting not in held["done"],
-        f"with the party lent the Pokémon waits ({held['pending']}) and an item goes through",
+        item["reported"]
+        and held["pending"] == [waiting, egg]
+        and not {waiting, egg} & set(held["done"]),
+        f"with the party lent the Pokémon and the egg wait ({held['pending']}) and an item goes through",
     )
     taken_back = queue_gift(pokemon_gift("PICHU"), "prison-taken-back")
     actions.append(taken_back)
@@ -28504,21 +28589,24 @@ def check_gift_prison(session: Session, result: CheckResult, actions: list[str])
         SYNC_WAIT_SECONDS,
     )
     result.expect(
-        taken_back in caught["pending"] and dropped["pending"] == [waiting],
+        taken_back in caught["pending"] and dropped["pending"] == [waiting, egg],
         f"a waiting Pokémon the site takes back is dropped after the next upload's answer"
         f" leaves it out: held {caught['pending']}, then {dropped['pending']}",
     )
     eval_json(session, "$PokemonGlobal.z_prison = $z_check_gifts['prison']")
     freed = wait_for_gift(
         session,
-        lambda s: waiting in s["done"] and not s["outbox"] and not s["busy"] and not s["due"],
+        lambda s: (
+            {waiting, egg} <= set(s["done"]) and not s["outbox"] and not s["busy"] and not s["due"]
+        ),
         REVIVE_WAIT_SECONDS,
     )
     result.expect(
-        freed["applied"].count(waiting) == 1
+        freed["applied"].count(waiting) == freed["applied"].count(egg) == 1
+        and site_action(egg).get("outcome") == "applied"
         and site_action(waiting).get("outcome") == "applied"
         and taken_back not in freed["done"],
-        f"once it is back, the Pokémon is given: {site_action(waiting).get('outcome')}, and the"
+        f"once it is back, the Pokémon and the egg are given: {site_action(waiting).get('outcome')}, and the"
         f" one taken back is not: {taken_back in freed['done']}",
     )
 
@@ -28568,6 +28656,7 @@ def check_admin_gifts(session: Session, result: CheckResult) -> None:
         check_gift_picked(session, result, actions)
         check_gift_blank(session, result, actions)
         check_gift_room(session, result, actions)
+        check_gift_eggs(session, result, actions)
         check_gift_forms(session, result, actions)
         check_gift_refused(session, result, actions)
         check_gift_prison(session, result, actions)
@@ -28713,7 +28802,7 @@ def ask_at_load(session: Session, action: str) -> dict[str, Any]:
 
 def change_outcome(action: str) -> tuple[Any, Any]:
     row = site_action(action)
-    return row.get("outcome"), row.get("reason")
+    return row.get("outcome"), row.get("failure")
 
 
 def check_changes_spend(
