@@ -15,6 +15,7 @@ const SHOWN: Record<string, MapItemKind> = { objeto: "ball", objetoMT: "tm", meg
 const BUSH = /^baya\d+$/;
 const ITEM_BALL = /\bpbItemBall\b/g;
 const HIDDEN_COMMANDS = new Set([0, 123, 355, 655]);
+const SWITCHES = 121;
 const SCRIPT = 355;
 const SCRIPT_MORE = 655;
 const ACTION = 0;
@@ -44,7 +45,7 @@ function commands(page: RubyObject): { code: number; text: string }[] {
   });
 }
 
-function spotKind(event: RubyObject): MapItemKind | null {
+function spotKind(event: RubyObject, objects: boolean): MapItemKind | null {
   const pages = event.get("pages");
   const page = Array.isArray(pages) ? objectOf(pages[0]) : null;
   if (!page) return null;
@@ -58,7 +59,7 @@ function spotKind(event: RubyObject): MapItemKind | null {
   const sprite = objectOf(page.get("graphic"))?.get("character_name");
   const name = typeof sprite === "string" ? sprite : "";
   if (name !== "") return SHOWN[name] ?? (BUSH.test(name) ? "berries" : null);
-  const hidden = balls === 1 && page.get("trigger") === ACTION && list.every((command) => HIDDEN_COMMANDS.has(command.code));
+  const hidden = (objects || balls === 1) && page.get("trigger") === ACTION && list.every((command) => HIDDEN_COMMANDS.has(command.code) || (objects && command.code === SWITCHES));
   return hidden ? "hidden" : null;
 }
 
@@ -145,7 +146,7 @@ function spotsOf(map: RubyObject, id: number, objects: boolean, read: Read): Ite
     const x = event?.get("x");
     const y = event?.get("y");
     if (!event || !isInt(x) || !isInt(y) || x < 0 || y < 0) continue;
-    const kind = spotKind(event);
+    const kind = spotKind(event, objects);
     const held = event.get("id");
     const own = isInt(held) ? held : isInt(key) ? key : null;
     const at = { x, y, ...(own === null ? {} : { event: own }) };

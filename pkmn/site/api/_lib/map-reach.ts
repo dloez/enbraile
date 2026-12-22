@@ -190,6 +190,21 @@ function heldBy(commands: Command[], at: number): { always: boolean; facing: num
   return { always: false, facing: null };
 }
 
+function changesState(commands: Command[]): boolean {
+  const flicked = new Map<number, number>();
+  for (const { code, params } of commands) {
+    const [from, to, value] = params;
+    if (!CHANGES.has(code)) continue;
+    if (code !== SWITCHES || !isInt(from) || !isInt(to)) return true;
+    for (let id = from; id <= to; id += 1) {
+      const on = flicked.get(id) ?? 0;
+      if (value !== 0 && on === 0) return true;
+      flicked.set(id, value === 0 ? on + 1 : 0);
+    }
+  }
+  return [...flicked.values()].some((on) => on > 0);
+}
+
 function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: number) => boolean): RawPage | null {
   const page = objectOf(value);
   if (!page) return null;
@@ -222,7 +237,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     const found = command.code === CONDITION && command.params[0] === SCRIPT_CONDITION ? ITEM_HELD.exec(String(command.params[1] ?? "")) : null;
     return found ? [found[1]!] : [];
   });
-  const pushing = isInt(trigger) && PUSHED.has(trigger) && !moves.length && !commands.some((command) => CHANGES.has(command.code));
+  const pushing = isInt(trigger) && PUSHED.has(trigger) && !moves.length && !changesState(commands);
   const pushes = pushing ? routes.flatMap(({ steps, always, facing }) => ((always || facing !== null) && displaces(steps) ? [{ facing, steps }] : [])) : [];
   const transfers = commands.flatMap((command) => {
     const [mode, map, x, y] = command.params;

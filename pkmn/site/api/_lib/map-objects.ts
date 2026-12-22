@@ -1,12 +1,13 @@
 import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
+import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
 import { isInt, RubyObject } from "./export/marshal.js";
 
 export type Command = { code: number; indent: number; params: unknown[] };
 
 type Script = { at: number; text: string };
 
-type Page = { commands: Command[]; scripts: Script[]; sprite: string; condition: Condition };
+type Page = { commands: Command[]; scripts: Script[]; sprite: string; trigger: number; condition: Condition };
 
 type Condition = { self: string | null; switches: number[]; variable: { id: number; value: number } | null };
 
@@ -31,6 +32,7 @@ const SHOP = 302;
 const CALL_COMMON = 117;
 const MISSIONS_BOARD = 51;
 const RECIPES = 926;
+const ACTION = 0;
 const NEST_SPRITE = "nidoIncursion";
 const MATERIALS = /^(?:cajaMateriales\d*|guijarros)$/;
 const NOT_PEOPLE = /^(?:objeto|objetoMT|megapiedra|golperoca|guijarros|cajaMateriales\d*|arbolito|nidoIncursion|flecha|libro|lenteVerdad|baya.*|\d+)$/;
@@ -44,6 +46,11 @@ const ADD_POKEMON = /\bpb(?:AddPokemon|AddToParty)(?:Silent)?\(/;
 const PARTY_SPECIES = /\$Trainer\.(?:pokemonParty|party)\[\d\]\.species\s*==\s*PBSpecies::(\w+)/g;
 const HAS_TYPE = /\bpbHasType\?\(\s*(?:PBTypes::|:)(\w+)\s*\)/g;
 const FORM_CHANGE = /\.form\s*=/;
+const UNNAMED: ReadonlySet<MapSpotKind> = new Set(["trainer", "questItem", "encounter", "boss"]);
+const HARVEST = /^(?:golperoca|arbolito)$/;
+const WILD_BATTLE = /\bpbWildBattle\(\s*(?:PBSpecies::|:)(\w+)/;
+const Z_BOSS = "AURETOSK";
+const CANDIES = /\$PokemonBag\.pbStoreItem\(\s*:RARECANDY\b/;
 const BOSS_FIGHT = /\bpbBossFight\(/;
 const GIVES_ITEM = /\b(?:pbItemBall|pbReceiveItem)\(/;
 const ITEM_COUNT = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*(>=?)\s*(\d+)/g;
@@ -121,7 +128,8 @@ export function pagesOf(event: RubyObject, map: number, id: number): Page[] {
     if (!page) return [];
     const commands = commandsOf(page);
     const sprite = objectOf(page.get("graphic"))?.get("character_name");
-    return [{ commands, scripts: scriptsOf(commands), sprite: typeof sprite === "string" ? sprite : "", condition: conditionOf(page, map, id) }];
+    const trigger = page.get("trigger");
+    return [{ commands, scripts: scriptsOf(commands), sprite: typeof sprite === "string" ? sprite : "", trigger: isInt(trigger) ? trigger : ACTION, condition: conditionOf(page, map, id) }];
   });
 }
 
@@ -185,7 +193,7 @@ function distinct<T>(values: T[], key: (value: T) => string): T[] {
   return [...new Map(values.map((value) => [key(value), value])).values()];
 }
 
-type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; battles?: SpotBattle[]; rewardAt?: number };
+type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; free?: boolean; battles?: SpotBattle[]; rewardAt?: number };
 
 function firstScript(pages: Page[], pattern: RegExp): { pageAt: number; at: number } | null {
   for (const [pageAt, page] of pages.entries()) {
@@ -243,6 +251,24 @@ function jobOf(pages: Page[]): Found | null {
   return { kind: "mission", pageAt: 0, at: Math.max(at, 0), rewardAt };
 }
 
+function encounterOf(pages: Page[]): Found | null {
+  const boss = firstScript(pages, BOSS_FIGHT);
+  if (boss) return pages[boss.pageAt]!.sprite === "" && pages[boss.pageAt]!.trigger === ACTION ? null : { kind: "boss", ...boss };
+  const wild = firstScript(pages, WILD_BATTLE);
+  if (!wild || pages[wild.pageAt]!.trigger !== ACTION) return null;
+  const species = WILD_BATTLE.exec(pages[wild.pageAt]!.scripts.find((script) => script.at === wild.at)!.text)![1]!;
+  if (species === Z_BOSS) return { kind: "boss", ...wild };
+  const free = Z_LEGENDARIES.has(species);
+  return free || pages.length > 1 ? { kind: "encounter", ...wild, ...(free ? { free } : {}) } : null;
+}
+
+function questItemOf(pages: Page[]): Found | null {
+  const item = firstScript(pages, GIVES_ITEM);
+  if (!item) return null;
+  const page = pages[item.pageAt]!;
+  return page.trigger === ACTION && !HARVEST.test(page.sprite) ? { kind: "questItem", ...item } : null;
+}
+
 function found(pages: Page[]): Found | null {
   const all = pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n");
   const trainer = firstScript(pages, /\bpbTrainerBattle\(|\bcustomTrainerBattle\(/);
@@ -294,7 +320,7 @@ function found(pages: Page[]): Found | null {
     return { kind: "mission", ...mission, asks: { items } };
   }
   if (person) {
-    const item = firstScript(pages, GIVES_ITEM) ?? firstCommand(pages, (command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
+    const item = firstScript(pages, GIVES_ITEM) ?? firstScript(pages, STORES_ITEM) ?? firstCommand(pages, (command) => command.code === CHANGE_ITEMS && command.params[1] === 0);
     if (item) return { kind: "giftItem", ...item };
   }
   const mart = firstScript(pages, MART) ?? firstCommand(pages, (command) => command.code === SHOP);
@@ -305,7 +331,9 @@ function found(pages: Page[]): Found | null {
   }
   const board = firstCommand(pages, (command) => command.code === CALL_COMMON && command.params[0] === MISSIONS_BOARD);
   if (board) return { kind: "service", ...board, service: "missions", repeatable: true };
-  return null;
+  const candies = firstScript(pages, CANDIES);
+  if (candies) return { kind: "service", ...candies, service: "candies", repeatable: true };
+  return encounterOf(pages) ?? questItemOf(pages);
 }
 
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
@@ -316,12 +344,13 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     : held.rewardAt !== undefined
       ? ruleOf(pages, held.rewardAt, 0, map, event)
       : ruleOf(pages, held.pageAt, held.at, map, event);
-  const label = held.label ?? (held.kind === "trainer" ? undefined : speakerOf(pages[held.pageAt]!));
+  const label = held.label ?? (UNNAMED.has(held.kind) ? undefined : speakerOf(pages[held.pageAt]!));
   return {
     kind: held.kind,
     ...(label ? { label } : {}),
     ...(held.asks ? { asks: held.asks } : {}),
     ...(held.service ? { service: held.service } : {}),
+    ...(held.free ? { free: true } : {}),
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,

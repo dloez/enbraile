@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -70,6 +70,8 @@ const t = messages({
     showType: (types: string) => `Show a ${types} type`,
     showSpecies: (species: string) => `Show ${species}`,
     givesRandom: "Gives a random Pokémon",
+    freeCatch: "Free catch, the map stays unused",
+    usesCatch: "Uses the map's catch",
     bring: (items: string) => `Bring ${items}`,
     catchCount: (count: number) => `Catch ${count} different Pokémon`,
     stage: "Up to",
@@ -106,11 +108,14 @@ const t = messages({
       giftItem: "Gift item",
       recipe: "Recipe page",
       materials: "Materials",
+      questItem: "Mission item",
+      encounter: "Fixed Pokémon",
       nest: "Alpha nest",
+      boss: "Boss fight",
       mart: "Mart",
       service: "Service",
     } satisfies Record<MapSpotKind, string>,
-    service: { relearner: "Move Relearner", abilities: "Ability changer", dayCare: "Day Care", missions: "Missions board" } satisfies Record<MapService, string>,
+    service: { relearner: "Move Relearner", abilities: "Ability changer", dayCare: "Day Care", missions: "Missions board", candies: "Free Rare Candies" } satisfies Record<MapService, string>,
   },
   es: {
     failed: "Algo ha fallado",
@@ -149,6 +154,8 @@ const t = messages({
     showType: (types: string) => `Enseña un Pokémon de tipo ${types}`,
     showSpecies: (species: string) => `Enseña ${species}`,
     givesRandom: "Da un Pokémon aleatorio",
+    freeCatch: "Captura gratis, no gasta el mapa",
+    usesCatch: "Gasta la captura del mapa",
     bring: (items: string) => `Trae ${items}`,
     catchCount: (count: number) => `Captura ${count} Pokémon distintos`,
     stage: "Hasta",
@@ -185,11 +192,14 @@ const t = messages({
       giftItem: "Regalo",
       recipe: "Página de Alquimia",
       materials: "Materiales",
+      questItem: "Objeto de misión",
+      encounter: "Pokémon fijo",
       nest: "Nido Alfa",
+      boss: "Combate contra jefe",
       mart: "Tienda",
       service: "Servicio",
     } satisfies Record<MapSpotKind, string>,
-    service: { relearner: "Recordador de movimientos", abilities: "Cambio de habilidad", dayCare: "Guardería", missions: "Tablón de misiones" } satisfies Record<MapService, string>,
+    service: { relearner: "Recordador de movimientos", abilities: "Cambio de habilidad", dayCare: "Guardería", missions: "Tablón de misiones", candies: "Caramelos Raros gratis" } satisfies Record<MapService, string>,
   },
 });
 
@@ -199,7 +209,7 @@ const PLACE_KINDS: readonly MapSpotKind[] = ["mart", "service"];
 
 const savedView = z.object({
   view: z.enum(["now", "plan", "all"]).nullable(),
-  kinds: z.array(z.enum(MAP_SPOT_KINDS)),
+  hidden: z.array(z.enum(MAP_SPOT_KINDS)),
   wild: z.boolean(),
   hideDone: z.boolean(),
   trainer: z.string().nullable(),
@@ -259,7 +269,10 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   giftItem: "bg-spot-gift",
   recipe: "bg-spot-recipe",
   materials: "bg-spot-materials",
+  questItem: "bg-spot-mission",
+  encounter: "bg-spot-gift",
   nest: "bg-spot-nest",
+  boss: "bg-spot-nest",
   mart: "bg-spot-shop",
   service: "bg-spot-shop",
 };
@@ -274,7 +287,10 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   giftItem: Gift,
   recipe: ScrollText,
   materials: Sparkle,
+  questItem: KeyRound,
+  encounter: CircleDot,
   nest: Crown,
+  boss: Skull,
   mart: ShoppingBag,
   service: Wrench,
 };
@@ -362,6 +378,7 @@ function kindName(spot: PageSpot): string {
 }
 
 function asksOf(spot: PageSpot): string[] {
+  if (spot.kind === "encounter") return [spot.free ? t.freeCatch : t.usesCatch];
   const asks = spot.asks;
   if (!asks) return [];
   const out: string[] = [];
@@ -751,7 +768,7 @@ export function MapItemsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [saved] = useState(() => readView(number));
-  const [shown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(saved?.kinds ?? MAP_SPOT_KINDS.filter((kind) => !isPlace(kind))));
+  const [shown, setShown] = useState<ReadonlySet<MapSpotKind>>(() => new Set(MAP_SPOT_KINDS.filter((kind) => (saved ? !saved.hidden.includes(kind) : !isPlace(kind)))));
   const [wildShown, setWildShown] = useState(saved?.wild ?? true);
   const [chosenTrainer, setChosenTrainer] = useState<string | null>(saved?.trainer ?? null);
   const [leftOnly, setLeftOnly] = useState(saved?.hideDone ?? false);
@@ -759,7 +776,7 @@ export function MapItemsPage() {
   const [planStage, setPlanStage] = useState<number | null>(saved?.stage ?? null);
 
   useEffect(() => {
-    writeView(number, { view, kinds: [...shown], wild: wildShown, hideDone: leftOnly, trainer: chosenTrainer, stage: planStage });
+    writeView(number, { view, hidden: MAP_SPOT_KINDS.filter((kind) => !shown.has(kind)), wild: wildShown, hideDone: leftOnly, trainer: chosenTrainer, stage: planStage });
   }, [number, view, shown, wildShown, leftOnly, chosenTrainer, planStage]);
   const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<{ map: number; key: string } | null>(null);
