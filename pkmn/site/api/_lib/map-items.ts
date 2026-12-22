@@ -11,7 +11,7 @@ import { deleteObject, objectSize, putObject, readObject } from "./files.js";
 import { says } from "./i18n.js";
 import { type ArtSource, type ReadGraphics, renderArt, tilesetsOf } from "./map-art.js";
 import { ENCOUNTERS, MAP_FILE, MAP_INFOS, type ReadMaps, readMaps } from "./map-read.js";
-import { reach, type ReachGraph, TILESETS as READ_TILESETS } from "./map-reach.js";
+import { METADATA, reach, type ReachGraph, TILESETS as READ_TILESETS, TOWN_MAP } from "./map-reach.js";
 import { game, playerState, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
 import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
@@ -36,7 +36,7 @@ const TILESETS = "data/tilesets.rxdata";
 export async function buildItemMaps(fileKey: string, objects: boolean): Promise<ReadMaps | null> {
   const size = await objectSize(fileKey);
   if (size === undefined) throw new Error("The game zip is not in the file store");
-  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => path === MAP_INFOS || path === ENCOUNTERS || path.toLowerCase() === TILESETS || MAP_FILE.test(path));
+  const wanted = gameFiles(await storedEntries(fileKey, size)).filter(({ path }) => [MAP_INFOS, ENCOUNTERS, TOWN_MAP, METADATA].includes(path) || path.toLowerCase() === TILESETS || MAP_FILE.test(path));
   const read = await storedFiles(
     fileKey,
     size,
@@ -220,9 +220,11 @@ function holds(condition: { switches: number[]; variable: { id: number; value: n
 function waitingKeys(maps: ItemMap[], held: Progress, settled: ReadonlySet<string>): string[] {
   return maps.flatMap((map) =>
     map.spots.flatMap((spot) => {
-      if (spot.event === undefined || !spot.openedBy) return [];
+      if (spot.event === undefined) return [];
       const key = spotKey(map.id, spot.event);
-      return !settled.has(key) && !spot.openedBy.some((condition) => holds(condition, held)) ? [key] : [];
+      const closed = !!spot.openedBy && !spot.openedBy.some((condition) => holds(condition, held));
+      const away = !!spot.away?.some((condition) => holds(condition, held));
+      return !settled.has(key) && (closed || away) ? [key] : [];
     }),
   );
 }
@@ -360,7 +362,7 @@ function pageMaps(maps: ItemMap[], staged: boolean): PageMap[] {
     return {
       ...map,
       ...(gym === undefined ? {} : { gym }),
-      spots: map.spots.map(({ done, battles, opensAt, openedBy: _openedBy, gone: _gone, ...spot }) => {
+      spots: map.spots.map(({ done, battles, opensAt, openedBy: _openedBy, gone: _gone, away: _away, ...spot }) => {
         const fight = gym === undefined ? undefined : fightStretch(battles);
         const own = gym === undefined ? undefined : Math.max(fight ?? gym, opensAt ?? 0);
         return { ...spot, ...(done ? { once: true } : {}), ...(own !== undefined && own !== gym ? { gym: own } : {}) };

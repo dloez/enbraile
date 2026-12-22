@@ -49,6 +49,7 @@ export const itemSpot = z.object({
   opensAt: z.int().min(1).optional(),
   openedBy: z.array(spotCondition).optional(),
   gone: z.array(spotCondition).optional(),
+  away: z.array(spotCondition).optional(),
 });
 
 export const itemMap = z.object({

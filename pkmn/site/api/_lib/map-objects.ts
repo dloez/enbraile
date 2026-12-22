@@ -51,6 +51,7 @@ const TAKES_ITEM = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)(\w+)/g;
 const CAUGHT = /\$Trainer\.pokedexOwned(?:\(\))?\s*>=\s*(\d+)/;
 const STORES_ITEM = /\$PokemonBag\.pbStoreItem\(/;
 const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
+const ACTS = /\b(?:pbTrainerBattle|customTrainerBattle|tradeExpert|pbBossFight)\(|\$PokemonBag\.pbStoreItem\(/;
 const MART = /\bpbPokemonMart\(/;
 const SERVICES: readonly [MapService, RegExp][] = [
   ["relearner", /\bpbRelearnMoveScreen\(/],
@@ -325,7 +326,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     done: rule.done,
     source: rule.source,
     openedBy: openedBy(pages, held.pageAt, rule.done, map, event),
-    gone: held.repeatable ? [] : goneOf(pages, held.pageAt),
+    gone: held.repeatable ? [] : goneOf(pages, held.pageAt, rule.done, map, event),
   };
 }
 
@@ -345,11 +346,17 @@ export function openedBy(pages: Page[], pageAt: number, done: DoneRule | null, m
   return [opensOf(pages[pageAt]!), ...alike];
 }
 
-export function goneOf(pages: Page[], pageAt: number): Opens[] {
-  return pages.slice(pageAt + 1).flatMap((page) => {
+function acts(page: Page): boolean {
+  return rewards(page) || page.scripts.some((script) => ACTS.test(script.text)) || page.commands.some((command) => command.code === VARIABLES && command.params[0] === RECIPES);
+}
+
+export function goneOf(pages: Page[], pageAt: number, done: DoneRule | null, map: number, event: number): Opens[] {
+  const last = pages.findLastIndex((page, at) => at === pageAt || acts(page) || (done !== null && makesDone(page, done, map, event)));
+  return pages.flatMap((page, at) => {
+    if (at <= pageAt) return [];
     const empty = page.sprite === "" && page.commands.every((command) => command.code === 0);
-    const { switches, variable } = page.condition;
-    return empty && !page.condition.self && (switches.length || variable) ? [{ switches, variable }] : [];
+    const { self, switches, variable } = page.condition;
+    return (empty || at > last) && !self && (switches.length || variable) ? [{ switches, variable }] : [];
   });
 }
 

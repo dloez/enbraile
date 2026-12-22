@@ -158,8 +158,8 @@ function spotsOf(map: RubyObject, id: number, objects: boolean, read: Read): Ite
     if (kind) {
       if (!pages || own === null) spots.push({ kind, ...at });
       else {
-        const gone = goneOf(pages, 0);
         const done = itemRuleOf(pages, id, own).done;
+        const gone = goneOf(pages, 0, done, id, own);
         const spot: ItemSpot = { kind, ...at, done, ...(gone.length ? { gone } : {}) };
         read.opens.set(spot, openedBy(pages, 0, done ?? null, id, own));
         spots.push(spot);
@@ -296,7 +296,10 @@ export function readMaps(files: Map<string, Uint8Array>, objects: boolean): Read
   for (const map of maps) {
     for (const spot of map.spots) {
       if (spot.gone) {
-        const gone = spot.gone.filter((condition) => gates.lasting(condition) && !sameAs(condition, spot.done ?? null));
+        const over = spot.gone.filter((condition) => !sameAs(condition, spot.done ?? null));
+        const gone = over.filter((condition) => gates.lasting(condition));
+        const away = over.filter((condition) => !gates.lasting(condition));
+        if (away.length) spot.away = away;
         if (gone.length) spot.gone = gone;
         else delete spot.gone;
       }
