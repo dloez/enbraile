@@ -5,6 +5,7 @@ module ZSync
   SUBMIT_PATH = "/api/series/%d/sync/submit"
   GYM_KIND = "gym"
   EVOLUTION_KIND = "evolution"
+  HATCH_KIND = "hatch"
   CHOICE_KIND = "choice"
   STARTER = "starter"
   PRISON = "prison"
@@ -365,6 +366,14 @@ try {
     data["hatched"] = true if hatched
     data["another"] = true if another
     event("shiny", data)
+  end
+
+  def self.hatched(pokemon, another)
+    return if pokemon.isShiny?
+    data = { "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level,
+             "map" => map_name, "personalId" => pokemon.personalID }
+    data["another"] = true if another
+    event(HATCH_KIND, data)
   end
 
   def self.evolved(pokemon, from)
@@ -1620,6 +1629,14 @@ try {
         trainer
       end
       private :createTrainer, :z_sync_create_trainer
+
+      alias_method :z_sync_hatch, :pbHatch
+      def pbHatch(pokemon)
+        another = !(pokemon.z_next_eggs || []).empty?
+        z_sync_hatch(pokemon)
+        ZSync.hatched(pokemon, another)
+      end
+      private :pbHatch, :z_sync_hatch
     end
   end
 end

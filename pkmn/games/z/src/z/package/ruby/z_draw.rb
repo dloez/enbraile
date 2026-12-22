@@ -154,9 +154,9 @@ module ZDraw
     [0, window(badges)[1]]
   end
 
-  def self.egg_forms(badges, fallen)
+  def self.egg_forms(badges, had, fallen)
     low, high = egg_range(badges)
-    forms_in(low, high, catch_max, proc { |species| $Trainer.owned[species] == true && !fallen[species] })
+    forms_in(low, high, catch_max, proc { |species| had[species] && !fallen[species] })
   end
 
   def self.egg_gift

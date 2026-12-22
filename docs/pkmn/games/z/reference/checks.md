@@ -56,7 +56,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `megas` | Mega Evolution follows its setting |
 | `gym-rewards`, `league-rewards` | Each reward's offers, draws and payment |
 | `shinies` | Odds, drought, the cap and the hatch's egg |
-| `fallen-eggs` | The eggs that follow a lost family |
+| `fallen-eggs` | No family repeated but a lost one, the eggs that follow it, and the `hatch` event |
 | `prison` | The prison's three Pokémon and their stones |
 | `options` | The "En Braile" section |
 | `points-left` | The points left told on entering a gym |

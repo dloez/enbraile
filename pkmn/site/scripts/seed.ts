@@ -1106,6 +1106,8 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Blue", minutesAgo: 25, event: { kind: "giftItem", data: { action: "seed-gift-item-blue", item: "RARECANDY", name: "Caramelo Raro", count: 3 } } },
   { player: "Blue", minutesAgo: 20, event: { kind: "giftPokemon", data: { action: "seed-gift-pokemon-blue", species: "Raichu-Alola", nickname: "Surfera", level: 28, shiny: true, pc: false } } },
   { player: "Red", minutesAgo: 1440, event: { kind: "evolution", data: { species: "Lampent", from: "Litwick", nickname: "Candil", level: 41, map: "Ruta 13", personalId: 3001 } } },
+  { player: "Red", minutesAgo: 1445, event: { kind: "hatch", data: { species: "Loudred", nickname: "Trueno", level: 1, map: "Ruta 13", personalId: 3004 } } },
+  { player: "Blue", minutesAgo: 1447, event: { kind: "hatch", data: { species: "Pichu", nickname: "Chispa", level: 1, map: "Ruta 11", another: true, personalId: 3005 } } },
   { player: "Blue", minutesAgo: 1450, event: { kind: "choice", data: { place: "prison", options: ["Houndour", "Absol", "Sharpedo"], chosen: 1, nickname: "Sombra", level: 5, map: "Prisión del Olvido", personalId: 3002 } } },
   { player: "Blue", minutesAgo: 1450, event: { kind: "capture", data: { species: "Absol", nickname: "Sombra", level: 5, map: "Prisión del Olvido", pc: 20, personalId: 3002 } } },
   { player: "Red", minutesAgo: 1700, event: { kind: "choice", data: { place: "starter", options: ["Snivy", "Litten", "Froakie"], chosen: 1, nickname: "Litten", level: 5, map: "Pirineos de Kalos", personalId: 3003 } } },

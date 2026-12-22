@@ -52,12 +52,25 @@ module ZFallen
     found.uniq
   end
 
+  def self.owned
+    (1..PBSpecies.maxValue).select { |species| $Trainer.owned[species] }
+  end
+
+  def self.families(list)
+    found = {}
+    list.each do |species|
+      ZCaptures.family(species).each { |member| found[member] = true } unless found[species]
+    end
+    found
+  end
+
   def self.draw(badges, parts, left_out = [])
     lost = species
     drawn = left_out.dup.concat(unhatched)
+    had = families(owned.concat(drawn))
     eggs = []
     loop do
-      forms = ZDraw.egg_forms(badges, lost).reject { |member, _forms| drawn.include?(member) }
+      forms = ZDraw.egg_forms(badges, had, lost).reject { |member, _forms| drawn.include?(member) }
       break if forms.empty?
       key = eggs.empty? ? parts : ZDraw.extend_parts(parts, ZDraw::FALLEN_EGG, eggs.size - 1)
       eggs.push(ZDraw.pick_from(forms.keys.sort, forms, key))

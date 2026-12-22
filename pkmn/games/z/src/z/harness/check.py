@@ -2012,7 +2012,7 @@ SHOPS_GIFTS = (
 FALLEN_LINE = "package fallen ready"
 FALLEN_SPECIES = ("PICHU", "RATTATA")
 FALLEN_FAMILIES = (("PICHU", "PIKACHU"), ("RATTATA", "RATICATE"))
-FALLEN_FREE = "EEVEE"
+FALLEN_FREE = "DELIBIRD"
 FALLEN_EGG_TEXT = "Huevo de una familia que habías perdido."
 SHINIES_LINE = "package shinies ready"
 SHINIES_SPECIES = "RATTATA"
@@ -2734,7 +2734,7 @@ owned_before = $Trainer.owned
 lost = ZFallen.species
 unhatched = ZFallen.unhatched
 egg_low, egg_high = ZDraw.egg_range(ZDraw.badges)
-few = ZDraw.forms_in(egg_low, egg_high, ZDraw.catch_max).keys.sort.select {{ |species| owned_before[species] != true && !lost[species] && !unhatched.include?(species) }}[0, {DRAW_EGG_SPECIES_LEFT}]
+few = ZDraw.forms_in(egg_low, egg_high, ZDraw.catch_max).keys.sort.select {{ |species| owned_before[species] != true && !lost[species] && !unhatched.include?(species) && ZCaptures.family(species).size == 1 }}[0, {DRAW_EGG_SPECIES_LEFT}]
 stored = []
 given = nil
 egg_gifts = nil
@@ -26134,6 +26134,10 @@ kernel.send(:alias_method, :z_check_confirm, :pbConfirmMessage)
 kernel.send(:define_method, :pbConfirmMessage) { |message, *rest| false }
 Object.send(:alias_method, :z_check_hatch_animation, :pbHatchAnimation)
 Object.send(:define_method, :pbHatchAnimation) { |*args| true }
+sent = []
+syncer = class << ZSync; self; end
+syncer.send(:alias_method, :z_check_event, :event)
+syncer.send(:define_method, :event) { |kind, data| sent.push([kind, data]) }
 begin
   put_aside.call
   settings["eggShinyBase"] = 0
@@ -26198,6 +26202,8 @@ begin
   r["free_owed"] = shown.call(ZRewards.egg_pick(2))
   $PokemonGlobal.z_fallen_eggs = []
   own_all.call([first])
+  $Trainer.party = [living, make.call("{relative}")]
+  r["family_alive"] = shown.call(ZRewards.egg_pick(2))
   $Trainer.party = [living, dead.call("{relative}")]
   r["younger"] = (1..12).map { |gym| shown.call(ZRewards.egg_pick(2, ZRewards.gym_key(gym))) }
   own_all.call(["{free}"])
@@ -26222,7 +26228,9 @@ begin
   r["hatched"] = []
   while egg
     r["hatched"].push([name_of.call(egg.species), egg.form])
+    sent.clear
     hatch.call(egg)
+    (r["sent"] ||= []).push(sent.dup)
     owed = ZFallen.owed.map { |eggs| named.call(eggs) }
     r["global_saved"] = Marshal.load(Marshal.dump($PokemonGlobal)).z_fallen_eggs == ZFallen.owed if r["hatched"].size == 1
     if r["hatched"].size == 1
@@ -26262,9 +26270,12 @@ begin
   settings["shinyEggChain"] = true
   both = ZRewards.make_egg(getConst(PBSpecies, first), 0, [[getConst(PBSpecies, second), 0]])
   $Trainer.party = [living, both]
+  sent.clear
   hatch.call(both)
+  r["shiny_sent"] = sent.map { |kind, data| [kind, data["another"]] }
   r["shiny"] = [both.isShiny?, ZFallen.owed.size, ZShinies.owed]
 ensure
+  syncer.send(:alias_method, :event, :z_check_event)
   kernel.send(:alias_method, :pbMessage, :z_check_message)
   kernel.send(:alias_method, :pbConfirmMessage, :z_check_confirm)
   Object.send(:alias_method, :pbHatchAnimation, :z_check_hatch_animation)
@@ -26312,6 +26323,7 @@ def check_fallen_draws(result: CheckResult, read: dict[str, Any]) -> None:
         ("twin", "another of its species alive"),
         ("relative", "another of its family alive"),
         ("relative_egg", "another of its family in an unhatched egg"),
+        ("family_alive", "never owned, another stage of its family alive"),
         ("finale", "fallen in one of El Arma Definitiva's fights"),
         ("egg_held", "its species in an unhatched egg"),
         ("incubator", "its species in an egg in the incubator"),
@@ -26334,7 +26346,7 @@ def check_fallen_draws(result: CheckResult, read: dict[str, Any]) -> None:
     for chain in map(fallen_chain, read["younger"]):
         names = [name for name, _ in chain]
         result.expect(
-            names in ([young], [old, young]),
+            names in ([young], [old]),
             f"{old} dead and {young} never owned, every other owned: {' then '.join(names)}",
         )
     result.expect(
@@ -26375,6 +26387,19 @@ def check_fallen_hatches(result: CheckResult, read: dict[str, Any]) -> None:
             [owed, gained, messages, due, text] == wanted and cleared,
             f"hatch {index + 1}: owed {owed}, {gained} egg given, due {due}, {text!r}",
         )
+    for index, events in enumerate(read["sent"]):
+        follows = index + 1 < len(chain)
+        result.expect(
+            len(events) == 1
+            and events[0][0] == "hatch"
+            and events[0][1].get("another", False) is follows
+            and {"species", "nickname", "level", "map", "personalId"} <= set(events[0][1]),
+            f"hatch {index + 1} sent to the site: {events}",
+        )
+    result.expect(
+        read["shiny_sent"] == [["shiny", True]],
+        f"a shiny hatch sends its shiny event alone: {read['shiny_sent']}",
+    )
     result.expect(read["end"] == [0, 0], f"nothing owed at the end: {read['end']}")
     pick, hatched, owed = read["died_after"]
     result.expect(

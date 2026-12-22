@@ -41,6 +41,7 @@ const t = messages({
       reset: "Restart",
       unfinished: "Game closed",
       evolution: "Evolution",
+      hatch: "Hatch",
       choice: "Pick",
     } satisfies Record<FeedKind, string>,
     lv: (n: number) => `Lv ${n}`,
@@ -99,6 +100,7 @@ const t = messages({
     death: "Death",
     hatchedTitle: (species: string) => `Shiny ${species} hatched`,
     anotherEgg: "Another egg on its way",
+    hatchedSub: (species: string) => `${species}, hatched from an egg`,
     shinyLabel: "Shiny",
     no: (n: number) => `No. ${n}`,
     shinyTitle: (species: string) => `Shiny ${species}`,
@@ -169,6 +171,7 @@ const t = messages({
       reset: "De cero",
       unfinished: "Juego cerrado",
       evolution: "Evolución",
+      hatch: "Eclosión",
       choice: "Elección",
     },
     lv: (n: number) => `Nv ${n}`,
@@ -227,6 +230,7 @@ const t = messages({
     death: "Muerte",
     hatchedTitle: (species: string) => `Eclosionó un ${species} shiny`,
     anotherEgg: "Otro huevo en camino",
+    hatchedSub: (species: string) => `${species}, salido de un huevo`,
     shinyLabel: "Shiny",
     no: (n: number) => `N.º ${n}`,
     shinyTitle: (species: string) => `${species} shiny`,
@@ -298,6 +302,7 @@ const TINT: Record<FeedKind, string> = {
   reset: "--primary",
   unfinished: "--subtle",
   evolution: "--orange",
+  hatch: "--stat-down",
   choice: "--coral",
 };
 
@@ -317,6 +322,7 @@ const INK: Record<FeedKind, string> = {
   reset: "text-primary",
   unfinished: "text-warning",
   evolution: "text-orange",
+  hatch: "text-stat-down",
   choice: "text-coral",
 };
 
@@ -404,7 +410,7 @@ function figuresOf(post: FeedPost): Figure[] {
       },
     ];
   if (event.kind === "blackout" || event.kind === "wipe") return event.data.party.map((species, i) => ({ species, grey: true, pc: pcTarget(post, post.team[i] ?? null) }));
-  if (event.kind === "revive") return [{ species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) }];
+  if (event.kind === "revive" || event.kind === "hatch") return [{ species: event.data.species, nickname: event.data.nickname, pc: pcTarget(post, post.link) }];
   if (event.kind === "evolution")
     return [
       { species: event.data.from, grey: true, stranger: true },
@@ -595,7 +601,7 @@ function Scene({ post }: { post: FeedPost }) {
             <Standing figure={figure} size={size} box={box} />
           </Fragment>
         ))}
-        {event.kind === "shiny" && event.data.hatched && (
+        {(event.kind === "hatch" || (event.kind === "shiny" && event.data.hatched)) && (
           <span className="relative flex-none" style={box}>
             <Standing figure={{ species: EGG_SPECIES, stranger: true }} size={size} />
             {event.data.another && (
@@ -744,6 +750,14 @@ function contentOf(post: FeedPost): Content {
       ...none,
       title: t.evolvedTitle(event.data.nickname),
       sub: t.evolvedSub(event.data.from, event.data.species),
+      where: event.data.map,
+      facts: [{ label: t.level, value: String(event.data.level) }],
+    };
+  if (event.kind === "hatch")
+    return {
+      ...none,
+      title: event.data.nickname,
+      sub: [t.hatchedSub(event.data.species), ...(event.data.another ? [t.anotherEgg] : [])].join(" · "),
       where: event.data.map,
       facts: [{ label: t.level, value: String(event.data.level) }],
     };
