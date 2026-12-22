@@ -2161,6 +2161,7 @@ GROUPS = {
         "competitive",
         "megas",
         "gym-rewards",
+        "fights",
         "league-rewards",
         "shinies",
         "fallen-eggs",
@@ -31833,6 +31834,212 @@ def check_battle_mark_reload(session: Session, result: CheckResult) -> None:
         sync_player_file(session, None)
 
 
+FIGHTS_SOURCE = """
+paused = $PokemonGlobal.pause_random_species
+make = lambda do |species, level, move, hp, poisoned|
+  pause_random_species
+  begin
+    made = PokeBattle_Pokemon.new(getConst(PBSpecies, species), level)
+    made.setAbility(0)
+    made.item = 0
+    made.moves = [PBMove.new(getConst(PBMoves, move)), PBMove.new(0), PBMove.new(0), PBMove.new(0)]
+    made.hp = hp if hp
+    made.status = PBStatuses::POISON if poisoned
+    made
+  ensure
+    paused ? pause_random_species : resume_random_species
+  end
+end
+fight = lambda do |type, double, own, foes, switch_on|
+  scene = PokeBattle_DebugSceneNoGraphics.new
+  scene.instance_variable_set(:@z_switch_on, switch_on)
+  def scene.pbCommandMenu(index)
+    raise "the fight never ends" if @battle.turncount > 9
+    @battle.turncount == @z_switch_on ? 2 : 0
+  end
+  def scene.pbFightMenu(index)
+    0
+  end
+  def scene.pbHPChanged(*args)
+  end
+  def scene.method_missing(*args)
+  end
+  foe = nil
+  if type
+    foe = PokeBattle_Trainer.new("Lider", getConst(PBTrainers, :BRUJITA))
+    foe.z_sync_trainer = [type, "Lider", 0]
+  end
+  battle = PokeBattle_Battle.new(scene, own, foes, $Trainer, foe)
+  battle.internalbattle = false
+  battle.doublebattle = double
+  battle.endspeech = ""
+  def battle.pbWait(*args)
+  end
+  ZFights.fought(battle) do
+    decision = battle.pbStartBattleCore(true)
+    ZSync.blackout(battle) if ZAutosave.lost?(decision)
+    decision
+  end
+end
+held = [$PokemonGlobal.z_gym_fights, $game_switches[732], $PokemonGlobal.z_deaths, $Trainer.money, ZSync.pending.size]
+$PokemonGlobal.z_gym_fights = {}
+sent = []
+debug = class << PBDebug; self; end
+debug.send(:alias_method, :z_check_fight_logonerr, :logonerr)
+def PBDebug.logonerr
+  yield
+end
+sync = class << ZSync; self; end
+sync.send(:alias_method, :z_check_fight_event, :event)
+sync.send(:define_method, :event) { |kind, data| sent.push([kind, data]) }
+written = "#{ZFights.file}.check"
+record = class << ZFights; self; end
+record.send(:alias_method, :z_check_fight_file, :file)
+record.send(:define_method, :file) { written }
+File.delete(written) if File.exist?(written)
+r = {}
+begin
+  karp = make.call(:MAGIKARP, 5, :SPLASH, nil, false)
+  karp.name = "Salpicon"
+  r["switch"] = [
+    fight.call("LIDER1", false,
+               [karp, make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:ABRA, 5, :SPLASH, 0, false), make.call(:ABRA, 6, :SPLASH, nil, false)],
+               [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], 1),
+    ZFights.waiting[1], karp.personalID
+  ]
+  r["poison"] = [
+    fight.call("LIDER2", false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true), make.call(:PIDGEOT, 100, :SWIFT, nil, false)],
+               [make.call(:RATTATA, 5, :SPLASH, 1, true), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
+    ZFights.waiting[2]
+  ]
+  r["double"] = [
+    fight.call("LIDER5", true, [make.call(:PIDGEOT, 100, :SWIFT, nil, false), make.call(:MAGIKARP, 5, :SPLASH, nil, false)],
+               [make.call(:RATTATA, 5, :SPLASH, nil, false), make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
+    ZFights.waiting[5]
+  ]
+  r["lost"] = [
+    fight.call("LIDER3", false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
+    ZFights.waiting[3]
+  ]
+  r["lost_wild"] = fight.call(nil, false, [make.call(:MAGIKARP, 5, :SPLASH, 1, true)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1)
+  r["blackouts"] = sent.map { |kind, data| [kind, data["gym"], data["fight"]] }
+  sent.clear
+  before = ZFights.waiting.size
+  r["rematch"] = [
+    fight.call("LIDER1R", false, [make.call(:PIDGEOT, 100, :SWIFT, nil, false)], [make.call(:RATTATA, 5, :SPLASH, nil, false)], -1),
+    ZFights.waiting.size - before
+  ]
+  ZSync.gym(1, [ZRewards::NOTHING])
+  ZSync.gym(3, [ZRewards::NOTHING])
+  r["sent"] = sent.map { |kind, data| [kind, data["badge"], data["fight"]] }
+  r["kept"] = ZFights.waiting.keys.sort
+  r["late"] = [false, true].map do |twelve_first|
+    $PokemonGlobal.z_gym_fights = { 11 => "eleven", 12 => "twelve" }
+    $game_switches[732] = twelve_first
+    first = ZFights.take(11)
+    $game_switches[732] = true
+    [first, ZFights.take(12)]
+  end
+  r["lines"] = File.open(written, "rb") { |io| io.read }.split("\\n").map { |line| ZPackageJSON.decode(line) }
+  trainer = $Trainer
+  begin
+    r["late_lost"] = [10, 11].map do |badges|
+      $Trainer = Struct.new(:numbadges).new(badges)
+      [ZFights.badge_of(5), ZFights.badge_of(11), ZFights.badge_of(12)]
+    end
+  ensure
+    $Trainer = trainer
+  end
+ensure
+  debug.send(:alias_method, :logonerr, :z_check_fight_logonerr)
+  debug.send(:remove_method, :z_check_fight_logonerr)
+  sync.send(:alias_method, :event, :z_check_fight_event)
+  sync.send(:remove_method, :z_check_fight_event)
+  record.send(:alias_method, :file, :z_check_fight_file)
+  record.send(:remove_method, :z_check_fight_file)
+  File.delete(written) if File.exist?(written)
+  $PokemonGlobal.z_gym_fights = held[0]
+  $game_switches[732] = held[1]
+end
+r["left"] = [[$PokemonGlobal.z_deaths, $Trainer.money, ZSync.pending.size], held[2..4]]
+r
+"""
+
+
+def check_fights(session: Session, result: CheckResult) -> None:
+    read = eval_json(session, FIGHTS_SOURCE)
+
+    def stats(fight: dict[str, Any] | None) -> list[Any] | None:
+        if fight is None:
+            return None
+        rows = [[m["species"], m["turns"], m["kos"], m["fainted"]] for m in fight["team"]]
+        return [fight["turns"], *rows]
+
+    won, fight, personal_id = read["switch"]
+    result.expect(
+        won == 1
+        and stats(fight)
+        == [4, ["Magikarp", 2, 0, False], ["Pidgeot", 2, 2, False], ["Abra", 0, 0, False]]
+        and fight["team"][0]["nickname"] == "Salpicon"
+        and fight["team"][0]["personalId"] == personal_id,
+        f"a switch counts for the one leaving, a fainted one is left out: {won}, {fight}",
+    )
+    won, fight = read["poison"]
+    result.expect(
+        won == 1 and stats(fight) == [2, ["Magikarp", 1, 1, True], ["Pidgeot", 1, 1, False]],
+        f"poison's KO goes to the one on the field, fainted that turn: {won}, {stats(fight)}",
+    )
+    won, fight = read["double"]
+    result.expect(
+        won == 1 and stats(fight) == [1, ["Pidgeot", 1, 2, False], ["Magikarp", 1, 2, False]],
+        f"in a double battle both on the field get each KO: {won}, {stats(fight)}",
+    )
+    result.expect(
+        read["lost"] == [2, None] and read["lost_wild"] == 2,
+        f"a fight lost waits for no gym: {read['lost']}, wild {read['lost_wild']}",
+    )
+    result.expect(
+        [[kind, gym, stats(fight)] for kind, gym, fight in read["blackouts"]]
+        == [
+            ["blackout", 3, [1, ["Magikarp", 1, 0, True]]],
+            ["blackout", None, [1, ["Magikarp", 1, 0, True]]],
+        ],
+        f"a blackout tells its fight, and the gym if a leader won it: {read['blackouts']}",
+    )
+    lines = read["lines"]
+    result.expect(
+        [[line["battle"], line.get("leader"), line["ended"]] for line in lines]
+        == [
+            ["trainer", 1, "won"],
+            ["trainer", 2, "won"],
+            ["trainer", 5, "won"],
+            ["trainer", 3, "lost"],
+            ["wild", None, "lost"],
+            ["trainer", None, "won"],
+        ]
+        and lines[0]["fight"] == read["switch"][1]
+        and lines[4]["foes"] == ["Rattata"],
+        f"every fight is written beside the save, a line each: {lines}",
+    )
+    result.expect(
+        read["late_lost"] == [[5, 11, 11], [5, 12, 12]],
+        f"a loss in the last two gyms is told as the next badge's: {read['late_lost']}",
+    )
+    result.expect(read["rematch"] == [1, 0], f"nor does a rematch: {read['rematch']}")
+    result.expect(
+        [row[:2] for row in read["sent"]] == [["gym", 1], ["gym", 3]]
+        and read["sent"][0][2] == read["switch"][1]
+        and read["sent"][1][2] is None
+        and read["kept"] == [2, 5],
+        f"the gym's event takes its own fight: {read['sent']}, kept {read['kept']}",
+    )
+    result.expect(
+        read["late"] == [["eleven", "twelve"], ["twelve", "eleven"]],
+        f"badges 11 and 12 take their arc's leader in either order: {read['late']}",
+    )
+    result.expect(read["left"][0] == read["left"][1], f"nothing left behind: {read['left']}")
+
+
 CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "package": check_package,
     "settings": check_settings,
@@ -31877,6 +32084,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "competitive": check_competitive,
     "megas": check_megas,
     "gym-rewards": check_gym_rewards,
+    "fights": check_fights,
     "league-rewards": check_league_rewards,
     "league-rewards-save": check_league_rewards_save,
     "league-rewards-reload": check_league_rewards_reload,

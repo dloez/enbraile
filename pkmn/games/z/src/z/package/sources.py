@@ -3,7 +3,7 @@ import re
 from importlib.resources import files
 from typing import Any
 
-VERSION = 5
+VERSION = 6
 PRELOAD_ORDER = (
     "z_package_json.rb",
     "z_constants.rb",
@@ -40,6 +40,7 @@ PRELOAD_ORDER = (
     "z_fallen.rb",
     "z_sync.rb",
     "z_battle_mark.rb",
+    "z_fights.rb",
     "z_settings.rb",
     "z_gifts.rb",
     "z_team_changes.rb",

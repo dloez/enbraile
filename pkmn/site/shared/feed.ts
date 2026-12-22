@@ -52,7 +52,17 @@ export const deathData = z.object({ species: text, nickname: text, level: z.int(
 
 export const shinyData = z.object({ species: text, map: text, hatched: z.literal(true).optional(), another: z.literal(true).optional(), personalId });
 
-export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6), teamIds: personalIds });
+const fightCount = z.int().min(0).max(10_000);
+
+export const fighter = z.object({ species: text, nickname: text, personalId, turns: fightCount, kos: fightCount, fainted: z.boolean() });
+
+export type Fighter = z.infer<typeof fighter>;
+
+export const fight = z.object({ turns: fightCount, team: z.array(fighter).max(6) });
+
+export type Fight = z.infer<typeof fight>;
+
+export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6), teamIds: personalIds, fight: fight.optional() });
 
 export const megaData = z.object({ stone: text, species: text, owned: z.boolean(), map: text });
 
@@ -74,7 +84,7 @@ export const choiceData = z.object({
   personalId,
 });
 
-export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional() });
+export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional(), gym: z.int().min(1).max(20).optional(), fight: fight.optional() });
 
 export const wipeData = z.object({ map: text, party: z.array(text).max(6), partyIds: personalIds });
 

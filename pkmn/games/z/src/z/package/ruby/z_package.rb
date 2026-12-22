@@ -198,6 +198,7 @@ module ZPackage
     hatch_fallen
     sync_with_site
     mark_battles
+    record_fights
     follow_site_settings
     take_admin_actions
     offer_submit
@@ -457,6 +458,12 @@ module ZPackage
     log_exception("battle mark", error)
   end
 
+  def self.record_fights
+    ZFights.install
+  rescue Exception => error
+    log_exception("fights", error)
+  end
+
   def self.follow_site_settings
     ZSettings.install
   rescue Exception => error
@@ -623,6 +630,7 @@ module ZPackage
     $PokemonGlobal.z_captures_started = false
     $PokemonGlobal.z_challenge_due = false
     $PokemonGlobal.z_gym_rewards = {}
+    $PokemonGlobal.z_gym_fights = {}
     $PokemonGlobal.z_league_won = {}
     $PokemonGlobal.z_league_rewards = {}
     $PokemonGlobal.z_shinies = 0

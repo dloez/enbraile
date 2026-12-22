@@ -90,6 +90,10 @@ Series 2's rules are settings the site holds as data, edited by admins and drawn
 
 ## Ideas
 
+### pkmn: replay a gym leader's fight from the feed
+
+The gym's post would link to a replay of the leader's fight. Read from source on 2026-12-22, nothing tried: the likeliest way is for the package to write a Showdown battle log during the fight, which the site already plays on its replay page ([The Private Showdown → Free Replays](../pkmn/showdown/explanation/showdown.md#free-replays)); the viewer draws what the log says and simulates nothing, so Z's own mechanics would show as they happened. Z's battle recorder (`092_PokeBattle_BattleRecord.rb`) plays only in the game, records no Mega Evolution and names a constant it never defines when an item is used. First step: one leader's fight with only moves, switches, HP and faints, seen in the viewer. Unscoped: where the log is stored and sent, forms with no sprite in the viewer, and whether lost attempts are kept. _(owner, 2026-12-22)_
+
 ### dj: count skips against a song in autoplay
 
 Explore seeds autoplay from the songs each listener asked for, weighted by how often ([The DJ Bot → Decisions](../dj/bot/explanation/bot.md#decisions)), and history saves a song when it starts, with no record of a skip. A song its requester, or the call, skipped quickly could weigh less as a seed, or be kept out of picks. Unscoped: what counts as a quick skip, whose skip counts, and whether it applies to Session too. Left out when Explore was built. _(owner, 2026-11-07)_

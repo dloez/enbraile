@@ -95,6 +95,7 @@ async function takenOf(seriesIds: string[]): Promise<Map<string, Taken[]>> {
 
 function teamOf(event: StoredEvent): (number | null)[] {
   const { kind, data } = event.event;
+  if ((kind === "gym" || kind === "blackout") && data.fight) return data.fight.team.map((mon) => mon.personalId ?? null);
   if (kind === "gym" || kind === "credits") return data.team.map((_, i) => data.teamIds?.[i] ?? null);
   if (kind === "blackout" || kind === "wipe") return data.party.map((_, i) => data.partyIds?.[i] ?? null);
   return [];

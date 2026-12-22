@@ -7,7 +7,7 @@ import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badg
 import { cn } from "@/lib/utils";
 import { badgeSet } from "@/series/badge-sets";
 import { dexName } from "../../shared/dex-text";
-import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
+import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type Fight, type Fighter, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
@@ -107,9 +107,16 @@ const t = messages({
     shinyTitle: (species: string) => `Shiny ${species}`,
     badgeOf: (n: number, of: number) => `Badge ${n} of ${of}`,
     rewards: "Rewards",
+    fightTurns: "Fight",
+    turnCount: (n: number) => (n === 1 ? "1 turn" : `${n} turns`),
+    turns: "Turns",
+    kos: "KOs",
+    koCount: (n: number) => (n === 1 ? "1 KO" : `${n} KOs`),
+    faintedMark: "Fainted",
     blackoutTitle: "Blacked out",
     blackoutSub: "The whole party fainted",
     leagueLoss: "Lost a Pokémon League fight",
+    gymLoss: (n: number) => `Lost to gym ${n}'s leader`,
     blackout: "Blackout",
     wipeTitle: "Every Pokémon lost",
     wipeSub: "No Pokémon left to play on",
@@ -239,9 +246,16 @@ const t = messages({
     shinyTitle: (species: string) => `${species} shiny`,
     badgeOf: (n: number, of: number) => `Medalla ${n} de ${of}`,
     rewards: "Premios",
+    fightTurns: "Combate",
+    turnCount: (n: number) => (n === 1 ? "1 turno" : `${n} turnos`),
+    turns: "Turnos",
+    kos: "KO",
+    koCount: (n: number) => `${n} KO`,
+    faintedMark: "Debilitado",
     blackoutTitle: "Sin Pokémon",
     blackoutSub: "Todo el equipo se debilitó",
     leagueLoss: "Perdió un combate de la Liga Pokémon",
+    gymLoss: (n: number) => `Perdió contra el líder del gimnasio ${n}`,
     blackout: "Derrota",
     wipeTitle: "Todos los Pokémon perdidos",
     wipeSub: "No le quedan Pokémon con los que jugar",
@@ -387,8 +401,14 @@ function PcLinkTo({ target, className, style, label, children, ...hover }: { tar
   );
 }
 
+function fightOf({ event }: FeedPost): Fight | null {
+  return event.kind === "gym" || event.kind === "blackout" ? (event.data.fight ?? null) : null;
+}
+
 function figuresOf(post: FeedPost): Figure[] {
   const { event } = post;
+  const fight = fightOf(post);
+  if (fight?.team.length) return fight.team.map((mon, i) => ({ species: mon.species, nickname: mon.nickname, grey: mon.fainted, pc: pcTarget(post, post.team[i] ?? null) }));
   if (event.kind === "capture")
     return [{ ...event.data, link: post.link }, ...post.also].map((mon) => ({
       species: mon.species,
@@ -590,12 +610,89 @@ function StartMenu() {
   );
 }
 
+const KO_COLOUR = "var(--orange)";
+
+function FightBar({ value, most, colour, slim }: { value: number; most: number; colour: string; slim?: boolean }) {
+  return (
+    <span className={cn("flex flex-none flex-col items-center", slim ? "w-3 sm:w-4" : "w-4 sm:w-7")}>
+      <span className="flex h-16 w-full items-end sm:h-20">
+        <span className="block min-h-0.5 w-full rounded-t-sm" style={{ height: `${(value / most) * 100}%`, background: value ? colour : "var(--cell-hi)" }} />
+      </span>
+      <span className="mt-1 font-heading text-lg leading-none" style={{ color: value ? colour : "var(--muted-foreground)" }}>
+        {value}
+      </span>
+    </span>
+  );
+}
+
+function FightBars({ mon, most, colour, right }: { mon: Fighter; most: number; colour: string; right: boolean }) {
+  const [hover, setHover] = useState(false);
+  const detail = [t.turnCount(mon.turns), t.koCount(mon.kos), ...(mon.fainted ? [t.faintedMark] : [])].join(" · ");
+  return (
+    <span
+      role="img"
+      tabIndex={0}
+      aria-label={`${mon.nickname}: ${detail}`}
+      className="relative flex w-full justify-center gap-0.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-1"
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={() => setHover(false)}
+    >
+      <FightBar value={mon.turns} most={most} colour={colour} />
+      <FightBar value={mon.kos} most={most} colour={KO_COLOUR} slim />
+      {hover && (
+        <span
+          className={cn(
+            "pointer-events-none absolute bottom-full z-10 mb-1.5 w-max max-w-32 rounded-md bg-ink px-2.5 py-1 text-center text-xs font-bold text-white ring-1 ring-cell-hi sm:max-w-none",
+            right ? "right-0" : "left-0",
+          )}
+        >
+          {detail}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function FightScene({ post, fight }: { post: FeedPost; fight: Fight }) {
+  const figures = figuresOf(post);
+  const colour = `var(${TINT[post.event.kind]})`;
+  const most = Math.max(1, ...fight.team.flatMap((mon) => [mon.turns, mon.kos]));
+  const width = `min(5.5rem, calc((100% - ${(figures.length - 1) * 0.5}rem) / ${figures.length}))`;
+  return (
+    <span className="flex flex-col gap-2 px-3 pt-11 pb-2.5">
+      <span className="flex justify-center gap-2">
+        {figures.map((figure, i) => (
+          <span key={i} className="flex flex-none flex-col items-center gap-3" style={{ width }}>
+            <Standing figure={figure} size="aspect-square w-full" />
+            <FightBars mon={fight.team[i]!} most={most} colour={colour} right={i >= figures.length / 2} />
+          </span>
+        ))}
+      </span>
+      <span aria-hidden="true" className="flex justify-center gap-4 text-[0.6875rem] font-extrabold tracking-[0.08em] text-muted-foreground uppercase">
+        {[
+          { label: t.turns, ink: colour },
+          { label: t.kos, ink: KO_COLOUR },
+        ].map(({ label, ink }) => (
+          <span key={label} className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px]" style={{ background: ink }} />
+            {label}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function Scene({ post }: { post: FeedPost }) {
   const figures = figuresOf(post);
   const { event } = post;
   if (event.kind === "unfinished") return <ClosedScreen battle={event.data.battle} foe={event.data.foes[0]!} />;
   if (event.kind === "tournamentPc") return <Ticket post={post} living={event.data.living} />;
   if (event.kind === "reset") return <StartMenu />;
+  const fight = fightOf(post);
+  if (fight && fight.team.length > 0) return <FightScene post={post} fight={fight} />;
   const many = figures.length > 1;
   const size = many ? "aspect-square" : "size-36 sm:size-40";
   const box = many ? { width: `min(${figures.length <= 4 ? 8 : 6.5}rem, calc((100% - ${(figures.length - 1) * 0.5}rem) / ${figures.length}))` } : undefined;
@@ -733,14 +830,10 @@ function contentOf(post: FeedPost): Content {
       sub: set ? t.badgeOf(event.data.badge, set.gyms) : "",
       where: "",
       badge,
-      facts: event.data.rewards.length
-        ? [
-            {
-              label: t.rewards,
-              value: event.data.rewards.map(itemName).join(" · "),
-            },
-          ]
-        : [],
+      facts: [
+        ...(event.data.fight ? [{ label: t.fightTurns, value: t.turnCount(event.data.fight.turns) }] : []),
+        ...(event.data.rewards.length ? [{ label: t.rewards, value: event.data.rewards.map(itemName).join(" · ") }] : []),
+      ],
     };
   }
   if (event.kind === "mega") {
@@ -783,9 +876,12 @@ function contentOf(post: FeedPost): Content {
     return {
       ...none,
       title: t.blackoutTitle,
-      sub: event.data.league ? t.leagueLoss : t.blackoutSub,
+      sub: event.data.league ? t.leagueLoss : event.data.gym ? t.gymLoss(event.data.gym) : t.blackoutSub,
       where: event.data.where,
-      facts: post.nth !== null ? [{ label: t.blackout, value: t.no(post.nth) }] : [],
+      facts: [
+        ...(event.data.fight ? [{ label: t.fightTurns, value: t.turnCount(event.data.fight.turns) }] : []),
+        ...(post.nth !== null ? [{ label: t.blackout, value: t.no(post.nth) }] : []),
+      ],
     };
   if (event.kind === "wipe")
     return {
@@ -923,7 +1019,7 @@ export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time
     <li className="flex">
       <article className="flex w-full flex-col overflow-hidden rounded-2xl bg-card">
         <div
-          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : "h-40 sm:h-48")}
+          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : fightOf(post)?.team.length ? "" : "h-40 sm:h-48")}
           style={{
             background: kind === "blackout" || kind === "unfinished" ? "var(--box)" : kind === "tournamentPc" ? TICKET_BG : `color-mix(in srgb, var(${TINT[kind]}) 9%, var(--box))`,
           }}

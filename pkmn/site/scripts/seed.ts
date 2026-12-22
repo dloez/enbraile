@@ -1050,6 +1050,30 @@ async function seedTheHiddenSeries(): Promise<string | null> {
   return `${hiddenSeries.name} (series ${hiddenSeries.number}) running hidden beside ${seedSeries.name} on ${seedZGame.name}, sent by the game, with ${hiddenSeries.players.join(" and ")} alone, its settings at version 1, Red's key (id ${hiddenSeries.keyId}, secret ${hiddenSeries.secret}), synced state, one capture and Pokémon Z's gyms 1 to 4 over the last four days`;
 }
 
+const GYM_5_FIGHT = {
+  turns: 14,
+  team: [
+    { species: "Gardevoir", nickname: "Mística", turns: 6, kos: 3, fainted: false },
+    { species: "Zoroark", nickname: "Zorro", turns: 4, kos: 1, fainted: false },
+    { species: "Staraptor", nickname: "Garra", turns: 0, kos: 0, fainted: false },
+    { species: "Drifblim", nickname: "Globo", turns: 1, kos: 0, fainted: false },
+    { species: "Hariyama", nickname: "Sumo", turns: 0, kos: 0, fainted: false },
+    { species: "Unfezant", nickname: "Plumas", turns: 3, kos: 1, fainted: true },
+  ],
+};
+
+const GYM_4_LOSS = {
+  turns: 9,
+  team: [
+    { species: "Hariyama", nickname: "Sumo", turns: 3, kos: 1, fainted: true },
+    { species: "Crustle", nickname: "Crustle", turns: 2, kos: 1, fainted: true },
+    { species: "Swalot", nickname: "Baba", turns: 1, kos: 0, fainted: true },
+    { species: "Medicham", nickname: "Zen", turns: 2, kos: 0, fainted: true },
+    { species: "Lampent", nickname: "Candil", turns: 1, kos: 0, fainted: true },
+    { species: "Hypno", nickname: "Morfeo", turns: 0, kos: 0, fainted: true },
+  ],
+};
+
 const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | FeedEvent }[] = [
   { player: "Red", minutesAgo: 300, event: { kind: "capture", data: { species: "Zoroark", nickname: "Zorro", level: 30, map: "Ruta 19", pc: 27 } } },
   { player: "Blue", minutesAgo: 295, event: { kind: "capture", data: { species: "Pelipper", nickname: "Pico", level: 24, map: "Ruta 12", pc: 18 } } },
@@ -1062,7 +1086,7 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Red", minutesAgo: 230, event: { kind: "capture", data: { species: "Gardevoir", nickname: "Mística", level: 24, map: "Ruta 15", pc: 32 } } },
   { player: "Red", minutesAgo: 150, event: { kind: "capture", data: { species: "Hariyama", nickname: "Sumo", level: 29, map: "Ruta 20", pc: null } } },
   { player: "Red", minutesAgo: 145, event: { kind: "trainer", data: { type: "CRISANTO2", name: "Crisanto", party: 1, map: "Pueblo Collage" } } },
-  { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["TINYMUSHROOM", "ADAMANTMINT"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"] } } },
+  { player: "Red", minutesAgo: 140, event: { kind: "gym", data: { badge: 5, rewards: ["TINYMUSHROOM", "ADAMANTMINT"], team: ["Gardevoir", "Zoroark", "Staraptor", "Drifblim", "Hariyama", "Lampent"], fight: GYM_5_FIGHT } } },
   { player: "Blue", minutesAgo: 90, event: { kind: "shiny", data: { species: "Luxio", map: "Bosque Errante" } } },
   { player: "Blue", minutesAgo: 50, event: { kind: "death", data: { species: "Poliwhirl", nickname: "Charco", level: 22, foe: "A trainer", map: "Ruta 9" } } },
   { player: "Blue", minutesAgo: 40, event: { kind: "wipe", data: { map: "Ciudad Luminalia", party: ["Pelipper", "Dewgong", "Luxio"] } } },
@@ -1114,7 +1138,7 @@ const seedEvents: { player: string; minutesAgo: number; event: SeriesEventOf | F
   { player: "Red", minutesAgo: 1700, event: { kind: "choice", data: { place: "starter", options: ["Snivy", "Litten", "Froakie"], chosen: 1, nickname: "Litten", level: 5, map: "Pirineos de Kalos", personalId: 3003 } } },
   { player: "Red", minutesAgo: 1500, event: { kind: "mega", data: { stone: "GARDEVOIRITA", species: "Gardevoir", owned: true, map: "Ciudad Romantis" } } },
   { player: "Blue", minutesAgo: 1520, event: { kind: "mega", data: { stone: "GYARADOSITA", species: "Gyarados", owned: false, map: "Ruta 11" } } },
-  { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"] } } },
+  { player: "Red", minutesAgo: 1560, event: { kind: "blackout", data: { where: "Gym 4", party: ["Hariyama", "Crustle", "Swalot", "Medicham", "Lampent", "Hypno"], gym: 4, fight: GYM_4_LOSS } } },
   { player: "Blue", minutesAgo: 1600, event: { kind: "death", data: { species: "Sandslash", nickname: "Púas", level: 20, foe: "Wild Onix", map: "Cueva Roca" } } },
   { player: "Red", minutesAgo: 1640, event: { kind: "shiny", data: { species: "Nidoran♀", map: "Ruta 4" } } },
   { player: "Blue", minutesAgo: 1700, event: { kind: "gym", data: { badge: 4, rewards: ["Huevo", "ABOMASNOWITA"], team: ["Pelipper", "Dewgong", "Sandslash", "Luxio"] } } },
