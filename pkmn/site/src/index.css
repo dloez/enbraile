@@ -9,6 +9,7 @@
 @import "@fontsource/nunito/800.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short (@media (min-width: 64rem) and (max-height: 50rem));
 
 @theme inline {
     --font-heading: 'Jersey 10', sans-serif;

@@ -121,7 +121,7 @@ export function PcPage() {
   }
 
   return (
-    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
+    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144 short:pt-3")}>
       <PcHead page={page} shown={shownAt} onPick={pick} />
       {page.pc && mons ? (
         <GameIconsProvider game={page.series.gameId}>
@@ -160,12 +160,12 @@ export function PcPage() {
             view={(mon) => previewSet(mon, setOf(mon))}
             footer={(target) =>
               target.fainted ? null : (
-                <div className="flex flex-none gap-2 border-t-3 px-4.5 py-3.5">
+                <div className="flex flex-none gap-2 border-t-3 px-4.5 py-3.5 short:py-2">
                   <CompareStatsButton
                     gen={SHOWDOWN_GEN}
                     sources={[{ kind: "box", id: box, name: t.pc(page.player.name), mons: mons.map((m) => (m.index === target.index ? previewSet(m, setOf(m)) : m)) }]}
                     start={[boxKey(box, target.index)]}
-                    className="min-h-13 rounded-[10px]"
+                    className="min-h-13 rounded-[10px] short:min-h-11"
                   />
                   {builds && <AddToTeam mon={target} snapshot={builds} teams={teams} set={setOf(target)} className="min-w-0 flex-1 border-t-0" />}
                 </div>
@@ -187,8 +187,8 @@ function PcHead({ page, shown, onPick }: { page: Pc; shown: string; onPick: (mil
   const you = data?.user.id === page.player.id;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 short:gap-y-2">
+      <div className="flex min-w-0 flex-col gap-2 short:flex-row short:items-center short:gap-5">
         <nav aria-label={t.breadcrumb} className="flex font-heading text-[1.375rem]">
           <Link
             to="/players/$player/series/$number"
@@ -212,12 +212,12 @@ function PcHead({ page, shown, onPick }: { page: Pc; shown: string; onPick: (mil
           <Link to="/players/$player" params={{ player: page.player.id }} aria-label={t.profile(page.player.name)} className="flex-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
             <PlayerBadge name={page.player.name} colour={playerColour(page.player.name)} size="lg" />
           </Link>
-          <h1 className="m-0 truncate font-heading text-5xl leading-[0.85] font-normal sm:text-6xl">{t.pc(page.player.name)}</h1>
+          <h1 className="m-0 truncate font-heading text-5xl leading-[0.85] font-normal sm:text-6xl short:text-4xl">{t.pc(page.player.name)}</h1>
           {you && <span className="rounded-sm bg-yellow px-2 font-heading text-lg text-ink">{t.you}</span>}
         </div>
       </div>
       <div className="flex-1" />
-      <div className="flex max-w-full flex-col items-end gap-2 max-sm:items-start">
+      <div className="flex max-w-full flex-col items-end gap-2 max-sm:items-start short:flex-row-reverse short:items-center short:gap-4">
         <Segmented
           label={t.snapshot}
           size="lg"

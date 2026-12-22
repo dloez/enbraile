@@ -469,10 +469,13 @@ const SMALL_STAND = 64;
 function keepInCard(label: HTMLSpanElement | null) {
   const card = label?.closest("article")?.getBoundingClientRect();
   if (!label || !card) return;
-  label.style.marginLeft = "0px";
-  const { left, right, height } = label.getBoundingClientRect();
-  label.style.marginLeft = `${Math.max(card.left + 6 - left, 0) + Math.min(card.right - 6 - right, 0)}px`;
-  if (label.parentElement!.clientHeight < SMALL_STAND) label.style.top = `${-height}px`;
+  const { width, height } = label.getBoundingClientRect();
+  const stand = label.parentElement!.getBoundingClientRect();
+  const snap = (px: number) => Math.round(px * devicePixelRatio) / devicePixelRatio;
+  const left = Math.max(card.left + 6, Math.min(stand.left + (stand.width - width) / 2, card.right - 6 - width));
+  const top = stand.height < SMALL_STAND ? stand.top - height : stand.top;
+  label.style.left = `${snap(left) - stand.left}px`;
+  label.style.top = `${snap(top) - stand.top}px`;
 }
 
 function Standing({ figure, size, box }: { figure: Figure; size: string; box?: CSSProperties }) {
@@ -502,7 +505,7 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
         <span
           ref={keepInCard}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-md bg-ink/90 px-2 pt-0.5 pb-1 font-heading text-lg leading-none whitespace-nowrap text-white ring-1 ring-cell-hi"
+          className="pointer-events-none absolute top-0 left-0 z-10 rounded-md bg-ink/90 px-2 pt-0.5 pb-1 font-heading text-lg leading-none whitespace-nowrap text-white ring-1 ring-cell-hi"
         >
           {nameOf(figure)}
         </span>
@@ -667,8 +670,9 @@ function LineUp({ post, fight, colour }: { post: FeedPost; fight: Fight; colour:
 
 function Tag({ children, className }: { children: ReactNode; className: string }) {
   return (
-    <span className={cn("absolute z-2 -skew-x-12 bg-ink py-1.5", className)}>
-      <span className="flex skew-x-12 flex-col gap-0.5 font-heading leading-none text-white">{children}</span>
+    <span className={cn("absolute z-2 py-1.5", className)}>
+      <span aria-hidden="true" className="absolute inset-0 -skew-x-12 bg-ink" />
+      <span className="relative flex flex-col gap-0.5 font-heading leading-none text-white">{children}</span>
     </span>
   );
 }

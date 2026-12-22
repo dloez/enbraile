@@ -248,13 +248,13 @@ export function PcBox<M extends BoxMon>({ mons, selected, onPick, actions, filte
     if (el) el.scrollBy({ top: dir * Math.max(112, el.clientHeight - 112), behavior: "smooth" });
   };
   return (
-    <section aria-label={t.box} className="flex min-w-0 flex-1 flex-col gap-3 rounded-[18px] border-3 bg-card p-3.5 text-foreground lg:min-h-0">
-      <div className="flex min-h-12 flex-none flex-wrap items-center gap-3">
-        <span className="pl-1 font-heading text-[1.875rem] leading-none">
+    <section aria-label={t.box} className="flex min-w-0 flex-1 flex-col gap-3 rounded-[18px] border-3 bg-card p-3.5 text-foreground lg:min-h-0 short:gap-2 short:p-2.5">
+      <div className="flex min-h-12 flex-none flex-wrap items-center gap-3 short:min-h-10 short:gap-2 short:*:h-10! short:*:min-h-10!">
+        <span className="flex items-center pl-1 font-heading text-[1.875rem] leading-none short:text-2xl">
           {filtering ? t.countOf(shown.length, mons.length) : t.count(mons.length)}
         </span>
         <div className="flex-1" />
-        <label className="flex h-12 flex-[1_1_100%] items-center sm:max-w-55 sm:flex-[1_1_160px] gap-2 rounded-[10px] border-3 bg-ink px-3 focus-within:border-primary">
+        <label className="flex h-12 flex-[1_1_100%] items-center sm:max-w-55 sm:flex-[1_1_160px] short:flex-[1_1_110px] gap-2 rounded-[10px] border-3 bg-ink px-3 focus-within:border-primary">
           <Search className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">{t.searchLabel}</span>
           <input
@@ -315,7 +315,7 @@ export function SummaryAside({ mon, tms, top, footer, gaps, series }: { mon: Mon
       className={cn("sticky top-4 flex max-h-[calc(100svh-2rem)] flex-none flex-col self-start overflow-hidden rounded-[18px] border-3 bg-card lg:min-h-0 lg:self-stretch", summaryWidth)}
     >
       {top}
-      <Summary key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal">{text}</h2>} />
+      <Summary key={mon.index} mon={mon} tms={tms} gaps={gaps} series={series} title={(text) => <h2 className="m-0 truncate font-heading text-[2.625rem] leading-[0.85] font-normal short:text-[2rem]">{text}</h2>} />
       {footer}
     </aside>
   );
@@ -382,7 +382,7 @@ export function SnapshotPc({ mons, items, tms, setas, money, gaps = [], filters,
 
   return (
     <>
-      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0">
+      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0 short:gap-4 short:pt-2.5 short:pb-3">
         <PcBox
           mons={shown}
           selected={selected}

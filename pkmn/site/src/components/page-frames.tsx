@@ -166,9 +166,9 @@ export function PlayerSeriesFrame() {
 
 export function PcFrame() {
   return (
-    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
-      <Placeholder className="h-23 w-full max-w-74 rounded-xl" />
-      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0">
+    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144 short:pt-3")}>
+      <Placeholder className="h-23 w-full max-w-74 rounded-xl short:h-13" />
+      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0 short:gap-4 short:pt-2.5 short:pb-3">
         <Placeholder className="min-h-120 flex-1 rounded-[18px]" />
         <Placeholder className="hidden w-[clamp(23.75rem,28%,35rem)] rounded-[18px] lg:block" />
       </div>

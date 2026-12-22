@@ -181,8 +181,8 @@ export function SearchPage() {
   );
 
   return (
-    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144")}>
-      <div className="flex min-w-0 flex-col gap-2">
+    <main className={cn(toolPage, "pt-5 lg:max-h-[calc(100svh-var(--nav))] lg:min-h-144 short:pt-3")}>
+      <div className="flex min-w-0 flex-col gap-2 short:flex-row short:items-center short:gap-5">
         <nav aria-label={t.breadcrumb} className="flex font-heading text-[1.375rem]">
           <Link
             to="/series/$number"
@@ -195,9 +195,9 @@ export function SearchPage() {
             {t.series(series)}
           </Link>
         </nav>
-        <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal sm:text-6xl">{t.title}</h1>
+        <h1 className="m-0 font-heading text-5xl leading-[0.85] font-normal sm:text-6xl short:text-4xl">{t.title}</h1>
       </div>
-      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0">
+      <div className="flex flex-1 gap-6 pt-3.5 pb-3 sm:pb-6 lg:min-h-0 short:gap-4 short:pt-2.5 short:pb-3">
         <PcBox
           mons={mons}
           selected={picked}

@@ -547,7 +547,7 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
   const learnRows = sortRows(rows.filter((r) => !r.known), sort);
   return (
     <>
-      <div className="-mr-3.5 flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
+      <div className="-mr-3.5 flex min-h-0 flex-1 flex-col gap-4.5 short:-mr-3 short:min-h-44 overflow-y-auto overscroll-contain pr-2 [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
         {mon.levelCap && <p className="m-0 text-[0.8125rem] text-muted-foreground">{t.upToCap(mon.levelCap.level, mon.levelCap.gym)}</p>}
         <section aria-labelledby="sum-moves" className="flex flex-col gap-1">
           <div className={cn(headClass, moveGrid)}>
@@ -581,27 +581,28 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
         )}
       </div>
       {selected && (
-        <section aria-label={t.selectedMove} aria-live="polite" className="flex min-h-37 flex-none flex-col gap-1.5 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
+        <section aria-label={t.selectedMove} aria-live="polite" className="flex min-h-37 flex-none flex-col gap-1.5 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5 short:relative short:min-h-0 short:gap-1 short:py-1.5">
+          <div className="flex min-w-0 items-center gap-2 short:pr-9">
             <TypeTag type={selected.move.type} className="flex-none px-2 text-lg leading-5.5" />
             <span className="min-w-0 flex-1 truncate font-heading text-[1.75rem] leading-none">{selected.move.name}</span>
             <CategoryTag category={selected.move.category} className="flex-none text-lg" />
           </div>
-          <span className="flex gap-4 font-heading text-[1.1875rem] leading-[1.1] text-muted-foreground">
+          <span className="flex gap-4 font-heading text-[1.1875rem] leading-[1.1] text-muted-foreground short:hidden">
             <span>
               {t.power} <span className="text-foreground">{selected.move.power ?? "—"}</span>
             </span>
             {selected.label && <span className="text-foreground">{selected.label}</span>}
           </span>
-          <p className="m-0 text-sm leading-[1.4] text-prose">{selected.move.desc || "—"}</p>
+          <p className="m-0 text-sm leading-[1.4] text-prose short:line-clamp-2" title={selected.move.desc}>{selected.move.desc || "—"}</p>
           {series !== undefined && (
             <Link
               to="/series/$number/search"
               params={{ number: String(series) }}
               search={{ move: selected.move.id }}
-              className="-mx-1 flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-1 font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              title={t.whoLearns(selected.move.name)}
+              className="-mx-1 flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-1 font-heading text-xl text-primary decoration-2 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 short:absolute short:top-0 short:right-1.5 short:mx-0 short:min-h-10 short:w-9 short:justify-center"
             >
-              {t.whoLearns(selected.move.name)}
+              <span className="short:sr-only">{t.whoLearns(selected.move.name)}</span>
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           )}
@@ -614,16 +615,16 @@ function Moves({ mon, tms, gaps, series }: { mon: Mon; tms: readonly BagTm[]; ga
 export function SummaryHead({ mon, title, closeRoom = false, other }: { mon: Mon; title: (text: string) => ReactNode; closeRoom?: boolean; other?: OtherForm }) {
   const types = other?.types ?? mon.types;
   return (
-    <div className={cn("relative flex flex-none items-end gap-3.5 border-b-3 bg-box py-3 pl-3", closeRoom ? "pr-14" : "pr-5")}>
-      <span className="relative flex h-28 w-30 flex-none items-end justify-center">
+    <div className={cn("relative flex flex-none items-end gap-3.5 border-b-3 bg-box py-3 pl-3 short:items-center short:gap-2 short:py-1.5", closeRoom ? "pr-14" : "pr-5")}>
+      <span className="relative flex h-28 w-30 flex-none short:h-20 short:w-24 items-end justify-center">
         <span
           aria-hidden="true"
           className="absolute inset-x-3 bottom-1 h-6 rounded-[50%] opacity-50 shadow-[inset_0_-5px_0_rgb(0_0_0/0.28)]"
           style={typeStyle(types[0] ?? null)}
         />
-        {other ? <MonImage species={other.species.name} fallback={mon.species.name} shiny={mon.shiny} alt="" className="relative size-24" /> : <MonSprite mon={mon} className="relative size-24" />}
+        {other ? <MonImage species={other.species.name} fallback={mon.species.name} shiny={mon.shiny} alt="" className="relative size-24 short:size-20" /> : <MonSprite mon={mon} className="relative size-24 short:size-20" />}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-2 short:gap-1 short:pb-0">
         {title(displayName(mon))}
         <span className="flex items-baseline gap-2 font-heading text-[1.375rem] whitespace-nowrap text-subtle">
           {(other || mon.nickname) && <span className="truncate">{(other ?? mon).species.name} ·</span>}
@@ -710,7 +711,7 @@ function SummaryBody({ mon, form, tms, gaps = [], series }: { mon: Mon; form: st
   ];
   return (
     <>
-      <div role="tablist" aria-label={t.summary} className={cn(trackClass, "mx-5 mt-3.5 flex-none max-sm:mx-4")}>
+      <div role="tablist" aria-label={t.summary} className={cn(trackClass, "mx-5 mt-3.5 flex-none max-sm:mx-4 short:mx-3 short:mt-2.5 short:p-0.5")}>
         {pages.map(([id, name]) => (
           <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => setPage(id)} className={segClass(page === id)}>
             {name}
@@ -719,8 +720,8 @@ function SummaryBody({ mon, form, tms, gaps = [], series }: { mon: Mon; form: st
       </div>
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-3.5 px-5 pt-3.5 pb-4.5 max-sm:px-4",
-          page === "moves" ? "overflow-hidden" : "overflow-y-auto",
+          "flex min-h-0 flex-1 flex-col gap-3.5 px-5 pt-3.5 pb-4.5 max-sm:px-4 short:px-3 short:pt-2.5 short:pb-3",
+          page === "moves" ? "overflow-hidden short:overflow-y-auto" : "overflow-y-auto",
         )}
       >
         {page === "info" ? <Info key={form} mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
