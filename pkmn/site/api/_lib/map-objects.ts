@@ -32,6 +32,7 @@ const SHOP = 302;
 const CALL_COMMON = 117;
 const MISSIONS_BOARD = 51;
 const RECIPES = 926;
+const RESIDENTS = 111;
 const ACTION = 0;
 const NEST_SPRITE = "nidoIncursion";
 const MATERIALS = /^(?:cajaMateriales\d*|guijarros)$/;
@@ -251,6 +252,13 @@ function jobOf(pages: Page[]): Found | null {
   return { kind: "mission", pageAt: 0, at: Math.max(at, 0), rewardAt };
 }
 
+function residentOf(pages: Page[], all: string): Found | null {
+  const moves = firstCommand(pages, (command) => command.code === VARIABLES && command.params[0] === RESIDENTS && command.params[2] === 1);
+  if (!moves) return null;
+  const items = itemsAsked(all);
+  return { kind: "mission", pageAt: 0, at: 0, rewardAt: moves.pageAt, ...(items.length ? { asks: { items } } : {}) };
+}
+
 function encounterOf(pages: Page[]): Found | null {
   const boss = firstScript(pages, BOSS_FIGHT);
   if (boss) return pages[boss.pageAt]!.sprite === "" && pages[boss.pageAt]!.trigger === ACTION ? null : { kind: "boss", ...boss };
@@ -333,7 +341,7 @@ function found(pages: Page[]): Found | null {
   if (board) return { kind: "service", ...board, service: "missions", repeatable: true };
   const candies = firstScript(pages, CANDIES);
   if (candies) return { kind: "service", ...candies, service: "candies", repeatable: true };
-  return encounterOf(pages) ?? questItemOf(pages);
+  return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all);
 }
 
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
@@ -344,7 +352,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     : held.rewardAt !== undefined
       ? ruleOf(pages, held.rewardAt, 0, map, event)
       : ruleOf(pages, held.pageAt, held.at, map, event);
-  const label = held.label ?? (UNNAMED.has(held.kind) ? undefined : speakerOf(pages[held.pageAt]!));
+  const label = held.label ?? (UNNAMED.has(held.kind) ? undefined : speakerOf(pages[held.pageAt]!) ?? (held.rewardAt !== undefined ? speakerOf(pages[held.rewardAt]!) : undefined));
   return {
     kind: held.kind,
     ...(label ? { label } : {}),
