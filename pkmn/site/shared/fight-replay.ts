@@ -1,4 +1,5 @@
 import { dexFor } from "./dex.js";
+import type { Foe } from "./feed.js";
 
 const REPLAY_GEN = 7;
 
@@ -7,6 +8,8 @@ export const REPLAY_MOST = 600_000;
 export const FIGHT_REPLAY_PREFIX = "fight-";
 
 export const FIGHT_FORMAT = "Pokémon Z";
+
+export const WILD_SIDE = "Salvaje";
 
 const DRAWN = new Set([
   "gametype",
@@ -80,4 +83,43 @@ export function sharedReplay(data: unknown): string | null {
 
 export function replaySides(log: string): string[] {
   return ["p1", "p2"].map((side) => new RegExp(`^\\|player\\|${side}\\|([^|\\n]*)`, "m").exec(log)?.[1] ?? "");
+}
+
+type Listed = { details: string; fainted: boolean; finisher: boolean };
+
+function foesOf(log: string): Listed[] {
+  const foes: Listed[] = [];
+  const out = new Map<string, number>();
+  let struck = "";
+  const speciesOf = (details: string) => details.split(", ")[0];
+  for (const line of log.split("\n")) {
+    const [, command, who = "", details = ""] = line.split("|");
+    if (command === "faint" && who.startsWith("p1")) {
+      const by = out.get(struck) ?? [...out.values()].find((i) => !foes[i]!.fainted);
+      for (const [i, foe] of foes.entries()) foe.finisher = i === by;
+    }
+    if (!who.startsWith("p2")) continue;
+    if (command === "poke") foes.push({ details, fainted: false, finisher: false });
+    const slot = who.slice(0, 3);
+    if (command === "move") struck = slot;
+    if (command === "switch" || command === "replace") {
+      if (struck === slot) struck = "";
+      out.delete(slot);
+      const taken = new Set(out.values());
+      const free = foes.flatMap((foe, i) => (foe.fainted || taken.has(i) ? [] : [i]));
+      const at = free.find((i) => foes[i]!.details === details) ?? free.find((i) => speciesOf(foes[i]!.details) === speciesOf(details));
+      if (at !== undefined) out.set(slot, at);
+    }
+    const fallen = command === "faint" ? out.get(slot) : undefined;
+    if (fallen !== undefined) foes[fallen]!.fainted = true;
+  }
+  return foes;
+}
+
+export function replayFoes(log: string): Foe[] {
+  return foesOf(log).map(({ details, ...rest }) => {
+    const [species = "", ...parts] = details.split(", ");
+    const level = parts.find((part) => /^L\d+$/.test(part));
+    return { species, level: level ? Number(level.slice(1)) : 100, shiny: parts.includes("shiny"), ...rest };
+  });
 }

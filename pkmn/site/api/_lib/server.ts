@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { site } from "./app.js";
+import { fillFoes } from "./battle-replays.js";
 import { client } from "./db.js";
 import { sweepFiles } from "./sweep.js";
 
@@ -32,6 +33,7 @@ async function sweep() {
 
 const server = serve({ fetch: site.fetch, port }, (info) => console.log(`pkmn api listening on ${info.port}`));
 schedule();
+void fillFoes();
 
 function stop(signal: string) {
   console.log(`${signal}: closing`);

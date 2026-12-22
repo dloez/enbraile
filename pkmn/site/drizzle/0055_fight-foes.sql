@@ -1,0 +1,1 @@
+ALTER TABLE `showdown_battle` ADD `foes` text;

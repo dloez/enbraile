@@ -62,6 +62,10 @@ export const fight = z.object({ turns: fightCount, team: z.array(fighter).max(6)
 
 export type Fight = z.infer<typeof fight>;
 
+export const foe = z.object({ species: z.string(), level: z.int(), shiny: z.boolean(), fainted: z.boolean(), finisher: z.boolean() });
+
+export type Foe = z.infer<typeof foe>;
+
 export const gymData = z.object({ badge: z.int().min(1).max(20), rewards: z.array(text).max(4), team: z.array(text).max(6), teamIds: personalIds, fight: fight.optional() });
 
 export const megaData = z.object({ stone: text, species: text, owned: z.boolean(), map: text });
@@ -190,6 +194,7 @@ export const feedPost = z.object({
   team: z.array(pcLink),
   mon: z.object({ nickname: z.string(), level: z.int(), pc: z.int().nullable() }).nullable(),
   replay: z.string().nullable(),
+  rival: z.object({ name: z.string().nullable(), team: z.array(foe) }).nullable(),
   nth: z.int().nullable(),
   reactions: z.array(z.object({ glyph: z.enum(REACTIONS), count: z.int(), names: z.array(z.string().nullable()) })),
   mine: z.enum(REACTIONS).nullable(),

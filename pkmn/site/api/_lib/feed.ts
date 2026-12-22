@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
+import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type Foe, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
 import { streamSSE } from "hono/streaming";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
@@ -9,6 +9,7 @@ import { liveMarks, type Marks, onLiveChange } from "./feed-stream.js";
 import { says } from "./i18n.js";
 import { feedReaction, game, gameAction, milestone, save, series, seriesEvent, seriesPlayer, showdownBattle, snapshot, user } from "./schema.js";
 import { replayUrl } from "./battle-replays.js";
+import { WILD_SIDE } from "../../shared/fight-replay.js";
 import { seriesShown, type Viewer, viewer } from "./series-data.js";
 
 const t = says({
@@ -230,7 +231,7 @@ feed.get("/", async (c) => {
         .where(inArray(feedReaction.eventId, reacted))
     : [];
   const fights = posts.flatMap((post) => (post.correction ? [] : post.events.map((event) => event.id)));
-  const replays = new Map(fights.length ? (await db.select({ eventId: showdownBattle.eventId, id: showdownBattle.id }).from(showdownBattle).where(inArray(showdownBattle.eventId, fights))).map((row) => [row.eventId, row.id]) : []);
+  const replays = new Map(fights.length ? (await db.select({ eventId: showdownBattle.eventId, id: showdownBattle.id, players: showdownBattle.players, foes: showdownBattle.foes }).from(showdownBattle).where(inArray(showdownBattle.eventId, fights))).map((row) => [row.eventId, row]) : []);
   const byEvent = new Map<string, HeldReaction[]>();
   for (const row of reactionRows) byEvent.set(row.eventId, [...(byEvent.get(row.eventId) ?? []), row]);
   const correctors = posts.flatMap((post) => (post.correction?.by ? [post.correction.by] : []));
@@ -248,6 +249,12 @@ feed.get("/", async (c) => {
     if (held.event.kind === "capture") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: held.event.data.pc };
     if (held.event.kind === "giftPokemon") return { nickname: held.event.data.nickname, level: held.event.data.level, pc: null };
     return null;
+  };
+
+  const rivalOf = (fight: { players: string[] | null; foes: Foe[] | null } | undefined): FeedPost["rival"] => {
+    if (!fight?.foes?.length) return null;
+    const name = fight.players?.[1] ?? WILD_SIDE;
+    return { name: name === WILD_SIDE ? null : name, team: fight.foes };
   };
 
   const reply: FeedPost[] = posts.map((post) => {
@@ -269,7 +276,8 @@ feed.get("/", async (c) => {
       team: teamOf(first).map((pid) => pcOf(first, pid)),
       link: MON_KINDS.has(first.event.kind) ? pcOf(first, personalIdOf(first) ?? (kept ? personalIdOf(kept) : null)) : null,
       mon: monOf(first),
-      replay: replayUrl(replays.get(first.id) ?? null),
+      replay: replayUrl(replays.get(first.id)?.id ?? null),
+      rival: rivalOf(replays.get(first.id)),
       nth: post.nth,
       reactions: REACTIONS.filter((glyph) => counts.has(glyph))
         .map((glyph) => ({ glyph, count: counts.get(glyph) ?? 0, names: held.filter((one) => one.glyph === glyph).map((one) => (one.userId === reader.id ? null : nameOf(one.userId))) }))

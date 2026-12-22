@@ -7,7 +7,7 @@ import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badg
 import { cn } from "@/lib/utils";
 import { badgeSet } from "@/series/badge-sets";
 import { dexName } from "../../shared/dex-text";
-import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type Fight, type Fighter, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
+import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type Fight, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
@@ -25,6 +25,7 @@ function nth(n: number): string {
 
 const t = messages({
   en: {
+    fightTurns: "Fight",
     kinds: {
       capture: "Catch",
       death: "Death",
@@ -107,13 +108,10 @@ const t = messages({
     shinyTitle: (species: string) => `Shiny ${species}`,
     badgeOf: (n: number, of: number) => `Badge ${n} of ${of}`,
     rewards: "Rewards",
-    fightTurns: "Fight",
     watch: "Watch the fight",
     turnCount: (n: number) => (n === 1 ? "1 turn" : `${n} turns`),
-    turns: "Turns",
-    kos: "KOs",
-    koCount: (n: number) => (n === 1 ? "1 KO" : `${n} KOs`),
     faintedMark: "Fainted",
+    koCount: (n: number) => (n === 1 ? "1 KO" : `${n} KOs`),
     blackoutTitle: "Blacked out",
     blackoutSub: "The whole party fainted",
     leagueLoss: "Lost a Pokémon League fight",
@@ -165,6 +163,7 @@ const t = messages({
     idle: "not played yet",
   },
   es: {
+    fightTurns: "Combate",
     kinds: {
       capture: "Captura",
       death: "Muerte",
@@ -247,13 +246,10 @@ const t = messages({
     shinyTitle: (species: string) => `${species} shiny`,
     badgeOf: (n: number, of: number) => `Medalla ${n} de ${of}`,
     rewards: "Premios",
-    fightTurns: "Combate",
     watch: "Ver el combate",
     turnCount: (n: number) => (n === 1 ? "1 turno" : `${n} turnos`),
-    turns: "Turnos",
-    kos: "KO",
-    koCount: (n: number) => `${n} KO`,
     faintedMark: "Debilitado",
+    koCount: (n: number) => `${n} KO`,
     blackoutTitle: "Sin Pokémon",
     blackoutSub: "Todo el equipo se debilitó",
     leagueLoss: "Perdió un combate de la Liga Pokémon",
@@ -377,6 +373,8 @@ type Figure = {
   fallback?: string;
   grey?: boolean;
   nickname?: string;
+  level?: number;
+  flip?: boolean;
   stranger?: boolean;
   pc?: PcTarget;
 };
@@ -462,7 +460,19 @@ function figuresOf(post: FeedPost): Figure[] {
 }
 
 function nameOf(figure: Figure): string {
+  if (figure.level !== undefined) return `${figure.species} · ${t.lv(figure.level)}`;
   return figure.nickname && figure.nickname !== figure.species ? `${figure.nickname} · ${figure.species}` : figure.species;
+}
+
+const SMALL_STAND = 64;
+
+function keepInCard(label: HTMLSpanElement | null) {
+  const card = label?.closest("article")?.getBoundingClientRect();
+  if (!label || !card) return;
+  label.style.marginLeft = "0px";
+  const { left, right, height } = label.getBoundingClientRect();
+  label.style.marginLeft = `${Math.max(card.left + 6 - left, 0) + Math.min(card.right - 6 - right, 0)}px`;
+  if (label.parentElement!.clientHeight < SMALL_STAND) label.style.top = `${-height}px`;
 }
 
 function Standing({ figure, size, box }: { figure: Figure; size: string; box?: CSSProperties }) {
@@ -479,17 +489,18 @@ function Standing({ figure, size, box }: { figure: Figure; size: string; box?: C
   const look = cn("relative block flex-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50", size);
   const inside = (
     <>
-      <span aria-hidden="true" className="absolute bottom-0 h-[9%] w-1/2 -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-ink/60" style={{ left: `${(cx / 96) * 100}%` }} />
+      <span aria-hidden="true" className="absolute bottom-0 h-[9%] w-1/2 -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-ink/60" style={{ left: `${((figure.flip ? 96 - cx : cx) / 96) * 100}%` }} />
       <MonImage
         species={figure.species}
         shiny={figure.shiny}
         fallback={figure.fallback}
         alt={named ? nameOf(figure) : ""}
         className={cn("absolute inset-0 block size-full", figure.grey && "opacity-60 grayscale")}
-        style={{ transform: `translateY(${(gap / 96) * 100 - lift}%)` }}
+        style={{ transform: `translateY(${(gap / 96) * 100 - lift}%)${figure.flip ? " scaleX(-1)" : ""}` }}
       />
       {hover && (
         <span
+          ref={keepInCard}
           aria-hidden="true"
           className="pointer-events-none absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-md bg-ink/90 px-2 pt-0.5 pb-1 font-heading text-lg leading-none whitespace-nowrap text-white ring-1 ring-cell-hi"
         >
@@ -612,77 +623,112 @@ function StartMenu() {
   );
 }
 
-const KO_COLOUR = "var(--orange)";
+type Foe = NonNullable<FeedPost["rival"]>["team"][number];
 
-function FightBar({ value, most, colour, slim }: { value: number; most: number; colour: string; slim?: boolean }) {
-  return (
-    <span className={cn("flex flex-none flex-col items-center", slim ? "w-3 sm:w-4" : "w-4 sm:w-7")}>
-      <span className="flex h-16 w-full items-end sm:h-20">
-        <span className="block min-h-0.5 w-full rounded-t-sm" style={{ height: `${(value / most) * 100}%`, background: value ? colour : "var(--cell-hi)" }} />
-      </span>
-      <span className="mt-1 font-heading text-lg leading-none" style={{ color: value ? colour : "var(--muted-foreground)" }}>
-        {value}
-      </span>
-    </span>
-  );
+function leadOf(fight: Fight): number {
+  return fight.team.reduce((best, mon, i) => {
+    const held = fight.team[best]!;
+    return mon.kos > held.kos || (mon.kos === held.kos && mon.turns > held.turns) ? i : best;
+  }, 0);
 }
 
-function FightBars({ mon, most, colour, right }: { mon: Fighter; most: number; colour: string; right: boolean }) {
-  const [hover, setHover] = useState(false);
-  const detail = [t.turnCount(mon.turns), t.koCount(mon.kos), ...(mon.fainted ? [t.faintedMark] : [])].join(" · ");
-  return (
-    <span
-      role="img"
-      tabIndex={0}
-      aria-label={`${mon.nickname}: ${detail}`}
-      className="relative flex w-full justify-center gap-0.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-1"
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
-      onFocus={() => setHover(true)}
-      onBlur={() => setHover(false)}
-    >
-      <FightBar value={mon.turns} most={most} colour={colour} />
-      <FightBar value={mon.kos} most={most} colour={KO_COLOUR} slim />
-      {hover && (
-        <span
-          className={cn(
-            "pointer-events-none absolute bottom-full z-10 mb-1.5 w-max max-w-32 rounded-md bg-ink px-2.5 py-1 text-center text-xs font-bold text-white ring-1 ring-cell-hi sm:max-w-none",
-            right ? "right-0" : "left-0",
-          )}
-        >
-          {detail}
-        </span>
-      )}
-    </span>
-  );
+function aceOf(foes: readonly Foe[], won: boolean): Foe | null {
+  const finisher = won ? undefined : foes.find((mon) => mon.finisher);
+  return finisher ?? foes.reduce<Foe | null>((best, mon) => (!best || mon.level >= best.level ? mon : best), null);
 }
 
-function FightScene({ post, fight }: { post: FeedPost; fight: Fight }) {
+function LineUp({ post, fight, colour }: { post: FeedPost; fight: Fight; colour: string }) {
   const figures = figuresOf(post);
-  const colour = `var(${TINT[post.event.kind]})`;
-  const most = Math.max(1, ...fight.team.flatMap((mon) => [mon.turns, mon.kos]));
-  const width = `min(5.5rem, calc((100% - ${(figures.length - 1) * 0.5}rem) / ${figures.length}))`;
+  const most = Math.max(1, ...fight.team.map((mon) => mon.turns));
   return (
-    <span className="flex flex-col gap-2 px-3 pt-11 pb-2.5">
-      <span className="flex justify-center gap-2">
-        {figures.map((figure, i) => (
-          <span key={i} className="flex flex-none flex-col items-center gap-3" style={{ width }}>
-            <Standing figure={figure} size="aspect-square w-full" />
-            <FightBars mon={fight.team[i]!} most={most} colour={colour} right={i >= figures.length / 2} />
+    <span className="grid justify-center gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${figures.length}, minmax(0, 4.5rem))` }}>
+      {fight.team.map((mon, i) => (
+        <span key={i} className="flex min-w-0 flex-col items-center gap-1">
+          <span className="sr-only">{[`${mon.nickname}: ${t.turnCount(mon.turns)}`, t.koCount(mon.kos), ...(mon.fainted ? [t.faintedMark] : [])].join(", ")}</span>
+          <span className="relative w-full bg-cell pb-1">
+            <span className="absolute inset-x-0 bottom-0" style={{ height: `${(mon.turns / most) * 100}%`, background: mon.fainted ? "var(--cell-hi)" : colour }} />
+            <Standing figure={figures[i]!} size="aspect-square w-full" />
           </span>
-        ))}
-      </span>
-      <span aria-hidden="true" className="flex justify-center gap-4 text-[0.6875rem] font-extrabold tracking-[0.08em] text-muted-foreground uppercase">
-        {[
-          { label: t.turns, ink: colour },
-          { label: t.kos, ink: KO_COLOUR },
-        ].map(({ label, ink }) => (
-          <span key={label} className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px]" style={{ background: ink }} />
-            {label}
+          <span aria-hidden="true" className={cn("font-heading text-2xl leading-none text-white", !mon.turns && "opacity-40")}>
+            {mon.turns}
           </span>
-        ))}
+          {fight.team.some(({ kos }) => kos > 0) && (
+            <span aria-hidden="true" className="flex h-2 gap-0.5">
+              {Array.from({ length: mon.kos }, (_, ko) => (
+                <span key={ko} className="size-1.25 bg-orange sm:size-2" />
+              ))}
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Tag({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <span className={cn("absolute z-2 -skew-x-12 bg-ink py-1.5", className)}>
+      <span className="flex skew-x-12 flex-col gap-0.5 font-heading leading-none text-white">{children}</span>
+    </span>
+  );
+}
+
+const SPEED_LINES = "repeating-linear-gradient(172deg, transparent 0 14px, currentColor 14px 20px)";
+
+const BOLT = {
+  edge: "polygon(0 0, 67.5% 0, 53.5% 45%, 63.5% 45%, 38.5% 100%, 0 100%)",
+  light: "polygon(0 0, 66.5% 0, 52% 46.2%, 61.6% 46.2%, 37.4% 100%, 0 100%)",
+  shade: "polygon(0 0, 63.5% 0, 48.6% 48.6%, 57.8% 48.6%, 34.6% 100%, 0 100%)",
+  side: "polygon(0 0, 62.5% 0, 47% 49.8%, 56% 49.8%, 33.4% 100%, 0 100%)",
+};
+
+function Versus({ post, fight }: { post: FeedPost; fight: Fight }) {
+  const won = post.event.kind === "gym";
+  const foes = post.rival?.team ?? [];
+  const ace = aceOf(foes, won);
+  const lead = leadOf(fight);
+  const best = fight.team[lead]!;
+  const colour = won ? `var(--player-${playerColour(post.player.name) + 1})` : "var(--cell-hi)";
+  const lineUp = <LineUp post={post} fight={fight} colour={colour} />;
+  if (!ace) return <span className="block px-3 pt-12 pb-2.5">{lineUp}</span>;
+  return (
+    <span className="block">
+      <span className="relative block h-68 overflow-hidden sm:h-72" style={{ background: `color-mix(in srgb, var(${won ? "--discord" : "--destructive"}) 28%, var(--box))` }}>
+        <span aria-hidden="true" className="absolute inset-0 text-ink opacity-25" style={{ background: SPEED_LINES }} />
+        <span aria-hidden="true" className="absolute inset-0 bg-ink" style={{ clipPath: BOLT.edge }} />
+        <span aria-hidden="true" className="absolute inset-0 bg-yellow" style={{ clipPath: BOLT.light }} />
+        <span aria-hidden="true" className="absolute inset-0 bg-ink" style={{ clipPath: BOLT.shade }} />
+        <span aria-hidden="true" className="absolute inset-0" style={{ clipPath: BOLT.side, background: colour }}>
+          <span className="absolute inset-0 text-white opacity-20" style={{ background: SPEED_LINES }} />
+        </span>
+        <span className="absolute bottom-7 -left-5 sm:bottom-1 sm:left-2">
+          <Standing figure={{ ...figuresOf(post)[lead]!, flip: true }} size="size-42 sm:size-60" />
+        </span>
+        <span className="absolute top-9 -right-1 sm:top-1 sm:right-4">
+          <Standing figure={{ species: ace.species, shiny: ace.shiny, level: ace.level }} size="size-34 sm:size-50" />
+        </span>
+        <span aria-hidden="true" className="pointer-events-none absolute top-[47%] left-[54%] z-1 -translate-1/2 -rotate-6 font-heading text-6xl leading-none text-white sm:text-8xl" style={{ WebkitTextStroke: "6px var(--ink)", paintOrder: "stroke fill" }}>
+          VS
+        </span>
+        <Tag className="top-11.5 -left-2 max-w-[48%] pr-4 pl-5">
+          <span className="truncate text-2xl leading-none">{best.nickname}</span>
+          <span className="flex gap-2 text-base leading-none">
+            {t.turnCount(best.turns)}
+            {best.kos > 0 && <span className="text-orange">{t.koCount(best.kos)}</span>}
+          </span>
+        </Tag>
+        <Tag className="-right-2 bottom-3 max-w-[72%] pr-5 pl-3">
+          <span className="text-2xl leading-none first-letter:uppercase">{post.rival?.name ?? t.list(foes.map((mon) => t.wild(mon.species)))}</span>
+          {foes.length > 1 && (
+            <span className="flex">
+              {foes.map((mon, i) => (
+                <Standing key={i} figure={{ species: mon.species, shiny: mon.shiny, grey: mon.fainted, level: mon.level }} size="size-6 sm:size-10" />
+              ))}
+            </span>
+          )}
+        </Tag>
       </span>
+      <span className="block bg-ink px-3 pt-3 pb-2.5">{lineUp}</span>
     </span>
   );
 }
@@ -694,7 +740,7 @@ function Scene({ post }: { post: FeedPost }) {
   if (event.kind === "tournamentPc") return <Ticket post={post} living={event.data.living} />;
   if (event.kind === "reset") return <StartMenu />;
   const fight = fightOf(post);
-  if (fight && fight.team.length > 0) return <FightScene post={post} fight={fight} />;
+  if (fight && fight.team.length > 0) return <Versus post={post} fight={fight} />;
   const many = figures.length > 1;
   const size = many ? "aspect-square" : "size-36 sm:size-40";
   const box = many ? { width: `min(${figures.length <= 4 ? 8 : 6.5}rem, calc((100% - ${(figures.length - 1) * 0.5}rem) / ${figures.length}))` } : undefined;

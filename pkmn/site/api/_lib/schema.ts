@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import Database from "better-sqlite3";
 import { type AnySQLiteColumn, check, customType, foreignKey, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { Foe } from "../../shared/feed.js";
 import type { ExportReport, Snapshot } from "../../shared/snapshot.js";
 import { DEFAULT_ABILITY_SETAS, DEFAULT_MINT_PRICE, type ReleaseManifest } from "../../shared/games.js";
 import { TOURNAMENT_STATES, TOURNAMENT_TEAM_SIZE, FAINTED_PER_GAME, GAMES_TO_WIN, LEAGUE_COMBATS, LEAGUE_LEVEL, LEAGUE_MODES, MATCH_GAMES, PARTY_SIZE, type TryMember } from "../../shared/league.js";
@@ -597,6 +598,7 @@ export const showdownBattle = sqliteTable(
     outcome: text("outcome", { enum: SHOWDOWN_OUTCOMES }),
     players: json<string[]>("players"),
     format: text("format"),
+    foes: json<Foe[]>("foes"),
     endedAt: stamp("ended_at").notNull().default(now),
   },
   (table) => [
