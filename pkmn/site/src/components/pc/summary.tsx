@@ -313,8 +313,9 @@ function Stats({ mon }: { mon: Mon }) {
     ["fifty", t.lv(50)],
   ];
   const mark = (stat: StatID) => {
-    const up = n?.plus === stat && n.minus !== stat;
-    const down = n?.minus === stat && n.plus !== stat;
+    const counts = mode !== "base";
+    const up = counts && n?.plus === stat && n.minus !== stat;
+    const down = counts && n?.minus === stat && n.plus !== stat;
     return { ink: up ? "text-stat-up" : down ? "text-stat-down" : "text-muted-foreground", sign: up ? "+" : down ? "−" : "" };
   };
   const top = (stat: StatID, level: number) => {
