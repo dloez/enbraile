@@ -203,6 +203,7 @@ module ZPackage
     offer_submit
     draw_prison
     show_settings
+    bring_companion
     tell_points_left
     show_official_looks
     install_hooks
@@ -499,6 +500,12 @@ module ZPackage
     ZOptions.install
   rescue Exception => error
     log_exception("options section", error)
+  end
+
+  def self.bring_companion
+    ZCompanion.install
+  rescue Exception => error
+    log_exception("companion install", error)
   end
 
   def self.tell_points_left

@@ -49,6 +49,32 @@ module ZOptions
     end
   end
 
+  class Choice < Row
+    def initialize(name, values, text, getter, setter)
+      @name = name
+      @values = values
+      @text = text
+      @getter = getter
+      @setter = setter
+    end
+
+    def get
+      @getter.call
+    end
+
+    def set(value)
+      @setter.call(value)
+    end
+
+    def next(current)
+      [current + 1, @values.size - 1].min
+    end
+
+    def prev(current)
+      [current - 1, 0].max
+    end
+  end
+
   def self.install
     install_hooks
     ZPackage.log("options section ready")
@@ -107,6 +133,7 @@ module ZOptions
 
   def self.add(options)
     rows.each { |row| options.push(row) } if on?
+    options.push(ZCompanion.option) if on? && ZCompanion.here?
     options
   rescue Exception => error
     ZPackage.log_exception("options section", error)
