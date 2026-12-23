@@ -4883,6 +4883,14 @@ end
 ABILITIES_PRELUDE = (
     BATTLE_SOURCE
     + """
+drawn = make
+make = lambda do |species, level|
+  pokemon = drawn.call(species, level)
+  def pokemon.ability
+    0
+  end
+  pokemon
+end
 ability = lambda { |name| getConst(PBAbilities, name) }
 item = lambda { |name| getConst(PBItems, name) }
 use = lambda { |made, user, move, target| made.battlers[user].pbUseMoveSimple(getConst(PBMoves, move), -1, target) }
