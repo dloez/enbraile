@@ -18041,6 +18041,46 @@ begin
   battle_for.call(make.call({owned}, 5), false).pbStartBattle(false)
   rows.push(["second plain on the used map, fled", name.call(getConst(PBSpecies, {owned})), ZCaptures::COUNTS, 3, true, $PokemonGlobal.z_encounters[place] == kept ? name.call(kept) : "changed"])
   r["fights"] = rows
+  odds_fields = [:z_shinies, :z_shiny_badges, :z_egg_drought]
+  odds_before = odds_fields.map { |field| $PokemonGlobal.send(field) }
+  partner_before = $PokemonGlobal.partner
+  begin
+    missed = lambda do |label, is_shiny, trainer, ending|
+      $PokemonGlobal.z_shinies = 0
+      $PokemonGlobal.z_shiny_badges = -2
+      $PokemonGlobal.z_egg_drought = 2
+      foe = make.call({plain}, 5)
+      foe.makeShiny if is_shiny
+      fight.call(label, foe, trainer, ending)
+      [label, $PokemonGlobal.z_shiny_badges == $Trainer.numbadges, $PokemonGlobal.z_egg_drought, ZShinies.count]
+    end
+    odds = [
+      missed.call("a shiny, fled", true, false, 3),
+      missed.call("a shiny, knocked out", true, false, 1),
+      missed.call("a shiny, lost to", true, false, 2),
+      missed.call("a shiny, caught", true, false, 4),
+      missed.call("a plain one, fled", false, false, 3),
+      missed.call("a trainer's shiny, won", true, true, 1),
+    ]
+    $game_switches[215] = true
+    odds.push(missed.call("a shiny whose Poké Balls deflect (S215), won", true, false, 1))
+    $game_switches[215] = false
+    $PokemonGlobal.partner = [0, "Melia", 1, []]
+    odds.push(missed.call("a shiny beside a partner, fled", true, false, 3))
+    $PokemonGlobal.partner = partner_before
+    $PokemonGlobal.z_captures_started = false
+    odds.push(missed.call("a shiny before the challenge, fled", true, false, 3))
+    $PokemonGlobal.z_captures_started = true
+    $PokemonGlobal.z_credits = true
+    odds.push(missed.call("a shiny after the credits, fled", true, false, 3))
+    r["missed"] = odds
+  ensure
+    $game_switches[215] = false
+    $PokemonGlobal.partner = partner_before
+    $PokemonGlobal.z_captures_started = true
+    $PokemonGlobal.z_credits = false
+    odds_fields.each_with_index { |field, index| $PokemonGlobal.send("#{field}=", odds_before[index]) }
+  end
   r["kinds"] = [
     ["legendary from an event", ZCaptures.kind(generate.call({legendary}, true))],
     ["legendary off an event", ZCaptures.kind(generate.call({legendary}, false))],
@@ -18600,6 +18640,14 @@ def check_captures(session: Session, result: CheckResult) -> None:
             kind == want_kind and used == want_used and (not used or holder == want_holder),
             f"map {map_id}, {label}: {species} judged {kind}, decision {decision}, map "
             f"{'used by ' + str(holder) if used else 'left unused'}",
+        )
+    reset = {"a shiny, fled", "a shiny, knocked out", "a shiny, lost to"}
+    for label, wild_reset, egg_drought, held in read["missed"]:
+        want = label in reset
+        result.expect(
+            wild_reset is want and egg_drought == (0 if want else 2) and held == 0,
+            f"{label}: the wild odds {'put back' if wild_reset else 'kept'}, egg drought "
+            f"{egg_drought} of 2, {held} shinies counted by the battle",
         )
     expected_kinds = {
         "legendary from an event": "fixed legendary",

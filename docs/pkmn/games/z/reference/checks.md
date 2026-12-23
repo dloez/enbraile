@@ -36,7 +36,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `bosses` | The story's boss fights, with the randomizer off for the boss alone |
 | `battle-calls` | Calls the battle could not answer, such as Illusion's on a switch |
 | `nuzlocke` | Permadeath, revive items, total wipes and the prison's party |
-| `captures` | One capture per map, legendaries and refused balls |
+| `captures` | One capture per map, legendaries, refused balls and the odds after a missed shiny |
 | `nicknames` | The forced name screen |
 | `replacing` | Cancelling or making a replacement with a full party |
 | `trades` | The trade expert and the characters who trade |

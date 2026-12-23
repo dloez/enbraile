@@ -73,12 +73,25 @@ module ZShinies
     return if pokemon.z_shiny_counted || !pokemon.isShiny?
     pokemon.z_shiny_counted = true
     $PokemonGlobal.z_shinies = count + 1
-    $PokemonGlobal.z_shiny_badges = $Trainer.numbadges
-    $PokemonGlobal.z_egg_drought = 0
+    reset_odds
     ZPackage.log("shiny #{count}: #{species_name(pokemon)} on map #{$game_map ? $game_map.map_id : 0}, " \
                  "odds back to wild #{threshold(WILD)} and egg #{threshold(EGG)}")
     ZSync.shiny(pokemon, hatched, another)
     ZAutosave.event(ZAutosave::SHINY)
+  end
+
+  def self.reset_odds
+    $PokemonGlobal.z_shiny_badges = $Trainer.numbadges
+    $PokemonGlobal.z_egg_drought = 0
+  end
+
+  def self.missed(encounter, caught)
+    return unless on? && encounter
+    lost = encounter.find { |pokemon, _species, kind| kind == ZCaptures::SHINY && !pokemon.equal?(caught) }
+    return unless lost
+    reset_odds
+    ZPackage.log("shiny #{ZCaptures.species_name(lost[1])} not caught on map #{ZCaptures.map_id}, " \
+                 "odds back to wild #{threshold(WILD)} and egg #{threshold(EGG)}")
   end
 
   def self.party_update

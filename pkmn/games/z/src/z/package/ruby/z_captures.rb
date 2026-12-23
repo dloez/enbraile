@@ -229,7 +229,9 @@ module ZCaptures
         map = ZCaptures.map_id
         self.z_captures_accompanied = !$PokemonGlobal.partner.nil?
         encounter = ZCaptures.encounter(self)
+        catchable = !ZCaptures.ended?(self)
         decision = z_captures_start_battle(canlose)
+        ZShinies.missed(encounter, z_captures_caught) if catchable
         ZCaptures.finish(encounter, map, decision, z_captures_caught)
         decision
       end
