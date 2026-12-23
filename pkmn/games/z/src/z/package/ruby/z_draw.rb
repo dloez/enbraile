@@ -274,7 +274,10 @@ module ZDraw
     @adding = true
     @added = nil
     given = yield
-    ZSync.starter(@added) if @added && ZPackage.applied?
+    if @added && ZPackage.applied?
+      ZSync.starter(@added)
+      ZTrades.added(@added)
+    end
     given
   ensure
     @adding, @added = held

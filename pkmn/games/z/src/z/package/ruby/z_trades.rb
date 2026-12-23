@@ -3,11 +3,15 @@ module ZTrades
   ON_SCRIPT = 12
   SCRIPT = 355
   GIVES_FIRST = "pbRemovePokemonAt(0)"
+  GETS = /\ApbAddPokemon\(:\w+,\d+\)\z/
+  EXPERT = "Le Prodige"
+  EXPERTS = { 25 => "Dandelio" }
   ASKS_FIRST = /\A\$Trainer\.pokemonParty\[0\]\.species==PBSpecies::(\w+)\z/
   FALLEN = "{1} ha caído: no puedes darlo en un intercambio."
   ALONE = "{1} es el único Pokémon en pie de tu equipo: no puedes darlo en un intercambio."
 
   @trading = false
+  @given = nil
 
   def self.install
     install_hooks
@@ -55,6 +59,32 @@ module ZTrades
     made[place] = (made[place] || 0) + 1
     ZPackage.log("traded #{ZCaptures.species_name(given.species)} for #{ZCaptures.species_name(got.species)}")
     send(:pbNickname, got)
+    made_with(given, got, EXPERTS.fetch(place[0], EXPERT))
+  end
+
+  def self.made_with(given, got, trader = nil)
+    ZSync.traded(given, got, trader)
+    ZAutosave.event(ZAutosave::TRADE)
+  end
+
+  def self.takes
+    given = $Trainer.party[0]
+    taken = yield
+    @given = taken ? given : nil
+    taken
+  end
+
+  def self.gives
+    yield
+  ensure
+    @given = nil
+  end
+
+  def self.added(got)
+    return unless @given
+    given = @given
+    @given = nil
+    made_with(given, got)
   end
 
   def self.refused(message, pokemon)
@@ -74,9 +104,15 @@ module ZTrades
     entry.code == SCRIPT && entry.parameters[0] == GIVES_FIRST
   end
 
+  def self.script(entry, source)
+    RPG::EventCommand.new(SCRIPT, entry.indent, [source])
+  end
+
   def self.event_list(list)
     return list unless ZPackage.applied? && list.is_a?(Array) && list.any? { |entry| gives_first?(entry) }
     list.map do |entry|
+      next script(entry, "ZTrades.takes { #{GIVES_FIRST} }") if gives_first?(entry)
+      next script(entry, "ZTrades.gives { #{entry.parameters[0]} }") if entry.code == SCRIPT && entry.parameters[0] =~ GETS
       next entry unless entry.code == CONDITION && entry.parameters[0] == ON_SCRIPT &&
                         entry.parameters[1].to_s =~ ASKS_FIRST
       RPG::EventCommand.new(CONDITION, entry.indent, [ON_SCRIPT, "ZTrades.takes_first?(:#{$1})"])

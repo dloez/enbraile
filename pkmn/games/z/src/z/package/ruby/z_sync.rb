@@ -7,6 +7,7 @@ module ZSync
   EVOLUTION_KIND = "evolution"
   HATCH_KIND = "hatch"
   CHOICE_KIND = "choice"
+  TRADE_KIND = "trade"
   STARTER = "starter"
   PRISON = "prison"
   MILESTONE_KINDS = [GYM_KIND, "arma"]
@@ -383,6 +384,21 @@ try {
   def self.evolved(pokemon, from)
     event(EVOLUTION_KIND, "species" => species_name(pokemon), "from" => from, "nickname" => text(pokemon.name),
                           "level" => pokemon.level, "map" => map_name, "personalId" => pokemon.personalID)
+  end
+
+  def self.trade_side(pokemon)
+    data = { "species" => species_name(pokemon), "nickname" => text(pokemon.name), "level" => pokemon.level }
+    data["shiny"] = true if pokemon.isShiny?
+    data
+  end
+
+  def self.traded(given, got, trader)
+    data = trade_side(got)
+    data["gave"] = trade_side(given)
+    data["trader"] = text(trader) if trader
+    data["map"] = map_name
+    data["personalId"] = got.personalID
+    event(TRADE_KIND, data)
   end
 
   def self.chose(place, options, chosen, pokemon)

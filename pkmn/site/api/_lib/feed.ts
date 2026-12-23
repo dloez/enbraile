@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type Foe, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent } from "../../shared/feed.js";
+import { actionOf, countedDeath, FEED_KINDS, FEED_PAGE, feedCursor, SESSION_GAP_MS, SHINY_MATCH_MS, feedEvent, type FeedPost, type FeedReply, type Foe, type GroupedPost, type PcLink, olderThan, postsOf, REACTIONS, type Reaction, reactionInput, sessionsOf, type StoredEvent, tradedShinies } from "../../shared/feed.js";
 import { streamSSE } from "hono/streaming";
 import { body } from "./body.js";
 import { db, write } from "./db.js";
@@ -103,11 +103,11 @@ function teamOf(event: StoredEvent): (number | null)[] {
   return [];
 }
 
-const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon", "evolution", "hatch", "choice"]);
+const MON_KINDS = new Set(["capture", "death", "shiny", "revive", "giftPokemon", "evolution", "hatch", "choice", "trade"]);
 
 function personalIdOf(event: StoredEvent): number | null {
   const { kind, data } = event.event;
-  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" || kind === "evolution" || kind === "hatch" || kind === "choice" ? (data.personalId ?? null) : null;
+  return kind === "capture" || kind === "death" || kind === "shiny" || kind === "revive" || kind === "giftPokemon" || kind === "evolution" || kind === "hatch" || kind === "choice" || kind === "trade" ? (data.personalId ?? null) : null;
 }
 
 type HeldReaction = { eventId: string; userId: string; glyph: Reaction; reactedAt: Date };
@@ -198,8 +198,9 @@ feed.get("/", async (c) => {
   const authorRows = authorIds.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, authorIds)) : [];
   const names = new Map([...memberRows, ...authorRows].map((row) => [row.id, row.name]));
   const paired = new Map<string, StoredEvent>();
+  const traded = tradedShinies(events);
   for (const shiny of events) {
-    if (shiny.event.kind !== "shiny" || shiny.event.data.hatched) continue;
+    if (shiny.event.kind !== "shiny" || shiny.event.data.hatched || traded.has(shiny.id)) continue;
     const species = shiny.event.data.species;
     let best: { gap: number; event: StoredEvent } | null = null;
     for (const event of events) {

@@ -2109,6 +2109,8 @@ TRADES_LINE = "package trades ready"
 REPLACING_LINE = "package replacing ready"
 TRADE_EXPERTS = 15
 TRADERS = 57
+TRADE_ASKER = (19, 20)
+TRADE_EXPERT_NAME = "Le Prodige"
 TRADE_GIVEN = ("CATERPIE", "EEVEE", "RATICATE", "PIDGEOT", "DRAGONITE")
 TRADE_FIRST_CASES = (
     ("a living one first", "Lo", "MANKEY", True, 0),
@@ -21671,7 +21673,8 @@ lists.each do |map, id, index, list|
     next
   end
   traders.push([map, id, index, gives.call(list), conditions.call(list, asking), conditions.call(held, /takes_first/),
-                conditions.call(held, asking), held.size == list.size])
+                conditions.call(held, asking), held.size == list.size,
+                held.each_cons(2).select { |one, two| one.parameters[0].to_s =~ /\\AZTrades\\.takes / && two.parameters[0].to_s =~ /\\AZTrades\\.gives / }.size])
 end
 [experts, traders, changed]
 """
@@ -21699,6 +21702,20 @@ cached = $cachedTrade
 $z_check_said = []
 $z_check_able = []
 $z_check_asked = []
+$z_check_sent = []
+class << ZSync
+  alias_method :z_check_trades_event, :event
+  def event(kind, data)
+    $z_check_sent.push([kind, data])
+    nil
+  end
+end
+class << ZAutosave
+  alias_method :z_check_trades_due, :event
+  def event(kind)
+    $z_check_sent.push(kind)
+  end
+end
 class << Kernel
   alias_method :z_check_trades_message, :pbMessage
   def pbMessage(text, *rest)
@@ -21786,8 +21803,42 @@ begin
     $z_check_said.clear
     [ZTrades.takes_first?(name), $z_check_said.size]
   end
-  [rows, fallen, first, ZDraw.catch_max, totals, window]
+  tell = lambda do |given, got|
+    [[given.personalID, ZSync.species_name(given), given.name, given.level], [got.personalID, ZSync.species_name(got), got.name, got.level]]
+  end
+  $z_check_sent.clear
+  world.z_trades = {}
+  $Trainer.party.replace([make.call(species, "L"), make.call(other, "L")])
+  given = $Trainer.party[0]
+  given.name = "Dado"
+  TradeExpert.new(0.1)
+  told = [["expert", tell.call(given, $Trainer.party[0]), $z_check_sent.dup]]
+  list = load_data("Data/Map{asker_map}.rxdata").events[{asker_event}].pages[0].list
+  interpreter = Interpreter.new
+  interpreter.setup(list, {asker_event}, $game_map.map_id)
+  scripts = interpreter.instance_variable_get(:@list).select { |entry| entry.code == 355 }.map { |entry| entry.parameters[0] }
+  $z_check_sent.clear
+  $Trainer.party.replace([make.call(species, "L"), make.call(other, "L")])
+  given = $Trainer.party[0]
+  given.name = "Dado"
+  answers = scripts.map { |script| interpreter.instance_eval(script) }
+  told.push(["asker", tell.call(given, $Trainer.party[-1]), $z_check_sent.dup])
+  $z_check_sent.clear
+  $Trainer.party.replace([make.call(species, "L")])
+  refused = interpreter.instance_eval(scripts[0])
+  interpreter.instance_eval(scripts[1])
+  told.push(["alone", refused, $z_check_sent.dup])
+  $z_check_sent.clear
+  send(:pbAddPokemon, other, 5)
+  told.push(["gift", nil, $z_check_sent.dup])
+  [rows, fallen, first, ZDraw.catch_max, totals, window, told, answers]
 ensure
+  class << ZSync
+    alias_method :event, :z_check_trades_event
+  end
+  class << ZAutosave
+    alias_method :event, :z_check_trades_due
+  end
   $Trainer.party.replace(party)
   $Trainer.owned.replace(owned)
   $Trainer.seen.replace(seen)
@@ -21931,16 +21982,20 @@ def check_trades(session: Session, result: CheckResult) -> None:
         raise CheckError("no game set up by the package with the randomizer on is loaded")
     experts, traders, changed = eval_json(session, TRADE_EVENTS_SOURCE)
     result.expect(experts == TRADE_EXPERTS, f"{experts} event calls of the trade expert")
-    wrong = [row for row in traders if row[3:] != [1, 1, 1, 0, True]]
+    wrong = [row for row in traders if row[3:] != [1, 1, 1, 0, True, 1]]
     result.expect(
         len(traders) == TRADERS and not wrong and changed == 0,
         f"{len(traders)} event pages take the party's first Pokémon, each asking the package "
-        f"first: wrong {wrong}, other pages changed {changed}",
+        f"first and telling it of both: wrong {wrong}, other pages changed {changed}",
     )
     names = ", ".join(f":{name}" for name in TRADE_GIVEN)
     cases = ", ".join(f'["{states}", :{name}]' for _, states, name, _, _ in TRADE_FIRST_CASES)
-    rows, fallen, first, most, totals, window = eval_json(
-        session, TRADES_SOURCE.replace("{names}", f"[{names}]").replace("{cases}", f"[{cases}]")
+    rows, fallen, first, most, totals, window, told, answers = eval_json(
+        session,
+        TRADES_SOURCE.replace("{names}", f"[{names}]")
+        .replace("{cases}", f"[{cases}]")
+        .replace("{asker_map}", f"{TRADE_ASKER[0]:03d}")
+        .replace("{asker_event}", str(TRADE_ASKER[1])),
     )
     others = []
     for badges, _, made in rows:
@@ -21991,6 +22046,26 @@ def check_trades(session: Session, result: CheckResult) -> None:
     )
     for (what, _, _, taken, said), got in zip(TRADE_FIRST_CASES, first, strict=True):
         result.expect(got == [taken, said], f"a trader asked for a Mankey with {what}: {got}")
+    result.expect(answers == [True, True], f"the asker's own commands answer {answers}")
+    for (who, sides, sent), trader in zip(told[:2], (TRADE_EXPERT_NAME, None), strict=True):
+        given, got = sides
+        events = [entry for entry in sent if isinstance(entry, list)]
+        data = events[0][1] if len(events) == 1 else {}
+        gave = data.get("gave", {})
+        result.expect(
+            len(events) == 1
+            and events[0][0] == "trade"
+            and [data.get(key) for key in ("personalId", "species", "nickname", "level")] == got
+            and [gave.get(key) for key in ("species", "nickname", "level")] == given[1:]
+            and data.get("trader") == trader
+            and "trade" in sent,
+            f"a trade with the {who} is told once, both Pokémon named, and saved: {sent}",
+        )
+    for who, _, sent in told[2:]:
+        result.expect(
+            not any(isinstance(entry, list) and entry[0] == "trade" for entry in sent),
+            f"no trade is told of {who}: {sent}",
+        )
 
 
 CLOSED_SOURCE = """

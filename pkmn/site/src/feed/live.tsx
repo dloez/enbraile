@@ -7,7 +7,7 @@ import { PLAYER_FILL, PlayerBadge, playerColour } from "@/components/player-badg
 import { cn } from "@/lib/utils";
 import { badgeSet } from "@/series/badge-sets";
 import { dexName } from "../../shared/dex-text";
-import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type Fight, type PcLink, REACTIONS, type Reaction } from "../../shared/feed";
+import { type BattleEnding, type ChoicePlace, type FeedKind, type FeedPost, type FeedReply, type Fight, type PcLink, REACTIONS, type Reaction, type TradeData } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { gameItemLabel, MINI_SETA, mintNature } from "../../shared/items";
 import { GIFT, KIND_ICON, Pixel } from "./art";
@@ -45,6 +45,7 @@ const t = messages({
       evolution: "Evolution",
       hatch: "Hatch",
       choice: "Pick",
+      trade: "Trade",
     } satisfies Record<FeedKind, string>,
     lv: (n: number) => `Lv ${n}`,
     caught: "caught",
@@ -138,6 +139,10 @@ const t = messages({
     evolvedSub: (from: string, to: string) => `${from} into ${to}`,
     choseTitle: (species: string) => `Chose ${species}`,
     choseSub: { starter: (others: string) => `Their starter, over ${others}`, prison: (others: string) => `From the prison, over ${others}` } satisfies Record<ChoicePlace, (others: string) => string>,
+    tradedSub: (species: string, nick: string, gave: string) => `${species}, traded for ${nick} the ${gave}`,
+    statTotal: "Base stats",
+    statsOf: (n: number) => `${n} base stats`,
+    trader: "With",
     or: (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`),
     closedMidTitle: "Game closed mid-battle",
     closedSaveTitle: "Game closed before saving",
@@ -185,6 +190,7 @@ const t = messages({
       evolution: "Evolución",
       hatch: "Eclosión",
       choice: "Elección",
+      trade: "Intercambio",
     },
     lv: (n: number) => `Nv ${n}`,
     caught: "capturó a",
@@ -278,6 +284,10 @@ const t = messages({
     evolvedSub: (from: string, to: string) => `De ${from} a ${to}`,
     choseTitle: (species: string) => `Eligió a ${species}`,
     choseSub: { starter: (others: string) => `Su inicial, antes que ${others}`, prison: (others: string) => `En la prisión, antes que ${others}` },
+    tradedSub: (species: string, nick: string, gave: string) => `${species}, a cambio de ${nick}, su ${gave}`,
+    statTotal: "Stats base",
+    statsOf: (n: number) => `${n} de stats base`,
+    trader: "Con",
     or: (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} o ${names.at(-1)}`),
     closedMidTitle: "Juego cerrado en pleno combate",
     closedSaveTitle: "Juego cerrado antes de guardar",
@@ -325,6 +335,7 @@ const TINT: Record<FeedKind, string> = {
   evolution: "--orange",
   hatch: "--stat-down",
   choice: "--coral",
+  trade: "--player-7",
 };
 
 const INK: Record<FeedKind, string> = {
@@ -346,6 +357,7 @@ const INK: Record<FeedKind, string> = {
   evolution: "text-orange",
   hatch: "text-stat-down",
   choice: "text-coral",
+  trade: "text-player-7",
 };
 
 const FEET: Readonly<Record<string, readonly number[]>> = spriteFeet;
@@ -463,6 +475,11 @@ function figuresOf(post: FeedPost): Figure[] {
     return event.data.options.map((species, i) =>
       i === event.data.chosen ? { species, nickname: event.data.nickname, pc: pcTarget(post, post.link) } : { species, grey: true, stranger: true },
     );
+  if (event.kind === "trade")
+    return [
+      { ...event.data.gave, flip: true },
+      { species: event.data.species, nickname: event.data.nickname, shiny: event.data.shiny, pc: pcTarget(post, post.link) },
+    ];
   if (event.kind === "giftEgg") return [{ species: EGG_SPECIES, stranger: true }];
   if (event.kind === "giftPokemon")
     return [
@@ -783,12 +800,69 @@ function Evolutions({ post, mons }: { post: FeedPost; mons: Evolved[] }) {
   );
 }
 
+const HEAD_STEPS = 6;
+
+function laneShape(toRight: boolean): string {
+  const x = (px: number) => (toRight ? `calc(100% - ${px}px)` : `${px}px`);
+  const tail = toRight ? "0" : "100%";
+  const upper = Array.from({ length: HEAD_STEPS }, (_, i) => [`${x((HEAD_STEPS - i) * 8)} ${i * 8}px`, `${x((HEAD_STEPS - i - 1) * 8)} ${i * 8}px`]).flat();
+  const lower = Array.from({ length: HEAD_STEPS }, (_, i) => [`${x(i * 8)} ${(HEAD_STEPS + i + 1) * 8}px`, `${x((i + 1) * 8)} ${(HEAD_STEPS + i + 1) * 8}px`]).flat();
+  return `polygon(${[`${tail} 16px`, `${x(HEAD_STEPS * 8)} 16px`, ...upper, ...lower, `${x(HEAD_STEPS * 8)} 80px`, `${tail} 80px`].join(", ")})`;
+}
+
+const LANE_OUT = laneShape(true);
+
+const LANE_IN = laneShape(false);
+
+function statTotal(species: string): number | null {
+  const entry = speciesOf(species);
+  return entry.exists ? Object.values(entry.baseStats).reduce((sum, stat) => sum + stat, 0) : null;
+}
+
+function LaneName({ species, shiny, className }: { species: string; shiny?: boolean; className: string }) {
+  const total = statTotal(species);
+  return (
+    <span className={cn("absolute inset-y-4 flex min-w-0 flex-col justify-center gap-1", className)}>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-heading text-2xl leading-none sm:text-4xl">{species}</span>
+        {shiny && (
+          <span className="grid size-5 flex-none place-items-center rounded-md bg-ink sm:size-7">
+            <Pixel paths={KIND_ICON.shiny} size="70%" />
+          </span>
+        )}
+      </span>
+      {total !== null && <span className="truncate text-xs leading-none font-bold">{t.statsOf(total)}</span>}
+    </span>
+  );
+}
+
+function Trade({ post, trade }: { post: FeedPost; trade: TradeData }) {
+  const [gave, got] = figuresOf(post);
+  return (
+    <span className="absolute inset-0 overflow-hidden">
+      <span className="absolute top-12 right-2 left-0 h-24 bg-cell-hi text-white sm:right-44" style={{ clipPath: LANE_OUT }}>
+        <LaneName species={trade.gave.species} shiny={trade.gave.shiny} className="right-12 left-24 sm:left-56" />
+      </span>
+      <span className="absolute right-0 bottom-2 left-2 h-24 text-ink sm:left-16" style={{ clipPath: LANE_IN, background: `var(--player-${playerColour(post.player.name) + 1})` }}>
+        <LaneName species={trade.species} shiny={trade.shiny} className="right-26 left-13 sm:right-52" />
+      </span>
+      <span className="absolute bottom-29 left-1 sm:left-24">
+        <Standing figure={gave!} size="size-22 sm:size-28" />
+      </span>
+      <span className="absolute right-0 bottom-7 sm:right-8">
+        <Standing figure={got!} size="size-26 sm:size-42" />
+      </span>
+    </span>
+  );
+}
+
 function Scene({ post }: { post: FeedPost }) {
   const figures = figuresOf(post);
   const { event } = post;
   if (event.kind === "unfinished") return <ClosedScreen battle={event.data.battle} foe={event.data.foes[0]!} />;
   if (event.kind === "tournamentPc") return <Ticket post={post} living={event.data.living} />;
   if (event.kind === "reset") return <StartMenu />;
+  if (event.kind === "trade") return <Trade post={post} trade={event.data} />;
   const fight = fightOf(post);
   if (fight && fight.team.length > 0) return <Versus post={post} fight={fight} />;
   const evolved = evolvedOf(post);
@@ -977,6 +1051,24 @@ function contentOf(post: FeedPost): Content {
       facts: [{ label: t.level, value: String(event.data.level) }],
     };
   }
+  if (event.kind === "trade") {
+    const { gave, trader } = event.data;
+    const before = statTotal(gave.species);
+    const after = statTotal(event.data.species);
+    const change = before === null || after === null ? null : after - before;
+    return {
+      ...none,
+      title: event.data.nickname,
+      sub: t.tradedSub(event.data.shiny ? t.shinyTitle(event.data.species) : event.data.species, gave.nickname, gave.species),
+      where: event.data.map,
+      facts: [
+        { label: t.level, value: String(event.data.level) },
+        ...(change === null ? [] : [{ label: t.statTotal, value: change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "=", ink: change > 0 ? "text-green" : change < 0 ? "text-stat-up" : undefined }]),
+        ...(post.nth !== null ? [{ label: t.shinyLabel, value: t.no(post.nth), ink: "text-yellow" }] : []),
+        ...(trader ? [{ label: t.trader, value: trader }] : []),
+      ],
+    };
+  }
   if (event.kind === "blackout")
     return {
       ...none,
@@ -1125,7 +1217,7 @@ export function LiveItem({ post, time, series, onReact }: { post: FeedPost; time
     <li className="flex">
       <article className="flex w-full flex-col overflow-hidden rounded-2xl bg-card">
         <div
-          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : fightOf(post)?.team.length || evolved > 1 ? "" : "h-40 sm:h-48")}
+          className={cn("relative", kind === "unfinished" ? "h-28 sm:h-32" : kind === "trade" ? "h-60" : fightOf(post)?.team.length || evolved > 1 ? "" : "h-40 sm:h-48")}
           style={{
             background: kind === "blackout" || kind === "unfinished" ? "var(--box)" : kind === "tournamentPc" ? TICKET_BG : `color-mix(in srgb, var(${TINT[kind]}) 9%, var(--box))`,
           }}

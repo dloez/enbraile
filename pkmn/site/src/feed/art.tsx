@@ -70,6 +70,10 @@ export const KIND_ICON: Record<FeedKind, Paths> = {
     { d: "M1 4h3v4H1zM8 4h3v4H8z", fill: "var(--muted-foreground)" },
     { d: "M4 2h4v8H4z", fill: "var(--coral)" },
   ],
+  trade: [
+    { d: "M7 1h1v1H7zM7 2h2v1H7zM1 3h9v1H1zM7 4h2v1H7zM7 5h1v1H7z", fill: "var(--muted-foreground)" },
+    { d: "M4 6h1v1H4zM3 7h2v1H3zM2 8h9v1H2zM3 9h2v1H3zM4 10h1v1H4z", fill: "var(--player-7)" },
+  ],
   tournamentPc: [{ d: "M3 1h6v5H3zM1 2h2v1H1zM9 2h2v1H9zM1 3h1v2H1zM10 3h1v2H10zM2 5h1v1H2zM9 5h1v1H9zM4 6h4v1H4zM5 7h2v2H5zM3 9h6v2H3z", fill: "var(--yellow)" }],
 };
 

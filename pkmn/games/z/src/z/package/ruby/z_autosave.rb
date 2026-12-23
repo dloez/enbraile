@@ -20,6 +20,7 @@ module ZAutosave
   DIG = "dig"
   STARTER = "starter"
   EVOLUTION = "evolution"
+  TRADE = "trade"
   PROGRESS = "progress"
   PROGRESS_COMMANDS = [121, 122, 123]
   WON = 1

@@ -15,7 +15,9 @@ export const CHOICE_KIND = "choice";
 
 export const HATCH_KIND = "hatch";
 
-const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", EVOLUTION_KIND, HATCH_KIND, CHOICE_KIND, "blackout", "wipe", "revive", "giftItem", "giftPokemon", "giftEgg", TOURNAMENT_PC_KIND, RESET_KIND] as const;
+export const TRADE_KIND = "trade";
+
+const SAVED_KINDS = ["capture", "death", "shiny", "gym", "mega", EVOLUTION_KIND, HATCH_KIND, CHOICE_KIND, TRADE_KIND, "blackout", "wipe", "revive", "giftItem", "giftPokemon", "giftEgg", TOURNAMENT_PC_KIND, RESET_KIND] as const;
 
 export const FEED_KINDS = [...SAVED_KINDS, CREDITS_KIND, UNFINISHED_KIND] as const;
 
@@ -88,6 +90,19 @@ export const choiceData = z.object({
   personalId,
 });
 
+export const tradeData = z.object({
+  species: text,
+  nickname: text,
+  level: z.int().min(1).max(100),
+  shiny: z.literal(true).optional(),
+  gave: z.object({ species: text, nickname: text, level: z.int().min(1).max(100), shiny: z.literal(true).optional() }),
+  trader: text.optional(),
+  map: text,
+  personalId,
+});
+
+export type TradeData = z.infer<typeof tradeData>;
+
 export const blackoutData = z.object({ where: text, party: z.array(text).max(6), partyIds: personalIds, league: z.literal(true).optional(), gym: z.int().min(1).max(20).optional(), fight: fight.optional() });
 
 export const wipeData = z.object({ map: text, party: z.array(text).max(6), partyIds: personalIds });
@@ -127,6 +142,7 @@ const gameFeedEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(EVOLUTION_KIND), data: evolutionData }),
   z.object({ kind: z.literal(HATCH_KIND), data: hatchData }),
   z.object({ kind: z.literal(CHOICE_KIND), data: choiceData }),
+  z.object({ kind: z.literal(TRADE_KIND), data: tradeData }),
   z.object({ kind: z.literal("blackout"), data: blackoutData }),
   z.object({ kind: z.literal("wipe"), data: wipeData }),
   z.object({ kind: z.literal("revive"), data: reviveData }),
@@ -280,6 +296,21 @@ function inOrder(a: StoredEvent, b: StoredEvent): number {
   return a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+function monKey(event: StoredEvent, personalId: number): string {
+  return `${event.seriesId} ${event.userId} ${personalId}`;
+}
+
+export function tradedShinies(events: readonly StoredEvent[]): Map<string, string> {
+  const trades = new Map(events.flatMap((event) => (event.event.kind === TRADE_KIND && event.event.data.personalId !== undefined ? [[monKey(event, event.event.data.personalId), event.id] as const] : [])));
+  return new Map(
+    events.flatMap((event) => {
+      if (event.event.kind !== "shiny" || event.event.data.personalId === undefined) return [];
+      const trade = trades.get(monKey(event, event.event.data.personalId));
+      return trade === undefined ? [] : [[event.id, trade] as const];
+    }),
+  );
+}
+
 export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
   const runs = new Map<string, StoredEvent[]>();
   for (const event of events) {
@@ -287,6 +318,8 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
     runs.set(run, [...(runs.get(run) ?? []), event]);
   }
   const posts: GroupedPost[] = [];
+  const traded = tradedShinies(events);
+  const tradeShiny = new Map<string, number>();
   for (const run of runs.values()) {
     const counts: Partial<Record<FeedKind, number>> = {};
     const chosen = new Set(run.flatMap((event) => (event.event.kind === CHOICE_KIND && event.event.data.personalId !== undefined ? [event.event.data.personalId] : [])));
@@ -294,6 +327,12 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
     for (const event of run.toSorted(inOrder)) {
       const kind = event.event.kind;
       if (kind === "capture" && event.event.data.personalId !== undefined && chosen.has(event.event.data.personalId)) continue;
+      const trade = traded.get(event.id);
+      if (trade !== undefined) {
+        counts.shiny = (counts.shiny ?? 0) + 1;
+        tradeShiny.set(trade, counts.shiny);
+        continue;
+      }
       const last: StoredEvent | undefined = open?.events.at(-1);
       if (open && last && last.event.kind === kind && event.at.getTime() - last.at.getTime() <= GROUP_MS) {
         open.events.push(event);
@@ -309,6 +348,7 @@ export function postsOf(events: readonly StoredEvent[]): GroupedPost[] {
       open = kind === "capture" || kind === EVOLUTION_KIND ? post : undefined;
     }
   }
+  for (const post of posts) post.nth = tradeShiny.get(post.key) ?? post.nth;
   return posts.sort((a, b) => b.at.getTime() - a.at.getTime() || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 }
 
