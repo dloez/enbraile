@@ -2,7 +2,7 @@ import * as z from "zod";
 import { TOURNAMENT_PC_KIND, type FeedEvent, type SeriesEventOf } from "./feed.js";
 import { gameMarkOf } from "./older-save.js";
 import { FIRST_BLOCK_FIGHTS, GYMS, LEAGUE_FIGHTS, type SeriesSettings } from "./series-settings.js";
-import { outsideLocke, trainerExpired, trainerKey } from "./trainer-stretches.js";
+import { gymTrainer, outsideLocke, trainerExpired, trainerKey } from "./trainer-stretches.js";
 
 export const STRETCHES = GYMS + 1;
 
@@ -96,7 +96,7 @@ export function runPointsOf(events: readonly RunEvent[], settings: SeriesSetting
       case "trainer": {
         if (inLeague) break;
         const { type, name, party } = event.data;
-        if (outsideLocke(type, name, party) || trainerExpired(type, name, party, open)) break;
+        if (outsideLocke(type, name, party) || gymTrainer(type, name, party) || trainerExpired(type, name, party, open)) break;
         const key = trainerKey(type, name, party);
         if (!beaten.has(key)) {
           beaten.add(key);

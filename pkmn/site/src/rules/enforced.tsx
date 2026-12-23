@@ -303,7 +303,6 @@ function Areas() {
     <details className="rounded-xl border-3 bg-box">
       <summary className="min-h-11 cursor-pointer list-inside px-3.5 py-2 font-heading text-[1.375rem] text-subtle outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{t.points.areas}</summary>
       <div className="flex flex-col gap-3 px-3.5 pb-3.5">
-        <p className="m-0 text-[0.9375rem] text-muted-foreground">{t.points.areasNote}</p>
         <dl className="m-0">
           {Object.entries(AREAS_BY_STRETCH).map(([key, areas]) => {
             const stretch = Number(key);
@@ -535,7 +534,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.points.winner, t.points.total, t.points.outside, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
+        <Points items={[t.points.winner, t.points.total, t.points.outside, t.points.gymTrainers, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}

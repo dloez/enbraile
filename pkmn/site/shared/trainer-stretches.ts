@@ -604,6 +604,78 @@ export const OUTSIDE_LOCKE: readonly (readonly [type: string, name: string, ...p
   ["CINTIA", "Cintia"],
 ];
 
+export const GYM_TRAINERS: readonly (readonly [type: string, name: string, ...parties: number[]])[] = [
+  ["MOSQUETERA", "María", 0, 1],
+  ["MOSQUETERO", "Alexandre", 0, 1],
+  ["MOSQUETERO", "Micael", 0, 1],
+  ["CANTANTE", "María"],
+  ["CANTANTE", "Mía"],
+  ["ILUSTRADO", "Feric"],
+  ["ILUSTRADO", "Marco"],
+  ["ALQUIMISTA", "Benjamina"],
+  ["ALQUIMISTA", "Liama"],
+  ["ALQUIMISTA", "Luna"],
+  ["ALQUIMISTA", "Viviana"],
+  ["CHEF", "Berasategui"],
+  ["CHEF", "Carmy"],
+  ["CHEF", "Ferran"],
+  ["CHEF", "Gordon"],
+  ["CHEF", "Grimod"],
+  ["PIRATA", "Andrea"],
+  ["PIRATA", "Eloisa"],
+  ["PIRATA", "Nami"],
+  ["PIRATA", "Sandra"],
+  ["PIRATA", "Yolanda"],
+  ["BRUJITA", "Dora"],
+  ["BRUJITA", "Neila"],
+  ["BRUJITA", "Yona"],
+  ["CAZADOR", "Edgard"],
+  ["CAZADOR", "Elías"],
+  ["CAZADOR", "Selleck"],
+  ["SANADORA", "Casandra"],
+  ["SANADORA", "Elvira"],
+  ["SANADORA", "Keira"],
+  ["Doppelganger", "Majara"],
+  ["HOMBREDELSACO", "Saco", 2],
+  ["LUNATICA", "Alicia"],
+  ["LUNATICA", "Bellatrix"],
+  ["LUNATICA", "Juana"],
+  ["LUNATICA", "Lana"],
+  ["LUNATICA", "Yibirina"],
+  ["LUNATICO", "Archer"],
+  ["LUNATICO", "Danforth"],
+  ["LUNATICO", "Gabi"],
+  ["LUNATICO", "Nieto"],
+  ["LUNATICO", "Sanz"],
+  ["BRUJITA", "Agatha"],
+  ["BRUJITA", "Blair"],
+  ["BRUJITA", "Elphaba"],
+  ["BRUJITA", "Glinda"],
+  ["DUOFRACTAL", "Yuri y Raskolnikov"],
+  ["ELITEFRACTAL", "Drumond"],
+  ["ELITEFRACTAL", "Etienne"],
+  ["ELITEFRACTAL", "Hans"],
+  ["ELITEFRACTAL", "Irving"],
+  ["ELITEFRACTAL", "Joselito"],
+  ["ELITEFRACTAL", "Leonardo"],
+  ["ELITEFRACTAL", "Marcelo"],
+  ["ELITEFRACTAL", "Milchick"],
+  ["ELITEFRACTAL", "Vladimir"],
+  ["ELITEFRACTAL", "Vostok"],
+  ["PAYASOMECANICO", "Impío"],
+  ["ARLEQUINA", "Kaley"],
+  ["PAYASO", "Nicholson"],
+  ["ARLEQUINA", "Sorkin"],
+  ["ARLEQUINA", "Robbie"],
+  ["ARIADOS", "Ungoliant"],
+  ["SPIDOPS", "Aragog"],
+  ["ARIADOS", "Charlotte"],
+  ["SPIDOPS", "Anansi"],
+  ["SPIDOPS", "Lolth"],
+  ["SPIDOPS", "Jeff"],
+  ["ARIADOS", "Barb"],
+];
+
 const STRETCH_OF = new Map(
   Object.entries(TRAINERS_BY_STRETCH).flatMap(([stretch, trainers]) =>
     trainers.flatMap(([type, name, ...parties]) => (parties.length > 0 ? parties : [0]).map((party) => [trainerKey(type, name, party), Number(stretch)] as const)),
@@ -614,10 +686,20 @@ export function trainerKey(type: string, name: string, party: number): string {
   return `${type}\u0000${name}\u0000${party}`;
 }
 
-const OUTSIDE_LOCKE_KEYS = new Set(OUTSIDE_LOCKE.flatMap(([type, name, ...parties]) => (parties.length > 0 ? parties : [0]).map((party) => trainerKey(type, name, party))));
+function trainerKeys(trainers: readonly (readonly [type: string, name: string, ...parties: number[]])[]): Set<string> {
+  return new Set(trainers.flatMap(([type, name, ...parties]) => (parties.length > 0 ? parties : [0]).map((party) => trainerKey(type, name, party))));
+}
+
+const OUTSIDE_LOCKE_KEYS = trainerKeys(OUTSIDE_LOCKE);
+
+const GYM_TRAINER_KEYS = trainerKeys(GYM_TRAINERS);
 
 export function outsideLocke(type: string, name: string, party: number): boolean {
   return OUTSIDE_LOCKE_KEYS.has(trainerKey(type, name, party));
+}
+
+export function gymTrainer(type: string, name: string, party: number): boolean {
+  return GYM_TRAINER_KEYS.has(trainerKey(type, name, party));
 }
 
 export function trainerExpired(type: string, name: string, party: number, closed: number): boolean {

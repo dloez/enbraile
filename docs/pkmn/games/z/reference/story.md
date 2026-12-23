@@ -108,7 +108,7 @@ The hall's own names: V257 is "Liga Pokemon" and counts through fights 1–5. S7
 
 ## The Gym Each Trainer Belongs To
 
-The first gym after each trainer's area on the story's route, which series 2 uses to stop paying for trainers left behind ([Series 2 Rules → The Run's Points](../../../series/2/reference/rules.md#the-runs-points)). Read on 2026-12-16 from the base game's map events, not played. Each gym's own trainers belong to it. The trainers are counted by type, name and number, so a rival's three starter variants count three times; the full list is in the site's code, `pkmn/site/shared/trainer-stretches.ts`, and the package's copy of it is written from there ([Package Design → The Points Left](../explanation/package-design.md#the-points-left)).
+The first gym after each trainer's area on the story's route, which series 2 uses to stop paying for trainers left behind ([Series 2 Rules → The Run's Points](../../../series/2/reference/rules.md#the-runs-points)). Read on 2026-12-16 from the base game's map events, not played. Each gym's own trainers belong to it, though they give no points. The trainers are counted by type, name and number, so a rival's three starter variants count three times; the full list is in the site's code, `pkmn/site/shared/trainer-stretches.ts`, and the package's copy of it is written from there ([Package Design → The Points Left](../explanation/package-design.md#the-points-left)).
 
 | Gym | Areas with trainers | Trainers |
 |-----|---------------------|----------|
