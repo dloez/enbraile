@@ -18781,6 +18781,24 @@ def check_captures(session: Session, result: CheckResult) -> None:
     )
 
 
+TEXT_INPUT_SOURCE = """
+input_before = Input.text_input
+window = Kernel.pbCreateMessageWindow
+Object.send(:alias_method, :z_check_handle_input, :handle_input)
+during = nil
+begin
+  Object.send(:define_method, :handle_input) { |*args| during = Input.text_input; true }
+  pb_free_text_with_on_input(window, "", false, 32)
+  [during, Input.text_input]
+ensure
+  Object.send(:alias_method, :handle_input, :z_check_handle_input)
+  Object.send(:private, :handle_input)
+  Kernel.pbDisposeMessageWindow(window)
+  Input.text_input = input_before
+end
+"""
+
+
 def nicknames_source() -> str:
     return (
         NICKNAMES_SOURCE.replace("{species}", f":{NICKNAMES_SPECIES}")
@@ -18797,6 +18815,11 @@ def check_nicknames(session: Session, result: CheckResult) -> None:
     result.expect(count == 1, f"{count} '{NICKNAMES_LINE}' log lines")
     if eval_json(session, "ZPackage.applied?") is not True:
         raise CheckError("no game set up by the package is loaded")
+    during, after = eval_json(session, TEXT_INPUT_SOURCE)
+    result.expect(
+        during is True and after is True,
+        f"text input {during} in the Bag's search and {after} once it closes, so a name can be typed",
+    )
     read = eval_json(session, nicknames_source())
     steps = {row[0]: row[1:] for row in read["steps"]}
     out, name, entered, said, asked, left = steps["name screen"]

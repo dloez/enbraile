@@ -82,8 +82,16 @@ module ZNicknames
       def pbSuggestTrainerName(gender)
         ZPackageJSON.utf8(z_nicknames_suggest_trainer_name(gender))
       end
+
+      alias_method :z_nicknames_free_text, :pb_free_text_with_on_input
+      def pb_free_text_with_on_input(*args)
+        z_nicknames_free_text(*args)
+      ensure
+        Input.text_input = true
+      end
       private :pbEnterPokemonName, :z_nicknames_enter_pokemon_name, :pbNickname, :z_nicknames_nickname,
-              :pbSuggestTrainerName, :z_nicknames_suggest_trainer_name
+              :pbSuggestTrainerName, :z_nicknames_suggest_trainer_name, :pb_free_text_with_on_input,
+              :z_nicknames_free_text
     end
     PokeBattle_BattleCommon.module_eval do
       alias_method :z_nicknames_store_pokemon, :pbStorePokemon
