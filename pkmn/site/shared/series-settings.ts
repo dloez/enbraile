@@ -365,7 +365,6 @@ export const DEFAULT_SETTINGS: SeriesSettings = {
     "ALTOMANDO2",
     "ALTOMANDO3",
     "ALTOMANDO4",
-    "CINTIA",
     "OLIVIER",
     "ALCACADUCA",
     "PRIMULATORNASOLA",

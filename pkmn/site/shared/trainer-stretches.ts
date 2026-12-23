@@ -592,6 +592,18 @@ export const AREAS_BY_STRETCH: Readonly<Record<number, readonly string[]>> = {
   13: ["Ruta 23", "Ruta 24", "Ruta 25", "Torre Maestra", "Ciudad Yantra", "El Arma Definitiva", "Ruta 26"],
 };
 
+export const OUTSIDE_LOCKE: readonly (readonly [type: string, name: string, ...parties: number[]])[] = [
+  ["CRISANTO1", "Crisanto", 1, 2, 3],
+  ["ALCA1", "Alca"],
+  ["HOMBREDELSACO", "Saco", 1],
+  ["CARABINERA", "Chloe"],
+  ["CARABINERA", "Claire"],
+  ["CARABINERO", "Mathieu"],
+  ["CARABINERO", "Teo"],
+  ["FERROFAZ", "Ferrofaz"],
+  ["CINTIA", "Cintia"],
+];
+
 const STRETCH_OF = new Map(
   Object.entries(TRAINERS_BY_STRETCH).flatMap(([stretch, trainers]) =>
     trainers.flatMap(([type, name, ...parties]) => (parties.length > 0 ? parties : [0]).map((party) => [trainerKey(type, name, party), Number(stretch)] as const)),
@@ -600,6 +612,12 @@ const STRETCH_OF = new Map(
 
 export function trainerKey(type: string, name: string, party: number): string {
   return `${type}\u0000${name}\u0000${party}`;
+}
+
+const OUTSIDE_LOCKE_KEYS = new Set(OUTSIDE_LOCKE.flatMap(([type, name, ...parties]) => (parties.length > 0 ? parties : [0]).map((party) => trainerKey(type, name, party))));
+
+export function outsideLocke(type: string, name: string, party: number): boolean {
+  return OUTSIDE_LOCKE_KEYS.has(trainerKey(type, name, party));
 }
 
 export function trainerExpired(type: string, name: string, party: number, closed: number): boolean {

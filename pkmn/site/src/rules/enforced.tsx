@@ -10,7 +10,7 @@ import { ladderText, oneIn, reachOf, ShinyLadder } from "@/series/shiny-odds";
 import { locale } from "../../shared/i18n";
 import { type GameItem, gameItemLabel } from "../../shared/items";
 import type { CardId } from "../../shared/series-rules";
-import { AREAS_BY_STRETCH } from "../../shared/trainer-stretches";
+import { AREAS_BY_STRETCH, OUTSIDE_LOCKE } from "../../shared/trainer-stretches";
 import { type BstWindow, fightTotals, GYMS, type RewardPart, rewardText, type SeriesSettings, settingText } from "../../shared/series-settings";
 
 const figure = (value: number) => value.toLocaleString(locale);
@@ -535,7 +535,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.points.winner, t.points.total, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
+        <Points items={[t.points.winner, t.points.total, t.points.outside, t.points.expires, t.points.left, settings.deathThreshold > 0 && t.points.goesOn(settings.deathThreshold)]} />
         <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           <Score
             title={t.points.run}
@@ -567,7 +567,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         </div>
         <Finale settings={settings} />
         <Areas />
-        <Bosses types={settings.miniBosses} />
+        <Bosses types={settings.miniBosses.filter((type) => !OUTSIDE_LOCKE.some(([outside]) => outside === type))} />
       </Card>
     </div>
   );

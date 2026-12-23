@@ -47,13 +47,9 @@ module ZPointsLeft
   ADVANTAGE_TO_LEAVE = 8
   SOLDIERS_DONE = 607
   GONE = {
-    ["CRISANTO1", "Crisanto"] => [:switch, 70],
     ["MELIA1", "Melia"] => [:switch, 73],
     ["WOLFRAM2", "Wolfram"] => [:switch, 364],
     ["DUOREVOLUCIONARIO", "Marcel y Marcela"] => [:switch, 401],
-    ["HOMBREDELSACO", "Saco"] => [:switch, 454],
-    ["CINTIA", "Cintia"] => [:variable, 173, 16],
-    ["FERROFAZ", "Ferrofaz"] => [:variable, 177, 20],
     ["PAYASO", "Gaby"] => [:self_switch, 358, 11],
     ["ARLEQUINA", "Harley"] => [:self_switch, 358, 13],
     ["ARLEQUINA", "Quinn"] => [:self_switch, 359, 12],
@@ -163,7 +159,6 @@ module ZPointsLeft
     kind, id, value = GONE[[type, name]]
     case kind
     when :switch then $game_switches[id] == true
-    when :variable then $game_variables[id].to_i >= value
     when :self_switch then $game_self_switches[[id, value, "A"]] == true
     else false
     end
