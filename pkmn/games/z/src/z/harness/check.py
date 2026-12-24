@@ -571,6 +571,7 @@ MOVE_MINIMIZE_FACTOR = 2
 MOVE_THAW_CONTROLS = ("SURF", "WATERGUN")
 MOVE_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY")
 MOVE_CHARGING = ("FLY", "BOUNCE")
+TRAINERS_LOSE = ("CARGAGRESION",)
 MOVE_OHKO = ("FISSURE", "GUILLOTINE", "HORNDRILL", "SHEERCOLD")
 MOVE_SHEER_COLD_ACCURACY = 20
 MOVE_CORRODED = ("steel", "poison")
@@ -3944,26 +3945,32 @@ def check_random_ohko(
         for entry in reversed(trainers)
         if entry[0][0] != OHKO_COPYING_TRAINER
     }
+    taken_names = constant_ids(session, "PBMoves", set(TRAINERS_LOSE))
+    lost = ohko | {value for value in taken_names.values() if value}
+    result.expect(
+        len(lost) == len(MOVE_OHKO) + len(TRAINERS_LOSE),
+        f"moves no trainer plays: {', '.join((*MOVE_OHKO, *TRAINERS_LOSE))}",
+    )
     holders = 0
     wrong: list[str] = []
     for key, own, megas, first, again, repeated in loadable.values():
-        if first != again or any(set(held) & ohko for held in first):
+        if first != again or any(set(held) & lost for held in first):
             mismatch(result, wrong, f"{key}: {first}, then {again}")
         for set_moves, mega, held, twice in zip(own, megas, first, repeated, strict=True):
-            if mega or not set(set_moves) & ohko:
+            if mega or not set(set_moves) & lost:
                 continue
             holders += 1
             if twice:
                 result.see(f"{key}: its species drawn twice, so Z made another: {held}")
                 continue
             result.see(f"{key}: set moves {set_moves}, played with {held}")
-            stays = [move for move in set_moves if move and move not in ohko]
+            stays = [move for move in set_moves if move and move not in lost]
             known = [move for move in held if move]
             if [move for move in known if move in stays] != stays or len(known) != len(set(known)):
                 mismatch(result, wrong, f"{key}: set moves {set_moves}, played with {held}")
     result.expect(
         bool(loadable) and holders > 0 and not wrong,
-        f"{len(loadable)} trainers loaded twice, alike and with no one-hit KO move; "
+        f"{len(loadable)} trainers loaded twice, alike and with no one-hit KO move nor Cargagresión; "
         f"{holders} of their Pokémon have one among their own moves in the game's data",
     )
     for (held, wanted), (taken, after, own) in zip(
@@ -14592,6 +14599,15 @@ begin
     held = [0, 1].map { |place| made.pbCanChooseMove?(side, place, false) ? true : false }
     [move, side, holds, came, entered, free, locked, held, $z_check_errors.dup]
   end
+  results["caduco"] = {caduco_moves}.map do |move|
+    made = stage.call([team.call("A"), team.call("B")], false, false)
+    cast.call(made, 0, move.to_sym, 1)
+    target = made.battlers[1]
+    marked = team.call("A")[0]
+    marked.status = PBStatuses::CADUCO
+    fresh = stage.call([[marked], team.call("B")], false, false)
+    [move, target.hp < target.totalhp, target.status, marked.status, fresh.battlers[0].status, $z_check_errors.dup]
+  end
   results["ally_switch"] = [false, true].map do |fainted|
     made = stage.call([team.call("AB"), team.call("BB")], true, false)
     made.battlers[2].hp = 0 if fainted
@@ -14642,6 +14658,7 @@ BATTLE_CALLS_ENTERED = (
     ("TACKLE", 0, "CHOICEBAND"),
     ("SLEEPTALK", 0, "CHOICESCARF"),
 )
+BATTLE_CALLS_CADUCO = ("LUZDECADENTE", "LUZINFINITA")
 BATTLE_CALLS_ESCAPE_LINE = "escapes barred where the battle bars running: Teleport, Roar, Whirlwind, Circle Throw and Dragon Tail"
 BATTLE_CALLS_ESCAPES = (
     ("TELEPORT", False),
@@ -14673,6 +14690,7 @@ def battle_calls_source() -> str:
             json.dumps([opposite for opposite, _ in BATTLE_CALLS_IMPOSTER]),
         )
         .replace("{entered_cases}", json.dumps(BATTLE_CALLS_ENTERED))
+        .replace("{caduco_moves}", json.dumps(BATTLE_CALLS_CADUCO))
         .replace(
             "{escape_cases}",
             json.dumps(
@@ -14743,6 +14761,12 @@ def check_battle_calls(session: Session, result: CheckResult) -> None:
             f"{holds} holder sent in by the {'foe' if side else 'player'}'s {move}: came in {came}, "
             f"last move, Choice lock and moves used {entered}, can choose {move} and Pound {free}; "
             f"after its own Pound, locked into it {locked}, can choose {held}, errors {errors}",
+        )
+    for move, hurt, status, marked, entered, errors in read["caduco"]:
+        result.expect(
+            [hurt, status, marked, entered, errors] == [True, 0, 0, 0, []],
+            f"{move}: hurt its target {hurt}, left it with status {status}; a Pokémon set to Caduco "
+            f"reads status {marked} and comes into battle with {entered}, errors {errors}",
         )
     for fainted, first, second, text, errors in read["ally_switch"]:
         result.expect(

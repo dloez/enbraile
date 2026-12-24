@@ -277,6 +277,7 @@ module ZOfficial
     install_rage_hooks
     install_bide_hooks
     install_entered_hooks
+    install_caduco_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -3049,6 +3050,25 @@ module ZOfficial
       def pbEndTurn(choice)
         ZOfficial.forget_move(self) if @z_official_mover && !@z_official_mover.equal?(@pokemon)
         z_official_entered_end_turn(choice)
+      end
+    end
+  end
+
+  def self.install_caduco_hooks
+    PokeBattle_Pokemon.class_eval do
+      alias_method :z_official_status, :status
+      def status
+        value = z_official_status
+        value == PBStatuses::CADUCO ? 0 : value
+      end
+    end
+    PokeBattle_Battler.class_eval do
+      def pbCanCaduco?(attacker, showMessages, move = nil)
+        false
+      end
+
+      def pbCanCaducoSynchronize?(opponent)
+        false
       end
     end
   end
