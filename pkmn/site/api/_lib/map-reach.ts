@@ -18,8 +18,11 @@ export type ReachGraph = {
   edges: ReachEdge[];
   autos: ReachAuto[];
   spots: Record<string, number[]>;
+  levers?: ReachLever[];
   fly?: ReachFly;
 };
+
+export type ReachLever = { via: string; nodes: number[]; pages: Record<string, number[]> };
 
 export type ReachFly = { outdoor: number[]; targets: { map: number; nodes: number[] }[] };
 
@@ -71,6 +74,7 @@ const COUNTER = 0x80;
 const TOUCHED = new Set([0, 1, 2]);
 const PUSHED = new Set([1, 2]);
 const ACTION = 0;
+const LEVER = "palancas";
 const RECIPES_VARIABLE = "926";
 const TOOLS: Record<string, { recipe: number; from: string[] }> = {
   HACHAENDEBLE: { recipe: 10, from: ["MADERA", "VIRUTASFERREAS"] },
@@ -108,6 +112,7 @@ type RawPage = {
   shoves: (number | null)[];
   items: string[];
   switches: number[];
+  flips: number[];
   variables: number[];
 };
 
@@ -255,11 +260,13 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     const [mode, map, x, y] = command.params;
     return command.code === TRANSFER && mode === 0 && isInt(map) && isInt(x) && isInt(y) ? [[map, x, y] as [number, number, number]] : [];
   });
-  const switches = commands.flatMap((command) => {
+  const switched = commands.flatMap((command) => {
     const [from, to, value] = command.params;
-    if (command.code !== SWITCHES || value !== 0 || !isInt(from) || !isInt(to)) return [];
-    return Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => from + at);
+    if (command.code !== SWITCHES || !isInt(from) || !isInt(to)) return [];
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, at) => ({ id: from + at, on: value === 0 }));
   });
+  const switches = switched.flatMap(({ id, on }) => (on ? [id] : []));
+  const flips = sprite === LEVER && trigger === ACTION ? [...new Set(switched.map(({ id }) => id))] : [];
   const variables = commands.flatMap((command) => {
     const [from, to, operation, kind, value] = command.params;
     if (command.code !== VARIABLES || !isInt(from) || !isInt(to)) return [];
@@ -277,6 +284,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     shoves,
     items,
     switches,
+    flips,
     variables,
   };
 }
@@ -288,6 +296,7 @@ class Builder {
   readonly edges: ReachEdge[] = [];
   readonly autos: ReachAuto[] = [];
   readonly spots: Record<string, number[]> = {};
+  readonly levers: ReachLever[] = [];
   private readonly seen = new Set<string>();
   private readonly pending: Pending[] = [];
   private readonly autoPending: { map: number; x: number; y: number; via: string; pages: number[]; from: number }[] = [];
@@ -520,7 +529,7 @@ class Builder {
       return found;
     };
     for (const event of raw) {
-      if (event.pages.some((page) => page.blocks || page.transfers.length)) {
+      if (event.pages.some((page) => page.blocks || page.transfers.length || page.flips.length)) {
         this.events[event.key] = event.pages.map((page) => ({
           when: page.when,
           ...(page.blocks ? { blocks: true as const } : {}),
@@ -530,6 +539,8 @@ class Builder {
         }));
       }
       if (wanted.has(event.key)) this.spots[event.key] = [...new Set([...around(event.tiles), ...acrossCounter(event.tiles)])];
+      const flips = event.pages.flatMap((page, index) => (page.flips.length ? [[String(index), page.flips] as const] : []));
+      if (flips.length) this.levers.push({ via: event.key, nodes: around(event.tiles), pages: Object.fromEntries(flips) });
       const targets = new Map<string, number[]>();
       event.pages.forEach((page, index) => {
         const auto = page.trigger === AUTORUN || page.trigger === PARALLEL;
@@ -636,7 +647,7 @@ class Builder {
   finish(files: Map<string, Uint8Array>): ReachGraph {
     for (const link of this.pending) for (const to of this.target(link.map, link.x, link.y)) for (const from of link.from) this.edge(from, to, link.gate);
     for (const auto of this.autoPending) for (const to of this.target(auto.map, auto.x, auto.y)) this.autos.push({ map: auto.from, to, via: auto.via, pages: auto.pages });
-    return { nodes: this.nodes, grids: this.grids, events: this.events, edges: this.edges, autos: this.autos, spots: this.spots, fly: this.fly(files) };
+    return { nodes: this.nodes, grids: this.grids, events: this.events, edges: this.edges, autos: this.autos, spots: this.spots, levers: this.levers, fly: this.fly(files) };
   }
 
   private fly(files: Map<string, Uint8Array>): ReachFly {
@@ -735,23 +746,25 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
   if (!start.length) return null;
   const switches = new Set(state.switches);
   const selves = new Set(state.selfSwitches);
-  const meets = (when: ReachCondition) =>
-    (when.switches ?? []).every((id) => switches.has(id)) &&
+  const loose = new Set<number>();
+  const could = (when: ReachCondition) =>
+    (when.switches ?? []).every((id) => switches.has(id) || loose.has(id)) &&
     (!when.variable || (state.variables[String(when.variable[0])] ?? 0) >= when.variable[1]) &&
     (!when.self || selves.has(when.self));
-  const active = new Map<string, number>();
-  const pageOfEvent = (key: string) => {
-    const known = active.get(key);
-    if (known !== undefined) return known;
+  const must = (when: ReachCondition) => could(when) && !(when.switches ?? []).some((id) => loose.has(id));
+  const known = new Map<string, number[]>();
+  const pagesOf = (key: string) => {
+    const held = known.get(key);
+    if (held) return held;
     const pages = graph.events[key] ?? [];
-    let found = -1;
-    for (let at = pages.length - 1; at >= 0; at -= 1) {
-      if (meets(pages[at]!.when)) {
-        found = at;
-        break;
-      }
+    const found: number[] = [];
+    let at = pages.length - 1;
+    for (; at >= 0; at -= 1) {
+      if (could(pages[at]!.when)) found.push(at);
+      if (must(pages[at]!.when)) break;
     }
-    active.set(key, found);
+    if (at < 0) found.push(-1);
+    known.set(key, found);
     return found;
   };
   const has = (tool: string) => {
@@ -759,55 +772,68 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     if (state.items.includes(tool)) return true;
     return !!made && (state.variables[RECIPES_VARIABLE] ?? 0) >= made.recipe && made.from.every((item) => state.items.includes(item));
   };
-  const blocks = (key: string) => {
+  const solidOn = (key: string, page: number) => {
     const pages = graph.events[key] ?? [];
-    const page = pageOfEvent(key);
     if (page >= 0) {
       const { blocks: solid, lens, tool } = pages[page]!;
       return solid === true && !(lens && state.items.includes(LENS_ITEM)) && !(tool && has(tool));
     }
     return pages.some((held, at) => held.soon === true && pages.slice(at + 1).some((later) => later.blocks !== true));
   };
+  const blocks = (key: string) => pagesOf(key).every((page) => solidOn(key, page));
   const surf = state.badges >= SURF_BADGES && state.items.includes(SURF_ITEM);
   const fall = state.badges >= WATERFALL_BADGES;
   const swims = (gate: "surf" | "waterfall") => (gate === "surf" ? surf : fall);
   const here = Object.keys(graph.events).filter((key) => key.startsWith(`${map}:`) && blocks(key));
   const comesPast = (keys: string[]) => !entered(graph, start, swims, new Set(keys));
   const passed = new Set(comesPast([]) ? [] : here.filter((key) => comesPast([key])));
-  const tooled = here.filter((key) => !passed.has(key) && graph.events[key]![pageOfEvent(key)]?.tool);
+  const tooled = here.filter((key) => !passed.has(key) && pagesOf(key).some((page) => graph.events[key]![page]?.tool));
   if (!comesPast([]) && comesPast(tooled)) for (const key of tooled) passed.add(key);
   const blocking = (key: string) => !passed.has(key) && blocks(key);
   const opens = (gate: ReachGate | undefined) => {
     if (gate === undefined) return true;
     if (gate === "surf" || gate === "waterfall") return swims(gate);
     if ("open" in gate) return gate.open.every((key) => !blocking(key));
-    if ("idle" in gate) return !gate.pages.includes(pageOfEvent(gate.idle));
-    return gate.pages.includes(pageOfEvent(gate.via)) && (gate.items ?? []).every((item) => state.items.includes(item));
+    if ("idle" in gate) return pagesOf(gate.idle).some((page) => !gate.pages.includes(page));
+    return pagesOf(gate.via).some((page) => gate.pages.includes(page)) && (gate.items ?? []).every((item) => state.items.includes(item));
   };
   const { out, autos } = indexOf(graph);
-  const reached = new Set<number>();
-  const maps = new Set<number>();
-  const queue = [...start];
-  for (const node of start) reached.add(node);
-  const enteredMaps = new Set<number>();
   const outdoor = new Set(state.items.includes(FLY_ITEM) ? (graph.fly?.outdoor ?? []) : []);
   const flown = (graph.fly?.targets ?? []).flatMap((target) => (state.visited?.includes(target.map) ? target.nodes : []));
-  while (queue.length) {
-    const node = queue.pop()!;
-    const here = graph.nodes[node]!;
-    maps.add(here);
-    const next: number[] = [];
-    for (const edge of out.get(node) ?? []) if (opens(edge[2])) next.push(edge[1]);
-    if (!enteredMaps.has(here)) {
-      enteredMaps.add(here);
-      if (outdoor.has(here)) next.push(...flown);
-      for (const auto of autos.get(here) ?? []) if (auto.pages.includes(pageOfEvent(auto.via))) next.push(auto.to);
+  const walk = () => {
+    const reached = new Set(start);
+    const maps = new Set<number>();
+    const enteredMaps = new Set<number>();
+    const queue = [...start];
+    while (queue.length) {
+      const node = queue.pop()!;
+      const here = graph.nodes[node]!;
+      maps.add(here);
+      const next: number[] = [];
+      for (const edge of out.get(node) ?? []) if (opens(edge[2])) next.push(edge[1]);
+      if (!enteredMaps.has(here)) {
+        enteredMaps.add(here);
+        if (outdoor.has(here)) next.push(...flown);
+        for (const auto of autos.get(here) ?? []) if (pagesOf(auto.via).some((page) => auto.pages.includes(page))) next.push(auto.to);
+      }
+      for (const to of next) {
+        if (reached.has(to)) continue;
+        reached.add(to);
+        queue.push(to);
+      }
     }
-    for (const to of next) {
-      if (reached.has(to)) continue;
-      reached.add(to);
-      queue.push(to);
-    }
+    return { reached, maps };
+  };
+  const pulled = (reached: ReadonlySet<number>) =>
+    (graph.levers ?? [])
+      .filter((lever) => lever.nodes.some((node) => reached.has(node)))
+      .flatMap((lever) => pagesOf(lever.via).flatMap((page) => lever.pages[String(page)] ?? []))
+      .filter((id) => !loose.has(id));
+  let { reached, maps } = walk();
+  for (let freed = pulled(reached); freed.length; freed = pulled(reached)) {
+    for (const id of freed) loose.add(id);
+    known.clear();
+    ({ reached, maps } = walk());
   }
   const cut = Object.entries(graph.spots)
     .filter(([key, nodes]) => maps.has(Number(key.split(":")[0])) && !nodes.some((node) => reached.has(node)))
