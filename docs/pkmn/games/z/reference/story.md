@@ -142,6 +142,16 @@ The items page's stage ([Site Series](../../../site/explanation/series.md#the-st
 | 11 and 12 | Villa Pokemon (gym 12), Pueblo Sanguino (gym 11's circus), Campamento de Crisanto (from Batalla de Kalos Este), and, by doubt, Ruta 21 and Expansiones de Luminalia, whose transfers from Ruta 16's gatehouse (240/6) and from Luminalia Norte and two gatehouses (163/7, 363, 364/1) need no switch, so whatever holds them back is not in the transfer |
 | El Arma Definitiva | Pueblo Cromlech, Bahía Azul (from Ruta 24), Columna Lanza, Corazón del Arma |
 
+Some maps can be walked into before the gym their trainers belong to, and the items page shows them from then (`OPENS_BY_STRETCH`), each way in read on 2026-12-24 from the game's data, not played:
+
+| Opens in stretch | Maps | Way in |
+|------------------|------|--------|
+| 2 | Chateau Rosillon (35–38) | Ciudad Óleo's doors 59/6 and 59/7, with no condition |
+| 4 | Restaurante Le Chonk (116) | Pueblo Bodegón's doors 113/8 and 113/9, with no condition |
+| 4 | Ruta 9's south side (121) and its house (83) | Pueblo Bodegón's south exit 113/3, with no condition. The north side (97) stays in 5: the boatman takes two Monedas de Plata, one of them given after gym 4 (113/23, on S211) |
+| 4 | Catacumbas Septentrionales (128) | Casa Grande's boulder 68/11, on S170, set in Chateau Lanto (108) |
+| 5 | Estación de Servicio (130, 131, 357) | Ruta 10's south exit 96/6, with no condition |
+
 How each boundary was placed:
 
 - **Gates read in the events:** Ciudad Grisalla's north exit opens on S88 (gym 1); Hisopo sends the player to Chateau Rosillon's opera after gym 2; Ruta 8 Este's two gardeners leave on S150 (gym 3); Ruta 12 needs Surf, given in Ciudad Relieve (gym 5); the guards to Ruta 15 leave on S498, set by the scene in Anturia's cauldron hall after gym 8; the old man on the way to Ruta 19 leaves on S559 (gym 9); the Puerta Yantra needs S744, past gyms 11 and 12.

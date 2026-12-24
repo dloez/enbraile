@@ -489,7 +489,7 @@ class Builder {
             if (!valid(lx, ly)) continue;
             const landing = ids[lx + ly * width]!;
             if (landing >= 0 && !water[lx + ly * width]) {
-              const blockers = gated.get(lx + ly * width) ?? [];
+              const blockers = [...(gated.get(next) ?? []), ...(gated.get(lx + ly * width) ?? [])];
               this.edge(from, landing, blockers.length ? { open: blockers } : undefined);
             }
           }

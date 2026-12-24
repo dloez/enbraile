@@ -726,6 +726,12 @@ export const MAPS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
   1: [2],
 };
 
+export const OPENS_BY_STRETCH: Readonly<Record<number, readonly number[]>> = {
+  2: [35, 36, 37, 38],
+  4: [83, 116, 121, 128],
+  5: [130, 131, 357],
+};
+
 export const STRETCHES = [...new Set(Object.keys(AREAS_BY_STRETCH).map(Number))].sort((a, b) => a - b);
 
 function byName(table: Readonly<Record<number, readonly string[]>>): Map<string, number> {
@@ -736,7 +742,13 @@ const AREA_STRETCH = byName(AREAS_BY_STRETCH);
 
 const PLACE_STRETCH = byName(PLACES_BY_STRETCH);
 
-const MAP_STRETCH = new Map(Object.entries(MAPS_BY_STRETCH).flatMap(([stretch, ids]) => ids.map((id) => [id, Number(stretch)] as const)));
+function byId(table: Readonly<Record<number, readonly number[]>>): Map<number, number> {
+  return new Map(Object.entries(table).flatMap(([stretch, ids]) => ids.map((id) => [id, Number(stretch)] as const)));
+}
+
+const MAP_STRETCH = byId(MAPS_BY_STRETCH);
+
+const OPEN_STRETCH = byId(OPENS_BY_STRETCH);
 
 export function trainerStretch(type: string, name: string, party: number): number | undefined {
   return STRETCH_OF.get(trainerKey(type, name, party));
@@ -750,6 +762,10 @@ export function mapStretch(map: { id: number; name: string; area: string | null;
     AREA_STRETCH.get(map.place) ??
     PLACE_STRETCH.get(map.place)
   );
+}
+
+export function openStretch(map: Parameters<typeof mapStretch>[0]): number | undefined {
+  return OPEN_STRETCH.get(map.id) ?? mapStretch(map);
 }
 
 export function stretchOfBadges(badges: number): number {

@@ -6,7 +6,7 @@ import { TRAINER_KIND, trainerData } from "../../shared/feed.js";
 import { zBuild } from "../../shared/games.js";
 import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPage, type MapProgress, type MapTrainer, type PageMap, spotKey, usedMaps } from "../../shared/map-items.js";
 import { syncState } from "../../shared/sync.js";
-import { mapStretch, trainerStretch } from "../../shared/trainer-stretches.js";
+import { mapStretch, openStretch, trainerStretch } from "../../shared/trainer-stretches.js";
 import { db, folded } from "./db.js";
 import { deleteObject, objectSize, readObject } from "./files.js";
 import { says } from "./i18n.js";
@@ -350,13 +350,16 @@ function fightStretch(battles: ItemMap["spots"][number]["battles"]): number | un
 
 function pageMaps(maps: ItemMap[], staged: boolean): PageMap[] {
   return maps.map((map) => {
-    const gym = staged ? mapStretch(map) : undefined;
+    const story = staged ? mapStretch(map) : undefined;
+    const gym = staged ? openStretch(map) : undefined;
     return {
       ...map,
       ...(gym === undefined ? {} : { gym }),
-      spots: map.spots.map(({ done, battles, opensAt, openedBy: _openedBy, gone: _gone, away: _away, ...spot }) => {
+      spots: map.spots.map(({ done, battles, opensAt, openedBy, gone: _gone, away: _away, ...spot }) => {
         const fight = gym === undefined ? undefined : fightStretch(battles);
-        const own = gym === undefined ? undefined : Math.max(fight ?? gym, opensAt ?? 0);
+        const waits = openedBy !== undefined && opensAt === undefined;
+        const base = fight !== undefined && fight !== story ? fight : waits ? story : gym;
+        const own = base === undefined ? undefined : Math.max(base, opensAt ?? 0);
         return { ...spot, ...(done ? { once: true } : {}), ...(own !== undefined && own !== gym ? { gym: own } : {}) };
       }),
     };
