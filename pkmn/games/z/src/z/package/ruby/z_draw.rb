@@ -262,7 +262,8 @@ module ZDraw
       return [species, form] if species
       ZPackage.log("gift egg on map #{map}: no species left from 0 to the window's highest, drawn from the window")
     end
-    pick([GIFT, map, key[1], original, count], badges, true)
+    parts = [GIFT, map, key[1], original, count]
+    ZTrades.giving? ? ZTrades.fresh(parts) : pick(parts, badges, true)
   end
 
   def self.set_form(pokemon, form)

@@ -360,7 +360,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.random.all, t.random.current, t.random.trainerMegas, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters(figure(Math.min(windowAt(settings.windows, 0).max, settings.catchMax))), t.random.trade(max), t.random.tradeOthers, t.random.fossils, t.random.dig, t.random.prison, t.random.never, t.random.changed]} />
+        <Points items={[t.random.all, t.random.current, t.random.trainerMegas, t.random.top(max), t.random.fixed, t.random.trainers, t.random.starters(figure(Math.min(windowAt(settings.windows, 0).max, settings.catchMax))), t.random.trade(max), t.random.tradeOthers, t.random.tradeFresh, t.random.fossils, t.random.dig, t.random.prison, t.random.never, t.random.changed]} />
         <Windows settings={settings} />
       </Card>
       <Card

@@ -21891,6 +21891,7 @@ Object.class_eval do
 end
 begin
   trade = lambda do |id, count|
+    $Trainer.owned.replace(owned)
     world.z_trades = { ZTrades.place => count }
     $Trainer.party.replace([make.call(other, "D"), make.call(other, "E"), make.call(id, "L")])
     given = $Trainer.party[2]
@@ -21916,11 +21917,39 @@ begin
     end
     [$Trainer.numbadges, ZTrades.pick, made]
   end
+  $Trainer.owned.replace(owned)
   totals = (0...300).map do |count|
     world.z_trades = { ZTrades.place => count }
     pick = ZTrades.pick
     ZDraw.draws.find { |entry| entry[0] == pick[0] && entry[1] == pick[1] }[2]
   end
+  world.z_trades = {}
+  $Trainer.party.replace([make.call(other, "L")])
+  offered = ZTrades.pick
+  family = ZCaptures.family(offered[0])
+  far = ZDraw.pool(12, true, [0, ZDraw.catch_max])[0].find { |id| !owned[id] && !family.include?(id) }
+  $Trainer.owned[far] = true
+  kept = ZTrades.pick
+  $Trainer.owned[family.last] = true
+  another = ZTrades.pick
+  $Trainer.party.push(make.call(offered[0], "D"))
+  lost = ZTrades.pick
+  $Trainer.party.replace([make.call(other, "L")])
+  $Trainer.owned.replace(owned)
+  repeated = (0...60).select do |count|
+    world.z_trades = { ZTrades.place => count }
+    pick = ZTrades.pick
+    had = ZCaptures.family_owned?(pick[0])
+    $Trainer.owned[pick[0]] = true
+    had
+  end
+  world.z_trades = {}
+  (1..PBSpecies.maxValue).each { |id| $Trainer.owned[id] = !family.include?(id) }
+  only = ZTrades.pick
+  (1..PBSpecies.maxValue).each { |id| $Trainer.owned[id] = true }
+  every = ZTrades.pick
+  $Trainer.owned.replace(owned)
+  fresh = [kept == offered, family.include?(another[0]), lost == offered, repeated, family.include?(only[0]), every == offered]
   window = ZDraw.window($Trainer.numbadges)
   $Trainer.party.replace([make.call(other, "D")])
   $z_check_said.clear
@@ -21959,7 +21988,25 @@ begin
   $z_check_sent.clear
   send(:pbAddPokemon, other, 5)
   told.push(["gift", nil, $z_check_sent.dup])
-  [rows, fallen, first, ZDraw.catch_max, totals, window, told, answers]
+  ask = lambda do
+    $Trainer.party.replace([make.call(species, "L"), make.call(other, "L")])
+    scripts.each { |script| interpreter.instance_eval(script) }
+    $Trainer.party[-1].species
+  end
+  $Trainer.owned.replace(owned)
+  asked = (0...40).map do
+    before = $Trainer.owned.dup
+    got = ask.call
+    ZCaptures.family(got).any? { |member| before[member] } ? got : nil
+  end.compact
+  targets = ZDraw.pool(ZDraw.badges, true)[0]
+  alone = [0, targets.size / 2, targets.size - 1].map do |index|
+    line = ZCaptures.family(targets[index])
+    (1..PBSpecies.maxValue).each { |id| $Trainer.owned[id] = !line.include?(id) }
+    line.include?(ask.call)
+  end
+  fresh.push(asked, alone, ZTrades.giving?)
+  [rows, fallen, first, ZDraw.catch_max, totals, window, told, answers, fresh]
 ensure
   class << ZSync
     alias_method :event, :z_check_trades_event
@@ -22154,7 +22201,7 @@ def check_trades(session: Session, result: CheckResult) -> None:
     )
     names = ", ".join(f":{name}" for name in TRADE_GIVEN)
     cases = ", ".join(f'["{states}", :{name}]' for _, states, name, _, _ in TRADE_FIRST_CASES)
-    rows, fallen, first, most, totals, window, told, answers = eval_json(
+    rows, fallen, first, most, totals, window, told, answers, fresh = eval_json(
         session,
         TRADES_SOURCE.replace("{names}", f"[{names}]")
         .replace("{cases}", f"[{cases}]")
@@ -22198,6 +22245,19 @@ def check_trades(session: Session, result: CheckResult) -> None:
     result.expect(
         len({tuple(pick) for _, pick, _ in rows}) == 1,
         f"the same trade offers the same Pokémon at any number of badges: {[row[1] for row in rows]}",
+    )
+    kept, repeated, lost, again, only, every, asked, alone, giving = fresh
+    result.expect(kept, "an offer stays when the player gets a Pokémon of another family")
+    result.expect(not repeated, "an offer whose family the player has had becomes another")
+    result.expect(lost, "a family lost, one dead and none alive, is offered again")
+    result.expect(not again, f"60 trades in a row, each kept, repeat no family: {again}")
+    result.expect(
+        only and every, "the one family left is found, and with none left it still offers"
+    )
+    result.expect(
+        not asked and alone == [True, True, True] and giving is False,
+        f"40 trades in a row with Ciudad Grisalla's trader repeat no family: {asked}, and the one "
+        f"family left is given: {alone}",
     )
     low, top = window
     result.expect(

@@ -64,6 +64,11 @@ module ZFallen
     found
   end
 
+  def self.had
+    lost = species
+    families(owned.concat(unhatched)).reject { |member, _had| lost[member] }
+  end
+
   def self.draw(badges, parts, left_out = [])
     lost = species
     drawn = left_out.dup.concat(unhatched)
