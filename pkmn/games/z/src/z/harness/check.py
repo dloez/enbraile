@@ -14567,6 +14567,31 @@ begin
     cast.call(made, side, move.to_sym, 1 - side)
     [move, side, barred, made.decision, target.hp < target.totalhp, $z_check_log.dup, $z_check_errors.dup]
   end
+  results["entered"] = {entered_cases}.map do |move, side, holds|
+    teams = [team.call("AB"), team.call("AB")]
+    entering = teams[side][1]
+    entering.item = getConst(PBItems, holds.to_sym)
+    [move, "POUND"].each_with_index do |name, place|
+      entering.moves[place] = PBMove.new(getConst(PBMoves, name))
+    end
+    teams[side][0].moves[0] = PBMove.new(getConst(PBMoves, move))
+    teams[side][0].moves[1] = PBMove.new(getConst(PBMoves, :UTURN))
+    teams[1 - side][0].item = getConst(PBItems, :REDCARD) if move == "TACKLE"
+    made = stage.call(teams, false, false)
+    battler = made.battlers[side]
+    if move == "SLEEPTALK"
+      battler.status = PBStatuses::SLEEP
+      battler.statusCount = 3
+    end
+    cast.call(made, side, move.to_sym, 1 - side)
+    came = battler.pokemon.equal?(entering)
+    entered = [battler.lastMoveUsed, battler.effects[PBEffects::ChoiceBand], battler.movesUsed.length]
+    free = [0, 1].map { |place| made.pbCanChooseMove?(side, place, false) ? true : false }
+    cast.call(made, side, :POUND, 1 - side)
+    locked = battler.effects[PBEffects::ChoiceBand] == getConst(PBMoves, :POUND)
+    held = [0, 1].map { |place| made.pbCanChooseMove?(side, place, false) ? true : false }
+    [move, side, holds, came, entered, free, locked, held, $z_check_errors.dup]
+  end
   results["ally_switch"] = [false, true].map do |fainted|
     made = stage.call([team.call("AB"), team.call("BB")], true, false)
     made.battlers[2].hp = 0 if fainted
@@ -14606,6 +14631,17 @@ BATTLE_CALLS_HITS = (
     ("MACHPUNCH", False, True),
 )
 BATTLE_CALLS_IMPOSTER = (("none", False), ("fainted", False), ("living", True))
+BATTLE_CALLS_ENTERED = (
+    ("UTURN", 0, "CHOICEBAND"),
+    ("UTURN", 1, "CHOICEBAND"),
+    ("UTURN", 0, "CHOICESPECS"),
+    ("UTURN", 0, "CHOICESCARF"),
+    ("VOLTSWITCH", 0, "CHOICEBAND"),
+    ("PARTINGSHOT", 0, "CHOICESCARF"),
+    ("BATONPASS", 0, "CHOICEBAND"),
+    ("TACKLE", 0, "CHOICEBAND"),
+    ("SLEEPTALK", 0, "CHOICESCARF"),
+)
 BATTLE_CALLS_ESCAPE_LINE = "escapes barred where the battle bars running: Teleport, Roar, Whirlwind, Circle Throw and Dragon Tail"
 BATTLE_CALLS_ESCAPES = (
     ("TELEPORT", False),
@@ -14636,6 +14672,7 @@ def battle_calls_source() -> str:
             "{imposter_calls_cases}",
             json.dumps([opposite for opposite, _ in BATTLE_CALLS_IMPOSTER]),
         )
+        .replace("{entered_cases}", json.dumps(BATTLE_CALLS_ENTERED))
         .replace(
             "{escape_cases}",
             json.dumps(
@@ -14694,6 +14731,18 @@ def check_battle_calls(session: Session, result: CheckResult) -> None:
             f"{move} by the {'foe' if side else 'player'} in a wild battle "
             f"{'that bars' if barred else 'that allows'} running: decision {decision}, "
             f"failed {failed}, the target hurt {hurt}, errors {errors}",
+        )
+    for move, side, holds, came, entered, free, locked, held, errors in read["entered"]:
+        result.expect(
+            came
+            and entered == [-1, -1, 0]
+            and free == [True, True]
+            and locked
+            and held == [False, True]
+            and errors == [],
+            f"{holds} holder sent in by the {'foe' if side else 'player'}'s {move}: came in {came}, "
+            f"last move, Choice lock and moves used {entered}, can choose {move} and Pound {free}; "
+            f"after its own Pound, locked into it {locked}, can choose {held}, errors {errors}",
         )
     for fainted, first, second, text, errors in read["ally_switch"]:
         result.expect(

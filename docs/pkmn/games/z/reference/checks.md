@@ -34,7 +34,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `items` | Held and used items' Gen 7 effects |
 | `placed-stones` | The placed Mega Stones and their roll |
 | `bosses` | The story's boss fights, with the randomizer off for the boss alone |
-| `battle-calls` | Calls the battle could not answer, such as Illusion's on a switch |
+| `battle-calls` | Calls the battle could not answer, such as Illusion's on a switch, and a Choice item's holder sent in by a move, free to choose |
 | `nuzlocke` | Permadeath, revive items, total wipes and the prison's party |
 | `captures` | One capture per map, legendaries, refused balls and the odds after a missed shiny |
 | `nicknames` | The forced name screen |

@@ -276,6 +276,7 @@ module ZOfficial
     install_pursuit_hooks
     install_rage_hooks
     install_bide_hooks
+    install_entered_hooks
     patch_dex_data if $PokemonTemp && $PokemonTemp.pokemonDexData
     ZPackage.log("official data applied: #{@species.size} species-forms, #{@moves.size} moves")
   end
@@ -3029,6 +3030,35 @@ module ZOfficial
         opponent.effects[PBEffects::BideTarget] = target if damage <= 0
       end
     end
+  end
+
+  def self.install_entered_hooks
+    PokeBattle_Battler.class_eval do
+      alias_method :z_official_entered_use_move, :pbUseMove
+      def pbUseMove(choice, specialusage = false)
+        previous = @z_official_mover
+        @z_official_mover = @pokemon
+        begin
+          z_official_entered_use_move(choice, specialusage)
+        ensure
+          @z_official_mover = previous
+        end
+      end
+
+      alias_method :z_official_entered_end_turn, :pbEndTurn
+      def pbEndTurn(choice)
+        ZOfficial.forget_move(self) if @z_official_mover && !@z_official_mover.equal?(@pokemon)
+        z_official_entered_end_turn(choice)
+      end
+    end
+  end
+
+  def self.forget_move(battler)
+    battler.lastMoveUsed = -1
+    battler.lastMoveUsedType = -1
+    battler.lastMoveUsedSketch = -1
+    battler.lastRegularMoveUsed = -1
+    battler.movesUsed.clear
   end
 
   def self.rage_chosen_read?(frame)
