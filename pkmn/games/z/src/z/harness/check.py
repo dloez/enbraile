@@ -571,7 +571,6 @@ MOVE_MINIMIZE_FACTOR = 2
 MOVE_THAW_CONTROLS = ("SURF", "WATERGUN")
 MOVE_WEATHERS = ("none", "RAINDANCE", "SUNNYDAY")
 MOVE_CHARGING = ("FLY", "BOUNCE")
-TRAINERS_LOSE = ("CARGAGRESION",)
 MOVE_OHKO = ("FISSURE", "GUILLOTINE", "HORNDRILL", "SHEERCOLD")
 MOVE_SHEER_COLD_ACCURACY = 20
 MOVE_CORRODED = ("steel", "poison")
@@ -3945,16 +3944,16 @@ def check_random_ohko(
         for entry in reversed(trainers)
         if entry[0][0] != OHKO_COPYING_TRAINER
     }
-    taken_names = constant_ids(session, "PBMoves", set(TRAINERS_LOSE))
-    lost = ohko | {value for value in taken_names.values() if value}
+    written = {move for _, own, *_ in loadable.values() for held in own for move in held if move}
+    lost = ohko | (written - moves)
     result.expect(
-        len(lost) == len(MOVE_OHKO) + len(TRAINERS_LOSE),
-        f"moves no trainer plays: {', '.join((*MOVE_OHKO, *TRAINERS_LOSE))}",
+        len(lost) > len(ohko),
+        f"{len(written - moves)} moves not official among those the game's data writes on trainers",
     )
     holders = 0
     wrong: list[str] = []
     for key, own, megas, first, again, repeated in loadable.values():
-        if first != again or any(set(held) & lost for held in first):
+        if first != again or any((set(held) - {0}) - (moves - ohko) for held in first):
             mismatch(result, wrong, f"{key}: {first}, then {again}")
         for set_moves, mega, held, twice in zip(own, megas, first, repeated, strict=True):
             if mega or not set(set_moves) & lost:
@@ -3970,7 +3969,7 @@ def check_random_ohko(
                 mismatch(result, wrong, f"{key}: set moves {set_moves}, played with {held}")
     result.expect(
         bool(loadable) and holders > 0 and not wrong,
-        f"{len(loadable)} trainers loaded twice, alike and with no one-hit KO move nor Cargagresión; "
+        f"{len(loadable)} trainers loaded twice, alike and with only official moves, none a one-hit KO; "
         f"{holders} of their Pokémon have one among their own moves in the game's data",
     )
     for (held, wanted), (taken, after, own) in zip(

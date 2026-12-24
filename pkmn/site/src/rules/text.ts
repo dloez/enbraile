@@ -110,7 +110,7 @@ export const t = messages({
     moves: {
       lists: "Abilities and level-up moves are random, but the same for every Pokémon of a species in your game.",
       tms: "Each TM you find teaches a random move, which never changes afterwards. You never find a TM you already have.",
-      ohko: "Fissure, Sheer Cold, Guillotine and Horn Drill never come up, for you or for trainers. Only Metronome can still call one. The third gym's leader doesn't use Cargagresión, and the Caduco status doesn't exist.",
+      ohko: "Fissure, Sheer Cold, Guillotine and Horn Drill never come up, for you or for trainers. Only Metronome can still call one. Trainers only use official moves from generations 1 to 7, and the Caduco status doesn't exist.",
       metronome: "Metronome only calls moves it could call in generation 7.",
       gen: "Battles follow generation 7. What the game says about each move, ability and item is correct. If you want more detail, look for the seventh generation on a site such as WikiDex.",
       newItems: "Items from later generations, such as the Loaded Dice (Dado Trucado), and Pokémon Z's own can come up too.",
@@ -489,7 +489,7 @@ export const t = messages({
     moves: {
       lists: "Las habilidades y los movimientos por nivel son aleatorios, pero iguales para todos los Pokémon de una misma especie en tu partida.",
       tms: "Cada MT que encuentras enseña un movimiento aleatorio, que ya no cambia. Nunca te sale una MT que ya tengas.",
-      ohko: "Fisura, Frío Polar, Guillotina y Perforador no salen nunca, ni a ti ni a los entrenadores. Solo Metrónomo puede llegar a usar uno. En el tercer gimnasio no se usa Cargagresión y el estado Caduco no existe.",
+      ohko: "Fisura, Frío Polar, Guillotina y Perforador no salen nunca, ni a ti ni a los entrenadores. Solo Metrónomo puede llegar a usar uno. Los entrenadores solo usan movimientos oficiales de las generaciones 1 a 7, y el estado Caduco no existe.",
       metronome: "Metrónomo solo usa movimientos que podía usar en la generación 7.",
       gen: "Los combates siguen la generación 7. Lo que pone en el juego sobre cada movimiento, habilidad y objeto es correcto. Si quieres más detalle, busca la séptima generación en una web como WikiDex.",
       newItems: "También pueden salir objetos de generaciones posteriores, como el Dado Trucado, y propios de Pokémon Z.",

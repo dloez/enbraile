@@ -16,7 +16,6 @@ module ZRandom
   FLEE_ITEMS = ["FLUFFYTAIL"]
   REGULAR_SLOTS = 2
   ONE_HIT_KO_MOVES = ["FISSURE", "SHEERCOLD", "GUILLOTINE", "HORNDRILL"]
-  TRAINERS_LOSE = ["CARGAGRESION"]
   ONE_HIT_KO_FORM = ["ROTOM", 6]
 
   @abilities = {}
@@ -27,7 +26,6 @@ module ZRandom
   @amulets = {}
   @metronome = []
   @one_hit_ko = {}
-  @trainers_lose = {}
   @loading_trainer = false
 
   def self.abilities
@@ -69,8 +67,6 @@ module ZRandom
     @banned_items.update(@amulets)
     FLEE_ITEMS.each { |name| @banned_items[ZOfficial.constant(PBItems, name)] = true }
     ONE_HIT_KO_MOVES.each { |name| @one_hit_ko[ZOfficial.constant(PBMoves, name)] = true }
-    @trainers_lose.update(@one_hit_ko)
-    TRAINERS_LOSE.each { |name| @trainers_lose[ZOfficial.constant(PBMoves, name)] = true }
     @one_hit_ko_form = [ZOfficial.constant(PBSpecies, ONE_HIT_KO_FORM[0]), ONE_HIT_KO_FORM[1]]
     ZOfficialData::METRONOME_MOVES.each do |name|
       move = ZOfficial.constant(PBMoves, name)
@@ -137,11 +133,15 @@ module ZRandom
     PBMove.new(learnt.reverse.find { |id| drawable_move?(id) && !pokemon.hasMove?(id) } || 0)
   end
 
+  def self.taken_move?(move)
+    move && move.id > 0 && !drawable_move?(move)
+  end
+
   def self.replace_taken(pokemon)
-    return unless pokemon.moves.any? { |move| move && @trainers_lose[move.id] }
+    return unless pokemon.moves.any? { |move| taken_move?(move) }
     pokemon.moves = pokemon.moves.dup
     pokemon.moves.each_with_index do |move, index|
-      pokemon.moves[index] = stand_in_move(pokemon) if move && @trainers_lose[move.id]
+      pokemon.moves[index] = stand_in_move(pokemon) if taken_move?(move)
     end
     held, empty = pokemon.moves.partition { |move| move && move.id > 0 }
     pokemon.moves = held.concat(empty)
