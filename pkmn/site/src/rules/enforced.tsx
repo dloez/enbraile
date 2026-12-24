@@ -381,7 +381,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
           </>
         }
       >
-        <Points items={[t.evolutions.blocked, t.evolutions.levels, t.evolutions.eviolite, t.evolutions.superEviolite]} />
+        <Points items={[t.evolutions.blocked, t.evolutions.levels, t.evolutions.moves, t.evolutions.eviolite, t.evolutions.superEviolite]} />
       </Card>
       <Card
         id="strong"

@@ -51,6 +51,8 @@ module ZPackage
                  "Vuelve a descargar el juego de la Randomlocke."
   AUTOSAVE_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el guardado automático (%s). " \
                    "Vuelve a descargar el juego de la Randomlocke."
+  MENUS_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los menús de los asistentes (%s). " \
+                "Vuelve a descargar el juego de la Randomlocke."
   SHOPS_ERROR = "Error del paquete de la Randomlocke: no se pudieron aplicar las reglas de tiendas, crafteo y premios (%s). " \
                 "Vuelve a descargar el juego de la Randomlocke."
   DROPS_ERROR = "Error del paquete de la Randomlocke: no se pudo limitar lo que llevan los Pokémon salvajes (%s). " \
@@ -189,6 +191,7 @@ module ZPackage
     hide_eggs
     force_nicknames
     hold_trades
+    close_menus
     fit_move_text
     autosave_after_events
     follow_shop_rules
@@ -388,6 +391,13 @@ module ZPackage
   rescue Exception => error
     log_exception("trades", error)
     raise sprintf(TRADES_ERROR, error.message)
+  end
+
+  def self.close_menus
+    ZMenus.install
+  rescue Exception => error
+    log_exception("menus", error)
+    raise sprintf(MENUS_ERROR, error.message)
   end
 
   def self.fit_move_text

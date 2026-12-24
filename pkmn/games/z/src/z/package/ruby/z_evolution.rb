@@ -1,6 +1,17 @@
 module ZEvolution
   EVIOLITES = { :EVIOLITE => 1, :SUPEREVIOLITE => 2 }
   WONDER_GUARD = :WONDERGUARD
+  MOVE_LEVELS = {
+    :LICKITUNG => 33,
+    :TANGELA => 38,
+    :YANMA => 33,
+    :PILOSWINE => 40,
+    :AIPOM => 32,
+    :BONSLY => 15,
+    :MIMEJR => 15,
+    :STEENEE => 29,
+    :POIPOLE => 50
+  }
 
   def self.install
     install_hooks
@@ -16,6 +27,22 @@ module ZEvolution
   def self.allowed?(pokemon, species)
     return true unless ZPackage.applied?
     !ZNuzlocke.dead?(pokemon) && official?(species, pokemon.form)
+  end
+
+  def self.move_level(species)
+    @move_levels ||= MOVE_LEVELS.inject({}) do |levels, (name, level)|
+      levels[getConst(PBSpecies, name)] = level
+      levels
+    end
+    @move_levels[species]
+  end
+
+  def self.by_level(species, evolutions)
+    level = ZPackage.applied? && move_level(species)
+    return evolutions unless level
+    evolutions.map do |method, parameter, target|
+      method == PBEvolution::HasMove ? [PBEvolution::Level, level, target] : [method, parameter, target]
+    end
   end
 
   def self.evolves?(species, form, stages)
@@ -105,6 +132,12 @@ module ZEvolution
       end
     end
     Object.class_eval do
+      alias_method :z_evolution_get_evolved_form_data, :pbGetEvolvedFormData
+      def pbGetEvolvedFormData(species)
+        ZEvolution.by_level(species, z_evolution_get_evolved_form_data(species))
+      end
+      private :pbGetEvolvedFormData, :z_evolution_get_evolved_form_data
+
       alias_method :z_evolution_check_evolution_ex, :pbCheckEvolutionEx
       def pbCheckEvolutionEx(pokemon, &block)
         z_evolution_check_evolution_ex(pokemon) do |mon, method, parameter, species|

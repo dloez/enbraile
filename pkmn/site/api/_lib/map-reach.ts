@@ -3,7 +3,7 @@ import { type Table, tableOf } from "./map-art.js";
 
 export type ReachCondition = { switches?: number[]; variable?: [number, number]; self?: string };
 
-export type ReachPage = { when: ReachCondition; blocks?: true; soon?: true; lens?: true };
+export type ReachPage = { when: ReachCondition; blocks?: true; soon?: true; lens?: true; tool?: string };
 
 export type ReachGate = "surf" | "waterfall" | { open: string[] } | { via: string; pages: number[]; items?: string[] } | { idle: string; pages: number[] };
 
@@ -70,7 +70,12 @@ const COUNTER = 0x80;
 const TOUCHED = new Set([0, 1, 2]);
 const PUSHED = new Set([1, 2]);
 const ACTION = 0;
-const CLEARED = new Set(["arbolito", "golperoca"]);
+const RECIPES_VARIABLE = "926";
+const TOOLS: Record<string, { recipe: number; from: string[] }> = {
+  HACHAENDEBLE: { recipe: 10, from: ["MADERA", "VIRUTASFERREAS"] },
+  POLVOEXPLOSIVO: { recipe: 3, from: ["BRASACANDENTE", "POLVOBRILLANTE"] },
+};
+const NEVER_STUCK = new Set(["16:14", "16:15", "136:9"]);
 const CONDITION = 111;
 const SCRIPT_CONDITION = 12;
 const ITEM_HELD = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*>\s*0/;
@@ -94,6 +99,7 @@ type RawPage = {
   when: ReachCondition;
   blocks: boolean;
   lens?: boolean;
+  tool?: string;
   trigger: number;
   transfers: [number, number, number][];
   moves: [number, number][];
@@ -223,7 +229,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
   const trigger = page.get("trigger");
   const fixed = page.get("move_type") === 0;
   const through = page.get("through") === true;
-  const shown = (sprite !== "" && !CLEARED.has(sprite)) || (isInt(tile) && tile > 0 && tileBlocks(tile));
+  const shown = (sprite !== "" && !NEVER_STUCK.has(`${map}:${event}`)) || (isInt(tile) && tile > 0 && tileBlocks(tile));
   const routes = commands.flatMap((command, at) => {
     const route = command.code === MOVE_ROUTE && command.params[0] === PLAYER ? objectOf(command.params[1]) : null;
     const list = route?.get("list");
@@ -237,6 +243,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     const found = command.code === CONDITION && command.params[0] === SCRIPT_CONDITION ? ITEM_HELD.exec(String(command.params[1] ?? "")) : null;
     return found ? [found[1]!] : [];
   });
+  const tool = items.find((item) => item in TOOLS);
   const pushing = isInt(trigger) && PUSHED.has(trigger) && !moves.length && !changesState(commands);
   const pushes = pushing ? routes.flatMap(({ steps, always, facing }) => ((always || facing !== null) && displaces(steps) ? [{ facing, steps }] : [])) : [];
   const transfers = commands.flatMap((command) => {
@@ -257,6 +264,7 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
   return {
     when: conditionOf(page, map, event),
     blocks: (!through && fixed && shown) || pushes.some((push) => push.facing === null),
+    ...(tool ? { tool } : {}),
     trigger: isInt(trigger) ? trigger : 0,
     transfers,
     moves,
@@ -454,7 +462,7 @@ class Builder {
               this.edge(from, to, blockers.length ? { open: blockers } : turn ? { idle: turn.key, pages: turn.pages } : undefined);
             }
           }
-          if (tag(nx, ny) === LEDGE && !water[cell]) {
+          if (tag(nx, ny) === LEDGE && !water[cell] && walks(x, y, d, nx, ny)) {
             const lx = x + dx * 2;
             const ly = y + dy * 2;
             if (!valid(lx, ly)) continue;
@@ -506,6 +514,7 @@ class Builder {
           ...(page.blocks ? { blocks: true as const } : {}),
           ...(soon(page) ? { soon: true as const } : {}),
           ...(page.lens ? { lens: true as const } : {}),
+          ...(page.blocks && page.tool ? { tool: page.tool } : {}),
         }));
       }
       if (wanted.has(event.key)) this.spots[event.key] = [...new Set([...around(event.tiles), ...acrossCounter(event.tiles)])];
@@ -690,10 +699,18 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     active.set(key, found);
     return found;
   };
+  const has = (tool: string) => {
+    const made = TOOLS[tool];
+    if (state.items.includes(tool)) return true;
+    return !!made && (state.variables[RECIPES_VARIABLE] ?? 0) >= made.recipe && made.from.every((item) => state.items.includes(item));
+  };
   const blocking = (key: string) => {
     const pages = graph.events[key] ?? [];
     const page = pageOfEvent(key);
-    if (page >= 0) return pages[page]!.blocks === true && !(pages[page]!.lens && state.items.includes(LENS_ITEM));
+    if (page >= 0) {
+      const { blocks, lens, tool } = pages[page]!;
+      return blocks === true && !(lens && state.items.includes(LENS_ITEM)) && !(tool && has(tool));
+    }
     return pages.some((held, at) => held.soon === true && pages.slice(at + 1).some((later) => later.blocks !== true));
   };
   const surf = state.badges >= SURF_BADGES && state.items.includes(SURF_ITEM);
@@ -708,7 +725,7 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
   };
   const { out, autos } = indexOf(graph);
   const reached = new Set<number>();
-  const maps = new Set<number>(state.visited ?? []);
+  const maps = new Set<number>();
   const queue = [...start];
   for (const node of start) reached.add(node);
   const enteredMaps = new Set<number>();

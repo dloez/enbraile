@@ -97,7 +97,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS -H 'Origin: https://pkmn.enb
 
 Push to `main`. A push touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/*/reference/rules*.md`) runs `.github/workflows/pkmn-api.yml`: the gate, then the API's and the frontend's images, which Flux's image automation `enbraile-production` in `dloez` rolls out within minutes ([How to Run the Site's API on tom → Get the images](run-the-api-on-tom.md#2-get-the-images)). The API's Deployment rolls out with `Recreate`: the old pod closes the file, and the new one applies any new migration before it listens, so a deploy has a few seconds of `503`. `kubectl -n pkmn rollout status deploy/pkmn-api` and `deploy/pkmn-web` follow it. A branch other than `main` builds nothing and has no preview: check it on the local stack.
 
-A changed rulebook reaches players only when an admin loads it: once the deploy is out, open the series at `/admin/series/<id>`, press "Load the rulebook" in Rules, then Save and confirm ([Site Series](../explanation/series.md#the-bundled-rulebooks), "The bundled rulebooks").
+The rules page updates in two ways. "What the game enforces" is the site's own text (`pkmn/site/src/rules/text.ts`), so a deploy is enough, and a package rule changed in `rules.md` has to be written there too. "What you must respect" is stored on the series, for series 2 the Player Rules alone, and a deploy never changes it: when that text changed, once the deploy is out, open the series at `/admin/series/<id>`, press "Load the rulebook" in Rules, then Save and confirm ([Site Series](../explanation/series.md#the-bundled-rulebooks), "The bundled rulebooks").
 
 ### Import series 1's league
 

@@ -23,7 +23,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `official` | Every species-form and move of `data/official.json` as the game reads it |
 | `draw` | The seed, each window's pools, starters and the drawn Pokémon |
 | `screens` | What each screen draws ([What the Screens Show](../explanation/official-gen7-data.md#what-the-screens-show)) |
-| `evolutions` | Every evolution against the official data and the windows |
+| `evolutions` | Every evolution against the official data and the windows, and the nine by a known move at their levels |
 | `random-pools` | Random abilities, level-up moves and TM moves are all official |
 | `random-items` | The items random draws must leave out, and the mints they keep |
 | `advanced-dex` | The Advanced Pokédex shows the run's abilities and allowed evolutions |
@@ -40,6 +40,7 @@ What each `z check` of series 2's package looks at and what it needs to run. The
 | `nicknames` | The forced name screen |
 | `replacing` | Cancelling or making a replacement with a full party |
 | `trades` | The trade expert and the characters who trade |
+| `menus` | The move assistants' menus close with the cancel key |
 | `autosave` | Each event that makes an autosave due |
 | `strong-party` | The strong Pokémon limit |
 | `level-caps` | Caps per gym, the menu's line and the Rare Candy |

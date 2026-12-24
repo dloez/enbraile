@@ -130,7 +130,8 @@ export const t = messages({
     },
     evolutions: {
       blocked: "No Pokémon evolves into a species later than generation 7 or into one of Pokémon Z's own. If it has another evolution, it can take that one.",
-      levels: "Evolutions aren't random, but the level and the way to evolve are Pokémon Z's, not generation 7's. Look them up on the Pokédex's fourth page, which shows those of each species you have had. No Pokémon needs a trade.",
+      levels: "Evolutions aren't random, but, except for those below, the level and the way to evolve are Pokémon Z's, not generation 7's. Look them up on the Pokédex's fourth page, which shows those of each species you have had. No Pokémon needs a trade.",
+      moves: "No Pokémon has to know a move to evolve. Those that did evolve by level: Bonsly and Mime Jr. at 15, Steenee at 29, Aipom at 32, Lickitung and Yanma at 33, Tangela at 38, Piloswine at 40 and Poipole at 50.",
       eviolite: "The Eviolite (Mineral Evolutivo) only works on a Pokémon that can still evolve into another from generation 7 or earlier. If its only evolution is from a later generation or is Pokémon Z's own, it does nothing for it.",
       superEviolite: "The Supermin. Evolutivo, Pokémon Z's own, only works if the Pokémon still has two evolutions in a row ahead of it, also from generation 7 or earlier.",
       exampleLevels: "Your Ivysaur doesn't evolve at level 32: in Pokémon Z it does at 45. Your Haunter evolves into Gengar at 45 too, with no trade.",
@@ -511,7 +512,8 @@ export const t = messages({
     },
     evolutions: {
       blocked: "Ningún Pokémon evoluciona a una especie posterior a la generación 7 ni a una propia de Pokémon Z. Si tiene otra evolución, puede tomar esa.",
-      levels: "Las evoluciones no son aleatorias, pero el nivel y la forma de evolucionar son los de Pokémon Z, no los de la generación 7. Míralos en la cuarta página de la Pokédex, donde salen los de cada especie que ya has tenido. Ningún Pokémon necesita un intercambio.",
+      levels: "Las evoluciones no son aleatorias, pero, salvo en los casos de abajo, el nivel y la forma de evolucionar son los de Pokémon Z, no los de la generación 7. Míralos en la cuarta página de la Pokédex, donde salen los de cada especie que ya has tenido. Ningún Pokémon necesita un intercambio.",
+      moves: "Ningún Pokémon necesita saber un movimiento para evolucionar. Los que lo necesitaban evolucionan por nivel: Bonsly y Mime Jr. al 15, Steenee al 29, Aipom al 32, Lickitung y Yanma al 33, Tangela al 38, Piloswine al 40 y Poipole al 50.",
       eviolite: "El Mineral Evolutivo solo funciona con un Pokémon que todavía pueda evolucionar a otro de la generación 7 o anterior. Si su única evolución es de una generación posterior o propia de Pokémon Z, no le hace nada.",
       superEviolite: "El Supermin. Evolutivo, propio de Pokémon Z, solo funciona si al Pokémon aún le quedan dos evoluciones seguidas, también de la generación 7 o anteriores.",
       exampleLevels: "Tu Ivysaur no evoluciona al nivel 32: en Pokémon Z lo hace al 45. Tu Haunter también evoluciona a Gengar al 45, sin intercambio.",

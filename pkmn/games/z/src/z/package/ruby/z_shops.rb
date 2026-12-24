@@ -38,16 +38,18 @@ module ZShops
   LEAGUE_MENU = "Curar Pokémon"
   LEAGUE_CHOICE = "Comprar megapiedra"
   LEAGUE_SCRIPT = "ZShops.buy_league_stone"
-  CRAFTED_ON_THE_SPOT = ["POLVOEXPLOSIVO", "HACHAENDEBLE", "LLAVEMERCURICA"]
+  CRAFTED_ON_THE_SPOT = { "POLVOEXPLOSIVO" => 3, "HACHAENDEBLE" => 10, "LLAVEMERCURICA" => 11 }
   GATE_MAP = 136
   GATE_EVENT = 9
   GATE_ITEM = "POLVOEXPLOSIVO"
   GATE_INGREDIENTS = ["BRASACANDENTE", "POLVOBRILLANTE"]
-  GATE_RECIPE = 3
+  GATE_RECIPE = CRAFTED_ON_THE_SPOT[GATE_ITEM]
   GATE_USES = /pb(?:Quantity|DeleteItem)\((?:PBItems::|:)POLVOEXPLOSIVO\b/
   GATE_PUSH = "La roca está tan agrietada que cedería con un buen empujón. ¿Empujarla?"
   SHOW_TEXT = 101
   CONDITION = 111
+  ON_VARIABLE = 1
+  AT_LEAST = 1
   ON_SCRIPT = 12
   SHOW_CHOICES = 102
   WHEN = 402
@@ -93,7 +95,7 @@ module ZShops
     @named = { "vitamins" => kept_out, "shinyPotion" => ids(ZRandom::SHINY_POTION),
                "outsideRules" => ids(OUTSIDE_RULES) }
     @competitive = ids(COMPETITIVE)
-    @crafted = ids(CRAFTED_ON_THE_SPOT)
+    @crafted = ids(CRAFTED_ON_THE_SPOT.keys)
     @asked_for = ids(GIFTS_ASKED_FOR)
     install_hooks
     ZPackage.log("shops ready: #{MINTS.size} mints, #{@iv_ev.size} IV and EV items, " \
@@ -377,6 +379,29 @@ module ZShops
     end
   end
 
+  def self.recipe_condition?(entry)
+    entry.code == CONDITION && entry.parameters[0] == ON_VARIABLE && entry.parameters[1] == RECETAS_CRAFTEO &&
+      entry.parameters[2] == 0 && entry.parameters[4] == AT_LEAST
+  end
+
+  def self.spot_recipe(list)
+    return nil unless list.any? { |entry| recipe_condition?(entry) }
+    list.each do |entry|
+      next unless entry.code == SCRIPT && entry.parameters[0].to_s =~ ITEM_CALL
+      recipe = CRAFTED_ON_THE_SPOT[$1]
+      return recipe if recipe
+    end
+    nil
+  end
+
+  def self.spot_list(list, recipe)
+    list.map do |entry|
+      next entry unless recipe_condition?(entry) && entry.parameters[3] != recipe
+      ZPackage.log("craft on the spot offered from recipe #{recipe}, not #{entry.parameters[3]}")
+      command(CONDITION, entry.indent, [ON_VARIABLE, RECETAS_CRAFTEO, 0, recipe, AT_LEAST])
+    end
+  end
+
   def self.event_list(list, event_id)
     return list unless on? && list.is_a?(Array) && $game_map
     if PRIZE_MAPS.include?(map_id)
@@ -385,6 +410,8 @@ module ZShops
       league_list(list)
     elsif gate_rock?(event_id, list)
       gate_list(list)
+    elsif (recipe = spot_recipe(list))
+      spot_list(list, recipe)
     elsif tile?(event_id, list) && banned_kinds(CRAFTING_BANS).include?("shinyPotion")
       ZPackage.log("Torre Oscura's tile does nothing: shinyPotion banned")
       [command(BLANK, 0, [])]

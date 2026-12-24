@@ -2146,6 +2146,7 @@ GROUPS = {
         "nicknames",
         "replacing",
         "trades",
+        "menus",
         "autosave",
         "strong-party",
         "level-caps",
@@ -3596,6 +3597,51 @@ def check_eviolites(
         )
 
 
+MOVE_EVOLUTIONS = {
+    "LICKITUNG": ("LICKILICKY", 33),
+    "TANGELA": ("TANGROWTH", 38),
+    "YANMA": ("YANMEGA", 33),
+    "PILOSWINE": ("MAMOSWINE", 40),
+    "AIPOM": ("AMBIPOM", 32),
+    "BONSLY": ("SUDOWOODO", 15),
+    "MIMEJR": ("MRMIME", 15),
+    "STEENEE": ("TSAREENA", 29),
+    "POIPOLE": ("NAGANADEL", 50),
+}
+
+
+def move_evolutions_source() -> str:
+    rows = ", ".join(f'["{name}", {level}]' for name, (_, level) in MOVE_EVOLUTIONS.items())
+    return (
+        EVOLUTION_MAKE_SOURCE
+        + "named = lambda { |id| id > 0 ? getConstantName(PBSpecies, id) : nil }\n"
+        f"[{rows}].map do |name, level|\n"
+        "  mon = make.call(name, 0)\n"
+        "  mon.moves = [PBMove.new(0), PBMove.new(0), PBMove.new(0), PBMove.new(0)]\n"
+        "  answers = [level - 1, level].map do |at|\n"
+        "    (class << mon; self; end).send(:define_method, :level) { at }\n"
+        "    named.call(send(:pbCheckEvolution, mon))\n"
+        "  end\n"
+        "  game = send(:z_evolution_get_evolved_form_data, mon.species)\n"
+        "  [name, answers, game.any? { |row| row[0] == PBEvolution::HasMove }]\n"
+        "end"
+    )
+
+
+def check_move_evolutions(
+    session: Session, result: CheckResult, kept: list[list[Any]], has_move: int
+) -> None:
+    for name, (before, at), by_move in eval_json(session, move_evolutions_source()):
+        target, level = MOVE_EVOLUTIONS[name]
+        result.expect(
+            by_move and before is None and at == target,
+            f"{name}, by a move in the game's data, knowing none: {before} at level "
+            f"{level - 1}, {at} at {level}",
+        )
+    left = [f"{name} into {target}" for name, _, method, _, target in kept if method == has_move]
+    result.expect(not left, f"allowed evolutions that still ask for a move: {left}")
+
+
 def check_evolutions(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, EVOLUTION_LINE))
     result.expect(count == 1, f"{count} '{EVOLUTION_LINE}' log lines")
@@ -3605,9 +3651,10 @@ def check_evolutions(session: Session, result: CheckResult) -> None:
     data = official_data()
     official = {(entry["species"], entry["form"]) for entry in data["species"]}
     names = {entry["species"] for entry in data["species"]}
-    level, item, trade, *trades = eval_json(
+    has_move, level, item, trade, *trades = eval_json(
         session,
-        "[PBEvolution::Level, PBEvolution::Item, PBEvolution::Trade, PBEvolution::TradeItem, "
+        "[PBEvolution::HasMove, PBEvolution::Level, PBEvolution::Item, PBEvolution::Trade, "
+        "PBEvolution::TradeItem, "
         "PBEvolution::TradeSpecies]",
     )
     sources = sorted(official) + [key for key in EVOLUTION_FORM_SOURCES if key not in official]
@@ -3649,6 +3696,7 @@ def check_evolutions(session: Session, result: CheckResult) -> None:
         f"{len(blocked)} evolutions of official species-forms blocked, into {len(outside)} species "
         f"outside the data file: {', '.join(outside)}",
     )
+    check_move_evolutions(session, result, kept, has_move)
     check_eviolites(
         session, result, official, {name: rows for name, _, _, rows, _ in read}, allowed
     )
@@ -22055,6 +22103,42 @@ def check_replacing(session: Session, result: CheckResult) -> None:
     result.expect(read["back"] == [True, True], f"party and PC put back: {read['back']}")
 
 
+MENUS_LINE = "move assistants' menus close with the cancel key"
+MENUS_HELD = 31
+MENUS_SOURCE = """
+rows = []
+others = 0
+Dir["Data/Map[0-9]*.rxdata"].sort.each do |path|
+  load_data(path).events.each do |id, event|
+    event.pages.each do |page|
+      set = ZMenus.event_list(page.list)
+      next if set.equal?(page.list)
+      before = page.list.select { |c| c.code == 102 }
+      after = set.select { |c| c.code == 102 }
+      before.each_with_index do |c, index|
+        next if after[index].equal?(c)
+        rows.push([path[/\\d+/].to_i, id, c.parameters, after[index].parameters])
+      end
+      others += 1 if set.size != page.list.size
+    end
+  end
+end
+[rows, others]
+"""
+
+
+def check_menus(session: Session, result: CheckResult) -> None:
+    count = len(log_lines(session, MENUS_LINE))
+    result.expect(count == 1, f"{count} '{MENUS_LINE}' log lines")
+    rows, others = eval_json(session, MENUS_SOURCE)
+    wrong = [row for row in rows if row[2][1] != 0 or row[3] != [row[2][0], 5]]
+    result.expect(
+        len(rows) == MENUS_HELD and not wrong and others == 0,
+        f"{len(rows)} assistants' menus that remember moves take the cancel key, "
+        f"which chooses nothing: wrong {wrong}",
+    )
+
+
 def check_trades(session: Session, result: CheckResult) -> None:
     count = len(log_lines(session, TRADES_LINE))
     result.expect(count == 1, f"{count} '{TRADES_LINE}' log lines")
@@ -24260,6 +24344,7 @@ CRAFTS_ON_THE_SPOT = (
     (59, ("MADERA", "VIRUTASFERREAS"), "HACHAENDEBLE"),
     (61, ("POLVODEHUESO", "EXTRACTOSOMBRIO", "ECTOPLASMA"), "LLAVEMERCURICA"),
 )
+CRAFT_RECIPES = (3, 10, 11)
 CRAFT_DRAWS = 200
 GATE_ROCK = (136, 9)
 GATE_BAGS = (
@@ -24278,6 +24363,12 @@ r["spot"] = $data_common_events.compact.map do |event|
   text = event.list.select { |c| c.code == 355 }.map { |c| c.parameters[0].to_s }.join("\\n")
   [event.id, text.scan(taken).flatten, text.scan(call).flatten]
 end.select { |row| !row[1].empty? && !row[2].empty? }
+r["offered"] = r["spot"].map do |row|
+  list = $data_common_events[row[0]].list
+  [list, ZShops.event_list(list, 0)].map do |held|
+    held.select { |c| c.code == 111 && c.parameters[0] == 1 && c.parameters[1] == RECETAS_CRAFTEO }.map { |c| c.parameters[3] }
+  end
+end
 r["given"] = {crafted}.map do |name|
   id = getID(PBItems, name.to_sym)
   (0...{draws}).map { RandomizedChallenge.determine_random_item(id) }.uniq.map { |got| getConstantName(PBItems, got) }
@@ -24337,6 +24428,14 @@ def check_shop_crafts(session: Session, result: CheckResult) -> None:
         read["spot"] == expected,
         f"{len(read['spot'])} common events craft an item on the spot: {read['spot']}",
     )
+    for (_, _, crafted), recipe, offered in zip(
+        CRAFTS_ON_THE_SPOT, CRAFT_RECIPES, read["offered"], strict=True
+    ):
+        result.expect(
+            offered[1] == [recipe],
+            f"{crafted} offered on the spot from recipe {offered[1]}, listed from {recipe} "
+            f"(Z itself {offered[0]})",
+        )
     for (_, _, crafted), given, kept in zip(
         CRAFTS_ON_THE_SPOT, read["given"], read["game"], strict=True
     ):
@@ -32502,6 +32601,7 @@ CHECKS: dict[str, Callable[[Session, CheckResult], None]] = {
     "nicknames": check_nicknames,
     "replacing": check_replacing,
     "trades": check_trades,
+    "menus": check_menus,
     "autosave": check_autosave,
     "strong-party": check_strong_party,
     "level-caps": check_level_caps,

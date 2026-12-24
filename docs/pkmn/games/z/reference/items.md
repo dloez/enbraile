@@ -103,6 +103,7 @@ Read on 2026-12-16 from the base game's map files and tilesets, with a passabili
 | Item | Value | How verified |
 |------|-------|--------------|
 | Kinds | 121 events take a crafted item to open: cracked rocks (Polvo Explosivo), small trees (Hachuela Endeble) and sealed doors (Llave Mercúrica), one item each | Game data |
+| When Z offers to craft one there | Common events 58, 59 and 61, with V926 at 3 or more for the Polvo Explosivo, 12 for the Hachuela Endeble and 13 for the Llave Mercúrica, two past the recipe for the last two | Game data |
 | The tutorial's rock | Cueva Grisalla (map 16 events 14 and 15), the way to gym 1. Olivier gives the recipe and both ingredients with `pbReceiveItem`, and event 17 gives either again when it is missing | Game data |
 | The rock on the way to gym 5 | Gruta Tierraunida (map 136 event 9), between Ruta 11 and Ciudad Relieve (map 133), which has gym 5. No other way leads there without Surf, and the Surf item (`SURFMONTURA`) is given in Ciudad Relieve (event 64) | Game data: the search |
 | The rest | No other rock or tree separates the player from a map but Lugar Misterioso (maps 411 and 412, from Estación Luminalia). The sealed doors alone lead to side rooms, among them Volcanion's (map 464), Eternatus' (403) and the Árbol Yantra's with the Zygardita (451) | Game data: the search. What the rooms are for in the story was not read further |
