@@ -367,7 +367,7 @@ export function Enforced({ settings, rewardItems, levelCaps, badges = null }: { 
         id="moves"
         examples={<Example>{t.moves.example}</Example>}
       >
-        <Points items={[t.moves.gen, t.moves.newItems, t.moves.lists, t.moves.dex, t.moves.own, t.moves.tms, t.moves.ohko, t.moves.metronome]} />
+        <Points items={[t.moves.gen, t.moves.newItems, t.moves.lists, t.moves.dex, t.moves.own, t.moves.tms, t.moves.ohko, t.moves.trainerMoves, t.moves.caduco, t.moves.metronome]} />
       </Card>
       <Card id="nests" examples={<Example>{t.nests.example}</Example>}>
         <Points items={[t.nests.fight, t.nests.same, t.nests.free, t.nests.items, t.nests.bosses]} />
