@@ -6,7 +6,7 @@ const output = "dist-api";
 await rm(output, { recursive: true, force: true });
 
 await build({
-  entryPoints: { server: "api/_lib/server.ts" },
+  entryPoints: { server: "api/_lib/server.ts", "map-art-worker": "api/_lib/map-art-worker.ts" },
   bundle: true,
   minify: true,
   splitting: true,

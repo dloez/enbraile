@@ -1,3 +1,4 @@
+import { Worker } from "node:worker_threads";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -7,14 +8,15 @@ import { type DoneRule, type ItemMap, MAP_ART_TILE, type MapArt, type MapItemsPa
 import { syncState } from "../../shared/sync.js";
 import { mapStretch, trainerStretch } from "../../shared/trainer-stretches.js";
 import { db, folded } from "./db.js";
-import { deleteObject, objectSize, putObject, readObject } from "./files.js";
+import { deleteObject, objectSize, readObject } from "./files.js";
 import { says } from "./i18n.js";
-import { type ArtSource, type ReadGraphics, renderArt, tilesetsOf } from "./map-art.js";
+import type { ArtSource } from "./map-art.js";
+import { type ArtJob, artKey, type DrawnArt, TILESETS } from "./map-art-job.js";
 import { ENCOUNTERS, MAP_FILE, MAP_INFOS, type ReadMaps, readMaps } from "./map-read.js";
 import { METADATA, reach, type ReachGraph, TILESETS as READ_TILESETS, TOWN_MAP } from "./map-reach.js";
 import { game, playerState, seriesEvent, seriesPlayer, user } from "./schema.js";
 import { findShown, type SeriesRow, type Viewer, viewer } from "./series-data.js";
-import { gameFiles, storedEntries, storedEntry, storedFiles } from "./stored-zip.js";
+import { gameFiles, storedEntries, storedFiles } from "./stored-zip.js";
 
 const t = says({
   en: {
@@ -30,8 +32,6 @@ const t = says({
     noArt: "Ese dibujo de mapa no existe",
   },
 });
-
-const TILESETS = "data/tilesets.rxdata";
 
 export async function buildItemMaps(fileKey: string, objects: boolean): Promise<ReadMaps | null> {
   const size = await objectSize(fileKey);
@@ -50,10 +50,6 @@ export async function buildItemMaps(fileKey: string, objects: boolean): Promise<
   return readMaps(files, objects);
 }
 
-export function artKey(gameId: string, version: string, map: number): string {
-  return `games/${gameId}/map-art-${version}/${map}.png`;
-}
-
 export function artKeys(gameId: string, art: MapArt | null): string[] {
   return art ? art.maps.map((map) => artKey(gameId, art.version, map)) : [];
 }
@@ -62,47 +58,43 @@ async function dropArt(gameId: string, art: MapArt | null) {
   for (const key of artKeys(gameId, art)) await deleteObject(key).catch(() => undefined);
 }
 
+const workerMemory = { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 8 };
+
+const workerFile = new URL(import.meta.url.endsWith(".ts") ? "./map-art-worker.ts" : "./map-art-worker.mjs", import.meta.url);
+
+function drawApart(job: ArtJob): Promise<DrawnArt> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(workerFile, { workerData: job, resourceLimits: workerMemory, transferList: job.sources.map(({ tiles }) => tiles.buffer as ArrayBuffer) });
+    worker.once("message", (drawn: DrawnArt) => {
+      resolve(drawn);
+      void worker.terminate();
+    });
+    worker.once("error", reject);
+    worker.once("exit", (code) => reject(new Error(`The map art worker stopped with code ${code}`)));
+  });
+}
+
 async function drawMapArt(gameId: string, fileKey: string, sources: ArtSource[]): Promise<void> {
   const started = Date.now();
-  const size = await objectSize(fileKey);
-  if (size === undefined) return;
-  const byPath = new Map(gameFiles(await storedEntries(fileKey, size)).map(({ path, entry }) => [path.toLowerCase(), entry]));
-  const tilesetEntry = byPath.get(TILESETS);
-  const tilesets = tilesetEntry ? tilesetsOf(await storedEntry(fileKey, size, tilesetEntry)) : new Map();
-  const read: ReadGraphics = async (paths) => {
-    const wanted = paths.flatMap((path) => {
-      const entry = byPath.get(path);
-      return entry ? [{ path, entry }] : [];
-    });
-    const got = await storedFiles(
-      fileKey,
-      size,
-      wanted.map(({ entry }) => entry),
-    );
-    const out = new Map<string, Uint8Array>();
-    for (const { path, entry } of wanted) {
-      const bytes = got.get(entry);
-      if (bytes) out.set(path, bytes);
-    }
-    return out;
-  };
-  const version = crypto.randomUUID();
-  let bytes = 0;
-  const maps = tilesets.size
-    ? await renderArt(sources, tilesets, read, MAP_ART_TILE, async (map, png) => {
-        bytes += png.length;
-        await putObject(artKey(gameId, version, map), png, "image/png");
-      })
-    : [];
+  const count = sources.length;
+  const [held] = await db.select({ mapArt: game.mapArt }).from(game).where(eq(game.id, gameId));
+  const drawn = await drawApart({ gameId, fileKey, sources, held: held?.mapArt ? { version: held.mapArt.version, maps: held.mapArt.maps.length } : null });
+  const took = `in ${Math.round((Date.now() - started) / 1000)} s`;
+  if (!drawn) return;
+  if ("kept" in drawn) {
+    console.log(`map art for game ${gameId}: unchanged, kept, ${took}`);
+    return;
+  }
+  const { version, maps, bytes } = drawn;
   const art: MapArt | null = maps.length ? { version, tile: MAP_ART_TILE, maps } : null;
   const [before] = await db.select({ mapArt: game.mapArt, fileKey: game.fileKey }).from(game).where(eq(game.id, gameId));
   if (before?.fileKey !== fileKey) {
-    await dropArt(gameId, art);
+    if (before?.mapArt?.version !== version) await dropArt(gameId, art);
     return;
   }
   await db.update(game).set({ mapArt: art }).where(eq(game.id, gameId));
   if (before.mapArt && before.mapArt.version !== version) await dropArt(gameId, before.mapArt);
-  console.log(`map art for game ${gameId}: ${maps.length} of ${sources.length} maps, ${bytes} bytes, in ${Math.round((Date.now() - started) / 1000)} s`);
+  console.log(`map art for game ${gameId}: ${maps.length} of ${count} maps, ${bytes} bytes, ${took}`);
 }
 
 const drawing = new Map<string, Promise<void>>();

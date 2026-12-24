@@ -21,7 +21,7 @@ type Sprite = { x: number; y: number; tile: number; name: string; direction: num
 
 export type ArtSource = { id: number; tileset: number; width: number; height: number; tiles: Uint16Array; sprites: Sprite[] };
 
-type Tileset = { image: string; autotiles: string[]; priorities: Uint16Array };
+export type Tileset = { image: string; autotiles: string[]; priorities: Uint16Array };
 
 export type ReadGraphics = (paths: string[]) => Promise<Map<string, Uint8Array>>;
 
@@ -122,6 +122,19 @@ export function tilesetsOf(bytes: Uint8Array): Map<number, Tileset> {
 export function graphicPath(folder: "Tilesets" | "Autotiles" | "Characters", name: string): string {
   const path = `graphics/${folder.toLowerCase()}/${name.replace(/\\/g, "/").toLowerCase()}`;
   return /\.png$/.test(path) ? path : `${path}.png`;
+}
+
+function tilesetPaths(tileset: Tileset | undefined): string[] {
+  return tileset ? [graphicPath("Tilesets", tileset.image), ...tileset.autotiles.filter(Boolean).map((name) => graphicPath("Autotiles", name))] : [];
+}
+
+function characterNames(sources: ArtSource[]): string[] {
+  return [...new Set(sources.flatMap((source) => source.sprites.filter((sprite) => sprite.tile === 0).map((sprite) => sprite.name.toLowerCase())))];
+}
+
+export function artPaths(sources: ArtSource[], tilesets: Map<number, Tileset>): string[] {
+  const used = [...new Set(sources.map((source) => source.tileset))].flatMap((id) => tilesetPaths(tilesets.get(id)));
+  return [...new Set([...used, ...characterNames(sources).map((name) => graphicPath("Characters", name))])].sort();
 }
 
 function hued(image: Rgba, hue: number): Rgba {
@@ -259,8 +272,6 @@ function encode(image: Rgba): Uint8Array {
   return new Uint8Array(PNG.sync.write(png, { deflateLevel: 9, deflateStrategy: 0, filterType: 0 }));
 }
 
-const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
-
 export async function renderArt(
   sources: ArtSource[],
   tilesets: Map<number, Tileset>,
@@ -275,10 +286,9 @@ export async function renderArt(
   const done: number[] = [];
   for (const [id, group] of [...groups].sort(([a], [b]) => a - b)) {
     const tileset = tilesets.get(id);
-    const tilePaths = tileset ? [graphicPath("Tilesets", tileset.image), ...tileset.autotiles.filter(Boolean).map((name) => graphicPath("Autotiles", name))] : [];
-    const names = [...new Set(group.flatMap((source) => source.sprites.filter((sprite) => sprite.tile === 0).map((sprite) => sprite.name.toLowerCase())))];
+    const names = characterNames(group);
     const unread = names.filter((name) => !characterBytes.has(name));
-    const files = await read([...tilePaths, ...unread.map((name) => graphicPath("Characters", name))]);
+    const files = await read([...tilesetPaths(tileset), ...unread.map((name) => graphicPath("Characters", name))]);
     for (const name of unread) characterBytes.set(name, files.get(graphicPath("Characters", name)));
     const characters = new Map<string, Rgba | null>();
     const plain = new Map<string, Rgba | null>();
@@ -304,7 +314,6 @@ export async function renderArt(
     for (const source of group) {
       await put(source.id, encode(compose(source, graphics)));
       done.push(source.id);
-      await breathe();
     }
   }
   return done.sort((a, b) => a - b);
