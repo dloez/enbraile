@@ -59,6 +59,7 @@ const t = messages({
     stats: "Stats",
     summary: "Summary",
     form: "Form",
+    currentForm: "its current form",
     noStone: "no Mega Stone yet",
     needsStone: (stone: string) => `Not available yet: it needs ${stone}. Its ability stays unknown until its trainer has the stone.`,
     baseForm: "Base",
@@ -110,6 +111,7 @@ const t = messages({
     stats: "Estadísticas",
     summary: "Resumen",
     form: "Forma",
+    currentForm: "su forma actual",
     noStone: "aún sin megapiedra",
     needsStone: (stone: string) => `Aún no disponible: necesita ${stone}. Su habilidad no se sabrá hasta que su entrenador tenga la megapiedra.`,
     baseForm: "Base",
@@ -674,6 +676,15 @@ function StoneIcon({ icon, missing }: { icon: SheetIcon; missing: boolean }) {
   );
 }
 
+function CurrentMark() {
+  return (
+    <svg viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden="true" className="size-3.5 flex-none">
+      <path className="fill-red" d="M1 0h5v1h1v2H0V1h1z" />
+      <path className="fill-white" d="M0 4h7v2H6v1H1V6H0zM3 3h1v1H3z" />
+    </svg>
+  );
+}
+
 function inForm(mon: Mon, other: OtherForm | undefined): Mon {
   if (!other) return mon;
   return { ...mon, types: other.types, showdownTypes: null, mismatch: false, abilities: other.abilities, defenses: other.defenses, stats: other.stats };
@@ -708,9 +719,11 @@ export function Summary({ mon, tms, gaps, series, title, closeRoom, children }: 
       {mon.others.length > 0 && (
         <div role="radiogroup" aria-label={t.form} className={cn(trackClass, "mx-5 mt-3.5 flex-none flex-wrap max-sm:mx-4")}>
           {forms.map(({ id, name, icon, locked }) => (
-            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3", icon && "flex items-center justify-center gap-1.5", locked && shown !== id && "text-faint")}>
+            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} title={id === null ? t.currentForm : undefined} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3", (icon || id === null) && "flex items-center justify-center gap-1.5", locked && shown !== id && "text-faint")}>
+              {id === null && <CurrentMark />}
               {icon && <StoneIcon icon={icon} missing={locked} />}
               {name}
+              {id === null && <span className="sr-only">, {t.currentForm}</span>}
               {locked && <span className="sr-only">, {t.noStone}</span>}
             </button>
           ))}
