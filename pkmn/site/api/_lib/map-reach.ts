@@ -33,7 +33,7 @@ export type ReachState = {
   variables: Record<string, number>;
   selfSwitches: string[];
   badges: number;
-  items: string[];
+  items: Record<string, number>;
 };
 
 export type Reached = { maps: number[]; cut: string[] };
@@ -76,14 +76,11 @@ const PUSHED = new Set([1, 2]);
 const ACTION = 0;
 const LEVER = "palancas";
 const RECIPES_VARIABLE = "926";
-const TOOLS: Record<string, { recipe: number; from: string[] }> = {
-  HACHAENDEBLE: { recipe: 10, from: ["MADERA", "VIRUTASFERREAS"] },
-  POLVOEXPLOSIVO: { recipe: 3, from: ["BRASACANDENTE", "POLVOBRILLANTE"] },
-};
+const TOOL_RECIPES: Record<string, number> = { HACHAENDEBLE: 10, POLVOEXPLOSIVO: 3 };
 const NEVER_STUCK = new Set(["16:14", "16:15", "136:9"]);
 const CONDITION = 111;
 const SCRIPT_CONDITION = 12;
-const ITEM_HELD = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*>\s*0/;
+const ITEM_HELD = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*>\s*(\d+)/;
 const THROUGH_ON = 37;
 const ROUTE_STEPS: Record<number, [number, number]> = { 1: [0, 1], 2: [-1, 0], 3: [1, 0], 4: [0, -1], 5: [-1, 1], 6: [1, 1], 7: [-1, -1], 8: [1, -1] };
 const JUMP = 14;
@@ -106,7 +103,7 @@ type RawPage = {
   lens?: boolean;
   tool?: string;
   trigger: number;
-  transfers: [number, number, number][];
+  transfers: { to: [number, number, number]; items: string[] }[];
   moves: [number, number][];
   pushes: Push[];
   shoves: (number | null)[];
@@ -203,6 +200,29 @@ function heldBy(commands: Command[], at: number): { always: boolean; facing: num
   return { always: false, facing: null };
 }
 
+function itemsAsked({ code, params }: Command): string[] {
+  const found = code === CONDITION && params[0] === SCRIPT_CONDITION ? ITEM_HELD.exec(String(params[1] ?? "")) : null;
+  return found ? Array.from({ length: Number(found[2]) + 1 }, () => found[1]!) : [];
+}
+
+function itemsOver(commands: Command[], at: number): string[] {
+  const items: string[] = [];
+  let level = commands[at]!.indent;
+  let otherwise = false;
+  for (let before = at - 1; before >= 0; before -= 1) {
+    const command = commands[before]!;
+    if (otherwise && command.indent === level && command.code === CONDITION) {
+      otherwise = false;
+      continue;
+    }
+    if (command.indent >= level) continue;
+    level = command.indent;
+    otherwise = command.code === ELSE;
+    items.push(...itemsAsked(command));
+  }
+  return items;
+}
+
 function changesState(commands: Command[]): boolean {
   const flicked = new Map<number, number>();
   for (const { code, params } of commands) {
@@ -249,16 +269,13 @@ function pageOf(value: unknown, map: number, event: number, tileBlocks: (tile: n
     const shift = steps.some((step) => step.get("code") === THROUGH_ON) ? shiftOf(steps, null) : null;
     return shift ? [shift] : [];
   });
-  const items = commands.flatMap((command) => {
-    const found = command.code === CONDITION && command.params[0] === SCRIPT_CONDITION ? ITEM_HELD.exec(String(command.params[1] ?? "")) : null;
-    return found ? [found[1]!] : [];
-  });
-  const tool = items.find((item) => item in TOOLS);
+  const items = commands.flatMap(itemsAsked);
+  const tool = items.find((item) => item in TOOL_RECIPES);
   const pushing = isInt(trigger) && PUSHED.has(trigger) && !moves.length && !changesState(commands);
   const pushes = pushing ? routes.flatMap(({ steps, always, facing }) => ((always || facing !== null) && displaces(steps) ? [{ facing, steps }] : [])) : [];
-  const transfers = commands.flatMap((command) => {
+  const transfers = commands.flatMap((command, at) => {
     const [mode, map, x, y] = command.params;
-    return command.code === TRANSFER && mode === 0 && isInt(map) && isInt(x) && isInt(y) ? [[map, x, y] as [number, number, number]] : [];
+    return command.code === TRANSFER && mode === 0 && isInt(map) && isInt(x) && isInt(y) ? [{ to: [map, x, y] as [number, number, number], items: itemsOver(commands, at) }] : [];
   });
   const switched = commands.flatMap((command) => {
     const [from, to, value] = command.params;
@@ -541,13 +558,13 @@ class Builder {
       if (wanted.has(event.key)) this.spots[event.key] = [...new Set([...around(event.tiles), ...acrossCounter(event.tiles)])];
       const flips = event.pages.flatMap((page, index) => (page.flips.length ? [[String(index), page.flips] as const] : []));
       if (flips.length) this.levers.push({ via: event.key, nodes: around(event.tiles), pages: Object.fromEntries(flips) });
-      const targets = new Map<string, number[]>();
+      const targets = new Map<string, { auto: boolean; to: [number, number, number]; items: string[]; pages: number[] }>();
       event.pages.forEach((page, index) => {
         const auto = page.trigger === AUTORUN || page.trigger === PARALLEL;
         if (!TOUCHED.has(page.trigger) && !auto) return;
-        for (const target of page.transfers) {
-          const key = `${auto ? "a" : "t"}:${target.join(",")}`;
-          targets.set(key, [...(targets.get(key) ?? []), index]);
+        for (const { to, items } of page.transfers) {
+          const key = `${auto}:${to.join(",")}:${items.join(",")}`;
+          targets.set(key, { auto, to, items, pages: [...(targets.get(key)?.pages ?? []), index] });
         }
       });
       event.pages.forEach((page, index) => {
@@ -618,11 +635,10 @@ class Builder {
           }
         }
       });
-      for (const [key, pages] of targets) {
-        const [kind, place] = key.split(":") as [string, string];
-        const [map, x, y] = place.split(",").map(Number) as [number, number, number];
-        if (kind === "a") this.autoPending.push({ map, x, y, via: event.key, pages, from: id });
-        else this.pending.push({ from: around(event.tiles), map, x, y, gate: { via: event.key, pages } });
+      for (const { auto, to, items, pages } of targets.values()) {
+        const [map, x, y] = to;
+        if (auto) this.autoPending.push({ map, x, y, via: event.key, pages, from: id });
+        else this.pending.push({ from: around(event.tiles), map, x, y, gate: { via: event.key, pages, ...(items.length ? { items } : {}) } });
       }
     }
   }
@@ -767,21 +783,18 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     known.set(key, found);
     return found;
   };
-  const has = (tool: string) => {
-    const made = TOOLS[tool];
-    if (state.items.includes(tool)) return true;
-    return !!made && (state.variables[RECIPES_VARIABLE] ?? 0) >= made.recipe && made.from.every((item) => state.items.includes(item));
-  };
+  const holds = (item: string, count = 1) => (state.items[item] ?? 0) >= count;
+  const knows = (tool: string) => (state.variables[RECIPES_VARIABLE] ?? 0) >= (TOOL_RECIPES[tool] ?? Infinity);
   const solidOn = (key: string, page: number) => {
     const pages = graph.events[key] ?? [];
     if (page >= 0) {
       const { blocks: solid, lens, tool } = pages[page]!;
-      return solid === true && !(lens && state.items.includes(LENS_ITEM)) && !(tool && has(tool));
+      return solid === true && !(lens && holds(LENS_ITEM)) && !(tool && knows(tool));
     }
     return pages.some((held, at) => held.soon === true && pages.slice(at + 1).some((later) => later.blocks !== true));
   };
   const blocks = (key: string) => pagesOf(key).every((page) => solidOn(key, page));
-  const surf = state.badges >= SURF_BADGES && state.items.includes(SURF_ITEM);
+  const surf = state.badges >= SURF_BADGES && holds(SURF_ITEM);
   const fall = state.badges >= WATERFALL_BADGES;
   const swims = (gate: "surf" | "waterfall") => (gate === "surf" ? surf : fall);
   const here = Object.keys(graph.events).filter((key) => key.startsWith(`${map}:`) && blocks(key));
@@ -795,10 +808,10 @@ export function reach(graph: ReachGraph, state: ReachState): Reached | null {
     if (gate === "surf" || gate === "waterfall") return swims(gate);
     if ("open" in gate) return gate.open.every((key) => !blocking(key));
     if ("idle" in gate) return pagesOf(gate.idle).some((page) => !gate.pages.includes(page));
-    return pagesOf(gate.via).some((page) => gate.pages.includes(page)) && (gate.items ?? []).every((item) => state.items.includes(item));
+    return pagesOf(gate.via).some((page) => gate.pages.includes(page)) && (gate.items ?? []).every((item, _at, all) => holds(item, all.filter((other) => other === item).length));
   };
   const { out, autos } = indexOf(graph);
-  const outdoor = new Set(state.items.includes(FLY_ITEM) ? (graph.fly?.outdoor ?? []) : []);
+  const outdoor = new Set(holds(FLY_ITEM) ? (graph.fly?.outdoor ?? []) : []);
   const flown = (graph.fly?.targets ?? []).flatMap((target) => (state.visited?.includes(target.map) ? target.nodes : []));
   const walk = () => {
     const reached = new Set(start);

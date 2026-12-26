@@ -272,7 +272,7 @@ async function reachGraphOf(gameId: string | null): Promise<ReachGraph | null> {
 
 const reachState = syncState.pick({ at: true, visited: true });
 
-const bagNames = z.array(z.object({ item: z.string() }).loose()).catch([]);
+const bagNames = z.array(z.object({ item: z.string(), quantity: z.number() }).loose()).catch([]);
 
 async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Promise<MapTrainer[]> {
   if (row.ingestion !== "automatic") return [];
@@ -303,7 +303,7 @@ async function trainersOf(row: SeriesRow, reader: Viewer, maps: ItemMap[]): Prom
     badges: badgeList.safeParse(parse(player.badges) ?? null),
     state: tracked ? progressState.safeParse({ selfSwitches: parse(player.selfSwitches), switches: parse(player.switches), variables: parse(player.variables) }) : null,
     place: reachState.safeParse({ at: parse(player.at) ?? null, visited: parse(player.visited) ?? [] }),
-    bag: bagNames.parse(parse(player.items) ?? []).map((entry) => entry.item),
+    bag: bagNames.parse(parse(player.items) ?? []).reduce<Record<string, number>>((held, { item, quantity }) => ({ ...held, [item]: (held[item] ?? 0) + quantity }), {}),
   }));
   const graph = tracked ? await reachGraphOf(row.gameId) : null;
   const switchless = read.some(({ state }) => state?.success && !state.data.selfSwitches.length && !state.data.switches.length);

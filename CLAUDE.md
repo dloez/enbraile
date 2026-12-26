@@ -32,7 +32,7 @@ After a change, update every doc that mentions what changed (`grep -rln <module>
 ## Commit & PR Conventions
 
 - Lowercase, single-line, present tense: `<category>: <short description>` (e.g. `pkmn: add randomlocke rules`). The prefix is the category alone, never a project or game path (`pkmn:`, not `pkmn/games/anil:`). Body only if genuinely complex.
-- **"Do a full release"** means all of it, in order: commit, push to `main`, follow the deploy until the new version is live ([Deploy](docs/pkmn/site/how-to/run-and-deploy-the-site.md#7-deploy)), then, when the game's package changed, build its zip from the clean, pushed checkout and upload it to the site ([Build the game zip](docs/pkmn/games/z/how-to/install-the-game.md#3-build-the-game-zip-for-the-site)). "Commit" or "push" alone means only that (owner, 2026-12-26).
+- **"Do a full release"** means all of it, in order: commit, push to `main`, follow the deploy until the new version is live ([Deploy](docs/pkmn/site/how-to/run-and-deploy-the-site.md#7-deploy)), then, when the game's package changed, build its zip from the clean, pushed checkout and upload it to the site ([Build the game zip](docs/pkmn/games/z/how-to/install-the-game.md#3-build-the-game-zip-for-the-site)), and, when what the site reads from a game's zip changed and no zip was uploaded after the deploy, press Re-read items on that game ([Read a game's items on maps again](docs/pkmn/site/how-to/run-and-deploy-the-site.md#read-a-games-items-on-maps-again)). "Commit" or "push" alone means only that (owner, 2026-12-26).
 - No agent signatures or co-author trailers, in commits or PRs.
 - Never force push.
 - Never commit secrets.
