@@ -21,6 +21,7 @@ module ZAutosave
   STARTER = "starter"
   EVOLUTION = "evolution"
   TRADE = "trade"
+  REMOVED = "items removed"
   PROGRESS = "progress"
   PROGRESS_COMMANDS = [121, 122, 123]
   WON = 1
@@ -103,6 +104,7 @@ module ZAutosave
     ZSync.update
     ZSettings.update
     ZActions.update
+    ZRemoved.update
     badges_changed
     ZShinies.party_update
     return if @due.empty? || !ZNuzlocke.map_idle? || $game_temp.in_battle

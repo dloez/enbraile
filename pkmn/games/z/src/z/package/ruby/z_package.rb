@@ -205,6 +205,7 @@ module ZPackage
     record_fights
     follow_site_settings
     take_admin_actions
+    take_removed_items
     offer_submit
     draw_prison
     show_settings
@@ -504,6 +505,12 @@ module ZPackage
     ZActions.install
   rescue Exception => error
     log_exception("admin actions", error)
+  end
+
+  def self.take_removed_items
+    ZRemoved.install
+  rescue Exception => error
+    log_exception("removed items", error)
   end
 
   def self.offer_submit
