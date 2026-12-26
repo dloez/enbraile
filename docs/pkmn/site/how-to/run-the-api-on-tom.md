@@ -15,14 +15,15 @@ Run the site's API and frontend from their containers and work with production o
 From the repository root:
 
 ```sh
+(cd pkmn/site && npm run build:api && VITE_ROOT_URL=http://localhost:58780 npm run build:web)
 docker build -t pkmn-api -f pkmn/site/Dockerfile .
 docker build -t home-api -f home/site/Dockerfile .
-docker build -t pkmn-web --build-arg VITE_ROOT_URL=http://localhost:58780 -f pkmn/site/web.Dockerfile .
+docker build -t pkmn-web -f pkmn/site/web.Dockerfile .
 ```
 
-`pkmn/site/Dockerfile` bundles `api/_lib/server.ts` and `map-art-worker.ts` with esbuild (`npm run build:api`, into `dist-api/`) and ships it with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening and closes the file. `npm start` runs the same entry point from source, on `PORT`.
+`npm run build:api` bundles `api/_lib/server.ts` and `map-art-worker.ts` with esbuild into `dist-api/`, and `pkmn/site/Dockerfile` ships it with the driver's prebuilt binaries and `drizzle/` on `node:24-slim`, as `node`, listening on 8080, with the file at `/data/pkmn.db`. `server.ts` opens and migrates the file, logs `file sweep scheduled for <time>` and `pkmn api listening on 8080`, runs `sweepFiles()` every day at 04:00 UTC, answers `GET /api/health` with `{"ok":true}` without credentials, and on `SIGTERM` stops listening, ends the open feed streams and closes the file. `npm start` runs the same entry point from source, on `PORT`.
 
-`pkmn/site/web.Dockerfile` is the frontend: the Vite build, made with `docs/pkmn/series/` beside it for the [bundled rulebooks](../explanation/series.md), served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies made in the image) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. The page calls only its own origin and nginx passes the calls on, so the browser makes no cross-origin call and the API answers no CORS. One build argument shapes it, optional: `VITE_ROOT_URL`, the root site's origin, where a signed-out reader is sent with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
+`pkmn/site/web.Dockerfile` is the frontend: the Vite build (`npm run build:web`, into `dist/`), made with `docs/pkmn/series/` beside it for the [bundled rulebooks](../explanation/series.md), served by `nginx-unprivileged` on 8080 with `pkmn/site/nginx.conf`, which answers every path but `/assets/` with `index.html`, serves the text files the build gzipped beside themselves (`gzip_static`, the `.gz` copies `build:web` makes) and gzips any other text on the fly, and passes `/api/` and `/.well-known/` on to `http://pkmn-api:8080` untouched, the API compressing its own answers, so the container needs a host or Service of that name beside it, resolvable when nginx starts. The page calls only its own origin and nginx passes the calls on, so the browser makes no cross-origin call and the API answers no CORS. One variable shapes the build, optional: `VITE_ROOT_URL`, the root site's origin, where a signed-out reader is sent with `?return=`. Production's image is built with `https://enbraile.vip`; without it the site's own sign-in page stands.
 
 Run them on one Docker network, the frontend's published port the one origin of the page, `/api/` and `/.well-known/`:
 
@@ -34,9 +35,9 @@ Signed out, a page on the frontend lands on home's page with `?return=`; home's 
 
 ### 2. Get the images
 
-A push to `main` touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/*/reference/rules*.md`) runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate, then two images with the same tag `main-<UTC timestamp>-<short sha>`, both for `linux/arm64`:
+A push to `main` touching `pkmn/site/` or a series' rulebook (`docs/pkmn/series/*/reference/rules*.md`) runs `.github/workflows/pkmn-api.yml` on GitHub's arm64 runner: the gate and both builds, then two images with the same tag `main-<UTC timestamp>-<short sha>`, both for `linux/arm64`:
 
-| Image | Built from | Arguments | Serves |
+| Image | Built from | Build variables | Serves |
 |-------|-----------|-----------|--------|
 | `ghcr.io/dloez/enbraile-pkmn-api` | `Dockerfile` | none | the API |
 | `ghcr.io/dloez/enbraile-pkmn-web` | `web.Dockerfile` | `VITE_ROOT_URL=https://enbraile.vip` | the frontend, on the API's origin |

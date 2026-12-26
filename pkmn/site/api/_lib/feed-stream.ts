@@ -7,12 +7,13 @@ const TICK_MS = 1_000;
 
 export type Marks = { feed: string; progress: string };
 
-type Listener = (marks: Marks) => void;
+type Listener = (marks: Marks | null) => void;
 
 const listeners = new Set<Listener>();
 let held: Marks | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let reading = false;
+let ending = false;
 
 function hashOf(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 16);
@@ -50,6 +51,7 @@ export async function liveMarks(): Promise<Marks> {
 
 export function onLiveChange(listener: Listener): () => void {
   listeners.add(listener);
+  if (ending) listener(null);
   ticker ??= setInterval(() => void tick(), TICK_MS);
   return () => {
     listeners.delete(listener);
@@ -57,4 +59,9 @@ export function onLiveChange(listener: Listener): () => void {
     clearInterval(ticker);
     ticker = null;
   };
+}
+
+export function endStreams() {
+  ending = true;
+  for (const listener of listeners) listener(null);
 }

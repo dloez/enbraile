@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:api": "tsx scripts/build-api.ts",
+    "build:web": "vite build && find dist -type f \\( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.txt' \\) -size +1k -exec gzip -9 -k {} +",
     "start": "tsx --env-file-if-exists=.env.local api/_lib/server.ts",
     "preview": "vite preview",
     "gate": "tsc -b && oxlint --type-aware --deny-warnings api scripts shared",

@@ -133,13 +133,15 @@ feed.get("/stream", async (c) => {
     let pending: Marks | null = await liveMarks();
     let sent: Marks | null = null;
     let wake: (() => void) | null = null;
+    let ended = false;
     const stop = onLiveChange((marks) => {
-      pending = marks;
+      if (marks) pending = marks;
+      else ended = true;
       wake?.();
     });
     stream.onAbort(() => wake?.());
     try {
-      while (!stream.aborted) {
+      while (!stream.aborted && !ended) {
         if (pending !== null) {
           const marks: Marks = pending;
           pending = null;

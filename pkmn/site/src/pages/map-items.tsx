@@ -10,7 +10,7 @@ import { SelectField } from "@/components/select-field";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, apiUrl } from "@/lib/api";
-import { FEED_STREAM } from "../../shared/feed";
+import { followStream } from "@/lib/live";
 import { syncedAgo } from "@/lib/records";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "../../shared/dex-text";
@@ -806,23 +806,17 @@ export function MapItemsPage() {
     const refresh = () =>
       api(`/series/${encodeURIComponent(number)}/items/progress`, mapProgress).then(
         (next) => {
-          if (!on) return;
+          if (!on) return true;
           setPage((held) => (held ? { ...held, trainers: next.trainers } : held));
           setNow(new Date());
+          return true;
         },
-        () => undefined,
+        () => false,
       );
-    const source = new EventSource(apiUrl(FEED_STREAM), { withCredentials: true });
-    let mark: string | null = null;
-    const changed = (event: MessageEvent<string>) => {
-      if (mark !== null && event.data !== mark) void refresh();
-      mark = event.data;
-    };
-    source.addEventListener("progress", changed);
+    const stop = followStream("progress", refresh);
     return () => {
       on = false;
-      source.removeEventListener("progress", changed);
-      source.close();
+      stop();
     };
   }, [live, number]);
 

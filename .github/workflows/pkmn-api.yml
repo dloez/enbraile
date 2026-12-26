@@ -31,7 +31,16 @@ jobs:
           cache: npm
           cache-dependency-path: pkmn/site/package-lock.json
       - run: npm ci --ignore-scripts
-      - run: npm run gate
+      - name: gate and build
+        env:
+          VITE_ROOT_URL: https://enbraile.vip
+        run: |
+          npm run gate & gate=$!
+          npm run build:api & api=$!
+          npm run build:web & web=$!
+          wait $gate
+          wait $api
+          wait $web
       - id: tag
         run: echo "tag=main-$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
@@ -40,22 +49,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: pkmn/site/Dockerfile
-          platforms: linux/arm64
-          push: true
-          provenance: false
-          tags: ghcr.io/dloez/enbraile-pkmn-api:${{ steps.tag.outputs.tag }}
-          labels: org.opencontainers.image.source=https://github.com/dloez/enbraile
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: pkmn/site/web.Dockerfile
-          platforms: linux/arm64
-          push: true
-          provenance: false
-          build-args: VITE_ROOT_URL=https://enbraile.vip
-          tags: ghcr.io/dloez/enbraile-pkmn-web:${{ steps.tag.outputs.tag }}
-          labels: org.opencontainers.image.source=https://github.com/dloez/enbraile
+      - name: build and push both images
+        working-directory: .
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          push() {
+            docker buildx build --platform linux/arm64 --provenance=false --push \
+              --label org.opencontainers.image.source=https://github.com/dloez/enbraile \
+              --file "$1" --tag "ghcr.io/dloez/$2:$TAG" .
+          }
+          push pkmn/site/Dockerfile enbraile-pkmn-api & api=$!
+          push pkmn/site/web.Dockerfile enbraile-pkmn-web & web=$!
+          wait $api
+          wait $web

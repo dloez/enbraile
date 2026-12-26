@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, apiFetch, apiUrl } from "@/lib/api";
+import { api, apiFetch } from "@/lib/api";
+import { followStream } from "@/lib/live";
 import { cn } from "@/lib/utils";
-import { cursorOf, FEED_STREAM, feedReply, type FeedPost, type FeedReply, type Reaction } from "../../shared/feed";
+import { cursorOf, feedReply, type FeedPost, type FeedReply, type Reaction } from "../../shared/feed";
 import { locale, messages } from "../../shared/i18n";
 import { ANY_TIME, DateFilter, type DatePick, rangeOf } from "./date-filter";
 import { LayoutGrid } from "lucide-react";
@@ -215,14 +216,18 @@ export function Feed({ initial }: { initial: FeedReply }) {
     const at = generation.current;
     const oldest = oldestCursor(loaded.current);
     return api(pathOf(wanted, oldest ? { through: oldest } : {}), feedReply).then((next) => {
-      if (asked.current !== wanted || generation.current !== at) return;
+      if (asked.current !== wanted || generation.current !== at) return true;
       if (document.visibilityState === "hidden") {
         const had = new Set(loaded.current.map((p) => p.key));
         setMissed((count) => count + next.posts.filter((p) => !had.has(p.key)).length);
         setSeen((held) => new Set([...held, ...next.posts.map((p) => p.session)]));
       }
       place(next);
-    }, failed);
+      return true;
+    }, (caught: unknown) => {
+      failed(caught);
+      return false;
+    });
   }, [place, failed]);
 
   const choose = (next: Filters) => {
@@ -258,19 +263,7 @@ export function Feed({ initial }: { initial: FeedReply }) {
       });
   };
 
-  useEffect(() => {
-    const source = new EventSource(apiUrl(FEED_STREAM), { withCredentials: true });
-    let mark: string | null = null;
-    const changed = (event: MessageEvent<string>) => {
-      if (mark !== null && event.data !== mark) void refresh();
-      mark = event.data;
-    };
-    source.addEventListener("mark", changed);
-    return () => {
-      source.removeEventListener("mark", changed);
-      source.close();
-    };
-  }, [refresh]);
+  useEffect(() => followStream("mark", refresh), [refresh]);
 
   useEffect(() => {
     const back = () => {

@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { site } from "./app.js";
 import { fillFoes } from "./battle-replays.js";
 import { client } from "./db.js";
+import { endStreams } from "./feed-stream.js";
 import { sweepFiles } from "./sweep.js";
 
 const port = Number(process.env.PORT ?? 8080);
@@ -38,6 +39,10 @@ void fillFoes();
 function stop(signal: string) {
   console.log(`${signal}: closing`);
   clearTimeout(timer);
+  endStreams();
+  setInterval(() => {
+    if ("closeIdleConnections" in server) server.closeIdleConnections();
+  }, 100).unref();
   server.close(() => {
     client.close();
     process.exit(0);
