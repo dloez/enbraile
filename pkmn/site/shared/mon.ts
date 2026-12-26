@@ -83,8 +83,13 @@ export const learnable = learnableOf(moveInfo);
 
 export type Learnable = z.infer<typeof learnable>;
 
+export const sheetIcon = z.object({ left: z.number(), top: z.number(), url: z.string() });
+
+export type SheetIcon = z.infer<typeof sheetIcon>;
+
 export const otherForm = z.object({
   stone: z.string().nullable(),
+  stoneIcon: sheetIcon.nullable(),
   missing: named.nullable(),
   form: z.string(),
   species: named,
@@ -138,7 +143,7 @@ export const bagItem = named.extend({
   quantity: z.number(),
   desc: z.string(),
   pocket: z.enum(POCKETS),
-  icon: z.object({ left: z.number(), top: z.number(), url: z.string() }).nullable(),
+  icon: sheetIcon.nullable(),
 });
 
 export type BagItem = z.infer<typeof bagItem>;

@@ -1,7 +1,7 @@
 import { Dex, type Species } from "@pkmn/dex";
 import { Icons, Sprites } from "@pkmn/img";
 import { damageTaken } from "./chart.js";
-import { packPc, STATS, tmLabel, TYPES, typeName, type Ability, type BagItem, type BagTm, type Learnable, type Mon, type MoveInfo, type Named, type Nature, type OtherForm, type PcView, type StatID, type StatLine } from "./mon.js";
+import { packPc, STATS, tmLabel, TYPES, typeName, type Ability, type BagItem, type BagTm, type Learnable, type Mon, type MoveInfo, type Named, type Nature, type OtherForm, type PcView, type SheetIcon, type StatID, type StatLine } from "./mon.js";
 import { BERRY_POCKET, fightItems, setasOf } from "./items.js";
 import type { SearchHolder, SearchPage } from "./search.js";
 import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./snapshot.js";
@@ -131,9 +131,15 @@ function formName(entry: Species): string {
   return (entry.forme || entry.baseForme || "").replace(/-/g, " ");
 }
 
+function iconOf(item: { exists: boolean; name: string }): SheetIcon | null {
+  if (!item.exists) return null;
+  const { left, top, url } = Icons.getItem(item.name);
+  return { left, top, url };
+}
+
 function otherForm(entry: Species, abilities: Ability[], stone: string | null, p: SheetPokemon, nat: Nature | null): OtherForm {
   const types = [...entry.types];
-  return { stone, missing: null, form: formName(entry), species: named(null, entry.id, entry), types, abilities, defenses: defensesOf(types, abilities), stats: statLines(entry, p, nat) };
+  return { stone, stoneIcon: stone === null ? null : iconOf(gen.items.get(stone)), missing: null, form: formName(entry), species: named(null, entry.id, entry), types, abilities, defenses: defensesOf(types, abilities), stats: statLines(entry, p, nat) };
 }
 
 const UNSHOWN_FORMS: ReadonlySet<string> = new Set(["Unown", "Minior"]);
@@ -245,7 +251,6 @@ export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<
 
 export function describeItem(i: { item: string; quantity: number; game?: string | null; pocket?: number | null }): BagItem {
   const entry = gen.items.get(i.item);
-  const icon = entry.exists ? Icons.getItem(entry.name) : null;
   const berry = i.pocket === undefined || i.pocket === null ? entry.exists && entry.isBerry : i.pocket === BERRY_POCKET;
   return {
     ...named("items", i.item, entry),
@@ -253,7 +258,7 @@ export function describeItem(i: { item: string; quantity: number; game?: string 
     quantity: i.quantity,
     desc: entry.exists ? dexDesc("items", entry.id, entry.shortDesc || entry.desc) : "",
     pocket: berry ? "berries" : "items",
-    icon: icon && { left: icon.left, top: icon.top, url: icon.url },
+    icon: iconOf(entry),
   };
 }
 

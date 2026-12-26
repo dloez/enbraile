@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ArrowUp, Lock, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type OtherForm, type StatID } from "../../../shared/mon";
+import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type OtherForm, type SheetIcon, type StatID } from "../../../shared/mon";
 import { UnknownMark } from "@/components/marks";
 import { MonSprite } from "@/components/pc/mon-sprite";
 import { MonImage } from "@/feed/mon";
@@ -666,6 +666,14 @@ export function SummaryHead({ mon, title, closeRoom = false, other }: { mon: Mon
   );
 }
 
+function StoneIcon({ icon, missing }: { icon: SheetIcon; missing: boolean }) {
+  return (
+    <span aria-hidden="true" className={cn("grid size-7 flex-none place-items-center overflow-hidden", missing && "opacity-60 grayscale")}>
+      <span className="block size-6 scale-200 [image-rendering:pixelated]" style={{ background: `url(${icon.url}) no-repeat ${icon.left}px ${icon.top}px` }} />
+    </span>
+  );
+}
+
 function inForm(mon: Mon, other: OtherForm | undefined): Mon {
   if (!other) return mon;
   return { ...mon, types: other.types, showdownTypes: null, mismatch: false, abilities: other.abilities, defenses: other.defenses, stats: other.stats };
@@ -689,16 +697,19 @@ export function Summary({ mon, tms, gaps, series, title, closeRoom, children }: 
   const other = mon.others.find((one) => one.species.id === picked);
   const shown = other?.species.id ?? null;
   const own = mon.others.some((one) => one.stone === null) ? mon.form || t.baseForm : t.baseForm;
-  const forms: [string | null, string, boolean][] = [[null, own, false], ...mon.others.map((one): [string, string, boolean] => [one.species.id, formLabel(one), one.missing !== null])];
+  const forms: { id: string | null; name: string; icon: SheetIcon | null; locked: boolean }[] = [
+    { id: null, name: own, icon: null, locked: false },
+    ...mon.others.map((one) => ({ id: one.species.id, name: formLabel(one), icon: one.stoneIcon, locked: one.missing !== null })),
+  ];
   return (
     <>
       <SummaryHead mon={mon} title={title} closeRoom={closeRoom} other={other} />
       {children}
       {mon.others.length > 0 && (
         <div role="radiogroup" aria-label={t.form} className={cn(trackClass, "mx-5 mt-3.5 flex-none flex-wrap max-sm:mx-4")}>
-          {forms.map(([id, name, locked]) => (
-            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3", locked && "flex items-center justify-center gap-1.5", locked && shown !== id && "text-faint")}>
-              {locked && <Lock className="size-3.5 flex-none" aria-hidden="true" />}
+          {forms.map(({ id, name, icon, locked }) => (
+            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3", icon && "flex items-center justify-center gap-1.5", locked && shown !== id && "text-faint")}>
+              {icon && <StoneIcon icon={icon} missing={locked} />}
               {name}
               {locked && <span className="sr-only">, {t.noStone}</span>}
             </button>
@@ -706,8 +717,8 @@ export function Summary({ mon, tms, gaps, series, title, closeRoom, children }: 
         </div>
       )}
       {other?.missing && (
-        <p className="mx-5 mt-2.5 mb-0 flex flex-none items-start gap-2 rounded-lg bg-box px-3 py-2 text-sm text-subtle max-sm:mx-4">
-          <Lock className="mt-0.75 size-3.5 flex-none" aria-hidden="true" />
+        <p className="mx-5 mt-2.5 mb-0 flex flex-none items-center gap-2.5 rounded-lg bg-box px-3 py-2 text-sm text-subtle max-sm:mx-4">
+          {other.stoneIcon && <StoneIcon icon={other.stoneIcon} missing />}
           {t.needsStone(other.missing.name)}
         </p>
       )}
