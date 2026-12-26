@@ -8,6 +8,7 @@ import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./s
 import { dexDesc, dexName, type DexKind } from "./dex-text.js";
 import { messages } from "./i18n.js";
 import { UNFIELDABLE_TAGS } from "./league.js";
+import { MEGA_STONES } from "./mega-stones.js";
 
 const gen = Dex.forGen(9);
 
@@ -36,7 +37,7 @@ function relabelDesc<T extends Named & { desc: string }>(kind: Exclude<DexKind, 
 export function localizePc(view: PcView): PcView {
   return {
     ...view,
-    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), abilities: m.abilities.map((a) => relabelDesc("abilities", a)), others: m.others.map((other) => ({ ...other, abilities: other.abilities.map((a) => relabelDesc("abilities", a)) })) })),
+    mons: view.mons.map((m) => ({ ...m, nature: m.nature && relabel("natures", m.nature), abilities: m.abilities.map((a) => relabelDesc("abilities", a)), others: m.others.map((other) => ({ ...other, missing: other.missing && relabel("items", other.missing), abilities: other.abilities.map((a) => relabelDesc("abilities", a)) })) })),
     moves: Object.fromEntries(Object.entries(view.moves).map(([id, move]) => [id, relabelDesc("moves", move)])),
     items: view.items.map((item) => relabelDesc("items", item)),
     tms: view.tms.map((tm) => ({ ...tm, label: tmLabel(tm.label), move: relabel("moves", tm.move), desc: tm.move.known ? dexDesc("moves", dexId(tm.move.id), tm.desc) : tm.desc })),
@@ -132,7 +133,7 @@ function formName(entry: Species): string {
 
 function otherForm(entry: Species, abilities: Ability[], stone: string | null, p: SheetPokemon, nat: Nature | null): OtherForm {
   const types = [...entry.types];
-  return { stone, form: formName(entry), species: named(null, entry.id, entry), types, abilities, defenses: defensesOf(types, abilities), stats: statLines(entry, p, nat) };
+  return { stone, missing: null, form: formName(entry), species: named(null, entry.id, entry), types, abilities, defenses: defensesOf(types, abilities), stats: statLines(entry, p, nat) };
 }
 
 const UNSHOWN_FORMS: ReadonlySet<string> = new Set(["Unown", "Minior"]);
@@ -147,11 +148,28 @@ function formsOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[
   });
 }
 
+function megaOf(stone: string, base: Species): Species {
+  const becomes = gen.items.get(stone).megaStone;
+  return gen.species.get((becomes && (becomes[base.name] ?? Object.values(becomes)[0])) ?? "");
+}
+
+const stonesOf = new Map<string, string[]>();
+for (const stone of Object.values(MEGA_STONES)) {
+  const [holder] = Object.keys(gen.items.get(stone).megaStone ?? {});
+  if (!holder) continue;
+  const species = gen.species.get(holder).baseSpecies;
+  stonesOf.set(species, [...(stonesOf.get(species) ?? []), stone]);
+}
+
 function megasOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[] {
-  return (p.megas ?? []).flatMap(({ showdown, ability }) => {
-    const becomes = gen.items.get(showdown).megaStone;
-    const entry = gen.species.get((becomes && (becomes[base.name] ?? Object.values(becomes)[0])) ?? "");
-    return entry.exists ? [otherForm(entry, [describeAbility(ability, false, ability)], showdown, p, nat)] : [];
+  if (!p.megas) return [];
+  const drawn = new Map(p.megas.map(({ showdown, ability }) => [showdown, ability]));
+  return [...new Set([...(stonesOf.get(base.baseSpecies) ?? []), ...drawn.keys()])].flatMap((stone) => {
+    const entry = megaOf(stone, base);
+    if (!entry.exists) return [];
+    const ability = drawn.get(stone);
+    if (ability !== undefined) return [otherForm(entry, [describeAbility(ability, false, ability)], stone, p, nat)];
+    return [{ ...otherForm(entry, [], stone, p, nat), missing: named("items", stone, gen.items.get(stone)) }];
   });
 }
 

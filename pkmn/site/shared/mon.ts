@@ -85,6 +85,7 @@ export type Learnable = z.infer<typeof learnable>;
 
 export const otherForm = z.object({
   stone: z.string().nullable(),
+  missing: named.nullable(),
   form: z.string(),
   species: named,
   types: z.array(z.string()),

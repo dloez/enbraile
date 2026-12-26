@@ -3,7 +3,7 @@ import re
 from importlib.resources import files
 from typing import Any
 
-VERSION = 11
+VERSION = 12
 PRELOAD_ORDER = (
     "z_package_json.rb",
     "z_constants.rb",
@@ -123,11 +123,14 @@ def showdown_id(text: str) -> str:
     return re.sub("[^a-z0-9]", "", text.lower())
 
 
+NAMED_BASE_FORMS = frozenset({"pumpkaboo-small", "gourgeist-small"})
+
+
 def showdown_row(entry: dict[str, Any]) -> list[Any]:
     name = entry["pokemon"]
     inner = showdown_id(entry["species"])
     base, _, rest = name.partition("-")
-    if entry["form"] == 0:
+    if entry["form"] == 0 and name not in NAMED_BASE_FORMS:
         return [
             entry["species"],
             0,

@@ -220,7 +220,7 @@ try {
 
   def self.species_name(pokemon)
     name = constant(PBSpecies, pokemon.species)
-    suffix = pokemon.form == 0 ? "" : (@showdown[[name, pokemon.form]] || [nil, ""])[1]
+    suffix = (@showdown[[name, pokemon.form]] || [nil, ""])[1]
     text(PBSpecies.getName(pokemon.species) + NAME_SIGNS.fetch(name, "") + (suffix.empty? ? "" : "-#{suffix}"))
   end
 

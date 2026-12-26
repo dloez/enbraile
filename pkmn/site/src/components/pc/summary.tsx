@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Lock, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { displayName, fightStat, learnCount, STAT_LABELS, type BagTm, type Mon, type MoveInfo, type OtherForm, type StatID } from "../../../shared/mon";
 import { UnknownMark } from "@/components/marks";
@@ -59,6 +59,8 @@ const t = messages({
     stats: "Stats",
     summary: "Summary",
     form: "Form",
+    noStone: "no Mega Stone yet",
+    needsStone: (stone: string) => `Not available yet: it needs ${stone}. Its ability stays unknown until its trainer has the stone.`,
     baseForm: "Base",
     mega: (letter: string) => `Mega${letter && ` ${letter}`}`,
   },
@@ -108,6 +110,8 @@ const t = messages({
     stats: "Estadísticas",
     summary: "Resumen",
     form: "Forma",
+    noStone: "aún sin megapiedra",
+    needsStone: (stone: string) => `Aún no disponible: necesita ${stone}. Su habilidad no se sabrá hasta que su entrenador tenga la megapiedra.`,
     baseForm: "Base",
     mega: (letter: string) => `Mega${letter && ` ${letter}`}`,
   },
@@ -182,7 +186,7 @@ export function tint(ratio: number): string {
   return ratio < 1 / 3 ? "bg-coral" : ratio < 0.5 ? "bg-yellow" : ratio < 2 / 3 ? "bg-green" : "bg-cyan";
 }
 
-function Info({ mon, series }: { mon: Mon; series?: number }) {
+function Info({ mon, series, locked }: { mon: Mon; series?: number; locked: boolean }) {
   const n = mon.nature;
   const current = mon.abilities.find((a) => a.current) ?? mon.abilities[0];
   const [picked, setPicked] = useState(current?.id ?? null);
@@ -194,35 +198,37 @@ function Info({ mon, series }: { mon: Mon; series?: number }) {
   });
   return (
     <>
-      <section aria-labelledby="sum-nature" className="flex items-center gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 id="sum-nature" className="m-0 font-heading text-xl leading-none font-normal text-muted-foreground">
-            {t.nature}
-          </h3>
-          <span className="font-heading text-[1.625rem] leading-none">
-            {n?.name ?? "—"}
-            {n?.marked && <UnknownMark />}
-          </span>
-        </div>
-        {n?.plus && n.minus && n.plus !== n.minus && (
-          <>
-            <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-up/14 px-2.5 font-heading text-[1.3125rem] text-stat-up">
-              <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
-                <path d="M2 0h1v1H2zM1 1h3v1H1zM0 2h5v2H0z" />
-              </svg>
-              <span className="sr-only">{t.raises}</span>
-              {STAT_LABELS[n.plus]}
+      {!locked && (
+        <section aria-labelledby="sum-nature" className="flex items-center gap-3 rounded-xl border-3 border-cell bg-box px-3.5 py-2.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h3 id="sum-nature" className="m-0 font-heading text-xl leading-none font-normal text-muted-foreground">
+              {t.nature}
+            </h3>
+            <span className="font-heading text-[1.625rem] leading-none">
+              {n?.name ?? "—"}
+              {n?.marked && <UnknownMark />}
             </span>
-            <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-down/14 px-2.5 font-heading text-[1.3125rem] text-stat-down">
-              <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
-                <path d="M0 0h5v2H0zM1 2h3v1H1zM2 3h1v1H2z" />
-              </svg>
-              <span className="sr-only">{t.lowers}</span>
-              {STAT_LABELS[n.minus]}
-            </span>
-          </>
-        )}
-      </section>
+          </div>
+          {n?.plus && n.minus && n.plus !== n.minus && (
+            <>
+              <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-up/14 px-2.5 font-heading text-[1.3125rem] text-stat-up">
+                <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
+                  <path d="M2 0h1v1H2zM1 1h3v1H1zM0 2h5v2H0z" />
+                </svg>
+                <span className="sr-only">{t.raises}</span>
+                {STAT_LABELS[n.plus]}
+              </span>
+              <span className="flex h-8 items-center gap-1 rounded-[7px] bg-stat-down/14 px-2.5 font-heading text-[1.3125rem] text-stat-down">
+                <svg viewBox="0 0 5 4" shapeRendering="crispEdges" aria-hidden="true" className="h-2 w-2.5 fill-current">
+                  <path d="M0 0h5v2H0zM1 2h3v1H1zM2 3h1v1H2z" />
+                </svg>
+                <span className="sr-only">{t.lowers}</span>
+                {STAT_LABELS[n.minus]}
+              </span>
+            </>
+          )}
+        </section>
+      )}
 
       {mon.mismatch && mon.showdownTypes && (
         <p className="m-0 rounded-lg bg-destructive-soft px-3 py-2.5 text-sm">
@@ -622,7 +628,7 @@ export function SummaryHead({ mon, title, closeRoom = false, other }: { mon: Mon
           className="absolute inset-x-3 bottom-1 h-6 rounded-[50%] opacity-50 shadow-[inset_0_-5px_0_rgb(0_0_0/0.28)]"
           style={typeStyle(types[0] ?? null)}
         />
-        {other ? <MonImage species={other.species.name} fallback={mon.species.name} shiny={mon.shiny} alt="" className="relative size-24 short:size-20" /> : <MonSprite mon={mon} className="relative size-24 short:size-20" />}
+        {other ? <MonImage species={other.species.name} fallback={mon.species.name} shiny={mon.shiny} alt="" className={cn("relative size-24 short:size-20", other.missing && "opacity-60 grayscale")} /> : <MonSprite mon={mon} className="relative size-24 short:size-20" />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-2 short:gap-1 short:pb-0">
         {title(displayName(mon))}
@@ -683,26 +689,34 @@ export function Summary({ mon, tms, gaps, series, title, closeRoom, children }: 
   const other = mon.others.find((one) => one.species.id === picked);
   const shown = other?.species.id ?? null;
   const own = mon.others.some((one) => one.stone === null) ? mon.form || t.baseForm : t.baseForm;
-  const forms: [string | null, string][] = [[null, own], ...mon.others.map((one): [string, string] => [one.species.id, formLabel(one)])];
+  const forms: [string | null, string, boolean][] = [[null, own, false], ...mon.others.map((one): [string, string, boolean] => [one.species.id, formLabel(one), one.missing !== null])];
   return (
     <>
       <SummaryHead mon={mon} title={title} closeRoom={closeRoom} other={other} />
       {children}
       {mon.others.length > 0 && (
         <div role="radiogroup" aria-label={t.form} className={cn(trackClass, "mx-5 mt-3.5 flex-none flex-wrap max-sm:mx-4")}>
-          {forms.map(([id, name]) => (
-            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3")}>
+          {forms.map(([id, name, locked]) => (
+            <button key={id ?? ""} type="button" role="radio" aria-checked={shown === id} onClick={() => setPicked(id)} className={cn(segClass(shown === id), "flex-auto px-3", locked && "flex items-center justify-center gap-1.5", locked && shown !== id && "text-faint")}>
+              {locked && <Lock className="size-3.5 flex-none" aria-hidden="true" />}
               {name}
+              {locked && <span className="sr-only">, {t.noStone}</span>}
             </button>
           ))}
         </div>
       )}
-      <SummaryBody mon={inForm(mon, other)} form={shown ?? ""} tms={tms} gaps={gaps} series={series} />
+      {other?.missing && (
+        <p className="mx-5 mt-2.5 mb-0 flex flex-none items-start gap-2 rounded-lg bg-box px-3 py-2 text-sm text-subtle max-sm:mx-4">
+          <Lock className="mt-0.75 size-3.5 flex-none" aria-hidden="true" />
+          {t.needsStone(other.missing.name)}
+        </p>
+      )}
+      <SummaryBody mon={inForm(mon, other)} form={shown ?? ""} locked={!!other?.missing} tms={tms} gaps={gaps} series={series} />
     </>
   );
 }
 
-function SummaryBody({ mon, form, tms, gaps = [], series }: { mon: Mon; form: string; tms: readonly BagTm[]; gaps?: readonly ExportGap[]; series?: number }) {
+function SummaryBody({ mon, form, locked, tms, gaps = [], series }: { mon: Mon; form: string; locked: boolean; tms: readonly BagTm[]; gaps?: readonly ExportGap[]; series?: number }) {
   const [page, setPage] = useState<Page>("info");
   const pages: [Page, string][] = [
     ["info", t.info],
@@ -724,7 +738,7 @@ function SummaryBody({ mon, form, tms, gaps = [], series }: { mon: Mon; form: st
           page === "moves" ? "overflow-hidden short:overflow-y-auto" : "overflow-y-auto",
         )}
       >
-        {page === "info" ? <Info key={form} mon={mon} series={series} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
+        {page === "info" ? <Info key={form} mon={mon} series={series} locked={locked} /> : page === "stats" ? <Stats mon={mon} /> : <Moves mon={mon} tms={tms} gaps={gaps} series={series} />}
       </div>
     </>
   );
