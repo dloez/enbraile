@@ -148,9 +148,11 @@ function formsOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[
   });
 }
 
-function megaOf(stone: string, base: Species): Species {
-  const becomes = gen.items.get(stone).megaStone;
-  return gen.species.get((becomes && (becomes[base.name] ?? Object.values(becomes)[0])) ?? "");
+function megaOf(stone: string, base: Species, gender: SheetPokemon["gender"]): Species {
+  const becomes = gen.items.get(stone).megaStone ?? {};
+  const own = gen.species.get(becomes[base.name] ?? Object.values(becomes)[0] ?? "");
+  if (gender === null || !own.gender || own.gender === gender) return own;
+  return Object.values(becomes).map((name) => gen.species.get(name)).find((entry) => entry.gender === gender) ?? own;
 }
 
 const stonesOf = new Map<string, string[]>();
@@ -165,7 +167,7 @@ function megasOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[
   if (!p.megas) return [];
   const drawn = new Map(p.megas.map(({ showdown, ability }) => [showdown, ability]));
   return [...new Set([...(stonesOf.get(base.baseSpecies) ?? []), ...drawn.keys()])].flatMap((stone) => {
-    const entry = megaOf(stone, base);
+    const entry = megaOf(stone, base, p.gender);
     if (!entry.exists) return [];
     const ability = drawn.get(stone);
     if (ability !== undefined) return [otherForm(entry, [describeAbility(ability, false, ability)], stone, p, nat)];
