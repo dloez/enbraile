@@ -23,6 +23,18 @@ function megaClause(this: Battle) {
 	for (const pokemon of this.getAllPokemon()) pokemon.canMegaEvo = null;
 }
 
+function holdsFloettite(pokemon: Pokemon) {
+	return pokemon.baseSpecies.name === 'Floette' && pokemon.item === 'floettite';
+}
+
+function floetteMayMega(this: Battle) {
+	for (const pokemon of this.getAllPokemon()) if (holdsFloettite(pokemon)) pokemon.canMegaEvo = 'Floette-Mega';
+}
+
+function floetteKeepsStone(this: Battle, taken: unknown, pokemon: Pokemon) {
+	if (holdsFloettite(pokemon)) return false;
+}
+
 function drawnAbility(battle: Battle, pokemon: Pokemon) {
 	const ability = battle.dex.abilities.get(megaAbilityOf(pokemon.set));
 	return ability.exists ? ability : null;
@@ -58,7 +70,9 @@ for (const format of held()) {
 		gameType: format.gameType,
 		searchShow: false,
 		ruleset: format.ruleset,
-		...(format.megaBanned ? { onBegin: megaClause } : { onModifySpecies: megaWithDrawnAbility, onAfterMega: showDrawnAbility }),
+		...(format.megaBanned ?
+			{ onBegin: megaClause } :
+			{ onBegin: floetteMayMega, onTakeItem: floetteKeepsStone, onModifySpecies: megaWithDrawnAbility, onAfterMega: showDrawnAbility }),
 	});
 }
 
