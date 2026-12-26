@@ -42,6 +42,7 @@ import { updateFor } from "./player-keys.js";
 import { type GameSave, keepGameMilestone, submitTournamentPc } from "./ingest.js";
 import { game, gameAction, playerKey, playerState, save, series, seriesEvent, seriesSettings, snapshot, team, showdownBattle } from "./schema.js";
 import { standing } from "./team-changes.js";
+import { followLivePc } from "./teams.js";
 import { lastReset } from "./restart.js";
 import { milestonesOf } from "./series-data.js";
 import { heldOf } from "./settings.js";
@@ -269,7 +270,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
     const current =
       tx.select({ version: seriesSettings.version }).from(seriesSettings).where(eq(seriesSettings.seriesId, key.seriesId)).orderBy(desc(seriesSettings.version)).limit(1).get()?.version ?? null;
     const held = tx
-      .select({ stateAt: playerState.stateAt, lastEvent: playerState.lastEvent, answeredVersion: playerState.answeredVersion, oldSettingsAt: playerState.oldSettingsAt })
+      .select({ state: playerState.state, stateAt: playerState.stateAt, lastEvent: playerState.lastEvent, answeredVersion: playerState.answeredVersion, oldSettingsAt: playerState.oldSettingsAt })
       .from(playerState)
       .where(and(eq(playerState.seriesId, key.seriesId), eq(playerState.userId, key.userId)))
       .get();
@@ -286,6 +287,7 @@ async function record(key: HeldKey, upload: SyncUpload): Promise<SyncAnswer> {
           set: newer ? { state, stateAt, lastEvent, syncedAt: new Date(now), ...versions } : { lastEvent, syncedAt: new Date(now), ...versions },
         })
         .run();
+    if (!oldState && newer && held) followLivePc(tx, key.seriesId, key.userId, held.state, state);
     const actions = waitingActions(tx, key.seriesId, key.userId).map((row) => row.id);
     const submitted =
       tx

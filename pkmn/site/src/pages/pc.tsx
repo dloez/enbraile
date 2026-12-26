@@ -67,7 +67,7 @@ export function PcPage() {
   const [page, setPage] = useState<Pc | null>(null);
   const [error, setError] = useState<string | null>(null);
   const mine = data?.user && !data.user.admin && data.user.id === player ? player : null;
-  const teams = useOwnTeams(mine, page?.snapshotId ?? null);
+  const teams = useOwnTeams(mine, page?.source ?? null);
   const saved = useSavedSets(data?.user !== undefined);
   const seriesSets = saved.sets.filter((set) => set.series === page?.series.number);
   const choice = useSetChoice(seriesSets);
@@ -104,10 +104,10 @@ export function PcPage() {
   if (!page) return <PcFrame />;
   const target = pid === undefined ? undefined : mons?.find((one) => one.personalId === pid);
   const show: BoxShow = asked ?? (target?.fainted ? "fainted" : "alive");
-  const builds = mine ? page.snapshotId : null;
+  const builds = mine ? page.source : null;
   const shownAt = page.milestone ?? (page.live?.shown ? LIVE : "");
-  const box = page.snapshotId ?? page.milestone ?? (page.live?.shown ? `live:${page.player.id}` : "pc");
-  const keyOf = (target: Mon) => pokemonKey(page.player.id, page.snapshotId ?? box, target);
+  const box = page.source ?? "pc";
+  const keyOf = (target: Mon) => pokemonKey(page.player.id, box, target);
   const choiceKey = (target: Mon) => `${shownAt}:${target.index}`;
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, seriesSets);
   const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);

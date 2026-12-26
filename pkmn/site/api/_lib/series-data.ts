@@ -4,7 +4,7 @@ import { type TournamentMatch, tournamentRunning, pairsHidden } from "../../shar
 import { type AdminSeries, CHECKLIST_TEXT, type SeriesGate, startChecklist, type TrainerLive } from "../../shared/series.js";
 import { epilogueOf } from "../../shared/save-upload.js";
 import { db, folded } from "./db.js";
-import { tournament, tournamentEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { tournament, tournamentEntrant, examQuestion, game, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesPlayer, snapshot, team, teamLiveSource, teamSource, user } from "./schema.js";
 import { listedMilestones } from "./milestones.js";
 import { readerOf } from "./reader.js";
 
@@ -157,6 +157,12 @@ export function notInSeries(away: string[]): SQL {
         .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
         .innerJoin(save, eq(save.id, snapshot.saveId))
         .where(and(eq(teamSource.teamId, team.id), inArray(save.seriesId, away))),
+    ),
+    notExists(
+      db
+        .select(one)
+        .from(teamLiveSource)
+        .where(and(eq(teamLiveSource.teamId, team.id), inArray(teamLiveSource.seriesId, away))),
     ),
     notExists(
       db

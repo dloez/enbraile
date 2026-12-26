@@ -9,7 +9,7 @@ import { dropIfUnused } from "./ingest.js";
 import { giveRoundTeams } from "./rounds.js";
 import { gameAction, milestone, playerState, save, series, seriesEvent, snapshot } from "./schema.js";
 import { findShown, plays, viewer } from "./series-data.js";
-import { copySuffix, standsOn, startOver } from "./teams.js";
+import { copySuffix, freezeLivePc, standsOn, startOver } from "./teams.js";
 
 const t = says({
   en: {
@@ -93,6 +93,7 @@ function resetProgress(seriesId: string, userId: string, suffix: string): Reset 
       startOver(tx, seriesId, id, suffix, null);
       tx.delete(snapshot).where(eq(snapshot.id, id)).run();
     }
+    freezeLivePc(tx, seriesId, userId);
     giveRoundTeams(tx, seriesId);
     giveTournamentTeams(tx, seriesId);
     tx.update(save)

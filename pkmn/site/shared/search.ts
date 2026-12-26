@@ -20,8 +20,8 @@ export type SearchHolder = z.infer<typeof searchHolder>;
 
 export const searchTrainer = z.object({
   player: z.object({ id: z.string(), name: z.string() }),
-  milestone: z.string(),
-  snapshot: z.string(),
+  milestone: z.string().nullable(),
+  source: z.string(),
   levelCap: levelCap.nullable(),
   mons: z.array(searchHolder),
 });

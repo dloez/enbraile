@@ -400,6 +400,13 @@
       "when": 1798050001077,
       "tag": "0056_feed-trades",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1798303944955,
+      "tag": "0057_team-live-source",
+      "breakpoints": true
     }
   ]
 }

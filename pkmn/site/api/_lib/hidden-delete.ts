@@ -3,8 +3,8 @@ import { abortUploadsUnder, deleteObject, objectsUnder } from "./files.js";
 import { db, write } from "./db.js";
 import { dropIfUnused, savePrefix } from "./ingest.js";
 import { extrasPrefix } from "./player-keys.js";
-import { tournament, leagueMatch, leagueRound, leagueTry, pokemonTag, save, series, seriesEvent, showdownBattle, snapshot, team, teamSource } from "./schema.js";
-import { freed } from "./teams.js";
+import { tournament, leagueMatch, leagueRound, leagueTry, playerState, pokemonTag, save, series, seriesEvent, showdownBattle, snapshot, team, teamSource } from "./schema.js";
+import { freed, freezeLivePc } from "./teams.js";
 
 async function filesOf(seriesId: string) {
   const snapshots = await db
@@ -56,6 +56,7 @@ export async function deleteHiddenSeries(seriesId: string): Promise<boolean> {
       const slots = snapshots.reduce((kept, sheet) => freed(kept, sheet.id, sheet.data.pokemon), one.slots);
       tx.update(team).set({ slots, anyPokemon: true }).where(eq(team.id, one.id)).run();
     }
+    for (const { userId } of tx.select({ userId: playerState.userId }).from(playerState).where(eq(playerState.seriesId, seriesId)).all()) freezeLivePc(tx, seriesId, userId);
     for (const id of ids) tx.delete(pokemonTag).where(like(pokemonTag.key, `snap:${id}:%`)).run();
     tx.delete(tournament).where(eq(tournament.seriesId, seriesId)).run();
     tx.delete(leagueRound).where(eq(leagueRound.seriesId, seriesId)).run();

@@ -445,6 +445,23 @@ export const teamSource = sqliteTable(
   (table) => [primaryKey({ columns: [table.teamId, table.snapshotId] }), index("team_source_snapshot_id_idx").on(table.snapshotId)],
 );
 
+export const teamLiveSource = sqliteTable(
+  "team_live_source",
+  {
+    teamId: text("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    seriesId: text("series_id").notNull(),
+    userId: text("user_id").notNull(),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.seriesId, table.userId] }),
+    foreignKey({ columns: [table.seriesId, table.userId], foreignColumns: [playerState.seriesId, playerState.userId] }).onDelete("cascade"),
+    index("team_live_source_series_user_idx").on(table.seriesId, table.userId),
+  ],
+);
+
 export const leagueRound = sqliteTable(
   "league_round",
   {

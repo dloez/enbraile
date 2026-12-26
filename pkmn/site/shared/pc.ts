@@ -11,7 +11,7 @@ export const pcPage = z.object({
   milestones: z.array(pcMilestone),
   milestone: z.string().nullable(),
   live: z.object({ syncedAt: z.string(), shown: z.boolean() }).nullable(),
-  snapshotId: z.string().nullable(),
+  source: z.string().nullable(),
   pc: pcView.nullable(),
   missing: exportReport.nullable(),
   levelCap: levelCap.nullable(),

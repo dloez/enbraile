@@ -29,7 +29,7 @@ import type { ExportGap } from "../../shared/snapshot";
 const t = messages({
   en: {
     failed: "Something went wrong",
-    pcAt: (name: string, milestone: string) => `${name}'s PC · ${milestone}`,
+    pcAt: (name: string, milestone: string | null) => `${name}'s PC · ${milestone ?? "Live"}`,
     breadcrumb: "Breadcrumb",
     series: (n: number) => `Series ${n}`,
     title: "Abilities & moves",
@@ -39,7 +39,7 @@ const t = messages({
   },
   es: {
     failed: "Algo ha salido mal",
-    pcAt: (name: string, milestone: string) => `PC de ${name} · ${milestone}`,
+    pcAt: (name: string, milestone: string | null) => `PC de ${name} · ${milestone ?? "En directo"}`,
     breadcrumb: "Ruta de navegación",
     series: (n: number) => `Serie ${n}`,
     title: "Habilidades y movimientos",
@@ -63,6 +63,11 @@ function clean(search: { ability?: string; move?: string; learns?: BoxRule }) {
   };
 }
 
+function inPc(mons: readonly Mon[], selected: SeriesMon): Mon | undefined {
+  const live = selected.trainer.milestone === null && selected.personalId !== null;
+  return live ? mons.find((mon) => mon.personalId === selected.personalId) : mons[selected.own];
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : t.failed;
 }
@@ -82,7 +87,7 @@ export function SearchPage() {
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const saved = useSavedSets(true);
   const matchOf = (mon: SeriesMon) =>
-    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.snapshot, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets.filter((set) => set.series === page?.series.number));
+    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.source, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets.filter((set) => set.series === page?.series.number));
   const [held, setHeld] = useState<Record<string, Held>>({});
 
   useEffect(() => {
@@ -125,17 +130,17 @@ export function SearchPage() {
 
   const selected = mons.find((m) => m.index === picked);
   const tagBar = selected && (
-    <MonTagBar tagKey={pokemonKey(selected.trainer.player.id, selected.trainer.snapshot, { personalId: selected.personalId, index: selected.own })} forbidden={selected.forbidden} />
+    <MonTagBar tagKey={pokemonKey(selected.trainer.player.id, selected.trainer.source, { personalId: selected.personalId, index: selected.own })} forbidden={selected.forbidden} />
   );
   const owner = selected?.trainer;
   const full = owner && held[owner.player.id];
-  const summary = selected && full ? full.mons[selected.own] : undefined;
+  const summary = selected && full ? inPc(full.mons, selected) : undefined;
 
   useEffect(() => {
     if (!owner || held[owner.player.id]) return;
     let live = true;
     const id = owner.player.id;
-    api(`/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(id)}/pc?snapshot=${encodeURIComponent(owner.milestone)}`, pcPage).then(
+    api(`/series/${encodeURIComponent(number)}/trainers/${encodeURIComponent(id)}/pc${owner.milestone === null ? "" : `?snapshot=${encodeURIComponent(owner.milestone)}`}`, pcPage).then(
       (next) => {
         if (!live || !next.pc) return;
         const pc = localizePc(next.pc);
@@ -168,7 +173,7 @@ export function SearchPage() {
       <Link
         to="/players/$player/series/$number/pc"
         params={{ player: selected.trainer.player.id, number }}
-        search={{ snapshot: selected.trainer.milestone, mon: selected.own }}
+        search={selected.trainer.milestone !== null ? { snapshot: selected.trainer.milestone, mon: selected.own } : selected.personalId !== null ? { pid: selected.personalId } : { mon: selected.own }}
         className={cn(buttonClass, "w-full justify-start gap-3")}
       >
         <PlayerBadge name={selected.trainer.player.name} colour={playerColour(selected.trainer.player.name)} size="xs" />

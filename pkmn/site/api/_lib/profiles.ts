@@ -1,11 +1,11 @@
-import { and, asc, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { tournamentReach } from "../../shared/league.js";
 import { careerOf, type LatestRecord, type ProfileLeague, type ProfilePage } from "../../shared/profile.js";
 import type { Snapshot } from "../../shared/snapshot.js";
 import { db } from "./db.js";
 import { documentPart } from "./snapshot-parts.js";
-import { game, milestone, save, series, seriesPlayer, snapshot, team, teamSource, user } from "./schema.js";
+import { game, milestone, save, series, seriesPlayer, snapshot, team, teamLiveSource, teamSource, user } from "./schema.js";
 import { says } from "./i18n.js";
 import { leagueOf } from "./league.js";
 import { seriesColumns, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
@@ -70,16 +70,24 @@ profiles.get("/:player", async (c) => {
         .innerJoin(milestone, eq(milestone.id, save.progressId))
         .where(and(eq(save.userId, player.id), inArray(save.seriesId, ids)))
     : [];
-  const teamCounts = ids.length
+  const teamsShown = await teamsSeenBy(reader);
+  const onSnapshots = ids.length
     ? await db
-        .select({ seriesId: save.seriesId, teams: countDistinct(team.id) })
+        .selectDistinct({ seriesId: save.seriesId, teamId: team.id })
         .from(team)
         .innerJoin(teamSource, eq(teamSource.teamId, team.id))
         .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
         .innerJoin(save, eq(save.id, snapshot.saveId))
-        .where(and(eq(team.ownerId, player.id), inArray(save.seriesId, ids), await teamsSeenBy(reader)))
-        .groupBy(save.seriesId)
+        .where(and(eq(team.ownerId, player.id), inArray(save.seriesId, ids), teamsShown))
     : [];
+  const onLivePcs = ids.length
+    ? await db
+        .select({ seriesId: teamLiveSource.seriesId, teamId: team.id })
+        .from(team)
+        .innerJoin(teamLiveSource, eq(teamLiveSource.teamId, team.id))
+        .where(and(eq(team.ownerId, player.id), inArray(teamLiveSource.seriesId, ids), teamsShown))
+    : [];
+  const teamsIn = (seriesId: string) => new Set([...onSnapshots, ...onLivePcs].filter((row) => row.seriesId === seriesId).map((row) => row.teamId)).size;
   const rows = played.map((s) => {
     const last = taken.findLast((t) => t.seriesId === s.id);
     const reached = progress.find((p) => p.seriesId === s.id)?.milestone ?? last?.milestone ?? null;
@@ -113,7 +121,7 @@ profiles.get("/:player", async (c) => {
       reachedEnd: reached !== null && reached === end,
       playTime: latest?.playTime ?? null,
       fallen: latest?.fallen ?? null,
-      teams: teamCounts.find((t) => t.seriesId === s.id)?.teams ?? 0,
+      teams: teamsIn(s.id),
     })),
   };
   return c.json(page);

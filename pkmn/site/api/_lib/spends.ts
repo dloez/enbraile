@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, lt, ne } from "drizzle-orm";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import type { Snapshot } from "../../shared/snapshot.js";
+import type { INGESTION_MODES } from "../../shared/series.js";
 import { ledgerSpends, spentAt } from "../../shared/spends.js";
 import { db } from "./db.js";
 import { game, milestone, save, series, snapshot, team, teamSource } from "./schema.js";
@@ -8,7 +9,7 @@ import { teamsSeenBy, type Viewer } from "./series-data.js";
 import { gameView } from "./team-changes.js";
 import { money, pokemonFields, spendableItems } from "./snapshot-parts.js";
 
-type Source = { id: string; seriesId: string; playerId: string; data: Snapshot };
+type Source = { id: string; seriesId: string; playerId: string; ingestion: (typeof INGESTION_MODES)[number]; takenAt: Date; data: Snapshot };
 
 export type Fielded = { ownerId: string; members: ReadonlyMap<string, ReadonlySet<number>> };
 
@@ -22,17 +23,11 @@ export async function spentSnapshots(sources: readonly Source[], asOf: Date | nu
     .where(and(inArray(series.id, seriesIds), eq(series.siteSpends, true), eq(series.ingestion, "manual")));
   const teamShown = await teamsSeenBy(reader);
   const out = new Map<string, Snapshot>();
-  const fromGame = await db
-    .select({ id: snapshot.id, takenAt: snapshot.takenAt })
-    .from(snapshot)
-    .innerJoin(save, eq(save.id, snapshot.saveId))
-    .innerJoin(series, eq(series.id, save.seriesId))
-    .where(and(inArray(snapshot.id, sources.map((s) => s.id)), eq(series.ingestion, "automatic")));
-  for (const { id, takenAt } of fromGame) {
-    const source = sources.find((s) => s.id === id)!;
-    const view = gameView(db, { ...source, takenAt }, asOf, teamShown);
+  for (const source of sources.filter((s) => s.ingestion === "automatic")) {
+    const { id } = source;
+    const view = gameView(db, source, asOf, teamShown);
     const members = teamShown && source.playerId === fielded.ownerId ? fielded.members.get(id) : undefined;
-    const whole = members?.size ? gameView(db, { ...source, takenAt }, asOf).pokemon : [];
+    const whole = members?.size ? gameView(db, source, asOf).pokemon : [];
     out.set(id, members?.size ? { ...view, pokemon: view.pokemon.map((mon, index) => (members.has(index) ? whole[index]! : mon)) } : view);
   }
   const pairs = new Map<string, Source[]>();

@@ -8,9 +8,9 @@ import { POINTS_PER_COMBAT, POINTS_PER_WIN } from "../../shared/league.js";
 import type { SeriesListItem, SeriesPage } from "../../shared/series.js";
 import type { SeriesRulesPage } from "../../shared/series-rules.js";
 import { buildGen } from "../../shared/games.js";
-import { db, folded } from "./db.js";
+import { db } from "./db.js";
 import { downloadUrl } from "./files.js";
-import { game, milestone, save, series, seriesPlayer, snapshot, user } from "./schema.js";
+import { game, milestone, playerState, save, series, seriesPlayer, snapshot, user } from "./schema.js";
 import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, plays, teamsSeenBy, trainersOf, type Viewer, viewer } from "./series-data.js";
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, withoutSpreads } from "./spreads.js";
@@ -22,6 +22,7 @@ import { liveOf, stateOf } from "./live.js";
 import { leagueOf } from "./league.js";
 import { beforeHidden, pokemonBeforeHidden } from "./team-changes.js";
 import { snapshotOfState } from "../../shared/sync.js";
+import { liveSourceId } from "../../shared/team.js";
 import { fightPocketsOf } from "../../shared/items.js";
 import { rolledAbilities, withForms } from "./forms.js";
 
@@ -196,7 +197,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     milestones: taken.map((m) => ({ name: m.milestone, taken: m.snapshotId !== null })),
     milestone: held ? (chosen?.milestone ?? null) : null,
     live: state ? { syncedAt: state.syncedAt.toISOString(), shown: live } : null,
-    snapshotId: held ? (chosen?.snapshotId ?? null) : null,
+    source: live ? liveSourceId(row.id, playerId) : held ? (chosen?.snapshotId ?? null) : null,
     pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutSpreads(data), pockets, !shown) : null,
     missing: held?.missing ?? null,
     levelCap: data ? capOf(row.id, { badges: data.trainer.badges }) : null,
@@ -222,24 +223,48 @@ seriesRoutes.get("/:number/search", async (c) => {
     .innerJoin(seriesPlayer, and(eq(seriesPlayer.seriesId, save.seriesId), eq(seriesPlayer.userId, save.userId)))
     .innerJoin(user, eq(user.id, save.userId))
     .where(eq(save.seriesId, row.id))
-    .orderBy(asc(folded(user.name)), asc(milestone.position));
-  const latest = new Map(taken.map((t) => [t.player.id, t]));
+    .orderBy(asc(milestone.position));
+  const states =
+    row.ingestion === "automatic"
+      ? await db
+          .select({
+            player: { id: user.id, name: user.name },
+            takenAt: playerState.stateAt,
+            pokemon: sql<string>`${playerState.state} -> '$.pokemon'`.mapWith((value: string) => JSON.parse(value) as Snapshot["pokemon"]),
+            badges: sql<string>`${playerState.state} -> '$.trainer.badges'`.mapWith((value: string) => JSON.parse(value) as Snapshot["trainer"]["badges"]),
+          })
+          .from(playerState)
+          .innerJoin(user, eq(user.id, playerState.userId))
+          .where(eq(playerState.seriesId, row.id))
+      : [];
+  const latest = new Map(taken.filter((t) => !states.some((live) => live.player.id === t.player.id)).map((t) => [t.player.id, t]));
   const boxes = latest.size
     ? await db
         .select({ id: snapshot.id, pokemon: documentPart<Snapshot["pokemon"]>("$.pokemon"), badges: documentPart<Snapshot["trainer"]["badges"]>("$.trainer.badges") })
         .from(snapshot)
         .where(inArray(snapshot.id, [...latest.values()].map((t) => t.snapshotId)))
     : [];
-  const pokemonOf = (id: string) => boxes.find((box) => box.id === id)?.pokemon ?? [];
+  const pcs = [
+    ...states.map((live) => ({ ...live, source: liveSourceId(row.id, live.player.id), milestone: null })),
+    ...[...latest.values()].map(({ snapshotId, ...held }) => {
+      const box = boxes.find((one) => one.id === snapshotId);
+      return { ...held, source: snapshotId, pokemon: box?.pokemon ?? [], badges: box?.badges ?? [] };
+    }),
+  ].sort((a, b) => a.player.name.localeCompare(b.player.name, undefined, { sensitivity: "base" }));
   const capOf = await capsOf([row.id]);
-  const badgesOf = (id: string) => boxes.find((box) => box.id === id)?.badges ?? [];
   const { describeHolders } = await import("../../shared/describe.js");
   const moves: Record<string, string> = {};
   const seen = await teamsSeenBy(reader);
   const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
     moves,
-    trainers: [...latest.values()].map((t) => ({ player: t.player, milestone: t.milestone, snapshot: t.snapshotId, levelCap: capOf(row.id, { badges: badgesOf(t.snapshotId) }), mons: describeHolders(pokemonBeforeHidden(db, row.id, t.player.id, t.takenAt, pokemonOf(t.snapshotId), seen), moves) })),
+    trainers: pcs.map(({ player, milestone, source, takenAt, pokemon, badges }) => ({
+      player,
+      milestone,
+      source,
+      levelCap: capOf(row.id, { badges }),
+      mons: describeHolders(pokemonBeforeHidden(db, row.id, player.id, takenAt, pokemon, seen), moves),
+    })),
   };
   return c.json(page);
 });

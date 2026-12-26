@@ -123,8 +123,20 @@ export const teamSourceRow = z.object({
   id: z.string(),
   player: person,
   series: z.object({ number: z.int(), name: z.string() }),
-  milestone: z.string(),
+  milestone: z.string().nullable(),
 });
+
+const LIVE_SOURCE = "live:";
+
+export function liveSourceId(seriesId: string, playerId: string): string {
+  return `${LIVE_SOURCE}${seriesId}:${playerId}`;
+}
+
+export function livePcOf(source: string): { seriesId: string; userId: string } | null {
+  if (!source.startsWith(LIVE_SOURCE)) return null;
+  const [seriesId, userId] = source.slice(LIVE_SOURCE.length).split(":");
+  return seriesId && userId ? { seriesId, userId } : null;
+}
 
 export const teamLeague = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("try"), series: z.int(), number: z.int(), at: z.string() }),

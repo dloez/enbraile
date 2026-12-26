@@ -10,6 +10,8 @@ import {
   FREE_LEVEL,
   FREE_NATURE,
   isFree,
+  livePcOf,
+  liveSourceId,
   MAX_EV,
   MAX_IV,
   MAX_LEVEL,
@@ -28,6 +30,7 @@ import {
   teamState,
   type TeamWait,
 } from "../../shared/team.js";
+import { type SyncState, snapshotOfState } from "../../shared/sync.js";
 import { DEFAULT_COSTS } from "../../shared/games.js";
 import { fightItems, fightPocketsOf } from "../../shared/items.js";
 import { rolledAbilities, withForms } from "./forms.js";
@@ -40,14 +43,14 @@ import { body } from "./body.js";
 import { db, type Reader, type Tx, write, folded } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { requireAdmin } from "./admin.js";
-import { tournament, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, save, series, seriesSettings, snapshot, team, teamSource, user } from "./schema.js";
-import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
+import { tournament, game, gameSide, leagueGame, leagueMatch, leagueRound, leagueTry, milestone, playerState, save, series, seriesSettings, snapshot, team, teamLiveSource, teamSource, user } from "./schema.js";
+import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, revealed, seriesShown, teamsSeenBy, type Viewer, viewer } from "./series-data.js";
 import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
 import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
 import { type CapAt, capsOf, heldOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
-import { chargeLater, chargeTeam, shortfallOf } from "./team-changes.js";
+import { beforeHidden, chargeLater, chargeTeam, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
 import { says } from "./i18n.js";
 
@@ -142,7 +145,17 @@ export function insertTeam(tx: Tx, made: NewTeam): void {
       lockedBy: made.locked?.by ?? null,
     })
     .run();
-  if (made.sources.length > 0) tx.insert(teamSource).values(made.sources.map((snapshotId, position) => ({ teamId: made.id, snapshotId, position }))).run();
+  putSources(tx, made.id, made.sources);
+}
+
+function putSources(tx: Tx, teamId: string, sources: readonly string[]): void {
+  tx.delete(teamSource).where(eq(teamSource.teamId, teamId)).run();
+  tx.delete(teamLiveSource).where(eq(teamLiveSource.teamId, teamId)).run();
+  sources.forEach((source, position) => {
+    const live = livePcOf(source);
+    if (live) tx.insert(teamLiveSource).values({ teamId, ...live, position }).run();
+    else tx.insert(teamSource).values({ teamId, snapshotId: source, position }).run();
+  });
 }
 
 const sourceColumns = {
@@ -154,7 +167,33 @@ const sourceColumns = {
   seriesNumber: series.number,
   seriesName: series.name,
   milestone: milestone.name,
+  position: teamSource.position,
 };
+
+const liveColumns = {
+  teamId: teamLiveSource.teamId,
+  seriesId: series.id,
+  playerId: user.id,
+  playerName: user.name,
+  seriesNumber: series.number,
+  seriesName: series.name,
+  position: teamLiveSource.position,
+};
+
+const asLive = <R extends { seriesId: string; playerId: string }>(row: R) => ({ ...row, id: liveSourceId(row.seriesId, row.playerId), milestone: null });
+
+const inOrder = <R extends { position: number }>(rows: R[]): R[] => rows.sort((a, b) => a.position - b.position);
+
+async function sourcesOf(teamIds: string[]) {
+  if (teamIds.length === 0) return [];
+  const live = await db
+    .select(liveColumns)
+    .from(teamLiveSource)
+    .innerJoin(user, eq(user.id, teamLiveSource.userId))
+    .innerJoin(series, eq(series.id, teamLiveSource.seriesId))
+    .where(inArray(teamLiveSource.teamId, teamIds));
+  return inOrder([...(await sourcesQuery().where(inArray(teamSource.teamId, teamIds))), ...live.map(asLive)]);
+}
 
 function sourcesQuery() {
   return db
@@ -167,7 +206,7 @@ function sourcesQuery() {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId));
 }
 
-type SourceRow = Omit<Awaited<ReturnType<typeof sourcesQuery>>[number], "teamId">;
+type SourceRow = Omit<Awaited<ReturnType<typeof sourcesOf>>[number], "teamId" | "position">;
 
 function sourceOf(row: SourceRow): TeamSourceRow {
   return {
@@ -259,6 +298,7 @@ async function livingOn(teamId: string): Promise<LivingMon[] | null> {
 }
 
 export function lockTryTeam(tx: Tx, id: string, by: string): void {
+  for (const live of tx.select().from(teamLiveSource).where(eq(teamLiveSource.teamId, id)).all()) freezeLive(tx, [live]);
   tx.update(team)
     .set({ lockedAt: new Date(), lockedBy: by })
     .where(and(eq(team.id, id), isNull(team.lockedAt)))
@@ -386,14 +426,29 @@ type Pc = { pokemon: readonly SnapshotMon[]; items: Snapshot["items"]; pockets: 
 
 async function pcsOf(ids: readonly string[]): Promise<Map<string, Pc>> {
   if (ids.length === 0) return new Map();
+  const snapshotIds = ids.filter((id) => livePcOf(id) === null);
+  const pcs = new Map<string, Pc>();
+  for (const id of ids) {
+    const live = livePcOf(id);
+    if (!live) continue;
+    const [held] = await db
+      .select({ state: playerState.state, baseBuild: game.baseBuild })
+      .from(playerState)
+      .innerJoin(series, eq(series.id, playerState.seriesId))
+      .leftJoin(game, eq(game.id, series.gameId))
+      .where(and(eq(playerState.seriesId, live.seriesId), eq(playerState.userId, live.userId)));
+    if (held) pcs.set(id, { pokemon: held.state.pokemon, items: held.state.items, pockets: fightPocketsOf(held.baseBuild), badges: held.state.trainer.badges });
+  }
+  if (snapshotIds.length === 0) return pcs;
   const rows = await db
     .select({ id: snapshot.id, data: snapshot.data, baseBuild: game.baseBuild })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
     .leftJoin(game, eq(game.id, series.gameId))
-    .where(inArray(snapshot.id, [...ids]));
-  return new Map(rows.map((row) => [row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild), badges: row.data.trainer.badges }]));
+    .where(inArray(snapshot.id, snapshotIds));
+  for (const row of rows) pcs.set(row.id, { pokemon: row.data.pokemon, items: row.data.items, pockets: fightPocketsOf(row.baseBuild), badges: row.data.trainer.badges });
+  return pcs;
 }
 
 function capAt(roundGym: number | null, badges: readonly boolean[]): CapAt {
@@ -499,6 +554,44 @@ export function moveTeams(tx: Tx, resting: readonly RestingTeam[], from: Sheeted
   }
 }
 
+type LiveRow = Pick<typeof teamLiveSource.$inferSelect, "teamId" | "seriesId" | "userId">;
+
+const onLivePc = (seriesId: string, userId: string) => and(eq(teamLiveSource.seriesId, seriesId), eq(teamLiveSource.userId, userId));
+
+function freezeLive(tx: Tx, rows: readonly LiveRow[]): void {
+  for (const { teamId, seriesId, userId } of rows) {
+    const one = tx.select({ ownerId: team.ownerId, slots: team.slots }).from(team).where(eq(team.id, teamId)).get();
+    const held = tx.select({ state: playerState.state, stateAt: playerState.stateAt }).from(playerState).where(and(eq(playerState.seriesId, seriesId), eq(playerState.userId, userId))).get();
+    if (!one || !held) continue;
+    const whole = snapshotOfState(held.state);
+    const data = one.ownerId === userId ? whole : withoutSpreads(beforeHidden(tx, seriesId, userId, held.stateAt, whole, revealed()));
+    tx.update(team)
+      .set({ slots: freed(one.slots, liveSourceId(seriesId, userId), data.pokemon), anyPokemon: true })
+      .where(eq(team.id, teamId))
+      .run();
+    tx.delete(teamLiveSource).where(and(eq(teamLiveSource.teamId, teamId), onLivePc(seriesId, userId))).run();
+  }
+}
+
+export function freezeLivePc(tx: Tx, seriesId: string, userId: string): void {
+  freezeLive(tx, tx.select().from(teamLiveSource).where(onLivePc(seriesId, userId)).all());
+}
+
+export function followLivePc(tx: Tx, seriesId: string, userId: string, was: SyncState, now: SyncState): void {
+  const id = liveSourceId(seriesId, userId);
+  const resting = tx
+    .select({ id: team.id, slots: team.slots, dropped: team.dropped, updatedAt: team.updatedAt })
+    .from(teamLiveSource)
+    .innerJoin(team, eq(team.id, teamLiveSource.teamId))
+    .where(onLivePc(seriesId, userId))
+    .all();
+  for (const one of resting) {
+    const { slots, dropped } = movedOnto(one.slots, { id, data: was }, { id, data: now });
+    if (JSON.stringify(slots) === JSON.stringify(one.slots)) continue;
+    tx.update(team).set({ slots, dropped: [...one.dropped, ...dropped], updatedAt: one.updatedAt }).where(eq(team.id, one.id)).run();
+  }
+}
+
 export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: string, movedTo: string | null): void {
   const sheet = tx.select({ data: snapshot.data }).from(snapshot).where(eq(snapshot.id, snapshotId)).get();
   if (!sheet) return;
@@ -556,8 +649,9 @@ export function startOver(tx: Tx, seriesId: string, snapshotId: string, suffix: 
 }
 
 function sourceIds(teamId: string, tx: Reader = db): string[] {
-  const rows = tx.select({ id: teamSource.snapshotId }).from(teamSource).where(eq(teamSource.teamId, teamId)).orderBy(asc(teamSource.position)).all();
-  return rows.map((row) => row.id);
+  const snapshots = tx.select({ id: teamSource.snapshotId, position: teamSource.position }).from(teamSource).where(eq(teamSource.teamId, teamId)).all();
+  const live = tx.select().from(teamLiveSource).where(eq(teamLiveSource.teamId, teamId)).all();
+  return inOrder([...snapshots, ...live.map((row) => ({ id: liveSourceId(row.seriesId, row.userId), position: row.position }))]).map((row) => row.id);
 }
 
 async function stored(id: string): Promise<{ slots: TeamSlots; anyPokemon: boolean }> {
@@ -580,7 +674,10 @@ async function latestSnapshot(userId: string, reader: Viewer): Promise<{ id: str
 
 async function newTeamPool(sources: readonly string[], latest: string | undefined): Promise<TeamPool> {
   const [first] = sources;
-  const [row] = first
+  const live = first ? livePcOf(first) : null;
+  const [row] = live
+    ? [{ id: live.seriesId }]
+    : first
     ? await db
         .select({ id: series.id })
         .from(snapshot)
@@ -594,14 +691,25 @@ async function newTeamPool(sources: readonly string[], latest: string | undefine
 }
 
 async function shownSnapshots(reader: Viewer, ids: readonly string[]): Promise<boolean> {
-  if (ids.length === 0) return true;
+  const snapshotIds = ids.filter((id) => livePcOf(id) === null);
+  for (const id of ids) {
+    const live = livePcOf(id);
+    if (!live) continue;
+    const [held] = await db
+      .select({ id: series.id })
+      .from(playerState)
+      .innerJoin(series, eq(series.id, playerState.seriesId))
+      .where(and(eq(playerState.seriesId, live.seriesId), eq(playerState.userId, live.userId), seriesShown(reader)));
+    if (!held) return false;
+  }
+  if (snapshotIds.length === 0) return true;
   const rows = await db
     .select({ id: snapshot.id })
     .from(snapshot)
     .innerJoin(save, eq(save.id, snapshot.saveId))
     .innerJoin(series, eq(series.id, save.seriesId))
-    .where(and(inArray(snapshot.id, [...ids]), seriesShown(reader)));
-  return rows.length === ids.length;
+    .where(and(inArray(snapshot.id, snapshotIds), seriesShown(reader)));
+  return rows.length === snapshotIds.length;
 }
 
 teams.use("/:id/*", async (c, next) => {
@@ -633,7 +741,14 @@ teams.get("/snapshots", async (c) => {
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .where(seriesShown(reader))
     .orderBy(desc(series.number), asc(folded(user.name)), desc(milestone.position));
-  return c.json(rows.map(sourceOf) satisfies TeamSourceRow[]);
+  const live = await db
+    .select({ seriesId: series.id, playerId: user.id, playerName: user.name, seriesNumber: series.number, seriesName: series.name })
+    .from(playerState)
+    .innerJoin(user, eq(user.id, playerState.userId))
+    .innerJoin(series, eq(series.id, playerState.seriesId))
+    .where(and(seriesShown(reader), eq(series.ingestion, "automatic")));
+  const list = [...live.map(asLive), ...rows].sort((a, b) => b.seriesNumber - a.seriesNumber || a.playerName.localeCompare(b.playerName, undefined, { sensitivity: "base" }));
+  return c.json(list.map(sourceOf) satisfies TeamSourceRow[]);
 });
 
 async function tryTeams(ids: readonly string[]): Promise<Map<string, TeamLeague>> {
@@ -728,7 +843,7 @@ teams.get("/", async (c) => {
     .where(and(owner ? eq(team.ownerId, owner) : undefined, await teamsSeenBy(reader)))
     .orderBy(desc(team.updatedAt));
   const ids = rows.map((row) => row.id);
-  const sources = ids.length ? await sourcesQuery().where(inArray(teamSource.teamId, ids)).orderBy(asc(teamSource.position)) : [];
+  const sources = await sourcesOf(ids);
   const leagues = await leaguesOf(ids, reader);
   const list: TeamRow[] = rows.map((row) => {
     const own = sources.filter((s) => s.teamId === row.id).map(sourceOf);
@@ -837,18 +952,24 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .innerJoin(user, eq(user.id, team.ownerId))
     .where(and(eq(team.id, id), await teamsSeenBy(reader)));
   if (!row) return null;
-  const sources = await db
-    .select({
-      ...sourceColumns,
-      gameId: series.gameId,
-      data: snapshot.data,
-      missing: snapshot.missing,
-      abilitySetas: game.abilitySetas,
-      mintPrice: game.mintPrice,
-      baseBuild: game.baseBuild,
-      ingestion: series.ingestion,
-      seriesState: series.state,
-    })
+  const gameColumns = {
+    gameId: series.gameId,
+    abilitySetas: game.abilitySetas,
+    mintPrice: game.mintPrice,
+    baseBuild: game.baseBuild,
+    ingestion: series.ingestion,
+    seriesState: series.state,
+  };
+  const livePcs = await db
+    .select({ ...liveColumns, ...gameColumns, state: playerState.state, takenAt: playerState.stateAt })
+    .from(teamLiveSource)
+    .innerJoin(playerState, and(eq(playerState.seriesId, teamLiveSource.seriesId), eq(playerState.userId, teamLiveSource.userId)))
+    .innerJoin(user, eq(user.id, teamLiveSource.userId))
+    .innerJoin(series, eq(series.id, teamLiveSource.seriesId))
+    .leftJoin(game, eq(game.id, series.gameId))
+    .where(eq(teamLiveSource.teamId, row.id));
+  const snapshots = await db
+    .select({ ...sourceColumns, ...gameColumns, data: snapshot.data, takenAt: snapshot.takenAt, missing: snapshot.missing })
     .from(teamSource)
     .innerJoin(snapshot, eq(snapshot.id, teamSource.snapshotId))
     .innerJoin(save, eq(save.id, snapshot.saveId))
@@ -856,8 +977,8 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .innerJoin(series, eq(series.id, save.seriesId))
     .innerJoin(milestone, eq(milestone.id, snapshot.milestoneId))
     .leftJoin(game, eq(game.id, series.gameId))
-    .where(eq(teamSource.teamId, row.id))
-    .orderBy(asc(teamSource.position));
+    .where(eq(teamSource.teamId, row.id));
+  const sources = inOrder([...snapshots, ...livePcs.map(({ state, ...live }) => ({ ...asLive(live), data: snapshotOfState(state), missing: null }))]);
   const latest = sources.length ? undefined : await latestSnapshot(row.ownerId, reader);
   const [running] = sources.length || latest ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   const homeSeries = sources[0]?.seriesNumber ?? latest?.number ?? running?.number ?? null;
@@ -989,10 +1110,7 @@ teams.put("/:id", async (c) => {
       .returning({ id: team.id })
       .get();
     if (!changed) return false;
-    if (input.sources) {
-      tx.delete(teamSource).where(eq(teamSource.teamId, id)).run();
-      if (input.sources.length > 0) tx.insert(teamSource).values(input.sources.map((snapshotId, position) => ({ teamId: id, snapshotId, position }))).run();
-    }
+    if (input.sources) putSources(tx, id, input.sources);
     return true;
   });
   if (!written) return c.json({ error: t(c).locked }, 409);
