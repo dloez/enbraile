@@ -793,7 +793,6 @@ function Evolutions({ post, mons }: { post: FeedPost; mons: Evolved[] }) {
               <Standing figure={{ species: mon.species, nickname: mon.nickname, pc: pcTarget(post, mon.link) }} size="size-full" />
             </span>
           </span>
-          <span className="mt-2.5 max-w-full truncate px-0.5 font-heading text-base leading-none text-white sm:text-xl">{mon.nickname}</span>
         </span>
       ))}
     </span>
