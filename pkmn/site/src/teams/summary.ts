@@ -8,12 +8,14 @@ import { defensesOf, describeMove, describeTm } from "../../shared/describe";
 import type { MoveRule } from "../../shared/pool";
 import type { TeamPage, TeamSource } from "../../shared/team";
 
+export const inItsForm = (mon: Mon): Mon => ({ ...mon, others: [] });
+
 export function asSet(mon: Mon, member: Member, rule: MoveRule): Mon {
   const ability = member.ability ?? currentAbility(mon);
   const abilities = mon.abilities.map((a) => ({ ...a, current: a.id === ability }));
   const current = member.moves.flatMap((m) => (m ? [describeMove(m)] : []));
   return {
-    ...mon,
+    ...inItsForm(mon),
     abilities,
     defenses: defensesOf(mon.types, abilities),
     levelCap: rule === "cap" ? mon.levelCap : null,

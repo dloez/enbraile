@@ -15,6 +15,7 @@ import type { FreePool } from "../../../shared/pool";
 import { FreePicker } from "@/teams/components/free-member";
 import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker";
 import { previewSet } from "@/teams/sets";
+import { inItsForm } from "@/teams/summary";
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
 import { pokemonKey, withForbidden } from "../../../shared/tags";
@@ -120,7 +121,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
   const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, sets);
   const listed = onlySets && mon ? (entries.find((entry) => entry.mon.index === mon.index)?.set ?? null) : null;
   const set = mon && setKey ? choice.of(setKey, mon.species.id, listed ?? matchOf(mon)?.set ?? null) : null;
-  const shown = mon && previewSet({ ...mon, levelCap: pool.moves === "cap" ? mon.levelCap : null, learnable: allowedMoves(mon, pool.moves) }, set);
+  const shown = mon && previewSet({ ...inItsForm(mon), levelCap: pool.moves === "cap" ? mon.levelCap : null, learnable: allowedMoves(mon, pool.moves) }, set);
   const top =
     mon && setKey ? (
       <>
