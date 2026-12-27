@@ -87,7 +87,7 @@ export function SearchPage() {
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const saved = useSavedSets(true);
   const matchOf = (mon: SeriesMon) =>
-    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.source, { personalId: mon.personalId, index: mon.own })), mon.forbidden, saved.sets.filter((set) => set.series === page?.series.number));
+    tagMatch(tagFilter, mon.species.id, tags.stored(pokemonKey(mon.trainer.player.id, mon.trainer.source, { personalId: mon.personalId, index: mon.own })), mon.standing, saved.sets.filter((set) => set.series === page?.series.number));
   const [held, setHeld] = useState<Record<string, Held>>({});
 
   useEffect(() => {
@@ -130,7 +130,7 @@ export function SearchPage() {
 
   const selected = mons.find((m) => m.index === picked);
   const tagBar = selected && (
-    <MonTagBar tagKey={pokemonKey(selected.trainer.player.id, selected.trainer.source, { personalId: selected.personalId, index: selected.own })} forbidden={selected.forbidden} />
+    <MonTagBar tagKey={pokemonKey(selected.trainer.player.id, selected.trainer.source, { personalId: selected.personalId, index: selected.own })} standing={selected.standing} />
   );
   const owner = selected?.trainer;
   const full = owner && held[owner.player.id];

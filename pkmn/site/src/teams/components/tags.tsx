@@ -3,7 +3,8 @@ import { Check, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { DEFAULT_TAGS, FORBIDDEN, UNTAGGED, tagLabel, tagName, TAG_NAME_MAX, withForbidden, type CustomTag } from "../../../shared/tags";
+import type { Standing } from "../../../shared/mon";
+import { DEFAULT_TAGS, FORBIDDEN, RESTRICTED, UNTAGGED, tagLabel, tagName, TAG_NAME_MAX, withStanding, type CustomTag } from "../../../shared/tags";
 import { useTags } from "@/teams/tags";
 import { messages } from "../../../shared/i18n";
 
@@ -21,12 +22,12 @@ const t = messages({
     confirm: "Delete?",
     save: "Save",
     cancel: "Cancel",
-    auto: "Set for legendaries and mythicals",
+    auto: "Set by the series' rules",
     filter: "Filter by tags",
     clear: "Clear",
     filterNote: "Shows the Pokémon with every tag picked",
     untagged: "Unclassified",
-    untaggedTitle: "The Pokémon with no tag, Forbidden included, nor any of your sets of its species",
+    untaggedTitle: "The Pokémon with no tag, Forbidden and Restricted included, nor any of your sets of its species",
     count: (n: number) => (n === 0 ? "Tags" : `Tags · ${n}`),
   },
   es: {
@@ -42,18 +43,19 @@ const t = messages({
     confirm: "¿Borrar?",
     save: "Guardar",
     cancel: "Cancelar",
-    auto: "Puesta en legendarios y singulares",
+    auto: "Puesta por las reglas de la serie",
     filter: "Filtrar por etiquetas",
     clear: "Quitar",
     filterNote: "Muestra los Pokémon con todas las etiquetas elegidas",
     untagged: "Sin clasificar",
-    untaggedTitle: "Los Pokémon sin ninguna etiqueta, Prohibido incluido, ni ninguno de tus sets de su especie",
+    untaggedTitle: "Los Pokémon sin ninguna etiqueta, Prohibido y Restringido incluidos, ni ninguno de tus sets de su especie",
     count: (n: number) => (n === 0 ? "Etiquetas" : `Etiquetas · ${n}`),
   },
 });
 
 function chipTone(id: string): string {
   if (id === FORBIDDEN) return "border-destructive bg-destructive-soft text-destructive";
+  if (id === RESTRICTED) return "border-yellow bg-cell text-yellow";
   if (id === "useless") return "border-warning bg-warning-soft text-warning-ink";
   return "border-cell-hi bg-cell text-subtle";
 }
@@ -144,7 +146,7 @@ function CustomRow({ tag, on, onToggle }: { tag: CustomTag; on: boolean; onToggl
   );
 }
 
-export function TagList({ value, forbidden, onChange }: { value: readonly string[]; forbidden: boolean; onChange: (next: string[]) => void }) {
+export function TagList({ value, standing, onChange }: { value: readonly string[]; standing: Standing; onChange: (next: string[]) => void }) {
   const tags = useTags();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +156,7 @@ export function TagList({ value, forbidden, onChange }: { value: readonly string
     <div className="flex max-h-[min(28rem,70svh)] flex-col gap-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--cell-hi)_transparent] [scrollbar-width:thin]">
       <span className="px-2 pt-1 font-heading text-base text-muted-foreground">{t.defaults}</span>
       {DEFAULT_TAGS.map((id) =>
-        id === FORBIDDEN && forbidden ? (
+        id === standing ? (
           <Check2 key={id} on disabled label={tagLabel(id, [])!} title={t.auto} onToggle={() => undefined} />
         ) : (
           <Check2 key={id} on={value.includes(id)} label={tagLabel(id, [])!} onToggle={() => toggle(id)} />
@@ -193,10 +195,10 @@ export function TagList({ value, forbidden, onChange }: { value: readonly string
   );
 }
 
-export function TagRow({ ids, stored, forbidden, label, onChange, className }: {
+export function TagRow({ ids, stored, standing, label, onChange, className }: {
   ids: readonly string[];
   stored: readonly string[];
-  forbidden: boolean;
+  standing: Standing;
   label?: ReactNode;
   onChange?: (next: string[]) => void;
   className?: string;
@@ -213,7 +215,7 @@ export function TagRow({ ids, stored, forbidden, label, onChange, className }: {
             <Pencil className="size-3.5" aria-hidden="true" />
           </PopoverTrigger>
           <PopoverContent align="end" sideOffset={6} aria-label={t.edit} className="w-64">
-            <TagList value={stored} forbidden={forbidden} onChange={onChange} />
+            <TagList value={stored} standing={standing} onChange={onChange} />
           </PopoverContent>
         </Popover>
       )}
@@ -254,12 +256,12 @@ export function TagFilter({ value, onChange }: { value: readonly string[]; onCha
   );
 }
 
-export function MonTagBar({ tagKey, forbidden, className }: { tagKey: string; forbidden: boolean; className?: string }) {
+export function MonTagBar({ tagKey, standing, className }: { tagKey: string; standing: Standing; className?: string }) {
   const tags = useTags();
   const stored = tags.stored(tagKey);
   return (
     <div className={cn("flex-none border-b-3 bg-ink px-3 py-1.5", className)}>
-      <TagRow ids={withForbidden(stored, forbidden)} stored={stored} forbidden={forbidden} onChange={(next) => void tags.put(tagKey, next).catch(() => undefined)} />
+      <TagRow ids={withStanding(stored, standing)} stored={stored} standing={standing} onChange={(next) => void tags.put(tagKey, next).catch(() => undefined)} />
       {tags.error && (
         <p role="alert" className="m-0 pt-1 text-xs text-destructive">
           {tags.error}

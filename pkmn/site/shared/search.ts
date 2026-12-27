@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { named } from "./mon.js";
+import { named, standing } from "./mon.js";
 import { levelCap } from "./series-settings.js";
 
 export const searchHolder = z.object({
@@ -9,7 +9,7 @@ export const searchHolder = z.object({
   level: z.number().nullable(),
   shiny: z.boolean(),
   personalId: z.int().nullable(),
-  forbidden: z.boolean(),
+  standing,
   filterTypes: z.array(z.string()),
   sprite: z.string().nullable(),
   abilities: z.array(z.object({ id: z.string(), name: z.string(), hidden: z.boolean(), current: z.boolean() })),

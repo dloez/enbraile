@@ -101,6 +101,12 @@ export const otherForm = z.object({
 
 export type OtherForm = z.infer<typeof otherForm>;
 
+export const STANDINGS = ["forbidden", "restricted"] as const;
+
+export const standing = z.enum(STANDINGS).nullable();
+
+export type Standing = z.infer<typeof standing>;
+
 const monFields = {
   index: z.number().int(),
   species: named,
@@ -124,7 +130,7 @@ const monFields = {
   form: z.string(),
   others: z.array(otherForm),
   personalId: z.int().nullable(),
-  forbidden: z.boolean(),
+  standing,
   levelCap: levelCap.nullable(),
 };
 

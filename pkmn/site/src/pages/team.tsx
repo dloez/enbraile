@@ -29,7 +29,7 @@ import { applyEverywhere, applySet, buildOf } from "@/teams/sets";
 import { savedSets, type SavedSet } from "../../shared/set";
 import { MonTagBar, TagRow } from "@/teams/components/tags";
 import { useTags } from "@/teams/tags";
-import { pokemonKey, speciesKey, withForbidden } from "../../shared/tags";
+import { pokemonKey, speciesKey, withStanding } from "../../shared/tags";
 import { AnyMark, SnapshotMenu } from "@/teams/components/snapshot-menu";
 import { preloadGraph, SheetAnalysis } from "@/teams/components/sheet-analysis";
 import { currentAbility } from "../../shared/mon";
@@ -309,9 +309,9 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
 
   function tagsOf(slot: number): string[] {
     const key = tagKeyOf(slot);
-    const mon = memberMon(slots[slot] ?? null, stocks);
+    const mon = memberMon(slots[slot] ?? null, stocks, page.homeLimit);
     if (!key || !mon) return [];
-    return withForbidden(linkedSet(slot)?.tags ?? tags.stored(key), mon.forbidden);
+    return withStanding(linkedSet(slot)?.tags ?? tags.stored(key), mon.standing);
   }
 
   function setSetTags(set: SavedSet, next: string[] | null) {
@@ -324,16 +324,16 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
 
   function tagBarOf(slot: number) {
     const key = tagKeyOf(slot);
-    const mon = memberMon(slots[slot] ?? null, stocks);
+    const mon = memberMon(slots[slot] ?? null, stocks, page.homeLimit);
     if (!key || !mon) return null;
     const set = linkedSet(slot);
     const stored = set?.tags ?? tags.stored(key);
     return (
       <TagRow
         label={set ? set.name : undefined}
-        ids={withForbidden(stored, mon.forbidden)}
+        ids={withStanding(stored, mon.standing)}
         stored={stored}
-        forbidden={mon.forbidden}
+        standing={mon.standing}
         onChange={(next) => (set ? setSetTags(set, next) : void tags.put(key, next).catch(() => undefined))}
       />
     );
@@ -470,7 +470,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   const cards = (
     <ol aria-label={t.members} className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-1">
       {slots.map((member, slot) => {
-        const mon = memberMon(member, stocks);
+        const mon = memberMon(member, stocks, page.homeLimit);
         const own = stocks.get(ownOf(member)?.source ?? "");
         if (!shown(slot) && slot !== open[0]) return null;
         return (
@@ -534,7 +534,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
   function panelBody() {
     if (panel.t === "ana") return null;
     const member = slots[panel.slot];
-    const mon = memberMon(member, stocks);
+    const mon = memberMon(member, stocks, page.homeLimit);
     const own = stocks.get(ownOf(member)?.source ?? "");
     if (!member || !mon || (!own && !isFree(member))) return null;
     const sheet = own?.sheet ?? EMPTY_SHEET;
@@ -571,7 +571,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
               );
             }}
           >
-            {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} forbidden={mon.forbidden} />}
+            {tagKeyOf(panel.slot) && <MonTagBar tagKey={tagKeyOf(panel.slot)!} standing={mon.standing} />}
           </Summary>
         </>
       );
@@ -589,7 +589,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           series={seriesOf(slot)}
           teamId={page.id}
           pokemonTags={tags.stored(tagKeyOf(slot) ?? "")}
-          forbidden={mon.forbidden}
+          standing={mon.standing}
           onTags={setSetTags}
           back={backLabel(panel)}
           onBack={back}
@@ -906,6 +906,7 @@ function Builder({ page, onReload }: { page: TeamPage; onReload: () => void }) {
           freePool={freePool}
           sets={owned ? sets : []}
           homeSeries={page.homeSeries}
+          homeLimit={page.homeLimit}
           onSetTags={owned ? setSetTags : undefined}
           onFreePool={owned && !page.poolFixed ? chooseFreePool : setFreePool}
           onClose={() => setAdding(null)}

@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { teamDone } from "../../shared/team";
-import { hasAll, UNTAGGED, tagMade, tagsPage, withForbidden, type CustomTag, type TagsPage } from "../../shared/tags";
+import { hasAll, UNTAGGED, tagMade, tagsPage, withStanding, type CustomTag, type TagsPage } from "../../shared/tags";
+import type { Standing } from "../../shared/mon";
 import type { SavedSet } from "../../shared/set";
 
 type State = TagsPage & { loaded: boolean; error: string | null };
@@ -37,7 +38,7 @@ export interface Tags {
   custom: readonly CustomTag[];
   loaded: boolean;
   error: string | null;
-  of: (key: string, forbidden: boolean) => string[];
+  of: (key: string, standing: Standing) => string[];
   stored: (key: string) => string[];
   put: (key: string, tags: readonly string[]) => Promise<void>;
   create: (name: string) => Promise<string>;
@@ -55,7 +56,7 @@ export function useTags(enabled = true): Tags {
     loaded: now.loaded,
     error: now.error,
     stored: (key) => now.pokemon[key] ?? [],
-    of: (key, forbidden) => withForbidden(now.pokemon[key] ?? [], forbidden),
+    of: (key, standing) => withStanding(now.pokemon[key] ?? [], standing),
     put: async (key, tags) => {
       const before = state.pokemon;
       const next = { ...before };
@@ -88,15 +89,15 @@ export function useTags(enabled = true): Tags {
   };
 }
 
-export function setTags(set: SavedSet | null | undefined, pokemonTags: readonly string[], forbidden: boolean): string[] {
-  return withForbidden(set?.tags ?? pokemonTags, forbidden);
+export function setTags(set: SavedSet | null | undefined, pokemonTags: readonly string[], standing: Standing): string[] {
+  return withStanding(set?.tags ?? pokemonTags, standing);
 }
 
 export type TagMatch = { set: SavedSet | null } | null;
 
-export function tagMatch(wanted: readonly string[], species: string, pokemonTags: readonly string[], forbidden: boolean, sets: readonly SavedSet[]): TagMatch {
-  if (wanted.includes(UNTAGGED)) return !forbidden && pokemonTags.length === 0 && !sets.some((one) => one.species === species && (one.tags?.length ?? 0) > 0) ? { set: null } : null;
-  if (wanted.length === 0 || hasAll(withForbidden(pokemonTags, forbidden), wanted)) return { set: null };
-  const set = sets.find((one) => one.species === species && hasAll(withForbidden(one.tags ?? pokemonTags, forbidden), wanted));
+export function tagMatch(wanted: readonly string[], species: string, pokemonTags: readonly string[], standing: Standing, sets: readonly SavedSet[]): TagMatch {
+  if (wanted.includes(UNTAGGED)) return standing === null && pokemonTags.length === 0 && !sets.some((one) => one.species === species && (one.tags?.length ?? 0) > 0) ? { set: null } : null;
+  if (wanted.length === 0 || hasAll(withStanding(pokemonTags, standing), wanted)) return { set: null };
+  const set = sets.find((one) => one.species === species && hasAll(withStanding(one.tags ?? pokemonTags, standing), wanted));
   return set ? { set } : null;
 }

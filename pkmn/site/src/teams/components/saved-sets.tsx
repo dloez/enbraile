@@ -12,7 +12,8 @@ import { sameBuild, SET_NAME_MAX, SET_NOTES_MAX, setMade, setName, setNotes, typ
 import { EditorHead, editorScroll } from "@/teams/components/editors";
 import { applyToTeam } from "@/teams/sets";
 import { TagRow } from "@/teams/components/tags";
-import { withForbidden } from "../../../shared/tags";
+import type { Standing } from "../../../shared/mon";
+import { withStanding } from "../../../shared/tags";
 import { messages } from "../../../shared/i18n";
 
 const t = messages({
@@ -96,7 +97,7 @@ const field = "w-full rounded-lg border-3 bg-ink px-2.5 py-1.5 text-[0.9375rem] 
 
 type Outcome = { team: SetTeam; state: "busy" } | { team: SetTeam; state: "done"; left: string[] } | { team: SetTeam; state: "failed"; reason: string };
 
-export function SavedSets({ mon, build, linked, sets, series, teamId, pokemonTags, forbidden, onTags, back, onBack, onApply, onSaved, onChanged }: {
+export function SavedSets({ mon, build, linked, sets, series, teamId, pokemonTags, standing, onTags, back, onBack, onApply, onSaved, onChanged }: {
   mon: Mon;
   build: SetBuild;
   linked: string | null;
@@ -104,7 +105,7 @@ export function SavedSets({ mon, build, linked, sets, series, teamId, pokemonTag
   series: number | null;
   teamId: string;
   pokemonTags: readonly string[];
-  forbidden: boolean;
+  standing: Standing;
   onTags: (set: SavedSet, tags: string[] | null) => void;
   back: string;
   onBack: () => void;
@@ -166,7 +167,7 @@ export function SavedSets({ mon, build, linked, sets, series, teamId, pokemonTag
               same={sameBuild(set, build)}
               left={left?.set === set.id ? left.lines : null}
               tags={
-                <SetTags set={set} pokemonTags={pokemonTags} forbidden={forbidden} onTags={(next) => onTags(set, next)} />
+                <SetTags set={set} pokemonTags={pokemonTags} standing={standing} onTags={(next) => onTags(set, next)} />
               }
               onApply={() => setLeft({ set: set.id, lines: onApply(set) })}
               onOverwrite={() => void overwrite(set)}
@@ -218,11 +219,11 @@ function BuildLines({ build }: { build: SetBuild }) {
   );
 }
 
-function SetTags({ set, pokemonTags, forbidden, onTags }: { set: SavedSet; pokemonTags: readonly string[]; forbidden: boolean; onTags: (tags: string[] | null) => void }) {
+function SetTags({ set, pokemonTags, standing, onTags }: { set: SavedSet; pokemonTags: readonly string[]; standing: Standing; onTags: (tags: string[] | null) => void }) {
   const stored = set.tags ?? [...pokemonTags];
   return (
     <div className="flex flex-col gap-1">
-      <TagRow ids={withForbidden(stored, forbidden)} stored={stored} forbidden={forbidden} onChange={onTags} />
+      <TagRow ids={withStanding(stored, standing)} stored={stored} standing={standing} onChange={onTags} />
       <span className="flex items-center gap-2 font-heading text-base text-muted-foreground">
         {set.tags === null ? t.followsPokemon : t.ownTags}
         {set.tags !== null && (

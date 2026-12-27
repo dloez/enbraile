@@ -12,6 +12,8 @@ import { SetMark, SetPicker, useSetChoice } from "@/teams/components/set-picker"
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
 import { speciesKey } from "../../../shared/tags";
+import { standingOf } from "../../../shared/dex";
+import type { StrongLimit } from "../../../shared/league";
 import { describeItem } from "../../../shared/describe";
 import type { SavedSet } from "../../../shared/set";
 import { EditorHead, editorScroll } from "@/teams/components/editors";
@@ -213,7 +215,8 @@ function Aside({ member, top, onChange, footer }: { member: FreeMember; top?: Re
   );
 }
 
-export function FreePicker({ slot, wide, freePool, sets, onSetTags, onFreePool, onPut }: {
+export function FreePicker({ limit, slot, wide, freePool, sets, onSetTags, onFreePool, onPut }: {
+  limit: StrongLimit | null;
   slot: number;
   wide: boolean;
   freePool: FreePool;
@@ -231,7 +234,7 @@ export function FreePicker({ slot, wide, freePool, sets, onSetTags, onFreePool, 
   const tags = useTags();
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const q = useDeferredValue(query).trim().toLowerCase();
-  const matchOf = (id: string) => tagMatch(tagFilter, id, tags.stored(speciesKey(id)), spriteMon(id).forbidden, sets);
+  const matchOf = (id: string) => tagMatch(tagFilter, id, tags.stored(speciesKey(id)), standingOf(id, limit), sets);
   const shown = species.filter(
     (s) => (!q || s.name.toLowerCase().includes(q)) && (!type || s.types.includes(type)) && matchOf(s.id) !== null,
   );
@@ -247,8 +250,8 @@ export function FreePicker({ slot, wide, freePool, sets, onSetTags, onFreePool, 
         choice.choose(chosen, id);
         const nature = sets.find((one) => one.id === id)?.nature;
         if (nature) setSet((now) => ({ ...now, nature }));
-      }} pokemonTags={tags.stored(speciesKey(chosen))} forbidden={spriteMon(chosen).forbidden} onTags={onSetTags} />
-      <MonTagBar tagKey={speciesKey(chosen)} forbidden={spriteMon(chosen).forbidden} />
+      }} pokemonTags={tags.stored(speciesKey(chosen))} standing={standingOf(chosen, limit)} onTags={onSetTags} />
+      <MonTagBar tagKey={speciesKey(chosen)} standing={standingOf(chosen, limit)} />
     </>
   ) : undefined;
   const change = (next: Partial<FreeSet>) => setSet({ ...set, ...next });

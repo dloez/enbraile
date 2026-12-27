@@ -7,7 +7,8 @@ import type { SearchHolder, SearchPage } from "./search.js";
 import type { FaintedPokemon, Sheet, SheetPokemon, SheetTm, Snapshot } from "./snapshot.js";
 import { dexDesc, dexName, type DexKind } from "./dex-text.js";
 import { messages } from "./i18n.js";
-import { UNFIELDABLE_TAGS } from "./league.js";
+import { standingOf } from "./dex.js";
+import type { StrongLimit } from "./league.js";
 import { MEGA_STONES } from "./mega-stones.js";
 
 const gen = Dex.forGen(9);
@@ -181,7 +182,7 @@ function megasOf(p: SheetPokemon, base: Species, nat: Nature | null): OtherForm[
   });
 }
 
-export function describePokemon(p: SheetPokemon, index: number, fainted = false, spreadHidden = false): Mon {
+export function describePokemon(p: SheetPokemon, index: number, limit: StrongLimit | null, fainted = false, spreadHidden = false): Mon {
   const entry = gen.species.get(p.species);
   const types = p.types.map(typeName);
   const showdownTypes = entry.exists ? [...entry.types] : null;
@@ -217,16 +218,12 @@ export function describePokemon(p: SheetPokemon, index: number, fainted = false,
     form: formName(entry),
     others: [...formsOf(p, entry, nat), ...megasOf(p, entry, nat)],
     personalId: p.personalId ?? null,
-    forbidden: isForbidden(entry),
+    standing: standingOf(p.species, limit),
     levelCap: null,
   };
 }
 
-export function isForbidden(entry: { exists: boolean; tags: readonly string[] }): boolean {
-  return entry.exists && entry.tags.some((tag) => UNFIELDABLE_TAGS.includes(tag));
-}
-
-export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<string, string>): SearchHolder[] {
+export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<string, string>, limit: StrongLimit | null): SearchHolder[] {
   const name = (id: string) => {
     names[id] ??= gen.moves.get(id).exists ? gen.moves.get(id).name : id;
     return id;
@@ -240,7 +237,7 @@ export function describeHolders(pokemon: readonly SheetPokemon[], names: Record<
       level: p.level,
       shiny: p.shiny,
       personalId: p.personalId ?? null,
-      forbidden: isForbidden(entry),
+      standing: standingOf(p.species, limit),
       filterTypes: entry.exists ? [...entry.types] : p.types.map(typeName),
       sprite: entry.exists ? Sprites.getPokemon(entry.name, { gen: "gen5", shiny: p.shiny, gender: p.gender === "F" ? "F" : undefined }).url : null,
       abilities: abilityList(p).map((a) => ({ id: a.id, name: a.name, hidden: a.hidden, current: a.current })),
@@ -292,18 +289,19 @@ export function describeMove(id: string): MoveInfo {
   };
 }
 
-function describeFainted(list: readonly FaintedPokemon[], from: number, spreadHidden: boolean): Mon[] {
-  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, true, spreadHidden)]));
+function describeFainted(list: readonly FaintedPokemon[], from: number, limit: StrongLimit | null, spreadHidden: boolean): Mon[] {
+  return list.flatMap((p, at) => (p.species === null ? [] : [describePokemon({ ...p, species: p.species }, from + at, limit, true, spreadHidden)]));
 }
 
 export function describePc(
   sheet: Sheet & { fainted?: readonly FaintedPokemon[]; trainer?: Snapshot["trainer"] },
   pockets: readonly number[],
+  limit: StrongLimit | null,
   spreadHidden = false,
 ): PcView {
-  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, false, spreadHidden));
+  const living = sheet.pokemon.map((p, index) => describePokemon(p, index, limit, false, spreadHidden));
   return packPc(
-    [...living, ...describeFainted(sheet.fainted ?? [], living.length, spreadHidden)],
+    [...living, ...describeFainted(sheet.fainted ?? [], living.length, limit, spreadHidden)],
     fightItems(sheet.items, pockets).map(describeItem),
     sheet.tms.map(describeTm),
     setasOf(sheet.items),

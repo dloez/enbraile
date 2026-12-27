@@ -18,7 +18,8 @@ import { previewSet } from "@/teams/sets";
 import { inItsForm } from "@/teams/summary";
 import { MonTagBar, TagFilter } from "@/teams/components/tags";
 import { tagMatch, useTags } from "@/teams/tags";
-import { pokemonKey, withForbidden } from "../../../shared/tags";
+import type { StrongLimit } from "../../../shared/league";
+import { pokemonKey, withStanding } from "../../../shared/tags";
 import type { SavedSet } from "../../../shared/set";
 import { allowedMoves, displayName, upToCap, type BagTm, type Mon } from "../../../shared/mon";
 import { memberMon } from "@/teams/dex";
@@ -68,7 +69,7 @@ export interface AddSource {
 
 export const ANY = "any";
 
-export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
+export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool, freePool, sets: allSets, homeSeries, homeLimit, onSetTags, onFreePool, onClose, onPut, onPutFree }: {
   team: { id: string; name: string };
   slot: number | null;
   slots: Slots;
@@ -79,6 +80,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
   freePool: FreePool;
   sets: readonly SavedSet[];
   homeSeries: number | null;
+  homeLimit: StrongLimit | null;
   onSetTags?: (set: SavedSet, tags: string[] | null) => void;
   onFreePool: (freePool: FreePool) => void;
   onClose: () => void;
@@ -111,14 +113,14 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
   const entries: SetEntry[] = onlySets
     ? mons.flatMap((target) =>
         sets
-          .filter((one) => one.species === target.species.id && tagMatch(tagFilter, target.species.id, one.tags ?? tags.stored(keyOf(target)), target.forbidden, []) !== null)
-          .map((one) => ({ mon: target, set: one, tags: withForbidden(one.tags ?? tags.stored(keyOf(target)), target.forbidden) })),
+          .filter((one) => one.species === target.species.id && tagMatch(tagFilter, target.species.id, one.tags ?? tags.stored(keyOf(target)), target.standing, []) !== null)
+          .map((one) => ({ mon: target, set: one, tags: withStanding(one.tags ?? tags.stored(keyOf(target)), target.standing) })),
       )
     : [];
   const selected = picked ?? (onlySets ? (wide ? (entries[0]?.mon.index ?? null) : null) : wide && mons.length > 0 ? 0 : null);
   const mon = selected === null ? undefined : mons[selected];
   const setKey = mon && `${source?.id ?? ""}:${mon.index}`;
-  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, sets);
+  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.standing, sets);
   const listed = onlySets && mon ? (entries.find((entry) => entry.mon.index === mon.index)?.set ?? null) : null;
   const set = mon && setKey ? choice.of(setKey, mon.species.id, listed ?? matchOf(mon)?.set ?? null) : null;
   const shown = mon && previewSet({ ...inItsForm(mon), levelCap: pool.moves === "cap" ? mon.levelCap : null, learnable: allowedMoves(mon, pool.moves) }, set);
@@ -131,10 +133,10 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
           value={set}
           onChange={(id) => choice.choose(setKey, id)}
           pokemonTags={tags.stored(keyOf(mon))}
-          forbidden={mon.forbidden}
+          standing={mon.standing}
           onTags={onSetTags}
         />
-        <MonTagBar tagKey={keyOf(mon)} forbidden={mon.forbidden} />
+        <MonTagBar tagKey={keyOf(mon)} standing={mon.standing} />
       </>
     ) : undefined;
   const open = slot !== null && tab !== undefined;
@@ -234,7 +236,7 @@ export function AddDialog({ team, slot, slots, stocks, sources, anyPokemon, pool
         </div>
         <div className="flex min-h-0 flex-1 gap-6 px-4 pt-5 pb-4 sm:px-10 sm:pb-8">
           {free && slot !== null ? (
-            <FreePicker slot={slot} wide={wide} freePool={freePool} sets={sets} onSetTags={onSetTags} onFreePool={onFreePool} onPut={(member) => onPutFree(slot, member)} />
+            <FreePicker limit={homeLimit} slot={slot} wide={wide} freePool={freePool} sets={sets} onSetTags={onSetTags} onFreePool={onFreePool} onPut={(member) => onPutFree(slot, member)} />
           ) : (
             <>
               {onlySets ? (

@@ -4,8 +4,8 @@ import { emptySlots } from "../../shared/team.js";
 import { type Reader, type Tx, write } from "./db.js";
 import { seriesPool } from "./series-pool.js";
 import { type TournamentMilestone, tournamentMilestone } from "./milestones.js";
-import { heldIn } from "./settings.js";
-import { insertTeam, strongLimitOf } from "./teams.js";
+import { heldIn, strongLimitOf } from "./settings.js";
+import { insertTeam } from "./teams.js";
 import { tournament, tournamentEntrant, gameSide, leagueGame, leagueMatch, leagueRound, save, series, snapshot, team, teamSource } from "./schema.js";
 import { chargeTeam } from "./team-changes.js";
 

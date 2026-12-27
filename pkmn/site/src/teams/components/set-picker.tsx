@@ -7,7 +7,8 @@ import { describeItem } from "../../../shared/describe";
 import type { SavedSet } from "../../../shared/set";
 import { messages } from "../../../shared/i18n";
 import { TagRow } from "@/teams/components/tags";
-import { withForbidden } from "../../../shared/tags";
+import type { Standing } from "../../../shared/mon";
+import { withStanding } from "../../../shared/tags";
 
 const t = messages({
   en: {
@@ -56,13 +57,13 @@ export function SetMark({ set }: { set: SavedSet }) {
   );
 }
 
-export function SetPicker({ sets, species, value, onChange, pokemonTags = [], forbidden = false, onTags, className }: {
+export function SetPicker({ sets, species, value, onChange, pokemonTags = [], standing = null, onTags, className }: {
   sets: readonly SavedSet[];
   species: string;
   value: SavedSet | null;
   onChange: (id: string) => void;
   pokemonTags?: readonly string[];
-  forbidden?: boolean;
+  standing?: Standing;
   onTags?: (set: SavedSet, tags: string[] | null) => void;
   className?: string;
 }) {
@@ -88,9 +89,9 @@ export function SetPicker({ sets, species, value, onChange, pokemonTags = [], fo
         <div className="flex w-full min-w-0 flex-col gap-0.5">
           <TagRow
             label={t.setTags}
-            ids={withForbidden(value.tags ?? pokemonTags, forbidden)}
+            ids={withStanding(value.tags ?? pokemonTags, standing)}
             stored={value.tags ?? [...pokemonTags]}
-            forbidden={forbidden}
+            standing={standing}
             onChange={onTags ? (next) => onTags(value, next) : undefined}
           />
           {value.tags === null ? (

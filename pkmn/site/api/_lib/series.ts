@@ -15,7 +15,7 @@ import { findRules, findShown, gameOf, seriesListed, mayUpload, milestonesOf, pl
 import { documentPart, listFields } from "./snapshot-parts.js";
 import { seesSpreads, withoutSpreads } from "./spreads.js";
 import { says } from "./i18n.js";
-import { capsOf, heldOf, levelCapsOf, rewardItemsOf } from "./settings.js";
+import { capsOf, heldOf, levelCapsOf, rewardItemsOf, strongLimitOf } from "./settings.js";
 import { hasItemMaps } from "./map-items.js";
 import { buildFor } from "./player-keys.js";
 import { liveOf, stateOf } from "./live.js";
@@ -198,7 +198,7 @@ seriesRoutes.get("/:number/trainers/:player/pc", async (c) => {
     milestone: held ? (chosen?.milestone ?? null) : null,
     live: state ? { syncedAt: state.syncedAt.toISOString(), shown: live } : null,
     source: live ? liveSourceId(row.id, playerId) : held ? (chosen?.snapshotId ?? null) : null,
-    pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutSpreads(data), pockets, !shown) : null,
+    pc: data ? (await import("../../shared/describe.js")).describePc(shown ? data : withoutSpreads(data), pockets, strongLimitOf(await heldOf(row.id)), !shown) : null,
     missing: held?.missing ?? null,
     levelCap: data ? capOf(row.id, { badges: data.trainer.badges }) : null,
   };
@@ -254,6 +254,7 @@ seriesRoutes.get("/:number/search", async (c) => {
   const capOf = await capsOf([row.id]);
   const { describeHolders } = await import("../../shared/describe.js");
   const moves: Record<string, string> = {};
+  const limit = strongLimitOf(await heldOf(row.id));
   const seen = await teamsSeenBy(reader);
   const page: SearchPage = {
     series: { number: row.number, name: row.name, gameId: row.gameId },
@@ -263,7 +264,7 @@ seriesRoutes.get("/:number/search", async (c) => {
       milestone,
       source,
       levelCap: capOf(row.id, { badges }),
-      mons: describeHolders(pokemonBeforeHidden(db, row.id, player.id, takenAt, pokemon, seen), moves),
+      mons: describeHolders(pokemonBeforeHidden(db, row.id, player.id, takenAt, pokemon, seen), moves, limit),
     })),
   };
   return c.json(page);

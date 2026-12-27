@@ -12,9 +12,8 @@ import { readerOf } from "./reader.js";
 import { lastReset } from "./restart.js";
 import { game, gameAction, playerState, series, seriesEvent, seriesPlayer, team, user } from "./schema.js";
 import { submittedPcs } from "./series-data.js";
-import { heldOf } from "./settings.js";
+import { heldOf, strongLimitOf } from "./settings.js";
 import { standing } from "./team-changes.js";
-import { strongLimitOf } from "./teams.js";
 
 const t = says({
   en: {

@@ -163,6 +163,8 @@ export const teamList = z.array(teamRow);
 
 export const snapshotList = z.array(teamSourceRow);
 
+const strongLimit = z.object({ from: z.int(), upTo: z.int(), most: z.int() });
+
 export const teamSource = teamSourceRow.extend({
   gameId: z.string().nullable(),
   snapshot: snapshotSchema,
@@ -171,6 +173,7 @@ export const teamSource = teamSourceRow.extend({
   fightPockets: z.array(z.int()),
   spreadHidden: z.boolean(),
   levelCap: levelCap.nullable(),
+  strongLimit: strongLimit.nullable(),
 });
 
 export const droppedMember = z.object({ species: id, nickname: z.string().nullable() });
@@ -194,11 +197,12 @@ export const teamPage = z.object({
   calcBarred: z.boolean(),
   poolFixed: z.boolean(),
   battleLevel: z.int(),
-  strongLimit: z.object({ from: z.int(), upTo: z.int(), most: z.int() }).nullable(),
+  strongLimit: strongLimit.nullable(),
   fix: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   dropped: z.array(droppedMember),
   sources: z.array(teamSource),
   homeSeries: z.int().nullable(),
+  homeLimit: strongLimit.nullable(),
   anyPokemon: z.boolean(),
   private: z.boolean(),
   slots: shownSlots,

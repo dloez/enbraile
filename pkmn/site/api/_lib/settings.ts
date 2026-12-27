@@ -1,6 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { type AdminSettings, capsInForce, changedKeys, type GameLevels, gymCapOf, type HeldSettings, type LevelCap, levelCapOf, orderedSettings, type SeriesItems, type SeriesSettings, settingsFileOf, settingsInput, settingsProblem, SETTING_TEXT } from "../../shared/series-settings.js";
+import type { StrongLimit } from "../../shared/league.js";
 import { requireAdmin } from "./admin.js";
 import { body } from "./body.js";
 import { db, type Reader, write } from "./db.js";
@@ -39,6 +40,10 @@ export function heldIn(tx: Reader, seriesId: string): HeldSettings | null {
     .limit(1)
     .get();
   return row ? { version: row.version, settings: orderedSettings(row.settings) } : null;
+}
+
+export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
+  return held && { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam };
 }
 
 export type CapAt = { badges: readonly boolean[] } | { gym: number };

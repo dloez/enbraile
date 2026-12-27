@@ -1,6 +1,7 @@
 import { Dex, type Species } from "@pkmn/dex";
 import { describeNature, describePokemon, statAt } from "./describe.js";
 import type { TeamCosts } from "./games.js";
+import type { StrongLimit } from "./league.js";
 import { STATS, type Mon, type StatLine } from "./mon.js";
 import type { Sheet } from "./snapshot.js";
 import { isFree, spreadShown, type OwnMember, type ShownFreeMember, type ShownMember, type ShownSlots, type TeamSource } from "./team.js";
@@ -32,7 +33,7 @@ function mintsOf(source: TeamSource): Map<string, number> {
 export function stockOf(source: TeamSource): Stock {
   return {
     sheet: source.snapshot,
-    mons: source.snapshot.pokemon.map((p, index) => ({ ...describePokemon(p, index, false, source.spreadHidden), levelCap: source.levelCap })),
+    mons: source.snapshot.pokemon.map((p, index) => ({ ...describePokemon(p, index, source.strongLimit, false, source.spreadHidden), levelCap: source.levelCap })),
     money: source.snapshot.trainer.money,
     mints: mintsOf(source),
     costs: source.costs,
@@ -54,7 +55,7 @@ export function speciesAbilities(species: string): { base: string[]; hidden: str
   return { base, hidden };
 }
 
-export function freeMon(member: ShownFreeMember): Mon {
+export function freeMon(member: ShownFreeMember, limit: StrongLimit | null = null): Mon {
   const entry = gen.species.get(member.species);
   const shown = spreadShown(member);
   const mon = describePokemon(
@@ -74,6 +75,7 @@ export function freeMon(member: ShownFreeMember): Mon {
       moves: undefined,
     },
     -1,
+    limit,
     false,
     !shown,
   );
@@ -124,10 +126,10 @@ function named(mon: Mon, member: ShownMember): Mon {
   return member.nickname ? { ...mon, nickname: member.nickname } : mon;
 }
 
-export function memberMon(member: ShownMember | null, stocks: Stocks): Mon | undefined {
+export function memberMon(member: ShownMember | null, stocks: Stocks, freeLimit: StrongLimit | null = null): Mon | undefined {
   if (!member) return undefined;
   if (isFree(member)) {
-    const mon = freeMon(member);
+    const mon = freeMon(member, freeLimit);
     return mon.species.known ? named(mon, member) : undefined;
   }
   const mon = ownMon(member, stocks);

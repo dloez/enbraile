@@ -472,7 +472,7 @@ export function barredBan(player: string, number: number, games: readonly Pick<L
   return before && before.winner === player ? banOf(before.number) : null;
 }
 
-export const UNFIELDABLE_TAGS: readonly string[] = ["Restricted Legendary", "Sub-Legendary", "Mythical"];
+const UNFIELDABLE_TAGS: readonly string[] = ["Restricted Legendary", "Sub-Legendary", "Mythical"];
 
 export function fieldable(tags: readonly string[]): boolean {
   return !tags.some((tag) => UNFIELDABLE_TAGS.includes(tag));
@@ -496,7 +496,7 @@ export function isKeptOut(total: number | null, limit: StrongLimit): boolean {
 
 export function lockNeeds(kind: "round" | "tournament", size: number, living: readonly LivingMon[] | null, strong: StrongLimit | null): number {
   if (living === null || (kind === "tournament" && !strong)) return size;
-  const usable = living.filter((mon) => fieldable(mon.tags) && !(strong && isBanned(mon.total, strong)));
+  const usable = living.filter((mon) => (strong ? !isBanned(mon.total, strong) : fieldable(mon.tags)));
   const over = strong ? Math.max(0, usable.filter((mon) => isStrong(mon.total, strong)).length - strong.most) : 0;
   return Math.max(1, Math.min(size, usable.length - over));
 }

@@ -48,7 +48,7 @@ import { gatesOwed, hiddenPairs, leagueTeam, mainRunning, notInSeries, revealed,
 import { seesSpreads, slotsWithoutSpreads, withoutSpreads } from "./spreads.js";
 import { tournamentMilestone } from "./milestones.js";
 import { speciesList } from "./snapshot-parts.js";
-import { type CapAt, capsOf, heldOf } from "./settings.js";
+import { type CapAt, capsOf, heldOf, strongLimitOf } from "./settings.js";
 import { spentSnapshots } from "./spends.js";
 import { beforeHidden, chargeLater, chargeTeam, shortfallOf } from "./team-changes.js";
 import { startTournamentGames, startWhenReady } from "./showdown-ready.js";
@@ -257,10 +257,6 @@ async function leagueRulesOf(league: TeamLeague | null): Promise<{ battleLevel: 
     strongLimit: strongLimitOf(held),
     poolFixed: true,
   };
-}
-
-export function strongLimitOf(held: HeldSettings | null): StrongLimit | null {
-  return held && { from: held.settings.strongFrom, upTo: held.settings.catchMax, most: held.settings.strongPerTeam };
 }
 
 async function teamSettings(home: { matchId: string | null; tournamentId: string | null }): Promise<HeldSettings | null> {
@@ -980,8 +976,11 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
     .where(eq(teamSource.teamId, row.id));
   const sources = inOrder([...snapshots, ...livePcs.map(({ state, ...live }) => ({ ...asLive(live), data: snapshotOfState(state), missing: null }))]);
   const latest = sources.length ? undefined : await latestSnapshot(row.ownerId, reader);
-  const [running] = sources.length || latest ? [] : await db.select({ number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
+  const [running] = sources.length || latest ? [] : await db.select({ id: series.id, number: series.number }).from(series).where(mainRunning()).orderBy(desc(series.number)).limit(1);
   const homeSeries = sources[0]?.seriesNumber ?? latest?.number ?? running?.number ?? null;
+  const homeId = sources[0]?.seriesId ?? latest?.seriesId ?? running?.id;
+  const limits = new Map<string, StrongLimit | null>();
+  for (const seriesId of new Set([...sources.map((s) => s.seriesId), ...(homeId ? [homeId] : [])])) limits.set(seriesId, strongLimitOf(await heldOf(seriesId)));
   const members = new Map(sources.map(({ id: source }) => [source, new Set(row.slots.flatMap((member) => (member && !isFree(member) && member.source === source ? [member.index] : [])))]));
   const spent = await spentSnapshots(sources, row.lockedAt, row.id, { ownerId: row.ownerId, members }, reader);
   const rolled = await rolledAbilities(sources.map((s) => s.id));
@@ -1025,9 +1024,11 @@ export async function teamPageOf(id: string, reader: Viewer): Promise<TeamPage |
         fightPockets: [...fightPocketsOf(s.baseBuild)],
         spreadHidden: !shown,
         levelCap: league?.kind === "tournament" ? null : capOf(s.seriesId, capAt(roundGym, s.data.trainer.badges)),
+        strongLimit: limits.get(s.seriesId) ?? null,
       };
     }),
     homeSeries,
+    homeLimit: homeId ? (limits.get(homeId) ?? null) : null,
     anyPokemon: row.anyPokemon,
     private: row.private,
     slots: seesSpreads(reader, row.ownerId) ? slots : slotsWithoutSpreads(slots),

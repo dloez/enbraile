@@ -109,7 +109,7 @@ export function PcPage() {
   const box = page.source ?? "pc";
   const keyOf = (target: Mon) => pokemonKey(page.player.id, box, target);
   const choiceKey = (target: Mon) => `${shownAt}:${target.index}`;
-  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.forbidden, seriesSets);
+  const matchOf = (target: Mon) => tagMatch(tagFilter, target.species.id, tags.stored(keyOf(target)), target.standing, seriesSets);
   const setOf = (target: Mon) => choice.of(choiceKey(target), target.species.id, matchOf(target)?.set ?? null);
 
   function pick(milestone: string) {
@@ -151,10 +151,10 @@ export function PcPage() {
                   value={setOf(mon)}
                   onChange={(id) => choice.choose(choiceKey(mon), id)}
                   pokemonTags={tags.stored(keyOf(mon))}
-                  forbidden={mon.forbidden}
+                  standing={mon.standing}
                   onTags={saved.tag}
                 />
-                <MonTagBar tagKey={keyOf(mon)} forbidden={mon.forbidden} />
+                <MonTagBar tagKey={keyOf(mon)} standing={mon.standing} />
               </>
             )}
             view={(mon) => previewSet(mon, setOf(mon))}

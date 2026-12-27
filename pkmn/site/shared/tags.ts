@@ -1,12 +1,15 @@
 import * as z from "zod";
 import { messages } from "./i18n.js";
+import { STANDINGS, type Standing } from "./mon.js";
 
 export const FORBIDDEN = "forbidden";
+
+export const RESTRICTED = "restricted";
 
 export const UNTAGGED = "untagged";
 
 export const DEFAULT_TAGS = [
-  FORBIDDEN,
+  ...STANDINGS,
   "useless",
   "physical-sweeper",
   "special-sweeper",
@@ -26,6 +29,7 @@ export type DefaultTag = (typeof DEFAULT_TAGS)[number];
 const labels = messages({
   en: {
     forbidden: "Forbidden",
+    restricted: "Restricted",
     useless: "Useless",
     "physical-sweeper": "Physical sweeper",
     "special-sweeper": "Special sweeper",
@@ -41,6 +45,7 @@ const labels = messages({
   },
   es: {
     forbidden: "Prohibido",
+    restricted: "Restringido",
     useless: "Inútil",
     "physical-sweeper": "Barredor físico",
     "special-sweeper": "Barredor especial",
@@ -103,9 +108,9 @@ export function speciesKey(species: string): string {
   return `species:${species}`;
 }
 
-export function withForbidden(tags: readonly string[], forbidden: boolean): string[] {
-  const rest = tags.filter((tag) => tag !== FORBIDDEN);
-  return forbidden || tags.includes(FORBIDDEN) ? [FORBIDDEN, ...rest] : rest;
+export function withStanding(tags: readonly string[], standing: Standing): string[] {
+  const isStanding = (tag: string) => (STANDINGS as readonly string[]).includes(tag);
+  return [...STANDINGS.filter((one) => one === standing || tags.includes(one)), ...tags.filter((tag) => !isStanding(tag))];
 }
 
 export function hasAll(tags: readonly string[], wanted: readonly string[]): boolean {
