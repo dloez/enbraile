@@ -1,6 +1,7 @@
 import type { DoneRule, ItemSpot, MapService, MapSpotKind, SpotAsks, SpotBattle } from "../../shared/map-items.js";
 import { Z_CLOSED, Z_HIDDEN, Z_SHUT, Z_SHUT_MAPS, type ZPlace } from "../../shared/z-closed.js";
 import { Z_LEGENDARIES } from "../../shared/z-legendaries.js";
+import { Z_QUESTS, type ZQuest } from "../../shared/z-quests.js";
 import { isInt, RubyObject } from "./export/marshal.js";
 
 export type Command = { code: number; indent: number; params: unknown[] };
@@ -344,7 +345,30 @@ function found(pages: Page[]): Found | null {
   return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all);
 }
 
+function questGone(pages: Page[]): Opens[] {
+  const own = new Set(pages.flatMap((page) => [...switchesSet(page)]));
+  return pages.slice(1).flatMap((page) => {
+    const { self, switches, variable } = page.condition;
+    const empty = page.sprite === "" && page.commands.every((command) => command.code === 0);
+    return empty && !self && (switches.length || variable) && !switches.some((id) => own.has(id)) ? [{ switches, variable }] : [];
+  });
+}
+
+function questSpot(pages: Page[], quest: ZQuest): ObjectSpot | null {
+  const first = pages[0];
+  if (!first) return null;
+  const state = { done: quest.done, source: "switch" as const, openedBy: [opensOf(first)], gone: questGone(pages) };
+  const held = found(pages);
+  if (held?.battles) return { kind: held.kind, ...(held.label ? { label: held.label } : {}), battles: held.battles, ...state };
+  const label = speakerOf(first) ?? pages.map(speakerOf).find((name) => name !== undefined);
+  const items = itemsAsked(pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n"));
+  const asks = quest.asks ?? (items.length ? { items } : undefined);
+  return { kind: "mission", ...(label ? { label } : {}), ...(asks ? { asks } : {}), ...state };
+}
+
 export function objectOfEvent(pages: Page[], map: number, event: number): ObjectSpot | null {
+  const quest = Z_QUESTS.find((one) => one.map === map && one.event === event);
+  if (quest) return questSpot(pages, quest);
   const held = found(pages);
   if (!held) return null;
   const rule = held.repeatable
@@ -378,9 +402,16 @@ function makesDone(page: Page, done: DoneRule, map: number, event: number): bool
   return changes.some((change) => change.variable === done.variable);
 }
 
+function startAt(pages: Page[], pageAt: number): number {
+  const { switches, variable, self } = pages[pageAt]!.condition;
+  if (self || variable || switches.length !== 1) return pageAt;
+  const before = pages.findIndex((page, at) => at < pageAt && page.trigger === ACTION && switchesSet(page).has(switches[0]!));
+  return before < 0 ? pageAt : startAt(pages, before);
+}
+
 export function openedBy(pages: Page[], pageAt: number, done: DoneRule | null, map: number, event: number): Opens[] {
   const alike = done ? pages.flatMap((page, at) => (at !== pageAt && !page.condition.self && makesDone(page, done, map, event) ? [opensOf(page)] : [])) : [];
-  return [opensOf(pages[pageAt]!), ...alike];
+  return [opensOf(pages[startAt(pages, pageAt)]!), ...alike];
 }
 
 function acts(page: Page): boolean {

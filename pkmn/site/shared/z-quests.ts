@@ -1,0 +1,17 @@
+import type { DoneRule, SpotAsks } from "./map-items.js";
+
+export type ZQuest = { map: number; event: number; done: DoneRule; asks?: SpotAsks };
+
+export const Z_QUESTS: readonly ZQuest[] = [
+  { map: 49, event: 4, done: { switch: 126 } },
+  { map: 93, event: 31, done: { switch: 601 } },
+  { map: 98, event: 17, done: { switch: 271 } },
+  { map: 100, event: 28, done: { switch: 237 } },
+  { map: 116, event: 6, done: { switch: 263 } },
+  { map: 150, event: 9, done: { switch: 328 }, asks: { items: [{ id: "LEMONADE", name: "LEMONADE", count: 1 }] } },
+  { map: 153, event: 5, done: { switch: 341 } },
+  { map: 233, event: 47, done: { switch: 589 } },
+  { map: 294, event: 3, done: { switch: 561 } },
+  { map: 331, event: 5, done: { switch: 594 } },
+  { map: 378, event: 13, done: { switch: 697 } },
+];
