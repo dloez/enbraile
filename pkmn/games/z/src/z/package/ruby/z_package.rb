@@ -65,6 +65,8 @@ module ZPackage
                   "Vuelve a descargar el juego de la Randomlocke."
   FALLEN_ERROR = "Error del paquete de la Randomlocke: no se pudieron preparar los huevos de especies perdidas (%s). " \
                  "Vuelve a descargar el juego de la Randomlocke."
+  FIGHT_CURSOR_ERROR = "Error del paquete de la Randomlocke: no se pudo marcar el movimiento elegido en combate (%s). " \
+                       "Vuelve a descargar el juego de la Randomlocke."
   MOVE_TEXT_ERROR = "Error del paquete de la Randomlocke: no se pudieron ajustar las descripciones de los movimientos (%s). " \
                     "Vuelve a descargar el juego de la Randomlocke."
   SYNC_ERROR = "Error del paquete de la Randomlocke: no se pudo preparar el envío de la partida al sitio (%s). " \
@@ -193,6 +195,7 @@ module ZPackage
     hold_trades
     close_menus
     fit_move_text
+    mark_selected_move
     autosave_after_events
     follow_shop_rules
     limit_wild_drops
@@ -406,6 +409,13 @@ module ZPackage
   rescue Exception => error
     log_exception("move descriptions", error)
     raise sprintf(MOVE_TEXT_ERROR, error.message)
+  end
+
+  def self.mark_selected_move
+    ZFightCursor.install
+  rescue Exception => error
+    log_exception("fight cursor", error)
+    raise sprintf(FIGHT_CURSOR_ERROR, error.message)
   end
 
   def self.autosave_after_events
