@@ -60,6 +60,7 @@ const TAKES_ITEM = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)(\w+)/g;
 const CAUGHT = /\$Trainer\.pokedexOwned(?:\(\))?\s*>=\s*(\d+)/;
 const STORES_ITEM = /\$PokemonBag\.pbStoreItem\(/;
 const SEALED_DOOR = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)LLAVEMERCURICA\b/;
+const RIDDLES = /\bpbTrainerBattle\(\s*PBTrainers::REYACERTIJOS\b/;
 const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
 const ACTS = /\b(?:pbTrainerBattle|customTrainerBattle|tradeExpert|pbBossFight)\(|\$PokemonBag\.pbStoreItem\(/;
 const MART = /\bpbPokemonMart\(/;
@@ -196,7 +197,7 @@ function distinct<T>(values: T[], key: (value: T) => string): T[] {
   return [...new Map(values.map((value) => [key(value), value])).values()];
 }
 
-type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; free?: boolean; battles?: SpotBattle[]; rewardAt?: number };
+type Found = { kind: MapSpotKind; pageAt: number; at: number; repeatable?: boolean; label?: string; asks?: SpotAsks; service?: MapService; free?: boolean; battles?: SpotBattle[]; rewardAt?: number; opensFrom?: number };
 
 function firstScript(pages: Page[], pattern: RegExp): { pageAt: number; at: number } | null {
   for (const [pageAt, page] of pages.entries()) {
@@ -292,6 +293,7 @@ function found(pages: Page[]): Found | null {
       [...all.matchAll(TRAINER_BATTLE)].map((held) => ({ type: held[1]!, name: unquote(held[2]!), party: Number(held[3] ?? 0) })),
       (held) => `${held.type}|${held.name}|${held.party}`,
     );
+    if (RIDDLES.test(all)) return { kind: "riddle", ...trainer, battles, opensFrom: 0 };
     const created = CUSTOM_BATTLE.test(all) ? [...all.matchAll(CREATED_TRAINER)].map((held) => unquote(held[1]!)) : [];
     const names = distinct([...battles.map((held) => held.name), ...created], (name) => name);
     return { kind: "trainer", ...trainer, label: names.slice(0, 3).join(" / ") || undefined, ...(battles.length ? { battles } : {}) };
@@ -392,7 +394,7 @@ export function objectOfEvent(pages: Page[], map: number, event: number): Object
     ...(held.battles ? { battles: held.battles } : {}),
     done: rule.done,
     source: rule.source,
-    openedBy: openedBy(pages, held.pageAt, rule.done, map, event),
+    openedBy: openedBy(pages, held.opensFrom ?? held.pageAt, rule.done, map, event),
     gone: held.repeatable ? [] : goneOf(pages, held.pageAt, rule.done, map, event),
   };
 }

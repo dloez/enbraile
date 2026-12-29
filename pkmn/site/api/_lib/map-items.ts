@@ -239,7 +239,7 @@ function doneKeys(maps: ItemMap[], held: Progress, fought: Fought | undefined): 
       if (!spot.done || spot.event === undefined) continue;
       const key = spotKey(map.id, spot.event);
       const fight =
-        spot.kind === "trainer" &&
+        (spot.kind === "trainer" || spot.kind === "riddle") &&
         (!!fought?.ids.has(key) ||
           (spot.battles ?? []).some((battle) => {
             const id = battleKey(battle.type, battle.name, battle.party);

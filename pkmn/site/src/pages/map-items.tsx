@@ -1,7 +1,7 @@
 import { Dex } from "@pkmn/dex";
 import { z } from "zod";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Gift, type LucideIcon, PawPrint, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
+import { ArrowLeftRight, Ban, Check, Cherry, ChevronDown, CircleDot, KeyRound, Lock, SlidersHorizontal, Crown, DoorClosed, Eye, Gift, type LucideIcon, PawPrint, Puzzle, ScrollText, ShoppingBag, Skull, Sparkle, Sparkles, Swords, Wrench } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fieldClass, Segmented } from "@/components/controls";
 import { toolPage } from "@/components/page";
@@ -72,6 +72,7 @@ const t = messages({
     givesRandom: "Gives a random Pokémon",
     freeCatch: "Free catch, the map stays unused",
     usesCatch: "Uses the map's catch",
+    riddleSteps: "Three riddles solved around the map, then a fight",
     bring: (items: string) => `Bring ${items}`,
     catchCount: (count: number) => `Catch ${count} different Pokémon`,
     stage: "Up to",
@@ -110,6 +111,7 @@ const t = messages({
       materials: "Materials",
       questItem: "Mission item",
       door: "Sealed door",
+      riddle: "Riddles",
       encounter: "Fixed Pokémon",
       nest: "Alpha nest",
       boss: "Boss fight",
@@ -157,6 +159,7 @@ const t = messages({
     givesRandom: "Da un Pokémon aleatorio",
     freeCatch: "Captura gratis, no gasta el mapa",
     usesCatch: "Gasta la captura del mapa",
+    riddleSteps: "Tres acertijos por el mapa y después un combate",
     bring: (items: string) => `Trae ${items}`,
     catchCount: (count: number) => `Captura ${count} Pokémon distintos`,
     stage: "Hasta",
@@ -195,6 +198,7 @@ const t = messages({
       materials: "Materiales",
       questItem: "Objeto de misión",
       door: "Puerta sellada",
+      riddle: "Acertijos",
       encounter: "Pokémon fijo",
       nest: "Nido Alfa",
       boss: "Combate contra jefe",
@@ -273,6 +277,7 @@ const KIND_DOT: Record<MapSpotKind, string> = {
   materials: "bg-spot-materials",
   questItem: "bg-spot-mission",
   door: "bg-spot-recipe",
+  riddle: "bg-spot-mission",
   encounter: "bg-spot-gift",
   nest: "bg-spot-nest",
   boss: "bg-spot-nest",
@@ -292,6 +297,7 @@ const KIND_ICON: Partial<Record<MapSpotKind, LucideIcon>> = {
   materials: Sparkle,
   questItem: KeyRound,
   door: DoorClosed,
+  riddle: Puzzle,
   encounter: CircleDot,
   nest: Crown,
   boss: Skull,
@@ -383,6 +389,7 @@ function kindName(spot: PageSpot): string {
 
 function asksOf(spot: PageSpot): string[] {
   if (spot.kind === "encounter") return [spot.free ? t.freeCatch : t.usesCatch];
+  if (spot.kind === "riddle") return [t.riddleSteps];
   const asks = spot.asks;
   if (!asks) return [];
   const out: string[] = [];
