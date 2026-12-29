@@ -19,6 +19,7 @@ module ZDraw
   GIFT_STONE = 16
   ADMIN_EGG = 17
   STARTERS = 3
+  REDRAWS = 100
   FIGHT_HANDLERS = 482
 
   @draws = []
@@ -188,6 +189,19 @@ module ZDraw
     pick_from(species_list, forms, parts, with_seed)
   end
 
+  def self.fresh(parts, window = nil)
+    all, forms = pool(badges, true, window)
+    had = ZFallen.had
+    first = pick_from(all, forms, parts)
+    return first unless had[first[0]]
+    REDRAWS.times do |count|
+      drawn = pick_from(all, forms, extend_parts(parts, count))
+      return drawn unless had[drawn[0]]
+    end
+    left = all.reject { |species| had[species] }
+    left.empty? ? first : pick_from(left, forms, parts)
+  end
+
   def self.badges
     $Trainer ? $Trainer.numbadges : 0
   end
@@ -263,7 +277,7 @@ module ZDraw
       ZPackage.log("gift egg on map #{map}: no species left from 0 to the window's highest, drawn from the window")
     end
     parts = [GIFT, map, key[1], original, count]
-    ZTrades.giving? ? ZTrades.fresh(parts) : pick(parts, badges, true)
+    fresh(parts)
   end
 
   def self.set_form(pokemon, form)

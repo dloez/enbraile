@@ -6,14 +6,12 @@ module ZTrades
   GETS = /\ApbAddPokemon\(:\w+,\d+\)\z/
   EXPERT = "Le Prodige"
   EXPERTS = { 25 => "Dandelio" }
-  REDRAWS = 100
   ASKS_FIRST = /\A\$Trainer\.pokemonParty\[0\]\.species==PBSpecies::(\w+)\z/
   FALLEN = "{1} ha caído: no puedes darlo en un intercambio."
   ALONE = "{1} es el único Pokémon en pie de tu equipo: no puedes darlo en un intercambio."
 
   @trading = false
   @given = nil
-  @giving = false
 
   def self.install
     install_hooks
@@ -47,24 +45,7 @@ module ZTrades
 
   def self.pick
     map, event = place
-    fresh([ZDraw::TRADE, map, event, made[[map, event]] || 0], [0, ZDraw.catch_max])
-  end
-
-  def self.giving?
-    @giving
-  end
-
-  def self.fresh(parts, window = nil)
-    all, forms = ZDraw.pool(ZDraw.badges, true, window)
-    had = ZFallen.had
-    first = ZDraw.pick_from(all, forms, parts)
-    return first unless had[first[0]]
-    REDRAWS.times do |count|
-      pick = ZDraw.pick_from(all, forms, ZDraw.extend_parts(parts, count))
-      return pick unless had[pick[0]]
-    end
-    left = all.reject { |species| had[species] }
-    left.empty? ? first : ZDraw.pick_from(left, forms, parts)
+    ZDraw.fresh([ZDraw::TRADE, map, event, made[[map, event]] || 0], [0, ZDraw.catch_max])
   end
 
   def self.offers(pokemon)
@@ -94,10 +75,8 @@ module ZTrades
   end
 
   def self.gives
-    @giving = !@given.nil?
     yield
   ensure
-    @giving = false
     @given = nil
   end
 

@@ -22007,7 +22007,15 @@ begin
     (1..PBSpecies.maxValue).each { |id| $Trainer.owned[id] = !line.include?(id) }
     line.include?(ask.call)
   end
-  fresh.push(asked, alone, ZTrades.giving?)
+  $Trainer.owned.replace(owned)
+  plain = (0...40).map do
+    before = $Trainer.owned.dup
+    $Trainer.party.replace([make.call(species, "L")])
+    send(:pbAddToParty, :TANDEMAUS, 40)
+    got = $Trainer.party[-1].species
+    [got, ZCaptures.family(got).any? { |member| before[member] }, $Trainer.owned[got]]
+  end
+  fresh.push(asked, alone, plain)
   [rows, fallen, first, ZDraw.catch_max, totals, window, told, answers, fresh]
 ensure
   class << ZSync
@@ -22248,7 +22256,7 @@ def check_trades(session: Session, result: CheckResult) -> None:
         len({tuple(pick) for _, pick, _ in rows}) == 1,
         f"the same trade offers the same Pokémon at any number of badges: {[row[1] for row in rows]}",
     )
-    kept, repeated, lost, again, only, every, asked, alone, giving = fresh
+    kept, repeated, lost, again, only, every, asked, alone, plain = fresh
     result.expect(kept, "an offer stays when the player gets a Pokémon of another family")
     result.expect(not repeated, "an offer whose family the player has had becomes another")
     result.expect(lost, "a family lost, one dead and none alive, is offered again")
@@ -22257,9 +22265,14 @@ def check_trades(session: Session, result: CheckResult) -> None:
         only and every, "the one family left is found, and with none left it still offers"
     )
     result.expect(
-        not asked and alone == [True, True, True] and giving is False,
+        not asked and alone == [True, True, True],
         f"40 trades in a row with Ciudad Grisalla's trader repeat no family: {asked}, and the one "
         f"family left is given: {alone}",
+    )
+    repeats = [species for species, had, _ in plain if had]
+    result.expect(
+        len(plain) == 40 and not repeats and all(row[2] is True for row in plain),
+        f"40 gifts in a row through pbAddToParty, as Restaurante Le Chonk's, repeat no family: {repeats}",
     )
     low, top = window
     result.expect(
@@ -22956,7 +22969,15 @@ begin
     $Trainer.badges.each_index { |index| $Trainer.badges[index] = index < badges }
     [[290, 63, [0, 1, 2, 3]], [290, 63, [3, 9, 8, 0]], [307, 8, [0, 1, 2, 3]]].map do |map, event, order|
       world.z_fossils = nil
-      order.map { |number| $Trainer.party = []; revive.call(map, event, number) }
+      $Trainer.owned = keep[2].clone
+      had = []
+      order.map do |number|
+        $Trainer.party = []
+        before = $Trainer.owned.clone
+        row = revive.call(map, event, number)
+        had.push(row[1]) if ZCaptures.family(row[1]).any? { |member| before[member] }
+        row
+      end.push(had)
     end
   end
   r["window"] = [0, 12].map { |badges| ZDraw.window(badges) }
@@ -23025,7 +23046,10 @@ def check_fossils(session: Session, result: CheckResult) -> None:
             f"map {map_id} event {event}: {taken} of {takes} fossils taken and {marked} of {marks} "
             "switches and variables set only once a revival gives its Pokémon",
         )
-    for runs, (low, top) in zip(read["runs"], read["window"], strict=True):
+    for marked_runs, (low, top) in zip(read["runs"], read["window"], strict=True):
+        runs = [run[:-1] for run in marked_runs]
+        repeats = [run[-1] for run in marked_runs]
+        result.expect(not any(repeats), f"no revival repeats a family already had: {repeats}")
         first = [row[1:3] for row in runs[0]]
         result.expect(
             all(row[0] is True and low <= row[4] <= top for run in runs for row in run),

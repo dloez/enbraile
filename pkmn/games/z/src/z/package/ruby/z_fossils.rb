@@ -23,7 +23,7 @@ module ZFossils
   end
 
   def self.pick
-    ZDraw.pick([ZDraw::FOSSIL, revived], ZDraw.badges, true)
+    ZDraw.fresh([ZDraw::FOSSIL, revived])
   end
 
   def self.revive(species, level)
