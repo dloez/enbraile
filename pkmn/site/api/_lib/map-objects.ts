@@ -48,7 +48,7 @@ const ADD_POKEMON = /\bpb(?:AddPokemon|AddToParty)(?:Silent)?\(/;
 const PARTY_SPECIES = /\$Trainer\.(?:pokemonParty|party)\[\d\]\.species\s*==\s*PBSpecies::(\w+)/g;
 const HAS_TYPE = /\bpbHasType\?\(\s*(?:PBTypes::|:)(\w+)\s*\)/g;
 const FORM_CHANGE = /\.form\s*=/;
-const UNNAMED: ReadonlySet<MapSpotKind> = new Set(["trainer", "questItem", "encounter", "boss"]);
+const UNNAMED: ReadonlySet<MapSpotKind> = new Set(["trainer", "questItem", "door", "encounter", "boss"]);
 const HARVEST = /^(?:golperoca|arbolito)$/;
 const WILD_BATTLE = /\bpbWildBattle\(\s*(?:PBSpecies::|:)(\w+)/;
 const Z_BOSS = "AURETOSK";
@@ -59,6 +59,7 @@ const ITEM_COUNT = /\$PokemonBag\.pbQuantity\(\s*PBItems::(\w+)\s*\)\s*(>=?)\s*(
 const TAKES_ITEM = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)(\w+)/g;
 const CAUGHT = /\$Trainer\.pokedexOwned(?:\(\))?\s*>=\s*(\d+)/;
 const STORES_ITEM = /\$PokemonBag\.pbStoreItem\(/;
+const SEALED_DOOR = /\$PokemonBag\.pbDeleteItem\(\s*(?::|PBItems::)LLAVEMERCURICA\b/;
 const TAKES = /\$PokemonBag\.pbDeleteItem\(/;
 const ACTS = /\b(?:pbTrainerBattle|customTrainerBattle|tradeExpert|pbBossFight)\(|\$PokemonBag\.pbStoreItem\(/;
 const MART = /\bpbPokemonMart\(/;
@@ -278,6 +279,11 @@ function questItemOf(pages: Page[]): Found | null {
   return page.trigger === ACTION && !HARVEST.test(page.sprite) ? { kind: "questItem", ...item } : null;
 }
 
+function doorOf(pages: Page[], all: string): Found | null {
+  const opened = firstScript(pages, SEALED_DOOR);
+  return opened && pages.every((page) => page.sprite === "") ? { kind: "door", ...opened, asks: { items: itemsAsked(all) } } : null;
+}
+
 function found(pages: Page[]): Found | null {
   const all = pages.flatMap((page) => page.scripts.map((script) => script.text)).join("\n");
   const trainer = firstScript(pages, /\bpbTrainerBattle\(|\bcustomTrainerBattle\(/);
@@ -342,7 +348,7 @@ function found(pages: Page[]): Found | null {
   if (board) return { kind: "service", ...board, service: "missions", repeatable: true };
   const candies = firstScript(pages, CANDIES);
   if (candies) return { kind: "service", ...candies, service: "candies", repeatable: true };
-  return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all);
+  return encounterOf(pages) ?? questItemOf(pages) ?? residentOf(pages, all) ?? doorOf(pages, all);
 }
 
 function questGone(pages: Page[]): Opens[] {
